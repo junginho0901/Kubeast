@@ -11,6 +11,9 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// eventStreamType is the Content-Type of every event stream this service writes: a text type names its charset (ASVS 5.0 V4.1.1).
+const eventStreamType = "text/event-stream; charset=utf-8"
+
 // keepalivePeriod keeps a quiet terminal or event stream under the 60 s idle cut of nginx and load balancers, as ws.pingPeriod does.
 var keepalivePeriod = 25 * time.Second
 

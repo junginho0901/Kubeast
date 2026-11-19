@@ -98,7 +98,7 @@ func (h *Handler) refuseWhileLeaving(w http.ResponseWriter) bool {
 		http.Error(w, "server shutting down", http.StatusServiceUnavailable)
 		return true
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Content-Type", eventStreamType)
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)

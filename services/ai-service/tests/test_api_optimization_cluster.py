@@ -49,6 +49,16 @@ def test_stream_builds_service_for_header_cluster(builder_calls):
     assert stream_calls[-1]["audit_actor"] == {}  # "tok" is not a valid token: no actor, no audit row
 
 
+def test_the_stream_names_its_charset(builder_calls):
+    # ASVS 5.0 V4.1.1: a text type names its charset. Starlette adds it to a text media_type; a Content-Type
+    # header given in `headers` would replace it, so the streams in app/api.py name their type through media_type only.
+    r = TestClient(app).get("/api/v1/ai/suggest-optimization/stream?namespace=web", headers={"Authorization": "Bearer tok"})
+    assert r.headers["content-type"] == "text/event-stream; charset=utf-8"
+    source = (Path(__file__).resolve().parents[1] / "app" / "api.py").read_text(encoding="utf-8")
+    assert source.count('media_type="text/event-stream"') == 3
+    assert "content-type" not in source.lower()
+
+
 def test_stream_without_header_builds_service_for_the_default_cluster(builder_calls):
     r = TestClient(app).get(
         "/api/v1/ai/suggest-optimization/stream?namespace=web",

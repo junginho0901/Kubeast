@@ -300,7 +300,7 @@ func TestAFollowedLogAskedOfALeavingServerGetsOnlyTheFrameThatSendsItElsewhere(t
 	} {
 		rec := httptest.NewRecorder()
 		serve(rec, httptest.NewRequest(http.MethodGet, "/x?container=app&path=/var/log/app/app.log", nil))
-		if rec.Code != http.StatusOK || rec.Body.String() != want || rec.Header().Get("Content-Type") != "text/event-stream" {
+		if rec.Code != http.StatusOK || rec.Body.String() != want || rec.Header().Get("Content-Type") != eventStreamType {
 			t.Errorf("%s: %d %q %q, want 200 and only %q", name, rec.Code, rec.Header().Get("Content-Type"), rec.Body.String(), want)
 		}
 	}
