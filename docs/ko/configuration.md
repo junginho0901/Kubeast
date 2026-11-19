@@ -128,6 +128,8 @@ metrics:
 # 해당 라우트: tool-server의 kubeconfig 조회, auth-service의 validate·invalidate
 # 회전하려면 값을 바꾼 뒤 auth-service, k8s-service, tool-server를 롤아웃하세요.
 # secrets.existingSecret를 쓰면 그 Secret에 넣으세요.
+# 이 토큰과 AI_APPROVAL_SECRET, (알림 조사를 켰다면) ALERT_WEBHOOK_TOKEN은 32바이트 이상이어야 합니다.
+# 더 짧으면 그 값을 읽는 서비스가 시작하지 않고 멈춥니다. 차트는 각각 40자로 만듭니다.
 # k8s-service와 k8s-service-stream은 그 Secret(kubeast-secrets 또는 secrets.existingSecret)에서 이 키만 읽습니다:
 # DATABASE_URL, INTERNAL_API_TOKEN, Redis 사용자가 꺼져 있을 때 REDIS_PASSWORD, 그 Secret에 있으면 HTTP_PROXY, HTTPS_PROXY,
 # NO_PROXY. 다른 서비스는 통째로 환경 변수로 읽습니다.

@@ -180,6 +180,28 @@ openssl pkey -in jwt_private.pem -pubout | openssl pkey -pubin -noout -text | he
 - 2048비트보다 작으면 새 키를 만들어(`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`) 옛 키가 있던 곳(그 Secret, 또는 Secret을 만드는 곳)에 넣고 auth-service를 다시 시작하세요(`kubectl -n kubeast rollout restart deploy/auth-service`, 또는 `docker compose up -d auth-service`). 옛 키로 서명한 토큰은 모두 쓸 수 없게 되어 모든 사람이 다시 로그인합니다.
 - 먼저 업그레이드했다면: Kubernetes에서는 새 auth-service 파드가 시작하지 않고 멈추고 옛 파드가 계속 응답합니다. 키를 바꿀 때까지 auth-service 롤아웃이 끝나지 않습니다. Docker Compose에서는 auth-service가 멈췄다 다시 시작하기를 되풀이하고, 키를 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 아무도 로그인할 수 없습니다.
 
+**0.8.1부터 서비스끼리 나눠 쓰는 비밀 값은 32바이트 이상이어야 합니다.** `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN`, 그리고 `features.alertInvestigation`을 켰다면 `ALERT_WEBHOOK_TOKEN`입니다. 이보다 짧은 값을 읽는 서비스는 시작하지 않고 멈추며, 로그에 변수 이름과 길이만 남기고 값은 남기지 않습니다(`… INTERNAL_API_TOKEN is 20 bytes; Kubeast services start only with shared secrets of 32 bytes or more …`).
+
+- 차트가 만드는 값(`kubeast-secrets`)은 40자입니다. `install-docker.sh`는 `AI_APPROVAL_SECRET`을 64자, `INTERNAL_API_TOKEN`을 40자(0.8.1부터 새로 설치하면 64자)로 씁니다. 이런 설치는 할 일이 없습니다.
+- 너무 짧을 수 있는 것은 직접 넣은 값뿐입니다. `secrets.existingSecret`에 지정한 Secret에 넣은 값, 또는 Docker Compose `.env`에 직접 쓴 값입니다.
+- 업그레이드 전에 길이를 확인하세요. 아래 명령은 키마다 숫자 하나만 찍고 값은 찍지 않습니다.
+
+```bash
+# K8s / Helm — secrets.existingSecret에 지정한 Secret
+for k in AI_APPROVAL_SECRET INTERNAL_API_TOKEN ALERT_WEBHOOK_TOKEN; do
+  printf '%s ' "$k"; kubectl -n kubeast get secret <your-secret> -o go-template="{{index .data \"$k\" | base64decode | len}}"; echo
+done
+
+# Docker Compose — docker-compose.yml 옆의 .env
+for k in AI_APPROVAL_SECRET INTERNAL_API_TOKEN; do
+  printf '%s ' "$k"; grep "^$k=" .env | cut -d= -f2- | tr -d '\n' | wc -c
+done
+```
+
+- 32보다 작으면 새 값을 만들어(`openssl rand -hex 32`) 옛 값이 있던 곳(그 Secret, 또는 Secret을 만드는 곳, 또는 `.env`)에 넣으세요. 그다음 그 값을 읽는 서비스를 다시 시작하세요: `kubectl -n kubeast rollout restart deploy/auth-service deploy/k8s-service deploy/tool-server deploy/ai-service`(`streams.enabled`면 `deploy/k8s-service-stream`도), 또는 `docker compose up -d`. 모두 다시 시작할 때까지는 옛 값을 가진 파드와 새 값을 가진 파드 사이의 호출이 거절되고, 그때 한 승인은 다시 해야 할 수 있습니다.
+- `ALERT_WEBHOOK_TOKEN`을 바꾸면 그 값으로 만드는 클러스터마다의 토큰도 바뀝니다. 새 토큰을 각 Alertmanager의 `http_config`에 넣으세요([클러스터 요구 사항](cluster-requirements.md) §13).
+- 먼저 업그레이드했다면: Kubernetes에서는 그 서비스들의 새 파드가 시작하지 않고 멈추고 옛 파드가 계속 응답합니다. 값을 바꿀 때까지 그 롤아웃이 끝나지 않습니다. Docker Compose에서는 그 서비스들이 값을 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 멈췄다 다시 시작하기를 되풀이합니다.
+
 ### 제거
 
 ```bash

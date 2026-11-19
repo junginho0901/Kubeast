@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"strings"
+
+	"github.com/junginho0901/kubeast/services/pkg/internalauth"
 )
 
 // Validate rejects settings the service would otherwise mishandle silently.
@@ -24,6 +26,9 @@ func (c Config) Validate() error {
 	}
 	if c.RetentionReviewDays < 0 {
 		return fmt.Errorf("RETENTION_REVIEW_DAYS must be 0 or positive (got %d)", c.RetentionReviewDays)
+	}
+	if err := internalauth.CheckSecretLength(internalauth.Env, c.InternalAPIToken); err != nil {
+		return err
 	}
 	if c.AccessRequests.Enabled {
 		if c.AccessRequests.MaxHours < 1 {

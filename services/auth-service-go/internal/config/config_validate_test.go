@@ -1,8 +1,11 @@
 package config
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/junginho0901/kubeast/services/pkg/internalauth"
 )
 
 func oidcOK() Config {
@@ -66,5 +69,18 @@ func TestValidate(t *testing.T) {
 	good.OIDC.GoogleGroups = GoogleGroupsConfig{Enabled: true, CredentialsFile: "/etc/kubeast/google/credentials.json"}
 	if err := good.Validate(); err != nil {
 		t.Fatalf("valid Google group settings rejected: %v", err)
+	}
+}
+
+func TestValidateRefusesAnInternalTokenUnder32Bytes(t *testing.T) {
+	short := Config{PasswordLogin: "on", InternalAPIToken: strings.Repeat("t", 31)}
+	err := short.Validate()
+	if !errors.Is(err, internalauth.ErrSecretTooShort) || !strings.Contains(err.Error(), "INTERNAL_API_TOKEN is 31 bytes") {
+		t.Fatalf("a 31-byte INTERNAL_API_TOKEN must stop the start: %v", err)
+	}
+	for _, token := range []string{strings.Repeat("t", 32), strings.Repeat("t", 40), ""} {
+		if err := (Config{PasswordLogin: "on", InternalAPIToken: token}).Validate(); err != nil {
+			t.Errorf("a %d-byte INTERNAL_API_TOKEN: %v", len(token), err)
+		}
 	}
 }

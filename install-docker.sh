@@ -92,7 +92,7 @@ else
   APPROVAL_SECRET=$(previous AI_APPROVAL_SECRET)
   APPROVAL_SECRET=${APPROVAL_SECRET:-$(openssl rand -hex 32)}
   INTERNAL_TOKEN=$(previous INTERNAL_API_TOKEN)
-  INTERNAL_TOKEN=${INTERNAL_TOKEN:-$(openssl rand -hex 20)}
+  INTERNAL_TOKEN=${INTERNAL_TOKEN:-$(openssl rand -hex 32)}
   # 비어 있으면 빈 문자열로 둔다. 부팅 후 Admin > AI Models 에서 등록.
   OPENAI_KEY=$(previous OPENAI_API_KEY)
   MODEL=$(previous OPENAI_MODEL)

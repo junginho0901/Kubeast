@@ -182,6 +182,28 @@ openssl pkey -in jwt_private.pem -pubout | openssl pkey -pubin -noout -text | he
 - Under 2048 bits, make a new key (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`) and put it where the old one was (your Secret, or where it comes from), then restart auth-service (`kubectl -n kubeast rollout restart deploy/auth-service`, or `docker compose up -d auth-service`). Every token signed with the old key stops working, so everyone signs in again.
 - If you upgrade first: on Kubernetes the new auth-service pod stops at start and the old pod keeps serving, so its rollout does not finish until the key is replaced. Under Docker Compose auth-service stops and restarts, and nobody can sign in until the key is replaced or `KUBEAST_TAG` is set back.
 
+**From 0.8.1, the secrets the services share are 32 bytes or more.** These are `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN` and, with `features.alertInvestigation` on, `ALERT_WEBHOOK_TOKEN`. A service that reads a shorter one stops at start, and its log names the variable and its length, never the value (`… INTERNAL_API_TOKEN is 20 bytes; Kubeast services start only with shared secrets of 32 bytes or more …`).
+
+- The values the chart makes (`kubeast-secrets`) are 40 characters. `install-docker.sh` writes 64 characters for `AI_APPROVAL_SECRET` and 40 for `INTERNAL_API_TOKEN` (64 on a new install from 0.8.1). These installs need nothing.
+- Only a value you set yourself can be too short: one in the Secret named in `secrets.existingSecret`, or one you wrote into the Docker Compose `.env`.
+- Before you upgrade, read their lengths. These commands print a number for each key and nothing of the values:
+
+```bash
+# K8s / Helm — the Secret named in secrets.existingSecret
+for k in AI_APPROVAL_SECRET INTERNAL_API_TOKEN ALERT_WEBHOOK_TOKEN; do
+  printf '%s ' "$k"; kubectl -n kubeast get secret <your-secret> -o go-template="{{index .data \"$k\" | base64decode | len}}"; echo
+done
+
+# Docker Compose — the .env next to docker-compose.yml
+for k in AI_APPROVAL_SECRET INTERNAL_API_TOKEN; do
+  printf '%s ' "$k"; grep "^$k=" .env | cut -d= -f2- | tr -d '\n' | wc -c
+done
+```
+
+- Under 32, make a new value (`openssl rand -hex 32`) and put it in place of the old one (your Secret, or where it comes from, or `.env`). Then restart the services that read it: `kubectl -n kubeast rollout restart deploy/auth-service deploy/k8s-service deploy/tool-server deploy/ai-service` (also `deploy/k8s-service-stream` with `streams.enabled`), or `docker compose up -d`. Until they have all restarted, a call between a pod with the old value and one with the new value is refused, and an approval given then may need to be given again.
+- A new `ALERT_WEBHOOK_TOKEN` also changes each cluster's own token, which is made from it: put the new tokens in each Alertmanager's `http_config` ([Cluster requirements](cluster-requirements.md) §13).
+- If you upgrade first: on Kubernetes the new pods of those services stop at start and the old pods keep serving, so their rollouts do not finish until the value is replaced. Under Docker Compose those services stop and restart until the value is replaced or `KUBEAST_TAG` is set back.
+
 ### Uninstall
 
 ```bash
