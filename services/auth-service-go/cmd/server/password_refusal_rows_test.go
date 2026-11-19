@@ -165,3 +165,31 @@ func TestAnOwnPasswordTheRulesTakeLeavesNoRuleRow(t *testing.T) {
 		})
 	}
 }
+
+// One's own change asks for the current password before it reads the new one: a wrong current password with a new
+// one the rules refuse is the wrong current password's 403 and its one row, and says nothing of the rules.
+func TestAWrongCurrentPasswordIsAnsweredBeforeTheNewPasswordsRules(t *testing.T) {
+	const email = "owner@example.com"
+	for _, password := range append(ruleBreakingPasswords(email), "tulip-moss-lamp-9") {
+		t.Run(password, func(t *testing.T) {
+			api := newAuthAPI(t, pendingRequest{owner: "requester"})
+			body := map[string]string{"current_password": "Not-the-password-77", "new_password": password}
+			w := api.call(api.sessionToken(), http.MethodPost, "/change-password", jsonBody(t, body))
+			var answer struct {
+				Detail string `json:"detail"`
+				Reason string `json:"reason"`
+			}
+			if w.Code != http.StatusForbidden || json.Unmarshal(w.Body.Bytes(), &answer) != nil ||
+				answer.Detail != "Invalid current password" || answer.Reason != "password_mismatch" {
+				t.Errorf("%d %s, want the wrong current password's 403", w.Code, w.Body.String())
+			}
+			if api.db.ran("SET password_hash") {
+				t.Error("the password was stored")
+			}
+			rows := api.store.failures("user.password.change")
+			if len(rows) != 1 || rows[0].Error != "password_mismatch" {
+				t.Errorf("failure rows %+v, want the one of the wrong current password", rows)
+			}
+		})
+	}
+}
