@@ -29,6 +29,7 @@ from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import repeats as repeats_mod
 from app.services.ai import thought_signatures
+from app.services.ai import tool_calls
 from app.services.ai import tool_dispatch
 from app.services.ai import tool_replay
 from app.services.ai import tool_results
@@ -450,7 +451,7 @@ async def _audit_chat_complete(
 # A tool answer that is a refusal or an error is a failed call in the audit log; "not_found" or "unavailable" is
 # the tool answering (its status is kept with the row). "busy": the log store was not read, every turn of its
 # cluster being taken.
-_FAILED_TOOL_STATUSES = {"forbidden", "not_permitted", "audit_unavailable", "rate_limited", "busy"}
+_FAILED_TOOL_STATUSES = tool_calls.REFUSAL_STATUSES
 
 AUDIT_UNAVAILABLE_RESULT = json.dumps({
     "status": "audit_unavailable",
@@ -631,6 +632,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
             function_response = AUDIT_UNAVAILABLE_RESULT
     if repeats is not None and ran and read_outcome(function_name, function_response, service)[0] == "success":
         repeats.note(function_name, function_args, step=iteration, call=call_id, writes=writes_before)
+    tool_calls.counted(function_name, tool_calls.REPEATED if repeat_of is not None else tool_calls.outcome_of(
+        function_response, read_outcome(function_name, function_response, service) if ran else None))
 
     log.debug("[DEBUG] Function response length: %d", len(str(function_response)))
 

@@ -50,6 +50,7 @@ from app.database import get_db_service, utcnow
 from app.services import cause_object, model_uses, rule_cards
 from app.services.ai import access as access_mod
 from app.services.ai import limits
+from app.services.ai import tool_calls
 from app.services.ai import tool_replay
 from app.services.ai import tool_results
 from app.services.ai.debug_dump import safe_error
@@ -338,10 +339,12 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         if name not in READONLY_TOOL_NAMES or (name == "anomaly_rank" and not anomaly_rank_on()):
             result = json.dumps({"error": f"'{name}' is not a read-only tool; investigations only read"})
             entry["error"] = "not a read-only tool"
+            outcome = tool_calls.REFUSED
         elif inv_past.asks_for_report(name, args):  # a stored report is no read of the cluster (investigation/past.py)
             access_mod.reset(service)
             result = json.dumps({"error": inv_past.NO_REPORT})
             entry["error"] = "reports of earlier investigations are not read here"
+            outcome = tool_calls.REFUSED
         elif repeats is not None and (seen := repeats.earlier(name, args)) is not None:
             # The same read answered earlier in this run: not run again, the model is told where its answer is.
             access_mod.reset(service)
@@ -351,9 +354,11 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                 entry["repeat_of_call"] = seen.call  # the number the model read that call under
             if seen.call is not None and tool_log[seen.call - 1].get("no_log"):
                 entry["no_log"] = True  # as the call it repeats: no line was read
+            outcome = tool_calls.REPEATED
         elif not (await audit_ready())[0]:
             result = json.dumps({"status": "audit_unavailable"})
             entry["error"] = "audit unavailable"
+            outcome = tool_calls.REFUSED
         else:
             ran = True
             access_mod.reset(service)
@@ -372,11 +377,13 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                     entry["error"] = problem
                 elif answers.no_log(name, raw):
                     entry["no_log"] = True  # the call was made and no line was read: it shows nothing
+                outcome = tool_calls.outcome_of(raw, ("failure" if problem else "success", problem, status))
             except InvestigationError:
                 raise
             except Exception as e:  # a tool error is the model's to read, not the end of the run
                 result = json.dumps({"error": clean_error(e)})
                 entry["error"] = clean_error(e)
+                outcome = tool_calls.ERROR
             if (access := access_mod.of_call(service, name)) is not None:
                 entry["access"] = access
             if (requests := access_mod.requests_of_call(service)) is not None:
@@ -419,6 +426,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
             # As on the screens, a read nobody could find later gives no answer.
             entry["error"] = "audit unavailable"
             result = json.dumps({"status": "audit_unavailable"})
+            outcome = tool_calls.REFUSED
+        tool_calls.counted(name, outcome)
         if repeats is not None and ran and not entry.get("error"):
             repeats.note(name, args, step=step, call=number)
         if read is not None:
