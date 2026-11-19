@@ -117,7 +117,7 @@ curl -s "https://console.example.com/api/v1/cluster/overview?cluster=prod" \
   대소문자, 글자 사이의 구분 기호, 글자 대신 쓰는 기호(`0` o, `1` · `!` i, `3` e, `4` · `@` a, `5` · `$` s, `7` t)도 같게 봅니다. 그래서 `Kube-4st`, `t00l $erver`도 거절합니다.
 
 거절 글은 어느 규칙인지 영어로 말합니다(`password is too common`, `password must not contain "kubeast"`). 관리자 창은 그 앞에 "비밀번호가 정책에 맞지 않습니다"를 붙입니다.
-관리자의 계정 만들기가 거절되면 그 글과 `reason: password`를 담은 `user.create` 실패 행이 남습니다. 가입 · 바꾸기 거절은 행을 남기지 않습니다.
+관리자의 계정 만들기가 거절되면 그 글과 `reason: password`를 담은 `user.create` 실패 행이 남습니다. 가입 · 바꾸기 거절은 `error` = `password_rule`만 담은 `user.register` · `user.password.change` 실패 행을 남깁니다. 비밀번호도 규칙 글도 남기지 않습니다.
 
 검사하지 않는 것:
 

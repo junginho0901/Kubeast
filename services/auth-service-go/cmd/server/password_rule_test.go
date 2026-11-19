@@ -18,9 +18,11 @@ type passwordWay struct {
 	stored  string
 	made    func(t *testing.T, w *httptest.ResponseRecorder) bool
 	refusal func(t *testing.T, w *httptest.ResponseRecorder) string
-	// action and refusalRows: the failure rows a refused password leaves, as for any refused password before.
+	// action, refusalRows and rowError: the failure rows a refused password leaves, the admin's with the refusal's
+	// words and sign-up's and one's own change's with the code only.
 	action      string
 	refusalRows int
+	rowError    string
 }
 
 func passwordWays() []passwordWay {
@@ -43,10 +45,12 @@ func passwordWays() []passwordWay {
 			set: func(t *testing.T, api *authAPI, password string) *httptest.ResponseRecorder {
 				return api.raw("", http.MethodPost, "/api/v1/auth/register", jsonBody(t, account(password)))
 			},
-			stored:  insertAccount,
-			made:    func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
-			refusal: detail,
-			action:  "user.register",
+			stored:      insertAccount,
+			made:        func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
+			refusal:     detail,
+			action:      "user.register",
+			refusalRows: 1,
+			rowError:    "password_rule",
 		},
 		{
 			name:   "an admin's form",
@@ -97,10 +101,12 @@ func passwordWays() []passwordWay {
 			set: func(t *testing.T, api *authAPI, password string) *httptest.ResponseRecorder {
 				return api.call(api.sessionToken(), http.MethodPost, "/change-password", jsonBody(t, map[string]string{"current_password": testPassword, "new_password": password}))
 			},
-			stored:  "SET password_hash",
-			made:    func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
-			refusal: detail,
-			action:  "user.password.change",
+			stored:      "SET password_hash",
+			made:        func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
+			refusal:     detail,
+			action:      "user.password.change",
+			refusalRows: 1,
+			rowError:    "password_rule",
 		},
 	}
 }
@@ -133,8 +139,12 @@ func TestEveryPlaceAPasswordIsChosenRefusesCommonPasswordsAndProductWords(t *tes
 				if len(rows) != way.refusalRows {
 					t.Fatalf("failure rows of %s = %+v, want %d", way.action, rows, way.refusalRows)
 				}
+				wantError := c.words
+				if way.rowError != "" {
+					wantError = way.rowError
+				}
 				for _, rec := range rows {
-					if rec.Error != c.words || strings.Contains(string(rec.After), c.password) {
+					if rec.Error != wantError || strings.Contains(string(rec.After), c.password) {
 						t.Errorf("row %+v, want the refusal's words and no password", rec)
 					}
 				}

@@ -18,6 +18,10 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
+// passwordRuleRefusal is the error of the failure row a password the rules refuse leaves at sign-up or on one's own
+// change: the reason only, never the password or the rule's words, which can tell part of it.
+const passwordRuleRefusal = "password_rule"
+
 // Register handles POST /auth/register. Self-service sign-up is off unless
 // ALLOW_REGISTRATION is set; accounts are otherwise created by an admin.
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +46,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := security.ValidatePassword(req.Password, req.Email, h.cfg.PasswordMinLength); err != nil {
+		writeAudit(h.auditStore, r, auth.TokenPayload{}, auditEvent{action: "user.register", targetType: "user", targetEmail: req.Email, err: errors.New(passwordRuleRefusal)})
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -583,6 +588,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := security.ValidatePassword(req.NewPassword, user.Email, h.cfg.PasswordMinLength); err != nil {
+		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, passwordRuleRefusal, nil)
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
