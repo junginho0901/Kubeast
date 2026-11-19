@@ -104,7 +104,7 @@ curl -s "https://console.example.com/api/v1/cluster/overview?cluster=prod" \
 ## 비밀번호 (Passwords)
 
 비밀번호는 정할 때 검사합니다. 직접 가입(`auth.allowRegistration`), 관리자의 계정 만들기(창 · 파일), 자기 비밀번호 바꾸기입니다.
-규칙은 NIST SP 800-63B-4를 따릅니다. 글자 종류 규칙은 없고, 아래는 거절합니다.
+글자 종류 규칙은 없고, 아래는 거절합니다.
 
 - `auth.passwordMinLength`(12, 8 아래로는 내려가지 않음)보다 짧거나 128보다 긴 것. 길이는 바이트로 셉니다. ASCII 밖 글자는 한 글자가 2~4입니다.
 - 계정 주소, 또는 주소의 `@` 앞부분.

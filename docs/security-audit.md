@@ -95,7 +95,7 @@ A locked account is refused password login, SSO and API key exchange alike. The 
 
 ## Passwords
 
-A password is checked when it is chosen: at sign-up (`auth.allowRegistration`), when an admin creates an account (the form or a file) and when a person changes their own. The rule follows NIST SP 800-63B-4: no rule on the kinds of characters, and these are refused:
+A password is checked when it is chosen: at sign-up (`auth.allowRegistration`), when an admin creates an account (the form or a file) and when a person changes their own. There is no rule on the kinds of characters; these are refused:
 
 - Shorter than `auth.passwordMinLength` (12, never below 8) or longer than 128. The length counts bytes, so a letter outside ASCII counts 2 to 4.
 - The account's address, or the part before its `@`.
