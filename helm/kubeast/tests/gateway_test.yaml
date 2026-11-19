@@ -26,6 +26,58 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
+  - it: sends the page headers on every response, from the server block only, where no location drops them
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header X-Content-Type-Options nosniff always;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header X-Frame-Options DENY always;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "add_header Content-Security-Policy \"[^\"]*frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'\" always;"
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "base-uri 'self'"
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header Referrer-Policy same-origin always;'
+        template: gateway.yaml
+        documentIndex: 0
+      # a location with an add_header of its own would send none of the server's
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n {9,}add_header '
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: marks API answers no-store unless the service set its caching, and leaves the SPA's files to the frontend
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'map \$uri \$api_cache_control \{\s+default "";\s+~\^/api/ no-store;\s+\}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'map \$upstream_http_cache_control \$cache_control \{\s+default "";\s+""\s+\$api_cache_control;\s+\}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n        add_header Cache-Control \$cache_control always;\n'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: gives every upstream one 3 s connect timeout, which no location sets again
     asserts:
       - matchRegex:
