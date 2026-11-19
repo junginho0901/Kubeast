@@ -576,8 +576,8 @@ func TestTheKeysOnlyShapeReadsWhatTheWholeDecoderReads(t *testing.T) {
 		&shape{others: true, fields: map[string]*shape{"m": keysOnly}})
 }
 
-// What reading one ConfigMap event costs, whole and by its shape: twelve dashboards of 76 KiB kept as text (every quote
-// escaped) with their field manager, and the CA ConfigMap every namespace has; "+row" makes its row too.
+// What reading one ConfigMap event costs, whole and by its shape: twelve dashboards of 78 KiB kept as text (every quote
+// escaped, 1.0 MiB as JSON) with their field manager, and the CA ConfigMap every namespace has; "+row" makes its row too.
 func BenchmarkDecodeAConfigMap(b *testing.B) {
 	panel := `{"type":"timeseries","title":"Requests p99","targets":[{"expr":"histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job=\"app\"}[5m])) by (le))"}]},`
 	dashboards, managed := map[string]interface{}{}, map[string]interface{}{".": map[string]interface{}{}}
