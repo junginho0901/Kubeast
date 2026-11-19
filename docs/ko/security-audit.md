@@ -268,3 +268,17 @@ AI 도구 호출마다 클러스터가 그 호출을 누구로 봤는지와 그 
   - tool-server에 `TOOL_SERVER_KUBECTL_PROXY=false`를 주면 kubectl이 `--as`로 클러스터에 바로 붙고, 목록은 없습니다. 그러면 요청을 읽는 곳이 없으므로 [Kubeast 자체 Namespace와 노드 셸의 Namespace](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)는 kubectl 인자로 판단하고(`pods,secrets`처럼 쉼표로 적은 종류는 하나씩), Kubeast가 도는 클러스터에서 모든 Namespace의 Secret 목록은 전역 관리자가 아니면 거절합니다.
   - 변수를 그대로 두어 켜져야 할 중계가 시작에 실패하면, 직접 붙지 않고 tool-server를 다시 시작할 때까지 kubectl 도구가 그 까닭과 함께 거절됩니다. 다른 도구와 화면은 그대로입니다.
   - 두 길 모두 Namespace를 적지 않은 호출은 `default`에서 동작합니다. kubectl이 읽는 kubeconfig의 context에 `kubectl config set-context --namespace`처럼 적어 두고, 등록한 kubeconfig가 적은 Namespace는 쓰지 않습니다. 적지 않으면 tool-server 파드 안의 kubectl은 파드 자신의 Namespace를 씁니다.
+
+## 게이트웨이 응답 헤더
+
+게이트웨이(`helm/kubeast/files/nginx.conf`)는 콘솔 페이지, 콘솔 파일, API 답 모두에 다음 헤더를 보냅니다.
+
+- `Content-Security-Policy`: 스크립트는 콘솔 자기 파일에서만 읽고(세션 기록 플레이어용 `'wasm-unsafe-eval'` 포함), 다른 사이트가 콘솔을 프레임에 넣지 못하며(`frame-ancestors 'none'`), `<base>` 요소(`base-uri 'none'`)와 플러그인(`object-src 'none'`)을 막습니다. 채팅 답의 HTML을 거르는 필터가 무언가를 놓쳐도 스크립트는 돌지 않습니다(ASVS 5.0 V3.4.3).
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`: 브라우저는 답을 그 답이 밝힌 type으로만 읽고, 콘솔을 다른 사이트의 프레임에 보이지 않습니다.
+- `Referrer-Policy: same-origin`: 콘솔에서 연 다른 사이트(YAML 편집기의 링크, 로그인 때의 IdP)는 콘솔 주소를 받지 않습니다. 콘솔로 가는 요청은 전체 주소를 그대로 보냅니다. ASVS 5.0 V3.4.5는 내부 콘솔의 호스트 이름도 지킬 값으로 봅니다.
+- `Strict-Transport-Security`(2년, 하위 도메인 포함): HTTPS로 콘솔에 한 번 닿은 브라우저는 그 뒤 HTTPS만 씁니다.
+- `/api/` 아래 모든 답에 `Cache-Control: no-store`: 브라우저나 프록시가 API 답(Secret 값 포함)을 저장하지 않습니다(ASVS 5.0 V14.3.2). 콘솔 파일은 자기 캐시 설정을 그대로 씁니다. 이벤트 스트림은 서비스가 직접 `no-store`를 보냅니다.
+
+게이트웨이는 서비스가 보내지 않은 답에만 `Cache-Control`과 `nosniff`를 붙이므로 둘 다 한 줄씩만 나갑니다. 서비스는 본문의 type도 밝힙니다. 이벤트 스트림은 `text/event-stream; charset=utf-8`, 거절 답은 `application/json`입니다(ASVS 5.0 V4.1.1).
+
+이 값들은 차트 값이 아니라 `nginx.conf`에 고정돼 있습니다. Docker Compose가 같은 파일을 템플릿 없이 그대로 쓰므로, 차트 값으로 열면 두 설치 방식이 갈라집니다. 게이트웨이 앞의 Ingress나 프록시가 이 헤더를 바꾸거나 지우면 브라우저가 받는 값도 바뀌므로 그곳에서도 같은 값을 두세요(CSP는 위 "세션 기록" 절에도 있습니다).
