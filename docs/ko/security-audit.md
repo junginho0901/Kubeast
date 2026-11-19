@@ -101,6 +101,29 @@ curl -s "https://console.example.com/api/v1/cluster/overview?cluster=prod" \
 - 끄면 스위퍼가 멈춰 더는 잠그지 않지만, 이미 잠긴 계정은 풀 때까지 잠긴 채로 남습니다.
   접근 권한 검토는 같은 활동(로그인·API 키 사용·생성)으로 휴면을 세지만 일수는 자기 `dormantDays`(표시 기준)를 써서 "60일부터 표시, 90일에 잠금"처럼 서로 다르게 둘 수 있습니다.
 
+## 비밀번호 (Passwords)
+
+비밀번호는 정할 때 검사합니다. 직접 가입(`auth.allowRegistration`), 관리자의 계정 만들기(창 · 파일), 자기 비밀번호 바꾸기입니다.
+규칙은 NIST SP 800-63B-4를 따릅니다. 글자 종류 규칙은 없고, 아래는 거절합니다.
+
+- `auth.passwordMinLength`(12, 8 아래로는 내려가지 않음)보다 짧거나 128보다 긴 것. 길이는 바이트로 셉니다. ASCII 밖 글자는 한 글자가 2~4입니다.
+- 계정 주소, 또는 주소의 `@` 앞부분.
+- 흔한 비밀번호 목록에 있는 것(대소문자 무관). SecLists의 Pwdb 상위 100만 목록(MIT)에서 8~11자 상위 10,000개와 12자 이상 상위 10,000개입니다.
+  출처 · 커밋 · 만드는 법은 `services/auth-service-go/internal/security/wordlists/README.md`에 있습니다.
+  값 여섯은 비밀번호 전체가 그 값일 때 거절합니다: `123456789`, `1234567890`, `admin123`, `administrator`, `welcome1`, `kubernetes`.
+- 아래 낱말을 어디에든 품은 것(대소문자 무관): `password`, `passw0rd`, `qwerty`, `12345678`, `letmein`, `iloveyou`, `changeme`.
+- 이 제품의 낱말을 품은 것: `kubeast`, `auth-service`, `ai-service`, `k8s-service`, `session-service`, `tool-server`.
+  대소문자, 글자 사이의 구분 기호, 글자 대신 쓰는 기호(`0` o, `1` · `!` i, `3` e, `4` · `@` a, `5` · `$` s, `7` t)도 같게 봅니다. 그래서 `Kube-4st`, `t00l $erver`도 거절합니다.
+
+거절 글은 어느 규칙인지 영어로 말합니다(`password is too common`, `password must not contain "kubeast"`). 관리자 창은 그 앞에 "비밀번호가 정책에 맞지 않습니다"를 붙입니다.
+관리자의 계정 만들기가 거절되면 그 글과 `reason: password`를 담은 `user.create` 실패 행이 남습니다. 가입 · 바꾸기 거절은 행을 남기지 않습니다.
+
+검사하지 않는 것:
+
+- 로그인. 규칙이 생기기 전에 정한 비밀번호는 그대로 로그인되고, 다음에 바꿀 때 규칙을 적용합니다.
+- 관리자 재설정이 만드는 비밀번호(무작위 영문 · 숫자 16자)와 첫 관리자 비밀번호 `DEFAULT_ADMIN_PASSWORD`. 차트가 만들어 주며, `admin.password`로 직접 정한 값은 검사하지 않습니다.
+- 공개된 침해 비밀번호 집합에 있는지(ASVS V6.2.12). 바깥 서비스나 큰 내려받기가 필요해 Kubeast는 하지 않습니다.
+
 ## 감사 싱크 (S3 · 웹훅 · 메일 · 파일)
 
 감사 로그의 1차 저장소는 DB이고, 싱크는 그 행을 **밖으로 복사**합니다.

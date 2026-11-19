@@ -4,10 +4,13 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/pbkdf2"
 )
@@ -49,10 +52,75 @@ var commonPasswords = map[string]struct{}{
 	"123456789": {}, "1234567890": {}, "admin123": {}, "administrator": {}, "welcome1": {}, "kubernetes": {},
 }
 
-var commonFragments = []string{"password", "passw0rd", "qwerty", "12345678", "letmein", "iloveyou", "changeme", "kubeast"}
+var commonFragments = []string{"password", "passw0rd", "qwerty", "12345678", "letmein", "iloveyou", "changeme"}
+
+// commonPasswordList is the 10,000 most common passwords of 8 to 11 characters and the 10,000 most common of 12 or
+// more from a public list, lower case, sorted, one a line. wordlists/README.md says where it comes from and how it
+// is made again.
+//
+//go:embed wordlists/common-passwords.txt
+var commonPasswordList string
+
+var commonPasswordLines = sync.OnceValue(func() []string {
+	return strings.Split(strings.TrimSuffix(commonPasswordList, "\n"), "\n")
+})
+
+func isCommonPassword(lower string) bool {
+	_, found := slices.BinarySearch(commonPasswordLines(), lower)
+	return found
+}
+
+// productWords are this product's names, refused anywhere in a password in any case, with separators and with the
+// usual stand-ins ("Kube-4st"). docs/security-audit.md lists them; a change here changes that list.
+var productWords = []string{"kubeast", "auth-service", "ai-service", "k8s-service", "session-service", "tool-server"}
+
+var productWordForms = func() []string {
+	forms := make([]string, len(productWords))
+	for i, w := range productWords {
+		forms[i] = lookAlike(w)
+	}
+	return forms
+}()
+
+// lookAlike lower-cases s, reads 0 1 ! 3 4 @ 5 $ 7 as the letters they stand in for and keeps only a-z and 0-9.
+func lookAlike(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch r {
+		case '0':
+			r = 'o'
+		case '1', '!':
+			r = 'i'
+		case '3':
+			r = 'e'
+		case '4', '@':
+			r = 'a'
+		case '5', '$':
+			r = 's'
+		case '7':
+			r = 't'
+		}
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// productWordIn returns the product word the lower-cased password holds, or "".
+func productWordIn(lower string) string {
+	plain := lookAlike(lower)
+	for i, w := range productWords {
+		if strings.Contains(lower, w) || strings.Contains(plain, productWordForms[i]) {
+			return w
+		}
+	}
+	return ""
+}
 
 // ValidatePassword applies the NIST SP 800-63B style policy: a length window,
-// not the account identifier, not a well-known value. No composition rules.
+// not the account identifier, not a well-known value, not a product word and
+// not on the common-password list. No composition rules.
 func ValidatePassword(password, email string, minLength int) error {
 	if minLength < 8 {
 		minLength = 8
@@ -72,6 +140,9 @@ func ValidatePassword(password, email string, minLength int) error {
 			return fmt.Errorf("password must not contain %q", frag)
 		}
 	}
+	if word := productWordIn(lower); word != "" {
+		return fmt.Errorf("password must not contain %q", word)
+	}
 	if e := strings.ToLower(strings.TrimSpace(email)); e != "" {
 		local := e
 		if at := strings.Index(e, "@"); at > 0 {
@@ -80,6 +151,9 @@ func ValidatePassword(password, email string, minLength int) error {
 		if lower == e || lower == local {
 			return fmt.Errorf("password must not be the account name")
 		}
+	}
+	if isCommonPassword(lower) {
+		return fmt.Errorf("password is too common")
 	}
 	return nil
 }

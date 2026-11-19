@@ -1,6 +1,7 @@
 package security
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -11,7 +12,7 @@ func TestValidatePassword(t *testing.T) {
 		ok              bool
 	}{
 		{"ok long passphrase", "correct horse battery staple", "u@example.com", true},
-		{"ok exactly min", "abcdefghijkl", "u@example.com", true},
+		{"ok exactly min", "tulipmossfen", "u@example.com", true},
 		{"too short", "abc", "u@example.com", false},
 		{"too long", strings.Repeat("x", PasswordMaxLength+1), "u@example.com", false},
 		{"common value", "Password1", "u@example.com", false},
@@ -37,7 +38,97 @@ func TestValidatePassword_MinimumFloor(t *testing.T) {
 	if err := ValidatePassword("1234567", "", 2); err == nil {
 		t.Fatal("7 characters must be rejected even when the configured minimum is 2")
 	}
-	if err := ValidatePassword("abcdefghi", "", 2); err != nil {
+	if err := ValidatePassword("tulipmoss", "", 2); err != nil {
 		t.Fatalf("9 characters should pass with the floor of 8: %v", err)
+	}
+}
+
+func TestACommonPasswordIsRefusedInAnyCase(t *testing.T) {
+	for _, c := range []struct {
+		pw        string
+		minLength int
+	}{
+		{"q1w2e3r4t5y6", 12},
+		{"Q1W2E3R4T5Y6", 12},
+		{"1qaz2wsx3edc", 12},
+		{"1QAZ2wsx3EDC", 12},
+		{"1q2w3e4r5t", 8},
+		{"1Q2W3E4R5T", 8},
+	} {
+		err := ValidatePassword(c.pw, "u@example.com", c.minLength)
+		if err == nil || err.Error() != "password is too common" {
+			t.Errorf("%q: %v, want it refused as too common", c.pw, err)
+		}
+	}
+	for _, pw := range []string{"tulip-moss-lamp-9", "Another-long-phrase-77", "kube-state-metrics-lamp", "aid-service-desk"} {
+		if err := ValidatePassword(pw, "u@example.com", 12); err != nil {
+			t.Errorf("%q: %v, want it taken", pw, err)
+		}
+	}
+}
+
+func TestAProductWordIsRefusedInItsLookAlikes(t *testing.T) {
+	for _, c := range []struct{ pw, word string }{
+		{"my-kubeast-console", "kubeast"},
+		{"MyKUBEASTconsole", "kubeast"},
+		{"Kube-Ast-console-2026", "kubeast"},
+		{"kub3ast-console-2026", "kubeast"},
+		{"Kube4st$ecret-lamp", "kubeast"},
+		{"Kubeast-console", "kubeast"},
+		{"our auth-service lamp", "auth-service"},
+		{"AuthService-lamp-1", "auth-service"},
+		{"ai_service-lamp-12", "ai-service"},
+		{"K8S-Service-lamp-1", "k8s-service"},
+		{"session.service.lamp", "session-service"},
+		{"t00l-$erver-lamp-1", "tool-server"},
+	} {
+		err := ValidatePassword(c.pw, "u@example.com", 12)
+		if want := fmt.Sprintf("password must not contain %q", c.word); err == nil || err.Error() != want {
+			t.Errorf("%q: %v, want %s", c.pw, err, want)
+		}
+	}
+}
+
+// What the rule refused before keeps its words: the list and the look-alikes only add refusals.
+func TestEarlierRefusalsKeepTheirWords(t *testing.T) {
+	for _, c := range []struct{ pw, email, want string }{
+		{"abc", "", "password must be at least 12 characters"},
+		{"administrator", "", "password is too common"},
+		{"MyPassword1234!", "", `password must not contain "password"`},
+		{"kubeast-is-fine-9", "", `password must not contain "kubeast"`},
+		{"qwerty-kubeast-9", "", `password must not contain "qwerty"`},
+		{"operations-team", "operations-team@example.com", "password must not be the account name"},
+	} {
+		if err := ValidatePassword(c.pw, c.email, 12); err == nil || err.Error() != c.want {
+			t.Errorf("%q: %v, want %s", c.pw, err, c.want)
+		}
+	}
+}
+
+// ASVS 5.0 V6.2.4 asks for at least the 3,000 most common passwords that meet the length rule: the default 12 and
+// the floor of 8 each have that many.
+func TestTheCommonPasswordListIsLowerCaseSortedAndLongEnough(t *testing.T) {
+	lines := commonPasswordLines()
+	short, long := 0, 0
+	for i, p := range lines {
+		if p != strings.ToLower(p) || strings.TrimSpace(p) != p || len(p) < 8 || len(p) > PasswordMaxLength {
+			t.Fatalf("line %d is not a lower-case entry of 8 to %d characters", i+1, PasswordMaxLength)
+		}
+		for _, r := range p {
+			if r < 0x20 || r > 0x7e {
+				t.Fatalf("line %d holds a character outside printable ASCII", i+1)
+			}
+		}
+		if i > 0 && lines[i-1] >= p {
+			t.Fatalf("line %d is out of order or repeated, which the binary search cannot read", i+1)
+		}
+		if len(p) >= 12 {
+			long++
+		} else {
+			short++
+		}
+	}
+	if long < 3000 || short < 3000 {
+		t.Errorf("%d entries of 12 or more and %d of 8 to 11, want at least 3000 each", long, short)
 	}
 }
