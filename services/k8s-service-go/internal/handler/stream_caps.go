@@ -81,7 +81,7 @@ func (h *Handler) takeFollowedLog(w http.ResponseWriter, r *http.Request, failed
 	slog.WarnContext(r.Context(), "followed log refused", "err", err)
 	failed(err)
 	w.Header().Set("Content-Type", eventStreamType)
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	_, _ = fmt.Fprintf(w, "retry: %d\nevent: %s\ndata: %s\n\n", followedLogLimitRetryMs, streamcap.Event, reason)

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -333,7 +334,7 @@ func TestLogFileStreamFollowsByPolling(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != eventStreamType {
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != eventStreamType || !slices.Equal(resp.Header.Values("Cache-Control"), []string{"no-store"}) {
 		t.Fatalf("stream: %d %s", resp.StatusCode, resp.Header)
 	}
 	events := make(chan sseEvent, 64)

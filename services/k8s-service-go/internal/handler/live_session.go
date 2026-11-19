@@ -99,7 +99,7 @@ func (h *Handler) refuseWhileLeaving(w http.ResponseWriter) bool {
 		return true
 	}
 	w.Header().Set("Content-Type", eventStreamType)
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	sayServerLeaving(w, flusher)
