@@ -164,6 +164,24 @@ From 0.7.8, `pdb.minAvailable` is gone: a service gets a PodDisruptionBudget onl
 - With `KUBEAST_TAG` set to v0.7.7 or earlier, keep `OPENAI_MODEL` at a model those images can use: they send no `reasoning_effort`, so every tool call to `gpt-6-luna` is refused.
 - Price per 1M tokens: `gpt-6-luna` $0.10 input and $0.50 output, `gpt-4o-mini` $0.15 and $0.60. A request of more than 272K input tokens to `gpt-6-luna` is billed at twice the input and cached input prices and 1.5 times the output price, for the whole request. Reasoning tokens are billed as output ([pricing](https://developers.openai.com/api/docs/pricing), [model](https://developers.openai.com/api/docs/models/gpt-6-luna), [reasoning](https://developers.openai.com/api/docs/guides/reasoning), read 2026-11-15).
 
+**From 0.8.1, auth-service signs tokens only with an RSA key of 2048 bits or more.** With a smaller key it stops at start, and its log names the key file and its size (`… jwt_private.pem is a 1024-bit RSA key; auth-service signs tokens only with RSA keys of 2048 bits or more …`).
+
+- The key the chart makes (`kubeast-auth-keys`) is 4096 bits, and the key auth-service makes in the Docker Compose volume `auth_keys` is 2048 bits. These installs need nothing.
+- Only a key you put there yourself can be too small: the Secret named in `auth.signingKey.existingSecret`, or a file you placed in the `auth_keys` volume.
+- Before you upgrade, read its size. These commands print one line such as `Public-Key: (2048 bit)` and nothing of the key itself:
+
+```bash
+# K8s / Helm — the Secret named in auth.signingKey.existingSecret
+kubectl -n kubeast get secret <your-secret> -o go-template='{{index .data "jwt_private.pem" | base64decode}}' \
+  | openssl pkey -pubout | openssl pkey -pubin -noout -text | head -1
+
+# A key file of your own
+openssl pkey -in jwt_private.pem -pubout | openssl pkey -pubin -noout -text | head -1
+```
+
+- Under 2048 bits, make a new key (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`) and put it where the old one was (your Secret, or where it comes from), then restart auth-service (`kubectl -n kubeast rollout restart deploy/auth-service`, or `docker compose up -d auth-service`). Every token signed with the old key stops working, so everyone signs in again.
+- If you upgrade first: on Kubernetes the new auth-service pod stops at start and the old pod keeps serving, so its rollout does not finish until the key is replaced. Under Docker Compose auth-service stops and restarts, and nobody can sign in until the key is replaced or `KUBEAST_TAG` is set back.
+
 ### Uninstall
 
 ```bash

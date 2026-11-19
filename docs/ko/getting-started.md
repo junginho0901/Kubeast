@@ -162,6 +162,24 @@ SELECT name, 'kubeast:role:' || slug_0_7_7 AS group_0_7_7, 'kubeast:role:' || sl
 - `KUBEAST_TAG`를 v0.7.7 이하로 두면 `OPENAI_MODEL`도 그 이미지가 쓸 수 있는 모델로 두세요. 그 이미지는 `reasoning_effort`를 보내지 않아 `gpt-6-luna`로 가는 도구 호출이 모두 거절됩니다.
 - 1M 토큰당 가격: `gpt-6-luna` 입력 $0.10 · 출력 $0.50, `gpt-4o-mini` 입력 $0.15 · 출력 $0.60. `gpt-6-luna`에 입력이 272K 토큰을 넘는 요청은 그 요청 전체가 입력 · 캐시 입력 2배, 출력 1.5배로 청구됩니다. 추론 토큰은 출력으로 청구됩니다([pricing](https://developers.openai.com/api/docs/pricing), [모델](https://developers.openai.com/api/docs/models/gpt-6-luna), [reasoning](https://developers.openai.com/api/docs/guides/reasoning), 2026-11-15 확인).
 
+**0.8.1부터 auth-service는 2048비트 이상의 RSA 키로만 토큰에 서명합니다.** 키가 더 작으면 시작하지 않고 멈추며, 로그에 키 파일과 그 크기를 남깁니다(`… jwt_private.pem is a 1024-bit RSA key; auth-service signs tokens only with RSA keys of 2048 bits or more …`).
+
+- 차트가 만드는 키(`kubeast-auth-keys`)는 4096비트이고, Docker Compose 볼륨 `auth_keys`에 auth-service가 만드는 키는 2048비트입니다. 이런 설치는 할 일이 없습니다.
+- 너무 작을 수 있는 것은 직접 넣은 키뿐입니다. `auth.signingKey.existingSecret`에 지정한 Secret, 또는 `auth_keys` 볼륨에 직접 둔 파일입니다.
+- 업그레이드 전에 크기를 확인하세요. 아래 명령은 `Public-Key: (2048 bit)` 같은 한 줄만 찍고 키 내용은 찍지 않습니다.
+
+```bash
+# K8s / Helm — auth.signingKey.existingSecret에 지정한 Secret
+kubectl -n kubeast get secret <your-secret> -o go-template='{{index .data "jwt_private.pem" | base64decode}}' \
+  | openssl pkey -pubout | openssl pkey -pubin -noout -text | head -1
+
+# 직접 가진 키 파일
+openssl pkey -in jwt_private.pem -pubout | openssl pkey -pubin -noout -text | head -1
+```
+
+- 2048비트보다 작으면 새 키를 만들어(`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`) 옛 키가 있던 곳(그 Secret, 또는 Secret을 만드는 곳)에 넣고 auth-service를 다시 시작하세요(`kubectl -n kubeast rollout restart deploy/auth-service`, 또는 `docker compose up -d auth-service`). 옛 키로 서명한 토큰은 모두 쓸 수 없게 되어 모든 사람이 다시 로그인합니다.
+- 먼저 업그레이드했다면: Kubernetes에서는 새 auth-service 파드가 시작하지 않고 멈추고 옛 파드가 계속 응답합니다. 키를 바꿀 때까지 auth-service 롤아웃이 끝나지 않습니다. Docker Compose에서는 auth-service가 멈췄다 다시 시작하기를 되풀이하고, 키를 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 아무도 로그인할 수 없습니다.
+
 ### 제거
 
 ```bash

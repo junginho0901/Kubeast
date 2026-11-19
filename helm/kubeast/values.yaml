@@ -45,7 +45,8 @@ secrets:
   existingSecret: ""
 
 # --- JWT signing key ---
-# auth-service reads /app/.keys/jwt_private.pem (RSA, PKCS#8 or PKCS#1 PEM).
+# auth-service reads /app/.keys/jwt_private.pem (RSA, PKCS#8 or PKCS#1 PEM) and
+# stops at start when the key is under 2048 bits.
 # Empty existingSecret = the chart generates one at install and keeps it across
 # upgrades. Set it to a Secret you manage (e.g. via ExternalSecrets) that holds
 # the key under `jwt_private.pem`.

@@ -17,6 +17,7 @@ admin:
 
 # JWT signing key. When empty, it is generated at install, kept in a Secret (kubeast-auth-keys) and reused on upgrade.
 # Set this if you manage your own Secret (key name jwt_private.pem).
+# The key is RSA of 2048 bits or more: auth-service stops at start with a smaller one. The chart makes a 4096-bit key.
 # Tokens last 15 minutes (the UI renews them automatically while you are active).
 # Self sign-up and demo accounts are off by default.
 auth:

@@ -17,6 +17,7 @@ admin:
 
 # JWT 서명 키 — 비우면 설치할 때 생성해 Secret(kubeast-auth-keys)에 보관하고 upgrade 때 다시 씁니다.
 # 직접 관리하는 Secret(키 이름 jwt_private.pem)이 있으면 지정하세요.
+# 키는 2048비트 이상의 RSA여야 합니다. 더 작으면 auth-service가 시작하지 않고 멈춥니다. 차트가 만드는 키는 4096비트입니다.
 # 토큰 유효 시간은 15분입니다(활동 중이면 UI가 자동 갱신). 셀프 가입과 데모 계정은 기본으로 꺼져 있습니다.
 auth:
   signingKey:
