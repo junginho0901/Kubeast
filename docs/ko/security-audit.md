@@ -121,7 +121,9 @@ curl -s "https://console.example.com/api/v1/cluster/overview?cluster=prod" \
 검사하지 않는 것:
 
 - 로그인. 규칙이 생기기 전에 정한 비밀번호는 그대로 로그인되고, 다음에 바꿀 때 규칙을 적용합니다.
-- 관리자 재설정이 만드는 비밀번호(무작위 영문 · 숫자 16자)와 첫 관리자 비밀번호 `DEFAULT_ADMIN_PASSWORD`. 차트가 만들어 주며, `admin.password`로 직접 정한 값은 검사하지 않습니다.
+- 관리자 재설정이 만드는 비밀번호(무작위 영문 · 숫자 16자).
+- 첫 관리자 비밀번호 `DEFAULT_ADMIN_PASSWORD`는 거절하지 않습니다. 차트가 만들어 줍니다.
+  `admin.password`로 직접 정한 값이 위 규칙에 걸리면 auth-service는 시작할 때, `reset-admin`은 돌 때 어느 규칙인지만 담은 경고 한 줄을 남기고(값은 남기지 않음) 그대로 진행합니다. 그 값으로 로그인한 뒤 바꾸세요.
 - 공개된 침해 비밀번호 집합에 있는지(ASVS V6.2.12). 바깥 서비스나 큰 내려받기가 필요해 Kubeast는 하지 않습니다.
 
 ## 감사 싱크 (S3 · 웹훅 · 메일 · 파일)
