@@ -60,7 +60,7 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
-  - it: marks API answers no-store unless the service set its caching, and leaves the SPA's files to the frontend
+  - it: marks every API answer no-store, event streams too, and leaves the SPA's files to the frontend
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
@@ -69,12 +69,7 @@ tests:
         documentIndex: 0
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'map \$upstream_http_cache_control \$cache_control \{\s+default "";\s+""\s+\$api_cache_control;\s+\}'
-        template: gateway.yaml
-        documentIndex: 0
-      - matchRegex:
-          path: data["nginx.conf"]
-          pattern: '\n        add_header Cache-Control \$cache_control always;\n'
+          pattern: '\n        add_header Cache-Control \$api_cache_control always;\n'
         template: gateway.yaml
         documentIndex: 0
 
