@@ -70,9 +70,36 @@ func (t Token) String() string {
 	return fmt.Sprintf("installation token (expires %s)", t.ExpiresAt.UTC().Format(time.RFC3339))
 }
 
+// MinKeyBits is the smallest app key the controller signs with: 2048 bits,
+// NIST SP 800-57 Part 1's minimum for RSA through 2030.
+const MinKeyBits = 2048
+
+// ErrKeyTooSmall is the error of ParsePrivateKey, which the controller's
+// start reads the key with, and of JWT for an RSA key under MinKeyBits.
+var ErrKeyTooSmall = errors.New("github: private key too small")
+
+func checkKeySize(k *rsa.PrivateKey) error {
+	if bits := k.N.BitLen(); bits < MinKeyBits {
+		return fmt.Errorf("%w: a %d-bit RSA key; the controller signs only with app keys of %d bits or more. "+
+			"Generate a new private key for the app on GitHub and put it in place of this one", ErrKeyTooSmall, bits, MinKeyBits)
+	}
+	return nil
+}
+
 // ParsePrivateKey reads the app's private key as GitHub hands it out
-// (PEM, PKCS #1) or as PKCS #8.
+// (PEM, PKCS #1) or as PKCS #8, and refuses one under MinKeyBits.
 func ParsePrivateKey(data []byte) (*rsa.PrivateKey, error) {
+	k, err := parsePrivateKey(data)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkKeySize(k); err != nil {
+		return nil, err
+	}
+	return k, nil
+}
+
+func parsePrivateKey(data []byte) (*rsa.PrivateKey, error) {
 	block, _ := pem.Decode(data)
 	if block == nil {
 		return nil, errors.New("github: private key: no PEM block")
@@ -122,6 +149,9 @@ func (a *App) client() *http.Client {
 func (a *App) JWT() (string, error) {
 	if a.ID == "" || a.Key == nil {
 		return "", errors.New("github: app ID and private key are required")
+	}
+	if err := checkKeySize(a.Key); err != nil {
+		return "", err
 	}
 	now := a.now().Unix()
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`))
