@@ -2,6 +2,7 @@ package ws
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math/rand"
@@ -25,7 +26,7 @@ import (
 var _ RESTConfigProvider = (*k8s.Service)(nil)
 
 // wholeDecoder is the decoder client-go's dynamic client reads a watch event's object with.
-func wholeDecoder(t *testing.T) k8sruntime.Serializer {
+func wholeDecoder(t testing.TB) k8sruntime.Serializer {
 	t.Helper()
 	for _, info := range dynamic.ConfigFor(&rest.Config{}).NegotiatedSerializer.SupportedMediaTypes() {
 		if info.MediaType == k8sruntime.ContentTypeJSON {
@@ -127,9 +128,9 @@ func TestRowsOfTheDecodedPartAreTheRowsOfTheWholeObject(t *testing.T) {
 func TestKindsWithoutAShapeDecodeWhole(t *testing.T) {
 	whole := wholeDecoder(t)
 	rows := rowSerializer{Serializer: whole, shapeOf: rowShapes}
-	cm := []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"c","resourceVersion":"5","annotations":{"a":"b"}},"data":{"k":"v"}}`)
-	if got, want := decodeWith(t, rows, cm).Object, decodeWith(t, whole, cm).Object; !reflect.DeepEqual(got, want) {
-		t.Errorf("a ConfigMap decoded %v, want %v", got, want)
+	svc := []byte(`{"apiVersion":"v1","kind":"Service","metadata":{"name":"s","resourceVersion":"5","annotations":{"a":"b"}},"spec":{"type":"ClusterIP"}}`)
+	if got, want := decodeWith(t, rows, svc).Object, decodeWith(t, whole, svc).Object; !reflect.DeepEqual(got, want) {
+		t.Errorf("a Service decoded %v, want %v", got, want)
 	}
 	status := []byte(`{"apiVersion":"v1","kind":"Status","status":"Failure","message":"too old resource version: 10","reason":"Expired","code":410}`)
 	for _, d := range []k8sruntime.Decoder{rows, rowSerializer{Serializer: whole, shapeOf: changesShape}} {
@@ -153,49 +154,11 @@ func TestKindsWithoutAShapeDecodeWhole(t *testing.T) {
 // what a shape names, over random documents and shapes; held to the whole decode of the same bytes cut by the shape.
 func TestTheShapeDecoderReadsWhatTheWholeDecoderReads(t *testing.T) {
 	r := rand.New(rand.NewSource(4))
-	keys := []string{"a", "b", "kind", "x\"y", "é", "<&>", "back\\slash", "tab\tkey", ""}
-	var value func(depth int) interface{}
-	value = func(depth int) interface{} {
-		switch n := r.Intn(9); {
-		case n < 2 && depth > 0:
-			m := map[string]interface{}{}
-			for range r.Intn(4) {
-				m[keys[r.Intn(len(keys))]] = value(depth - 1)
-			}
-			return m
-		case n < 4 && depth > 0:
-			list := []interface{}{}
-			for range r.Intn(3) {
-				list = append(list, value(depth-1))
-			}
-			return list
-		case n == 4:
-			return []interface{}{int64(-3), 1.5, int64(12345678901234), 1e21, 0.000001}[r.Intn(5)]
-		case n == 5:
-			return []interface{}{true, false, nil}[r.Intn(3)]
-		default:
-			return []string{"", "plain", "quote\"d", "line\nbreak", "é and ü", "\u2028", "back\\slash", "]}{["}[r.Intn(8)]
-		}
-	}
-	var randomShape func(depth int) *shape
-	randomShape = func(depth int) *shape {
-		if depth == 0 || r.Intn(3) == 0 {
-			return nil
-		}
-		s := &shape{fields: map[string]*shape{}, others: r.Intn(3) == 0}
-		for range r.Intn(4) {
-			if s.others && r.Intn(3) == 0 {
-				s.fields[keys[r.Intn(len(keys))]] = skip
-				continue
-			}
-			s.fields[keys[r.Intn(len(keys))]] = randomShape(depth - 1)
-		}
-		return s
-	}
+	keys := randomJSONKeys
 	for i := range 3000 {
 		doc := map[string]interface{}{}
 		for range r.Intn(5) {
-			doc[keys[r.Intn(len(keys))]] = value(4)
+			doc[keys[r.Intn(len(keys))]] = randomJSON(r, 4)
 		}
 		doc["kind"], doc["apiVersion"] = "Thing", "test.kubeast.io/v1"
 		data, err := json.Marshal(doc)
@@ -209,7 +172,7 @@ func TestTheShapeDecoderReadsWhatTheWholeDecoderReads(t *testing.T) {
 			}
 			data = []byte(" \n" + indented.String() + "\r\n")
 		}
-		sh := randomShape(4)
+		sh := randomShape(r, 4, false)
 		if sh == nil {
 			sh = &shape{others: true}
 		}
@@ -227,10 +190,72 @@ func TestTheShapeDecoderReadsWhatTheWholeDecoderReads(t *testing.T) {
 	}
 }
 
+// randomJSONKeys are the keys of the random documents: escapes, letters outside ASCII and the empty key.
+var randomJSONKeys = []string{"a", "b", "kind", "x\"y", "é", "<&>", "back\\slash", "tab\tkey", ""}
+
+// randomJSON is a random JSON value, objects and lists depth deep at most, as utiljson decodes it.
+func randomJSON(r *rand.Rand, depth int) interface{} {
+	keys := randomJSONKeys
+	switch n := r.Intn(9); {
+	case n < 2 && depth > 0:
+		m := map[string]interface{}{}
+		for range r.Intn(4) {
+			m[keys[r.Intn(len(keys))]] = randomJSON(r, depth-1)
+		}
+		return m
+	case n < 4 && depth > 0:
+		list := []interface{}{}
+		for range r.Intn(3) {
+			list = append(list, randomJSON(r, depth-1))
+		}
+		return list
+	case n == 4:
+		return []interface{}{int64(-3), 1.5, int64(12345678901234), 1e21, 0.000001}[r.Intn(5)]
+	case n == 5:
+		return []interface{}{true, false, nil}[r.Intn(3)]
+	default:
+		return []string{"", "plain", "quote\"d", "line\nbreak", "é and ü", "\u2028", "back\\slash", "]}{["}[r.Intn(8)]
+	}
+}
+
+// randomShape is a random shape depth deep at most over randomJSONKeys, with keys-only fields when keys is set.
+func randomShape(r *rand.Rand, depth int, keys bool) *shape {
+	if depth == 0 || r.Intn(3) == 0 {
+		return nil
+	}
+	if keys && r.Intn(3) == 0 {
+		return keysOnly
+	}
+	names := randomJSONKeys
+	s := &shape{fields: map[string]*shape{}, others: r.Intn(3) == 0}
+	for range r.Intn(4) {
+		if s.others && r.Intn(3) == 0 {
+			s.fields[names[r.Intn(len(names))]] = skip
+			continue
+		}
+		s.fields[names[r.Intn(len(names))]] = randomShape(r, depth-1, keys)
+	}
+	return s
+}
+
 // cutByShape is what a shape reads of a value decoded whole.
 func cutByShape(v interface{}, sh *shape) interface{} {
 	if sh == nil {
 		return v
+	}
+	if sh.keys {
+		m, ok := v.(map[string]interface{})
+		if !ok {
+			return v
+		}
+		out := map[string]interface{}{}
+		for key, value := range m {
+			if _, text := value.(string); text {
+				value = ""
+			}
+			out[key] = value
+		}
+		return out
 	}
 	switch v := v.(type) {
 	case map[string]interface{}:
@@ -289,5 +314,333 @@ func TestTheShapeDecoderLeavesWhatItDoesNotFollow(t *testing.T) {
 	whole := wholeDecoder(t)
 	if _, err := k8sruntime.Decode(rowSerializer{Serializer: whole, shapeOf: rowShapes}, []byte(`{"kind":"Pod","apiVersion":"v1","metadata":`)); err == nil {
 		t.Error("a cut object decoded")
+	}
+}
+
+// A ConfigMap's row made from what its shape decodes is the row of the whole object, over random ConfigMaps (empty, big
+// and escaped values, keys with escapes and letters outside ASCII, binaryData alone, both or neither, with the annotation
+// kubectl apply writes and a field manager) and over ConfigMaps the converter refuses or that hold values of another
+// type; the decoded part holds no value, annotation or field manager.
+func TestConfigMapRowsOfTheKeysOnlyPartAreTheRowsOfTheWholeObject(t *testing.T) {
+	r := rand.New(rand.NewSource(5))
+	whole := wholeDecoder(t)
+	shaped := rowSerializer{Serializer: whole, shapeOf: rowShapes}
+	const value = "fake-configmap-value"
+	check := func(name string, data []byte) map[string]interface{} {
+		t.Helper()
+		full := decodeWith(t, whole, data)
+		part := decodeWith(t, shaped, data)
+		if part.GetResourceVersion() != full.GetResourceVersion() || part.GetKind() != "ConfigMap" {
+			t.Fatalf("%s: resourceVersion %q kind %q, want %q ConfigMap", name, part.GetResourceVersion(), part.GetKind(), full.GetResourceVersion())
+		}
+		metadata, _ := part.Object["metadata"].(map[string]interface{})
+		if metadata["annotations"] != nil || metadata["managedFields"] != nil || strings.Contains(rowText(t, part.Object), value) {
+			t.Fatalf("%s: the decoded part holds what no row reads: %.300s", name, rowText(t, part.Object))
+		}
+		for _, field := range []string{"data", "binaryData"} {
+			values, _ := part.Object[field].(map[string]interface{})
+			for key, v := range values {
+				if s, text := v.(string); text && s != "" {
+					t.Fatalf("%s: the decoded part holds the value of %s %q", name, field, key)
+				}
+			}
+		}
+		want := objectToInfo("configmaps", full)
+		if got := objectToInfo("configmaps", part); rowText(t, got) != rowText(t, want) {
+			t.Fatalf("%s:\n got %s\nwant %s", name, rowText(t, got), rowText(t, want))
+		}
+		return want
+	}
+
+	keys := []string{"app.properties", "a", "x\"y", "back\\slash", "<&>", "tab\tkey", "é", "설정", "\u2028", "\U0001F642", ""}
+	text := func() string {
+		switch r.Intn(6) {
+		case 0:
+			return ""
+		case 1:
+			// a dashboard kept as text: tens of KiB, every quote escaped
+			return value + strings.Repeat(`{"title":"a \"quoted\" panel","path":"C:\\temp"},`, 500+r.Intn(1500))
+		case 2:
+			return value + " quote\" back\\ line\n tab\t \u2028 <&> é 설정"
+		default:
+			return value + fmt.Sprint(r.Int())
+		}
+	}
+	binaryValue := func() []byte {
+		switch r.Intn(4) {
+		case 0:
+			return []byte{}
+		case 1:
+			return append([]byte(value), bytes.Repeat([]byte{0, 0xff, '"', '\\'}, 16<<10)...)
+		default:
+			return []byte(value + fmt.Sprint(r.Int()))
+		}
+	}
+	seen := map[string]int{}
+	for i := range 300 {
+		data, binary := map[string]interface{}{}, map[string]interface{}{}
+		for range r.Intn(4) {
+			data[keys[r.Intn(len(keys))]] = text()
+		}
+		for range r.Intn(3) {
+			binary[keys[r.Intn(len(keys))]] = binaryValue()
+		}
+		cm := map[string]interface{}{"apiVersion": "v1", "kind": "ConfigMap"}
+		switch r.Intn(4) {
+		case 0:
+			cm["data"] = data
+			binary = nil
+		case 1:
+			cm["binaryData"] = binary
+			data = nil
+		case 2:
+			cm["data"], cm["binaryData"] = data, binary
+		default:
+			data, binary = nil, nil
+		}
+		if r.Intn(10) == 0 {
+			cm["immutable"] = true
+		}
+		applied, err := json.Marshal(cm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		managed := map[string]interface{}{".": map[string]interface{}{}}
+		for key := range data {
+			managed["f:"+key] = map[string]interface{}{}
+		}
+		metadata := map[string]interface{}{
+			"name": fmt.Sprintf("conf-%d", i), "namespace": "demo", "uid": "u-1", "resourceVersion": fmt.Sprint(1000 + i),
+			"creationTimestamp": "2026-11-01T00:00:00Z",
+			"annotations":       map[string]interface{}{"kubectl.kubernetes.io/last-applied-configuration": string(applied)},
+			"managedFields": []interface{}{map[string]interface{}{"manager": "kubectl-client-side-apply", "operation": "Update", "apiVersion": "v1",
+				"fieldsType": "FieldsV1", "fieldsV1": map[string]interface{}{"f:data": managed}}},
+		}
+		if r.Intn(2) == 0 {
+			metadata["labels"] = map[string]interface{}{"app": "conf", keys[r.Intn(len(keys))]: "x"}
+		}
+		cm["metadata"] = metadata
+		raw, err := json.Marshal(cm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i%2 == 1 {
+			var indented bytes.Buffer
+			if err := json.Indent(&indented, raw, " ", "\t"); err != nil {
+				t.Fatal(err)
+			}
+			raw = []byte(" \n" + indented.String() + "\r\n")
+		}
+		check(fmt.Sprintf("ConfigMap %d", i), raw)
+
+		switch {
+		case len(data) > 0 && len(binary) > 0:
+			seen["both"]++
+		case len(data) > 0:
+			seen["data only"]++
+		case len(binary) > 0:
+			seen["binaryData only"]++
+		case cm["data"] == nil && cm["binaryData"] == nil:
+			seen["neither"]++
+		}
+		for key, v := range data {
+			if v == "" {
+				seen["an empty value"]++
+			}
+			if len(v.(string)) > 16<<10 {
+				seen["a big value"]++
+			}
+			if strings.ContainsAny(v.(string), "\"\\\n") {
+				seen["a value with escapes"]++
+			}
+			if strings.ContainsAny(key, "\"\\\t<") {
+				seen["a key with escapes"]++
+			}
+			if strings.IndexFunc(key, func(c rune) bool { return c > 127 }) >= 0 {
+				seen["a key outside ASCII"]++
+			}
+		}
+		for _, v := range binary {
+			if len(v.([]byte)) == 0 {
+				seen["an empty binary value"]++
+			}
+			if len(v.([]byte)) > 16<<10 {
+				seen["a big binary value"]++
+			}
+		}
+	}
+	for _, what := range []string{"both", "data only", "binaryData only", "neither", "an empty value", "a big value", "a value with escapes",
+		"a key with escapes", "a key outside ASCII", "an empty binary value", "a big binary value"} {
+		if seen[what] == 0 {
+			t.Errorf("no random ConfigMap had %s: %v", what, seen)
+		}
+	}
+
+	head := `{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"conf","namespace":"demo","resourceVersion":"7",` +
+		`"creationTimestamp":"2026-11-01T00:00:00Z","labels":{"app":"conf"},"annotations":{"note":"` + value + `"},` +
+		`"ownerReferences":[{"apiVersion":"v1","kind":"Pod","name":"p","uid":"u-2","controller":true}]}`
+	generic := 0
+	for _, c := range []struct{ name, rest string }{
+		{"a field the converter refuses", `,"data":{"a":"` + value + `"},"immutable":"not a bool"}`},
+		{"a spec and a status beside a field the converter refuses", `,"spec":{"x":1},"status":{"y":"z"},"data":{"a":"` + value + `"},"immutable":"no"}`},
+		{"a number among the values", `,"data":{"a":"` + value + `","n":1}}`},
+		{"an object among the values", `,"data":{"a":"` + value + `","o":{"k":"inner"}}}`},
+		{"a null among the values", `,"data":{"a":"` + value + `","z":null}}`},
+		{"data that is a list", `,"data":["listed"]}`},
+		{"data that is text", `,"data":"text"}`},
+		{"data that is null", `,"data":null,"binaryData":{"b":"` + base64.StdEncoding.EncodeToString([]byte(value)) + `"}}`},
+		{"binaryData that is no base64", `,"binaryData":{"b":"not base64 ` + value + `"}}`},
+		{"a key twice, a value last", `,"data":{"a":1,"a":"` + value + `"}}`},
+		{"a key twice, a number last", `,"data":{"a":"` + value + `","a":1}}`},
+		{"keys and a value with escapes", `,"data":{"\u00e9\"\\":"` + value + `","\t":"` + value + `\n\u2028\ud83d\ude42"}}`},
+		{"keys whose bytes are not UTF-8", ",\"data\":{\"\xff\":\"" + value + "\",\"\xfe\":\"" + value + "\",\"ok\":\"" + value + "\"}}"},
+	} {
+		if _, ok := check(c.name, []byte(head+c.rest))["kind"]; ok {
+			generic++
+		}
+	}
+	// so the converter's refusal, where the row reads the object whole, is compared too
+	if generic == 0 {
+		t.Error("no ConfigMap was refused by the converter")
+	}
+}
+
+// The keys-only shape reads an object's keys as the whole decoder reads them, each string value as "" and every other
+// value whole, and a value that is no object whole, over random documents with such an object at a random field and
+// keys-only fields deeper in random shapes; held to the whole decode of the same bytes cut by the shape. Keys whose bytes
+// are not UTF-8 read as the whole decoder reads them.
+func TestTheKeysOnlyShapeReadsWhatTheWholeDecoderReads(t *testing.T) {
+	r := rand.New(rand.NewSource(6))
+	keys := randomJSONKeys
+	whole := wholeDecoder(t)
+	compare := func(name string, data []byte, sh *shape) {
+		t.Helper()
+		fullObj := decodeWith(t, whole, data).Object
+		got, err := decodeShape(data, sh)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", name, err, data)
+		}
+		if want := cutByShape(fullObj, sh); !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s:\n%s\n got %#v\nwant %#v", name, data, got, want)
+		}
+	}
+	emptied, kept := 0, 0
+	for i := range 3000 {
+		doc := map[string]interface{}{}
+		for range r.Intn(4) {
+			doc[keys[r.Intn(len(keys))]] = randomJSON(r, 3)
+		}
+		field := keys[r.Intn(len(keys))]
+		values := map[string]interface{}{}
+		for range r.Intn(5) {
+			values[keys[r.Intn(len(keys))]] = randomJSON(r, 2)
+		}
+		doc[field] = values
+		if r.Intn(6) == 0 {
+			doc[field] = randomJSON(r, 2)
+		}
+		doc["kind"], doc["apiVersion"] = "Thing", "test.kubeast.io/v1"
+		sh := &shape{fields: map[string]*shape{}, others: r.Intn(2) == 0}
+		for range r.Intn(3) {
+			sh.fields[keys[r.Intn(len(keys))]] = randomShape(r, 3, true)
+		}
+		sh.fields[field] = keysOnly
+		data, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i%2 == 1 {
+			var indented bytes.Buffer
+			if err := json.Indent(&indented, data, " ", "\t"); err != nil {
+				t.Fatal(err)
+			}
+			data = []byte(" \n" + indented.String() + "\r\n")
+		}
+		compare(fmt.Sprintf("document %d", i), data, sh)
+		if m, ok := doc[field].(map[string]interface{}); ok {
+			for _, v := range m {
+				if _, text := v.(string); text {
+					emptied++
+				} else {
+					kept++
+				}
+			}
+		}
+	}
+	// so both ways a keys-only object reads a value are compared
+	if emptied < 1000 || kept < 1000 {
+		t.Errorf("the keys-only objects held %d strings and %d other values", emptied, kept)
+	}
+	compare("keys that are not UTF-8",
+		[]byte("{\"apiVersion\":\"v1\",\"kind\":\"Thing\",\"m\":{\"\xff\":\"v\",\"\xfe\":1,\"ok\":{\"\xfd\":\"w\"}},\"\xfc\":{\"a\":\"b\"}}"),
+		&shape{others: true, fields: map[string]*shape{"m": keysOnly}})
+}
+
+// What reading one ConfigMap event costs, whole and by its shape: twelve dashboards of 76 KiB kept as text (every quote
+// escaped) with their field manager, and the CA ConfigMap every namespace has; "+row" makes its row too.
+func BenchmarkDecodeAConfigMap(b *testing.B) {
+	panel := `{"type":"timeseries","title":"Requests p99","targets":[{"expr":"histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job=\"app\"}[5m])) by (le))"}]},`
+	dashboards, managed := map[string]interface{}{}, map[string]interface{}{".": map[string]interface{}{}}
+	for i := range 12 {
+		key := fmt.Sprintf("dashboard-%02d.json", i)
+		dashboards[key] = `{"panels":[` + strings.Repeat(panel, 480) + `{}]}`
+		managed["f:"+key] = map[string]interface{}{}
+	}
+	cert := "-----BEGIN CERTIFICATE-----\n" + strings.Repeat(strings.Repeat("A", 64)+"\n", 17) + "-----END CERTIFICATE-----\n"
+	field := func(manager string, fields map[string]interface{}) []interface{} {
+		return []interface{}{map[string]interface{}{"manager": manager, "operation": "Update", "apiVersion": "v1", "time": "2026-11-01T00:00:00Z",
+			"fieldsType": "FieldsV1", "fieldsV1": fields}}
+	}
+	objects := []struct {
+		name   string
+		object map[string]interface{}
+	}{
+		{"dashboards", map[string]interface{}{"apiVersion": "v1", "kind": "ConfigMap", "data": dashboards, "metadata": map[string]interface{}{
+			"name": "dashboards", "namespace": "monitoring", "uid": "0d7f1c1e-6b1f-4a7e-9a44-1f7c6c8d2b11", "resourceVersion": "123456",
+			"creationTimestamp": "2026-11-01T00:00:00Z", "labels": map[string]interface{}{"grafana_dashboard": "1"},
+			"managedFields": field("helm", map[string]interface{}{"f:data": managed}),
+		}}},
+		{"root-ca", map[string]interface{}{"apiVersion": "v1", "kind": "ConfigMap", "data": map[string]interface{}{"ca.crt": cert}, "metadata": map[string]interface{}{
+			"name": "kube-root-ca.crt", "namespace": "team-a", "uid": "0d7f1c1e-6b1f-4a7e-9a44-1f7c6c8d2b12", "resourceVersion": "654321",
+			"creationTimestamp": "2026-11-01T00:00:00Z",
+			"annotations":       map[string]interface{}{"kubernetes.io/description": "Contains a CA bundle that can be used to verify the kube-apiserver when using internal endpoints such as the internal service IP or kubernetes.default.svc. No other usage is guaranteed across distributions of Kubernetes clusters."},
+			"managedFields": field("kube-controller-manager", map[string]interface{}{
+				"f:data":     map[string]interface{}{".": map[string]interface{}{}, "f:ca.crt": map[string]interface{}{}},
+				"f:metadata": map[string]interface{}{"f:annotations": map[string]interface{}{".": map[string]interface{}{}, "f:kubernetes.io/description": map[string]interface{}{}}},
+			}),
+		}}},
+	}
+	whole := wholeDecoder(b)
+	decoders := []struct {
+		name    string
+		decoder k8sruntime.Decoder
+	}{{"whole", whole}, {"keys", rowSerializer{Serializer: whole, shapeOf: rowShapes}}}
+	for _, o := range objects {
+		raw, err := json.Marshal(o.object)
+		if err != nil {
+			b.Fatal(err)
+		}
+		for _, d := range decoders {
+			b.Run(o.name+"/"+d.name, func(b *testing.B) {
+				b.SetBytes(int64(len(raw)))
+				b.ReportAllocs()
+				for b.Loop() {
+					if _, err := k8sruntime.Decode(d.decoder, raw); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+			b.Run(o.name+"/"+d.name+"+row", func(b *testing.B) {
+				b.SetBytes(int64(len(raw)))
+				b.ReportAllocs()
+				for b.Loop() {
+					obj, err := k8sruntime.Decode(d.decoder, raw)
+					if err != nil {
+						b.Fatal(err)
+					}
+					objectToInfo("configmaps", obj.(*unstructured.Unstructured))
+				}
+			})
+		}
 	}
 }

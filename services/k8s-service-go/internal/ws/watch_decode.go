@@ -27,13 +27,20 @@ import (
 // shape is what a row reads of a JSON value. nil reads it whole. Otherwise it reads the fields named in fields of an
 // object, or of each object of a list, each by its own shape (a field set to skip is left out), and with others every
 // field it does not name, whole. A value of another type than the shape expects is read whole, as the full decoder reads it.
+// With keys it reads an object's keys only (keysOnly).
 type shape struct {
 	fields map[string]*shape
 	others bool
+	keys   bool
 }
 
 // skip leaves a field out of a shape with others.
 var skip = &shape{}
+
+// keysOnly reads the keys of an object and leaves each string value in the bytes, read as "": what slimKeysOnly leaves of
+// a ConfigMap's data for its row. A value that is no string, and a value that is no object, is read whole, so the
+// converter refuses it as it refuses the whole object.
+var keysOnly = &shape{keys: true}
 
 func fields(named map[string]*shape) *shape { return &shape{fields: named} }
 
@@ -245,6 +252,12 @@ func (c *cursor) value(sh *shape) (interface{}, error) {
 	if c.i >= len(c.b) {
 		return nil, errShape
 	}
+	if sh != nil && sh.keys {
+		if c.b[c.i] == '{' {
+			return c.keysOf()
+		}
+		sh = nil
+	}
 	switch {
 	case sh != nil && c.b[c.i] == '{':
 		out := make(map[string]interface{})
@@ -305,6 +318,25 @@ func (c *cursor) value(sh *shape) (interface{}, error) {
 		return nil, err
 	}
 	return v, nil
+}
+
+// keysOf reads the object at the cursor as keysOnly does.
+func (c *cursor) keysOf() (map[string]interface{}, error) {
+	out := make(map[string]interface{})
+	err := c.object(func(key []byte) error {
+		c.space()
+		if c.i < len(c.b) && c.b[c.i] == '"' {
+			out[string(key)] = ""
+			return c.skipString()
+		}
+		v, err := c.value(nil)
+		if err != nil {
+			return err
+		}
+		out[string(key)] = v
+		return nil
+	})
+	return out, err
 }
 
 // scalar reads a string without escapes, a number, true, false or null as utiljson.Unmarshal does (a whole number that
@@ -374,7 +406,8 @@ func validNumber(b []byte) bool {
 	return i == len(b)
 }
 
-// object calls field with each key of the object at the cursor (unescaped), which leaves the cursor after its value.
+// object calls field with each key of the object at the cursor (unescaped, and bytes that are not UTF-8 read as the
+// whole decoder reads them), which leaves the cursor after its value.
 func (c *cursor) object(field func(key []byte) error) error {
 	c.space()
 	if c.i >= len(c.b) || c.b[c.i] != '{' {
@@ -393,15 +426,12 @@ func (c *cursor) object(field func(key []byte) error) error {
 			return err
 		}
 		key := c.b[start+1 : c.i-1]
-		for _, ch := range key {
-			if ch == '\\' {
-				var s string
-				if err := utiljson.Unmarshal(c.b[start:c.i], &s); err != nil {
-					return err
-				}
-				key = []byte(s)
-				break
+		if bytes.IndexByte(key, '\\') >= 0 || !utf8.Valid(key) {
+			var s string
+			if err := utiljson.Unmarshal(c.b[start:c.i], &s); err != nil {
+				return err
 			}
+			key = []byte(s)
 		}
 		c.space()
 		if c.i >= len(c.b) || c.b[c.i] != ':' {
