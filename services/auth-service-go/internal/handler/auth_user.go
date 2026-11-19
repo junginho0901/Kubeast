@@ -18,8 +18,8 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
-// passwordRuleRefusal is the error of the failure row a password the rules refuse leaves at sign-up or on one's own
-// change: the reason only, never the password or the rule's words, which can tell part of it.
+// passwordRuleRefusal is the error of the failure row a password the rules refuse leaves wherever it is chosen: the
+// reason only, never the password or the rule's words, which can tell part of it.
 const passwordRuleRefusal = "password_rule"
 
 // Register handles POST /auth/register. Self-service sign-up is off unless

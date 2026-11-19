@@ -136,6 +136,15 @@ func (h *AuthHandler) AdminBulkUpdateRole(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// createRowError is the error of a refused creation's row: the refusal's words, but the code only for a password the
+// rules refused, as at sign-up — the answer keeps the words.
+func createRowError(reason, message string) error {
+	if reason == model.BulkCreateFailedPassword {
+		return errors.New(passwordRuleRefusal)
+	}
+	return errors.New(message)
+}
+
 // AdminBulkCreateUsers handles POST /auth/admin/users/bulk: it creates who it can and names everyone it left out.
 func (h *AuthHandler) AdminBulkCreateUsers(w http.ResponseWriter, r *http.Request) {
 	payload, ok := requirePerm(h.auditStore, w, r, "admin.users.create")
@@ -172,7 +181,7 @@ func (h *AuthHandler) AdminBulkCreateUsers(w http.ResponseWriter, r *http.Reques
 		if role != "" {
 			after["role"] = role
 		}
-		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.create", targetType: "user", targetEmail: email, after: after, err: errors.New(message)})
+		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.create", targetType: "user", targetEmail: email, after: after, err: createRowError(reason, message)})
 	}
 
 	for _, u := range req.Users {
@@ -292,7 +301,7 @@ func (h *AuthHandler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		if role != "" {
 			after["role"] = role
 		}
-		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.create", targetType: "user", targetEmail: req.Email, after: after, err: errors.New(message)})
+		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.create", targetType: "user", targetEmail: req.Email, after: after, err: createRowError(reason, message)})
 		response.JSON(w, status, model.CreateUserRefusal{Detail: message, Reason: reason, ReasonDetail: detail})
 	}
 

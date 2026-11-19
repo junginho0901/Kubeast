@@ -103,7 +103,7 @@ A password is checked when it is chosen: at sign-up (`auth.allowRegistration`), 
 - A password holding one of these anywhere, in any case: `password`, `passw0rd`, `qwerty`, `12345678`, `letmein`, `iloveyou`, `changeme`.
 - A password holding a word of this product, in any case, with separators between its letters or with a stand-in for a letter (`0` o, `1` and `!` i, `3` e, `4` and `@` a, `5` and `$` s, `7` t): `kubeast`, `auth-service`, `ai-service`, `k8s-service`, `session-service`, `tool-server`. So `Kube-4st` and `t00l $erver` are refused.
 
-The refusal names the rule in English (`password is too common`, `password must not contain "kubeast"`), and the admin's windows put it after "the password does not meet the policy". A refused creation by an admin leaves a `user.create` failure row with that text and `reason: password`. A refused sign-up or change leaves a `user.register` or `user.password.change` failure row with `error` = `password_rule`, neither the password nor the rule's words.
+The refusal names the rule in English (`password is too common`, `password must not contain "kubeast"`), and the admin's windows put it after "the password does not meet the policy". A refused password leaves one failure row with `error` = `password_rule` and neither the password, its length nor the rule's words: `user.create` with `reason: password` for an admin's creation, `user.register` at sign-up and `user.password.change` on one's own change.
 
 Not checked:
 

@@ -18,11 +18,8 @@ type passwordWay struct {
 	stored  string
 	made    func(t *testing.T, w *httptest.ResponseRecorder) bool
 	refusal func(t *testing.T, w *httptest.ResponseRecorder) string
-	// action, refusalRows and rowError: the failure rows a refused password leaves, the admin's with the refusal's
-	// words and sign-up's and one's own change's with the code only.
-	action      string
-	refusalRows int
-	rowError    string
+	// action is the action of the one failure row a refused password leaves, the same code at every place.
+	action string
 }
 
 func passwordWays() []passwordWay {
@@ -45,12 +42,10 @@ func passwordWays() []passwordWay {
 			set: func(t *testing.T, api *authAPI, password string) *httptest.ResponseRecorder {
 				return api.raw("", http.MethodPost, "/api/v1/auth/register", jsonBody(t, account(password)))
 			},
-			stored:      insertAccount,
-			made:        func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
-			refusal:     detail,
-			action:      "user.register",
-			refusalRows: 1,
-			rowError:    "password_rule",
+			stored:  insertAccount,
+			made:    func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
+			refusal: detail,
+			action:  "user.register",
 		},
 		{
 			name:   "an admin's form",
@@ -71,8 +66,7 @@ func passwordWays() []passwordWay {
 				}
 				return body.Detail
 			},
-			action:      "user.create",
-			refusalRows: 1,
+			action: "user.create",
 		},
 		{
 			name:   "an admin's file",
@@ -92,8 +86,7 @@ func passwordWays() []passwordWay {
 				}
 				return (*out.Failed)[0].Detail
 			},
-			action:      "user.create",
-			refusalRows: 1,
+			action: "user.create",
 		},
 		{
 			name:   "one's own change",
@@ -101,19 +94,17 @@ func passwordWays() []passwordWay {
 			set: func(t *testing.T, api *authAPI, password string) *httptest.ResponseRecorder {
 				return api.call(api.sessionToken(), http.MethodPost, "/change-password", jsonBody(t, map[string]string{"current_password": testPassword, "new_password": password}))
 			},
-			stored:      "SET password_hash",
-			made:        func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
-			refusal:     detail,
-			action:      "user.password.change",
-			refusalRows: 1,
-			rowError:    "password_rule",
+			stored:  "SET password_hash",
+			made:    func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },
+			refusal: detail,
+			action:  "user.password.change",
 		},
 	}
 }
 
 // Every place a person picks a password holds it to one rule: a common password in any case and a product word in
-// any look-alike are refused in that rule's words before anything is stored, with the rows a refused password left
-// before, and a password off the list is taken.
+// any look-alike are refused in that rule's words before anything is stored, with one failure row that says
+// `password_rule` and holds neither the password nor those words, and a password off the list is taken.
 func TestEveryPlaceAPasswordIsChosenRefusesCommonPasswordsAndProductWords(t *testing.T) {
 	refused := []struct{ password, words string }{
 		{"q1w2e3r4t5y6", "password is too common"},
@@ -136,17 +127,15 @@ func TestEveryPlaceAPasswordIsChosenRefusesCommonPasswordsAndProductWords(t *tes
 					t.Errorf("the password is in the answer: %s", w.Body.String())
 				}
 				rows := api.store.failures(way.action)
-				if len(rows) != way.refusalRows {
-					t.Fatalf("failure rows of %s = %+v, want %d", way.action, rows, way.refusalRows)
+				if len(rows) != 1 {
+					t.Fatalf("failure rows of %s = %+v, want one", way.action, rows)
 				}
-				wantError := c.words
-				if way.rowError != "" {
-					wantError = way.rowError
+				whole, err := json.Marshal(rows[0])
+				if err != nil {
+					t.Fatal(err)
 				}
-				for _, rec := range rows {
-					if rec.Error != wantError || strings.Contains(string(rec.After), c.password) {
-						t.Errorf("row %+v, want the refusal's words and no password", rec)
-					}
+				if rows[0].Error != "password_rule" || strings.Contains(string(whole), jsonText(c.password)) || strings.Contains(string(whole), jsonText(c.words)) {
+					t.Errorf("row %s, want the code password_rule and neither the password nor the refusal's words", whole)
 				}
 			})
 		}

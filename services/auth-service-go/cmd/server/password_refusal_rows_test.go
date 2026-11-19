@@ -109,13 +109,19 @@ func TestARefusedOwnPasswordLeavesOneFailureRowWithoutThePassword(t *testing.T) 
 					kept = append(kept, strings.ToLower(password))
 				}
 				for _, kept := range kept {
-					if strings.Contains(strings.ToLower(string(whole)), kept) {
+					if strings.Contains(strings.ToLower(string(whole)), jsonText(kept)) {
 						t.Errorf("the row holds %q: %s", kept, whole)
 					}
 				}
 			})
 		}
 	}
+}
+
+// jsonText is s as it reads inside a JSON string, so a search of a row's JSON finds words holding quotes.
+func jsonText(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b[1 : len(b)-1])
 }
 
 func recordsEqual(a, b audit.Record) bool {
