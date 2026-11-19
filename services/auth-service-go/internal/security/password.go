@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/pbkdf2"
 )
@@ -125,10 +126,13 @@ func ValidatePassword(password, email string, minLength int) error {
 	if minLength < 8 {
 		minLength = 8
 	}
-	if len(password) < minLength {
+	// Characters are Unicode code points, as NIST SP 800-63B-4 counts them: a Hangul syllable is one, an emoji or
+	// a letter with a separate accent mark may be more than one.
+	length := utf8.RuneCountInString(password)
+	if length < minLength {
 		return fmt.Errorf("password must be at least %d characters", minLength)
 	}
-	if len(password) > PasswordMaxLength {
+	if length > PasswordMaxLength {
 		return fmt.Errorf("password must be at most %d characters", PasswordMaxLength)
 	}
 	lower := strings.ToLower(password)

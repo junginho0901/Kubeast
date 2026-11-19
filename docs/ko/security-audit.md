@@ -106,7 +106,8 @@ curl -s "https://console.example.com/api/v1/cluster/overview?cluster=prod" \
 비밀번호는 정할 때 검사합니다. 직접 가입(`auth.allowRegistration`), 관리자의 계정 만들기(창 · 파일), 자기 비밀번호 바꾸기입니다.
 글자 종류 규칙은 없고, 아래는 거절합니다.
 
-- `auth.passwordMinLength`(12, 8 아래로는 내려가지 않음)보다 짧거나 128보다 긴 것. 길이는 바이트로 셉니다. ASCII 밖 글자는 한 글자가 2~4입니다.
+- `auth.passwordMinLength`(12, 8 아래로는 내려가지 않음)보다 짧거나 128자보다 긴 것. 글자는 Unicode code point로 셉니다. 한글 한 음절은 1, 이모지는 여럿일 수 있고(가족 이모지는 5), 따로 붙인 악센트 표시가 있는 글자는 2입니다.
+  해시(PBKDF2-SHA256)에는 모든 바이트가 들어갑니다. bcrypt처럼 72바이트에서 자르지 않습니다.
 - 계정 주소, 또는 주소의 `@` 앞부분.
 - 흔한 비밀번호 목록에 있는 것(대소문자 무관). SecLists의 Pwdb 상위 100만 목록(MIT)에서 8~11자 상위 10,000개와 12자 이상 상위 10,000개입니다.
   출처 · 커밋 · 만드는 법은 `services/auth-service-go/internal/security/wordlists/README.md`에 있습니다.

@@ -97,7 +97,7 @@ A locked account is refused password login, SSO and API key exchange alike. The 
 
 A password is checked when it is chosen: at sign-up (`auth.allowRegistration`), when an admin creates an account (the form or a file) and when a person changes their own. There is no rule on the kinds of characters; these are refused:
 
-- Shorter than `auth.passwordMinLength` (12, never below 8) or longer than 128. The length counts bytes, so a letter outside ASCII counts 2 to 4.
+- Shorter than `auth.passwordMinLength` (12, never below 8) or longer than 128 characters. A character is a Unicode code point: a Hangul syllable is one, an emoji may be several (a family emoji is five), and a letter with a separate accent mark is two. Every byte goes into the hash (PBKDF2-SHA256, no bcrypt 72-byte cut).
 - The account's address, or the part before its `@`.
 - A password on the list of common passwords, in any case: the 10,000 most common of 8 to 11 characters and the 10,000 most common of 12 or more, from SecLists' Pwdb top-million list (MIT). Its source, commit and how it is made are in `services/auth-service-go/internal/security/wordlists/README.md`. Six more values are refused when they are the whole password: `123456789`, `1234567890`, `admin123`, `administrator`, `welcome1`, `kubernetes`.
 - A password holding one of these anywhere, in any case: `password`, `passw0rd`, `qwerty`, `12345678`, `letmein`, `iloveyou`, `changeme`.

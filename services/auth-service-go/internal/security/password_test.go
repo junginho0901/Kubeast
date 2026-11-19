@@ -43,6 +43,34 @@ func TestValidatePassword_MinimumFloor(t *testing.T) {
 	}
 }
 
+// The length is counted in Unicode code points, not bytes.
+func TestLengthCountsCodePointsNotBytes(t *testing.T) {
+	const whale, family = "\U0001F433", "\U0001F468‍\U0001F469‍\U0001F467"
+	for _, c := range []struct {
+		name, pw string
+		ok       bool
+	}{
+		{"four Hangul syllables are 4 (12 bytes)", "가나다라", false},
+		{"twelve Hangul syllables", strings.Repeat("가", 12), true},
+		{"twelve ASCII letters", "tulipmossfen", true},
+		{"eleven ASCII and an emoji are 12", "tulipmossfe" + whale, true},
+		{"eight emoji are 8 (32 bytes)", strings.Repeat(whale, 8), false},
+		{"a family emoji is five code points", "tulipmo" + family, true},
+		{"six letters with a separate accent mark are 12", strings.Repeat("é", 6), true},
+		{"the same six letters composed are 6", strings.Repeat("é", 6), false},
+		{"128 Hangul syllables (384 bytes)", strings.Repeat("가", 128), true},
+		{"129 Hangul syllables", strings.Repeat("가", 129), false},
+	} {
+		err := ValidatePassword(c.pw, "u@example.com", 12)
+		if c.ok && err != nil {
+			t.Errorf("%s: %v, want it taken", c.name, err)
+		}
+		if !c.ok && (err == nil || !strings.Contains(err.Error(), "characters")) {
+			t.Errorf("%s: %v, want a length refusal", c.name, err)
+		}
+	}
+}
+
 func TestACommonPasswordIsRefusedInAnyCase(t *testing.T) {
 	for _, c := range []struct {
 		pw        string
