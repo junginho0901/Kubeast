@@ -64,6 +64,9 @@ func New(cfg Config, store Store, locker Locker) (*Dispatcher, error) {
 		if err != nil {
 			return nil, err
 		}
+		if w, ok := s.(*webhookSink); ok {
+			w.warnShortSecret(sc.Name)
+		}
 		maxEvents, maxWait := sc.batchLimits()
 		d.sinks = append(d.sinks, &sinkRun{cfg: sc, sink: s, maxEvents: maxEvents, maxWait: time.Duration(maxWait) * time.Second})
 	}
