@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"strings"
@@ -24,6 +25,10 @@ var ErrUnknownKid = errors.New("signing key not found")
 // jwksRefetchMinInterval bounds how often an unknown kid or a bad signature can
 // trigger a JWKS fetch, so a flood of garbage tokens cannot hammer auth-service.
 const jwksRefetchMinInterval = 10 * time.Second
+
+// minRSAKeyBits is the smallest JWKS key a token is checked with, as auth-service signs only with keys of 2048 bits or
+// more (NIST SP 800-57 Part 1). A smaller one is left out of the cached keys and logged at each fetch.
+const minRSAKeyBits = 2048
 
 // TokenPayload contains the validated JWT claims.
 type TokenPayload struct {
@@ -279,6 +284,11 @@ func (v *JWTValidator) fetchKeys() error {
 		}
 		pubKey, err := parseRSAPublicKey(k.N, k.E)
 		if err != nil {
+			continue
+		}
+		if bits := pubKey.N.BitLen(); bits < minRSAKeyBits {
+			slog.Warn("JWKS: an RSA key under 2048 bits is not used; tokens it signed are refused as signed with an unknown key",
+				"jwks_url", v.cfg.JWKSURL, "kid", k.Kid, "bits", bits)
 			continue
 		}
 		keys[k.Kid] = pubKey

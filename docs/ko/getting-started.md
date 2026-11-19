@@ -202,6 +202,17 @@ done
 - `ALERT_WEBHOOK_TOKEN`을 바꾸면 그 값으로 만드는 클러스터마다의 토큰도 바뀝니다. 새 토큰을 각 Alertmanager의 `http_config`에 넣으세요([클러스터 요구 사항](cluster-requirements.md) §13).
 - 먼저 업그레이드했다면: Kubernetes에서는 그 서비스들의 새 파드가 시작하지 않고 멈추고 옛 파드가 계속 응답합니다. 값을 바꿀 때까지 그 롤아웃이 끝나지 않습니다. Docker Compose에서는 그 서비스들이 값을 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 멈췄다 다시 시작하기를 되풀이합니다.
 
+**0.8.1부터 2048비트 미만 RSA 키로는 토큰을 확인하지 않습니다.** `auth.oidc.enabled`를 켜고, 공급자가 그런 키로 ID 토큰에 서명하는 설치가 해당됩니다. 그 SSO 로그인은 `oidc_token`으로 거절되고, auth-service 로그에 그 키가 남습니다(`OIDC: an RSA key of the provider under 2048 bits is not used …`, `kid`와 크기 함께). `auth.passwordLogin`이 허용하는 비밀번호 로그인은 그대로입니다. Kubeast 자신의 토큰은 2048비트 이상으로 서명하므로(위) 다른 서비스가 그 토큰을 확인하는 데에는 바뀌는 것이 없습니다.
+
+- 업그레이드 전에 공급자 RSA 키의 크기를 확인하세요(공개 키입니다. 아래 명령은 `kid`마다 비트 크기를 바이트 단위로 찍습니다).
+
+```bash
+curl -s "$(curl -s <issuerUrl>/.well-known/openid-configuration | jq -r .jwks_uri)" \
+  | jq -r '.keys[] | select(.kty == "RSA") | "\(.kid) \((.n | length) * 6 / 8 | floor * 8)"'
+```
+
+- 2048보다 작으면 공급자에 2048비트 이상의 서명 키를 두고, ID 토큰을 그 키로 서명하게 하세요.
+
 ### 제거
 
 ```bash

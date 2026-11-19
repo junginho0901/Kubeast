@@ -204,6 +204,17 @@ done
 - A new `ALERT_WEBHOOK_TOKEN` also changes each cluster's own token, which is made from it: put the new tokens in each Alertmanager's `http_config` ([Cluster requirements](cluster-requirements.md) §13).
 - If you upgrade first: on Kubernetes the new pods of those services stop at start and the old pods keep serving, so their rollouts do not finish until the value is replaced. Under Docker Compose those services stop and restart until the value is replaced or `KUBEAST_TAG` is set back.
 
+**From 0.8.1, an RSA key under 2048 bits is not used to check a token.** This reaches an install with `auth.oidc.enabled` whose provider signs ID tokens with such a key: that SSO sign-in is refused with `oidc_token`, and the auth-service log names the key (`OIDC: an RSA key of the provider under 2048 bits is not used …`, with its `kid` and size). Sign-in with a password, where `auth.passwordLogin` allows it, goes on. Kubeast's own tokens are signed with 2048 bits or more (above), so the other services' check of them changes nothing.
+
+- Before you upgrade, read the sizes of the provider's RSA keys (public keys; the command prints each `kid` and its size in bits, to the byte):
+
+```bash
+curl -s "$(curl -s <issuerUrl>/.well-known/openid-configuration | jq -r .jwks_uri)" \
+  | jq -r '.keys[] | select(.kty == "RSA") | "\(.kid) \((.n | length) * 6 / 8 | floor * 8)"'
+```
+
+- Under 2048, give the provider a signing key of 2048 bits or more and have it sign ID tokens with that key.
+
 ### Uninstall
 
 ```bash

@@ -10,6 +10,7 @@ The authoritative description of the values is `auth.oidc` in [`helm/kubeast/val
 
 - Authorization code flow with PKCE (S256). The state, nonce and PKCE verifier are kept in a signed cookie.
 - The ID token's signature, issuer, audience (`clientId`), expiry and nonce are checked with the keys from discovery (`<issuerUrl>/.well-known/openid-configuration`).
+- An RSA key under 2048 bits in the provider's key set is not used (from 0.8.1): auth-service logs it (`OIDC: an RSA key of the provider under 2048 bits is not used …`, with its `kid` and size), and an ID token it signed is refused with `oidc_token`.
 - If `email_verified` is `false`, the sign-in is refused. If `allowedDomains` is set, only mail addresses in those domains are accepted.
 - The account is created at the first sign-in (no password). If an account with the same email already exists, the person signs in to that account.
 - An admin's password reset is refused for an account the provider made (400): a reset gives it no password. The same holds for a self sign-up the provider took over (§5), and not for the chart's `admin` account (below).
@@ -149,7 +150,7 @@ For the cluster-side bindings, see [cluster-requirements §1](cluster-requiremen
 | `oidc_state` | The state cookie is missing or does not match | `cookieSecure` and the access scheme (Secure cookies are dropped over HTTP), another tab, expiry |
 | `oidc_denied` | The provider refused (`error=` response) | User assignment and consent at the provider |
 | `oidc_exchange` | The code → token exchange failed | Client secret, redirect URI match |
-| `oidc_token` | No ID token, or verification failed (signature, audience, expiry, nonce) | `clientId`, clock |
+| `oidc_token` | No ID token, or verification failed (signature, audience, expiry, nonce) | `clientId`, clock, the auth-service log for a provider key under 2048 bits (§1) |
 | `oidc_account_conflict` | The provider's name is not an address and matches an account made with a password | Rename the person at the provider, or set `claims.email` to a claim that holds an address. That account keeps its password sign-in |
 | `oidc_no_email` | No email claim | Scope `email`, `claims.email` |
 | `oidc_email_unverified` | `email_verified=false` | Email verification at the provider |
