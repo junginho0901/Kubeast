@@ -20,6 +20,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alerts"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/clustersync"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/config"
@@ -402,7 +403,7 @@ func main() {
 
 	// Console metrics (services/pkg/metrics): HTTP by route pattern, the audit
 	// store's readiness and write failures, live watches, open terminals and followed logs, the
-	// requests' wait for the client's rate to the clusters.
+	// requests' wait for the client's rate to the clusters, the namespace rankings' checks.
 	m := metrics.New("k8s")
 	m.Route = metrics.ChiRoute
 	if s, ok := any(auditStore).(audit.Statuser); ok {
@@ -425,6 +426,7 @@ func main() {
 		ConstLabels: prometheus.Labels{"service": "k8s"},
 	}, func() float64 { return float64(handler.BigWritesWithoutPlace()) }))
 	m.Registry.MustRegister(handler.BigWriteWaitCollectors()...)
+	m.Registry.MustRegister(anomaly.CheckCollectors()...)
 	if role.ServesStreams() {
 		m.Gauge("kubeast_terminals_open", "Open terminals (pod exec, node shell).",
 			func() float64 { terminals, _ := streams.Open(); return float64(terminals) })
