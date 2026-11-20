@@ -6,6 +6,8 @@
 #
 #   scripts/kind-logsearch.sh up
 #   scripts/kind-logsearch.sh down   # Kubeast back to log search off; Loki and the collectors removed
+#   scripts/kind-logsearch.sh proxy-rbac        # the Read group may read loki/loki:3100 through kubeast-b's API server
+#   scripts/kind-logsearch.sh proxy-rbac-down
 #
 # A node that cannot pull an image (a proxy) gets it from the host's docker.
 set -euo pipefail
@@ -59,8 +61,20 @@ case "${1:-}" in
     main_kubectl delete namespace otel --ignore-not-found
     store_kubectl delete namespace otel loki --ignore-not-found
     ;;
+  proxy-rbac)
+    # The Read group's get on the Loki Service's services/proxy in the store cluster (Kubeast id "default"), as
+    # viewerProxyServices renders it, so that cluster's search can read loki/loki:3100 through its API server
+    # (Admin → Clusters → Edit → Log search → Service; e2e/tests/log-search-proxy.spec.ts sets and clears it).
+    helm template "$RELEASE" "$ROOT/helm/kubeast" -n "$NAMESPACE" -s templates/impersonation-viewer-proxy.yaml \
+      --set 'auth.impersonation.viewerProxyServices[0].namespace=loki' \
+      --set 'auth.impersonation.viewerProxyServices[0].service=loki' \
+      --set 'auth.impersonation.viewerProxyServices[0].port=3100' | store_kubectl apply -f -
+    ;;
+  proxy-rbac-down)
+    store_kubectl -n loki delete rolebinding,role kubeast:viewer-proxy --ignore-not-found
+    ;;
   *)
-    echo "usage: $0 up|down" >&2
+    echo "usage: $0 up|down|proxy-rbac|proxy-rbac-down" >&2
     exit 2
     ;;
 esac
