@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"sync"
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
 // ErrNotConfigured is a search on a cluster with no log store.
@@ -27,8 +30,19 @@ type Searcher struct {
 	OwnStore         func(ctx context.Context, id string) *Store
 	OwnStoreClusters func(ctx context.Context) []string
 
+	// ProxyClient and ProxyAllowed read a store that is a Service in its
+	// cluster (Store.Service) through that cluster's API server as the person
+	// in ctx: the API server's address with a client that sends as them, and
+	// the cluster's answer to their get on the Service's services/proxy. A
+	// Service store is not read without both.
+	ProxyClient  func(ctx context.Context) (host string, client *http.Client, err error)
+	ProxyAllowed func(ctx context.Context, namespace, name string) (bool, error)
+
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
+
+	placesMu sync.Mutex
+	places   map[string]*limits.Slots // cluster ID → its reads through the API server
 }
 
 // New validates cfg and returns a searcher.
@@ -47,13 +61,32 @@ func (s *Searcher) Config() Config { return s.cfg }
 func (s *Searcher) resolve(ctx context.Context, id string) (Store, string, bool) {
 	if s.OwnStore != nil {
 		if own := s.OwnStore(ctx, id); own != nil {
-			return *own, own.ClusterLabel, true
+			store := *own
+			if store.Service != nil {
+				store.through = &serviceReads{client: s.ProxyClient, allowed: s.ProxyAllowed, places: s.placesOf(id), queue: s.cfg.proxyQueue(), timeout: s.cfg.Timeout}
+			}
+			return store, store.ClusterLabel, true
 		}
 	}
 	if value, ok := s.cfg.Clusters[id]; ok && s.cfg.URL != "" {
 		return s.cfg.global(), value, true
 	}
 	return Store{}, "", false
+}
+
+// placesOf is cluster id's places for reads through its API server, made on its first read.
+func (s *Searcher) placesOf(id string) *limits.Slots {
+	s.placesMu.Lock()
+	defer s.placesMu.Unlock()
+	if s.places == nil {
+		s.places = map[string]*limits.Slots{}
+	}
+	places := s.places[id]
+	if places == nil {
+		places = limits.NewSlots("log store reads through the API server of cluster "+id, s.cfg.proxyPlaces())
+		s.places[id] = places
+	}
+	return places
 }
 
 // Configured reports whether cluster id has log search.
@@ -232,9 +265,9 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 	if s.OwnStore != nil && s.OwnStore(ctx, id) != nil {
 		source = "cluster"
 	}
-	healthy, msg := s.store.healthy(ctx, store)
+	err := s.store.health(ctx, store)
 	out := map[string]interface{}{
-		"available":     healthy,
+		"available":     err == nil,
 		"source":        source,
 		"endpoint":      store.URL,
 		"auth":          store.AuthHeader != "",
@@ -242,8 +275,17 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 		"cluster_label": value,
 		"label_name":    s.cfg.Labels.Cluster,
 	}
-	if !healthy {
-		out["message"] = msg
+	if store.Service != nil {
+		out["via"] = "service"
+		out["endpoint"] = store.Service.String()
+		out["auth"] = false
+	}
+	if err != nil {
+		out["message"] = err.Error()
+		if errors.Is(err, ErrBusy) {
+			// every place of the cluster is reading: the store is not asked now
+			out["busy"] = true
+		}
 	}
 	return out
 }

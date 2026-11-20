@@ -261,6 +261,10 @@ func main() {
 		// deployment-wide one).
 		searcher.OwnStore = k8sSvc.LogStore
 		searcher.OwnStoreClusters = k8sSvc.LogStoreClusters
+		// A store that is a Service in its cluster is read through that
+		// cluster's API server as the person searching.
+		searcher.ProxyClient = k8sSvc.LogStoreProxyClient
+		searcher.ProxyAllowed = k8sSvc.MayProxyService
 		h.SetLogSearch(searcher)
 		slog.Info("log search enabled", "backend", lsCfg.Backend, "clusters", lsCfg.ClusterIDs(), "max_range", lsCfg.MaxRange.String(), "max_lines", lsCfg.MaxLines)
 	}

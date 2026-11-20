@@ -46,6 +46,13 @@ type Store struct {
 	// ClusterLabel is the value of Labels.Cluster the cluster's streams carry
 	// in this store; "" = the store holds this cluster only, so no matcher.
 	ClusterLabel string
+	// Service, when set, is a Loki Service in the cluster, read through its
+	// API server's services/proxy as the person asking; URL, AuthHeader and
+	// Registered are then not used.
+	Service *ServiceRef
+
+	// through is how the Searcher that resolved a Service store reads it.
+	through *serviceReads
 }
 
 // Config is the deployment-wide log search configuration (chart
@@ -78,7 +85,20 @@ type Config struct {
 	// query run for the AI (/logsearch/logql) would read and refuses it past
 	// this many bytes (chart features.logSearch.queryMaxBytes; 0 = not asked).
 	QueryMaxBytes int64
+	// ProxyConcurrency is how many reads of one cluster's store Service go
+	// through its API server at once from this process (0 = 8), and
+	// ProxyQueue how long a read waits for one of those places before it is
+	// answered busy (0 = 10 s). Timeout counts from the place taken.
+	ProxyConcurrency int
+	ProxyQueue       time.Duration
 }
+
+// Places and wait of the reads through a cluster's API server when the
+// configuration leaves them 0.
+const (
+	DefaultProxyConcurrency = 8
+	DefaultProxyQueue       = 10 * time.Second
+)
 
 // LoadConfig reads the LOG_SEARCH_* environment.
 func LoadConfig() Config {
@@ -105,6 +125,8 @@ func LoadConfig() Config {
 		Timeout:          envDuration("LOG_SEARCH_TIMEOUT", 15*time.Second),
 		PerUserPerMinute: pkgconfig.GetEnvInt("LOG_SEARCH_PER_USER_PER_MINUTE", 20),
 		QueryMaxBytes:    envInt64("LOG_SEARCH_QUERY_MAX_BYTES"),
+		ProxyConcurrency: pkgconfig.GetEnvInt("LOG_SEARCH_PROXY_CONCURRENCY", DefaultProxyConcurrency),
+		ProxyQueue:       time.Duration(pkgconfig.GetEnvInt("LOG_SEARCH_PROXY_QUEUE_SECONDS", int(DefaultProxyQueue/time.Second))) * time.Second,
 	}
 }
 
@@ -213,7 +235,25 @@ func (c Config) Validate() error {
 	if c.QueryMaxBytes < 0 {
 		return fmt.Errorf("LOG_SEARCH_QUERY_MAX_BYTES must be a whole number of bytes, 0 for none")
 	}
+	if c.ProxyConcurrency < 0 || c.ProxyQueue < 0 {
+		return fmt.Errorf("LOG_SEARCH_PROXY_CONCURRENCY and LOG_SEARCH_PROXY_QUEUE_SECONDS must be positive (0 = the default)")
+	}
 	return nil
+}
+
+// proxyPlaces and proxyQueue are ProxyConcurrency and ProxyQueue, their defaults for 0.
+func (c Config) proxyPlaces() int {
+	if c.ProxyConcurrency > 0 {
+		return c.ProxyConcurrency
+	}
+	return DefaultProxyConcurrency
+}
+
+func (c Config) proxyQueue() time.Duration {
+	if c.ProxyQueue > 0 {
+		return c.ProxyQueue
+	}
+	return DefaultProxyQueue
 }
 
 // ClusterIDs lists the configured clusters, sorted.

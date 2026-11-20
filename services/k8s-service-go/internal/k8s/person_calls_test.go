@@ -25,6 +25,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -45,17 +46,26 @@ type identityAPI struct {
 	// serverPath, set before identityServiceWith, puts the API server behind a proxy's path, which the cluster's
 	// server URL ends with: a request without it is answered 404 and not kept, a kept one is kept without it.
 	serverPath string
+	// proxyDelay holds a service proxy request that long (or until its caller leaves) before it is answered.
+	proxyDelay time.Duration
 }
 
 func (a *identityAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	a.seen = append(a.seen, identitySeen{r.Method, r.URL.Path, r.Header.Get(auth.HeaderImpersonateUser)})
-	delay, gitVersion, status, inFront := a.versionDelay, a.gitVersion, a.versionStatus, a.versionInFront
+	delay, gitVersion, status, inFront, proxyDelay := a.versionDelay, a.gitVersion, a.versionStatus, a.versionInFront, a.proxyDelay
 	a.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	p := r.URL.Path
 	if !inFront || p != "/version" {
 		w.Header().Set(accesstrail.HeaderAuditID, "stand-in") // as kube-apiserver's WithAuditInit
+	}
+	if proxyDelay > 0 && strings.Contains(p, "/proxy/") {
+		select {
+		case <-time.After(proxyDelay):
+		case <-r.Context().Done():
+			return
+		}
 	}
 	switch {
 	case p == "/version":
@@ -317,6 +327,11 @@ func everyUserCallCarriesThePerson(t *testing.T, serverPath string) {
 			_, err = cs.CoreV1().ConfigMaps("shop").List(context.Background(), metav1.ListOptions{})
 			return err
 		}},
+		{name: "a read of the log store Service", person: []string{"/apis/authorization.k8s.io/v1/selfsubjectaccessreviews", "/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/labels"},
+			run: func(ctx context.Context) error {
+				_, err := logStoreServiceSearcher(t, s, time.Second).Labels(ctx, logsearch.LabelsRequest{Cluster: string(idc), Namespace: "shop", Start: time.Now().Add(-time.Hour), End: time.Now()})
+				return err
+			}},
 		{name: "/health", own: []string{"/version"}, run: func(context.Context) error { return s.HealthCheck(context.Background()) }},
 		{name: "health checker probe and sweep", own: []string{"/version"}, run: func(context.Context) error {
 			if hc.probe(context.Background(), idc) != probeUp {

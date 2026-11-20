@@ -526,6 +526,7 @@ Loki는 최근 3시간치 중 창 안에서 30줄 이상 나온 패턴만 돌려
 - **권한**: 사용자 신원으로 `get pods/log` 권한을 확인합니다. 범위는 그 Namespace이고, 전체 검색이면 클러스터 전체입니다.
   - 이 권한은 `view`·`edit`에 들어 있으므로 §1의 Read·Write 그룹이면 충분합니다.
   - Namespace 범위로 부여했다면 그 Namespace에 바인딩이 있어야 합니다.
+  - k8s-service 파드마다 그 사람의 답을 최대 1분 기억하므로(위 화면과 같은 SelfSubjectAccessReview), 지운 바인딩은 그 1분 안에 로그 읽기를 막습니다.
 - **네트워크**: k8s-service에서 Loki로 연결할 수 있어야 합니다. `networkPolicy`가 켜져 있고 포트가 443이 아니면 `features.logSearch.egressCIDRs`에 추가하세요.
 - **Grafana를 거쳐**: §3과 같은 방식입니다.
   - 주소: `https://<Grafana>/api/datasources/proxy/uid/<Loki 데이터소스 UID>`

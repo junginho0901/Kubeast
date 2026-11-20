@@ -46,6 +46,16 @@ func (s *Slots) Take(ctx context.Context) (func(), error) {
 	}
 }
 
+// TryTake takes a place only when one is free now, for a caller that answers without waiting.
+func (s *Slots) TryTake() (func(), bool) {
+	select {
+	case s.places <- struct{}{}:
+		return s.give, true
+	default:
+		return nil, false
+	}
+}
+
 func (s *Slots) give() { <-s.places }
 
 // Cap is the number of places.

@@ -514,6 +514,7 @@ The narrowing's log checks (`anomaly_rank`):
   - Add that store's host and port to the network policy (below) too.
 - **Permissions**: Kubeast asks for `get pods/log` as the user's identity, in that namespace, or in all namespaces for a cluster-wide search.
   It is part of `view` and `edit`, so the Read and Write groups of §1 are enough. A namespace-scoped grant needs a binding in that namespace.
+  Each k8s-service pod keeps a person's answer up to a minute (a SelfSubjectAccessReview, as for the screens above), so a binding removed stops log reads within that minute.
 - **Network**: from k8s-service to Loki. If `networkPolicy` is on and the port is not 443, set `features.logSearch.egressCIDRs`.
 - **Through Grafana** (as in §3):
   - URL: `https://<Grafana>/api/datasources/proxy/uid/<Loki data source UID>`

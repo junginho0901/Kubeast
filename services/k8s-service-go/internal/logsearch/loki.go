@@ -116,6 +116,15 @@ type lokiResponse struct {
 
 // get asks store for path with the store's headers.
 func (l *loki) get(ctx context.Context, store Store, path string, params url.Values) (*http.Response, error) {
+	return l.send(ctx, store, path, params, true)
+}
+
+// send is get; a Service store's read goes through its cluster's API server,
+// and without wait it is answered busy at once when that cluster has no free place.
+func (l *loki) send(ctx context.Context, store Store, path string, params url.Values, wait bool) (*http.Response, error) {
+	if store.Service != nil {
+		return store.through.get(ctx, *store.Service, store.Tenant, path, params, wait)
+	}
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodGet, store.URL+path+"?"+params.Encode(), nil)
 	if err != nil {
 		return nil, err
@@ -136,23 +145,32 @@ func (l *loki) get(ctx context.Context, store Store, path string, params url.Val
 // healthy asks store for its label names over the last five minutes: a 200
 // means the URL, the credentials and the tenant all work.
 func (l *loki) healthy(ctx context.Context, store Store) (bool, string) {
+	if err := l.health(ctx, store); err != nil {
+		return false, err.Error()
+	}
+	return true, ""
+}
+
+// health is healthy's answer as an error. A Service store whose cluster has no
+// free place is not asked (ErrBusy).
+func (l *loki) health(ctx context.Context, store Store) error {
 	now := time.Now()
 	params := url.Values{}
 	params.Set("start", strconv.FormatInt(now.Add(-5*time.Minute).UnixNano(), 10))
 	params.Set("end", strconv.FormatInt(now.UnixNano(), 10))
-	resp, err := l.get(ctx, store, "/loki/api/v1/labels", params)
+	resp, err := l.send(ctx, store, "/loki/api/v1/labels", params, false)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || isTimeout(err) {
-			return false, ErrTimeout.Error()
+			return ErrTimeout
 		}
-		return false, err.Error()
+		return err
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 	if resp.StatusCode != http.StatusOK {
-		return false, (&StoreError{Status: resp.StatusCode, Body: strings.TrimSpace(string(body))}).Error()
+		return &StoreError{Status: resp.StatusCode, Body: strings.TrimSpace(string(body))}
 	}
-	return true, ""
+	return nil
 }
 
 // search runs a structured request: the query is built from its filters.
@@ -184,15 +202,12 @@ func (l *loki) rangeQuery(ctx context.Context, store Store, query string, start,
 
 	resp, err := l.get(ctx, store, "/loki/api/v1/query_range", params)
 	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) || isTimeout(err) {
-			return Result{Query: query}, ErrTimeout
-		}
-		return Result{Query: query}, fmt.Errorf("log store: %w", err)
+		return Result{Query: query}, readFailed(err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
-		return Result{Query: query}, fmt.Errorf("log store: %w", err)
+		return Result{Query: query}, readFailed(err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		msg := strings.TrimSpace(string(body))
@@ -268,6 +283,20 @@ func (l *loki) rangeQuery(ctx context.Context, store Store, query string, start,
 		}
 	}
 	return res, nil
+}
+
+// readFailed is a read of the store that failed, asking or reading the
+// answer: ErrTimeout once its time ran out, a busy or refused read of a
+// Service store as it is.
+func readFailed(err error) error {
+	var serr *ServiceError
+	switch {
+	case errors.Is(err, context.DeadlineExceeded) || isTimeout(err):
+		return ErrTimeout
+	case errors.Is(err, ErrBusy), errors.As(err, &serr):
+		return err
+	}
+	return fmt.Errorf("log store: %w", err)
 }
 
 func isTimeout(err error) bool {
