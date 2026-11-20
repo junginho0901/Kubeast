@@ -11,8 +11,9 @@ import (
 	"time"
 )
 
-// lokiAtURL is a store read by its URL that holds each read until gate opens, counting how many it holds at once.
-func lokiAtURL(t *testing.T, gate <-chan struct{}) (*httptest.Server, *atomic.Int32, *atomic.Int32) {
+// lokiAtURL is a store read by its URL that holds each read until gate opens, counting how many it holds at once; at
+// the end it opens the gate before it closes, so a failed test does not wait on its held reads.
+func lokiAtURL(t *testing.T, gate <-chan struct{}, open func()) (*httptest.Server, *atomic.Int32, *atomic.Int32) {
 	t.Helper()
 	var running, most atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -25,7 +26,7 @@ func lokiAtURL(t *testing.T, gate <-chan struct{}) (*httptest.Server, *atomic.In
 		}
 		_, _ = w.Write([]byte(streamsAnswer))
 	}))
-	t.Cleanup(srv.Close)
+	t.Cleanup(func() { open(); srv.Close() })
 	return srv, &running, &most
 }
 
@@ -33,7 +34,7 @@ func lokiAtURL(t *testing.T, gate <-chan struct{}) (*httptest.Server, *atomic.In
 // come, as before.
 func TestReadsOfAStoreURLTakeNoTurnByDefault(t *testing.T) {
 	gate, open := newGate(t)
-	srv, running, _ := lokiAtURL(t, gate)
+	srv, running, _ := lokiAtURL(t, gate, open)
 	s, err := New(testConfig(srv.URL))
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +56,7 @@ func TestReadsOfAStoreURLTakeNoTurnByDefault(t *testing.T) {
 // waits for a turn, up to LOG_SEARCH_PROXY_QUEUE_SECONDS, then is answered busy; the status read does not wait.
 func TestReadsOfAStoreURLTakeItsTurnsWhenSet(t *testing.T) {
 	gate, open := newGate(t)
-	srv, running, most := lokiAtURL(t, gate)
+	srv, running, most := lokiAtURL(t, gate, open)
 	cfg := testConfig(srv.URL)
 	cfg.URLConcurrency, cfg.ProxyQueue = 2, 300*time.Millisecond
 	s, err := New(cfg)
@@ -68,7 +69,9 @@ func TestReadsOfAStoreURLTakeItsTurnsWhenSet(t *testing.T) {
 	waitFor(t, func() bool { return running.Load() == 2 }, "two reads at the store")
 
 	start := time.Now()
-	_, err = s.Search(context.Background(), searchOn("self"))
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second) // a read sent anyway ends here, not at the gate
+	defer cancel()
+	_, err = s.Search(ctx, searchOn("self"))
 	var busy *BusyError
 	if !errors.Is(err, ErrBusy) || !errors.As(err, &busy) || !busy.URL || busy.Places != 2 || busy.RetryAfter != 300*time.Millisecond {
 		t.Fatalf("a read past the turns: %v", err)
