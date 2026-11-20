@@ -199,6 +199,7 @@ func (h *AuthHandler) AdminBulkCreateUsers(w http.ResponseWriter, r *http.Reques
 		}
 		if err := security.ValidatePassword(u.Password, u.Email, h.cfg.PasswordMinLength); err != nil {
 			leftOut(u.Email, "", model.BulkCreateFailedPassword, err.Error(), err.Error())
+			failed[len(failed)-1].PasswordRule = passwordRuleOf(err)
 			continue
 		}
 
@@ -296,13 +297,16 @@ func (h *AuthHandler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// An account never written leaves its failure row and says why in the words of a bulk creation's answer.
-	refuse := func(status int, role, reason, detail, message string) {
-		after := map[string]any{"email": req.Email, "reason": reason}
+	refuseWith := func(status int, role string, answer model.CreateUserRefusal) {
+		after := map[string]any{"email": req.Email, "reason": answer.Reason}
 		if role != "" {
 			after["role"] = role
 		}
-		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.create", targetType: "user", targetEmail: req.Email, after: after, err: createRowError(reason, message)})
-		response.JSON(w, status, model.CreateUserRefusal{Detail: message, Reason: reason, ReasonDetail: detail})
+		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.create", targetType: "user", targetEmail: req.Email, after: after, err: createRowError(answer.Reason, answer.Detail)})
+		response.JSON(w, status, answer)
+	}
+	refuse := func(status int, role, reason, detail, message string) {
+		refuseWith(status, role, model.CreateUserRefusal{Detail: message, Reason: reason, ReasonDetail: detail})
 	}
 
 	if req.Name == "" {
@@ -322,7 +326,9 @@ func (h *AuthHandler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := security.ValidatePassword(req.Password, req.Email, h.cfg.PasswordMinLength); err != nil {
-		refuse(http.StatusBadRequest, "", model.BulkCreateFailedPassword, err.Error(), err.Error())
+		refuseWith(http.StatusBadRequest, "", model.CreateUserRefusal{
+			Detail: err.Error(), Reason: model.BulkCreateFailedPassword, ReasonDetail: err.Error(), PasswordRule: passwordRuleOf(err),
+		})
 		return
 	}
 

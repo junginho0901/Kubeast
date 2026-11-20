@@ -238,19 +238,34 @@ const (
 	BulkCreateFailedWrite      = "failed"
 )
 
+// PasswordRule is the rule a refused password broke, beside the answer's English sentence: Code
+// (security.PasswordTooShort, …) and Values are that sentence for the screen's catalog. Empty for other refusals.
+type PasswordRule struct {
+	Code   string         `json:"code,omitempty"`
+	Values map[string]any `json:"values,omitempty"`
+}
+
+// PasswordRefusal answers sign-up and one's own change for a password the rules refused.
+type PasswordRefusal struct {
+	Detail string `json:"detail"`
+	PasswordRule
+}
+
 // BulkCreateFailure is one account a bulk creation left out; Detail is what the reason's words cannot say.
 type BulkCreateFailure struct {
 	Email  string `json:"email"`
 	Reason string `json:"reason"`
 	Detail string `json:"detail,omitempty"`
+	PasswordRule
 }
 
 // CreateUserRefusal answers the form that creates one account: Detail is the server's sentence, for clients that read
-// only that; Reason and ReasonDetail are a BulkCreateFailure's.
+// only that; Reason, ReasonDetail and the password rule are a BulkCreateFailure's.
 type CreateUserRefusal struct {
 	Detail       string `json:"detail"`
 	Reason       string `json:"reason"`
 	ReasonDetail string `json:"reason_detail,omitempty"`
+	PasswordRule
 }
 
 // BulkCreateUserResponse answers 200, 207 when someone was not created, 500 when a failed write left nobody; Errors is for older clients.

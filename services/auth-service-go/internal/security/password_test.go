@@ -1,7 +1,9 @@
 package security
 
 import (
+	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -29,6 +31,29 @@ func TestValidatePassword(t *testing.T) {
 		}
 		if !c.ok && err == nil {
 			t.Fatalf("%s: expected rejection", c.name)
+		}
+	}
+}
+
+// Each refusal names its rule and values beside the English sentence it always had.
+func TestValidatePasswordNamesTheRuleItRefusedBy(t *testing.T) {
+	for _, c := range []struct {
+		pw, email, code, text string
+		values                map[string]any
+	}{
+		{"abc", "u@example.com", PasswordTooShort, "password must be at least 12 characters", map[string]any{"min_length": 12}},
+		{strings.Repeat("x", PasswordMaxLength+1), "u@example.com", PasswordTooLong, "password must be at most 128 characters", map[string]any{"max_length": PasswordMaxLength}},
+		{"Administrator", "u@example.com", PasswordTooCommon, "password is too common", nil},
+		{"MyPassword1234!", "u@example.com", PasswordCommonWord, `password must not contain "password"`, map[string]any{"word": "password"}},
+		{"operations-team", "operations-team@example.com", PasswordIsAccountName, "password must not be the account name", nil},
+	} {
+		err := ValidatePassword(c.pw, c.email, 12)
+		var refusal *PasswordRefusal
+		if !errors.As(err, &refusal) {
+			t.Fatalf("%s: %v is not a *PasswordRefusal", c.code, err)
+		}
+		if refusal.Code != c.code || err.Error() != c.text || !reflect.DeepEqual(refusal.Values, c.values) {
+			t.Errorf("got %q %q %v, want %q %q %v", refusal.Code, err.Error(), refusal.Values, c.code, c.text, c.values)
 		}
 	}
 }

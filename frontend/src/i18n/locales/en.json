@@ -3108,6 +3108,13 @@
       "submit": "Update password",
       "wrongCurrent": "The current password is wrong."
     },
+    "passwordRule": {
+      "password_too_short": "password must be at least {{min_length}} characters",
+      "password_too_long": "password must be at most {{max_length}} characters",
+      "password_too_common": "password is too common",
+      "password_common_word": "password must not contain \"{{word}}\"",
+      "password_is_account_name": "password must not be the account name"
+    },
     "title": "Settings",
     "subtitle": "Manage your profile, password, language, and color mode.",
     "profile": {

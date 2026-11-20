@@ -3239,6 +3239,13 @@
       "submit": "비밀번호 변경",
       "wrongCurrent": "현재 비밀번호가 틀립니다."
     },
+    "passwordRule": {
+      "password_too_short": "비밀번호는 {{min_length}}자 이상이어야 합니다",
+      "password_too_long": "비밀번호는 {{max_length}}자 이하여야 합니다",
+      "password_too_common": "너무 흔한 비밀번호입니다",
+      "password_common_word": "비밀번호에 쓸 수 없는 단어가 들어 있습니다: {{word}}",
+      "password_is_account_name": "계정 이름과 같은 비밀번호는 쓸 수 없습니다"
+    },
     "title": "Settings",
     "subtitle": "프로필, 비밀번호, 언어, 색 모드를 관리합니다.",
     "profile": {
