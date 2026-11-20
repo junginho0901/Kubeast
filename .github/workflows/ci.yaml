@@ -279,8 +279,20 @@ jobs:
             -o kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
           echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum -c -
           tar xzf kubeconform.tar.gz
-          helm template kubeast helm/kubeast --namespace kubeast --set pdb.enabled=true \
-            | ./kubeconform -strict -summary -kubernetes-version 1.33.0 -ignore-missing-schemas
+          helm template kubeast helm/kubeast --namespace kubeast --set pdb.enabled=true > "$RUNNER_TEMP/kubeast.yaml"
+          # The three Kubernetes minors still maintained. A version the schema repository lacks skips every resource
+          # under -ignore-missing-schemas, so a run that validates none fails.
+          failed=0
+          for version in 1.35.0 1.36.0 1.37.0; do
+            echo "Kubernetes $version"
+            out="$(./kubeconform -strict -summary -kubernetes-version "$version" -ignore-missing-schemas "$RUNNER_TEMP/kubeast.yaml")" || failed=1
+            echo "$out"
+            if ! grep -q 'Valid: [1-9]' <<<"$out"; then
+              echo "::error::kubeconform validated no resource against Kubernetes $version" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
       # docs/X.md with docs/ko/X.md, a new values path in docs/configuration.md (en, ko); a commit trailer
       # `Docs-Pair: en-only [<file>...] <reason>` (ko-only, values-not-in-docs) says why one side stays.
       - name: docs in both languages, new values documented
