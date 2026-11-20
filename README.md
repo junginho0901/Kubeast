@@ -41,6 +41,7 @@ The chart gives k8s-service 512 Mi. If many people will use a large cluster at o
 | [Upgrading from 0.7.8 to 0.7.9](docs/upgrade-0.7.9.md) | What to check before, the values to change, what the upgrade does once, rolling back |
 | [Upgrading from 0.7.7 to 0.7.8](docs/upgrade-0.7.8.md) | What to check before, the values to change, what the upgrade does once, rolling back |
 | [Changelog](CHANGELOG.md) | What changed in each release, from 0.7.8 on |
+| [Support policy](docs/support-policy.md) | Which releases get fixes and until when, upgrading one release at a time, third-party component updates, supported Kubernetes and Helm versions |
 | [Features at a glance](docs/features.md) | AI assistant, multi-cluster with roles and permissions, resource management, Helm, GPU, observability, authentication and audit |
 | [AI and alerts](docs/ai-alerts.md) | MCP server, alert → AI investigation, Alerts inbox, reading traces and alerts, AI analysis evaluation |
 | [Security and audit](docs/security-audit.md) | API keys, access review, dormant account lockout, audit sinks, audit log integrity, session recording |

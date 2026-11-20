@@ -1,22 +1,34 @@
 # Security policy
 
-## Reporting a vulnerability
+## Reporting a security problem
 
 Please report security issues privately — do not open a public issue.
 
-- Preferred: GitHub private vulnerability reporting on this repository
-  (**Security → Report a vulnerability**).
+- Preferred: GitHub's private reporting on this repository (the private
+  report form under the **Security** tab).
 - The report should say which component is affected (gateway, auth-service,
   k8s-service, session-service, ai-service, tool-server, controller, frontend,
   Helm chart), the version or commit, and steps to reproduce.
 
 You will get an acknowledgement within 7 days and a fix or a mitigation plan
-within 30 days for confirmed issues. Fixed versions are published as GitHub
-releases; the release notes name the issue once a fix is available.
+within 30 days for confirmed issues. A confirmed issue is made public, with its
+fix, within 90 days of the report at the latest. Fixed versions are published
+as GitHub releases; the release notes name the issue once a fix is available.
+
+The severity of an issue is the CVSS rating of its GitHub security advisory.
+"High" and "critical" here and in the support policy mean that rating.
 
 ## Supported versions
 
-Only the latest minor release line receives security fixes.
+Only the latest release receives security fixes.
+
+When `main` cannot be released and a fix cannot wait, a branch is made from the
+last release tag and the fix is released from it. While that branch exists, the
+release it was made from gets security fixes rated high or critical only.
+
+[docs/support-policy.md](docs/support-policy.md) says which releases get fixes
+and until when, how to upgrade, how the components Kubeast is built from are
+kept current, and which Kubernetes and Helm versions are supported.
 
 ## Third-party components
 
@@ -71,8 +83,8 @@ has how each check runs.
 
 ## What ships with a release
 
-Every release image is scanned (fixed CRITICAL/HIGH vulnerabilities fail the
-release), carries an SPDX SBOM and a build-provenance attestation, and is
+Every release image is scanned (a CRITICAL or HIGH finding that has a fix fails
+the release), carries an SPDX SBOM and a build-provenance attestation, and is
 signed with cosign (keyless, GitHub OIDC). The Helm chart is attested and
 signed the same way. See [docs/supply-chain.md](docs/supply-chain.md) for how
 to verify them.

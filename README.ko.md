@@ -41,6 +41,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
 | [0.7.8에서 0.7.9로 업그레이드](docs/ko/upgrade-0.7.9.md) | 업그레이드 전에 확인할 것 · 바꿔야 하는 값 · 업그레이드가 한 번 하는 일 · 되돌리기 |
 | [0.7.7에서 0.7.8로 업그레이드](docs/ko/upgrade-0.7.8.md) | 업그레이드 전에 확인할 것 · 바꿔야 하는 값 · 업그레이드가 한 번 하는 일 · 되돌리기 |
 | [변경 기록](CHANGELOG.md) | 릴리스마다 바뀐 것(0.7.8부터, 영어) |
+| [지원 정책](docs/ko/support-policy.md) | 어느 릴리스를 언제까지 고치나 · 한 릴리스씩 올리기 · 바깥 부품 갱신 · 지원하는 Kubernetes·Helm 버전 |
 | [기능 한눈에](docs/ko/features.md) | AI 어시스턴트 · 멀티클러스터와 역할·권한 · 리소스 관리 · Helm · GPU · 관측성 · 인증·감사 |
 | [AI·알림](docs/ko/ai-alerts.md) | MCP 서버 · 알림 → AI 조사 · Alerts 받은편지함 · 트레이스·알림 읽기 · AI 분석 평가 |
 | [보안·감사](docs/ko/security-audit.md) | API 키 · 접근 권한 검토 · 휴면 계정 잠금 · 감사 싱크 · 감사 로그 무결성 · 세션 기록 |
