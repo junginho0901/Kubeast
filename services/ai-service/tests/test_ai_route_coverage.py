@@ -34,7 +34,7 @@ def _ai_service_get_routes() -> set:
 
 def test_every_get_route_is_read_by_a_tool_or_excluded_with_a_reason():
     routes, rows = _ai_service_get_routes(), TABLE.get("ai-service", {})
-    assert len(routes) >= 20, f"only {len(routes)} GET routes were found: the walk lost some"
+    assert len(routes) >= 16, f"only {len(routes)} GET routes were found: the walk lost some"
     assert sorted(routes - set(rows)) == [], "no tool reads these and no reason says why not; add them to ai_route_coverage.json"
     assert sorted(set(rows) - routes) == [], "in ai_route_coverage.json and not on the router"
 

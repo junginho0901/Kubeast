@@ -39,6 +39,9 @@ tests:
       - equal:
           path: data.AI_TOOL_RESULTS_JSON
           value: "false"
+      - equal:
+          path: data.DEBUG
+          value: "false"
       - notExists:
           path: data.TOOL_SERVER_URL_READ
       - notExists:
