@@ -448,8 +448,9 @@ async def _audit_chat_complete(
 
 
 # A tool answer that is a refusal or an error is a failed call in the audit log; "not_found" or "unavailable" is
-# the tool answering (its status is kept with the row).
-_FAILED_TOOL_STATUSES = {"forbidden", "not_permitted", "audit_unavailable", "rate_limited"}
+# the tool answering (its status is kept with the row). "busy": the log store was not read, every turn of its
+# cluster being taken.
+_FAILED_TOOL_STATUSES = {"forbidden", "not_permitted", "audit_unavailable", "rate_limited", "busy"}
 
 AUDIT_UNAVAILABLE_RESULT = json.dumps({
     "status": "audit_unavailable",

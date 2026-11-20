@@ -32,7 +32,7 @@ Kubeast는 등록한 클러스터에 아무것도 설치하지 않습니다. 예
 | 재시작 없이 적용(resize) | Kubernetes 1.35 이상 — §8 | `features.inPlaceResize.enabled`(켬) | 버튼이 숨겨지고 API는 409 |
 | 노드 셸 | 특권 파드 허용과 이미지 — §9 | `nodeShell.enabled`(끔) | 파드 생성 실패 |
 | 컨테이너 안 로그 파일 | 이미지 안의 `ls`·`tail`, exec 권한 — §10 | `features.logFiles.enabled`(끔) | 422 "볼 수 없음" |
-| 로그 검색 | 로그를 Loki로 보내는 수집기, `pods/log` 읽기 권한 — §14 | `features.logSearch.enabled`(끔) | 검색이 보이지 않고 API는 404 |
+| 로그 검색 | 로그를 Loki로 보내는 수집기, `pods/log` 읽기 권한. API 서버를 거쳐 읽는 Loki Service면 그 `services/proxy`의 `get`도 — §14 | `features.logSearch.enabled`(끔) | 검색이 보이지 않고 API는 404 |
 | AI 알림 읽기 | 알림에 클러스터 레이블(기본 `cluster`)을 붙이는 Alertmanager 또는 Grafana 알림 — §14 끝 | `features.alertStore.enabled`(끔) | `alerts_list` 도구가 빠지고 API는 404 |
 | AI 트레이스 읽기 | 스팬을 Tempo로 보내는 수집기(리소스 속성 `k8s.cluster.name`·`k8s.namespace.name`), `pods/log` 읽기 권한 — §14 끝 | `features.traceStore.enabled`(끔) | `traces_*` 도구가 빠지고 API는 404 |
 | 위생·업그레이드 점검의 폐기 API 항목 | API 서버 `/metrics` 읽기 권한 — §11 | `features.hygiene.enabled`(켬) | 그 항목만 "수집 실패"로 표시 |
@@ -58,7 +58,7 @@ Kubeast는 **로그인한 사람의 신원으로**(impersonation) 클러스터�
 | ClusterRole `kubeast-impersonator` + 바인딩(그룹 `kubeast:impersonator`) | Kubeast 자격 증명이 사용자와 정해진 그룹으로만 가장하도록 제한. `kube-system` Namespace `get`도 줍니다(그 하나만). 그 UID로 한 클러스터의 두 번째 등록과, 등록된 클러스터의 kubeconfig를 다른 클러스터 것으로 바꾸는 것을 거절합니다([설치와 첫 설정 — 클러스터 연결](getting-started.md#3-로그인-후-클러스터-연결-connect-your-cluster)). 이 권한이 없으면 kubeconfig가 UID 없이 등록되고 두 검사를 건너뜁니다(2026-11-19부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요) | [`helm/kubeast/files/impersonation-rbac.yaml`](../../helm/kubeast/files/impersonation-rbac.yaml) |
 | 그룹 바인딩 `kubeast:viewer`(view + `kubeast:cluster-reader`) · `kubeast:operator`(edit) · `kubeast:admin`(cluster-admin) | Read·Write·Admin 역할이 클러스터에서 할 수 있는 범위. `kubeast:cluster-reader`는 `view`에 없는 클러스터 범위 객체와 Role·RoleBinding을 더합니다(Role·RoleBinding은 2026-10-27부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요). 설치하는 쪽이 `view`에 넣지 않는 Lease·IngressClass·DeviceClass·ResourceSlice와 Gateway API·VPA·정책 보고서 종류도 더합니다(2026-11-01부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요). Secret은 넣지 않습니다 | 같은 파일 |
 | 커스텀 역할 그룹 `kubeast:role:<이름>`, Namespace 범위 부여 | 커스텀 역할이나 Namespace 한정 부여를 쓸 때. 목록 화면은 그 종류의 `watch`로 객체를 따라갑니다. list만 되고 watch가 안 되는 역할은 화면을 연 때 읽은 값을 보여 주고, 화면 위 안내가 그렇다고 말합니다. 열린 창도 보여 주는 것을 같이 따라갑니다: 워크로드·HPA의 이벤트, Node의 파드, Namespace 서랍의 그 Namespace(Namespace 한정 부여는 Namespace watch가 거절되므로 빼고), 파드 RBAC 탭의 바인딩과 역할, CRD나 고른 Kind의 커스텀 리소스(이쪽은 항목 하나짜리 `list` 뒤 `watch`, 브라우저에 객체를 보내지 않음) | `auth.impersonation.customRoles` → `templates/impersonation-custom-roles.yaml` |
-| Read의 Prometheus·OpenCost 프록시 GET | Read 역할이 비용과 그래프를 볼 때 | `auth.impersonation.viewerProxyServices` → `templates/impersonation-viewer-proxy.yaml` |
+| Read의 Prometheus·OpenCost·Loki 프록시 GET | Read 역할이 비용과 그래프를 볼 때, Loki Service에서 로그를 검색할 때(§14) | `auth.impersonation.viewerProxyServices` → `templates/impersonation-viewer-proxy.yaml` |
 | Admin의 `nodes/proxy` get — AI 도구 `nodes_stats_summary`·`nodes_log` | API 서버 프록시를 거쳐 노드의 kubelet stats summary를 읽고 로그를 질의할 때 필요합니다. `kubeast:admin`(cluster-admin)에는 이미 들어 있고, 커스텀 역할로 Admin 도구를 쓰려면 역할에 `admin.nodes.read`를, 그 그룹에 `nodes` get + `nodes/proxy` get을 넣어야 합니다. `nodes_log`에는 kubelet 설정 `enableSystemLogHandler: true` + `enableSystemLogQuery: true`(NodeLogQuery, 1.36 GA)도 필요하며, 꺼져 있으면 도구가 unavailable로 답합니다. kind는 기본값에서 query가 꺼져 있습니다 | 차트 `impersonation-rbac`(cluster-admin) · kubelet 설정 |
 | 로그 파일 Namespace의 `pods/exec` | 로그 파일 보기를 켤 때(§10) | `features.logFiles` → `templates/logfiles-rbac.yaml` |
 | 알림 조사 신원 `kubeast:investigator` — impersonate 허용 + 읽기 전용 ClusterRole(get·list·watch, Secret·exec·프록시·쓰기 없음) | 알림 → AI 조사를 켤 때 필요합니다. Kubeast는 사람 대신 이 신원으로 읽기 도구를 실행합니다. 조사에서 CRD(Kyverno PolicyReport·Argo Rollout 등)도 읽어야 하면 `features.alertInvestigation.extraRules`에 읽기 규칙을 추가합니다. get·list·watch 외의 동사, `apiGroups "*"`, Secret·exec·프록시·토큰은 렌더 단계에서 거부합니다 | `features.alertInvestigation` → `templates/impersonation-investigator.yaml`(impersonation이 꺼져 있으면 렌더 실패) |
@@ -523,6 +523,15 @@ Loki는 최근 3시간치 중 창 안에서 30줄 이상 나온 패턴만 돌려
 - **클러스터별 저장소**: 로그가 다른 Loki에 있는 클러스터는 Admin → Clusters → 편집에서 그 저장소의 주소·인증·테넌트·레이블 값을 적습니다(쓸 수 있는 주소: §3). 이 값은 `features.logSearch.url`보다 우선합니다.
   - 라벨 이름은 배포 전체 설정과 같아야 하므로, 그 저장소의 수집기도 같은 라벨 이름으로 보내야 합니다.
   - 그 저장소의 호스트와 포트도 아래 네트워크 정책에 추가하세요.
+- **클러스터 안 Loki를 API 서버를 거쳐**: 주소 대신 그 클러스터의 Loki Service를 `namespace/service:port[/path]`로 적습니다(API 서버가 TLS로 닿으면 이름 앞에 `https:` — `loki/https:loki-gateway:443`). Admin → Clusters → 편집의 **또는 클러스터 안 Service**(`PATCH`의 `log_search_service`)에 적거나, 저장소를 적지 않은 모든 클러스터에 쓰도록 `features.logSearch.service`에 적습니다. 순서는 클러스터의 주소, 클러스터의 Service, `features.logSearch.url`(적힌 클러스터), `features.logSearch.service`입니다.
+  - Kubeast는 그 클러스터 API 서버의 `/api/v1/namespaces/<namespace>/services/<[https:]service:port>/proxy<path>/loki/api/v1/…`를 검색하는 사람으로, 테넌트(`X-Scope-OrgID`)를 붙여 읽습니다. API 서버는 `Authorization` 헤더를 넘기지 않으므로, 인증이 필요한 Loki는 주소로 읽고 Service와 인증을 같이 적으면 거절합니다.
+  - 그 저장소에는 이 클러스터의 로그만 있다고 봅니다. 클러스터 레이블 값을 적었을 때만 클러스터 매처를 더합니다.
+  - **권한**: `get pods/log`에 더해 Loki Namespace에서 이름이 `<service>:<port>`(`https:<service>:<port>`)인 `services/proxy`의 `get`. `edit`·`cluster-admin`에는 있습니다. Read 그룹에는 `viewerProxyServices`에 그 Service를 적고(`{namespace: loki, service: loki, port: 3100}`, TLS면 `https: true`) 그 클러스터에 그 템플릿을 렌더해 적용합니다(§1). Namespace 범위 부여는 묶지 않으므로 그 검색은 거절됩니다. Kubeast는 읽기 전에 이 답을 클러스터에 묻고 k8s-service 파드마다 최대 1분 기억합니다. 확인: `kubectl auth can-i get services/loki:3100 --subresource=proxy -n loki --as=<user> --as-group=kubeast:viewer`.
+  - **네트워크**: API 서버가 Loki 파드의 포트에 닿아야 합니다. kind와 EKS VPC CNI는 닿습니다(EKS는 제어부 보안 그룹 → 파드 포트). 오버레이 CNI는 안 닿을 수 있고, Loki Namespace의 NetworkPolicy가 API 서버를 막으면 읽기마다 시간이 다 됩니다. k8s-service는 API 서버에만 닿으므로 `features.logSearch.egressCIDRs`는 필요 없습니다. `features.clusterStoreAllowedHosts`(§3)는 걸리지 않습니다. API 서버는 그 Service의 파드로만 보냅니다.
+  - **차례**: 이 읽기는 API 서버에서 긴 요청이라 API 서버 자기 요청 한도와 60초 한도 밖이므로 Kubeast가 묶습니다. k8s-service 파드 하나가 한 클러스터 저장소에 한꺼번에 보내는 읽기는 `features.logSearch.proxy.concurrency`(8)까지이고, 한 클러스터에는 그 수 × k8s-service 파드 수까지 걸립니다. 차례를 `features.logSearch.proxy.queueSeconds`(10초)까지 기다린 뒤에는 `Retry-After`가 붙은 503("this cluster's log store is busy: …")으로 답하고, AI 로그 도구는 이를 `busy`로 읽습니다. `features.logSearch.timeout`은 차례를 잡은 때부터 셉니다. 편집 창의 연결 확인은 차례를 기다리지 않습니다. 차례가 모두 차 있으면 `available: false`와 `busy: true`로 답하고 저장소를 부르지 않습니다.
+  - Loki의 `limits_config.query_timeout`은 `features.logSearch.timeout`보다 조금 길게 둡니다(기본 15초면 30초). 그 넘어는 아무도 기다리지 않습니다.
+  - 클러스터 자신의 감사 로그에 읽기마다 사람 이름과 요청 경로가 남고, 그 경로에 질의와 검색 글이 들어 있습니다.
+  - 확인: `kubectl get --raw "/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/labels"`.
 - **권한**: 사용자 신원으로 `get pods/log` 권한을 확인합니다. 범위는 그 Namespace이고, 전체 검색이면 클러스터 전체입니다.
   - 이 권한은 `view`·`edit`에 들어 있으므로 §1의 Read·Write 그룹이면 충분합니다.
   - Namespace 범위로 부여했다면 그 Namespace에 바인딩이 있어야 합니다.
@@ -624,6 +633,7 @@ service:
   - 그 안의 Secret과 Helm release 읽기(여러 Namespace에 걸친 목록에서는 빠집니다. 전역 관리자가 sign-off한 Cluster Hygiene 보고서에서도 그 안의 TLS 인증서·Helm release 발견과 그 건수가 빠집니다)
   - 그 안의 변경 전부: 파드·워크로드 만들기, YAML 적용, 삭제, ServiceAccount 토큰, Namespace 객체 자체
   - 그 안의 파드에 exec·attach·port-forward, 로그 파일 읽기, API 서버를 거쳐 그 안의 파드·Service로 프록시하기. Kubeast가 읽는 Prometheus나 OpenCost는 다른 Namespace에 두세요. Kubeast는 그 프록시로 읽습니다.
+  - 로그 저장소로 적은 Loki Service(§14)가 이 Namespace에 있어도 같게 거절됩니다. 전역 관리자가 아닌 사람의 검색은 403 "forbidden: the cluster does not let you read the log store's Service (get on services/proxy loki:3100 in <release namespace>): forbidden: namespace <release namespace> holds Kubeast's own credentials on this cluster: …"를 받습니다. 그 Loki도 다른 Namespace에 두세요.
 - 파드, 로그, 이벤트, ConfigMap은 계속 읽을 수 있고, drain은 그 안의 파드도 옮길 수 있습니다.
 - **쿠버네티스는 이 제한을 모릅니다.** 자기 kubeconfig로, 또는 다른 Namespace에 띄운 파드에서 클러스터를 직접 쓰는 사람은 클러스터의 RBAC과 Pod Security로만 막힙니다. Kubeast는 이것을 막을 수 없습니다.
   - 이 클러스터의 역할은 클러스터를 맡겨도 되는 사람에게만 주세요.
