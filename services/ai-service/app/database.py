@@ -94,6 +94,17 @@ INTERRUPTED_RESULT = (
     "interrupted: ai-service stopped before this run's outcome was written, so whether it changed the cluster is not "
     "known; check the cluster before asking again"
 )
+# An approved call closed without running because its ai.tool.approve row could not be stored (fail-closed).
+AUDIT_UNAVAILABLE_RESULT = "audit unavailable"
+# The sentences ai-service itself writes into tool_approvals.result, by the catalog key the screen words them with
+# (aiChat.approval.result.<key>); any other result is the tool's own output and has no key.
+APPROVAL_RESULT_KEYS = {INTERRUPTED_RESULT: "interrupted", AUDIT_UNAVAILABLE_RESULT: "audit_unavailable"}
+
+
+def approval_result_key(result: Optional[str]) -> str:
+    """The catalog key of a stored approval result, or "" for a tool's output. Rows stored before the key existed hold
+    the same sentences, so they read the same way."""
+    return APPROVAL_RESULT_KEYS.get(result or "", "")
 
 
 class ModelConfig(Base):

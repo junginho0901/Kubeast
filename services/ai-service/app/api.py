@@ -302,6 +302,8 @@ APPROVAL_RESULT_MAX_CHARS = 4000
 
 
 def _approval_dict(a) -> dict:
+    from app.database import approval_result_key
+
     return {
         "id": a.id,
         "session_id": a.session_id,
@@ -310,6 +312,8 @@ def _approval_dict(a) -> dict:
         "args": a.args or {},
         "status": a.status,
         "result": a.result,
+        # the screen words a result ai-service itself wrote from its catalog key; a tool's output has none
+        "result_key": approval_result_key(a.result),
         "created_at": a.created_at.isoformat() + "Z" if a.created_at else None,
         "expires_at": a.expires_at.isoformat() + "Z" if a.expires_at else None,
         "decided_at": a.decided_at.isoformat() + "Z" if a.decided_at else None,
@@ -523,7 +527,7 @@ async def approve_tool_approval(
 
 async def _run_approved(db, run, approval, approval_token: str, ai_service, payload, request: Request, authorization: str) -> dict:
     """An approval this request moved to `approved`: its row, the call, its end and the chat message."""
-    from app.database import APPROVED_RUN_LIMIT_SECONDS, utcnow
+    from app.database import APPROVED_RUN_LIMIT_SECONDS, AUDIT_UNAVAILABLE_RESULT, utcnow
     from app.services.audit_target import EXEC_TOOL, kept_tool_args, pod_exec_row, tool_target, write_tool_input
     from app.services.audit_writer import fail_closed_enabled, write_audit
     from app.services.ai import access as tool_access, formatters
@@ -541,7 +545,7 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
         # The database went away between the readiness probe and the row: the
         # tool has not run, so close the approval instead of executing unrecorded.
         await db.transition_tool_approval(
-            approval.id, "approved", status="failed", result="audit unavailable", decided_at=utcnow(), args=kept_tool_args(approval.args),
+            approval.id, "approved", status="failed", result=AUDIT_UNAVAILABLE_RESULT, decided_at=utcnow(), args=kept_tool_args(approval.args),
         )
         _invalidate_caches()
         raise HTTPException(status_code=503, detail="audit unavailable")

@@ -1800,6 +1800,10 @@
         "failed": "failed",
         "rejected": "rejected",
         "expired": "expired"
+      },
+      "result": {
+        "interrupted": "Interrupted: ai-service stopped before this run's outcome was written, so whether it changed the cluster is not known. Check the cluster before asking again.",
+        "audit_unavailable": "Not run: the audit log could not take the record of this approval, so the call was closed without running."
       }
     },
     "copied": "Copied",

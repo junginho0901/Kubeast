@@ -4,6 +4,8 @@ import { AlertTriangle, Check, Loader2, X } from 'lucide-react'
 
 import { aiApi, type ToolApproval } from '@/services/api/ai'
 
+import { approvalResult } from './approvalResult'
+
 // H2: a write tool the model asked for is executed only after the user
 // approves it here. The card shows exactly what will run (tool, cluster,
 // arguments) and the outcome afterwards; status comes from the server so a
@@ -50,6 +52,7 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
   const status: ToolApproval['status'] = approval?.status ?? initialStatus ?? 'pending'
   const shownArgs = approval?.args ?? args ?? {}
   const shownCluster = approval?.cluster ?? cluster ?? ''
+  const result = status === 'executed' || status === 'failed' ? approvalResult(approval, t) : null
 
   const decide = async (kind: 'approve' | 'reject') => {
     setBusy(kind)
@@ -114,8 +117,9 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
           <span className="text-[11px] text-slate-400">{t('aiChat.approval.hint', 'Runs as you, with the arguments shown above.')}</span>
         </div>
       )}
-      {(status === 'executed' || status === 'failed') && approval?.result && (
-        <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">{approval.result}</pre>
+      {result?.sentence && <p className="mt-2 text-xs text-slate-200">{result.text}</p>}
+      {result && !result.sentence && (
+        <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">{result.text}</pre>
       )}
       {error && <div className="mt-2 text-xs text-red-300">{error}</div>}
     </div>
