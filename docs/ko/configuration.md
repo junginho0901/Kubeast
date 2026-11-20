@@ -75,6 +75,8 @@ auth:
     viewerProxyServices: []
     #  - {namespace: monitoring, service: prometheus, port: 9090}
     #  - {namespace: opencost, service: opencost, port: 9003}
+    #  - {namespace: loki, service: loki, port: 3100}                     # 로그 저장소 Service(cluster-requirements §14)
+    #  - {namespace: loki, service: loki-gateway, port: 443, https: true}  # "https:loki-gateway:443", TLS로 닿음
   # 임시 권한 요청 — 기본으로 꺼져 있습니다.
   # 켜면 사용자가 Settings → Cluster access에서, 이미 권한이 있는 클러스터의 더 높은 역할(기본 Write까지)을
   # 사유와 함께 최대 maxHours 동안 요청할 수 있습니다.
@@ -485,6 +487,7 @@ multicluster:
 | `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서 켠 상태로 한 번도 안 돌림, `features.callGraph.enabled`를 켠 채 끄고 켠 AI 평가의 `07_one_segment_slow`, 켠 상태의 심어 둔 지시 문제 |
 | `gateway.servedByHeader` | false | alpha | 켠 상태로 한 번도 안 돌림 |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 켠 상태로 kind 개발 설치에서 100명이 한꺼번에 화면을 연 부하(API 서버의 기다림과 거절을 FlowSchema마다 셈), 같은 부하를 EKS 클러스터에서 |
+| `features.logSearch.service`(클러스터마다 있는 Loki Service, `namespace/[https:]service:port[/path]`, 그 클러스터 API 서버를 거쳐 읽음 — 클러스터 자기 것은 Admin → Clusters에서), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 한 클러스터의 저장소 Service를 한꺼번에 읽는 수, 차례를 기다리다 busy 503으로 답하기까지의 시간) | "", 8, 10 | alpha | kind 개발 설치에서 한 번도 안 돌림, 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터 로그를 읽는 부하 시험(그 클러스터 kubectl p95 1 000 ms 안)도 아직 |
 
 ## Redis 사용자
 

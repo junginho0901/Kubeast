@@ -720,6 +720,10 @@ export interface LogSearchStatus {
   cluster_label?: string
   label_name?: string
   message?: string
+  // 'service': a Loki Service read through the cluster's API server (endpoint names it); busy: every turn of that
+  // cluster was taken, so the store was not asked
+  via?: 'service'
+  busy?: boolean
 }
 
 // Range query — one (t, v) per sample, points ordered chronologically.

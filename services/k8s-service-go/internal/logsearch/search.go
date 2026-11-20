@@ -38,6 +38,13 @@ type Searcher struct {
 	ProxyClient  func(ctx context.Context) (host string, client *http.Client, err error)
 	ProxyAllowed func(ctx context.Context, namespace, name string) (bool, error)
 
+	// Clusters lists every registered cluster: with Config.Service each of
+	// them that names no store of its own has log search in that Service.
+	Clusters func(ctx context.Context) []string
+
+	// service is Config.Service read.
+	service *ServiceRef
+
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
 
@@ -50,28 +57,42 @@ func New(cfg Config) (*Searcher, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Searcher{cfg: cfg, store: newLoki(cfg), users: map[string]*rate.Limiter{}}, nil
+	s := &Searcher{cfg: cfg, store: newLoki(cfg), users: map[string]*rate.Limiter{}}
+	if cfg.Service != "" {
+		svc, _ := ParseService(cfg.Service) // Validate read it
+		s.service = &svc
+	}
+	return s, nil
 }
 
 // Config returns the configuration the searcher was built with.
 func (s *Searcher) Config() Config { return s.cfg }
 
 // resolve picks cluster id's store and the value of the cluster label its
-// streams carry there.
+// streams carry there: the cluster's own store (its URL, else its Service),
+// then the deployment's URL for the clusters it lists, then the deployment's
+// Service, a Loki in each cluster that holds that cluster's logs.
 func (s *Searcher) resolve(ctx context.Context, id string) (Store, string, bool) {
 	if s.OwnStore != nil {
 		if own := s.OwnStore(ctx, id); own != nil {
-			store := *own
-			if store.Service != nil {
-				store.through = &serviceReads{client: s.ProxyClient, allowed: s.ProxyAllowed, places: s.placesOf(id), queue: s.cfg.proxyQueue(), timeout: s.cfg.Timeout}
-			}
-			return store, store.ClusterLabel, true
+			return s.readsOf(id, *own), own.ClusterLabel, true
 		}
 	}
 	if value, ok := s.cfg.Clusters[id]; ok && s.cfg.URL != "" {
 		return s.cfg.global(), value, true
 	}
+	if s.service != nil && id != "" {
+		return s.readsOf(id, Store{Service: s.service, Tenant: s.cfg.Tenant}), "", true
+	}
 	return Store{}, "", false
+}
+
+// readsOf is store as cluster id reads it: a Service through id's API server, in its places.
+func (s *Searcher) readsOf(id string, store Store) Store {
+	if store.Service != nil {
+		store.through = &serviceReads{client: s.ProxyClient, allowed: s.ProxyAllowed, places: s.placesOf(id), queue: s.cfg.proxyQueue(), timeout: s.cfg.Timeout}
+	}
+	return store
 }
 
 // placesOf is cluster id's places for reads through its API server, made on its first read.
@@ -109,6 +130,11 @@ func (s *Searcher) ClusterIDs(ctx context.Context) []string {
 	}
 	if s.OwnStoreClusters != nil {
 		for _, id := range s.OwnStoreClusters(ctx) {
+			seen[id] = true
+		}
+	}
+	if s.service != nil && s.Clusters != nil {
+		for _, id := range s.Clusters(ctx) {
 			seen[id] = true
 		}
 	}

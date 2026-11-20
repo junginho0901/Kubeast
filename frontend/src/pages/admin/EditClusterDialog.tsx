@@ -11,6 +11,7 @@ import type { LogSearchStatus, PrometheusStatus } from '@/services/api/types'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
+import { logStoreServiceProblem } from './logStoreService'
 
 // Edit a registered cluster: rename, (external only) rotate its kubeconfig
 // when credentials change, and name an external Prometheus source and the
@@ -51,6 +52,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const [checking, setChecking] = useState(false)
   const [status, setStatus] = useState<PrometheusStatus | null>(null)
   const [lsUrl, setLsUrl] = useState(cluster.log_search_url ?? '')
+  const [lsService, setLsService] = useState(cluster.log_search_service ?? '')
   const [lsTenant, setLsTenant] = useState(cluster.log_search_tenant ?? '')
   const [lsLabel, setLsLabel] = useState(cluster.log_search_cluster_label ?? '')
   const [lsAuthType, setLsAuthType] = useState<AuthType>(cluster.log_search_auth ? 'keep' : 'none')
@@ -74,6 +76,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const lsUrlProblem = urlProblem(lsUrl, { noQuery: true })
   const lsAuthChanged = lsAuthType !== (cluster.log_search_auth ? 'keep' : 'none')
   const lsAuthComplete = lsAuthType === 'bearer' ? lsToken.trim() !== '' : lsAuthType === 'basic' ? lsUsername !== '' && lsPassword !== '' : true
+  const lsServiceProblem = logStoreServiceProblem(lsService, lsUrl, lsAuthType)
   const dirty =
     displayName.trim() !== cluster.display_name ||
     kubeconfig.trim() !== '' ||
@@ -82,10 +85,12 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     promLabel.trim() !== (cluster.prometheus_cluster_label ?? '') ||
     authChanged ||
     lsUrl.trim() !== (cluster.log_search_url ?? '') ||
+    lsService.trim() !== (cluster.log_search_service ?? '') ||
     lsTenant.trim() !== (cluster.log_search_tenant ?? '') ||
     lsLabel.trim() !== (cluster.log_search_cluster_label ?? '') ||
     lsAuthChanged
-  const canSave = displayName.trim() !== '' && dirty && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !saving
+  const canSave =
+    displayName.trim() !== '' && dirty && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && !saving
 
   const save = async () => {
     setSaving(true)
@@ -101,6 +106,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (authType === 'bearer') patch.prometheus_auth = { type: 'bearer', token: token.trim() }
       if (authType === 'basic') patch.prometheus_auth = { type: 'basic', username, password }
       if (lsUrl.trim() !== (cluster.log_search_url ?? '')) patch.log_search_url = lsUrl.trim()
+      if (lsService.trim() !== (cluster.log_search_service ?? '')) patch.log_search_service = lsService.trim()
       if (lsTenant.trim() !== (cluster.log_search_tenant ?? '')) patch.log_search_tenant = lsTenant.trim()
       if (lsLabel.trim() !== (cluster.log_search_cluster_label ?? '')) patch.log_search_cluster_label = lsLabel.trim()
       if (lsAuthType === 'none' && cluster.log_search_auth) patch.log_search_auth = { type: 'none' }
@@ -141,6 +147,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
 
   const lsStatusText = (s: LogSearchStatus) => {
     const state = s.available ? tr('cluster.edit.prometheus.ok', 'OK') : tr('cluster.edit.prometheus.fail', 'failed: {{message}}', { message: s.message ?? '' })
+    if (s.via === 'service') return tr('cluster.edit.logSearch.resultService', "Service {{endpoint}} through the cluster's API server — {{state}}", { endpoint: s.endpoint, state })
     if (s.source === 'cluster') return tr('cluster.edit.logSearch.resultCluster', "This cluster's store {{endpoint}} — {{state}}", { endpoint: s.endpoint, state })
     if (s.source === 'global') return tr('cluster.edit.logSearch.resultGlobal', 'Deployment store {{endpoint}} — {{state}}', { endpoint: s.endpoint, state })
     return tr('cluster.edit.logSearch.resultNone', 'No log store: {{message}}', { message: s.message ?? '' })
@@ -330,6 +337,23 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             className={inputClass}
           />
           <UrlFieldProblem problem={lsUrlProblem} testId="edit-logsearch-url-problem" />
+          <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.service', 'Or a Service in the cluster')}</label>
+          <input
+            data-testid="edit-logsearch-service"
+            value={lsService}
+            onChange={(e) => setLsService(e.target.value)}
+            placeholder="loki/loki:3100"
+            className={inputClass}
+          />
+          <p className={`mt-1 text-[11px] ${lsServiceProblem ? 'text-red-400' : 'text-slate-500'}`} data-testid="edit-logsearch-service-hint">
+            {lsServiceProblem === 'invalid'
+              ? tr('cluster.edit.logSearch.serviceInvalid', 'Use namespace/[https:]service:port[/path], for example loki/loki:3100.')
+              : lsServiceProblem === 'withUrl'
+                ? tr('cluster.edit.logSearch.serviceWithUrl', 'Name the store by its URL or by its Service, not both: clear one of them.')
+                : lsServiceProblem === 'withAuth'
+                  ? tr('cluster.edit.logSearch.serviceWithAuth', "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none.")
+                  : tr('cluster.edit.logSearch.serviceHint', "namespace/service:port, https: before the name for TLS (loki/https:loki-gateway:443), read through the cluster's API server as the person searching, who needs get on that Service's services/proxy. Its Loki holds this cluster's logs.")}
+          </p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.tenant', 'Tenant (X-Scope-OrgID)')}</label>
           <input data-testid="edit-logsearch-tenant" value={lsTenant} onChange={(e) => setLsTenant(e.target.value)} className={inputClass} />
           <p className="mt-1 text-[11px] text-slate-500">{tr('cluster.edit.logSearch.tenantHint', 'For a multi-tenant Loki. Leave empty otherwise.')}</p>

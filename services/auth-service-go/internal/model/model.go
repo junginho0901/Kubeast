@@ -336,6 +336,9 @@ type UpdateClusterRequest struct {
 	LogSearchTenant       *string            `json:"log_search_tenant,omitempty"`
 	LogSearchClusterLabel *string            `json:"log_search_cluster_label,omitempty"`
 	LogSearchAuth         *AuthHeaderRequest `json:"log_search_auth,omitempty"`
+	// A Loki Service in the cluster, "namespace/[https:]service:port[/path]",
+	// read through the cluster's API server; "" clears it. A URL comes before it.
+	LogSearchService *string `json:"log_search_service,omitempty"`
 }
 
 // AuthHeaderRequest is PrometheusAuthRequest for the other stores a cluster

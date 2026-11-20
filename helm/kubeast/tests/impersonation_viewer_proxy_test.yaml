@@ -83,6 +83,24 @@ tests:
       - failedTemplate:
           errorPattern: "viewerProxyServices\\[\\]\\.port is required"
 
+  - it: names a Service the API server reaches over TLS "https:<service>:<port>", next to a plain one
+    set:
+      auth.impersonation.viewerProxyServices:
+        - {namespace: loki, service: loki, port: 3100}
+        - {namespace: loki, service: loki-gateway, port: 443, https: true}
+        - {namespace: loki, service: loki-read, port: 3100, https: false}
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: ["services/proxy"]
+              verbs: ["get"]
+              resourceNames: ["loki:3100", "https:loki-gateway:443", "loki-read:3100"]
+        documentIndex: 0
+
   - it: binds the alert investigator too while features.alertInvestigation is on
     set:
       features.alertInvestigation.enabled: true

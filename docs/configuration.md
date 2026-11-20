@@ -78,6 +78,8 @@ auth:
     viewerProxyServices: []
     #  - {namespace: monitoring, service: prometheus, port: 9090}
     #  - {namespace: opencost, service: opencost, port: 9003}
+    #  - {namespace: loki, service: loki, port: 3100}                     # a log store Service (cluster-requirements §14)
+    #  - {namespace: loki, service: loki-gateway, port: 443, https: true}  # "https:loki-gateway:443", reached over TLS
   # Temporary access requests (off by default). When on:
   # - In Settings → Cluster access, users request a higher role (up to Write by default) on a cluster
   #   they already have access to, for up to maxHours, with a reason.
@@ -499,6 +501,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `features.callGraph.clientLatency` | false | alpha | Any run with it on against a Prometheus that holds the client histogram, the AI evaluation's `07_one_segment_slow` with it off and on beside `features.callGraph.enabled`, and the planted instruction cases with it on |
 | `gateway.servedByHeader` | false | alpha | Any run with it on |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 100 people opening the screens at once on the kind dev install with it on, the API server's waits and refusals counted per FlowSchema, and the same crowd on an EKS cluster |
+| `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |
 
 ## Redis users
 

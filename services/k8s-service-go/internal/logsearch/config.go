@@ -91,6 +91,11 @@ type Config struct {
 	// answered busy (0 = 10 s). Timeout counts from the place taken.
 	ProxyConcurrency int
 	ProxyQueue       time.Duration
+	// Service is a Loki Service in each cluster that names no store of its
+	// own and is not in Clusters, "namespace/[https:]service:port[/path]"
+	// (LOG_SEARCH_SERVICE): read through that cluster's API server, holding
+	// that cluster's logs only (no cluster matcher), with Tenant.
+	Service string
 }
 
 // Places and wait of the reads through a cluster's API server when the
@@ -127,6 +132,7 @@ func LoadConfig() Config {
 		QueryMaxBytes:    envInt64("LOG_SEARCH_QUERY_MAX_BYTES"),
 		ProxyConcurrency: pkgconfig.GetEnvInt("LOG_SEARCH_PROXY_CONCURRENCY", DefaultProxyConcurrency),
 		ProxyQueue:       time.Duration(pkgconfig.GetEnvInt("LOG_SEARCH_PROXY_QUEUE_SECONDS", int(DefaultProxyQueue/time.Second))) * time.Second,
+		Service:          strings.TrimSpace(os.Getenv("LOG_SEARCH_SERVICE")),
 	}
 }
 
@@ -237,6 +243,11 @@ func (c Config) Validate() error {
 	}
 	if c.ProxyConcurrency < 0 || c.ProxyQueue < 0 {
 		return fmt.Errorf("LOG_SEARCH_PROXY_CONCURRENCY and LOG_SEARCH_PROXY_QUEUE_SECONDS must be positive (0 = the default)")
+	}
+	if c.Service != "" {
+		if _, err := ParseService(c.Service); err != nil {
+			return fmt.Errorf("LOG_SEARCH_SERVICE: %w", err)
+		}
 	}
 	return nil
 }

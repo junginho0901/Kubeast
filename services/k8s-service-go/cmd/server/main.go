@@ -265,8 +265,10 @@ func main() {
 		// cluster's API server as the person searching.
 		searcher.ProxyClient = k8sSvc.LogStoreProxyClient
 		searcher.ProxyAllowed = k8sSvc.MayProxyService
+		// features.logSearch.service: a Loki Service in every cluster that names no store.
+		searcher.Clusters = k8sSvc.LogStoreAllClusters
 		h.SetLogSearch(searcher)
-		slog.Info("log search enabled", "backend", lsCfg.Backend, "clusters", lsCfg.ClusterIDs(), "max_range", lsCfg.MaxRange.String(), "max_lines", lsCfg.MaxLines)
+		slog.Info("log search enabled", "backend", lsCfg.Backend, "clusters", lsCfg.ClusterIDs(), "service", lsCfg.Service, "max_range", lsCfg.MaxRange.String(), "max_lines", lsCfg.MaxLines)
 	}
 
 	// Trace store reads for the AI's traces_* tools (off unless

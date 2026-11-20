@@ -13,14 +13,24 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
-// logStoreFromInfo reads the log store a cluster names for itself; nil when
-// it names none (the deployment-wide store applies).
+// logStoreFromInfo reads the log store a cluster names for itself, its URL
+// before its Service; nil when it names none (the deployment's store applies)
+// or its Service cannot be read, which is logged.
 func logStoreFromInfo(info cluster.Info) *logsearch.Store {
-	u := strings.TrimRight(strings.TrimSpace(info.LogSearchURL), "/")
-	if u == "" {
+	tenant, label := strings.TrimSpace(info.LogSearchTenant), strings.TrimSpace(info.LogSearchClusterLabel)
+	if u := strings.TrimRight(strings.TrimSpace(info.LogSearchURL), "/"); u != "" {
+		return &logsearch.Store{Registered: true, URL: u, AuthHeader: info.LogSearchAuthHeader, Tenant: tenant, ClusterLabel: label}
+	}
+	ref := strings.TrimSpace(info.LogSearchService)
+	if ref == "" {
 		return nil
 	}
-	return &logsearch.Store{Registered: true, URL: u, AuthHeader: info.LogSearchAuthHeader, Tenant: strings.TrimSpace(info.LogSearchTenant), ClusterLabel: strings.TrimSpace(info.LogSearchClusterLabel)}
+	svc, err := logsearch.ParseService(ref)
+	if err != nil {
+		slog.Warn("cluster log store Service ignored", "cluster", info.ID, "err", err)
+		return nil
+	}
+	return &logsearch.Store{Service: &svc, Tenant: tenant, ClusterLabel: label}
 }
 
 // LogStore returns the log store cluster id names for itself, nil for none
@@ -80,8 +90,20 @@ func (s *Service) MayReadPodLogs(ctx context.Context, namespace string) (bool, e
 }
 
 // LogStoreClusters lists the registered clusters that name their own log
-// store (features.logSearch.clusters lists the rest).
+// store, by URL or by Service (features.logSearch.clusters lists the rest).
 func (s *Service) LogStoreClusters(ctx context.Context) []string {
+	return s.registeredClusters(ctx, func(info cluster.Info) bool {
+		return strings.TrimSpace(info.LogSearchURL) != "" || strings.TrimSpace(info.LogSearchService) != ""
+	})
+}
+
+// LogStoreAllClusters lists every registered cluster, for a deployment whose
+// log store is a Service in each cluster (features.logSearch.service).
+func (s *Service) LogStoreAllClusters(ctx context.Context) []string {
+	return s.registeredClusters(ctx, func(cluster.Info) bool { return true })
+}
+
+func (s *Service) registeredClusters(ctx context.Context, keep func(cluster.Info) bool) []string {
 	infos, err := s.registry.List(ctx)
 	if err != nil {
 		slog.Warn("log store clusters: registry list failed", "err", err)
@@ -89,7 +111,7 @@ func (s *Service) LogStoreClusters(ctx context.Context) []string {
 	}
 	var ids []string
 	for _, info := range infos {
-		if strings.TrimSpace(info.LogSearchURL) != "" {
+		if keep(info) {
 			ids = append(ids, string(info.ID))
 		}
 	}

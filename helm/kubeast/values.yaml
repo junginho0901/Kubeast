@@ -221,6 +221,8 @@ auth:
     viewerProxyServices: []
     #  - {namespace: monitoring, service: prometheus, port: 9090}
     #  - {namespace: opencost, service: opencost, port: 9003}
+    #  - {namespace: loki, service: loki, port: 3100}
+    #  - {namespace: loki, service: loki-gateway, port: 443, https: true}  # "https:loki-gateway:443"
   # Access requests: a user who already reaches a cluster asks for a higher
   # role on it for a bounded time with a reason; an admin (admin.users.update,
   # never the requester) approves or rejects in Admin → Access requests. The
@@ -1441,6 +1443,23 @@ features:
     # this many bytes. 0 = not asked: the query runs as it always did.
     # Stage: alpha, not run yet: a loki_query on the kind dev install with it set (docs/configuration.md "Stages of new values").
     queryMaxBytes: 0
+    # A Loki Service in each cluster, "namespace/[https:]service:port[/path]"
+    # (e.g. loki/loki:3100, loki/https:loki-gateway:443), for every cluster
+    # that names no store in Admin → Clusters and is not in clusters: read
+    # through that cluster's API server as the person searching (get on
+    # services/proxy "<service>:<port>" — viewerProxyServices above gives it
+    # to the Read group), with tenant and without auth or a cluster matcher,
+    # as each cluster's Loki holds its own logs. Empty = off.
+    service: ""
+    # Reads of a store Service go through its cluster's API server, which
+    # holds them outside its own request limits: each k8s-service replica
+    # sends at most concurrency of them to one cluster at once, a read waits
+    # up to queueSeconds for its turn and is then answered busy (503 with
+    # Retry-After). A cluster gets up to concurrency × replicas. timeout
+    # counts from the turn.
+    proxy:
+      concurrency: 8
+      queueSeconds: 10
     # With networkPolicy on, k8s-service reaches outside the cluster on 443
     # and 6443 only; a store on another port needs {cidr, port} here. A store
     # behind a Service of this cluster: on EKS VPC CNI its ClusterIP (§15).

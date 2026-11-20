@@ -53,12 +53,13 @@ func (r *PostgresRegistry) VerifySchema(ctx context.Context) error {
 // (TestListReadsTheColumnsGetReads).
 const listColumns = `id, display_name, mode, is_self_cluster,
 	COALESCE(prometheus_url, ''), COALESCE(prometheus_cluster_label, ''), COALESCE(prometheus_service, ''),
-	COALESCE(log_search_url, ''), COALESCE(log_search_tenant, ''), COALESCE(log_search_cluster_label, ''), config_version`
+	COALESCE(log_search_url, ''), COALESCE(log_search_tenant, ''), COALESCE(log_search_cluster_label, ''),
+	COALESCE(log_search_service, ''), config_version`
 
 // getColumns are the columns Get reads.
 const getColumns = `id, display_name, mode, kubeconfig_secret_name, api_server_url, is_self_cluster,
 	prometheus_url, prometheus_auth_secret_name, prometheus_cluster_label, prometheus_service,
-	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label, config_version`
+	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label, log_search_service, config_version`
 
 // List returns all registered clusters with what their rows hold, as Get
 // reads it; what Secrets hold (kubeconfig blobs, auth headers) only Get
@@ -81,7 +82,7 @@ func (r *PostgresRegistry) List(ctx context.Context) ([]Info, error) {
 		)
 		if err := rows.Scan(&info.ID, &info.DisplayName, &mode, &info.IsSelfCluster,
 			&info.PrometheusURL, &info.PrometheusClusterLabel, &info.PrometheusService,
-			&info.LogSearchURL, &info.LogSearchTenant, &info.LogSearchClusterLabel, &info.ConfigVersion); err != nil {
+			&info.LogSearchURL, &info.LogSearchTenant, &info.LogSearchClusterLabel, &info.LogSearchService, &info.ConfigVersion); err != nil {
 			return nil, err
 		}
 		info.Mode = Mode(mode)
@@ -110,12 +111,13 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 		lsSecret   *string
 		lsTenant   *string
 		lsLabel    *string
+		lsSvc      *string
 	)
 	err := r.pool.QueryRow(ctx, `
 		SELECT `+getColumns+`
 		FROM clusters WHERE id = $1`, id,
 	).Scan(&info.ID, &info.DisplayName, &mode, &secretName, &apiURL, &info.IsSelfCluster, &promURL, &promSecret, &promLabel, &promSvc,
-		&lsURL, &lsSecret, &lsTenant, &lsLabel, &info.ConfigVersion)
+		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc, &info.ConfigVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -149,6 +151,9 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 	}
 	if lsLabel != nil {
 		info.LogSearchClusterLabel = *lsLabel
+	}
+	if lsSvc != nil {
+		info.LogSearchService = *lsSvc
 	}
 	// Same for the log store: without the header the store answers 401 and the
 	// log search status says so.
@@ -247,6 +252,9 @@ type Meta struct {
 	CreatedBy             string     `json:"created_by"`
 	CreatedAt             time.Time  `json:"created_at"`
 	UpdatedAt             time.Time  `json:"updated_at"`
+	// Loki Service in the cluster ("namespace/[https:]service:port[/path]"),
+	// read through its API server; a URL comes before it.
+	LogSearchService string `json:"log_search_service,omitempty"`
 }
 
 // WithoutURLUser is a server address without the user and password written into it. api_server_url is what the screens
@@ -293,11 +301,15 @@ func scanMeta(row pgx.Row) (Meta, error) {
 		lsSecret   *string
 		lsTenant   *string
 		lsLabel    *string
+		lsSvc      *string
 	)
 	if err := row.Scan(&m.ID, &m.DisplayName, &mode, &apiURL, &m.IsSelfCluster,
 		&health, &lastCheck, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt, &promURL, &promSecret, &promLabel, &promSvc,
-		&lsURL, &lsSecret, &lsTenant, &lsLabel); err != nil {
+		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc); err != nil {
 		return Meta{}, err
+	}
+	if lsSvc != nil {
+		m.LogSearchService = *lsSvc
 	}
 	if lsURL != nil {
 		m.LogSearchURL = *lsURL
@@ -333,7 +345,7 @@ func scanMeta(row pgx.Row) (Meta, error) {
 const metaColumns = `id, display_name, mode, api_server_url, is_self_cluster,
 	health_status, last_healthcheck_at, created_by, created_at, updated_at,
 	prometheus_url, prometheus_auth_secret_name, prometheus_cluster_label, prometheus_service,
-	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label`
+	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label, log_search_service`
 
 // ListMeta returns metadata for every registered cluster (admin CRUD list).
 func (r *PostgresRegistry) ListMeta(ctx context.Context) ([]Meta, error) {
@@ -529,6 +541,7 @@ type MetaPatch struct {
 	LogSearchAuthSecretName  *string
 	LogSearchTenant          *string
 	LogSearchClusterLabel    *string
+	LogSearchService         *string
 }
 
 // LogSearchAuthSecretName returns the name of the Secret holding cluster id's
@@ -565,7 +578,8 @@ func (r *PostgresRegistry) PrometheusAuthSecretName(ctx context.Context, id ID) 
 // shown only, do not.
 func (p MetaPatch) changesConnection() bool {
 	return p.PrometheusURL != nil || p.PrometheusAuthSecretName != nil || p.PrometheusClusterLabel != nil || p.PrometheusService != nil ||
-		p.LogSearchURL != nil || p.LogSearchAuthSecretName != nil || p.LogSearchTenant != nil || p.LogSearchClusterLabel != nil
+		p.LogSearchURL != nil || p.LogSearchAuthSecretName != nil || p.LogSearchTenant != nil || p.LogSearchClusterLabel != nil ||
+		p.LogSearchService != nil
 }
 
 // UpdateMeta updates the mutable metadata of a cluster (display name, the
@@ -592,10 +606,11 @@ func (r *PostgresRegistry) UpdateMetaStoring(ctx context.Context, id ID, patch M
 		    log_search_auth_secret_name = CASE WHEN $9::varchar IS NULL THEN log_search_auth_secret_name ELSE NULLIF($9, '') END,
 		    log_search_tenant           = CASE WHEN $10::varchar IS NULL THEN log_search_tenant ELSE NULLIF($10, '') END,
 		    log_search_cluster_label    = CASE WHEN $11::varchar IS NULL THEN log_search_cluster_label ELSE NULLIF($11, '') END,
+		    log_search_service          = CASE WHEN $13::varchar IS NULL THEN log_search_service ELSE NULLIF($13, '') END,
 		    config_version              = CASE WHEN $12 THEN nextval('cluster_config_version_seq') ELSE config_version END,
 		    updated_at                  = NOW()
 		WHERE id = $1`, []any{id, patch.DisplayName, patch.APIServerURL, patch.PrometheusURL, patch.PrometheusAuthSecretName, patch.PrometheusClusterLabel, patch.PrometheusService,
-		patch.LogSearchURL, patch.LogSearchAuthSecretName, patch.LogSearchTenant, patch.LogSearchClusterLabel, patch.changesConnection()}, w)
+		patch.LogSearchURL, patch.LogSearchAuthSecretName, patch.LogSearchTenant, patch.LogSearchClusterLabel, patch.changesConnection(), patch.LogSearchService}, w)
 	if err != nil {
 		return nil, err
 	}

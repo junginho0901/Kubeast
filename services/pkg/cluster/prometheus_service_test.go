@@ -35,3 +35,30 @@ func TestParsePrometheusService(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLogSearchService(t *testing.T) {
+	cases := map[string]LogSearchService{
+		"loki/loki:3100":                       {Namespace: "loki", Name: "loki", Port: 3100},
+		"loki/loki-gateway:80":                 {Namespace: "loki", Name: "loki-gateway", Port: 80},
+		"loki/https:loki-gateway:443":          {Namespace: "loki", Name: "loki-gateway", Port: 443, HTTPS: true},
+		"o11y/https:loki-gateway:8443/tenant1": {Namespace: "o11y", Name: "loki-gateway", Port: 8443, HTTPS: true, Path: "/tenant1"},
+		"loki/loki-query-frontend:3100":        {Namespace: "loki", Name: "loki-query-frontend", Port: 3100},
+	}
+	for ref, want := range cases {
+		got, err := ParseLogSearchService(ref)
+		if err != nil || got != want {
+			t.Errorf("%q: got %+v %v, want %+v", ref, got, err, want)
+		}
+	}
+	for _, bad := range []string{
+		"", "loki/loki", "loki:3100", "https:loki/loki:3100", "loki/https:loki", "loki/https:https:loki:443",
+		"loki/http:loki:3100", "loki/HTTPS:loki:443", "loki/https:loki:0", "loki/https:loki:443/..",
+		"Loki/loki:3100", "loki/loki:3100/", "https://loki/loki:3100", "loki/https:/loki:443",
+	} {
+		if got, err := ParseLogSearchService(bad); err == nil {
+			t.Errorf("%q: want an error, got %+v", bad, got)
+		} else if !strings.HasPrefix(err.Error(), "log_search_service: ") {
+			t.Errorf("%q: the error names another field: %v", bad, err)
+		}
+	}
+}

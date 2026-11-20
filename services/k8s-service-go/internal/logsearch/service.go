@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
@@ -27,6 +28,16 @@ type ServiceRef struct {
 	HTTPS bool
 	// Path is where the Loki API sits in the Service ("" = at its root).
 	Path string
+}
+
+// ParseService reads a store Service as a registration and the chart write
+// it, "namespace/[https:]service:port[/path]" (String gives it back).
+func ParseService(ref string) (ServiceRef, error) {
+	s, err := cluster.ParseLogSearchService(ref)
+	if err != nil {
+		return ServiceRef{}, err
+	}
+	return ServiceRef{Namespace: s.Namespace, Name: s.Name, Port: s.Port, HTTPS: s.HTTPS, Path: s.Path}, nil
 }
 
 // ProxyName is the Service as services/proxy names it, in the path and in an
