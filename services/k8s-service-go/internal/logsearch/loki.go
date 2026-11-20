@@ -136,10 +136,25 @@ func (l *loki) send(ctx context.Context, store Store, path string, params url.Va
 	if store.Tenant != "" {
 		hreq.Header.Set("X-Scope-OrgID", store.Tenant)
 	}
+	client := l.http
 	if store.Registered {
-		return l.registered.Do(hreq)
+		client = l.registered
 	}
-	return l.http.Do(hreq)
+	if store.urlPlaces == nil {
+		return client.Do(hreq)
+	}
+	// the URL's turns (LOG_SEARCH_URL_CONCURRENCY): the client's timeout starts once the turn is taken
+	release, err := takeTurn(ctx, store.urlPlaces, store.urlQueue, wait, &BusyError{Places: store.urlPlaces.Cap(), RetryAfter: store.urlQueue, URL: true})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Do(hreq)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	resp.Body = &placeBody{ReadCloser: resp.Body, done: release}
+	return resp, nil
 }
 
 // healthy asks store for its label names over the last five minutes: a 200

@@ -48,8 +48,9 @@ type Searcher struct {
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
 
-	placesMu sync.Mutex
-	places   map[string]*limits.Slots // cluster ID → its reads through the API server
+	placesMu  sync.Mutex
+	places    map[string]*limits.Slots // cluster ID → its reads through the API server
+	urlPlaces map[string]*limits.Slots // store URL → its reads, with URLConcurrency
 }
 
 // New validates cfg and returns a searcher.
@@ -79,7 +80,7 @@ func (s *Searcher) resolve(ctx context.Context, id string) (Store, string, bool)
 		}
 	}
 	if value, ok := s.cfg.Clusters[id]; ok && s.cfg.URL != "" {
-		return s.cfg.global(), value, true
+		return s.readsOf(id, s.cfg.global()), value, true
 	}
 	if s.service != nil && id != "" {
 		return s.readsOf(id, Store{Service: s.service, Tenant: s.cfg.Tenant}), "", true
@@ -87,12 +88,31 @@ func (s *Searcher) resolve(ctx context.Context, id string) (Store, string, bool)
 	return Store{}, "", false
 }
 
-// readsOf is store as cluster id reads it: a Service through id's API server, in its places.
+// readsOf is store as cluster id reads it: a Service through id's API server,
+// in its places; a URL in that URL's places when URLConcurrency sets them.
 func (s *Searcher) readsOf(id string, store Store) Store {
 	if store.Service != nil {
 		store.through = &serviceReads{client: s.ProxyClient, allowed: s.ProxyAllowed, places: s.placesOf(id), queue: s.cfg.proxyQueue(), timeout: s.cfg.Timeout}
+	} else if s.cfg.URLConcurrency > 0 && store.URL != "" {
+		store.urlPlaces, store.urlQueue = s.urlPlacesOf(store.URL), s.cfg.proxyQueue()
 	}
 	return store
+}
+
+// urlPlacesOf is the places of the reads of store URL u, made on its first
+// read: clusters sharing a store share its places.
+func (s *Searcher) urlPlacesOf(u string) *limits.Slots {
+	s.placesMu.Lock()
+	defer s.placesMu.Unlock()
+	if s.urlPlaces == nil {
+		s.urlPlaces = map[string]*limits.Slots{}
+	}
+	places := s.urlPlaces[u]
+	if places == nil {
+		places = limits.NewSlots("log store reads of one store URL", s.cfg.URLConcurrency)
+		s.urlPlaces[u] = places
+	}
+	return places
 }
 
 // placesOf is cluster id's places for reads through its API server, made on its first read.

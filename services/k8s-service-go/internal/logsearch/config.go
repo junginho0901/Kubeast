@@ -15,6 +15,7 @@ import (
 	"time"
 
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
 // Labels are the store's label names for the cluster, namespace, pod and
@@ -53,6 +54,10 @@ type Store struct {
 
 	// through is how the Searcher that resolved a Service store reads it.
 	through *serviceReads
+	// urlPlaces, with Config.URLConcurrency, are the turns of the reads of
+	// this URL from this process, each waiting up to urlQueue.
+	urlPlaces *limits.Slots
+	urlQueue  time.Duration
 }
 
 // Config is the deployment-wide log search configuration (chart
@@ -96,6 +101,11 @@ type Config struct {
 	// (LOG_SEARCH_SERVICE): read through that cluster's API server, holding
 	// that cluster's logs only (no cluster matcher), with Tenant.
 	Service string
+	// URLConcurrency is how many reads of one store URL (the chart's or a
+	// cluster's) go at once from this process, each waiting up to
+	// ProxyQueue for a turn before it is answered busy
+	// (LOG_SEARCH_URL_CONCURRENCY); 0 = no limit, as before.
+	URLConcurrency int
 }
 
 // Places and wait of the reads through a cluster's API server when the
@@ -133,6 +143,7 @@ func LoadConfig() Config {
 		ProxyConcurrency: pkgconfig.GetEnvInt("LOG_SEARCH_PROXY_CONCURRENCY", DefaultProxyConcurrency),
 		ProxyQueue:       time.Duration(pkgconfig.GetEnvInt("LOG_SEARCH_PROXY_QUEUE_SECONDS", int(DefaultProxyQueue/time.Second))) * time.Second,
 		Service:          strings.TrimSpace(os.Getenv("LOG_SEARCH_SERVICE")),
+		URLConcurrency:   pkgconfig.GetEnvInt("LOG_SEARCH_URL_CONCURRENCY", 0),
 	}
 }
 
@@ -243,6 +254,9 @@ func (c Config) Validate() error {
 	}
 	if c.ProxyConcurrency < 0 || c.ProxyQueue < 0 {
 		return fmt.Errorf("LOG_SEARCH_PROXY_CONCURRENCY and LOG_SEARCH_PROXY_QUEUE_SECONDS must be positive (0 = the default)")
+	}
+	if c.URLConcurrency < 0 {
+		return fmt.Errorf("LOG_SEARCH_URL_CONCURRENCY must be 0 (no limit) or more")
 	}
 	if c.Service != "" {
 		if _, err := ParseService(c.Service); err != nil {

@@ -502,6 +502,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `gateway.servedByHeader` | false | alpha | Any run with it on |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 100 people opening the screens at once on the kind dev install with it on, the API server's waits and refusals counted per FlowSchema, and the same crowd on an EKS cluster |
 | `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |
+| `features.logSearch.urlConcurrency` (reads of one store URL, the chart's or a cluster's, at once from each k8s-service; one past them waits `features.logSearch.proxy.queueSeconds` and is then answered busy; 0 = no limit, as before) | 0 | alpha | Any run with a value set |
 
 ## Redis users
 

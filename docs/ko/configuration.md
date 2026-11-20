@@ -488,6 +488,7 @@ multicluster:
 | `gateway.servedByHeader` | false | alpha | 켠 상태로 한 번도 안 돌림 |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 켠 상태로 kind 개발 설치에서 100명이 한꺼번에 화면을 연 부하(API 서버의 기다림과 거절을 FlowSchema마다 셈), 같은 부하를 EKS 클러스터에서 |
 | `features.logSearch.service`(클러스터마다 있는 Loki Service, `namespace/[https:]service:port[/path]`, 그 클러스터 API 서버를 거쳐 읽음 — 클러스터 자기 것은 Admin → Clusters에서), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 한 클러스터의 저장소 Service를 한꺼번에 읽는 수, 차례를 기다리다 busy 503으로 답하기까지의 시간) | "", 8, 10 | alpha | kind 개발 설치에서 한 번도 안 돌림, 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터 로그를 읽는 부하 시험(그 클러스터 kubectl p95 1 000 ms 안)도 아직 |
+| `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나 — 차트 것이든 클러스터 것이든 — 를 한꺼번에 읽는 수. 넘는 읽기는 `features.logSearch.proxy.queueSeconds`를 기다린 뒤 busy로 답함. 0 = 한도 없음, 전과 같음) | 0 | alpha | 값을 넣고 돌린 적 없음 |
 
 ## Redis 사용자
 

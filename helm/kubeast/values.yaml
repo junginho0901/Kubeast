@@ -1460,6 +1460,10 @@ features:
     proxy:
       concurrency: 8
       queueSeconds: 10
+    # Reads of one store URL (url above, or a cluster's own) at once from
+    # each k8s-service replica, waiting proxy.queueSeconds for a turn and
+    # then answered busy like a store Service's. 0 = no limit.
+    urlConcurrency: 0
     # With networkPolicy on, k8s-service reaches outside the cluster on 443
     # and 6443 only; a store on another port needs {cidr, port} here. A store
     # behind a Service of this cluster: on EKS VPC CNI its ClusterIP (§15).

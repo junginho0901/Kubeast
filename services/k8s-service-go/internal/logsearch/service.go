@@ -67,13 +67,18 @@ var ErrBusy = errors.New("log store busy")
 var ErrServiceRefused = errors.New("log store Service refused")
 
 // BusyError says how many reads of the cluster's store go through its API
-// server at once from this process, and when to ask again.
+// server at once from this process (of the store's URL, with URL), and when
+// to ask again.
 type BusyError struct {
 	Places     int
 	RetryAfter time.Duration
+	URL        bool
 }
 
 func (e *BusyError) Error() string {
+	if e.URL {
+		return fmt.Sprintf("the log store is busy: %d reads of it are running from this server; try again in a moment or narrow the search", e.Places)
+	}
 	return fmt.Sprintf("this cluster's log store is busy: %d reads are running through its API server; try again in a moment or narrow the search", e.Places)
 }
 
@@ -192,16 +197,20 @@ func (r *serviceReads) send(ctx context.Context, svc ServiceRef, tenant, path st
 
 // take is one of the cluster's places, waited for up to queue (with wait).
 func (r *serviceReads) take(ctx context.Context, wait bool) (func(), error) {
-	if release, ok := r.places.TryTake(); ok {
+	return takeTurn(ctx, r.places, r.queue, wait, &BusyError{Places: r.places.Cap(), RetryAfter: r.queue})
+}
+
+// takeTurn is one of places, waited for up to queue (with wait), else busy.
+func takeTurn(ctx context.Context, places *limits.Slots, queue time.Duration, wait bool, busy *BusyError) (func(), error) {
+	if release, ok := places.TryTake(); ok {
 		return release, nil
 	}
-	busy := &BusyError{Places: r.places.Cap(), RetryAfter: r.queue}
 	if !wait {
 		return nil, busy
 	}
-	qctx, cancel := context.WithTimeout(ctx, r.queue)
+	qctx, cancel := context.WithTimeout(ctx, queue)
 	defer cancel()
-	release, err := r.places.Take(qctx)
+	release, err := places.Take(qctx)
 	switch {
 	case err == nil:
 		return release, nil

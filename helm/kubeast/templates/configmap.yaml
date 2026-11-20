@@ -296,6 +296,10 @@ data:
   {{- fail (printf "features.logSearch.proxy.%s must be a whole number, 0 (the default) or more (got %v)" $key $value) }}
 {{- end }}
 {{- end }}
+{{- $urlTurns := dig "urlConcurrency" 0 . }}
+{{- if not (and (include "kubeast.wholeNumber" $urlTurns) (ge (int $urlTurns) 0)) }}
+  {{- fail (printf "features.logSearch.urlConcurrency must be a whole number, 0 (no limit) or more (got %v)" $urlTurns) }}
+{{- end }}
   LOG_SEARCH_BACKEND: {{ .backend | quote }}
   LOG_SEARCH_URL: {{ .url | quote }}
   LOG_SEARCH_TENANT: {{ .tenant | quote }}
@@ -320,6 +324,7 @@ data:
   LOG_SEARCH_SERVICE: {{ .service | default "" | quote }}
   LOG_SEARCH_PROXY_CONCURRENCY: {{ dig "proxy" "concurrency" 0 . | int | quote }}
   LOG_SEARCH_PROXY_QUEUE_SECONDS: {{ dig "proxy" "queueSeconds" 0 . | int | quote }}
+  LOG_SEARCH_URL_CONCURRENCY: {{ dig "urlConcurrency" 0 . | int | quote }}
 {{- end }}
 {{- end }}
 {{- with .Values.features.tracing }}
