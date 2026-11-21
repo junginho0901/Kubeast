@@ -124,7 +124,7 @@ func silentDatabase(t *testing.T) *pgxpool.Pool {
 			mu.Unlock()
 		}
 	}()
-	// pgxpool's own connect timeout stays at its default (two minutes), as in the service
+	// pgxpool's own connect timeout stays at its default (two minutes), without the service's dbsession.ConnectTimeout
 	cfg, err := pgxpool.ParseConfig("postgres://kubeast:pw@" + ln.Addr().String() + "/kubeast?sslmode=disable")
 	if err != nil {
 		t.Fatal(err)

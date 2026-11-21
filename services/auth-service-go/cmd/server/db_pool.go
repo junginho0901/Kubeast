@@ -30,7 +30,7 @@ func newPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Confi
 }
 
 // newMigrationPoolConfig is the pool the schema migrations run through, without the statement and lock limits (also
-// those of the role).
+// those of the role), with dbsession.ConnectTimeout.
 func newMigrationPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
@@ -38,6 +38,7 @@ func newMigrationPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxp
 	}
 	cfg.MaxConns = dbsession.MigrationPoolMaxConns
 	sessionLimits.ApplyMigrations(&cfg.ConnConfig.Config)
+	dbsession.ApplyConnectTimeout(&cfg.ConnConfig.Config)
 	return cfg, nil
 }
 

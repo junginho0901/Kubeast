@@ -50,7 +50,7 @@ A token version read that auth-service cuts at 2 s keeps its connection's place 
 An external database has its own limit, which the chart cannot read: NOTES prints the same sum to compare with it. When the Kubeast user is not a superuser, 3 of its connections are kept for superusers by default.
 For example, one pod of each service can hold up to 156 connections with a rollout's extra pod counted, and three pods of each 290; `streams.enabled` adds k8s-service's pool for the stream server and its rollout's extra pod (20 by default), 310 with three pods of each, past the default 300.
 Raise `postgresql.maxConnections`, lower the pools or the pod counts, or use a database that takes more connections.
-The auth-service, session-service and k8s-service pools give one connection attempt 5 s to connect, set up TLS and sign in, where pgxpool alone gives two minutes, so while the database does not answer an attempt ends at 5 s.
+The auth-service, session-service and k8s-service pools give a connection attempt 5 s to connect, set up TLS and sign in for each address the host name gives, where pgxpool alone gives two minutes, so while the database does not answer an attempt to one address ends at 5 s.
 
 ## Set the count
 

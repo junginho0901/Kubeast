@@ -38,8 +38,9 @@ func parse(t *testing.T, url string) *pgconn.Config {
 	return cfg
 }
 
-// A connection attempt ends at 5 s, not pgxpool's two minutes, unless the URL sets connect_timeout above 0.
-func TestConnectTimeoutIsFiveSecondsUnlessTheURLSetsOne(t *testing.T) {
+// A connection attempt to one address ends at 5 s, not pgxpool's two minutes, unless the connection string (a URL or
+// keyword/value) sets connect_timeout above 0.
+func TestConnectTimeoutIsFiveSecondsUnlessTheConnStringSetsOneAboveZero(t *testing.T) {
 	t.Setenv("PGCONNECT_TIMEOUT", "")
 	if ConnectTimeout != 5*time.Second {
 		t.Fatalf("ConnectTimeout = %v, want 5s", ConnectTimeout)
