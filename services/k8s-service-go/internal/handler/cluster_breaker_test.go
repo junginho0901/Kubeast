@@ -698,7 +698,8 @@ func TestATrialWhoseCallerLeftBeforeItsCallWentOutKeepsItsBooking(t *testing.T) 
 	a.h.svc.MarkClusterDown("c1")
 	time.Sleep(period + 50*time.Millisecond)
 	start := time.Now()
-	askC1LeavingAfter(a.h, 200*time.Millisecond, a.read("/api/v1/pods", 0))
+	askC1LeavingAfter(a.h, 600*time.Millisecond, a.read("/api/v1/pods", 0))
+	ended := time.Now()
 	if a.reached != 1 {
 		t.Fatalf("the trial ran %d times", a.reached)
 	}
@@ -710,6 +711,9 @@ func TestATrialWhoseCallerLeftBeforeItsCallWentOutKeepsItsBooking(t *testing.T) 
 		t.Fatalf("right after a trial whose call began: %d with the handler run %d times, want a fast 503", code, a.reached)
 	}
 	time.Sleep(time.Until(start.Add(period + 250*time.Millisecond)))
+	if !time.Now().Before(ended.Add(period)) {
+		t.Fatalf("the check came a period after the trial's end, so it cannot tell its start from its end")
+	}
 	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 1 {
 		t.Fatalf("a period after the trial's start: %d with the handler run %d times, want one request let through", code, a.reached)
 	}
