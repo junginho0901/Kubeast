@@ -697,7 +697,8 @@ async def test_a_probe_whose_row_landed_and_only_the_rollback_failed_is_not_a_fa
 async def test_a_cut_check_whose_cleanup_hangs_is_refused_at_its_deadline(monkeypatch, capsys, cleanup):
     """The database stops answering: the check is cut at READY_WAIT_SEC and its cleanup (the connection given back, or
     the probe's rollback) does not end. The caller is refused at the deadline, not when the cleanup ends; the cleanup
-    goes on in the background, and a request that comes while it does is refused at once, with no second check."""
+    goes on in the background, and a request that comes while it does is refused at once as still cleaning up (not
+    "TimeoutError"), with no second check."""
     import asyncio
     import time
 
@@ -718,7 +719,8 @@ async def test_a_cut_check_whose_cleanup_hangs_is_refused_at_its_deadline(monkey
 
     audit_writer._ready_cache["at"] = 0.0
     started = time.monotonic()
-    assert await audit_writer.audit_ready() == (False, "TimeoutError")
+    assert await audit_writer.audit_ready() == (False, audit_writer._CLEANUP_UNDER_WAY)
+    assert audit_writer._CLEANUP_UNDER_WAY != "TimeoutError"
     assert time.monotonic() - started < 1.0
     assert state["statements"] == (["SELECT", "INSERT", "ROLLBACK"] if cleanup == "ROLLBACK" else ["SELECT"])
     assert audit_writer._check_tasks == {task}  # no second check while the cut one cleans up
@@ -825,5 +827,177 @@ async def test_what_a_cut_check_ends_in_is_retrieved(monkeypatch, caplog, capsys
     assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
     assert audit_writer._ready_cache["error"] == "TimeoutError"
     gc.collect()
-    assert [r.getMessage() for r in caplog.records if "never retrieved" in r.getMessage()] == []
+    messages = [r.getMessage() for r in caplog.records]
+    # the check's task only: a task an earlier test left unretrieved can be collected here too
+    assert [m for m in messages if "never retrieved" in m and "_ready_check" in m] == []
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+def _cleanups_that_hang(count):
+    """A database whose first `count` checks get no answer to SELECT 1 and, once cut, hang in giving their
+    connection back until `release` is set, each cancel that comes meanwhile counted in `cancels` and not passed on;
+    the checks after them pass. `opened` counts the connections."""
+    import asyncio
+
+    state = {"opened": 0, "cancels": 0, "release": asyncio.Event()}
+
+    class _Conn:
+        def __init__(self, hangs):
+            self.hangs = hangs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            while self.hangs and not state["release"].is_set():
+                try:
+                    await state["release"].wait()
+                except asyncio.CancelledError:
+                    state["cancels"] += 1
+            return False
+
+        async def execute(self, *_a, **_k):
+            if self.hangs:
+                await asyncio.Event().wait()
+
+    class _Engine:
+        def connect(self):
+            state["opened"] += 1
+            return _Conn(hangs=state["opened"] <= count)
+
+    async def db():
+        return SimpleNamespace(database_url="postgresql+asyncpg://x", engine=_Engine())
+
+    state["db"] = db
+    return state
+
+
+def _let_go_warnings(caplog):
+    import logging
+
+    name = audit_writer.logger.name
+    return [r.getMessage() for r in caplog.records if r.name == name and r.levelno == logging.WARNING]
+
+
+@pytest.mark.asyncio
+async def test_a_check_still_cleaning_up_past_the_let_go_time_is_let_go_and_a_new_check_runs(monkeypatch, caplog):
+    """A cut check whose cleanup does not end: until READY_LET_GO_SEC past its deadline a request is refused at once
+    as still cleaning up; past that the next request lets it go (one more cancel, one WARNING line) and a new check
+    runs and passes. The task let go stays held until it ends, and what it ends in changes no answer."""
+    import asyncio
+    import logging
+
+    import app.database
+
+    state = _cleanups_that_hang(1)
+    monkeypatch.setattr(app.database, "get_db_service", state["db"])
+    assert audit_writer.READY_LET_GO_SEC == 30.0 and audit_writer.READY_LET_GO_MAX == 2
+    monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
+    monkeypatch.setattr(audit_writer, "READY_LET_GO_SEC", 0.05)
+    caplog.set_level(logging.WARNING, logger=audit_writer.logger.name)
+
+    assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
+    first = audit_writer._check["task"]
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (False, audit_writer._CLEANUP_UNDER_WAY)  # within the let-go time
+    assert state["opened"] == 1 and _let_go_warnings(caplog) == []
+
+    await asyncio.sleep(0.15)  # past the deadline and the let-go time
+    assert not first.done()
+    audit_writer._ready_cache["at"] = 0.0
+    assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (True, None)
+    assert state["opened"] == 2  # a new check ran
+    assert state["cancels"] == 1  # the second cancel reached the cleanup
+    assert len(_let_go_warnings(caplog)) == 1 and "let_go=1" in _let_go_warnings(caplog)[0]
+    assert audit_writer._check is None and audit_writer._check_tasks == {first}  # held until it ends
+
+    state["release"].set()
+    await _checks_ended()
+    assert (audit_writer._ready_cache["ok"], audit_writer._ready_cache["error"]) == (True, None)
+    assert audit_writer._write_broken is False
+
+
+@pytest.mark.asyncio
+async def test_no_more_than_two_checks_are_let_go_at_once(monkeypatch, caplog):
+    """Two checks let go still clean up and a third is past the let-go time: the request is refused at once as still
+    cleaning up instead of a fourth check, so the checks hold three connections at most."""
+    import asyncio
+    import logging
+
+    import app.database
+
+    state = _cleanups_that_hang(3)
+    monkeypatch.setattr(app.database, "get_db_service", state["db"])
+    monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
+    monkeypatch.setattr(audit_writer, "READY_LET_GO_SEC", 0.05)
+    caplog.set_level(logging.WARNING, logger=audit_writer.logger.name)
+
+    assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
+    for _ in range(2):  # let go, and the new check is cut too
+        await asyncio.sleep(0.15)
+        audit_writer._ready_cache["at"] = 0.0
+        assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
+    third = audit_writer._check["task"]
+    assert state["opened"] == 3 and len(audit_writer._check_tasks) == 3
+
+    await asyncio.sleep(0.15)
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (False, audit_writer._CLEANUP_UNDER_WAY)
+    assert state["opened"] == 3 and len(audit_writer._check_tasks) == 3  # no fourth check
+    assert audit_writer._check["task"] is third and not third.done()  # not let go
+    assert [m.rsplit("let_go=", 1)[1].rstrip(")") for m in _let_go_warnings(caplog)] == ["1", "2"]
+
+    state["release"].set()
+    await _checks_ended()
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["opened"] == 4
+
+
+@pytest.mark.asyncio
+async def test_a_check_goes_on_when_the_request_that_started_it_is_cancelled(monkeypatch):
+    """The request that started a check is cancelled while SELECT 1 waits: the check is not cancelled with it and stays
+    in _check_tasks, and the next request joins it and takes its answer, with no second check."""
+    import asyncio
+
+    import app.database
+
+    state = _scripted_state(hold=["SELECT"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    first = asyncio.create_task(audit_writer.audit_ready())
+    await asyncio.wait_for(state["reached"]["SELECT"].wait(), timeout=2.0)
+    task = audit_writer._check["task"]
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    assert not task.done()  # the check goes on
+    assert audit_writer._check["task"] is task and audit_writer._check_tasks == {task}
+
+    state["hold"]["SELECT"].set()
+    assert await audit_writer.audit_ready() == (True, None)  # awaited here, so it joins before the check ends
+    assert state["statements"] == ["SELECT"]
+    await _checks_ended()
+
+
+@pytest.mark.asyncio
+async def test_a_ready_answer_is_refused_to_a_caller_answered_after_a_failure_since_it_started(monkeypatch, capsys):
+    """By design the answer a check keeps is the first caller's, and a caller of the same check answered after a write
+    failed since the check started is refused, though the kept answer is ready (the callers that waited on it wake one
+    by one, and a write can fail between them)."""
+    import asyncio
+
+    import app.database
+
+    state = _scripted_state(hold=["SELECT"], fail=["ai.tool.call"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    first = asyncio.create_task(audit_writer.audit_ready())
+    await asyncio.wait_for(state["reached"]["SELECT"].wait(), timeout=2.0)
+    check = audit_writer._check
+    state["hold"]["SELECT"].set()
+    assert await asyncio.wait_for(first, timeout=2.0) == (True, None)
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+
+    assert audit_writer._check_answer(check) == (False, audit_writer._FAILED_DURING_CHECK)  # a caller answered now
+    assert check["answer"] == (True, None)  # the kept answer itself stays
+    await _checks_ended()
     capsys.readouterr()  # stdout mirror lines are not under test here

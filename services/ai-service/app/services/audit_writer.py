@@ -57,6 +57,11 @@ READY_TTL_SEC = 2.0
 # The callers are answered at it; a cut check's cleanup (the driver's cancel, the rollback, the connection's return)
 # goes on in the background.
 READY_WAIT_SEC = 2.0
+# A cut check still cleaning up this long past its deadline is let go: cancelled once more and kept in _check_tasks,
+# and a new check may start. At most READY_LET_GO_MAX are let go at once, so the checks hold at most three connections
+# of the pool; past that a request is refused at once.
+READY_LET_GO_SEC = 30.0
+READY_LET_GO_MAX = 2
 _ready_cache: dict[str, Any] = {"at": 0.0, "ok": True, "error": None}
 write_failures = 0
 # A write or a probe failed, and no write or probe started after it has landed: readiness then probes a write
@@ -71,10 +76,13 @@ _fail_seen = 0
 _write_doubt = False
 _PROBE_SQL = text("INSERT INTO auth_audit_logs (service, action) VALUES ('ai', 'audit.probe')")
 _FAILED_DURING_CHECK = "an audit write or probe failed during the readiness check"
-# One check at a time (Go audit.Guarded startCheckLocked): the check under way until its task ends, a cut one's cleanup
-# too, so a database that does not answer holds one connection of the pool, not one per request.
+_CLEANUP_UNDER_WAY = "the previous readiness check is still cleaning up"
+# One check at a time (Go audit.Guarded startCheckLocked): the check under way until its task ends or it is let go,
+# a cut one's cleanup too, so a database that does not answer holds READY_LET_GO_MAX + 1 connections of the pool at
+# most, not one per request.
 _check: Optional[dict[str, Any]] = None
-# The check tasks still running, held here so a cut one is not collected part way; each leaves when it ends.
+# The check tasks still running, those let go too, held here so a cut one is not collected part way; each leaves when
+# it ends.
 _check_tasks: set[asyncio.Task] = set()
 
 
@@ -138,8 +146,24 @@ def _check_answer(check: dict[str, Any]) -> tuple[bool, Optional[str]]:
     return check["answer"]
 
 
+def _let_go(check: dict[str, Any]) -> None:
+    global _check
+    _check = None
+    check["task"].cancel()  # once more: its cleanup did not end on the first
+    logger.warning("audit readiness check let go, still cleaning up %g s past its deadline (let_go=%d)",
+                   READY_LET_GO_SEC, len(_check_tasks))
+
+
 async def _wait_for_check(db: Any, probe: bool, seen: int) -> tuple[bool, Optional[str]]:
-    check = _check if _check is not None else _start_check(db, probe, seen)
+    check = _check
+    if check is not None and check["answer"] is not None and not check["task"].done():  # cut, still cleaning up
+        let_go = len(_check_tasks) - 1  # the tasks let go before it
+        if time.monotonic() - check["deadline"] < READY_LET_GO_SEC or let_go >= READY_LET_GO_MAX:
+            return False, _CLEANUP_UNDER_WAY
+        _let_go(check)
+        check = None
+    if check is None:
+        check = _start_check(db, probe, seen)
     left = check["deadline"] - time.monotonic()
     if left > 0 and not check["task"].done():
         await asyncio.wait({check["task"]}, timeout=left)  # not wait_for: that waits for a cut check's cleanup
@@ -152,7 +176,9 @@ async def audit_ready() -> tuple[bool, Optional[str]]:
     READY_WAIT_SEC from the connect on, cached READY_TTL_SEC. One check runs at
     a time: a caller that finds one under way waits for it until its deadline,
     and the callers are refused at the deadline while a cut check's cleanup
-    goes on in the background (refused at once until it ends). A write or a
+    goes on in the background (refused at once as still cleaning up until it
+    ends or, READY_LET_GO_SEC past the deadline, is let go for a new check;
+    at most READY_LET_GO_MAX are let go at once). A write or a
     probe that fails while a check runs keeps the answer refused whatever the
     check saw, and a failed probe stands as a failed write does, also over a
     write that landed while it ran: the next check probes again. Always True
