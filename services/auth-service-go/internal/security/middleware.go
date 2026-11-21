@@ -2,7 +2,9 @@ package security
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -18,9 +20,22 @@ import (
 // asked again, since a 401 signs the console out.
 type TokenVersionLookup func(ctx context.Context, userID, apiKeyID string) (auth.SessionState, error)
 
-// TokenVersionReadTimeout bounds each read of the token version, here and on the internal token-version route: a
-// database that does not answer fails the read, refused with 503 as any other, instead of holding the request.
+// TokenVersionReadTimeout bounds each read of the token version (ReadTokenVersion): one not answered by then fails as
+// any other, refused with 503, so a slow database counts as one that cannot be read (audit-log-plan D4).
 var TokenVersionReadTimeout = 2 * time.Second
+
+// ReadTokenVersion reads with lookup within TokenVersionReadTimeout, for the middleware and the internal token-version
+// route, and logs a read the timeout cut, whose 503 is otherwise the same as any other.
+func ReadTokenVersion(ctx context.Context, lookup TokenVersionLookup, userID, apiKeyID string) (auth.SessionState, error) {
+	limit := TokenVersionReadTimeout
+	readCtx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	state, err := lookup(readCtx, userID, apiKeyID)
+	if err != nil && errors.Is(readCtx.Err(), context.DeadlineExceeded) {
+		slog.Warn("token version read cut at its timeout", "timeout", limit, "err", err)
+	}
+	return state, err
+}
 
 // RefreshPath is the one route a token of a signed-out sign-in reaches: the
 // middleware marks it (SignedOut) and Refresh refuses it as it refuses a
@@ -128,9 +143,7 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			if tokenVersion != nil && sys == "" {
 				claimed, _ := claims["tv"].(float64) // JSON numbers decode as float64; missing claim = 0
 				akid, _ := claims["akid"].(string)
-				readCtx, cancel := context.WithTimeout(r.Context(), TokenVersionReadTimeout)
-				current, err := tokenVersion(readCtx, userID, akid)
-				cancel()
+				current, err := ReadTokenVersion(r.Context(), tokenVersion, userID, akid)
 				if auth.ReadFailed(err) {
 					auth.RefuseSessionUnreadable(w)
 					return

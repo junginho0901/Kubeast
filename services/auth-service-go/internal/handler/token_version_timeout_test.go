@@ -75,6 +75,14 @@ func TestTokenVersion_ADatabaseThatDoesNotAnswerIsRefusedAtTheReadTimeout(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
+	done := make(chan struct{})
+	// registered before the database's cleanups, so it runs after them: the request ends before the timeout is put back
+	t.Cleanup(func() {
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+		}
+	})
 	h := &AuthHandler{jwtMgr: m, repo: repository.New(silentDatabase(t))}
 	r := chi.NewRouter()
 	r.Get("/internal/token-version/{userID}", h.TokenVersion)
@@ -83,7 +91,6 @@ func TestTokenVersion_ADatabaseThatDoesNotAnswerIsRefusedAtTheReadTimeout(t *tes
 	rec := httptest.NewRecorder()
 
 	start := time.Now()
-	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		r.ServeHTTP(rec, req)
