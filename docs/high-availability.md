@@ -51,8 +51,8 @@ An external database has its own limit, which the chart cannot read: NOTES print
 For example, one pod of each service can hold up to 156 connections with a rollout's extra pod counted, and three pods of each 290; `streams.enabled` adds k8s-service's pool for the stream server and its rollout's extra pod (20 by default), 310 with three pods of each, past the default 300.
 Raise `postgresql.maxConnections`, lower the pools or the pod counts, or use a database that takes more connections.
 The auth-service, session-service and k8s-service pools give a connection attempt 5 s to connect, set up TLS and sign in for each address the host name gives, where pgxpool alone gives two minutes, so while the database does not answer an attempt to one address ends at 5 s.
-A `connect_timeout` above 0 in `DATABASE_URL`, or `PGCONNECT_TIMEOUT` in a service's environment, gives those pools another limit.
-Of the two, `PGCONNECT_TIMEOUT` is the safer: ai-service passes the URL's query parameters other than `sslmode` and `sslrootcert` on to `asyncpg.connect()`, which has no `connect_timeout` (`services/ai-service/app/db_ssl.py`), so the parameter in the one URL every service reads can stop ai-service from connecting.
+A `connect_timeout` above 0 in `DATABASE_URL`, or, when the URL has no `connect_timeout`, a `PGCONNECT_TIMEOUT` above 0 in a service's environment, gives those pools another limit.
+Of the two, `PGCONNECT_TIMEOUT` is the safer: ai-service leaves the URL's query parameters other than `sslmode` and `sslrootcert` in the URL, and SQLAlchemy's asyncpg dialect passes them as keyword arguments to `asyncpg.connect()`, which has no `connect_timeout` (`services/ai-service/app/db_ssl.py`), so the parameter in the one URL every service reads can stop ai-service from connecting.
 
 ## Set the count
 
