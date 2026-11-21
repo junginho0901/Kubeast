@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
@@ -16,6 +17,10 @@ import (
 // is a read that failed (auth.ReadFailed): the token is refused with 503, to be
 // asked again, since a 401 signs the console out.
 type TokenVersionLookup func(ctx context.Context, userID, apiKeyID string) (auth.SessionState, error)
+
+// TokenVersionReadTimeout bounds each read of the token version, here and on the internal token-version route: a
+// database that does not answer fails the read, refused with 503 as any other, instead of holding the request.
+var TokenVersionReadTimeout = 2 * time.Second
 
 // RefreshPath is the one route a token of a signed-out sign-in reaches: the
 // middleware marks it (SignedOut) and Refresh refuses it as it refuses a
@@ -123,7 +128,9 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			if tokenVersion != nil && sys == "" {
 				claimed, _ := claims["tv"].(float64) // JSON numbers decode as float64; missing claim = 0
 				akid, _ := claims["akid"].(string)
-				current, err := tokenVersion(r.Context(), userID, akid)
+				readCtx, cancel := context.WithTimeout(r.Context(), TokenVersionReadTimeout)
+				current, err := tokenVersion(readCtx, userID, akid)
+				cancel()
 				if auth.ReadFailed(err) {
 					auth.RefuseSessionUnreadable(w)
 					return
