@@ -144,7 +144,7 @@ func (m *Metrics) AuditStore(s audit.Statuser) {
 	svc := prometheus.Labels{"service": m.Service}
 	m.Registry.MustRegister(
 		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "kubeast_audit_store_up", Help: "1 when the audit store accepts rows (actions that need an audit row are refused otherwise).", ConstLabels: svc,
+			Name: "kubeast_audit_store_up", Help: "1 when the audit store answers the ping Status makes at each scrape (not the readiness answer that refuses audited actions).", ConstLabels: svc,
 		}, func() float64 {
 			if s.Status(context.Background()).Ready {
 				return 1

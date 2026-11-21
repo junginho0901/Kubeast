@@ -443,7 +443,7 @@ async def test_a_write_that_fails_while_readiness_is_checked_keeps_it_refused(mo
     assert await audit_writer.write_audit(action="ai.tool.call") is False
     state["gate"].set()
     ok, err = await check
-    assert ok is False and "write failed" in err
+    assert ok is False and "failed during the readiness check" in err
     assert audit_writer._write_broken is True
     assert state["statements"] == (probe if probing else ["SELECT"])
     assert (await audit_writer.audit_ready())[0] is False  # the refusal is what READY_TTL_SEC keeps
@@ -487,3 +487,127 @@ async def test_a_connect_that_never_comes_is_refused_within_the_checks_wait(monk
     assert time.monotonic() - started < 1.0
     with pytest.raises(audit_writer.AuditUnavailable):
         await audit_writer.require_audit_ready()  # the refusal is kept, not a second wait
+
+
+def _scripted_state(hold=(), fail=()):
+    import asyncio
+
+    return {"statements": [], "fail": set(fail), "hold": {k: asyncio.Event() for k in hold},
+            "reached": {k: asyncio.Event() for k in hold}}
+
+
+def _scripted_db(state):
+    """A database whose statements do what `state` says, keyed "SELECT" and "INSERT" for a check's own statements and
+    by the action for a write_audit row: a key in `hold` waits for its event (`reached` set on arrival), a key in
+    `fail` raises. `statements` lists the check's statements, its rollback too."""
+
+    class _Conn:
+        def __init__(self, write):
+            self.write = write
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def rollback(self):
+            state["statements"].append("ROLLBACK")
+
+        async def execute(self, stmt, params=None):
+            key = params["action"] if self.write else str(stmt).split()[0]
+            if not self.write:
+                state["statements"].append(key)
+            if key in state["hold"]:
+                state["reached"][key].set()
+                await state["hold"][key].wait()
+            if key in state["fail"]:
+                raise RuntimeError("audit table refuses rows")
+
+    class _Engine:
+        def connect(self):
+            return _Conn(write=False)
+
+        def begin(self):
+            return _Conn(write=True)
+
+    async def db():
+        return SimpleNamespace(database_url="postgresql+asyncpg://x", engine=_Engine())
+
+    return db
+
+
+@pytest.mark.asyncio
+async def test_a_failed_probe_stands_over_a_write_that_landed_while_it_ran(monkeypatch, capsys):
+    """A write fails, the next check probes, a write that started after the failure lands while the probe's row is on
+    its way, then the table refuses that row: the failed probe stands as a failed write does, so the check after it
+    probes again instead of answering ready on SELECT 1 alone (Go:
+    TestGuardedAFailedProbeStandsOverAWriteThatLandedWhileItRan)."""
+    import asyncio
+
+    import app.database
+
+    state = _scripted_state(hold=["INSERT"], fail=["INSERT", "ai.tool.call"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    assert audit_writer._write_broken is True
+
+    check = asyncio.create_task(audit_writer.audit_ready())
+    await asyncio.wait_for(state["reached"]["INSERT"].wait(), timeout=2.0)  # the probe's row is on its way
+    state["fail"].discard("ai.tool.call")
+    assert await audit_writer.write_audit(action="ai.tool.call") is True
+    assert audit_writer._write_broken is False  # it started after the failure and landed
+    state["hold"]["INSERT"].set()
+    ok, err = await asyncio.wait_for(check, timeout=2.0)
+    assert ok is False and "refuses rows" in err
+    assert audit_writer._write_broken is True
+
+    audit_writer._ready_cache["at"] = 0.0
+    ok, err = await audit_writer.audit_ready()
+    assert ok is False and "refuses rows" in err
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"] * 2  # probed again, not SELECT 1 alone
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_write_that_lands_late_does_not_clear_a_failure_that_came_first(monkeypatch, capsys):
+    """Write A starts, write B fails, then A lands: A started before B's failure, so it does not clear it, and the next
+    check probes a write (refused here) instead of answering ready on SELECT 1 alone (Go:
+    TestGuardedAWriteThatLandsLateDoesNotClearAFailureThatCameFirst)."""
+    import asyncio
+
+    import app.database
+
+    state = _scripted_state(hold=["ai.chat.send"], fail=["ai.tool.call", "INSERT"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+
+    first = asyncio.create_task(audit_writer.write_audit(action="ai.chat.send"))
+    await asyncio.wait_for(state["reached"]["ai.chat.send"].wait(), timeout=2.0)  # A's row is on its way
+    assert await audit_writer.write_audit(action="ai.tool.call") is False  # B
+    state["hold"]["ai.chat.send"].set()
+    assert await asyncio.wait_for(first, timeout=2.0) is True  # A lands after B failed
+    assert audit_writer._write_broken is True
+
+    ok, err = await audit_writer.audit_ready()
+    assert ok is False and "refuses rows" in err
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_write_that_starts_after_a_failure_and_lands_brings_readiness_back(monkeypatch, capsys):
+    """By design a row that landed and started after the last failure is the evidence that the table takes rows: it
+    clears the failure, and the next check is SELECT 1 alone (Go: a write that started after the last failed write or
+    probe and landed)."""
+    import app.database
+
+    state = _scripted_state(fail=["ai.tool.call"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    assert audit_writer._write_broken is True
+    state["fail"].clear()
+    assert await audit_writer.write_audit(action="ai.tool.call") is True
+    assert audit_writer._write_broken is False
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"] == ["SELECT"]
+    capsys.readouterr()  # stdout mirror lines are not under test here

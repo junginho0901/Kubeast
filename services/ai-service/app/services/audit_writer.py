@@ -51,40 +51,47 @@ class AuditUnavailable(Exception):
     """The audit database cannot take a row right now (fail-closed refusal)."""
 
 
-# One probe per READY_TTL seconds; a failed write drops the cache and a landed one sets it ready (see write_audit).
+# One probe per READY_TTL seconds; a failed write drops the cache and a landed one sets it ready (see _landed).
 READY_TTL_SEC = 2.0
 # A check's deadline, the connection included: a connect the database never answers would wait for the driver's own.
 READY_WAIT_SEC = 2.0
 _ready_cache: dict[str, Any] = {"at": 0.0, "ok": True, "error": None}
 write_failures = 0
-# A write failed and none has landed since: readiness then probes a write (inserted and rolled back), since the
-# database can answer SELECT 1 while the audit table takes no row (a full disk, a lock, a trigger).
+# A write or a probe failed, and no write or probe started after it has landed: readiness then probes a write
+# (inserted and rolled back), since the database can answer SELECT 1 while the audit table takes no row (a full disk,
+# a lock, a trigger).
 _write_broken = False
+# Failed writes and failed probes: a write or a check clears _write_broken only if this did not move while it ran.
+# One event loop runs them and no await falls between that compare and the set, so the two are one step (no lock).
+_fail_seen = 0
 # A row was refused for its text since the last check: it does not count as a broken table, the next check asks with a
 # probe write.
 _write_doubt = False
 _PROBE_SQL = text("INSERT INTO auth_audit_logs (service, action) VALUES ('ai', 'audit.probe')")
 
 
-async def _ready_check(db: Any, probe: bool) -> None:
+async def _ready_check(db: Any, probe: bool, step: dict[str, bool]) -> None:
     async with db.engine.connect() as conn:
         await conn.execute(text("SELECT 1"))
         if probe:
             # SELECT 1 began the connection's transaction (SQLAlchemy autobegin): the insert joins it
+            step["probing"] = True  # until the row lands, a failure (the deadline too) is the probe's
             try:
                 await conn.execute(_PROBE_SQL)
+                step["probing"] = False
             finally:
                 await conn.rollback()
 
 
 async def audit_ready() -> tuple[bool, Optional[str]]:
     """Whether a row written now would land in auth_audit_logs: SELECT 1 through
-    the engine — after a failed write, an insert rolled back — within
-    READY_WAIT_SEC from the connect on, cached READY_TTL_SEC. A write that
-    fails while a check runs keeps the answer refused whatever the check saw.
-    Always True with fail-closed off or on the sqlite dev database (no audit
-    table there)."""
-    global _write_broken, _write_doubt
+    the engine — after a failed write or probe, an insert rolled back — within
+    READY_WAIT_SEC from the connect on, cached READY_TTL_SEC. A write or a
+    probe that fails while a check runs keeps the answer refused whatever the
+    check saw, and a failed probe stands as a failed write does, also over a
+    write that landed while it ran: the next check probes again. Always True
+    with fail-closed off or on the sqlite dev database (no audit table there)."""
+    global _write_broken, _fail_seen, _write_doubt
     if not fail_closed_enabled():
         return True, None
     if _write_doubt:
@@ -93,19 +100,23 @@ async def audit_ready() -> tuple[bool, Optional[str]]:
     if now - _ready_cache["at"] < READY_TTL_SEC:
         return _ready_cache["ok"], _ready_cache["error"]
     ok, error = True, None
-    failures, probe = write_failures, _write_broken
+    seen, probe = _fail_seen, _write_broken
+    step = {"probing": False}
     try:
         from app.database import get_db_service
 
         db = await get_db_service()
         if "postgresql" in str(db.database_url):
-            await asyncio.wait_for(_ready_check(db, probe), timeout=READY_WAIT_SEC)
-        if write_failures != failures:
-            ok, error = False, "an audit write failed during the readiness check"
+            await asyncio.wait_for(_ready_check(db, probe, step), timeout=READY_WAIT_SEC)
+        if _fail_seen != seen:
+            ok, error = False, "an audit write or probe failed during the readiness check"
         else:
             _write_broken = False
     except Exception as exc:  # unreachable, timeout, pool exhausted, the table refusing rows, ...
         ok, error = False, str(exc) or exc.__class__.__name__
+        if step["probing"]:  # the probe's row did not land: kept as a failed write is
+            _fail_seen += 1
+            _write_broken = True
     _ready_cache.update(at=time.monotonic(), ok=ok, error=error)
     return ok, error
 
@@ -184,21 +195,25 @@ def _record(
     }
 
 
-def _landed() -> None:
-    """A row landed, so the audit table takes rows: writes count as working and a refusal readiness cached a moment
-    ago ends now instead of READY_TTL_SEC later."""
+def _landed(seen: int) -> None:
+    """A row landed whose write began when _fail_seen was seen. When no write or probe failed since, the audit table
+    takes rows: writes count as working and a refusal readiness cached a moment ago ends now instead of READY_TTL_SEC
+    later. One that failed while the row was on its way stands."""
     global _write_broken, _write_doubt
+    if _fail_seen != seen:
+        return
     _write_broken = _write_doubt = False
     _ready_cache.update(at=time.monotonic(), ok=True, error=None)
 
 
 def _write_failed(action: str, exc: BaseException) -> None:
-    global write_failures, _write_broken, _write_doubt
+    global write_failures, _write_broken, _write_doubt, _fail_seen
     write_failures += 1
     if refused_for_its_text(exc):
         _write_doubt = True
         logger.error("audit row refused for its text (action=%s, failures=%d): %s", action, write_failures, exc)
         return
+    _fail_seen += 1
     _write_broken = True
     _ready_cache["at"] = 0.0  # re-probe (a write this time) on the next readiness check
     logger.error("audit write failed (action=%s, failures=%d): %s", action, write_failures, exc)
@@ -213,6 +228,7 @@ async def commit_row(conn: Any, **fields: Any) -> None:
 
 async def commit_rows(conn: Any, rows: Sequence[dict[str, Any]]) -> None:
     """commit_row for a transaction holding several rows (write_audit's arguments, in the order they were added)."""
+    seen = _fail_seen
     try:
         await conn.commit()
     except Exception as exc:
@@ -220,7 +236,7 @@ async def commit_rows(conn: Any, rows: Sequence[dict[str, Any]]) -> None:
         raise
     for fields in rows:
         _emit_stdout(_record(**fields))
-    _landed()
+    _landed(seen)
 
 
 _INSERT_SQL = text(
@@ -274,6 +290,7 @@ async def write_audit(
     doesn't exist and we skip silently. `cluster` is the cluster the request
     acted on; callers that do not know it leave it unset (stored empty).
     """
+    seen = _fail_seen
     try:
         record = _record(
             action=action, actor_user_id=actor_user_id, actor_email=actor_email, target_type=target_type, target_id=target_id,
@@ -294,7 +311,7 @@ async def write_audit(
             return True
         async with db.engine.begin() as own:
             await own.execute(_INSERT_SQL, params)
-        _landed()
+        _landed(seen)
         return True
     except Exception as exc:
         _write_failed(action, exc)
