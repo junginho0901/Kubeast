@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -693,6 +694,7 @@ func askC1LeavingAfter(h *Handler, d time.Duration, next http.HandlerFunc) {
 func TestATrialWhoseCallerLeftBeforeItsCallWentOutKeepsItsBooking(t *testing.T) {
 	const period = time.Second
 	a := &breakerAnswers{h: handlerOn(t, silentAddress(t), k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+	out := logTo(t, slog.LevelInfo)
 	a.h.svc.MarkClusterDown("c1")
 	time.Sleep(period + 50*time.Millisecond)
 	start := time.Now()
@@ -700,11 +702,14 @@ func TestATrialWhoseCallerLeftBeforeItsCallWentOutKeepsItsBooking(t *testing.T) 
 	if a.reached != 1 {
 		t.Fatalf("the trial ran %d times", a.reached)
 	}
+	if got := trialEnds(t, out.String()); got != "INFO began" {
+		t.Errorf("the trial's log lines: %q, want one Info line that it began", got)
+	}
 	a.reached = 0
 	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 0 {
 		t.Fatalf("right after a trial whose call began: %d with the handler run %d times, want a fast 503", code, a.reached)
 	}
-	time.Sleep(time.Until(start.Add(period + 50*time.Millisecond)))
+	time.Sleep(time.Until(start.Add(period + 250*time.Millisecond)))
 	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 1 {
 		t.Fatalf("a period after the trial's start: %d with the handler run %d times, want one request let through", code, a.reached)
 	}
@@ -761,33 +766,66 @@ func (l *lockedLog) String() string {
 	return l.b.String()
 }
 
-// Each trial of an open breaker writes one line saying how it ended, with its cluster and how long it took and nothing
-// of its caller; a request that is no trial writes none.
-func TestEachTrialLogsHowItEnded(t *testing.T) {
+// logTo sends the default logger to a lockedLog at level until t ends.
+func logTo(t *testing.T, level slog.Level) *lockedLog {
+	t.Helper()
 	out := &lockedLog{}
 	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(out, nil)))
+	slog.SetDefault(slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level})))
 	t.Cleanup(func() { slog.SetDefault(prev) })
-	const period = 500 * time.Millisecond
-	a := &breakerAnswers{h: breakerHandler(t, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
-	openC1(t, a)
-	time.Sleep(period + 50*time.Millisecond)
-	askC1(a.h, a.answerFromACache)
-	askC1(a.h, a.askTheCluster)
-	askC1(a.h, a.askTheCluster)
-	got := out.String()
-	if n := strings.Count(got, `msg="cluster breaker: trial ended"`); n != 2 {
-		t.Fatalf("%d trial lines, want two (the cached answer and the trial the cluster answered):\n%s", n, got)
-	}
-	for _, want := range []string{"cluster=c1 end=gave_back took=", "cluster=c1 end=answered took="} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no line with %q:\n%s", want, got)
+	return out
+}
+
+// trialLine is a trial's log line with no keys but time, level, msg, cluster, end and took.
+var trialLine = regexp.MustCompile(`^time=\S+ level=(INFO|DEBUG) msg="cluster breaker: trial ended" cluster=c1 end=(\w+) took=\S+$`)
+
+// trialEnds gives the level and end of each trial line in out, in order, and fails t on a trial line with other keys.
+func trialEnds(t *testing.T, out string) string {
+	t.Helper()
+	var ends []string
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "trial ended") {
+			continue
 		}
-	}
-	for _, line := range strings.Split(got, "\n") {
-		if strings.Contains(line, "trial ended") && strings.Contains(line, "u1") {
-			t.Errorf("a trial line names its caller: %s", line)
+		m := trialLine.FindStringSubmatch(line)
+		if m == nil {
+			t.Fatalf("a trial line with other keys than time, level, msg, cluster=c1, end and took: %s", line)
 		}
+		ends = append(ends, m[1]+" "+m[2])
+	}
+	return strings.Join(ends, ", ")
+}
+
+// Each trial of an open breaker writes one line saying how it ended, with its cluster and how long it took and nothing
+// of its caller; a trial that gave its try back within giveBackInfoAfter (a cached answer) writes it at Debug, and a
+// request that is no trial writes none.
+func TestEachTrialLogsHowItEnded(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		level     slog.Level
+		infoAfter time.Duration
+		want      string
+	}{
+		{"at Info", slog.LevelInfo, time.Second, "INFO answered"},
+		{"at Debug", slog.LevelDebug, time.Second, "DEBUG gave_back, INFO answered"},
+		{"a try given back after giveBackInfoAfter", slog.LevelInfo, 0, "INFO gave_back, INFO answered"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out := logTo(t, c.level)
+			prevAfter := giveBackInfoAfter
+			giveBackInfoAfter = c.infoAfter
+			t.Cleanup(func() { giveBackInfoAfter = prevAfter })
+			const period = 500 * time.Millisecond
+			a := &breakerAnswers{h: breakerHandler(t, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+			openC1(t, a)
+			time.Sleep(period + 50*time.Millisecond)
+			askC1(a.h, a.answerFromACache)
+			askC1(a.h, a.askTheCluster)
+			askC1(a.h, a.askTheCluster)
+			if got := trialEnds(t, out.String()); got != c.want {
+				t.Fatalf("trial lines %q, want %q (the cached answer, the trial the cluster answered, then no trial):\n%s", got, c.want, out.String())
+			}
+		})
 	}
 }
 

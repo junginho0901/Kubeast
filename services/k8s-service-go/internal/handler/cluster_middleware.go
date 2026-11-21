@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -134,11 +135,20 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// giveBackInfoAfter is how long a trial that gave its try back took before its line is Info; a quicker one (a cached answer) is Debug.
+var giveBackInfoAfter = time.Second
+
 // logTrialEnd writes one line for the trial of an open breaker on cluster c: how it ended and how long it took.
 func logTrialEnd(c string, trial, start time.Time, end string) {
-	if !trial.IsZero() {
-		slog.Info("cluster breaker: trial ended", "cluster", c, "end", end, "took", time.Since(start).Round(time.Millisecond))
+	if trial.IsZero() {
+		return
 	}
+	took := time.Since(start)
+	level := slog.LevelInfo
+	if end == "gave_back" && took < giveBackInfoAfter {
+		level = slog.LevelDebug
+	}
+	slog.Log(context.Background(), level, "cluster breaker: trial ended", "cluster", c, "end", end, "took", took.Round(time.Millisecond))
 }
 
 // statusRecorder stamps the access trail on the answer while transparently
