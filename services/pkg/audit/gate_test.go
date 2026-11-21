@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,13 +18,44 @@ import (
 )
 
 type fakePinger struct {
+	mu    sync.Mutex
 	err   error
 	calls int
 }
 
 func (p *fakePinger) Ping(ctx context.Context) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.calls++
 	return p.err
+}
+
+func (p *fakePinger) set(err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.err = err
+}
+
+func (p *fakePinger) count() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.calls
+}
+
+// settle waits for the check under way, if any, to end.
+func settle(t *testing.T, g *Guarded) {
+	t.Helper()
+	g.mu.Lock()
+	c := g.check
+	g.mu.Unlock()
+	if c == nil {
+		return
+	}
+	select {
+	case <-c.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the check did not end")
+	}
 }
 
 // fakeStore (stdout_test.go) stands in for the Postgres store.
@@ -36,11 +68,11 @@ func TestGuardedReadyCachesThePing(t *testing.T) {
 			t.Fatalf("ready: %v", err)
 		}
 	}
-	if p.calls != 1 {
-		t.Fatalf("ping calls = %d, want 1 (cached)", p.calls)
+	if p.count() != 1 {
+		t.Fatalf("ping calls = %d, want 1 (cached)", p.count())
 	}
 	g.ttl = 0
-	p.err = errors.New("dial tcp: connection refused")
+	p.set(errors.New("dial tcp: connection refused"))
 	err := g.Ready(context.Background())
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
@@ -56,8 +88,8 @@ func TestGuardedFailClosedOffAlwaysReady(t *testing.T) {
 	if err := g.Ready(context.Background()); err != nil {
 		t.Fatalf("fail-closed off must not refuse: %v", err)
 	}
-	if p.calls != 0 {
-		t.Fatalf("fail-closed off must not ping, got %d calls", p.calls)
+	if p.count() != 0 {
+		t.Fatalf("fail-closed off must not ping, got %d calls", p.count())
 	}
 }
 
@@ -76,14 +108,15 @@ func TestGuardedWriteCountsFailuresAndDropsTheCache(t *testing.T) {
 	if s.WriteFailures != 1 || !strings.Contains(s.LastError, "server closed") || s.LastErrorAt == nil {
 		t.Fatalf("status = %+v", s)
 	}
-	// The failure invalidated the cached ping: the next Ready pings again
-	// (Status above pinged once itself, so three in total).
-	p.err = errors.New("down")
+	// fakePinger probes no write, so the failure invalidated the cached ping:
+	// the next Ready pings again (Status above pinged once itself, so three in
+	// total).
+	p.set(errors.New("down"))
 	if err := g.Ready(context.Background()); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("after a write failure Ready must re-ping: %v", err)
 	}
-	if p.calls != 3 {
-		t.Fatalf("ping calls = %d, want 3", p.calls)
+	if p.count() != 3 {
+		t.Fatalf("ping calls = %d, want 3", p.count())
 	}
 }
 
@@ -114,8 +147,17 @@ func TestRequireWritableRefusesMutationsOnly(t *testing.T) {
 		}
 	}
 
-	p.err = nil
+	// The store is back: the failure stands until a check passes, which the
+	// next refusal starts in the background.
+	settle(t, g)
+	p.set(nil)
 	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/v1/namespaces/default/pods/x", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("store back, before a check passed: %d, want 503", rec.Code)
+	}
+	settle(t, g)
+	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/v1/namespaces/default/pods/x", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("store back: %d, want 200", rec.Code)
@@ -130,13 +172,13 @@ func TestWaitReadyRetriesThenGivesUp(t *testing.T) {
 	if err == nil || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "down") {
 		t.Fatalf("err = %v", err)
 	}
-	if p.calls < 2 {
-		t.Fatalf("expected retries, got %d calls", p.calls)
+	if p.count() < 2 {
+		t.Fatalf("expected retries, got %d calls", p.count())
 	}
 
 	p = &fakePinger{}
-	if err := WaitReady(context.Background(), p, time.Millisecond); err != nil || p.calls != 1 {
-		t.Fatalf("ready store: err=%v calls=%d", err, p.calls)
+	if err := WaitReady(context.Background(), p, time.Millisecond); err != nil || p.count() != 1 {
+		t.Fatalf("ready store: err=%v calls=%d", err, p.count())
 	}
 }
 
@@ -167,46 +209,75 @@ type probingPinger struct {
 }
 
 func (p *probingPinger) ProbeWrite(context.Context) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.probes++
 	return p.probeErr
 }
 
-// A store that answers pings but takes no row: after a failed write, Ready
-// probes a write and refuses until one lands; a write that lands clears it;
-// with fail-closed off nothing is refused.
+func (p *probingPinger) setProbe(err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.probeErr = err
+}
+
+func (p *probingPinger) probeCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.probes
+}
+
+// A store that answers pings but takes no row: a failed write makes Ready
+// refuse at once and starts a check that probes a write; Ready refuses until
+// a probe or a write lands; with fail-closed off nothing is refused.
 func TestGuardedProbesAWriteAfterAFailedWrite(t *testing.T) {
 	ctx := context.Background()
 	p := &probingPinger{}
 	store := &fakeStore{id: 1}
 	g := Guard(store, p, true)
-	if err := g.Ready(ctx); err != nil || p.probes != 0 {
-		t.Fatalf("healthy: %v probes %d (no probe before a failure)", err, p.probes)
+	if err := g.Ready(ctx); err != nil || p.probeCount() != 0 {
+		t.Fatalf("healthy: %v probes %d (no probe before a failure)", err, p.probeCount())
 	}
 
+	p.setProbe(errors.New("disk full"))
 	store.err = errors.New("disk full")
 	_, _ = g.Write(ctx, Record{Action: "x"})
-	p.probeErr = errors.New("disk full")
-	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || p.probes != 1 {
-		t.Fatalf("after a failed write: %v probes %d", err, p.probes)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("after a failed write: %v", err)
 	}
-	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || p.probes != 1 {
-		t.Fatalf("within the window: cached refusal, %v probes %d", err, p.probes)
+	settle(t, g)
+	if p.probeCount() != 1 {
+		t.Fatalf("the failed write starts one check, which probes: probes %d", p.probeCount())
+	}
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || p.probeCount() != 1 {
+		t.Fatalf("within the window: refused at once, %v probes %d", err, p.probeCount())
 	}
 
 	g.ttl = 0
-	p.probeErr = nil
-	if err := g.Ready(ctx); err != nil || p.probes != 2 {
-		t.Fatalf("probe lands: ready again, %v probes %d", err, p.probes)
+	p.setProbe(nil)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("the failure stands until a check passes: %v", err)
 	}
-	if err := g.Ready(ctx); err != nil || p.probes != 2 {
-		t.Fatalf("no more probes once healthy: %v probes %d", err, p.probes)
+	settle(t, g)
+	if p.probeCount() != 2 {
+		t.Fatalf("probes %d, want 2", p.probeCount())
+	}
+	if err := g.Ready(ctx); err != nil || p.probeCount() != 2 {
+		t.Fatalf("probe lands: ready again, %v probes %d", err, p.probeCount())
+	}
+	if err := g.Ready(ctx); err != nil || p.probeCount() != 2 {
+		t.Fatalf("no more probes once healthy: %v probes %d", err, p.probeCount())
 	}
 
+	// A write that lands clears it, whatever the probe the failed write
+	// started says.
+	p.setProbe(errors.New("disk full"))
 	_, _ = g.Write(ctx, Record{Action: "x"}) // fails again
 	store.err = nil
 	_, _ = g.Write(ctx, Record{Action: "y"}) // lands
-	if err := g.Ready(ctx); err != nil || p.probes != 2 {
-		t.Fatalf("a landed write clears it without a probe: %v probes %d", err, p.probes)
+	settle(t, g)
+	if err := g.Ready(ctx); err != nil {
+		t.Fatalf("a landed write clears it: %v", err)
 	}
 
 	off := Guard(&fakeStore{id: 1, err: errors.New("x")}, &probingPinger{probeErr: errors.New("x")}, false)
@@ -421,6 +492,24 @@ func TestAGuardedMadeWithoutGuardTakesWriteGrace(t *testing.T) {
 	}
 }
 
+// brokenOf reads broken once the check under way, if any, has ended.
+func brokenOf(t *testing.T, g *Guarded) bool {
+	t.Helper()
+	settle(t, g)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.broken
+}
+
+// forgetCheck makes the next Ready wait for a check whatever the last answer was.
+func forgetCheck(t *testing.T, g *Guarded) {
+	t.Helper()
+	settle(t, g)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.checkedAt = time.Time{}
+}
+
 // refusing is a store whose writes answer err, and whose probe answers probeErr.
 type refusing struct {
 	fakeStore
@@ -456,7 +545,7 @@ func TestGuardedARowRefusedForItsTextRefusesNobody(t *testing.T) {
 				if _, err := g.Write(ctx, Record{Action: "user.login.failed"}); !errors.Is(err, s.err) {
 					t.Fatalf("err = %v", err)
 				}
-				if g.broken {
+				if brokenOf(t, g) {
 					t.Fatal("the store counts as broken")
 				}
 				for n := 0; n < 2; n++ {
@@ -465,8 +554,8 @@ func TestGuardedARowRefusedForItsTextRefusesNobody(t *testing.T) {
 					}
 				}
 			}
-			if s.pings != 1 || s.probes != 3 || g.broken {
-				t.Fatalf("pings %d, probes %d, broken %v: want one ping, and one probe a row", s.pings, s.probes, g.broken)
+			if s.pings != 4 || s.probes != 3 || brokenOf(t, g) {
+				t.Fatalf("pings %d, probes %d, broken %v: want one check a row after the first, each probing", s.pings, s.probes, brokenOf(t, g))
 			}
 			if st := g.Status(ctx); st.WriteFailures != 3 || !strings.Contains(st.LastError, code) {
 				t.Errorf("status = %+v", st)
@@ -485,7 +574,7 @@ func TestGuardedARowRefusedForItsTextRefusesNobody(t *testing.T) {
 				}
 			}
 			s.probeErr = nil
-			g.probedAt = time.Time{}
+			forgetCheck(t, g)
 			if err := g.Ready(ctx); err != nil {
 				t.Fatalf("rows land again: %v", err)
 			}
@@ -506,8 +595,8 @@ func TestGuardedARowRefusedForItsTextWithoutAProbe(t *testing.T) {
 			t.Fatalf("refused: %v", err)
 		}
 	}
-	if p.calls != 1 {
-		t.Errorf("pings %d", p.calls)
+	if p.count() != 1 {
+		t.Errorf("pings %d", p.count())
 	}
 }
 
@@ -556,21 +645,22 @@ func TestGuardedAnyOtherFailureRefusesTheNextAction(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.err, s.probeErr = failure, failure
-			if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil || !g.broken {
-				t.Fatalf("err = %v, broken %v: not a broken store", err, g.broken)
+			if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil || !brokenOf(t, g) {
+				t.Fatalf("err = %v, broken %v: not a broken store", err, brokenOf(t, g))
 			}
 			if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
 				t.Fatalf("ready = %v", err)
 			}
 			s.err = pgRefusal("22021")
-			if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil || !g.broken {
-				t.Fatalf("err = %v, broken %v: a row refused for its text ended it", err, g.broken)
+			if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil || !brokenOf(t, g) {
+				t.Fatalf("err = %v, broken %v: a row refused for its text ended it", err, brokenOf(t, g))
 			}
 			if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
 				t.Fatalf("a row refused for its text let the next action run: %v", err)
 			}
+			settle(t, g)
 			s.err, s.probeErr = nil, nil
-			g.probedAt = time.Time{}
+			forgetCheck(t, g)
 			if err := g.Ready(ctx); err != nil {
 				t.Fatalf("rows land again: %v", err)
 			}
@@ -622,8 +712,9 @@ func TestGuardedATableThatRefusesEveryRowRefusesTheNextAction(t *testing.T) {
 		if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("%s: ready = %v", code, err)
 		}
+		settle(t, g)
 		pg.refuseEveryRow("")
-		g.probedAt = time.Time{}
+		forgetCheck(t, g)
 		if err := g.Ready(ctx); err != nil {
 			t.Fatalf("%s: rows land again: %v", code, err)
 		}
@@ -638,17 +729,17 @@ func TestGuardedCheckReadyAsksTheStoreWhateverAnswerIsKept(t *testing.T) {
 	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("down: %v", err)
 	}
-	p.err = nil
+	p.set(nil)
 	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("the refusal is kept: %v", err)
 	}
 	if err := g.CheckReady(ctx); err != nil {
 		t.Fatalf("the store is back: %v", err)
 	}
-	if err := g.Ready(ctx); err != nil || p.calls != 2 {
-		t.Fatalf("after the check: %v, %d pings, want none and 2", err, p.calls)
+	if err := g.Ready(ctx); err != nil || p.count() != 2 {
+		t.Fatalf("after the check: %v, %d pings, want none and 2", err, p.count())
 	}
-	p.err = errors.New("down again")
+	p.set(errors.New("down again"))
 	if err := g.Ready(ctx); err != nil {
 		t.Fatalf("the pass is kept: %v", err)
 	}
@@ -659,10 +750,10 @@ func TestGuardedCheckReadyAsksTheStoreWhateverAnswerIsKept(t *testing.T) {
 		t.Fatalf("after the check: %v", err)
 	}
 
-	calls := p.calls
+	calls := p.count()
 	for _, off := range []*Guarded{Guard(&fakeStore{id: 1}, p, false), Guard(&fakeStore{id: 1}, nil, true)} {
-		if err := off.CheckReady(ctx); err != nil || p.calls != calls {
-			t.Fatalf("with nothing to ask: %v, %d pings more", err, p.calls-calls)
+		if err := off.CheckReady(ctx); err != nil || p.count() != calls {
+			t.Fatalf("with nothing to ask: %v, %d pings more", err, p.count()-calls)
 		}
 	}
 }
@@ -676,14 +767,219 @@ func TestGuardedCheckReadyProbesAgain(t *testing.T) {
 	if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil {
 		t.Fatal("the write should fail")
 	}
+	settle(t, g) // the check the failed write started, whose probe fails too
 	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("the probe fails: %v", err)
 	}
-	p.probeErr = nil
+	p.setProbe(nil)
 	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("the probe's refusal is kept: %v", err)
 	}
 	if err := g.CheckReady(ctx); err != nil {
 		t.Fatalf("a probe lands: %v", err)
+	}
+}
+
+// heldPinger's ping waits until release is closed, then passes, or until its
+// context ends, as a ping to a database whose packets go unanswered does.
+type heldPinger struct {
+	release chan struct{}
+	started chan struct{} // a ping sends on it as it starts, when there is room
+	calls   atomic.Int32
+}
+
+func newHeldPinger() *heldPinger {
+	return &heldPinger{release: make(chan struct{}), started: make(chan struct{}, 1)}
+}
+
+func (p *heldPinger) Ping(ctx context.Context) error {
+	p.calls.Add(1)
+	select {
+	case p.started <- struct{}{}:
+	default:
+	}
+	select {
+	case <-p.release:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// While the store does not answer, only the first Ready waits for the check's
+// deadline: the failure is kept, the next calls are refused at once, past ttl
+// one check runs in the background, and Ready passes again only once a check
+// has passed.
+func TestGuardedRefusesAtOnceWhileTheStoreIsDown(t *testing.T) {
+	ctx := context.Background()
+	p := newHeldPinger()
+	g := Guard(&fakeStore{id: 1}, p, true)
+	g.ttl, g.checkWait = 200*time.Millisecond, 100*time.Millisecond
+
+	start := time.Now()
+	err := g.Ready(ctx)
+	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) {
+		t.Fatalf("first check: %v", err)
+	}
+	if waited := time.Since(start); waited < g.checkWait {
+		t.Fatalf("the first check answered in %v, before its deadline", waited)
+	}
+
+	start = time.Now()
+	for i := 0; i < 10; i++ {
+		if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("within ttl: %v", err)
+		}
+	}
+	if waited := time.Since(start); waited >= g.checkWait || p.calls.Load() != 1 {
+		t.Fatalf("within ttl: waited %v, pings %d; want at once and no ping", waited, p.calls.Load())
+	}
+
+	time.Sleep(g.ttl)
+	start = time.Now()
+	for i := 0; i < 10; i++ {
+		if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("past ttl: %v", err)
+		}
+	}
+	if waited := time.Since(start); waited >= g.checkWait {
+		t.Fatalf("past ttl: waited %v for the check", waited)
+	}
+	settle(t, g)
+	if n := p.calls.Load(); n != 2 {
+		t.Fatalf("pings = %d, want one more, in the background", n)
+	}
+
+	close(p.release) // the store answers again
+	time.Sleep(g.ttl)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("before a check passed: %v", err)
+	}
+	settle(t, g)
+	if err := g.Ready(ctx); err != nil {
+		t.Fatalf("after a check passed: %v", err)
+	}
+	if n := p.calls.Load(); n != 3 {
+		t.Fatalf("pings = %d, want 3", n)
+	}
+}
+
+// Ready calls that come together share one check, and a write does not wait
+// for it: the lock is not held while the store is asked.
+func TestGuardedSharesOneCheckAndWritesDoNotWaitForIt(t *testing.T) {
+	p := newHeldPinger()
+	g := Guard(&fakeStore{id: 1}, p, true)
+	g.ttl, g.checkWait = time.Minute, time.Minute
+
+	errs := make(chan error, 100)
+	for i := 0; i < 100; i++ {
+		go func() { errs <- g.Ready(context.Background()) }()
+	}
+	select {
+	case <-p.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no check started")
+	}
+
+	wrote := make(chan error, 1)
+	go func() {
+		_, err := g.Write(context.Background(), Record{Action: "k8s.pod.delete"})
+		wrote <- err
+	}()
+	select {
+	case err := <-wrote:
+		if err != nil {
+			t.Fatalf("write: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the write waited for the check")
+	}
+
+	close(p.release)
+	for i := 0; i < 100; i++ {
+		if err := <-errs; err != nil {
+			t.Fatalf("ready: %v", err)
+		}
+	}
+	if n := p.calls.Load(); n != 1 {
+		t.Fatalf("pings = %d, want 1 for 100 Ready calls", n)
+	}
+}
+
+// A pass still stands for ttl, as before: an action right after the database
+// went down passes on it. Its failed row ends that at once, and a database
+// that answers pings again while the table takes no row stays refused until a
+// probe lands.
+func TestGuardedKeepsAPassForTtlAndAFailedWriteEndsIt(t *testing.T) {
+	ctx := context.Background()
+	p := &probingPinger{}
+	store := &fakeStore{id: 1}
+	g := Guard(store, p, true)
+	g.ttl = 100 * time.Millisecond
+
+	if err := g.Ready(ctx); err != nil {
+		t.Fatalf("healthy: %v", err)
+	}
+	down := errors.New("connection refused")
+	p.set(down)
+	p.setProbe(down)
+	if err := g.Ready(ctx); err != nil || p.count() != 1 {
+		t.Fatalf("within ttl of a pass: %v, pings %d", err, p.count())
+	}
+
+	store.err = errors.New("insert: connection refused")
+	if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil {
+		t.Fatal("the write should fail")
+	}
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("after the failed row, within the pass's ttl: %v", err)
+	}
+	settle(t, g)
+	if p.count() != 2 || p.probeCount() != 0 {
+		t.Fatalf("pings %d probes %d, want the failed write's one check and no probe while pings fail", p.count(), p.probeCount())
+	}
+
+	p.set(nil) // the database answers; the table still takes no row
+	time.Sleep(g.ttl)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("past ttl, before the check: %v", err)
+	}
+	settle(t, g)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "connection refused") {
+		t.Fatalf("ping passes, probe fails: %v", err)
+	}
+	if p.count() != 3 || p.probeCount() != 1 {
+		t.Fatalf("pings %d probes %d, want 3 and 1", p.count(), p.probeCount())
+	}
+
+	p.setProbe(nil)
+	time.Sleep(g.ttl)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("before the probe landed: %v", err)
+	}
+	settle(t, g)
+	if err := g.Ready(ctx); err != nil || p.probeCount() != 2 {
+		t.Fatalf("after the probe landed: %v probes %d", err, p.probeCount())
+	}
+}
+
+// A failure no request has had checked for longer than hold is not answered
+// from memory: Ready checks and waits, so a pod quiet since an old failure
+// does not refuse its first request once the store is back.
+func TestGuardedChecksAnOldFailureBeforeAnswering(t *testing.T) {
+	ctx := context.Background()
+	p := &fakePinger{err: errors.New("down")}
+	g := Guard(&fakeStore{id: 1}, p, true)
+	g.ttl, g.hold = 10*time.Millisecond, 50*time.Millisecond
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("down: %v", err)
+	}
+	p.set(nil)
+	time.Sleep(g.hold)
+	if err := g.Ready(ctx); err != nil {
+		t.Fatalf("past hold: %v, want the check's pass", err)
+	}
+	if n := p.count(); n != 2 {
+		t.Fatalf("pings = %d, want 2", n)
 	}
 }
