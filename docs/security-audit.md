@@ -6,7 +6,7 @@
 
 Password sign-in checks one factor, the password. Kubeast does not offer a second factor (one-time codes, passkeys) for it. Where a second factor is required, sign people in through your identity provider ([OIDC](oidc.md)) and set `auth.passwordLogin` to `admin-only` or `off` ([OIDC](oidc.md#2-common-steps), step 6). Kubeast does not read which factors the provider used (`acr`, `amr`): the provider's policy decides.
 
-The sign-in and refresh answers carry no token. The session token travels only in the `HttpOnly` cookie. Scripts and CI use an API key (below). A script that signs in with a password can instead read the token from the sign-in answer's `Set-Cookie` header: the `kubeast.token` cookie, or the cookie `AUTH_COOKIE_NAME` names on an install that sets it on auth-service.
+The sign-in and refresh answers carry no token in their body. The session token travels only in the `HttpOnly` cookie. Scripts and CI use an API key (below). A script that signs in with a password can instead read the token from the sign-in answer's `Set-Cookie` header: the `kubeast.token` cookie, or the cookie `AUTH_COOKIE_NAME` names on an install that sets it on auth-service.
 
 ## API keys (automation)
 
