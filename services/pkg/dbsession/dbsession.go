@@ -95,7 +95,7 @@ func PoolMaxConns(key string, def int32) int32 {
 // of the limits after it are outside it.
 const ConnectTimeout = 5 * time.Second
 
-// ApplyConnectTimeout gives cfg ConnectTimeout unless connect_timeout in the URL (or PGCONNECT_TIMEOUT) set a limit
+// ApplyConnectTimeout gives cfg ConnectTimeout unless connect_timeout (the URL's, else PGCONNECT_TIMEOUT) set a limit
 // above 0. connect_timeout=0 sets none, which pgxpool reads as its two minutes, so it takes ConnectTimeout too.
 func ApplyConnectTimeout(cfg *pgconn.Config) {
 	if cfg.ConnectTimeout <= 0 {
