@@ -93,6 +93,9 @@ jobs:
       - name: internal/k8s and internal/flight
         working-directory: services/k8s-service-go
         run: go test -race -short -timeout 20m ./internal/k8s/ ./internal/flight/
+      - name: services/pkg/audit
+        working-directory: services/pkg
+        run: go test -race ./audit/
 
   # Every Go test that needs PostgreSQL, found rather than listed (scripts/postgres-tests.sh):
   # each package whose tests read DBMIGRATE_TEST_DATABASE_URL runs whole against this server —
