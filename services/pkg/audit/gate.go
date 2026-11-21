@@ -134,7 +134,7 @@ type Guarded struct {
 	mu        sync.Mutex
 	checkedAt time.Time // when the last check ended; zero asks for one before the next answer
 	lastPing  error
-	broken    bool        // a write failed and none has landed since
+	broken    bool        // a write or a probe failed, and no write or probe started after it has landed
 	doubt     bool        // a row was refused for its text since the last probe: the next Ready waits for a check that probes
 	lastProbe error       // while broken: the failed write, then the last failed probe
 	check     *readyCheck // the check under way, nil when none
@@ -163,7 +163,7 @@ func Guard(store Store, pinger Pinger, failClosed bool) *Guarded {
 		pinger:     pinger,
 		failClosed: failClosed,
 		ttl:        2 * time.Second,
-		hold:       10 * time.Second,
+		hold:       30 * time.Second,
 		checkWait:  2 * time.Second,
 		writeGrace: WriteGrace,
 	}
@@ -174,17 +174,19 @@ func Guard(store Store, pinger Pinger, failClosed bool) *Guarded {
 // Write persists through the inner Store, counting and logging failures. With
 // a WriteProber a failure is a failed answer from then on: Ready refuses at
 // once, and a check (a ping, then a probe write) starts in the background,
-// until a check passes or a write lands. A row refused for its text does not
-// count as a broken store, which may take the next one: the next Ready waits
-// for a check that probes a write. Without a WriteProber, the next Ready pings
-// again after a failure. The write keeps ctx's values and deadline but not its cancellation: a
-// request whose client went away after its change ran (net/http cancels the
-// request's context when the connection closes) still gets its row, the write
-// going on at most writeGrace from ctx's cancellation or its own start,
-// whichever comes last. A step of a shutdown keeps its deadline.
+// until a check passes or a write that started after the last failure lands.
+// A row refused for its text does not count as a broken store, which may take
+// the next one: the next Ready waits for a check that probes a write. Without a
+// WriteProber, the next Ready pings again after a failure. The write keeps ctx's
+// values and deadline but not its cancellation: a request whose client went away after its
+// change ran (net/http cancels the request's context when the connection
+// closes) still gets its row, the write going on at most writeGrace from ctx's
+// cancellation or its own start, whichever comes last. A step of a shutdown
+// keeps its deadline.
 func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 	wctx, cancel := writeContext(ctx, g.writeGrace)
 	defer cancel()
+	failedBefore := g.failures.Load()
 	id, err := g.Store.Write(wctx, rec)
 	if err != nil && errors.Is(context.Cause(wctx), errWriteGraceOver) {
 		err = fmt.Errorf("%w: %w", errWriteGraceOver, err)
@@ -192,7 +194,9 @@ func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 	g.mu.Lock()
 	switch {
 	case err == nil:
-		g.broken, g.doubt = false, false
+		if g.failures.Load() == failedBefore {
+			g.broken, g.doubt = false, false // no write failed while this one ran
+		}
 	case refusedForItsText(err):
 		g.failures.Add(1)
 		g.doubt = g.prober != nil // else there is no probe to ask, and the next Ready is answered as it was
@@ -306,7 +310,8 @@ func (g *Guarded) startCheckLocked(ctx context.Context) *readyCheck {
 
 // runCheck pings, and probes a write when asked, without the lock, then keeps
 // the answer. A probe that landed clears broken only when no write failed
-// while it ran; one that failed sets it.
+// while it ran; one that failed sets it, even over a write that landed
+// meanwhile.
 func (g *Guarded) runCheck(ctx context.Context, c *readyCheck, probe bool, failedWrites int64) {
 	pctx, cancel := context.WithTimeout(ctx, g.checkWait)
 	pingErr := g.pinger.Ping(pctx)

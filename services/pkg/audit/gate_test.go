@@ -229,7 +229,8 @@ func (p *probingPinger) probeCount() int {
 
 // A store that answers pings but takes no row: a failed write makes Ready
 // refuse at once and starts a check that probes a write; Ready refuses until
-// a probe or a write lands; with fail-closed off nothing is refused.
+// a probe lands or a write started after the failure does, and again after a
+// failed probe; with fail-closed off nothing is refused.
 func TestGuardedProbesAWriteAfterAFailedWrite(t *testing.T) {
 	ctx := context.Background()
 	p := &probingPinger{}
@@ -269,15 +270,18 @@ func TestGuardedProbesAWriteAfterAFailedWrite(t *testing.T) {
 		t.Fatalf("no more probes once healthy: %v probes %d", err, p.probeCount())
 	}
 
-	// A write that lands clears it, whatever the probe the failed write
-	// started says.
+	// A failed probe stands, and a write that lands after it clears it.
 	p.setProbe(errors.New("disk full"))
 	_, _ = g.Write(ctx, Record{Action: "x"}) // fails again
+	settle(t, g)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("the probe the failed write started failed: %v", err)
+	}
+	settle(t, g)
 	store.err = nil
 	_, _ = g.Write(ctx, Record{Action: "y"}) // lands
-	settle(t, g)
 	if err := g.Ready(ctx); err != nil {
-		t.Fatalf("a landed write clears it: %v", err)
+		t.Fatalf("a write that lands after the failed probe clears it: %v", err)
 	}
 
 	off := Guard(&fakeStore{id: 1, err: errors.New("x")}, &probingPinger{probeErr: errors.New("x")}, false)
@@ -814,7 +818,7 @@ func TestGuardedRefusesAtOnceWhileTheStoreIsDown(t *testing.T) {
 	ctx := context.Background()
 	p := newHeldPinger()
 	g := Guard(&fakeStore{id: 1}, p, true)
-	g.ttl, g.checkWait = 200*time.Millisecond, 100*time.Millisecond
+	g.ttl, g.checkWait = time.Second, 250*time.Millisecond
 
 	start := time.Now()
 	err := g.Ready(ctx)
@@ -915,7 +919,7 @@ func TestGuardedKeepsAPassForTtlAndAFailedWriteEndsIt(t *testing.T) {
 	p := &probingPinger{}
 	store := &fakeStore{id: 1}
 	g := Guard(store, p, true)
-	g.ttl = 100 * time.Millisecond
+	g.ttl = time.Second
 
 	if err := g.Ready(ctx); err != nil {
 		t.Fatalf("healthy: %v", err)
@@ -988,6 +992,7 @@ func TestGuardedChecksAnOldFailureBeforeAnswering(t *testing.T) {
 type heldProber struct {
 	release chan struct{}
 	probing chan struct{} // a probe sends on it as it starts, when there is room
+	err     error         // what a probe returns once release is closed
 }
 
 func (p *heldProber) Ping(context.Context) error { return nil }
@@ -999,7 +1004,7 @@ func (p *heldProber) ProbeWrite(ctx context.Context) error {
 	}
 	select {
 	case <-p.release:
-		return nil
+		return p.err
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -1027,5 +1032,180 @@ func TestGuardedAProbeDoesNotClearAWriteThatFailedWhileItRan(t *testing.T) {
 	settle(t, g)
 	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "disk full") {
 		t.Fatalf("a probe that started before the failed write cleared it: %v", err)
+	}
+}
+
+// heldStore holds a write of the action "held" until release is closed, then
+// stores it; every other write fails with err.
+type heldStore struct {
+	fakeStore
+	release chan struct{}
+	writing chan struct{} // the held write sends on it as it starts
+}
+
+func (s *heldStore) Write(_ context.Context, rec Record) (int64, error) {
+	if rec.Action != "held" {
+		return 0, s.err
+	}
+	s.writing <- struct{}{}
+	<-s.release
+	return 1, nil
+}
+
+// A write that lands after another one failed does not clear that failure: it
+// started before the failure. Ready refuses at once, before any check answers.
+func TestGuardedAWriteThatLandsLateDoesNotClearAFailureThatCameFirst(t *testing.T) {
+	ctx := context.Background()
+	p := &heldProber{release: make(chan struct{}), probing: make(chan struct{}, 1)}
+	store := &heldStore{
+		fakeStore: fakeStore{err: errors.New("insert: connection refused")},
+		release:   make(chan struct{}),
+		writing:   make(chan struct{}, 1),
+	}
+	g := Guard(store, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+
+	// The first write's row is on its way when the store goes down.
+	landed := make(chan error, 1)
+	go func() {
+		_, err := g.Write(ctx, Record{Action: "held"})
+		landed <- err
+	}()
+	select {
+	case <-store.writing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first write did not start")
+	}
+	// The second write fails; the check it starts waits in its probe.
+	if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil {
+		t.Fatal("the second write should fail")
+	}
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	// The first write lands after the failure.
+	close(store.release)
+	select {
+	case err := <-landed:
+		if err != nil {
+			t.Fatalf("first write: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first write did not land")
+	}
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "connection refused") {
+		t.Fatalf("a write that started before the failure cleared it: %v", err)
+	}
+	close(p.release)
+	settle(t, g)
+}
+
+// A probe that fails sets the failure again even when a write landed while it
+// ran: the table refused the probe's row after that write.
+func TestGuardedAFailedProbeStandsOverAWriteThatLandedWhileItRan(t *testing.T) {
+	ctx := context.Background()
+	p := &heldProber{release: make(chan struct{}), probing: make(chan struct{}, 1), err: errors.New("probe: disk full")}
+	store := &fakeStore{id: 1, err: errors.New("insert: disk full")}
+	g := Guard(store, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+
+	// The failed write starts a check, whose probe waits.
+	_, _ = g.Write(ctx, Record{Action: "x"})
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	// A write lands while the probe runs, then the probe fails.
+	store.err = nil
+	if _, err := g.Write(ctx, Record{Action: "y"}); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	close(p.release)
+	settle(t, g)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "probe: disk full") {
+		t.Fatalf("a failed probe was dropped for a write that landed before it ended: %v", err)
+	}
+}
+
+// heldProbingPinger holds pings as heldPinger does and lands every probe.
+type heldProbingPinger struct {
+	*heldPinger
+	probes atomic.Int32
+}
+
+func (p *heldProbingPinger) ProbeWrite(context.Context) error {
+	p.probes.Add(1)
+	return nil
+}
+
+// A check that only pings does not clear a write that failed while it ran:
+// the Ready waiting for it is refused with the write's error.
+func TestGuardedAPingOnlyCheckKeepsAWriteThatFailedWhileItRan(t *testing.T) {
+	ctx := context.Background()
+	p := &heldProbingPinger{heldPinger: newHeldPinger()}
+	store := &fakeStore{id: 1}
+	g := Guard(store, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+
+	// No write has failed yet, so the check this Ready starts only pings.
+	errs := make(chan error, 1)
+	go func() { errs <- g.Ready(ctx) }()
+	select {
+	case <-p.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no check started")
+	}
+	// A write fails while the ping runs, then the ping passes.
+	store.err = errors.New("insert: disk full")
+	_, _ = g.Write(ctx, Record{Action: "x"})
+	close(p.release)
+	select {
+	case err := <-errs:
+		if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "disk full") {
+			t.Fatalf("the ping-only check cleared the failed write: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Ready did not answer")
+	}
+	if n, m := p.calls.Load(), p.probes.Load(); n != 1 || m != 0 {
+		t.Fatalf("pings %d probes %d, want 1 and 0: the failed write joined the check under way", n, m)
+	}
+}
+
+// A Ready whose context ends while it waits for a check is refused with that
+// error, and the check goes on: the next Ready takes its answer.
+func TestGuardedReadyLeftWaitingIsRefusedAndTheCheckGoesOn(t *testing.T) {
+	p := newHeldPinger()
+	g := Guard(&fakeStore{id: 1}, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errs := make(chan error, 1)
+	go func() { errs <- g.Ready(ctx) }()
+	select {
+	case <-p.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no check started")
+	}
+	cancel()
+	select {
+	case err := <-errs:
+		if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), context.Canceled.Error()) {
+			t.Fatalf("Ready left waiting: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Ready kept waiting after its context ended")
+	}
+	close(p.release)
+	settle(t, g)
+	if err := g.Ready(context.Background()); err != nil {
+		t.Fatalf("the check went on and passed: %v", err)
+	}
+	if n := p.calls.Load(); n != 1 {
+		t.Fatalf("pings = %d, want 1: the next Ready took the answer of the check that went on", n)
 	}
 }
