@@ -1130,6 +1130,56 @@ func TestGuardedAFailedProbeStandsOverAWriteThatLandedWhileItRan(t *testing.T) {
 	}
 }
 
+// A write that started before a probe failed and lands after it does not
+// clear that failure: the table refused the probe's row after the write began.
+func TestGuardedAWriteThatStartedBeforeAFailedProbeDoesNotClearIt(t *testing.T) {
+	ctx := context.Background()
+	p := &heldProber{release: make(chan struct{}), probing: make(chan struct{}, 1), err: errors.New("probe: disk full")}
+	store := &heldStore{
+		fakeStore: fakeStore{err: errors.New("insert: disk full")},
+		release:   make(chan struct{}),
+		writing:   make(chan struct{}, 1),
+	}
+	g := Guard(store, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+
+	// A write fails; the check it starts waits in its probe.
+	if _, err := g.Write(ctx, Record{Action: "k8s.pod.delete"}); err == nil {
+		t.Fatal("the first write should fail")
+	}
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	// Another write starts and waits in the store, then the probe fails.
+	landed := make(chan error, 1)
+	go func() {
+		_, err := g.Write(ctx, Record{Action: "held"})
+		landed <- err
+	}()
+	select {
+	case <-store.writing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the held write did not start")
+	}
+	close(p.release)
+	settle(t, g)
+	// The held write lands after the failed probe.
+	close(store.release)
+	select {
+	case err := <-landed:
+		if err != nil {
+			t.Fatalf("held write: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the held write did not land")
+	}
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "probe: disk full") {
+		t.Fatalf("a write that started before the failed probe cleared it: %v", err)
+	}
+}
+
 // heldProbingPinger holds pings as heldPinger does and lands every probe.
 type heldProbingPinger struct {
 	*heldPinger

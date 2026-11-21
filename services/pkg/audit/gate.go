@@ -139,7 +139,8 @@ type Guarded struct {
 	lastProbe error       // while broken: the failed write, then the last failed probe
 	check     *readyCheck // the check under way, nil when none
 
-	failures atomic.Int64
+	failures atomic.Int64 // failed writes: Status.WriteFailures and the write failures metric
+	failSeen atomic.Int64 // failed writes and failed probes, raised under the lock
 	lastFail atomic.Pointer[writeFailure]
 }
 
@@ -174,19 +175,19 @@ func Guard(store Store, pinger Pinger, failClosed bool) *Guarded {
 // Write persists through the inner Store, counting and logging failures. With
 // a WriteProber a failure is a failed answer from then on: Ready refuses at
 // once, and a check (a ping, then a probe write) starts in the background,
-// until a check passes or a write that started after the last failure lands.
-// A row refused for its text does not count as a broken store, which may take
-// the next one: the next Ready waits for a check that probes a write. Without a
-// WriteProber, the next Ready pings again after a failure. The write keeps ctx's
-// values and deadline but not its cancellation: a request whose client went away after its
-// change ran (net/http cancels the request's context when the connection
-// closes) still gets its row, the write going on at most writeGrace from ctx's
-// cancellation or its own start, whichever comes last. A step of a shutdown
-// keeps its deadline.
+// until a check passes or a write that started after the last failed write or
+// probe lands. A row refused for its text does not count as a broken store,
+// which may take the next one: the next Ready waits for a check that probes a
+// write. Without a WriteProber, the next Ready pings again after a failure. The
+// write keeps ctx's values and deadline but not its cancellation: a request
+// whose client went away after its change ran (net/http cancels the request's
+// context when the connection closes) still gets its row, the write going on at
+// most writeGrace from ctx's cancellation or its own start, whichever comes
+// last. A step of a shutdown keeps its deadline.
 func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 	wctx, cancel := writeContext(ctx, g.writeGrace)
 	defer cancel()
-	failedBefore := g.failures.Load()
+	seenBefore := g.failSeen.Load()
 	id, err := g.Store.Write(wctx, rec)
 	if err != nil && errors.Is(context.Cause(wctx), errWriteGraceOver) {
 		err = fmt.Errorf("%w: %w", errWriteGraceOver, err)
@@ -194,14 +195,15 @@ func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 	g.mu.Lock()
 	switch {
 	case err == nil:
-		if g.failures.Load() == failedBefore {
-			g.broken, g.doubt = false, false // no write failed while this one ran
+		if g.failSeen.Load() == seenBefore {
+			g.broken, g.doubt = false, false // no write or probe failed while this one ran
 		}
 	case refusedForItsText(err):
 		g.failures.Add(1)
 		g.doubt = g.prober != nil // else there is no probe to ask, and the next Ready is answered as it was
 	default:
-		g.failures.Add(1) // under the lock: a check compares it to see a write that failed while it ran
+		g.failures.Add(1)
+		g.failSeen.Add(1) // under the lock: a write or check compares it to see a failure that came while it ran
 		g.broken, g.lastProbe = true, err
 		switch {
 		case g.prober == nil:
@@ -303,16 +305,16 @@ func (g *Guarded) startCheckLocked(ctx context.Context) *readyCheck {
 		g.check = &readyCheck{done: make(chan struct{})}
 		probe := g.prober != nil && (g.broken || g.doubt)
 		g.doubt = false
-		go g.runCheck(context.WithoutCancel(ctx), g.check, probe, g.failures.Load())
+		go g.runCheck(context.WithoutCancel(ctx), g.check, probe, g.failSeen.Load())
 	}
 	return g.check
 }
 
 // runCheck pings, and probes a write when asked, without the lock, then keeps
-// the answer. A probe that landed clears broken only when no write failed
-// while it ran; one that failed sets it, even over a write that landed
-// meanwhile.
-func (g *Guarded) runCheck(ctx context.Context, c *readyCheck, probe bool, failedWrites int64) {
+// the answer. A probe that landed clears broken only when failSeen did not
+// move while it ran (no write failed); one that failed raises failSeen and
+// sets broken, even over a write that landed meanwhile.
+func (g *Guarded) runCheck(ctx context.Context, c *readyCheck, probe bool, seen int64) {
 	pctx, cancel := context.WithTimeout(ctx, g.checkWait)
 	pingErr := g.pinger.Ping(pctx)
 	cancel()
@@ -327,8 +329,9 @@ func (g *Guarded) runCheck(ctx context.Context, c *readyCheck, probe bool, faile
 	g.checkedAt, g.lastPing = time.Now(), pingErr
 	if probed {
 		if probeErr != nil {
+			g.failSeen.Add(1)
 			g.broken, g.lastProbe = true, probeErr
-		} else if g.failures.Load() == failedWrites {
+		} else if g.failSeen.Load() == seen {
 			g.broken = false
 		}
 	}
