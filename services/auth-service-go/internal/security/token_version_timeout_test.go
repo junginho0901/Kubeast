@@ -39,7 +39,8 @@ func freshPacing(t *testing.T, p *TokenVersionReadPlace) {
 
 // The middleware gives the version read TokenVersionReadTimeout: a read that answers within it passes as before, and
 // one that does not end is refused at it with 503 and Retry-After, which the console does not read as signed out, and
-// logged with fixed values only. A read the client's leaving ends is refused too and not logged as cut.
+// logged with fixed values only. A read the client's leaving ends, or the request's own deadline before the read
+// timeout, is refused too and not logged as cut.
 func TestAuthMiddleware_AVersionReadThatDoesNotEndIsRefusedAtTheReadTimeout(t *testing.T) {
 	const timeout = 200 * time.Millisecond
 	was := TokenVersionReadTimeout
@@ -98,6 +99,15 @@ func TestAuthMiddleware_AVersionReadThatDoesNotEndIsRefusedAtTheReadTimeout(t *t
 		t.Fatalf("a read the client's leaving ended was logged as cut: %s", logged.String())
 	}
 
+	requestCtx, endRequest := context.WithTimeout(context.Background(), timeout/2)
+	defer endRequest()
+	if rec := serve(requestCtx); rec.Code != http.StatusServiceUnavailable || left <= 0 || left > timeout/2 {
+		t.Fatalf("a read the request's own deadline ends: %d with %v left on its context, want 503 within %v", rec.Code, left, timeout/2)
+	}
+	if strings.Contains(logged.String(), cutLine) {
+		t.Fatalf("a read the request's own deadline ended was logged as cut: %s", logged.String())
+	}
+
 	start := time.Now()
 	rec := serve(context.Background())
 	took := time.Since(start)
@@ -125,7 +135,7 @@ func TestAuthMiddleware_AVersionReadThatDoesNotEndIsRefusedAtTheReadTimeout(t *t
 func TestTokenVersionReadPlace_CutReadsAreLoggedOnceAnIntervalWithTheirCount(t *testing.T) {
 	logged := captureLog(t)
 	place := &TokenVersionReadPlace{where: "test"}
-	start := time.Unix(1_000_000, 0)
+	start := paceEpoch.Add(time.Minute)
 	lines := func() int { return strings.Count(logged.String(), cutLine) }
 
 	place.noteCut(start, time.Second, context.DeadlineExceeded)

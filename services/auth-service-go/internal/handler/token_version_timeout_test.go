@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"net"
 	"net/http"
@@ -111,11 +112,25 @@ func TestTokenVersion_ADatabaseThatDoesNotAnswerIsRefusedAtTheReadTimeout(t *tes
 	}
 }
 
-// stalledDatabase completes PostgreSQL's startup and then reads every message without answering, as a server whose
-// queries do not end. It counts the connections it accepted, the messages sent after the startup, the connections the
-// client closed and the cancel requests.
+// stalledDatabase completes PostgreSQL's startup, giving each connection a process ID (the order it was accepted in)
+// and a secret key (BackendKeyData), and then reads every message without answering, as a server whose queries do not
+// end. It counts the connections it accepted, the messages sent after the startup and the connections the client
+// closed, and keeps the process IDs of the cancel requests that carried that connection's key.
 type stalledDatabase struct {
-	accepted, queried, closed, cancels atomic.Int32
+	accepted, queried, closed, strayCancels atomic.Int32
+
+	mu       sync.Mutex
+	canceled []uint32
+}
+
+// cancelKey is the secret key the stalled database gives the connection with process ID pid.
+func cancelKey(pid uint32) []byte { return []byte{'k', 'e', 'y', byte(pid)} }
+
+// canceledIDs returns the process IDs the cancel requests named with their key, in the order they came.
+func (db *stalledDatabase) canceledIDs() []uint32 {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	return append([]uint32(nil), db.canceled...)
 }
 
 func startStalledDatabase(t *testing.T) (*stalledDatabase, *pgxpool.Pool) {
@@ -133,11 +148,11 @@ func startStalledDatabase(t *testing.T) (*stalledDatabase, *pgxpool.Pool) {
 			if err != nil {
 				return
 			}
-			db.accepted.Add(1)
+			pid := uint32(db.accepted.Add(1))
 			mu.Lock()
 			conns = append(conns, c)
 			mu.Unlock()
-			go db.serve(c)
+			go db.serve(c, pid)
 		}
 	}()
 	cfg, err := pgxpool.ParseConfig("postgres://kubeast:pw@" + ln.Addr().String() + "/kubeast?sslmode=disable")
@@ -160,20 +175,28 @@ func startStalledDatabase(t *testing.T) (*stalledDatabase, *pgxpool.Pool) {
 	return db, pool
 }
 
-func (db *stalledDatabase) serve(c net.Conn) {
+func (db *stalledDatabase) serve(c net.Conn, pid uint32) {
 	defer c.Close()
 	be := pgproto3.NewBackend(c, c)
 	msg, err := be.ReceiveStartupMessage()
 	if err != nil {
 		return
 	}
-	if _, ok := msg.(*pgproto3.CancelRequest); ok {
-		db.cancels.Add(1)
+	if cancel, ok := msg.(*pgproto3.CancelRequest); ok {
+		// kept before the connection closes: pgx waits for that close before it ends the cut connection
+		db.mu.Lock()
+		defer db.mu.Unlock()
+		if bytes.Equal(cancel.SecretKey, cancelKey(cancel.ProcessID)) {
+			db.canceled = append(db.canceled, cancel.ProcessID)
+		} else {
+			db.strayCancels.Add(1)
+		}
 		return
 	}
 	be.Send(&pgproto3.AuthenticationOk{})
 	be.Send(&pgproto3.ParameterStatus{Name: "client_encoding", Value: "UTF8"})
 	be.Send(&pgproto3.ParameterStatus{Name: "standard_conforming_strings", Value: "on"})
+	be.Send(&pgproto3.BackendKeyData{ProcessID: pid, SecretKey: cancelKey(pid)})
 	be.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
 	if be.Flush() != nil {
 		return
@@ -192,9 +215,10 @@ func (db *stalledDatabase) serve(c net.Conn) {
 }
 
 // A database that connects and then does not answer the query: the read is cut at security.TokenVersionReadTimeout
-// with the 503 and Retry-After, pgx closes that connection without a cancel request, and the pool opens a new one for
-// the next read (audit-log-plan D4).
-func TestTokenVersion_AQueryThatDoesNotEndIsCutAndItsConnectionReplaced(t *testing.T) {
+// with the 503 and Retry-After, pgx sends a cancel request naming that connection's process ID and key on a connection
+// of its own before it closes the cut one (pgconn asyncClose), and the pool opens a new one for the next read
+// (audit-log-plan D4).
+func TestTokenVersion_AQueryThatDoesNotEndIsCutCanceledAndItsConnectionReplaced(t *testing.T) {
 	const timeout = 500 * time.Millisecond
 	was := security.TokenVersionReadTimeout
 	security.TokenVersionReadTimeout = timeout
@@ -257,19 +281,19 @@ func TestTokenVersion_AQueryThatDoesNotEndIsCutAndItsConnectionReplaced(t *testi
 		}
 	}
 
+	// the cut connection's Terminate comes after the server has closed the cancel request's connection, so once it is
+	// closed the counts below are whole
 	serve("the first read")
 	waitClosed(1)
-	if db.accepted.Load() != 1 || db.queried.Load() == 0 {
-		t.Fatalf("the first read: %d connections (%d cancel requests), %d messages after startup; want it cut on its one connection while its query ran",
-			db.accepted.Load(), db.cancels.Load(), db.queried.Load())
+	if got := db.canceledIDs(); db.accepted.Load() != 2 || db.queried.Load() == 0 || len(got) != 1 || got[0] != 1 || db.strayCancels.Load() != 0 {
+		t.Fatalf("the first read: %d connections, %d messages after startup, cancel requests for process IDs %v (%d with another key); want it cut on its connection (process ID 1) while its query ran and one cancel request for it on a second connection",
+			db.accepted.Load(), db.queried.Load(), got, db.strayCancels.Load())
 	}
 
 	serve("the next read")
 	waitClosed(2)
-	if n := db.accepted.Load(); n != 2 {
-		t.Fatalf("the next read: %d connections in all, want a new one in the closed one's place", n)
-	}
-	if n := db.cancels.Load(); n != 0 {
-		t.Fatalf("%d cancel requests, want none: D4 says the query is left to run on the server", n)
+	if got := db.canceledIDs(); db.accepted.Load() != 4 || len(got) != 2 || got[1] != 3 || db.strayCancels.Load() != 0 {
+		t.Fatalf("the next read: %d connections in all, cancel requests for process IDs %v (%d with another key); want a new connection (process ID 3) in the closed one's place, cut and canceled on a fourth",
+			db.accepted.Load(), got, db.strayCancels.Load())
 	}
 }

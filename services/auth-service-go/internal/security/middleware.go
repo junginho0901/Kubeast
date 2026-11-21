@@ -29,6 +29,10 @@ var TokenVersionReadTimeout = 2 * time.Second
 // to auth-service's own routes is one.
 const tokenVersionCutLogEvery = 10 * time.Second
 
+// paceEpoch is the time the log pacing counts from: a difference of two time.Now() readings is taken on the monotonic
+// clock, which a step of the wall clock does not move.
+var paceEpoch = time.Now()
+
 // errTokenVersionReadCut is the cause ReadTokenVersion's timeout gives the read, so a cut is told apart from the end of
 // the caller's own context (a client that left, a deadline of its own).
 var errTokenVersionReadCut = errors.New("token version read cut at its timeout")
@@ -38,7 +42,7 @@ var errTokenVersionReadCut = errors.New("token version read cut at its timeout")
 type TokenVersionReadPlace struct {
 	where   string
 	cuts    atomic.Int64 // reads cut since the last line
-	nextLog atomic.Int64 // Unix nanoseconds before which no line is written
+	nextLog atomic.Int64 // time since paceEpoch, in nanoseconds, before which no line is written
 }
 
 var (
@@ -66,7 +70,7 @@ func ReadTokenVersion(ctx context.Context, at *TokenVersionReadPlace, lookup Tok
 // name the database's user, name and host (a connection that failed at the timeout).
 func (p *TokenVersionReadPlace) noteCut(now time.Time, limit time.Duration, err error) {
 	p.cuts.Add(1)
-	at := now.UnixNano()
+	at := int64(now.Sub(paceEpoch))
 	next := p.nextLog.Load()
 	if at < next || !p.nextLog.CompareAndSwap(next, at+int64(tokenVersionCutLogEvery)) {
 		return
