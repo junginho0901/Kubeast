@@ -211,8 +211,9 @@ func main() {
 	h.SetHygieneStore(hygiene.NewStore(pgPool))
 	// Readiness: not from SIGTERM on, when open terminals, watches and followed logs are told to connect again. The
 	// database stays out of it: lists and reads go on while the audit store is down (writes answer 503; while auth-service
-	// cannot read it within 2 s, a request's token check waits up to 2 s and is judged on the pod's last answer for 5
-	// minutes — audit-log-plan D4), and a shared database would take every replica out of the Service at once.
+	// cannot read it within 2 s, a request's token check waits up to 2 s and is judged on the pod's last answer until
+	// that answer is 5 minutes old — audit-log-plan D4), and a shared database would take every replica out of the
+	// Service at once.
 	ready := probe.New()
 	h.SetLeaving(ready)
 
