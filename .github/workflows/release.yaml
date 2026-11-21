@@ -410,6 +410,11 @@ jobs:
         env:
           TAG: ${{ steps.version.outputs.tag }}
 
+      # the Helm version ci.yaml lints and tests the chart with, not the runner's preinstalled one
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+
       - name: Package Helm chart
         run: |
           helm package helm/kubeast -d .helm-release
