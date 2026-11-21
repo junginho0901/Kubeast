@@ -44,9 +44,22 @@ def _fresh_cache(monkeypatch):
     monkeypatch.delenv("AUDIT_FAIL_CLOSED", raising=False)
     audit_writer._ready_cache.update(at=0.0, ok=True, error=None)
     audit_writer._write_broken = False
+    audit_writer._check = None
+    audit_writer._check_tasks.clear()
     yield
     audit_writer._ready_cache.update(at=0.0, ok=True, error=None)
     audit_writer._write_broken = False
+    audit_writer._check = None  # a task of this test's event loop, which ends with it
+    audit_writer._check_tasks.clear()
+
+
+async def _checks_ended():
+    """Waits for the checks still running in the background (a cut check's cleanup) to end."""
+    import asyncio
+
+    if audit_writer._check_tasks:
+        await asyncio.wait(set(audit_writer._check_tasks), timeout=2.0)
+    assert not audit_writer._check_tasks and audit_writer._check is None
 
 
 @pytest.mark.asyncio
@@ -489,6 +502,7 @@ async def test_a_connect_that_never_comes_is_refused_within_the_checks_wait(monk
     assert time.monotonic() - started < 1.0
     with pytest.raises(audit_writer.AuditUnavailable):
         await audit_writer.require_audit_ready()  # the refusal is kept, not a second wait
+    await _checks_ended()
 
 
 def _scripted_state(hold=(), fail=()):
@@ -500,8 +514,14 @@ def _scripted_state(hold=(), fail=()):
 
 def _scripted_db(state):
     """A database whose statements do what `state` says, keyed "SELECT" and "INSERT" for a check's own statements and
-    by the action for a write_audit row: a key in `hold` waits for its event (`reached` set on arrival), a key in
-    `fail` raises, "ROLLBACK" too. `statements` lists the check's statements, its rollback too."""
+    by the action for a write_audit row: a key in `hold` waits for its event (`reached` set on arrival), "ROLLBACK" and
+    "CLOSE" (the check's connection given back) too, a key in `fail` raises, "ROLLBACK" too. `statements` lists the
+    check's statements, its rollback too."""
+
+    async def at(key):
+        if key in state["hold"]:
+            state["reached"][key].set()
+            await state["hold"][key].wait()
 
     class _Conn:
         def __init__(self, write):
@@ -511,10 +531,13 @@ def _scripted_db(state):
             return self
 
         async def __aexit__(self, *exc):
+            if not self.write:
+                await at("CLOSE")
             return False
 
         async def rollback(self):
             state["statements"].append("ROLLBACK")
+            await at("ROLLBACK")
             if "ROLLBACK" in state["fail"]:
                 raise RuntimeError("rollback failed")
 
@@ -522,9 +545,7 @@ def _scripted_db(state):
             key = params["action"] if self.write else str(stmt).split()[0]
             if not self.write:
                 state["statements"].append(key)
-            if key in state["hold"]:
-                state["reached"][key].set()
-                await state["hold"][key].wait()
+            await at(key)
             if key in state["fail"]:
                 raise RuntimeError("audit table refuses rows")
 
@@ -635,6 +656,7 @@ async def test_a_probe_cut_by_the_checks_deadline_is_a_failed_probe(monkeypatch,
     assert (ok, err) == (False, "TimeoutError")
     assert state["reached"]["INSERT"].is_set()  # the deadline came during the probe's insert
     assert audit_writer._fail_seen == seen + 1 and audit_writer._write_broken is True
+    await _checks_ended()  # the cut check's rollback runs in the background
     assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
 
     state["hold"]["INSERT"].set()
@@ -667,4 +689,141 @@ async def test_a_probe_whose_row_landed_and_only_the_rollback_failed_is_not_a_fa
     assert await audit_writer.audit_ready() == (True, None)
     assert state["statements"][3:] == ["SELECT", "INSERT", "ROLLBACK"]
     assert audit_writer._write_broken is False
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cleanup", ["CLOSE", "ROLLBACK"], ids=["close", "rollback"])
+async def test_a_cut_check_whose_cleanup_hangs_is_refused_at_its_deadline(monkeypatch, capsys, cleanup):
+    """The database stops answering: the check is cut at READY_WAIT_SEC and its cleanup (the connection given back, or
+    the probe's rollback) does not end. The caller is refused at the deadline, not when the cleanup ends; the cleanup
+    goes on in the background, and a request that comes while it does is refused at once, with no second check."""
+    import asyncio
+    import time
+
+    import app.database
+
+    state = _scripted_state(hold=["SELECT" if cleanup == "CLOSE" else "INSERT", cleanup], fail=["ai.tool.call"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    if cleanup == "ROLLBACK":
+        assert await audit_writer.write_audit(action="ai.tool.call") is False  # the next check probes
+    monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
+
+    started = time.monotonic()
+    assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
+    assert time.monotonic() - started < 1.0
+    await asyncio.wait_for(state["reached"][cleanup].wait(), timeout=2.0)
+    task = audit_writer._check["task"]
+    assert not task.done()  # the cleanup waits on the database
+
+    audit_writer._ready_cache["at"] = 0.0
+    started = time.monotonic()
+    assert await audit_writer.audit_ready() == (False, "TimeoutError")
+    assert time.monotonic() - started < 1.0
+    assert state["statements"] == (["SELECT", "INSERT", "ROLLBACK"] if cleanup == "ROLLBACK" else ["SELECT"])
+    assert audit_writer._check_tasks == {task}  # no second check while the cut one cleans up
+
+    for event in state["hold"].values():
+        event.set()
+    await _checks_ended()
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (True, None)
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_requests_that_come_together_share_one_check(monkeypatch):
+    """Five requests while SELECT 1 waits on the database: one check runs and each takes its answer (Go: one check at a
+    time, startCheckLocked), so a database that does not answer holds one connection of the pool, not one a request."""
+    import asyncio
+
+    import app.database
+
+    state = _scripted_state(hold=["SELECT"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    callers = [asyncio.create_task(audit_writer.audit_ready()) for _ in range(5)]
+    await asyncio.wait_for(state["reached"]["SELECT"].wait(), timeout=2.0)
+    assert len(audit_writer._check_tasks) == 1
+    state["hold"]["SELECT"].set()
+    assert await asyncio.wait_for(asyncio.gather(*callers), timeout=2.0) == [(True, None)] * 5
+    assert state["statements"] == ["SELECT"]
+    await _checks_ended()
+
+
+@pytest.mark.asyncio
+async def test_a_cut_check_that_ends_without_an_error_later_changes_no_answer(monkeypatch):
+    """The probe is cut at the deadline and its row lands after all, the check ending without an error in the
+    background (a driver that lets a cancelled statement finish): the refusal and the failed probe it was counted as
+    stand, and the next check probes again."""
+    import asyncio
+
+    import app.database
+
+    state = {"statements": [], "late": asyncio.Event()}
+
+    class _Conn:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def rollback(self):
+            state["statements"].append("ROLLBACK")
+
+        async def execute(self, stmt, *_a, **_k):
+            sql = str(stmt).split()[0]
+            state["statements"].append(sql)
+            if sql == "INSERT" and not state["late"].is_set():
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:  # not passed on: the row lands once `late` is set
+                    await state["late"].wait()
+
+    class _Engine:
+        def connect(self):
+            return _Conn()
+
+    async def db():
+        return SimpleNamespace(database_url="postgresql+asyncpg://x", engine=_Engine())
+
+    monkeypatch.setattr(app.database, "get_db_service", db)
+    monkeypatch.setattr(audit_writer, "_write_broken", True)
+    monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
+    seen = audit_writer._fail_seen
+    assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
+    task = audit_writer._check["task"]
+    state["late"].set()
+    await _checks_ended()
+    assert not task.cancelled() and task.exception() is None  # it ended as a check that passed
+    assert audit_writer._fail_seen == seen + 1 and audit_writer._write_broken is True
+    assert (audit_writer._ready_cache["ok"], audit_writer._ready_cache["error"]) == (False, "TimeoutError")
+
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"] * 2  # probed again, not SELECT 1 alone
+
+
+@pytest.mark.asyncio
+async def test_what_a_cut_check_ends_in_is_retrieved(monkeypatch, caplog, capsys):
+    """The probe is cut at the deadline and the rollback of its cleanup fails: the task's error is retrieved when it
+    ends, so asyncio logs no "Task exception was never retrieved" once it is collected, and the answer stays the
+    deadline's."""
+    import asyncio
+    import gc
+    import logging
+
+    import app.database
+
+    caplog.set_level(logging.ERROR, logger="asyncio")
+    state = _scripted_state(hold=["INSERT"], fail=["ai.tool.call", "ROLLBACK"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
+    assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
+    await _checks_ended()  # the rollback after the cut failed
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
+    assert audit_writer._ready_cache["error"] == "TimeoutError"
+    gc.collect()
+    assert [r.getMessage() for r in caplog.records if "never retrieved" in r.getMessage()] == []
     capsys.readouterr()  # stdout mirror lines are not under test here

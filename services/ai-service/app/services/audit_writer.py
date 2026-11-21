@@ -54,6 +54,8 @@ class AuditUnavailable(Exception):
 # One probe per READY_TTL seconds; a failed write drops the cache and a landed one sets it ready (see _landed).
 READY_TTL_SEC = 2.0
 # A check's deadline, the connection included: a connect the database never answers would wait for the driver's own.
+# The callers are answered at it; a cut check's cleanup (the driver's cancel, the rollback, the connection's return)
+# goes on in the background.
 READY_WAIT_SEC = 2.0
 _ready_cache: dict[str, Any] = {"at": 0.0, "ok": True, "error": None}
 write_failures = 0
@@ -68,6 +70,12 @@ _fail_seen = 0
 # probe write.
 _write_doubt = False
 _PROBE_SQL = text("INSERT INTO auth_audit_logs (service, action) VALUES ('ai', 'audit.probe')")
+_FAILED_DURING_CHECK = "an audit write or probe failed during the readiness check"
+# One check at a time (Go audit.Guarded startCheckLocked): the check under way until its task ends, a cut one's cleanup
+# too, so a database that does not answer holds one connection of the pool, not one per request.
+_check: Optional[dict[str, Any]] = None
+# The check tasks still running, held here so a cut one is not collected part way; each leaves when it ends.
+_check_tasks: set[asyncio.Task] = set()
 
 
 async def _ready_check(db: Any, probe: bool, step: dict[str, bool]) -> None:
@@ -83,15 +91,73 @@ async def _ready_check(db: Any, probe: bool, step: dict[str, bool]) -> None:
                 await conn.rollback()
 
 
+def _check_ended(task: asyncio.Task) -> None:
+    global _check
+    _check_tasks.discard(task)
+    if _check is not None and _check["task"] is task:
+        _check = None
+    if not task.cancelled():
+        task.exception()  # retrieved: what a cut check ends in was answered at its deadline
+
+
+def _start_check(db: Any, probe: bool, seen: int) -> dict[str, Any]:
+    global _check
+    step = {"probing": False}
+    task = asyncio.create_task(_ready_check(db, probe, step))
+    _check = {"task": task, "deadline": time.monotonic() + READY_WAIT_SEC, "seen": seen, "step": step, "answer": None}
+    _check_tasks.add(task)
+    task.add_done_callback(_check_ended)
+    return _check
+
+
+def _check_answer(check: dict[str, Any]) -> tuple[bool, Optional[str]]:
+    """The check's answer, kept by the first caller to see its task end or its deadline pass, who also counts it and
+    keeps it in the cache: past the deadline the task is cancelled and refused, and what it ends in later changes
+    nothing. One that ended ready is refused to a caller after a write or probe failed since it started."""
+    global _write_broken, _fail_seen
+    if check["answer"] is None:
+        task = check["task"]
+        if task.done() and not task.cancelled():
+            exc = task.exception()
+        else:
+            task.cancel()  # its cleanup goes on in the background
+            exc = TimeoutError()
+        if exc is not None:  # unreachable, timeout, pool exhausted, the table refusing rows, ...
+            check["answer"] = (False, str(exc) or exc.__class__.__name__)
+            if check["step"]["probing"]:  # the probe's row did not land: kept as a failed write is
+                _fail_seen += 1
+                _write_broken = True
+        elif _fail_seen != check["seen"]:
+            check["answer"] = (False, _FAILED_DURING_CHECK)
+        else:
+            _write_broken = False
+            check["answer"] = (True, None)
+        _ready_cache.update(at=time.monotonic(), ok=check["answer"][0], error=check["answer"][1])
+    if check["answer"][0] and _fail_seen != check["seen"]:
+        return False, _FAILED_DURING_CHECK
+    return check["answer"]
+
+
+async def _wait_for_check(db: Any, probe: bool, seen: int) -> tuple[bool, Optional[str]]:
+    check = _check if _check is not None else _start_check(db, probe, seen)
+    left = check["deadline"] - time.monotonic()
+    if left > 0 and not check["task"].done():
+        await asyncio.wait({check["task"]}, timeout=left)  # not wait_for: that waits for a cut check's cleanup
+    return _check_answer(check)
+
+
 async def audit_ready() -> tuple[bool, Optional[str]]:
     """Whether a row written now would land in auth_audit_logs: SELECT 1 through
     the engine — after a failed write or probe, an insert rolled back — within
-    READY_WAIT_SEC from the connect on, cached READY_TTL_SEC. A write or a
+    READY_WAIT_SEC from the connect on, cached READY_TTL_SEC. One check runs at
+    a time: a caller that finds one under way waits for it until its deadline,
+    and the callers are refused at the deadline while a cut check's cleanup
+    goes on in the background (refused at once until it ends). A write or a
     probe that fails while a check runs keeps the answer refused whatever the
     check saw, and a failed probe stands as a failed write does, also over a
     write that landed while it ran: the next check probes again. Always True
     with fail-closed off or on the sqlite dev database (no audit table there)."""
-    global _write_broken, _fail_seen, _write_doubt
+    global _write_broken, _write_doubt
     if not fail_closed_enabled():
         return True, None
     if _write_doubt:
@@ -101,22 +167,18 @@ async def audit_ready() -> tuple[bool, Optional[str]]:
         return _ready_cache["ok"], _ready_cache["error"]
     ok, error = True, None
     seen, probe = _fail_seen, _write_broken
-    step = {"probing": False}
     try:
         from app.database import get_db_service
 
         db = await get_db_service()
         if "postgresql" in str(db.database_url):
-            await asyncio.wait_for(_ready_check(db, probe, step), timeout=READY_WAIT_SEC)
+            return await _wait_for_check(db, probe, seen)  # counted and cached in _check_answer
         if _fail_seen != seen:
-            ok, error = False, "an audit write or probe failed during the readiness check"
+            ok, error = False, _FAILED_DURING_CHECK
         else:
             _write_broken = False
-    except Exception as exc:  # unreachable, timeout, pool exhausted, the table refusing rows, ...
+    except Exception as exc:  # the first database use failing, ...
         ok, error = False, str(exc) or exc.__class__.__name__
-        if step["probing"]:  # the probe's row did not land: kept as a failed write is
-            _fail_seen += 1
-            _write_broken = True
     _ready_cache.update(at=time.monotonic(), ok=ok, error=error)
     return ok, error
 
