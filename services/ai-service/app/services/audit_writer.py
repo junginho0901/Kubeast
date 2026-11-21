@@ -58,8 +58,10 @@ READY_TTL_SEC = 2.0
 # goes on in the background.
 READY_WAIT_SEC = 2.0
 # A cut check still cleaning up this long past its deadline is let go: cancelled once more and kept in _check_tasks,
-# and a new check may start. At most READY_LET_GO_MAX are let go at once, so the checks hold at most three connections
-# of the pool; past that a request is refused at once.
+# and a new check may start. It counts from the deadline, not from the cut: a check no caller waited for is cut by the
+# next request, which may come later, and then has less time to clean up. At most READY_LET_GO_MAX are let go at once,
+# so there are at most three check tasks (each holds at most one connection while it runs; a connection whose close
+# was cut can stay open until the driver drops it); past that a request is refused at once.
 READY_LET_GO_SEC = 30.0
 READY_LET_GO_MAX = 2
 _ready_cache: dict[str, Any] = {"at": 0.0, "ok": True, "error": None}
@@ -78,8 +80,8 @@ _PROBE_SQL = text("INSERT INTO auth_audit_logs (service, action) VALUES ('ai', '
 _FAILED_DURING_CHECK = "an audit write or probe failed during the readiness check"
 _CLEANUP_UNDER_WAY = "the previous readiness check is still cleaning up"
 # One check at a time (Go audit.Guarded startCheckLocked): the check under way until its task ends or it is let go,
-# a cut one's cleanup too, so a database that does not answer holds READY_LET_GO_MAX + 1 connections of the pool at
-# most, not one per request.
+# a cut one's cleanup too, so a database that does not answer keeps READY_LET_GO_MAX + 1 check tasks at most, not one
+# per request.
 _check: Optional[dict[str, Any]] = None
 # The check tasks still running, those let go too, held here so a cut one is not collected part way; each leaves when
 # it ends.
@@ -148,21 +150,22 @@ def _check_answer(check: dict[str, Any]) -> tuple[bool, Optional[str]]:
     return check["answer"]
 
 
-def _let_go(check: dict[str, Any]) -> None:
+def _let_go(check: dict[str, Any], past: float) -> None:
     global _check
     _check = None
     check["task"].cancel()  # once more: its cleanup did not end on the first
-    logger.warning("audit readiness check let go, still cleaning up %g s past its deadline (let_go=%d)",
-                   READY_LET_GO_SEC, len(_check_tasks))
+    logger.warning("audit readiness check let go, still cleaning up %.1f s past its deadline (let_go=%d)",
+                   past, len(_check_tasks))
 
 
 async def _wait_for_check(db: Any, probe: bool, seen: int) -> tuple[bool, Optional[str]]:
     check = _check
     if check is not None and check["answer"] is not None and not check["task"].done():  # cut, still cleaning up
         let_go = len(_check_tasks) - 1  # the tasks let go before it
-        if time.monotonic() - check["deadline"] < READY_LET_GO_SEC or let_go >= READY_LET_GO_MAX:
+        past = time.monotonic() - check["deadline"]  # from the deadline, not from the cut
+        if past < READY_LET_GO_SEC or let_go >= READY_LET_GO_MAX:
             return False, _CLEANUP_UNDER_WAY
-        _let_go(check)
+        _let_go(check, past)
         check = None
     if check is None:
         check = _start_check(db, probe, seen)

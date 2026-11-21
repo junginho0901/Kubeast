@@ -943,10 +943,12 @@ def _let_go_warnings(caplog):
 @pytest.mark.asyncio
 async def test_a_check_still_cleaning_up_past_the_let_go_time_is_let_go_and_a_new_check_runs(monkeypatch, caplog):
     """A cut check whose cleanup does not end: until READY_LET_GO_SEC past its deadline a request is refused at once
-    as still cleaning up; past that the next request lets it go (one more cancel, one WARNING line) and a new check
-    runs and passes. The task let go stays held until it ends, and what it ends in changes no answer."""
+    as still cleaning up; past that the next request lets it go (one more cancel, one WARNING line with the time since
+    the deadline) and a new check runs and passes. The task let go stays held until it ends, and what it ends in
+    changes no answer."""
     import asyncio
     import logging
+    import re
 
     import app.database
 
@@ -954,7 +956,6 @@ async def test_a_check_still_cleaning_up_past_the_let_go_time_is_let_go_and_a_ne
     monkeypatch.setattr(app.database, "get_db_service", state["db"])
     assert audit_writer.READY_LET_GO_SEC == 30.0 and audit_writer.READY_LET_GO_MAX == 2
     monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
-    monkeypatch.setattr(audit_writer, "READY_LET_GO_SEC", 0.05)
     caplog.set_level(logging.WARNING, logger=audit_writer.logger.name)
 
     assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
@@ -963,13 +964,17 @@ async def test_a_check_still_cleaning_up_past_the_let_go_time_is_let_go_and_a_ne
     assert await audit_writer.audit_ready() == (False, audit_writer._CLEANUP_UNDER_WAY)  # within the let-go time
     assert state["opened"] == 1 and _let_go_warnings(caplog) == []
 
-    await asyncio.sleep(0.15)  # past the deadline and the let-go time
+    monkeypatch.setattr(audit_writer, "READY_LET_GO_SEC", 0.05)
+    await asyncio.sleep(0.25)  # past the deadline and the let-go time
     assert not first.done()
     audit_writer._ready_cache["at"] = 0.0
     assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (True, None)
     assert state["opened"] == 2  # a new check ran
     assert state["cancels"] == 1  # the second cancel reached the cleanup
-    assert len(_let_go_warnings(caplog)) == 1 and "let_go=1" in _let_go_warnings(caplog)[0]
+    lines = _let_go_warnings(caplog)
+    assert len(lines) == 1 and "let_go=1" in lines[0]
+    past = re.search(r"still cleaning up (\d+\.\d) s past its deadline", lines[0])
+    assert past and float(past.group(1)) >= 0.2  # the time since the deadline, not READY_LET_GO_SEC (0.05)
     assert audit_writer._check is None and audit_writer._check_tasks == {first}  # held until it ends
 
     state["release"].set()
@@ -981,7 +986,7 @@ async def test_a_check_still_cleaning_up_past_the_let_go_time_is_let_go_and_a_ne
 @pytest.mark.asyncio
 async def test_no_more_than_two_checks_are_let_go_at_once(monkeypatch, caplog):
     """Two checks let go still clean up and a third is past the let-go time: the request is refused at once as still
-    cleaning up instead of a fourth check, so the checks hold three connections at most."""
+    cleaning up instead of a fourth check, so there are three check tasks at most."""
     import asyncio
     import logging
 
