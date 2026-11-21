@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -13,8 +14,12 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 )
 
+// signedToken matches a JWT's header and claims (base64url JSON objects) anywhere in a text.
+var signedToken = regexp.MustCompile(`eyJ[\w-]*\.eyJ[\w-]*\.`)
+
 // tokenInTheCookieOnly checks an answer that signs someone in: the session cookie as setAuthCookie sets it, holding a
-// token of userID, and a body with the person and no token, under no name. It answers the token's claims.
+// token of userID, and a body with no field but user and no token in it, neither that one nor another signed one. It
+// answers the token's claims.
 func tokenInTheCookieOnly(t *testing.T, api *authAPI, w *httptest.ResponseRecorder, userID string) jwt.MapClaims {
 	t.Helper()
 	var cookie *http.Cookie
@@ -41,12 +46,15 @@ func tokenInTheCookieOnly(t *testing.T, api *authAPI, w *httptest.ResponseRecord
 	if strings.Contains(w.Body.String(), cookie.Value) {
 		t.Errorf("the body carries the session token")
 	}
+	if signedToken.Match(w.Body.Bytes()) {
+		t.Errorf("the body carries a signed token")
+	}
 	var body map[string]json.RawMessage
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("body: %v", err)
 	}
-	for _, field := range []string{"access_token", "token_type"} {
-		if _, ok := body[field]; ok {
+	for field := range body {
+		if field != "user" {
 			t.Errorf("the body has %q", field)
 		}
 	}
