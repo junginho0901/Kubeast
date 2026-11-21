@@ -983,3 +983,49 @@ func TestGuardedChecksAnOldFailureBeforeAnswering(t *testing.T) {
 		t.Fatalf("pings = %d, want 2", n)
 	}
 }
+
+// heldProber answers pings and holds each probe until release is closed.
+type heldProber struct {
+	release chan struct{}
+	probing chan struct{} // a probe sends on it as it starts, when there is room
+}
+
+func (p *heldProber) Ping(context.Context) error { return nil }
+
+func (p *heldProber) ProbeWrite(ctx context.Context) error {
+	select {
+	case p.probing <- struct{}{}:
+	default:
+	}
+	select {
+	case <-p.release:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// A probe that lands does not clear a write that failed while it ran: the
+// failed row is newer than the probe.
+func TestGuardedAProbeDoesNotClearAWriteThatFailedWhileItRan(t *testing.T) {
+	ctx := context.Background()
+	p := &heldProber{release: make(chan struct{}), probing: make(chan struct{}, 1)}
+	store := &fakeStore{id: 1, err: errors.New("disk full")}
+	g := Guard(store, p, true)
+	g.checkWait = time.Minute
+
+	// The failed write starts a check, whose probe waits.
+	_, _ = g.Write(ctx, Record{Action: "x"})
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	// Another write fails while the probe runs, then the probe lands.
+	_, _ = g.Write(ctx, Record{Action: "y"})
+	close(p.release)
+	settle(t, g)
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "disk full") {
+		t.Fatalf("a probe that started before the failed write cleared it: %v", err)
+	}
+}
