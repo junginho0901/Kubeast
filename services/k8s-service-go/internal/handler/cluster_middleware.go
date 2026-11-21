@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
@@ -78,12 +80,14 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		admitted, trial := h.svc.AdmitToCluster(id)
+		start := time.Now()
 		if !admitted {
 			response.Error(w, http.StatusServiceUnavailable, "cluster "+c+" is currently unreachable")
 			return
 		}
 		if !h.svc.AllowRequest(id) {
 			h.svc.TrialAskedNothing(id, trial)
+			logTrialEnd(c, trial, start, "gave_back")
 			response.Error(w, http.StatusTooManyRequests, "rate limit exceeded for cluster "+c)
 			return
 		}
@@ -109,18 +113,32 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 		})
 		r = r.WithContext(ctx)
 		defer func() {
+			end := "answered"
 			switch {
 			case calls.Unreached():
 				h.svc.MarkClusterDown(id)
+				end = "unreached"
 			case trial.IsZero() || answered.Load():
 			case calls.Unanswered():
 				h.svc.TrialUnanswered(id, trial)
+				end = "unanswered"
+			case calls.Began():
+				end = "began" // the period admit booked from the trial's start stands, whoever ended its call
 			default:
 				h.svc.TrialAskedNothing(id, trial)
+				end = "gave_back"
 			}
+			logTrialEnd(c, trial, start, end)
 		}()
 		next.ServeHTTP(sr, r)
 	})
+}
+
+// logTrialEnd writes one line for the trial of an open breaker on cluster c: how it ended and how long it took.
+func logTrialEnd(c string, trial, start time.Time, end string) {
+	if !trial.IsZero() {
+		slog.Info("cluster breaker: trial ended", "cluster", c, "end", end, "took", time.Since(start).Round(time.Millisecond))
+	}
 }
 
 // statusRecorder stamps the access trail on the answer while transparently

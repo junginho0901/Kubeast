@@ -166,7 +166,7 @@ func (s *Service) AdmitToCluster(id cluster.ID) (ok bool, trial time.Time) {
 	return s.health.admit(id)
 }
 
-// TrialAskedNothing gives the next request the try: the cluster took no call of the trial (a cache's answer, Kubeast's own, a caller gone before the headers). nil-safe.
+// TrialAskedNothing gives the next request the try: the trial began no call to the cluster (a cache's answer, Kubeast's own, a caller gone before any call began). nil-safe.
 func (s *Service) TrialAskedNothing(id cluster.ID, trial time.Time) {
 	if s.health != nil {
 		s.health.unbook(id, trial)
@@ -200,6 +200,8 @@ type ClusterCalls struct {
 	responded, gotAnswer, unreached, unanswered atomic.Bool
 	// waitedOut: a read ran out its clusterReadWait; readWait sends the request's other reads of the cluster no more.
 	waitedOut atomic.Bool
+	// began: a call started on a live context, whatever ended it.
+	began atomic.Bool
 }
 
 // WithClusterCalls gives ctx a record of its calls to cluster id; answered runs once, at the API server's first answer.
@@ -223,6 +225,9 @@ func (c *ClusterCalls) Unreached() bool { return c.unreached.Load() && !c.respon
 // Unanswered says the cluster took a call and the API server answered none.
 func (c *ClusterCalls) Unanswered() bool { return c.unanswered.Load() && !c.gotAnswer.Load() }
 
+// Began says a call to the cluster started while the request was still waiting for it.
+func (c *ClusterCalls) Began() bool { return c.began.Load() }
+
 // apiServerAnswered: a status below 400, or any status with the Audit-ID kube-apiserver puts on every answer it writes
 // (WithAuditInit, the outermost filter of its handler chain). An error status without it came from in front of the
 // API server: a proxy, an ingress, a load balancer, or the kubelet's refusal of an upgrade, which comes back as written.
@@ -243,6 +248,9 @@ func (t answerNotice) RoundTrip(req *http.Request) (*http.Response, error) {
 		return t.base.RoundTrip(req)
 	}
 	over := req.Context().Err() != nil
+	if !over {
+		calls.began.Store(true)
+	}
 	// HTTP/2 also calls WroteHeaders when writing them failed, and its pool skips GetConn once on a connection net/http
 	// just handed it; both are rare, and read a call that did not reach the cluster as one it took.
 	var sent atomic.Bool

@@ -3,6 +3,8 @@ package handler
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -641,6 +643,151 @@ func TestATrialWhoseCallerLeftAfterItsHeadersWentHoldsThePeriod(t *testing.T) {
 	a.reached = 0
 	if code := askC1(a.h, a.askTheCluster).Code; code != http.StatusServiceUnavailable || a.reached != 0 {
 		t.Fatalf("right after a trial whose caller left once the cluster had its call: %d with the handler run %d times, want a fast 503", code, a.reached)
+	}
+}
+
+// silentAddress is an https address that takes TCP connections and never answers on them: a TLS handshake to it never
+// ends, as with a cluster cut off behind a load balancer that still accepts.
+func silentAddress(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var held []net.Conn
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			held = append(held, c)
+			mu.Unlock()
+		}
+	}()
+	t.Cleanup(func() {
+		_ = ln.Close()
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range held {
+			_ = c.Close()
+		}
+	})
+	return "https://" + ln.Addr().String()
+}
+
+// askC1LeavingAfter is askC1 from a caller who gives up after d, as a browser does.
+func askC1LeavingAfter(h *Handler, d time.Duration, next http.HandlerFunc) {
+	ctx, cancel := context.WithCancel(auth.WithPayload(context.Background(), auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}}))
+	defer cancel()
+	time.AfterFunc(d, cancel)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/cluster/overview?cluster=c1", nil).WithContext(ctx)
+	h.ClusterMiddleware(next).ServeHTTP(httptest.NewRecorder(), req)
+}
+
+// A trial whose call began and was still connecting when its caller left (a TLS handshake that does not end, a caller
+// who gives up before a dial would) keeps the period booked from its start: the next request fails fast, and one
+// request tries the cluster once that period ends.
+func TestATrialWhoseCallerLeftBeforeItsCallWentOutKeepsItsBooking(t *testing.T) {
+	const period = time.Second
+	a := &breakerAnswers{h: handlerOn(t, silentAddress(t), k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+	a.h.svc.MarkClusterDown("c1")
+	time.Sleep(period + 50*time.Millisecond)
+	start := time.Now()
+	askC1LeavingAfter(a.h, 200*time.Millisecond, a.read("/api/v1/pods", 0))
+	if a.reached != 1 {
+		t.Fatalf("the trial ran %d times", a.reached)
+	}
+	a.reached = 0
+	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 0 {
+		t.Fatalf("right after a trial whose call began: %d with the handler run %d times, want a fast 503", code, a.reached)
+	}
+	time.Sleep(time.Until(start.Add(period + 50*time.Millisecond)))
+	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 1 {
+		t.Fatalf("a period after the trial's start: %d with the handler run %d times, want one request let through", code, a.reached)
+	}
+}
+
+// A trial whose caller left before it began any call to the cluster gives its try back, as before: the next request
+// tries the cluster at once.
+func TestATrialWhoseCallerLeftBeforeAnyCallGivesItsTryBack(t *testing.T) {
+	const period = 500 * time.Millisecond
+	a := &breakerAnswers{h: breakerHandler(t, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+	openC1(t, a)
+	time.Sleep(period + 50*time.Millisecond)
+	a.reached = 0
+	askC1LeavingAfter(a.h, 100*time.Millisecond, func(w http.ResponseWriter, r *http.Request) {
+		a.reached++
+		<-r.Context().Done() // the caller left before the screen asked the cluster anything
+		_, _, _ = a.h.svc.RawRequest(r.Context(), http.MethodGet, "/version")
+	})
+	if a.reached != 1 {
+		t.Fatalf("the trial ran %d times", a.reached)
+	}
+	a.reached = 0
+	if code := askC1(a.h, a.askTheCluster).Code; code != http.StatusOK || a.reached != 1 || a.h.svc.ClusterDown("c1") {
+		t.Fatalf("the next request: %d with the handler run %d times, open %v: want it to try the cluster at once and close", code, a.reached, a.h.svc.ClusterDown("c1"))
+	}
+}
+
+// Closed, a request whose caller left while its call was still connecting counts nothing, however many there are.
+func TestACallerLeavingBeforeItsHeadersCountsNothingOnAClosedBreaker(t *testing.T) {
+	a := &breakerAnswers{h: handlerOn(t, silentAddress(t), k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: time.Minute})}
+	for i := range 2 {
+		askC1LeavingAfter(a.h, 100*time.Millisecond, a.read("/api/v1/pods", 0))
+		if a.reached != i+1 || a.h.svc.ClusterDown("c1") {
+			t.Fatalf("request %d: the handler ran %d times, open %v; want it run and the breaker closed", i+1, a.reached, a.h.svc.ClusterDown("c1"))
+		}
+	}
+}
+
+// lockedLog is a log destination that the service's goroutines and the test can use at once.
+type lockedLog struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// Each trial of an open breaker writes one line saying how it ended, with its cluster and how long it took and nothing
+// of its caller; a request that is no trial writes none.
+func TestEachTrialLogsHowItEnded(t *testing.T) {
+	out := &lockedLog{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(out, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	const period = 500 * time.Millisecond
+	a := &breakerAnswers{h: breakerHandler(t, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+	openC1(t, a)
+	time.Sleep(period + 50*time.Millisecond)
+	askC1(a.h, a.answerFromACache)
+	askC1(a.h, a.askTheCluster)
+	askC1(a.h, a.askTheCluster)
+	got := out.String()
+	if n := strings.Count(got, `msg="cluster breaker: trial ended"`); n != 2 {
+		t.Fatalf("%d trial lines, want two (the cached answer and the trial the cluster answered):\n%s", n, got)
+	}
+	for _, want := range []string{"cluster=c1 end=gave_back took=", "cluster=c1 end=answered took="} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no line with %q:\n%s", want, got)
+		}
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if strings.Contains(line, "trial ended") && strings.Contains(line, "u1") {
+			t.Errorf("a trial line names its caller: %s", line)
+		}
 	}
 }
 
