@@ -105,7 +105,9 @@ def _check_ended(task: asyncio.Task) -> None:
     if _check is not None and _check["task"] is task:
         _check = None
     if not task.cancelled():
-        task.exception()  # retrieved: what a cut check ends in was answered at its deadline
+        exc = task.exception()  # retrieved: what a cut check ends in was answered at its deadline
+        if exc is not None and task.cancelling():  # cut, and its cleanup failed: the kind only, not the message
+            logger.warning("audit readiness check cut at its deadline ended in %s", type(exc).__name__)
 
 
 def _start_check(db: Any, probe: bool, seen: int) -> dict[str, Any]:
@@ -192,17 +194,15 @@ async def audit_ready() -> tuple[bool, Optional[str]]:
     if now - _ready_cache["at"] < READY_TTL_SEC:
         return _ready_cache["ok"], _ready_cache["error"]
     ok, error = True, None
-    seen, probe = _fail_seen, _write_broken
     try:
         from app.database import get_db_service
 
         db = await get_db_service()
+        # read after that await: the first database use writes audit rows of its own (interrupted approvals)
+        seen, probe = _fail_seen, _write_broken
         if "postgresql" in str(db.database_url):
             return await _wait_for_check(db, probe, seen)  # counted and cached in _check_answer
-        if _fail_seen != seen:
-            ok, error = False, _FAILED_DURING_CHECK
-        else:
-            _write_broken = False
+        _write_broken = False
     except Exception as exc:  # the first database use failing, ...
         ok, error = False, str(exc) or exc.__class__.__name__
     _ready_cache.update(at=time.monotonic(), ok=ok, error=error)

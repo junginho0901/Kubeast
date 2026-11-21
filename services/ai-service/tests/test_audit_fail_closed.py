@@ -833,10 +833,69 @@ async def test_what_a_cut_check_ends_in_is_retrieved(monkeypatch, caplog, capsys
     capsys.readouterr()  # stdout mirror lines are not under test here
 
 
+@pytest.mark.asyncio
+async def test_a_cut_check_that_ends_in_an_error_logs_its_kind_once(monkeypatch, caplog, capsys):
+    """The probe is cut at the deadline and the rollback of its cleanup fails: one WARNING line names the kind of the
+    error, not its message, and the answer stays the deadline's. A check not cut that ends in an error is answered with
+    it and logs no such line."""
+    import asyncio
+    import logging
+
+    import app.database
+
+    def warnings():
+        return [r.getMessage() for r in caplog.records
+                if r.name == audit_writer.logger.name and r.levelno == logging.WARNING]
+
+    caplog.set_level(logging.WARNING, logger=audit_writer.logger.name)
+    state = _scripted_state(hold=["INSERT"], fail=["ai.tool.call", "ROLLBACK"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False  # logged at ERROR, not counted below
+    monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
+    assert await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0) == (False, "TimeoutError")
+    await _checks_ended()  # the rollback after the cut failed
+    assert warnings() == ["audit readiness check cut at its deadline ended in RuntimeError"]
+    assert audit_writer._ready_cache["error"] == "TimeoutError"
+
+    state["hold"]["INSERT"].set()
+    audit_writer._ready_cache["at"] = 0.0
+    ok, err = await audit_writer.audit_ready()  # not cut: its rollback fails and that is the answer
+    assert ok is False and "rollback failed" in err
+    await _checks_ended()
+    assert len(warnings()) == 1
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_write_that_fails_during_the_first_database_use_makes_the_check_probe(monkeypatch, capsys):
+    """The first database use writes audit rows of its own (the interrupted approvals) before audit_ready gets the
+    database, and one fails: the check reads that failure after the await, so it probes a write instead of SELECT 1
+    alone, and passes once the probe's row lands."""
+    import app.database
+
+    state = _scripted_state(fail=["ai.tool.interrupt"])
+    scripted = _scripted_db(state)
+    calls = []
+
+    async def db():
+        calls.append("db")
+        if len(calls) == 1:  # audit_ready's own call: a row of the first use fails meanwhile
+            assert await audit_writer.write_audit(action="ai.tool.interrupt") is False
+        return await scripted()
+
+    monkeypatch.setattr(app.database, "get_db_service", db)
+    assert audit_writer._write_broken is False
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
+    assert audit_writer._write_broken is False
+    await _checks_ended()
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
 def _cleanups_that_hang(count):
     """A database whose first `count` checks get no answer to SELECT 1 and, once cut, hang in giving their
-    connection back until `release` is set, each cancel that comes meanwhile counted in `cancels` and not passed on;
-    the checks after them pass. `opened` counts the connections."""
+    connection back until `release` is set or 500 waits of 10 ms (about 5 s) have passed, each cancel that comes
+    meanwhile counted in `cancels` and not passed on; the checks after them pass. `opened` counts the connections."""
     import asyncio
 
     state = {"opened": 0, "cancels": 0, "release": asyncio.Event()}
@@ -849,9 +908,11 @@ def _cleanups_that_hang(count):
             return self
 
         async def __aexit__(self, *exc):
-            while self.hangs and not state["release"].is_set():
+            for _ in range(500):  # a test that fails before `release` does not leave its event loop's close waiting
+                if not self.hangs or state["release"].is_set():
+                    break
                 try:
-                    await state["release"].wait()
+                    await asyncio.sleep(0.01)
                 except asyncio.CancelledError:
                     state["cancels"] += 1
             return False
