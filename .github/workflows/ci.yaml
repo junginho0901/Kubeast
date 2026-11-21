@@ -59,9 +59,10 @@ jobs:
         run: go test -run 'JQ' .
 
   # The race detector over k8s-service's live lists (internal/ws) and handlers (internal/handler), whose sockets,
-  # terminals and streams run goroutines that can outlive their request, the heartbeat and sweep goroutines of
-  # the node shell rows and the drains (internal/nodeshells, internal/drains), and the client logic's informers,
-  # place queues and reads shared through internal/flight (internal/k8s). A job of its own, beside the longer helm job,
+  # terminals and streams run goroutines that can outlive their request, the stream caps (internal/streamcap), the
+  # heartbeat and sweep goroutines of the node shell rows and the drains (internal/nodeshells, internal/drains), the
+  # client logic's informers, place queues and reads shared through internal/flight (internal/k8s), and
+  # services/pkg/audit, whose readiness check runs in the background. A job of its own, beside the longer helm job,
   # since its build with -race is not in the module cache.
   go-race:
     name: go race (k8s-service ws + handler)
