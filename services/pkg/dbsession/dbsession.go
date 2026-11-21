@@ -13,6 +13,8 @@
 // of its own made from the pool's settings, these limits with them) sit idle outside a transaction and run short
 // statements, so these limits leave them alone; idle_session_timeout, which would close them, is never set. Schema migrations run
 // without the statement and lock limits, also when the role or the database sets them (ApplyMigrations).
+//
+// It also holds the limit on a pool's connection attempt (ConnectTimeout, ApplyConnectTimeout).
 package dbsession
 
 import (
@@ -85,6 +87,20 @@ func PoolMaxConns(key string, def int32) int32 {
 		return def
 	}
 	return int32(n)
+}
+
+// ConnectTimeout is how long one connection attempt to one address may take: the TCP connect, TLS and the startup and
+// authentication messages (pgconn's ConnectTimeout). Without it pgxpool gives an attempt two minutes, which goes on in
+// the background after the request that started it has ended. The host name lookup before it and the SET statements
+// of the limits after it are outside it.
+const ConnectTimeout = 5 * time.Second
+
+// ApplyConnectTimeout gives cfg ConnectTimeout unless connect_timeout in the URL (or PGCONNECT_TIMEOUT) set a limit
+// above 0. connect_timeout=0 sets none, which pgxpool reads as its two minutes, so it takes ConnectTimeout too.
+func ApplyConnectTimeout(cfg *pgconn.Config) {
+	if cfg.ConnectTimeout <= 0 {
+		cfg.ConnectTimeout = ConnectTimeout
+	}
 }
 
 // Statements is the SET statements for the limits, in one string; a zero limit has none, and no limit gives "".

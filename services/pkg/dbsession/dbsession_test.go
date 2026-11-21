@@ -38,6 +38,38 @@ func parse(t *testing.T, url string) *pgconn.Config {
 	return cfg
 }
 
+// A connection attempt ends at 5 s, not pgxpool's two minutes, unless the URL sets connect_timeout above 0.
+func TestConnectTimeoutIsFiveSecondsUnlessTheURLSetsOne(t *testing.T) {
+	t.Setenv("PGCONNECT_TIMEOUT", "")
+	if ConnectTimeout != 5*time.Second {
+		t.Fatalf("ConnectTimeout = %v, want 5s", ConnectTimeout)
+	}
+	for _, c := range []struct {
+		url  string
+		want time.Duration
+	}{
+		{"postgres://u:p@db.example:5432/d", 5 * time.Second},
+		{"postgres://u:p@db.example:5432/d?connect_timeout=0", 5 * time.Second},
+		{"postgres://u:p@db.example:5432/d?connect_timeout=12", 12 * time.Second},
+		{"host=db.example user=u dbname=d connect_timeout=2", 2 * time.Second},
+	} {
+		cfg := parse(t, c.url)
+		ApplyConnectTimeout(cfg)
+		if cfg.ConnectTimeout != c.want {
+			t.Errorf("%s: ConnectTimeout = %v, want %v", c.url, cfg.ConnectTimeout, c.want)
+		}
+	}
+}
+
+func TestConnectTimeoutKeepsPGCONNECT_TIMEOUT(t *testing.T) {
+	t.Setenv("PGCONNECT_TIMEOUT", "9")
+	cfg := parse(t, "postgres://u:p@db.example:5432/d")
+	ApplyConnectTimeout(cfg)
+	if cfg.ConnectTimeout != 9*time.Second {
+		t.Fatalf("ConnectTimeout = %v, want 9s", cfg.ConnectTimeout)
+	}
+}
+
 func TestFromEnvWithNothingSetIsTheDefaults(t *testing.T) {
 	clearEnv(t)
 	if got := FromEnv(); got != Defaults {

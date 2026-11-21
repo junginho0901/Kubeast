@@ -82,6 +82,22 @@ func TestPoolSizeComesFromTheEnvironment(t *testing.T) {
 	}
 }
 
+func TestPoolGivesAConnectionAttemptFiveSecondsUnlessTheURLSetsIt(t *testing.T) {
+	t.Setenv("PGCONNECT_TIMEOUT", "")
+	for url, want := range map[string]time.Duration{
+		"postgres://kubeast:pw@db.example:5432/kubeast":                    5 * time.Second,
+		"postgres://kubeast:pw@db.example:5432/kubeast?connect_timeout=12": 12 * time.Second,
+	} {
+		cfg, err := newPoolConfig(url, dbsession.Defaults)
+		if err != nil {
+			t.Fatalf("newPoolConfig: %v", err)
+		}
+		if cfg.ConnConfig.ConnectTimeout != want {
+			t.Errorf("%s: ConnectTimeout = %v, want %v", url, cfg.ConnConfig.ConnectTimeout, want)
+		}
+	}
+}
+
 func TestPoolTakesTheLimitsFromTheEnvironment(t *testing.T) {
 	t.Setenv(dbsession.EnvStatementTimeout, "45000")
 	t.Setenv(dbsession.EnvLockTimeout, "0")
