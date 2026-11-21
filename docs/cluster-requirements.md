@@ -378,6 +378,8 @@ Without the CRD, Kubeast answers with an empty list and "not installed" (`X-Kube
 
 ## 8. Kubernetes version requirements
 
+This section and §15 list what each feature needs of a cluster's version. The Kubernetes versions Kubeast is tested and fixed on are in the [Support policy](support-policy.md#kubernetes-and-helm).
+
 | Feature | Requirement |
 | --- | --- |
 | Apply without restart (Pod `resize` subresource) | API server 1.35 or later |

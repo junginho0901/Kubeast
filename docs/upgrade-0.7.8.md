@@ -63,6 +63,8 @@ To see the install notes, for example the connection sum for an external databas
 kubectl version    # Server Version: v1.30 or later
 ```
 
+The preStop wait below needs Kubernetes 1.30 or later. The Kubernetes versions Kubeast is tested and fixed on are in the [Support policy](support-policy.md#kubernetes-and-helm).
+
 The chart's pods behind a Service, but for the bundled PostgreSQL and Redis, now wait `podShutdown.preStopSeconds` (5 s) in `preStop` before SIGTERM, with the native `sleep` action (beta and on by default in 1.30, GA in 1.34). On an older cluster set `podShutdown.preStopSeconds: 0` (#856).
 Helm's checks do not catch it: the API server refuses each Deployment with a preStop wait, with `spec.template.spec.containers[0].lifecycle.preStop: Required value: must specify a handler type`.
 The `kubectl apply` dry run in [1.2](#12-rehearse-with-a-dry-run) shows it before the upgrade: on Kubernetes 1.29.14 (kind, the `PodLifecycleSleepAction` feature gate off) it refused the seven Deployments with a preStop wait, and with `podShutdown.preStopSeconds: 0` it took every object.
