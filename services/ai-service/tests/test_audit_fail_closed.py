@@ -388,3 +388,102 @@ async def test_readiness_comes_back_on_a_real_connection_once_the_table_takes_ro
     finally:
         await engine.dispose()
     capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("probing", [False, True], ids=["select-only", "probe"])
+async def test_a_write_that_fails_while_readiness_is_checked_keeps_it_refused(monkeypatch, capsys, probing):
+    """A row refused while a check waits on SELECT 1 (the check's own statements pass, as with a lock or a statement
+    timeout on that row): the check does not clear the failure or answer ready, with or without its own probe, and the
+    check READY_TTL_SEC later probes a write before readiness comes back."""
+    import asyncio
+
+    import app.database
+
+    state = {"statements": [], "gate": asyncio.Event(), "started": asyncio.Event()}
+
+    class _Conn:
+        def __init__(self, own_write):
+            self.own_write = own_write
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def rollback(self):
+            state["statements"].append("ROLLBACK")
+
+        async def execute(self, stmt, *_a, **_k):
+            if self.own_write:  # write_audit's row
+                raise RuntimeError("audit table refuses rows")
+            sql = str(stmt).split()[0]
+            state["statements"].append(sql)
+            if sql == "SELECT" and not state["gate"].is_set():
+                state["started"].set()
+                await state["gate"].wait()
+
+    class _Engine:
+        def connect(self):
+            return _Conn(own_write=False)
+
+        def begin(self):
+            return _Conn(own_write=True)
+
+    async def db():
+        return SimpleNamespace(database_url="postgresql+asyncpg://x", engine=_Engine())
+
+    monkeypatch.setattr(app.database, "get_db_service", db)
+    monkeypatch.setattr(audit_writer, "_write_broken", probing)
+    probe = ["SELECT", "INSERT", "ROLLBACK"]
+
+    check = asyncio.create_task(audit_writer.audit_ready())
+    await state["started"].wait()  # the check is waiting on SELECT 1
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    state["gate"].set()
+    ok, err = await check
+    assert ok is False and "write failed" in err
+    assert audit_writer._write_broken is True
+    assert state["statements"] == (probe if probing else ["SELECT"])
+    assert (await audit_writer.audit_ready())[0] is False  # the refusal is what READY_TTL_SEC keeps
+    assert state["statements"] == (probe if probing else ["SELECT"])
+
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"][-3:] == probe and audit_writer._write_broken is False
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_connect_that_never_comes_is_refused_within_the_checks_wait(monkeypatch):
+    """The connection is inside the check's deadline, not only SELECT 1: a database that drops the connect (or a pool
+    with no connection to give) refuses within READY_WAIT_SEC (2 s) instead of the driver's connect timeout."""
+    import asyncio
+    import time
+
+    import app.database
+
+    class _NeverConnects:
+        async def __aenter__(self):
+            await asyncio.Event().wait()
+
+        async def __aexit__(self, *exc):
+            return False
+
+    class _Engine:
+        def connect(self):
+            return _NeverConnects()
+
+    async def db():
+        return SimpleNamespace(database_url="postgresql+asyncpg://x", engine=_Engine())
+
+    monkeypatch.setattr(app.database, "get_db_service", db)
+    assert audit_writer.READY_WAIT_SEC == 2.0
+    monkeypatch.setattr(audit_writer, "READY_WAIT_SEC", 0.05)
+    started = time.monotonic()
+    ok, err = await asyncio.wait_for(audit_writer.audit_ready(), timeout=2.0)
+    assert (ok, err) == (False, "TimeoutError")
+    assert time.monotonic() - started < 1.0
+    with pytest.raises(audit_writer.AuditUnavailable):
+        await audit_writer.require_audit_ready()  # the refusal is kept, not a second wait

@@ -53,6 +53,8 @@ class AuditUnavailable(Exception):
 
 # One probe per READY_TTL seconds; a failed write drops the cache and a landed one sets it ready (see write_audit).
 READY_TTL_SEC = 2.0
+# A check's deadline, the connection included: a connect the database never answers would wait for the driver's own.
+READY_WAIT_SEC = 2.0
 _ready_cache: dict[str, Any] = {"at": 0.0, "ok": True, "error": None}
 write_failures = 0
 # A write failed and none has landed since: readiness then probes a write (inserted and rolled back), since the
@@ -64,11 +66,24 @@ _write_doubt = False
 _PROBE_SQL = text("INSERT INTO auth_audit_logs (service, action) VALUES ('ai', 'audit.probe')")
 
 
+async def _ready_check(db: Any, probe: bool) -> None:
+    async with db.engine.connect() as conn:
+        await conn.execute(text("SELECT 1"))
+        if probe:
+            # SELECT 1 began the connection's transaction (SQLAlchemy autobegin): the insert joins it
+            try:
+                await conn.execute(_PROBE_SQL)
+            finally:
+                await conn.rollback()
+
+
 async def audit_ready() -> tuple[bool, Optional[str]]:
     """Whether a row written now would land in auth_audit_logs: SELECT 1 through
-    the engine — after a failed write, an insert rolled back — cached
-    READY_TTL_SEC. Always True with fail-closed off or on the sqlite dev
-    database (no audit table there)."""
+    the engine — after a failed write, an insert rolled back — within
+    READY_WAIT_SEC from the connect on, cached READY_TTL_SEC. A write that
+    fails while a check runs keeps the answer refused whatever the check saw.
+    Always True with fail-closed off or on the sqlite dev database (no audit
+    table there)."""
     global _write_broken, _write_doubt
     if not fail_closed_enabled():
         return True, None
@@ -78,20 +93,17 @@ async def audit_ready() -> tuple[bool, Optional[str]]:
     if now - _ready_cache["at"] < READY_TTL_SEC:
         return _ready_cache["ok"], _ready_cache["error"]
     ok, error = True, None
+    failures, probe = write_failures, _write_broken
     try:
         from app.database import get_db_service
 
         db = await get_db_service()
         if "postgresql" in str(db.database_url):
-            async with db.engine.connect() as conn:
-                await asyncio.wait_for(conn.execute(text("SELECT 1")), timeout=2.0)
-                if _write_broken:
-                    # SELECT 1 began the connection's transaction (SQLAlchemy autobegin): the insert joins it
-                    try:
-                        await asyncio.wait_for(conn.execute(_PROBE_SQL), timeout=2.0)
-                    finally:
-                        await conn.rollback()
-        _write_broken = False
+            await asyncio.wait_for(_ready_check(db, probe), timeout=READY_WAIT_SEC)
+        if write_failures != failures:
+            ok, error = False, "an audit write failed during the readiness check"
+        else:
+            _write_broken = False
     except Exception as exc:  # unreachable, timeout, pool exhausted, the table refusing rows, ...
         ok, error = False, str(exc) or exc.__class__.__name__
     _ready_cache.update(at=time.monotonic(), ok=ok, error=error)
