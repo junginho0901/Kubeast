@@ -171,7 +171,7 @@ npm run check:colours    # src에 손으로 쓴 색(scripts/hand-colours-exempt.
 npm run check:bundle     # vite build 뒤: dist의 gzip 크기를 scripts/bundle-budget.json과 비교
 ```
 
-세 검사는 결과만 알리고 `--strict`를 붙일 때만 실패합니다(`npm run check:contrast -- --strict`). CI 작업 "design checks (informational)"이 돌리며, main 브랜치의 필수 검사가 아닙니다.
+세 검사는 결과만 알리고 `--strict`를 붙일 때만 실패합니다(`npm run check:contrast -- --strict`). CI는 세 검사를 저마다 한 작업으로 `--strict`를 붙여 돌립니다 — "token contrast (frontend)" · "hand-written colours (frontend)" · "bundle budget (frontend)". 셋 다 main 브랜치의 필수 검사라 하나라도 실패한 PR은 머지되지 않습니다.
 
 ### Go 서비스
 

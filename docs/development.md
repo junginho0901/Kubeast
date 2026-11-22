@@ -169,7 +169,7 @@ npm run check:colours    # colours written by hand in src (scripts/hand-colours-
 npm run check:bundle     # after vite build: gzip sizes of dist against scripts/bundle-budget.json
 ```
 
-The three checks report and fail only with `--strict` (`npm run check:contrast -- --strict`). The CI job "design checks (informational)" runs them; it is not one of the main branch's required checks.
+The three checks report and fail only with `--strict` (`npm run check:contrast -- --strict`). CI runs each with `--strict` as a job of its own — "token contrast (frontend)", "hand-written colours (frontend)" and "bundle budget (frontend)" — and all three are required checks of the main branch, so a pull request that fails one is not merged.
 
 ### Go services
 
