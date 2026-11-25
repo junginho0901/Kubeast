@@ -360,6 +360,7 @@ multicluster:
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # 클러스터 차단기를 여는, API 서버에 닿지 못한(어느 호출도 응답을 받지 못한) 연속 요청 수. 0 = 끔, 어떤 요청도 바로 실패시키지 않음
   breakerOpenSec: 30        # 열린 차단기가 503으로 답하는 시간. 지나면 요청 하나를 클러스터로 보내 봄(0 = 30)
+  clusterHeaderWaitSec: 20  # 클러스터로 간 읽기(GET, HEAD, 권한 확인)가 이 시간 안에 응답 헤더를 받지 못하면 끝냄. 목록 본문, watch, 따라가는 로그, exec, 쓰기는 재지 않음. 0 = 한도 없음. architecture.md "Many users" 참고
   clientQPS: 100            # 클러스터 API 서버로 보내는 client-go 속도
   clientBurst: 200
   reviewQPS: 0              # 0 = 권한 확인이 clientQPS를 같이 씀. architecture.md "Many users" 참고
@@ -402,6 +403,7 @@ multicluster:
 | `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 파드 IP로 보내는 AWS ALB 뒤에서는 25, Ingress에 등록 해제 지연 20초 | beta | 돌려 봄: EKS 1.35(2026-11-25)에서 `alb.ingress.kubernetes.io/target-type: ip`만 두고 차트가 스스로 준 25초와 20초. 게이트웨이 파드 교체 18번(파드 하나와 둘), 서비스마다 파드가 둘인 노드 비우기 한 번, HPA가 게이트웨이를 셋으로 늘리고 줄이는 동안 로드 밸런서를 지난 요청이 하나도 실패하지 않음 |
 | `gateway.accessLog.upstreamTimes` | false | alpha | 돌려 봄: kind 개발 설치에서 켠 상태로 100명이 한꺼번에 화면을 엶(2026-11-17), 접근 로그 줄마다 여섯 칸이 붙음 |
 | `multicluster.breakerConsecutiveFails`(0.7.8부터 `0`이면 차단기 끔), `multicluster.breakerOpenSec`(0.7.8부터 읽음) | 5, 30 | beta | kind 개발 설치에서 클러스터를 끊어 본 경우 |
+| `multicluster.clusterHeaderWaitSec` | 20 | beta | kind 개발 설치에서 클러스터를 끊어 본 경우, 가장 큰 목록이 늦게 시작할 수 있는 큰 클러스터에서 더 짧게 둔 경우 |
 | `multicluster.wsWatchOpeningConcurrency`, `multicluster.wsWatchStreamWindowKiB` | 8, 1024 | beta | 돌려 봄: kind에서 0.7.7부터 업그레이드 리허설(기본 설치, 기존 Secret, 외부 데이터베이스, AI 끔, 2대 · 3대)과 EKS 1.35. EKS 1.35에서는 노드를 드레인할 때 실시간 목록이 한 번 닫혔다가 1.1초 안에 다시 붙고, HPA를 켜면서 k8s-service가 2대에서 1대로 줄 때 한 번 닫혔다가 1.2초 안에 다시 붙음. HPA가 파드를 늘리고 줄일 때는 닫히지 않음 |
 | `multicluster.maxTerminalsPerAccount`, `multicluster.maxFollowedLogsPerAccount` | 20, 20 | beta | 돌려 봄: kind 개발 설치에서 기본값으로 stream-caps e2e(2026-11-19). 한 계정의 21번째 터미널과 실시간 로그가 거절되고 화면이 까닭을 보여 주며, 하나를 닫으면 새로 열림 |
 | `multicluster.maxStreamsPerServer` | 443 | beta | kind 개발 설치에서 상한에 닿아 화면이 까닭을 보여 주는 경우. 기본값은 거기서 한 부하 시험(2026-11-22)에서 왔음: 상한 없이 파드 하나에 터미널과 실시간 로그 800개를 열어 둠(하나에 약 0.37 MiB, 800개에서 512 Mi의 79 %) |

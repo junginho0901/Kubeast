@@ -1566,6 +1566,12 @@ multicluster:
   rateLimitBurst: 20
   breakerConsecutiveFails: 5
   breakerOpenSec: 30
+  # A read of a cluster (GET, HEAD, an access review) whose response headers do not come this long ends; 0 = no limit.
+  # A list's body, a watch, a followed log, exec and writes are not timed. 20 is past the 15 s an API server keeps a
+  # request in its flow control queue, and under the 30 s ai-service waits (docs/architecture.md "Many users").
+  # Stage: beta, not run yet: a cluster cut off on the kind dev install, a shorter wait on a large cluster
+  # (docs/configuration.md "Stages of new values").
+  clusterHeaderWaitSec: 20
   # client-go's rate to each cluster, shared by the users' reads and access checks;
   # reviewQPS (0 = off) gives the checks their own (docs/architecture.md "Many users").
   clientQPS: 100

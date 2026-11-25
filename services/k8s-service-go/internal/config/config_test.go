@@ -30,3 +30,14 @@ func TestTheServersStreamCapIsTheChartsDefaultUnlessSet(t *testing.T) {
 		t.Fatalf("MAX_STREAMS_PER_SERVER=50 = %d", got)
 	}
 }
+
+// A read of a cluster waits 20 s for its response headers unless set, as the chart's multicluster.clusterHeaderWaitSec, so
+// compose, which sets none, gets the same; 0 is no limit, not the default.
+func TestTheClusterHeaderWaitIsTheChartsDefaultUnlessSet(t *testing.T) {
+	for value, want := range map[string]int{"": 20, "0": 0, "10": 10} {
+		t.Setenv("MC_CLUSTER_HEADER_WAIT_SEC", value)
+		if got := Load().ClusterHeaderWaitSec; got != want {
+			t.Errorf("MC_CLUSTER_HEADER_WAIT_SEC=%q gives %d, want %d", value, got, want)
+		}
+	}
+}

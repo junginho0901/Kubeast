@@ -198,7 +198,7 @@ type ClusterCalls struct {
 	// could not reach the cluster; unanswered: an error status from in front of the API server, or no answer before the
 	// deadline or the caller's leaving once the call's headers went out.
 	responded, gotAnswer, unreached, unanswered atomic.Bool
-	// waitedOut: a read ran out its clusterReadWait; readWait sends the request's other reads of the cluster no more.
+	// waitedOut: a read ran out its wait (clusterReadWait); readWait sends the request's other reads of the cluster no more.
 	waitedOut atomic.Bool
 	// began: a call started on a live context, whatever ended it.
 	began atomic.Bool

@@ -372,6 +372,7 @@ multicluster:
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # requests in a row that could not reach the API server (no response to any call) that open a cluster's breaker; 0 = off, no request fails fast
   breakerOpenSec: 30        # an open breaker answers 503 this long, then lets one request try the cluster (0 = 30)
+  clusterHeaderWaitSec: 20  # a read of a cluster (GET, HEAD, an access review) whose response headers do not come this long ends; a list's body, a watch, a followed log, exec and writes are not timed; 0 = no limit; see architecture.md "Many users"
   clientQPS: 100            # client-go's rate to each cluster's API server
   clientBurst: 200
   reviewQPS: 0              # 0 = the access checks share clientQPS; see architecture.md "Many users"
@@ -414,6 +415,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 25 behind an AWS ALB that sends to pod IPs, with a 20 s deregistration delay on the Ingress | beta | Tested: the chart's own 25 s and 20 s on EKS 1.35 (2026-11-25), with nothing but `alb.ingress.kubernetes.io/target-type: ip`: no request through the load balancer failed in 18 gateway pod replacements, with one gateway pod and with two, in a drain of a node with two pods of each service, nor while an HPA took the gateway to three pods and back |
 | `gateway.accessLog.upstreamTimes` | false | alpha | Tested: 100 people opening the screens at once on the kind dev install with it on (2026-11-17), every access log line carrying the six fields |
 | `multicluster.breakerConsecutiveFails` (`0` turns the breaker off from 0.7.8), `multicluster.breakerOpenSec` (read from 0.7.8) | 5, 30 | beta | A cluster cut off on the kind dev install |
+| `multicluster.clusterHeaderWaitSec` | 20 | beta | A cluster cut off on the kind dev install, and a shorter wait on a large cluster, whose biggest lists may take longer to start |
 | `multicluster.wsWatchOpeningConcurrency`, `multicluster.wsWatchStreamWindowKiB` | 8, 1024 | beta | Tested: upgrade rehearsals from 0.7.7 on kind (the default install, an existing Secret, an external database, AI off, 2 and 3 replicas) and on EKS 1.35, where a live list closed once and was back within 1.1 s when a node was drained, closed once and was back within 1.2 s when turning HPAs on took k8s-service from two pods to one, and did not close while the HPAs added and removed pods |
 | `multicluster.maxTerminalsPerAccount`, `multicluster.maxFollowedLogsPerAccount` | 20, 20 | beta | Tested: the stream-caps e2e on the kind dev install with the defaults (2026-11-19): the 21st terminal and followed log of one account refused, the screen saying why, and a new one opened once one closed |
 | `multicluster.maxStreamsPerServer` | 443 | beta | The cap reached on the kind dev install, with the screen saying why. The default comes from a load run there (2026-11-22) that held 800 terminals and followed logs open on one pod with no cap (about 0.37 MiB each, 79 % of 512 Mi at 800) |

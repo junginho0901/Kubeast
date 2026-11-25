@@ -27,8 +27,9 @@ import (
 // cluster alike — so existing single-cluster callers keep working unchanged.
 //
 // Step 15 (failure isolation): a request to a cluster the health checker has
-// marked down returns 503 immediately (fail-fast) instead of waiting out the
-// API-server timeout — so one dead cluster can't tie up requests. The calls a
+// marked down returns 503 immediately (fail-fast) instead of waiting for the
+// cluster (a read waits MC_CLUSTER_HEADER_WAIT_SEC for its headers at most) —
+// so one dead cluster can't tie up requests. The calls a
 // request made then feed the health state back: calls that could not reach the
 // cluster, with no response to any, count a failure (so the next request fails
 // fast before the periodic poll), whatever the handler answered; an answer of
