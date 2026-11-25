@@ -40,6 +40,20 @@ def _start(env):
                           env={**clean, "MCP_ENABLED": "false", "METRICS_ENABLED": "false", **env})
 
 
+@pytest.mark.parametrize("name", ["AI_APPROVAL_SECRET", "INTERNAL_API_TOKEN", "ALERT_WEBHOOK_TOKEN"])
+def test_the_refusal_is_the_first_line_of_the_servers_log(name):
+    """Started as the image starts it (Dockerfile's uvicorn), whose traceback of a failed import is 50 lines."""
+    short = "zq" * 10
+    clean = {k: v for k, v in os.environ.items() if k not in NAMES and not k.startswith("AI_TOOL_REPLAY_")}
+    refused = subprocess.run([sys.executable, "-m", "uvicorn", "main:app", "--port", "0"], cwd=ROOT, text=True, timeout=120,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             env={**clean, "MCP_ENABLED": "false", "METRICS_ENABLED": "false",
+                                  "ALERT_INVESTIGATION_ENABLED": "true", name: short})
+    assert refused.returncode == 1
+    assert refused.stdout.startswith(f"SharedSecretTooShort: {name} is 20 bytes; "), refused.stdout[:500]
+    assert "Traceback" not in refused.stdout and short not in refused.stdout
+
+
 def test_the_service_start_stops_on_a_short_secret_and_goes_on_with_a_long_one():
     refused = _start({"AI_APPROVAL_SECRET": "test-secret"})
     assert refused.returncode != 0

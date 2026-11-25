@@ -32,8 +32,12 @@ import uvicorn
 # cannot be used stops the start — record and replay need AI_TOOL_REPLAY_TEST_INSTALL=true.
 tool_replay.start()
 
-# A shared secret set shorter than 32 bytes stops the start (app/shared_secrets.py).
-shared_secrets.check()
+# A shared secret set shorter than 32 bytes stops the start (app/shared_secrets.py): one line of the log, as in the Go
+# services, where an exception left to uvicorn is a traceback with the reason in its last line.
+try:
+    shared_secrets.check()
+except shared_secrets.SharedSecretTooShort as short:
+    raise SystemExit(f"SharedSecretTooShort: {short}") from None
 
 # The MCP server (MCP_ENABLED): external AI agents reach the clusters through
 # Kubeast as the signed-in user. Its session manager runs for the app's lifetime.
