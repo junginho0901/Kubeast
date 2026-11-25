@@ -114,7 +114,7 @@ curl -s "https://console.example.com/api/v1/cluster/overview?cluster=prod" \
   값 여섯은 비밀번호 전체가 그 값일 때 거절합니다: `123456789`, `1234567890`, `admin123`, `administrator`, `welcome1`, `kubernetes`.
 - 아래 낱말을 어디에든 품은 것(대소문자 무관): `password`, `passw0rd`, `qwerty`, `12345678`, `letmein`, `iloveyou`, `changeme`.
 - 이 제품의 낱말을 품은 것: `kubeast`, `auth-service`, `ai-service`, `k8s-service`, `session-service`, `tool-server`.
-  대소문자, 글자 사이의 구분 기호, 글자 대신 쓰는 기호(`0` o, `1` · `!` i, `3` e, `4` · `@` a, `5` · `$` s, `7` t)도 같게 봅니다. 그래서 `Kube-4st`, `t00l $erver`도 거절합니다.
+  대소문자, 글자 사이의 구분 기호, 글자 대신 쓰는 기호(`0` o, `1` · `!` i, `3` e, `4` · `@` a, `5` · `$` s, `7` t)도 같게 봅니다. 그래서 `Kube-4st`, `t00l $erver`도 거절합니다. `ai-service`는 바로 앞에 영문자가 없을 때만 거절하므로 `thai-service-9`는 쓸 수 있습니다.
 
 거절 글은 어느 규칙인지 영어로 말합니다(`password is too common`, `password must not contain "kubeast"`). 관리자 창은 그 앞에 "비밀번호가 정책에 맞지 않습니다"를 붙입니다.
 거절된 비밀번호는 `error` = `password_rule`인 실패 행 하나를 남깁니다. 비밀번호 · 길이 · 규칙 글은 남기지 않습니다. 관리자의 계정 만들기는 `reason: password`를 담은 `user.create`, 가입은 `user.register`, 자기 바꾸기는 `user.password.change`입니다.

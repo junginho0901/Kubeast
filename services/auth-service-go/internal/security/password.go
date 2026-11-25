@@ -75,18 +75,25 @@ func isCommonPassword(lower string) bool {
 // usual stand-ins ("Kube-4st"). docs/security-audit.md lists them; a change here changes that list.
 var productWords = []string{"kubeast", "auth-service", "ai-service", "k8s-service", "session-service", "tool-server"}
 
+// wordEnds are the product words that ordinary words end in ("Thai service"): refused where no letter comes right before.
+var wordEnds = map[string]bool{"ai-service": true}
+
 var productWordForms = func() []string {
 	forms := make([]string, len(productWords))
 	for i, w := range productWords {
-		forms[i] = lookAlike(w)
+		forms[i], _ = lookAlike(w)
 	}
 	return forms
 }()
 
-// lookAlike lower-cases s, reads 0 1 ! 3 4 @ 5 $ 7 as the letters they stand in for and keeps only a-z and 0-9.
-func lookAlike(s string) string {
+// lookAlike lower-cases s, reads 0 1 ! 3 4 @ 5 $ 7 as the letters they stand in for and keeps only a-z and 0-9. inWord
+// says of each character kept whether a letter of s, a-z as written, comes right before it.
+func lookAlike(s string) (plain string, inWord []bool) {
 	var b strings.Builder
+	letter := false
 	for _, r := range strings.ToLower(s) {
+		before := letter
+		letter = r >= 'a' && r <= 'z'
 		switch r {
 		case '0':
 			r = 'o'
@@ -103,17 +110,25 @@ func lookAlike(s string) string {
 		}
 		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
 			b.WriteRune(r)
+			inWord = append(inWord, before)
 		}
 	}
-	return b.String()
+	return b.String(), inWord
 }
 
 // productWordIn returns the product word the lower-cased password holds, or "".
 func productWordIn(lower string) string {
-	plain := lookAlike(lower)
+	plain, inWord := lookAlike(lower)
 	for i, w := range productWords {
-		if strings.Contains(lower, w) || strings.Contains(plain, productWordForms[i]) {
-			return w
+		for from := 0; ; from++ {
+			at := strings.Index(plain[from:], productWordForms[i])
+			if at < 0 {
+				break
+			}
+			from += at
+			if !wordEnds[w] || !inWord[from] {
+				return w
+			}
 		}
 	}
 	return ""

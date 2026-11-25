@@ -117,6 +117,21 @@ func TestAProductWordIsRefusedInItsLookAlikes(t *testing.T) {
 	}
 }
 
+// A word that ends in "ai" before "service" is not this product's word; "ai-service" alone is, however it is written.
+func TestAnOrdinaryWordBeforeServiceIsTaken(t *testing.T) {
+	for _, pw := range []string{"thai-service-9", "Thai services are great", "my bonsai_service 3", "dub4i-service-lamp", "Samurai.Service.12"} {
+		if err := ValidatePassword(pw, "u@example.com", 12); err != nil {
+			t.Errorf("%q: %v, want it taken", pw, err)
+		}
+	}
+	for _, pw := range []string{"ai-service-lamp", "my ai service 12", "thai or ai-service", "Our-A1-5ervice-9", "@i.service.lamp", "9ai-service-lamp", "한글ai-service"} {
+		err := ValidatePassword(pw, "u@example.com", 12)
+		if want := `password must not contain "ai-service"`; err == nil || err.Error() != want {
+			t.Errorf("%q: %v, want %s", pw, err, want)
+		}
+	}
+}
+
 // What the rule refused before keeps its words: the list and the look-alikes only add refusals.
 func TestEarlierRefusalsKeepTheirWords(t *testing.T) {
 	for _, c := range []struct{ pw, email, want string }{
