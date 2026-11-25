@@ -419,6 +419,7 @@ func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 // request as long as it is open), holds no one who waited on it: their own reads go, and they waited no cluster out. A
 // check that is answered answers them all.
 func TestAWaiterOnACheckThatWasNotSentIsNotHeld(t *testing.T) {
+	shortReadWait(t, clusterReadWait) // NewService sets it
 	for name, answered := range map[string]bool{"the check under way ends with no answer": false, "the check under way is answered": true} {
 		t.Run(name, func(t *testing.T) {
 			var checks atomic.Int32
@@ -442,7 +443,11 @@ func TestAWaiterOnACheckThatWasNotSentIsNotHeld(t *testing.T) {
 			t.Cleanup(srv.Close)
 			info := extCluster("c1")
 			info.KubeconfigBlob = strings.Replace(testKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)
-			s := newTestService(t, &mockRegistry{def: "c1", clusters: map[cluster.ID]cluster.Info{"c1": info}})
+			s, err := NewService(context.Background(), &mockRegistry{def: "c1", clusters: map[cluster.ID]cluster.Info{"c1": info}}, false, nil,
+				ServiceOptions{MaxClusters: 20, ClusterHeaderWait: 20 * time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
 			b, err := s.For(context.Background(), "c1")
 			if err != nil {
 				t.Fatal(err)
