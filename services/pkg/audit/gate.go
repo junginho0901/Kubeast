@@ -120,7 +120,8 @@ var errWriteGraceOver = errors.New("audit: write went on past its grace after th
 // check passes, so while the store is down no request waits for a check's
 // deadline. A failed answer older than hold, which no request has had checked
 // since, is checked before Ready answers, as a passed one is. A row refused for
-// its text (refusedForItsText) is counted but is not a failed answer: one row
+// its text (refusedForItsText), or whose write began past its caller's deadline
+// and so did not reach the store, is counted but is not a failed answer: one row
 // does not refuse the next action, whose Ready waits for a check that probes a
 // write after it. With failClosed off, Ready always passes and the wrapper only
 // counts.
@@ -144,7 +145,7 @@ type Guarded struct {
 
 	failures    atomic.Int64 // failed writes: Status.WriteFailures and the write failures metric
 	failSeen    atomic.Int64 // failed writes but for refused rows, and failed probes, raised under the lock
-	rowsRefused atomic.Int64 // rows refused for their text, raised under the lock
+	rowsRefused atomic.Int64 // rows refused for their text or begun past their caller's deadline, raised under the lock
 	lastFail    atomic.Pointer[writeFailure]
 }
 
@@ -181,16 +182,18 @@ func Guard(store Store, pinger Pinger, failClosed bool) *Guarded {
 // a WriteProber a failure is a failed answer from then on: Ready refuses at
 // once, and a check (a ping, then a probe write) starts in the background,
 // until a check passes or a write that started after the last failed write or
-// probe lands. A row refused for its text is not such a failure: the next Ready
-// waits for a check that probes after it. Without a WriteProber, the next Ready
-// pings again after a failure. The write keeps ctx's values and deadline but not its
-// cancellation: a request whose client went away after its change ran (net/http
-// cancels the request's context when the connection closes) still gets its row,
-// the write going on at most writeGrace from ctx's cancellation or its own
-// start, whichever comes last. A step of a shutdown keeps its deadline.
+// probe lands. A row refused for its text, or whose write began past ctx's
+// deadline, is not such a failure: the next Ready waits for a check that probes
+// after it. Without a WriteProber, the next Ready pings again after a failure.
+// The write keeps ctx's values and deadline but not its cancellation: a request
+// whose client went away after its change ran (net/http cancels the request's
+// context when the connection closes) still gets its row, the write going on at
+// most writeGrace from ctx's cancellation or its own start, whichever comes
+// last. A step of a shutdown keeps its deadline.
 func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 	wctx, cancel := writeContext(ctx, g.writeGrace)
 	defer cancel()
+	late := errors.Is(wctx.Err(), context.DeadlineExceeded) // the pool answers it before it takes a connection
 	seenBefore, rowsBefore := g.failSeen.Load(), g.rowsRefused.Load()
 	id, err := g.Store.Write(wctx, rec)
 	if err != nil && errors.Is(context.Cause(wctx), errWriteGraceOver) {
@@ -198,7 +201,7 @@ func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 	}
 	g.mu.Lock()
 	switch {
-	case err != nil && refusedForItsText(err):
+	case refusedForItsText(err) || late && errors.Is(err, context.DeadlineExceeded):
 		g.failures.Add(1)
 		if g.prober != nil { // else there is no probe to ask, and the next Ready is answered as it was
 			g.rowsRefused.Add(1)
