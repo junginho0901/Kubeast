@@ -352,13 +352,13 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
-  - it: with gateway.servedByHeader, names the pod in X-Kubeast-Gateway on every answer, after the six headers as they were
+  - it: with gateway.servedByHeader, names the pod in X-Kubeast-Gateway on every answer, among the seven headers as they are without it
     set:
       gateway.servedByHeader: true
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: '\n        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;\n        add_header X-Content-Type-Options nosniff always;\n        add_header X-Frame-Options DENY always;\n        add_header Referrer-Policy strict-origin-when-cross-origin always;\n        add_header Permissions-Policy "camera=\(\), microphone=\(\), geolocation=\(\)" always;\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n\n'
+          pattern: '\n        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;\n        add_header X-Content-Type-Options \$content_type_options always;\n        add_header X-Frame-Options DENY always;\n        #[^\n]*\n        add_header Referrer-Policy same-origin always;\n        add_header Permissions-Policy "camera=\(\), microphone=\(\), geolocation=\(\)" always;\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n        add_header Cache-Control \$cache_control always;\n\n'
         template: gateway.yaml
         documentIndex: 0
       - notMatchRegex:
@@ -389,7 +389,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: '\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n\n'
+          pattern: '\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n        add_header Cache-Control \$cache_control always;\n\n'
         template: gateway.yaml
         documentIndex: 0
       - notMatchRegex:
