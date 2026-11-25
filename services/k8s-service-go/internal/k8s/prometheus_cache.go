@@ -40,7 +40,7 @@ type promCacheEntry struct {
 // The bounds of one k8s-service's answers. Within a TTL a tab asks at most 15 keys: the dashboard's 5 instant queries
 // and the Node drawer's 8 and its two 24 h ranges; 500 people at that are 7 500 keys, under the entries cap. Counted
 // here an instant answer of one series is about 1.3 KiB with its key, so 500 people's 13 take some 8 MiB, and the
-// bytes cap keeps them with room for about 200 ranges of 37 KiB: 3.5 % of the Go memory limit at the chart's 512 Mi.
+// bytes cap keeps them with room for about 200 ranges of 37 KiB: 3.7 % of the Go memory limit at the chart's 512 Mi.
 // A range is not asked again under its key, so past that a crowd's ranges push out the oldest answers instead of
 // growing the heap. An answer alone larger than maxBytes is answered and not kept.
 const (
