@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 )
 
 // passwordWay is one place where a person picks a password.
@@ -147,6 +149,32 @@ func TestEveryPlaceAPasswordIsChosenRefusesCommonPasswordsAndProductWords(t *tes
 			}
 			if !api.db.ran(way.stored) {
 				t.Error("the password never reached the database")
+			}
+		})
+	}
+}
+
+// Signing in reads no rule: an account whose password was chosen before one existed still signs in with it.
+func TestAPasswordTheRulesRefuseStillSignsIn(t *testing.T) {
+	const email = "pw@example.com"
+	for _, password := range []string{"short", "가나다라", "q1w2e3r4t5y6", "Kube-4st-console-9", "my-Password-lamp-9", "PW@example.com"} {
+		if security.ValidatePassword(password, email, 12) == nil {
+			t.Fatalf("%q passes the rules; the case needs one they refuse", password)
+		}
+		t.Run(password, func(t *testing.T) {
+			hash, err := security.HashPassword(password, 1000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			api := newAuthAPI(t, pendingRequest{owner: "requester"}, storedLinkAccountHolding(hash, email, "password", "Member"))
+			if w := signInWith(api, email, password); w.Code != http.StatusOK {
+				t.Fatalf("%d, want 200", w.Code)
+			}
+			if rows := api.store.successes("user.login.success"); len(rows) != 1 {
+				t.Errorf("success rows = %+v, want one", rows)
+			}
+			if rows := api.store.failures("user.login.failed"); len(rows) != 0 {
+				t.Errorf("failure rows = %+v, want none", rows)
 			}
 		})
 	}

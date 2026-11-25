@@ -193,3 +193,27 @@ func TestAWrongCurrentPasswordIsAnsweredBeforeTheNewPasswordsRules(t *testing.T)
 		})
 	}
 }
+
+// An account that signs in through single sign-on is refused before either password is read: whatever the two are, the
+// answer names single sign-on and the one row is that refusal's.
+func TestASingleSignOnAccountsChangeIsRefusedBeforeEitherPasswordIsRead(t *testing.T) {
+	for _, current := range []string{testPassword, "Not-the-password-77"} {
+		for _, password := range append(ruleBreakingPasswords("actor@example.com"), "tulip-moss-lamp-9") {
+			t.Run(current+"/"+password, func(t *testing.T) {
+				api := newAuthAPI(t, pendingRequest{owner: "requester"}, ownAccountHolding(t, "oidc")...)
+				body := map[string]string{"current_password": current, "new_password": password}
+				w := api.call(api.actor(nil, nil), http.MethodPost, "/change-password", jsonBody(t, body))
+				if got := refusalDetail(t, w); !strings.Contains(got, "single sign-on") {
+					t.Errorf("refused as %q, want it to name single sign-on", got)
+				}
+				if api.db.ran("SET password_hash") {
+					t.Error("the password was stored")
+				}
+				rows := api.store.failures("user.password.change")
+				if len(rows) != 1 || rows[0].Error != "single_sign_on_account" {
+					t.Errorf("failure rows %+v, want the one that names single sign-on", rows)
+				}
+			})
+		}
+	}
+}
