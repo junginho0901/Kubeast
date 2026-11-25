@@ -64,7 +64,7 @@ func TestPasswordSignInRefusesAnAccountThatSignsInThroughSingleSignOn(t *testing
 			if w.Code != wrongAnswer.Code || w.Body.String() != wrongAnswer.Body.String() {
 				t.Fatalf("%d %s, want a wrong password's answer %d %s", w.Code, w.Body.String(), wrongAnswer.Code, wrongAnswer.Body.String())
 			}
-			if setsASession(w) || strings.Contains(w.Body.String(), "access_token") {
+			if setsASession(w) || signedToken.Match(w.Body.Bytes()) {
 				t.Errorf("the answer holds a session: %v %s", w.Result().Cookies(), w.Body.String())
 			}
 			rows := api.store.failures("user.login.failed")
@@ -153,7 +153,7 @@ func TestAdminOnlyOpensThePasswordFormToTheAdminAddressAsWritten(t *testing.T) {
 			if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "Password login is disabled") {
 				t.Fatalf("%d %s, want 403 password login is disabled", w.Code, w.Body.String())
 			}
-			if setsASession(w) || strings.Contains(w.Body.String(), "access_token") {
+			if setsASession(w) || signedToken.Match(w.Body.Bytes()) {
 				t.Errorf("the answer holds a session: %v %s", w.Result().Cookies(), w.Body.String())
 			}
 			if rows := api.store.failures("user.login.failed"); len(rows) != 1 || rows[0].Error != "password_login_disabled" || rows[0].TargetEmail != c.stored {
