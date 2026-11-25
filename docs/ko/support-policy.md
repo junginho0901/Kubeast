@@ -60,7 +60,7 @@ Kubeast는 Kubernetes가 스스로 유지하는 마이너 버전 세 개를 지�
 2026-11-20 기준으로 1.37(2027-10-28까지 유지), 1.36(2027-06-28까지), 1.35(2027-02-28까지)입니다([Kubernetes releases](https://kubernetes.io/releases/) 기준).
 
 - "지원"은 시험하고 고친다는 뜻입니다. Kubernetes가 더는 유지하지 않는 버전에서만 보이는 문제는 고침이 작으면 고칩니다.
-- 차트가 막는 최저 버전은 아닙니다. 차트의 파드 종료 대기는 Kubernetes 1.30 이상이 필요하고(아니면 `podShutdown.preStopSeconds: 0`), 기본값인 `podSecurity.hostUsers: false`는 1.33 이상이 필요합니다(아니면 `true`). 기능마다 필요한 것은 [클러스터 준비물](cluster-requirements.md)에 있습니다.
+- 차트가 막는 최저 버전은 아닙니다. 차트가 렌더에서 멈추는 것은 API 서버가 파드의 종료 대기를 거절할 자리뿐입니다: 1.30 아래에서 기본값인 `podShutdown.preStopSeconds`를 쓸 때, 그리고 [클러스터 준비물](cluster-requirements.md#15-kubeast가-설치되는-클러스터) §15에 적힌 다른 대기가 있을 때입니다. 기본값인 `podSecurity.hostUsers: false`는 1.33 이상이 필요합니다(아니면 `true`). 기능마다 필요한 것도 그 문서에 있습니다.
 - Helm: 문서와 시험은 Helm 4를 씁니다. Helm 3는 2027-02-10까지 보안 고침을 받습니다([Helm 3 end of life](https://helm.sh/blog/helm-v3-end-of-life), 2026-06-02).
 
 릴리스마다 시험한 버전을 이 표와 릴리스 노트에 적습니다:

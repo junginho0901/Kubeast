@@ -60,7 +60,7 @@ Kubeast supports the three minor versions of Kubernetes that Kubernetes itself m
 On 2026-11-20 these are 1.37 (maintained until 2027-10-28), 1.36 (until 2027-06-28) and 1.35 (until 2027-02-28), as [Kubernetes releases](https://kubernetes.io/releases/) lists them.
 
 - "Supported" means tested and fixed. A problem seen only on a version Kubernetes no longer maintains is fixed if the fix is small.
-- It is not a floor the chart enforces. The chart's pod shutdown wait needs Kubernetes 1.30 or later (or `podShutdown.preStopSeconds: 0`), and `podSecurity.hostUsers: false`, the default, needs 1.33 or later (or `true`). [Cluster requirements](cluster-requirements.md) lists what each feature needs.
+- It is not a floor the chart enforces. The chart stops at the render only where the API server would refuse a pod's shutdown wait: below 1.30 with the default `podShutdown.preStopSeconds`, and with the other waits [Cluster requirements](cluster-requirements.md#15-the-cluster-kubeast-is-installed-on) §15 names. `podSecurity.hostUsers: false`, the default, needs 1.33 or later (or `true`). That page also lists what each feature needs.
 - Helm: the docs and tests use Helm 4. Helm 3 gets security fixes until 2027-02-10 ([Helm 3 end of life](https://helm.sh/blog/helm-v3-end-of-life), 2026-06-02).
 
 Each release lists the versions it was tested on, here and in its notes:
