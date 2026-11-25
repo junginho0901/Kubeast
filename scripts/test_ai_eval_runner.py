@@ -100,7 +100,7 @@ class FakeKubeast:
                     return 401, {"detail": "bad credentials"}
                 token = f"t{len(self.tokens) + 1}"
                 self.tokens[token] = body["email"]
-                return 200, {"access_token": token}
+                return 200, {"user": {"email": body["email"]}, "cookie": token}
             who = self.email_of(headers)
             if who is None:
                 return 401, {"detail": "Unauthorized"}
@@ -162,14 +162,16 @@ class Server:
                 status, answer, *slow = outer.fake.handle(self.command, url.path, query, self.headers, body)
                 if slow and slow[0]:
                     time.sleep(1.5)  # past the case's timeout_seconds of 1: the runner's read times out
+                # A sign-in's token goes in the cookie only, as auth-service sends it: the body holds the person.
+                cookie = answer.pop("cookie") if url.path == "/api/v1/auth/login" and status == 200 else None
                 stream = isinstance(answer, str)
                 data = answer.encode() if stream else b"" if answer is None else json.dumps(answer).encode()
                 try:
                     self.send_response(status)
                     self.send_header("Content-Type", "text/event-stream" if stream else "application/json")
                     self.send_header("Content-Length", str(len(data)))
-                    if url.path == "/api/v1/auth/login" and status == 200:  # the token in the cookie too, as auth-service sets it
-                        self.send_header("Set-Cookie", f"kubeast.token={answer['access_token']}; Path=/; HttpOnly; SameSite=Strict")
+                    if cookie:
+                        self.send_header("Set-Cookie", f"kubeast.token={cookie}; Path=/; HttpOnly; SameSite=Strict")
                     self.end_headers()
                     self.wfile.write(data)
                 except (BrokenPipeError, ConnectionResetError):
