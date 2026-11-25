@@ -57,6 +57,41 @@ async def test_a_row_in_the_callers_transaction_ends_it_once_committed(engine, c
     capsys.readouterr()
 
 
+async def test_a_row_inserted_before_a_failure_does_not_end_it_when_it_commits(engine, capsys):
+    """Another write fails between a row's insert into its caller's transaction and the commit: the commit says the
+    table took the row when it was inserted, before that failure, so the failure stands and the next check probes a
+    write."""
+    async with engine.connect() as conn:
+        await conn.begin()
+        assert await audit_writer.write_audit(action="ai.tool.interrupt", conn=conn) is True
+        audit_writer._write_failed("ai.chat.send", RuntimeError("audit table refuses rows"))
+        await audit_writer.commit_row(conn, action="ai.tool.interrupt")
+    assert audit_writer._write_broken is True and audit_writer._ready_cache["at"] == 0.0
+    assert not audit_writer._row_seen, "taken by the commit"
+    capsys.readouterr()
+
+
+async def test_a_row_inserted_after_a_failure_ends_it_when_it_commits(engine, capsys):
+    audit_writer._write_failed("ai.chat.send", RuntimeError("audit table refuses rows"))
+    async with engine.connect() as conn:
+        await conn.begin()
+        assert await audit_writer.write_audit(action="ai.tool.interrupt", conn=conn) is True
+        assert audit_writer._write_broken is True, "not landed before the commit"
+        await audit_writer.commit_row(conn, action="ai.tool.interrupt")
+    assert audit_writer._write_broken is False and await audit_writer.audit_ready() == (True, None)
+    capsys.readouterr()
+
+
+async def test_a_commit_of_no_row_of_ours_ends_no_refusal(engine, capsys):
+    """A transaction write_audit put no row in: its commit says nothing of the audit table."""
+    _refused_a_moment_ago()
+    async with engine.connect() as conn:
+        await conn.begin()
+        await audit_writer.commit_row(conn, action="ai.tool.interrupt")
+    assert (await audit_writer.audit_ready())[0] is False
+    capsys.readouterr()
+
+
 async def test_a_row_that_fails_still_drops_the_cache_to_probe_a_write(engine, capsys):
     audit_writer._ready_cache.update(at=time.monotonic(), ok=True, error=None)
     async with engine.begin() as conn:

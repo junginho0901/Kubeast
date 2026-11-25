@@ -622,8 +622,8 @@ async def test_a_write_that_lands_late_does_not_clear_a_failure_that_came_first(
 @pytest.mark.asyncio
 async def test_a_write_that_starts_after_a_failure_and_lands_brings_readiness_back(monkeypatch, capsys):
     """By design a row that landed and started after the last failure is the evidence that the table takes rows: it
-    clears the failure, and the next check is SELECT 1 alone (Go: a write that started after the last failed write or
-    probe and landed)."""
+    clears the failure and is the answer for READY_TTL_SEC, and the check after that is SELECT 1 alone (Go: a write that
+    started after the last failed write or probe and landed)."""
     import app.database
 
     state = _scripted_state(fail=["ai.tool.call"])
@@ -633,6 +633,9 @@ async def test_a_write_that_starts_after_a_failure_and_lands_brings_readiness_ba
     state["fail"].clear()
     assert await audit_writer.write_audit(action="ai.tool.call") is True
     assert audit_writer._write_broken is False
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"] == []  # the landed row is the answer
+    audit_writer._ready_cache["at"] = 0.0
     assert await audit_writer.audit_ready() == (True, None)
     assert state["statements"] == ["SELECT"]
     capsys.readouterr()  # stdout mirror lines are not under test here
@@ -888,6 +891,56 @@ async def test_a_write_that_fails_during_the_first_database_use_makes_the_check_
     assert await audit_writer.audit_ready() == (True, None)
     assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
     assert audit_writer._write_broken is False
+    await _checks_ended()
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_failed_probe_ends_the_pass_a_landed_row_left(monkeypatch, capsys):
+    """A row that lands while a probe's row is on its way is a pass for the requests that come meanwhile; the probe the
+    table then refuses is the later answer, so it ends that pass at once instead of READY_TTL_SEC later."""
+    import asyncio
+
+    import app.database
+
+    state = _scripted_state(hold=["INSERT"], fail=["INSERT", "ai.tool.call"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+
+    check = asyncio.create_task(audit_writer.audit_ready())
+    await asyncio.wait_for(state["reached"]["INSERT"].wait(), timeout=2.0)  # the probe's row is on its way
+    state["fail"].discard("ai.tool.call")
+    assert await audit_writer.write_audit(action="ai.tool.call") is True
+    assert await audit_writer.audit_ready() == (True, None)  # the row that landed
+    state["hold"]["INSERT"].set()
+    assert (await asyncio.wait_for(check, timeout=2.0))[0] is False
+    ok, err = await audit_writer.audit_ready()  # the kept answer, no new check
+    assert ok is False and "refuses rows" in err
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_commit_that_fails_while_readiness_is_checked_keeps_it_refused(monkeypatch, capsys):
+    """The commit of a row in its caller's transaction fails while a check waits on SELECT 1: a failed write to the
+    check, as a row refused on its own is."""
+    import asyncio
+
+    import app.database
+
+    class _RefusesTheCommit:
+        async def commit(self):
+            raise RuntimeError("audit table refuses rows at commit")
+
+    state = _scripted_state(hold=["SELECT"])
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    check = asyncio.create_task(audit_writer.audit_ready())
+    await asyncio.wait_for(state["reached"]["SELECT"].wait(), timeout=2.0)
+    with pytest.raises(RuntimeError):
+        await audit_writer.commit_row(_RefusesTheCommit(), action="ai.tool.interrupt")
+    state["hold"]["SELECT"].set()
+    assert await asyncio.wait_for(check, timeout=2.0) == (False, audit_writer._FAILED_DURING_CHECK)
+    assert audit_writer._write_broken is True
     await _checks_ended()
     capsys.readouterr()  # stdout mirror lines are not under test here
 

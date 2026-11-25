@@ -26,6 +26,7 @@ import asyncio
 import logging
 import os
 import time
+import weakref
 from datetime import datetime, timezone
 from typing import Any, Optional, Sequence
 
@@ -73,6 +74,8 @@ _write_broken = False
 # Failed writes and failed probes: a write or a check clears _write_broken only if this did not move while it ran.
 # One event loop runs them and no await falls between that compare and the set, so the two are one step (no lock).
 _fail_seen = 0
+# By the caller's connection, _fail_seen as the write of the row in its transaction began: what commit_row compares.
+_row_seen: weakref.WeakKeyDictionary[Any, int] = weakref.WeakKeyDictionary()
 # A row was refused for its text since the last check: it does not count as a broken table, the next check asks with a
 # probe write.
 _write_doubt = False
@@ -286,10 +289,10 @@ def _record(
     }
 
 
-def _landed(seen: int) -> None:
+def _landed(seen: Optional[int]) -> None:
     """A row landed whose write began when _fail_seen was seen. When no write or probe failed since, the audit table
     takes rows: writes count as working and a refusal readiness cached a moment ago ends now instead of READY_TTL_SEC
-    later. One that failed while the row was on its way stands."""
+    later. One that failed while the row was on its way stands. None: not known, so any failure stands."""
     global _write_broken, _write_doubt
     if _fail_seen != seen:
         return
@@ -313,13 +316,14 @@ def _write_failed(action: str, exc: BaseException) -> None:
 async def commit_row(conn: Any, **fields: Any) -> None:
     """Commit the caller's transaction holding the row write_audit(**fields, conn=conn) added. Only then is that row
     mirrored to stdout and counted as landed, so an attempt the table refused, rolled back and tried again later prints
-    nothing. A commit that fails counts as a failed write (readiness probes a write next) and raises."""
+    nothing. A commit that fails counts as a failed write (readiness probes a write next) and raises. The commit says
+    that the table took the row when it was inserted: a write or probe that failed between the two stands."""
     await commit_rows(conn, [fields])
 
 
 async def commit_rows(conn: Any, rows: Sequence[dict[str, Any]]) -> None:
     """commit_row for a transaction holding several rows (write_audit's arguments, in the order they were added)."""
-    seen = _fail_seen
+    seen = _row_seen.pop(conn, None)
     try:
         await conn.commit()
     except Exception as exc:
@@ -399,6 +403,7 @@ async def write_audit(
         params = {**record, "after": storable_json(after) if after else "{}"}
         if conn is not None:
             await conn.execute(_INSERT_SQL, params)  # lands, or not, with the caller's commit_row
+            _row_seen[conn] = seen
             return True
         async with db.engine.begin() as own:
             await own.execute(_INSERT_SQL, params)
