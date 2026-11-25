@@ -82,6 +82,18 @@ async def test_a_row_inserted_after_a_failure_ends_it_when_it_commits(engine, ca
     capsys.readouterr()
 
 
+async def test_two_rows_count_from_the_first_rows_write(engine, capsys):
+    """A failure between two rows of one transaction: the commit lands both and counts from the first, so it stands."""
+    async with engine.connect() as conn:
+        await conn.begin()
+        assert await audit_writer.write_audit(action="ai.tool.interrupt", conn=conn) is True
+        audit_writer._write_failed("ai.chat.send", RuntimeError("audit table refuses rows"))
+        assert await audit_writer.write_audit(action="ai.tool.interrupt", conn=conn) is True
+        await audit_writer.commit_row(conn, action="ai.tool.interrupt")
+    assert audit_writer._write_broken is True and audit_writer._ready_cache["at"] == 0.0
+    capsys.readouterr()
+
+
 async def test_a_commit_of_no_row_of_ours_ends_no_refusal(engine, capsys):
     """A transaction write_audit put no row in: its commit says nothing of the audit table."""
     _refused_a_moment_ago()

@@ -74,11 +74,13 @@ _write_broken = False
 # Failed writes and failed probes: a write or a check clears _write_broken only if this did not move while it ran.
 # One event loop runs them and no await falls between that compare and the set, so the two are one step (no lock).
 _fail_seen = 0
-# By the caller's connection, _fail_seen as the write of the row in its transaction began: what commit_row compares.
-_row_seen: weakref.WeakKeyDictionary[Any, int] = weakref.WeakKeyDictionary()
-# A row was refused for its text since the last check: it does not count as a broken table, the next check asks with a
-# probe write.
-_write_doubt = False
+# Rows the database refused for their text (refused_for_its_text), and that count as the last probe or write that landed
+# began. Such a row is not in _fail_seen: while the first is ahead a check probes a write, and a caller takes the answer
+# of a check that began after the last of them.
+_rows_refused = 0
+_rows_seen = 0
+# By the caller's connection, _marks() as the write of the first row in its transaction began: what commit_row compares.
+_row_seen: weakref.WeakKeyDictionary[Any, tuple[int, int]] = weakref.WeakKeyDictionary()
 _PROBE_SQL = text("INSERT INTO auth_audit_logs (service, action) VALUES ('ai', 'audit.probe')")
 _FAILED_DURING_CHECK = "an audit write or probe failed during the readiness check"
 _CLEANUP_UNDER_WAY = "the previous readiness check is still cleaning up"
@@ -118,8 +120,10 @@ def _check_ended(task: asyncio.Task) -> None:
 def _start_check(db: Any, probe: bool, seen: int) -> dict[str, Any]:
     global _check
     step = {"probing": False}
-    task = asyncio.create_task(_ready_check(db, probe, step))
-    _check = {"task": task, "deadline": time.monotonic() + READY_WAIT_SEC, "seen": seen, "step": step, "answer": None}
+    rows = _rows_refused
+    task = asyncio.create_task(_ready_check(db, probe or rows > _rows_seen, step))
+    _check = {"task": task, "deadline": time.monotonic() + READY_WAIT_SEC, "seen": seen, "rows": rows, "step": step,
+              "answer": None}
     _check_tasks.add(task)
     task.add_done_callback(_check_ended)
     return _check
@@ -128,8 +132,9 @@ def _start_check(db: Any, probe: bool, seen: int) -> dict[str, Any]:
 def _check_answer(check: dict[str, Any]) -> tuple[bool, Optional[str]]:
     """The check's answer, kept by the first caller to see its task end or its deadline pass, who also counts it and
     keeps it in the cache: past the deadline the task is cancelled and refused, and what it ends in later changes
-    nothing. One that ended ready is refused to a caller after a write or probe failed since it started."""
-    global _write_broken, _fail_seen
+    nothing. One that ended ready is refused to a caller after a write or probe failed since it started, and is not
+    kept in the cache past a row refused since it started."""
+    global _write_broken, _fail_seen, _rows_seen
     if check["answer"] is None:
         task = check["task"]
         if task.done() and not task.cancelled():
@@ -146,8 +151,11 @@ def _check_answer(check: dict[str, Any]) -> tuple[bool, Optional[str]]:
             check["answer"] = (False, _FAILED_DURING_CHECK)
         else:
             _write_broken = False
+            _rows_seen = max(_rows_seen, check["rows"])
             check["answer"] = (True, None)
         _ready_cache.update(at=time.monotonic(), ok=check["answer"][0], error=check["answer"][1])
+        if check["answer"][0] and _rows_refused > check["rows"]:
+            _ready_cache["at"] = 0.0
     if check["answer"][0] and _fail_seen != check["seen"]:
         return False, _FAILED_DURING_CHECK
     return check["answer"]
@@ -161,21 +169,25 @@ def _let_go(check: dict[str, Any], past: float) -> None:
                    past, len(_check_tasks))
 
 
-async def _wait_for_check(db: Any, probe: bool, seen: int) -> tuple[bool, Optional[str]]:
-    check = _check
-    if check is not None and check["answer"] is not None and not check["task"].done():  # cut, still cleaning up
-        let_go = len(_check_tasks) - 1  # the tasks let go before it
-        past = time.monotonic() - check["deadline"]  # from the deadline, not from the cut
-        if past < READY_LET_GO_SEC or let_go >= READY_LET_GO_MAX:
-            return False, _CLEANUP_UNDER_WAY
-        _let_go(check, past)
-        check = None
-    if check is None:
-        check = _start_check(db, probe, seen)
-    left = check["deadline"] - time.monotonic()
-    if left > 0 and not check["task"].done():
-        await asyncio.wait({check["task"]}, timeout=left)  # not wait_for: that waits for a cut check's cleanup
-    return _check_answer(check)
+async def _wait_for_check(db: Any) -> tuple[bool, Optional[str]]:
+    refused = _rows_refused  # a check that began before the last of these rows is followed by one more
+    while True:
+        check = _check
+        if check is not None and check["answer"] is not None and not check["task"].done():  # cut, still cleaning up
+            let_go = len(_check_tasks) - 1  # the tasks let go before it
+            past = time.monotonic() - check["deadline"]  # from the deadline, not from the cut
+            if past < READY_LET_GO_SEC or let_go >= READY_LET_GO_MAX:
+                return False, _CLEANUP_UNDER_WAY
+            _let_go(check, past)
+            check = None
+        if check is None or (check["task"].done() and check["rows"] < refused):
+            check = _start_check(db, _write_broken, _fail_seen)
+        left = check["deadline"] - time.monotonic()
+        if left > 0 and not check["task"].done():
+            await asyncio.wait({check["task"]}, timeout=left)  # not wait_for: that waits for a cut check's cleanup
+        answer = _check_answer(check)
+        if not answer[0] or check["rows"] >= refused:
+            return answer
 
 
 async def audit_ready() -> tuple[bool, Optional[str]]:
@@ -189,13 +201,13 @@ async def audit_ready() -> tuple[bool, Optional[str]]:
     at most READY_LET_GO_MAX are let go at once). A write or a
     probe that fails while a check runs keeps the answer refused whatever the
     check saw, and a failed probe stands as a failed write does, also over a
-    write that landed while it ran: the next check probes again. Always True
+    write that landed while it ran: the next check probes again. A row refused
+    for its text (refused_for_its_text) refuses no one: a caller that comes after
+    it waits for a check that probes a write after it. Always True
     with fail-closed off or on the sqlite dev database (no audit table there)."""
-    global _write_broken, _write_doubt
+    global _write_broken
     if not fail_closed_enabled():
         return True, None
-    if _write_doubt:
-        _write_doubt, _write_broken, _ready_cache["at"] = False, True, 0.0
     now = time.monotonic()
     if now - _ready_cache["at"] < READY_TTL_SEC:
         return _ready_cache["ok"], _ready_cache["error"]
@@ -204,10 +216,10 @@ async def audit_ready() -> tuple[bool, Optional[str]]:
         from app.database import get_db_service
 
         db = await get_db_service()
-        # read after that await: the first database use writes audit rows of its own (interrupted approvals)
-        seen, probe = _fail_seen, _write_broken
         if "postgresql" in str(db.database_url):
-            return await _wait_for_check(db, probe, seen)  # counted and cached in _check_answer
+            # reads the failures after that await: the first database use writes audit rows of its own (interrupted
+            # approvals); counted and cached in _check_answer
+            return await _wait_for_check(db)
         _write_broken = False
     except Exception as exc:  # the first database use failing, ...
         ok, error = False, str(exc) or exc.__class__.__name__
@@ -289,27 +301,35 @@ def _record(
     }
 
 
-def _landed(seen: Optional[int]) -> None:
-    """A row landed whose write began when _fail_seen was seen. When no write or probe failed since, the audit table
+def _marks() -> tuple[int, int]:
+    """What has failed so far, read as a write begins (_landed)."""
+    return _fail_seen, _rows_refused
+
+
+def _landed(seen: Optional[tuple[int, int]]) -> None:
+    """A row landed whose write began when _marks() was seen. When no write or probe failed since, the audit table
     takes rows: writes count as working and a refusal readiness cached a moment ago ends now instead of READY_TTL_SEC
-    later. One that failed while the row was on its way stands. None: not known, so any failure stands."""
-    global _write_broken, _write_doubt
-    if _fail_seen != seen:
+    later. One that failed while the row was on its way stands, and a row refused meanwhile for its text is still
+    probed for. None: not known, so any failure stands."""
+    global _write_broken, _rows_seen
+    if seen is None or _fail_seen != seen[0]:
         return
-    _write_broken = _write_doubt = False
-    _ready_cache.update(at=time.monotonic(), ok=True, error=None)
+    _write_broken = False
+    _rows_seen = max(_rows_seen, seen[1])
+    if _rows_refused == seen[1]:
+        _ready_cache.update(at=time.monotonic(), ok=True, error=None)
 
 
 def _write_failed(action: str, exc: BaseException) -> None:
-    global write_failures, _write_broken, _write_doubt, _fail_seen
+    global write_failures, _write_broken, _fail_seen, _rows_refused
     write_failures += 1
+    _ready_cache["at"] = 0.0  # re-probe (a write this time) on the next readiness check
     if refused_for_its_text(exc):
-        _write_doubt = True
+        _rows_refused += 1
         logger.error("audit row refused for its text (action=%s, failures=%d): %s", action, write_failures, exc)
         return
     _fail_seen += 1
     _write_broken = True
-    _ready_cache["at"] = 0.0  # re-probe (a write this time) on the next readiness check
     logger.error("audit write failed (action=%s, failures=%d): %s", action, write_failures, exc)
 
 
@@ -385,7 +405,7 @@ async def write_audit(
     doesn't exist and we skip silently. `cluster` is the cluster the request
     acted on; callers that do not know it leave it unset (stored empty).
     """
-    seen = _fail_seen
+    seen = _marks()
     try:
         record = _record(
             action=action, actor_user_id=actor_user_id, actor_email=actor_email, target_type=target_type, target_id=target_id,
@@ -403,7 +423,7 @@ async def write_audit(
         params = {**record, "after": storable_json(after) if after else "{}"}
         if conn is not None:
             await conn.execute(_INSERT_SQL, params)  # lands, or not, with the caller's commit_row
-            _row_seen[conn] = seen
+            _row_seen.setdefault(conn, seen)
             return True
         async with db.engine.begin() as own:
             await own.execute(_INSERT_SQL, params)

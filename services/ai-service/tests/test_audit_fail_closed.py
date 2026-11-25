@@ -44,6 +44,7 @@ def _fresh_cache(monkeypatch):
     monkeypatch.delenv("AUDIT_FAIL_CLOSED", raising=False)
     audit_writer._ready_cache.update(at=0.0, ok=True, error=None)
     audit_writer._write_broken = False
+    audit_writer._rows_seen = audit_writer._rows_refused
     audit_writer._check = None
     audit_writer._check_tasks.clear()
     yield
@@ -505,18 +506,27 @@ async def test_a_connect_that_never_comes_is_refused_within_the_checks_wait(monk
     await _checks_ended()
 
 
-def _scripted_state(hold=(), fail=()):
+def _refused_row(sqlstate):
+    """The database's refusal of a row for its text, as SQLAlchemy raises it."""
+    from sqlalchemy.exc import DBAPIError
+
+    orig = Exception("refused")
+    orig.sqlstate = sqlstate
+    return DBAPIError("INSERT", {}, orig)
+
+
+def _scripted_state(hold=(), fail=(), refuse=()):
     import asyncio
 
-    return {"statements": [], "fail": set(fail), "hold": {k: asyncio.Event() for k in hold},
+    return {"statements": [], "fail": set(fail), "refuse": dict(refuse), "hold": {k: asyncio.Event() for k in hold},
             "reached": {k: asyncio.Event() for k in hold}}
 
 
 def _scripted_db(state):
     """A database whose statements do what `state` says, keyed "SELECT" and "INSERT" for a check's own statements and
     by the action for a write_audit row: a key in `hold` waits for its event (`reached` set on arrival), "ROLLBACK" and
-    "CLOSE" (the check's connection given back) too, a key in `fail` raises, "ROLLBACK" too. `statements` lists the
-    check's statements, its rollback too."""
+    "CLOSE" (the check's connection given back) too, a key in `fail` raises, "ROLLBACK" too, one in `refuse` raises the
+    refusal of its SQLSTATE. `statements` lists the check's statements, its rollback too."""
 
     async def at(key):
         if key in state["hold"]:
@@ -548,6 +558,8 @@ def _scripted_db(state):
             await at(key)
             if key in state["fail"]:
                 raise RuntimeError("audit table refuses rows")
+            if key in state["refuse"]:
+                raise _refused_row(state["refuse"][key])
 
     class _Engine:
         def connect(self):
@@ -942,6 +954,183 @@ async def test_a_commit_that_fails_while_readiness_is_checked_keeps_it_refused(m
     assert await asyncio.wait_for(check, timeout=2.0) == (False, audit_writer._FAILED_DURING_CHECK)
     assert audit_writer._write_broken is True
     await _checks_ended()
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+def test_a_row_is_refused_for_its_text_by_a_data_exception_or_a_value_past_a_limit():
+    from sqlalchemy.exc import DBAPIError
+
+    for sqlstate, refused in {"22021": True, "22P05": True, "22001": True, "22000": True, "54000": True, "54001": True,
+                              "2200H": False, "22003": False, "23514": False, "42501": False, "53100": False,
+                              "55P03": False, "57014": False, "08006": False}.items():
+        assert audit_writer.refused_for_its_text(_refused_row(sqlstate)) is refused, sqlstate
+    assert not audit_writer.refused_for_its_text(_refused_row(None))  # the driver's own, no answer of the database's
+    assert not audit_writer.refused_for_its_text(DBAPIError("INSERT", {}, Exception("no state")))
+    assert not audit_writer.refused_for_its_text(RuntimeError("22021"))
+
+
+@pytest.mark.asyncio
+async def test_a_row_refused_for_its_text_refuses_no_one(monkeypatch, capsys):
+    """The row is counted and the next check probes a write after it; the probe lands, so the next action is not
+    refused (Go: TestGuardedARowRefusedForItsTextDoesNotRefuseTheNextAction)."""
+    import app.database
+
+    state = _scripted_state(refuse={"ai.tool.call": "22P05"})
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    failures, seen = audit_writer.write_failures, audit_writer._fail_seen
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    assert audit_writer.write_failures == failures + 1
+    assert audit_writer._fail_seen == seen and audit_writer._write_broken is False
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"]
+    assert await audit_writer.audit_ready() == (True, None)  # kept
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"][3:] == ["SELECT"]  # the probe answered for the row
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+def _stepped_db(probes):
+    """A database that answers SELECT 1 and refuses each written row for its text; the n-th probe's insert waits
+    for what the test sets on probes[n]."""
+    import asyncio
+
+    class _Conn:
+        def __init__(self, write):
+            self.write = write
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def rollback(self):
+            pass
+
+        async def execute(self, stmt, params=None):
+            if self.write:
+                raise _refused_row("22021")
+            if str(stmt).startswith("INSERT"):
+                probes.append(asyncio.get_running_loop().create_future())
+                await probes[-1]
+
+    class _Engine:
+        def connect(self):
+            return _Conn(write=False)
+
+        def begin(self):
+            return _Conn(write=True)
+
+    async def db():
+        return SimpleNamespace(database_url="postgresql+asyncpg://x", engine=_Engine())
+
+    return db
+
+
+async def _until(condition):
+    import asyncio
+
+    for _ in range(200):
+        if condition():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("not within 2 s")
+
+
+async def _two_refused_rows(monkeypatch):
+    """Two rows refused for their text, the second while the first's check is in its probe: the probes, the caller
+    that came before the second row and the one that came after it, the first probe's row landed."""
+    import asyncio
+
+    import app.database
+
+    probes = []
+    monkeypatch.setattr(app.database, "get_db_service", _stepped_db(probes))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    first = asyncio.create_task(audit_writer.audit_ready())
+    await _until(lambda: len(probes) == 1)
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    second = asyncio.create_task(audit_writer.audit_ready())
+    await asyncio.sleep(0)  # it joins the check under way
+    probes[0].set_result(None)
+    assert await asyncio.wait_for(first, timeout=2.0) == (True, None)
+    assert audit_writer._ready_cache["at"] == 0.0  # not kept past the second row
+    await _until(lambda: len(probes) == 2)
+    assert not second.done()
+    return probes, second
+
+
+@pytest.mark.asyncio
+async def test_a_row_refused_while_a_check_runs_refuses_no_one(monkeypatch, capsys):
+    """The caller that came before the second row takes the first check's pass, the one that came after it waits for a
+    check that began after it, and neither is refused (Go: TestGuardedARowRefusedWhileACheckRunsDoesNotRefuse)."""
+    import asyncio
+
+    probes, second = await _two_refused_rows(monkeypatch)
+    probes[1].set_result(None)
+    assert await asyncio.wait_for(second, timeout=2.0) == (True, None)
+    assert await audit_writer.audit_ready() == (True, None) and len(probes) == 2  # kept
+    await _checks_ended()
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_check_that_began_before_a_refused_row_does_not_answer_for_it(monkeypatch, capsys):
+    """The table stops taking rows after the first probe landed: the caller that came after the second row gets what
+    the later probe says (Go: TestGuardedACheckThatBeganBeforeARefusedRowDoesNotAnswerForIt)."""
+    import asyncio
+
+    probes, second = await _two_refused_rows(monkeypatch)
+    probes[1].set_exception(RuntimeError("disk full"))
+    assert await asyncio.wait_for(second, timeout=2.0) == (False, "disk full")
+    assert audit_writer._write_broken is True
+    assert (await audit_writer.audit_ready())[0] is False  # kept as a failed probe is
+    await _checks_ended()
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_table_that_refuses_every_row_for_its_text_is_down(monkeypatch, capsys):
+    """A column made too short refuses the probe's row as it did the first one: a failed probe, so writes are refused
+    (Go: TestGuardedATableThatRefusesEveryRowForItsTextIsDown)."""
+    import app.database
+
+    state = _scripted_state(refuse={"ai.tool.call": "22001", "INSERT": "22001"})
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    assert (await audit_writer.audit_ready())[0] is False
+    assert audit_writer._write_broken is True
+    audit_writer._ready_cache["at"] = 0.0
+    assert (await audit_writer.audit_ready())[0] is False
+    assert state["statements"] == ["SELECT", "INSERT", "ROLLBACK"] * 2
+    capsys.readouterr()  # stdout mirror lines are not under test here
+
+
+@pytest.mark.asyncio
+async def test_a_row_that_lands_answers_for_the_rows_refused_before_its_write_began(monkeypatch, capsys):
+    """A row refused, then one that lands: the landed row is the answer. A row that lands late, its write begun before
+    the refused one, is not: the next check probes (Go: TestGuardedAWriteThatLandsAfterARefusedRowAnswersForIt)."""
+    import asyncio
+
+    import app.database
+
+    state = _scripted_state(hold=["ai.chat.send"], refuse={"ai.tool.call": "22021"})
+    monkeypatch.setattr(app.database, "get_db_service", _scripted_db(state))
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    assert await audit_writer.write_audit(action="ai.chat.complete") is True
+    assert await audit_writer.audit_ready() == (True, None) and state["statements"] == []
+    audit_writer._ready_cache["at"] = 0.0
+    assert await audit_writer.audit_ready() == (True, None) and state["statements"] == ["SELECT"]  # nor a probe later
+
+    late = asyncio.create_task(audit_writer.write_audit(action="ai.chat.send"))
+    await asyncio.wait_for(state["reached"]["ai.chat.send"].wait(), timeout=2.0)
+    assert await audit_writer.write_audit(action="ai.tool.call") is False
+    state["hold"]["ai.chat.send"].set()
+    assert await asyncio.wait_for(late, timeout=2.0) is True
+    assert audit_writer._ready_cache["at"] == 0.0
+    assert await audit_writer.audit_ready() == (True, None)
+    assert state["statements"][1:] == ["SELECT", "INSERT", "ROLLBACK"]
     capsys.readouterr()  # stdout mirror lines are not under test here
 
 
