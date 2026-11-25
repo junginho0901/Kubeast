@@ -28,16 +28,18 @@ Do not open a public issue. Report the issue privately as [SECURITY.md](SECURITY
 | Area | Command | CI job |
 | --- | --- | --- |
 | Each Go module (`services/pkg`, `services/<name>-go`, `services/tool-server`, …) | `go vet ./...` and `go test ./...` in the module | `go (<module>)` |
-| Go formatting | `gofmt -l services/<module>` prints nothing | `gofmt` |
+| Go formatting | `gofmt -l services/<module>` prints nothing; `scripts/check-go-version.sh` (the images' Go is CI's Go) | `gofmt` |
 | Go tests that need PostgreSQL | `DBMIGRATE_TEST_DATABASE_URL=postgres://… scripts/postgres-tests.sh` | `dbmigrate (postgres)` |
-| Go race detector (k8s-service) | `go test -race ./internal/ws/ ./internal/streamcap/ ./internal/handler/ ./internal/nodeshells/ ./internal/drains/` in `services/k8s-service-go` | `go race (k8s-service ws + handler)` |
+| Go race detector (k8s-service) | `go test -race ./internal/ws/ ./internal/streamcap/ ./internal/handler/ ./internal/nodeshells/ ./internal/drains/` and `go test -race -short -timeout 20m ./internal/k8s/ ./internal/flight/` in `services/k8s-service-go` | `go race (k8s-service ws + handler)` |
 | ai-service | `pip install -r requirements.txt -r requirements-dev.txt`, then `python -m pytest -q` in `services/ai-service` | `ai-service (pytest)` |
 | Frontend | `npm ci`, `npx tsc --noEmit -p tsconfig.json`, `npx vitest run`, `NODE_OPTIONS=--max-old-space-size=4096 npx vite build` in `frontend` | `frontend (tsc + vitest)` |
 | Frontend lint | `npm run lint` in `frontend` (eslint, `--max-warnings 0`: a warning fails) | `eslint` |
-| Helm chart | `helm lint helm/kubeast`, `helm unittest helm/kubeast` (plugin helm-unittest 1.1.2), `scripts/chart-upgrade-values.sh`, `scripts/chart-removed-values.sh` | `helm lint + unittest + kubeconform` |
+| Helm chart | `helm lint helm/kubeast`, `scripts/chart-unittest.sh` (plugin helm-unittest 1.1.2; one file: `helm unittest -f tests/<name>_test.yaml helm/kubeast`), `scripts/chart-upgrade-values.sh`, `scripts/chart-removed-values.sh` | `helm lint + unittest + kubeconform` |
 | Docs in both languages | `scripts/check-docs-pair.sh origin/main` | in the Helm job |
 | e2e specs assert outcomes | `node e2e/scripts/check-assertions.mjs` | `e2e specs assert outcomes` |
-| Known issues in dependencies | govulncheck per Go module, `npm audit --omit=dev --audit-level=high` in `frontend`, `pip-audit -r services/ai-service/requirements.txt` | `govulncheck (<module>)`, `npm audit (frontend)`, `pip-audit (ai-service)` |
+| Default models | `python -I scripts/test_check_model_pins.py` and `python -I scripts/check-model-pins.py` | `default models are pinned snapshots` |
+| AI evaluation scripts | `python -I scripts/test_ai_eval_<name>.py`, `python -I scripts/ai_eval_planted.py check` and `python -I scripts/ai_eval_planted_alerts.py check` | `ai-eval scripts (stdlib tests)`, `planted-instruction cases and scorer (stdlib tests)` |
+| Known issues in dependencies | govulncheck per Go module, `npm audit --omit=dev --audit-level=high` in `frontend`, `pip-audit -r services/ai-service/requirements.txt`, then the same with `-r services/ai-service/requirements-claude-code.txt` added | `govulncheck (<module>)`, `npm audit (frontend)`, `pip-audit (ai-service)` |
 
 The Playwright e2e suite runs against the local kind dev cluster, not in CI: [docs/development.md](docs/development.md) says how to set it up and run it. Build and deploy to that cluster through `scripts/rebuild-kind.sh`, not with `docker build` or `kubectl apply`, and change chart objects through `helm upgrade` only.
 
