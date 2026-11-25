@@ -1,0 +1,21 @@
+{
+  "note": "An answer's headers and how many faults they have: services/pkg/answerheaders.Faults and ai-service's tests/test_response_headers.py.",
+  "cases": [
+    {"name": "json with the gateway adding the rest", "headers": [["Content-Type", "application/json"]], "body": "{\"a\": 1}", "faults": 0},
+    {"name": "no body and no header", "headers": [], "body": "", "faults": 0},
+    {"name": "an event stream", "headers": [["Content-Type", "text/event-stream; charset=utf-8"], ["Cache-Control", "no-store"]], "body": "data: {}\n\n", "faults": 0},
+    {"name": "no-store with no-transform", "headers": [["Content-Type", "text/event-stream; charset=utf-8"], ["Cache-Control", "no-store, no-transform"]], "body": "data: {}\n\n", "faults": 0},
+    {"name": "text with the nosniff net/http adds", "headers": [["Content-Type", "text/plain; charset=utf-8"], ["X-Content-Type-Options", "nosniff"]], "body": "404 page not found\n", "faults": 0},
+    {"name": "text that only starts like JSON", "headers": [["Content-Type", "text/plain; charset=utf-8"]], "body": "[1] done", "faults": 0},
+    {"name": "a csv file", "headers": [["Content-Type", "text/csv; charset=utf-8"], ["Content-Disposition", "attachment; filename=\"a.csv\""]], "body": "a,b\n", "faults": 0},
+    {"name": "no-cache lets a cache store it", "headers": [["Content-Type", "application/json"], ["Cache-Control", "no-cache"]], "body": "{}", "faults": 1},
+    {"name": "no-store after another directive", "headers": [["Content-Type", "application/json"], ["Cache-Control", "private, no-store"]], "body": "{}", "faults": 1},
+    {"name": "two Cache-Control lines", "headers": [["Content-Type", "application/json"], ["Cache-Control", "no-store"], ["Cache-Control", "no-store"]], "body": "{}", "faults": 1},
+    {"name": "two nosniff lines", "headers": [["Content-Type", "application/json"], ["X-Content-Type-Options", "nosniff"], ["X-Content-Type-Options", "nosniff"]], "body": "{}", "faults": 1},
+    {"name": "a page header of its own", "headers": [["Content-Type", "application/json"], ["Referrer-Policy", "no-referrer"]], "body": "{}", "faults": 1},
+    {"name": "JSON as text", "headers": [["Content-Type", "text/plain; charset=utf-8"]], "body": "{\"detail\":\"no\"}\n", "faults": 1},
+    {"name": "a stream without its charset", "headers": [["Content-Type", "text/event-stream"], ["Cache-Control", "no-store"]], "body": "data: {}\n\n", "faults": 1},
+    {"name": "a body with no type", "headers": [], "body": "ok", "faults": 1},
+    {"name": "every fault at once", "headers": [["Content-Type", "text/html"], ["Cache-Control", "public, max-age=60"], ["X-Content-Type-Options", "none"], ["X-Frame-Options", "DENY"]], "body": "<p>", "faults": 4}
+  ]
+}
