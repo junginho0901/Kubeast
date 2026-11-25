@@ -315,6 +315,15 @@ func TestTheShapeDecoderLeavesWhatItDoesNotFollow(t *testing.T) {
 	if _, err := k8sruntime.Decode(rowSerializer{Serializer: whole, shapeOf: rowShapes}, []byte(`{"kind":"Pod","apiVersion":"v1","metadata":`)); err == nil {
 		t.Error("a cut object decoded")
 	}
+	for _, rest := range []string{`"data":{"a":"x`, `"data":{"a":"x"`, `"data":{"a":}}`, `"data":{"a":"x",}}`, `"data":{"a" "x"}}`, `"binaryData":{"a":"eA=="`} {
+		event := []byte(`{"kind":"ConfigMap","apiVersion":"v1",` + rest)
+		if _, err := decodeShape(event, configMapShape); err == nil {
+			t.Errorf("%q decoded", event)
+		}
+		if _, err := k8sruntime.Decode(rowSerializer{Serializer: whole, shapeOf: rowShapes}, event); err == nil {
+			t.Errorf("%q decoded as a ConfigMap", event)
+		}
+	}
 }
 
 // A ConfigMap's row made from what its shape decodes is the row of the whole object, over random ConfigMaps (empty, big
