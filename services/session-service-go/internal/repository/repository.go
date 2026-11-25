@@ -171,6 +171,10 @@ var deleteSessionStatements = []string{
 	`DELETE FROM sessions WHERE id = $1`,
 }
 
+// lockSession holds the conversation's row, so no row naming it is added before it goes, and its rows are taken in the
+// order the retention purge in auth-service takes them: the conversation first.
+const lockSession = `SELECT id FROM sessions WHERE id = $1 FOR UPDATE`
+
 // deleteSessionApprovals returns each approval as it was deleted, after any write to it that committed first.
 const deleteSessionApprovals = `DELETE FROM tool_approvals WHERE session_id = $1 RETURNING id, tool, cluster, status, decided_at`
 
@@ -183,6 +187,9 @@ func (r *Repository) DeleteSession(ctx context.Context, id string) ([]model.Open
 	}
 	defer tx.Rollback(ctx)
 
+	if _, err := tx.Exec(ctx, lockSession, id); err != nil {
+		return nil, err
+	}
 	var open []model.OpenApproval
 	for _, stmt := range deleteSessionStatements {
 		if stmt == deleteSessionApprovals {
