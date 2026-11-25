@@ -372,7 +372,7 @@ multicluster:
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # requests in a row that could not reach the API server (no response to any call) that open a cluster's breaker; 0 = off, no request fails fast
   breakerOpenSec: 30        # an open breaker answers 503 this long, then lets one request try the cluster (0 = 30)
-  clusterHeaderWaitSec: 20  # a read of a cluster (GET, HEAD, an access review) whose response headers do not come this long ends; a list's body, a watch, a followed log, exec and writes are not timed; 0 = no limit; see architecture.md "Many users"
+  clusterHeaderWaitSec: 20  # a read of a cluster (GET, HEAD, an access review) whose response headers do not come this long ends; a list's body, a watch, a followed log, exec and writes are not timed; 0 = no limit, 1 to 4 is refused (the health check waits 5 s itself), and under 8 the search for a cluster's Prometheus and OpenCost ends early too; see architecture.md "Many users"
   clientQPS: 100            # client-go's rate to each cluster's API server
   clientBurst: 200
   reviewQPS: 0              # 0 = the access checks share clientQPS; see architecture.md "Many users"

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -839,7 +840,7 @@ func TestATrialThatWaitedOutAnothersCheckKeepsItsBooking(t *testing.T) {
 		}
 	}
 	ask()
-	time.Sleep(100 * time.Millisecond)
+	waitsForAnothersRead(t, 1)
 
 	start := time.Now()
 	code := askC1(a.h, func(w http.ResponseWriter, r *http.Request) {
@@ -932,9 +933,12 @@ func TestATrialThatWaitedOnACheckNotSentTriesTheCluster(t *testing.T) {
 		}
 	}
 	close(again)
-	time.Sleep(150 * time.Millisecond)
-	time.AfterFunc(150*time.Millisecond, leave)
-	if code := askC1(a.h, events).Code; code != http.StatusOK || a.reached != 1 {
+	waitsForAnothersRead(t, 1) // the held request
+	trial := make(chan int, 1)
+	go func() { trial <- askC1(a.h, events).Code }()
+	waitsForAnothersRead(t, 2) // and the trial
+	leave()
+	if code := <-trial; code != http.StatusOK || a.reached != 1 {
 		t.Fatalf("the trial: %d with the handler run %d times, want its own read answered", code, a.reached)
 	}
 	if n := checks.Load(); n != 1 {
@@ -944,6 +948,37 @@ func TestATrialThatWaitedOnACheckNotSentTriesTheCluster(t *testing.T) {
 		t.Error("the breaker is open after the cluster answered its trial")
 	}
 }
+
+// waitsForAnothersRead waits until n callers wait on a read another caller started (flight.Group), the innermost call of
+// their goroutines.
+func waitsForAnothersRead(t *testing.T, n int) {
+	t.Helper()
+	waiting := func() int {
+		buf := make([]byte, 1<<20)
+		for size := runtime.Stack(buf, true); ; size = runtime.Stack(buf, true) {
+			if size < len(buf) {
+				buf = buf[:size]
+				break
+			}
+			buf = make([]byte, 2*len(buf))
+		}
+		count := 0
+		for _, g := range strings.Split(string(buf), "\n\n") {
+			if _, calls, ok := strings.Cut(g, "\n"); ok && strings.HasPrefix(calls, flightCall) {
+				count++
+			}
+		}
+		return count
+	}
+	for deadline := time.Now().Add(5 * time.Second); waiting() != n; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d callers wait on another's read, want %d", waiting(), n)
+		}
+	}
+}
+
+// flightCall is how a goroutine waiting in flight.Group's DoOr begins in a stack dump.
+const flightCall = "github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight.(*Group[...]).DoOr("
 
 // lockedLog is a log destination that the service's goroutines and the test can use at once.
 type lockedLog struct {

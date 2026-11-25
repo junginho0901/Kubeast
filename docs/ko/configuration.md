@@ -360,7 +360,7 @@ multicluster:
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # 클러스터 차단기를 여는, API 서버에 닿지 못한(어느 호출도 응답을 받지 못한) 연속 요청 수. 0 = 끔, 어떤 요청도 바로 실패시키지 않음
   breakerOpenSec: 30        # 열린 차단기가 503으로 답하는 시간. 지나면 요청 하나를 클러스터로 보내 봄(0 = 30)
-  clusterHeaderWaitSec: 20  # 클러스터로 간 읽기(GET, HEAD, 권한 확인)가 이 시간 안에 응답 헤더를 받지 못하면 끝냄. 목록 본문, watch, 따라가는 로그, exec, 쓰기는 재지 않음. 0 = 한도 없음. architecture.md "Many users" 참고
+  clusterHeaderWaitSec: 20  # 클러스터로 간 읽기(GET, HEAD, 권한 확인)가 이 시간 안에 응답 헤더를 받지 못하면 끝냄. 목록 본문, watch, 따라가는 로그, exec, 쓰기는 재지 않음. 0 = 한도 없음. 1~4는 거절(상태 확인이 스스로 5초를 기다림). 8 아래면 클러스터의 Prometheus · OpenCost 찾기도 일찍 끝남. architecture.md "Many users" 참고
   clientQPS: 100            # 클러스터 API 서버로 보내는 client-go 속도
   clientBurst: 200
   reviewQPS: 0              # 0 = 권한 확인이 clientQPS를 같이 씀. architecture.md "Many users" 참고
