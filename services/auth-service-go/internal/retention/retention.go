@@ -1,20 +1,24 @@
 // Package retention deletes rows whose retention period has passed.
 //
-// auth-service owns the schema, so it also owns retention. Two independent
-// windows, both in days and both off (0) by default:
+// auth-service owns the schema, so it also owns retention. Four independent
+// windows, in days, 0 = keep forever; the first two are off by default and the
+// other two on (1095 and 90 days):
 //
 //   - AuditDays: auth_audit_logs older than the cutoff. The stdout copy of
 //     every record (services/pkg/audit StdoutTee) lives in the cluster log
 //     pipeline with its own retention, so the database is not the only copy.
+//     Finished session recordings go with it.
 //   - ChatDays: AI chat sessions by last activity (sessions.updated_at) with
 //     their messages, session_contexts and tool approvals, and tool approval
 //     requests by created_at (their decisions are already in the audit log as
 //     ai.tool.approve / ai.tool.reject; one deleted while still approved had
 //     no outcome of its call written, and the run's record names it in
 //     open_approvals).
+//   - ReviewDays and InvestigationDays: see Config.
 //
 // Deletes run in batches so a first purge on an old database does not hold a
-// long lock; PostgreSQL's autovacuum reclaims the space for reuse. Each window
+// long lock; a batch the database cuts at statement_timeout is tried again with
+// fewer rows. PostgreSQL's autovacuum reclaims the space for reuse. Each window
 // runs whether or not one before it failed. Every run is recorded as an audit
 // record admin.retention.purge (actor "system") naming the windows that failed.
 package retention
@@ -36,7 +40,7 @@ import (
 // Action is the audit action written for every purge run.
 const Action = "admin.retention.purge"
 
-// BatchSize bounds one DELETE statement.
+// BatchSize bounds the rows one DELETE statement takes (for a batch of conversations, the conversations).
 const BatchSize = 5000
 
 // Config is the retention policy. Zero means keep forever. ReviewDays covers
@@ -295,20 +299,51 @@ func (p Purger) purgeInvestigations(ctx context.Context, cutoff time.Time, res *
 	return nil
 }
 
+// inBatches calls batch with a number of rows, BatchSize at first, until one takes fewer. A batch cut by the
+// connection's statement_timeout (dbsession, 30 s by default) has deleted nothing: it is tried again with half of what
+// it took, and the run goes on at that size. A row takes others with it that its own count does not say (a
+// conversation's messages hold the tools' answers, a recording its parts), so a batch that is too much today would be
+// too much again every day. batch returns what it took also with its error, 0 when it cannot know.
+func inBatches(batch func(size int) (taken int, err error)) error {
+	size := BatchSize
+	for {
+		taken, err := batch(size)
+		if err == nil && taken < size {
+			return nil
+		}
+		if err != nil {
+			tried := size
+			if taken > 0 {
+				tried = min(size, taken)
+			}
+			if tried <= 1 || !statementTimedOut(err) {
+				return err
+			}
+			size = tried / 2
+			slog.Warn("retention: a batch reached statement_timeout; trying fewer rows", "tried", tried, "next", size)
+		}
+	}
+}
+
+// statementTimedOut reports whether the database ended the statement with query_canceled, as statement_timeout does. A
+// run whose context ended (SIGTERM) has that context's error instead.
+func statementTimedOut(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "57014"
+}
+
 // deleteBatched repeats a batched DELETE until it deletes nothing.
 func deleteBatched(ctx context.Context, db DB, sql string, cutoff time.Time, extra ...any) (int64, error) {
 	var total int64
-	args := append([]any{cutoff, BatchSize}, extra...)
-	for {
-		tag, err := db.Exec(ctx, sql, args...)
+	err := inBatches(func(size int) (int, error) {
+		tag, err := db.Exec(ctx, sql, append([]any{cutoff, size}, extra...)...)
 		if err != nil {
-			return total, err
+			return 0, err
 		}
 		total += tag.RowsAffected()
-		if tag.RowsAffected() < BatchSize {
-			return total, nil
-		}
-	}
+		return int(tag.RowsAffected()), nil
+	})
+	return total, err
 }
 
 // expiredSessionStatements delete a batch of conversations ($1, their ids), the rows that name them first:
@@ -322,28 +357,28 @@ var expiredSessionStatements = []string{
 	`DELETE FROM sessions WHERE id = ANY($1)`,
 }
 
-// deleteExpiredSessions deletes the conversations last active before cutoff, BatchSize at a time.
+// deleteExpiredSessions deletes the conversations last active before cutoff, in batches.
 func deleteExpiredSessions(ctx context.Context, db DB, res *Result, cutoff time.Time) (sessions, approvals int64, err error) {
-	for {
-		taken, s, a, err := deleteSessionBatch(ctx, db, res, cutoff)
+	err = inBatches(func(size int) (int, error) {
+		taken, s, a, err := deleteSessionBatch(ctx, db, res, cutoff, size)
 		sessions += s
 		approvals += a
-		if err != nil || taken < BatchSize {
-			return sessions, approvals, err
-		}
-	}
+		return taken, err
+	})
+	return sessions, approvals, err
 }
 
-// deleteSessionBatch deletes one batch in one transaction. Its sessions are locked first, so no row naming one is
-// added before it goes, whether or not the tables cascade. The tool approvals' delete returns its rows
-// (approvalReturning); those deleted while approved go to res.OpenApprovals once the batch has committed.
-func deleteSessionBatch(ctx context.Context, db DB, res *Result, cutoff time.Time) (taken int, sessions, approvals int64, err error) {
+// deleteSessionBatch deletes one batch of at most size conversations in one transaction. Its sessions are locked first,
+// so no row naming one is added before it goes, whether or not the tables cascade. The tool approvals' delete returns
+// its rows (approvalReturning); those deleted while approved go to res.OpenApprovals once the batch has committed.
+// taken is how many conversations it locked, also when it failed after that; sessions and approvals are what it deleted.
+func deleteSessionBatch(ctx context.Context, db DB, res *Result, cutoff time.Time, size int) (taken int, sessions, approvals int64, err error) {
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return 0, 0, 0, err
 	}
 	defer tx.Rollback(ctx)
-	rows, err := tx.Query(ctx, `SELECT id FROM sessions WHERE updated_at < $1 ORDER BY updated_at LIMIT $2 FOR UPDATE`, cutoff, BatchSize)
+	rows, err := tx.Query(ctx, `SELECT id FROM sessions WHERE updated_at < $1 ORDER BY updated_at LIMIT $2 FOR UPDATE`, cutoff, size)
 	if err != nil {
 		return 0, 0, 0, err
 	}
@@ -357,21 +392,21 @@ func deleteSessionBatch(ctx context.Context, db DB, res *Result, cutoff time.Tim
 		if i == 0 {
 			rows, err := tx.Query(ctx, stmt+approvalReturning, ids)
 			if err != nil {
-				return 0, 0, 0, err
+				return len(ids), 0, 0, err
 			}
 			if deleted[i], open, err = readApprovals(rows); err != nil {
-				return 0, 0, 0, err
+				return len(ids), 0, 0, err
 			}
 			continue
 		}
 		tag, err := tx.Exec(ctx, stmt, ids)
 		if err != nil {
-			return 0, 0, 0, err
+			return len(ids), 0, 0, err
 		}
 		deleted[i] = tag.RowsAffected()
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return 0, 0, 0, err
+		return len(ids), 0, 0, err
 	}
 	res.OpenApprovals = append(res.OpenApprovals, open...)
 	return len(ids), deleted[len(deleted)-1], deleted[0], nil
@@ -383,21 +418,20 @@ const approvalReturning = ` RETURNING id, session_id, tool, cluster, status, dec
 // deleteApprovalsBatched is deleteBatched for tool approvals: it adds those deleted while approved to res.OpenApprovals.
 func deleteApprovalsBatched(ctx context.Context, db DB, res *Result, sql string, cutoff time.Time) (int64, error) {
 	var total int64
-	for {
-		rows, err := db.Query(ctx, sql, cutoff, BatchSize)
+	err := inBatches(func(size int) (int, error) {
+		rows, err := db.Query(ctx, sql, cutoff, size)
 		if err != nil {
-			return total, err
+			return 0, err
 		}
 		n, open, err := readApprovals(rows)
 		if err != nil {
-			return total, err
+			return 0, err
 		}
 		total += n
 		res.OpenApprovals = append(res.OpenApprovals, open...)
-		if n < BatchSize {
-			return total, nil
-		}
-	}
+		return int(n), nil
+	})
+	return total, err
 }
 
 // readApprovals reads the rows of a tool approvals' delete with approvalReturning: how many it deleted, and those
