@@ -34,6 +34,11 @@ func noAnswer() error {
 	return fmt.Errorf("%w within %s: %w", ErrClusterNoAnswer, clusterReadWait, context.DeadlineExceeded)
 }
 
+// readNotSent is noAnswer's error of a read readWait did not send: its request waited an earlier one out.
+type readNotSent struct{ error }
+
+func (e readNotSent) Unwrap() error { return e.error }
+
 // readWait stops waiting for a read call's answer after clusterReadWait (waitsFor says which calls). It sits outside
 // answerNotice, so a call the API server had counts as unanswered and one that had not gone out as unreached, as a
 // deadline does. Once one of a request's reads of the cluster ran out its wait (ClusterCalls), the request sends that
@@ -65,7 +70,7 @@ func (t readWait) RoundTrip(req *http.Request) (*http.Response, error) {
 		if req.Body != nil {
 			_ = req.Body.Close()
 		}
-		return nil, noAnswer()
+		return nil, readNotSent{noAnswer()}
 	}
 	ctx, cancel := context.WithCancelCause(req.Context())
 	timer := time.AfterFunc(clusterReadWait, func() { cancel(errReadWaitOver) })
@@ -165,9 +170,11 @@ func readsHeld(ctx context.Context, id cluster.ID) bool {
 }
 
 // noteNoAnswer marks ctx's request when err is a read of cluster id that ran out its wait, also one it waited on for
-// another request (an access check asked at the same moment), so its own reads of that cluster are not sent either.
+// another request (an access check asked at the same moment), so its own reads of that cluster are not sent either. Not
+// when that read was not sent, as the other request was held: ctx's request waited the cluster out on nothing.
 func noteNoAnswer(ctx context.Context, id cluster.ID, err error) {
-	if !errors.Is(err, ErrClusterNoAnswer) {
+	var notSent readNotSent
+	if !errors.Is(err, ErrClusterNoAnswer) || errors.As(err, &notSent) {
 		return
 	}
 	if calls, ok := ctx.Value(clusterCallsKey{}).(*ClusterCalls); ok && calls.id == id {

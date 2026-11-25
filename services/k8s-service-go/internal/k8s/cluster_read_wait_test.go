@@ -310,6 +310,87 @@ func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 	}
 }
 
+// A check that was not sent, as the request it would go for waited an earlier read out (a live list's socket is one
+// request as long as it is open), holds no one who waited on it: their own reads go, and they waited no cluster out. A
+// check that is answered answers them all.
+func TestAWaiterOnACheckThatWasNotSentIsNotHeld(t *testing.T) {
+	for name, answered := range map[string]bool{"the check under way ends with no answer": false, "the check under way is answered": true} {
+		t.Run(name, func(t *testing.T) {
+			var checks atomic.Int32
+			release := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews") {
+					_, _ = io.Copy(io.Discard, r.Body)
+					if checks.Add(1) == 1 {
+						select {
+						case <-release:
+						case <-r.Context().Done():
+							return
+						}
+					}
+					_, _ = w.Write([]byte(`{"kind":"SelfSubjectAccessReview","apiVersion":"authorization.k8s.io/v1","status":{"allowed":true}}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{}`))
+			}))
+			t.Cleanup(srv.Close)
+			info := extCluster("c1")
+			info.KubeconfigBlob = strings.Replace(testKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)
+			s := newTestService(t, &mockRegistry{def: "c1", clusters: map[cluster.ID]cluster.Info{"c1": info}})
+			b, err := s.For(context.Background(), "c1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = b.Close() })
+			base := cluster.WithID(context.Background(), "c1")
+			ask := func(ctx context.Context) chan error {
+				done := make(chan error, 1)
+				go func() { _, err := s.MayListKind(ctx, "", "nodes"); done <- err }()
+				return done
+			}
+			waiters := func(n int) {
+				t.Helper()
+				if !eventually(t, 5*time.Second, func() bool { return s.accessChecks.Waiting(s.clusterCacheKey(base, "nodes_list_allowed:")) == n }) {
+					t.Fatalf("%d wait on the check after the one under way, want %d", s.accessChecks.Waiting(s.clusterCacheKey(base, "nodes_list_allowed:")), n)
+				}
+			}
+			first, leave := context.WithCancel(base)
+			defer leave()
+			firstDone := ask(first)
+			if !eventually(t, 5*time.Second, func() bool { return checks.Load() == 1 }) {
+				t.Fatal("the first check never went out")
+			}
+			held, heldCalls := WithClusterCalls(base, "c1", func() {})
+			heldCalls.waitedOut.Store(true)
+			heldDone := ask(held)
+			waiters(1)
+			waiter, calls := WithClusterCalls(base, "c1", func() {})
+			waiterDone := ask(waiter)
+			waiters(2)
+			if answered {
+				close(release)
+			} else {
+				leave()
+			}
+			<-firstDone
+			<-heldDone
+			if err := <-waiterDone; (err == nil) != answered {
+				t.Errorf("the waiter's answer: %v, want one: %v", err, answered)
+			}
+			if n := checks.Load(); n != 1 {
+				t.Errorf("%d checks went out, want the first only", n)
+			}
+			if calls.WaitedOut() {
+				t.Error("the waiter reads as having waited the cluster out")
+			}
+			if _, err := b.clientset.CoreV1().RESTClient().Get().AbsPath("/version").DoRaw(waiter); err != nil {
+				t.Errorf("the waiter's own read: %v", err)
+			}
+		})
+	}
+}
+
 // Through a bundle as buildClientBundle makes it: a list of a silent API server ends with the wait, kubeast:cache's
 // too; a watch is left to its caller's time.
 func TestABundlesReadsOfASilentAPIServerEndWithTheWait(t *testing.T) {
