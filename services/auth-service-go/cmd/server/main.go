@@ -404,7 +404,6 @@ func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config
 		}
 		slog.Warn("DEFAULT_ADMIN_PASSWORD is the built-in placeholder; set a strong value (the Helm chart generates one)")
 	}
-	warnWeakAdminPassword(slog.Default(), cfg)
 	users := []struct {
 		email, password, roleName, name string
 	}{
@@ -422,6 +421,9 @@ func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config
 
 	for _, u := range users {
 		existing, _ := repo.GetUserByEmail(ctx, u.email)
+		if u.email == cfg.DefaultAdminEmail {
+			warnWeakAdminPassword(slog.Default(), cfg, existing)
+		}
 		if existing != nil {
 			continue
 		}

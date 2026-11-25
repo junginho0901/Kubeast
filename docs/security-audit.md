@@ -109,7 +109,7 @@ Not checked:
 
 - Signing in. A password chosen before a rule existed still signs in; the rules apply when it is next changed.
 - The password an admin's reset makes (16 random letters and digits).
-- The first admin's password, `DEFAULT_ADMIN_PASSWORD`, is not refused. The chart generates one. When one you set with `admin.password` breaks a rule above, auth-service at start and `reset-admin` log one warning that it does not meet the rules, the same line whichever rule it breaks, and go on; sign in with it and change it. Neither the value nor the rule is in the log, since a rule's words can tell part of the value.
+- The first admin's password, `DEFAULT_ADMIN_PASSWORD`, is not refused. The chart generates one. When one you set with `admin.password` breaks a rule above, auth-service at start and `reset-admin` log one warning that it does not meet the rules, the same line whichever rule it breaks, and go on; sign in with it and change it. At the starts after the first, auth-service logs it only while the admin account still opens with that value. Neither the value nor the rule is in the log, since a rule's words can tell part of the value.
 - Whether a password is in a published set of breached passwords (ASVS V6.2.12). That needs an outside service or a large download, which Kubeast does not make.
 
 ## Audit sinks (S3 · webhook · email · file)

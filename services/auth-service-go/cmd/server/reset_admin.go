@@ -58,7 +58,7 @@ func runResetAdmin(args []string, out io.Writer) int {
 		fmt.Fprintln(out, "reset-admin: DEFAULT_ADMIN_PASSWORD is empty or the built-in placeholder; set the Secret's value first (the chart generates one)")
 		return 1
 	}
-	warnWeakAdminPassword(slog.New(slog.NewTextHandler(out, nil)), cfg)
+	warnWeakAdminPassword(slog.New(slog.NewTextHandler(out, nil)), cfg, nil)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -111,13 +111,19 @@ func signInLine(cfg config.Config, user *model.User) string {
 		"which recovers the chart's admin account (admin.email)."
 }
 
-// warnWeakAdminPassword logs one warning when DEFAULT_ADMIN_PASSWORD is a password a person could not choose: the same
-// line whichever rule refuses it, since a rule's words can tell the value or part of it and the log has more readers
-// than the Secret. Start-up and reset-admin go on: the admin signs in with it and changes it.
-func warnWeakAdminPassword(log *slog.Logger, cfg config.Config) {
-	if security.ValidatePassword(cfg.DefaultAdminPassword, cfg.DefaultAdminEmail, cfg.PasswordMinLength) != nil {
-		log.Warn("DEFAULT_ADMIN_PASSWORD does not meet the password rules; sign in with it and change it, or set another value")
+// warnWeakAdminPassword logs one warning when DEFAULT_ADMIN_PASSWORD is a password a person could not choose and opens
+// the admin account: the same line whichever rule refuses it, since a rule's words can tell the value or part of it and
+// the log has more readers than the Secret. admin is the account as it is, nil when it is about to be given that password
+// (the first start, reset-admin); one whose password was changed since leaves no line at the starts after. Start-up and
+// reset-admin go on: the admin signs in with it and changes it.
+func warnWeakAdminPassword(log *slog.Logger, cfg config.Config, admin *model.User) {
+	if security.ValidatePassword(cfg.DefaultAdminPassword, cfg.DefaultAdminEmail, cfg.PasswordMinLength) == nil {
+		return
 	}
+	if admin != nil && !security.VerifyPassword(cfg.DefaultAdminPassword, admin.PasswordHash) {
+		return
+	}
+	log.Warn("DEFAULT_ADMIN_PASSWORD does not meet the password rules; sign in with it and change it, or set another value")
 }
 
 // recoverAccount gives the account the password and the Admin role, clears its locks and ends its sessions, or creates

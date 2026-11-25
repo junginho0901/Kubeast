@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 )
 
@@ -61,7 +62,7 @@ func TestAWeakFirstAdminPasswordLeavesOneWarningAndAGoodOneNone(t *testing.T) {
 	logged := func(value, email string) string {
 		var buf bytes.Buffer
 		cfg := config.Config{DefaultAdminPassword: value, DefaultAdminEmail: email, PasswordMinLength: 12}
-		warnWeakAdminPassword(slog.New(slog.NewTextHandler(&buf, nil)), cfg)
+		warnWeakAdminPassword(slog.New(slog.NewTextHandler(&buf, nil)), cfg, nil)
 		return buf.String()
 	}
 	for _, c := range weakAdminPasswords {
@@ -80,9 +81,40 @@ func TestAWeakFirstAdminPasswordLeavesOneWarningAndAGoodOneNone(t *testing.T) {
 			}
 		}
 	}
-	for _, value := range []string{"tulip-moss-lamp-9", "KhHAm7GGGvXiT9ysnOiV"} {
+	// the built-in placeholder has a line of its own at start (bootstrapUsers)
+	for _, value := range []string{"tulip-moss-lamp-9", "KhHAm7GGGvXiT9ysnOiV", "change-me-do-not-use-in-prod"} {
 		if text := logged(value, "admin"); text != "" {
 			t.Errorf("%q: %q, want nothing", value, text)
+		}
+	}
+}
+
+// At the starts after the first the line is there while the account still opens with that value, and gone once its
+// password was changed, whatever the Secret still holds.
+func TestAFirstAdminPasswordChangedSinceLeavesNoWarning(t *testing.T) {
+	hash := func(password string) string {
+		h, err := security.HashPassword(password, 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	const weak = "q1w2e3r4t5y6"
+	cfg := config.Config{DefaultAdminPassword: weak, DefaultAdminEmail: "admin", PasswordMinLength: 12}
+	for _, c := range []struct {
+		name  string
+		admin *model.User
+		lines int
+	}{
+		{"no account yet", nil, 1},
+		{"the account still opens with it", &model.User{Email: "admin", PasswordHash: hash(weak)}, 1},
+		{"its password was changed", &model.User{Email: "admin", PasswordHash: hash("tulip-moss-lamp-9")}, 0},
+		{"it has no password (single sign-on made it)", &model.User{Email: "admin"}, 0},
+	} {
+		var buf bytes.Buffer
+		warnWeakAdminPassword(slog.New(slog.NewTextHandler(&buf, nil)), cfg, c.admin)
+		if got := warnings(buf.String()); len(got) != c.lines || (c.lines == 1 && got[0] != weakAdminPasswordLine) {
+			t.Errorf("%s: %q, want %d of the line", c.name, buf.String(), c.lines)
 		}
 	}
 }
