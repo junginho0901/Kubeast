@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -127,6 +128,65 @@ func TestAuthMiddleware_AVersionReadThatDoesNotEndIsRefusedAtTheReadTimeout(t *t
 	}
 	if strings.Contains(logged.String(), "err=") {
 		t.Fatalf("the cut read's line carries the read's error text: %s", logged.String())
+	}
+}
+
+// A read that takes a while and answers within TokenVersionReadTimeout (2 s) decides as one that answers at once: the
+// tokens that stand pass, and an older version, a signed-out sign-in, a user who is gone and a deleted API key are
+// refused as revoked, not as a version that could not be read. None is logged as cut.
+func TestAuthMiddleware_ASlowVersionReadWithinTheTimeoutDecidesAsAFastOne(t *testing.T) {
+	if TokenVersionReadTimeout != 2*time.Second {
+		t.Fatalf("TokenVersionReadTimeout = %v, want 2s", TokenVersionReadTimeout)
+	}
+	logged := captureLog(t)
+	freshPacing(t, ReadInMiddleware)
+	m := newTestManager(t)
+	perms := auth.PermissionMatrix{"*": {"*"}}
+	signedOut := time.Unix(1763100000, 0)
+	sign := func(userID string, version int, at time.Time) string {
+		tok, err := m.CreateTokenAt(userID, "u@example.com", "admin", perms, nil, nil, version, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok
+	}
+	ofKey := func(keyID string) string {
+		tok, err := m.CreateAPIKeyToken("u1", "u@example.com", "admin", perms, nil, nil, 3, keyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok
+	}
+	for _, takes := range []time.Duration{0, TokenVersionReadTimeout / 8} {
+		mw := AuthMiddleware(m, func(ctx context.Context, userID, apiKeyID string) (auth.SessionState, error) {
+			select {
+			case <-time.After(takes):
+			case <-ctx.Done():
+				return auth.SessionState{}, ctx.Err()
+			}
+			if userID != "u1" || apiKeyID == "deleted" {
+				return auth.SessionState{}, fmt.Errorf("%w: no rows in result set", auth.ErrSubjectGone)
+			}
+			return auth.SessionState{Version: 3, SignedOut: []int64{signedOut.Unix()}}, nil
+		}, "kubeast.token")
+		for _, c := range []struct {
+			name, token string
+			want        int
+		}{
+			{"a sign-in that stands", sign("u1", 3, signedOut.Add(time.Second)), http.StatusOK},
+			{"a key that stands", ofKey("kept"), http.StatusOK},
+			{"an older version", sign("u1", 2, signedOut.Add(time.Second)), http.StatusUnauthorized},
+			{"a signed-out sign-in", sign("u1", 3, signedOut), http.StatusUnauthorized},
+			{"a user who is gone", sign("gone", 3, signedOut.Add(time.Second)), http.StatusUnauthorized},
+			{"a deleted key", ofKey("deleted"), http.StatusUnauthorized},
+		} {
+			if code := callWithToken(t, mw, c.token); code != c.want {
+				t.Errorf("%s, the read taking %v: got %d, want %d", c.name, takes, code, c.want)
+			}
+		}
+	}
+	if strings.Contains(logged.String(), cutLine) {
+		t.Errorf("a read within the timeout was logged as cut: %s", logged.String())
 	}
 }
 
