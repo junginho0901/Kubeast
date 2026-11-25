@@ -1259,3 +1259,110 @@ func TestGuardedReadyLeftWaitingIsRefusedAndTheCheckGoesOn(t *testing.T) {
 		t.Fatalf("pings = %d, want 1: the next Ready took the answer of the check that went on", n)
 	}
 }
+
+// Guard sets the times the documents name: an answer stands 2 s, a failed one is
+// refused without waiting for a check for 30 s, a ping and a probe have 2 s each.
+func TestGuardSetsTheTimesOfItsChecks(t *testing.T) {
+	g := Guard(&fakeStore{}, &fakePinger{}, true)
+	if g.ttl != 2*time.Second || g.hold != 30*time.Second || g.checkWait != 2*time.Second {
+		t.Fatalf("ttl %v hold %v checkWait %v, want 2s 30s 2s", g.ttl, g.hold, g.checkWait)
+	}
+}
+
+// A write whose caller left and that ended past its grace is a failed answer as
+// any failed write is: Ready refuses at once with the grace's end, and the check
+// it starts runs although the caller's context is cancelled.
+func TestGuardedAWriteEndedByItsGraceIsAFailedAnswerAndItsCheckRuns(t *testing.T) {
+	p := &heldProber{release: make(chan struct{}), probing: make(chan struct{}, 1)}
+	store := &ctxStore{block: true, started: make(chan struct{})}
+	g := Guard(store, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+	g.writeGrace = 50 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-store.started
+		cancel()
+	}()
+
+	if _, err := g.Write(ctx, Record{Action: "helm.release.upgrade"}); !errors.Is(err, errWriteGraceOver) {
+		t.Fatalf("err = %v, want the grace's end", err)
+	}
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	if err := g.Ready(context.Background()); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "past its grace") {
+		t.Fatalf("after the write its grace ended: %v", err)
+	}
+	close(p.release)
+	settle(t, g)
+	if err := g.Ready(context.Background()); err != nil {
+		t.Fatalf("after the check's probe landed: %v", err)
+	}
+}
+
+// heldCtxStore is heldStore whose held write is refused on an ended context, as
+// the Postgres store's is.
+type heldCtxStore struct{ heldStore }
+
+func (s *heldCtxStore) Write(ctx context.Context, rec Record) (int64, error) {
+	id, err := s.heldStore.Write(ctx, rec)
+	if err == nil && ctx.Err() != nil {
+		return 0, fmt.Errorf("audit insert: %w", ctx.Err())
+	}
+	return id, err
+}
+
+// A write that goes on after its caller left lands its row, and clears no write
+// that failed while it ran, as a write whose caller stayed does not.
+func TestGuardedAWriteThatLandsAfterItsCallerLeftDoesNotClearAFailureThatCameFirst(t *testing.T) {
+	p := &heldProber{release: make(chan struct{}), probing: make(chan struct{}, 1)}
+	store := &heldCtxStore{heldStore{
+		fakeStore: fakeStore{err: errors.New("insert: connection refused")},
+		release:   make(chan struct{}),
+		writing:   make(chan struct{}, 1),
+	}}
+	g := Guard(store, p, true)
+	g.ttl, g.hold, g.checkWait, g.writeGrace = time.Minute, time.Minute, time.Minute, time.Minute
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	landed := make(chan error, 1)
+	go func() {
+		_, err := g.Write(ctx, Record{Action: "held"})
+		landed <- err
+	}()
+	select {
+	case <-store.writing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first write did not start")
+	}
+	cancel() // its caller left
+	if _, err := g.Write(context.Background(), Record{Action: "k8s.pod.delete"}); err == nil {
+		t.Fatal("the second write should fail")
+	}
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	close(store.release)
+	select {
+	case err := <-landed:
+		if err != nil {
+			t.Fatalf("the write whose caller left: %v, want its row", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first write did not land")
+	}
+	if err := g.Ready(context.Background()); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "connection refused") {
+		t.Fatalf("a write that started before the failure cleared it: %v", err)
+	}
+	if n := g.Status(context.Background()).WriteFailures; n != 1 {
+		t.Fatalf("write failures = %d, want 1", n)
+	}
+	close(p.release)
+	settle(t, g)
+}
