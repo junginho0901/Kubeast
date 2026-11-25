@@ -165,11 +165,11 @@ SELECT name, 'kubeast:role:' || slug_0_7_7 AS group_0_7_7, 'kubeast:role:' || sl
 **0.8.1부터 auth-service는 2048비트 이상의 RSA 키로만 토큰에 서명합니다.** 키가 더 작으면 시작하지 않고 멈추며, 로그에 키 파일과 그 크기를 남깁니다(`… jwt_private.pem is a 1024-bit RSA key; auth-service signs tokens only with RSA keys of 2048 bits or more …`).
 
 - 차트가 만드는 키(`kubeast-auth-keys`)는 4096비트이고, Docker Compose 볼륨 `auth_keys`에 auth-service가 만드는 키는 2048비트입니다. 이런 설치는 할 일이 없습니다.
-- 너무 작을 수 있는 것은 직접 넣은 키뿐입니다. `auth.signingKey.existingSecret`에 지정한 Secret, 또는 `auth_keys` 볼륨에 직접 둔 파일입니다.
+- 너무 작을 수 있는 것은 직접 넣은 키뿐입니다. `auth.signingKey.existingSecret`에 지정한 Secret, `kubeast-auth-keys`에 차트가 만든 키 대신 넣은 키, 또는 `auth_keys` 볼륨에 직접 둔 파일입니다.
 - 업그레이드 전에 크기를 확인하세요. 아래 명령은 `Public-Key: (2048 bit)` 같은 한 줄만 찍고 키 내용은 찍지 않습니다.
 
 ```bash
-# K8s / Helm — auth.signingKey.existingSecret에 지정한 Secret
+# K8s / Helm — auth.signingKey.existingSecret에 지정한 Secret, 또는 kubeast-auth-keys
 kubectl -n kubeast get secret <your-secret> -o go-template='{{index .data "jwt_private.pem" | base64decode}}' \
   | openssl pkey -pubout | openssl pkey -pubin -noout -text | head -1
 
@@ -178,18 +178,18 @@ openssl pkey -in jwt_private.pem -pubout | openssl pkey -pubin -noout -text | he
 ```
 
 - 2048비트보다 작으면 새 키를 만들어(`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`) 옛 키가 있던 곳(그 Secret, 또는 Secret을 만드는 곳)에 넣고 auth-service를 다시 시작하세요(`kubectl -n kubeast rollout restart deploy/auth-service`, 또는 `docker compose up -d auth-service`). 옛 키로 서명한 토큰은 모두 쓸 수 없게 되어 모든 사람이 다시 로그인합니다.
-- 먼저 업그레이드했다면: Kubernetes에서는 새 auth-service 파드가 시작하지 않고 멈추고 옛 파드가 계속 응답합니다. 키를 바꿀 때까지 auth-service 롤아웃이 끝나지 않습니다. Docker Compose에서는 auth-service가 멈췄다 다시 시작하기를 되풀이하고, 키를 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 아무도 로그인할 수 없습니다.
+- 먼저 업그레이드했다면: Kubernetes에서는 새 auth-service 파드가 데이터베이스를 열기 전에 멈추고 옛 파드가 계속 응답합니다. 키를 바꿀 때까지 auth-service 롤아웃이 끝나지 않습니다. 다른 서비스의 새 파드는 옛 파드가 그 키로 서명한 토큰을 거절하므로(아래), 그 파드들이 응답하기 시작하면 아무도 콘솔을 쓸 수 없습니다. Docker Compose에서는 auth-service가 멈췄다 다시 시작하기를 되풀이하고, 키를 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 아무도 로그인할 수 없습니다.
 
 **0.8.1부터 서비스끼리 나눠 쓰는 비밀 값은 32바이트 이상이어야 합니다.** `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN`, 그리고 `features.alertInvestigation`을 켰다면 `ALERT_WEBHOOK_TOKEN`입니다. 이보다 짧은 값을 읽는 서비스는 시작하지 않고 멈추며, 로그에 변수 이름과 길이만 남기고 값은 남기지 않습니다(`… INTERNAL_API_TOKEN is 20 bytes; Kubeast services start only with shared secrets of 32 bytes or more …`).
 
 - 차트가 만드는 값(`kubeast-secrets`)은 40자입니다. `install-docker.sh`는 `AI_APPROVAL_SECRET`을 64자, `INTERNAL_API_TOKEN`을 40자(0.8.1부터 새로 설치하면 64자)로 씁니다. 이런 설치는 할 일이 없습니다.
-- 너무 짧을 수 있는 것은 직접 넣은 값뿐입니다. `secrets.existingSecret`에 지정한 Secret에 넣은 값, 또는 Docker Compose `.env`에 직접 쓴 값입니다.
-- 업그레이드 전에 길이를 확인하세요. 아래 명령은 키마다 숫자 하나만 찍고 값은 찍지 않습니다.
+- 너무 짧을 수 있는 것은 직접 넣은 값뿐입니다. `secrets.existingSecret`에 지정한 Secret에 넣은 값, `kubeast-secrets`에 차트가 만든 값 대신 넣은 값, 또는 Docker Compose `.env`에 직접 쓴 값입니다.
+- 업그레이드 전에 길이를 확인하세요. 아래 명령은 키마다 숫자 하나를, Secret에 없는 키는 `not set`을 찍고 값은 찍지 않습니다. `.env`의 따옴표와 값 앞뒤의 공백 · 줄바꿈은 여기서는 세지만 서비스는 세지 않습니다.
 
 ```bash
-# K8s / Helm — secrets.existingSecret에 지정한 Secret
+# K8s / Helm — secrets.existingSecret에 지정한 Secret, 또는 kubeast-secrets
 for k in AI_APPROVAL_SECRET INTERNAL_API_TOKEN ALERT_WEBHOOK_TOKEN; do
-  printf '%s ' "$k"; kubectl -n kubeast get secret <your-secret> -o go-template="{{index .data \"$k\" | base64decode | len}}"; echo
+  printf '%s ' "$k"; kubectl -n kubeast get secret <your-secret> -o go-template="{{with index .data \"$k\"}}{{. | base64decode | len}}{{else}}not set{{end}}"; echo
 done
 
 # Docker Compose — docker-compose.yml 옆의 .env
@@ -200,9 +200,9 @@ done
 
 - 32보다 작으면 새 값을 만들어(`openssl rand -hex 32`) 옛 값이 있던 곳(그 Secret, 또는 Secret을 만드는 곳, 또는 `.env`)에 넣으세요. 그다음 그 값을 읽는 서비스를 다시 시작하세요: `kubectl -n kubeast rollout restart deploy/auth-service deploy/k8s-service deploy/tool-server deploy/ai-service`(`streams.enabled`면 `deploy/k8s-service-stream`도), 또는 `docker compose up -d`. 모두 다시 시작할 때까지는 옛 값을 가진 파드와 새 값을 가진 파드 사이의 호출이 거절되고, 그때 한 승인은 다시 해야 할 수 있습니다.
 - `ALERT_WEBHOOK_TOKEN`을 바꾸면 그 값으로 만드는 클러스터마다의 토큰도 바뀝니다. 새 토큰을 각 Alertmanager의 `http_config`에 넣으세요([클러스터 요구 사항](cluster-requirements.md) §13).
-- 먼저 업그레이드했다면: Kubernetes에서는 그 서비스들의 새 파드가 시작하지 않고 멈추고 옛 파드가 계속 응답합니다. 값을 바꿀 때까지 그 롤아웃이 끝나지 않습니다. Docker Compose에서는 그 서비스들이 값을 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 멈췄다 다시 시작하기를 되풀이합니다.
+- 먼저 업그레이드했다면: Kubernetes에서는 그 서비스들의 새 파드가 시작하지 않고 멈추고 옛 파드가 계속 응답합니다. 값을 바꿀 때까지 그 롤아웃이 끝나지 않습니다. `migrations.mode: job`이고 `INTERNAL_API_TOKEN`이 짧으면 마이그레이션 Job이 먼저 멈추고(`kubectl -n kubeast logs job/kubeast-migrate`), 업그레이드는 데이터베이스와 워크로드를 바꾸기 전에 거기서 실패합니다. Docker Compose에서는 그 서비스들이 값을 바꾸거나 `KUBEAST_TAG`를 되돌릴 때까지 멈췄다 다시 시작하기를 되풀이합니다.
 
-**0.8.1부터 2048비트 미만 RSA 키로는 토큰을 확인하지 않습니다.** `auth.oidc.enabled`를 켜고, 공급자가 그런 키로 ID 토큰에 서명하는 설치가 해당됩니다. 그 SSO 로그인은 `oidc_token`으로 거절되고, auth-service 로그에 그 키가 남습니다(`OIDC: an RSA key of the provider under 2048 bits is not used …`, `kid`와 크기 함께). `auth.passwordLogin`이 허용하는 비밀번호 로그인은 그대로입니다. Kubeast 자신의 토큰은 2048비트 이상으로 서명하므로(위) 다른 서비스가 그 토큰을 확인하는 데에는 바뀌는 것이 없습니다.
+**0.8.1부터 2048비트 미만 RSA 키로는 토큰을 확인하지 않습니다.** `auth.oidc.enabled`를 켜고, 공급자가 그런 키로 ID 토큰에 서명하는 설치가 해당됩니다. 그 SSO 로그인은 `oidc_token`으로 거절되고, auth-service 로그에 그 키가 남습니다(`OIDC: an RSA key of the provider under 2048 bits is not used …`, `kid`와 크기 함께). `auth.passwordLogin`이 허용하는 비밀번호 로그인은 그대로입니다. 다른 서비스가 Kubeast 자신의 토큰을 확인할 때도 같은 규칙을 씁니다. 서명 키가 2048비트 미만인 설치에서만 바뀌는 것이 있습니다(위).
 
 - 업그레이드 전에 공급자 RSA 키의 크기를 확인하세요(공개 키입니다. 아래 명령은 `kid`마다 비트 크기를 바이트 단위로 찍습니다).
 
