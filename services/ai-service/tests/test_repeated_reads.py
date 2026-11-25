@@ -118,6 +118,23 @@ def test_a_read_begun_before_a_write_is_not_held_after_it():
     assert guard.earlier("k8s_get_resources", PODS).step == 2
 
 
+def test_a_write_approved_from_its_card_counts_on_the_conversation():
+    """It runs outside the turn, so only the ToolContext counts it (tool_dispatch.wrote_in)."""
+    guard, ctx = repeats.RepeatGuard(clock=lambda: 0.0), SimpleNamespace(writes=4)  # four before this turn
+    guard.conversation_wrote(ctx)
+    began = guard.writes
+    guard.note("k8s_get_resources", PODS, step=1, writes=began)
+    guard.conversation_wrote(ctx)
+    assert guard.earlier("k8s_get_resources", PODS) is not None, "nothing written since"
+    ctx.writes += 1
+    guard.conversation_wrote(ctx)  # another call, while a read that began before the write is under way
+    assert guard.earlier("k8s_get_resources", PODS) is None
+    guard.note("k8s_get_resources", PODS, step=1, writes=began)
+    assert guard.earlier("k8s_get_resources", PODS) is None, "the read the write overtook"
+    guard.note("k8s_get_resources", PODS, step=2, writes=guard.writes)
+    assert guard.earlier("k8s_get_resources", PODS).step == 2
+
+
 def test_the_refusal_says_where_the_result_is_and_asks_for_other_arguments():
     told = json.loads(repeats.refusal(repeats.Seen(step=2, call=1, at=0.0), 12, scope="answer"))
     assert told["status"] == "repeated" and told["repeat_of"] == 2

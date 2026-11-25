@@ -452,6 +452,18 @@ async def reject_tool_approval(
     return _approval_dict(approval)
 
 
+async def _drop_kept_answers(db, session_id: str) -> None:
+    """The answers the conversation keeps of its reads, in this pod and in the database copy, may be old after this write.
+    A failure here must not stop the write or fail it."""
+    from app.services.ai import tool_dispatch
+
+    tool_dispatch.wrote_in(session_id)
+    try:
+        await db.update_context(session_id, cache={})
+    except Exception as e:
+        logger.warning("tool approvals: could not clear the kept answers: %s", e.__class__.__name__)
+
+
 @router.post("/tool-approvals/{approval_id}/approve")
 async def approve_tool_approval(
     approval_id: str,
@@ -542,7 +554,12 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
         if refusal:
             response = json.dumps({"status": "forbidden", "message": refusal})
         else:
-            response = await ai_service._call_tool_server(approval.tool, args, approval_id=approval.id, approval_token=approval_token)
+            # As it starts, for a run cut with this ai-service, and as it ends, for what was read meanwhile.
+            await _drop_kept_answers(db, approval.session_id)
+            try:
+                response = await ai_service._call_tool_server(approval.tool, args, approval_id=approval.id, approval_token=approval_token)
+            finally:
+                await _drop_kept_answers(db, approval.session_id)
         formatted, _, _ = formatters._format_tool_result(approval.tool, args, response)
         # refused before tool-server (a namespace-scoped grant): not executed
         _outcome, problem, _status = tool_outcome(response)

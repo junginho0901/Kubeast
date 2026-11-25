@@ -29,6 +29,7 @@ from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import repeats as repeats_mod
 from app.services.ai import thought_signatures
+from app.services.ai import tool_dispatch
 from app.services.ai import tool_replay
 from app.services.ai import tool_results
 from app.services.ai import tool_turn
@@ -507,6 +508,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     pending_approval_id = None
     ran = False
     repeat_of = None
+    if repeats is not None:
+        repeats.conversation_wrote(tool_context)
     refusal = _perm.tool_refusal(service, function_name, function_args)
     if refusal:
         # Needs what a screen asks and this role does not hold: no approval card, and the model can say why.
@@ -834,8 +837,10 @@ async def session_chat_stream(
                 restored = context_data.cache or {}
                 tc = TTLCache()
                 tc.update(restored)
-                service.tool_contexts[session_id].cache = tc
+                if not service.tool_contexts[session_id].writes:  # an approved write ran while the copy was read
+                    service.tool_contexts[session_id].cache = tc
         tool_context = service.tool_contexts[session_id]
+        tool_dispatch.heard_of_writes(tool_context, messages_history)
 
         # The recent window goes verbatim; everything before it as one running summary
         # (app/services/ai/history.py — AI_CHAT_HISTORY_MESSAGES, AI_CHAT_SUMMARY_ENABLED).

@@ -5,10 +5,11 @@ A read tool called again with the same arguments less than REPEAT_SECONDS after 
 run (investigation) answered is not run: the model is told where it already has the answer and that other arguments
 would run, as HolmesGPT does. Past REPEAT_SECONDS it goes on as any call, which the dispatch still answers from what the
 conversation or run keeps of it (ToolContext.cache, five minutes). After a write that ran in the turn (ai.writeApproval
-off) nothing is held, what the conversation keeps included, so the read reaches the cluster; a read that the write
-overtook is not held either. A call that failed or was refused is not kept, so it can be tried again. The check sits
-where the tool calls arrive (streaming._call_tool for the chat, the investigator's run_tool), which both loops reach: the
-API-key loop and Claude Code's calls on a Claude subscription.
+off), or one approved from its card in this pod while the turn runs, nothing is held, what the conversation keeps
+included, so the read reaches the cluster; a read that the write overtook is not held either. A call that failed or was
+refused is not kept, so it can be tried again. The check sits where the tool calls arrive (streaming._call_tool for the
+chat, the investigator's run_tool), which both loops reach: the API-key loop and Claude Code's calls on a Claude
+subscription.
 """
 
 from __future__ import annotations
@@ -48,6 +49,7 @@ class RepeatGuard:
         self._clock = clock
         self._seen: dict[str, Seen] = {}
         self.writes = 0  # the writes that ran
+        self._conversation_writes = 0  # what its ToolContext counted at the last call
 
     def earlier(self, name: str, args: Any) -> Optional[Seen]:
         """The call this one repeats, when it is a read that answered less than REPEAT_SECONDS ago."""
@@ -73,6 +75,14 @@ class RepeatGuard:
         from app.services.tool_whitelists import WRITE_TOOL_NAMES
 
         if name in WRITE_TOOL_NAMES:
+            self.writes += 1
+            self._seen.clear()
+
+    def conversation_wrote(self, tool_context: Any) -> None:
+        """Before each call of a chat: a write approved from its card counts on the ToolContext only (tool_dispatch.wrote_in)."""
+        count = getattr(tool_context, "writes", 0)
+        if count != self._conversation_writes:
+            self._conversation_writes = count
             self.writes += 1
             self._seen.clear()
 
