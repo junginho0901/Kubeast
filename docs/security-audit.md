@@ -272,7 +272,7 @@ The gateway (`helm/kubeast/files/nginx.conf`) sends these headers on every answe
 - `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`: the browser reads each answer as the type it names, and shows the console in no other site's frame.
 - `Referrer-Policy: same-origin`: a site opened from the console (a link in the YAML editor, the identity provider at sign-in) is not told the console's address. Requests to the console keep the full one. ASVS 5.0 V3.4.5 counts an internal console's host name as worth keeping.
 - `Strict-Transport-Security` (two years, subdomains too): a browser that has reached the console over HTTPS keeps to HTTPS.
-- `Cache-Control: no-store` on every answer under `/api/`: no browser or proxy keeps an API answer, Secret values among them (ASVS 5.0 V14.3.2). The console's files keep their own caching. The event streams send `no-store` themselves.
+- `Cache-Control: no-store` on every answer under `/api/`: no browser or proxy keeps an API answer, Secret values among them (ASVS 5.0 V14.3.2). The console's files keep their own caching. The event streams, the one an MCP client opens among them, send `no-store` themselves.
 
 The gateway adds `Cache-Control` and `nosniff` only to an answer whose service sent none, so each goes out once. The services name each body's type: the event streams `text/event-stream; charset=utf-8`, their refusals `application/json` (ASVS 5.0 V4.1.1).
 

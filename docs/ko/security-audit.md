@@ -277,7 +277,7 @@ AI 도구 호출마다 클러스터가 그 호출을 누구로 봤는지와 그 
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`: 브라우저는 답을 그 답이 밝힌 type으로만 읽고, 콘솔을 다른 사이트의 프레임에 보이지 않습니다.
 - `Referrer-Policy: same-origin`: 콘솔에서 연 다른 사이트(YAML 편집기의 링크, 로그인 때의 IdP)는 콘솔 주소를 받지 않습니다. 콘솔로 가는 요청은 전체 주소를 그대로 보냅니다. ASVS 5.0 V3.4.5는 내부 콘솔의 호스트 이름도 지킬 값으로 봅니다.
 - `Strict-Transport-Security`(2년, 하위 도메인 포함): HTTPS로 콘솔에 한 번 닿은 브라우저는 그 뒤 HTTPS만 씁니다.
-- `/api/` 아래 모든 답에 `Cache-Control: no-store`: 브라우저나 프록시가 API 답(Secret 값 포함)을 저장하지 않습니다(ASVS 5.0 V14.3.2). 콘솔 파일은 자기 캐시 설정을 그대로 씁니다. 이벤트 스트림은 서비스가 직접 `no-store`를 보냅니다.
+- `/api/` 아래 모든 답에 `Cache-Control: no-store`: 브라우저나 프록시가 API 답(Secret 값 포함)을 저장하지 않습니다(ASVS 5.0 V14.3.2). 콘솔 파일은 자기 캐시 설정을 그대로 씁니다. 이벤트 스트림은(MCP 클라이언트가 여는 것도) 서비스가 직접 `no-store`를 보냅니다.
 
 게이트웨이는 서비스가 보내지 않은 답에만 `Cache-Control`과 `nosniff`를 붙이므로 둘 다 한 줄씩만 나갑니다. 서비스는 본문의 type도 밝힙니다. 이벤트 스트림은 `text/event-stream; charset=utf-8`, 거절 답은 `application/json`입니다(ASVS 5.0 V4.1.1).
 
