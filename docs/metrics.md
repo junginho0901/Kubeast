@@ -95,7 +95,7 @@ kube-prometheus-stack selects ServiceMonitors and PrometheusRules by its `releas
 
 | Name | Expression | Meaning |
 |---|---|---|
-| `KubeastAuditStoreDown` | `min by (service) (kubeast_audit_store_up) == 0` for 2 minutes | The audit DB cannot be used, so audited actions are being refused |
+| `KubeastAuditStoreDown` | `min by (service) (kubeast_audit_store_up) == 0` for 2 minutes | A pod of that service has got no answer from the audit DB within 500 ms, each time it was read for 2 minutes. A pod refuses audited actions while its own check gets no answer either |
 | `KubeastHighErrorRate` | 5xx ratio > `errorRatio` (0.05) for 10 minutes | Console error rate. A database outage longer than that now fires it from signed-in reads alone: a request whose session cannot be read is answered 503, where 0.7.7 answered 401, a 4xx it does not count. A read of a cluster whose API server does not start its answer within 20 s is a 503 of k8s-service too, so people keeping the screens of one cut-off cluster open can fire it alone. A read cut short because its client went (a page closed or reloaded, a chat stopped) is a `499` (above): in the total, not among the errors, so an outage in which people reload within 5 s reads a little lower |
 | `KubeastSlowRequests` | p95 > `p95Seconds` (2 s) for 10 minutes | Console latency |
 | `KubeastAuditSinkStalled` | `kubeast_audit_sink_pending > 0` and the last successful send more than 10 minutes ago, for 5 minutes | Audit sink sending has stopped (errors in the auth-service log; retention keeps the unsent rows) |
