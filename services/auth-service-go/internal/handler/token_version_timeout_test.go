@@ -118,6 +118,9 @@ func TestTokenVersion_ADatabaseThatDoesNotAnswerIsRefusedAtTheReadTimeout(t *tes
 // closed, and keeps the process IDs of the cancel requests that carried that connection's key.
 type stalledDatabase struct {
 	accepted, queried, closed, strayCancels atomic.Int32
+	// keepCancels, when set, keeps the connection of each cancel request open until it is closed, as a server slow to
+	// take them.
+	keepCancels chan struct{}
 
 	mu       sync.Mutex
 	canceled []uint32
@@ -133,13 +136,20 @@ func (db *stalledDatabase) canceledIDs() []uint32 {
 	return append([]uint32(nil), db.canceled...)
 }
 
-func startStalledDatabase(t *testing.T) (*stalledDatabase, *pgxpool.Pool) {
+func startStalledDatabase(t *testing.T, set ...func(*stalledDatabase, *pgxpool.Config)) (*stalledDatabase, *pgxpool.Pool) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	db := &stalledDatabase{}
+	cfg, err := pgxpool.ParseConfig("postgres://kubeast:pw@" + ln.Addr().String() + "/kubeast?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range set {
+		f(db, cfg)
+	}
 	var mu sync.Mutex
 	var conns []net.Conn
 	go func() {
@@ -155,10 +165,6 @@ func startStalledDatabase(t *testing.T) (*stalledDatabase, *pgxpool.Pool) {
 			go db.serve(c, pid)
 		}
 	}()
-	cfg, err := pgxpool.ParseConfig("postgres://kubeast:pw@" + ln.Addr().String() + "/kubeast?sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -185,11 +191,14 @@ func (db *stalledDatabase) serve(c net.Conn, pid uint32) {
 	if cancel, ok := msg.(*pgproto3.CancelRequest); ok {
 		// kept before the connection closes: pgx waits for that close before it ends the cut connection
 		db.mu.Lock()
-		defer db.mu.Unlock()
 		if bytes.Equal(cancel.SecretKey, cancelKey(cancel.ProcessID)) {
 			db.canceled = append(db.canceled, cancel.ProcessID)
 		} else {
 			db.strayCancels.Add(1)
+		}
+		db.mu.Unlock()
+		if db.keepCancels != nil {
+			<-db.keepCancels
 		}
 		return
 	}
@@ -295,5 +304,54 @@ func TestTokenVersion_AQueryThatDoesNotEndIsCutCanceledAndItsConnectionReplaced(
 	if got := db.canceledIDs(); db.accepted.Load() != 4 || len(got) != 2 || got[1] != 3 || db.strayCancels.Load() != 0 {
 		t.Fatalf("the next read: %d connections in all, cancel requests for process IDs %v (%d with another key); want a new connection (process ID 3) in the closed one's place, cut and canceled on a fourth",
 			db.accepted.Load(), got, db.strayCancels.Load())
+	}
+}
+
+// The connection of a cut read keeps its place in the pool until it is closed, which waits for its cancel request: the
+// pool opens no other in its place before (audit-log-plan D4).
+func TestTokenVersion_ACutReadKeepsItsPlaceInThePoolUntilItsConnectionIsClosed(t *testing.T) {
+	const timeout = 300 * time.Millisecond
+	was := security.TokenVersionReadTimeout
+	security.TokenVersionReadTimeout = timeout
+	t.Cleanup(func() { security.TokenVersionReadTimeout = was })
+	keep := make(chan struct{})
+	db, pool := startStalledDatabase(t, func(db *stalledDatabase, cfg *pgxpool.Config) {
+		db.keepCancels = keep
+		cfg.MaxConns = 1
+	})
+	release := sync.OnceFunc(func() { close(keep) })
+	t.Cleanup(release)
+
+	_, err := security.ReadTokenVersion(context.Background(), security.ReadForInternalRoute, repository.New(pool).SessionStateFor, "u1", "")
+	if err == nil {
+		t.Fatal("a query that does not end was answered")
+	}
+	waitFor := func(what string, cond func() bool) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); !cond(); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("within 5s: no %s", what)
+			}
+		}
+	}
+	waitFor("cancel request", func() bool { return len(db.canceledIDs()) == 1 })
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if conn, err := pool.Acquire(ctx); err == nil {
+		conn.Release()
+		t.Fatal("the pool gave the cut connection's place to another before it was closed")
+	}
+	if n := db.accepted.Load(); n != 2 {
+		t.Fatalf("%d connections, want the read's and its cancel request's", n)
+	}
+	release()
+	waitFor("close of the cut connection", func() bool { return db.closed.Load() == 1 })
+	conn, err := pool.Acquire(context.Background())
+	if err != nil {
+		t.Fatalf("the place after the close: %v", err)
+	}
+	conn.Release()
+	if n := db.accepted.Load(); n != 3 {
+		t.Fatalf("%d connections, want a new one in the place given back", n)
 	}
 }
