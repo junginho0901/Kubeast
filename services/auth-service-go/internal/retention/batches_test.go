@@ -27,6 +27,8 @@ type limitedDB struct {
 	refusal  error
 	tried    []int
 	deleted  []int
+	// committed, when set, is called after each batch of conversations
+	committed func()
 }
 
 var deletedTable = regexp.MustCompile(`^DELETE FROM (\w+) `)
@@ -97,6 +99,9 @@ func (t *limitedTx) Exec(_ context.Context, sql string, args ...any) (pgconn.Com
 func (t *limitedTx) Commit(context.Context) error {
 	t.db.rows["sessions"] -= len(t.ids)
 	t.db.deleted[len(t.db.deleted)-1] = len(t.ids)
+	if t.db.committed != nil {
+		t.db.committed()
+	}
 	return nil
 }
 

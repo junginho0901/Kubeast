@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/junginho0901/kubeast/services/pkg/audit"
@@ -57,5 +58,59 @@ func TestPostgresConversationsPastTheStatementLimitAreDeletedInSmallerBatches(t 
 		if n := count(t, pool, table); n != want {
 			t.Errorf("%s left = %d, want %d", table, n, want)
 		}
+	}
+}
+
+// stoppingDB ends the run's context as its second batch of conversations begins, as SIGTERM would.
+type stoppingDB struct {
+	*pgxpool.Pool
+	stop    context.CancelFunc
+	batches int
+}
+
+func (d *stoppingDB) Begin(ctx context.Context) (pgx.Tx, error) {
+	if d.batches++; d.batches == 2 {
+		d.stop()
+	}
+	return d.Pool.Begin(ctx)
+}
+
+// A run the service's stop cuts after its first batch leaves a row with what that batch deleted, written by the
+// service's audit store.
+func TestPostgresARunStoppedBetweenBatchesWritesItsRow(t *testing.T) {
+	pool := freshMigratedDatabase(t)
+	now := time.Date(2026, 11, 26, 3, 0, 0, 0, time.UTC)
+	seedRows(t, pool, now.AddDate(0, 0, -300),
+		`INSERT INTO sessions (id, user_id, title, created_at, updated_at) VALUES ('s-first', 'u1', 't', $1, $1)`)
+	seedRows(t, pool, now.AddDate(0, 0, -1),
+		`INSERT INTO tool_approvals (id, session_id, user_id, user_email, cluster, tool, args, status, created_at, expires_at, decided_at)
+		 VALUES ('a-open', 's-first', 'u1', 'u1@example.com', 'self', 'k8s_scale', '{}', 'approved', $1, $1, $1)`)
+	if _, err := pool.Exec(context.Background(),
+		`INSERT INTO sessions (id, user_id, title, created_at, updated_at) SELECT 's-' || g, 'u1', 't', $1, $1 FROM generate_series(1, $2) g`,
+		now.AddDate(0, 0, -200), BatchSize); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	Purger{Pool: &stoppingDB{Pool: pool, stop: cancel}, Cfg: Config{ChatDays: 180}, Audit: audit.NewPostgresStore(pool, audit.ServiceAuth),
+		Now: func() time.Time { return now }}.turn(ctx, PGLock{Pool: pool})
+
+	if n := count(t, pool, "sessions"); n != 1 {
+		t.Fatalf("sessions left = %d, want 1 (one batch deleted)", n)
+	}
+	var result, after string
+	if err := pool.QueryRow(context.Background(), `SELECT result, after::text FROM auth_audit_logs WHERE action = $1`, Action).Scan(&result, &after); err != nil {
+		t.Fatalf("the stopped run's row: %v", err)
+	}
+	var got struct {
+		Sessions      int64          `json:"sessions"`
+		OpenApprovals []OpenApproval `json:"open_approvals"`
+	}
+	if err := json.Unmarshal([]byte(after), &got); err != nil {
+		t.Fatal(err)
+	}
+	if result != audit.ResultFailure || got.Sessions != BatchSize || len(got.OpenApprovals) != 1 || got.OpenApprovals[0].ID != "a-open" {
+		t.Fatalf("row %s %s, want a failure with %d sessions and a-open", result, after, BatchSize)
 	}
 }

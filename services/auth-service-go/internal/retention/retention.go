@@ -43,6 +43,9 @@ const Action = "admin.retention.purge"
 // BatchSize bounds the rows one DELETE statement takes (for a batch of conversations, the conversations).
 const BatchSize = 5000
 
+// recordWait bounds the row of a run that was stopped part way, which has a context of its own.
+const recordWait = 5 * time.Second
+
 // Config is the retention policy. Zero means keep forever. ReviewDays covers
 // sign-offs with their snapshots: access reviews (access_reviews) and cluster
 // hygiene reviews (hygiene_reviews). InvestigationDays covers the alert
@@ -160,8 +163,9 @@ func Run(ctx context.Context, p Purger, lock Locker, every time.Duration) {
 	}
 }
 
-// RunOnce purges once and records the run in the audit log; errors are logged,
-// never fatal for the service. It takes no lock: Run calls it through turn.
+// RunOnce purges once and records the run in the audit log, also one ctx ended
+// part way; errors are logged, never fatal for the service. It takes no lock:
+// Run calls it through turn.
 func (p Purger) RunOnce(ctx context.Context) Result {
 	now := time.Now()
 	if p.Now != nil {
@@ -498,6 +502,11 @@ func (p Purger) record(ctx context.Context, now time.Time, res Result, failed []
 	if runErr != nil {
 		rec.Result = audit.ResultFailure
 		rec.Error = runErr.Error()
+	}
+	if ctx.Err() != nil { // stopped part way (SIGTERM): what the run deleted is recorded all the same
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), recordWait)
+		defer cancel()
 	}
 	if _, err := p.Audit.Write(ctx, rec); err != nil {
 		slog.Error("retention: audit write failed", "error", err)
