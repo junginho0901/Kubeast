@@ -1367,33 +1367,33 @@ func TestGuardedAWriteThatLandsAfterItsCallerLeftDoesNotClearAFailureThatCameFir
 	settle(t, g)
 }
 
-// rowError is the refusal of a row for what it holds, as PostgresStore.Write
-// wraps what PostgreSQL answers.
+// rowError is the refusal of a row for its text, as PostgresStore.Write wraps
+// what PostgreSQL answers.
 func rowError(code string) error {
 	return fmt.Errorf("audit insert: %w", &pgconn.PgError{Code: code, Message: "refused"})
 }
 
-func TestRowRefusedIsClass22OrAValueTooLongForItsIndex(t *testing.T) {
+func TestRefusedForItsTextIsADataExceptionOrAValuePastALimit(t *testing.T) {
 	for code, want := range map[string]bool{
-		"22021": true, "22P05": true, "22P02": true, "22001": true, "54000": true,
-		"54001": true, "23502": false, "23514": false, "42501": false, "42P01": false, "53100": false,
+		"22021": true, "22P05": true, "22P02": true, "22001": true, "22000": true, "54000": true, "54001": true,
+		"2200H": false, "22003": false, "23502": false, "23514": false, "42501": false, "42P01": false, "53100": false,
 		"55P03": false, "57014": false, "57P01": false, "08006": false, "P0001": false,
 	} {
 		if got := refusedForItsText(rowError(code)); got != want {
 			t.Errorf("SQLSTATE %s: refusedForItsText = %v, want %v", code, got, want)
 		}
 	}
-	for _, err := range []error{nil, errors.New("connection refused"), context.DeadlineExceeded, errWriteGraceOver} {
+	for _, err := range []error{nil, errors.New("connection refused"), errors.New("22021"), context.DeadlineExceeded, errWriteGraceOver} {
 		if refusedForItsText(err) {
 			t.Errorf("%v: not an answer of PostgreSQL's", err)
 		}
 	}
 }
 
-// A row PostgreSQL refuses for what it holds is counted, and the next action is
+// A row PostgreSQL refuses for its text is counted, and the next action is
 // not refused for it: its Ready waits for a check that probes a write, which
 // the table takes.
-func TestGuardedARowRefusedForWhatItHoldsDoesNotRefuseTheNextAction(t *testing.T) {
+func TestGuardedARowRefusedForItsTextDoesNotRefuseTheNextAction(t *testing.T) {
 	ctx := context.Background()
 	p := &probingPinger{}
 	g := Guard(&fakeStore{err: rowError("22021")}, p, true)
@@ -1461,7 +1461,7 @@ func readyOf(t *testing.T, ready chan error) error {
 	}
 }
 
-// Two rows refused for what they hold, the second while the check the first
+// Two rows refused for their text, the second while the check the first
 // asked for runs: the check's pass stands for the Ready called before the
 // second row, and the one called after it waits for a check that begins after
 // it. Neither is refused, and ttl does not pass in between.
@@ -1526,10 +1526,10 @@ func TestGuardedACheckThatBeganBeforeARefusedRowDoesNotAnswerForIt(t *testing.T)
 	}
 }
 
-// A table that refuses every row as one refused for what it holds (a column
-// made too short) is down: the probe the refused row asks for is refused too,
+// A table that refuses every row as one refused for its text (a column made too
+// short) is down: the probe the refused row asks for is refused too,
 // and from then on Ready refuses at once.
-func TestGuardedATableThatRefusesEveryRowForWhatItHoldsIsDown(t *testing.T) {
+func TestGuardedATableThatRefusesEveryRowForItsTextIsDown(t *testing.T) {
 	ctx := context.Background()
 	p := &probingPinger{probeErr: rowError("22001")}
 	g := Guard(&fakeStore{err: rowError("22001")}, p, true)
@@ -1586,5 +1586,39 @@ func TestGuardedAWriteThatLandsAfterARefusedRowAnswersForIt(t *testing.T) {
 	}
 	if err := g.Ready(ctx); err != nil || p.probeCount() != 1 {
 		t.Fatalf("the row that landed began before: %v probes %d, want one probe", err, p.probeCount())
+	}
+}
+
+// Without a probe to ask, a row refused for its text leaves the next Ready
+// answered as it was.
+func TestGuardedWithoutAProberARefusedRowChangesNoAnswer(t *testing.T) {
+	ctx := context.Background()
+	p := &fakePinger{}
+	g := Guard(&fakeStore{err: rowError("22021")}, p, true)
+	for i := 0; i < 2; i++ {
+		_, _ = g.Write(ctx, Record{Action: "user.login.failed"})
+		if err := g.Ready(ctx); err != nil || p.count() != 1 {
+			t.Fatalf("after a refused row: %v pings %d", err, p.count())
+		}
+	}
+	if n := g.Status(ctx).WriteFailures; n != 2 {
+		t.Fatalf("write failures = %d, want 2", n)
+	}
+}
+
+// What every row gets once the ids have run out is a failed write: Ready
+// refuses at once.
+func TestGuardedATableWhoseIdsRanOutIsDownAtOnce(t *testing.T) {
+	ctx := context.Background()
+	for _, code := range []string{"2200H", "22003"} {
+		p := newSteppedProber()
+		g := Guard(&fakeStore{err: rowError(code)}, p, true)
+		g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+		_, _ = g.Write(ctx, Record{Action: "k8s.pod.delete"})
+		if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), code) {
+			t.Fatalf("%s: %v, want a refusal at once", code, err)
+		}
+		p.answer(t, nil)
+		settle(t, g)
 	}
 }
