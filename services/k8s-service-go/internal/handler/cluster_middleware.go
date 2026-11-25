@@ -123,8 +123,8 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 			case calls.Unanswered():
 				h.svc.TrialUnanswered(id, trial)
 				end = "unanswered"
-			case calls.Began():
-				end = "began" // the period admit booked from the trial's start stands, whoever ended its call
+			case calls.Began() || calls.WaitedOut():
+				end = "began" // the period admit booked from the trial's start stands, whoever ended its call or the check it waited on
 			default:
 				h.svc.TrialAskedNothing(id, trial)
 				end = "gave_back"

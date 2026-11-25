@@ -255,7 +255,7 @@ func TestARequestSendsNoOtherReadOnceOneRanOutItsWait(t *testing.T) {
 }
 
 // A request that waited on another's access check the cluster did not answer in time sends no read of its own after it,
-// as the one whose call it was.
+// as the one whose call it was; it says it ran out a wait, and that it began no call of its own.
 func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 	s := &Service{}
 	b := &clientBundle{id: "c1"}
@@ -291,10 +291,13 @@ func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 			t.Fatalf("a joined question: %v", err)
 		}
 	}
-	if !joinerCalls.waitedOut.Load() || !firstCalls.waitedOut.Load() {
-		t.Errorf("a request of the unanswered check would send its own reads: waiter %v, asker %v", joinerCalls.waitedOut.Load(), firstCalls.waitedOut.Load())
+	if !joinerCalls.WaitedOut() || !firstCalls.WaitedOut() {
+		t.Errorf("a request of the unanswered check would send its own reads: waiter %v, asker %v", joinerCalls.WaitedOut(), firstCalls.WaitedOut())
 	}
-	if otherCalls.waitedOut.Load() {
+	if joinerCalls.Began() || joinerCalls.Unreached() || joinerCalls.Unanswered() {
+		t.Errorf("the waiter: began %v, unreached %v, unanswered %v; want all false, its call was another's", joinerCalls.Began(), joinerCalls.Unreached(), joinerCalls.Unanswered())
+	}
+	if otherCalls.WaitedOut() {
 		t.Error("a record of another cluster was marked")
 	}
 	// a check that was answered, or refused for another reason, marks no one
@@ -302,7 +305,7 @@ func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 	ctx, calls := WithClusterCalls(context.Background(), "c1", func() {})
 	_, _ = s2.askOnce(ctx, b, "c1|q2|u", func(context.Context) (bool, error) { return false, errors.New("forbidden") })
 	_, _ = s2.askOnce(ctx, b, "c1|q3|u", func(context.Context) (bool, error) { return true, nil })
-	if calls.waitedOut.Load() {
+	if calls.WaitedOut() {
 		t.Error("a check with another error, or an answer, marked the request")
 	}
 }

@@ -166,7 +166,7 @@ func (s *Service) AdmitToCluster(id cluster.ID) (ok bool, trial time.Time) {
 	return s.health.admit(id)
 }
 
-// TrialAskedNothing gives the next request the try: the trial began no call to the cluster (a cache's answer, Kubeast's own, a caller gone before any call began). nil-safe.
+// TrialAskedNothing gives the next request the try: the trial began no call to the cluster and ran out no wait on another's check (a cache's answer, Kubeast's own, a caller gone before any call began). nil-safe.
 func (s *Service) TrialAskedNothing(id cluster.ID, trial time.Time) {
 	if s.health != nil {
 		s.health.unbook(id, trial)
@@ -227,6 +227,9 @@ func (c *ClusterCalls) Unanswered() bool { return c.unanswered.Load() && !c.gotA
 
 // Began says a call to the cluster started while the request was still waiting for it.
 func (c *ClusterCalls) Began() bool { return c.began.Load() }
+
+// WaitedOut says a read of the cluster ran out its wait, also one made for another request that this one waited on.
+func (c *ClusterCalls) WaitedOut() bool { return c.waitedOut.Load() }
 
 // apiServerAnswered: a status below 400, or any status with the Audit-ID kube-apiserver puts on every answer it writes
 // (WithAuditInit, the outermost filter of its handler chain). An error status without it came from in front of the
