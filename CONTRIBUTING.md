@@ -20,7 +20,7 @@ Do not open a public issue. Report the issue privately as [SECURITY.md](SECURITY
 
 1. Fork the repository and make a branch from `main`.
 2. Open a pull request to `main`. Every change to `main` is a pull request: the `main` ruleset takes no direct push and no force push.
-3. CI ([`.github/workflows/ci.yaml`](.github/workflows/ci.yaml)) runs on the pull request. The `main` ruleset requires the Go tests and govulncheck of the main modules, the PostgreSQL tests, pytest, the frontend checks, the Helm checks (with the docs check), gofmt, eslint, npm audit and pip-audit to pass on a branch up to date with `main`, and every review conversation to be resolved. Pull requests are merged with every CI job passing, the required ones and the others.
+3. CI ([`.github/workflows/ci.yaml`](.github/workflows/ci.yaml)) runs on the pull request. The `main` ruleset requires the Go tests and govulncheck of the main modules, the PostgreSQL tests, pytest, the frontend checks, the Helm checks (with the docs check), gofmt, eslint, npm audit and pip-audit to pass on a branch up to date with `main`, and every review conversation to be resolved. Pull requests are merged with every CI job passing, the required ones and the others, but for a job whose name says `(informational)`: it reports and holds no merge.
 4. The maintainer (`.github/CODEOWNERS`) merges it by squash, as one commit on `main`. Its first line is the pull request's title, or the first line of its only commit, with the pull request's number.
 
 ### Running the checks yourself
