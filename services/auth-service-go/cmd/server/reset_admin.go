@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -114,9 +116,16 @@ func signInLine(cfg config.Config, user *model.User) string {
 // warnWeakAdminPassword logs one warning, naming the rule and never the value, when DEFAULT_ADMIN_PASSWORD is a
 // password a person could not choose. Start-up and reset-admin go on: the admin signs in with it and changes it.
 func warnWeakAdminPassword(log *slog.Logger, cfg config.Config) {
-	if err := security.ValidatePassword(cfg.DefaultAdminPassword, cfg.DefaultAdminEmail, cfg.PasswordMinLength); err != nil {
-		log.Warn("DEFAULT_ADMIN_PASSWORD does not meet the password rules; sign in with it and change it, or set another value", "reason", err.Error())
+	err := security.ValidatePassword(cfg.DefaultAdminPassword, cfg.DefaultAdminEmail, cfg.PasswordMinLength)
+	if err == nil {
+		return
 	}
+	reason := err.Error()
+	// The rule that refuses a word names it, and a value that is that word alone would be in the line.
+	if strings.HasSuffix(reason, strconv.Quote(strings.ToLower(cfg.DefaultAdminPassword))) {
+		reason = "password must not be a word the rules refuse"
+	}
+	log.Warn("DEFAULT_ADMIN_PASSWORD does not meet the password rules; sign in with it and change it, or set another value", "reason", reason)
 }
 
 // recoverAccount gives the account the password and the Admin role, clears its locks and ends its sessions, or creates

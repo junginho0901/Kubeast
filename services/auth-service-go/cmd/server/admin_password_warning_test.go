@@ -29,6 +29,8 @@ func TestAWeakFirstAdminPasswordLeavesOneWarningAndAGoodOneNone(t *testing.T) {
 		{"q1w2e3r4t5y6", "password is too common", 1},
 		{"Kube-4st-admin-9", "kubeast", 1},
 		{"tiny-pw", "at least 12 characters", 1},
+		{"auth-service", "a word the rules refuse", 1}, // the word its rule would name is the whole value
+		{"Session-Service", "a word the rules refuse", 1},
 		{"tulip-moss-lamp-9", "", 0},
 		{"KhHAm7GGGvXiT9ysnOiV", "", 0},
 	} {
@@ -43,7 +45,7 @@ func TestAWeakFirstAdminPasswordLeavesOneWarningAndAGoodOneNone(t *testing.T) {
 		if c.lines == 1 && !strings.Contains(lines[0], c.reason) {
 			t.Errorf("%q: %s, want the reason %q", c.value, lines[0], c.reason)
 		}
-		if strings.Contains(buf.String(), c.value) {
+		if strings.Contains(strings.ToLower(buf.String()), strings.ToLower(c.value)) {
 			t.Errorf("the value is in the log: %s", buf.String())
 		}
 	}
