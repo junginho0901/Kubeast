@@ -119,8 +119,11 @@ var errWriteGraceOver = errors.New("audit: write went on past its grace after th
 // next Ready starts a check in the background and still refuses, until a
 // check passes, so while the store is down no request waits for a check's
 // deadline. A failed answer older than hold, which no request has had checked
-// since, is checked before Ready answers, as a passed one is. With failClosed
-// off, Ready always passes and the wrapper only counts.
+// since, is checked before Ready answers, as a passed one is. A row refused for
+// its text (refusedForItsText) is counted but is not a failed answer: one row
+// does not refuse the next action, whose Ready waits for a check that probes a
+// write after it. With failClosed off, Ready always passes and the wrapper only
+// counts.
 type Guarded struct {
 	Store
 	pinger     Pinger
@@ -135,19 +138,21 @@ type Guarded struct {
 	checkedAt time.Time // when the last check ended; zero asks for one before the next answer
 	lastPing  error
 	broken    bool        // a write or a probe failed, and no write or probe started after it has landed
-	doubt     bool        // a row was refused for its text since the last probe: the next Ready waits for a check that probes
 	lastProbe error       // while broken: the failed write, then the last failed probe
 	check     *readyCheck // the check under way, nil when none
+	rowsSeen  int64       // rowsRefused as the last probe or write that landed began
 
-	failures atomic.Int64 // failed writes: Status.WriteFailures and the write failures metric
-	failSeen atomic.Int64 // failed writes and failed probes, raised under the lock
-	lastFail atomic.Pointer[writeFailure]
+	failures    atomic.Int64 // failed writes: Status.WriteFailures and the write failures metric
+	failSeen    atomic.Int64 // failed writes but for refused rows, and failed probes, raised under the lock
+	rowsRefused atomic.Int64 // rows refused for their text, raised under the lock
+	lastFail    atomic.Pointer[writeFailure]
 }
 
 // readyCheck is one check of the store under way; every Ready that waits for
 // it gets its answer.
 type readyCheck struct {
 	done chan struct{}
+	rows int64 // rowsRefused as it began
 	err  error // why the store is not ready, set before done is closed
 }
 
@@ -176,32 +181,29 @@ func Guard(store Store, pinger Pinger, failClosed bool) *Guarded {
 // a WriteProber a failure is a failed answer from then on: Ready refuses at
 // once, and a check (a ping, then a probe write) starts in the background,
 // until a check passes or a write that started after the last failed write or
-// probe lands. A row refused for its text does not count as a broken store,
-// which may take the next one: the next Ready waits for a check that probes a
-// write. Without a WriteProber, the next Ready pings again after a failure. The
-// write keeps ctx's values and deadline but not its cancellation: a request
-// whose client went away after its change ran (net/http cancels the request's
-// context when the connection closes) still gets its row, the write going on at
-// most writeGrace from ctx's cancellation or its own start, whichever comes
-// last. A step of a shutdown keeps its deadline.
+// probe lands. A row refused for its text is not such a failure: the next Ready
+// waits for a check that probes after it. Without a WriteProber, the next Ready
+// pings again after a failure. The write keeps ctx's values and deadline but not its
+// cancellation: a request whose client went away after its change ran (net/http
+// cancels the request's context when the connection closes) still gets its row,
+// the write going on at most writeGrace from ctx's cancellation or its own
+// start, whichever comes last. A step of a shutdown keeps its deadline.
 func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 	wctx, cancel := writeContext(ctx, g.writeGrace)
 	defer cancel()
-	seenBefore := g.failSeen.Load()
+	seenBefore, rowsBefore := g.failSeen.Load(), g.rowsRefused.Load()
 	id, err := g.Store.Write(wctx, rec)
 	if err != nil && errors.Is(context.Cause(wctx), errWriteGraceOver) {
 		err = fmt.Errorf("%w: %w", errWriteGraceOver, err)
 	}
 	g.mu.Lock()
 	switch {
-	case err == nil:
-		if g.failSeen.Load() == seenBefore {
-			g.broken, g.doubt = false, false // no write or probe failed while this one ran
-		}
-	case refusedForItsText(err):
+	case err != nil && refusedForItsText(err):
 		g.failures.Add(1)
-		g.doubt = g.prober != nil // else there is no probe to ask, and the next Ready is answered as it was
-	default:
+		if g.prober != nil { // else there is no probe to ask, and the next Ready is answered as it was
+			g.rowsRefused.Add(1)
+		}
+	case err != nil:
 		g.failures.Add(1)
 		g.failSeen.Add(1) // under the lock: a write or check compares it to see a failure that came while it ran
 		g.broken, g.lastProbe = true, err
@@ -212,6 +214,9 @@ func (g *Guarded) Write(ctx context.Context, rec Record) (int64, error) {
 			g.checkedAt = time.Now()
 			g.startCheckLocked(ctx)
 		}
+	case g.failSeen.Load() == seenBefore:
+		g.broken = false // no write or probe failed while this one ran
+		g.rowsSeen = max(g.rowsSeen, rowsBefore)
 	}
 	g.mu.Unlock()
 	if err != nil {
@@ -255,35 +260,40 @@ func writeContext(ctx context.Context, grace time.Duration) (context.Context, co
 	}
 }
 
-// Ready implements Readier.
+// Ready implements Readier. A pass holds for the rows refused before Ready was
+// called: a check that began before the last of them is followed by one more.
 func (g *Guarded) Ready(ctx context.Context) error {
 	if !g.failClosed || g.pinger == nil {
 		return nil
 	}
-	g.mu.Lock()
-	age, down := time.Since(g.checkedAt), g.downLocked()
-	switch {
-	case down != nil && age < g.hold:
-		if age >= g.ttl {
-			g.startCheckLocked(ctx)
+	for refused := g.rowsRefused.Load(); ; {
+		g.mu.Lock()
+		age, down := time.Since(g.checkedAt), g.downLocked()
+		switch {
+		case down != nil && age < g.hold:
+			if age >= g.ttl {
+				g.startCheckLocked(ctx)
+			}
+			g.mu.Unlock()
+			return fmt.Errorf("%w: %v", ErrUnavailable, down)
+		case down == nil && age < g.ttl && g.rowsSeen >= refused:
+			g.mu.Unlock()
+			return nil
 		}
+		c := g.startCheckLocked(ctx)
 		g.mu.Unlock()
-		return fmt.Errorf("%w: %v", ErrUnavailable, down)
-	case down == nil && age < g.ttl && !g.doubt:
-		g.mu.Unlock()
-		return nil
+		select {
+		case <-c.done:
+		case <-ctx.Done():
+			return fmt.Errorf("%w: %v", ErrUnavailable, ctx.Err())
+		}
+		if c.err != nil {
+			return fmt.Errorf("%w: %v", ErrUnavailable, c.err)
+		}
+		if c.rows >= refused {
+			return nil
+		}
 	}
-	c := g.startCheckLocked(ctx)
-	g.mu.Unlock()
-	select {
-	case <-c.done:
-	case <-ctx.Done():
-		return fmt.Errorf("%w: %v", ErrUnavailable, ctx.Err())
-	}
-	if c.err != nil {
-		return fmt.Errorf("%w: %v", ErrUnavailable, c.err)
-	}
-	return nil
 }
 
 // downLocked is why the store is not ready by the last check and the writes
@@ -302,9 +312,8 @@ func (g *Guarded) downLocked() error {
 // none. The check outlives the request that started it.
 func (g *Guarded) startCheckLocked(ctx context.Context) *readyCheck {
 	if g.check == nil {
-		g.check = &readyCheck{done: make(chan struct{})}
-		probe := g.prober != nil && (g.broken || g.doubt)
-		g.doubt = false
+		g.check = &readyCheck{done: make(chan struct{}), rows: g.rowsRefused.Load()}
+		probe := g.prober != nil && (g.broken || g.check.rows > g.rowsSeen)
 		go g.runCheck(context.WithoutCancel(ctx), g.check, probe, g.failSeen.Load())
 	}
 	return g.check
@@ -333,6 +342,7 @@ func (g *Guarded) runCheck(ctx context.Context, c *readyCheck, probe bool, seen 
 			g.broken, g.lastProbe = true, probeErr
 		} else if g.failSeen.Load() == seen {
 			g.broken = false
+			g.rowsSeen = max(g.rowsSeen, c.rows)
 		}
 	}
 	c.err = g.downLocked()

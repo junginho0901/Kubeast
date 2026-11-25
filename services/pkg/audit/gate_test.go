@@ -1366,3 +1366,225 @@ func TestGuardedAWriteThatLandsAfterItsCallerLeftDoesNotClearAFailureThatCameFir
 	close(p.release)
 	settle(t, g)
 }
+
+// rowError is the refusal of a row for what it holds, as PostgresStore.Write
+// wraps what PostgreSQL answers.
+func rowError(code string) error {
+	return fmt.Errorf("audit insert: %w", &pgconn.PgError{Code: code, Message: "refused"})
+}
+
+func TestRowRefusedIsClass22OrAValueTooLongForItsIndex(t *testing.T) {
+	for code, want := range map[string]bool{
+		"22021": true, "22P05": true, "22P02": true, "22001": true, "54000": true,
+		"54001": true, "23502": false, "23514": false, "42501": false, "42P01": false, "53100": false,
+		"55P03": false, "57014": false, "57P01": false, "08006": false, "P0001": false,
+	} {
+		if got := refusedForItsText(rowError(code)); got != want {
+			t.Errorf("SQLSTATE %s: refusedForItsText = %v, want %v", code, got, want)
+		}
+	}
+	for _, err := range []error{nil, errors.New("connection refused"), context.DeadlineExceeded, errWriteGraceOver} {
+		if refusedForItsText(err) {
+			t.Errorf("%v: not an answer of PostgreSQL's", err)
+		}
+	}
+}
+
+// A row PostgreSQL refuses for what it holds is counted, and the next action is
+// not refused for it: its Ready waits for a check that probes a write, which
+// the table takes.
+func TestGuardedARowRefusedForWhatItHoldsDoesNotRefuseTheNextAction(t *testing.T) {
+	ctx := context.Background()
+	p := &probingPinger{}
+	g := Guard(&fakeStore{err: rowError("22021")}, p, true)
+	g.ttl = time.Minute
+	if err := g.Ready(ctx); err != nil || p.probeCount() != 0 {
+		t.Fatalf("healthy: %v probes %d", err, p.probeCount())
+	}
+	for row := 1; row <= 2; row++ {
+		if _, err := g.Write(ctx, Record{Action: "user.login.failed"}); err == nil {
+			t.Fatal("the row should be refused")
+		}
+		for i := 0; i < 2; i++ { // the second within ttl of the probe: no check
+			if err := g.Ready(ctx); err != nil || p.probeCount() != row {
+				t.Fatalf("row %d, Ready %d: %v probes %d, want a pass and %d probes", row, i, err, p.probeCount(), row)
+			}
+		}
+	}
+	if st := g.Status(ctx); st.WriteFailures != 2 || !strings.Contains(st.LastError, "22021") {
+		t.Fatalf("status = %+v, want both rows counted", st)
+	}
+}
+
+// steppedProber answers pings; a probe sends on probing as it starts and
+// returns the next answer sent on next.
+type steppedProber struct {
+	probing chan struct{}
+	next    chan error
+}
+
+func newSteppedProber() *steppedProber {
+	return &steppedProber{probing: make(chan struct{}, 8), next: make(chan error)}
+}
+
+func (p *steppedProber) Ping(context.Context) error { return nil }
+
+func (p *steppedProber) ProbeWrite(ctx context.Context) error {
+	p.probing <- struct{}{}
+	select {
+	case err := <-p.next:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// answer waits for the next probe to start and answers it.
+func (p *steppedProber) answer(t *testing.T, err error) {
+	t.Helper()
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	p.next <- err
+}
+
+func readyOf(t *testing.T, ready chan error) error {
+	t.Helper()
+	select {
+	case err := <-ready:
+		return err
+	case <-time.After(5 * time.Second):
+		t.Fatal("Ready did not answer")
+		return nil
+	}
+}
+
+// Two rows refused for what they hold, the second while the check the first
+// asked for runs: the check's pass stands for the Ready called before the
+// second row, and the one called after it waits for a check that begins after
+// it. Neither is refused, and ttl does not pass in between.
+func TestGuardedARowRefusedWhileACheckRunsDoesNotRefuse(t *testing.T) {
+	ctx := context.Background()
+	p := newSteppedProber()
+	g := Guard(&fakeStore{err: rowError("22021")}, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+	first, second := make(chan error, 1), make(chan error, 1)
+
+	_, _ = g.Write(ctx, Record{Action: "user.login.failed"})
+	go func() { first <- g.Ready(ctx) }()
+	select {
+	case <-p.probing: // the check the first row asked for is in its probe
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	_, _ = g.Write(ctx, Record{Action: "user.login.failed"})
+	go func() { second <- g.Ready(ctx) }()
+	time.Sleep(50 * time.Millisecond) // so that it joins the check under way; begun later it starts the next one
+	p.next <- nil
+	if err := readyOf(t, first); err != nil {
+		t.Fatalf("called before the second row: %v", err)
+	}
+	p.answer(t, nil)
+	if err := readyOf(t, second); err != nil {
+		t.Fatalf("called after the second row: %v", err)
+	}
+	if n := g.Status(ctx).WriteFailures; n != 2 {
+		t.Fatalf("write failures = %d, want 2", n)
+	}
+}
+
+// The same two rows, and the table stops taking rows after the first check's
+// probe landed: that pass does not answer for the row refused while it ran.
+func TestGuardedACheckThatBeganBeforeARefusedRowDoesNotAnswerForIt(t *testing.T) {
+	ctx := context.Background()
+	p := newSteppedProber()
+	g := Guard(&fakeStore{err: rowError("22021")}, p, true)
+	g.ttl, g.hold, g.checkWait = time.Minute, time.Minute, time.Minute
+	first, second := make(chan error, 1), make(chan error, 1)
+
+	_, _ = g.Write(ctx, Record{Action: "user.login.failed"})
+	go func() { first <- g.Ready(ctx) }()
+	select {
+	case <-p.probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no probe started")
+	}
+	_, _ = g.Write(ctx, Record{Action: "user.login.failed"})
+	p.next <- nil
+	if err := readyOf(t, first); err != nil {
+		t.Fatalf("called before the second row: %v", err)
+	}
+	go func() { second <- g.Ready(ctx) }()
+	p.answer(t, errors.New("disk full"))
+	if err := readyOf(t, second); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "disk full") {
+		t.Fatalf("called after the second row: %v, want the later probe's refusal", err)
+	}
+	if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "disk full") {
+		t.Fatalf("a failed probe is a failed answer: %v", err)
+	}
+}
+
+// A table that refuses every row as one refused for what it holds (a column
+// made too short) is down: the probe the refused row asks for is refused too,
+// and from then on Ready refuses at once.
+func TestGuardedATableThatRefusesEveryRowForWhatItHoldsIsDown(t *testing.T) {
+	ctx := context.Background()
+	p := &probingPinger{probeErr: rowError("22001")}
+	g := Guard(&fakeStore{err: rowError("22001")}, p, true)
+	g.ttl = time.Minute
+	if err := g.Ready(ctx); err != nil {
+		t.Fatalf("no row refused yet: %v", err)
+	}
+	_, _ = g.Write(ctx, Record{Action: "k8s.pod.delete"})
+	for i := 0; i < 3; i++ {
+		if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "22001") {
+			t.Fatalf("Ready %d: %v, want the probe's refusal", i, err)
+		}
+	}
+	if p.probeCount() != 1 {
+		t.Fatalf("probes = %d, want 1: the others refused at once", p.probeCount())
+	}
+}
+
+// A write that began after a refused row and landed shows the table takes rows,
+// so no probe is asked for it; one that began before it does not.
+func TestGuardedAWriteThatLandsAfterARefusedRowAnswersForIt(t *testing.T) {
+	ctx := context.Background()
+	p := &probingPinger{}
+	store := &fakeStore{err: rowError("22021")}
+	g := Guard(store, p, true)
+	g.ttl = time.Minute
+	_, _ = g.Write(ctx, Record{Action: "user.login.failed"})
+	store.err = nil
+	if _, err := g.Write(ctx, Record{Action: "user.login"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Ready(ctx); err != nil || p.probeCount() != 0 {
+		t.Fatalf("a row landed since: %v probes %d, want no probe", err, p.probeCount())
+	}
+
+	p = &probingPinger{}
+	held := &heldStore{fakeStore: fakeStore{err: rowError("22021")}, release: make(chan struct{}), writing: make(chan struct{}, 1)}
+	g = Guard(held, p, true)
+	g.ttl = time.Minute
+	landed := make(chan error, 1)
+	go func() {
+		_, err := g.Write(ctx, Record{Action: "held"})
+		landed <- err
+	}()
+	select {
+	case <-held.writing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the held write did not start")
+	}
+	_, _ = g.Write(ctx, Record{Action: "user.login.failed"})
+	close(held.release)
+	if err := readyOf(t, landed); err != nil {
+		t.Fatalf("the held write: %v", err)
+	}
+	if err := g.Ready(ctx); err != nil || p.probeCount() != 1 {
+		t.Fatalf("the row that landed began before: %v probes %d, want one probe", err, p.probeCount())
+	}
+}
