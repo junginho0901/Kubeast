@@ -113,6 +113,44 @@ describe('a Helm diff drawn from diff2html\'s HTML', () => {
   })
 })
 
+// A chart upgrade that changes one label of every document: hunks of nine lines, each change in its own.
+const upgradeDiff = (lines: number) => {
+  const hunks = Array.from({ length: Math.ceil(lines / 9) }, (_, i) => [
+    `@@ -${i * 40 + 1},7 +${i * 40 + 1},7 @@`,
+    ' apiVersion: v1',
+    ' kind: ConfigMap',
+    ' metadata:',
+    `-    helm.sh/chart: "web-3.${i}"`,
+    `+    helm.sh/chart: "web-4.${i}"`,
+    `     app.kubernetes.io/instance: web-${i}`,
+    '     app.kubernetes.io/managed-by: Helm',
+    ' data: {}',
+  ].join('\n'))
+  return `--- shop/web@3.manifest\n+++ shop/web@4.manifest\n${hunks.join('\n')}\n`
+}
+
+describe('a big Helm diff', () => {
+  it('is drawn whole', () => {
+    const html = written(upgradeDiff(360))
+    const drawn = draw(html)
+    expect(shape(drawn)).toEqual(shape(withoutViewedBox(html)))
+    for (let i = 0; i < 40; i += 1) expect(words(drawn, '')).toContain(`helm.sh/chart: "web-4.${i}"`)
+  })
+
+  it('what drawing one costs, measured when DIFF_BENCH names its lines (DIFF_BENCH=5000,20000)', () => {
+    if (!process.env.DIFF_BENCH) return
+    for (const lines of process.env.DIFF_BENCH.split(',').map(Number)) {
+      const diff = upgradeDiff(lines)
+      const t0 = performance.now()
+      const html = written(diff)
+      const t1 = performance.now()
+      const drawn = draw(html)
+      const t2 = performance.now()
+      console.info(`bench a Helm diff lines=${diff.split('\n').length} html=${(html.length / 1024).toFixed(0)}KiB elements=${shape(drawn).length} diff2html=${(t1 - t0).toFixed(0)}ms read-and-drawn=${(t2 - t1).toFixed(0)}ms`)
+    }
+  }, 600_000)
+})
+
 describe('the frontend', () => {
   it('sets no element\'s HTML from a string', () => {
     const src = join(process.cwd(), 'src')
