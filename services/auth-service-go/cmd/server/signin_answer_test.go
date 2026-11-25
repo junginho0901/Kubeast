@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -91,6 +92,85 @@ func TestSignInAndRefreshGiveTheTokenInTheCookieOnly(t *testing.T) {
 	claims := tokenInTheCookieOnly(t, api, refresh, "owner")
 	if got, _ := claims["auth_time"].(float64); int64(got) != signedIn.Unix() {
 		t.Errorf("the refreshed token's auth_time = %v, want the sign-in's %d", claims["auth_time"], signedIn.Unix())
+	}
+
+	for _, want := range []struct{ action, user, email string }{
+		{"user.login.success", "stored", email},
+		{"user.token.refresh", "owner", "owner@example.com"},
+	} {
+		rows := api.store.successes(want.action)
+		if len(rows) != 1 || rows[0].ActorUserID != want.user || rows[0].ActorEmail != want.email ||
+			rows[0].TargetID != want.user || rows[0].TargetEmail != want.email || rows[0].Before != nil || rows[0].After != nil {
+			t.Errorf("%s rows = %+v, want one of %s with no before or after", want.action, rows, want.user)
+		}
+	}
+	if n := len(api.store.rows); n != 2 {
+		t.Errorf("%d audit rows, want the sign-in's and the refresh's", n)
+	}
+}
+
+// A script that reads the sign-in answer's body for access_token finds none: jq -r prints null, a JavaScript client
+// undefined, "// empty" nothing. Its next request is a 401 whose detail says so, with the cookie in hand too, and the
+// cookie's token is taken as a Bearer token.
+func TestAScriptThatReadsTheSignInBodyForATokenGetsA401OnItsNextRequest(t *testing.T) {
+	hash, err := security.HashPassword(testPassword, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const email = "someone@example.com"
+	api := cookieAPI(t, storedAccount(email, "Member", hash))
+	login := api.raw("", http.MethodPost, "/api/v1/auth/login", jsonBody(t, map[string]string{"email": email, "password": testPassword}))
+	var body struct {
+		AccessToken *string `json:"access_token"`
+		TokenType   *string `json:"token_type"`
+	}
+	if err := json.Unmarshal(login.Body.Bytes(), &body); err != nil || body.AccessToken != nil || body.TokenType != nil {
+		t.Fatalf("sign-in: %d, access_token given %v, token_type given %v (%v)", login.Code, body.AccessToken != nil, body.TokenType != nil, err)
+	}
+	var session *http.Cookie
+	for _, c := range login.Result().Cookies() {
+		if c.Name == "kubeast.token" {
+			session = c
+		}
+	}
+	if session == nil {
+		t.Fatal("no kubeast.token cookie")
+	}
+
+	srv := httptest.NewServer(api.router)
+	t.Cleanup(srv.Close)
+	for _, c := range []struct {
+		name, authorization string
+		cookie              bool
+		status              int
+		detail              string
+	}{
+		{"jq -r .access_token", "Bearer null", false, http.StatusUnauthorized, `{"detail":"Invalid token"}`},
+		{"jq -r .access_token, the cookie kept", "Bearer null", true, http.StatusUnauthorized, `{"detail":"Invalid token"}`},
+		{"a JavaScript client", "Bearer undefined", false, http.StatusUnauthorized, `{"detail":"Invalid token"}`},
+		{"nothing read", "Bearer ", false, http.StatusUnauthorized, `{"detail":"Invalid Authorization header"}`},
+		{"no header", "", false, http.StatusUnauthorized, `{"detail":"Missing Authorization header"}`},
+		{"the cookie's token as a Bearer token", "Bearer " + session.Value, false, http.StatusOK, ""},
+	} {
+		req, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/auth/me", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.authorization != "" {
+			req.Header.Set("Authorization", c.authorization)
+		}
+		if c.cookie {
+			req.AddCookie(&http.Cookie{Name: session.Name, Value: session.Value})
+		}
+		res, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil || res.StatusCode != c.status || c.detail != "" && strings.TrimSpace(string(got)) != c.detail {
+			t.Errorf("%s: %d %s (%v), want %d %s", c.name, res.StatusCode, got, err, c.status, c.detail)
+		}
 	}
 }
 
