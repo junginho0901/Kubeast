@@ -30,7 +30,7 @@ Do not open a public issue. Report the issue privately as [SECURITY.md](SECURITY
 | Each Go module (`services/pkg`, `services/<name>-go`, `services/tool-server`, …) | `go vet ./...` and `go test ./...` in the module | `go (<module>)` |
 | Go formatting | `gofmt -l services/<module>` prints nothing; `scripts/check-go-version.sh` (the images' Go is CI's Go) | `gofmt` |
 | Go tests that need PostgreSQL | `DBMIGRATE_TEST_DATABASE_URL=postgres://… scripts/postgres-tests.sh` | `dbmigrate (postgres)` |
-| Go race detector (k8s-service) | `go test -race ./internal/ws/ ./internal/streamcap/ ./internal/handler/ ./internal/nodeshells/ ./internal/drains/` and `go test -race -short -timeout 20m ./internal/k8s/ ./internal/flight/` in `services/k8s-service-go` | `go race (k8s-service ws + handler)` |
+| Go race detector (k8s-service, `services/pkg/audit`) | `go test -race ./internal/ws/ ./internal/streamcap/ ./internal/handler/ ./internal/nodeshells/ ./internal/drains/` and `go test -race -short -timeout 20m ./internal/k8s/ ./internal/flight/` in `services/k8s-service-go`, and `go test -race ./audit/` in `services/pkg` | `go race (k8s-service ws + handler)` |
 | ai-service | `pip install -r requirements.txt -r requirements-dev.txt`, then `python -m pytest -q` in `services/ai-service` | `ai-service (pytest)` |
 | Frontend | `npm ci`, `npx tsc --noEmit -p tsconfig.json`, `npx vitest run`, `NODE_OPTIONS=--max-old-space-size=4096 npx vite build` in `frontend` | `frontend (tsc + vitest)` |
 | Frontend lint | `npm run lint` in `frontend` (eslint, `--max-warnings 0`: a warning fails) | `eslint` |
