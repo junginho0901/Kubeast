@@ -10,6 +10,11 @@ const API_REFUSALS = [
   { service: 'session-service', path: '/api/v1/sessions' },
   // 401 from ai-service, or the gateway's JSON 503 when ai.enabled is off
   { service: 'ai-service', path: '/api/v1/ai/tool-approvals' },
+  // the timeline's changes, the narrowing and a node's neighbours: refused before their switches are read
+  { service: 'k8s-service', path: '/api/v1/cluster/timeline/changes' },
+  { service: 'k8s-service', path: '/api/v1/cluster/namespaces/default/timeline/changes' },
+  { service: 'k8s-service', path: '/api/v1/cluster/namespaces/default/anomalies' },
+  { service: 'k8s-service', path: '/api/v1/cluster/nodes/any/neighbors' },
 ]
 
 function header(res: APIResponse, name: string): string {
