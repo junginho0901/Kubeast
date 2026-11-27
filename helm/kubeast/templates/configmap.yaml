@@ -138,6 +138,7 @@ data:
   {{- /* dig: values an earlier chart's --reuse-values lacks render as this chart's default */}}
   AI_PAST_HINTS: {{ dig "pastHints" false .Values.ai | quote }}
   AI_FIND_NAMESPACES: {{ dig "findNamespaces" false .Values.ai | quote }}
+  AI_ASK_ONCE_MORE: {{ dig "askOnceMore" false .Values.ai | quote }}
   AI_BASE_URL_ALLOWED_HOSTS: {{ join "," .Values.ai.baseUrlAllowedHosts | quote }}
   COOKIE_SECURE: {{ .Values.auth.cookieSecure | quote }}
   REDACTION_ENABLED: {{ .Values.ai.redaction.enabled | quote }}

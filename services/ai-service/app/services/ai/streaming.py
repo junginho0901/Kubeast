@@ -22,6 +22,7 @@ from app.services.ai import chat_steps
 from app.services.ai import formatters
 from app.services.ai import history as history_mod
 from app.services.ai import limits
+from app.services.ai import once_more
 from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import repeats as repeats_mod
@@ -950,6 +951,10 @@ async def session_chat_stream(
         limit_setting = chat_steps.SETTING
         no_calls = tool_turn.no_more_calls(service, tools)  # what a call that may call no tool adds to its request
         read_so_far = ""  # on a subscription stopped at its limit, what the tools returned, for the last call
+        # ai.askOnceMore: AI Chat with an API key asks once more about an answer that read nothing or lacks its block
+        ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
+                     and once_more.enabled())
+        again = None
         final = False
         last_finish_reason = not_started = None
         iteration = 0
@@ -1267,6 +1272,16 @@ async def session_chat_stream(
                         if cont_finish_reason != "length":
                             break
 
+                if ask_again and again is None:
+                    again = once_more.unfinished(message, assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
+                                                 steps_left=max_steps - iteration)
+                    if again is not None and again.read:  # no tool was called: the loop goes on once, told so
+                        if assistant_content.strip():
+                            parts.append(("text", assistant_content))
+                            yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
+                        messages.append({"role": "user", "content": again.text})
+                        assistant_content = ""
+                        continue
                 break
         
         # The last step wrote nothing either
@@ -1274,6 +1289,13 @@ async def session_chat_stream(
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
             assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
+        elif again is not None and not again.read and assistant_content.strip():
+            # ai.askOnceMore: tools were called and the block the question asked for is not there, asked for once
+            more = await once_more.block_again(service, messages, again, turn_usage, tools)
+            if more:
+                iteration += 1
+                yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"
+                assistant_content += more
 
         log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
         

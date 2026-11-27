@@ -243,6 +243,10 @@ ai:
   findNamespaces: false    # (alpha) true: a k8s_find_resource search of no label and no one namespace that matched nothing looks among the
                            # namespaces' names too (one namespace list more) and says to list what is in the one it found; the rest of
                            # the answer is as it is without toolResultDetails, which does this already (features.md); off: as before
+  askOnceMore: false       # (alpha) true: AI Chat with an API key asks once more about an answer that called no tool and only says what it
+                           # will read (its tool loop goes on, within chat.maxSteps), or that lacks the fenced code block with a tag its
+                           # question asked for (one model call more that may call no tool, for that block alone); at most one of the two
+                           # per answer (features.md); off: as before
   pastHints: false         # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
                            # metrics that reach further back; a pod log read without a line says from when to when its lines run; issues
                            # lists the PolicyViolation findings last (features.md); off: as before
@@ -453,6 +457,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `ai.refuseRepeatedReads` | false | alpha | The AI evaluation (`scripts/ai-eval.py`) with it off and on, and a run on the kind dev install with it on |
 | `ai.toolResultDetails` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
 | `ai.findNamespaces` | false | alpha | The AI evaluation with it off and on (chat, with `ai.toolResultDetails` off), and a run on the kind dev install with it on |
+| `ai.askOnceMore` | false | alpha | The AI evaluation with it off and on (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.pastHints` | false | alpha | The AI evaluation's `16_past_outage` asked 70 minutes after with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.traceSpanTable` | false | alpha | The AI evaluation with it off and on (its problems with traces), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.yamlSpecFirst` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |

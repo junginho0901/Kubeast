@@ -1149,6 +1149,32 @@ tests:
           path: data.AI_FIND_NAMESPACES
           value: "false"
 
+  - it: keeps the chat's one more question off by default
+    asserts:
+      - equal:
+          path: data.AI_ASK_ONCE_MORE
+          value: "false"
+  - it: turns the chat's one more question on from ai.askOnceMore, on its own
+    set:
+      ai.askOnceMore: true
+    asserts:
+      - equal:
+          path: data.AI_ASK_ONCE_MORE
+          value: "true"
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "false"
+      - equal:
+          path: data.AI_CAUSE_QUESTIONS
+          value: "false"
+  - it: values without ai.askOnceMore, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.askOnceMore: null
+    asserts:
+      - equal:
+          path: data.AI_ASK_ONCE_MORE
+          value: "false"
+
   - it: keeps the trace span table and the YAML with the spec first off by default
     asserts:
       - equal:
