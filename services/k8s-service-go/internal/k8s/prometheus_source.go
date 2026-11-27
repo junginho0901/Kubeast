@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/prometheus/prometheus/model/labels"
@@ -225,7 +226,35 @@ func (s *Service) prometheusExternal(ctx context.Context, e *promExternal, promP
 	if resp.Status != "success" {
 		return nil, fmt.Errorf("prometheus query returned status: %s", resp.Status)
 	}
+	if len(resp.Warnings) > 0 {
+		logStoreWarnings(ctxClusterID(ctx), promPath, resp.Warnings, time.Now())
+	}
 	return resp.Data.Result, nil
+}
+
+// storeWarnLog keeps when each cluster's last warning line was written.
+var storeWarnLog = struct {
+	sync.Mutex
+	at map[cluster.ID]time.Time
+}{at: map[cluster.ID]time.Time{}}
+
+// logStoreWarnings writes one line for an external store's answer that came with warnings — the cluster, the API path
+// without its query, how many and the first, cut to 200 characters — at most one a minute per cluster, so a store
+// that warns on every query does not fill the log. The answer's series are used as they came.
+func logStoreWarnings(id cluster.ID, promPath string, warnings []string, now time.Time) {
+	storeWarnLog.Lock()
+	if last, ok := storeWarnLog.at[id]; ok && now.Sub(last) < time.Minute {
+		storeWarnLog.Unlock()
+		return
+	}
+	storeWarnLog.at[id] = now
+	storeWarnLog.Unlock()
+	path, _, _ := strings.Cut(promPath, "?")
+	first := warnings[0]
+	if r := []rune(first); len(r) > 200 {
+		first = string(r[:200]) + "…"
+	}
+	slog.Warn("metrics store answered with part of the data", "cluster", id, "path", path, "warnings", len(warnings), "first", first)
 }
 
 // getPromSource is the per-request entry point: the bundle's external source
