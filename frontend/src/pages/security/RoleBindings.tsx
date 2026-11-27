@@ -63,8 +63,8 @@ export default function RoleBindings() {
     queryKey: ['security', 'rolebindings', selectedNamespace],
     path:
       selectedNamespace === 'all'
-        ? '/api/v1/rolebindings'
-        : `/api/v1/namespaces/${selectedNamespace}/rolebindings`,
+        ? '/apis/rbac.authorization.k8s.io/v1/rolebindings'
+        : `/apis/rbac.authorization.k8s.io/v1/namespaces/${selectedNamespace}/rolebindings`,
     query: 'watch=1',
     applyEvent: (prev, event) => applyRoleBindingWatchEvent(prev as RoleBindingInfo[] | undefined, event),
     gatherEveryMs: LIST_GATHER_MS,

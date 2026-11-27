@@ -26,6 +26,17 @@ import leaseInfoSrc from './LeaseInfo.tsx?raw'
 import namespaceInfoSrc from './NamespaceInfo.tsx?raw'
 import namespacesPageSrc from '@/pages/Namespaces.tsx?raw'
 import followHookSrc from './useDrawerFollowsObject.ts?raw'
+import deploymentsPageSrc from '@/pages/workloads/Deployments.tsx?raw'
+import statefulSetsPageSrc from '@/pages/workloads/StatefulSets.tsx?raw'
+import daemonSetsPageSrc from '@/pages/workloads/DaemonSets.tsx?raw'
+import replicaSetsPageSrc from '@/pages/workloads/ReplicaSets.tsx?raw'
+import jobsPageSrc from '@/pages/workloads/Jobs.tsx?raw'
+import cronJobsPageSrc from '@/pages/workloads/CronJobs.tsx?raw'
+import hpasPageSrc from '@/pages/workloads/HPAs.tsx?raw'
+import pdbsPageSrc from '@/pages/workloads/PDBs.tsx?raw'
+import roleBindingsPageSrc from '@/pages/security/RoleBindings.tsx?raw'
+import limitRangesPageSrc from '@/pages/cluster/LimitRanges.tsx?raw'
+import resourceQuotasPageSrc from '@/pages/cluster/ResourceQuotas.tsx?raw'
 import { frameOfObject, objectFollower, openListOf } from './useDrawerFollowsObject'
 import { applyPriorityClassWatchEvent } from '@/pages/cluster/priorityclasses/priorityClassWatchNormalize'
 
@@ -985,6 +996,31 @@ describe('the drawers that read a describe answer follow their object', () => {
     expect(openListOf('/api/v1/namespaces/shop/limitranges', (p) => p === '/api/v1/limitranges')).toBe('/api/v1/limitranges')
     expect(openListOf('/apis/rbac.authorization.k8s.io/v1/clusterroles', (p) => p === '/apis/rbac.authorization.k8s.io/v1/clusterroles')).toBe('/apis/rbac.authorization.k8s.io/v1/clusterroles')
     expect(openListOf(path, () => false)).toBeNull()
+  })
+
+  it('every list page of a namespaced kind a drawer follows watches the path that drawer looks for, so the drawer shares it', () => {
+    const pagePaths = (src: string) => {
+      const m = src.match(/path:\s*selectedNamespace === 'all'\s*\?\s*'([^']+)'\s*:\s*`([^`]+)`/)
+      return m ? { all: m[1], shop: m[2].replace(/\$\{selectedNamespace\}/, 'shop') } : { all: '', shop: '' }
+    }
+    for (const [src, drawerPath] of [
+      [deploymentsPageSrc, '/apis/apps/v1/namespaces/shop/deployments'],
+      [statefulSetsPageSrc, '/apis/apps/v1/namespaces/shop/statefulsets'],
+      [daemonSetsPageSrc, '/apis/apps/v1/namespaces/shop/daemonsets'],
+      [replicaSetsPageSrc, '/apis/apps/v1/namespaces/shop/replicasets'],
+      [jobsPageSrc, '/apis/batch/v1/namespaces/shop/jobs'],
+      [cronJobsPageSrc, '/apis/batch/v1/namespaces/shop/cronjobs'],
+      [hpasPageSrc, '/apis/autoscaling/v2/namespaces/shop/horizontalpodautoscalers'],
+      [pdbsPageSrc, '/apis/policy/v1/namespaces/shop/poddisruptionbudgets'],
+      [roleBindingsPageSrc, '/apis/rbac.authorization.k8s.io/v1/namespaces/shop/rolebindings'],
+      [limitRangesPageSrc, '/api/v1/namespaces/shop/limitranges'],
+      [resourceQuotasPageSrc, '/api/v1/namespaces/shop/resourcequotas'],
+    ]) {
+      const page = pagePaths(src)
+      expect({ shop: openListOf(drawerPath, (p) => p === page.shop), all: openListOf(drawerPath, (p) => p === page.all) }, drawerPath)
+        .toEqual({ shop: page.shop, all: page.all })
+      expect(page.shop, drawerPath).toBe(drawerPath)
+    }
   })
 
   it('hears only its own object on a shared list', () => {

@@ -60,8 +60,8 @@ export default function CronJobs() {
     enabled: true,
     queryKey: ['workloads', 'cronjobs', selectedNamespace],
     path: selectedNamespace === 'all'
-      ? '/api/v1/cronjobs'
-      : `/api/v1/namespaces/${selectedNamespace}/cronjobs`,
+      ? '/apis/batch/v1/cronjobs'
+      : `/apis/batch/v1/namespaces/${selectedNamespace}/cronjobs`,
     query: 'watch=1',
     applyEvent: (prev, event) => applyCronJobWatchEvent(prev as CronJobInfo[] | undefined, event),
     gatherEveryMs: LIST_GATHER_MS,
