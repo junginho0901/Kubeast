@@ -28,7 +28,9 @@ one message, and returns what it read as `result` (investigation/result.py). Its
 calls may then answer at rca.ANSWER_TOKENS, and the second ask is one more model call
 than max_steps. With verdict on too, the block also says the outcome, which the same
 check holds to the calls, and `result` has it with the server's lists of what was and
-was not looked at (investigation/verdict.py).
+was not looked at (investigation/verdict.py). With ai.causeNaming on too, a main cause
+that is the workload while the calls show what it reads changed is asked about in that
+same one call (app/services/cause_object.py).
 """
 
 from __future__ import annotations
@@ -45,7 +47,7 @@ from urllib.parse import parse_qsl, urlencode
 import httpx
 
 from app.database import get_db_service, utcnow
-from app.services import model_uses, rule_cards
+from app.services import cause_object, model_uses, rule_cards
 from app.services.ai import access as access_mod
 from app.services.ai import limits
 from app.services.ai import tool_replay
@@ -201,7 +203,9 @@ async def settle(service, messages: list[dict[str, Any]], answer: str, *, tool_l
     problem, one model call that may call no tool asks for the report again with every problem of both in one message; its
     answer replaces the first only when it has a report with a heading before a block that can be read, and is checked
     the same way. A
-    second call that fails or finds the time up leaves the first answer. With evidenceCheck the causes still not
+    second call that fails or finds the time up leaves the first answer. With ai.causeNaming on, a main cause that is the
+    workload while the calls show what it reads changed (app/services/cause_object.py) is asked about in that same call, or
+    in that one call alone when no other check found a problem. With evidenceCheck the causes still not
     shown are listed under the report; with the ledger the hypotheses stay in `result` with their reasons. Each switch
     leaves its counts in `progress` for the run's audit row (`evidence`, `ledger`, `verdict`). `facts` (given with
     verdict on): what the run's calls answered, which the outcome's lists are made of; an outcome the calls do not hold
@@ -218,11 +222,16 @@ async def settle(service, messages: list[dict[str, Any]], answer: str, *, tool_l
                          ledger=cfg.ledger, finish_reason=finish, alert=alert)
 
     first = kept = check(answer, finish_reason)
+    # ai.causeNaming: a main cause that is the workload while the calls show what it reads changed (app/services/cause_object.py)
+    naming = (cause_object.check(first.block, [(r.tool, r.args, "" if r.failed else r.text) for r in reads], start=row.starts_at)
+              if cfg.cause_naming and first.status == "ok" and reads is not None else None)
     asked = ask_failed = False
-    if first.failures:
+    if first.failures or naming is not None:
         asked = True
         ask = rca.ask_again(first, rca.rows(tool_log, same_as, facts.none_held if facts is not None else ()),
                             evidence=cfg.evidence_check, ledger=cfg.ledger, verdict=verdict_on)
+        if naming is not None:  # in the same one ask, before what the other checks found
+            ask = cause_object.ask(naming) + ("\n\n" if first.failures else "") + ask
         if tool_results:
             ask = tool_results_text(tool_results) + "\n\n" + ask
         try:
@@ -237,6 +246,10 @@ async def settle(service, messages: list[dict[str, Any]], answer: str, *, tool_l
             if again.status == "ok" and rca.has_report(second):  # a block alone, or with words around it, is no report
                 kept = again
     report = kept.report
+    if naming is not None:
+        # counts only: the changed objects found, and whether the kept block names one of them
+        progress["cause_naming"] = {"changes": len(naming.changes), "asked_again": True, "ask_failed": ask_failed,
+                                    "names_after": cause_object.names_one(kept.block, naming)}
     if cfg.evidence_check:
         # unverified: the causes listed under the report; None when the kept report has no block to check
         progress["evidence"] = {"block": first.status, "causes": first.causes, "unsupported": len(first.cause_problems),
@@ -303,9 +316,11 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     tool_log: list[dict[str, Any]] = []
     repeats = repeats_mod.RepeatGuard() if repeats_mod.enabled() else None
     verdict_on = inv_verdict.on(cfg)
-    # What each call returned to the model, by its place in tool_log, for the evidence check and the outcome's; kept only
-    # while the run lasts, as `facts` is (what the outcome's lists are made of).
-    reads: Optional[list[evidence.Read]] = [] if cfg.evidence_check or verdict_on else None
+    # What each call returned to the model, by its place in tool_log, for the evidence check, the outcome's and, with the
+    # block, the cause-naming check (app/services/cause_object.py); kept only while the run lasts, as `facts` is (what the
+    # outcome's lists are made of).
+    reads: Optional[list[evidence.Read]] = (
+        [] if cfg.evidence_check or verdict_on or (cfg.cause_naming and rca.on(cfg)) else None)
     facts = inv_verdict.Facts() if verdict_on else None
     same_as: dict[int, int] = {}  # a refused repeat's number → the number of the call it repeated
     numbered = numbers.on(cfg)  # each result the model reads starts with its call number
@@ -597,6 +612,8 @@ async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
             **({"ledger": progress["ledger"]} if progress.get("ledger") else {}),
             # features.alertInvestigation.verdict: the outcome kept and said, why it asked again, the lists' lengths
             **({"verdict": progress["verdict"]} if progress.get("verdict") else {}),
+            # ai.causeNaming: the changed objects the block's check found and whether the kept block names one (counts only)
+            **({"cause_naming": progress["cause_naming"]} if progress.get("cause_naming") else {}),
             # ai.ruleCards.investigations: the kinds of the cards in the first message (not their text); absent when off
             **({"rule_cards": progress["rule_cards"]} if "rule_cards" in progress else {}),
         },

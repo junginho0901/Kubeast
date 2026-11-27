@@ -15,8 +15,10 @@ import json
 import time
 from typing import Callable, Optional, TYPE_CHECKING
 
+from app.services import cause_naming
 from app.services.ai import access as access_mod
 from app.services.ai import budget as budget_mod
+from app.services.ai import cause_check
 from app.services.ai import charts
 from app.services.ai import chat_steps
 from app.services.ai import formatters
@@ -1289,6 +1291,17 @@ async def session_chat_stream(
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
             assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
+        elif system_prompt_override is None and cause_naming.on():
+            # ai.causeNaming: an rca block naming the workload while the results show what it reads changed, asked about once
+            more = await cause_check.second_look(service, messages, assistant_content, tool_calls_log, tools, turn_usage,
+                                                 earlier=cc_results if delegated else None)
+            if more:
+                iteration += 1
+                yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"
+                if delegated and any(kind == "text" for kind, _ in parts):
+                    parts.append(("text", more))
+                else:
+                    assistant_content += more
 
         log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
         
