@@ -131,7 +131,7 @@ function PerPodCpu({ results }: { results: PodSample[] }) {
             <span className="text-xs text-slate-400 w-full sm:w-48 break-all">{r.metric?.pod}</span>
             <div className="flex-1 min-w-[80px] h-2 bg-slate-700 rounded-full overflow-hidden">
               <div
-                className={`h-full rounded-full ${cpu >= 500 ? 'bg-red-500' : cpu >= 200 ? 'bg-amber-500' : 'bg-primary-bright'}`}
+                className={`h-full rounded-full ${cpu >= 500 ? 'bg-red-500' : cpu >= 200 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                 style={{ width: `${Math.min((cpu / 1000) * 100, 100)}%` }}
               />
             </div>

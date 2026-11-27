@@ -40,7 +40,8 @@
   /* hover-shade: the darkening of primary-600 to primary-700 (about 14%), laid over a fill instead of a hue step */
   --color-control-hover-shade: rgb(0 0 0 / 15%);
 
-  /* mark-*: a dot that shows a state beside its word (a cluster's health, the connection, a live list's refresh).
+  /* mark-*: a dot that shows a state beside its word (a cluster's health, the connection being checked, a live list's
+     refresh) and a usage bar past its warning level beside its number.
      Tailwind's 500 on the dark grounds; light sets its 700 (below), which keeps 3:1 on white (WCAG 1.4.11). */
   --color-mark-healthy: var(--color-green-500);
   --color-mark-warning: var(--color-amber-500);

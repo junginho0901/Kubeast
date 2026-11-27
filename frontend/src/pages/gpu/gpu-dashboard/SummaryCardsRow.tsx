@@ -111,7 +111,7 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
                   <div
                     className={`h-full rounded-full transition-all motion-reduce:transition-none ${
                       allocationRate > 80
-                        ? 'bg-amber-500'
+                        ? 'bg-mark-warning'
                         : allocationRate > 50
                           ? 'bg-primary-bright'
                           : 'bg-primary-bright'

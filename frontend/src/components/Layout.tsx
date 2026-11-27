@@ -599,7 +599,7 @@ export default function Layout() {
                 </>
               ) : clusterStatus === 'checking' ? (
                 <>
-                  <div className="w-2 h-2 bg-yellow-500 rounded-full animate-pulse motion-reduce:animate-none"></div>
+                  <div className="w-2 h-2 bg-mark-warning rounded-full animate-pulse motion-reduce:animate-none"></div>
                   <span>{t('layout.clusterChecking')}</span>
                 </>
               ) : clusterStatus === 'connected' ? (
