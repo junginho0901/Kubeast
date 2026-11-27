@@ -16,6 +16,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
+	"github.com/junginho0901/kubeast/services/session-service-go/internal/schemaref"
 )
 
 // Runs the real purge against PostgreSQL named by DBMIGRATE_TEST_DATABASE_URL (same variable as
@@ -98,6 +99,17 @@ func TestPostgresPurgeDeletesOnlyExpiredChats(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT string_agg(id, ',') FROM tool_approvals`).Scan(&left); err != nil || left != "t-new-in-new" {
 		t.Fatalf("approvals left = %q, %v", left, err)
 	}
+}
+
+// Every foreign key to sessions the migrated database has, whatever SQL made it, is cleared in a batch before the
+// session rows go (TestExpiredSessionsGoAfterEveryTableThatNamesThem reads the migrations' SQL).
+func TestPostgresExpiredSessionsGoAfterEveryTableThatReferencesThem(t *testing.T) {
+	pool := freshMigratedDatabase(t)
+	refs, err := schemaref.FromDatabase(context.Background(), pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expiredStatementsClear(t, "the migrated database", refs)
 }
 
 // An install whose chat tables the ai-service ORM created before the migrations has no ON DELETE CASCADE on

@@ -42,7 +42,8 @@ const BatchSize = 5000
 // recordWait bounds the row of a run that was stopped part way, which has a context of its own.
 const recordWait = 5 * time.Second
 
-// window is the name the run's record gives the chat window in failed_windows, as auth-service names its own.
+// window is the name the run's record gives the chat window in failed_windows when its deletes failed, as
+// auth-service names its own; a run that failed before them (its lock could not be asked, no pool) names none.
 const window = "chat"
 
 // Config is the retention policy. Zero keeps the chats forever.
@@ -143,7 +144,7 @@ func (p Purger) Purge(ctx context.Context, now time.Time) (Result, error) {
 	return res, err
 }
 
-// purge is Purge that also names the window when it failed.
+// purge is Purge that also names the window when its deletes failed.
 func (p Purger) purge(ctx context.Context, now time.Time) (res Result, failed []string, err error) {
 	if err := p.Cfg.Validate(); err != nil {
 		return res, nil, err

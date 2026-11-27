@@ -17,6 +17,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
 	"github.com/junginho0901/kubeast/services/session-service-go/internal/model"
+	"github.com/junginho0901/kubeast/services/session-service-go/internal/schemaref"
 )
 
 // Runs the statements against PostgreSQL named by DBMIGRATE_TEST_DATABASE_URL (as services/pkg/dbmigrate; skipped
@@ -83,6 +84,17 @@ func seedConversation(t *testing.T, repo *Repository, id string, statuses ...str
 			t.Fatalf("approval %s: %v", status, err)
 		}
 	}
+}
+
+// Every foreign key to sessions the migrated database has, whatever SQL made it, is cleared before DeleteSession
+// deletes the session row (TestDeleteSessionClearsEveryTableThatNamesTheSessionFirst reads the migrations' SQL).
+func TestPostgresDeleteSessionClearsEveryTableThatReferencesTheSessionFirst(t *testing.T) {
+	pool := freshMigratedDatabase(t)
+	refs, err := schemaref.FromDatabase(context.Background(), pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleteSessionClears(t, "the migrated database", refs)
 }
 
 // A conversation that showed approval cards is deleted with them; another conversation's stay.
