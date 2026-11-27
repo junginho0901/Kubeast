@@ -7,19 +7,19 @@ import (
 	"sort"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // A Service with no ready endpoint, in the issue check when it is asked (IssuesOptions.ServiceEndpoints, which the AI
 // tool asks with ai.quietChanges): its selector matches no pod, or no ready one, so requests to it find nowhere to go —
 // what a workload scaled to 0 leaves, with no pod and so no pod issue. The pods are those the check pages through anyway;
 // the Services come from the overview informers, which keep each one's selector with ai.quietChanges, for a caller the
-// cluster lets list them, and otherwise from a list as the caller. A pod is a ready endpoint as the EndpointSlice
-// controller counts it: not being deleted and Ready, or any matching pod for a Service that publishes not-ready
-// addresses.
+// cluster lets list them. Without that shared cache the check is not run and a Collector row says why: it never lists
+// the Services itself. A pod is a ready endpoint as the EndpointSlice controller counts it: not being deleted and Ready,
+// or any matching pod for a Service that publishes not-ready addresses.
 
 // quietChangesKeepSelectors: with ai.quietChanges the overview informers keep each Service's selector, type and
 // publishNotReadyAddresses (stripForOverview), a few labels a Service.
@@ -130,46 +130,27 @@ func (e *endpointCheck) issues(unread []string) []Issue {
 	return out
 }
 
-// servicesForEndpoints are the Services of namespace ("" for every one the caller reads): the overview informers' when
-// they keep selectors, have synced and the cluster lets the caller list Services wherever the check reads (asked through
-// mayList, remembered podAccessTTL; it starts no informer), else a list as the caller a page at a time.
-func (s *Service) servicesForEndpoints(ctx context.Context, namespace string) ([]*corev1.Service, error) {
-	if out, ok := s.cachedServices(ctx, namespace); ok {
-		return out, nil
-	}
-	var out []*corev1.Service
-	err := eachCallerNamespace(ctx, namespace, func(ns string) error {
-		return eachPage(ctx, metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.ServiceList, error) {
-			return s.clientsetCtx(ctx).CoreV1().Services(ns).List(ctx, o)
-		}, func(page *corev1.ServiceList) {
-			for i := range page.Items {
-				out = append(out, stripServiceForCheck(&page.Items[i]))
-			}
-		})
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list services: %w", err)
-	}
-	return out, nil
+// endpointsNotChecked is the issue check's row for an endpoint check that was not run, and why: no read is made for it.
+func endpointsNotChecked(why string) Issue {
+	return Issue{ID: "Collector/service_endpoints", Kind: "Collector", Name: "service_endpoints", Severity: severityInfo, Reason: "NotChecked",
+		Message: "Services with no ready endpoint were not checked: the check reads the Services from Kubeast's shared cache only, and " + why}
 }
 
-// stripServiceForCheck keeps of a listed Service what the check reads.
-func stripServiceForCheck(o *corev1.Service) *corev1.Service {
-	return &corev1.Service{ObjectMeta: keyMeta(o.ObjectMeta),
-		Spec: corev1.ServiceSpec{Selector: o.Spec.Selector, Type: o.Spec.Type, PublishNotReadyAddresses: o.Spec.PublishNotReadyAddresses}}
-}
-
-func (s *Service) cachedServices(ctx context.Context, namespace string) ([]*corev1.Service, bool) {
+// servicesForEndpoints are the Services of namespace ("" for every one the caller reads) from the overview informers,
+// when they keep selectors, have synced and the cluster lets the caller list Services wherever the check reads (asked
+// through mayList, remembered podAccessTTL). It starts no informer and lists nothing: otherwise it says why the check is
+// not run.
+func (s *Service) servicesForEndpoints(ctx context.Context, namespace string) ([]*corev1.Service, string) {
 	if !quietChangesKeepSelectors() {
-		return nil, false
+		return nil, "the shared cache keeps no Service selectors (ai.quietChanges is off for k8s-service)"
 	}
 	b := s.bundleForCtx(ctx)
 	if b == nil {
-		return nil, false
+		return nil, "the cluster is not loaded"
 	}
 	ci := b.syncedInformers()
 	if ci == nil {
-		return nil, false
+		return nil, "the shared cache is not running for this cluster now (it runs while a screen such as the Pods list or the dashboard is open)"
 	}
 	scope := scopeFromCtx(ctx)
 	namespaces := []string{namespace}
@@ -177,8 +158,12 @@ func (s *Service) cachedServices(ctx context.Context, namespace string) ([]*core
 		namespaces = scope
 	}
 	for _, ns := range namespaces {
-		if ok, err := s.mayList(ctx, b, "services", ns); err != nil || !ok {
-			return nil, false
+		ok, err := s.mayList(ctx, b, "services", ns)
+		if err != nil {
+			return nil, "whether the cluster lets you list Services could not be asked: " + response.Public(err)
+		}
+		if !ok {
+			return nil, "the cluster does not let you list Services there"
 		}
 	}
 	accesstrail.Cached(ctx, "services (watched as "+overviewCacheUser+")")
@@ -190,5 +175,5 @@ func (s *Service) cachedServices(ctx context.Context, namespace string) ([]*core
 		}
 		out = append(out, svc)
 	}
-	return out, true
+	return out, ""
 }

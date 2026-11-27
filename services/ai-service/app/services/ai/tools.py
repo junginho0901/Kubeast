@@ -94,7 +94,8 @@ CONFIG_CHANGES_DESCRIPTION = (
 # with no ready endpoint (offer_quiet_changes).
 ISSUES_SERVICE_ENDPOINTS = (
     " A Service whose selector matches no pod, or no ready one, is a warning too (kind Service, reason NoReadyEndpoints): requests to it find "
-    "no endpoint, which is what a workload scaled to 0 leaves, with no pod to fail."
+    "no endpoint, which is what a workload scaled to 0 leaves, with no pod to fail. That check reads Kubeast's shared cache only: without it "
+    "the row service_endpoints (NotChecked, or not_read in a namespace's answer) says it was not run, which is not \"no such Service\"."
 )
 CONFIG_CHANGES_PARAM_SPEC = {
     "type": "string",

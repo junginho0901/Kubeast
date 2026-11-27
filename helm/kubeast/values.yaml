@@ -566,7 +566,7 @@ ai:
   # StatefulSet's replica count changes over the window from kube-state-metrics, one Prometheus range query a call, so a
   # scale to 0 and back shows after its events are gone. The AI tool issues also names each Service whose selector matches
   # no ready pod (NoReadyEndpoints), from the pods it reads anyway and the Services the overview informers keep (with
-  # their selectors while this is on) or one list as the user. Adds to the view wherever it is served (timelineChanges, or alert
+  # their selectors while this is on); without those informers the check is not run and says so, listing nothing. Adds to the view wherever it is served (timelineChanges, or alert
   # investigations' changesFirst, whose step 0 answer then has it); the chat's line and the near_time argument come with
   # timelineChanges only. Off: the view, the issue check, the tools and the instructions are as they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").

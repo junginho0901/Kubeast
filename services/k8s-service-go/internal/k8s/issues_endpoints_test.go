@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -11,9 +12,11 @@ import (
 	"testing"
 	"time"
 
+	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/cache"
 )
@@ -63,8 +66,9 @@ func endpointsFixture() ([]corev1.Pod, []corev1.Service) {
 	return pods, services
 }
 
-// endpointsAPI answers the issue check's lists: the pods and the Services given, and every other list empty.
-func endpointsAPI(t *testing.T, pods []corev1.Pod, services []corev1.Service) (*Service, func() []string) {
+// endpointsAPI answers the issue check's lists — the pods given, every other list empty, and a Service list it counts in
+// what was asked — and, with refuseServices, an access review of listing Services with no.
+func endpointsAPI(t *testing.T, pods []corev1.Pod, refuseServices bool) (*Service, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	var asked []string
@@ -74,10 +78,18 @@ func endpointsAPI(t *testing.T, pods []corev1.Pod, services []corev1.Service) (*
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch {
+		case strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews"):
+			review := &authorizationv1.SelfSubjectAccessReview{}
+			body, _ := io.ReadAll(r.Body)
+			if _, _, err := scheme.Codecs.UniversalDeserializer().Decode(body, nil, review); err != nil || review.Spec.ResourceAttributes == nil {
+				http.Error(w, "unreadable review", http.StatusBadRequest)
+				return
+			}
+			review.APIVersion, review.Kind = "authorization.k8s.io/v1", "SelfSubjectAccessReview"
+			review.Status.Allowed = !(refuseServices && review.Spec.ResourceAttributes.Resource == "services")
+			_ = json.NewEncoder(w).Encode(review)
 		case strings.HasSuffix(r.URL.Path, "/pods"):
 			_ = json.NewEncoder(w).Encode(corev1.PodList{TypeMeta: metav1.TypeMeta{Kind: "PodList", APIVersion: "v1"}, Items: pods})
-		case strings.HasSuffix(r.URL.Path, "/services"):
-			_ = json.NewEncoder(w).Encode(corev1.ServiceList{TypeMeta: metav1.TypeMeta{Kind: "ServiceList", APIVersion: "v1"}, Items: services})
 		default:
 			_, _ = w.Write([]byte(`{"items":[]}`))
 		}
@@ -88,7 +100,11 @@ func endpointsAPI(t *testing.T, pods []corev1.Pod, services []corev1.Service) (*
 		t.Fatal(err)
 	}
 	s := &Service{}
-	s.defaultBundle.Store(&clientBundle{clientset: k})
+	b := &clientBundle{clientset: k}
+	if refuseServices {
+		b.authz = k.AuthorizationV1()
+	}
+	s.defaultBundle.Store(b)
 	return s, func() []string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -96,6 +112,20 @@ func endpointsAPI(t *testing.T, pods []corev1.Pod, services []corev1.Service) (*
 		asked = nil
 		return out
 	}
+}
+
+// keepServices gives s a synced overview informer set holding the Services as the informers keep them.
+func keepServices(s *Service, services []corev1.Service) {
+	store := cache.NewStore(cache.MetaNamespaceKeyFunc)
+	for i := range services {
+		kept, _ := stripForOverview(&services[i])
+		_ = store.Add(kept)
+	}
+	empty := func() cache.Store { return cache.NewStore(cache.MetaNamespaceKeyFunc) }
+	ci := &clusterInformers{services: store, pods: cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc}),
+		namespaces: empty(), deployments: empty(), pvcs: empty(), pvs: empty(), nodes: empty(), stop: make(chan struct{}), synced: make(chan struct{})}
+	close(ci.synced)
+	s.defaultBundle.Load().inf = ci
 }
 
 func serviceIssues(issues []Issue) []string {
@@ -108,30 +138,36 @@ func serviceIssues(issues []Issue) []string {
 	return out
 }
 
-// Asked for, a Service whose selector matches no pod, or no ready one, is a warning; a Service with a ready pod, one that
-// publishes not-ready addresses, an ExternalName and one without a selector are not; a pod being deleted or ended is no
-// endpoint. Not asked for, no Service is read and the answer is as before.
+func listedServices(paths []string) bool {
+	for _, p := range paths {
+		if strings.HasSuffix(p, "/services") {
+			return true
+		}
+	}
+	return false
+}
+
+func collectWith(t *testing.T, s *Service, endpoints bool) []Issue {
+	t.Helper()
+	issues, err := s.CollectIssues(context.Background(), IssuesOptions{Now: time.Now(), Window: time.Hour, ServiceEndpoints: endpoints})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return issues
+}
+
+// Asked for, with the Services in the shared cache, a Service whose selector matches no pod, or no ready one, is a
+// warning; a Service with a ready pod, one that publishes not-ready addresses, an ExternalName and one without a selector
+// are not; a pod being deleted or ended is no endpoint. Not asked for, the answer is as before. No Service is listed.
 func TestServiceEndpoints_AServiceWithNoReadyPodIsAnIssueWhenAsked(t *testing.T) {
-	t.Setenv("AI_QUIET_CHANGES", "")
+	t.Setenv("AI_QUIET_CHANGES", "true")
 	pods, services := endpointsFixture()
-	s, asked := endpointsAPI(t, pods, services)
-	read := func(with bool) []Issue {
-		t.Helper()
-		issues, err := s.CollectIssues(context.Background(), IssuesOptions{Now: time.Now(), Window: time.Hour, ServiceEndpoints: with})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return issues
-	}
-	off := read(false)
-	for _, path := range asked() {
-		if strings.HasSuffix(path, "/services") {
-			t.Fatalf("not asked for, it listed Services: %s", path)
-		}
-	}
-	on := read(true)
-	if listed := asked(); !containsString(listed, "/api/v1/services") {
-		t.Fatalf("asked %v, want one list of the Services as the caller (no informers run)", listed)
+	s, asked := endpointsAPI(t, pods, false)
+	keepServices(s, services)
+	off := collectWith(t, s, false)
+	on := collectWith(t, s, true)
+	if listedServices(asked()) {
+		t.Fatal("the check listed Services; it reads them from the shared cache only")
 	}
 	want := []string{
 		"batch: its selector matches no pod, so requests to it find no endpoint",
@@ -151,42 +187,57 @@ func TestServiceEndpoints_AServiceWithNoReadyPodIsAnIssueWhenAsked(t *testing.T)
 	}
 }
 
-// With ai.quietChanges the overview informers keep each Service's selector, and the check reads them from there, asking
-// the cluster for no list of Services; without it they keep the name alone, as before.
-func TestServiceEndpoints_TheInformersKeepSelectorsWithTheSwitchAndTheCheckReadsThem(t *testing.T) {
-	pods, services := endpointsFixture()
+// The overview informers keep each Service's selector with ai.quietChanges and the name alone without it, as before.
+func TestServiceEndpoints_TheInformersKeepSelectorsOnlyWithTheSwitch(t *testing.T) {
+	_, services := endpointsFixture()
 	t.Setenv("AI_QUIET_CHANGES", "")
 	if got := stripService(&services[0]); !reflect.DeepEqual(got.Spec, corev1.ServiceSpec{}) {
 		t.Fatalf("off, a kept Service holds %+v", got.Spec)
 	}
 	t.Setenv("AI_QUIET_CHANGES", "true")
-	s, asked := endpointsAPI(t, pods, nil) // the API server would answer no Service
-	store := cache.NewStore(cache.MetaNamespaceKeyFunc)
-	for i := range services {
-		kept, _ := stripForOverview(&services[i])
-		_ = store.Add(kept)
-	}
-	empty := func() cache.Store { return cache.NewStore(cache.MetaNamespaceKeyFunc) }
-	ci := &clusterInformers{services: store, pods: cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc}),
-		namespaces: empty(), deployments: empty(), pvcs: empty(), pvs: empty(), nodes: empty(), stop: make(chan struct{}), synced: make(chan struct{})}
-	close(ci.synced)
-	s.defaultBundle.Load().inf = ci
-	issues, err := s.CollectIssues(context.Background(), IssuesOptions{Now: time.Now(), Window: time.Hour, ServiceEndpoints: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range asked() {
-		if strings.HasSuffix(path, "/services") {
-			t.Fatalf("it listed Services though the informers keep them: %s", path)
-		}
-	}
-	if got := serviceIssues(issues); len(got) != 4 || !strings.HasPrefix(got[2], "payments:") {
-		t.Fatalf("Service issues %q, want the four of the list read", got)
+	if got := stripService(&services[3]); !reflect.DeepEqual(got.Spec.Selector, map[string]string{"app": "web"}) || !got.Spec.PublishNotReadyAddresses {
+		t.Fatalf("on, a kept Service holds %+v", got.Spec)
 	}
 }
 
-// A Service whose namespace's pods could not be read is not judged, and a list of Services that fails is a Collector row.
-func TestServiceEndpoints_WhatCouldNotBeReadIsNotJudged(t *testing.T) {
+// Without the shared cache — it is not running, it keeps no selectors, or the cluster does not let the user list
+// Services — the check is not run: no Service row, a Collector row service_endpoints saying why, and no Service list.
+func TestServiceEndpoints_WithoutTheSharedCacheTheCheckIsNotRunAndNothingIsListed(t *testing.T) {
+	pods, services := endpointsFixture()
+	for name, c := range map[string]struct {
+		switchOn, cache, refuse bool
+		says                    string
+	}{
+		"no shared cache":                {true, false, false, "not running"},
+		"no selectors kept":              {false, true, false, "keeps no Service selectors"},
+		"the user may not list Services": {true, true, true, "does not let you list Services"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("AI_QUIET_CHANGES", map[bool]string{true: "true", false: ""}[c.switchOn])
+			s, asked := endpointsAPI(t, pods, c.refuse)
+			if c.cache {
+				keepServices(s, services)
+			}
+			issues := collectWith(t, s, true)
+			if listedServices(asked()) {
+				t.Fatal("the check listed Services")
+			}
+			if got := serviceIssues(issues); len(got) != 0 {
+				t.Fatalf("Service issues %q, want none", got)
+			}
+			row := findIssue(t, issues, "Collector/service_endpoints")
+			if row.Reason != "NotChecked" || row.Severity != severityInfo || !strings.Contains(row.Message, "shared cache") || !strings.Contains(row.Message, c.says) {
+				t.Fatalf("Collector row %+v, want NotChecked saying %q", row, c.says)
+			}
+			if off := collectWith(t, s, false); len(off) != len(issues)-1 {
+				t.Fatalf("not asked for: %d issues, asked: %d — only the Collector row differs", len(off), len(issues))
+			}
+		})
+	}
+}
+
+// A Service whose namespace's pods could not be read is not judged.
+func TestServiceEndpoints_ANamespaceWhosePodsWereNotReadIsNotJudged(t *testing.T) {
 	_, services := endpointsFixture()
 	var list []*corev1.Service
 	for i := range services {
@@ -198,29 +249,5 @@ func TestServiceEndpoints_WhatCouldNotBeReadIsNotJudged(t *testing.T) {
 	}
 	if got := (*endpointCheck)(nil).issues(nil); got != nil {
 		t.Fatalf("no check: %v", got)
-	}
-	t.Setenv("AI_QUIET_CHANGES", "")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if strings.HasSuffix(r.URL.Path, "/services") {
-			chgStatus(w, http.StatusForbidden, "Forbidden", "services is forbidden")
-			return
-		}
-		_, _ = w.Write([]byte(`{"items":[]}`))
-	}))
-	t.Cleanup(srv.Close)
-	k, err := kubernetes.NewForConfig(&rest.Config{Host: srv.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &Service{}
-	s.defaultBundle.Store(&clientBundle{clientset: k})
-	issues, err := s.CollectIssues(context.Background(), IssuesOptions{Now: time.Now(), Window: time.Hour, ServiceEndpoints: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	row := findIssue(t, issues, "Collector/services")
-	if row.Reason != "ListFailed" || !strings.Contains(row.Message, "forbidden") {
-		t.Fatalf("Collector row %+v", row)
 	}
 }

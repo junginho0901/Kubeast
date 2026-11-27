@@ -204,3 +204,21 @@ func TestQuietChanges_TheIssueCheckAsksForServicesWithNoReadyEndpointOnlyWithThe
 		}
 	}
 }
+
+// When k8s-service could not run the endpoint check (no shared cache), its Collector row reaches the model as a source not
+// read — in not_read for a namespace's answer — so "no Service row" does not read as "no Service without endpoints".
+func TestQuietChanges_AnEndpointCheckNotRunIsSaidAsNotRead(t *testing.T) {
+	t.Setenv("AI_QUIET_CHANGES", "true")
+	fakeK8sService(t, func(*http.Request) (int, string) {
+		return 200, `{` + issuesWindow + `,"issues":[{"id":"Collector/service_endpoints","kind":"Collector","name":"service_endpoints","severity":"info","reason":"NotChecked","message":"Services with no ready endpoint were not checked: the check reads the Services from Kubeast's shared cache only, and the shared cache is not running for this cluster now"}]}`
+	})
+	out, err := handleIssues(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	notRead, _ := m["not_read"].(map[string]interface{})
+	if why, _ := notRead["service_endpoints"].(string); !strings.Contains(why, "shared cache") || m["total"] != float64(0) || m["hint"] != nil {
+		t.Fatalf("answer %s", out)
+	}
+}

@@ -79,8 +79,8 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	}
 	var endpoints *endpointCheck
 	if opts.ServiceEndpoints {
-		if services, err := s.servicesForEndpoints(ctx, opts.Namespace); err != nil {
-			unread("services", err.Error(), nil)
+		if services, why := s.servicesForEndpoints(ctx, opts.Namespace); why != "" {
+			issues = append(issues, endpointsNotChecked(why))
 		} else {
 			endpoints = newEndpointCheck(services)
 		}
