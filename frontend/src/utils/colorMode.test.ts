@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COLOR_MODE_KEY, getColorMode, setColorMode } from './colorMode'
+import { COLOR_MODE_KEY, getColorMode, restoreColorMode, setColorMode } from './colorMode'
 
 let store: Map<string, string>
 let dataset: Record<string, string>
@@ -54,5 +54,53 @@ describe('color mode', () => {
     setColorMode('dark')
     expect(dataset.colorMode).toBe('dark')
     expect(getColorMode()).toBe('default')
+  })
+
+  describe('the app start, after public/color-mode.js', () => {
+    // counts every write to <html data-color-mode>
+    let writes: number
+    beforeEach(() => {
+      writes = 0
+      const counted = new Proxy(dataset, {
+        set(t, k, v) {
+          writes++
+          return Reflect.set(t, k, v)
+        },
+        deleteProperty(t, k) {
+          writes++
+          return Reflect.deleteProperty(t, k)
+        },
+      })
+      vi.stubGlobal('document', { documentElement: { dataset: counted } })
+    })
+
+    it('puts the stored mode on <html> when color-mode.js did not run', () => {
+      store.set(COLOR_MODE_KEY, 'dark')
+      restoreColorMode()
+      expect(dataset.colorMode).toBe('dark')
+      store.set(COLOR_MODE_KEY, 'light')
+      restoreColorMode()
+      expect(dataset.colorMode).toBe('light')
+    })
+
+    it('writes nothing when color-mode.js put the stored mode there', () => {
+      store.set(COLOR_MODE_KEY, 'light')
+      dataset.colorMode = 'light'
+      restoreColorMode()
+      expect(dataset.colorMode).toBe('light')
+      expect(writes).toBe(0)
+    })
+
+    it('writes nothing with no mode stored and none on <html>', () => {
+      restoreColorMode()
+      expect('colorMode' in dataset).toBe(false)
+      expect(writes).toBe(0)
+    })
+
+    it('takes a mode off <html> that the storage no longer holds', () => {
+      dataset.colorMode = 'dark'
+      restoreColorMode()
+      expect('colorMode' in dataset).toBe(false)
+    })
   })
 })

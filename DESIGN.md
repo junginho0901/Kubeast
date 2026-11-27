@@ -125,7 +125,7 @@ Colour, type and shape tokens live in `frontend/src/index.css` (`@theme`, and th
 
 ## Colour modes
 
-Chosen on the Account page (Settings → Color mode) and kept in the browser (`utils/colorMode.ts`, key `kubeast.colorMode`); `public/color-mode.js` puts it on `<html data-color-mode>` before the first paint. The modes swap the neutral ladders `slate-*` and `gray-*` (the same ladder), `ink` and, in light, the hue shades; the class names stay the same.
+Chosen on the Account page (Settings → Color mode) and kept in the browser (`utils/colorMode.ts`, key `kubeast.colorMode`); `public/color-mode.js` puts it on `<html data-color-mode>` before the first paint, and the app puts it there when it starts should that file not have run. The modes swap the neutral ladders `slate-*` and `gray-*` (the same ladder), `ink` and, in light, the hue shades; the class names stay the same.
 
 | Step | Use | Default (deep navy) | Dark (neutral grey) | Light (off-white) |
 |---|---|---|---|---|
