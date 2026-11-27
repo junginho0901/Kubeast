@@ -19,7 +19,7 @@ Kubeast's parts are one core and four modules. This page names what each part ho
 1. A module is its own services and images. The chart turns it on and off with one value, `modules.<name>.enabled`, as `ai.enabled` does today.
 2. A module's screens are chunks loaded on demand: the browser downloads none of a turned-off module's code. The menus, routes and drawer tabs come from one registry.
 3. Modules do not call each other. They use the core's API (sign-in, audit, and the cluster registry, which keeps each cluster's connection details) and its events.
-4. A module's tables are in the same PostgreSQL database and start with its prefix (`dash_`, `deploy_`, `ci_`). A module's migrations change its own tables only.
+4. A module's tables are in the same PostgreSQL database and start with its prefix (`dash_`, `deploy_`, `ci_`). The migrations of every part stay in one numbered list, `services/pkg/dbmigrate/migrations`, and a module's migrations change its own tables only.
 5. A module registers its AI tools with tool-server, and the AI sees the tools of turned-on modules only, as ai-service leaves out today the tools of a feature a cluster does not have (`services/ai-service/app/services/ai/features.py`).
 
 Between servers: a screen may call another module's API, through the gateway; a module's server never calls another module's server.
@@ -32,5 +32,5 @@ Today the chart has no `modules.*` values, the screens have no module registry a
 
 | To be decided | Answer |
 | --- | --- |
-| Where a module writes its contract: what it uses from the core and what it offers | |
+| Where a module writes its contract: what it uses from the core and what it offers | In one file of its own |
 | Rules 3 and 5: tool-server is a `console` server, so a module registering its tools there is one module's server calling another's | |
