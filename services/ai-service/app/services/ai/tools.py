@@ -10,7 +10,7 @@
 
 from typing import Dict, List
 
-from app.services import switch
+from app.services import cause_naming, switch
 
 # resource_graph's call parameters, offered only where the cluster has features.callGraph on (features.PARAM_GATES), and
 # in the MCP server's list only with CALL_GRAPH_ENABLED (offer_call_graph).
@@ -2118,8 +2118,10 @@ _RESULT_SHAPES = {
 
 def offer_result_shapes(tools: List[Dict]) -> List[Dict]:
     """tools as the model is offered them: with AI_TRACE_SPAN_TABLE (chart ai.traceSpanTable) and AI_YAML_SPEC_FIRST (chart
-    ai.yamlSpecFirst), both off by default, traces_get and k8s_get_resource_yaml say the shape of the answers they then give."""
-    on = {name: words for name, (env, *words) in _RESULT_SHAPES.items() if switch.env_on(env)}
+    ai.yamlSpecFirst, or ai.causeNaming, which turns that answer on too: cause_naming.yaml_spec_first), all off by default,
+    traces_get and k8s_get_resource_yaml say the shape of the answers they then give."""
+    on = {name: words for name, (env, *words) in _RESULT_SHAPES.items()
+          if (cause_naming.yaml_spec_first() if env == "AI_YAML_SPEC_FIRST" else switch.env_on(env))}
     if not on:
         return tools
     out = []

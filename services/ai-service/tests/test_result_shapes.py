@@ -25,8 +25,25 @@ def _described(offered):
 
 @pytest.fixture(autouse=True)
 def both_off(monkeypatch):
-    for name in (TABLE, YAML, "AI_TOOL_RESULT_DETAILS", "AI_TOOL_RESULTS_JSON"):
+    for name in (TABLE, YAML, "AI_TOOL_RESULT_DETAILS", "AI_TOOL_RESULTS_JSON", "AI_CAUSE_NAMING"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize("yaml_value", [None, "false"])
+def test_cause_naming_gives_the_yaml_answer_its_words_and_keeps_its_line(monkeypatch, yaml_value):
+    """ai.causeNaming turns the spec-first answer on in tool-server (yaml_spec_first.go): the tool says so and a cut keeps the
+    last line, as with AI_YAML_SPEC_FIRST; the trace tool is as it was."""
+    if yaml_value is not None:
+        monkeypatch.setenv(YAML, yaml_value)
+    text = "a: b\n" * 3000 + LINE + "\n"
+    assert not formatters._truncate_tool_result_for_llm(text, 6000, tool="k8s_get_resource_yaml").endswith(LINE)
+    monkeypatch.setenv("AI_CAUSE_NAMING", "true")
+    before, after = _described(CATALOGUE), _described(tools.offer_result_shapes(CATALOGUE))
+    assert {name for name in before if before[name] != after[name]} == {"k8s_get_resource_yaml"}
+    assert after["k8s_get_resource_yaml"] == before["k8s_get_resource_yaml"].replace(tools.YAML_AS_PRINTED, tools.YAML_SPEC_FIRST)
+    assert formatters._truncate_tool_result_for_llm(text, 6000, tool="k8s_get_resource_yaml").endswith(CUT + "\n" + LINE)
+    monkeypatch.setenv("AI_CAUSE_NAMING", "false")
+    assert tools.offer_result_shapes(CATALOGUE) is CATALOGUE
 
 
 @pytest.mark.parametrize("value", [None, "", "false", "0"])

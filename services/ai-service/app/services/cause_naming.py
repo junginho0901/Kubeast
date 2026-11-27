@@ -70,3 +70,10 @@ CHAT_SECTION = f"""### 원인을 적는 법
 
 def on() -> bool:
     return switch.env_on("AI_CAUSE_NAMING")
+
+
+def yaml_spec_first() -> bool:
+    """Whether k8s_get_resource_yaml answers with the spec first and what differs from what was last applied (tool-server
+    yaml_spec_first.go): AI_YAML_SPEC_FIRST, or this switch, which turns that answer on too so the field that changed is
+    in what the model reads."""
+    return switch.env_on("AI_YAML_SPEC_FIRST") or on()
