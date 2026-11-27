@@ -5082,7 +5082,6 @@
       "alert": "Alert",
       "tools": "Tool calls ({{count}})"
     },
-    "noAnnotations": "No annotations",
     "noTools": "The model answered without calling a tool.",
     "ranAs": "Read the cluster as {{user}} (groups {{groups}}), read-only.",
     "link": {

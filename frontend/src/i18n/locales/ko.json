@@ -5695,7 +5695,6 @@
       "alert": "알림",
       "tools": "도구 호출 ({{count}})"
     },
-    "noAnnotations": "주석 없음",
     "noTools": "모델이 도구를 부르지 않고 답했습니다.",
     "ranAs": "클러스터를 {{user}}(그룹 {{groups}}) 신원으로 읽었습니다. 읽기 전용입니다.",
     "link": {
