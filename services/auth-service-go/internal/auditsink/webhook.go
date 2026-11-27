@@ -154,7 +154,7 @@ func (w *webhookSink) Send(ctx context.Context, events []Event) error {
 			target = strings.TrimRight(w.url, "/") + "/bot" + w.token + "/sendMessage"
 		}
 		if err := w.post(ctx, target, body, nil); err != nil {
-			return err
+			return sentBefore(start, err)
 		}
 	}
 	return nil
