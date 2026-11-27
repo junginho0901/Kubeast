@@ -422,6 +422,14 @@ features:
                              # metrics and Hubble (cluster-requirements.md); off: include calls reads nothing and the AI is not offered it
     clientLatency: false     # (alpha) true, with enabled: each call also has the p90 its caller measured, beside its callee's, one query
                              # more a read (cluster-requirements.md §20); off: that query is not made and the answer is as without it
+  sharedWatch:
+    enabled: false           # (alpha) with nodes: the Nodes page's live list of a cluster reads the overview's one node watch
+    nodes: false             # (kubeast:cache) instead of a watch per person; each person gets its events only while the cluster answers,
+                             # asked as them, that they may both list and watch nodes, asked again before that answer's minute ends, and a
+                             # refusal or a failed question sends their list back to a watch of its own; a list with a selector watches as
+                             # before. Needs auth.impersonation.enabled and multicluster.reviewQPS above 0 (the chart stops otherwise)
+    excludeClusters: []      # registered cluster ids whose node lists keep a watch per person (an authorizer that answers by selector or
+                             # by condition)
 
 # Multi-cluster load/failure isolation tuning
 multicluster:
@@ -513,6 +521,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off |
 | `features.callGraph.enabled` | false | alpha | The AI evaluation with it off and on. Tested: the e2e `ai-call-graph.spec.ts` in whole e2e runs on kind (2026-11-25) |
 | `features.callGraph.clientLatency` | false | alpha | Any run with it on against a Prometheus that holds the client histogram, the AI evaluation's `07_one_segment_slow` with it off and on beside `features.callGraph.enabled`, and the planted instruction cases with it on |
+| `features.sharedWatch.enabled`, `features.sharedWatch.nodes`, `features.sharedWatch.excludeClusters` | false, false, [] | alpha | Any run with it on beyond k8s-service's unit tests: the permission check e2e with accounts of different grants, a crowd opening the Nodes page at once, and a binding removed while a list is open |
 | `gateway.servedByHeader` | false | alpha | Any run with it on |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 100 people opening the screens at once on the kind dev install with it on, the API server's waits and refusals counted per FlowSchema, and the same crowd on an EKS cluster |
 | `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |

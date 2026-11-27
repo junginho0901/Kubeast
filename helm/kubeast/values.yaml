@@ -1688,6 +1688,21 @@ features:
     silences: false
     silenceMaxHours: 168
     egressCIDRs: []        # {cidr, port} past 443/6443; a Service of this cluster: its ClusterIP on EKS VPC CNI (§15)
+  # Shared live lists (off by default). With enabled and nodes on, the Nodes
+  # page's live list of a cluster reads the overview's one node watch as
+  # kubeast:cache instead of each person opening their own: a person gets its
+  # events only while the cluster answers, asked as that person, that they may
+  # both list and watch nodes (asked again before the answer's minute ends;
+  # refused, or not sure, their list goes back to a watch of its own). A list
+  # with a selector, and every other list, watches as before. Needs
+  # auth.impersonation.enabled and multicluster.reviewQPS above 0, which the
+  # chart checks. excludeClusters: registered cluster ids whose node lists keep
+  # their own watches (an authorizer that answers by selector or by condition).
+  # Stage: alpha, not run yet: any run with it on beyond the unit tests.
+  sharedWatch:
+    enabled: false
+    nodes: false
+    excludeClusters: []
 
 # Argo CD guard. An object that carries Argo CD's tracking annotation
 # (argocd.argoproj.io/tracking-id, naming the object itself) is badged with

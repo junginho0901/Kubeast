@@ -1,0 +1,15 @@
+{{- /*
+features.sharedWatch: a live list reads a shared watch only while the cluster answers, asked as its person, that they may
+list and watch what it shows. Those questions take a review rate of their own (multicluster.reviewQPS), or they would
+wait behind the screens' own requests, and only an install that sends its requests as the person can ask them, so
+turning the node lists on without both stops the render here.
+*/}}
+{{- $shared := dig "sharedWatch" (dict) .Values.features }}
+{{- if and (dig "enabled" false $shared) (dig "nodes" false $shared) }}
+{{- if not (gt (int (default 0 .Values.multicluster.reviewQPS)) 0) }}
+{{- fail "features.sharedWatch.nodes asks each person whether they may read the node list on a review rate of its own: set multicluster.reviewQPS above 0" }}
+{{- end }}
+{{- if not (dig "impersonation" "enabled" false .Values.auth) }}
+{{- fail "features.sharedWatch.nodes asks each person as themselves, which needs auth.impersonation.enabled" }}
+{{- end }}
+{{- end }}

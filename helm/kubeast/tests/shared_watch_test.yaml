@@ -1,0 +1,102 @@
+suite: features.sharedWatch — the live node lists of a cluster share one watch, off by default
+templates:
+  - checks/shared-watch.yaml
+  - deployments.yaml
+  - configmap.yaml
+  - secret.yaml
+tests:
+  - it: is off by default, with no cluster listed out, and refuses nothing
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_ENABLED, value: "false"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_NODES, value: "false"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_EXCLUDE_CLUSTERS, value: ""}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: hands both switches and the clusters listed out to k8s-service
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        excludeClusters: [cedar-prod, lab]
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_ENABLED, value: "true"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_NODES, value: "true"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_EXCLUDE_CLUSTERS, value: "cedar-prod,lab"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: stops the node lists turned on with no review rate of their own
+    set:
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.nodes asks each person whether they may read the node list on a review rate of its own: set multicluster.reviewQPS above 0"
+        template: checks/shared-watch.yaml
+
+  - it: stops the node lists turned on where requests do not go out as the person
+    set:
+      multicluster.reviewQPS: 150
+      auth.impersonation.enabled: false
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.nodes asks each person as themselves, which needs auth.impersonation.enabled"
+        template: checks/shared-watch.yaml
+
+  - it: refuses nothing when only one of the two switches is on
+    set:
+      features.sharedWatch.nodes: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+
+  - it: renders off on the values of a release before the switch (--reuse-values)
+    set:
+      features.sharedWatch: null
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_ENABLED, value: "false"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_EXCLUDE_CLUSTERS, value: ""}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}

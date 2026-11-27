@@ -148,6 +148,11 @@ type Config struct {
 	// auth.impersonation.sharedReadChecks), but on the clusters listed.
 	SharedReadChecks        bool
 	SharedReadChecksExclude []string
+	// The live node lists of a cluster share one watch (chart features.sharedWatch, alpha, off by default): both
+	// switches on, but on the clusters listed.
+	SharedWatch                bool
+	SharedWatchNodes           bool
+	SharedWatchExcludeClusters []string
 	// Credential plugins a registered kubeconfig may run (exec.command base
 	// names). They execute inside this pod, so only known binaries are allowed.
 	KubeconfigExecCommands []string
@@ -281,6 +286,10 @@ func Load() Config {
 		ImpersonationEnabled:    pkgconfig.GetEnvBool("IMPERSONATION_ENABLED", true),
 		SharedReadChecks:        pkgconfig.GetEnvBool("SHARED_READ_CHECKS", false),
 		SharedReadChecksExclude: pkgconfig.GetEnvList("SHARED_READ_CHECKS_EXCLUDE_CLUSTERS", ""),
+
+		SharedWatch:                pkgconfig.GetEnvBool("SHARED_WATCH_ENABLED", false),
+		SharedWatchNodes:           pkgconfig.GetEnvBool("SHARED_WATCH_NODES", false),
+		SharedWatchExcludeClusters: pkgconfig.GetEnvList("SHARED_WATCH_EXCLUDE_CLUSTERS", ""),
 
 		KubeconfigExecCommands: pkgconfig.GetEnvList("KUBECONFIG_EXEC_COMMANDS", cluster.DefaultExecCommands),
 		GatewayPolicyKinds:     pkgconfig.GetEnvList("GATEWAY_POLICY_KINDS", ""),

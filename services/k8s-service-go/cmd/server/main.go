@@ -38,6 +38,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/recording"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/routes"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sessioncheck"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/streamcap"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/tracing"
@@ -178,6 +179,7 @@ func main() {
 
 		SharedReadChecks:        cfg.SharedReadChecks,
 		SharedReadChecksExclude: cfg.SharedReadChecksExclude,
+		SharedNodeFeed:          sharedWatchLimits(cfg).Nodes && role.ServesAPI(),
 	})
 	startCancel()
 	if err != nil {
@@ -384,6 +386,21 @@ func main() {
 	wsMux.MaxWatchOpenings = cfg.WSWatchOpeningConcurrency
 	wsMux.WatchStreamWindow = cfg.WSWatchStreamWindowKiB << 10
 	h.SetWatchLimits(wsMux)
+	// The live node lists of a cluster share the overview informer's node watch when the chart turns it on
+	// (features.sharedWatch, alpha): each person is asked as themselves whether they may list and watch nodes. Only a
+	// server that keeps informers serves the lists.
+	if limits := sharedWatchLimits(cfg); limits.Nodes && role.ServesAPI() {
+		if !cfg.ImpersonationEnabled {
+			slog.Warn("shared live lists need auth.impersonation.enabled; every node list watches as before")
+		}
+		switches := sharedwatch.NewSync(sharedwatch.NoOff{}, limits, nil)
+		switches.OnChange(func(_, _ *sharedwatch.Snapshot) { wsMux.KickSharedHubs() })
+		switchCtx, switchCancel := context.WithCancel(context.Background())
+		defer switchCancel()
+		go switches.Run(switchCtx)
+		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Checks: k8sSvc, Switch: switches}
+		slog.Info("shared live lists: node lists share one watch per cluster", "excluded_clusters", limits.ExcludeClusters)
+	}
 
 	// Open terminals, watches and followed logs end when the session behind them stops standing.
 	liveSessions := auth.NewLiveSessions(auth.LiveSessionConfig{
@@ -616,6 +633,11 @@ func nodeShellTracker(enabled bool, role config.Role, store nodeshells.Store, re
 		return nil
 	}
 	return nodeshells.NewTracker(store, remove, w, shellTimeout)
+}
+
+// sharedWatchLimits are the chart's features.sharedWatch: the node lists share only with both switches on.
+func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
+	return sharedwatch.Limits{Enabled: cfg.SharedWatch, Nodes: cfg.SharedWatch && cfg.SharedWatchNodes, ExcludeClusters: cfg.SharedWatchExcludeClusters}
 }
 
 // clusterNotices is clustersync's Redis client, signed in as the cache is (REDIS_USERNAME, the chart's redis.acl);
