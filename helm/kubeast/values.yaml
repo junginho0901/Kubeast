@@ -596,7 +596,11 @@ ai:
   # object failing (since), out of the lists they read anyway, and anomaly_rank
   # puts a state that was there all through the window before its own, an hour
   # and more (an alert's rule may wait that long), after the rest unless another
-  # check found it grown. The floating chat and the MCP server get those results, not the
+  # check found it grown. Both say when each finding was first seen and mark
+  # what is no longer failing, or failed from well before the symptom_start the
+  # tool is given, as background, listed last; timeline marks each change with
+  # what began failing after it in the same answer (symptom_after). Nothing more
+  # is read. The floating chat and the MCP server get those results, not the
   # instructions. Off: the instructions and the results are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   faultOnset: false

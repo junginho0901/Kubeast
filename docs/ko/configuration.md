@@ -225,6 +225,7 @@ ai:
                            # 답하기(features.md). toolResultDetails와 함께 켜기를 권합니다. 그것이 꺼져 있으면 못 찾은 이름의
                            # 결과 글은 여전히 검색을 멈추고 물으라고 합니다. 끄면 전과 같습니다
   faultOnset: false        # (alpha) 채팅과 알림 조사가 고장마다 시작한 때를 말하고, 전부터 있던 고장은 원인과 따로 적습니다.
+                           # issues·anomaly_rank는 since·first_seen·background(뒤에 둠)를, timeline의 변경은 symptom_after를 답합니다(features.md).
                            # issues와 anomaly_rank는 고장 난 객체의 상태를 언제부터 아는지 답합니다(features.md). 끄면 전과 같습니다
   causeNaming: false       # (alpha) AI Chat의 답과 조사의 rca 묶음에서 원인을 적는 법: 증상이 보이는 객체가 아니라 잘못된 것을 가진 객체,
                            # 뜻을 한 줄씩 붙인 고장 종류, 서로 다른 원인 모두. 결과로 못 가르는 호출의 양 끝은 원인이 아니라 후보.

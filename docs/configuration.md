@@ -234,7 +234,8 @@ ai:
                            # no fault found or cannot tell (features.md); best on together with toolResultDetails, without which the result
                            # of a name not found still says to stop searching and ask; off: as before
   faultOnset: false        # (alpha) the chat and alert investigations say when each failure began and list one that was there before apart from
-                           # the cause; issues and anomaly_rank answer since when a failing object's state is known (features.md); off: as before
+                           # the cause; issues and anomaly_rank answer since when a failing object's state is known, first_seen and
+                           # background (listed last), and timeline's changes say symptom_after (features.md); off: as before
   causeNaming: false       # (alpha) how an answer names its causes in AI Chat and in an investigation's rca block: the object that holds
                            # what is wrong and not the one the symptom shows on, its kind with one line of meaning each, every independent
                            # cause, and two ends of a call the results do not tell apart as candidates, not causes; k8s_get_resource_yaml
