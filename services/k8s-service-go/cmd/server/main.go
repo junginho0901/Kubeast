@@ -486,6 +486,8 @@ func main() {
 		r.Use(func(next http.Handler) http.Handler {
 			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
 		})
+		// The route's parameters as the path's words for everything below (a 400 for a name no object can have).
+		r.Use(handler.PathParams)
 		// Resolve the target cluster from ?cluster= for every protected route
 		// (+ fail-fast for clusters the health checker has marked down).
 		r.Use(h.ClusterMiddleware)
@@ -516,6 +518,7 @@ func main() {
 		r.Use(func(next http.Handler) http.Handler {
 			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
 		})
+		r.Use(handler.PathParams)
 		r.Get("/api/v1/recordings/config", h.RecordingsConfig)
 		r.Get("/api/v1/recordings", h.ListRecordings)
 		r.Get("/api/v1/recordings/{id}", h.GetRecording)
@@ -535,6 +538,7 @@ func main() {
 		r.Use(func(next http.Handler) http.Handler {
 			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
 		})
+		r.Use(handler.PathParams)
 		r.Get("/internal/clusters/{id}/kubeconfig", h.GetClusterKubeconfig)
 		r.Post("/internal/clusters/{id}/invalidate", h.InvalidateCluster)
 		// auth-service delegates connectivity probes here so a kubeconfig's
