@@ -45,3 +45,11 @@ describe("an investigation report's labels and annotations", () => {
     expect(await render({ alertname: 'A' }, {})).not.toContain('No annotations')
   })
 })
+
+describe("an investigation report's status", () => {
+  it('is a pill, as the console draws its badges', async () => {
+    const meta = (await render({ alertname: 'A' }, {})).match(/data-testid="investigation-meta">.*?<\/div>/)?.[0] ?? ''
+    expect(meta).toMatch(/<span class="rounded-full border px-1\.5 py-0\.5 [^"]*">completed<\/span>/)
+    expect(meta).not.toContain('rounded-sm')
+  })
+})
