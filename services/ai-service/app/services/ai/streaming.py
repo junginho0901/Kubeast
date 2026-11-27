@@ -70,11 +70,21 @@ _REFUSAL_HINTS = {
 }
 
 
+_NO_KEY_HINT = ("No key was sent: this model setting names no key variable. An administrator names the variable that "
+                "holds its key (KUBEAST_AI_KEY_<NAME>) in Admin → AI Models.")
+
+
+def _sent_a_key(service) -> bool:
+    """Whether the service's client was given a key; a client with no key sends a placeholder (provider_adapter)."""
+    client = getattr(service, "client", None)
+    return client is None or bool(getattr(client, "api_key", "x"))
+
+
 def model_error(service, err: Exception) -> dict:
     """The chat's error event for a failed model call: one wording on every provider, naming the one in use, with
     the kind of refusal (credit, rate, auth, unavailable) as its catalog key and values next to the English text so
     the screen shows it in its language."""
-    from app.services.ai.model_errors import BUSY, classify, provider_code
+    from app.services.ai.model_errors import AUTH, BUSY, classify, provider_code
     provider = (getattr(service, "provider", None) or "").strip().lower()
     label, detail = PROVIDER_LABELS.get(provider, provider or "unknown"), safe_error(err)
     refusal = classify(err)
@@ -85,6 +95,9 @@ def model_error(service, err: Exception) -> dict:
         detail = f"{detail} ({code})"  # the provider's code stays in its words whatever the SDK writes
     args = {"provider": label, "detail": detail}
     text = f"AI model call failed ({label}): {detail}"
+    if refusal.kind == AUTH and not _sent_a_key(service):
+        # an endpoint called with no key because its setting names no key variable (model_config_service)
+        return {"error": f"{text}. {_NO_KEY_HINT}", "error_key": "modelAuthNoKey", "error_args": args}
     if refusal.kind in _REFUSAL_HINTS:
         text = f"{text}. {_REFUSAL_HINTS[refusal.kind]}"
     if refusal.retry_at is not None:

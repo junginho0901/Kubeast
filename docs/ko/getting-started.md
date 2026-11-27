@@ -390,7 +390,7 @@ Anthropic(provider `anthropic`)은 OpenAI 호환 주소가 아니라 Messages AP
 - LiteLLM은 뒤에 둔 모델이 받지 않는 값(예: 추론 모델의 `temperature`)을 400("does not support parameters")으로 거절합니다. Kubeast는 그 값을 빼고 다시 보내고, 그 뒤로는 처음부터 뺍니다(ai-service 파드마다, 재시작 전까지). 프록시 설정의 `litellm_settings` 아래에 `drop_params: true`를 두면 LiteLLM이 그런 값을 스스로 빼고 거절하지 않습니다.
 - 업그레이드 전에 이 값으로 저장된 ModelConfig는 그대로 남고, 컨트롤러가 더는 동기화하지 않습니다. `kubectl get modelconfigs -A`로 각 공급자를 볼 수 있습니다. `spec.provider`를 바꾸거나 지우세요. 지우면 **Admin > AI Models**의 그 설정도 함께 없어집니다.
 
-**키 변수**: **Admin > AI Models**와 설정 화면의 키 변수 칸에는 키를 담은 ai-service 환경변수 이름을 넣습니다. **Custom / Other**는 기본값을 채우지 않으니 `ai.apiKeysSecret`의 `KUBEAST_AI_KEY_<이름>` 변수를 적으세요. 변수를 적지 않은 설정에는 ai-service가 `OPENAI_API_KEY`를 쓰므로, OpenAI 키가 그 설정의 주소로 가게 됩니다. 키가 필요한 공급자는 변수를 적을 때까지 **Test**와 **Create**(또는 **Update**)를 누를 수 없습니다.
+**키 변수**: **Admin > AI Models**와 설정 화면의 키 변수 칸에는 키를 담은 ai-service 환경변수 이름을 넣습니다. **Custom / Other**는 기본값을 채우지 않으니 `ai.apiKeysSecret`의 `KUBEAST_AI_KEY_<이름>` 변수를 적으세요. `custom` 설정이나 `base_url`을 적은 다른 공급자의 설정은 `OPENAI_API_KEY`를 받지 않습니다. 키 변수가 없으면 키 없이 부르고(키를 받지 않는 게이트웨이나 로컬 서버는 답합니다), 적은 키 변수가 ai-service에서 비어 있으면 그 변수 이름을 대며 설정을 거부합니다. 키 없이 부른 설정의 호출이 거절되면 그 설정에 키 변수가 없다고 알려 줍니다. 다른 공급자는 설정에 변수가 없으면 지금처럼 `OPENAI_API_KEY`를 씁니다. 키가 필요한 공급자는 변수를 적을 때까지 **Test**와 **Create**(또는 **Update**)를 누를 수 없습니다.
 
 **API로 저장하는 설정**(`POST`·`PATCH /api/v1/ai/model-configs`)은 위 공급자나 `azure`, `google`(Gemini), `custom`을 씁니다. 다른 OpenAI 호환 엔드포인트를 새로 넣을 때는 `custom`에 `base_url`을 넣으세요.
 
