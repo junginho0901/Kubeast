@@ -260,7 +260,8 @@ type Multiplexer struct {
 	// Shared, when set, lets the live lists of a cluster's nodes and other kinds share one watch per kind
 	// (shared_nodes.go, shared_kinds.go); nil = each list watches as its person. sharedOff turns it off for good after a
 	// hub panicked; sharedNow is the hubs' clock (nil = time.Now); sharedSpread: see sharedResyncSpread. hubs are the
-	// hubs by cluster and kind, and noFeed until when a kind of a cluster gets none, under hubMu.
+	// hubs by cluster and kind, and noFeed until when a kind of a cluster gets none, under hubMu, as are the replica's
+	// one sweep of them (sweeping, hubKick), the places of its checks (askPlaces) and its queue of audit rows.
 	Shared       *Shared
 	sharedOff    atomic.Bool
 	sharedNow    func() time.Time
@@ -269,6 +270,10 @@ type Multiplexer struct {
 	hubMu        sync.Mutex
 	hubs         map[hubKey]*sharedHub
 	noFeed       map[hubKey]time.Time
+	sweeping     bool
+	hubKick      chan struct{}
+	askPlaces    chan struct{}
+	rowQueue     *sharedRowQueue
 }
 
 // SubscriptionCount is the number of live subscriptions across all connections and the watches HoldWatches holds (metrics).

@@ -174,11 +174,25 @@ func TestAJoinTheAuditStoreCannotTakeWatchesAsThePerson(t *testing.T) {
 	}
 }
 
-// TestARowTheQueueHasNoRoomForIsCountedNotWaitedFor
+// slowRows is a store whose writes wait for go.
+type slowRows struct {
+	rowRecorder
+	go_ chan struct{}
+}
+
+func (s *slowRows) Write(ctx context.Context, rec audit.Record) (int64, error) {
+	<-s.go_
+	return s.rowRecorder.Write(ctx, rec)
+}
+
+// TestARowTheQueueHasNoRoomForIsCountedNotWaitedFor: a row past the queue's room, the one being written counted in it, is
+// dropped and counted at once; the writer writes what was queued and ends, and the next row starts it again.
 func TestARowTheQueueHasNoRoomForIsCountedNotWaitedFor(t *testing.T) {
 	m := NewMultiplexer(nil)
 	m.sharedCount = newSharedMetrics()
-	h := &sharedHub{m: m, key: hubKey{cluster: "c1", gvr: nodesKind.gvr}, group: nodesKind.group, rows: newSharedRowQueue(1), done: make(chan struct{})}
+	store := &slowRows{go_: make(chan struct{})}
+	q := newSharedRowQueue(1, store)
+	h := &sharedHub{m: m, key: hubKey{cluster: "c1", gvr: nodesKind.gvr}, group: nodesKind.group, rows: q, done: make(chan struct{})}
 	s := &sharedSub{req: RequestMessage{Path: "/api/v1/nodes"}, until: time.Now()}
 	start := time.Now()
 	h.queueRow(s, handoverBehind)
@@ -189,11 +203,15 @@ func TestARowTheQueueHasNoRoomForIsCountedNotWaitedFor(t *testing.T) {
 	if got := valueOf(t, m.sharedCount, "kubeast_ws_shared_rows_dropped_total"); got != 1 {
 		t.Fatalf("rows dropped = %v, want 1", got)
 	}
-	rows := &rowRecorder{}
-	close(h.done)
-	h.writeRows(rows)
-	if got := rows.actions(); len(got) != 1 || got[0] != actionShareHandover {
-		t.Fatalf("written %v, want the queued row once the hub ended", got)
+	close(store.go_)
+	waitShared(t, "the queued row written and the writer ended", func() bool { n, running := q.waiting(); return n == 0 && !running && len(store.actions()) == 1 })
+	if got := store.actions(); got[0] != actionShareHandover {
+		t.Fatalf("written %v, want the queued row", got)
+	}
+	h.queueRow(s, handoverRefused)
+	waitShared(t, "the next row written by a writer started again", func() bool { n, running := q.waiting(); return n == 0 && !running && len(store.actions()) == 2 })
+	if got := store.actions(); got[1] != actionShareCut {
+		t.Fatalf("written %v", got)
 	}
 }
 

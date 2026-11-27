@@ -560,39 +560,60 @@ func TestAnExpiredHubWatchOpensAgainFromNowAndSpreadsEveryResync(t *testing.T) {
 	}
 }
 
-// hubGoroutines counts the goroutines of hubs running now: their own watches, and the sweeps of every hub (a hub on a
-// fake feed of another test has one until the test process ends).
-func hubGoroutines() (watches, sweeps int) {
+// hubGoroutines counts the goroutines of hubs running now: their own watches, any other goroutine of a hub's own (none
+// but a spread of RESYNCs), and the replicas' sweeps of their hubs (a multiplexer whose hub sits on a fake feed of
+// another test keeps one until the test process ends).
+func hubGoroutines() (watches, ofAHub, sweeps int) {
 	buf := make([]byte, 1<<22)
 	stacks := string(buf[:runtime.Stack(buf, true)])
-	return strings.Count(stacks, "(*sharedHub).follow("), strings.Count(stacks, "(*sharedHub).sweepLoop(")
+	watches = strings.Count(stacks, "(*sharedHub).follow(")
+	ofAHub = strings.Count(stacks, "created by github.com/junginho0901/kubeast/services/k8s-service-go/internal/ws.(*sharedHub)") - watches
+	return watches, ofAHub, strings.Count(stacks, "(*Multiplexer).sweepHubs(")
 }
 
-// TestTheLastListLeavingStopsTheHubsWatchAndNoGoroutineStays: a hub left with nobody stops after its linger, ends its
-// watch at the API server, and leaves no goroutine.
+func (r *kindRig) sweeping() bool {
+	r.m.hubMu.Lock()
+	defer r.m.hubMu.Unlock()
+	return r.m.sweeping
+}
+
+// TestTheLastListLeavingStopsTheHubsWatchAndNoGoroutineStays: hubs hold no goroutine of their own but their watches,
+// and the replica sweeps them all with one; a hub left with nobody stops after its linger, ends its watch at the API
+// server, and the sweep ends with the replica's last hub.
 func TestTheLastListLeavingStopsTheHubsWatchAndNoGoroutineStays(t *testing.T) {
 	// the hubs of the tests before have ended with them
-	waitShared(t, "no hub's own watch running", func() bool { w, _ := hubGoroutines(); return w == 0 })
-	_, sweeps := hubGoroutines()
+	waitShared(t, "no hub's own watch running", func() bool { w, _, _ := hubGoroutines(); return w == 0 })
+	_, _, sweeps := hubGoroutines()
 	r := newKindRig(t, &clusterKindsOn)
-	conn := kindList(t, r.m, "priorityclasses")
-	if f := nextFrame(t, conn); f.Type != "RESYNC" {
-		t.Fatalf("first frame %s", f.Type)
+	kinds := []string{"priorityclasses", "runtimeclasses", "storageclasses", "clusterroles", "ingressclasses"}
+	conns := map[string]*websocket.Conn{}
+	for _, name := range kinds {
+		conns[name] = kindList(t, r.m, name)
+		if f := nextFrame(t, conns[name]); f.Type != "RESYNC" {
+			t.Fatalf("%s: first frame %s", name, f.Type)
+		}
 	}
+	w, own, s := hubGoroutines()
+	if w != len(kinds) || own != 0 || s > sweeps+1 || !r.sweeping() {
+		t.Fatalf("hub goroutines: watches %d, others of a hub %d, sweeps %d (before %d): want a watch per hub, nothing else of a hub, and one sweep for the replica", w, own, s, sweeps)
+	}
+	for _, name := range kinds {
+		request(t, conns[name], "CLOSE", "c1", kindPath(name), "watch=1")
+	}
+	waitShared(t, "the lists off the hubs", func() bool { _, n := r.m.sharedCounts(); return n == 0 })
 	h := r.hub(t, "priorityclasses")
-	if w, s := hubGoroutines(); w != 1 || s != sweeps+1 {
-		t.Fatalf("hub goroutines: watches %d sweeps %d (before %d), want its watch and its sweep", w, s, sweeps)
-	}
-	request(t, conn, "CLOSE", "c1", kindPath("priorityclasses"), "watch=1")
-	waitShared(t, "the list off the hub", func() bool { return r.onHubs("priorityclasses") == 0 })
 	h.sweep()
-	if hubs, _ := r.m.sharedCounts(); hubs != 1 || r.api.opened("priorityclasses") != 1 {
+	if hubs, _ := r.m.sharedCounts(); hubs != len(kinds) || r.api.opened("priorityclasses") != 1 {
 		t.Fatal("the hub stopped before its linger")
 	}
 	r.advance(sharedLinger)
-	h.sweep()
-	waitShared(t, "the hub's watch ended at the API server", func() bool { return r.api.opened("priorityclasses") == 0 })
-	waitShared(t, "no goroutine of the hub", func() bool { w, s := hubGoroutines(); return w == 0 && s == sweeps })
+	for _, name := range kinds {
+		r.hub(t, name).sweep()
+	}
+	waitShared(t, "the hubs' watches ended at the API server", func() bool { return r.api.opened("priorityclasses")+r.api.opened("clusterroles") == 0 })
+	waitShared(t, "no watch of a hub", func() bool { w, _, _ := hubGoroutines(); return w == 0 })
+	r.m.KickSharedHubs()
+	waitShared(t, "the replica's sweep ended", func() bool { return !r.sweeping() })
 	if hubs, _ := r.m.sharedCounts(); hubs != 0 {
 		t.Fatalf("hubs = %d", hubs)
 	}
@@ -863,8 +884,8 @@ func TestAClusterKindListsRowsNameItsKind(t *testing.T) {
 	h.rows.mu.Lock()
 	held := cap(h.rows.rows)
 	h.rows.mu.Unlock()
-	if held != 0 {
-		t.Fatalf("an idle hub's queue holds room for %d rows", held)
+	if n, running := h.rows.waiting(); held != 0 || n != 0 || running {
+		t.Fatalf("an idle replica's queue holds room for %d rows, %d waiting, writer on %v", held, n, running)
 	}
 	r.off.set(6, sharedwatch.Off{Kinds: []string{"persistentvolumes"}})
 	r.sync.Read(context.Background())
@@ -877,7 +898,8 @@ func TestAClusterKindListsRowsNameItsKind(t *testing.T) {
 			t.Fatalf("row %d: %s %s after %v", i, rec.Action, rec.TargetID, a)
 		}
 	}
-	if left := h.rows.take(); len(left) != 0 {
-		t.Fatalf("%d rows left in the queue", len(left))
+	waitShared(t, "the queue empty and its writer ended", func() bool { n, running := h.rows.waiting(); return n == 0 && !running })
+	if other := kindList(t, r.m, "storageclasses"); nextFrame(t, other).Type != "RESYNC" || r.hub(t, "storageclasses").rows != h.rows {
+		t.Fatal("two hubs of one replica have queues of their own")
 	}
 }

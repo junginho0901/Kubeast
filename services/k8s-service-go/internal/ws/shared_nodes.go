@@ -3,6 +3,7 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math/rand/v2"
 	"net/url"
 	"sync"
@@ -49,8 +50,9 @@ const (
 	sharedFailedTimes = 2
 	// sharedLinger is how long a hub with nobody on it stays, so a page opened again finds it.
 	sharedLinger = 30 * time.Second
-	// sharedAsksAtOnce bounds the checks one sweep sends together; the cluster's review rate bounds them too.
-	sharedAsksAtOnce = 8
+	// sharedAsksAtOnce bounds the checks a replica's sweep has out together, over every hub; one with no place waits for
+	// the next sweep. The cluster's review rate bounds them too.
+	sharedAsksAtOnce = 32
 	// sharedNoFeedFor is how long a cluster with no feed to follow sends its lists of the kind to watches of their own
 	// before a feed is asked for again.
 	sharedNoFeedFor = 10 * time.Second
@@ -171,9 +173,12 @@ func (m *Multiplexer) hubFor(id string, k sharedKind) *sharedHub {
 	if until, ok := m.noFeed[key]; ok && m.sharedClock().Before(until) {
 		return nil
 	}
-	h := &sharedHub{m: m, key: key, group: k.group, subs: map[*sharedSub]struct{}{}, kick: make(chan struct{}, 1), done: make(chan struct{}), idleSince: m.sharedClock()}
-	if m.Shared.Audit != nil {
-		h.rows = newSharedRowQueue(sharedRowsQueued)
+	h := &sharedHub{m: m, key: key, group: k.group, subs: map[*sharedSub]struct{}{}, done: make(chan struct{}), idleSince: m.sharedClock()}
+	if w := m.Shared.Audit; w != nil {
+		if m.rowQueue == nil {
+			m.rowQueue = newSharedRowQueue(sharedRowsQueued, w)
+		}
+		h.rows = m.rowQueue
 	}
 	if !h.start() {
 		m.noFeedFor(key, sharedNoFeedFor)
@@ -184,9 +189,12 @@ func (m *Multiplexer) hubFor(id string, k sharedKind) *sharedHub {
 		m.hubs = map[hubKey]*sharedHub{}
 	}
 	m.hubs[key] = h
-	go h.sweepLoop()
-	if w := m.Shared.Audit; w != nil {
-		go h.writeRows(w)
+	if m.hubKick == nil {
+		m.hubKick = make(chan struct{}, 1)
+	}
+	if !m.sweeping {
+		m.sweeping = true
+		go m.sweepHubs(m.hubKick)
 	}
 	return h
 }
@@ -244,15 +252,16 @@ func (m *Multiplexer) forgetHub(h *sharedHub) {
 	}
 }
 
-// KickSharedHubs makes every hub look at the switch now (a new reading of it).
+// KickSharedHubs makes the replica's sweep look at every hub's switch now (a new reading of it).
 func (m *Multiplexer) KickSharedHubs() {
 	m.hubMu.Lock()
 	defer m.hubMu.Unlock()
-	for _, h := range m.hubs {
-		select {
-		case h.kick <- struct{}{}:
-		default:
-		}
+	if m.hubKick == nil {
+		return
+	}
+	select {
+	case m.hubKick <- struct{}{}:
+	default:
 	}
 }
 
@@ -284,14 +293,14 @@ func (m *Multiplexer) sharedCountsByKind() map[string][2]int {
 }
 
 // sharedHub sends one cluster's events of one kind to every live list of it on the hub. Its lists hold no goroutine and
-// no watch of their own: the upstream's goroutine tells each event once, and one sweep goroutine asks the answers again.
+// no watch of their own: the upstream's goroutine tells each event once, and the replica's one sweep (sweepHubs) asks
+// the answers again for every hub.
 type sharedHub struct {
 	m     *Multiplexer
 	key   hubKey
 	group string
-	kick  chan struct{}
 	done  chan struct{}
-	// rows are the audit rows of lists that left, for writeRows; nil without an audit store.
+	// rows is the replica's queue of the audit rows of lists that left a hub; nil without an audit store.
 	rows *sharedRowQueue
 	// stop ends the hub's own watch (shared_kinds.go); nil for a hub on a feed.
 	stop context.CancelFunc
@@ -329,8 +338,9 @@ type sharedSub struct {
 	base audit.Record
 	// held says the answer ended and none has come since: events are neither sent nor kept for the list.
 	held     bool
-	behind   int // times in a row the socket had no room
-	failed   int // checks in a row that failed
+	behind   int  // times in a row the socket had no room
+	failed   int  // checks in a row that failed
+	asking   bool // a check of the list is out; a sweep does not send another
 	handover func(watchProgress)
 	unhook   func() bool
 }
@@ -509,31 +519,57 @@ func (h *sharedHub) end(why string) {
 	}
 }
 
-func (h *sharedHub) sweepLoop() {
+// sweepHubs is the replica's one sweep of every hub, every sharedSweepEvery and at once when kick says the switch was
+// read anew: no hub holds a goroutine of its own for it. It ends once there is no hub, and the next hub starts it again.
+func (m *Multiplexer) sweepHubs(kick <-chan struct{}) {
 	t := time.NewTicker(sharedSweepEvery)
 	defer t.Stop()
 	for {
 		select {
-		case <-h.done:
-			return
 		case <-t.C:
-		case <-h.kick:
+		case <-kick:
 		}
-		h.sweep()
+		m.hubMu.Lock()
+		if len(m.hubs) == 0 {
+			m.sweeping = false
+			m.hubMu.Unlock()
+			return
+		}
+		hubs := make([]*sharedHub, 0, len(m.hubs))
+		for _, h := range m.hubs {
+			hubs = append(hubs, h)
+		}
+		m.hubMu.Unlock()
+		for _, h := range hubs {
+			for _, s := range h.sweepOnce() {
+				if !m.askLater(h, s) {
+					h.notAsked(s)
+				}
+			}
+		}
 	}
 }
 
-// sweep hands every list over when the switch no longer shares the cluster's lists of the kind, sends the RESYNCs owed,
-// asks again the answers ending within sharedAskAhead, keeps the informer in use, and stops a hub left with nobody.
-func (h *sharedHub) sweep() {
+// sweepOnce hands every list over when the switch no longer shares the cluster's lists of the kind, sends the RESYNCs
+// owed, keeps the informer in use, stops a hub left with nobody, and returns the lists whose answers end within
+// sharedAskAhead and are not being asked already, marked as asked. A hub that panics hands its lists over and ends, as
+// one whose event panics does.
+func (h *sharedHub) sweepOnce() (ask []*sharedSub) {
+	defer func() {
+		if r := recover(); r != nil {
+			logPanic("shared live list's sweep panicked: its lists go back to watches of their own and nothing is shared here any more", r, "cluster", h.key.cluster, "resource", h.key.gvr.Resource)
+			h.m.sharedOff.Store(true)
+			h.end(handoverPanic)
+			ask = nil
+		}
+	}()
 	shares := h.shares()
 	h.mu.Lock()
 	if h.ended {
 		h.mu.Unlock()
-		return
+		return nil
 	}
 	now := h.m.sharedClock()
-	var ask []*sharedSub
 	for s := range h.subs {
 		if !shares {
 			h.handOver(s, handoverSwitchOff)
@@ -542,7 +578,8 @@ func (h *sharedHub) sweep() {
 		if s.owed && !s.held && !s.inTurn && h.on {
 			h.resync(s)
 		}
-		if s.until.Sub(now) < sharedAskAhead {
+		if s.until.Sub(now) < sharedAskAhead && !s.asking {
+			s.asking = true
 			ask = append(ask, s)
 		}
 	}
@@ -553,9 +590,9 @@ func (h *sharedHub) sweep() {
 	h.mu.Unlock()
 	if idle {
 		h.endIfIdle()
-		return
+		return nil
 	}
-	h.askAgain(ask)
+	return ask
 }
 
 // endIfIdle stops the hub unless a list joined since the sweep found it empty.
@@ -568,24 +605,50 @@ func (h *sharedHub) endIfIdle() {
 	}
 }
 
-// askAgain asks each list's person again, sharedAsksAtOnce at a time, and applies the answers.
-func (h *sharedHub) askAgain(subs []*sharedSub) {
-	if len(subs) == 0 {
-		return
+// askLater asks s's person again on a goroutine of its own when one of the replica's sharedAsksAtOnce places is free,
+// and says whether it did: the sweep never waits for a check.
+func (m *Multiplexer) askLater(h *sharedHub, s *sharedSub) bool {
+	m.hubMu.Lock()
+	if m.askPlaces == nil {
+		m.askPlaces = make(chan struct{}, sharedAsksAtOnce)
 	}
-	places := make(chan struct{}, sharedAsksAtOnce)
-	var wg sync.WaitGroup
-	for _, s := range subs {
-		places <- struct{}{}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() { <-places }()
-			allowed, until, err := h.m.Shared.Checks.SharedReadAnswer(s.ctx, h.key.gvr.Group, h.key.gvr.Resource, "", true)
-			h.answered(s, allowed, until, err)
-		}()
+	places := m.askPlaces
+	m.hubMu.Unlock()
+	select {
+	case places <- struct{}{}:
+	default:
+		return false
 	}
-	wg.Wait()
+	go func() {
+		defer func() { <-places }()
+		h.askOne(s)
+	}()
+	return true
+}
+
+// askOne asks s's person again, without the answer kept, for no longer than sharedAskAhead (by then the answer it
+// would renew has ended), and applies the answer.
+func (h *sharedHub) askOne(s *sharedSub) {
+	defer func() {
+		if r := recover(); r != nil {
+			logPanic("shared live list's check panicked: the list goes back to a watch of its own", r, "cluster", h.key.cluster, "resource", h.key.gvr.Resource)
+			h.answered(s, false, time.Time{}, errCheckPanicked)
+		}
+	}()
+	ctx, cancel := context.WithTimeout(s.ctx, sharedAskAhead)
+	defer cancel()
+	allowed, until, err := h.m.Shared.Checks.SharedReadAnswer(ctx, h.key.gvr.Group, h.key.gvr.Resource, "", true)
+	h.answered(s, allowed, until, err)
+}
+
+// errCheckPanicked is a check that panicked: it counts as one that failed.
+var errCheckPanicked = errors.New("the check panicked")
+
+// notAsked takes back the mark of a list the sweep found no place to ask: the next sweep asks it.
+func (h *sharedHub) notAsked(s *sharedSub) {
+	h.mu.Lock()
+	s.asking = false
+	h.mu.Unlock()
 }
 
 // answered applies a new answer: a refusal hands the list over (its own watch then says what the cluster says), a
@@ -593,6 +656,7 @@ func (h *sharedHub) askAgain(subs []*sharedSub) {
 func (h *sharedHub) answered(s *sharedSub, allowed bool, until time.Time, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	s.asking = false
 	if _, on := h.subs[s]; !on || h.ended || s.ctx.Err() != nil {
 		return
 	}

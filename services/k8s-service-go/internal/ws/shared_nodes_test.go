@@ -128,12 +128,24 @@ type fakeChecks struct {
 	until   time.Time
 	asked   atomic.Int32
 	fresh   atomic.Int32
+	// hold, when set, keeps every check asked again (fresh) waiting until it is closed or the check's time is up.
+	hold chan struct{}
 }
 
 func (c *fakeChecks) SharedReadAnswer(ctx context.Context, group, resource, namespace string, fresh bool) (bool, time.Time, error) {
 	c.asked.Add(1)
 	if fresh {
 		c.fresh.Add(1)
+		c.mu.Lock()
+		hold := c.hold
+		c.mu.Unlock()
+		if hold != nil {
+			select {
+			case <-hold:
+			case <-ctx.Done():
+				return false, time.Time{}, ctx.Err()
+			}
+		}
 	}
 	if group != "" || resource != "nodes" || namespace != "" {
 		return false, time.Time{}, fmt.Errorf("asked %s/%s in %q", group, resource, namespace)
@@ -208,6 +220,13 @@ func (r *sharedRig) hub(t *testing.T) *sharedHub {
 		t.Fatal("no hub")
 	}
 	return h
+}
+
+// sweep is one sweep of h as the replica's (sweepHubs) makes it, with each check it sends answered before it returns.
+func (h *sharedHub) sweep() {
+	for _, s := range h.sweepOnce() {
+		h.askOne(s)
+	}
 }
 
 func waitShared(t *testing.T, what string, ok func() bool) {
@@ -519,7 +538,7 @@ func TestAnAnswerThatEndsHoldsTheEventsBackUntilANewAllow(t *testing.T) {
 // TestASocketWithNoRoomHoldsUpNoOneAndGoesOnItsOwnWatchTheThirdTime
 func TestASocketWithNoRoomHoldsUpNoOneAndGoesOnItsOwnWatchTheThirdTime(t *testing.T) {
 	r := newSharedRig(t, true)
-	h := &sharedHub{m: r.m, key: hubKey{cluster: "c1", gvr: nodesKind.gvr}, group: nodesKind.group, on: true, subs: map[*sharedSub]struct{}{}, kick: make(chan struct{}, 1), done: make(chan struct{})}
+	h := &sharedHub{m: r.m, key: hubKey{cluster: "c1", gvr: nodesKind.gvr}, group: nodesKind.group, on: true, subs: map[*sharedSub]struct{}{}, done: make(chan struct{})}
 	slow := make(chan *ResponseMessage, 1)
 	fast := make(chan *ResponseMessage, 64)
 	var handed []watchProgress
@@ -634,7 +653,42 @@ func TestAHubLeftEmptyStopsAfterItsLinger(t *testing.T) {
 	select {
 	case <-h.done:
 	case <-time.After(time.Second):
-		t.Fatal("the hub's sweep did not end")
+		t.Fatal("the hub did not end")
+	}
+	// the replica's sweep ends with its last hub
+	r.m.KickSharedHubs()
+	waitShared(t, "the replica's sweep ended", func() bool { r.m.hubMu.Lock(); defer r.m.hubMu.Unlock(); return !r.m.sweeping })
+}
+
+// TestTheReplicasSweepWaitsForNoCheck: the replica's one sweep sends a list's check on a goroutine of its own and goes
+// on, asks a list once while its check is out, and hands every list over when the switch turns off while checks hang.
+func TestTheReplicasSweepWaitsForNoCheck(t *testing.T) {
+	r := newSharedRig(t, true)
+	hold := make(chan struct{})
+	r.checks.mu.Lock()
+	r.checks.hold = hold
+	r.checks.mu.Unlock()
+	defer close(hold)
+	for range 2 {
+		conn := nodeList(t, r)
+		if f := nextFrame(t, conn); f.Type != "RESYNC" {
+			t.Fatalf("first frame %s", f.Type)
+		}
+	}
+	r.advance(45 * time.Second) // both answers end within sharedAskAhead
+	r.m.KickSharedHubs()
+	waitShared(t, "both checks out", func() bool { return r.checks.fresh.Load() == 2 })
+	r.m.KickSharedHubs()
+	time.Sleep(50 * time.Millisecond)
+	if n := r.checks.fresh.Load(); n != 2 {
+		t.Fatalf("checks asked again %d times, want each list once while its check is out", n)
+	}
+	r.off.set(9, sharedwatch.Off{All: true})
+	r.sync.Read(context.Background())
+	r.m.KickSharedHubs()
+	waitShared(t, "both lists on watches of their own", func() bool { return r.api.watches.Load() == 2 })
+	if _, n := r.m.sharedCounts(); n != 0 {
+		t.Fatalf("%d lists on the hub", n)
 	}
 }
 

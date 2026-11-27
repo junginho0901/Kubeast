@@ -21,9 +21,10 @@ const (
 )
 
 const (
-	// sharedRowsQueued is how many rows of lists that left a hub wait for its writer: past it a row is counted and
-	// dropped, so a hub never waits on the store with its lists' lock held.
-	sharedRowsQueued = 1024
+	// sharedRowsQueued is how many rows of lists that left a hub wait for the replica's writer, every hub together: past
+	// it a row is counted and dropped, so a hub never waits on the store with its lists' lock held. It is above the
+	// server's default limit of live lists (2 000), so the switch turned off for every list drops none.
+	sharedRowsQueued = 2048
 	// sharedRowWait bounds one row's write.
 	sharedRowWait = 5 * time.Second
 	// rowsDroppedLogEvery bounds the log line of rows dropped.
@@ -68,42 +69,70 @@ func (m *Multiplexer) joinRow(ctx context.Context, base audit.Record, req Reques
 	return true
 }
 
-// sharedRowQueue holds the rows of lists that left a hub for its writer, up to max of them. It holds memory only while
-// rows wait: a cluster has a hub per kind, and a queue made at its full size would hold some 300 KiB each.
+// sharedRowQueue holds the rows of lists that left a hub, every hub of the replica together, for w, up to max of them
+// waiting or being written. It holds memory and a goroutine only while rows wait: its writer starts with the first row
+// and ends when none is left.
 type sharedRowQueue struct {
-	max  int
-	wake chan struct{}
-	mu   sync.Mutex
-	rows []audit.Record
+	max     int
+	w       audit.Writer
+	mu      sync.Mutex
+	rows    []audit.Record
+	writing int  // rows taken by the writer and not written yet
+	running bool // the writer's goroutine is on
 }
 
-func newSharedRowQueue(max int) *sharedRowQueue {
-	return &sharedRowQueue{max: max, wake: make(chan struct{}, 1)}
+func newSharedRowQueue(max int, w audit.Writer) *sharedRowQueue {
+	return &sharedRowQueue{max: max, w: w}
 }
 
-// put adds rec unless max rows wait, and says whether it did.
+// put adds rec unless max rows wait or are being written, and says whether it did; it starts the writer when none runs.
 func (q *sharedRowQueue) put(rec audit.Record) bool {
 	q.mu.Lock()
-	if len(q.rows) >= q.max {
+	if len(q.rows)+q.writing >= q.max {
 		q.mu.Unlock()
 		return false
 	}
 	q.rows = append(q.rows, rec)
+	start := !q.running
+	q.running = true
 	q.mu.Unlock()
-	select {
-	case q.wake <- struct{}{}:
-	default:
+	if start {
+		go q.write()
 	}
 	return true
 }
 
-// take is the rows waiting, which leave the queue.
-func (q *sharedRowQueue) take() []audit.Record {
+// write writes the queued rows one at a time, up to sharedRowWait each, until none is left.
+func (q *sharedRowQueue) write() {
+	for {
+		q.mu.Lock()
+		rows := q.rows
+		q.rows = nil
+		q.writing = len(rows)
+		if len(rows) == 0 {
+			q.running = false
+			q.mu.Unlock()
+			return
+		}
+		q.mu.Unlock()
+		for _, rec := range rows {
+			ctx, cancel := context.WithTimeout(context.Background(), sharedRowWait)
+			if _, err := q.w.Write(ctx, rec); err != nil {
+				slog.Warn("shared live lists: an audit row was not stored", "action", rec.Action, "err", err)
+			}
+			cancel()
+			q.mu.Lock()
+			q.writing--
+			q.mu.Unlock()
+		}
+	}
+}
+
+// waiting is how many rows wait or are being written, and whether the writer runs.
+func (q *sharedRowQueue) waiting() (rows int, running bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	rows := q.rows
-	q.rows = nil
-	return rows
+	return len(q.rows) + q.writing, q.running
 }
 
 // queueRow puts the row of s leaving for why on the hub's queue, without waiting: share_cut for a refusal,
@@ -125,31 +154,6 @@ func (h *sharedHub) queueRow(s *sharedSub, why string) {
 	if !h.rows.put(rec) {
 		h.m.sharedMetrics().rowsDropped.Inc()
 		h.m.rowsDroppedLog()
-	}
-}
-
-// writeRows writes the hub's queued rows one at a time until the hub ends and its queue is empty.
-func (h *sharedHub) writeRows(w audit.Writer) {
-	write := func(rec audit.Record) {
-		ctx, cancel := context.WithTimeout(context.Background(), sharedRowWait)
-		defer cancel()
-		if _, err := w.Write(ctx, rec); err != nil {
-			slog.Warn("shared live lists: an audit row was not stored", "action", rec.Action, "err", err)
-		}
-	}
-	for {
-		select {
-		case <-h.rows.wake:
-			for _, rec := range h.rows.take() {
-				write(rec)
-			}
-		case <-h.done:
-			// every row of the hub's lists was queued before it ended
-			for _, rec := range h.rows.take() {
-				write(rec)
-			}
-			return
-		}
 	}
 }
 

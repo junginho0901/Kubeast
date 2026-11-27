@@ -34,7 +34,7 @@ Kubeast는 콘솔 자체의 상태를 Prometheus 텍스트 포맷으로 내보�
 | `kubeast_ws_shared_resyncs_total` | counter | `service`, `reason` | 공유 목록에 보낸 RESYNC(목록을 다시 읽음): `join`, `behind`(소켓에 자리가 없었음), `answer_gap`(그 사람의 답이 끝났다가 새 허용이 옴), `expired`(공유 watch가 판 번호에서 이어 가지 못해 클러스터의 지금 판 번호부터 다시 엶 — 목록들의 다시 읽기는 3초에 흩뜨림) |
 | `kubeast_ws_shared_withheld_total` | counter | `service`, `reason` | 목록에 보내지 않은 공유 이벤트: 그 사람의 답이 끝난 동안 `no_answer`, 소켓에 자리가 없는 동안 `behind` |
 | `kubeast_ws_shared_sent_total` | counter | `service`, `resource` | 목록의 소켓 줄에 넣은 공유 이벤트 |
-| `kubeast_ws_shared_rows_dropped_total` | counter | `service` | 공유 watch를 떠나는 목록의 감사 행 가운데 그 대의 줄(1 024)에 자리가 없어 못 쓴 것, 하나마다 로그. 0보다 크면 감사 저장소가 목록이 떠나는 것보다 느림 |
+| `kubeast_ws_shared_rows_dropped_total` | counter | `service` | 공유 watch를 떠나는 목록의 감사 행 가운데 그 대의 줄 하나(2 048, 공유 watch 전부가 함께 씀, 쓰는 중인 행 포함)에 자리가 없어 못 쓴 것, 하나마다 로그. 0보다 크면 감사 저장소가 목록이 떠나는 것보다 느림 |
 | `kubeast_ws_shared_switch_reads_total` | counter | `service`, `result` | 공유 목록 끔 목록 읽기(5초 ±1/5마다와 알림마다): `ok`, `failed`와 `bad_doc`은 전 읽기를 그대로 씀 |
 | `kubeast_ws_shared_switch_version` | gauge | `service` | 이 대가 쓰는 끔 목록 버전: 첫 읽기 전이나 공유를 끄면 -1, 쓴 적이 없으면 0. 대끼리 30초 넘게 다르면 바뀜을 다 읽지 못한 것 |
 | `kubeast_terminals_open` | gauge | `service` | k8s-service에 열려 있는 터미널(Pod exec, 노드 셸) 수 |
