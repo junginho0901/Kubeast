@@ -10,7 +10,7 @@
 
 from typing import Dict, List
 
-from app.services import cause_naming, switch
+from app.services import cause_naming, edge_gap, switch
 
 # resource_graph's call parameters, offered only where the cluster has features.callGraph on (features.PARAM_GATES), and
 # in the MCP server's list only with CALL_GRAPH_ENABLED (offer_call_graph).
@@ -2267,6 +2267,30 @@ def offer_client_latency(tools: List[Dict]) -> List[Dict]:
         fn = (t or {}).get("function") or {}
         if fn.get("name") == "resource_graph" and CALLS_DESCRIPTION in fn.get("description", ""):
             t = {**t, "function": {**fn, "description": fn["description"].replace(CALLS_DESCRIPTION, CALLS_DESCRIPTION + CALLS_CLIENT_DESCRIPTION)}}
+        out.append(t)
+    return out
+
+
+# traces_get's words after which AI_EDGE_GAP says what its edges are.
+TRACES_EDGES_ANCHOR = "spent its time."
+
+
+def offer_edge_gap(tools: List[Dict]) -> List[Dict]:
+    """tools as the gates leave them: with AI_EDGE_GAP (chart ai.edgeGap, off by default) on, resource_graph's words about its
+    calls go on to edge_gaps where the calls are offered, its client-side words leave the two ends to them, and traces_get
+    says what its edges are; off, the same list."""
+    if not edge_gap.on():
+        return tools
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        words = fn.get("description", "")
+        if fn.get("name") == "resource_graph" and CALLS_DESCRIPTION in words:
+            words = words.replace(CALLS_DESCRIPTION, CALLS_DESCRIPTION + edge_gap.EDGE_CALLS_DESCRIPTION)
+            words = words.replace(edge_gap.CLIENT_CANDIDATES, edge_gap.CLIENT_WITH_GAPS)
+            t = {**t, "function": {**fn, "description": words}}
+        elif fn.get("name") == "traces_get" and TRACES_EDGES_ANCHOR in words:
+            t = {**t, "function": {**fn, "description": words.replace(TRACES_EDGES_ANCHOR, TRACES_EDGES_ANCHOR + edge_gap.EDGE_TRACES_DESCRIPTION, 1)}}
         out.append(t)
     return out
 

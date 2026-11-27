@@ -219,7 +219,7 @@ async def settle(service, messages: list[dict[str, Any]], answer: str, *, tool_l
 
     def check(text: str, finish: str) -> rca.Checked:
         return rca.check(text, tool_log=tool_log, reads=reads, alert_start=row.starts_at, evidence=cfg.evidence_check,
-                         ledger=cfg.ledger, finish_reason=finish, alert=alert)
+                         ledger=cfg.ledger, finish_reason=finish, alert=alert, edges=cfg.edge_gap)
 
     first = kept = check(answer, finish_reason)
     # ai.causeNaming: a main cause that is the workload while the calls show what it reads changed (app/services/cause_object.py)
@@ -509,7 +509,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                       network_policies=cfg.network_policy and inv_prompt.NETWORK_POLICY_TOOL in
                                       {(t.get("function") or {}).get("name") for t in tools})
     if rca.on(cfg):
-        tail = rca.instruction(evidence=cfg.evidence_check, hypotheses=cfg.ledger, verdict=verdict_on, naming=cfg.cause_naming)
+        tail = rca.instruction(evidence=cfg.evidence_check, hypotheses=cfg.ledger, verdict=verdict_on, naming=cfg.cause_naming,
+                               edges=cfg.edge_gap)
     else:
         tail = numbers.NOTE if numbered else ""
     messages: list[dict[str, Any]] = [

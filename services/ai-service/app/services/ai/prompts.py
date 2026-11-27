@@ -11,7 +11,7 @@
 # 키워드 ("Kubeast", "도구 호출", "Critical Rules" 등) 가 사라지면 행동이
 # 바뀐다 — tests/test_prompts.py 의 회귀 테스트로 보호.
 
-from app.services import cause_naming, switch
+from app.services import cause_naming, edge_gap, switch
 from app.services.ai.tools import anomaly_rank_on, call_graph_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
@@ -514,6 +514,11 @@ CAUSE_QUESTION_LINES = {
 _LANGUAGE_HEADING = _line("## Language / 언어")
 CAUSE_NAMING_LINES = {_LANGUAGE_HEADING: cause_naming.CHAT_SECTION + "\n\n" + _LANGUAGE_HEADING}
 
+# Where a call's time went (AI_EDGE_GAP, chart ai.edgeGap, off by default; app/services/edge_gap.py): when to read the edge
+# gaps and how to name the way between two services, right before the language rules, after how to name causes where that
+# is on.
+EDGE_GAP_SECTION = edge_gap.CHAT_SECTION
+
 
 # When a failure began (AI_FAULT_ONSET, chart ai.faultOnset, off by default): a section right before the naming rules
 # (_NAMESPACE_HEADING), after the rules for why questions where they are on. It names no tool to call first and no outcome.
@@ -542,8 +547,8 @@ CONFIG_CHANGE_RULE = (
 def system_message() -> str:
     """The chat's system prompt: SYSTEM_MESSAGE, with the lines of each switch that is on (timeline's changes view and its
     further sources, anomaly_rank, resource_graph's calls, get_node_metrics with a node, the rules for why questions, when a
-    failure began, how to name causes, ConfigMap and Secret writes edited in place); with every one off, SYSTEM_MESSAGE as
-    it is."""
+    failure began, how to name causes, ConfigMap and Secret writes edited in place, where a call's time went); with every
+    one off, SYSTEM_MESSAGE as it is."""
     lines: dict = {}
     changes, anomaly, calls = timeline_changes_on(), anomaly_rank_on(), call_graph_on()
     state_rule = _STATE_RULE
@@ -561,6 +566,9 @@ def system_message() -> str:
         lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, ONSET_SECTION + "\n\n" + _NAMESPACE_HEADING)
     if cause_naming.on():
         lines.update(CAUSE_NAMING_LINES)
+    if edge_gap.on():
+        heading = lines.get(_LANGUAGE_HEADING, _LANGUAGE_HEADING)
+        lines[_LANGUAGE_HEADING] = _swapped(heading, _LANGUAGE_HEADING, EDGE_GAP_SECTION + "\n\n" + _LANGUAGE_HEADING)
     rule = None
     if anomaly:
         lines.update(ANOMALY_RANK_LINES)

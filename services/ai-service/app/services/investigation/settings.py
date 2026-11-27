@@ -78,6 +78,9 @@ class InvestigationSettings:
     # ai.causeNaming: the rca block's instruction says how its causes are named (app/services/cause_naming.py); nothing with
     # evidence_check and ledger off.
     cause_naming: bool = False
+    # ai.edgeGap: the rca block's instruction says how the way between two ends of a call is named, and the evidence check
+    # reads both ends of such a cause (app/services/edge_gap.py); nothing with evidence_check and ledger off.
+    edge_gap: bool = False
     # features.alertInvestigation.pastReports.window (investigation/past.py): the alert's window lists the same alert's
     # earlier investigations; nothing of them reaches a model.
     past_window: bool = False
@@ -130,5 +133,6 @@ def load() -> InvestigationSettings:
         call_paths=switch.env_on("CALL_GRAPH_ENABLED"),  # the one switch rule, as tools.call_graph_on
         fault_onset=switch.env_on("AI_FAULT_ONSET"),
         cause_naming=switch.env_on("AI_CAUSE_NAMING"),
+        edge_gap=switch.env_on("AI_EDGE_GAP"),
         past_window=switch.env_on("ALERT_INVESTIGATION_PAST_WINDOW"),
     )
