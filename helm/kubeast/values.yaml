@@ -417,15 +417,12 @@ ai:
   # adds nothing. Off: the answers and the kubectl runs are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   findNamespaces: false
-  # AI Chat with an API key asks once more about an answer that ended
-  # unfinished, read from the question and the answer alone: an answer that
-  # called no tool and only says what it will read is told that nothing was
-  # read yet and its tool loop goes on (within chat.maxSteps); a question that
-  # asks for a fenced code block with a tag ("a code block tagged rca") and an
-  # answer without it get one model call more that may call no tool, for that
-  # block alone, added under the answer when it holds one. At most one of the
-  # two per answer. The floating chat, alert investigations, the MCP server
-  # and a Claude subscription are as before. Off: as before.
+  # AI Chat with an API key asks once more about an answer that called no
+  # tool and only says what it will read (one short paragraph whose last
+  # sentence says it will check or look, read from the answer alone): the
+  # model is told that nothing was read yet and the answer's tool loop goes
+  # on, within chat.maxSteps. The floating chat, alert investigations, the MCP
+  # server and a Claude subscription are as before. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   askOnceMore: false
   # For a question about something that is over: an event read that holds

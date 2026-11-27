@@ -951,10 +951,10 @@ async def session_chat_stream(
         limit_setting = chat_steps.SETTING
         no_calls = tool_turn.no_more_calls(service, tools)  # what a call that may call no tool adds to its request
         read_so_far = ""  # on a subscription stopped at its limit, what the tools returned, for the last call
-        # ai.askOnceMore: AI Chat with an API key asks once more about an answer that read nothing or lacks its block
+        # ai.askOnceMore: AI Chat with an API key asks once more about an answer that called no tool and says what it will read
         ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
                      and once_more.enabled())
-        again = None
+        asked_again = False
         final = False
         last_finish_reason = not_started = None
         iteration = 0
@@ -1272,14 +1272,14 @@ async def session_chat_stream(
                         if cont_finish_reason != "length":
                             break
 
-                if ask_again and again is None and assistant_content.strip():
-                    again = once_more.unfinished(message, assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
+                if ask_again and not asked_again and assistant_content.strip():
+                    asked_again = True
+                    again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
                                                  steps_left=max_steps - iteration)
-                    if again is not None and again.read:  # no tool was called: the loop goes on once, told so
-                        if assistant_content.strip():
-                            parts.append(("text", assistant_content))
-                            yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
-                        messages.append({"role": "user", "content": again.text})
+                    if again is not None:  # no tool was called: the loop goes on once, told so
+                        parts.append(("text", assistant_content))
+                        yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
+                        messages.append({"role": "user", "content": again})
                         assistant_content = ""
                         continue
                 break
@@ -1291,13 +1291,6 @@ async def session_chat_stream(
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
 
         log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
-        if again is not None and not again.read:
-            # ai.askOnceMore: tools were called and the block the question asked for is not there, asked for once
-            more = await once_more.block_again(service, messages, again, turn_usage, tools)
-            if more:
-                iteration += 1
-                yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"
-                assistant_content += more
         
         # The saved answer (KAgent-style tool blocks): the turn's text and tool calls in the order they came.
         if assistant_content and (not delegated or not any(kind == "text" for kind, _ in parts)):

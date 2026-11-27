@@ -244,9 +244,8 @@ ai:
                            # namespaces' names too (one namespace list more) and says to list what is in the one it found; the rest of
                            # the answer is as it is without toolResultDetails, which does this already (features.md); off: as before
   askOnceMore: false       # (alpha) true: AI Chat with an API key asks once more about an answer that called no tool and only says what it
-                           # will read (its tool loop goes on, within chat.maxSteps), or that lacks the fenced code block with a tag its
-                           # question asked for (one model call more that may call no tool, for that block alone); at most one of the two
-                           # per answer (features.md); off: as before
+                           # will read: told that nothing was read yet, its tool loop goes on within chat.maxSteps (features.md);
+                           # off: as before
   pastHints: false         # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
                            # metrics that reach further back; a pod log read without a line says from when to when its lines run; issues
                            # lists the PolicyViolation findings last (features.md); off: as before
