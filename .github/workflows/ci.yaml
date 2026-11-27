@@ -392,6 +392,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the pull request's merge base for the parts it touches
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
@@ -407,6 +410,11 @@ jobs:
       - name: one list of images
         if: ${{ !cancelled() }}
         run: scripts/check-image-lists.sh
+      - name: parts the change touches
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/changed-parts.sh "$(git merge-base "origin/$BASE_REF" HEAD)"
 
   # Known-vulnerability gates on what the images ship. govulncheck reports only
   # vulnerabilities on a reachable call path; npm audit and pip-audit are

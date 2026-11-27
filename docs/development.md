@@ -180,6 +180,8 @@ go run ./cmd/server
 go test ./...
 scripts/check-module-boundaries.sh   # from the repository root: which modules each go.mod requires, no go.work
 scripts/check-image-lists.sh         # every place that names the released images names those of deploy/images.txt
+scripts/changed-parts.sh [<base>]    # the parts a change touches and what that asks to run (a module alone, or everything)
+scripts/dev-env init                 # this worktree's dependencies, kind cluster name and port; status|lock|unlock: one heavy run at a time
 ```
 
 The services run in debug only with `DEBUG=true`; unset, empty or `false` is off, as the chart and `install-docker.sh` set it. In debug auth-service, session-service and k8s-service log at debug level, and auth-service starts on the built-in admin password placeholder (`DEFAULT_ADMIN_PASSWORD` unset or that value) and, without `COOKIE_SECURE`, sets its cookies without `Secure`, for plain HTTP on localhost; k8s-service starts without `INTERNAL_API_TOKEN`. `.env.example` sets `DEBUG=true`.
