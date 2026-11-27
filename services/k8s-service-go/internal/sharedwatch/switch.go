@@ -9,19 +9,61 @@ import (
 	"slices"
 )
 
-// GroupNodes is the group of the node list (/api/v1/nodes), the only group shared so far.
-const GroupNodes = "nodes"
+// The groups of shared live lists: the node list (/api/v1/nodes), and the lists of the cluster's other kinds, the
+// kinds no namespace has.
+const (
+	GroupNodes         = "nodes"
+	GroupClusterScoped = "clusterScoped"
+)
+
+// Kinds are the kinds an off list and features.sharedWatch.excludeKinds may name, by the resource a watch of them names,
+// each with its group: the cluster's kinds but nodes. Secrets are none of them. The table is group 2 of the watch kind
+// groups of internal/ws (watchKindGroups) without its alias, which a test there holds it to.
+var Kinds = map[string]string{
+	"namespaces": GroupClusterScoped, "persistentvolumes": GroupClusterScoped, "storageclasses": GroupClusterScoped,
+	"volumeattachments": GroupClusterScoped, "ingressclasses": GroupClusterScoped, "priorityclasses": GroupClusterScoped,
+	"runtimeclasses": GroupClusterScoped, "customresourcedefinitions": GroupClusterScoped,
+	"validatingwebhookconfigurations": GroupClusterScoped, "mutatingwebhookconfigurations": GroupClusterScoped,
+	"clusterroles": GroupClusterScoped, "clusterrolebindings": GroupClusterScoped, "gatewayclasses": GroupClusterScoped,
+	"deviceclasses": GroupClusterScoped, "resourceslices": GroupClusterScoped,
+}
 
 // Limits are what the chart lets share (features.sharedWatch): the ceiling every reading of the switch stays under.
 // Nothing changed while the server runs can share more than this.
 type Limits struct {
-	Enabled         bool     // features.sharedWatch.enabled: off, nothing is shared
-	Nodes           bool     // features.sharedWatch.nodes: the node list
+	Enabled bool // features.sharedWatch.enabled: off, nothing is shared
+	Nodes   bool // features.sharedWatch.nodes: the node list
+	// ClusterScoped is features.sharedWatch.clusterScoped: the lists of the cluster's other kinds, only with Nodes on
+	// (the chart refuses it alone), so the groups are turned on in their order.
+	ClusterScoped bool
+	// ExcludeKinds are features.sharedWatch.excludeKinds: kinds of Kinds whose lists keep a watch per person.
+	ExcludeKinds    []string
 	ExcludeClusters []string // features.sharedWatch.excludeClusters: registered cluster ids never shared
 }
 
 func (l Limits) groupOn(group string) bool {
-	return l.Enabled && group == GroupNodes && l.Nodes
+	if !l.Enabled || !l.Nodes {
+		return false
+	}
+	switch group {
+	case GroupNodes:
+		return true
+	case GroupClusterScoped:
+		return l.ClusterScoped
+	}
+	return false
+}
+
+// UnknownKinds are the names of kinds that are not in Kinds: the chart refuses them, and a server given them shares
+// what it would without them.
+func UnknownKinds(kinds []string) []string {
+	var unknown []string
+	for _, k := range kinds {
+		if _, ok := Kinds[k]; !ok {
+			unknown = append(unknown, k)
+		}
+	}
+	return unknown
 }
 
 // Off is the list of what is turned off while the server runs, which only narrows Limits. A switch read with nothing
@@ -45,12 +87,12 @@ var (
 // refuses it, and a reader keeps the switch it had rather than read one it does not understand.
 func (o Off) Check() error {
 	for _, g := range o.Groups {
-		if g != GroupNodes {
+		if g != GroupNodes && g != GroupClusterScoped {
 			return errNotAGroup
 		}
 	}
-	if len(o.Kinds) > 0 {
-		// Kinds are the ones of the groups to come; the node group is turned off by its group.
+	// The node list is turned off by its group.
+	if len(UnknownKinds(o.Kinds)) > 0 {
 		return errNotAKind
 	}
 	return nil
@@ -88,6 +130,18 @@ func (s *Snapshot) Shares(cluster, group string) bool {
 		return false
 	}
 	return true
+}
+
+// SharesKind is Shares for the lists of kind (a resource of Kinds, or nodes) in group: neither the chart's
+// excludeKinds nor the off list names the kind either.
+func (s *Snapshot) SharesKind(cluster, group, kind string) bool {
+	if !s.Shares(cluster, group) {
+		return false
+	}
+	if group == GroupNodes {
+		return kind == GroupNodes
+	}
+	return Kinds[kind] == group && !slices.Contains(s.limits.ExcludeKinds, kind) && !slices.Contains(s.off.Kinds, kind)
 }
 
 // Any says whether anything may be shared under this reading's limits, read or not: off, the server makes no hub.

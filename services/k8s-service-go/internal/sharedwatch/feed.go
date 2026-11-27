@@ -38,3 +38,8 @@ type Following interface {
 type NodeFeeds interface {
 	FollowNodes(ctx context.Context, h Handler) (f Following, ok bool)
 }
+
+// NamespaceFeeds is NodeFeeds for the namespaces of the cluster in ctx, from the watch Kubeast already keeps of them.
+type NamespaceFeeds interface {
+	FollowNamespaces(ctx context.Context, h Handler) (f Following, ok bool)
+}
