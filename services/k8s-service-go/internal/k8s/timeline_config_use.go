@@ -34,11 +34,11 @@ const (
 	rootCAConfigMap = "kube-root-ca.crt"
 )
 
-// ChangesOptions picks what a changes read adds to the view: the further sources (ai.timelineChangesMore) and the users
-// of ConfigMap and Secret writes (ai.quietChanges).
+// ChangesOptions picks what a changes read adds to the view: the further sources (ai.timelineChangesMore), and with
+// ai.quietChanges the users of ConfigMap and Secret writes and the replica counts over the window (timeline_replicas.go).
 type ChangesOptions struct {
-	More        bool
-	ConfigUsers bool
+	More  bool
+	Quiet bool
 }
 
 // View names the answer a set of options gives, for the keys of what is kept and shared.
@@ -47,8 +47,8 @@ func (o ChangesOptions) View() string {
 	if o.More {
 		view = "changes-more"
 	}
-	if o.ConfigUsers {
-		view += "-config"
+	if o.Quiet {
+		view += "-quiet"
 	}
 	return view
 }

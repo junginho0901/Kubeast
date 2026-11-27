@@ -227,7 +227,8 @@ ai:
                            # set (metadata only, four or five more lists a call); alone it opens nothing; off: as before
   quietChanges: false      # (alpha) that view also answers each ConfigMap and Secret write's keys (names only) and earlier writers and the
                            # workloads whose running pods use the object, nearest a time the model gives first, from the lists it reads
-                           # anyway, and the chat checks there before naming a failure that began earlier (features.md); alone: nothing
+                           # anyway, and the chat checks there before naming a failure that began earlier (features.md); in a named
+                           # namespace also replica count changes from kube-state-metrics (one Prometheus range query); alone: nothing
   causeQuestions: false    # (alpha) the chat's rules for why questions: what to check before answering, and an answer of cause found,
                            # no fault found or cannot tell (features.md); best on together with toolResultDetails, without which the result
                            # of a name not found still says to stop searching and ask; off: as before

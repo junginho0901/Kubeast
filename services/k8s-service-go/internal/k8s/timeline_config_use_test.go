@@ -49,7 +49,7 @@ func cfgTokenVolume() corev1.Volume {
 
 func cfgRead(t *testing.T, api *changesAPI, namespace string, since, until time.Time) *TimelineChangesResult {
 	t.Helper()
-	res, err := api.service(t).GetTimelineChangesWith(context.Background(), namespace, since, until, TimelineChangesMax, ChangesOptions{ConfigUsers: true})
+	res, err := api.service(t).GetTimelineChangesWith(context.Background(), namespace, since, until, TimelineChangesMax, ChangesOptions{Quiet: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,26 +314,37 @@ func TestConfigUse_ItKeepsTheNewestWritesAndCountsWhatItCuts(t *testing.T) {
 	}
 }
 
-// configOffAnswer is an answer with what the users of ConfigMap and Secret writes add taken out.
-func configOffAnswer(t *testing.T, res *TimelineChangesResult) string {
+// quietless is an answer as JSON with what ai.quietChanges adds taken out: config_in_use, config_users_not_read and the
+// replica_history source of the summary.
+func quietless(t *testing.T, answer interface{}) string {
 	t.Helper()
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(chgJSON(t, res)), &fields); err != nil {
+	var fields map[string]interface{}
+	if err := json.Unmarshal([]byte(chgJSON(t, answer)), &fields); err != nil {
 		t.Fatal(err)
 	}
 	delete(fields, "config_in_use")
 	delete(fields, "config_users_not_read")
+	if summary, ok := fields["summary"].(map[string]interface{}); ok {
+		for _, part := range []string{"by_source", "notes", "skipped", "not_read"} {
+			if m, ok := summary[part].(map[string]interface{}); ok {
+				delete(m, replicaHistorySource)
+				if len(m) == 0 && part != "by_source" {
+					delete(summary, part)
+				}
+			}
+		}
+	}
 	return chgJSON(t, fields)
 }
 
 // The users ask the API server nothing more: each read of testdata/timeline_changes_off.json asks the same lists in the
-// same order with them, and answers the same apart from config_in_use. Without them, the answers are those testdata holds
-// (TestTimelineChangesMore_OffTheAnswerAndTheRequestsAreAsBefore).
+// same order with them, and answers the same apart from config_in_use and the replica counts, which have no Prometheus
+// there. Without them, the answers are those testdata holds (TestTimelineChangesMore_OffTheAnswerAndTheRequestsAreAsBefore).
 func TestConfigUse_ItAsksNothingMoreAndChangesNothingElse(t *testing.T) {
 	for _, c := range moreOffCases {
 		off := moreOffRead(t, c.api(), c.namespace)
 		api := c.api()
-		res, err := api.service(t).GetTimelineChangesWith(context.Background(), c.namespace, moreBack(4*time.Hour), moreNow, TimelineChangesMax, ChangesOptions{ConfigUsers: true})
+		res, err := api.service(t).GetTimelineChangesWith(context.Background(), c.namespace, moreBack(4*time.Hour), moreNow, TimelineChangesMax, ChangesOptions{Quiet: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -348,12 +359,11 @@ func TestConfigUse_ItAsksNothingMoreAndChangesNothingElse(t *testing.T) {
 		if !reflect.DeepEqual(requests, off.Requests) {
 			t.Errorf("%s: requests %q, want %q", c.name, requests, off.Requests)
 		}
-		var want map[string]json.RawMessage
-		if err := json.Unmarshal([]byte(off.Answer), &want); err != nil {
-			t.Fatal(err)
+		if got, want := quietless(t, res), quietless(t, json.RawMessage(off.Answer)); got != want {
+			t.Errorf("%s: answer apart from config_in_use\n%s\nwant\n%s", c.name, got, want)
 		}
-		if got := configOffAnswer(t, res); got != chgJSON(t, want) {
-			t.Errorf("%s: answer apart from config_in_use\n%s\nwant\n%s", c.name, got, off.Answer)
+		if notes, _ := res.Summary["notes"].(map[string]string); c.namespace != "" && !strings.Contains(notes[replicaHistorySource], "no Prometheus") {
+			t.Errorf("%s: notes %v, want the replica counts said not read", c.name, res.Summary["notes"])
 		}
 		if len(res.ConfigInUse) == 0 && !strings.Contains(c.name, "refused") {
 			t.Errorf("%s: no config_in_use, the fixture writes a ConfigMap and a Secret in the window", c.name)
@@ -361,7 +371,7 @@ func TestConfigUse_ItAsksNothingMoreAndChangesNothingElse(t *testing.T) {
 	}
 }
 
-// A window with no ConfigMap or Secret write answers the bytes it answers without the users.
+// A window with no ConfigMap or Secret write answers what it answers without the switch, apart from the replica counts.
 func TestConfigUse_AWindowWithNoWriteAnswersAsWithout(t *testing.T) {
 	now, since, until := chgWindow()
 	api := func() *changesAPI {
@@ -374,7 +384,7 @@ func TestConfigUse_AWindowWithNoWriteAnswersAsWithout(t *testing.T) {
 	}
 	off := chgRead(t, api().service(t), context.Background(), "shop", since, until)
 	on := cfgRead(t, api(), "shop", since, until)
-	if chgJSON(t, on) != chgJSON(t, off) {
+	if len(on.ConfigInUse) != 0 || quietless(t, on) != quietless(t, off) {
 		t.Fatalf("with the users\n%s\nwithout\n%s", chgJSON(t, on), chgJSON(t, off))
 	}
 }
@@ -382,7 +392,7 @@ func TestConfigUse_AWindowWithNoWriteAnswersAsWithout(t *testing.T) {
 // The views are told apart where answers are kept and shared.
 func TestConfigUse_EachSetOfOptionsIsAViewOfItsOwn(t *testing.T) {
 	views := map[string]bool{}
-	for _, o := range []ChangesOptions{{}, {More: true}, {ConfigUsers: true}, {More: true, ConfigUsers: true}} {
+	for _, o := range []ChangesOptions{{}, {More: true}, {Quiet: true}, {More: true, Quiet: true}} {
 		views[o.View()] = true
 	}
 	if len(views) != 4 || !views["changes"] || !views["changes-more"] {

@@ -562,7 +562,9 @@ ai:
   # value), the managers that wrote it before and the workloads whose running pods use it (as a volume, through subPath or
   # env, and how many read the new data or keep the old until a container starts again), the nearest to a time the model
   # gives first; the chat looks there before naming a failure that began well before the symptom. Read from the lists the
-  # view reads anyway: no more requests to the cluster. Adds to the view wherever it is served (timelineChanges, or alert
+  # view reads anyway: no more requests to the cluster. In a named namespace the view also lists each Deployment's and
+  # StatefulSet's replica count changes over the window from kube-state-metrics, one Prometheus range query a call, so a
+  # scale to 0 and back shows after its events are gone. Adds to the view wherever it is served (timelineChanges, or alert
   # investigations' changesFirst, whose step 0 answer then has it); the chat's line and the near_time argument come with
   # timelineChanges only. Alone it does nothing. Off: the view, the tools and the instructions are as they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").

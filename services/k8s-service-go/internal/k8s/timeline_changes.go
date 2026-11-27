@@ -201,6 +201,9 @@ func (c *changeSink) result() *TimelineChangesResult {
 			bySource[source] = c.counts[source]
 		}
 	}
+	if c.configs != nil {
+		bySource[replicaHistorySource] = c.counts[replicaHistorySource]
+	}
 	for source := range c.notRead {
 		bySource[source] = nil
 	}
@@ -310,7 +313,7 @@ type changeSource struct {
 // ConfigMaps and Secrets are read and their users found as the restarts walk the pods, which come after them.
 func (s *Service) readTimelineChanges(ctx context.Context, namespace string, since, until time.Time, limit int, opts ChangesOptions) (*TimelineChangesResult, error) {
 	sink := newChangeSink(since, until, limit)
-	if opts.ConfigUsers {
+	if opts.Quiet {
 		sink.configs = newConfigUse()
 	}
 	namespaced := []changeSource{
@@ -350,6 +353,9 @@ func (s *Service) readTimelineChanges(ctx context.Context, namespace string, sin
 		return nil, first
 	}
 	sink.configUsersRead()
+	if opts.Quiet {
+		s.replicaHistoryChanges(ctx, namespace, sink)
+	}
 	if err := s.nodeChanges(ctx, sink); err != nil {
 		sink.failed("nodes", err)
 	}

@@ -86,7 +86,9 @@ CONFIG_CHANGES_DESCRIPTION = (
     "value), the managers that wrote it before, and the workloads whose running pods use it (as a volume, through subPath or env; "
     "pods_with_new_data, pods_with_old_data). A ConfigMap or Secret edited in place starts no rollout, no new pod and no event, yet a pod "
     "that mounts it as a volume reads the new data within a minute or two: when nothing rolled out near a symptom's start, read the logs of "
-    "the workloads in used_by around the write."
+    "the workloads in used_by around the write. In a named namespace it also lists each Deployment's and StatefulSet's replica count changes "
+    "over the window from kube-state-metrics (what \"replicas\", by kube-state-metrics: the lowest count of each step), so a scale to 0 and "
+    "back shows after its events are gone; summary.notes.replica_history says when there is no Prometheus to read them from."
 )
 CONFIG_CHANGES_PARAM_SPEC = {
     "type": "string",
