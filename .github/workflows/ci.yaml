@@ -360,12 +360,11 @@ jobs:
   # vulnerabilities on a reachable call path; npm audit and pip-audit are
   # lockfile/requirements based and fail at high or above. The release trivy
   # scan does not see bundled JavaScript dependencies, so this is where they
-  # are checked.
+  # are checked. The commands and tool versions are in scripts/dependency-audit.sh,
+  # which the weekly scan (dependency-scan.yaml) runs on main.
   govulncheck:
     name: govulncheck (${{ matrix.module }})
     runs-on: ubuntu-latest
-    env:
-      GOVULNCHECK_VERSION: v1.9.0
     strategy:
       fail-fast: false
       matrix:
@@ -390,8 +389,9 @@ jobs:
           go-version: "1.27"
           check-latest: true
           cache-dependency-path: ${{ matrix.module }}/go.sum
-      - working-directory: ${{ matrix.module }}
-        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+      - env:
+          MODULE: ${{ matrix.module }}
+        run: scripts/dependency-audit.sh go "$MODULE"
 
   npm-audit:
     name: npm audit (frontend)
@@ -403,25 +403,17 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: |
-          cd frontend && npm ci
-          npm audit --omit=dev --audit-level=high
+      - run: scripts/dependency-audit.sh npm high
 
   pip-audit:
     name: pip-audit (ai-service)
     runs-on: ubuntu-latest
-    env:
-      PIP_AUDIT_VERSION: 2.10.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      # The second run is the -claude-code image, which installs both files (WITH_CLAUDE_CODE=true).
-      - run: |
-          pip install "pip-audit==${PIP_AUDIT_VERSION}"
-          pip-audit -r services/ai-service/requirements.txt
-          pip-audit -r services/ai-service/requirements.txt -r services/ai-service/requirements-claude-code.txt
+      - run: scripts/dependency-audit.sh pip
 
   dependencies:
     name: dev add-on versions agree (zeitgeist)
