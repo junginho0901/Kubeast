@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -104,6 +105,60 @@ func TestTeamsCardsGo300msApart(t *testing.T) {
 	}
 	if len(clock.waits) != 3 {
 		t.Fatalf("a card a second after the last one waited: %v", clock.waits)
+	}
+}
+
+// lateStart moves the fake clock on before the first request reaches the
+// transport under it, as time spent between the sink and the send would, and
+// records when each request reached it. With answer set it answers 202 itself
+// instead of passing the request on.
+type lateStart struct {
+	clock  *fakeClock
+	late   time.Duration
+	base   http.RoundTripper
+	answer bool
+	at     []time.Time
+}
+
+func (l *lateStart) RoundTrip(r *http.Request) (*http.Response, error) {
+	if len(l.at) == 0 {
+		l.clock.mu.Lock()
+		l.clock.at = l.clock.at.Add(l.late)
+		l.clock.mu.Unlock()
+	}
+	l.at = append(l.at, l.clock.now())
+	if l.answer {
+		return &http.Response{StatusCode: http.StatusAccepted, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+	}
+	return l.base.RoundTrip(r)
+}
+
+// The gap is counted from when the card reached the transport, not from before
+// the request was made: time spent on the way to the send does not shorten the
+// gap to the next card, with a transport that says when it takes a request and
+// with one that does not.
+func TestTeamsCardGapCountsFromTheSend(t *testing.T) {
+	for name, answer := range map[string]bool{"net/http transport": false, "transport that answers itself": true} {
+		t.Run(name, func(t *testing.T) {
+			recv := &scriptedReceiver{}
+			srv := httptest.NewServer(recv)
+			defer srv.Close()
+			clock := &fakeClock{at: time.Unix(1_800_000_000, 0)}
+			w := teamsSink(t, srv.URL, clock)
+			start := &lateStart{clock: clock, late: 20 * time.Millisecond, base: srv.Client().Transport, answer: answer}
+			w.client.Transport = start
+			if err := w.Send(context.Background(), longTargetEvents(45, 200)); err != nil {
+				t.Fatal(err)
+			}
+			if len(start.at) != 3 {
+				t.Fatalf("%d requests, want 3 cards", len(start.at))
+			}
+			for i := 1; i < len(start.at); i++ {
+				if gap := start.at[i].Sub(start.at[i-1]); gap < teamsCardGap {
+					t.Fatalf("card %d reached the transport %v after card %d, want at least %v", i+1, gap, i, teamsCardGap)
+				}
+			}
+		})
 	}
 }
 
