@@ -78,11 +78,11 @@ def _finish(resp) -> str:
 
 
 def _tool_choice_refused(service, err: Exception) -> bool:
-    """A refusal of what the request holds (400, 422) that tool_choice may have caused: any such refusal from an
-    OpenAI-compatible endpoint, whose words for it no vendor documents, or one that names tool_choice."""
+    """A refusal of what the request holds (400, 422) from an OpenAI-compatible endpoint that is not a provider's own
+    API, which tool_choice may have caused: no vendor documents the words of such a refusal. A provider's own API is
+    not sent the call again."""
     from app.services.ai.model_errors import refused_form
-    return refused_form(err) and (openai_compatible.is_compatible(getattr(service, "client", None))
-                                  or "tool_choice" in str(err))
+    return refused_form(err) and openai_compatible.is_compatible(getattr(service, "client", None))
 
 
 def _args(raw: Optional[str]) -> dict:

@@ -116,16 +116,13 @@ async def test_a_model_that_refuses_tool_choice_is_sent_again_without_it_in_the_
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("provider,base_url,model", OWN_API)
-async def test_a_providers_own_api_drops_tool_choice_only_for_a_refusal_that_names_it(monkeypatch, provider, base_url, model):
-    """On a provider's own API the investigation sends the call again without tool_choice only when the 400 names
-    tool_choice; any other 400 ends it as before, after one request."""
-    other = FakeFireworks()
-    other.refuse = lambda body: error(400, "Invalid value for 'stop'.") if "tool_choice" in body else None
-    serve(monkeypatch, handler=other)
-    with pytest.raises(openai.BadRequestError):
-        await investigate(investigator(provider, base_url, model))
-    assert len(other.requests) == 1
-    named = FakeFireworks(no_tool_choice=True)
-    serve(monkeypatch, handler=named)
-    out, _ = await investigate(investigator(provider, base_url, model))
-    assert out.answer.startswith("Two clusters") and [r.get("tool_choice") for r in named.requests] == ["auto", None, "auto", None]
+async def test_a_providers_own_api_is_not_sent_the_call_again_without_tool_choice(monkeypatch, provider, base_url, model):
+    """On a provider's own API a 400 ends the investigation as before, after one request, whether or not it names
+    tool_choice."""
+    for refusal in ("Invalid value for 'stop'.", "This model does not support the tool_choice parameter."):
+        fake = FakeFireworks()
+        fake.refuse = lambda body: error(400, refusal) if "tool_choice" in body else None
+        serve(monkeypatch, handler=fake)
+        with pytest.raises(openai.BadRequestError):
+            await investigate(investigator(provider, base_url, model))
+        assert len(fake.requests) == 1 and fake.requests[0]["tool_choice"] == "auto"
