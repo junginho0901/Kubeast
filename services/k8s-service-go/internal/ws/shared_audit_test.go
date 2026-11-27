@@ -11,9 +11,39 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 	"k8s.io/apimachinery/pkg/watch"
 )
+
+// valueOf reads one series of m's counters, by name and label pairs, through a registry as a scrape does.
+func valueOf(t *testing.T, m *sharedMetrics, name string, labels ...string) float64 {
+	t.Helper()
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(m.checks, m.handovers, m.resyncs, m.withheld, m.sent, m.rowsDropped, m.switchReads)
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range families {
+		if f.GetName() != name {
+			continue
+		}
+		for _, s := range f.GetMetric() {
+			matched := 0
+			for i := 0; i+1 < len(labels); i += 2 {
+				for _, lp := range s.GetLabel() {
+					if lp.GetName() == labels[i] && lp.GetValue() == labels[i+1] {
+						matched++
+					}
+				}
+			}
+			if matched == len(labels)/2 {
+				return s.GetCounter().GetValue()
+			}
+		}
+	}
+	t.Fatalf("no series %s %v", name, labels)
+	return 0
+}
 
 // rowRecorder keeps the audit rows written to it; err fails every write.
 type rowRecorder struct {
@@ -87,7 +117,8 @@ func TestASharedListLeavesARowWhenItJoinsAndWhenItLeaves(t *testing.T) {
 	if f := nextFrame(t, conn); f.Type != "DATA" {
 		t.Fatalf("frame %s", f.Type)
 	}
-	if testutil.ToFloat64(c.checks.WithLabelValues(checkAllowed)) != 1 || testutil.ToFloat64(c.resyncs.WithLabelValues(resyncJoin)) != 1 || testutil.ToFloat64(c.sent.WithLabelValues("nodes")) != 1 {
+	if valueOf(t, c, "kubeast_ws_shared_checks_total", "result", checkAllowed) != 1 || valueOf(t, c, "kubeast_ws_shared_resyncs_total", "reason", resyncJoin) != 1 ||
+		valueOf(t, c, "kubeast_ws_shared_sent_total", "resource", "nodes") != 1 {
 		t.Fatal("checks, join RESYNCs or sent events not counted once")
 	}
 
@@ -99,7 +130,7 @@ func TestASharedListLeavesARowWhenItJoinsAndWhenItLeaves(t *testing.T) {
 	if out.Action != actionShareHandover || after(t, out)["reason"] != handoverSwitchOff || after(t, out)["from_version"] != true || out.Cluster != "c1" {
 		t.Fatalf("row %+v after %v", out, after(t, out))
 	}
-	if testutil.ToFloat64(c.handovers.WithLabelValues(handoverSwitchOff, "version")) != 1 {
+	if valueOf(t, c, "kubeast_ws_shared_handovers_total", "reason", handoverSwitchOff, "from", "version") != 1 {
 		t.Fatal("handover not counted")
 	}
 
@@ -117,7 +148,7 @@ func TestASharedListLeavesARowWhenItJoinsAndWhenItLeaves(t *testing.T) {
 	if got := rows.actions(); got[2] != actionShareJoin || got[3] != actionShareCut || after(t, rows.row(3))["reason"] != handoverRefused || after(t, rows.row(3))["from_version"] != true {
 		t.Fatalf("rows %v, last after %v", got, after(t, rows.row(3)))
 	}
-	if testutil.ToFloat64(c.checks.WithLabelValues(checkRefused)) != 1 || testutil.ToFloat64(c.handovers.WithLabelValues(handoverRefused, "version")) != 1 {
+	if valueOf(t, c, "kubeast_ws_shared_checks_total", "result", checkRefused) != 1 || valueOf(t, c, "kubeast_ws_shared_handovers_total", "reason", handoverRefused, "from", "version") != 1 {
 		t.Fatal("refusal not counted")
 	}
 }
@@ -155,7 +186,7 @@ func TestARowTheQueueHasNoRoomForIsCountedNotWaitedFor(t *testing.T) {
 	if time.Since(start) > time.Second {
 		t.Fatal("a full queue was waited for")
 	}
-	if got := testutil.ToFloat64(m.sharedCount.rowsDropped); got != 1 {
+	if got := valueOf(t, m.sharedCount, "kubeast_ws_shared_rows_dropped_total"); got != 1 {
 		t.Fatalf("rows dropped = %v, want 1", got)
 	}
 	rows := &rowRecorder{}
