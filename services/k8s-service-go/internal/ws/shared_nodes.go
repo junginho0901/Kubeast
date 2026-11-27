@@ -7,12 +7,14 @@ import (
 	"math/rand/v2"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/protectedns"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
@@ -337,6 +339,9 @@ type sharedHub struct {
 	rows *sharedRowQueue
 	// stop ends the hub's own watch (shared_kinds.go); nil for a hub on a feed.
 	stop context.CancelFunc
+	// rules are the guarded namespaces the hub of a namespaced kind across every namespace asks of each event
+	// (readRules); nil for every other hub.
+	rules atomic.Pointer[protectedns.Namespaces]
 
 	mu    sync.Mutex
 	feed  sharedwatch.Following
@@ -610,6 +615,7 @@ func (h *sharedHub) sweepOnce() (ask []*sharedSub) {
 		}
 	}()
 	shares := h.shares()
+	h.readRules()
 	h.mu.Lock()
 	if h.ended {
 		h.mu.Unlock()

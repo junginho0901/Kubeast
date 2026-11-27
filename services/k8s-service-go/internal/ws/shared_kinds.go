@@ -105,6 +105,7 @@ func (h *sharedHub) follow(ctx context.Context, dyn dynamic.Interface) {
 		}
 	}()
 	gvr, ns := h.key.gvr, h.key.namespace
+	h.readRules()
 	version := ""
 	for {
 		if version == "" {

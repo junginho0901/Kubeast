@@ -74,24 +74,35 @@ func (h *sharedHub) misplaced(obj *unstructured.Unstructured) bool {
 	return ns == "" || (h.key.namespace != "" && ns != h.key.namespace)
 }
 
-// protectedGate is, for the hub of a namespaced kind across every namespace, what tells whether the guarded namespaces'
-// rule refuses a list's person the event of an object of namespace ns, read as that kind's watch; nil for every other
-// hub, whose REQUEST asked the rule of the one namespace it names.
-func (h *sharedHub) protectedGate(ns string) func(s *sharedSub) bool {
+// readRules keeps, for the hub of a namespaced kind across every namespace, the guarded namespaces of its cluster as
+// the provider names them now. The hub reads them as its watch starts and again at each sweep, so an event costs no
+// read of them and a change reaches the hub within a sweep.
+func (h *sharedHub) readRules() {
 	if h.group != sharedwatch.GroupNamespaced || h.key.namespace != "" {
-		return nil
+		return
 	}
 	r, ok := h.m.provider.(ProtectedResolver)
 	if !ok {
-		return nil
+		return
 	}
 	rules := r.ProtectedNamespaces(cluster.WithID(context.Background(), cluster.ID(h.key.cluster)))
+	h.rules.Store(&rules)
+}
+
+// protectedGate is, for the hub of a namespaced kind across every namespace, what tells whether the guarded namespaces'
+// rule refuses a list's person the event of an object of namespace ns, read as that kind's watch; nil for every other
+// hub, whose REQUEST asked the rule of the one namespace it names, and where no provider names guarded namespaces.
+func (h *sharedHub) protectedGate(ns string) func(s *sharedSub) bool {
+	rules := h.rules.Load()
+	if rules == nil {
+		return nil
+	}
 	act := protectedns.ActOf(h.key.gvr.Group, "watch", h.key.gvr.Resource, "")
 	refusal := protectedns.Namespaces.Refusal
 	if h.m.sharedRefusal != nil {
 		refusal = h.m.sharedRefusal
 	}
 	return func(s *sharedSub) bool {
-		return refusal(rules, s.payload, h.key.cluster, ns, act) != nil
+		return refusal(*rules, s.payload, h.key.cluster, ns, act) != nil
 	}
 }

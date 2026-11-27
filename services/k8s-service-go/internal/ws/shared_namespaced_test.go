@@ -387,18 +387,29 @@ func TestANamespacedHubSendsNothingOfAnotherNamespaceOrOfNone(t *testing.T) {
 	}
 }
 
-// guardedClients is configClients that names the guarded namespaces (ProtectedResolver).
+// guardedClients is configClients that names the guarded namespaces (ProtectedResolver), which the test may change.
 type guardedClients struct {
 	configClients
-	rules protectedns.Namespaces
+	guarded *guardedNames
 }
 
-func (g guardedClients) ProtectedNamespaces(context.Context) protectedns.Namespaces { return g.rules }
+type guardedNames struct {
+	mu    sync.Mutex
+	rules protectedns.Namespaces
+	reads atomic.Int32
+}
+
+func (g guardedClients) ProtectedNamespaces(context.Context) protectedns.Namespaces {
+	g.guarded.reads.Add(1)
+	g.guarded.mu.Lock()
+	defer g.guarded.mu.Unlock()
+	return g.guarded.rules
+}
 
 // TestTheEveryNamespaceHubAsksTheGuardedNamespacesRuleOfEachEvent: every namespaced kind is a read the rule refuses in
 // neither guarded namespace today, and the hub of every namespace asks the rule of each event's namespace for each list,
 // so a rule that refused a read there would hold the event back; a namespace's hub asks nothing, its REQUEST having
-// asked for the namespace.
+// asked for the namespace. The hub reads the guarded namespaces as it starts and at each sweep, not at each event.
 func TestTheEveryNamespaceHubAsksTheGuardedNamespacesRuleOfEachEvent(t *testing.T) {
 	rules := protectedns.Namespaces{Install: "kubeast", NodeShell: "kubeast-node-shell"}
 	reader := auth.TokenPayload{Perms: auth.PermissionMatrix{"c1": {auth.PermObjectsRead}}}
@@ -415,7 +426,8 @@ func TestTheEveryNamespaceHubAsksTheGuardedNamespacesRuleOfEachEvent(t *testing.
 	}
 
 	r := newNSRig(t, &namespacedOn)
-	r.m.provider = guardedClients{r.m.provider.(configClients), protectedns.Namespaces{Install: "kubeast"}}
+	guarded := &guardedNames{rules: protectedns.Namespaces{Install: "kubeast"}}
+	r.m.provider = guardedClients{r.m.provider.(configClients), guarded}
 	var asked atomic.Int32
 	r.m.sharedRefusal = func(rules protectedns.Namespaces, _ auth.TokenPayload, _, ns string, act protectedns.Act) error {
 		asked.Add(1)
@@ -440,6 +452,28 @@ func TestTheEveryNamespaceHubAsksTheGuardedNamespacesRuleOfEachEvent(t *testing.
 	}
 	if n := valueOf(t, r.m.sharedCount, "kubeast_ws_shared_withheld_total", "reason", withheldProtected); n != 1 {
 		t.Fatalf("withheld for the rule = %v, want 1", n)
+	}
+	// the guarded namespaces were read for the REQUESTs and once by the hub as it started, not for each event
+	readsBefore := guarded.reads.Load()
+	for i := range 10 {
+		r.api.sendIn("pods", "team-a", nsEvent("MODIFIED", "pods", "team-a", "web-1", fmt.Sprint(610+i)))
+		if f := nextFrame(t, all); f.Data.Object["name"] != "web-1" {
+			t.Fatalf("frame %+v", f)
+		}
+	}
+	// the replica's own sweep may read them once in between
+	if d := guarded.reads.Load() - readsBefore; d > 1 {
+		t.Fatalf("10 events read the guarded namespaces %d times", d)
+	}
+	// a change of them reaches the hub at its next sweep
+	guarded.mu.Lock()
+	guarded.rules = protectedns.Namespaces{Install: "team-a"}
+	guarded.mu.Unlock()
+	r.hubIn(t, "pods", "").sweep()
+	r.api.sendIn("pods", "team-a", nsEvent("MODIFIED", "pods", "team-a", "web-1", "620"))
+	r.api.sendIn("pods", "kubeast", nsEvent("MODIFIED", "pods", "kubeast", "k8s-service-1", "621"))
+	if f := nextFrame(t, all); f.Data.Object["name"] != "k8s-service-1" {
+		t.Fatalf("frame %+v, want the pod of kubeast and nothing of team-a, now the guarded namespace", f)
 	}
 }
 
