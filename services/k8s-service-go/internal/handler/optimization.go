@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
+	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -48,6 +49,10 @@ func (h *Handler) ResizeOptimization(w http.ResponseWriter, r *http.Request) {
 	namespace := chi.URLParam(r, "namespace")
 	var req k8s.ResizeRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+		if limits.TooLarge(err) {
+			response.Error(w, http.StatusRequestEntityTooLarge, limits.TooLargeDetail(1<<16))
+			return
+		}
 		response.Error(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
