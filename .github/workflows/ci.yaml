@@ -404,6 +404,9 @@ jobs:
       - name: go modules
         if: ${{ !cancelled() }}
         run: scripts/check-module-boundaries.sh
+      - name: one list of images
+        if: ${{ !cancelled() }}
+        run: scripts/check-image-lists.sh
 
   # Known-vulnerability gates on what the images ship. govulncheck reports only
   # vulnerabilities on a reachable call path; npm audit and pip-audit are

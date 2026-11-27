@@ -181,6 +181,7 @@ cd services/k8s-service-go
 go run ./cmd/server
 go test ./...
 scripts/check-module-boundaries.sh   # 저장소 맨 위에서: go.mod마다 require하는 모듈 · go.work 없음
+scripts/check-image-lists.sh         # 릴리스 이미지를 적는 곳마다 deploy/images.txt의 이미지를 적었는지
 ```
 
 서비스는 `DEBUG=true`일 때만 디버그로 뜹니다. 값이 없거나 비었거나 `false`면 꺼지며, 차트와 `install-docker.sh`도 그렇게 둡니다. 디버그면 auth-service, session-service, k8s-service는 debug 수준 로그를 남기고, auth-service는 내장 admin 비밀번호 자리 표시 값으로도 뜨며(`DEFAULT_ADMIN_PASSWORD`가 없거나 그 값일 때), `COOKIE_SECURE`가 없으면 localhost의 평문 HTTP를 위해 쿠키에 `Secure`를 붙이지 않습니다. k8s-service는 `INTERNAL_API_TOKEN` 없이도 뜹니다. `.env.example`은 `DEBUG=true`를 둡니다.

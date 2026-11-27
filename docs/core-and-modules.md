@@ -28,6 +28,8 @@ Between servers: a screen may call another module's API, through the gateway; a 
 
 Today the chart has no `modules.*` values and tool-server takes no registration. The screens' module registry (`frontend/src/modules/registry.ts`) holds console's contract (`frontend/src/modules/console/contract.ts`), whose menus the sidebar draws in the order the contract numbers them; the routes are still listed in `frontend/src/App.tsx` and the drawer tabs in the drawer, and the feature switches read from `/cluster/features` (`frontend/src/utils/features.ts`).
 
+auth-service's permission catalog is made of the categories the core and console declare, each with its place (`permissionDeclarations` in `services/auth-service-go/internal/handler/role.go`), and the released images are listed once, in `deploy/images.txt`. The gateway's locations, the catalog of audit actions and the AI tools are not read from the modules' contracts yet, and modules have no channel of events between them yet.
+
 Rule 4 is not kept everywhere yet: session-service purges the AI chats, while auth-service's retention purge still deletes rows that console features write (`session_recordings`, `alert_investigations`, `alert_inbox`), and which part each of the tables in the shared migrations belongs to is not written down yet.
 
 ## To be decided

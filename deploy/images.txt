@@ -1,0 +1,10 @@
+# The images a release publishes (ghcr.io/<owner>/kubeast-<name>), one per line. scripts/check-image-lists.sh holds
+# the other places that name them to this list: the release workflow's matrix, scripts/rebuild-kind.sh --all,
+# scripts/upgrade-rehearsal.sh's IMAGES and the package list of docs/architecture.md (en, ko).
+auth-service
+ai-service
+k8s-service
+session-service
+frontend
+tool-server
+model-config-controller-go

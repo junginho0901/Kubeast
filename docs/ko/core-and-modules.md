@@ -28,6 +28,8 @@ Kubeast는 코어 하나와 모듈 넷으로 이루어집니다. 이 문서는 �
 
 지금 차트에는 `modules.*` 값이 없고, tool-server는 등록을 받지 않습니다. 화면의 모듈 레지스트리(`frontend/src/modules/registry.ts`)는 console의 계약(`frontend/src/modules/console/contract.ts`)을 담고, 사이드바는 그 계약의 메뉴를 계약이 매긴 순서대로 그립니다. 라우트는 아직 `frontend/src/App.tsx`에, 서랍 탭은 서랍에 나열돼 있고, 기능 스위치는 `/cluster/features`에서 읽습니다(`frontend/src/utils/features.ts`).
 
+auth-service의 권한 목록은 코어와 console이 자리와 함께 선언한 갈래로 이루어지고(`services/auth-service-go/internal/handler/role.go`의 `permissionDeclarations`), 릴리스 이미지는 `deploy/images.txt` 한 곳에 적혀 있습니다. 게이트웨이의 location, 감사 액션 목록, AI 도구는 아직 모듈의 계약에서 읽지 않고, 모듈 사이의 이벤트 통로도 아직 없습니다.
+
 규칙 4는 아직 모든 곳에서 지켜지지는 않습니다. AI 채팅은 session-service가 지우지만, auth-service의 보존 기간 정리는 콘솔 기능이 쓰는 행(`session_recordings`, `alert_investigations`, `alert_inbox`)을 아직 지우고, 공유 마이그레이션의 표마다 어느 부분에 속하는지도 아직 적혀 있지 않습니다.
 
 ## 정할 것
