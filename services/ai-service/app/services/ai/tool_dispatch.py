@@ -48,7 +48,8 @@ SIGNED_INT_ARGS = {"boot"}
 NUMERIC_STRING_ARGS = {"port"}
 
 FEATURE_TOOL_ARGS = {
-    "issues": ({"namespace", "severity"}, set(), {"window_minutes"}),
+    # symptom_start is offered with AI_FAULT_ONSET only (tools.offer_fault_onset); tool-server reads it only with the switch
+    "issues": ({"namespace", "severity", "symptom_start"}, set(), {"window_minutes"}),
     "prometheus_query": ({"promql", "since", "since_time", "until_time"}, {"range"}, {"step"}),
     "prometheus_metrics": ({"pattern"}, set(), {"limit"}),
     "prometheus_labels": ({"selector", "label", "since"}, set(), {"limit"}),
@@ -96,7 +97,7 @@ FEATURE_TOOL_ARGS = {
     "network_top_flows": ({"namespace", "pod", "workload_kind", "workload_name", "metric", "destination", "since"}, set(), set()),
     "resource_graph": ({"namespace", "since", "since_time", "until_time"}, set(), set()),
     "timeline": ({"view", "namespace", "since_time", "until_time", "event_type", "kind", "name", "near_time"}, set(), {"limit"}),
-    "anomaly_rank": ({"namespace", "since_time", "until_time", "workload_kind", "workload_name"}, set(), set()),
+    "anomaly_rank": ({"namespace", "since_time", "until_time", "workload_kind", "workload_name", "symptom_start"}, set(), set()),
     "gpu": (set(), set(), set()),
     # Query tools (kubectl + jq / columns / count, filtered in tool-server).
     "k8s_jq_query": ({"resource_type", "jq", "namespace", "label_selector", "field_selector"}, set(), {"limit"}),

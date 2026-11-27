@@ -138,10 +138,14 @@ def test_on_the_two_tools_say_what_since_is(monkeypatch):
         assert after[name] == before[name].replace(words, words + more)
         assert "since" in more
     assert "no since is not known, not new" in after["issues"] and "already_there says it was failing all through the window before this one too, an hour and more" in after["anomaly_rank"] and "worse" in after["anomaly_rank"]
-    # the catalog itself and the parameters are left as they are
+    # the catalog itself is left as it is, and the two tools' parameters gain symptom_start only
     for kept, offered in zip(tools.K8S_READONLY_TOOLS, tools.offer_fault_onset(tools.K8S_READONLY_TOOLS), strict=True):
-        assert kept["function"]["parameters"] == offered["function"]["parameters"] and kept["function"]["name"] == offered["function"]["name"]
+        name, params = kept["function"]["name"], kept["function"]["parameters"]
+        added = {tools.SYMPTOM_START_PARAM: tools.SYMPTOM_START} if name in CHANGED else {}
+        assert offered["function"]["parameters"] == {**params, "properties": {**params["properties"], **added}} and name == offered["function"]["name"]
+        assert tools.SYMPTOM_START_PARAM not in params["properties"]
     assert _described(tools.K8S_READONLY_TOOLS) == before
+    assert "first_seen" in after["issues"] and "background" in after["issues"] and "first_seen" in after["anomaly_rank"]
 
 
 def test_on_with_the_result_details_both_words_are_said(monkeypatch):

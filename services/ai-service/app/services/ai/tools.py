@@ -117,14 +117,24 @@ ISSUES_EMPTY_DETAILS = ISSUES_EMPTY[:-1] + " unless not_read is there: it names 
 ISSUES_NUMBERS = "plus counts per severity. "
 ISSUES_SINCE = (
     "since, where it is there, is the time from which the record shows the object failing without a gap: it may have begun earlier, "
-    "and no since is not known, not new. "
+    "and no since is not known, not new. first_seen is the earliest time the record shows the row. background puts a row after the rest: "
+    "stopped (no longer failing), before_symptom (failing since more than 5 minutes before symptom_start), before_window (since before the "
+    "event window and an hour more). "
 )
 ANOMALY_RANK_ORDER = "then the larger ratio, the warnings of the state now last. "
 ANOMALY_RANK_SINCE = (
     "since on a failing object is the time from which the record shows it failing (none: not known); already_there says it was failing all "
     "through the window before this one too, an hour and more, and such a finding comes after the rest unless it has worse: another check "
-    "found the same pod new or grown in the window. "
+    "found the same pod new or grown in the window. first_seen is the earliest time a finding's reads show it. background ranks a finding "
+    "last: stopped, before_symptom (against symptom_start), before_window (already_there and not worse). "
 )
+# The argument both tools take with AI_FAULT_ONSET on (offer_fault_onset).
+SYMPTOM_START_PARAM = "symptom_start"
+SYMPTOM_START = {
+    "type": "string",
+    "description": "When the symptom asked about began, if known (the time the question names, or the first error a result showed): an RFC3339 "
+                   "time, or 10m, 2h back from now. What failed from more than 5 minutes before it is marked background",
+}
 
 # What traces_get and k8s_get_resource_yaml say they answer with, and what they answer with AI_TRACE_SPAN_TABLE and
 # AI_YAML_SPEC_FIRST on (offer_result_shapes).
@@ -2169,14 +2179,20 @@ def fault_onset_on() -> bool:
 
 def offer_fault_onset(tools: List[Dict]) -> List[Dict]:
     """tools as the model is offered them: with AI_FAULT_ONSET on, the tools of _FAULT_ONSET with the words of what
-    tool-server then asks for (since, already_there, worse)."""
+    tool-server then asks for (since, already_there, worse, first_seen, background) and symptom_start among their
+    parameters."""
     if not fault_onset_on():
         return tools
     out = []
     for t in tools:
         fn = (t or {}).get("function") or {}
         words = _FAULT_ONSET.get(fn.get("name"))
-        out.append({**t, "function": {**fn, "description": fn["description"].replace(words[0], words[0] + words[1])}} if words else t)
+        if not words:
+            out.append(t)
+            continue
+        params = fn.get("parameters") or {}
+        params = {**params, "properties": {**(params.get("properties") or {}), SYMPTOM_START_PARAM: SYMPTOM_START}}
+        out.append({**t, "function": {**fn, "description": fn["description"].replace(words[0], words[0] + words[1]), "parameters": params}})
     return out
 
 
