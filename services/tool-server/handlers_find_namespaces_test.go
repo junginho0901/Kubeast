@@ -33,7 +33,7 @@ func TestFindNamespaces_AloneOnlyWhenNothingMatched(t *testing.T) {
 		{"kinds given, a match", args{"query": "checkout", "kinds": []interface{}{"services"}}, []string{"services/checkout-svc"}, 1, ""},
 		{"a namespace given", args{"query": "payments", "namespace": "shop"}, nil, 9, findStopHint},
 		{"a label", args{"query": "app=payments"}, nil, 9, findStopHint},
-		{"the namespaces kind", args{"query": "pay", "kinds": []interface{}{"ns"}}, []string{"ns/payments", "ns/payouts"}, 1, ""},
+		{"the namespaces kind", args{"query": "pay", "kinds": []interface{}{"namespaces"}}, []string{"namespaces/payments", "namespaces/payouts"}, 1, ""},
 	} {
 		out, argv := findAlone(t, "true", "", c.args, cluster)
 		if got := matchNames(t, out); !reflect.DeepEqual(got, c.matches) {
@@ -46,8 +46,13 @@ func TestFindNamespaces_AloneOnlyWhenNothingMatched(t *testing.T) {
 		if hint, _ := m["hint"].(string); hint != c.hint {
 			t.Errorf("%s: hint %q, want %q", c.name, hint, c.hint)
 		}
+		// the namespaces are named among the kinds searched exactly when they were listed for this
 		kinds := m["searched"].(map[string]interface{})["kinds"].([]interface{})
-		if added := kinds[len(kinds)-1] == "namespaces"; added != (c.runs == 10 || c.runs == 2) {
+		given, _ := c.args["kinds"].([]interface{})
+		if len(given) == 0 {
+			given = make([]interface{}, len(findDefaultKinds))
+		}
+		if added := len(kinds) == len(given)+1 && kinds[len(kinds)-1] == "namespaces"; added != (c.runs == 10 || c.runs == 2) {
 			t.Errorf("%s: searched kinds %v", c.name, kinds)
 		}
 	}
