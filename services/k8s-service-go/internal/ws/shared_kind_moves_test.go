@@ -63,11 +63,16 @@ func TestAKindListOpenedWhileItsHubHadNothingToFollowMovesOnceTheHubIsOn(t *test
 		})
 		t.Run(c.name+", still refused", func(t *testing.T) {
 			r, conn := open(t)
+			_, _, before := r.api.countedIn(c.resource, c.ns)
 			r.advance(sharedRefusedFor)
 			waitShared(t, "the hub tried again", func() bool { l, _, as := r.api.countedIn(c.resource, c.ns); return l >= 2 && as["kubeast:cache"] >= 2 })
-			time.Sleep(50 * time.Millisecond)
+			time.Sleep(sharedMoveSettle + 100*time.Millisecond)
 			if r.onHubIn(c.resource, c.ns) != 0 {
 				t.Fatal("the list moved onto a hub whose watch never came on")
+			}
+			// its own watch was never stopped for a hub that did not come on
+			if _, _, as := r.api.countedIn(c.resource, c.ns); as[""] != before[""] {
+				t.Fatalf("the persons' watches went from %d to %d: the list left its watch for a hub that never came on", before[""], as[""])
 			}
 			_ = conn.SetReadDeadline(time.Now().Add(50 * time.Millisecond))
 			if err := conn.ReadJSON(&frame{}); err == nil {
