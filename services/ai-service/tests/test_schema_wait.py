@@ -74,7 +74,8 @@ def test_required_version_matches_go_migrations():
     # only k8s-service reads; 31 adds alert_investigations.result; 32 makes the self sign-ups a provider's sign-in
     # reached oidc accounts, which only auth-service reads; 33 indexes tool_approvals by (status, decided_at) and
     # session_id for ai-service's sweeps before each new card and a chat's cards and delete; 34 adds model_uses, the
-    # config chosen for a use; 35 gives clusters log_search_service, which auth-service writes and k8s-service reads).
+    # config chosen for a use; 35 gives clusters log_search_service, which auth-service writes and k8s-service reads;
+    # 35 adds shared_watch_switch, which only k8s-service reads and writes).
     import pathlib
     import re
     go = (pathlib.Path(__file__).resolve().parents[2] / "pkg" / "dbmigrate" / "dbmigrate.go").read_text()

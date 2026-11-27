@@ -37,6 +37,8 @@ type Off struct {
 var (
 	errNotAGroup = errors.New("not a group of the shared live lists")
 	errNotAKind  = errors.New("not a kind of the shared live lists")
+	// ErrBadDoc is a stored off list that is not one (not its JSON): a reader keeps the switch it had.
+	ErrBadDoc = errors.New("the stored off list is not one")
 )
 
 // Check refuses an off list that names a group or kind no shared live list has (a Secret above all): the writer

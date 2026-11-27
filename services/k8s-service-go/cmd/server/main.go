@@ -393,12 +393,20 @@ func main() {
 		if !cfg.ImpersonationEnabled {
 			slog.Warn("shared live lists need auth.impersonation.enabled; every node list watches as before")
 		}
-		switches := sharedwatch.NewSync(sharedwatch.NoOff{}, limits, nil)
+		// What a global admin turns off while the servers run (one row of the shared database), read every 5 s give or
+		// take a fifth and at once on another replica's Redis notice.
+		store := sharedwatch.PGStore{Pool: pgPool}
+		notices := sharedwatch.NewNotices(clusterNotices(cfg))
+		reads := make(chan struct{}, 1)
+		switches := sharedwatch.NewSync(store, limits, reads)
 		switches.OnChange(func(_, _ *sharedwatch.Snapshot) { wsMux.KickSharedHubs() })
+		switches.CountReads(ws.CountSwitchRead)
 		switchCtx, switchCancel := context.WithCancel(context.Background())
 		defer switchCancel()
+		go notices.Listen(switchCtx, reads)
 		go switches.Run(switchCtx)
-		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Checks: k8sSvc, Switch: switches}
+		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Checks: k8sSvc, Switch: switches, Audit: auditStore}
+		h.SetSharedSwitch(sharedwatch.Switcher{Store: store, Sync: switches, Notices: notices})
 		slog.Info("shared live lists: node lists share one watch per cluster", "excluded_clusters", limits.ExcludeClusters)
 	}
 
@@ -432,6 +440,7 @@ func main() {
 		func() float64 { return float64(wsMux.SubscriptionCount()) })
 	m.Registry.MustRegister(ws.WatchWaitCollectors()...)
 	m.Registry.MustRegister(ws.OpeningCollectors(wsMux)...)
+	m.Registry.MustRegister(ws.SharedCollectors(wsMux)...)
 	m.Registry.MustRegister(k8s.ClientWaitCollectors()...)
 	m.Registry.MustRegister(k8s.AccessReviewCollectors()...)
 	m.Registry.MustRegister(k8s.BreakerCollectors(k8sSvc)...)

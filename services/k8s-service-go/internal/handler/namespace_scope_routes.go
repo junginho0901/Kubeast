@@ -30,6 +30,9 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/hygiene/history":       scopeHygiene,
 	"GET /api/v1/hygiene/snapshot/{id}": scopeHygiene,
 
+	// The shared live lists' off list, a global admin's
+	"PUT /api/v1/sharedwatch/off": scopeWholeCluster,
+
 	// Namespaces and nodes
 	"GET /api/v1/namespaces":                  scopeNarrowed,
 	"POST /api/v1/namespaces":                 scopeNamespaceCreate,

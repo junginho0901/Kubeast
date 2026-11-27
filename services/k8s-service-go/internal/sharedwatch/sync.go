@@ -2,6 +2,7 @@ package sharedwatch
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math/rand/v2"
 	"slices"
@@ -120,6 +121,10 @@ func (s *Sync) Read(ctx context.Context) {
 	version, off, err := s.src.ReadOff(rctx)
 	cancel()
 	switch {
+	case errors.Is(err, ErrBadDoc):
+		s.count(ReadBadDoc)
+		s.warn("shared live lists: the off list could not be read as one; the last reading stands", "err", err)
+		return
 	case err != nil:
 		s.count(ReadFailed)
 		s.warn("shared live lists: the off list could not be read; the last reading stands", "err", err)
