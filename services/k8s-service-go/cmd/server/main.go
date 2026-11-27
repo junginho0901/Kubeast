@@ -53,6 +53,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/memlimit"
 	"github.com/junginho0901/kubeast/services/pkg/metrics"
 	"github.com/junginho0901/kubeast/services/pkg/probe"
+	"github.com/junginho0901/kubeast/services/pkg/turnlock"
 )
 
 // streamCloseWait is how long the drain waits, after the wait, for the cut terminals to say so and hang their shells up
@@ -640,8 +641,8 @@ const (
 )
 
 // healthStatusLockKey is the advisory lock of the replica that writes
-// clusters.health_status (arbitrary constant: "kubeast-health-status").
-const healthStatusLockKey int64 = 0x6b62686c74687374
+// clusters.health_status (services/pkg/turnlock).
+const healthStatusLockKey = turnlock.HealthStatus
 
 // shutdown stops the server, waits within the same time for the connections it
 // leaves alone (WebSockets, which Leave closed with 1001 and whose shells hang
