@@ -47,9 +47,9 @@ within:
   it, or the affected file is not in the image) may wait for the next release
   whatever its severity; that release's notes say which and why.
 - When a fix cannot ship in time (no fixed version works with Kubeast yet, or
-  it needs a larger change), the open issue of the weekly scan says why and
-  by when, and the next release's notes name the component, the advisory and
-  the date.
+  it needs a larger change), a comment on the weekly scan's open issue says
+  why and by when, and the next release's notes name the component, the
+  advisory and the date.
 
 The checks:
 
