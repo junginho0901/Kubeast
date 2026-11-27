@@ -957,6 +957,7 @@ async def session_chat_stream(
         ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
                      and once_more.enabled())
         asked_again = False
+        asked_more = False  # an answer is asked once more at most, by ai.askOnceMore or by ai.causeNaming
         final = False
         last_finish_reason = not_started = None
         iteration = 0
@@ -1279,6 +1280,7 @@ async def session_chat_stream(
                     again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
                                                  steps_left=max_steps - iteration)
                     if again is not None:  # no tool was called: the loop goes on once, told so
+                        asked_more = True
                         parts.append(("text", assistant_content))
                         yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
                         messages.append({"role": "user", "content": again})
@@ -1291,7 +1293,7 @@ async def session_chat_stream(
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
             assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
-        elif system_prompt_override is None and cause_naming.on():
+        elif system_prompt_override is None and cause_naming.on() and not asked_more:
             # ai.causeNaming: an rca block naming the workload while the results show what it reads changed, asked about once
             more = await cause_check.second_look(service, messages, assistant_content, tool_calls_log, tools, turn_usage,
                                                  earlier=cc_results if delegated else None)
