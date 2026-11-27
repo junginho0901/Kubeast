@@ -13,7 +13,7 @@ import (
 func trivyScoped(name, apiVersion, kind, owner, policy, result string) string {
 	return `{"apiVersion":"wgpolicyk8s.io/v1alpha2","kind":"PolicyReport","metadata":{"name":"` + name + `","namespace":"shop"},` +
 		`"scope":{"apiVersion":"` + apiVersion + `","kind":"` + kind + `","name":"` + owner + `","namespace":"shop"},` +
-		`"results":[{"policy":"` + policy + `","result":"` + result + `","source":"Trivy Vulnerability","severity":"high"}]}`
+		`"results":[{"policy":"` + policy + `","result":"` + result + `","source":"Trivy ConfigAudit","severity":"high"}]}`
 }
 
 func ownedPod(name, apiVersion, kind, owner string) string {
@@ -24,12 +24,12 @@ func betweenFake(t *testing.T) (*Service, *prServer) {
 	t.Helper()
 	s, ps := policyReportFake(t, map[string]func(http.ResponseWriter){
 		"/apis/wgpolicyk8s.io/v1alpha2/namespaces/shop/policyreports": reportList("PolicyReportList",
-			trivyScoped("rs-web-1", "apps/v1", "ReplicaSet", "web-1", "CVE-1", "warn"),
-			trivyScoped("rs-web-0", "apps/v1", "ReplicaSet", "web-0", "CVE-0", "warn"),
-			trivyScoped("rs-api-1", "apps/v1", "ReplicaSet", "api-1", "CVE-2", "warn"),
-			trivyScoped("job-nightly-1", "batch/v1", "Job", "nightly-1", "CVE-3", "fail"),
+			trivyScoped("rs-web-1", "apps/v1", "ReplicaSet", "web-1", "KSV001", "warn"),
+			trivyScoped("rs-web-0", "apps/v1", "ReplicaSet", "web-0", "KSV000", "warn"),
+			trivyScoped("rs-api-1", "apps/v1", "ReplicaSet", "api-1", "KSV002", "warn"),
+			trivyScoped("job-nightly-1", "batch/v1", "Job", "nightly-1", "KSV003", "fail"),
 			trivyScoped("deploy-web", "apps/v1", "Deployment", "web", "need-limits", "fail"),
-			trivyScoped("ss-db", "apps/v1", "StatefulSet", "db", "CVE-4", "warn"),
+			trivyScoped("ss-db", "apps/v1", "StatefulSet", "db", "KSV004", "warn"),
 		),
 		"/apis/apps/v1/namespaces/shop/replicasets": func(w http.ResponseWriter) {
 			_, _ = w.Write([]byte(`{"apiVersion":"apps/v1","kind":"ReplicaSetList","metadata":{},"items":[` +
@@ -63,12 +63,12 @@ func TestPolicyReportsForResource_RowsOfTheReplicaSetOrJobBetween(t *testing.T) 
 		kind, name, apiVersion string
 		want                   []string
 	}{
-		{"Deployment", "web", "apps/v1", []string{"fail:shop/Deployment/web/need-limits", "warn:shop/ReplicaSet/web-1/CVE-1"}},
-		{"Deployment", "api", "apps/v1", []string{"warn:shop/ReplicaSet/api-1/CVE-2"}},
-		{"CronJob", "nightly", "batch/v1", []string{"fail:shop/Job/nightly-1/CVE-3"}},
-		{"ReplicaSet", "web-1", "apps/v1", []string{"warn:shop/ReplicaSet/web-1/CVE-1"}},
-		{"Job", "nightly-1", "batch/v1", []string{"fail:shop/Job/nightly-1/CVE-3"}},
-		{"StatefulSet", "db", "apps/v1", []string{"warn:shop/StatefulSet/db/CVE-4"}},
+		{"Deployment", "web", "apps/v1", []string{"fail:shop/Deployment/web/need-limits", "warn:shop/ReplicaSet/web-1/KSV001"}},
+		{"Deployment", "api", "apps/v1", []string{"warn:shop/ReplicaSet/api-1/KSV002"}},
+		{"CronJob", "nightly", "batch/v1", []string{"fail:shop/Job/nightly-1/KSV003"}},
+		{"ReplicaSet", "web-1", "apps/v1", []string{"warn:shop/ReplicaSet/web-1/KSV001"}},
+		{"Job", "nightly-1", "batch/v1", []string{"fail:shop/Job/nightly-1/KSV003"}},
+		{"StatefulSet", "db", "apps/v1", []string{"warn:shop/StatefulSet/db/KSV004"}},
 	} {
 		res, err := s.PolicyReportsForResource(context.Background(), "shop", c.kind, c.name, c.apiVersion, false)
 		if err != nil {
@@ -88,8 +88,8 @@ func TestPolicyReportsForResource_RowsOfTheReplicaSetOrJobBetween(t *testing.T) 
 func TestPolicyReportsForResource_BetweenKeepsTheAPIGroup(t *testing.T) {
 	s, _ := policyReportFake(t, map[string]func(http.ResponseWriter){
 		"/apis/wgpolicyk8s.io/v1alpha2/namespaces/shop/policyreports": reportList("PolicyReportList",
-			trivyScoped("rs-web-1", "apps/v1", "ReplicaSet", "web-1", "CVE-1", "warn"),
-			trivyScoped("other-web-1", "example.com/v1", "ReplicaSet", "web-1", "CVE-9", "warn"),
+			trivyScoped("rs-web-1", "apps/v1", "ReplicaSet", "web-1", "KSV001", "warn"),
+			trivyScoped("other-web-1", "example.com/v1", "ReplicaSet", "web-1", "KSV009", "warn"),
 		),
 		"/apis/apps/v1/namespaces/shop/replicasets": func(w http.ResponseWriter) {
 			_, _ = w.Write([]byte(`{"apiVersion":"apps/v1","kind":"ReplicaSetList","metadata":{},"items":[{"metadata":{"name":"web-1","namespace":"shop","ownerReferences":[{"apiVersion":"apps/v1","kind":"Deployment","name":"web","controller":true}]},"spec":{"selector":{}}}]}`))
@@ -106,7 +106,7 @@ func TestPolicyReportsForResource_BetweenKeepsTheAPIGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := rowWords(res); !reflect.DeepEqual(got, []string{"warn:shop/ReplicaSet/web-1/CVE-1"}) {
+	if got := rowWords(res); !reflect.DeepEqual(got, []string{"warn:shop/ReplicaSet/web-1/KSV001"}) {
 		t.Errorf("rows %v, want the apps/v1 ReplicaSet's only", got)
 	}
 }
