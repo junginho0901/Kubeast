@@ -6,6 +6,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
+- `modules.console.enabled` (true; false stops the render) and `modules.dashboards.enabled`, `modules.deploy.enabled` and `modules.ci.enabled` (off): one switch for each of Kubeast's parts ([Core and modules](docs/core-and-modules.md)). No template of the chart reads the last three.
 - `features.logSearch.labels.podInMetadata` (off): for a Loki whose collector writes the pod as structured metadata, as Grafana's `k8s-monitoring` chart does by default, a pod or workload search matches the pod after the stream selector (`{…} | pod="…"`), where a selector matcher found no line. Off, the query is as before ([Target cluster requirements — Log store](docs/cluster-requirements.md#14-log-store-log-search)).
 - `features.prometheus.tenant` (empty): the tenant k8s-service sends as `X-Scope-OrgID` to the deployment-wide metrics store (`features.prometheus.url`). Grafana Mimir with multi-tenancy on, its default, refused every query without it, so its status read unhealthy and the graphs were empty. A store a cluster registers in Admin → Clusters still sends none ([Target cluster requirements — Prometheus](docs/cluster-requirements.md#3-prometheus)).
 

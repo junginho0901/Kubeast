@@ -140,3 +140,19 @@ tests:
     set:
       retention.chatDays: 180
     asserts: *each-template
+
+  # Every module off is the defaults; each module on alone renders what that module adds.
+  - it: dashboards module on
+    set:
+      modules.dashboards.enabled: true
+    asserts: *each-template
+
+  - it: deploy module on
+    set:
+      modules.deploy.enabled: true
+    asserts: *each-template
+
+  - it: ci module on
+    set:
+      modules.ci.enabled: true
+    asserts: *each-template

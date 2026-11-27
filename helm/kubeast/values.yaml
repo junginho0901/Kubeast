@@ -355,6 +355,24 @@ gatewayApi:
   policyKinds: []
   #  - gateway.kgateway.dev/trafficpolicies
 
+# --- Modules ---
+# Kubeast's parts (docs/core-and-modules.md), each turned on and off with one value. console is the screens and services
+# this chart runs and stays on (false stops the render, templates/checks/modules.yaml). dashboards, deploy and ci are
+# off, and no template of this chart reads them.
+modules:
+  console:
+    # Stage: beta, tested: the render of the defaults with it (the render snapshot) (docs/configuration.md "Stages of new values").
+    enabled: true
+  dashboards:
+    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    enabled: false
+  deploy:
+    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    enabled: false
+  ci:
+    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    enabled: false
+
 # --- AI Configuration ---
 # Provider keys reach ai-service only as environment variables; a model config
 # names the variable (api_key_env). Either fill the keys here (rendered into

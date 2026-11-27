@@ -77,3 +77,18 @@ tests:
     set:
       retention.chatDays: 180
     asserts: *none
+
+  - it: dashboards module on
+    set:
+      modules.dashboards.enabled: true
+    asserts: *none
+
+  - it: deploy module on
+    set:
+      modules.deploy.enabled: true
+    asserts: *none
+
+  - it: ci module on
+    set:
+      modules.ci.enabled: true
+    asserts: *none

@@ -195,6 +195,13 @@ resources:               # 컨테이너별 requests / memory limit(전체 목록
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
 
+# Kubeast의 부분(core-and-modules.md)마다 스위치 하나. console은 이 차트가 돌리는 것이라 늘 켜 둡니다. false면 렌더가 멈춥니다.
+modules:
+  console: { enabled: true }
+  dashboards: { enabled: false }   # (alpha) 이 차트의 템플릿은 읽지 않습니다
+  deploy: { enabled: false }       # (alpha) 이 차트의 템플릿은 읽지 않습니다
+  ci: { enabled: false }           # (alpha) 이 차트의 템플릿은 읽지 않습니다
+
 # AI 키 — ai-service 환경변수로만 주입하고 DB에는 저장하지 않습니다.
 # 모델 설정(UI/CRD)은 변수 이름(api_key_env)만 가리킵니다.
 # api_key_env는 OPENAI/ANTHROPIC/GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN(claude-code 전용), KUBEAST_AI_KEY_* 중 하나입니다.
@@ -489,6 +496,8 @@ multicluster:
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 켠 상태로 kind 개발 설치에서 100명이 한꺼번에 화면을 연 부하(API 서버의 기다림과 거절을 FlowSchema마다 셈), 같은 부하를 EKS 클러스터에서 |
 | `features.logSearch.service`(클러스터마다 있는 Loki Service, `namespace/[https:]service:port[/path]`, 그 클러스터 API 서버를 거쳐 읽음 — 클러스터 자기 것은 Admin → Clusters에서), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 한 클러스터의 저장소 Service를 한꺼번에 읽는 수, 차례를 기다리다 busy 503으로 답하기까지의 시간) | "", 8, 10 | alpha | kind 개발 설치에서 한 번도 안 돌림, 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터 로그를 읽는 부하 시험(그 클러스터 kubectl p95 1 000 ms 안)도 아직 |
 | `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나 — 차트 것이든 클러스터 것이든 — 를 한꺼번에 읽는 수. 넘는 읽기는 `features.logSearch.proxy.queueSeconds`를 기다린 뒤 busy로 답함. 0 = 한도 없음, 전과 같음) | 0 | alpha | 값을 넣고 돌린 적 없음 |
+| `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 기본값 렌더가 이 값이 생기기 전과 같음(렌더 스냅샷) |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 읽는 곳이 없음: 하나씩 켜도 기본값과 같은 렌더(렌더 스냅샷) |
 
 ## Redis 사용자
 
