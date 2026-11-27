@@ -166,7 +166,9 @@ func TestServiceEndpoints_TheInformersKeepSelectorsWithTheSwitchAndTheCheckReads
 		kept, _ := stripForOverview(&services[i])
 		_ = store.Add(kept)
 	}
-	ci := &clusterInformers{services: store, stop: make(chan struct{}), synced: make(chan struct{})}
+	empty := func() cache.Store { return cache.NewStore(cache.MetaNamespaceKeyFunc) }
+	ci := &clusterInformers{services: store, pods: cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc}),
+		namespaces: empty(), deployments: empty(), pvcs: empty(), pvs: empty(), nodes: empty(), stop: make(chan struct{}), synced: make(chan struct{})}
 	close(ci.synced)
 	s.defaultBundle.Load().inf = ci
 	issues, err := s.CollectIssues(context.Background(), IssuesOptions{Now: time.Now(), Window: time.Hour, ServiceEndpoints: true})
