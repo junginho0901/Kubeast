@@ -97,6 +97,9 @@ type clientBundle struct {
 	// running set, if any (informer_cache.go). id names the cluster in logs.
 	id          cluster.ID
 	cacheClient kubernetes.Interface
+	// cacheConfig is cacheClient's REST config while requests go out as the person (nil otherwise): the shared watches
+	// of the cluster's kinds watch with it (SharedWatchConfig).
+	cacheConfig *rest.Config
 	// protected is what this cluster's client holds a signed-in user to (services/pkg/protectedns).
 	protected   *guardedNamespaces
 	infMu       sync.Mutex
@@ -222,6 +225,9 @@ type ServiceOptions struct {
 	// SharedNodeFeed lets the live node lists share the overview informer's node watch (chart
 	// features.sharedWatch.nodes, shared_watch.go); off, the informer is client-go's own, as before.
 	SharedNodeFeed bool
+	// SharedNamespaceFeed is SharedNodeFeed for the namespace lists and the overview informer's namespaces (chart
+	// features.sharedWatch.clusterScoped, shared_kinds.go).
+	SharedNamespaceFeed bool
 }
 
 // impersonationEnabled and execCommands are read by buildClientBundle (set once
@@ -232,6 +238,7 @@ var (
 	clientRates          rates
 	informersOff         bool
 	sharedNodeFeed       bool
+	sharedNamespaceFeed  bool
 )
 
 // rates are ServiceOptions' client rates, read by buildClientBundle.
@@ -248,6 +255,7 @@ func NewService(ctx context.Context, registry cluster.Registry, watchEnabled boo
 	informersOff = opts.NoInformers
 	clusterReadWait = opts.ClusterHeaderWait
 	sharedNodeFeed = opts.SharedNodeFeed
+	sharedNamespaceFeed = opts.SharedNamespaceFeed
 	sharedReadChecks.on, sharedReadChecks.exclude = opts.SharedReadChecks, opts.SharedReadChecksExclude
 	switch {
 	case opts.SharedReadChecks && opts.Impersonation:
@@ -414,6 +422,9 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 		protected:     protected,
 		cacheClient:   cacheClient,
 		noInformers:   informersOff,
+	}
+	if impersonationEnabled {
+		b.cacheConfig = cacheCfg
 	}
 	b.sharesChecks = sharesChecksOn(info.ID)
 	return b, nil

@@ -49,14 +49,18 @@ func listedNodeInformer(client kubernetes.Interface, resync time.Duration) cache
 		cache.SharedIndexInformerOptions{ResyncPeriod: resync, Indexers: cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc}})
 }
 
-func markListed(n *corev1.Node) {
-	if n.Annotations == nil {
-		n.Annotations = map[string]string{}
+func markListed(n *corev1.Node) { markListedObject(n) }
+
+func markListedObject(o metav1.Object) {
+	a := o.GetAnnotations()
+	if a == nil {
+		a = map[string]string{}
 	}
-	n.Annotations[listedMark] = "true"
+	a[listedMark] = "true"
+	o.SetAnnotations(a)
 }
 
-// markInitialEvents marks the nodes a watch list (sendInitialEvents) opens with, up to the bookmark that ends them.
+// markInitialEvents marks the objects a watch list (sendInitialEvents) opens with, up to the bookmark that ends them.
 func markInitialEvents(w watch.Interface) watch.Interface {
 	opening := true
 	return watch.Filter(w, func(e watch.Event) (watch.Event, bool) {
@@ -65,8 +69,8 @@ func markInitialEvents(w watch.Interface) watch.Interface {
 		}
 		switch e.Type {
 		case watch.Added:
-			if n, ok := e.Object.(*corev1.Node); ok {
-				markListed(n)
+			if o, err := meta.Accessor(e.Object); err == nil {
+				markListedObject(o)
 			}
 		case watch.Bookmark:
 			if m, err := meta.Accessor(e.Object); err == nil && m.GetAnnotations()[metav1.InitialEventsAnnotationKey] == "true" {
@@ -97,8 +101,21 @@ func (s *Service) FollowNodes(ctx context.Context, h sharedwatch.Handler) (share
 }
 
 func (ci *clusterInformers) followNodes(h sharedwatch.Handler) (sharedwatch.Following, bool) {
-	f := &nodeFollowing{ci: ci, done: make(chan struct{})}
-	reg, err := ci.nodeInformer.AddEventHandler(cache.ResourceEventHandlerDetailedFuncs{
+	return ci.follow(ci.nodeInformer, h, func(obj interface{}) (*unstructured.Unstructured, bool, error) {
+		n, ok := obj.(*corev1.Node)
+		if !ok {
+			return nil, false, errNotOfTheKind
+		}
+		u, err := sharedNodeObject(n)
+		return u, n.Annotations[listedMark] != "", err
+	})
+}
+
+// follow tells h the events of inf from now on, each object as shared reads it (the object, and whether it carries
+// listedMark), until the informers stop or Stop.
+func (ci *clusterInformers) follow(inf cache.SharedIndexInformer, h sharedwatch.Handler, shared func(obj interface{}) (*unstructured.Unstructured, bool, error)) (sharedwatch.Following, bool) {
+	f := &informerFollowing{ci: ci, inf: inf, shared: shared, done: make(chan struct{})}
+	reg, err := inf.AddEventHandler(cache.ResourceEventHandlerDetailedFuncs{
 		AddFunc: func(obj interface{}, initial bool) {
 			if !initial {
 				f.tell(h, watch.Added, obj)
@@ -115,7 +132,7 @@ func (ci *clusterInformers) followNodes(h sharedwatch.Handler) (sharedwatch.Foll
 		select {
 		case <-ci.stop:
 			if f.stopped.CompareAndSwap(false, true) {
-				_ = ci.nodeInformer.RemoveEventHandler(reg)
+				_ = inf.RemoveEventHandler(reg)
 				h.Ended()
 			}
 		case <-f.done:
@@ -124,24 +141,27 @@ func (ci *clusterInformers) followNodes(h sharedwatch.Handler) (sharedwatch.Foll
 	return f, true
 }
 
-type nodeFollowing struct {
+type informerFollowing struct {
 	ci      *clusterInformers
+	inf     cache.SharedIndexInformer
+	shared  func(obj interface{}) (*unstructured.Unstructured, bool, error)
 	reg     cache.ResourceEventHandlerRegistration
 	done    chan struct{}
 	stopped atomic.Bool
 }
 
-func (f *nodeFollowing) Stop() {
+func (f *informerFollowing) Stop() {
 	if f.stopped.CompareAndSwap(false, true) {
-		_ = f.ci.nodeInformer.RemoveEventHandler(f.reg)
+		_ = f.inf.RemoveEventHandler(f.reg)
 		close(f.done)
 	}
 }
 
-func (f *nodeFollowing) Touch() { f.ci.touch() }
+func (f *informerFollowing) Touch() { f.ci.touch() }
 
-// tell hands h one event as the node list's live update reads it (nodeToInfo reads what stripNode keeps).
-func (f *nodeFollowing) tell(h sharedwatch.Handler, t watch.EventType, obj interface{}) {
+// tell hands h one event as the list's live update reads it (nodeToInfo reads what stripNode keeps, namespaceToInfo
+// what stripNamespace keeps).
+func (f *informerFollowing) tell(h sharedwatch.Handler, t watch.EventType, obj interface{}) {
 	if f.stopped.Load() {
 		return
 	}
@@ -149,15 +169,11 @@ func (f *nodeFollowing) tell(h sharedwatch.Handler, t watch.EventType, obj inter
 	if tomb, ok := obj.(cache.DeletedFinalStateUnknown); ok {
 		obj, listed = tomb.Obj, true
 	}
-	n, ok := obj.(*corev1.Node)
-	if !ok {
-		return
-	}
-	u, err := sharedNodeObject(n)
+	u, marked, err := f.shared(obj)
 	if err != nil {
 		return
 	}
-	h.Event(sharedwatch.Event{Type: t, Object: u, Listed: listed || n.Annotations[listedMark] != ""})
+	h.Event(sharedwatch.Event{Type: t, Object: u, Listed: listed || marked})
 }
 
 // sharedNodeObject is n as a watch event's object reads, without the informer's own mark.

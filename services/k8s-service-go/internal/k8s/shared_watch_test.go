@@ -257,7 +257,7 @@ func TestATombstoneIsNoPlaceToGoOnFrom(t *testing.T) {
 		t.Fatal("no feed")
 	}
 	defer f.Stop()
-	f.(*nodeFollowing).tell(r.handler(), watch.Deleted, cache.DeletedFinalStateUnknown{Key: "n9", Obj: stripNode(nodeForSharing("n9", "9"))})
+	f.(*informerFollowing).tell(r.handler(), watch.Deleted, cache.DeletedFinalStateUnknown{Key: "n9", Obj: stripNode(nodeForSharing("n9", "9"))})
 	ev, _ := r.seen()
 	if len(ev) != 1 || !ev[0].Listed || ev[0].Object.GetName() != "n9" {
 		t.Fatalf("events %+v", ev)
