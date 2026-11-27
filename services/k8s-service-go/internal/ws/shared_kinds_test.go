@@ -28,7 +28,7 @@ import (
 	"k8s.io/client-go/rest"
 )
 
-// kindNames are the kinds of group 2 by resource, as a watch event names them.
+// kindNames are the kinds of groups 2 and 3 by resource, as a watch event names them.
 var kindNames = map[string]string{
 	"namespaces": "Namespace", "persistentvolumes": "PersistentVolume", "storageclasses": "StorageClass",
 	"volumeattachments": "VolumeAttachment", "ingressclasses": "IngressClass", "priorityclasses": "PriorityClass",
@@ -36,6 +36,16 @@ var kindNames = map[string]string{
 	"validatingwebhookconfigurations": "ValidatingWebhookConfiguration", "mutatingwebhookconfigurations": "MutatingWebhookConfiguration",
 	"clusterroles": "ClusterRole", "clusterrolebindings": "ClusterRoleBinding", "gatewayclasses": "GatewayClass",
 	"deviceclasses": "DeviceClass", "resourceslices": "ResourceSlice",
+
+	"pods": "Pod", "services": "Service", "events": "Event", "persistentvolumeclaims": "PersistentVolumeClaim",
+	"configmaps": "ConfigMap", "endpoints": "Endpoints", "serviceaccounts": "ServiceAccount", "limitranges": "LimitRange",
+	"resourcequotas": "ResourceQuota", "deployments": "Deployment", "statefulsets": "StatefulSet", "daemonsets": "DaemonSet",
+	"replicasets": "ReplicaSet", "jobs": "Job", "cronjobs": "CronJob", "ingresses": "Ingress",
+	"networkpolicies": "NetworkPolicy", "endpointslices": "EndpointSlice", "gateways": "Gateway", "httproutes": "HTTPRoute",
+	"grpcroutes": "GRPCRoute", "referencegrants": "ReferenceGrant", "backendtlspolicies": "BackendTLSPolicy",
+	"roles": "Role", "rolebindings": "RoleBinding", "horizontalpodautoscalers": "HorizontalPodAutoscaler",
+	"verticalpodautoscalers": "VerticalPodAutoscaler", "resourceclaims": "ResourceClaim",
+	"resourceclaimtemplates": "ResourceClaimTemplate", "leases": "Lease", "poddisruptionbudgets": "PodDisruptionBudget",
 }
 
 // kindPath is the path a list screen watches name (a kind of group 2, or its alias) on.
@@ -72,11 +82,18 @@ func kindBookmark(resource, version string) string {
 
 // kindAsk is one request the fake API server took.
 type kindAsk struct {
-	watch    bool
-	resource string
-	query    string
-	user     string
-	groups   []string
+	watch     bool
+	resource  string
+	namespace string // the namespace its path names, "" for none
+	query     string
+	user      string
+	groups    []string
+}
+
+// openWatch is a watch the fake API server keeps open, in the namespace its path named ("" = every namespace).
+type openWatch struct {
+	ch chan string
+	ns string
 }
 
 // kindAPI is a fake API server of the cluster's kinds: it counts each kind's lists and watches and keeps what each asked
@@ -90,18 +107,25 @@ type kindAPI struct {
 	refused map[string]int // by resource, for the requests of refuseAs ("" = everyone's)
 	refAs   string
 	hold    map[string]chan struct{} // a watch of the resource waits for it before it answers
-	open    map[string][]chan string
+	open    map[string][]openWatch
 }
 
 func newKindAPI() *kindAPI {
-	return &kindAPI{version: "500", events: map[string][]string{}, refused: map[string]int{}, hold: map[string]chan struct{}{}, open: map[string][]chan string{}}
+	return &kindAPI{version: "500", events: map[string][]string{}, refused: map[string]int{}, hold: map[string]chan struct{}{}, open: map[string][]openWatch{}}
 }
 
 func (a *kindAPI) serve(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	resource := parts[len(parts)-1]
+	ns := ""
+	for i := 0; i+1 < len(parts)-1; i++ {
+		if parts[i] == "namespaces" {
+			ns = parts[i+1]
+			break
+		}
+	}
 	watching := r.URL.Query().Get("watch") == "true"
-	ask := kindAsk{watch: watching, resource: resource, query: r.URL.RawQuery, user: r.Header.Get("Impersonate-User"), groups: r.Header.Values("Impersonate-Group")}
+	ask := kindAsk{watch: watching, resource: resource, namespace: ns, query: r.URL.RawQuery, user: r.Header.Get("Impersonate-User"), groups: r.Header.Values("Impersonate-Group")}
 	a.mu.Lock()
 	a.asks = append(a.asks, ask)
 	status := a.refused[resource]
@@ -130,11 +154,11 @@ func (a *kindAPI) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	ch := make(chan string, 64)
 	a.mu.Lock()
-	a.open[resource] = append(a.open[resource], ch)
+	a.open[resource] = append(a.open[resource], openWatch{ch: ch, ns: ns})
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
-		a.open[resource] = slices.DeleteFunc(a.open[resource], func(c chan string) bool { return c == ch })
+		a.open[resource] = slices.DeleteFunc(a.open[resource], func(o openWatch) bool { return o.ch == ch })
 		a.mu.Unlock()
 	}()
 	for _, e := range events {
@@ -164,8 +188,31 @@ func (a *kindAPI) set(change func(a *kindAPI)) {
 func (a *kindAPI) send(resource, e string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for _, ch := range a.open[resource] {
-		ch <- e
+	for _, o := range a.open[resource] {
+		o.ch <- e
+	}
+}
+
+// sendIn pushes e, an event of an object of namespace ns, to the open watches of resource the API server would send it
+// to: those of ns and those of every namespace.
+func (a *kindAPI) sendIn(resource, ns, e string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, o := range a.open[resource] {
+		if o.ns == "" || o.ns == ns {
+			o.ch <- e
+		}
+	}
+}
+
+// sendTo pushes e to the open watches of resource in namespace ns alone, whatever its object's namespace.
+func (a *kindAPI) sendTo(resource, ns, e string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, o := range a.open[resource] {
+		if o.ns == ns {
+			o.ch <- e
+		}
 	}
 }
 
@@ -173,6 +220,19 @@ func (a *kindAPI) opened(resource string) int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return len(a.open[resource])
+}
+
+// openedIn counts the open watches of resource in namespace ns ("" = of every namespace).
+func (a *kindAPI) openedIn(resource, ns string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for _, o := range a.open[resource] {
+		if o.ns == ns {
+			n++
+		}
+	}
+	return n
 }
 
 // counted is how many lists and watches of resource came, and as whom (by Impersonate-User).

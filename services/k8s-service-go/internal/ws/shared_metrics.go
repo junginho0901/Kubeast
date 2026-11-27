@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -13,22 +14,30 @@ type sharedMetrics struct {
 	withheld    *prometheus.CounterVec
 	sent        *prometheus.CounterVec
 	upstream    *prometheus.CounterVec
+	misrouted   *prometheus.CounterVec
 	rowsDropped prometheus.Counter
 	switchReads *prometheus.CounterVec
 }
 
 // sharedResources are the resources a hub may follow, the label values of the metrics by resource: the nodes and the
-// kinds of group 2 (watchKindGroups), each once.
+// kinds of groups 2 and 3 (watchKindGroups), each once.
 func sharedResources() []string {
 	seen := map[string]bool{"nodes": true}
 	out := []string{"nodes"}
-	for _, name := range watchKindGroups[watchGroupClusterScoped] {
-		if r := watchKinds[name].Resource; !seen[r] {
-			seen[r] = true
-			out = append(out, r)
+	for _, group := range []watchKindGroup{watchGroupClusterScoped, watchGroupNamespaced} {
+		for _, name := range watchKindGroups[group] {
+			if r := watchKinds[name].Resource; !seen[r] {
+				seen[r] = true
+				out = append(out, r)
+			}
 		}
 	}
 	return out
+}
+
+// countMisplaced counts an object a hub of a namespaced kind dropped as outside its namespace (misplaced).
+func (m *Multiplexer) countMisplaced(resource string) {
+	m.sharedMetrics().misrouted.WithLabelValues(resource).Inc()
 }
 
 // Labels of the shared lists' metrics.
@@ -42,8 +51,9 @@ const (
 	resyncAnswerGap = "answer_gap"
 	resyncExpired   = "expired"
 
-	withheldNoAnswer = "no_answer"
-	withheldBehind   = "behind"
+	withheldNoAnswer  = "no_answer"
+	withheldBehind    = "behind"
+	withheldProtected = "protected"
 )
 
 func newSharedMetrics() *sharedMetrics {
@@ -59,8 +69,11 @@ func newSharedMetrics() *sharedMetrics {
 			Name: "kubeast_ws_shared_resyncs_total", Help: "RESYNC frames a shared live list was sent, which read the list again, by reason (join, behind, answer_gap, expired: the shared watch had to open again from the cluster's version).", ConstLabels: svc,
 		}, []string{"reason"}),
 		withheld: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "kubeast_ws_shared_withheld_total", Help: "Shared events a live list was not sent, by reason: no_answer while its person's answer had ended, behind while its socket had no room.", ConstLabels: svc,
+			Name: "kubeast_ws_shared_withheld_total", Help: "Shared events a live list was not sent, by reason: no_answer while its person's answer had ended, behind while its socket had no room, protected when the guarded namespaces' rule refuses its person the event's namespace.", ConstLabels: svc,
 		}, []string{"reason"}),
+		misrouted: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kubeast_ws_shared_misrouted_total", Help: "Objects a shared watch of a namespaced kind dropped as of another namespace than the one it follows, or of none, by resource; the API server sends none, so any is worth a look.", ConstLabels: svc,
+		}, []string{"resource"}),
 		sent: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kubeast_ws_shared_sent_total", Help: "Shared events put into a live list's socket queue, by resource.", ConstLabels: svc,
 		}, []string{"resource"}),
@@ -84,12 +97,15 @@ func newSharedMetrics() *sharedMetrics {
 	for _, r := range []string{resyncJoin, resyncBehind, resyncAnswerGap, resyncExpired} {
 		m.resyncs.WithLabelValues(r)
 	}
-	for _, r := range []string{withheldNoAnswer, withheldBehind} {
+	for _, r := range []string{withheldNoAnswer, withheldBehind, withheldProtected} {
 		m.withheld.WithLabelValues(r)
 	}
 	for _, r := range sharedResources() {
 		m.sent.WithLabelValues(r)
 		m.upstream.WithLabelValues(r)
+		if sharedwatch.Kinds[r] == sharedwatch.GroupNamespaced {
+			m.misrouted.WithLabelValues(r)
+		}
 	}
 	for _, r := range []string{"ok", "failed", "bad_doc"} {
 		m.switchReads.WithLabelValues(r)
@@ -137,7 +153,7 @@ func SharedCollectors(m *Multiplexer) []prometheus.Collector {
 	svc := prometheus.Labels{"service": "k8s"}
 	c := sharedCounted
 	return []prometheus.Collector{
-		c.checks, c.handovers, c.resyncs, c.withheld, c.sent, c.upstream, c.rowsDropped, c.switchReads,
+		c.checks, c.handovers, c.resyncs, c.withheld, c.sent, c.upstream, c.misrouted, c.rowsDropped, c.switchReads,
 		sharedHubCounts{
 			m: m,
 			hubs: prometheus.NewDesc("kubeast_ws_shared_hubs",

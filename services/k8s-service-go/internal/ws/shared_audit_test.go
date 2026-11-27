@@ -18,7 +18,7 @@ import (
 func valueOf(t *testing.T, m *sharedMetrics, name string, labels ...string) float64 {
 	t.Helper()
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(m.checks, m.handovers, m.resyncs, m.withheld, m.sent, m.upstream, m.rowsDropped, m.switchReads)
+	reg.MustRegister(m.checks, m.handovers, m.resyncs, m.withheld, m.sent, m.upstream, m.misrouted, m.rowsDropped, m.switchReads)
 	families, err := reg.Gather()
 	if err != nil {
 		t.Fatal(err)

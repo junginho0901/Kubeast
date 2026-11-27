@@ -257,10 +257,11 @@ type Multiplexer struct {
 	// rowClients are the clients the watches go through, which decode what the rows read (watchClient).
 	rowClients rowClientCache
 
-	// Shared, when set, lets the live lists of a cluster's nodes and other kinds share one watch per kind
-	// (shared_nodes.go, shared_kinds.go); nil = each list watches as its person. sharedOff turns it off for good after a
-	// hub panicked; sharedNow is the hubs' clock (nil = time.Now); sharedSpread: see sharedResyncSpread. hubs are the
-	// hubs by cluster and kind, and noFeed until when a kind of a cluster gets none, under hubMu, as are the replica's
+	// Shared, when set, lets the live lists of a cluster's nodes, other kinds and namespaced kinds share one watch per
+	// kind (and namespace) (shared_nodes.go, shared_kinds.go, shared_namespaced.go); nil = each list watches as its
+	// person. sharedOff turns it off for good after a hub panicked; sharedNow is the hubs' clock (nil = time.Now);
+	// sharedSpread: see sharedResyncSpread. hubs are the hubs by cluster, kind and namespace, and noFeed until when a kind
+	// of a cluster (in a namespace) gets none, under hubMu, as are the replica's
 	// one sweep of them (sweeping, hubKick), the places of its checks (askPlaces) and its queue of audit rows.
 	Shared       *Shared
 	sharedOff    atomic.Bool
@@ -274,6 +275,10 @@ type Multiplexer struct {
 	hubKick      chan struct{}
 	askPlaces    chan struct{}
 	rowQueue     *sharedRowQueue
+	// sharedKindHolds and sharedRefusal stand in for kindConditionHolds and the guarded namespaces' rule in tests; nil =
+	// those.
+	sharedKindHolds func(resource string) bool
+	sharedRefusal   func(rules protectedns.Namespaces, p auth.TokenPayload, clusterID, namespace string, act protectedns.Act) error
 }
 
 // SubscriptionCount is the number of live subscriptions across all connections and the watches HoldWatches holds (metrics).

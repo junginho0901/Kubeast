@@ -11,6 +11,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -21,8 +22,8 @@ type SharedChecker interface {
 	SharedReadAnswer(ctx context.Context, group, resource, namespace string, fresh bool) (allowed bool, until time.Time, err error)
 }
 
-// Shared is what the live lists of the nodes and of the cluster's other kinds share their watch by. Unset on the
-// Multiplexer, every list watches as its own person, as before.
+// Shared is what the live lists of the nodes, of the cluster's other kinds and of the namespaced kinds share their watch
+// by. Unset on the Multiplexer, every list watches as its own person, as before.
 type Shared struct {
 	Feeds sharedwatch.NodeFeeds
 	// Namespaces follows the namespaces the overview keeps; nil = a namespaces hub watches them itself, as a hub of the
@@ -80,44 +81,61 @@ func sharesNodes(req RequestMessage) bool {
 	return req.Path == "/api/v1/nodes" && onlyWatch(req.Query)
 }
 
-// sharedKind is a kind whose live lists one hub per cluster may serve: its group of the switch and what its watch names.
+// sharedKind is a kind whose live lists one hub per cluster (and namespace) may serve: its group of the switch, what its
+// watch names, and the namespace its list names ("" = every namespace, or a kind no namespace has).
 type sharedKind struct {
-	group string
-	gvr   schema.GroupVersionResource
+	group     string
+	gvr       schema.GroupVersionResource
+	namespace string
 }
 
-// hubKey is a hub's: the cluster and the kind, at the version the cluster serves it.
+// hubKey is a hub's: the cluster, the kind at the version the cluster serves it, and the namespace its watch is in (""
+// = every namespace, or a kind no namespace has).
 type hubKey struct {
-	cluster string
-	gvr     schema.GroupVersionResource
+	cluster   string
+	gvr       schema.GroupVersionResource
+	namespace string
 }
 
 var nodesKind = sharedKind{group: sharedwatch.GroupNodes, gvr: watchKinds["nodes"]}
 
-// sharedKindOf is the kind req's list may share a watch of: a node list (sharesNodes), or a list of another kind of the
-// cluster on its own path with watch=1 alone (sharesClusterKind).
-func (m *Multiplexer) sharedKindOf(ctx context.Context, req RequestMessage) (sharedKind, bool) {
+// sharedKindOf is the kind req's list may share a watch of, at the version the API names it: a node list (sharesNodes),
+// a list of another kind of the cluster on its own path with watch=1 alone (sharesClusterKind), or a list of a
+// namespaced kind, of a namespace or of every namespace, the same way (sharesNamespacedKind). A kind whose condition in
+// the kind groups does not hold now is none (holds, kindConditionHolds but in tests).
+func sharedKindOf(req RequestMessage, holds func(resource string) bool) (sharedKind, bool) {
 	if sharesNodes(req) {
 		return nodesKind, true
 	}
-	gvr, ok := sharesClusterKind(req)
-	if !ok {
+	var k sharedKind
+	if gvr, ok := sharesClusterKind(req); ok {
+		k = sharedKind{group: sharedwatch.GroupClusterScoped, gvr: gvr}
+	} else if gvr, ns, ok := sharesNamespacedKind(req); ok {
+		k = sharedKind{group: sharedwatch.GroupNamespaced, gvr: gvr, namespace: ns}
+	} else {
 		return sharedKind{}, false
 	}
-	return sharedKind{group: sharedwatch.GroupClusterScoped, gvr: m.servedVersion(ctx, gvr)}, true
+	if !holds(k.gvr.Resource) {
+		return sharedKind{}, false
+	}
+	return k, true
 }
 
 // joinedShared puts req's list on its hub and reports whether it did: the switch shares the cluster's lists of that kind,
-// the person may list and watch the kind across the cluster (asked as them, allowed with no evaluation error), a hub
-// follows the kind, and the audit store took the join's row. Anything else — an answer that failed too — leaves the list
-// to a watch of its own, as before. Every gate of the REQUEST has been passed by then. base is the socket's audit record
-// (address, actor). handover starts that watch for a list the hub lets go.
+// the person may list and watch the kind in the namespace the list names, or across the cluster (asked as them, allowed
+// with no evaluation error), a hub follows the kind there, and the audit store took the join's row. Anything else — an
+// answer that failed too — leaves the list to a watch of its own, as before. Every gate of the REQUEST has been passed
+// by then. base is the socket's audit record (address, actor). handover starts that watch for a list the hub lets go.
 func (m *Multiplexer) joinedShared(ctx context.Context, clusterID string, req RequestMessage, sendCh chan<- *ResponseMessage, base audit.Record, handover func(watchProgress)) bool {
 	sh := m.Shared
 	if sh == nil || m.sharedOff.Load() {
 		return false
 	}
-	k, ok := m.sharedKindOf(ctx, req)
+	holds := kindConditionHolds
+	if m.sharedKindHolds != nil {
+		holds = m.sharedKindHolds
+	}
+	k, ok := sharedKindOf(req, holds)
 	if !ok {
 		return false
 	}
@@ -125,7 +143,10 @@ func (m *Multiplexer) joinedShared(ctx context.Context, clusterID string, req Re
 	if !sh.Switch.Now().SharesKind(id, k.group, k.gvr.Resource) {
 		return false
 	}
-	allowed, until, err := sh.Checks.SharedReadAnswer(ctx, k.gvr.Group, k.gvr.Resource, "", false)
+	if k.group != sharedwatch.GroupNodes {
+		k.gvr = m.servedVersion(ctx, k.gvr)
+	}
+	allowed, until, err := sh.Checks.SharedReadAnswer(ctx, k.gvr.Group, k.gvr.Resource, k.namespace, false)
 	m.countCheck(allowed, err)
 	if err != nil || !allowed || !until.After(m.sharedClock()) {
 		return false
@@ -159,12 +180,12 @@ func (m *Multiplexer) sharedClock() time.Time {
 	return time.Now()
 }
 
-// hubFor is the hub of kind k on cluster id, made with its upstream when there is none: the informers' feed of the nodes
-// or the namespaces, or a watch of its own (shared_kinds.go). nil when the cluster has nothing to follow, which is not
+// hubFor is the hub of kind k (in its namespace) on cluster id, made with its upstream when there is none: the
+// informers' feed of the nodes or the namespaces, or a watch of its own (shared_kinds.go). nil when the cluster has nothing to follow, which is not
 // asked again until noFeed says, so a crowd arriving while the informers are not in step waits for them once and not
 // once each.
 func (m *Multiplexer) hubFor(id string, k sharedKind) *sharedHub {
-	key := hubKey{cluster: id, gvr: k.gvr}
+	key := hubKey{cluster: id, gvr: k.gvr, namespace: k.namespace}
 	m.hubMu.Lock()
 	defer m.hubMu.Unlock()
 	if h := m.hubs[key]; h != nil && !h.isEnded() {
@@ -320,9 +341,11 @@ type sharedHub struct {
 
 // sharedSub is one live list on a hub.
 type sharedSub struct {
-	ctx    context.Context // the subscription's, with its person and cluster
-	req    RequestMessage
-	sendCh chan<- *ResponseMessage
+	ctx context.Context // the subscription's, with its person and cluster
+	// payload is the person's, which the guarded namespaces' rule reads (protectedGate).
+	payload auth.TokenPayload
+	req     RequestMessage
+	sendCh  chan<- *ResponseMessage
 	// until is when the earlier of the person's two answers ends; no event goes to the list from then on.
 	until time.Time
 	// cursor is the version of the last event put into the list's queue (or of the last the hub had told when it last
@@ -346,10 +369,12 @@ type sharedSub struct {
 }
 
 // sharedFrame is a shared event's DATA, made once for every list: only tell reads rowBytes, to put them into a socket's
-// queue (TestSharedFramesGoIntoQueuesOnlyThroughTell).
+// queue (TestSharedFramesGoIntoQueuesOnlyThroughTell). refused, when set, says whether the guarded namespaces' rule
+// refuses a list the event (protectedGate).
 type sharedFrame struct {
 	rowBytes json.RawMessage
 	version  string
+	refused  func(s *sharedSub) bool
 }
 
 func (h *sharedHub) shares() bool {
@@ -363,7 +388,8 @@ func (h *sharedHub) join(ctx context.Context, req RequestMessage, sendCh chan<- 
 	if h.ended || !h.shares() {
 		return false
 	}
-	s := &sharedSub{ctx: ctx, req: req, sendCh: sendCh, until: until, cursor: h.last, owed: true, owedWhy: resyncJoin, base: base, handover: handover}
+	payload, _ := auth.FromContext(ctx)
+	s := &sharedSub{ctx: ctx, payload: payload, req: req, sendCh: sendCh, until: until, cursor: h.last, owed: true, owedWhy: resyncJoin, base: base, handover: handover}
 	if h.on {
 		// From here on it hears every event; the list read again after this RESYNC holds what came before.
 		h.resync(s)
@@ -400,12 +426,16 @@ func (h *sharedHub) event(e sharedwatch.Event) {
 	}()
 	resource := h.key.gvr.Resource
 	h.m.sharedMetrics().upstream.WithLabelValues(resource).Inc()
+	if h.misplaced(e.Object) {
+		h.m.countMisplaced(resource)
+		return
+	}
 	// resource is gvr.Resource, as forwardEvents makes the row: a list on an alias's path reads the kind's row.
 	data, err := json.Marshal(map[string]interface{}{"type": string(e.Type), "object": objectToInfo(resource, e.Object)})
 	if err != nil {
 		return
 	}
-	f := sharedFrame{rowBytes: data}
+	f := sharedFrame{rowBytes: data, refused: h.protectedGate(e.Object.GetNamespace())}
 	if !e.Listed {
 		f.version = e.Object.GetResourceVersion()
 	}
@@ -433,6 +463,10 @@ func (h *sharedHub) tell(s *sharedSub, f sharedFrame, now time.Time) bool {
 	if !now.Before(s.until) {
 		s.held = true
 		h.m.sharedMetrics().withheld.WithLabelValues(withheldNoAnswer).Inc()
+		return false
+	}
+	if f.refused != nil && f.refused(s) {
+		h.m.sharedMetrics().withheld.WithLabelValues(withheldProtected).Inc()
 		return false
 	}
 	// A list waiting for its turn after the watch opened again gets the events meanwhile, on the list it has; its
@@ -637,7 +671,7 @@ func (h *sharedHub) askOne(s *sharedSub) {
 	}()
 	ctx, cancel := context.WithTimeout(s.ctx, sharedAskAhead)
 	defer cancel()
-	allowed, until, err := h.m.Shared.Checks.SharedReadAnswer(ctx, h.key.gvr.Group, h.key.gvr.Resource, "", true)
+	allowed, until, err := h.m.Shared.Checks.SharedReadAnswer(ctx, h.key.gvr.Group, h.key.gvr.Resource, h.key.namespace, true)
 	h.answered(s, allowed, until, err)
 }
 

@@ -23,7 +23,8 @@ import (
 // keeps no object of: it starts from the cluster's version at that moment, goes on from its last version as a list's
 // own watch does, and tells each event to every list on it whose person may list and watch the kind. A list joining
 // reads its list again (RESYNC), as the person. The namespaces follow the overview informer's namespaces instead when
-// there is a feed of them (Shared.Namespaces).
+// there is a feed of them (Shared.Namespaces). The hubs of the namespaced kinds (shared_namespaced.go) are the same,
+// each in its namespace.
 
 // SharedUpstream, which the k8s Service implements, gives the REST config of the cluster in ctx as kubeast:cache — the
 // identity the overview informers watch as (view and kubeast:cluster-reader), no person's — for the watches the hubs of
@@ -103,11 +104,11 @@ func (h *sharedHub) follow(ctx context.Context, dyn dynamic.Interface) {
 			h.end(handoverPanic)
 		}
 	}()
-	gvr := h.key.gvr
+	gvr, ns := h.key.gvr, h.key.namespace
 	version := ""
 	for {
 		if version == "" {
-			v, err := currentResourceVersion(ctx, dyn, gvr, "")
+			v, err := currentResourceVersion(ctx, dyn, gvr, ns)
 			if err == nil && v == "" {
 				err = errNoVersion
 			}
@@ -121,12 +122,18 @@ func (h *sharedHub) follow(ctx context.Context, dyn dynamic.Interface) {
 		if err != nil {
 			return
 		}
-		w, err := dyn.Resource(gvr).Watch(ctx, metav1.ListOptions{
+		opts := metav1.ListOptions{
 			Watch:               true,
 			AllowWatchBookmarks: true,
 			TimeoutSeconds:      int64Ptr(watchTimeoutSeconds()),
 			ResourceVersion:     version,
-		})
+		}
+		var w watch.Interface
+		if ns != "" {
+			w, err = dyn.Resource(gvr).Namespace(ns).Watch(ctx, opts)
+		} else {
+			w, err = dyn.Resource(gvr).Watch(ctx, opts)
+		}
 		release()
 		switch {
 		case ctx.Err() != nil:
