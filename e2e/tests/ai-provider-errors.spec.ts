@@ -110,7 +110,7 @@ test.describe('AI provider refusals', () => {
     const headers = await adminHeaders(request)
     for (const [path, key, words] of [
       ['credit/v1', 'modelCredit', 'insufficient_quota'], ['rate/v1', 'modelRateLimit', 'Rate limit reached'],
-      ['auth/v1', 'modelAuth', 'Incorrect API key'], ['down/v1', 'modelUnavailable', 'overloaded'],
+      ['auth/v1', 'modelAuthNoKey', 'Incorrect API key'], ['down/v1', 'modelUnavailable', 'overloaded'],
     ]) {
       const err = await withStubModel(request, headers, path, (_name, madeAt) => floatingError(request, headers, madeAt, key))
       expect(err.error_key, `${path}: ${err.error}`).toBe(key)
