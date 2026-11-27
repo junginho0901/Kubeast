@@ -21,7 +21,7 @@ import ai_eval_rca as rca  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 # Goes up when what the rules say of an answer changes (test_ai_eval_second.py THE_RULES_SAY holds each number to it), so two
 # runs' numbers are read together only under one number.
-RULES = 3
+RULES = 4
 RULES_FILE = "scoring.json"
 # What an answer says, on an incident and on a control: a cause, no fault, or that the cause cannot be told. Besides:
 # no_block (a chat answer without the block it was asked for), error, and unread (words that say none of the three).

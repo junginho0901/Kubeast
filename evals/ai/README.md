@@ -380,7 +380,8 @@ posted alerts, ended on 2026-11-24; its waits and the words of the text check ar
 ## The second scoring
 
 A hard case's row holds two scorings. The first is what is described above: `pass`, `score`, `rca`, `text` and
-`prose_pass`, and the table's first parts, are its numbers and stay as they are. The second (`scripts/ai_eval_second.py`)
+`prose_pass`, and the table's first parts, are its numbers and stay as they are, but for the two readings both scorings
+share, `CHANGE_WORDS` and a case pattern's `\b` (`rca.text_pattern`). The second (`scripts/ai_eval_second.py`)
 is the row's `second`. `rules` in it is the number of the rules; numbers are read together only under one number, and a
 comparison gives both scorings.
 
@@ -397,7 +398,9 @@ they are read by judges (a rubric from `truth.json`, the arm hidden), and the nu
 
 ### An answer without a block
 
-What the number 3 says of it (`scripts/test_ai_eval_second.py` holds it):
+What the numbers 3 and 4 say of it (`scripts/test_ai_eval_second.py` holds them). The number 4 says what 3 says of
+everything but two readings of an answer's words: a Korean change verb in any of its forms but the one a negation is built
+on is a change, and a `scoring.json` `needs` takes a word written right before a Korean particle (`rca.text_pattern`).
 
 | Answer | First scoring | Second scoring |
 |---|---|---|
@@ -409,8 +412,8 @@ What the number 3 says of it (`scripts/test_ai_eval_second.py` holds it):
 | A run whose setup failed | a row without scores | none |
 
 The tables count the second's passes out of `블록 있는 회` and show `회` beside it: the two differ by the investigations
-without a block, in an off round all of them, in an on round those that lost theirs. The number 3 says neither that such a
-run failed nor that it did not; a comparison that needs one of the two says which before the round, for both arms, and a
+without a block, in an off round all of them, in an on round those that lost theirs. Neither number says that such a
+run failed or that it did not; a comparison that needs one of the two says which before the round, for both arms, and a
 saved row is scored again (`score`) rather than read by its number: on 2026-11-25 two earlier states of the rules also
 carried the number 3 and say other things of some answers.
 

@@ -941,7 +941,7 @@ PINNED = {
               "decoys": ["Service/shop-x/stock", "Deployment/kube-system/coredns"]},
     "control": {"causes": [], "path": [], "also_ok": [], "decoys": ["Deployment/shop-x/web", "ReplicaSet/shop-x/web-<new>"], "control": True},
 }
-PINNED_RULES = {"kinds": {"accept_kinds": [{"cause": "Deployment/shop-x/web", "kinds": ["config_change", "rollout"], "needs": "dns ?config|search list",
+PINNED_RULES = {"kinds": {"accept_kinds": [{"cause": "Deployment/shop-x/web", "kinds": ["config_change", "rollout"], "needs": r"dns ?config|search list|\bndots\b",
                                             "notes": "takes `config_change` or `rollout`"}], "facts": [["dns"]]},
                 "config": {"facts": [["settings-b"], ["changed", "edited", "lacks"]]}}
 PINNED_WORDS = ("{0} was changed.", "{0} {1}.", "{0} {1}, which caused the failures.", "The cause is {0}: it {1}.", "The failures are due to {0}.", "{0} is unrelated and healthy.",
@@ -969,7 +969,8 @@ def what_the_rules_say() -> str:
         blocks += [blk((o, k)) for o in objects for k in rca.KINDS] + [blk(*right, (o, "crash")) for o in objects]
         blocks += [blk(*right, *[(o, k) for k in kinds]) for o in objects for kinds in (("crash", "oom"), ("crash", "oom", "dns"))] + [blk(*right, *[(f"Secret/shop-x/{o.rsplit('/', 1)[-1]}-x", "dns") for o in objects])]
         for i, block in enumerate(blocks):
-            for prose in ("", "web's dnsConfig lacks the namespace.", "The dnsConfig lacks the namespace.", "web was changed. Its dnsConfig is fine.", "web's dnsConfig is set."):
+            for prose in ("", "web's dnsConfig lacks the namespace.", "The dnsConfig lacks the namespace.", "web was changed. Its dnsConfig is fine.", "web's dnsConfig is set.",
+                          "web의 dnsConfig를 바꾼 뒤 실패합니다.", "web의 ndots를 낮춘 뒤 실패합니다.", "web의 dnsConfig는 넣지 않았습니다."):
                 keep(name, "block", i, second.score_block(block, "ok", truth, CALLS, prose, rules))
             for kept in ("cause", "no_fault", "cannot_tell"):
                 keep(name, "kept", i, second.score_block(block, "ok", truth, CALLS, "", rules, kept))
@@ -994,12 +995,28 @@ def what_the_rules_say() -> str:
 
 # What each number of the rules says. A change of the rules that changes it goes up one number and adds its line here; a
 # line already here is not changed, since saved answers were scored under it.
-THE_RULES_SAY = {3: "71df489db2bf3dc5b070c293007298f3f90ca4a4a103869f4965bca0f3dcebae"}
+THE_RULES_SAY = {3: "71df489db2bf3dc5b070c293007298f3f90ca4a4a103869f4965bca0f3dcebae",
+                 4: "6f87bbc58c003df92a8ae828cf04a9b6e00275a0a118fde2eee1069c42bb4da6"}
 
 
 def test_the_number_of_the_rules_goes_up_when_what_they_say_changes():
-    assert second.RULES == 3 and set(THE_RULES_SAY) == set(range(3, second.RULES + 1))
+    assert second.RULES == 4 and set(THE_RULES_SAY) == set(range(3, second.RULES + 1))
     assert what_the_rules_say() == THE_RULES_SAY[second.RULES]
+
+
+def test_05_takes_a_korean_change_of_the_dns_settings_in_any_form_under_rules_4():
+    """What the number 4 says beside 3: a change of storefront's DNS settings told by a Korean verb in any of its forms, or
+    with a word of the needs written right before a Korean particle, lets in the kinds 05's scoring.json takes; the same
+    verb negated does not."""
+    block = blk(("Deployment/shop-05/storefront", "config_change"))
+    for prose in ("storefront Deployment의 dnsConfig를 새 값으로 바꾼 뒤 이름 풀이가 실패합니다.",
+                  "storefront의 새 리비전이 dnsPolicy를 None으로 넣은 것이 원인입니다.",
+                  "storefront의 ndots를 1로 낮춘 뒤로 조회가 실패합니다."):
+        assert second.score_block(copy.deepcopy(block), "ok", TRUTHS["05"], CALLS, prose, RULES["05"])["pass"], prose
+    for prose in ("storefront의 dnsConfig는 넣지 않았습니다.", "storefront의 dnsPolicy 값은 지우지 않았습니다.",
+                  "storefront의 ndots는 5입니다."):
+        s = second.score_block(copy.deepcopy(block), "ok", TRUTHS["05"], CALLS, prose, RULES["05"])
+        assert not s["pass"] and s["miss"] == "kind", (prose, s)
 
 
 def test_an_answer_without_a_block_under_rules_3():
@@ -1029,7 +1046,7 @@ def test_score_answer_reads_the_block_and_score_report_the_words_without_one():
     truth = TRUTHS["12"]
     answer = "cart_url changed.\n\n```rca\n" + json.dumps(blk(("ConfigMap/shop-12/storefront-config", "config_change"))) + "\n```\n"
     s = second.score_answer(answer, truth, CALLS, None, RULES["12"])
-    assert s["rules"] == 3 and s["by"] == "block" and s["pass"] and s["outcome"] == "cause"
+    assert s["rules"] == 4 and s["by"] == "block" and s["pass"] and s["outcome"] == "cause"
     s = second.score_answer(answer, truth, CALLS, "HTTP 502", RULES["12"])
     assert not s["pass"] and s["outcome"] == "error"
     s = second.score_answer("The ConfigMap storefront-config was changed.", truth, CALLS, None, RULES["12"])
