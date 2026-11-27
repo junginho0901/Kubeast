@@ -46,6 +46,7 @@
     { "id": "focus outline on a card", "fg": "primary-400", "bg": ["slate-800"], "kind": "nontext", "from": "index.css :focus-visible" },
     { "id": "focus outline on a selected row", "fg": "primary-400", "bg": ["slate-700"], "kind": "nontext", "from": "index.css :focus-visible" },
     { "id": "selected marker", "fg": "primary-400", "bg": ["slate-700"], "kind": "nontext", "from": "index.css .sidebar-selected::before bg-primary-400" },
+    { "id": "selected tab or filter ring", "fg": "primary-400", "bg": ["slate-700"], "kind": "nontext", "from": "ring-1 ring-inset ring-primary-400 on bg-slate-700: PolicyReports tabs, ResourceGraphHeader grouping and kind filters" },
     { "id": "usage bar on its track", "fg": "primary-bright", "bg": ["slate-700"], "kind": "nontext", "from": "bg-primary-bright on bg-slate-700 tracks (DashboardTopResources, NodeTopUsageCard …)" },
     { "id": "switch that is on", "fg": "primary-600", "bg": ["slate-800"], "kind": "nontext", "from": "DESIGN.md Colors: filled switches use primary-600" },
     { "id": "failed dot", "fg": "red-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-red-500 as a state mark — SC 1.4.11 holds it only where no word says the state beside it: read only until the screens say which" },
