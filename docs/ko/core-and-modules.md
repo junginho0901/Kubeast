@@ -28,6 +28,8 @@ Kubeast는 코어 하나와 모듈 넷으로 이루어집니다. 이 문서는 �
 
 지금 차트에는 `modules.*` 값이 없고, 화면에는 모듈 레지스트리가 없고, tool-server는 등록을 받지 않습니다. 메뉴는 `frontend/src/components/Layout.tsx`에 나열돼 있고 기능 스위치는 `/cluster/features`에서 읽습니다(`frontend/src/utils/features.ts`).
 
+규칙 4는 아직 모든 곳에서 지켜지지는 않습니다. AI 채팅은 session-service가 지우지만, auth-service의 보존 기간 정리는 콘솔 기능이 쓰는 행(`session_recordings`, `alert_investigations`, `alert_inbox`)을 아직 지우고, 공유 마이그레이션의 표마다 어느 부분에 속하는지도 아직 적혀 있지 않습니다.
+
 ## 정할 것
 
 | 정할 것 | 답 |
