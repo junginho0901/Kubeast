@@ -90,6 +90,12 @@ CONFIG_CHANGES_DESCRIPTION = (
     "over the window from kube-state-metrics (what \"replicas\", by kube-state-metrics: the lowest count of each step), so a scale to 0 and "
     "back shows after its events are gone; summary.notes.replica_history says when there is no Prometheus to read them from."
 )
+# issues' words with AI_QUIET_CHANGES, whether or not the changes view is offered: tool-server then asks for the Services
+# with no ready endpoint (offer_quiet_changes).
+ISSUES_SERVICE_ENDPOINTS = (
+    " A Service whose selector matches no pod, or no ready one, is a warning too (kind Service, reason NoReadyEndpoints): requests to it find "
+    "no endpoint, which is what a workload scaled to 0 leaves, with no pod to fail."
+)
 CONFIG_CHANGES_PARAM_SPEC = {
     "type": "string",
     "description": "With view changes: when the symptom started (an RFC3339 time, or 30m back from the end); config_in_use lists the writes "
@@ -2029,8 +2035,9 @@ def timeline_changes_more_on() -> bool:
 
 def quiet_changes_on() -> bool:
     """AI_QUIET_CHANGES (chart ai.quietChanges, default off; in the ConfigMap every service reads): k8s-service's changes
-    view answers the users of ConfigMap and Secret writes, and where the view is offered (AI_TIMELINE_CHANGES) the model is
-    told so and offered near_time. Alone it offers nothing."""
+    view answers the users of ConfigMap and Secret writes and the replica counts, and where the view is offered
+    (AI_TIMELINE_CHANGES) the model is told so and offered near_time; issues answers the Services with no ready endpoint and
+    says so."""
     return switch.env_on("AI_QUIET_CHANGES")
 
 
@@ -2107,12 +2114,30 @@ def _timeline_with_config_changes(tool: Dict) -> Dict:
     return {**tool, "function": fn}
 
 
+def _issues_with_service_endpoints(tool: Dict) -> Dict:
+    fn = dict(tool.get("function") or {})
+    if isinstance(fn.get("description"), str):
+        fn["description"] = fn["description"] + ISSUES_SERVICE_ENDPOINTS
+    return {**tool, "function": fn}
+
+
 def offer_quiet_changes(tools: List[Dict]) -> List[Dict]:
-    """tools as the model is offered them: with AI_QUIET_CHANGES and AI_TIMELINE_CHANGES on, timeline with near_time and
-    the words of config_in_use; otherwise as they are (so after offer_timeline_changes)."""
-    if not (quiet_changes_on() and timeline_changes_on()):
+    """tools as the model is offered them: with AI_QUIET_CHANGES on, issues with the words of its Service rows, and with
+    AI_TIMELINE_CHANGES on too, timeline with near_time and the words of config_in_use; otherwise as they are (so after
+    offer_timeline_changes)."""
+    if not quiet_changes_on():
         return tools
-    return [_timeline_with_config_changes(t) if ((t or {}).get("function") or {}).get("name") == "timeline" else t for t in tools]
+    view = timeline_changes_on()
+
+    def offered(t: Dict) -> Dict:
+        name = ((t or {}).get("function") or {}).get("name")
+        if name == "issues":
+            return _issues_with_service_endpoints(t)
+        if name == "timeline" and view:
+            return _timeline_with_config_changes(t)
+        return t
+
+    return [offered(t) for t in tools]
 
 
 _RESULT_DETAILS = {"k8s_find_resource": (FIND_ONCE, FIND_ONCE_DETAILS), "issues": (ISSUES_EMPTY, ISSUES_EMPTY_DETAILS)}

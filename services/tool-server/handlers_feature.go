@@ -394,6 +394,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 		q.Set("window", strconv.Itoa(w))
 	}
 	askSince(q)
+	askEndpoints(q)
 	status, body, err := k8sServiceGet(ctx, headers, "/issues", q)
 	if err != nil {
 		return "", err

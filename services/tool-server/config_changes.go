@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"time"
 
@@ -23,6 +24,14 @@ const (
 
 // quietChanges is AI_QUIET_CHANGES by the one switch rule (config.SwitchOn), read at each call.
 func quietChanges() bool { return config.EnvSwitch("AI_QUIET_CHANGES") }
+
+// askEndpoints asks the issue check for the Services with no ready endpoint when the switch is on: a workload scaled to 0
+// leaves no pod and so no pod issue, only its Service with nowhere to send requests.
+func askEndpoints(q url.Values) {
+	if quietChanges() {
+		q.Set("with_endpoints", "true")
+	}
+}
 
 // configNearTime is when near_time says (24h, 30m or an RFC3339 time, back from until), or until without one.
 func configNearTime(args map[string]interface{}, until time.Time) (time.Time, error) {

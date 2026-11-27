@@ -55,6 +55,8 @@ type IssuesOptions struct {
 	Now                   time.Time
 	Namespace             string
 	Since                 bool
+	// ServiceEndpoints adds the Services with no ready endpoint (issues_endpoints.go).
+	ServiceEndpoints bool
 }
 
 // CollectIssues gathers the issues of the ctx cluster. Pods are required; a
@@ -75,12 +77,22 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 			unread(what, notReadIn(names, why.Error()), names)
 		}
 	}
+	var endpoints *endpointCheck
+	if opts.ServiceEndpoints {
+		if services, err := s.servicesForEndpoints(ctx, opts.Namespace); err != nil {
+			unread("services", err.Error(), nil)
+		} else {
+			endpoints = newEndpointCheck(services)
+		}
+	}
 	podsCtx, podsRefused := noteRefusedNamespaces(ctx)
-	podIssues, err := s.podIssues(podsCtx, opts)
+	podIssues, err := s.podIssuesEach(podsCtx, opts, endpoints.pod)
 	if err != nil {
 		return nil, err
 	}
 	partly("pods", podsRefused)
+	unreadPods, _ := podsRefused.refused()
+	issues = append(issues, endpoints.issues(unreadPods)...)
 	collect := func(what string, fn func(context.Context) ([]map[string]interface{}, error)) []map[string]interface{} {
 		listCtx, refused := noteRefusedNamespaces(ctx)
 		items, err := fn(listCtx)
@@ -138,11 +150,19 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 // podIssues reads the pods podListChunk at a time — in each namespace of a namespace-limited user's scope, as
 // listAcrossNamespaces — and keeps each page's issues only: 50 000 pods as one list took k8s-service past 512 Mi.
 func (s *Service) podIssues(ctx context.Context, opts IssuesOptions) ([]Issue, error) {
+	return s.podIssuesEach(ctx, opts, func(*corev1.Pod) {})
+}
+
+// podIssuesEach is podIssues giving each every pod of each page.
+func (s *Service) podIssuesEach(ctx context.Context, opts IssuesOptions, each func(*corev1.Pod)) ([]Issue, error) {
 	list := func(namespace string) ([]Issue, error) {
 		var out []Issue
 		err := eachPage(ctx, metav1.ListOptions{Limit: podListChunk}, func(lo metav1.ListOptions) (*corev1.PodList, error) {
 			return s.clientsetCtx(ctx).CoreV1().Pods(namespace).List(ctx, lo)
 		}, func(l *corev1.PodList) {
+			for i := range l.Items {
+				each(&l.Items[i])
+			}
 			found := issuesFromPods(formatPodList(l.Items), opts)
 			if opts.Since {
 				withPodSince(found, l.Items)

@@ -160,3 +160,47 @@ func TestConfigChanges_ItKeepsAFewAndSaysWhenTheUsersAreNotKnown(t *testing.T) {
 		t.Fatalf("note %s", note)
 	}
 }
+
+// The issue check is asked for the Services with no ready endpoint only with the switch; off, what is asked and answered
+// is as before, and on, the Service rows k8s-service answers are kept and counted like the others.
+func TestQuietChanges_TheIssueCheckAsksForServicesWithNoReadyEndpointOnlyWithTheSwitch(t *testing.T) {
+	reply := func(r *http.Request) (int, string) {
+		row := ""
+		if r.URL.Query().Get("with_endpoints") == "true" {
+			row = `,{"id":"Service/shop/payments","kind":"Service","name":"payments","namespace":"shop","reason":"NoReadyEndpoints","severity":"warning","message":"its selector matches no pod, so requests to it find no endpoint"}`
+		}
+		return 200, `{` + issuesWindow + `,"issues":[{"id":"Pod/shop/web-1","kind":"Pod","name":"web-1","namespace":"shop","reason":"CrashLoopBackOff","severity":"critical"}` + row + `]}`
+	}
+	answer := func(value string) (string, string) {
+		t.Helper()
+		t.Setenv("AI_QUIET_CHANGES", value)
+		seen := fakeK8sService(t, reply)
+		out, err := handleIssues(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(*seen) != 1 {
+			t.Fatalf("asked %d times", len(*seen))
+		}
+		return out, (*seen)[0].URL.RawQuery
+	}
+	off, offAsked := answer("")
+	if strings.Contains(offAsked, "with_endpoints") || strings.Contains(off, "NoReadyEndpoints") {
+		t.Fatalf("off: asked %q, answered %s", offAsked, off)
+	}
+	for _, value := range []string{"false", "0", "no"} {
+		if got, asked := answer(value); got != off || asked != offAsked {
+			t.Errorf("%q: asked %q, answered %s", value, asked, got)
+		}
+	}
+	for _, value := range []string{"true", "1", " on "} {
+		on, asked := answer(value)
+		if !strings.Contains(asked, "with_endpoints=true") {
+			t.Errorf("%q: asked %q", value, asked)
+		}
+		m := decode(t, on)
+		if counts, _ := m["counts"].(map[string]interface{}); counts["warning"] != float64(1) || m["total"] != float64(2) || !strings.Contains(on, `"reason":"NoReadyEndpoints"`) {
+			t.Errorf("%q: %s", value, on)
+		}
+	}
+}

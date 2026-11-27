@@ -219,7 +219,8 @@ ai:
   quietChanges: false      # (alpha) 그 보기가 ConfigMap·Secret 쓰기마다 키(이름만)와 앞서 쓴 매니저, 그 객체를 쓰는 실행 중 파드의 워크로드를
                            # 모델이 준 시각에 가까운 순으로 답합니다(원래 읽는 목록에서, 요청 더 없음). 채팅은 전부터 있던 고장을 원인으로
                            # 대기 전에 거기를 봅니다(features.md). 지정한 네임스페이스에서는 kube-state-metrics의 레플리카 수 변화도
-                           # 답합니다(Prometheus 구간 조회 한 번). 이것만 켜면 아무것도 안 합니다
+                           # 답합니다(Prometheus 구간 조회 한 번). issues는 보기와 상관없이 준비된 엔드포인트가 없는 Service를
+                           # 적습니다(NoReadyEndpoints)
   causeQuestions: false    # (alpha) 채팅의 원인 질문 규칙: 답하기 전에 확인할 것과, 원인 확인·이상 없음·알 수 없음 중 하나로
                            # 답하기(features.md). toolResultDetails와 함께 켜기를 권합니다. 그것이 꺼져 있으면 못 찾은 이름의
                            # 결과 글은 여전히 검색을 멈추고 물으라고 합니다. 끄면 전과 같습니다
@@ -458,7 +459,7 @@ multicluster:
 | `ai.toolResultsJSON` | false | alpha | 켠 상태의 AI 평가를 모델로 돌린 경우. 돌려 봄: kind에서 끄고 켠 심어 둔 지시 문제를 모델로 돌림(2026-11-25), 따른 답 0 |
 | `ai.timelineChanges` | false | alpha | 끄고 켠 AI 평가, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.timelineChangesMore` | false | alpha | `ai.timelineChanges`와 함께 끄고 켠 AI 평가, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.quietChanges`(changes 보기 없이는 아무것도 안 함) | false | alpha | `ai.timelineChanges`와 함께 끄고 켠 AI 평가(아무것도 안 바뀐 문제 포함), 켠 상태의 심어 둔 지시 문제, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.quietChanges`(changes 보기 없이는 `issues`의 Service 행만) | false | alpha | `ai.timelineChanges`와 함께 끄고 켠 AI 평가(아무것도 안 바뀐 문제 포함), 켠 상태의 심어 둔 지시 문제, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.causeQuestions` | false | alpha | 끄고 켠 AI 평가, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.faultOnset` | false | alpha | 끄고 켠 AI 평가(채팅과 `--alerts`), `ai.causeQuestions`가 있을 때와 없을 때, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.causeNaming` | false | alpha | 끄고 켠 AI 평가의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |

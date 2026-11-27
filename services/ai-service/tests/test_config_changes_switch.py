@@ -67,10 +67,21 @@ def test_off_the_prompt_and_the_tools_are_to_the_byte_what_they_were(monkeypatch
     assert "config_in_use" not in before and "near_time" not in tools_before
 
 
+def _issues(offered):
+    return next(t for t in offered if t["function"]["name"] == "issues")["function"]
+
+
+def _apart_from(offered, *names):
+    return json.dumps([t for t in offered if t["function"]["name"] not in names])
+
+
 @pytest.mark.parametrize("on", COMBINATIONS, ids=lambda on: "+".join(on) or "none")
-def test_without_the_changes_view_it_says_and_offers_nothing(monkeypatch, on):
+def test_without_the_changes_view_only_issues_says_its_service_rows(monkeypatch, on):
     assert _prompt(monkeypatch, *on, value="true") == _prompt(monkeypatch, *on)
-    assert json.dumps(_offered(monkeypatch, *on, value="true")) == json.dumps(_offered(monkeypatch, *on))
+    off, with_switch = _offered(monkeypatch, *on), _offered(monkeypatch, *on, value="true")
+    assert _apart_from(with_switch, "issues") == _apart_from(off, "issues")
+    assert _issues(with_switch)["description"] == _issues(off)["description"] + tools.ISSUES_SERVICE_ENDPOINTS
+    assert _issues(with_switch)["parameters"] == _issues(off)["parameters"]
 
 
 @pytest.mark.parametrize("on", COMBINATIONS, ids=lambda on: "+".join(on) or "none")
@@ -106,9 +117,11 @@ def test_on_timeline_takes_near_time_and_says_what_config_in_use_is(monkeypatch)
     before, after = _timeline(off), _timeline(on)
     assert after["description"] == before["description"] + tools.CONFIG_CHANGES_DESCRIPTION
     assert after["parameters"]["properties"] == {**before["parameters"]["properties"], "near_time": tools.CONFIG_CHANGES_PARAM_SPEC}
-    assert [t for t in on if t["function"]["name"] != "timeline"] == [t for t in off if t["function"]["name"] != "timeline"]
-    for words in ("config_in_use", "never a value", "pods_with_old_data", "no rollout, no new pod and no event"):
+    assert _apart_from(on, "timeline", "issues") == _apart_from(off, "timeline", "issues")
+    assert _issues(on)["description"] == _issues(off)["description"] + tools.ISSUES_SERVICE_ENDPOINTS
+    for words in ("config_in_use", "never a value", "pods_with_old_data", "no rollout, no new pod and no event", "kube-state-metrics"):
         assert words in tools.CONFIG_CHANGES_DESCRIPTION
+    assert "NoReadyEndpoints" in tools.ISSUES_SERVICE_ENDPOINTS
 
 
 @pytest.mark.parametrize("value", ["", "false"])
@@ -121,7 +134,9 @@ def test_mcp_lists_near_time_only_with_the_switch_and_the_view(monkeypatch, valu
     _set(monkeypatch, VIEW, value="true")
     on = mcp_server._read_tools()
     assert set(on["timeline"].input_schema["properties"]) == {*off["timeline"].input_schema["properties"], "near_time"}
-    assert {n: t.description for n, t in on.items() if n != "timeline"} == {n: t.description for n, t in off.items() if n != "timeline"}
+    others = lambda tools_: {n: t.description for n, t in tools_.items() if n not in ("timeline", "issues")}  # noqa: E731
+    assert others(on) == others(off)
+    assert on["issues"].description == off["issues"].description + " " + " ".join(tools.ISSUES_SERVICE_ENDPOINTS.split())
 
 
 ARGS = {"view": "changes", "namespace": "shop", "near_time": "2026-11-27T08:00:00Z"}

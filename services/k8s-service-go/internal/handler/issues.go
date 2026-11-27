@@ -10,7 +10,8 @@ import (
 
 // GetClusterIssues handles GET /api/v1/issues (gateway: /api/v1/cluster/issues).
 // window = minutes of Warning events to read (default ISSUES_EVENT_WINDOW_MINUTES); with_since = each issue's since, for the AI
-// tool (AI_FAULT_ONSET in tool-server).
+// tool (AI_FAULT_ONSET in tool-server); with_endpoints = the Services with no ready endpoint, for the AI tool
+// (AI_QUIET_CHANGES in tool-server).
 func (h *Handler) GetClusterIssues(w http.ResponseWriter, r *http.Request) {
 	window := queryParamInt(r, "window", h.cfg.IssuesEventWindowMinutes)
 	if window < 1 || window > 7*24*60 {
@@ -20,6 +21,7 @@ func (h *Handler) GetClusterIssues(w http.ResponseWriter, r *http.Request) {
 		Window:                time.Duration(window) * time.Minute,
 		IncludeRestartHistory: queryParamBool(r, "include_restart_history", false),
 		Since:                 queryParamBool(r, "with_since", false),
+		ServiceEndpoints:      queryParamBool(r, "with_endpoints", false),
 	})
 	if err != nil {
 		h.handleError(w, err)

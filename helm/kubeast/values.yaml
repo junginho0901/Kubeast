@@ -564,9 +564,11 @@ ai:
   # gives first; the chat looks there before naming a failure that began well before the symptom. Read from the lists the
   # view reads anyway: no more requests to the cluster. In a named namespace the view also lists each Deployment's and
   # StatefulSet's replica count changes over the window from kube-state-metrics, one Prometheus range query a call, so a
-  # scale to 0 and back shows after its events are gone. Adds to the view wherever it is served (timelineChanges, or alert
+  # scale to 0 and back shows after its events are gone. The AI tool issues also names each Service whose selector matches
+  # no ready pod (NoReadyEndpoints), from the pods it reads anyway and the Services the overview informers keep (with
+  # their selectors while this is on) or one list as the user. Adds to the view wherever it is served (timelineChanges, or alert
   # investigations' changesFirst, whose step 0 answer then has it); the chat's line and the near_time argument come with
-  # timelineChanges only. Alone it does nothing. Off: the view, the tools and the instructions are as they were.
+  # timelineChanges only. Off: the view, the issue check, the tools and the instructions are as they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   quietChanges: false
   # The chat's rules for a question that asks why something is broken: what to
