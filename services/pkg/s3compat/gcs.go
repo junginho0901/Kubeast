@@ -1,4 +1,14 @@
-package auditsink
+// Package s3compat holds what the S3 clients of the audit sink (auth-service) and of the session recordings
+// (k8s-service) do for an S3-compatible store that differs from S3.
+//
+// Google Cloud Storage's XML API takes SigV4 requests made for S3, but two
+// things aws-sdk-go-v2 does make GCS answer SignatureDoesNotMatch
+// (aws/aws-sdk-go-v2#1816): the SDK signs Accept-Encoding, which Google's front
+// end changes on the way, and it adds an x-id query parameter. For a GCS
+// endpoint only, Accept-Encoding is left out of the signature (and still sent)
+// and x-id is dropped before signing, as rclone's GCS provider does. A client
+// for any other endpoint does not get these steps.
+package s3compat
 
 import (
 	"context"
@@ -10,17 +20,9 @@ import (
 	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
-// Google Cloud Storage's XML API takes SigV4 requests made for S3, but two
-// things aws-sdk-go-v2 does make GCS answer SignatureDoesNotMatch
-// (aws/aws-sdk-go-v2#1816): the SDK signs Accept-Encoding, which Google's front
-// end changes on the way, and it adds an x-id query parameter. For a GCS
-// endpoint only, Accept-Encoding is left out of the signature (and still sent)
-// and x-id is dropped before signing, as rclone's GCS provider does. A client
-// for any other endpoint does not get these steps.
-
-// isGCSEndpoint reports whether endpoint is Google Cloud Storage's XML API
+// IsGCSEndpoint reports whether endpoint is Google Cloud Storage's XML API
 // (https://storage.googleapis.com, or a bucket's virtual host under it).
-func isGCSEndpoint(endpoint string) bool {
+func IsGCSEndpoint(endpoint string) bool {
 	u, err := url.Parse(strings.TrimSpace(endpoint))
 	if err != nil {
 		return false
@@ -33,8 +35,8 @@ type gcsUnsignedHeaderKey struct{}
 
 const gcsUnsignedHeader = "Accept-Encoding"
 
-// gcsRequestSteps goes into s3.Options.APIOptions for a GCS endpoint.
-func gcsRequestSteps(stack *middleware.Stack) error {
+// GCSRequestSteps goes into s3.Options.APIOptions for a GCS endpoint.
+func GCSRequestSteps(stack *middleware.Stack) error {
 	if err := stack.Finalize.Insert(middleware.FinalizeMiddlewareFunc("GCSBeforeSigning", gcsBeforeSigning), "Signing", middleware.Before); err != nil {
 		return err
 	}

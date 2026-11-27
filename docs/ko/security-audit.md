@@ -245,6 +245,7 @@ AI 도구로 한 exec는 터미널이 아니라 명령 하나와 그 결과이�
   그래서 k8s-service 파드가 사라져도 마지막 조각 간격만큼만 잃습니다. 저장소는 다음 중에서 고릅니다.
   - `s3`(운영 권장, 감사 S3 싱크와 같은 필드)
     - S3 키는 파일로 마운트되므로 k8s-service의 IRSA 신원을 건드리지 않습니다.
+    - Google Cloud Storage(`endpoint: https://storage.googleapis.com`)에는 감사 S3 싱크처럼 `Accept-Encoding`을 요청 서명에서 빼고 `x-id`를 지워 서명합니다. 다른 주소로 가는 요청은 그대로입니다.
   - `database`(세션당 1 MiB, S3가 없는 작은 설치)
   - `file`(PVC)
 - **끊긴 세션**: k8s-service 쪽 사정으로 끊긴 세션은 `interrupted`로 남습니다.

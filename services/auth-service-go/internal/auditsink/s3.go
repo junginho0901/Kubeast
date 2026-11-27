@@ -19,6 +19,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"github.com/junginho0901/kubeast/services/pkg/s3compat"
 )
 
 // S3Config: any S3-compatible store (AWS S3, MinIO, GCS interoperability,
@@ -77,8 +79,8 @@ func newS3Sink(s SinkConfig) (Sink, error) {
 			o.BaseEndpoint = aws.String(c.Endpoint)
 		}
 		o.UsePathStyle = c.ForcePathStyle
-		if isGCSEndpoint(c.Endpoint) {
-			o.APIOptions = append(o.APIOptions, gcsRequestSteps)
+		if s3compat.IsGCSEndpoint(c.Endpoint) {
+			o.APIOptions = append(o.APIOptions, s3compat.GCSRequestSteps)
 		}
 	})
 	return &s3Sink{cfg: c, client: client}, nil

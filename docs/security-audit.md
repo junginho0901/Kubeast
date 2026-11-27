@@ -226,7 +226,7 @@ When a session opens, the terminal first prints one line, "This session is recor
 An exec through an AI tool has no recording: it is one command and its result, not a terminal. Its command, masked, is in the `k8s.pod.exec` row and in `ai.tool.execute` or `ai.mcp.call`. A terminal's own command is masked in its row the same way.
 
 - **Storage**: during the session, k8s-service writes to a local volume and uploads chunks every `chunkSeconds` (default 30 seconds). If the k8s-service pod disappears, only the last chunk interval is lost. The store is one of:
-  - `s3`: recommended for production, with the same fields as the audit S3 sink. S3 keys are mounted as files, so they do not touch k8s-service's IRSA identity.
+  - `s3`: recommended for production, with the same fields as the audit S3 sink. S3 keys are mounted as files, so they do not touch k8s-service's IRSA identity. For Google Cloud Storage (`endpoint: https://storage.googleapis.com`) it signs its requests as the audit S3 sink does, leaving `Accept-Encoding` out of the signature and dropping `x-id`; requests to other endpoints are unchanged.
   - `database`: 1 MiB per session, for small installs without S3.
   - `file`: a PVC.
 - **Interrupted sessions**: a session cut off for reasons on the k8s-service side stays as `interrupted`.

@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/junginho0901/kubeast/services/pkg/s3compat"
 )
 
 // Store keeps the parts of recordings. location is what the store chose for
@@ -98,6 +99,9 @@ func newS3Store(c S3Config, secretDir string) (*s3Store, error) {
 			o.BaseEndpoint = aws.String(c.Endpoint)
 		}
 		o.UsePathStyle = c.ForcePathStyle
+		if s3compat.IsGCSEndpoint(c.Endpoint) {
+			o.APIOptions = append(o.APIOptions, s3compat.GCSRequestSteps)
+		}
 	})
 	return &s3Store{cfg: c, client: client}, nil
 }
