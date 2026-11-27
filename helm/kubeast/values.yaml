@@ -1337,7 +1337,7 @@ features:
   # not limited to namespaces). Audited as k8s.pod.logs.search. Queries are
   # built from the filters, never typed by the user, and always carry the
   # cluster's matcher. labels are the store's label names (defaults: Loki's
-  # OTLP labels; logs shipped with Promtail/Alloy discovery use namespace,
+  # OTLP labels; logs shipped with Alloy Kubernetes discovery use namespace,
   # pod, container). clusters maps a Kubeast cluster ID to the value of
   # labels.cluster its streams carry — a cluster not listed has no search. A
   # store holding one cluster: labels.cluster "" and that one cluster listed

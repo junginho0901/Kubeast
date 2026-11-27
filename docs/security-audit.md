@@ -138,6 +138,8 @@ Without sinks, nothing changes.
 
 `discord` was checked against a real Discord channel on 2026-10-05: a batch arrived as a message. `teams` and `pagerduty` follow each service's published payload format but have not been tested against the real services yet.
 
+For `teams`, the `url` is a Teams Workflows webhook: a flow from the template "Send webhook alerts to a channel" (or "Post to a channel when a webhook request is received"). Microsoft retired the Office 365 connectors in 2026-05, so an Incoming Webhook address made with them no longer takes messages.
+
 ```yaml
 audit:
   sinks:

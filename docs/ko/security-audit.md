@@ -159,6 +159,8 @@ auth-service replica 하나가 싱크마다 "어디까지 보냈는지"(커서)�
 
 `discord`는 2026-10-05에 실제 Discord 채널로 확인했습니다. 배치가 메시지로 도착했습니다. `teams`·`pagerduty`는 각 서비스가 공개한 페이로드 형식을 따르지만, 실제 서비스에서는 아직 시험하지 않았습니다.
 
+`teams`의 `url`은 Teams Workflows 웹훅입니다. 템플릿 "Send webhook alerts to a channel"(또는 "Post to a channel when a webhook request is received")로 만든 흐름의 주소를 넣으세요. Microsoft는 2026-05에 Office 365 커넥터를 은퇴시켰으므로, 그것으로 만든 Incoming Webhook 주소는 더 이상 메시지를 받지 않습니다.
+
 ```yaml
 audit:
   sinks:
