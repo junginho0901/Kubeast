@@ -238,6 +238,7 @@ func handleTimeline(ctx context.Context, args map[string]interface{}, headers ht
 		noRollouts = len(rows) == 0
 		result["rollouts_total"] = len(rows)
 		result["rollout_history"] = rows
+		markEventsViewAfter(result, events, rows, len(events), matching, narrowed || name != "", eventType)
 	}
 
 	if narrowed {
@@ -358,6 +359,7 @@ func handleTimelineChanges(ctx context.Context, args map[string]interface{}, hea
 		result["skipped_note"] = "The sources in summary.skipped were not read, for the reason given: their changes are not counted, not zero."
 	}
 	partly := notReadIn(result, summary)
+	markChangesViewAfter(result, changes, int(total), func(source string) bool { return notRead[source] == nil && skipped[source] == nil })
 	if total == 0 && len(notRead) == 0 && len(skipped) == 0 && !partly {
 		result["hint"] = "Nothing changed in this window as far as the objects keep it. Each ConfigMap, Secret, HPA and container keeps only its last change; older ones are in events, which live about an hour."
 		if more {
