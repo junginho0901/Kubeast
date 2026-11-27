@@ -220,13 +220,12 @@ func eachLineOnce(t *testing.T, posted []string, events []Event) {
 }
 
 // 100 events of long lines (cards split under 24 KiB, ten of them) through the real dispatcher and the sink's real
-// clock: every card is under the 28 KB limit, the client starts each request at least 250 ms after the one before,
-// and the channel holds each line once, in order. The fake reads "four in a second" as a rolling second: a 429 it
-// gave (when the fifth request reached it a hair under a second after the first) must be waited out, Retry-After or
-// longer, and the refused card sent then, the cards before it not again. The log says how close the pace came.
-// Proves: the pace, the size limit and recovery from the documented throttle, on the real clock. Only a real channel:
-// whether Teams counts a rolling second, so whether this pace is ever throttled there. Over TLS the first request
-// also carries the handshake, which brings the fifth closer to the first at the receiver.
+// clock: every card is under the 28 KB limit, the client starts each request at least 300 ms after the one before,
+// and the channel holds each line once, in order. The fake reads "four in a second" as a rolling second, the
+// strictest reading: any five requests reach it more than a second apart, so it throttles none and no failure is
+// counted. (At 250 ms the fifth reached it a hair under a second after the first over TLS, whose first request also
+// carries the handshake, and was refused.) The log says how close the pace came. Proves: the pace and the size limit
+// on the real clock, under any reading of the second. Only a real channel: how Teams counts it.
 func TestTeamsCardsKeepTheWorkflowsPaceOnTheRealClock(t *testing.T) {
 	t.Run("http", func(t *testing.T) { teamsPaceOnTheRealClock(t, false) })
 	t.Run("https", func(t *testing.T) { teamsPaceOnTheRealClock(t, true) })
@@ -268,18 +267,15 @@ func teamsPaceOnTheRealClock(t *testing.T, overTLS bool) {
 				tightest = span
 			}
 		}
-		if q.status != http.StatusTooManyRequests {
-			continue
-		}
-		throttled++
-		if i+1 < len(requests) {
-			if waited := requests[i+1].at - q.at; waited < time.Second {
-				t.Errorf("request %d came %v after the 429 that asked for 1s", i+2, waited)
-			}
+		if q.status == http.StatusTooManyRequests {
+			throttled++
 		}
 	}
-	if int(s.failures.Load()) != throttled || s.sent.Load() != int64(len(events)) {
-		t.Errorf("failures %d sent %d, want %d and %d", s.failures.Load(), s.sent.Load(), throttled, len(events))
+	if throttled != 0 || tightest <= time.Second {
+		t.Errorf("%d requests throttled, tightest five %v apart at the fake: want none, more than a second", throttled, tightest)
+	}
+	if s.failures.Load() != 0 || s.sent.Load() != int64(len(events)) || len(requests) != cards {
+		t.Errorf("failures %d sent %d requests %d, want 0, %d and one per card (%d)", s.failures.Load(), s.sent.Load(), len(requests), len(events), cards)
 	}
 	t.Logf("cards %d · requests %d · 429s %d · tightest five requests at the fake %v · smallest gap between the client's starts %v",
 		cards, len(requests), throttled, tightest, minStart)
@@ -287,7 +283,7 @@ func teamsPaceOnTheRealClock(t *testing.T, overTLS bool) {
 
 // The second request of three cards is answered 429 with Retry-After: 2, as when another sender of the same flow
 // used the second up. The real dispatcher, whose own backoff is 1 s, waits the 2 s Teams asked (not longer than it
-// needs), sends the refused card again and then the third, 250 ms apart, and the first card's lines are not posted a
+// needs), sends the refused card again and then the third, 300 ms apart, and the first card's lines are not posted a
 // second time; one failure is counted and recorded. Proves: the Retry-After wait and no resend on the real clock.
 // Only a real channel: that Teams answers a throttled post this way.
 func TestTeamsA429WithRetryAfterIsWaitedOutAndNothingIsPostedTwice(t *testing.T) {
