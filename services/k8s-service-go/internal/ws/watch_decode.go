@@ -143,11 +143,21 @@ func (m *Multiplexer) watchClient(ctx context.Context, fallback dynamic.Interfac
 	if err != nil || cfg == nil {
 		return fallback
 	}
+	c, err := m.rowClientOf(cfg, changes)
+	if err != nil {
+		return fallback
+	}
+	return c
+}
+
+// rowClientOf is the client of cfg that decodes what the rows read (changes: the resourceVersion only), made once per
+// config.
+func (m *Multiplexer) rowClientOf(cfg *rest.Config, changes bool) (dynamic.Interface, error) {
 	key := rowClientKey{cfg: cfg, changes: changes}
 	m.rowClients.mu.Lock()
 	defer m.rowClients.mu.Unlock()
 	if c, ok := m.rowClients.clients[key]; ok {
-		return c
+		return c, nil
 	}
 	shapeOf := watchShapeOf(rowShapes)
 	if changes {
@@ -155,13 +165,13 @@ func (m *Multiplexer) watchClient(ctx context.Context, fallback dynamic.Interfac
 	}
 	c, err := newRowWatchClient(cfg, shapeOf, m.WatchStreamWindow)
 	if err != nil {
-		return fallback
+		return nil, err
 	}
 	if m.rowClients.clients == nil || len(m.rowClients.clients) >= maxRowClients {
 		m.rowClients.clients = make(map[rowClientKey]dynamic.Interface)
 	}
 	m.rowClients.clients[key] = c
-	return c
+	return c, nil
 }
 
 // errShape is JSON the shape decoder does not follow; client-go's decoder then reads it.

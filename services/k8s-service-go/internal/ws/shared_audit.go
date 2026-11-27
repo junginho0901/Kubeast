@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -55,7 +56,7 @@ func (m *Multiplexer) joinRow(ctx context.Context, base audit.Record, req Reques
 	rec.Action = actionShareJoin
 	rec.Result = audit.ResultSuccess
 	rec.After = audit.MustJSON(map[string]any{
-		"kind": "nodes", "path": req.Path, "answers": map[string]bool{"list": true, "watch": true},
+		"kind": base.TargetID, "path": req.Path, "answers": map[string]bool{"list": true, "watch": true},
 		"answer_until": until.UTC().Format(time.RFC3339), "pod": sharedPod,
 	})
 	wctx, cancel := context.WithTimeout(ctx, sharedRowWait)
@@ -67,9 +68,47 @@ func (m *Multiplexer) joinRow(ctx context.Context, base audit.Record, req Reques
 	return true
 }
 
+// sharedRowQueue holds the rows of lists that left a hub for its writer, up to max of them. It holds memory only while
+// rows wait: a cluster has a hub per kind, and a queue made at its full size would hold some 300 KiB each.
+type sharedRowQueue struct {
+	max  int
+	wake chan struct{}
+	mu   sync.Mutex
+	rows []audit.Record
+}
+
+func newSharedRowQueue(max int) *sharedRowQueue {
+	return &sharedRowQueue{max: max, wake: make(chan struct{}, 1)}
+}
+
+// put adds rec unless max rows wait, and says whether it did.
+func (q *sharedRowQueue) put(rec audit.Record) bool {
+	q.mu.Lock()
+	if len(q.rows) >= q.max {
+		q.mu.Unlock()
+		return false
+	}
+	q.rows = append(q.rows, rec)
+	q.mu.Unlock()
+	select {
+	case q.wake <- struct{}{}:
+	default:
+	}
+	return true
+}
+
+// take is the rows waiting, which leave the queue.
+func (q *sharedRowQueue) take() []audit.Record {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	rows := q.rows
+	q.rows = nil
+	return rows
+}
+
 // queueRow puts the row of s leaving for why on the hub's queue, without waiting: share_cut for a refusal,
 // share_handover otherwise. The hub's lock is held.
-func (h *nodeHub) queueRow(s *sharedSub, why string) {
+func (h *sharedHub) queueRow(s *sharedSub, why string) {
 	if h.rows == nil {
 		return
 	}
@@ -80,19 +119,17 @@ func (h *nodeHub) queueRow(s *sharedSub, why string) {
 	}
 	rec.Result = audit.ResultSuccess
 	rec.After = audit.MustJSON(map[string]any{
-		"kind": "nodes", "path": s.req.Path, "reason": why,
+		"kind": s.base.TargetID, "path": s.req.Path, "reason": why,
 		"last_answer_until": s.until.UTC().Format(time.RFC3339), "from_version": s.cursor != "",
 	})
-	select {
-	case h.rows <- rec:
-	default:
+	if !h.rows.put(rec) {
 		h.m.sharedMetrics().rowsDropped.Inc()
 		h.m.rowsDroppedLog()
 	}
 }
 
 // writeRows writes the hub's queued rows one at a time until the hub ends and its queue is empty.
-func (h *nodeHub) writeRows(w audit.Writer) {
+func (h *sharedHub) writeRows(w audit.Writer) {
 	write := func(rec audit.Record) {
 		ctx, cancel := context.WithTimeout(context.Background(), sharedRowWait)
 		defer cancel()
@@ -102,17 +139,16 @@ func (h *nodeHub) writeRows(w audit.Writer) {
 	}
 	for {
 		select {
-		case rec := <-h.rows:
-			write(rec)
-		case <-h.done:
-			for {
-				select {
-				case rec := <-h.rows:
-					write(rec)
-				default:
-					return
-				}
+		case <-h.rows.wake:
+			for _, rec := range h.rows.take() {
+				write(rec)
 			}
+		case <-h.done:
+			// every row of the hub's lists was queued before it ended
+			for _, rec := range h.rows.take() {
+				write(rec)
+			}
+			return
 		}
 	}
 }

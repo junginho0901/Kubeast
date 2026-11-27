@@ -3,6 +3,7 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"math/rand/v2"
 	"net/url"
 	"sync"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
 // SharedChecker, which the k8s Service implements, asks the cluster in ctx as the person in ctx whether they may both
@@ -18,12 +20,18 @@ type SharedChecker interface {
 	SharedReadAnswer(ctx context.Context, group, resource, namespace string, fresh bool) (allowed bool, until time.Time, err error)
 }
 
-// Shared is what the live node lists share their watch by. Unset on the Multiplexer, every list watches as its own
-// person, as before.
+// Shared is what the live lists of the nodes and of the cluster's other kinds share their watch by. Unset on the
+// Multiplexer, every list watches as its own person, as before.
 type Shared struct {
-	Feeds  sharedwatch.NodeFeeds
-	Checks SharedChecker
-	Switch *sharedwatch.Sync
+	Feeds sharedwatch.NodeFeeds
+	// Namespaces follows the namespaces the overview keeps; nil = a namespaces hub watches them itself, as a hub of the
+	// cluster's other kinds does.
+	Namespaces sharedwatch.NamespaceFeeds
+	// Upstream gives the REST config the hubs of the cluster's other kinds watch with (shared_kinds.go); nil = none of
+	// those lists is shared.
+	Upstream SharedUpstream
+	Checks   SharedChecker
+	Switch   *sharedwatch.Sync
 	// Audit takes the rows of lists joining and leaving a hub (shared_audit.go); nil = none (tests).
 	Audit audit.Writer
 }
@@ -43,8 +51,8 @@ const (
 	sharedLinger = 30 * time.Second
 	// sharedAsksAtOnce bounds the checks one sweep sends together; the cluster's review rate bounds them too.
 	sharedAsksAtOnce = 8
-	// sharedNoFeedFor is how long a cluster with no feed to follow sends its node lists to watches of their own before
-	// a feed is asked for again.
+	// sharedNoFeedFor is how long a cluster with no feed to follow sends its lists of the kind to watches of their own
+	// before a feed is asked for again.
 	sharedNoFeedFor = 10 * time.Second
 )
 
@@ -58,40 +66,73 @@ const (
 	handoverPanic       = "panic"
 )
 
-// sharesNodes says whether req is a live node list a hub can follow: the node list's own path, no alias, and a query of
-// watch=1 alone (no selector, no notify), which every person reads the same events of.
-func sharesNodes(req RequestMessage) bool {
-	if req.Path != "/api/v1/nodes" {
-		return false
-	}
-	q, err := url.ParseQuery(req.Query)
+// onlyWatch says the query is watch=1 alone (no selector, no notify), which every person reads the same events of.
+func onlyWatch(query string) bool {
+	q, err := url.ParseQuery(query)
 	return err == nil && len(q) == 1 && len(q["watch"]) == 1 && q["watch"][0] == "1"
 }
 
-// joinedShared puts req's list on its cluster's node hub and reports whether it did: the switch shares the cluster's
-// node lists, the person may list and watch nodes across the cluster (asked as them, allowed with no evaluation error),
-// and a hub follows the cluster's node watch, and the audit store took the join's row. Anything else — an answer that
-// failed too — leaves the list to a watch of its own, as before. Every gate of the REQUEST has been passed by then.
-// base is the socket's audit record (address, actor). handover starts that watch for a list the hub lets go.
+// sharesNodes says whether req is a live node list a hub can follow: the node list's own path, no alias, and a query of
+// watch=1 alone.
+func sharesNodes(req RequestMessage) bool {
+	return req.Path == "/api/v1/nodes" && onlyWatch(req.Query)
+}
+
+// sharedKind is a kind whose live lists one hub per cluster may serve: its group of the switch and what its watch names.
+type sharedKind struct {
+	group string
+	gvr   schema.GroupVersionResource
+}
+
+// hubKey is a hub's: the cluster and the kind, at the version the cluster serves it.
+type hubKey struct {
+	cluster string
+	gvr     schema.GroupVersionResource
+}
+
+var nodesKind = sharedKind{group: sharedwatch.GroupNodes, gvr: watchKinds["nodes"]}
+
+// sharedKindOf is the kind req's list may share a watch of: a node list (sharesNodes), or a list of another kind of the
+// cluster on its own path with watch=1 alone (sharesClusterKind).
+func (m *Multiplexer) sharedKindOf(ctx context.Context, req RequestMessage) (sharedKind, bool) {
+	if sharesNodes(req) {
+		return nodesKind, true
+	}
+	gvr, ok := sharesClusterKind(req)
+	if !ok {
+		return sharedKind{}, false
+	}
+	return sharedKind{group: sharedwatch.GroupClusterScoped, gvr: m.servedVersion(ctx, gvr)}, true
+}
+
+// joinedShared puts req's list on its hub and reports whether it did: the switch shares the cluster's lists of that kind,
+// the person may list and watch the kind across the cluster (asked as them, allowed with no evaluation error), a hub
+// follows the kind, and the audit store took the join's row. Anything else — an answer that failed too — leaves the list
+// to a watch of its own, as before. Every gate of the REQUEST has been passed by then. base is the socket's audit record
+// (address, actor). handover starts that watch for a list the hub lets go.
 func (m *Multiplexer) joinedShared(ctx context.Context, clusterID string, req RequestMessage, sendCh chan<- *ResponseMessage, base audit.Record, handover func(watchProgress)) bool {
 	sh := m.Shared
-	if sh == nil || m.sharedOff.Load() || !sharesNodes(req) {
+	if sh == nil || m.sharedOff.Load() {
+		return false
+	}
+	k, ok := m.sharedKindOf(ctx, req)
+	if !ok {
 		return false
 	}
 	id := effectiveClusterID(clusterID)
-	if !sh.Switch.Now().Shares(id, sharedwatch.GroupNodes) {
+	if !sh.Switch.Now().SharesKind(id, k.group, k.gvr.Resource) {
 		return false
 	}
-	allowed, until, err := sh.Checks.SharedReadAnswer(ctx, "", "nodes", "", false)
+	allowed, until, err := sh.Checks.SharedReadAnswer(ctx, k.gvr.Group, k.gvr.Resource, "", false)
 	m.countCheck(allowed, err)
 	if err != nil || !allowed || !until.After(m.sharedClock()) {
 		return false
 	}
-	h := m.nodeHubFor(id)
+	h := m.hubFor(id, k)
 	if h == nil {
 		return false
 	}
-	base.Cluster, base.TargetType, base.TargetID = id, "livelist", "nodes"
+	base.Cluster, base.TargetType, base.TargetID = id, "livelist", k.gvr.Resource
 	if !m.joinRow(ctx, base, req, until) {
 		return false
 	}
@@ -116,44 +157,33 @@ func (m *Multiplexer) sharedClock() time.Time {
 	return time.Now()
 }
 
-// nodeHubFor is cluster id's node hub, made with its feed when there is none; nil when the cluster has no feed to follow,
-// which is not asked again for sharedNoFeedFor, so a crowd arriving while the informers are not in step waits for them
-// once and not once each.
-func (m *Multiplexer) nodeHubFor(id string) *nodeHub {
+// hubFor is the hub of kind k on cluster id, made with its upstream when there is none: the informers' feed of the nodes
+// or the namespaces, or a watch of its own (shared_kinds.go). nil when the cluster has nothing to follow, which is not
+// asked again until noFeed says, so a crowd arriving while the informers are not in step waits for them once and not
+// once each.
+func (m *Multiplexer) hubFor(id string, k sharedKind) *sharedHub {
+	key := hubKey{cluster: id, gvr: k.gvr}
 	m.hubMu.Lock()
 	defer m.hubMu.Unlock()
-	if h := m.hubs[id]; h != nil && !h.isEnded() {
+	if h := m.hubs[key]; h != nil && !h.isEnded() {
 		return h
 	}
-	if at, ok := m.noFeed[id]; ok && m.sharedClock().Sub(at) < sharedNoFeedFor {
+	if until, ok := m.noFeed[key]; ok && m.sharedClock().Before(until) {
 		return nil
 	}
-	h := &nodeHub{m: m, cluster: id, subs: map[*sharedSub]struct{}{}, kick: make(chan struct{}, 1), done: make(chan struct{}), idleSince: m.sharedClock()}
+	h := &sharedHub{m: m, key: key, group: k.group, subs: map[*sharedSub]struct{}{}, kick: make(chan struct{}, 1), done: make(chan struct{}), idleSince: m.sharedClock()}
 	if m.Shared.Audit != nil {
-		h.rows = make(chan audit.Record, sharedRowsQueued)
+		h.rows = newSharedRowQueue(sharedRowsQueued)
 	}
-	feed, ok := m.Shared.Feeds.FollowNodes(cluster.WithID(context.Background(), cluster.ID(id)), sharedwatch.Handler{Event: h.event, Ended: h.feedEnded})
-	if !ok {
-		if m.noFeed == nil {
-			m.noFeed = map[string]time.Time{}
-		}
-		m.noFeed[id] = m.sharedClock()
+	if !h.start() {
+		m.noFeedFor(key, sharedNoFeedFor)
 		return nil
 	}
-	delete(m.noFeed, id)
-	h.mu.Lock()
-	h.feed = feed
-	ended := h.ended
-	h.mu.Unlock()
-	if ended {
-		// the feed ended before the hub was kept: nothing follows it
-		feed.Stop()
-		return nil
-	}
+	delete(m.noFeed, key)
 	if m.hubs == nil {
-		m.hubs = map[string]*nodeHub{}
+		m.hubs = map[hubKey]*sharedHub{}
 	}
-	m.hubs[id] = h
+	m.hubs[key] = h
 	go h.sweepLoop()
 	if w := m.Shared.Audit; w != nil {
 		go h.writeRows(w)
@@ -161,18 +191,56 @@ func (m *Multiplexer) nodeHubFor(id string) *nodeHub {
 	return h
 }
 
-func (h *nodeHub) isEnded() bool {
+// noFeedFor keeps key's lists on watches of their own for d. hubMu is held.
+func (m *Multiplexer) noFeedFor(key hubKey, d time.Duration) {
+	if m.noFeed == nil {
+		m.noFeed = map[hubKey]time.Time{}
+	}
+	m.noFeed[key] = m.sharedClock().Add(d)
+}
+
+// start gives h its upstream and says whether it has one: a feed of the overview informers, which is on as it starts,
+// or a watch of its own, which is on once the API server answers it (follow). hubMu is held.
+func (h *sharedHub) start() bool {
+	ctx := cluster.WithID(context.Background(), cluster.ID(h.key.cluster))
+	handler := sharedwatch.Handler{Event: h.event, Ended: h.feedEnded}
+	var feed sharedwatch.Following
+	var ok bool
+	switch {
+	case h.key.gvr.Resource == "nodes":
+		feed, ok = h.m.Shared.Feeds.FollowNodes(ctx, handler)
+	case h.key.gvr.Resource == "namespaces" && h.m.Shared.Namespaces != nil:
+		feed, ok = h.m.Shared.Namespaces.FollowNamespaces(ctx, handler)
+	default:
+		return h.startWatch(ctx)
+	}
+	if !ok {
+		return false
+	}
+	h.mu.Lock()
+	h.feed, h.on = feed, true
+	ended := h.ended
+	h.mu.Unlock()
+	if ended {
+		// the feed ended before the hub was kept: nothing follows it
+		feed.Stop()
+		return false
+	}
+	return true
+}
+
+func (h *sharedHub) isEnded() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.ended
 }
 
 // forgetHub drops h from the hubs, if it is still there.
-func (m *Multiplexer) forgetHub(h *nodeHub) {
+func (m *Multiplexer) forgetHub(h *sharedHub) {
 	m.hubMu.Lock()
 	defer m.hubMu.Unlock()
-	if m.hubs[h.cluster] == h {
-		delete(m.hubs, h.cluster)
+	if m.hubs[h.key] == h {
+		delete(m.hubs, h.key)
 	}
 }
 
@@ -190,34 +258,51 @@ func (m *Multiplexer) KickSharedHubs() {
 
 // sharedCounts is how many hubs there are and how many lists are on them.
 func (m *Multiplexer) sharedCounts() (hubs, lists int) {
+	for _, c := range m.sharedCountsByKind() {
+		hubs += c[0]
+		lists += c[1]
+	}
+	return hubs, lists
+}
+
+// sharedCountsByKind is, by resource, how many hubs there are and how many lists are on them.
+func (m *Multiplexer) sharedCountsByKind() map[string][2]int {
 	m.hubMu.Lock()
-	all := make([]*nodeHub, 0, len(m.hubs))
+	all := make([]*sharedHub, 0, len(m.hubs))
 	for _, h := range m.hubs {
 		all = append(all, h)
 	}
 	m.hubMu.Unlock()
+	counts := map[string][2]int{}
 	for _, h := range all {
 		h.mu.Lock()
-		lists += len(h.subs)
+		c := counts[h.key.gvr.Resource]
+		counts[h.key.gvr.Resource] = [2]int{c[0] + 1, c[1] + len(h.subs)}
 		h.mu.Unlock()
 	}
-	return len(all), lists
+	return counts
 }
 
-// nodeHub sends one cluster's node events to every live node list on it. Its lists hold no goroutine and no watch of
-// their own: the feed's goroutine tells each event once, and one sweep goroutine asks the answers again.
-type nodeHub struct {
-	m       *Multiplexer
-	cluster string
-	kick    chan struct{}
-	done    chan struct{}
+// sharedHub sends one cluster's events of one kind to every live list of it on the hub. Its lists hold no goroutine and
+// no watch of their own: the upstream's goroutine tells each event once, and one sweep goroutine asks the answers again.
+type sharedHub struct {
+	m     *Multiplexer
+	key   hubKey
+	group string
+	kick  chan struct{}
+	done  chan struct{}
 	// rows are the audit rows of lists that left, for writeRows; nil without an audit store.
-	rows chan audit.Record
+	rows *sharedRowQueue
+	// stop ends the hub's own watch (shared_kinds.go); nil for a hub on a feed.
+	stop context.CancelFunc
 
 	mu    sync.Mutex
 	feed  sharedwatch.Following
 	subs  map[*sharedSub]struct{}
 	ended bool
+	// on says the upstream tells what happens from now on: a feed always, a watch of its own once the API server
+	// answered it and until it has to open again from no version. A list joining meanwhile gets its RESYNC once on.
+	on bool
 	// last is the version of the last event told that a watch may go on from, "" when there is none (a list's).
 	last string
 	// idleSince is when the hub's last list left, zero while it has one.
@@ -234,9 +319,12 @@ type sharedSub struct {
 	// cursor is the version of the last event put into the list's queue (or of the last the hub had told when it last
 	// sent the list a RESYNC): a watch of its own goes on from there. "" = none, which opens from no version.
 	cursor string
-	// owed says a RESYNC is owed (the join's, after the socket had no room, or after an answer came back), owedWhy which.
+	// owed says a RESYNC is owed (the join's, after the socket had no room, after an answer came back, or after the hub's
+	// watch had to open again), owedWhy which. inTurn says it waits for its turn in the RESYNCs spread after such an
+	// opening (spreadResyncs), and goes to none before.
 	owed    bool
 	owedWhy string
+	inTurn  bool
 	// base is the audit record of the list's rows: the socket's address and actor, the cluster, the kind.
 	base audit.Record
 	// held says the answer ended and none has come since: events are neither sent nor kept for the list.
@@ -254,23 +342,32 @@ type sharedFrame struct {
 	version  string
 }
 
-func (h *nodeHub) join(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage, until time.Time, base audit.Record, handover func(watchProgress)) bool {
+func (h *sharedHub) shares() bool {
+	return h.m.Shared.Switch.Now().SharesKind(h.key.cluster, h.group, h.key.gvr.Resource)
+}
+
+func (h *sharedHub) join(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage, until time.Time, base audit.Record, handover func(watchProgress)) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	// The switch read again under the hub's lock: a reading that turned it off since the list passed it hands it over.
-	if h.ended || !h.m.Shared.Switch.Now().Shares(h.cluster, sharedwatch.GroupNodes) {
+	if h.ended || !h.shares() {
 		return false
 	}
 	s := &sharedSub{ctx: ctx, req: req, sendCh: sendCh, until: until, cursor: h.last, owed: true, owedWhy: resyncJoin, base: base, handover: handover}
-	// From here on it hears every event; the list read again after this RESYNC holds what came before.
-	h.resync(s)
+	if h.on {
+		// From here on it hears every event; the list read again after this RESYNC holds what came before.
+		h.resync(s)
+	} else {
+		// Its RESYNC waits for the watch to be on, or the list read again could miss what comes before it.
+		s.cursor = ""
+	}
 	h.subs[s] = struct{}{}
 	h.idleSince = time.Time{}
 	s.unhook = context.AfterFunc(ctx, func() { h.leave(s) })
 	return true
 }
 
-func (h *nodeHub) leave(s *sharedSub) {
+func (h *sharedHub) leave(s *sharedSub) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if _, on := h.subs[s]; !on {
@@ -282,16 +379,19 @@ func (h *nodeHub) leave(s *sharedSub) {
 	}
 }
 
-// event tells every list on the hub one event of the feed, its row made once.
-func (h *nodeHub) event(e sharedwatch.Event) {
+// event tells every list on the hub one event of the upstream, its row made once.
+func (h *sharedHub) event(e sharedwatch.Event) {
 	defer func() {
 		if r := recover(); r != nil {
-			logPanic("shared node list panicked: its lists go back to watches of their own and nothing is shared here any more", r, "cluster", h.cluster)
+			logPanic("shared live list panicked: its lists go back to watches of their own and nothing is shared here any more", r, "cluster", h.key.cluster, "resource", h.key.gvr.Resource)
 			h.m.sharedOff.Store(true)
 			h.end(handoverPanic)
 		}
 	}()
-	data, err := json.Marshal(map[string]interface{}{"type": string(e.Type), "object": objectToInfo("nodes", e.Object)})
+	resource := h.key.gvr.Resource
+	h.m.sharedMetrics().upstream.WithLabelValues(resource).Inc()
+	// resource is gvr.Resource, as forwardEvents makes the row: a list on an alias's path reads the kind's row.
+	data, err := json.Marshal(map[string]interface{}{"type": string(e.Type), "object": objectToInfo(resource, e.Object)})
 	if err != nil {
 		return
 	}
@@ -311,7 +411,7 @@ func (h *nodeHub) event(e sharedwatch.Event) {
 			sent++
 		}
 	}
-	h.m.sharedMetrics().sent.WithLabelValues("nodes").Add(float64(sent))
+	h.m.sharedMetrics().sent.WithLabelValues(resource).Add(float64(sent))
 	// After the lists: one sent a RESYNC above reads its list after this event, so going on from the one before it
 	// tells this event once more and loses none.
 	h.last = f.version
@@ -319,13 +419,15 @@ func (h *nodeHub) event(e sharedwatch.Event) {
 
 // tell is the one place a shared event goes into a socket's queue, after that list's answer is checked, and says
 // whether it went. It never waits.
-func (h *nodeHub) tell(s *sharedSub, f sharedFrame, now time.Time) bool {
+func (h *sharedHub) tell(s *sharedSub, f sharedFrame, now time.Time) bool {
 	if !now.Before(s.until) {
 		s.held = true
 		h.m.sharedMetrics().withheld.WithLabelValues(withheldNoAnswer).Inc()
 		return false
 	}
-	if s.owed && !h.resync(s) {
+	// A list waiting for its turn after the watch opened again gets the events meanwhile, on the list it has; its
+	// RESYNC reads it again after them.
+	if s.owed && !s.inTurn && !h.resync(s) {
 		h.m.sharedMetrics().withheld.WithLabelValues(withheldBehind).Inc()
 		return false
 	}
@@ -338,7 +440,7 @@ func (h *nodeHub) tell(s *sharedSub, f sharedFrame, now time.Time) bool {
 		return true
 	default:
 		h.m.sharedMetrics().withheld.WithLabelValues(withheldBehind).Inc()
-		s.owed, s.owedWhy = true, resyncBehind
+		s.owed, s.owedWhy, s.inTurn = true, resyncBehind, false
 		s.behind++
 		if s.behind >= sharedBehindTimes {
 			h.handOver(s, handoverBehind)
@@ -348,12 +450,12 @@ func (h *nodeHub) tell(s *sharedSub, f sharedFrame, now time.Time) bool {
 }
 
 // resync sends s the RESYNC it is owed, if its socket has room, and goes on from what the hub last told.
-func (h *nodeHub) resync(s *sharedSub) bool {
+func (h *sharedHub) resync(s *sharedSub) bool {
 	f := s.req.frame("RESYNC")
 	select {
 	case s.sendCh <- &f:
 		h.m.sharedMetrics().resyncs.WithLabelValues(s.owedWhy).Inc()
-		s.owed = false
+		s.owed, s.inTurn = false, false
 		s.cursor = h.last
 		return true
 	default:
@@ -364,7 +466,7 @@ func (h *nodeHub) resync(s *sharedSub) bool {
 // handOver lets s go to a watch of its own, which goes on from its cursor: no event of the hub reaches it from here on.
 // A list owed a RESYNC gets it once that watch is on, and one with no cursor opens from no version and gets one too,
 // as a new list's watch does.
-func (h *nodeHub) handOver(s *sharedSub, why string) {
+func (h *sharedHub) handOver(s *sharedSub, why string) {
 	delete(h.subs, s)
 	if s.unhook != nil {
 		s.unhook()
@@ -382,10 +484,10 @@ func (h *nodeHub) handOver(s *sharedSub, why string) {
 }
 
 // feedEnded hands every list over: the informer behind the feed stopped or was refused.
-func (h *nodeHub) feedEnded() { h.end(handoverUpstream) }
+func (h *sharedHub) feedEnded() { h.end(handoverUpstream) }
 
 // end hands every list over and stops the hub.
-func (h *nodeHub) end(why string) {
+func (h *sharedHub) end(why string) {
 	h.mu.Lock()
 	if h.ended {
 		h.mu.Unlock()
@@ -398,13 +500,16 @@ func (h *nodeHub) end(why string) {
 	feed := h.feed
 	h.mu.Unlock()
 	close(h.done)
+	if h.stop != nil {
+		h.stop()
+	}
 	h.m.forgetHub(h)
 	if feed != nil {
 		feed.Stop()
 	}
 }
 
-func (h *nodeHub) sweepLoop() {
+func (h *sharedHub) sweepLoop() {
 	t := time.NewTicker(sharedSweepEvery)
 	defer t.Stop()
 	for {
@@ -418,10 +523,10 @@ func (h *nodeHub) sweepLoop() {
 	}
 }
 
-// sweep hands every list over when the switch no longer shares the cluster's node lists, sends the RESYNCs owed,
+// sweep hands every list over when the switch no longer shares the cluster's lists of the kind, sends the RESYNCs owed,
 // asks again the answers ending within sharedAskAhead, keeps the informer in use, and stops a hub left with nobody.
-func (h *nodeHub) sweep() {
-	shares := h.m.Shared.Switch.Now().Shares(h.cluster, sharedwatch.GroupNodes)
+func (h *sharedHub) sweep() {
+	shares := h.shares()
 	h.mu.Lock()
 	if h.ended {
 		h.mu.Unlock()
@@ -434,7 +539,7 @@ func (h *nodeHub) sweep() {
 			h.handOver(s, handoverSwitchOff)
 			continue
 		}
-		if s.owed && !s.held {
+		if s.owed && !s.held && !s.inTurn && h.on {
 			h.resync(s)
 		}
 		if s.until.Sub(now) < sharedAskAhead {
@@ -454,7 +559,7 @@ func (h *nodeHub) sweep() {
 }
 
 // endIfIdle stops the hub unless a list joined since the sweep found it empty.
-func (h *nodeHub) endIfIdle() {
+func (h *sharedHub) endIfIdle() {
 	h.mu.Lock()
 	empty := len(h.subs) == 0
 	h.mu.Unlock()
@@ -464,7 +569,7 @@ func (h *nodeHub) endIfIdle() {
 }
 
 // askAgain asks each list's person again, sharedAsksAtOnce at a time, and applies the answers.
-func (h *nodeHub) askAgain(subs []*sharedSub) {
+func (h *sharedHub) askAgain(subs []*sharedSub) {
 	if len(subs) == 0 {
 		return
 	}
@@ -476,7 +581,7 @@ func (h *nodeHub) askAgain(subs []*sharedSub) {
 		go func() {
 			defer wg.Done()
 			defer func() { <-places }()
-			allowed, until, err := h.m.Shared.Checks.SharedReadAnswer(s.ctx, "", "nodes", "", true)
+			allowed, until, err := h.m.Shared.Checks.SharedReadAnswer(s.ctx, h.key.gvr.Group, h.key.gvr.Resource, "", true)
 			h.answered(s, allowed, until, err)
 		}()
 	}
@@ -485,7 +590,7 @@ func (h *nodeHub) askAgain(subs []*sharedSub) {
 
 // answered applies a new answer: a refusal hands the list over (its own watch then says what the cluster says), a
 // failure counts until sharedFailedTimes, and an allow goes on — with a RESYNC when events were held back meanwhile.
-func (h *nodeHub) answered(s *sharedSub, allowed bool, until time.Time, err error) {
+func (h *sharedHub) answered(s *sharedSub, allowed bool, until time.Time, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if _, on := h.subs[s]; !on || h.ended || s.ctx.Err() != nil {
@@ -505,8 +610,48 @@ func (h *nodeHub) answered(s *sharedSub, allowed bool, until time.Time, err erro
 		s.until = until
 		if s.held {
 			s.held = false
-			s.owed, s.owedWhy = true, resyncAnswerGap
-			h.resync(s)
+			s.owed, s.owedWhy, s.inTurn = true, resyncAnswerGap, false
+			if h.on {
+				h.resync(s)
+			}
 		}
+	}
+}
+
+// sharedResyncSpreadDefault is how long the RESYNCs of every list on a hub whose watch opened again from no version are
+// spread over: each list reads its list again, as the person, and all at once that is a crowd of reads.
+const sharedResyncSpreadDefault = 3 * time.Second
+
+func (m *Multiplexer) sharedResyncSpread() time.Duration {
+	if m.sharedSpread > 0 {
+		return m.sharedSpread
+	}
+	return sharedResyncSpreadDefault
+}
+
+// spreadResyncs sends the RESYNC each of subs waits its turn for, one after another across sharedResyncSpread, in an
+// order of their own; one already handed over, gone or sent one since is passed.
+func (h *sharedHub) spreadResyncs(subs []*sharedSub) {
+	rand.Shuffle(len(subs), func(i, j int) { subs[i], subs[j] = subs[j], subs[i] })
+	step := h.m.sharedResyncSpread() / time.Duration(len(subs))
+	t := time.NewTimer(step)
+	defer t.Stop()
+	for i, s := range subs {
+		if i > 0 {
+			t.Reset(step)
+		}
+		select {
+		case <-h.done:
+			return
+		case <-t.C:
+		}
+		h.mu.Lock()
+		if _, on := h.subs[s]; on && s.inTurn && h.on && !h.ended {
+			s.inTurn = false
+			if !s.held {
+				h.resync(s)
+			}
+		}
+		h.mu.Unlock()
 	}
 }

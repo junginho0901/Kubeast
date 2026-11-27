@@ -12,8 +12,23 @@ type sharedMetrics struct {
 	resyncs     *prometheus.CounterVec
 	withheld    *prometheus.CounterVec
 	sent        *prometheus.CounterVec
+	upstream    *prometheus.CounterVec
 	rowsDropped prometheus.Counter
 	switchReads *prometheus.CounterVec
+}
+
+// sharedResources are the resources a hub may follow, the label values of the metrics by resource: the nodes and the
+// kinds of group 2 (watchKindGroups), each once.
+func sharedResources() []string {
+	seen := map[string]bool{"nodes": true}
+	out := []string{"nodes"}
+	for _, name := range watchKindGroups[watchGroupClusterScoped] {
+		if r := watchKinds[name].Resource; !seen[r] {
+			seen[r] = true
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // Labels of the shared lists' metrics.
@@ -25,6 +40,7 @@ const (
 	resyncJoin      = "join"
 	resyncBehind    = "behind"
 	resyncAnswerGap = "answer_gap"
+	resyncExpired   = "expired"
 
 	withheldNoAnswer = "no_answer"
 	withheldBehind   = "behind"
@@ -40,13 +56,16 @@ func newSharedMetrics() *sharedMetrics {
 			Name: "kubeast_ws_shared_handovers_total", Help: "Shared live lists sent back to a watch as their person, by reason and by from: version when that watch went on from the last event the list had, no_version when it opened from no version.", ConstLabels: svc,
 		}, []string{"reason", "from"}),
 		resyncs: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "kubeast_ws_shared_resyncs_total", Help: "RESYNC frames a shared live list was sent, which read the list again, by reason (join, behind, answer_gap).", ConstLabels: svc,
+			Name: "kubeast_ws_shared_resyncs_total", Help: "RESYNC frames a shared live list was sent, which read the list again, by reason (join, behind, answer_gap, expired: the shared watch had to open again from the cluster's version).", ConstLabels: svc,
 		}, []string{"reason"}),
 		withheld: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kubeast_ws_shared_withheld_total", Help: "Shared events a live list was not sent, by reason: no_answer while its person's answer had ended, behind while its socket had no room.", ConstLabels: svc,
 		}, []string{"reason"}),
 		sent: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kubeast_ws_shared_sent_total", Help: "Shared events put into a live list's socket queue, by resource.", ConstLabels: svc,
+		}, []string{"resource"}),
+		upstream: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kubeast_ws_shared_upstream_events_total", Help: "Events the shared watches received from the cluster or the overview informers, once each however many lists read them, by resource.", ConstLabels: svc,
 		}, []string{"resource"}),
 		rowsDropped: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "kubeast_ws_shared_rows_dropped_total", Help: "Audit rows of shared live lists leaving their hub that the replica's queue had no room for (logged).", ConstLabels: svc,
@@ -62,13 +81,16 @@ func newSharedMetrics() *sharedMetrics {
 		m.handovers.WithLabelValues(r, "version")
 		m.handovers.WithLabelValues(r, "no_version")
 	}
-	for _, r := range []string{resyncJoin, resyncBehind, resyncAnswerGap} {
+	for _, r := range []string{resyncJoin, resyncBehind, resyncAnswerGap, resyncExpired} {
 		m.resyncs.WithLabelValues(r)
 	}
 	for _, r := range []string{withheldNoAnswer, withheldBehind} {
 		m.withheld.WithLabelValues(r)
 	}
-	m.sent.WithLabelValues("nodes")
+	for _, r := range sharedResources() {
+		m.sent.WithLabelValues(r)
+		m.upstream.WithLabelValues(r)
+	}
 	for _, r := range []string{"ok", "failed", "bad_doc"} {
 		m.switchReads.WithLabelValues(r)
 	}
@@ -88,20 +110,41 @@ func (m *Multiplexer) sharedMetrics() *sharedMetrics {
 // CountSwitchRead counts one reading of the off list by its result (sharedwatch.Sync.CountReads).
 func CountSwitchRead(result string) { sharedCounted.switchReads.WithLabelValues(result).Inc() }
 
-// SharedCollectors are the shared live lists' metrics, for the service's registry: the counters above and three gauges
-// read at each scrape — the hubs and the lists on them, and the version of the off list this replica uses (-1 before
-// its first reading or with the sharing off).
+// sharedHubCounts reads, at each scrape, the hubs and the lists on them by resource, every resource a hub may follow
+// (0 for one with none).
+type sharedHubCounts struct {
+	m          *Multiplexer
+	hubs, subs *prometheus.Desc
+}
+
+func (c sharedHubCounts) Describe(ch chan<- *prometheus.Desc) {
+	ch <- c.hubs
+	ch <- c.subs
+}
+
+func (c sharedHubCounts) Collect(ch chan<- prometheus.Metric) {
+	counts := c.m.sharedCountsByKind()
+	for _, r := range sharedResources() {
+		ch <- prometheus.MustNewConstMetric(c.hubs, prometheus.GaugeValue, float64(counts[r][0]), r)
+		ch <- prometheus.MustNewConstMetric(c.subs, prometheus.GaugeValue, float64(counts[r][1]), r)
+	}
+}
+
+// SharedCollectors are the shared live lists' metrics, for the service's registry: the counters above and gauges read
+// at each scrape — the hubs and the lists on them by resource, and the version of the off list this replica uses (-1
+// before its first reading or with the sharing off).
 func SharedCollectors(m *Multiplexer) []prometheus.Collector {
-	nodes := prometheus.Labels{"service": "k8s", "resource": "nodes"}
+	svc := prometheus.Labels{"service": "k8s"}
 	c := sharedCounted
 	return []prometheus.Collector{
-		c.checks, c.handovers, c.resyncs, c.withheld, c.sent, c.rowsDropped, c.switchReads,
-		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "kubeast_ws_shared_hubs", Help: "Shared watches (hubs) this replica keeps, one per cluster whose live lists of the resource share one.", ConstLabels: nodes,
-		}, func() float64 { hubs, _ := m.sharedCounts(); return float64(hubs) }),
-		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "kubeast_ws_shared_subscribers", Help: "Live lists reading a shared watch now, part of kubeast_ws_subscriptions.", ConstLabels: nodes,
-		}, func() float64 { _, lists := m.sharedCounts(); return float64(lists) }),
+		c.checks, c.handovers, c.resyncs, c.withheld, c.sent, c.upstream, c.rowsDropped, c.switchReads,
+		sharedHubCounts{
+			m: m,
+			hubs: prometheus.NewDesc("kubeast_ws_shared_hubs",
+				"Shared watches (hubs) this replica keeps, one per cluster whose live lists of the resource share one.", []string{"resource"}, svc),
+			subs: prometheus.NewDesc("kubeast_ws_shared_subscribers",
+				"Live lists reading a shared watch now, by resource, part of kubeast_ws_subscriptions.", []string{"resource"}, svc),
+		},
 		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 			Name: "kubeast_ws_shared_switch_version", Help: "Version of the shared live lists' off list this replica uses: -1 before its first reading or with the sharing off, 0 when none was written.", ConstLabels: prometheus.Labels{"service": "k8s"},
 		}, func() float64 {

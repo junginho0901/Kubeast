@@ -18,7 +18,7 @@ import (
 func valueOf(t *testing.T, m *sharedMetrics, name string, labels ...string) float64 {
 	t.Helper()
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(m.checks, m.handovers, m.resyncs, m.withheld, m.sent, m.rowsDropped, m.switchReads)
+	reg.MustRegister(m.checks, m.handovers, m.resyncs, m.withheld, m.sent, m.upstream, m.rowsDropped, m.switchReads)
 	families, err := reg.Gather()
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestAJoinTheAuditStoreCannotTakeWatchesAsThePerson(t *testing.T) {
 func TestARowTheQueueHasNoRoomForIsCountedNotWaitedFor(t *testing.T) {
 	m := NewMultiplexer(nil)
 	m.sharedCount = newSharedMetrics()
-	h := &nodeHub{m: m, cluster: "c1", rows: make(chan audit.Record, 1), done: make(chan struct{})}
+	h := &sharedHub{m: m, key: hubKey{cluster: "c1", gvr: nodesKind.gvr}, group: nodesKind.group, rows: newSharedRowQueue(1), done: make(chan struct{})}
 	s := &sharedSub{req: RequestMessage{Path: "/api/v1/nodes"}, until: time.Now()}
 	start := time.Now()
 	h.queueRow(s, handoverBehind)

@@ -1,9 +1,10 @@
 package ws
 
 // watchKindGroup says what a watch of a kind of watchKinds carries: the nodes, another kind of the cluster, a namespaced
-// kind whose row is the same for everyone who may list it, or values one person may read and another may not. Every watch
-// is one tab's own and nothing reads the groups; the tests in watch_kind_groups_test.go hold them to watchKinds and
-// clusterWideWatch, so a kind added to watchKinds is placed here in the same change.
+// kind whose row is the same for everyone who may list it, or values one person may read and another may not. The shared
+// live lists read groups 1 and 2 (sharesNodes, sharesClusterKind; sharedwatch.Kinds is group 2); every other watch is
+// one tab's own. The tests in watch_kind_groups_test.go hold the groups to watchKinds and clusterWideWatch, so a kind
+// added to watchKinds is placed here in the same change.
 type watchKindGroup int
 
 const (

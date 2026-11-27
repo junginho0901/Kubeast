@@ -199,11 +199,11 @@ func (r *sharedRig) now() time.Time { return time.Unix(0, r.clock.Load()) }
 
 func (r *sharedRig) advance(d time.Duration) { r.clock.Add(int64(d)) }
 
-func (r *sharedRig) hub(t *testing.T) *nodeHub {
+func (r *sharedRig) hub(t *testing.T) *sharedHub {
 	t.Helper()
 	r.m.hubMu.Lock()
 	defer r.m.hubMu.Unlock()
-	h := r.m.hubs["c1"]
+	h := r.m.hubs[hubKey{cluster: "c1", gvr: nodesKind.gvr}]
 	if h == nil {
 		t.Fatal("no hub")
 	}
@@ -519,7 +519,7 @@ func TestAnAnswerThatEndsHoldsTheEventsBackUntilANewAllow(t *testing.T) {
 // TestASocketWithNoRoomHoldsUpNoOneAndGoesOnItsOwnWatchTheThirdTime
 func TestASocketWithNoRoomHoldsUpNoOneAndGoesOnItsOwnWatchTheThirdTime(t *testing.T) {
 	r := newSharedRig(t, true)
-	h := &nodeHub{m: r.m, cluster: "c1", subs: map[*sharedSub]struct{}{}, kick: make(chan struct{}, 1), done: make(chan struct{})}
+	h := &sharedHub{m: r.m, key: hubKey{cluster: "c1", gvr: nodesKind.gvr}, group: nodesKind.group, on: true, subs: map[*sharedSub]struct{}{}, kick: make(chan struct{}, 1), done: make(chan struct{})}
 	slow := make(chan *ResponseMessage, 1)
 	fast := make(chan *ResponseMessage, 64)
 	var handed []watchProgress

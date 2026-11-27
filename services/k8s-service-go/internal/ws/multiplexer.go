@@ -257,16 +257,18 @@ type Multiplexer struct {
 	// rowClients are the clients the watches go through, which decode what the rows read (watchClient).
 	rowClients rowClientCache
 
-	// Shared, when set, lets the live node lists of a cluster share one watch (shared_nodes.go); nil = each list
-	// watches as its person. sharedOff turns it off for good after a hub panicked; sharedNow is the hubs' clock
-	// (nil = time.Now). hubs are the node hubs by cluster, and noFeed when a cluster last had no feed, under hubMu.
-	Shared      *Shared
-	sharedOff   atomic.Bool
-	sharedNow   func() time.Time
-	sharedCount *sharedMetrics // nil = sharedCounted
-	hubMu       sync.Mutex
-	hubs        map[string]*nodeHub
-	noFeed      map[string]time.Time
+	// Shared, when set, lets the live lists of a cluster's nodes and other kinds share one watch per kind
+	// (shared_nodes.go, shared_kinds.go); nil = each list watches as its person. sharedOff turns it off for good after a
+	// hub panicked; sharedNow is the hubs' clock (nil = time.Now); sharedSpread: see sharedResyncSpread. hubs are the
+	// hubs by cluster and kind, and noFeed until when a kind of a cluster gets none, under hubMu.
+	Shared       *Shared
+	sharedOff    atomic.Bool
+	sharedNow    func() time.Time
+	sharedSpread time.Duration
+	sharedCount  *sharedMetrics // nil = sharedCounted
+	hubMu        sync.Mutex
+	hubs         map[hubKey]*sharedHub
+	noFeed       map[hubKey]time.Time
 }
 
 // SubscriptionCount is the number of live subscriptions across all connections and the watches HoldWatches holds (metrics).
