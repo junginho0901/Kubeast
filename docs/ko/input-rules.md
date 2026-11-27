@@ -16,11 +16,11 @@
 
 | 입력 | 규칙 | 코드 |
 | --- | --- | --- |
-| 본문, auth-service | 1 MiB까지(`MAX_REQUEST_BODY_BYTES`). 넘는 만큼 읽으면 실패해 처리기가 요청을 거절하고, 응답 뒤 연결을 닫습니다 | `services/pkg/limits/body.go:18-30`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:359` |
-| 본문, k8s-service | 4 MiB까지(`MAX_REQUEST_BODY_BYTES`), 같은 방식 | `services/k8s-service-go/cmd/server/main.go:455`, `services/k8s-service-go/internal/config/config.go:294` |
-| 본문, session-service | 1 MiB까지, 같은 방식 | `services/session-service-go/cmd/server/main.go:123`, `services/pkg/limits/body.go:12` |
-| 본문, ai-service | `Content-Length`가 1 MiB(`MAX_REQUEST_BODY_BYTES`)를 넘으면 413 | `services/ai-service/main.py:143-150`, `services/ai-service/app/config.py:58` |
-| 게이트웨이를 지나는 본문 | 게이트웨이는 `client_max_body_size`를 두지 않으므로, 게이트웨이를 지나는 본문에는 NGINX 기본값 1 MiB가 걸립니다 | `helm/kubeast/files/nginx.conf`, `helm/kubeast/templates/gateway.yaml` |
+| 본문, auth-service | 1 MiB까지(`MAX_REQUEST_BODY_BYTES`). 넘는 만큼 읽으면 실패하고 상한을 적은 413으로 답하며, 응답 뒤 연결을 닫습니다 | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:363` |
+| 본문, k8s-service | 4 MiB까지(`MAX_REQUEST_BODY_BYTES`), 같은 방식 | `services/k8s-service-go/cmd/server/main.go:455`, `services/k8s-service-go/internal/config/config.go:305` |
+| 본문, session-service | 1 MiB까지, 같은 방식 | `services/session-service-go/cmd/server/main.go:124`, `services/pkg/limits/body.go:19` |
+| 본문, ai-service | 1 MiB(`MAX_REQUEST_BODY_BYTES`)를 넘으면 413: `Content-Length`가 넘으면 바로, 길이 없이 보낸 본문은 넘는 읽기에서 | `services/ai-service/main.py:144-146`, `services/ai-service/app/request_body_limit.py:15-53`, `services/ai-service/app/config.py:58` |
+| 게이트웨이를 지나는 본문 | k8s-service 위치는 4 MiB, ai-service · auth-service · session-service 위치는 1 MiB까지(`client_max_body_size`). 넘는 본문은 JSON 413 | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149` |
 | 쿠키로 로그인한 상태를 바꾸는 요청(GET, HEAD, OPTIONS 밖의 메서드) | `X-Requested-With: XMLHttpRequest`를 실어야 합니다. Bearer 토큰 요청에는 필요 없습니다 | `services/pkg/auth/jwt.go:447-468` |
 | WebSocket(파드 exec, 노드 셸, watch)의 `Origin` | 요청과 같은 호스트이거나 `ALLOWED_ORIGINS`에 그대로 적힌 출처. `*` 항목은 치지 않습니다. `Origin`이 없는 요청은 지나가지만 토큰은 여전히 필요합니다 | `services/k8s-service-go/internal/ws/origin.go:40-60` |
 | 게이트웨이의 로그인 · 가입 · OIDC 로그인 · API 키 교환 빈도 | 클라이언트 주소마다 초당 10건, 한꺼번에 20건까지. 넘으면 429 | `helm/kubeast/files/nginx.conf:86`, `:489-491` |
@@ -45,9 +45,10 @@
 | API 키 `expires_in_days` | 1부터 `auth.apiKeys.maxDays`(기본 90)까지 | `services/auth-service-go/internal/handler/api_keys.go:125-128`, `internal/config/config.go:340`, `helm/kubeast/values.yaml:248` |
 | API 키 `role_ceiling` | `Read`, `Write`, `Admin`(대소문자 무관). 없으면 `Read` | `services/auth-service-go/internal/handler/api_keys.go:62`, `:129-137` |
 | API 키 `cluster_ids` | 그 사람이 닿는 클러스터여야 합니다. 빈 값과 겹친 값은 뺍니다 | `services/auth-service-go/internal/handler/api_keys.go:147-169` |
-| 접근 요청 | `cluster_id`와 `role`이 있어야 하고, 역할은 차트가 요청할 수 있다고 적은 것(`auth.accessRequests.roles`), `duration_minutes`는 1부터 `auth.accessRequests.maxHours` × 60까지, 이유는 앞뒤 공백을 뺀 뒤 500 바이트까지(`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests_policy.go:29`, `:36-61`, `helm/kubeast/values.yaml:230-233` |
+| 접근 요청 | `cluster_id`와 `role`이 있어야 하고, 역할은 차트가 요청할 수 있다고 적은 것(`auth.accessRequests.roles`), `duration_minutes`는 1부터 `auth.accessRequests.maxHours` × 60까지, 이유는 앞뒤 공백을 뺀 뒤 500 글자까지(`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests_policy.go:29`, `:36-61`, `names.go:25-32`, `helm/kubeast/values.yaml:230-233` |
+| 접근 요청 승인 · 거절 메모 | 앞뒤 공백을 뺀 뒤 500 글자까지(`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests.go:360-364` |
 | 권한 부여 · 접근 요청의 네임스페이스 | 하나하나 앞뒤 공백을 빼고 DNS 레이블이어야 합니다(소문자, 숫자, `-` — 양 끝은 `-` 아님, 1~63 글자). 겹친 것은 빼고 50개까지(`maxGrantNamespaces`) | `services/auth-service-go/internal/handler/permission_ceiling.go:115-158` |
-| 접근 권한 검토 확인 메모 | 앞뒤 공백을 뺀 뒤 2000 바이트까지(`reviewNoteMax`) | `services/auth-service-go/internal/handler/access_review.go:32`, `:252-256` |
+| 접근 권한 검토 확인 메모 | 앞뒤 공백을 뺀 뒤 2000 글자까지(`reviewNoteMax`) | `services/auth-service-go/internal/handler/access_review.go:32`, `:252-256` |
 
 ## 4. 클러스터 (auth-service, k8s-service)
 
@@ -60,6 +61,7 @@
 | `prometheus_url`, `log_search_url` | 절대 `http` · `https` URL. 사용자 이름 · 비밀번호(`prometheus_auth`, `log_search_auth`에 넣음), 쿼리 문자열, 프래그먼트가 없어야 합니다. 클라우드 메타데이터 · 링크 로컬 주소는 절대 안 됩니다. `features.clusterStoreAllowedHosts`가 있으면 거기 적힌 호스트만, 비어 있으면 `localhost`와 서비스 자신의 머신은 안 됩니다. 이름이 가리키는 주소는 k8s-service가 연결할 때 다시 검사합니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:35-53`, `clusters.go:348`, `:370`, `services/pkg/storeurl/storeurl.go:168-192`, `:195` |
 | `log_search_tenant` | 글자, 숫자, `! - _ . * ' ( )`로 1~150. `.`이나 `..`은 안 됩니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:20`, `:56-62`, `clusters.go:354` |
 | `prometheus_cluster_label`, `log_search_cluster_label` | 글자, 숫자, `_ . : / -`로 1~128(값이 질의 안에 그대로 들어감) | `services/auth-service-go/internal/handler/clusters_prometheus.go:16`, `clusters.go:359`, `:375` |
+| Cluster Hygiene 서명 메모 | 앞뒤 공백을 뺀 뒤 2000 글자까지(`hygieneNoteMax`) | `services/k8s-service-go/internal/handler/hygiene.go:46`, `:203-209` |
 
 ## 5. 쿠버네티스 오브젝트 (k8s-service)
 

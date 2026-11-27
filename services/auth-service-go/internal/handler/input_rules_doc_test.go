@@ -21,6 +21,9 @@ func TestInputRulesPageNumbers(t *testing.T) {
 		"reviewNoteMax":          reviewNoteMax,
 		"PasswordMaxLength":      security.PasswordMaxLength,
 	}
+	// textTooLong counts a reason and a note in characters; the pages say so in their words ("글자" in Korean).
+	inCharacters := map[string]bool{"accessRequestReasonMax": true, "reviewNoteMax": true}
+	unit := map[string]string{"../../../../docs/input-rules.md": "characters", "../../../../docs/ko/input-rules.md": "글자"}
 	for _, path := range []string{"../../../../docs/input-rules.md", "../../../../docs/ko/input-rules.md"} {
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -37,6 +40,9 @@ func TestInputRulesPageNumbers(t *testing.T) {
 				found++
 				if !number.MatchString(line) {
 					t.Errorf("%s: the line naming %s does not say %d: %s", path, name, value, line)
+				}
+				if inCharacters[name] && !strings.Contains(line, strconv.Itoa(value)+" "+unit[path]) {
+					t.Errorf("%s: the line naming %s does not count %d in %s: %s", path, name, value, unit[path], line)
 				}
 			}
 			if found == 0 {

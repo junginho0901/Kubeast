@@ -15,11 +15,11 @@ This page lists the inputs Kubeast's services accept, the rule each one is check
 
 | Input | Rule | Code |
 | --- | --- | --- |
-| Body, auth-service | At most 1 MiB (`MAX_REQUEST_BODY_BYTES`). A read past the cap fails, the handler refuses the request and the connection closes after the answer | `services/pkg/limits/body.go:18-30`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:359` |
-| Body, k8s-service | At most 4 MiB (`MAX_REQUEST_BODY_BYTES`), the same way | `services/k8s-service-go/cmd/server/main.go:455`, `services/k8s-service-go/internal/config/config.go:294` |
-| Body, session-service | At most 1 MiB, the same way | `services/session-service-go/cmd/server/main.go:123`, `services/pkg/limits/body.go:12` |
-| Body, ai-service | A `Content-Length` over 1 MiB (`MAX_REQUEST_BODY_BYTES`) is answered 413 | `services/ai-service/main.py:143-150`, `services/ai-service/app/config.py:58` |
-| Body through the gateway | The gateway sets no `client_max_body_size`, so NGINX's default of 1 MiB applies to a body that comes through it | `helm/kubeast/files/nginx.conf`, `helm/kubeast/templates/gateway.yaml` |
+| Body, auth-service | At most 1 MiB (`MAX_REQUEST_BODY_BYTES`). A read past the cap fails and the answer is 413, naming the cap; the connection closes after it | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:363` |
+| Body, k8s-service | At most 4 MiB (`MAX_REQUEST_BODY_BYTES`), the same way | `services/k8s-service-go/cmd/server/main.go:455`, `services/k8s-service-go/internal/config/config.go:305` |
+| Body, session-service | At most 1 MiB, the same way | `services/session-service-go/cmd/server/main.go:124`, `services/pkg/limits/body.go:19` |
+| Body, ai-service | Over 1 MiB (`MAX_REQUEST_BODY_BYTES`) is answered 413: at once for a `Content-Length` over it, at the read that passes it for a body sent without one | `services/ai-service/main.py:144-146`, `services/ai-service/app/request_body_limit.py:15-53`, `services/ai-service/app/config.py:58` |
+| Body through the gateway | k8s-service's locations take 4 MiB, ai-service's, auth-service's and session-service's 1 MiB (`client_max_body_size`); a larger body is answered 413 in JSON | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149` |
 | A state-changing request signed in by cookie (any method but GET, HEAD and OPTIONS) | Carries `X-Requested-With: XMLHttpRequest`. A request with a Bearer token does not need it | `services/pkg/auth/jwt.go:447-468` |
 | `Origin` of a WebSocket (pod exec, node shell, watch) | The same host as the request, or an origin listed in `ALLOWED_ORIGINS` spelled out; a `*` entry does not count. A request without `Origin` passes and still needs its token | `services/k8s-service-go/internal/ws/origin.go:40-60` |
 | Rate of sign-in, sign-up, OIDC sign-in and API key exchange at the gateway | 10 requests per second per client address, bursts of 20; past that, 429 | `helm/kubeast/files/nginx.conf:86`, `:489-491` |
@@ -44,9 +44,10 @@ This page lists the inputs Kubeast's services accept, the rule each one is check
 | API key `expires_in_days` | From 1 to `auth.apiKeys.maxDays` (default 90) | `services/auth-service-go/internal/handler/api_keys.go:125-128`, `internal/config/config.go:340`, `helm/kubeast/values.yaml:248` |
 | API key `role_ceiling` | `Read`, `Write` or `Admin`, in any case; none is `Read` | `services/auth-service-go/internal/handler/api_keys.go:62`, `:129-137` |
 | API key `cluster_ids` | Each is a cluster the person reaches; blanks and repeats are dropped | `services/auth-service-go/internal/handler/api_keys.go:147-169` |
-| Access request | `cluster_id` and `role` required; the role is one the chart lists as requestable (`auth.accessRequests.roles`); `duration_minutes` from 1 to `auth.accessRequests.maxHours` × 60; a reason, at most 500 bytes after trimming (`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests_policy.go:29`, `:36-61`, `helm/kubeast/values.yaml:230-233` |
+| Access request | `cluster_id` and `role` required; the role is one the chart lists as requestable (`auth.accessRequests.roles`); `duration_minutes` from 1 to `auth.accessRequests.maxHours` × 60; a reason, at most 500 characters after trimming (`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests_policy.go:29`, `:36-61`, `names.go:25-32`, `helm/kubeast/values.yaml:230-233` |
+| Access request approval or rejection note | At most 500 characters after trimming (`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests.go:360-364` |
 | Namespaces of a grant or an access request | Each trimmed and a DNS label: lowercase letters, digits and `-`, not at either end, 1 to 63 characters. Repeats dropped, at most 50 (`maxGrantNamespaces`) | `services/auth-service-go/internal/handler/permission_ceiling.go:115-158` |
-| Access review sign-off note | At most 2000 bytes after trimming (`reviewNoteMax`) | `services/auth-service-go/internal/handler/access_review.go:32`, `:252-256` |
+| Access review sign-off note | At most 2000 characters after trimming (`reviewNoteMax`) | `services/auth-service-go/internal/handler/access_review.go:32`, `:252-256` |
 
 ## 4. Clusters (auth-service, k8s-service)
 
@@ -59,6 +60,7 @@ This page lists the inputs Kubeast's services accept, the rule each one is check
 | `prometheus_url`, `log_search_url` | An absolute `http` or `https` URL, no user or password (they go in `prometheus_auth` and `log_search_auth`), no query string or fragment. Never a cloud metadata or link-local address. With `features.clusterStoreAllowedHosts` set, only a host on it; with it empty, not `localhost` or the service's own machine. The address a name resolves to is checked again when k8s-service connects | `services/auth-service-go/internal/handler/clusters_prometheus.go:35-53`, `clusters.go:348`, `:370`, `services/pkg/storeurl/storeurl.go:168-192`, `:195` |
 | `log_search_tenant` | 1 to 150 of letters, digits and `! - _ . * ' ( )`; not `.` or `..` | `services/auth-service-go/internal/handler/clusters_prometheus.go:20`, `:56-62`, `clusters.go:354` |
 | `prometheus_cluster_label`, `log_search_cluster_label` | 1 to 128 of letters, digits and `_ . : / -` (the value is written into a query) | `services/auth-service-go/internal/handler/clusters_prometheus.go:16`, `clusters.go:359`, `:375` |
+| Cluster Hygiene sign-off note | At most 2000 characters after trimming (`hygieneNoteMax`) | `services/k8s-service-go/internal/handler/hygiene.go:46`, `:203-209` |
 
 ## 5. Kubernetes objects (k8s-service)
 
