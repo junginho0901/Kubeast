@@ -170,6 +170,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 	gpuNodes := make([]map[string]interface{}, 0)
 	totalCapacity := 0
 	totalAllocatable := 0
+	var gfd gfdSharing
 
 	for _, node := range nodeList.Items {
 		capByVendor := gpuByVendor(node.Status.Capacity)
@@ -223,6 +224,9 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		if v, ok := labels["nvidia.com/mig.strategy"]; ok {
 			gpuNode["mig_strategy"] = v
 		}
+		if capByVendor["NVIDIA"] > 0 {
+			gfd.add(labels)
+		}
 
 		gpuNodes = append(gpuNodes, gpuNode)
 	}
@@ -236,6 +240,15 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 			migEnabled = true
 			break
 		}
+	}
+	// time-slicing is on when a config was found or GPU Feature Discovery says a node's GPUs are time-sliced
+	if !podsOnly && timeSlicingConfig == nil {
+		if ns, names := timeSlicingNext(devicePlugins["NVIDIA"], gfd); len(names) > 0 {
+			timeSlicingConfig = timeSlicingConfigIn(dashCtx, s, ns, names)
+		}
+	}
+	if timeSlicingConfig == nil && gfd.shared() {
+		timeSlicingConfig = map[string]interface{}{"node_label": "nvidia.com/gpu.replicas", "replicas": gfd.replicas}
 	}
 	if timeSlicingConfig != nil {
 		timeSlicingEnabled = true
@@ -544,48 +557,101 @@ func pickBySuffix(items []appsv1.DaemonSet, suffix string, prefer []string) *app
 	return pick
 }
 
-func getTimeSlicingConfig(ctx context.Context, s *Service) map[string]interface{} {
-	namespaces := []string{"gpu-operator", "nvidia-gpu-operator", "kube-system"}
-	names := []string{"time-slicing-config", "nvidia-plugin-configs", "time-slicing"}
+// timeSlicingNamespaces × timeSlicingNames are where every read looks for a time-slicing config (nine gets).
+var (
+	timeSlicingNamespaces = []string{"gpu-operator", "nvidia-gpu-operator", "kube-system"}
+	timeSlicingNames      = []string{"time-slicing-config", "nvidia-plugin-configs", "time-slicing"}
+)
 
-	for _, ns := range namespaces {
-		if !inCallerScope(ctx, ns) {
-			continue
-		}
-		for _, name := range names {
-			tryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			cm, err := s.clientsetCtx(ctx).CoreV1().ConfigMaps(ns).Get(tryCtx, name, metav1.GetOptions{})
-			cancel()
-			if err != nil {
-				continue
-			}
-			result := map[string]interface{}{
-				"name":      cm.Name,
-				"namespace": cm.Namespace,
-			}
-			if cm.Data != nil {
-				// Try to extract replica count info
-				for k, v := range cm.Data {
-					if strings.Contains(v, "replicas") {
-						result["config_key"] = k
-						// Parse replicas count from config
-						if idx := strings.Index(v, "replicas:"); idx >= 0 {
-							rest := v[idx+len("replicas:"):]
-							rest = strings.TrimSpace(rest)
-							parts := strings.Fields(rest)
-							if len(parts) > 0 {
-								if n, err := strconv.Atoi(parts[0]); err == nil {
-									result["replicas"] = n
-								}
-							}
-						}
-						break
-					}
-				}
-			}
-			return result
+// timeSlicingBesidePlugin are the ConfigMaps NVIDIA's documents name in the namespace its device plugin runs in: the GPU
+// Operator's examples (time-slicing-config-all, time-slicing-config-fine) and the device plugin chart's README
+// (nvidia-plugin-configs). They are asked only where that plugin was found and the nine found nothing (timeSlicingNext).
+var timeSlicingBesidePlugin = map[string][]string{
+	"gpu-operator":         {"time-slicing-config-all", "time-slicing-config-fine"},
+	"nvidia-gpu-operator":  {"time-slicing-config-all", "time-slicing-config-fine"},
+	"nvidia-device-plugin": {"nvidia-plugin-configs"},
+	"nvidia":               {"nvidia-plugin-configs"},
+}
+
+// gfdSharing is what GPU Feature Discovery's labels on the NVIDIA GPU nodes say about sharing: whether any node carries
+// them, and the most replicas a node's GPU is shared into (nvidia.com/gpu.replicas) where the sharing is time-slicing —
+// a node whose nvidia.com/gpu.sharing-strategy names another (mps) does not count.
+type gfdSharing struct {
+	seen     bool
+	replicas int
+}
+
+func (g *gfdSharing) add(labels map[string]string) {
+	_, product := labels["nvidia.com/gpu.product"]
+	raw, hasReplicas := labels["nvidia.com/gpu.replicas"]
+	if !product && !hasReplicas {
+		return
+	}
+	g.seen = true
+	if strategy, ok := labels["nvidia.com/gpu.sharing-strategy"]; ok && strategy != "time-slicing" {
+		return
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n > g.replicas {
+		g.replicas = n
+	}
+}
+
+// shared: a node's GPUs are time-sliced into more than one.
+func (g gfdSharing) shared() bool { return g.replicas > 1 }
+
+// timeSlicingNext names the namespace and ConfigMaps to look in after the nine found nothing: those beside NVIDIA's
+// device plugin, only when GPU Feature Discovery's labels say the GPUs are shared or no NVIDIA GPU node carries them (a
+// GPU Operator install runs it, and its labels then say time-slicing is off without a request).
+func timeSlicingNext(plugin map[string]interface{}, gfd gfdSharing) (string, []string) {
+	if plugin == nil || (gfd.seen && !gfd.shared()) {
+		return "", nil
+	}
+	ns, _ := plugin["namespace"].(string)
+	return ns, timeSlicingBesidePlugin[ns]
+}
+
+func getTimeSlicingConfig(ctx context.Context, s *Service) map[string]interface{} {
+	for _, ns := range timeSlicingNamespaces {
+		if cfg := timeSlicingConfigIn(ctx, s, ns, timeSlicingNames); cfg != nil {
+			return cfg
 		}
 	}
+	return nil
+}
 
+// timeSlicingConfigIn is the first of names found in namespace ns, with the replicas its config holds.
+func timeSlicingConfigIn(ctx context.Context, s *Service, ns string, names []string) map[string]interface{} {
+	if ns == "" || !inCallerScope(ctx, ns) {
+		return nil
+	}
+	for _, name := range names {
+		tryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		cm, err := s.clientsetCtx(ctx).CoreV1().ConfigMaps(ns).Get(tryCtx, name, metav1.GetOptions{})
+		cancel()
+		if err != nil {
+			continue
+		}
+		result := map[string]interface{}{
+			"name":      cm.Name,
+			"namespace": cm.Namespace,
+		}
+		// Try to extract replica count info
+		for k, v := range cm.Data {
+			if strings.Contains(v, "replicas") {
+				result["config_key"] = k
+				// Parse replicas count from config
+				if idx := strings.Index(v, "replicas:"); idx >= 0 {
+					parts := strings.Fields(strings.TrimSpace(v[idx+len("replicas:"):]))
+					if len(parts) > 0 {
+						if n, err := strconv.Atoi(parts[0]); err == nil {
+							result["replicas"] = n
+						}
+					}
+				}
+				break
+			}
+		}
+		return result
+	}
 	return nil
 }

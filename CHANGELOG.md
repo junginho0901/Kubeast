@@ -8,6 +8,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 - Gateway → Policies reads a policy's `targetSelectors`, where Envoy Gateway and kgateway pick the objects of a kind by their labels: such a target shows the kind and its label selector. A policy attached that way had an empty Target column ([Target cluster requirements — APIs shown when present](docs/cluster-requirements.md#7-apis-shown-when-present)).
 - The GPU screens find AMD's GPU Operator device plugin when the operator was installed with its Helm chart's default DeviceConfig (`kube-amd-gpu/default-device-plugin`) or another DeviceConfig name, not only the example's `gpu-operator`; such a plugin showed "not found". The operator's namespace is read with one list of its DaemonSets, as many requests as before ([Target cluster requirements — GPU and DRA](docs/cluster-requirements.md#6-gpu-and-dra)).
+- The GPU Dashboard's Time-Slicing card reads on for time-slicing set up as NVIDIA's documents set it up: the GPU Operator's `time-slicing-config-all` or `time-slicing-config-fine`, or the device plugin chart's `nvidia-plugin-configs` in `nvidia-device-plugin` or `nvidia`, and GPU Feature Discovery's `nvidia.com/gpu.replicas` above 1. Those read as off. The namespaces of the plugin are asked only after the places read before found nothing, and only when the labels say the GPUs are shared or are not there ([Target cluster requirements — GPU and DRA](docs/cluster-requirements.md#6-gpu-and-dra)).
 
 ## [0.8.0] - 2026-11-28
 
