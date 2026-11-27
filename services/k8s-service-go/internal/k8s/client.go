@@ -219,6 +219,9 @@ type ServiceOptions struct {
 	// NoInformers keeps the overview informers from starting: a server of role "stream" serves no list, and whatever
 	// would read them lists instead, as before the first sync.
 	NoInformers bool
+	// SharedNodeFeed lets the live node lists share the overview informer's node watch (chart
+	// features.sharedWatch.nodes, shared_watch.go); off, the informer is client-go's own, as before.
+	SharedNodeFeed bool
 }
 
 // impersonationEnabled and execCommands are read by buildClientBundle (set once
@@ -228,6 +231,7 @@ var (
 	execCommands         []string
 	clientRates          rates
 	informersOff         bool
+	sharedNodeFeed       bool
 )
 
 // rates are ServiceOptions' client rates, read by buildClientBundle.
@@ -243,6 +247,7 @@ func NewService(ctx context.Context, registry cluster.Registry, watchEnabled boo
 	installNamespace, nodeShellNamespace = opts.InstallNamespace, opts.NodeShellNamespace
 	informersOff = opts.NoInformers
 	clusterReadWait = opts.ClusterHeaderWait
+	sharedNodeFeed = opts.SharedNodeFeed
 	sharedReadChecks.on, sharedReadChecks.exclude = opts.SharedReadChecks, opts.SharedReadChecksExclude
 	switch {
 	case opts.SharedReadChecks && opts.Impersonation:

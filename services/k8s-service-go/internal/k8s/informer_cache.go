@@ -55,6 +55,8 @@ type clusterInformers struct {
 
 	pods                                                cache.Indexer
 	namespaces, services, deployments, pvcs, pvs, nodes cache.Store
+	// nodeInformer is the node informer, which the shared node lists follow (FollowNodes)
+	nodeInformer cache.SharedIndexInformer
 
 	// podRev counts changes to what a pod row shows; epoch tells this set's
 	// count from the one before it (podRevision).
@@ -90,6 +92,10 @@ func newClusterInformers(client kubernetes.Interface, idle time.Duration, onStop
 	}))
 	ci := &clusterInformers{factory: f, stop: make(chan struct{}), synced: make(chan struct{}), epoch: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	ci.touch()
+	if sharedNodeFeed {
+		// made first, so the factory's node informer is this one (InformerFor keeps one per type)
+		f.InformerFor(&corev1.Node{}, listedNodeInformer)
+	}
 
 	infs := []cache.SharedIndexInformer{
 		f.Core().V1().Pods().Informer(),
@@ -107,6 +113,7 @@ func newClusterInformers(client kubernetes.Interface, idle time.Duration, onStop
 	ci.pods, ci.namespaces, ci.services, ci.deployments, ci.pvcs, ci.pvs, ci.nodes =
 		infs[0].GetIndexer(), infs[1].GetStore(), infs[2].GetStore(), infs[3].GetStore(),
 		infs[4].GetStore(), infs[5].GetStore(), infs[6].GetStore()
+	ci.nodeInformer = infs[6]
 	bump := func() { ci.podRev.Add(1) }
 	podEvents, err := infs[0].AddEventHandler(cache.ResourceEventHandlerFuncs{
 		AddFunc:    func(interface{}) { bump() },
@@ -473,10 +480,13 @@ func (rs nodeListRows) list() *nodeList {
 
 // stripNode keeps what overview, nodeAllocatables and formatNodeSummary read;
 // the condition times and messages go, so a status heartbeat changes only the
-// resourceVersion (sameNodeView).
+// resourceVersion (sameNodeView). A node read through a whole list keeps listedMark.
 func stripNode(o *corev1.Node) *corev1.Node {
 	meta := keyMeta(o.ObjectMeta)
 	meta.Labels, meta.CreationTimestamp = o.Labels, o.CreationTimestamp
+	if o.Annotations[listedMark] != "" {
+		meta.Annotations = map[string]string{listedMark: "true"}
+	}
 	conds := make([]corev1.NodeCondition, len(o.Status.Conditions))
 	for i, c := range o.Status.Conditions {
 		conds[i] = corev1.NodeCondition{Type: c.Type, Status: c.Status, Reason: c.Reason}
