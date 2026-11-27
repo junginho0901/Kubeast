@@ -1272,7 +1272,7 @@ async def session_chat_stream(
                         if cont_finish_reason != "length":
                             break
 
-                if ask_again and again is None:
+                if ask_again and again is None and assistant_content.strip():
                     again = once_more.unfinished(message, assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
                                                  steps_left=max_steps - iteration)
                     if again is not None and again.read:  # no tool was called: the loop goes on once, told so
@@ -1289,15 +1289,15 @@ async def session_chat_stream(
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
             assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
-        elif again is not None and not again.read and assistant_content.strip():
+
+        log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
+        if again is not None and not again.read:
             # ai.askOnceMore: tools were called and the block the question asked for is not there, asked for once
             more = await once_more.block_again(service, messages, again, turn_usage, tools)
             if more:
                 iteration += 1
                 yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"
                 assistant_content += more
-
-        log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
         
         # The saved answer (KAgent-style tool blocks): the turn's text and tool calls in the order they came.
         if assistant_content and (not delegated or not any(kind == "text" for kind, _ in parts)):
