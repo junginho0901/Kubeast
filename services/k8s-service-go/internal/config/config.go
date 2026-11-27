@@ -71,6 +71,11 @@ type Config struct {
 	// Service writes and replica counts set, in a namespace. Alone it opens no route.
 	TimelineChangesMore bool
 
+	// Changes that start no rollout, no new pod and no event (chart ai.quietChanges, off by default): the changes view's
+	// ConfigMap and Secret writes with the running pods that use them, from the lists the view reads anyway. Alone it opens
+	// no route.
+	QuietChanges bool
+
 	// Narrowing for the AI (chart features.anomalyRank, on by default): GET
 	// /namespaces/{namespace}/anomalies ranks what differs from the window
 	// before. Off = the route answers 404 and reads nothing. The rest bound one
@@ -229,6 +234,7 @@ func Load() Config {
 		TimelineChangesView: pkgconfig.EnvSwitch("AI_TIMELINE_CHANGES") ||
 			(pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false) && pkgconfig.EnvSwitch("ALERT_INVESTIGATION_CHANGES_FIRST")),
 		TimelineChangesMore: pkgconfig.EnvSwitch("AI_TIMELINE_CHANGES_MORE"),
+		QuietChanges:        pkgconfig.EnvSwitch("AI_QUIET_CHANGES"),
 
 		AnomalyRankEnabled:         pkgconfig.EnvSwitch("ANOMALY_RANK_ENABLED"),
 		AnomalyRankMaxQueries:      pkgconfig.GetEnvInt("ANOMALY_RANK_MAX_QUERIES", 12),

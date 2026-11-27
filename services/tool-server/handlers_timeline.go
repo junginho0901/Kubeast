@@ -299,6 +299,14 @@ func handleTimelineChanges(ctx context.Context, args map[string]interface{}, hea
 	if limit <= 0 || limit > timelineChangesMax {
 		limit = timelineChangesMax
 	}
+	var near time.Time
+	withConfig := quietChanges() // the writes' users, ranked from near_time (config_changes.go)
+	if withConfig {
+		var err error
+		if near, err = configNearTime(args, until); err != nil {
+			return "", err
+		}
+	}
 
 	q := url.Values{
 		"since": {since.UTC().Format(time.RFC3339)},
@@ -356,7 +364,10 @@ func handleTimelineChanges(ctx context.Context, args map[string]interface{}, hea
 			result["hint"] = "Nothing changed in this window as far as the objects keep it. Each ConfigMap, Secret, NetworkPolicy, Service, HPA, replica count and container keeps only its last change; older ones are in events, which live about an hour."
 		}
 	}
-	return marshalOrdered(result, []string{"view", "namespace", "summary", "changes_note", "not_read_note", "not_read_in_note", "skipped_note", "hint"}, []string{"changes"})
+	if withConfig {
+		addConfigInUse(result, reply, near, argString(args, "near_time", "") != "")
+	}
+	return marshalOrdered(result, []string{"view", "namespace", "summary", "changes_note", "not_read_note", "not_read_in_note", "skipped_note", "hint", "config_in_use_note", "config_users_not_read"}, []string{"config_in_use", "changes"})
 }
 
 // notReadIn says in an answer that some namespaces of a limited grant refused a part of it, when its summary names them.

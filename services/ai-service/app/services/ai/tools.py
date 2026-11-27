@@ -76,6 +76,24 @@ TIMELINE_CHANGES_DESCRIPTION = (
     "not zero (without a namespace, every namespace's restarts need listing pods across the cluster: name a namespace). Use it first for \"why did this break?\", then line the changes up with when the symptom started."
 )
 
+# The view's ConfigMap and Secret writes with the running pods that use them, said only with AI_QUIET_CHANGES (chart
+# ai.quietChanges, off by default) where the view is offered (offer_quiet_changes): these words after the view's, and
+# near_time, which tool-server ranks the writes from.
+CONFIG_CHANGES_PARAM = "near_time"
+CONFIG_CHANGES_DESCRIPTION = (
+    " view \"changes\" also answers config_in_use ahead of the changes: the ConfigMap and Secret writes of the window, those a running pod uses "
+    "first, then the nearest to near_time (default the window's end) — when, by which field manager, the data keys that writer sets (never a "
+    "value), the managers that wrote it before, and the workloads whose running pods use it (as a volume, through subPath or env; "
+    "pods_with_new_data, pods_with_old_data). A ConfigMap or Secret edited in place starts no rollout, no new pod and no event, yet a pod "
+    "that mounts it as a volume reads the new data within a minute or two: when nothing rolled out near a symptom's start, read the logs of "
+    "the workloads in used_by around the write."
+)
+CONFIG_CHANGES_PARAM_SPEC = {
+    "type": "string",
+    "description": "With view changes: when the symptom started (an RFC3339 time, or 30m back from the end); config_in_use lists the writes "
+                   "nearest it first (default the window's end)",
+}
+
 # The last words of two tools: as they answer with AI_TOOL_RESULT_DETAILS off, and on (offer_result_details).
 FIND_ONCE = "Call it at most once per name: an empty result means the object is not in this cluster's searched kinds — say so and ask, do not keep guessing."
 FIND_ONCE_DETAILS = (
@@ -2007,6 +2025,13 @@ def timeline_changes_more_on() -> bool:
     return switch.env_on("AI_TIMELINE_CHANGES_MORE")
 
 
+def quiet_changes_on() -> bool:
+    """AI_QUIET_CHANGES (chart ai.quietChanges, default off; in the ConfigMap every service reads): k8s-service's changes
+    view answers the users of ConfigMap and Secret writes, and where the view is offered (AI_TIMELINE_CHANGES) the model is
+    told so and offered near_time. Alone it offers nothing."""
+    return switch.env_on("AI_QUIET_CHANGES")
+
+
 def changes_view_on(session_id: object = None) -> bool:
     """Whether a timeline call of this session may keep the changes view: with AI_TIMELINE_CHANGES, or in an alert
     investigation (its session id starts "investigation:") with ALERT_INVESTIGATION_CHANGES_FIRST, whose step 0 reads it.
@@ -2068,6 +2093,24 @@ def offer_timeline_changes(tools: List[Dict]) -> List[Dict]:
             return [_timeline_after_anomaly_rank(t) if timeline(t) else t for t in tools]
         return tools
     return [_timeline_without_changes(t) if timeline(t) else t for t in tools]
+
+
+def _timeline_with_config_changes(tool: Dict) -> Dict:
+    fn = dict(tool.get("function") or {})
+    parameters = dict(fn.get("parameters") or {})
+    parameters["properties"] = {**(parameters.get("properties") or {}), CONFIG_CHANGES_PARAM: CONFIG_CHANGES_PARAM_SPEC}
+    fn["parameters"] = parameters
+    if isinstance(fn.get("description"), str):
+        fn["description"] = fn["description"] + CONFIG_CHANGES_DESCRIPTION
+    return {**tool, "function": fn}
+
+
+def offer_quiet_changes(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_QUIET_CHANGES and AI_TIMELINE_CHANGES on, timeline with near_time and
+    the words of config_in_use; otherwise as they are (so after offer_timeline_changes)."""
+    if not (quiet_changes_on() and timeline_changes_on()):
+        return tools
+    return [_timeline_with_config_changes(t) if ((t or {}).get("function") or {}).get("name") == "timeline" else t for t in tools]
 
 
 _RESULT_DETAILS = {"k8s_find_resource": (FIND_ONCE, FIND_ONCE_DETAILS), "issues": (ISSUES_EMPTY, ISSUES_EMPTY_DETAILS)}

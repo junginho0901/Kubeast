@@ -914,6 +914,25 @@ tests:
       - equal:
           path: data.AI_TIMELINE_CHANGES_MORE
           value: "false"
+  - it: keeps the users of ConfigMap and Secret writes off by default
+    asserts:
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "false"
+  - it: turns the users of ConfigMap and Secret writes on from ai.quietChanges
+    set:
+      ai.quietChanges: true
+    asserts:
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "true"
+  - it: values without ai.quietChanges, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.quietChanges: null
+    asserts:
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "false"
   - it: keeps the chat's rules for why questions off by default
     asserts:
       - equal:

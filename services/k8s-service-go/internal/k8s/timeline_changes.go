@@ -82,6 +82,9 @@ type FieldChange struct {
 type TimelineChangesResult struct {
 	Changes []TimelineChange       `json:"changes"`
 	Summary map[string]interface{} `json:"summary"`
+	// With the users of ConfigMap and Secret writes (timeline_config_use.go), when the window has such a write.
+	ConfigInUse        []ConfigWrite `json:"config_in_use,omitempty"`
+	ConfigUsersNotRead string        `json:"config_users_not_read,omitempty"`
 }
 
 // changeSink gathers the changes of a window from its sources, keeping the newest max of them.
@@ -100,6 +103,8 @@ type changeSink struct {
 
 	// more is set with the further sources (ai.timelineChangesMore, timeline_changes_more.go); nil without them
 	more *moreChanges
+	// configs is set with the users of ConfigMap and Secret writes (ai.quietChanges, timeline_config_use.go)
+	configs *configUse
 }
 
 func newChangeSink(since, until time.Time, most int) *changeSink {
@@ -229,7 +234,15 @@ func (c *changeSink) result() *TimelineChangesResult {
 	if len(c.skipped) > 0 {
 		summary["skipped"] = c.skipped
 	}
-	return &TimelineChangesResult{Changes: changes, Summary: summary}
+	res := &TimelineChangesResult{Changes: changes, Summary: summary}
+	if c.configs != nil {
+		if res.ConfigInUse = c.configs.result(); len(res.ConfigInUse) > 0 {
+			res.ConfigUsersNotRead = c.configs.notRead
+		} else {
+			res.ConfigInUse = nil
+		}
+	}
+	return res
 }
 
 // timelineChangesRunMax bounds one shared read of the changes, which goes on when the caller it started for leaves.
@@ -241,20 +254,22 @@ const timelineChangesRunMax = 60 * time.Second
 // restarts. Callers asking the same window with the same identity and grant at one moment share one read
 // (changesFlight): the same window is the same question, and the handler keeps the answer 30 s anyway.
 func (s *Service) GetTimelineChanges(ctx context.Context, namespace string, since, until time.Time, limit int) (*TimelineChangesResult, error) {
-	return s.timelineChanges(ctx, namespace, since, until, limit, false)
+	return s.timelineChanges(ctx, namespace, since, until, limit, ChangesOptions{})
 }
 
-func (s *Service) timelineChanges(ctx context.Context, namespace string, since, until time.Time, limit int, more bool) (*TimelineChangesResult, error) {
+// GetTimelineChangesWith is GetTimelineChanges with what opts adds.
+func (s *Service) GetTimelineChangesWith(ctx context.Context, namespace string, since, until time.Time, limit int, opts ChangesOptions) (*TimelineChangesResult, error) {
+	return s.timelineChanges(ctx, namespace, since, until, limit, opts)
+}
+
+func (s *Service) timelineChanges(ctx context.Context, namespace string, since, until time.Time, limit int, opts ChangesOptions) (*TimelineChangesResult, error) {
 	if s.clientsetCtx(ctx) == nil {
 		return nil, errNotLoaded
 	}
-	view := "timeline-changes"
-	if more {
-		view = "timeline-changes-more"
-	}
+	view := "timeline-" + opts.View()
 	key := s.clusterCacheKey(ctx, fmt.Sprintf("%s|%s|%d|%d|%d|%s", view, namespace, since.Unix(), until.Unix(), limit, strings.Join(scopeFromCtx(ctx), ",")))
 	answer, err := sharedRun(ctx, &s.changesFlight, key, func(run context.Context) (interface{}, error) {
-		return s.readTimelineChanges(run, namespace, since, until, limit, more)
+		return s.readTimelineChanges(run, namespace, since, until, limit, opts)
 	})
 	if err != nil {
 		return nil, err
@@ -291,9 +306,13 @@ type changeSource struct {
 // when every namespaced source that was read was refused, that refusal is the answer.
 // Without a namespace, a caller not limited to namespaces walks the cluster's pods only when it may list pods across
 // the cluster; otherwise the restarts are skipped and summary.skipped says so. The further sources (more) come after the
-// namespaced ones, in a namespace named only.
-func (s *Service) readTimelineChanges(ctx context.Context, namespace string, since, until time.Time, limit int, more bool) (*TimelineChangesResult, error) {
+// namespaced ones, in a namespace named only. With the users of ConfigMap and Secret writes, those writes are kept as the
+// ConfigMaps and Secrets are read and their users found as the restarts walk the pods, which come after them.
+func (s *Service) readTimelineChanges(ctx context.Context, namespace string, since, until time.Time, limit int, opts ChangesOptions) (*TimelineChangesResult, error) {
 	sink := newChangeSink(since, until, limit)
+	if opts.ConfigUsers {
+		sink.configs = newConfigUse()
+	}
 	namespaced := []changeSource{
 		{"rollouts", func(ns string) error { return s.rolloutChangesIn(ctx, ns, sink) }},
 		{"configmaps", func(ns string) error { return s.writeChangesIn(ctx, ns, "configmaps", "ConfigMap", sink) }},
@@ -301,7 +320,7 @@ func (s *Service) readTimelineChanges(ctx context.Context, namespace string, sin
 		{"hpas", func(ns string) error { return s.hpaChangesIn(ctx, ns, sink) }},
 		{"pods", func(ns string) error { return s.restartChangesIn(ctx, ns, sink) }},
 	}
-	if more {
+	if opts.More {
 		namespaced = append(namespaced, s.moreChangeSources(ctx, namespace, sink)...)
 	}
 	tried, refused := 0, 0
@@ -330,6 +349,7 @@ func (s *Service) readTimelineChanges(ctx context.Context, namespace string, sin
 	if tried > 0 && refused == tried {
 		return nil, first
 	}
+	sink.configUsersRead()
 	if err := s.nodeChanges(ctx, sink); err != nil {
 		sink.failed("nodes", err)
 	}
@@ -654,6 +674,9 @@ func (s *Service) writeChangesIn(ctx context.Context, namespace, resource, kind 
 		}
 		if ch, ok := writeChange(kind, meta, sink); ok {
 			sink.add(resource, ch)
+			if sink.configs != nil {
+				sink.configs.write(kind, meta, ch)
+			}
 		}
 	})
 }
@@ -833,6 +856,9 @@ func nodeConditionFine(c corev1.NodeCondition) bool {
 // the issues read them; earlier ones are not kept by the pod.
 func (s *Service) restartChangesIn(ctx context.Context, namespace string, sink *changeSink) error {
 	err := eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), namespace, metav1.ListOptions{}, func(p *corev1.Pod) {
+		if sink.configs != nil {
+			sink.configs.pod(p)
+		}
 		statuses := make([]corev1.ContainerStatus, 0, len(p.Status.InitContainerStatuses)+len(p.Status.ContainerStatuses))
 		statuses = append(append(statuses, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...)
 		for _, c := range statuses {

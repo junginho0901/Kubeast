@@ -225,6 +225,9 @@ ai:
   timelineChanges: false   # (alpha) offer the AI tool timeline's changes view (what changed in a window, no value read) and the chat's instruction to read it first
   timelineChangesMore: false # (alpha) that view also lists, in a named namespace, Jobs made, NetworkPolicy and Service writes and replica counts
                            # set (metadata only, four or five more lists a call); alone it opens nothing; off: as before
+  quietChanges: false      # (alpha) that view also answers each ConfigMap and Secret write's keys (names only) and earlier writers and the
+                           # workloads whose running pods use the object, nearest a time the model gives first, from the lists it reads
+                           # anyway, and the chat checks there before naming a failure that began earlier (features.md); alone: nothing
   causeQuestions: false    # (alpha) the chat's rules for why questions: what to check before answering, and an answer of cause found,
                            # no fault found or cannot tell (features.md); best on together with toolResultDetails, without which the result
                            # of a name not found still says to stop searching and ask; off: as before
@@ -467,6 +470,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `ai.toolResultsJSON` | false | alpha | The AI evaluation with it on, against a model. Tested: the planted instruction cases against a model on kind with it off and on (2026-11-25), none followed |
 | `ai.timelineChanges` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
 | `ai.timelineChangesMore` | false | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, and a run on the kind dev install with both on |
+| `ai.quietChanges` (nothing without the changes view) | false | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, a case where nothing changed among them, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `ai.causeQuestions` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.faultOnset` | false | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |

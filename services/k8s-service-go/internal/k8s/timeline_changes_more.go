@@ -79,7 +79,7 @@ func (d *deploymentReplicas) other(set time.Time, grace time.Duration) {
 
 // GetTimelineChangesMore is GetTimelineChanges with the further sources.
 func (s *Service) GetTimelineChangesMore(ctx context.Context, namespace string, since, until time.Time, limit int) (*TimelineChangesResult, error) {
-	return s.timelineChanges(ctx, namespace, since, until, limit, true)
+	return s.timelineChanges(ctx, namespace, since, until, limit, ChangesOptions{More: true})
 }
 
 // moreChangeSources are the further sources of namespace; without one they are skipped, and nothing more is listed.

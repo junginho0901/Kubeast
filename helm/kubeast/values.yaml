@@ -557,6 +557,16 @@ ai:
   # (timelineChanges, or alert investigations' changesFirst); alone it opens nothing. Off: the view is as it was.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   timelineChangesMore: false
+  # ConfigMap and Secret writes edited in place, which start no rollout, no new pod and no event. The changes view answers
+  # for each write of the window the data keys its last writer sets (managedFields: key names only, a Secret's too, never a
+  # value), the managers that wrote it before and the workloads whose running pods use it (as a volume, through subPath or
+  # env, and how many read the new data or keep the old until a container starts again), the nearest to a time the model
+  # gives first; the chat looks there before naming a failure that began well before the symptom. Read from the lists the
+  # view reads anyway: no more requests to the cluster. Adds to the view wherever it is served (timelineChanges, or alert
+  # investigations' changesFirst, whose step 0 answer then has it); the chat's line and the near_time argument come with
+  # timelineChanges only. Alone it does nothing. Off: the view, the tools and the instructions are as they were.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  quietChanges: false
   # The chat's rules for a question that asks why something is broken: what to
   # check before answering (whether the symptom was there, what changed as a
   # candidate only, the caller's and the callee's logs, a crashing pod's

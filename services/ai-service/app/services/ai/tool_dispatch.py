@@ -20,7 +20,7 @@
 from typing import TYPE_CHECKING, Dict
 
 from app.services.ai import console_links, permissions, resolvers
-from app.services.ai.tools import CALLS_PARAMS, NODE_PARAMS, anomaly_rank_on, call_graph_on, changes_view_on, node_neighbors_on
+from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, call_graph_on, changes_view_on, quiet_changes_on, node_neighbors_on
 from app.services.ai.debug_dump import log, safe_error
 
 if TYPE_CHECKING:
@@ -95,7 +95,7 @@ FEATURE_TOOL_ARGS = {
     "network_drops": ({"namespace", "pod", "workload_kind", "workload_name", "since"}, set(), set()),
     "network_top_flows": ({"namespace", "pod", "workload_kind", "workload_name", "metric", "destination", "since"}, set(), set()),
     "resource_graph": ({"namespace", "since", "since_time", "until_time"}, set(), set()),
-    "timeline": ({"view", "namespace", "since_time", "until_time", "event_type", "kind", "name"}, set(), {"limit"}),
+    "timeline": ({"view", "namespace", "since_time", "until_time", "event_type", "kind", "name", "near_time"}, set(), {"limit"}),
     "anomaly_rank": ({"namespace", "since_time", "until_time", "workload_kind", "workload_name"}, set(), set()),
     "gpu": (set(), set(), set()),
     # Query tools (kubectl + jq / columns / count, filtered in tool-server).
@@ -400,6 +400,8 @@ async def execute_function_with_context(
                 tool_args["include"] = ["calls"]
             if function_name == "timeline" and not changes_view_on(getattr(tool_context, "session_id", None)):
                 tool_args.pop("view", None)  # the changes view is reachable only with its switch (or step 0's)
+            if function_name == "timeline" and not (quiet_changes_on() and tool_args.get("view") == "changes"):
+                tool_args.pop(CONFIG_CHANGES_PARAM, None)  # near_time reaches tool-server only with its switch, beside the view
             if function_name == "resource_graph" and not call_graph_on():
                 for key in CALLS_PARAMS:  # the calls arguments reach tool-server only with the switch, as before them
                     tool_args.pop(key, None)

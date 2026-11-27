@@ -15,6 +15,7 @@ LINES = {
     "AI_CAUSE_QUESTIONS": prompts.CAUSE_QUESTION_LINES,
     "AI_FAULT_ONSET": {prompts._NAMESPACE_HEADING: prompts.ONSET_SECTION + "\n\n" + prompts._NAMESPACE_HEADING},
     "AI_CAUSE_NAMING": prompts.CAUSE_NAMING_LINES,
+    "AI_QUIET_CHANGES": {prompts._STATE_RULE: prompts.CONFIG_CHANGE_RULE},
 }
 SWITCHES = (*LINES, "CALL_GRAPH_ENABLED")
 SETS = [on for n in range(len(SWITCHES) + 1) for on in itertools.combinations(SWITCHES, n)]
@@ -37,6 +38,9 @@ def test_only_these_lines_are_taken_by_two_switches():
         ("ANOMALY_RANK_ENABLED", "AI_CAUSE_QUESTIONS"): [prompts._STATE_RULE],
         # when a failure began is a section after the rules for why questions
         ("AI_CAUSE_QUESTIONS", "AI_FAULT_ONSET"): [prompts._NAMESPACE_HEADING],
+        # the line on writes edited in place goes after the line as the order rule and the rules for why questions leave it
+        ("ANOMALY_RANK_ENABLED", "AI_QUIET_CHANGES"): [prompts._STATE_RULE],
+        ("AI_CAUSE_QUESTIONS", "AI_QUIET_CHANGES"): [prompts._STATE_RULE],
     }
 
 
@@ -67,6 +71,9 @@ def test_each_switch_that_is_on_says_its_lines(monkeypatch, on):
         expected.update(prompts.CAUSE_NAMING_LINES)
     if rule is not None:
         expected[prompts._STATE_RULE] = (prompts.CAUSE_STATE_RULE if cause else prompts._STATE_RULE) + "\n" + rule
+    quiet = changes and "AI_QUIET_CHANGES" in on  # it says nothing without the changes view
+    if quiet:
+        expected[prompts._STATE_RULE] = expected.get(prompts._STATE_RULE, prompts._STATE_RULE) + "\n" + prompts.CONFIG_CHANGE_RULE
     assert text == "\n".join(expected.get(line, line) for line in prompts.SYSTEM_MESSAGE.split("\n"))
     # what an off switch would say is nowhere
     if not changes:
@@ -81,5 +88,7 @@ def test_each_switch_that_is_on_says_its_lines(monkeypatch, on):
         assert "원인을 적는 법" not in text and "dependency_slow" not in text
     if not anomaly:
         assert "anomaly_rank" not in text
-    assert (prompts.SYSTEM_MESSAGE == text) is (not set(on) - {"AI_TIMELINE_CHANGES_MORE"})
+    if not quiet:
+        assert "config_in_use" not in text and "near_time" not in text
+    assert (prompts.SYSTEM_MESSAGE == text) is (not set(on) - {"AI_TIMELINE_CHANGES_MORE", "AI_QUIET_CHANGES"})
     assert all(line in lines for line in prompts.SYSTEM_MESSAGE.split("\n") if line not in expected)
