@@ -155,7 +155,7 @@ func (m *Multiplexer) joinedShared(ctx context.Context, clusterID string, req Re
 	if h == nil {
 		return false
 	}
-	base.Cluster, base.TargetType, base.TargetID = id, "livelist", k.gvr.Resource
+	base.Cluster, base.Namespace, base.TargetType, base.TargetID = id, k.namespace, "livelist", k.gvr.Resource
 	if !m.joinRow(ctx, base, req, until) {
 		return false
 	}
@@ -297,17 +297,29 @@ func (m *Multiplexer) sharedCounts() (hubs, lists int) {
 
 // sharedCountsByKind is, by resource, how many hubs there are and how many lists are on them.
 func (m *Multiplexer) sharedCountsByKind() map[string][2]int {
+	counts := map[string][2]int{}
+	for k, n := range m.sharedCountsByScope() {
+		c := counts[k[0]]
+		counts[k[0]] = [2]int{c[0] + n[0], c[1] + n[1]}
+	}
+	return counts
+}
+
+// sharedCountsByScope is, by resource and the scope of the hub's watch (hubKey.scope), how many hubs there are and how
+// many lists are on them.
+func (m *Multiplexer) sharedCountsByScope() map[[2]string][2]int {
 	m.hubMu.Lock()
 	all := make([]*sharedHub, 0, len(m.hubs))
 	for _, h := range m.hubs {
 		all = append(all, h)
 	}
 	m.hubMu.Unlock()
-	counts := map[string][2]int{}
+	counts := map[[2]string][2]int{}
 	for _, h := range all {
+		k := [2]string{h.key.gvr.Resource, h.key.scope()}
 		h.mu.Lock()
-		c := counts[h.key.gvr.Resource]
-		counts[h.key.gvr.Resource] = [2]int{c[0] + 1, c[1] + len(h.subs)}
+		c := counts[k]
+		counts[k] = [2]int{c[0] + 1, c[1] + len(h.subs)}
 		h.mu.Unlock()
 	}
 	return counts

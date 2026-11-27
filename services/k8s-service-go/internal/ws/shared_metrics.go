@@ -126,11 +126,24 @@ func (m *Multiplexer) sharedMetrics() *sharedMetrics {
 // CountSwitchRead counts one reading of the off list by its result (sharedwatch.Sync.CountReads).
 func CountSwitchRead(result string) { sharedCounted.switchReads.WithLabelValues(result).Inc() }
 
-// sharedHubCounts reads, at each scrape, the hubs and the lists on them by resource, every resource a hub may follow
-// (0 for one with none).
+// sharedHubCounts reads, at each scrape, the hubs and the lists on them by resource and scope, every resource a hub may
+// follow in every scope it may have (0 for one with none): cluster for each, namespace for the namespaced kinds too.
 type sharedHubCounts struct {
 	m          *Multiplexer
 	hubs, subs *prometheus.Desc
+}
+
+// The scopes of a hub's watch: across the cluster, or in one namespace.
+const (
+	scopeCluster   = "cluster"
+	scopeNamespace = "namespace"
+)
+
+func (k hubKey) scope() string {
+	if k.namespace != "" {
+		return scopeNamespace
+	}
+	return scopeCluster
 }
 
 func (c sharedHubCounts) Describe(ch chan<- *prometheus.Desc) {
@@ -139,10 +152,17 @@ func (c sharedHubCounts) Describe(ch chan<- *prometheus.Desc) {
 }
 
 func (c sharedHubCounts) Collect(ch chan<- prometheus.Metric) {
-	counts := c.m.sharedCountsByKind()
+	counts := c.m.sharedCountsByScope()
 	for _, r := range sharedResources() {
-		ch <- prometheus.MustNewConstMetric(c.hubs, prometheus.GaugeValue, float64(counts[r][0]), r)
-		ch <- prometheus.MustNewConstMetric(c.subs, prometheus.GaugeValue, float64(counts[r][1]), r)
+		scopes := []string{scopeCluster}
+		if sharedwatch.Kinds[r] == sharedwatch.GroupNamespaced {
+			scopes = append(scopes, scopeNamespace)
+		}
+		for _, scope := range scopes {
+			n := counts[[2]string{r, scope}]
+			ch <- prometheus.MustNewConstMetric(c.hubs, prometheus.GaugeValue, float64(n[0]), r, scope)
+			ch <- prometheus.MustNewConstMetric(c.subs, prometheus.GaugeValue, float64(n[1]), r, scope)
+		}
 	}
 }
 
@@ -157,9 +177,9 @@ func SharedCollectors(m *Multiplexer) []prometheus.Collector {
 		sharedHubCounts{
 			m: m,
 			hubs: prometheus.NewDesc("kubeast_ws_shared_hubs",
-				"Shared watches (hubs) this replica keeps, one per cluster whose live lists of the resource share one.", []string{"resource"}, svc),
+				"Shared watches (hubs) this replica keeps, one per cluster (and namespace) whose live lists of the resource share one, by resource and scope: cluster for a watch across the cluster, namespace for a watch in one namespace (no namespace is named).", []string{"resource", "scope"}, svc),
 			subs: prometheus.NewDesc("kubeast_ws_shared_subscribers",
-				"Live lists reading a shared watch now, by resource, part of kubeast_ws_subscriptions.", []string{"resource"}, svc),
+				"Live lists reading a shared watch now, by resource and the scope of that watch, part of kubeast_ws_subscriptions.", []string{"resource", "scope"}, svc),
 		},
 		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 			Name: "kubeast_ws_shared_switch_version", Help: "Version of the shared live lists' off list this replica uses: -1 before its first reading or with the sharing off, 0 when none was written.", ConstLabels: prometheus.Labels{"service": "k8s"},

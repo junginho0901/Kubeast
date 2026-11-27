@@ -18,6 +18,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/protectedns"
+	"github.com/prometheus/client_golang/prometheus"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/watch"
@@ -886,4 +887,100 @@ func TestNamespacedHubsKeepNoObject(t *testing.T) {
 		t.Fatalf("sent %v, want %d", n, events*perNamespace)
 	}
 	runtime.KeepAlive(hubs)
+}
+
+// TestTheSharedGaugesNameTheScopeAndTheRowsTheNamespace: the hubs and the lists on them are counted by resource and
+// scope — cluster for a watch across the cluster, namespace for one in a namespace, with no namespace named — and the
+// audit rows of a namespace's list name its namespace, those of a list of every namespace none.
+func TestTheSharedGaugesNameTheScopeAndTheRowsTheNamespace(t *testing.T) {
+	r := newNSRig(t, &namespacedOn)
+	rows := &rowRecorder{}
+	r.m.Shared.Audit = rows
+	a := nsList(t, r.m, "deployments", "team-a")
+	b := nsList(t, r.m, "deployments", "team-b")
+	all := nsList(t, r.m, "deployments", "")
+	sc := kindList(t, r.m, "storageclasses")
+	firstResync(t, a, b, all, sc)
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(SharedCollectors(r.m)...)
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]float64{}
+	series := map[string]int{}
+	for _, f := range families {
+		name := f.GetName()
+		if name != "kubeast_ws_shared_hubs" && name != "kubeast_ws_shared_subscribers" {
+			continue
+		}
+		for _, m := range f.GetMetric() {
+			labels := map[string]string{}
+			for _, lp := range m.GetLabel() {
+				labels[lp.GetName()] = lp.GetValue()
+				if strings.HasPrefix(lp.GetValue(), "team-") {
+					t.Errorf("%s names a namespace: %v", name, m.GetLabel())
+				}
+			}
+			series[name]++
+			got[name+" "+labels["resource"]+" "+labels["scope"]] = m.GetGauge().GetValue()
+		}
+	}
+	for k, want := range map[string]float64{
+		"kubeast_ws_shared_hubs deployments namespace":        2,
+		"kubeast_ws_shared_hubs deployments cluster":          1,
+		"kubeast_ws_shared_subscribers deployments namespace": 2,
+		"kubeast_ws_shared_subscribers deployments cluster":   1,
+		"kubeast_ws_shared_hubs storageclasses cluster":       1,
+		"kubeast_ws_shared_hubs pods namespace":               0,
+	} {
+		if v, ok := got[k]; !ok || v != want {
+			t.Errorf("%s = %v (present %v), want %v", k, v, ok, want)
+		}
+	}
+	for _, k := range []string{"kubeast_ws_shared_hubs storageclasses namespace", "kubeast_ws_shared_hubs nodes namespace"} {
+		if _, ok := got[k]; ok {
+			t.Errorf("%s: a kind of the cluster in the namespace scope", k)
+		}
+	}
+	// nodes and the 15 kinds of the cluster in one scope, the 31 namespaced kinds in two
+	if want := 1 + 15 + 31*2; series["kubeast_ws_shared_hubs"] != want || series["kubeast_ws_shared_subscribers"] != want {
+		t.Errorf("series %v, want %d each", series, want)
+	}
+
+	joined := map[string]string{}
+	for i := range rows.actions() {
+		rec := rows.row(i)
+		if rec.Action == actionShareJoin && rec.TargetID == "deployments" {
+			joined[after(t, rec)["path"].(string)] = rec.Namespace
+		}
+	}
+	for path, ns := range map[string]string{nsPath("deployments", "team-a"): "team-a", nsPath("deployments", "team-b"): "team-b", nsPath("deployments", ""): ""} {
+		if got, ok := joined[path]; !ok || got != ns {
+			t.Errorf("join row of %s: namespace %q (found %v), want %q", path, got, ok, ns)
+		}
+	}
+	r.off.set(5, sharedwatch.Off{Kinds: []string{"deployments"}})
+	r.sync.Read(context.Background())
+	for _, ns := range []string{"team-a", "team-b", ""} {
+		r.hubIn(t, "deployments", ns).sweep()
+	}
+	waitShared(t, "the handovers' rows", func() bool {
+		n := 0
+		for _, act := range rows.actions() {
+			if act == actionShareHandover {
+				n++
+			}
+		}
+		return n == 3
+	})
+	left := map[string]bool{}
+	for i := range rows.actions() {
+		if rec := rows.row(i); rec.Action == actionShareHandover {
+			left[rec.Namespace] = true
+		}
+	}
+	if !left["team-a"] || !left["team-b"] || !left[""] {
+		t.Fatalf("handover rows by namespace %v", left)
+	}
 }
