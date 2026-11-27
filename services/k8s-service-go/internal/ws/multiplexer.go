@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
@@ -259,12 +260,13 @@ type Multiplexer struct {
 	// Shared, when set, lets the live node lists of a cluster share one watch (shared_nodes.go); nil = each list
 	// watches as its person. sharedOff turns it off for good after a hub panicked; sharedNow is the hubs' clock
 	// (nil = time.Now). hubs are the node hubs by cluster, and noFeed when a cluster last had no feed, under hubMu.
-	Shared    *Shared
-	sharedOff atomic.Bool
-	sharedNow func() time.Time
-	hubMu     sync.Mutex
-	hubs      map[string]*nodeHub
-	noFeed    map[string]time.Time
+	Shared      *Shared
+	sharedOff   atomic.Bool
+	sharedNow   func() time.Time
+	sharedCount *sharedMetrics // nil = sharedCounted
+	hubMu       sync.Mutex
+	hubs        map[string]*nodeHub
+	noFeed      map[string]time.Time
 }
 
 // SubscriptionCount is the number of live subscriptions across all connections and the watches HoldWatches holds (metrics).
@@ -376,6 +378,12 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	if maxPerConn <= 0 {
 		maxPerConn = defaultMaxSubscriptionsPerConn
+	}
+
+	// The audit rows of this socket's shared lists name its address and actor.
+	var shareBase audit.Record
+	if m.Shared != nil {
+		shareBase = ShareBase(audit.FromHTTPRequest(r), payload.UserID, payload.Email)
 	}
 
 	ctx, cancel := context.WithCancel(r.Context())
@@ -546,7 +554,7 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				}
 				own := req
 				own.Resync = false
-				shared = m.joinedShared(subCtx, clusterID, req, sendCh, func(from watchProgress) {
+				shared = m.joinedShared(subCtx, clusterID, req, sendCh, shareBase, func(from watchProgress) {
 					go func() {
 						defer m.forgetSubscription(key, sub, connSubs)
 						m.runWatchFrom(subCtx, own, sendCh, from)

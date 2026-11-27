@@ -19,6 +19,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
+	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/watch"
 )
@@ -562,7 +563,7 @@ func TestAListJoiningAsTheSwitchTurnsOffIsNotTaken(t *testing.T) {
 	r.off.set(3, sharedwatch.Off{All: true})
 	r.sync.Read(context.Background())
 	ch := make(chan *ResponseMessage, 4)
-	if h.join(context.Background(), RequestMessage{Path: "/api/v1/nodes", Query: "watch=1"}, ch, r.now().Add(time.Minute), func(watchProgress) {}) {
+	if h.join(context.Background(), RequestMessage{Path: "/api/v1/nodes", Query: "watch=1"}, ch, r.now().Add(time.Minute), audit.Record{}, func(watchProgress) {}) {
 		t.Fatal("a list joined after the switch turned off")
 	}
 	if len(ch) != 0 {
