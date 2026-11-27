@@ -79,9 +79,11 @@ func TestConfigChanges_OffTheAnswerAndTheRequestAreAsBefore(t *testing.T) {
 // saying how far it is from it, with a note on what a volume, env and subPath read; the request is the same.
 func TestConfigChanges_OnTheWritesInUseNearestFirstComeBeforeTheChanges(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
-	_, offAsked := configAnswer(t, "", args{"view": "changes", "namespace": "shop"}, configReply(now, ""))
+	// the window ends at a whole second, as the writes' times are written, so how far each is from it is exact
+	window := args{"view": "changes", "namespace": "shop", "until_time": now.UTC().Format(time.RFC3339)}
+	_, offAsked := configAnswer(t, "", window, configReply(now, ""))
 	for _, value := range []string{"true", "1", "on", " yes "} {
-		out, asked := configAnswer(t, value, args{"view": "changes", "namespace": "shop"}, configReply(now, ""))
+		out, asked := configAnswer(t, value, window, configReply(now, ""))
 		if asked.URL.String() != offAsked.URL.String() {
 			t.Errorf("%q: asked %s, off %s", value, asked.URL, offAsked.URL)
 		}
