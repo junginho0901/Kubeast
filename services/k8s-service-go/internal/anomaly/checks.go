@@ -19,6 +19,11 @@ type IssueRow struct {
 	Message  string
 	Since    string
 	Before   bool
+	// With an Onset (k8s.Issue's): the earliest time the record shows the row, its newest Warning event's time, and
+	// "stopped" when the record shows it no longer failing.
+	FirstSeen  string
+	LastSeen   string
+	Background string
 }
 
 // Pods is what the pod checks keep of a namespace's pods, or of one workload's, folded in one pod row (podrow.Info's) at
@@ -102,6 +107,9 @@ func FromIssues(rows []IssueRow, pods *Pods) CheckResult {
 		}
 		f := Finding{Check: CheckIssues, Target: row.Kind + "/" + row.Name, Verdict: VerdictAnomalous,
 			Summary: stateNow(row), Since: row.Since, AlreadyThere: row.Before, critical: row.Severity == "critical"}
+		f.since, _ = time.Parse(time.RFC3339, row.Since)
+		f.firstSeen, _ = time.Parse(time.RFC3339, row.FirstSeen)
+		f.given = row.Background
 		r.Findings = append(r.Findings, f)
 	}
 	sort.Strings(unread)
@@ -121,6 +129,8 @@ func FromIssues(rows []IssueRow, pods *Pods) CheckResult {
 func stateNow(row IssueRow) string {
 	now := row.Severity + " now: "
 	switch {
+	case row.Background == BackgroundStopped:
+		now = row.Severity + " event at " + row.LastSeen + ", not failing now: "
 	case row.Before:
 		now = row.Severity + " now (" + ThereBefore + "): "
 	case row.Severity == "critical":
@@ -238,6 +248,7 @@ func FromCrashReasons(pods *Pods) CheckResult {
 		for _, t := range list {
 			f.pods = append(f.pods, t.pod)
 		}
+		f.firstSeen = list[len(list)-1].at
 		for i, t := range list {
 			if i == MaxExamples {
 				break

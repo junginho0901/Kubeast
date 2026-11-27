@@ -352,11 +352,21 @@ type Finding struct {
 	AlreadyThere bool   `json:"already_there,omitempty"`
 	Worse        bool   `json:"worse,omitempty"`
 
+	// FirstSeen and Background, with an Onset only (onset.go): the earliest time the reads show the finding, and why it is
+	// ranked after the rest.
+	FirstSeen  string `json:"first_seen,omitempty"`
+	Background string `json:"background,omitempty"`
+
 	// For Rank, not in the answer: critical is a critical state now, which no window before is compared with; noEarlier a
 	// value past its threshold with nothing known of the window before; pods are those the terminations are of.
 	critical  bool
 	noEarlier bool
 	pods      []string
+	// For an Onset, not in the answer: the earliest time the check's reads show it, from when its object has failed
+	// without a gap (an issue's), and a background reason the issue check gave (stopped).
+	firstSeen time.Time
+	since     time.Time
+	given     string
 }
 
 // CheckResult is what one check gives: findings, or the reason it did not run. Partial says what part of its reads it
@@ -409,12 +419,16 @@ type Result struct {
 	CallOrder *CallOrderNote `json:"call_order,omitempty"`
 	// NoBaseline: present only when the window before has no data for most of the values the checks compared.
 	NoBaseline *NoBaseline `json:"no_baseline,omitempty"`
+	// SymptomStart and BackgroundNote, with an Onset only: the symptom's start the findings were set against, and what
+	// background means when a finding has it.
+	SymptomStart   string `json:"symptom_start,omitempty"`
+	BackgroundNote string `json:"background_note,omitempty"`
 }
 
 // NoBaseline says that the window before has no data for most of the values the checks compared, the normal ones too: a
 // namespace or pods newer than that window, or each pod replaced in the window. The findings are then what is there now
 // rather than what changed, those with no earlier data in the order of their size, after any that grew against the
-// window before (rankWithoutBaseline).
+// window before (tierWithoutBaseline).
 type NoBaseline struct {
 	Compared      int    `json:"compared"`
 	NoEarlierData int    `json:"no_earlier_data"`
@@ -518,6 +532,15 @@ func Assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 // AssembleWith is Assemble with the call graph's order of the failing workloads put on the ranked findings before
 // they are cut (order nil: Assemble).
 func AssembleWith(namespace string, wl *Workload, w Window, results []CheckResult, storeQueries int, order *CallOrder) Result {
+	return assemble(namespace, wl, w, results, storeQueries, order, nil)
+}
+
+// AssembleOnset is AssembleWith with the findings marked and ranked by when they began (onset.go; onset nil: AssembleWith).
+func AssembleOnset(namespace string, wl *Workload, w Window, results []CheckResult, storeQueries int, order *CallOrder, onset *Onset) Result {
+	return assemble(namespace, wl, w, results, storeQueries, order, onset)
+}
+
+func assemble(namespace string, wl *Workload, w Window, results []CheckResult, storeQueries int, order *CallOrder, onset *Onset) Result {
 	out := Result{Namespace: namespace, Workload: wl, Window: windowJSON(w), ComparedWith: windowJSON(w.Before()),
 		Findings: []Finding{}, Normal: []string{}, NotRun: []NotRun{}, StoreQueries: storeQueries}
 	byCheck := map[string]CheckResult{}
@@ -555,11 +578,15 @@ func AssembleWith(namespace string, wl *Workload, w Window, results []CheckResul
 	for _, f := range found {
 		earlier.add(f)
 	}
+	tier := Finding.tier
 	if out.NoBaseline = earlier.note(); out.NoBaseline != nil {
-		rankWithoutBaseline(found)
-	} else {
-		Rank(found)
+		tier = Finding.tierWithoutBaseline
 	}
+	if onset != nil {
+		out.SymptomStart, out.BackgroundNote = onset.mark(found)
+		tier = backgroundLast(tier)
+	}
+	rank(found, tier)
 	if order != nil {
 		note := order.Note
 		if len(order.Suspects) > 0 {
@@ -670,9 +697,6 @@ func (f Finding) tierWithoutBaseline() int {
 // Rank orders findings: what is new or critical now first, then what has no earlier data, then the larger ratio, then
 // the larger value, then the check order and the target, so the same reads give the same order.
 func Rank(findings []Finding) { rank(findings, Finding.tier) }
-
-// rankWithoutBaseline is Rank by tierWithoutBaseline.
-func rankWithoutBaseline(findings []Finding) { rank(findings, Finding.tierWithoutBaseline) }
 
 func rank(findings []Finding, tier func(Finding) int) {
 	sort.SliceStable(findings, func(i, j int) bool {
