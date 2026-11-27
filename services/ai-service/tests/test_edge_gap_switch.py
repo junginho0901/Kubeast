@@ -118,7 +118,7 @@ def test_on_the_chat_says_when_to_read_and_how_to_name(monkeypatch, naming):
     after = prompts.system_message()
     assert after == before.replace(prompts._LANGUAGE_HEADING, prompts.EDGE_GAP_SECTION + "\n\n" + prompts._LANGUAGE_HEADING, 1)
     section = after.split("### 호출 사이 구간\n")[1].split("\n\n## ")[0]
-    for words in ("edge_gaps", "traces_get", "between", "this_call", "dependency_slow", " -> ", "caller_side", "callee_side", "path"):
+    for words in ("edge_gaps", "traces_get", "between", "this_call", "dependency_slow", " -> ", "caller_side", "callee_side", "callee_calls_grew", "path"):
         assert words in section, words
     if naming:  # after how to name causes, whose two-ends rule it comes before
         assert after.index("### 원인을 적는 법") < after.index("### 호출 사이 구간")
