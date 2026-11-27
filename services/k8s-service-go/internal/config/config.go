@@ -100,6 +100,10 @@ type Config struct {
 	// measured beside its callee's, one query more. Off = that query is not made and the answer is as before it.
 	CallGraphClientLatency bool
 
+	// Where a call's time went (chart ai.edgeGap, off by default): the means of both sides of each call edge over the
+	// calls' window and the window before it, four queries more. Off = they are not made and the answer is as before it.
+	AIEdgeGap bool
+
 	// Log files inside containers (chart features.logFiles). Off = the routes
 	// answer 404. Only files matching LogFilesPaths (absolute, glob in the file
 	// name only) can be listed or read; with LogFilesNamespaces set, only pods
@@ -246,6 +250,7 @@ func Load() Config {
 
 		CallGraphEnabled:       pkgconfig.EnvSwitch("CALL_GRAPH_ENABLED"),
 		CallGraphClientLatency: pkgconfig.EnvSwitch("CALL_GRAPH_CLIENT_LATENCY"),
+		AIEdgeGap:              pkgconfig.EnvSwitch("AI_EDGE_GAP"),
 
 		LogFilesEnabled:    pkgconfig.GetEnvBool("LOG_FILES_ENABLED", false),
 		LogFilesPaths:      pkgconfig.GetEnvList("LOG_FILES_PATHS", ""),
