@@ -49,8 +49,9 @@ func mayTakeLock(t *testing.T, conn *pgxpool.Conn) bool {
 }
 
 // A turn that comes while another replica's run holds the lock leaves it to that run: the run started first deletes
-// everything and writes the one row, open_approvals and all, and the later turn deletes nothing and writes nothing.
-// The later turn is taken inside the first run, from its sink floor call, before that run has deleted anything.
+// the audit rows and writes the one row, and the later turn deletes nothing and writes nothing. The later turn is
+// taken inside the first run, from its sink floor call, before that run has deleted anything. The chats stay: they are
+// session-service's.
 func TestPostgresATurnTakenDuringAnotherRunLeavesItToThatRun(t *testing.T) {
 	pool := freshMigratedDatabase(t)
 	ctx := context.Background()
@@ -63,7 +64,7 @@ func TestPostgresATurnTakenDuringAnotherRunLeavesItToThatRun(t *testing.T) {
 		   ('a-1', 's-old', 'u1', 'u1@example.com', 'self', 'k8s_scale', '{}', 'approved', $1, $1, $1),
 		   ('a-2', 's-old', 'u1', 'u1@example.com', 'prod', 'k8s_patch_resource', '{}', 'approved', $1, $1, $1)`)
 
-	cfg := Config{AuditDays: 365, ChatDays: 180}
+	cfg := Config{AuditDays: 365}
 	lock := PGLock{Pool: pool}
 	first, later := &captureWriter{}, &captureWriter{}
 	var floorAsked bool
@@ -84,20 +85,17 @@ func TestPostgresATurnTakenDuringAnotherRunLeavesItToThatRun(t *testing.T) {
 		t.Fatalf("first run's records = %+v", first.recs)
 	}
 	var after struct {
-		AuditRows     int64          `json:"audit_rows"`
-		Sessions      int64          `json:"sessions"`
-		ToolApprovals int64          `json:"tool_approvals"`
-		OpenApprovals []OpenApproval `json:"open_approvals"`
+		AuditRows int64 `json:"audit_rows"`
 	}
 	if err := json.Unmarshal(first.recs[0].After, &after); err != nil {
 		t.Fatal(err)
 	}
-	if after.AuditRows != 2 || after.Sessions != 1 || after.ToolApprovals != 2 || len(after.OpenApprovals) != 2 {
-		t.Fatalf("first run's row = %s; want 2 audit rows, 1 session, 2 tool approvals, both named open", first.recs[0].After)
+	if after.AuditRows != 2 {
+		t.Fatalf("first run's row = %s; want 2 audit rows", first.recs[0].After)
 	}
-	for _, table := range []string{"auth_audit_logs", "sessions", "tool_approvals"} {
-		if n := count(t, pool, table); n != 0 {
-			t.Fatalf("%s left = %d, want 0", table, n)
+	for table, want := range map[string]int64{"auth_audit_logs": 0, "sessions": 1, "tool_approvals": 2} {
+		if n := count(t, pool, table); n != want {
+			t.Fatalf("%s left = %d, want %d", table, n, want)
 		}
 	}
 }
@@ -237,8 +235,8 @@ func (w *poolWriter) Write(ctx context.Context, rec audit.Record) (int64, error)
 }
 
 // With a pool of one connection (postgresql.pool.authService.maxConns: 1) a turn runs to its row: the lock is held on
-// a connection of its own, so the chain floor, the sink floor, the deletes (a batch of conversations in its
-// transaction) and the row each get the pool's one connection. A lock held on that connection would leave them waiting
+// a connection of its own, so the chain floor, the sink floor, the deletes and the row each get the pool's one
+// connection. A lock held on that connection would leave them waiting
 // for it until the deadline below.
 func TestPostgresATurnWithAPoolOfOneConnectionRunsToItsRow(t *testing.T) {
 	pool := freshMigratedDatabase(t)
@@ -258,7 +256,7 @@ func TestPostgresATurnWithAPoolOfOneConnectionRunsToItsRow(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	w := &poolWriter{pool: one}
-	Purger{Pool: one, Cfg: Config{AuditDays: 30, ChatDays: 30}, Audit: w, Now: func() time.Time { return now },
+	Purger{Pool: one, Cfg: Config{AuditDays: 30}, Audit: w, Now: func() time.Time { return now },
 		AuditFloor: func(ctx context.Context) (int64, error) {
 			_, err := one.Exec(ctx, `SELECT 1`) // auditsink.Floor reads the sinks' cursors through the pool
 			return noSinkFloor, err
@@ -270,9 +268,9 @@ func TestPostgresATurnWithAPoolOfOneConnectionRunsToItsRow(t *testing.T) {
 	if len(w.recs) != 1 || w.recs[0].Result != audit.ResultSuccess {
 		t.Fatalf("records = %+v, want one success", w.recs)
 	}
-	for _, table := range []string{"auth_audit_logs", "sessions", "messages"} {
-		if n := count(t, pool, table); n != 0 {
-			t.Fatalf("%s left = %d, want 0", table, n)
+	for table, want := range map[string]int64{"auth_audit_logs": 0, "sessions": 1, "messages": 1} {
+		if n := count(t, pool, table); n != want {
+			t.Fatalf("%s left = %d, want %d", table, n, want)
 		}
 	}
 }

@@ -49,7 +49,7 @@ func (w *loggedWriter) Write(_ context.Context, rec audit.Record) (int64, error)
 // writes that run's one row. (No pool here: a turn that ran anyway would write a failure row.)
 func TestATurnAnotherReplicaHoldsRunsNothingAndWritesNoRow(t *testing.T) {
 	log := &turnLog{}
-	p := Purger{Cfg: Config{AuditDays: 365, ChatDays: 180}, Audit: &loggedWriter{log: log}}
+	p := Purger{Cfg: Config{AuditDays: 365}, Audit: &loggedWriter{log: log}}
 	p.turn(context.Background(), fakeLock{log: log, ok: false})
 	if want := []string{"lock"}; !slices.Equal(log.events, want) {
 		t.Fatalf("events = %v, want %v", log.events, want)
@@ -61,7 +61,7 @@ func TestATurnAnotherReplicaHoldsRunsNothingAndWritesNoRow(t *testing.T) {
 func TestATurnHoldsTheLockUntilItsRowIsWritten(t *testing.T) {
 	log := &turnLog{}
 	w := &loggedWriter{log: log}
-	p := Purger{Cfg: Config{AuditDays: 365, ChatDays: 180}, Audit: w}
+	p := Purger{Cfg: Config{AuditDays: 365}, Audit: w}
 	p.turn(context.Background(), fakeLock{log: log, ok: true})
 	if want := []string{"lock", "record", "release"}; !slices.Equal(log.events, want) {
 		t.Fatalf("events = %v, want %v", log.events, want)
@@ -75,7 +75,7 @@ func TestATurnHoldsTheLockUntilItsRowIsWritten(t *testing.T) {
 // as any run's with no failed window, and no purge.
 func TestATurnWhoseLockCannotBeAskedIsARecordedFailure(t *testing.T) {
 	now := time.Date(2026, 11, 21, 3, 0, 0, 0, time.UTC)
-	cfg := Config{AuditDays: 365, ChatDays: 180, ReviewDays: 1095, InvestigationDays: 90}
+	cfg := Config{AuditDays: 365, ReviewDays: 1095, InvestigationDays: 90}
 	log := &turnLog{}
 	w := &loggedWriter{log: log}
 	Purger{Cfg: cfg, Audit: w, Now: func() time.Time { return now }}.turn(context.Background(), fakeLock{log: log, err: errors.New("connection refused")})
