@@ -44,18 +44,21 @@ const (
 var errNoVersion = errors.New("the cluster's list of the kind carries no resourceVersion")
 
 // sharesClusterKind says whether req is a live list of a kind of group 2 a hub can follow, and names it: the path is
-// that kind's own across the cluster (/api/v1/<name> for the core group, /apis/<group>/<version>/<name> for another,
-// the alias pvs as the core path of PersistentVolumes), and the query watch=1 alone. A namespace's path, a custom
-// resource and every namespaced kind are not.
+// that kind's across the cluster, /api/v1/<name> for any kind of the group (a list's own watch reads the kind from the
+// path's last part there, watchTarget, and the screens of storage classes, volume attachments, ingress and gateway
+// classes and resource slices watch on it) or /apis/<group>/<version>/<name> of the kind's own group, the alias pvs as
+// PersistentVolumes, and the query watch=1 alone. A namespace's path, a custom resource, every namespaced kind and a
+// path of another group are not.
 func sharesClusterKind(req RequestMessage) (schema.GroupVersionResource, bool) {
 	if !onlyWatch(req.Query) {
 		return schema.GroupVersionResource{}, false
 	}
 	parts := strings.Split(req.Path, "/")
 	var group, name string
+	core := false
 	switch {
 	case len(parts) == 4 && parts[0] == "" && parts[1] == "api" && parts[2] == "v1":
-		name = parts[3]
+		name, core = parts[3], true
 	case len(parts) == 5 && parts[0] == "" && parts[1] == "apis" && parts[2] != "" && parts[3] != "":
 		group, name = parts[2], parts[4]
 	default:
@@ -65,7 +68,7 @@ func sharesClusterKind(req RequestMessage) (schema.GroupVersionResource, bool) {
 		return schema.GroupVersionResource{}, false
 	}
 	gvr, ok := watchKinds[name]
-	if !ok || gvr.Group != group {
+	if !ok || (!core && gvr.Group != group) {
 		return schema.GroupVersionResource{}, false
 	}
 	return gvr, true

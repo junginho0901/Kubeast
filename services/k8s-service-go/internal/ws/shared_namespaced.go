@@ -22,10 +22,11 @@ import (
 // a namespace its hub does not follow, or of none, reaches no list (misplaced). Secrets are in no group.
 
 // sharesNamespacedKind says whether req is a live list of a kind of group 3 a hub can follow, and names it and its
-// namespace ("" = every namespace): the path is that kind's own, of one namespace (/api/v1/namespaces/<ns>/<name>,
+// namespace ("" = every namespace): the path is that kind's, of one namespace (/api/v1/namespaces/<ns>/<name>,
 // /apis/<group>/<version>/namespaces/<ns>/<name>) or of every namespace (/api/v1/<name>, /apis/<group>/<version>/<name>),
-// with the alias pvcs as the core path of PersistentVolumeClaims, a namespace that is a name a namespace can have, and
-// the query watch=1 alone.
+// /api/v1 for any kind of the group (a list's own watch reads the kind from the path's last part there, and most list
+// screens watch on it) and /apis of the kind's own group, with the alias pvcs as PersistentVolumeClaims, a namespace
+// that is a name a namespace can have, and the query watch=1 alone.
 func sharesNamespacedKind(req RequestMessage) (gvr schema.GroupVersionResource, namespace string, ok bool) {
 	if !onlyWatch(req.Query) {
 		return schema.GroupVersionResource{}, "", false
@@ -36,9 +37,10 @@ func sharesNamespacedKind(req RequestMessage) (gvr schema.GroupVersionResource, 
 	}
 	var group string
 	var rest []string
+	core := false
 	switch {
 	case parts[1] == "api" && parts[2] == "v1":
-		rest = parts[3:]
+		rest, core = parts[3:], true
 	case parts[1] == "apis" && len(parts) >= 5 && parts[2] != "" && parts[3] != "":
 		group, rest = parts[2], parts[4:]
 	default:
@@ -57,7 +59,7 @@ func sharesNamespacedKind(req RequestMessage) (gvr schema.GroupVersionResource, 
 		return schema.GroupVersionResource{}, "", false
 	}
 	gvr, found := watchKinds[name]
-	if !found || gvr.Group != group {
+	if !found || (!core && gvr.Group != group) {
 		return schema.GroupVersionResource{}, "", false
 	}
 	return gvr, namespace, true

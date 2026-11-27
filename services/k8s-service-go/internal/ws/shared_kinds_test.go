@@ -764,7 +764,13 @@ func TestOnlyAClusterKindsOwnPathWithWatchAloneIsShared(t *testing.T) {
 		{"/apis/storage.k8s.io/v1/storageclasses", "watch=true"}:                    false,
 		{"/apis/storage.k8s.io/v1/storageclasses", ""}:                              false,
 		{"/apis/storage.k8s.io/v1/storageclasses/", "watch=1"}:                      false,
-		{"/api/v1/storageclasses", "watch=1"}:                                       false,
+		{"/api/v1/storageclasses", "watch=1"}:                                       true,
+		{"/api/v1/volumeattachments", "watch=1"}:                                    true,
+		{"/api/v1/ingressclasses", "watch=1"}:                                       true,
+		{"/api/v1/gatewayclasses", "watch=1"}:                                       true,
+		{"/api/v1/resourceslices", "watch=1"}:                                       true,
+		{"/api/v1/deviceclasses", "watch=1"}:                                        true,
+		{"/apis/storage.k8s.io/v1/clusterroles", "watch=1"}:                         false,
 		{"/apis/apps/v1/storageclasses", "watch=1"}:                                 false,
 		{"/apis/storage.k8s.io/v1/namespaces/a/storageclasses", "watch=1"}:          false,
 		{"/api/v1/namespaces/a/pods", "watch=1"}:                                    false,
@@ -793,6 +799,10 @@ func TestOnlyAClusterKindsOwnPathWithWatchAloneIsShared(t *testing.T) {
 	}
 	if gvr, _ := sharesClusterKind(RequestMessage{Path: "/api/v1/pvs", Query: "watch=1"}); gvr.Resource != "persistentvolumes" {
 		t.Errorf("pvs reads %v, want the PersistentVolumes it names", gvr)
+	}
+	// the core path names the kind of its last part with that kind's own group, as a list's own watch reads it
+	if gvr, _ := sharesClusterKind(RequestMessage{Path: "/api/v1/storageclasses", Query: "watch=1"}); gvr != watchKinds["storageclasses"] {
+		t.Errorf("/api/v1/storageclasses reads %v, want %v", gvr, watchKinds["storageclasses"])
 	}
 }
 
