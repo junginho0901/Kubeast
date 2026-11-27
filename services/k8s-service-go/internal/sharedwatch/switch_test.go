@@ -58,14 +58,18 @@ func TestAnOffListNamingWhatNoSharedListHasIsRefused(t *testing.T) {
 		{Kinds: []string{"secrets"}},
 		{Kinds: []string{"nodes"}},
 		{Kinds: []string{"pvs"}},
-		{Kinds: []string{"pods"}},
-		{Groups: []string{"namespaced"}},
+		{Kinds: []string{"pvcs"}},
+		{Kinds: []string{"configmaps", "secrets"}},
+		{Groups: []string{"namespacedKinds"}},
 	} {
 		if off.Check() == nil {
 			t.Errorf("%+v passes", off)
 		}
 	}
-	for _, off := range []Off{{}, {All: true}, {Groups: []string{"nodes"}}, {Groups: []string{"clusterScoped"}}, {Kinds: []string{"storageclasses"}}, {Clusters: []string{"anything"}}} {
+	for _, off := range []Off{
+		{}, {All: true}, {Groups: []string{"nodes"}}, {Groups: []string{"clusterScoped"}}, {Groups: []string{"namespaced"}},
+		{Kinds: []string{"storageclasses"}}, {Kinds: []string{"pods", "configmaps"}}, {Clusters: []string{"anything"}},
+	} {
 		if err := off.Check(); err != nil {
 			t.Errorf("%+v: %v", off, err)
 		}

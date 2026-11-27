@@ -9,16 +9,18 @@ import (
 	"slices"
 )
 
-// The groups of shared live lists: the node list (/api/v1/nodes), and the lists of the cluster's other kinds, the
-// kinds no namespace has.
+// The groups of shared live lists: the node list (/api/v1/nodes), the lists of the cluster's other kinds, the kinds no
+// namespace has, and the lists of the namespaced kinds, of one namespace or of every namespace.
 const (
 	GroupNodes         = "nodes"
 	GroupClusterScoped = "clusterScoped"
+	GroupNamespaced    = "namespaced"
 )
 
 // Kinds are the kinds an off list and features.sharedWatch.excludeKinds may name, by the resource a watch of them names,
-// each with its group: the cluster's kinds but nodes. Secrets are none of them. The table is group 2 of the watch kind
-// groups of internal/ws (watchKindGroups) without its alias, which a test there holds it to.
+// each with its group: the cluster's kinds but nodes, and the namespaced kinds. Secrets are none of them. The table is
+// groups 2 and 3 of the watch kind groups of internal/ws (watchKindGroups) without their aliases, which a test there
+// holds it to.
 var Kinds = map[string]string{
 	"namespaces": GroupClusterScoped, "persistentvolumes": GroupClusterScoped, "storageclasses": GroupClusterScoped,
 	"volumeattachments": GroupClusterScoped, "ingressclasses": GroupClusterScoped, "priorityclasses": GroupClusterScoped,
@@ -26,6 +28,18 @@ var Kinds = map[string]string{
 	"validatingwebhookconfigurations": GroupClusterScoped, "mutatingwebhookconfigurations": GroupClusterScoped,
 	"clusterroles": GroupClusterScoped, "clusterrolebindings": GroupClusterScoped, "gatewayclasses": GroupClusterScoped,
 	"deviceclasses": GroupClusterScoped, "resourceslices": GroupClusterScoped,
+
+	"pods": GroupNamespaced, "services": GroupNamespaced, "events": GroupNamespaced,
+	"persistentvolumeclaims": GroupNamespaced, "configmaps": GroupNamespaced, "endpoints": GroupNamespaced,
+	"serviceaccounts": GroupNamespaced, "limitranges": GroupNamespaced, "resourcequotas": GroupNamespaced,
+	"deployments": GroupNamespaced, "statefulsets": GroupNamespaced, "daemonsets": GroupNamespaced,
+	"replicasets": GroupNamespaced, "jobs": GroupNamespaced, "cronjobs": GroupNamespaced, "ingresses": GroupNamespaced,
+	"networkpolicies": GroupNamespaced, "endpointslices": GroupNamespaced, "gateways": GroupNamespaced,
+	"httproutes": GroupNamespaced, "grpcroutes": GroupNamespaced, "referencegrants": GroupNamespaced,
+	"backendtlspolicies": GroupNamespaced, "roles": GroupNamespaced, "rolebindings": GroupNamespaced,
+	"horizontalpodautoscalers": GroupNamespaced, "verticalpodautoscalers": GroupNamespaced,
+	"resourceclaims": GroupNamespaced, "resourceclaimtemplates": GroupNamespaced, "leases": GroupNamespaced,
+	"poddisruptionbudgets": GroupNamespaced,
 }
 
 // Limits are what the chart lets share (features.sharedWatch): the ceiling every reading of the switch stays under.
@@ -36,6 +50,9 @@ type Limits struct {
 	// ClusterScoped is features.sharedWatch.clusterScoped: the lists of the cluster's other kinds, only with Nodes on
 	// (the chart refuses it alone), so the groups are turned on in their order.
 	ClusterScoped bool
+	// Namespaced is features.sharedWatch.namespaced: the lists of the namespaced kinds, only with ClusterScoped on (the
+	// chart refuses it without), one shared watch per kind and namespace.
+	Namespaced bool
 	// ExcludeKinds are features.sharedWatch.excludeKinds: kinds of Kinds whose lists keep a watch per person.
 	ExcludeKinds    []string
 	ExcludeClusters []string // features.sharedWatch.excludeClusters: registered cluster ids never shared
@@ -50,6 +67,8 @@ func (l Limits) groupOn(group string) bool {
 		return true
 	case GroupClusterScoped:
 		return l.ClusterScoped
+	case GroupNamespaced:
+		return l.ClusterScoped && l.Namespaced
 	}
 	return false
 }
@@ -87,7 +106,7 @@ var (
 // refuses it, and a reader keeps the switch it had rather than read one it does not understand.
 func (o Off) Check() error {
 	for _, g := range o.Groups {
-		if g != GroupNodes && g != GroupClusterScoped {
+		if g != GroupNodes && g != GroupClusterScoped && g != GroupNamespaced {
 			return errNotAGroup
 		}
 	}

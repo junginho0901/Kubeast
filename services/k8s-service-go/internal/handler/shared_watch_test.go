@@ -72,7 +72,8 @@ func TestTheOffListIsAGlobalAdminsWithAReasonAndARow(t *testing.T) {
 		{"no reason", `{"off":{"all":true},"reason":"  "}`, []string{"*"}, http.StatusBadRequest},
 		{"a reason too long", `{"off":{"all":true},"reason":"` + strings.Repeat("é", sharedSwitchReasonMax+1) + `"}`, []string{"*"}, http.StatusBadRequest},
 		{"a group no shared list has", `{"off":{"groups":["secrets"]},"reason":"r"}`, []string{"*"}, http.StatusBadRequest},
-		{"a kind", `{"off":{"kinds":["pods"]},"reason":"r"}`, []string{"*"}, http.StatusBadRequest},
+		{"a kind no shared list has", `{"off":{"kinds":["secrets"]},"reason":"r"}`, []string{"*"}, http.StatusBadRequest},
+		{"an alias", `{"off":{"kinds":["pvcs"]},"reason":"r"}`, []string{"*"}, http.StatusBadRequest},
 	}
 	for _, c := range refused {
 		before := len(rows.rows)

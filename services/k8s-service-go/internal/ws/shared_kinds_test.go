@@ -815,15 +815,17 @@ func TestABookmarkMovesTheCursorOfAListThatHasEveryEvent(t *testing.T) {
 	}
 }
 
-// TestTheSwitchKindsAreTheClusterGroupOfTheKindTable ties sharedwatch.Kinds, which the off list and the chart's
-// excludeKinds are checked by, to group 2 of watchKindGroups.
-func TestTheSwitchKindsAreTheClusterGroupOfTheKindTable(t *testing.T) {
+// TestTheSwitchKindsAreTheSharedGroupsOfTheKindTable ties sharedwatch.Kinds, which the off list and the chart's
+// excludeKinds are checked by, to groups 2 and 3 of watchKindGroups, each kind with its group.
+func TestTheSwitchKindsAreTheSharedGroupsOfTheKindTable(t *testing.T) {
 	want := map[string]string{}
-	for _, name := range watchKindGroups[watchGroupClusterScoped] {
-		want[watchKinds[name].Resource] = sharedwatch.GroupClusterScoped
+	for group, switchGroup := range map[watchKindGroup]string{watchGroupClusterScoped: sharedwatch.GroupClusterScoped, watchGroupNamespaced: sharedwatch.GroupNamespaced} {
+		for _, name := range watchKindGroups[group] {
+			want[watchKinds[name].Resource] = switchGroup
+		}
 	}
 	if !maps.Equal(sharedwatch.Kinds, want) {
-		t.Fatalf("sharedwatch.Kinds\n%v\ngroup 2 of watchKindGroups\n%v", sharedwatch.Kinds, want)
+		t.Fatalf("sharedwatch.Kinds\n%v\ngroups 2 and 3 of watchKindGroups\n%v", sharedwatch.Kinds, want)
 	}
 }
 

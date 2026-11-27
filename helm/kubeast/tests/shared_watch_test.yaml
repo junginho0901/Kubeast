@@ -1,4 +1,4 @@
-suite: features.sharedWatch — the live lists of a cluster's nodes and other kinds share one watch per kind, off by default
+suite: features.sharedWatch — the live lists of a cluster's nodes, other kinds and namespaced kinds share one watch per kind (and namespace), off by default
 templates:
   - checks/shared-watch.yaml
   - deployments.yaml
@@ -79,13 +79,13 @@ tests:
           errorPattern: "features.sharedWatch.excludeKinds: secrets are never shared, so they are not a kind to exclude; remove the name"
         template: checks/shared-watch.yaml
 
-  - it: stops a kind outside the clusterScoped group named in excludeKinds
+  - it: stops a kind outside the clusterScoped and namespaced groups named in excludeKinds
     set:
       features.sharedWatch:
-        excludeKinds: [pods]
+        excludeKinds: [nodes]
     asserts:
       - failedTemplate:
-          errorPattern: "features.sharedWatch.excludeKinds: pods is not a kind of the clusterScoped group"
+          errorPattern: "features.sharedWatch.excludeKinds: nodes is not a kind of the clusterScoped or namespaced group"
         template: checks/shared-watch.yaml
 
   - it: stops an alias named in excludeKinds, which names its kind
@@ -94,7 +94,59 @@ tests:
         excludeKinds: [pvs]
     asserts:
       - failedTemplate:
-          errorPattern: "features.sharedWatch.excludeKinds: pvs is not a kind of the clusterScoped group"
+          errorPattern: "features.sharedWatch.excludeKinds: pvs is not a kind of the clusterScoped or namespaced group"
+        template: checks/shared-watch.yaml
+
+  - it: stops the alias of the claims named in excludeKinds
+    set:
+      features.sharedWatch:
+        excludeKinds: [pvcs]
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.excludeKinds: pvcs is not a kind of the clusterScoped or namespaced group"
+        template: checks/shared-watch.yaml
+
+  - it: takes the namespaced kinds in excludeKinds
+    set:
+      features.sharedWatch:
+        excludeKinds: [pods, configmaps, events, persistentvolumeclaims]
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+
+  - it: stops the namespaced kinds turned on before the cluster's other kinds
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        namespaced: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.namespaced turns on after features.sharedWatch.clusterScoped: set clusterScoped \\(and nodes\\) too, or leave namespaced off"
+        template: checks/shared-watch.yaml
+
+  - it: stops the namespaced kinds turned on alone
+    set:
+      features.sharedWatch:
+        namespaced: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.namespaced turns on after features.sharedWatch.clusterScoped"
+        template: checks/shared-watch.yaml
+
+  - it: refuses nothing with the three groups on in their order
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        namespaced: true
+    asserts:
+      - hasDocuments:
+          count: 0
         template: checks/shared-watch.yaml
 
   - it: stops excludeKinds that is not a list

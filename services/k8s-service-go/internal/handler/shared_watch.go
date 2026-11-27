@@ -64,7 +64,7 @@ func (h *Handler) PutSharedWatchOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := req.Off.Check(); err != nil {
-		refuse(http.StatusBadRequest, "off: "+err.Error()+" (groups: nodes, clusterScoped; kinds: the resources of the clusterScoped group)", map[string]any{"off": req.Off, "reason": reason})
+		refuse(http.StatusBadRequest, "off: "+err.Error()+" (groups: nodes, clusterScoped, namespaced; kinds: the resources of the clusterScoped and namespaced groups)", map[string]any{"off": req.Off, "reason": reason})
 		return
 	}
 	payload, _ := auth.FromContext(r.Context())
