@@ -1,9 +1,9 @@
 suite: Kubernetes version — the render stops a preStop sleep the API server would refuse
 # helm-unittest renders on Kubernetes v1.20.0 unless a test sets capabilities, so every test here sets them.
-# deployments.yaml includes configmap.yaml and secret.yaml for its checksum annotation.
+# The Deployments include configmap.yaml and secret.yaml for their checksum annotation.
 templates:
   - checks/kube-version.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - gateway.yaml
   - configmap.yaml
   - secret.yaml
@@ -19,16 +19,22 @@ tests:
     capabilities: { majorVersion: 1, minorVersion: 29 }
     set:
       podShutdown.preStopSeconds: 0
+    templates: &deployments
+      - deployment-auth-service.yaml
+      - deployment-ai-service.yaml
+      - deployment-k8s-service.yaml
+      - deployment-session-service.yaml
+      - deployment-frontend.yaml
+      - deployment-tool-server.yaml
+      - deployment-model-config-controller-go.yaml
     asserts:
       - hasDocuments:
           count: 0
         template: checks/kube-version.yaml
       - hasDocuments:
-          count: 7
-        template: deployments.yaml
+          count: 1
       - notExists:
           path: spec.template.spec.containers[0].lifecycle
-        template: deployments.yaml
       - notExists:
           path: spec.template.spec.containers[0].lifecycle
         template: gateway.yaml
@@ -108,6 +114,7 @@ tests:
       podShutdown.preStopSeconds: 0
       gateway.preStopSeconds: 1
       streams.enabled: false
+    templates: *deployments
     asserts:
       - hasDocuments:
           count: 0
@@ -119,7 +126,6 @@ tests:
         documentSelector: { path: kind, value: Deployment }
       - notExists:
           path: spec.template.spec.containers[0].lifecycle
-        template: deployments.yaml
 
   - it: renders nothing on Kubernetes 1.30, on the defaults and with streams on
     capabilities: { majorVersion: 1, minorVersion: 30 }
@@ -132,7 +138,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop
           value: { sleep: { seconds: 10 } }
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service-stream }
 
   - it: stops streams.preStopSeconds 0 on Kubernetes 1.31
@@ -167,7 +173,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop
           value: { sleep: { seconds: 0 } }
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service-stream }
 
   - it: leaves streams.preStopSeconds 0 alone with streams off, where no k8s-service-stream renders

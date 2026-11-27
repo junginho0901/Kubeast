@@ -1,0 +1,54 @@
+---
+# --- Session Service ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: session-service
+  labels:
+    app: session-service
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  {{- include "kubeast.replicas" (dict "root" $ "key" "sessionService") | nindent 2 }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  selector:
+    matchLabels:
+      app: session-service
+  template:
+    metadata:
+      labels:
+        app: session-service
+      annotations:
+        checksum/config: {{ include "kubeast.configChecksum" . }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "kubeast.terminationGrace" . | nindent 6 }}
+      {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 6 }}
+      {{- include "kubeast.topologySpread" (dict "root" $ "app" "session-service") | nindent 6 }}
+      containers:
+        - name: session-service
+          image: "{{ .Values.images.sessionService }}:{{ .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "kubeast.containerSecurityContext" . | nindent 10 }}
+          {{- include "kubeast.resources" (dict "root" $ "key" "sessionService") | nindent 10 }}
+          ports:
+            - containerPort: 8003
+          envFrom:
+            - configMapRef:
+                name: kubeast-config
+            - secretRef:
+                name: {{ include "kubeast.secretsName" . }}
+          {{- with include "kubeast.customCAGoEnv" . }}
+          env:
+            {{- . | trim | nindent 12 }}
+          {{- end }}
+          {{- include "kubeast.serviceVolumeMountsBlock" . | nindent 10 }}
+          {{- include "kubeast.startupProbe" (dict "root" $ "path" "/health" "port" 8003) | nindent 10 }}
+          {{- include "kubeast.preStop" . | nindent 10 }}
+          {{- include "kubeast.readinessProbe" (dict "root" $ "path" "/readyz" "port" 8003 "delay" 3) | nindent 10 }}
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8003
+            initialDelaySeconds: 10
+            periodSeconds: 30
+      {{- include "kubeast.serviceVolumesBlock" . | nindent 6 }}

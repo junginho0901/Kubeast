@@ -3,13 +3,13 @@ suite: pod startup — every Kubeast Deployment is ready about a second after it
 # the new pod is ready. podStartup.quickReady gives each a startup probe every second: the kubelet runs readiness the
 # moment it passes, and readiness has no initial delay that would skip that run. Off, they keep 0.7.8's probes.
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - gateway.yaml
   - configmap.yaml
   - secret.yaml
 tests:
   - it: gives ai-service a startup probe every second, readiness every 3 s and liveness as before
-    template: deployments.yaml
+    template: deployment-ai-service.yaml
     documentSelector: { path: metadata.name, value: ai-service }
     asserts:
       - equal:
@@ -31,7 +31,7 @@ tests:
             periodSeconds: 30
 
   - it: gives the frontend a startup probe every second, readiness every 3 s and liveness as before
-    template: deployments.yaml
+    template: deployment-frontend.yaml
     documentSelector: { path: metadata.name, value: frontend }
     asserts:
       - equal:
@@ -75,7 +75,6 @@ tests:
             periodSeconds: 30
 
   - it: asks the Go services' startup probe every second for 180 s and their readiness every 3 s with no initial delay
-    template: deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].startupProbe
@@ -83,36 +82,42 @@ tests:
             httpGet: { path: /health, port: 8004 }
             periodSeconds: 1
             failureThreshold: 180
+        template: deployment-auth-service.yaml
         documentSelector: { path: metadata.name, value: auth-service }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
           value:
             httpGet: { path: /readyz, port: 8004 }
             periodSeconds: 3
+        template: deployment-auth-service.yaml
         documentSelector: { path: metadata.name, value: auth-service }
       - equal:
           path: spec.template.spec.containers[0].startupProbe.periodSeconds
           value: 1
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
           value:
             httpGet: { path: /readyz, port: 8002 }
             periodSeconds: 3
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       - equal:
           path: spec.template.spec.containers[0].startupProbe.periodSeconds
           value: 1
+        template: deployment-session-service.yaml
         documentSelector: { path: metadata.name, value: session-service }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
           value:
             httpGet: { path: /readyz, port: 8003 }
             periodSeconds: 3
+        template: deployment-session-service.yaml
         documentSelector: { path: metadata.name, value: session-service }
 
   - it: gives the stream server the same probes as k8s-service
-    template: deployments.yaml
+    template: deployment-k8s-service.yaml
     set:
       streams.enabled: true
     documentSelector: { path: metadata.name, value: k8s-service-stream }
@@ -130,7 +135,7 @@ tests:
             periodSeconds: 3
 
   - it: gives tool-server a startup probe every second, readiness every 3 s and liveness as before
-    template: deployments.yaml
+    template: deployment-tool-server.yaml
     documentSelector: { path: metadata.name, value: tool-server }
     asserts:
       - equal:
@@ -152,7 +157,7 @@ tests:
             periodSeconds: 30
 
   - it: gives the ModelConfig controller a startup probe every second, readiness every 3 s and liveness as before
-    template: deployments.yaml
+    template: deployment-model-config-controller-go.yaml
     documentSelector: { path: metadata.name, value: model-config-controller-go }
     asserts:
       - equal:
@@ -174,7 +179,6 @@ tests:
             periodSeconds: 30
 
   - it: with quickReady false gives the Go services 0.7.8's probes, a startup probe every 5 s for 180 s
-    template: deployments.yaml
     set:
       podStartup.quickReady: false
     asserts:
@@ -184,6 +188,7 @@ tests:
             httpGet: { path: /health, port: 8004 }
             periodSeconds: 5
             failureThreshold: 36
+        template: deployment-auth-service.yaml
         documentSelector: { path: metadata.name, value: auth-service }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
@@ -191,6 +196,7 @@ tests:
             httpGet: { path: /readyz, port: 8004 }
             initialDelaySeconds: 3
             periodSeconds: 10
+        template: deployment-auth-service.yaml
         documentSelector: { path: metadata.name, value: auth-service }
       - equal:
           path: spec.template.spec.containers[0].startupProbe
@@ -198,6 +204,7 @@ tests:
             httpGet: { path: /health, port: 8002 }
             periodSeconds: 5
             failureThreshold: 36
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
@@ -205,6 +212,7 @@ tests:
             httpGet: { path: /readyz, port: 8002 }
             initialDelaySeconds: 3
             periodSeconds: 10
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       - equal:
           path: spec.template.spec.containers[0].startupProbe
@@ -212,6 +220,7 @@ tests:
             httpGet: { path: /health, port: 8003 }
             periodSeconds: 5
             failureThreshold: 36
+        template: deployment-session-service.yaml
         documentSelector: { path: metadata.name, value: session-service }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
@@ -219,15 +228,16 @@ tests:
             httpGet: { path: /readyz, port: 8003 }
             initialDelaySeconds: 3
             periodSeconds: 10
+        template: deployment-session-service.yaml
         documentSelector: { path: metadata.name, value: session-service }
 
   - it: with quickReady false gives tool-server and the ModelConfig controller 0.7.8's probes
-    template: deployments.yaml
     set:
       podStartup.quickReady: false
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].startupProbe
+        template: deployment-tool-server.yaml
         documentSelector: { path: metadata.name, value: tool-server }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
@@ -235,9 +245,11 @@ tests:
             httpGet: { path: /readyz, port: 8086 }
             initialDelaySeconds: 2
             periodSeconds: 10
+        template: deployment-tool-server.yaml
         documentSelector: { path: metadata.name, value: tool-server }
       - notExists:
           path: spec.template.spec.containers[0].startupProbe
+        template: deployment-model-config-controller-go.yaml
         documentSelector: { path: metadata.name, value: model-config-controller-go }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe
@@ -245,10 +257,11 @@ tests:
             httpGet: { path: /readyz, port: 8081 }
             initialDelaySeconds: 3
             periodSeconds: 10
+        template: deployment-model-config-controller-go.yaml
         documentSelector: { path: metadata.name, value: model-config-controller-go }
 
   - it: with quickReady false gives ai-service 0.7.8's probes
-    template: deployments.yaml
+    template: deployment-ai-service.yaml
     set:
       podStartup.quickReady: false
     documentSelector: { path: metadata.name, value: ai-service }
@@ -263,7 +276,7 @@ tests:
             periodSeconds: 10
 
   - it: with quickReady false gives the frontend 0.7.8's probes
-    template: deployments.yaml
+    template: deployment-frontend.yaml
     set:
       podStartup.quickReady: false
     documentSelector: { path: metadata.name, value: frontend }
@@ -293,7 +306,7 @@ tests:
             periodSeconds: 10
 
   - it: keeps the frontend's startup probe with AI off
-    template: deployments.yaml
+    template: deployment-frontend.yaml
     set:
       ai.enabled: false
     documentSelector: { path: metadata.name, value: frontend }

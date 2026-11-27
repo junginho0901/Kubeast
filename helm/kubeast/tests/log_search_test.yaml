@@ -1,7 +1,7 @@
 suite: Log search — env, auth header Secret, k8s-service egress, guard
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - networkpolicy.yaml
   - secret.yaml
 tests:
@@ -20,7 +20,7 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: LOG_SEARCH_AUTH_HEADER}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
   - it: renders the store, labels, clusters, limits, the header and the egress
     set:
@@ -73,7 +73,7 @@ tests:
           content:
             name: LOG_SEARCH_AUTH_HEADER
             valueFrom: {secretKeyRef: {name: loki-auth, key: authorization}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.egress
@@ -154,7 +154,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch needs url and clusters
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses to render when enabled without clusters
     set:
       features.logSearch.enabled: true
@@ -162,7 +162,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch needs url and clusters
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
 
   - it: names no Service by default and sends 8 reads at once per cluster, each waiting up to 10 s
     set:
@@ -221,7 +221,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch.service must be namespace/\[https:\]service:port\[/path\]
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
 
   - it: refuses turns below 0 or not whole
     set:
@@ -231,7 +231,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch.proxy.concurrency must be a whole number
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
 
   - it: leaves the reads of a store URL without turns unless urlConcurrency is set
     set:
@@ -267,7 +267,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch.urlConcurrency must be a whole number
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
 
   - it: refuses a wait that is not a whole number of seconds
     set:
@@ -277,4 +277,4 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch.proxy.queueSeconds must be a whole number
-        template: deployments.yaml
+        template: deployment-tool-server.yaml

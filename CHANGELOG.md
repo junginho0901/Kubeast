@@ -11,6 +11,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- The chart's Deployments are one template file per service, `templates/deployment-<name>.yaml` (k8s-service-stream with k8s-service in `deployment-k8s-service.yaml`), in place of `templates/deployments.yaml`. What the chart renders is the same; `helm template --show-only` and a post-renderer that reads the `# Source:` line take the new names.
 - The chat retention purge (`retention.chatDays`) runs in session-service, one pod at a time, and writes an `admin.retention.purge` row of its own with `chat_days`, `chat_cutoff`, `sessions`, `tool_approvals`, `failed_windows` and, when there are any, `open_approvals`. auth-service's row for the other windows no longer holds these fields, also where `chatDays` is 0. With `retention.chatDays` set, each session-service pod, its rollout's extra pod among them, counts one more database connection in the chart's sum (the purge's lock).
 
 ### Fixed

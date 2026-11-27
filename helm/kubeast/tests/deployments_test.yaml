@@ -1,24 +1,29 @@
 suite: deployments — replicas, the database CA and the ai-service image
-# deployments.yaml includes configmap.yaml and secret.yaml for its checksum
-# annotation, so they must be rendered alongside; every assertion targets
-# deployments.yaml.
+# The Deployments include configmap.yaml and secret.yaml for their checksum
+# annotation, so they must be rendered alongside; every assertion targets a
+# Deployment file, deployment-<name>.yaml.
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - configmap.yaml
   - secret.yaml
 tests:
   - it: renders the seven service Deployments with one replica each by default
+    templates:
+      - deployment-auth-service.yaml
+      - deployment-ai-service.yaml
+      - deployment-k8s-service.yaml
+      - deployment-session-service.yaml
+      - deployment-frontend.yaml
+      - deployment-tool-server.yaml
+      - deployment-model-config-controller-go.yaml
     asserts:
       - hasDocuments:
-          count: 7
-        template: deployments.yaml
+          count: 1
       - isKind:
           of: Deployment
-        template: deployments.yaml
       - equal:
           path: spec.replicas
           value: 1
-        template: deployments.yaml
 
   # replicas.k8sService and replicas.toolServer above 1 need Redis: templates/checks/replicas.yaml, replicas_test.yaml
   - it: renders replicas.k8sService and replicas.toolServer above 1
@@ -32,7 +37,7 @@ tests:
       - equal:
           path: spec.replicas
           value: 3
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
 
   - it: still lets stateless services scale
     set:
@@ -45,7 +50,7 @@ tests:
       - equal:
           path: spec.replicas
           value: 2
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
 
   - it: has no database CA volume unless postgresql.sslRootCert is set
     documentSelector:
@@ -54,10 +59,10 @@ tests:
     asserts:
       - notExists:
           path: spec.template.spec.volumes
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
       - notExists:
           path: spec.template.spec.containers[0].volumeMounts
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
 
   - it: mounts the database CA Secret into the database clients when sslRootCert is set
     set:
@@ -72,14 +77,14 @@ tests:
             name: db-ca
             mountPath: /etc/kubeast/db-ca
             readOnly: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
       - contains:
           path: spec.template.spec.volumes
           content:
             name: db-ca
             secret:
               secretName: rds-ca
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
 
   - it: gives k8s-service the live lists' opening places, 8 by default
     documentSelector:
@@ -91,7 +96,7 @@ tests:
           content:
             name: WS_WATCH_OPENING_CONCURRENCY
             value: "8"
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
 
   - it: gives k8s-service the opening places multicluster.wsWatchOpeningConcurrency sets
     set:
@@ -105,7 +110,7 @@ tests:
           content:
             name: WS_WATCH_OPENING_CONCURRENCY
             value: "4"
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
 
   - it: gives k8s-service the live lists' stream window, 1024 KiB by default
     documentSelector:
@@ -117,7 +122,7 @@ tests:
           content:
             name: WS_WATCH_STREAM_WINDOW_KIB
             value: "1024"
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
 
   - it: gives k8s-service the stream window multicluster.wsWatchStreamWindowKiB sets
     set:
@@ -131,7 +136,7 @@ tests:
           content:
             name: WS_WATCH_STREAM_WINDOW_KIB
             value: "2048"
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
 
   - it: keeps the CA out of pods that do not talk to the database
     set:
@@ -146,7 +151,7 @@ tests:
             name: db-ca
             secret:
               secretName: rds-ca
-        template: deployments.yaml
+        template: deployment-frontend.yaml
 
   - it: runs the plain ai-service image while the Claude subscription provider is off
     set:
@@ -155,7 +160,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/junginho0901/kubeast-ai-service:v1.2.3
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -168,7 +173,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/junginho0901/kubeast-ai-service:v1.2.3-claude-code
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -178,14 +183,14 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 1Gi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
       - equal:
           path: spec.template.spec.containers[0].resources.requests.memory
           value: 256Mi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -197,14 +202,14 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 2Gi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
       - equal:
           path: spec.template.spec.containers[0].resources.requests.memory
           value: 256Mi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -217,7 +222,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 3Gi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -231,7 +236,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 2500M
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -245,7 +250,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 1.5Gi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -259,7 +264,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 3Gi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -272,7 +277,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 1Gi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -284,7 +289,7 @@ tests:
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].resources.limits.memory
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -297,7 +302,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 2Gi
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service
@@ -311,7 +316,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/junginho0901/kubeast-ai-service:local
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector:
           path: metadata.name
           value: ai-service

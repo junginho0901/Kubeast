@@ -6,7 +6,13 @@ templates:
 excludeTemplates:
   - checks/*
   - configmap.yaml
-  - deployments.yaml
+  - deployment-auth-service.yaml
+  - deployment-ai-service.yaml
+  - deployment-k8s-service.yaml
+  - deployment-session-service.yaml
+  - deployment-frontend.yaml
+  - deployment-tool-server.yaml
+  - deployment-model-config-controller-go.yaml
   - flowschemas.yaml
   - gateway.yaml
   - hpa.yaml

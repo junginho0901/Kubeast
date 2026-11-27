@@ -1,9 +1,9 @@
 suite: replicas and autoscaling — more than one pod per service, Redis for k8s-service and tool-server
-# deployments.yaml includes configmap.yaml and secret.yaml for its checksum annotation.
+# The Deployments include configmap.yaml and secret.yaml for their checksum annotation.
 templates:
   - checks/replicas.yaml
   - hpa.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - gateway.yaml
   - configmap.yaml
   - secret.yaml
@@ -27,7 +27,7 @@ tests:
       - equal:
           path: spec.replicas
           value: 2
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
 
   - it: runs three tool-server pods with the chart's Redis
     set:
@@ -39,7 +39,7 @@ tests:
       - equal:
           path: spec.replicas
           value: 3
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
 
   - it: refuses two k8s-service pods without Redis, naming what they share there
     set:
@@ -164,14 +164,14 @@ tests:
     asserts:
       - notExists:
           path: spec.replicas
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
       - equal:
           path: spec.replicas
           value: 1
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service

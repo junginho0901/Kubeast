@@ -5,7 +5,7 @@ suite: startup probes — the services that wait for the database at boot
 # Liveness then asks /livez, which reads nothing else, and readiness /readyz.
 # These are podStartup.quickReady's (the default); 0.7.8's are in pod_startup_test.yaml.
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - configmap.yaml
   - secret.yaml
   - gateway.yaml
@@ -13,7 +13,7 @@ templates:
   - redis.yaml
 tests:
   - it: gives auth-service 180 s on its liveness path before liveness starts
-    template: deployments.yaml
+    template: deployment-auth-service.yaml
     documentSelector:
       path: metadata.name
       value: auth-service
@@ -43,7 +43,7 @@ tests:
             periodSeconds: 3
 
   - it: gives k8s-service 180 s on its liveness path before liveness starts
-    template: deployments.yaml
+    template: deployment-k8s-service.yaml
     documentSelector:
       path: metadata.name
       value: k8s-service
@@ -73,7 +73,7 @@ tests:
             periodSeconds: 3
 
   - it: gives session-service 180 s on its liveness path before liveness starts
-    template: deployments.yaml
+    template: deployment-session-service.yaml
     documentSelector:
       path: metadata.name
       value: session-service
@@ -103,23 +103,25 @@ tests:
             periodSeconds: 3
 
   - it: keeps the startup probes with pod security off and migrations in a Job
-    template: deployments.yaml
     set:
       podSecurity.enabled: false
       migrations.mode: job
     asserts:
       - exists:
           path: spec.template.spec.containers[0].startupProbe
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service
       - exists:
           path: spec.template.spec.containers[0].startupProbe
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
       - exists:
           path: spec.template.spec.containers[0].startupProbe
+        template: deployment-session-service.yaml
         documentSelector:
           path: metadata.name
           value: session-service

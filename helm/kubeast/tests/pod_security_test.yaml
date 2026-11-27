@@ -1,6 +1,6 @@
 suite: podSecurity — who reads the Secret files, with the chart's uids and without them
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - configmap.yaml   # this and secret.yaml: the Deployments' config checksum renders both
   - secret.yaml
 set:
@@ -22,7 +22,6 @@ set:
   sessionRecording.s3.bucket: kubeast-sessions
 tests:
   - it: mounts every Secret file 0440 by default, read through fsGroup 65532 of the pods that hold them
-    template: deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.securityContext
@@ -32,38 +31,51 @@ tests:
             runAsGroup: 65532
             fsGroup: 65532
             seccompProfile: {type: RuntimeDefault}
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: auth-keys
             secret: {secretName: kubeast-auth-keys, defaultMode: 0440}
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: google-groups
             secret: {secretName: kubeast-google-groups, defaultMode: 0440, items: [{key: credentials.json, path: credentials.json}]}
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: audit-sink-slack
             secret: {secretName: kubeast-audit-slack, defaultMode: 0440}
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - equal:
           path: spec.template.spec.securityContext.fsGroup
           value: 65532
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: recording-secret
             secret: {secretName: kubeast-recording-s3, defaultMode: 0440}
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: with podSecurity.enabled=false sets no uid or fsGroup and mounts every Secret file 0444, readable by any uid the platform runs the image as
-    template: deployments.yaml
+    templates:
+      - deployment-auth-service.yaml
+      - deployment-ai-service.yaml
+      - deployment-k8s-service.yaml
+      - deployment-session-service.yaml
+      - deployment-frontend.yaml
+      - deployment-tool-server.yaml
+      - deployment-model-config-controller-go.yaml
     set:
       podSecurity.enabled: false
     asserts:
@@ -77,27 +89,32 @@ tests:
           content:
             name: auth-keys
             secret: {secretName: kubeast-auth-keys, defaultMode: 0444}
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: google-groups
             secret: {secretName: kubeast-google-groups, defaultMode: 0444, items: [{key: credentials.json, path: credentials.json}]}
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: audit-sink-slack
             secret: {secretName: kubeast-audit-slack, defaultMode: 0444}
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: recording-secret
             secret: {secretName: kubeast-recording-s3, defaultMode: 0444}
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       # 0444 is 292: the "other" read bit (4) that a uid outside the file's owner and group reads through
       - equal:
           path: spec.template.spec.volumes[0].secret.defaultMode
           value: 292
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}

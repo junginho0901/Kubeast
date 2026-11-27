@@ -48,7 +48,19 @@ tests:
       - matchSnapshot: {}
         template: configmap.yaml
       - matchSnapshot: {}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
+      - matchSnapshot: {}
+        template: deployment-ai-service.yaml
+      - matchSnapshot: {}
+        template: deployment-k8s-service.yaml
+      - matchSnapshot: {}
+        template: deployment-session-service.yaml
+      - matchSnapshot: {}
+        template: deployment-frontend.yaml
+      - matchSnapshot: {}
+        template: deployment-tool-server.yaml
+      - matchSnapshot: {}
+        template: deployment-model-config-controller-go.yaml
       - matchSnapshot: {}
         template: flowschemas.yaml
       - matchSnapshot: {}
