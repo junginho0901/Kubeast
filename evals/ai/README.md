@@ -343,8 +343,9 @@ How a report is scored, the same with v0.7.9's switches off and on:
   nearest after; `FAIL_WORDS` blame no object of the truth's path, whose failure is the symptom ("so checkout fails").
   - A fault case passes when the report does not say there is no fault, names each truth cause — its resource's name
     or an `accept_resources` form — where it is not ruled out, gives it a word of its kind or an accepted kind
-    (`KIND_WORDS`; for a ConfigMap or Secret cause a change, `CHANGE_WORDS` such as "raised", "edited", "바뀌", is
-    `config_change`), blames no decoy (`decoys_named`) and holds at most one extra. A kind word counts in a sentence
+    (`KIND_WORDS`; for a ConfigMap or Secret cause a change, `CHANGE_WORDS` such as "raised", "edited", "바뀌" — a
+    Korean verb in each of its forms but the one a negation is built on —, is `config_change`), blames no decoy
+    (`decoys_named`) and holds at most one extra. A kind word counts in a sentence
     that names a cause, outside the ruling-out words and the clauses whose every object is ruled out, read with the
     objects' own names taken out (a name ends at Hangul, so a particle does not keep it). One stretch of words is one
     kind ("memory limit" is `oom`). A kind word speaks of one cause: the one its clause names, else the one named

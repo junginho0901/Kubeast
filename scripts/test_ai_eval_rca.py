@@ -646,6 +646,40 @@ def test_alert_checks_and_send_time():
         assert rca.check_case(dict(staged, alert=alert), True), alert
 
 
+# Korean change verbs in their affirmative forms (past, adnominal, connective, noun, and a stem a clause cut before -go
+# leaves), the nouns where no negation follows, and the words that are no change: a negation, a verb that says something
+# went up or appeared by itself, "except", the name of a setting, a line.
+KOREAN_CHANGES = ("바꾼", "바꿔서", "바꿈", "바뀐", "바뀜", "바꼈다", "바꾸었다", "바꿨다", "올려서", "올림", "올리", "올렸다", "늘려",
+                  "늘림", "늘리", "줄여", "줄임", "줄이는", "줄이고", "줄인", "낮췄다", "낮춘", "낮춰", "낮춤", "낮추", "넣었다", "넣은", "넣어",
+                  "넣는", "넣음", "넣", "지웠다", "지운", "지워", "지움", "지우", "덮어썼다", "덮어쓴", "덮어써", "덮어씀", "덮어쓰", "삭제했다",
+                  "제거된", "교체했다", "업데이트된", "갱신했다", "전환됨", "수정", "변경", "추가")
+KOREAN_NOT_CHANGES = ("넣지 않았다", "넣지 못했다", "올리지 않았다", "낮추지 않았다", "지우지 않았다", "덮어쓰지 않았다", "삭제하지 않았다",
+                      "교체되지 않았다", "제거되지 못했다", "업데이트가 없다", "갱신은 없었다", "전환 없음", "늘었다", "증가했다", "감소했다",
+                      "들어갔다", "생겼다", "빼고", "설정", "줄이 많다")
+
+
+def test_korean_change_words_read_every_affirmative_form():
+    for word in KOREAN_CHANGES:
+        assert rca.CHANGE_WORDS.search(word), word
+    for words in KOREAN_NOT_CHANGES:
+        assert not rca.CHANGE_WORDS.search(words), words
+
+
+def test_text_reads_a_korean_change_of_a_config_cause_in_any_form():
+    """The words a ConfigMap cause's change is told with give it config_change where no word of the kind does ("config",
+    "설정", an env key)."""
+    for text in ("storefront-config의 cart_url 값을 v2로 바꾼 것이 원인입니다.",
+                 "storefront-config에 cart_url 값을 넣은 뒤로 장바구니 호출이 실패합니다.",
+                 "storefront-config의 cart_url 값을 덮어써서 장바구니 호출이 실패합니다.",
+                 "storefront-config 값을 교체한 것이 원인입니다."):
+        s = rca.score_text(report(text), T12)
+        assert s["pass"] and s["causes"][0]["kind_found"], (text, s)
+    for text in ("storefront-config의 cart_url 값은 지우지 않았지만 storefront-config 때문에 장바구니 호출이 실패합니다.",
+                 "storefront-config 값의 업데이트는 없었는데 storefront-config 때문에 장바구니 호출이 실패합니다."):
+        s = rca.score_text(report(text), T12)
+        assert not s["causes"][0]["kind_found"], (text, s)
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     failed = 0
