@@ -2,11 +2,12 @@
 endpoint that enforces the documented rule (tests/provider_fakes.py FakeDeepSeek): with tools in the request, every
 earlier assistant message must carry its reasoning_content, or a 400.
 
-Two tests below pin what Kubeast does today where it does not meet that rule: the second question of a conversation
-(the next turn's history holds no reasoning, by design) and an investigation's step 0 (a message the server made). They
-pass while the gap is there and fail once it is closed. What only DeepSeek can show: that its API enforces the rule as
-its page says (the page mixes "should" and "400"), the refusal's real text, and how often its models think."""
-import openai
+Two paths cannot meet that rule with thinking on: the second question of a conversation (the next turn's history holds
+no reasoning, by design) and an investigation's step 0 (a message the server made). The tests below hold that each is
+refused once, sent again with thinking turned off as DeepSeek documents it, and answered, and that thinking stays on
+where every earlier answer carries its reasoning. What only DeepSeek can show: that its API enforces the rule as its
+page says (the page mixes "should" and "400"), the refusal's real text (the fake's asks for the field to be "passed
+back"; another wording ends as before, with the refusal shown), and how often its models think."""
 import pytest
 
 from app.api_public import _list_models, _test_openai_compatible
@@ -48,32 +49,40 @@ async def test_a_first_question_with_a_tool_call_meets_the_rule(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_today_the_second_question_with_thinking_on_meets_the_documented_400(monkeypatch):
+async def test_the_second_question_is_sent_again_with_thinking_off_and_answered(monkeypatch):
     """The second question: the next turn's history carries the first answer without its reasoning (Kubeast keeps no
-    reasoning past its turn), the chat sends tools, so under the rule both of its tries are refused and the screen
-    shows the model's refusal. Proves: where the gap is and that it ends as a shown refusal, not a crash."""
+    reasoning past its turn) and the chat sends tools, so the first request is refused; it goes again with thinking
+    off, and the turn's next request goes with thinking off at once. The answer is shown, the tool ran, nothing of
+    the refusal reaches the screen. A first question after that keeps thinking on. Proves: the second question works
+    with the documented switch, at one refused request per endpoint and pod."""
     fake = FakeDeepSeek()
     serve(monkeypatch, handler=fake)
     events = await chat_events(chatter(monkeypatch, *ENDPOINT, Kept(), history=HISTORY_OF_ONE_TURN))
-    [shown] = errors(events)
-    assert FakeDeepSeek.MISSING in shown
-    assert len(fake.refused) == 2 and len(fake.requests) == 2  # with tool_choice and stream_options, then without
-    for request, lacking in zip(fake.requests, fake.lacking):
-        assert [request["messages"][i]["content"] for i in lacking] == ["Two clusters: self and default."]
+    assert errors(events) == [] and "Two clusters" in shown_text(events)
+    assert len(fake.refused) == 1 and len(fake.requests) == 3 and answered(fake, 2) == sorted(fake.made)
+    assert [r.get("thinking") for r in fake.requests] == [None, THINKING_OFF["thinking"], THINKING_OFF["thinking"]]
+    assert fake.requests[1]["tool_choice"] == "auto"  # the same request again, with thinking off
+    events = await chat_events(chatter(monkeypatch, *ENDPOINT, Kept()))
+    assert errors(events) == [] and [r.get("thinking") for r in fake.requests[3:]] == [None, None]
+    assert len(fake.refused) == 1
 
 
 @pytest.mark.asyncio
-async def test_today_an_investigations_step_0_meets_the_documented_400(monkeypatch):
+async def test_an_investigations_step_0_is_sent_again_with_thinking_off_and_answered(monkeypatch):
     """An alert investigation's first call carries step 0's reads as an assistant message the server made, with no
-    reasoning_content, and tools: under the rule it is refused and the investigation ends with the 400. Proves: where
-    the gap is."""
+    reasoning_content, and tools: it is refused once, sent again with thinking off, and every later call of the
+    investigation, which carries that message too, goes with thinking off at once. Proves: an investigation runs on
+    DeepSeek's thinking mode at one refused request per endpoint and pod."""
     fake = FakeDeepSeek()
     serve(monkeypatch, handler=fake)
-    with pytest.raises(openai.BadRequestError) as refused:
-        await investigate(investigator(*ENDPOINT))
-    assert refused.value.status_code == 400 and len(fake.requests) == 1
+    out, _ = await investigate(investigator(*ENDPOINT))
+    assert out.answer == "Two clusters: self and default."
+    assert len(fake.refused) == 1 and len(fake.requests) == 3
     [[i]] = fake.lacking
     assert fake.requests[0]["messages"][i]["tool_calls"][0]["id"] == "kubeast_step0_1"
+    assert [r.get("thinking") for r in fake.requests] == [None, THINKING_OFF["thinking"], THINKING_OFF["thinking"]]
+    out, _ = await investigate(investigator(*ENDPOINT))
+    assert out.answer.startswith("Two clusters") and len(fake.refused) == 1 and len(fake.requests) == 5
 
 
 @pytest.mark.asyncio

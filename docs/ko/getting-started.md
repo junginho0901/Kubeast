@@ -417,6 +417,10 @@ Anthropic(provider `anthropic`)은 OpenAI 호환 주소가 아니라 Messages AP
 - 클러스터 안의 LiteLLM 프록시는 사설 주소이므로, 호스트를 `ai.baseUrlAllowedHosts`에 적고 `networkPolicy.enabled`면 주소와 포트를 `networkPolicy.allowExternalEgressCIDRs`에 적으세요(EKS VPC CNI에서는 Service의 cluster IP, [클러스터 요구사항 §15](cluster-requirements.md#ai-서비스가-밖으로-여는-연결)).
 - **이 서비스들로는 아직 검증하지 않았습니다**: 주소는 각 공급자의 문서에서 가져왔고, 호출은 가짜 서버로만 확인했습니다.
 
+**OpenAI 호환 엔드포인트**(`custom`, 또는 `base_url`을 적은 다른 공급자. 공급자 자신의 API는 아님)에는 다음이 달라집니다.
+
+- DeepSeek의 사고 모드(기본 켬)는 도구가 든 요청에 앞 답들의 생각(reasoning)을 모두 돌려 달라고 합니다. Kubeast는 생각을 그 턴 밖에 남기지 않고, 알림 조사가 모델의 첫 호출 전에 하는 읽기에는 생각이 없습니다. 엔드포인트가 그런 요청을 돌려 달라는 400으로 거절하면 Kubeast는 `{"thinking": {"type": "disabled"}}`를 넣어 한 번 더 보냅니다. 그 뒤로는 ai-service 파드마다 재시작 전까지, 그 엔드포인트의 도구가 든 요청 가운데 생각이 없는 앞 답이 있는 요청(대화의 둘째 질문부터, 그리고 모든 알림 조사)을 사고를 끄고 보냅니다. options에 `thinking`을 적으면 그대로 보냅니다.
+
 **Claude 구독으로 쓰기 (provider `claude-code`, 개인용)** — API 키 대신 Claude Pro/Max 구독의 `claude setup-token` 값으로 채팅합니다.
 구독 토큰은 Claude Code에서만 쓸 수 있으므로, ai-service는 모델을 호출할 때마다 Claude Agent SDK(`app/services/claude_code.py`)로 Claude Code를 띄웁니다.
 Claude Code가 부르는 도구는 채팅의 도구 코드가 이 프로세스 안에서 처리합니다.

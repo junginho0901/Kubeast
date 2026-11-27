@@ -418,6 +418,10 @@ The code is in `app/services/anthropic_messages.py`, and responses are converted
 - A LiteLLM proxy in the cluster has a private address: list its host in `ai.baseUrlAllowedHosts`, and with `networkPolicy.enabled` its address and port in `networkPolicy.allowExternalEgressCIDRs` (on EKS VPC CNI, the Service's cluster IP; [Cluster requirements §15](cluster-requirements.md#outbound-connections-of-the-ai-services)).
 - **Not yet verified against these services**: the addresses are from each provider's documentation, and the calls were checked against fake servers only.
 
+**An OpenAI-compatible endpoint** (`custom`, or another provider with a `base_url`; not a provider's own API) gets these changes:
+
+- DeepSeek's thinking mode, on by default, asks for the reasoning of every earlier answer back in a request with tools. Kubeast keeps no reasoning past its turn, and the reads an alert investigation makes before the model's first call have none. When the endpoint refuses such a request with a 400 that asks for it back, Kubeast sends it again with `{"thinking": {"type": "disabled"}}`. From then on, in each ai-service pod until it restarts, that endpoint's requests with tools go with thinking off where an earlier answer has no reasoning: a conversation's second question on, and every alert investigation. Options that name `thinking` are sent as they are.
+
 **Using a Claude subscription (provider `claude-code`, personal use)** lets you chat with the `claude setup-token` value of a Claude Pro/Max subscription instead of an API key.
 Only Claude Code accepts subscription tokens, so ai-service starts Claude Code for each model call (Claude Agent SDK, `app/services/claude_code.py`).
 The tools Claude Code calls are handled inside this process by the chat's tool code.
