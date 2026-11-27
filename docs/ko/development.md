@@ -165,6 +165,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
+npm run lint:boundaries   # 틀 · 공용 코드 · 모듈 경계: eslint-boundaries-suppressions.json에 없는 넘나듦
 npm run test     # vitest
 npm run check:contrast   # 색 모드 셋에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
 npm run check:colours    # src에 손으로 쓴 색(scripts/hand-colours-exempt.json이 까닭과 함께 일부를 넘김)
@@ -179,6 +180,7 @@ npm run check:bundle     # vite build 뒤: dist의 gzip 크기를 scripts/bundle
 cd services/k8s-service-go
 go run ./cmd/server
 go test ./...
+scripts/check-module-boundaries.sh   # 저장소 맨 위에서: go.mod마다 require하는 모듈 · go.work 없음
 ```
 
 서비스는 `DEBUG=true`일 때만 디버그로 뜹니다. 값이 없거나 비었거나 `false`면 꺼지며, 차트와 `install-docker.sh`도 그렇게 둡니다. 디버그면 auth-service, session-service, k8s-service는 debug 수준 로그를 남기고, auth-service는 내장 admin 비밀번호 자리 표시 값으로도 뜨며(`DEFAULT_ADMIN_PASSWORD`가 없거나 그 값일 때), `COOKIE_SECURE`가 없으면 localhost의 평문 HTTP를 위해 쿠키에 `Secure`를 붙이지 않습니다. k8s-service는 `INTERNAL_API_TOKEN` 없이도 뜹니다. `.env.example`은 `DEBUG=true`를 둡니다.

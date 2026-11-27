@@ -163,6 +163,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
+npm run lint:boundaries   # shell, shared code and modules: a crossing not in eslint-boundaries-suppressions.json
 npm run test     # vitest
 npm run check:contrast   # colour token pairs in the three colour modes against WCAG 2.2 (scripts/token-pairs.json)
 npm run check:colours    # colours written by hand in src (scripts/hand-colours-exempt.json lets some through, with why)
@@ -177,6 +178,7 @@ The three checks report and fail only with `--strict` (`npm run check:contrast -
 cd services/k8s-service-go
 go run ./cmd/server
 go test ./...
+scripts/check-module-boundaries.sh   # from the repository root: which modules each go.mod requires, no go.work
 ```
 
 The services run in debug only with `DEBUG=true`; unset, empty or `false` is off, as the chart and `install-docker.sh` set it. In debug auth-service, session-service and k8s-service log at debug level, and auth-service starts on the built-in admin password placeholder (`DEFAULT_ADMIN_PASSWORD` unset or that value) and, without `COOKIE_SECURE`, sets its cookies without `Secure`, for plain HTTP on localhost; k8s-service starts without `INTERNAL_API_TOKEN`. `.env.example` sets `DEBUG=true`.
