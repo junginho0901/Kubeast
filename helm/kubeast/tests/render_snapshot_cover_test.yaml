@@ -1,0 +1,73 @@
+suite: render snapshot — every template that renders a document is in render_snapshot_test.yaml
+# The templates below are the list of render_snapshot_test.yaml (checks/ renders no document: it stops a render).
+# A new template file that renders a document with one of its switch sets fails here until it is in both lists.
+templates:
+  - "*"
+excludeTemplates:
+  - checks/*
+  - configmap.yaml
+  - deployments.yaml
+  - flowschemas.yaml
+  - gateway.yaml
+  - hpa.yaml
+  - impersonation-custom-roles.yaml
+  - impersonation-investigator.yaml
+  - impersonation-rbac.yaml
+  - impersonation-viewer-hubble.yaml
+  - impersonation-viewer-proxy.yaml
+  - impersonation-viewer-whisker.yaml
+  - ingress.yaml
+  - logfiles-rbac.yaml
+  - migrate-job.yaml
+  - model-config-crd.yaml
+  - networkpolicy.yaml
+  - pdb.yaml
+  - postgres.yaml
+  - prometheusrule.yaml
+  - rbac.yaml
+  - redis.yaml
+  - secret.yaml
+  - servicemonitor.yaml
+  - services.yaml
+  - NOTES.txt
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: defaults
+    asserts: &none
+      - hasDocuments:
+          count: 0
+
+  - it: streams on
+    set:
+      streams.enabled: true
+    asserts: *none
+
+  - it: AI off
+    set:
+      ai.enabled: false
+    asserts: *none
+
+  - it: Secrets of your own
+    set:
+      secrets.existingSecret: company-kubeast
+      auth.signingKey.existingSecret: company-kubeast-signing-key
+    asserts: *none
+
+  - it: two pods of each service
+    set:
+      replicas:
+        authService: 2
+        aiService: 2
+        k8sService: 2
+        sessionService: 2
+        frontend: 2
+        toolServer: 2
+        gateway: 2
+    asserts: *none
+
+  - it: AI chats kept 180 days
+    set:
+      retention.chatDays: 180
+    asserts: *none
