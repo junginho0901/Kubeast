@@ -183,7 +183,8 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
     needsApiKey: true,
     needsBaseUrl: true,
     baseUrlPlaceholder: 'https://api.example.com/v1',
-    defaultApiKeyEnv: 'OPENAI_API_KEY',
+    // none: OpenAI's key is not offered to another company's address
+    defaultApiKeyEnv: '',
     models: [],
   },
 ]
@@ -195,6 +196,13 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
 /** Get the ProviderDef for a given provider id */
 export const getProvider = (id: string): ProviderDef | undefined =>
   PROVIDER_CATALOG.find((p) => p.id === id)
+
+/** A provider that needs a key with no key variable named: ai-service would then send OPENAI_API_KEY, its older
+ * single key, to the setting's address, so Test and Save wait for a name */
+export const keyVariableMissing = (p: ProviderDef, value: string): boolean => p.needsApiKey && !value.trim()
+
+/** The key variable field's placeholder: the provider's own variable, else the form ai-service takes for another key */
+export const keyVariablePlaceholder = (p: ProviderDef): string => p.defaultApiKeyEnv || 'KUBEAST_AI_KEY_<NAME>'
 
 /** The provider's default: its first model, which a screen picks when the provider or the list is chosen */
 export const getDefaultModel = (providerId: string): string => {

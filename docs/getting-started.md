@@ -391,6 +391,8 @@ The code is in `app/services/anthropic_messages.py`, and responses are converted
 - LiteLLM refuses with 400 ("does not support parameters") a parameter the model behind it does not take, such as `temperature` on a reasoning model. Kubeast then leaves it out, sends the call again and leaves it out from then on, in each ai-service pod until it restarts. With `drop_params: true` under `litellm_settings` in the proxy's config, LiteLLM drops such parameters itself and refuses no call.
 - A ModelConfig stored with one of them before the upgrade stays, and the controller no longer syncs it. `kubectl get modelconfigs -A` shows each one's provider. Change its `spec.provider` or delete it; deleting it also removes its setting from **Admin > AI Models**.
 
+**The key variable** of a setting in **Admin > AI Models** and on the setup page names the ai-service variable that holds its key. **Custom / Other** offers none: name a `KUBEAST_AI_KEY_<NAME>` variable of `ai.apiKeysSecret`. ai-service uses `OPENAI_API_KEY` for a setting that names none, so OpenAI's key would go to that setting's address. **Test** and **Create** (or **Update**) wait until a provider that needs a key has a variable named.
+
 **A setting saved through the API** (`POST` and `PATCH /api/v1/ai/model-configs`) names one of those providers, `azure`, `google` (Gemini) or `custom`. A new setting for another OpenAI-compatible endpoint uses `custom` with its `base_url`.
 
 - A setting with no `base_url` goes to its provider's own address. **Test**, the model dropdown and the chat use the same one.

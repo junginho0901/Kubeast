@@ -15,7 +15,7 @@ describe('the edit form under a model card', () => {
     expect(update).toContain('bg-primary-600')
     expect(update).toContain('hover:bg-primary-700')
     expect(update).toContain('px-3 py-1.5 text-xs')
-    expect(update).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem}')
+    expect(update).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}')
   })
 
   it('draws Cancel as the shared secondary button, no taller than Update', () => {
