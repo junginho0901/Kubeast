@@ -49,6 +49,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.0 \
 | [클러스터 준비물](docs/ko/cluster-requirements.md) | 관리할 클러스터에 있어야 하는 것(RBAC·metrics-server·Prometheus·OpenCost 등)과 확인 방법 |
 | [SSO(OIDC) 설정](docs/ko/oidc.md) | Keycloak · Google · Entra ID · Okta 연결 |
 | [아키텍처](docs/ko/architecture.md) | 서비스 구성 · 컨테이너 이미지 · 자원 사용량 · 많은 사람이 쓸 때 메모리 |
+| [코어와 모듈](docs/ko/core-and-modules.md) | 코어와 모듈 넷(console · dashboards · deploy · ci) · 부분 사이의 규칙 · 아직 없는 것 |
 | [설정 (values.yaml)](docs/ko/configuration.md) | 차트 값 설명 |
 | [데이터베이스: TLS·백업·복원](docs/ko/database-backup-restore.md) | DB 연결 TLS · 백업·복원 · 보존 기간 |
 | [여러 대로 띄우기](docs/ko/high-availability.md) | 여러 대로 띄울 수 있는 서비스 · Redis와 데이터베이스 연결 · 대수와 autoscaling · 크기 표 |

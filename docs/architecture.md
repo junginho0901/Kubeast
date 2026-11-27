@@ -54,6 +54,12 @@ The NGINX gateway receives every request and routes it to the microservices. Pos
 
 k8s-service writes its cache in Redis under the key prefix `kubeast:cache:`, every entry with a time to live of at most an hour, and a change of a cluster's registration deletes only those keys (`SCAN` and `UNLINK`), so other keys in the same Redis database stay. A k8s-service whose Redis did not answer at start caches in memory and asks Redis again every 5 s; once it answers, the cache moves there. Which clusters changed is kept in PostgreSQL, not in Redis: auth-service gives a cluster a new `config_version` in the database transaction that replaces its kubeconfig or changes its Prometheus or log store, which commits only once the Secret is written. A change that fails answers an error: the Secret it wrote is put back with the cluster's row locked, so a change of the same cluster waiting for it does not see it, and the cluster then gets one more new `config_version`, so a connection made from the written Secret meanwhile is dropped too; a Secret that could not be put back is named in the answer and in the audit row. Every k8s-service reads the versions every 5 s and drops a connection built from another version or to a deleted cluster. With Redis, the k8s-service that auth-service tells also notifies the others at once (channel `kubeast:clusters:changed:<db>`).
 
+## Core and modules
+
+Kubeast's parts are one core and four modules: the core (sign-in, roles, the audit log, the cluster registry, the gateway, the frame of the screens, PostgreSQL and Redis), `console` (every other feature Kubeast has today, always on), and `dashboards`, `deploy` and `ci`, whose code is in the repository with no image or chart template yet.
+
+What each part holds, the rules between them and what is not there yet: [Core and modules](core-and-modules.md).
+
 ## Container images
 
 All are published as public packages on ghcr.io.

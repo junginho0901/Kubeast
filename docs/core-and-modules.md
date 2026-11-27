@@ -1,0 +1,36 @@
+**English** | [한국어](ko/core-and-modules.md)
+
+# Core and modules
+
+Kubeast's parts are one core and four modules. This page names what each part holds and the rules between them. The services themselves are described in [Architecture](architecture.md#services).
+
+## Parts
+
+| Part | What it holds | Today |
+| --- | --- | --- |
+| Core | `auth-service` (sign-in, OIDC, roles, tokens, the audit log, the cluster registry), the shared Go code of `services/pkg`, the frame of the screens (layout, sign-in, settings, the module registry), the `gateway`, PostgreSQL and Redis | All there but the module registry |
+| `console` module | `k8s-service` and `k8s-service-stream`, `tool-server`, `ai-service`, `session-service` (chat history), `model-config-controller` and `services/netpol-oracle` (tests only): every feature Kubeast has today | There and always on. Its feature switches (`ai.enabled`, `features.*`, `streams.enabled`) keep their names |
+| `dashboards` module | `dashboards-service` (dashboards, the queries behind them, imports, the AI builder) and its screens | Code in `services/dashboards-service-go`, tested in CI. No image and no chart template yet |
+| `deploy` module | `deploy-service` (service specs, rendering, sync to clusters, checks) and its screens | Code in `services/deploy-service-go`, tested in CI. No image and no chart template yet |
+| `ci` module | `ci-controller` (git webhooks, pipelines, build pods and their logs, status sent back) and its build pods | Code in `services/ci-controller-go`, tested in CI. No image and no chart template yet |
+
+## Rules
+
+1. A module is its own services and images. The chart turns it on and off with one value, `modules.<name>.enabled`, as `ai.enabled` does today.
+2. A module's screens are chunks loaded on demand: the browser downloads none of a turned-off module's code. The menus, routes and drawer tabs come from one registry.
+3. Modules do not call each other. They use the core's API (sign-in, audit, and the cluster registry, which keeps each cluster's connection details) and its events.
+4. A module's tables are in the same PostgreSQL database and start with its prefix (`dash_`, `deploy_`, `ci_`). A module's migrations change its own tables only.
+5. A module registers its AI tools with tool-server, and the AI sees the tools of turned-on modules only, as ai-service leaves out today the tools of a feature a cluster does not have (`services/ai-service/app/services/ai/features.py`).
+
+Between servers: a screen may call another module's API, through the gateway; a module's server never calls another module's server.
+
+## Not there yet
+
+Today the chart has no `modules.*` values, the screens have no module registry and tool-server takes no registration: the menus are listed in `frontend/src/components/Layout.tsx` and the feature switches read from `/cluster/features` (`frontend/src/utils/features.ts`).
+
+## To be decided
+
+| To be decided | Answer |
+| --- | --- |
+| Where a module writes its contract: what it uses from the core and what it offers | |
+| Rules 3 and 5: tool-server is a `console` server, so a module registering its tools there is one module's server calling another's | |

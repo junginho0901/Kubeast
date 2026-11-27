@@ -49,6 +49,7 @@ The chart gives k8s-service 512 Mi. If many people will use a large cluster at o
 | [Cluster requirements](docs/cluster-requirements.md) | What the clusters you manage must have (RBAC, metrics-server, Prometheus, OpenCost, etc.) and how to check |
 | [SSO (OIDC) setup](docs/oidc.md) | Connecting Keycloak, Google, Entra ID or Okta |
 | [Architecture](docs/architecture.md) | Services, container images, resource usage, sizing for many users |
+| [Core and modules](docs/core-and-modules.md) | The core and the four modules (console, dashboards, deploy, ci), the rules between them, what is not there yet |
 | [Configuration (values.yaml)](docs/configuration.md) | Chart values explained |
 | [Database: TLS, backup and restore](docs/database-backup-restore.md) | DB connection TLS, backup and restore, retention |
 | [Running more than one replica](docs/high-availability.md) | Which services run more than one pod, Redis and database connections, replicas and autoscaling, sizing |
