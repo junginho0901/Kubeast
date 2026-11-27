@@ -23,6 +23,7 @@ import (
 	pkglogger "github.com/junginho0901/kubeast/services/pkg/logger"
 	"github.com/junginho0901/kubeast/services/pkg/memlimit"
 	"github.com/junginho0901/kubeast/services/pkg/metrics"
+	"github.com/junginho0901/kubeast/services/pkg/pathparams"
 	"github.com/junginho0901/kubeast/services/pkg/probe"
 	"github.com/junginho0901/kubeast/services/session-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/session-service-go/internal/handler"
@@ -157,15 +158,18 @@ func main() {
 	// API routes (with auth)
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(jwtValidator.Middleware)
-
-		r.Get("/sessions", sessionHandler.ListSessions)
-		r.Post("/sessions", sessionHandler.CreateSession)
-		r.Get("/sessions/{session_id}", sessionHandler.GetSession)
-		// Renaming and deleting are recorded, so they wait for the audit store (deleting erases chat history).
-		r.With(audit.RequireWritable(auditStore)).Patch("/sessions/{session_id}", sessionHandler.UpdateSession)
-		r.Get("/sessions/{session_id}/messages", sessionHandler.GetEarlierMessages)
-		r.Post("/sessions/{session_id}/messages", sessionHandler.SaveMessages)
-		r.With(audit.RequireWritable(auditStore)).Delete("/sessions/{session_id}", sessionHandler.DeleteSession)
+		// an inline group, where the route is matched before its parameters are unescaped
+		r.Group(func(r chi.Router) {
+			r.Use(pathparams.Unescape)
+			r.Get("/sessions", sessionHandler.ListSessions)
+			r.Post("/sessions", sessionHandler.CreateSession)
+			r.Get("/sessions/{session_id}", sessionHandler.GetSession)
+			// Renaming and deleting are recorded, so they wait for the audit store (deleting erases chat history).
+			r.With(audit.RequireWritable(auditStore)).Patch("/sessions/{session_id}", sessionHandler.UpdateSession)
+			r.Get("/sessions/{session_id}/messages", sessionHandler.GetEarlierMessages)
+			r.Post("/sessions/{session_id}/messages", sessionHandler.SaveMessages)
+			r.With(audit.RequireWritable(auditStore)).Delete("/sessions/{session_id}", sessionHandler.DeleteSession)
+		})
 	})
 
 	// Start server
