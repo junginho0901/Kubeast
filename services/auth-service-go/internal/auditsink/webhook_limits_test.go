@@ -179,10 +179,10 @@ func TestTeamsOneLineOverTheLimitIsCut(t *testing.T) {
 	events := longTargetEvents(1, 0)
 	events[0].TargetType = strings.Repeat("t", 40<<10)
 	cards := teamsBodies(events, 0, 1)
-	if len(cards) != 1 || len(cards[0]) > teamsMaxBytes {
-		t.Fatalf("%d cards, first %d bytes", len(cards), len(cards[0]))
+	if len(cards) != 1 || len(cards[0].body) > teamsMaxBytes {
+		t.Fatalf("%d cards, first %d bytes", len(cards), len(cards[0].body))
 	}
-	lines := teamsLines(t, cards[0])
+	lines := teamsLines(t, cards[0].body)
 	if len(lines) != 1 || len([]rune(lines[0])) != 1000 || !strings.HasSuffix(lines[0], "…") || !strings.HasPrefix(lines[0], "k8s.configmap.update success") {
 		t.Fatalf("line %.80q… (%d characters)", lines[0], len([]rune(lines[0])))
 	}
