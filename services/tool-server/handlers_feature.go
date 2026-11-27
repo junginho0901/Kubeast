@@ -395,6 +395,9 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	}
 	askSince(q)
 	askEndpoints(q)
+	if err := askSymptomStart(args, q, time.Now()); err != nil {
+		return "", err
+	}
 	status, body, err := k8sServiceGet(ctx, headers, "/issues", q)
 	if err != nil {
 		return "", err
@@ -484,5 +487,6 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	if listedLast != "" {
 		result["listed_last"] = listedLast
 	}
+	noteBackground(result, kept)
 	return marshalOrdered(result, []string{"not_read", "not_read_note", "listed_last"}, nil)
 }
