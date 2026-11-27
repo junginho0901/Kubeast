@@ -845,6 +845,8 @@ type Gap struct {
 	Scope              string    `json:"scope,omitempty"`
 	CallerOtherCalls   *GapPeers `json:"caller_other_calls,omitempty"`
 	CalleeOtherCallers *GapPeers `json:"callee_other_callers,omitempty"`
+	// CalleeCallsGrew: where the callee took longer, its own calls that grew too ("from → to"), whose time is in its own.
+	CalleeCallsGrew []string `json:"callee_calls_grew,omitempty"`
 
 	from, to string
 	grew     float64
@@ -976,6 +978,16 @@ func EdgeGaps(ix *Index, tr *Traces) []Gap {
 		}
 		return out[i].from+"→"+out[i].to < out[j].from+"→"+out[j].to
 	})
+	for i := range out {
+		if out[i].Where == WhereBetween {
+			continue
+		}
+		for _, o := range out {
+			if o.from == out[i].to && o.to != out[i].from {
+				out[i].CalleeCallsGrew = append(out[i].CalleeCallsGrew, o.From+" → "+o.To)
+			}
+		}
+	}
 	if len(out) > MaxGaps {
 		out = out[:MaxGaps]
 	}

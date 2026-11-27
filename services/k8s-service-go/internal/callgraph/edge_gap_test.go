@@ -143,6 +143,25 @@ func TestEdgeGapsWhereAndScope(t *testing.T) {
 	}
 }
 
+// The caller of a call slowed between its ends takes longer itself: its own row names the call that grew under it, and a
+// row of the way between names none.
+func TestEdgeGapsNameTheCallsUnderACalleeThatTookLonger(t *testing.T) {
+	got := EdgeGaps(shopIndex(), means(map[[2]string][4]float64{
+		{"gateway", "web-svc"}: {0.710, 0.708, 0.010, 0.008},
+		{"web-svc", "api"}:     {0.705, 0.004, 0.005, 0.004},
+	}))
+	if len(got) != 2 {
+		t.Fatalf("%s", show(got))
+	}
+	byTo := map[string]Gap{got[0].To: got[0], got[1].To: got[1]}
+	if g := byTo["Deployment/shop/web"]; g.Where != WhereCallee || !reflect.DeepEqual(g.CalleeCallsGrew, []string{"Deployment/shop/web → Deployment/shop/api"}) {
+		t.Errorf("the gateway's call: %s", show(got))
+	}
+	if g := byTo["Deployment/shop/api"]; g.Where != WhereBetween || g.CalleeCallsGrew != nil {
+		t.Errorf("the way between: %s", show(got))
+	}
+}
+
 // A side grew only when it is 50 ms above the window before and at least twice it: a call that got slower by less, or by
 // a small share of what it took, is not listed.
 func TestEdgeGapsThresholds(t *testing.T) {
