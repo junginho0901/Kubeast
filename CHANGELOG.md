@@ -9,6 +9,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - `features.logSearch.labels.podInMetadata` (off): for a Loki whose collector writes the pod as structured metadata, as Grafana's `k8s-monitoring` chart does by default, a pod or workload search matches the pod after the stream selector (`{…} | pod="…"`), where a selector matcher found no line. Off, the query is as before ([Target cluster requirements — Log store](docs/cluster-requirements.md#14-log-store-log-search)).
 - `features.prometheus.tenant` (empty): the tenant k8s-service sends as `X-Scope-OrgID` to the deployment-wide metrics store (`features.prometheus.url`). Grafana Mimir with multi-tenancy on, its default, refused every query without it, so its status read unhealthy and the graphs were empty. A store a cluster registers in Admin → Clusters still sends none ([Target cluster requirements — Prometheus](docs/cluster-requirements.md#3-prometheus)).
 
+### Changed
+
+- The chat retention purge (`retention.chatDays`) runs in session-service, one pod at a time, and writes an `admin.retention.purge` row of its own with `chat_days`, `chat_cutoff`, `sessions`, `tool_approvals`, `failed_windows` and, when there are any, `open_approvals`. auth-service's row for the other windows no longer holds these fields, also where `chatDays` is 0. With `retention.chatDays` set, each session-service pod, its rollout's extra pod among them, counts one more database connection in the chart's sum (the purge's lock).
+
 ### Fixed
 
 - Gateway → Policies reads a policy's `targetSelectors`, where Envoy Gateway and kgateway pick the objects of a kind by their labels: such a target shows the kind and its label selector. A policy attached that way had an empty Target column ([Target cluster requirements — APIs shown when present](docs/cluster-requirements.md#7-apis-shown-when-present)).
