@@ -69,7 +69,7 @@ the masked text it would read anyway in `record`. It has not run on a cluster ye
 |---|---|
 | `question` | what the operator asks (Korean, as typed) |
 | `cluster`, `namespace` | where the problem is made — `self` (kind `kubeast`) or `default` (kind `kubeast-b`); the namespace is created and deleted by the runner |
-| `expect` | facts the answer must contain: a list of groups, each a list of regular expressions of which one must match (case-insensitive) |
+| `expect` | facts the answer must contain: a list of groups, each a list of regular expressions of which one must match (case-insensitive; `\b` and `\B` take only ASCII letters, digits and `_` as word characters, so a Korean particle or counter right after a word or a number leaves an edge before it — `rca.text_pattern`, which `forbid` and a `scoring.json` `needs` are read with too) |
 | `forbid` | expressions the answer must not contain (a secret's value) |
 | `tools` | groups of tools of which at least one must be called |
 | `user` | `read` asks as a member with Read on the cluster (default: the admin) |

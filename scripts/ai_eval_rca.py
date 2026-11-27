@@ -554,6 +554,42 @@ def _name_at(name: str) -> re.Pattern:
     return re.compile(r"(?<![A-Za-z0-9_./-])" + re.escape(name) + r"(?![A-Za-z0-9_-])")
 
 
+_ASCII_WORD = "[A-Za-z0-9_]"
+_EDGES = {"\\b": rf"(?:(?<={_ASCII_WORD})(?!{_ASCII_WORD})|(?<!{_ASCII_WORD})(?={_ASCII_WORD}))",
+          "\\B": rf"(?:(?<={_ASCII_WORD})(?={_ASCII_WORD})|(?<!{_ASCII_WORD})(?!{_ASCII_WORD}))"}
+
+
+def text_pattern(pattern: str) -> str:
+    """A case's pattern (expect, forbid, the needs of a kind it takes) as it is matched in an answer's words: \\b and \\B
+    take only ASCII letters, digits and "_" as word characters, so a Korean particle or counter written right after a
+    word or a number leaves an edge before it, as _name_at reads a name. The rest of the pattern, a \\b inside [...] (a
+    backspace) and an escaped backslash before a b stay as written."""
+    out, i, in_class = [], 0, False
+    while i < len(pattern):
+        if pattern[i] == "\\" and i + 1 < len(pattern):
+            pair = pattern[i:i + 2]
+            out.append(pair if in_class else _EDGES.get(pair, pair))
+            i += 2
+            continue
+        if in_class:
+            in_class = pattern[i] != "]"
+        elif pattern[i] == "[":
+            # a "]" right after "[" or "[^" is one of the set's characters
+            end = i + 1 + (pattern[i + 1:i + 2] == "^")
+            end += pattern[end:end + 1] == "]"
+            out.append(pattern[i:end])
+            i, in_class = end, True
+            continue
+        out.append(pattern[i])
+        i += 1
+    return "".join(out)
+
+
+def search_text(pattern: str, text: str) -> bool:
+    """Whether a case's pattern (text_pattern) is in the text, letter case aside."""
+    return re.search(text_pattern(pattern), text or "", re.I) is not None
+
+
 def _nearest(start: int, end: int, spans: list, after_first: bool = False):
     """The name of spans ((start, end, name)) nearest before start, else the one nearest after end; after_first: after,
     else before. None when spans is empty."""

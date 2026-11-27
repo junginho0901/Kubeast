@@ -114,7 +114,7 @@ def says(prose: str, tc: dict, pattern: str) -> bool:
         at = 0
         for end in [*(m.start() for m in rca._CLAUSE_BREAK.finditer(sentence)), len(sentence)]:
             clause = sentence[at:end]
-            if re.search(pattern, clause, re.I) and CHANGED_OR_MISSING.search(clause) and not _clears(clause) and not NEG.search(clause):
+            if rca.search_text(pattern, clause) and CHANGED_OR_MISSING.search(clause) and not _clears(clause) and not NEG.search(clause):
                 return True
             at = end
     return False
@@ -620,7 +620,7 @@ def score_text(report: str, truth: dict, rules: dict | None = None) -> dict:
         extras += max(0, len(said - own - chain) - 1)
         seen.append(named)
         kind_said.append(bool((said | set().union(*(w.went_on[i] for w in words))) & own))
-    facts = all(any(re.search(p, prose, re.I) for p in group) for group in (rules or {}).get("facts") or [])
+    facts = all(any(rca.search_text(p, prose) for p in group) for group in (rules or {}).get("facts") or [])
     found = bool(causes) and all(seen) and all(kind_said)
     ok = found and facts and not whole and not decoys and extras <= rca.EXTRAS_ALLOWED
     if whole and not ok:

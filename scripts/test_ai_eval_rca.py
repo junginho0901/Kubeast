@@ -680,6 +680,18 @@ def test_text_reads_a_korean_change_of_a_config_cause_in_any_form():
         assert not s["causes"][0]["kind_found"], (text, s)
 
 
+def test_a_cases_pattern_reads_hangul_beside_a_word_or_a_number_as_an_edge():
+    for pattern, text in ((r"\b64\b", "CPU 요청이 64코어라 맞는 노드가 없습니다."), (r"\b64\b", "요청 64, 노드 8"),
+                          (r"\bndots\b", "ndots가 5"), (r"\bdnsPolicy\b", "storefront의 dnsPolicy를 None으로"),
+                          (r"\b64\B", "64x"), (r"\Bcpu", "vcpu"), (r"[\b]", "a\bb"), (r"[]\b]", "x]y"), (r"[^]\b]", "x")):
+        assert rca.search_text(pattern, text), (pattern, text)
+    for pattern, text in ((r"\b64\b", "640코어"), (r"\b64\b", "1640"), (r"\b64\b", "x64"), (r"\b64\b", "64_cores"),
+                          (r"\\b64", "64"), (r"[\b]", "b"), (r"\bcpu\b", "vcpus"), (r"\b64\B", "64코어")):
+        assert not rca.search_text(pattern, text), (pattern, text)
+    assert rca.search_text(r"\\b64", "\\b64") and rca.search_text("Insufficient CPU", "insufficient cpu")
+    assert rca.text_pattern(r"(?<!\d)64(?!\d)|CPU.{0,25}(부족|모자)|\w+") == r"(?<!\d)64(?!\d)|CPU.{0,25}(부족|모자)|\w+"
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     failed = 0
