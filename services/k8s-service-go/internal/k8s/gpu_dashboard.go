@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	resourcehelper "k8s.io/component-helpers/resource"
@@ -430,31 +431,39 @@ func gpuDriverVersion(labels map[string]string) string {
 	return v
 }
 
-type dsRef struct{ namespace, name string }
+// dsRef names a DaemonSet. With suffix in place of a name it is one of the namespace's DaemonSets whose name ends in
+// suffix, read with one list of the namespace: the names in prefer first, then the others by name.
+type dsRef struct {
+	namespace, name string
+	suffix          string
+	prefer          []string
+}
 
 // devicePluginNames are the DaemonSets each company's device plugin runs as when installed its documented ways:
 // NVIDIA's (static manifest, GPU Operator, its nvidia-device-plugin chart as release nvdp in the namespace its README
 // and Amazon EKS's guide use); AMD's manifest k8s-ds-amdgpu-dp.yaml, its amd-gpu chart in kube-system and its GPU
-// Operator's DeviceConfig of the example name; Intel's kustomize base in default or kube-system and its operator's
+// Operator, whose plugin is named after its DeviceConfig (<name>-device-plugin: the Helm chart's default DeviceConfig
+// "default", the example's "gpu-operator"); Intel's kustomize base in default or kube-system and its operator's
 // GpuDevicePlugin of the example and chart name.
 var devicePluginNames = map[string][]dsRef{
 	"NVIDIA": {
-		{"kube-system", "nvidia-device-plugin-daemonset"},
-		{"gpu-operator", "nvidia-device-plugin-daemonset"},
-		{"nvidia-gpu-operator", "nvidia-device-plugin-daemonset"},
-		{"kube-system", "nvidia-device-plugin"},
-		{"nvidia-device-plugin", "nvdp-nvidia-device-plugin"},
-		{"nvidia", "nvdp-nvidia-device-plugin"},
+		{namespace: "kube-system", name: "nvidia-device-plugin-daemonset"},
+		{namespace: "gpu-operator", name: "nvidia-device-plugin-daemonset"},
+		{namespace: "nvidia-gpu-operator", name: "nvidia-device-plugin-daemonset"},
+		{namespace: "kube-system", name: "nvidia-device-plugin"},
+		{namespace: "nvidia-device-plugin", name: "nvdp-nvidia-device-plugin"},
+		{namespace: "nvidia", name: "nvdp-nvidia-device-plugin"},
 	},
 	"AMD": {
-		{"kube-system", "amdgpu-device-plugin-daemonset"},
-		{"kube-system", "amd-gpu-device-plugin-daemonset"},
-		{"kube-amd-gpu", "gpu-operator-device-plugin"},
+		{namespace: "kube-system", name: "amdgpu-device-plugin-daemonset"},
+		{namespace: "kube-system", name: "amd-gpu-device-plugin-daemonset"},
+		// one list, as many requests as the get of the example's name it replaces
+		{namespace: "kube-amd-gpu", suffix: "-device-plugin", prefer: []string{"default-device-plugin", "gpu-operator-device-plugin"}},
 	},
 	"Intel": {
-		{"default", "intel-gpu-plugin"},
-		{"kube-system", "intel-gpu-plugin"},
-		{"inteldeviceplugins-system", "intel-gpu-plugin-gpudeviceplugin-sample"},
+		{namespace: "default", name: "intel-gpu-plugin"},
+		{namespace: "kube-system", name: "intel-gpu-plugin"},
+		{namespace: "inteldeviceplugins-system", name: "intel-gpu-plugin-gpudeviceplugin-sample"},
 	},
 }
 
@@ -486,9 +495,18 @@ func getDevicePluginStatus(ctx context.Context, s *Service, candidates []dsRef) 
 		}
 		// Short timeout per candidate so we don't block if the namespace doesn't exist
 		tryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		ds, err := s.clientsetCtx(ctx).AppsV1().DaemonSets(c.namespace).Get(tryCtx, c.name, metav1.GetOptions{})
+		var ds *appsv1.DaemonSet
+		var err error
+		if c.suffix != "" {
+			var list *appsv1.DaemonSetList
+			if list, err = s.clientsetCtx(ctx).AppsV1().DaemonSets(c.namespace).List(tryCtx, metav1.ListOptions{}); err == nil {
+				ds = pickBySuffix(list.Items, c.suffix, c.prefer)
+			}
+		} else {
+			ds, err = s.clientsetCtx(ctx).AppsV1().DaemonSets(c.namespace).Get(tryCtx, c.name, metav1.GetOptions{})
+		}
 		cancel()
-		if err != nil {
+		if err != nil || ds == nil {
 			continue
 		}
 		return map[string]interface{}{
@@ -501,6 +519,29 @@ func getDevicePluginStatus(ctx context.Context, s *Service, candidates []dsRef) 
 	}
 
 	return nil
+}
+
+// pickBySuffix is the DaemonSet of items named first in prefer, else the first by name of those ending in suffix.
+func pickBySuffix(items []appsv1.DaemonSet, suffix string, prefer []string) *appsv1.DaemonSet {
+	var pick *appsv1.DaemonSet
+	rank := func(name string) int {
+		for i, p := range prefer {
+			if p == name {
+				return i
+			}
+		}
+		return len(prefer)
+	}
+	for i := range items {
+		d := &items[i]
+		if !strings.HasSuffix(d.Name, suffix) || d.Name == suffix {
+			continue
+		}
+		if pick == nil || rank(d.Name) < rank(pick.Name) || (rank(d.Name) == rank(pick.Name) && d.Name < pick.Name) {
+			pick = d
+		}
+	}
+	return pick
 }
 
 func getTimeSlicingConfig(ctx context.Context, s *Service) map[string]interface{} {

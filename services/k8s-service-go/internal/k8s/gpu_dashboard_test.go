@@ -328,7 +328,8 @@ func TestGPUDashboard_DevicePluginPerVendor(t *testing.T) {
 			gpuNodeObj("nv", corev1.ConditionTrue, false, nil, gpuList("nvidia.com/gpu", "1")),
 			gpuNodeObj("amd", corev1.ConditionTrue, false, nil, gpuList("amd.com/gpu", "2")),
 		}},
-		"/apis/apps/v1/namespaces/kube-amd-gpu/daemonsets/gpu-operator-device-plugin": ds("kube-amd-gpu", "gpu-operator-device-plugin", 2, 1),
+		// AMD's GPU Operator namespace is read with one list
+		"/apis/apps/v1/namespaces/kube-amd-gpu/daemonsets": appsv1.DaemonSetList{Items: []appsv1.DaemonSet{ds("kube-amd-gpu", "gpu-operator-device-plugin", 2, 1)}},
 		// a plugin that has registered no GPU yet is still told
 		"/apis/apps/v1/namespaces/default/daemonsets/intel-gpu-plugin": ds("default", "intel-gpu-plugin", 1, 1),
 	}}
