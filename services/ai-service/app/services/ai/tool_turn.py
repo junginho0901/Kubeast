@@ -19,6 +19,7 @@ from app.services.ai import reasoning_text
 from app.services.ai import thought_signatures
 from app.services.ai import tool_results
 from app.services.ai import usage as usage_acct
+from app.services.ai.debug_dump import log as logger
 from app.services.prompt_fence import inside_arrows
 
 # (tool name, arguments, step) -> the text the model reads back
@@ -76,6 +77,14 @@ def _finish(resp) -> str:
     return str(getattr(resp.choices[0], "finish_reason", None) or "")
 
 
+def _tool_choice_refused(service, err: Exception) -> bool:
+    """A refusal of what the request holds (400, 422) that tool_choice may have caused: any such refusal from an
+    OpenAI-compatible endpoint, whose words for it no vendor documents, or one that names tool_choice."""
+    from app.services.ai.model_errors import refused_form
+    return refused_form(err) and (openai_compatible.is_compatible(getattr(service, "client", None))
+                                  or "tool_choice" in str(err))
+
+
 def _args(raw: Optional[str]) -> dict:
     try:
         args = json.loads(raw or "{}")
@@ -113,12 +122,24 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
             kwargs.update(no_more_calls(service, tools))
         elif tools:
             kwargs.update(tools=tools, tool_choice="auto")
-        resp = await asyncio.wait_for(service.client.chat.completions.create(**kwargs, timeout=min(120.0, remaining())),
-                                      timeout=remaining())
+        try:
+            resp = await asyncio.wait_for(service.client.chat.completions.create(**kwargs, timeout=min(120.0, remaining())),
+                                          timeout=remaining())
+        except Exception as err:
+            if kwargs.get("tool_choice") != "auto" or not _tool_choice_refused(service, err):
+                raise
+            # as the chat does: some models take tools only without tool_choice
+            logger.info("model %s refused the call with tool_choice; sending it again without it", service.model)
+            kwargs.pop("tool_choice")
+            resp = await asyncio.wait_for(service.client.chat.completions.create(**kwargs, timeout=min(120.0, remaining())),
+                                          timeout=remaining())
         usage_acct.add_usage(out.usage, getattr(resp, "usage", None),
                              prompt_chars=usage_acct.prompt_chars(messages, kwargs.get("tools")))
         msg = resp.choices[0].message
         calls = list(getattr(msg, "tool_calls", None) or []) if not final else []
+        if not calls and kwargs.get("tools") and openai_compatible.is_compatible(service.client) and \
+                openai_compatible.call_in_text(openai_compatible.text(msg.content), kwargs["tools"]):
+            raise openai_compatible.ToolCallAsText()
         if not calls:
             out.answer = openai_compatible.text(msg.content).strip()
             out.finish_reason = _finish(resp)

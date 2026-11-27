@@ -1,6 +1,7 @@
 """The forms of a request to an OpenAI-compatible endpoint that is not a provider's own API, and the reading of its
 answers (app/services/ai/openai_compatible.py): step 0's ids of nine letters and digits, content null beside calls, a
-list of chunks read for its text, a schema check's 422 read as a 400; the providers' own APIs get the bytes they got."""
+list of chunks read for its text, a call written as text told apart, a schema check's 422 read as a 400; the providers'
+own APIs get the bytes they got."""
 import copy
 import json
 from types import SimpleNamespace
@@ -58,6 +59,22 @@ def test_text_reads_a_string_or_the_text_chunks_of_a_list():
     chunks = [{"type": "thinking", "thinking": [{"type": "text", "text": "hidden"}]}, {"type": "text", "text": "Two "},
               SimpleNamespace(type="text", text="clusters."), {"type": "image_url", "image_url": "x"}, {"type": "text", "text": None}]
     assert openai_compatible.text(chunks) == "Two clusters."
+
+
+def test_call_in_text_is_one_call_to_an_offered_tool_written_as_a_json_object():
+    call_in_text = openai_compatible.call_in_text
+    assert call_in_text('{"name": "list_clusters", "arguments": "{}"}', TOOLS)
+    assert call_in_text(' \n{"name": "list_clusters", "parameters": {}}\n', TOOLS)
+    assert not call_in_text('{"name": "k8s_scale", "arguments": "{}"}', TOOLS)  # a tool the request did not offer
+    assert not call_in_text('{"name": "list_clusters", "arguments": "{}", "note": "x"}', TOOLS)
+    assert not call_in_text('{"name": "list_clusters"}', TOOLS)
+    assert not call_in_text('Two clusters: {"name": "list_clusters", "arguments": "{}"}', TOOLS)
+    assert not call_in_text('{"name": "list_clusters", "arguments": "{}"', TOOLS)  # not whole
+    assert not call_in_text('[{"name": "list_clusters", "arguments": "{}"}]', TOOLS)
+    assert not call_in_text('{"name": "list_clusters", "arguments": "{}"}', [])
+    assert not call_in_text(None, TOOLS)
+    assert openai_compatible.may_be_call("  {") and not openai_compatible.may_be_call("Two {")
+    assert "no tool ran" in str(openai_compatible.ToolCallAsText())
 
 
 def schema_422(*fields):

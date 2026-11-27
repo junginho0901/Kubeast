@@ -1067,6 +1067,10 @@ async def session_chat_stream(
                 collected_reasoning: dict = {}  # a thinking model's reasoning text by key (reasoning_text)
                 stream_usage = None
                 last_finish_reason = None
+                # how much of the text is on screen; an OpenAI-compatible endpoint's answer that opens a JSON object
+                # waits until it is whole, in case it is a tool call written as text (openai_compatible)
+                shown = 0
+                hold_calls = openai_compatible.is_compatible(service.client) and bool(_fc_kwargs.get("tools"))
 
                 async for chunk in stream:
                     if read_so_far and getattr(chunk, "queued", None) is not None:
@@ -1087,7 +1091,9 @@ async def session_chat_stream(
                     piece = openai_compatible.text(delta.content)
                     if piece:
                         stream_content += piece
-                        yield f"data: {json.dumps({'content': piece}, ensure_ascii=False)}\n\n"
+                        if not (hold_calls and openai_compatible.may_be_call(stream_content)):
+                            yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
+                            shown = len(stream_content)
 
                     # tool_calls delta 누적
                     if delta.tool_calls:
@@ -1122,6 +1128,13 @@ async def session_chat_stream(
                         )
                         + "\n\n"
                     )
+
+                if shown < len(stream_content):
+                    # held back: one call written as text runs no tool and ends the turn, any other text is shown
+                    if not collected_tool_calls and openai_compatible.call_in_text(stream_content, _fc_kwargs.get("tools")):
+                        stream_content = ""
+                        raise openai_compatible.ToolCallAsText()
+                    yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
 
             except Exception as api_error:
                 if read_so_far and not getattr(api_error, "started", True):

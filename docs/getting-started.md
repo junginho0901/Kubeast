@@ -424,6 +424,8 @@ The code is in `app/services/anthropic_messages.py`, and responses are converted
 - A 422 whose `detail` names a parameter in `loc` (a schema check, as Mistral answers a field it does not take) is read as a 400 that names it: the parameter is left out, the call is sent again and later calls leave it out.
 - The reads an alert investigation makes before the model's first call go with ids of nine letters and digits (`kstep0001`), and an assistant message with tool calls and no text has `content` null, as Mistral's API reference allows. The chat sent null already.
 - An answer whose `content` is a list of parts, as Mistral's thinking models give, is read for its text parts. Thinking parts are not shown or saved.
+- A model that writes a tool call as JSON in its text (`{"name": …, "arguments": …}`) instead of `tool_calls` gets no tool run from it. The chat holds back an answer that starts with `{` until it has it whole, and when it is one call to an offered tool, the chat and the alert investigation end with an error saying the model wrote a tool call as text. Choose a model that returns its tool calls in `tool_calls`. Any other answer that starts with `{` is shown whole when it ends.
+- A model that refuses `tool_choice`: the alert investigation sends the call again without it, as the chat does.
 
 **Using a Claude subscription (provider `claude-code`, personal use)** lets you chat with the `claude setup-token` value of a Claude Pro/Max subscription instead of an API key.
 Only Claude Code accepts subscription tokens, so ai-service starts Claude Code for each model call (Claude Agent SDK, `app/services/claude_code.py`).

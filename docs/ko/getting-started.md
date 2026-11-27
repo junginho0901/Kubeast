@@ -423,6 +423,8 @@ Anthropic(provider `anthropic`)은 OpenAI 호환 주소가 아니라 Messages AP
 - `detail`의 `loc`에 매개변수를 대는 422(Mistral이 받지 않는 칸에 답하는 스키마 검사)는 그 이름을 대는 400처럼 읽습니다. 그 매개변수를 빼고 한 번 더 보내고, 그 뒤 호출에서도 뺍니다.
 - 알림 조사가 모델의 첫 호출 전에 하는 읽기는 영문자와 숫자 아홉 자 id(`kstep0001`)로 보내고, 도구 호출만 있고 글이 없는 assistant 메시지는 Mistral API 참조가 허용하는 대로 `content`를 null로 보냅니다. 채팅은 이미 null을 보냈습니다.
 - `content`가 조각 목록으로 오는 답(Mistral의 사고 모델)은 글 조각만 읽습니다. 생각 조각은 보여 주지도 저장하지도 않습니다.
+- 도구 호출을 `tool_calls` 대신 글 안의 JSON(`{"name": …, "arguments": …}`)으로 쓰는 모델은 그 글로 도구를 돌리지 않습니다. 채팅은 `{`로 시작하는 답을 다 받을 때까지 보여 주지 않고, 그 답이 내놓은 도구 하나를 부르는 꼴이면 채팅과 알림 조사가 모델이 도구 호출을 글로 썼다는 오류로 끝납니다. 도구 호출을 `tool_calls`로 돌려주는 모델을 고르세요. `{`로 시작하는 다른 답은 끝났을 때 한 번에 보여 줍니다.
+- `tool_choice`를 거절하는 모델: 알림 조사도 채팅처럼 그것을 빼고 한 번 더 보냅니다.
 
 **Claude 구독으로 쓰기 (provider `claude-code`, 개인용)** — API 키 대신 Claude Pro/Max 구독의 `claude setup-token` 값으로 채팅합니다.
 구독 토큰은 Claude Code에서만 쓸 수 있으므로, ai-service는 모델을 호출할 때마다 Claude Agent SDK(`app/services/claude_code.py`)로 Claude Code를 띄웁니다.

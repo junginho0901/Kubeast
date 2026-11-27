@@ -14,17 +14,34 @@ provider. The loop's own messages keep their ids and text; only the request chan
 An answer's `content` may be a list of chunks (Mistral's reference: TextChunk, and ThinkChunk of type "thinking" from a
 thinking model): `text` joins the text of the text chunks and leaves the rest out, so the thinking is not shown. A
 string comes back as it is.
+
+A model that writes its tool call in `content` as {"name": ..., "arguments": ...} instead of `tool_calls` (LiteLLM moves
+such text to tool_calls for Fireworks AI; Fireworks' function-calling guide puts calls in tool_calls only): the text of
+an answer may hold what a tool read, so no tool runs from text. On such an endpoint the chat holds back an answer that
+opens a JSON object (`may_be_call`) until it has it whole, and both loops end the turn with ToolCallAsText when the
+whole answer is one call to a tool the request offered (`call_in_text`), instead of showing or saving it as the answer.
 """
 
 from __future__ import annotations
 
+import json
 import re
-from typing import Any
+from typing import Any, Optional, Sequence
 
 from app.services.ai.thought_signatures import SERVER_CALL_ID
 
 # A server-made call's id, whose number goes into an id of nine letters and digits in such a request.
 _SERVER_ID = re.compile(re.escape(SERVER_CALL_ID) + r"(\d{1,4})")
+# The keys of a call written as text (LiteLLM's reading of Fireworks' answers: "name" and "arguments").
+_CALL_KEYS = frozenset({"name", "arguments", "parameters"})
+
+
+class ToolCallAsText(Exception):
+    """A model wrote a tool call in its answer's text: no tool ran."""
+
+    def __init__(self):
+        super().__init__("the model wrote a tool call as text instead of calling the tool, so no tool ran; "
+                         "choose a model that returns its tool calls in tool_calls")
 
 
 def is_compatible(client: Any) -> bool:
@@ -70,3 +87,21 @@ def text(content: Any) -> str:
     if isinstance(content, list):
         return "".join(t for c in content if _part(c, "type") == "text" and isinstance(t := _part(c, "text"), str))
     return ""
+
+
+def may_be_call(written: str) -> bool:
+    """Whether text streamed so far may still turn out to be a call written as text: it opens a JSON object."""
+    return written.lstrip().startswith("{")
+
+
+def call_in_text(written: Optional[str], tools: Optional[Sequence[dict]]) -> bool:
+    """Whether a whole answer is one call to an offered tool written as a JSON object."""
+    if not tools or not isinstance(written, str) or not may_be_call(written):
+        return False
+    try:
+        call = json.loads(written.strip())
+    except ValueError:
+        return False
+    names = {(t.get("function") or {}).get("name") for t in tools if isinstance(t, dict)}
+    return (isinstance(call, dict) and set(call) <= _CALL_KEYS and call.get("name") in names
+            and ("arguments" in call or "parameters" in call))
