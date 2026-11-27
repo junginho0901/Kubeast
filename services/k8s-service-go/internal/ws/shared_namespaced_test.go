@@ -862,6 +862,22 @@ func heapAfterGC() uint64 {
 	return ms.HeapAlloc
 }
 
+// settledHeap is the heap after collections once it stops moving (two readings 100 ms apart within 32 KiB, 5 s at
+// most): what the tests before let go of on goroutines of their own (servers, sockets) is gone by then, so it is not
+// counted against what is measured next.
+func settledHeap() uint64 {
+	last := heapAfterGC()
+	for range 50 {
+		time.Sleep(100 * time.Millisecond)
+		now := heapAfterGC()
+		if d := int64(now) - int64(last); d > -32<<10 && d < 32<<10 {
+			return now
+		}
+		last = now
+	}
+	return last
+}
+
 // TestNamespacedHubsKeepNoObject: pod hubs of 500 namespaces with 1 000 lists on them are told 50 000 pod events, as
 // the load test's KWOK cluster makes them; after the events, what the heap holds grows with the hubs and the lists
 // alone (a fixed 2 MiB and 1 KiB a list), not with the events. A hub that kept each event's row would hold some 25 MiB
@@ -875,7 +891,7 @@ func TestNamespacedHubsKeepNoObject(t *testing.T) {
 	m.sharedCount = newSharedMetrics()
 	m.sharedNow = func() time.Time { return time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC) }
 	until := m.sharedNow().Add(time.Hour)
-	before := heapAfterGC()
+	before := settledHeap()
 	hubs := make([]*sharedHub, namespaces)
 	done := make(chan struct{})
 	var drained sync.WaitGroup
@@ -903,13 +919,13 @@ func TestNamespacedHubsKeepNoObject(t *testing.T) {
 		}
 		hubs[i] = h
 	}
-	withLists := heapAfterGC()
+	withLists := settledHeap()
 	for i := range events {
 		ns := i % namespaces
 		hubs[ns].event(sharedwatch.Event{Type: watch.Modified, Object: kwokPod(fmt.Sprintf("load-ns-%03d", ns), i)})
 	}
 	waitLong(t, "every frame read", func() bool { return frames.Load() == events*perNamespace })
-	after := heapAfterGC()
+	after := settledHeap()
 	close(done)
 	drained.Wait()
 	lists := namespaces * perNamespace
