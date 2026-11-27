@@ -174,8 +174,8 @@ func TestTraceEdges_Cap(t *testing.T) {
 	}
 }
 
-// resource_graph's calls note: with the edge gaps read the client side's candidate sentence gives way to them and their
-// note follows; without them it is the note it was.
+// resource_graph's calls note: where the edge gaps were asked for the client side's candidate sentence gives way to them;
+// otherwise it is the note it was. The gaps' own note is not in it.
 func TestCallsNoteWithEdgeGaps(t *testing.T) {
 	src := func(client, gap string) map[string]interface{} {
 		var calls map[string]interface{}
@@ -184,46 +184,71 @@ func TestCallsNoteWithEdgeGaps(t *testing.T) {
 		}
 		return calls
 	}
-	client, gap := `,"client_p90":{"read":true}`, `,"edge_gap":{"read":true,"series":3}`
+	client, gap := `,"client_p90":{"read":true}`, `,"edge_gap":{"read":false,"reason":"no_metrics"}`
 	if got := callsNote(src("", "")); got != graphCallsNote {
 		t.Errorf("neither: %s", got)
 	}
 	if got := callsNote(src(client, "")); got != graphCallsNote+graphClientLatencyNote {
 		t.Errorf("client side only: %s", got)
 	}
-	if got := callsNote(src("", gap)); got != graphCallsNote+graphEdgeGapNote {
+	if got := callsNote(src("", gap)); got != graphCallsNote {
 		t.Errorf("gaps only: %s", got)
 	}
 	both := callsNote(src(client, gap))
 	if strings.Count(graphClientLatencyNote, clientLatencyCandidates) != 1 || strings.Contains(both, "name both ends as candidates") ||
-		!strings.HasSuffix(both, graphEdgeGapNote) || !strings.Contains(both, "edge_gaps below says whether the time grew between the two") {
+		both != graphCallsNote+strings.Replace(graphClientLatencyNote, clientLatencyCandidates, "edge_gaps at the top says whether the time grew between the two", 1) {
 		t.Errorf("both: %s", both)
 	}
 	for _, words := range []string{"edge_gaps", "window of the same length right before", "client_ms", "server_ms", "gap_ms", "between", "callee",
-		"both", "this_call", "caller_side", "callee_side", "both_sides", "not_compared", "before null", "edge_gap with read false", "no_metrics"} {
+		"both", "callee_calls_grew", "this_call", "caller_side", "callee_side", "both_sides", "not_compared", "before null", "An empty list", "edge_gap with read false", "no_metrics"} {
 		if !strings.Contains(graphEdgeGapNote, words) {
 			t.Errorf("the note says nothing of %q", words)
 		}
 	}
 }
 
-// resource_graph keeps the edge gaps before the edges, inside what the model reads.
-func TestResourceGraphKeepsTheEdgeGapsBeforeTheEdges(t *testing.T) {
+// resource_graph puts the edge gaps and their note at the top of its answer, before the calls note, so the model reads them
+// whatever the rest holds; an empty list where none grew, none where they were not read; nothing where not asked for.
+func TestResourceGraphPutsTheEdgeGapsFirst(t *testing.T) {
 	var edges []string
 	for i := 0; i < graphCallsCap; i++ {
 		edges = append(edges, `{"from":{"id":"Deployment/shop/web"},"to":{"id":"Deployment/shop/svc-`+strconv.Itoa(i)+`"},"sources":["traces"],"requests":100,"p90_ms":3}`)
 	}
-	body := `{"nodes":[],"edges":[],"calls":{"available":true,"sources":[{"source":"traces","read":true,"edge_gap":{"read":true,"series":40}}],` +
-		`"paths":[],"suspects":[],"edges_total":40,"edges":[` + strings.Join(edges, ",") + `],"edge_gaps":[{"from":"Deployment/shop/web",` +
-		`"to":"Deployment/shop/api","now":{"client_ms":705,"server_ms":4,"gap_ms":701},"before":{"client_ms":5,"server_ms":4,"gap_ms":1},` +
-		`"where":"between","scope":"this_call","caller_other_calls":{"read":1,"gap_grew":0},"callee_other_callers":{"read":1,"gap_grew":0}}]}}`
-	fakeK8sService(t, func(*http.Request) (int, string) { return 200, body })
-	out, err := handleResourceGraph(ctxFor("c1"), map[string]interface{}{"namespace": "shop", "include": []interface{}{"calls"}}, bearer())
-	if err != nil {
-		t.Fatal(err)
+	gap := `{"from":"Deployment/shop/web","to":"Deployment/shop/api","now":{"client_ms":705,"server_ms":4,"gap_ms":701},` +
+		`"before":{"client_ms":5,"server_ms":4,"gap_ms":1},"where":"between","scope":"this_call","caller_other_calls":{"read":1,"gap_grew":0},` +
+		`"callee_other_callers":{"read":1,"gap_grew":0}}`
+	get := func(state, gaps string) (string, map[string]interface{}) {
+		body := `{"nodes":[{"id":"Pod/shop/p","kind":"Pod","name":"p"}],"edges":[],"calls":{"available":true,"sources":[{"source":"traces","read":true,` +
+			`"client_p90":{"read":true,"series":40}` + state + `}],"paths":[],"suspects":[],"edges_total":40,"edges":[` + strings.Join(edges, ",") + `]` + gaps + `}}`
+		fakeK8sService(t, func(*http.Request) (int, string) { return 200, body })
+		out, err := handleResourceGraph(ctxFor("c1"), map[string]interface{}{"namespace": "shop", "include": []interface{}{"calls"}}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out, decode(t, out)
 	}
-	at, list := strings.Index(out, `"edge_gaps":[`), strings.Index(out, `"edges":[{"from"`)
-	if at < 0 || list < 0 || at > list || at > 6000 || !strings.Contains(decode(t, out)["calls_note"].(string), graphEdgeGapNote) {
-		t.Fatalf("edge_gaps at %d, edges at %d", at, list)
+	out, m := get(`,"edge_gap":{"read":true,"series":40}`, `,"edge_gaps":[`+gap+`]`)
+	at, note, calls := strings.Index(out, `"edge_gaps":[`), strings.Index(out, `"calls_note"`), strings.Index(out, `"calls":{`)
+	if m["edge_gaps_note"] != graphEdgeGapNote || len(m["edge_gaps"].([]interface{})) != 1 || at < 0 || at > note || at > calls ||
+		strings.Contains(out[calls:], `"edge_gaps"`) {
+		t.Fatalf("edge_gaps at %d, the calls note at %d, the calls at %d: %s", at, note, calls, out[:600])
+	}
+	if read := asTheModelReads(t, out); strings.Index(read, `"calls_note"`) > modelResultChars || !strings.Contains(string([]rune(read)[:modelResultChars]), `"gap_ms": 701`) {
+		t.Fatalf("the gap is not inside what the model reads")
+	}
+	// read, none grew: an empty list
+	_, m = get(`,"edge_gap":{"read":true,"series":40}`, "")
+	if list, ok := m["edge_gaps"].([]interface{}); !ok || len(list) != 0 || m["edge_gaps_note"] != graphEdgeGapNote {
+		t.Fatalf("none grew: %v", m["edge_gaps"])
+	}
+	// not read: no list, the note, and the source says why
+	_, m = get(`,"edge_gap":{"read":false,"reason":"no_metrics"}`, "")
+	if _, ok := m["edge_gaps"]; ok || m["edge_gaps_note"] != graphEdgeGapNote {
+		t.Fatalf("not read: %v", m)
+	}
+	// not asked for: as before
+	out, m = get("", "")
+	if strings.Contains(out, "edge_gaps") || m["calls_note"] != graphCallsNote+graphClientLatencyNote {
+		t.Fatalf("not asked: %s", out[:400])
 	}
 }

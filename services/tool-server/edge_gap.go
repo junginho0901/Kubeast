@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"sort"
 	"strings"
@@ -54,11 +55,17 @@ func traceEdges(ctx context.Context, spans []*traceSpan) []traceEdge {
 		}
 	}
 	var l tableLine
+	names := map[[2]string]string{} // each name masked and counted once
 	name := func(s *traceSpan) string {
+		key := [2]string{s.namespace, s.service}
+		if n, ok := names[key]; ok {
+			return n
+		}
 		n := l.words(s.service, spanNameChars)
 		if len(namespaces) > 1 && s.namespace != "" {
 			n = l.words(s.namespace, spanNameChars) + "/" + n
 		}
+		names[key] = n
 		return n
 	}
 	sums := map[[2]string]*traceEdge{}
@@ -110,50 +117,68 @@ func addTraceEdges(ctx context.Context, result map[string]interface{}, raw []int
 		return 0
 	}
 	result["edges"], result["edges_note"] = edges, traceEdgesNote
-	text, _ := marshalJSON(edges)
-	return len(text) + len(traceEdgesNote) + 2*len(`"edges": ,`)
+	// as ai-service's indented JSON writes them, one level down
+	text, _ := json.MarshalIndent(edges, "  ", "  ")
+	return len(text) + len(traceEdgesNote) + 2*len(`  "edges_note": ,`+"\n")
 }
 
-// graphEdgeGapNote goes on after the calls note where k8s-service read the edge gaps (the traces source's edge_gap).
-const graphEdgeGapNote = " edge_gaps lists the calls whose time grew against the window of the same length right before (at most 5, the largest " +
-	"growth first), from the means of both sides: now and before, client_ms is what the caller waited (its client spans), server_ms what " +
-	"the callee took (its server spans) and gap_ms the difference, the time each call spent outside the callee's handling. where: between " +
-	"(the caller waits longer while the callee takes as long as before — the time is in the way between the two: the network, a proxy, " +
-	"the connection, or the caller before it reads the answer), callee (the callee takes longer), both. For between, scope compares the " +
-	"other calls of both ends: this_call (the caller's calls to others and the callee's other callers waited no longer, so only the way " +
-	"between these two), caller_side (the caller's other calls waited longer too: the caller, its node or its way out), callee_side (the " +
-	"callee's other callers too: the callee's way in, its node or a proxy before it), both_sides, not_compared (neither end has another " +
-	"call read in both windows). before null: the edge had no call in the window before, so it is compared with itself only. The traces " +
-	"source's edge_gap with read false says why there are none (no_metrics: this Prometheus has no means for these calls)."
+// graphEdgeGapNote is the edge gaps' note where k8s-service asked for them (the traces source's edge_gap): they and it go at
+// the top of resource_graph's answer, before the calls note, so a cut answer keeps them.
+const graphEdgeGapNote = "edge_gaps: the calls whose mean time grew against the window of the same length right before (at most 5, the largest " +
+	"growth first), now and before: client_ms what the caller waited (client spans), server_ms what the callee took (server spans), gap_ms " +
+	"the difference. where: between (the gap grew, the callee took as long as before: the time is in the way between the two — network, " +
+	"proxy, connection — or in the caller before it read the answer), callee, both; callee_calls_grew names the callee's own calls that " +
+	"grew too, whose time is in the callee's: follow them. scope, for a gap that grew: this_call (the caller's " +
+	"other calls and the callee's other callers did not grow: only the way between these two), caller_side (the caller's other calls grew " +
+	"too), callee_side (the callee's other callers too), both_sides, not_compared (no other call of either end in both windows). before " +
+	"null: no call in the window before. An empty list: no call grew by 50 ms and to twice what it was. No list: the traces source's " +
+	"edge_gap with read false says why (no_metrics: no such series)."
 
 // clientLatencyCandidates is the sentence of graphClientLatencyNote that edge_gaps answers where it was read.
 const clientLatencyCandidates = "it does not show which is at fault, so name both ends as candidates, not as causes, and read a trace of that call to tell them apart"
 
-// callsHaveEdgeGap: k8s-service asked for the means and says on the traces source what came of them.
-func callsHaveEdgeGap(calls map[string]interface{}) bool {
+// edgeGapRead: what the traces source says of the means (nil when k8s-service did not ask for them), and whether they
+// were read.
+func edgeGapRead(calls map[string]interface{}) (asked, read bool) {
 	sources, _ := calls["sources"].([]interface{})
 	for _, s := range sources {
-		if m, ok := s.(map[string]interface{}); ok && m["edge_gap"] != nil {
-			return true
+		if m, ok := s.(map[string]interface{}); ok {
+			if state, ok := m["edge_gap"].(map[string]interface{}); ok {
+				return true, state["read"] == true
+			}
 		}
 	}
-	return false
+	return false, false
 }
 
-// callsNote is the note of a calls answer: graphCallsNote, the client side's words where it was read, and the edge gaps'
-// where they were, which then say what the client side alone does not.
+// liftEdgeGaps moves the calls' edge_gaps to the top of reply with their note, an empty list where the means were read and
+// no call grew, none where they were not read (the source says why); nothing where they were not asked for.
+func liftEdgeGaps(reply, calls map[string]interface{}) {
+	asked, read := edgeGapRead(calls)
+	if !asked {
+		return
+	}
+	gaps, _ := calls["edge_gaps"].([]interface{})
+	delete(calls, "edge_gaps")
+	if read {
+		if gaps == nil {
+			gaps = []interface{}{}
+		}
+		reply["edge_gaps"] = gaps
+	}
+	reply["edge_gaps_note"] = graphEdgeGapNote
+}
+
+// callsNote is the note of a calls answer: graphCallsNote, and the client side's words where it was read, which leave which
+// end it is to the edge gaps where those were asked for.
 func callsNote(calls map[string]interface{}) string {
 	note := graphCallsNote
-	gaps := callsHaveEdgeGap(calls)
 	if callsHaveClientLatency(calls) {
 		client := graphClientLatencyNote
-		if gaps {
-			client = strings.Replace(client, clientLatencyCandidates, "edge_gaps below says whether the time grew between the two", 1)
+		if asked, _ := edgeGapRead(calls); asked {
+			client = strings.Replace(client, clientLatencyCandidates, "edge_gaps at the top says whether the time grew between the two", 1)
 		}
 		note += client
-	}
-	if gaps {
-		note += graphEdgeGapNote
 	}
 	return note
 }

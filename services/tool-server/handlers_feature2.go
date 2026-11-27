@@ -538,14 +538,15 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 			calls["edges_total"] = total // k8s-service's count before its own cap
 		}
 		reply["calls_note"] = callsNote(calls)
-		ordered, err := marshalOrdered(calls, []string{"available", "reason", "range", "window", "sources", "paths", "no_start", "suspects", "suspects_total", "time_outside_callee", "edge_gaps", "edges_total", "truncated"}, []string{"edges"})
+		liftEdgeGaps(reply, calls)
+		ordered, err := marshalOrdered(calls, []string{"available", "reason", "range", "window", "sources", "paths", "no_start", "suspects", "suspects_total", "time_outside_callee", "edges_total", "truncated"}, []string{"edges"})
 		if err != nil {
 			return "", err
 		}
 		reply["calls"] = json.RawMessage(ordered)
 	}
 	// the summary first, then the objects, the edges last
-	return marshalOrdered(reply, []string{"namespace", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "calls_note", "calls"},
+	return marshalOrdered(reply, []string{"namespace", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "calls_note", "calls"},
 		[]string{"nodes", "edges"})
 }
 
