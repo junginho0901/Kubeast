@@ -22,6 +22,7 @@ import (
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 // TestTheSharedWatchConfigIsKubeastCachesAndNoneWithoutPersons: the config a hub of the cluster's kinds watches with
@@ -223,6 +224,61 @@ func TestTheNamespaceFeedTellsWhatComesAfterItStarted(t *testing.T) {
 	t.Logf("followers %d: namespace watches at the API server %d (the informer's)", followers, watches)
 	if watches != 1 {
 		t.Fatalf("namespace watches = %d, want the informer's one for %d followers", watches, followers)
+	}
+}
+
+// TestTheNamespaceFeedMarksWhatItReadsAgainAfterA410: when the overview informer's namespace watch is told its version
+// has expired (a 410), the informer reads the whole list again, and the namespaces of that read reach a feed marked as
+// listed, no place for a list to go on from; the changes after it are not.
+func TestTheNamespaceFeedMarksWhatItReadsAgainAfterA410(t *testing.T) {
+	sharedNamespaceFeed, impersonationEnabled = true, true
+	t.Cleanup(func() { sharedNamespaceFeed, impersonationEnabled = false, false })
+	cs := fake.NewSimpleClientset(namespaceForSharing("a", "1"), namespaceForSharing("b", "2"))
+	expired := watch.NewFake()
+	var watches sync.Mutex
+	first := true
+	cs.PrependWatchReactor("namespaces", func(k8stesting.Action) (bool, watch.Interface, error) {
+		watches.Lock()
+		defer watches.Unlock()
+		if !first {
+			return false, nil, nil
+		}
+		first = false
+		return true, expired, nil
+	})
+	ci := newClusterInformers(cs, time.Hour, nil)
+	t.Cleanup(ci.stopNow)
+	if !ci.waitSynced(context.Background(), 5*time.Second) {
+		t.Fatal("informers did not sync")
+	}
+	s := &Service{}
+	s.defaultBundle.Store(&clientBundle{cacheClient: cs, inf: ci})
+	rec := &recorder{}
+	f, ok := s.FollowNamespaces(context.Background(), rec.handler())
+	if !ok {
+		t.Fatal("no feed")
+	}
+	t.Cleanup(f.Stop)
+	expired.Error(&metav1.Status{Status: metav1.StatusFailure, Code: http.StatusGone, Reason: metav1.StatusReasonExpired, Message: "too old resource version: 1"})
+	waitUntil(t, "the namespaces read again", func() bool { ev, _ := rec.seen(); return len(ev) >= 2 })
+	ev, _ := rec.seen()
+	names := map[string]bool{}
+	for _, e := range ev {
+		if !e.Listed || e.Object.GetAnnotations()[listedMark] != "" {
+			t.Fatalf("a namespace read again told as %s listed %v annotations %v", e.Type, e.Listed, e.Object.GetAnnotations())
+		}
+		names[e.Object.GetName()] = true
+	}
+	if !names["a"] || !names["b"] {
+		t.Fatalf("read again %v, want a and b", names)
+	}
+	if _, err := cs.CoreV1().Namespaces().Create(context.Background(), namespaceForSharing("c", ""), metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the change after the read", func() bool { ev, _ := rec.seen(); return len(ev) == len(names)+1 })
+	ev, _ = rec.seen()
+	if last := ev[len(ev)-1]; last.Type != watch.Added || last.Listed || last.Object.GetName() != "c" {
+		t.Fatalf("the change after the read: %s %s listed %v", last.Type, last.Object.GetName(), last.Listed)
 	}
 }
 
