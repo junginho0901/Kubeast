@@ -1,0 +1,94 @@
+// Package sharedwatch holds what the shared live lists of k8s-service decide by: the switch that says which watches
+// may be shared (the chart's limits, narrowed while the server runs) and the feed a shared watch reads its events
+// from. The sharing itself is internal/ws's (one feed of a kind per cluster sent to every live list of it whose
+// person may list and watch that kind); nothing here talks to a cluster.
+package sharedwatch
+
+import (
+	"errors"
+	"slices"
+)
+
+// GroupNodes is the group of the node list (/api/v1/nodes), the only group shared so far.
+const GroupNodes = "nodes"
+
+// Limits are what the chart lets share (features.sharedWatch): the ceiling every reading of the switch stays under.
+// Nothing changed while the server runs can share more than this.
+type Limits struct {
+	Enabled         bool     // features.sharedWatch.enabled: off, nothing is shared
+	Nodes           bool     // features.sharedWatch.nodes: the node list
+	ExcludeClusters []string // features.sharedWatch.excludeClusters: registered cluster ids never shared
+}
+
+func (l Limits) groupOn(group string) bool {
+	return l.Enabled && group == GroupNodes && l.Nodes
+}
+
+// Off is the list of what is turned off while the server runs, which only narrows Limits. A switch read with nothing
+// in it shares what the chart lets share.
+type Off struct {
+	All      bool     `json:"all"`
+	Groups   []string `json:"groups"`
+	Kinds    []string `json:"kinds"`
+	Clusters []string `json:"clusters"`
+}
+
+// errNotAGroup and errNotAKind refuse an off list naming what no group holds: a reader keeps the switch it had.
+var (
+	errNotAGroup = errors.New("not a group of the shared live lists")
+	errNotAKind  = errors.New("not a kind of the shared live lists")
+)
+
+// Check refuses an off list that names a group or kind no shared live list has (a Secret above all): the writer
+// refuses it, and a reader keeps the switch it had rather than read one it does not understand.
+func (o Off) Check() error {
+	for _, g := range o.Groups {
+		if g != GroupNodes {
+			return errNotAGroup
+		}
+	}
+	if len(o.Kinds) > 0 {
+		// Kinds are the ones of the groups to come; the node group is turned off by its group.
+		return errNotAKind
+	}
+	return nil
+}
+
+// Snapshot is one reading of the switch: the chart's limits narrowed by the off list of Version. A Snapshot is never
+// changed; a new reading is a new one.
+type Snapshot struct {
+	limits Limits
+	off    Off
+	// Version is the off list's version, 0 when there is none and -1 before the first reading.
+	Version int64
+}
+
+// Unread is the switch before its first reading, which shares nothing.
+func Unread(limits Limits) *Snapshot {
+	return &Snapshot{limits: limits, Version: -1}
+}
+
+// NewSnapshot is limits narrowed by off at version.
+func NewSnapshot(limits Limits, off Off, version int64) *Snapshot {
+	return &Snapshot{limits: limits, off: off, Version: version}
+}
+
+// Shares says whether the live lists of group on cluster may share a watch: the chart lets it, the off list names
+// neither it, its cluster nor everything, and the switch has been read since the server started.
+func (s *Snapshot) Shares(cluster, group string) bool {
+	if s == nil || s.Version < 0 || !s.limits.groupOn(group) {
+		return false
+	}
+	if slices.Contains(s.limits.ExcludeClusters, cluster) {
+		return false
+	}
+	if s.off.All || slices.Contains(s.off.Groups, group) || slices.Contains(s.off.Clusters, cluster) {
+		return false
+	}
+	return true
+}
+
+// Any says whether anything may be shared under this reading's limits, read or not: off, the server makes no hub.
+func (s *Snapshot) Any() bool {
+	return s != nil && s.limits.groupOn(GroupNodes)
+}

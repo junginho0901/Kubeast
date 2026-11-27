@@ -61,8 +61,9 @@ jobs:
   # The race detector over k8s-service's live lists (internal/ws) and handlers (internal/handler), whose sockets,
   # terminals and streams run goroutines that can outlive their request, the stream caps (internal/streamcap), the
   # heartbeat and sweep goroutines of the node shell rows and the drains (internal/nodeshells, internal/drains), the
-  # client logic's informers, place queues and reads shared through internal/flight (internal/k8s), and
-  # services/pkg/audit, whose readiness check runs in the background. A job of its own, beside the longer helm job,
+  # shared live lists' switch reader (internal/sharedwatch), the client logic's informers, place queues and reads
+  # shared through internal/flight (internal/k8s), and services/pkg/audit, whose readiness check runs in the
+  # background. A job of its own, beside the longer helm job,
   # since its build with -race is not in the module cache.
   go-race:
     name: go race (k8s-service ws + handler)
@@ -80,9 +81,9 @@ jobs:
       - name: internal/ws
         working-directory: services/k8s-service-go
         run: go test -race ./internal/ws/
-      - name: internal/streamcap
+      - name: internal/streamcap and internal/sharedwatch
         working-directory: services/k8s-service-go
-        run: go test -race ./internal/streamcap/
+        run: go test -race ./internal/streamcap/ ./internal/sharedwatch/
       - name: internal/handler
         working-directory: services/k8s-service-go
         run: go test -race ./internal/handler/
