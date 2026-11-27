@@ -250,8 +250,8 @@ func (h *AuthHandler) AdminAccessReviewSignoff(w http.ResponseWriter, r *http.Re
 		}
 	}
 	note := strings.TrimSpace(req.Note)
-	if len(note) > reviewNoteMax {
-		response.Error(w, http.StatusBadRequest, fmt.Sprintf("note must be at most %d characters", reviewNoteMax))
+	if msg := textTooLong("note", note, reviewNoteMax); msg != "" {
+		response.Error(w, http.StatusBadRequest, msg)
 		return
 	}
 	now := time.Now().UTC()
