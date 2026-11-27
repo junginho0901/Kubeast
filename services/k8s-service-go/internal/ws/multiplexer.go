@@ -255,6 +255,16 @@ type Multiplexer struct {
 
 	// rowClients are the clients the watches go through, which decode what the rows read (watchClient).
 	rowClients rowClientCache
+
+	// Shared, when set, lets the live node lists of a cluster share one watch (shared_nodes.go); nil = each list
+	// watches as its person. sharedOff turns it off for good after a hub panicked; sharedNow is the hubs' clock
+	// (nil = time.Now). hubs are the node hubs by cluster, and noFeed when a cluster last had no feed, under hubMu.
+	Shared    *Shared
+	sharedOff atomic.Bool
+	sharedNow func() time.Time
+	hubMu     sync.Mutex
+	hubs      map[string]*nodeHub
+	noFeed    map[string]time.Time
 }
 
 // SubscriptionCount is the number of live subscriptions across all connections and the watches HoldWatches holds (metrics).
@@ -516,7 +526,13 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 			m.mu.Unlock()
 
 			go func() {
-				defer m.forgetSubscription(key, sub, connSubs)
+				// A list a hub follows keeps its place until its socket closes or the hub hands it to a watch of its own.
+				shared := false
+				defer func() {
+					if !shared {
+						m.forgetSubscription(key, sub, connSubs)
+					}
+				}()
 				// The check runs before runWatch and its recover.
 				defer func() {
 					if r := recover(); r != nil {
@@ -528,7 +544,17 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 					send(ctx, sendCh, req.errorFrame(refusal, reasonScope))
 					return
 				}
-				m.runWatch(subCtx, req, sendCh)
+				own := req
+				own.Resync = false
+				shared = m.joinedShared(subCtx, clusterID, req, sendCh, func(from watchProgress) {
+					go func() {
+						defer m.forgetSubscription(key, sub, connSubs)
+						m.runWatchFrom(subCtx, own, sendCh, from)
+					}()
+				})
+				if !shared {
+					m.runWatch(subCtx, req, sendCh)
+				}
 			}()
 
 		case "CLOSE":
@@ -842,7 +868,11 @@ type watchProgress struct {
 // object would end the service for everyone. It ends one try: the client is told, the wait keeps the same panic from
 // spinning, and the watch goes on from its version, past that object, with the list read again.
 func (m *Multiplexer) runWatch(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage) {
-	var progress watchProgress
+	m.runWatchFrom(ctx, req, sendCh, watchProgress{})
+}
+
+// runWatchFrom is runWatch going on from progress: a list a hub let go goes on from the version the hub last told it.
+func (m *Multiplexer) runWatchFrom(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage, progress watchProgress) {
 	for m.watchPanicked(ctx, req, sendCh, &progress) {
 		message := "this list could not be followed for a moment; it goes on by itself"
 		if !send(ctx, sendCh, req.errorFrame(message, reasonFailed)) || !pause(ctx, m.panicWait()) {
