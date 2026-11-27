@@ -21,8 +21,8 @@ file=${1:-$here/../helm/kubeast/values.yaml}
 json=$("$here/values-paths.sh" --json "$file")
 out=$(jq -c --arg mode "$mode" '
   . as $v
-  # a tag is a ":" after the last "/" (a registry port comes before it); a digest follows "@"
-  | def pinned: (split("/") | last | contains(":")) or contains("@");
+  # a tag (:1.31-alpine) or a digest (@sha256:...) puts a ":" after the last "/"; a registry port comes before it
+  | def pinned: split("/") | last | contains(":");
     [paths(type == "string") as $p
       | select(($p | length) >= 2 and $p[-2] == "images")
       | {path: ($p | map(if type == "number" then "[\(.)]" else ".\(.)" end) | join("") | ltrimstr(".")),
