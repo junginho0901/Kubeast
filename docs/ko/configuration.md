@@ -232,6 +232,10 @@ ai:
                            # k8s_get_resource_yaml은 yamlSpecFirst를 켰을 때처럼 답하고, 가장 큰 원인이 워크로드인데 호출이 그
                            # 워크로드가 읽는 것이 바뀐 것을 보여 주면 한 번 더 묻습니다(모델 호출 많아야 하나)
                            # (features.md, ai-alerts.md). 끄면 전과 같습니다
+  edgeGap: false           # (alpha) 호출의 시간이 어디에 쓰였나: resource_graph의 calls에 edge_gaps(앞 구간보다 시간이 늘어난 호출마다
+                           # 부른 쪽·불린 쪽 평균과 그 차이, 늘어난 곳, 두 끝의 다른 호출도 늘었는지. 읽기마다 Prometheus 쿼리 4개 더),
+                           # traces_get에 trace의 호출을 부른 쪽·불린 쪽별로(더 읽지 않음). 두 끝 사이에서 느려진 호출은 채팅과 조사의
+                           # rca 묶음에서 원인 하나 "<부른 쪽> -> <불린 쪽>"(features.md, ai-alerts.md). 끄면 전과 같습니다
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
   toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
@@ -464,6 +468,7 @@ multicluster:
 | `ai.causeQuestions` | false | alpha | 끄고 켠 AI 평가, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.faultOnset` | false | alpha | 끄고 켠 AI 평가(채팅과 `--alerts`), `ai.causeQuestions`가 있을 때와 없을 때, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.causeNaming` | false | alpha | 끄고 켠 AI 평가의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.edgeGap` | false | alpha | `features.callGraph`를 켠 채 끄고 켠 AI 평가의 채팅과 알림 조사, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 네트워크 플러그인이 밖으로 나가는 규칙을 지킨 kind에서 `allowListOnly`를 켬(2026-11-24). 모델 공급자 주소를 목록에 넣은 채팅은 답했고, 뺀 채팅은 공급자 오류로 끝남 |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | 스위치를 하나씩 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | 하나씩 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |

@@ -994,6 +994,32 @@ tests:
           path: data.AI_CAUSE_NAMING
           value: "false"
 
+  - it: keeps where a call's time went off by default
+    asserts:
+      - equal:
+          path: data.AI_EDGE_GAP
+          value: "false"
+  - it: turns where a call's time went on from ai.edgeGap, on its own
+    set:
+      ai.edgeGap: true
+    asserts:
+      - equal:
+          path: data.AI_EDGE_GAP
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_NAMING
+          value: "false"
+      - equal:
+          path: data.CALL_GRAPH_CLIENT_LATENCY
+          value: "false"
+  - it: values without ai.edgeGap, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.edgeGap: null
+    asserts:
+      - equal:
+          path: data.AI_EDGE_GAP
+          value: "false"
+
   - it: values without ai.redaction.numbered, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.redaction.pii: true

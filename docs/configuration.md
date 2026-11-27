@@ -242,6 +242,11 @@ ai:
                            # answers as with yamlSpecFirst, and a block whose main cause is a workload while its calls show what that
                            # workload reads changed is asked about once more, one model call at most (features.md, ai-alerts.md);
                            # off: as before
+  edgeGap: false           # (alpha) where a call's time went: resource_graph's calls carry edge_gaps (each call whose time grew against
+                           # the window before, the caller's and the callee's means and the gap between, where it went, and whether the
+                           # other calls of either end grew too; 4 Prometheus queries more a read), traces_get the trace's calls by caller
+                           # and callee (no read more), and a call slowed between its two ends is one cause "<caller> -> <callee>" in the
+                           # chat and an investigation's rca block (features.md, ai-alerts.md); off: as before
   refuseRepeatedReads: false # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
   toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty
@@ -477,6 +482,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `ai.causeQuestions` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.faultOnset` | false | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | Tested: `allowListOnly` on kind, whose network plugin enforced the egress rules (2026-11-24): the chat answered with the model provider's addresses listed and ended with the provider's error without them |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | The alert investigations of the AI evaluation (`scripts/ai-eval.py --alerts`) with each switch off and on, and a run on the kind dev install with them on |
 | `features.alertInvestigation.ledger`, `evidenceCheck` (on, either adds one model call to `maxSteps` when it asks again) | true, true | alpha | The alert investigations of the AI evaluation with each off and on, and a run on the kind dev install with them on |

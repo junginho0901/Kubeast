@@ -622,6 +622,20 @@ ai:
   # when the answer ends with such a block). Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNaming: false
+  # Where a call's time went: resource_graph's calls (features.callGraph)
+  # carry edge_gaps, each call whose time grew against the window of the same
+  # length before, with the caller's and the callee's mean time (both sides of
+  # traces_service_graph_request_*_seconds) and the gap between them, where the
+  # growth went (between the two, or the callee) and whether the other calls of
+  # either end grew too; four Prometheus queries more a read with the calls,
+  # none for the narrowing. traces_get carries the trace's calls by caller and
+  # callee from the spans it already read (no read more). The chat's and an
+  # investigation's instructions say when to read them and that a call slowed
+  # between its two ends is one cause, written "<caller> -> <callee>" with kind
+  # dependency_slow; the rca block keeps its shape. Off: no query, answer or
+  # instruction changes.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  edgeGap: false
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
   # an API key. Claude Code makes each model call and the chat's own tools answer
   # its tool calls (same tools, approval card for writes, masking and audit).
