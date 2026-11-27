@@ -348,7 +348,7 @@ Read 사용자에게도 열어 주려면 이 주소를 §1의 `viewerProxyServic
   - 보고서는 정책이 있어야 생기므로 Audit 정책 몇 개로 시작하세요.
   - 개발용 값과 정책 예시는 [`deploy/kind/kyverno-values.yaml`](../../deploy/kind/kyverno-values.yaml)·[`kyverno-policies.yaml`](../../deploy/kind/kyverno-policies.yaml)에 있습니다.
 - 같은 CRD를 쓰는 다른 도구의 보고서도 읽을 수 있지만, 검증은 Kyverno로만 했습니다.
-- **Trivy Operator**는 PolicyReport가 아니라 자기 CRD(`aquasecurity.github.io`의 이미지 스캔 보고서·ConfigAuditReport 등)에 씁니다. Trivy 문서는 이를 PolicyReport로 바꿔 주는 `trivy-operator-polr-adapter`를 안내합니다(`wgpolicyk8s.io/v1alpha2`가 기본이며, 대신 OpenReports 출력을 켜면 Kubeast는 아무것도 읽지 못합니다). 어댑터는 Deployment 이미지의 보고서를 그 Deployment의 ReplicaSet에 붙이고, 워크로드 상세 창은 그 워크로드와 그 파드의 보고서만 보여 주므로, 그런 결과는 Deployment가 아니라 ReplicaSet의 상세 창과 정책 보고서 화면에 나옵니다. Trivy Operator 0.36.1과 어댑터 0.11.5를 읽어 쓴 것이며 클러스터에서는 검증하지 않았습니다.
+- **Trivy Operator**는 PolicyReport가 아니라 자기 CRD(`aquasecurity.github.io`의 이미지 스캔 보고서·ConfigAuditReport 등)에 씁니다. Trivy 문서는 이를 PolicyReport로 바꿔 주는 `trivy-operator-polr-adapter`를 안내합니다(`wgpolicyk8s.io/v1alpha2`가 기본이며, 대신 OpenReports 출력을 켜면 Kubeast는 아무것도 읽지 못합니다). 그 보고서는 Trivy 보고서의 소유자에 대한 것이므로, Deployment 상세 창은 자기 행·Pod 행과 함께 실행 중인 Pod가 속한 ReplicaSet의 행을, CronJob 상세 창은 실행 중인 Pod가 속한 Job의 행을 보여 줍니다. Trivy Operator 0.36.1과 어댑터 0.11.5를 읽어 쓴 것이며 클러스터에서는 검증하지 않았습니다.
 - 레이블로 리소스를 고르는 결과(`resourceSelector`, 또는 보고서의 `scopeSelector`)는 레이블이 맞는 개체마다 그 상세 창에 붙습니다. 이를 위해 상세 창이 개체의 레이블을 사용자 권한으로 읽으며, 읽을 수 없으면 그 결과를 맞춰 보지 못했다고 알려 줍니다.
 - 네임스페이스 개체의 상세 창과, 그 네임스페이스로 좁힌 Policy Reports 화면·AI의 `policy_reports`는 ClusterPolicyReport가 그 개체에 대해 담은 결과도 보여 줍니다. 사용자 권한으로 분당 한 번까지 읽습니다. 사용자가 읽을 수 없거나 네임스페이스 한정 권한이면 그 결과가 나열되지 않았다고 알려 줍니다.
 - **확인**: `kubectl --context <cluster> get policyreports -A`
