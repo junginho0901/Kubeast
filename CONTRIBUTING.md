@@ -40,6 +40,7 @@ Do not open a public issue. Report the issue privately as [SECURITY.md](SECURITY
 | Default models | `python -I scripts/test_check_model_pins.py` and `python -I scripts/check-model-pins.py` | `default models are pinned snapshots` |
 | AI evaluation scripts | `python -I scripts/test_ai_eval_<name>.py`, `python -I scripts/ai_eval_planted.py check` and `python -I scripts/ai_eval_planted_alerts.py check` | `ai-eval scripts (stdlib tests)`, `planted-instruction cases and scorer (stdlib tests)` |
 | Known issues in dependencies | `scripts/dependency-audit.sh go services/<module>` (govulncheck), `scripts/dependency-audit.sh npm high` (`npm audit --omit=dev` in `frontend`), `scripts/dependency-audit.sh pip` (`pip-audit` of `services/ai-service/requirements.txt`, then with `requirements-claude-code.txt` added) | `govulncheck (<module>)`, `npm audit (frontend)`, `pip-audit (ai-service)` |
+| Images the chart runs as they are published | `scripts/test-chart-images.sh`; `scripts/chart-images.sh` lists them from `helm/kubeast/values.yaml` | `images to scan` and `trivy (<image>)` of [`dependency-scan.yaml`](.github/workflows/dependency-scan.yaml), on a pull request that changes the chart's values |
 
 The Playwright e2e suite runs against the local kind dev cluster, not in CI: [docs/development.md](docs/development.md) says how to set it up and run it. Build and deploy to that cluster through `scripts/rebuild-kind.sh`, not with `docker build` or `kubectl apply`, and change chart objects through `helm upgrade` only.
 
