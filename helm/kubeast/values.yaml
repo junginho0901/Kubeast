@@ -1079,6 +1079,10 @@ features:
     url: ""
     auth:
       existingSecret: ""
+    # (alpha) the tenant k8s-service sends as X-Scope-OrgID to url, for a
+    # Grafana Mimir with multi-tenancy on (its default; a|b reads several when
+    # its tenant federation is on); "" sends none
+    tenant: ""
     clusterLabel: cluster
     service: ""
     discover: true

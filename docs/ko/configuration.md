@@ -353,6 +353,9 @@ features:
     busiestCPU: false        # (alpha) enabled와 함께 켜면 node 없는 get_node_metrics가 한 줄을 더합니다 — 최근 1시간에 노드들의 가장 바쁜
                              # CPU와 그 노드에서 CPU를 가장 많이 쓴 파드(GET /metrics/nodes/busiest-cpu). 노드 하나의 구간도 1/30 이하의
                              # 걸음으로 나눕니다. 이것만 켜면 아무것도 열리지 않습니다. 끄면 그 경로는 404입니다
+  prometheus:
+    tenant: ""               # (alpha) k8s-service가 features.prometheus.url에 X-Scope-OrgID로 보내는 테넌트 — 멀티테넌시를 켠(기본값)
+                             # Grafana Mimir용(cluster-requirements.md §3). 빈 값이면 전처럼 머리를 보내지 않습니다
   logSearch:
     queryMaxBytes: 0         # (alpha) 바이트 수를 정하면 AI의 loki_query가 먼저 저장소 색인에 양을 묻고, 넘으면 좁히는 법과 함께
                              # 거절합니다(operations.md). 0이면 묻지 않고 전처럼 질의합니다
@@ -444,6 +447,7 @@ multicluster:
 | `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | 이 값만 끄고 켠 AI 평가. 돌려 봄: AI 스위치를 켠 kind 설치의 전체 e2e에서 `ai-anomaly-rank.spec.ts`(2026-11-25), 시험 넷 모두 통과 |
 | `features.nodeNeighbors.enabled` | false | alpha | 끄고 켠 AI 평가의 `03_node_cpu_saturated`, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.nodeNeighbors.busiestCPU`(`enabled` 없이는 아무것도 안 함) | false | alpha | `enabled`와 함께 끄고 켠 AI 평가의 `03_node_cpu_saturated`, 켠 상태의 심어 둔 지시 문제, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `features.prometheus.tenant` | "" | alpha | 멀티테넌시를 켠 Grafana Mimir를 `features.prometheus.url`로 두고 값 없이(401) · 값을 넣고(화면 숫자), 멀티테넌시를 끈 Mimir에 값 없이 |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | 값을 정한 채 kind 개발 설치에서 한 `loki_query` |
 | `features.logSearch.labels.podInMetadata` | false | alpha | Grafana k8s-monitoring 차트 기본값(Pod가 structured metadata)으로 채운 Loki에 켠 채 한 Pod·워크로드 검색, Pod를 스트림 라벨로 채운 Loki에 끈 채 한 검색 |
 | `features.callGraph.enabled` | false | alpha | 끄고 켠 AI 평가. 돌려 봄: kind의 전체 e2e에서 `ai-call-graph.spec.ts`(2026-11-25) |

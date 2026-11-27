@@ -31,6 +31,8 @@ import (
 type promExternal struct {
 	baseURL    string
 	authHeader string
+	// tenant goes as X-Scope-OrgID (Grafana Mimir's tenant header): the deployment-wide store's PROMETHEUS_TENANT.
+	tenant     string
 	labelValue string
 	// registered: the URL came from a cluster's registration, not the chart.
 	registered bool
@@ -46,21 +48,24 @@ type promSource struct {
 }
 
 // externalFromInfo resolves the cluster's external source: its own URL (with
-// its own Authorization header) first, else the deployment-wide PROMETHEUS_URL
-// (+ PROMETHEUS_AUTH_HEADER). The cluster label value is the cluster's own in
-// both cases. nil = no external source, find Prometheus inside the cluster.
+// its own Authorization header and no tenant) first, else the deployment-wide
+// PROMETHEUS_URL (+ PROMETHEUS_AUTH_HEADER, PROMETHEUS_TENANT). The cluster
+// label value is the cluster's own in both cases. nil = no external source,
+// find Prometheus inside the cluster.
 func externalFromInfo(info cluster.Info) *promExternal {
 	base := strings.TrimRight(strings.TrimSpace(info.PrometheusURL), "/")
 	auth := info.PrometheusAuthHeader
+	tenant := ""
 	registered := base != ""
 	if base == "" {
 		base = strings.TrimRight(strings.TrimSpace(os.Getenv("PROMETHEUS_URL")), "/")
 		auth = os.Getenv("PROMETHEUS_AUTH_HEADER")
+		tenant = strings.TrimSpace(os.Getenv("PROMETHEUS_TENANT"))
 	}
 	if base == "" {
 		return nil
 	}
-	return &promExternal{baseURL: base, authHeader: auth, labelValue: strings.TrimSpace(info.PrometheusClusterLabel), registered: registered}
+	return &promExternal{baseURL: base, authHeader: auth, tenant: tenant, labelValue: strings.TrimSpace(info.PrometheusClusterLabel), registered: registered}
 }
 
 // promSourceFromInfo resolves a cluster's configured source, most specific
@@ -170,6 +175,9 @@ func (e *promExternal) do(ctx context.Context, promPath string) ([]byte, int, er
 	req.Header.Set("Accept", "application/json")
 	if e.authHeader != "" {
 		req.Header.Set("Authorization", e.authHeader)
+	}
+	if e.tenant != "" {
+		req.Header.Set("X-Scope-OrgID", e.tenant)
 	}
 	client := promHTTP
 	if e.registered {

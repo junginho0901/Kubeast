@@ -365,6 +365,9 @@ features:
     busiestCPU: false        # (alpha) true, with enabled: get_node_metrics without a node adds one line, the nodes' busiest CPU in the last
                              # hour and the pods that used the most CPU on its node (GET /metrics/nodes/busiest-cpu), and a node's window is
                              # cut in steps of at most a thirtieth of it; alone it opens nothing; off: the route answers 404
+  prometheus:
+    tenant: ""               # (alpha) the tenant k8s-service sends as X-Scope-OrgID to features.prometheus.url, for a Grafana Mimir with
+                             # multi-tenancy on, its default (cluster-requirements.md §3); "": no header, as before
   logSearch:
     queryMaxBytes: 0         # (alpha) a number of bytes: the AI's loki_query asks the store's index first and is refused past it, with how
                              # to narrow it (operations.md); 0: not asked, the query runs as before
@@ -456,6 +459,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | The AI evaluation with it alone off and on. Tested: the e2e `ai-anomaly-rank.spec.ts` in a whole e2e run on a kind install with the AI switches on (2026-11-25), its four tests passing |
 | `features.nodeNeighbors.enabled` | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on, and a run on the kind dev install with it on |
 | `features.nodeNeighbors.busiestCPU` (nothing without `enabled`) | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on beside `enabled`, the planted instruction cases with it on, and a run on the kind dev install with both on |
+| `features.prometheus.tenant` | "" | alpha | Grafana Mimir with multi-tenancy on as `features.prometheus.url`, without it (its 401) and with it (the screens' numbers), and Mimir with multi-tenancy off without it |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | A `loki_query` on the kind dev install with it set |
 | `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off |
 | `features.callGraph.enabled` | false | alpha | The AI evaluation with it off and on. Tested: the e2e `ai-call-graph.spec.ts` in whole e2e runs on kind (2026-11-25) |

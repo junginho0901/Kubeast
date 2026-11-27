@@ -188,6 +188,9 @@ data:
   PROMETHEUS_ENABLED: {{ .Values.features.prometheus.enabled | quote }}
   CLUSTER_STORE_ALLOWED_HOSTS: {{ join "," (dig "clusterStoreAllowedHosts" (list) .Values.features) | quote }}
   PROMETHEUS_URL: {{ .Values.features.prometheus.url | quote }}
+{{- with .Values.features.prometheus.tenant }}
+  PROMETHEUS_TENANT: {{ . | quote }}
+{{- end }}
   PROMETHEUS_CLUSTER_LABEL: {{ .Values.features.prometheus.clusterLabel | quote }}
   PROMETHEUS_DISCOVER: {{ .Values.features.prometheus.discover | quote }}
 {{- with .Values.features.prometheus.service }}
