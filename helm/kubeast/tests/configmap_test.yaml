@@ -1126,6 +1126,29 @@ tests:
           path: data.AI_PAST_HINTS
           value: "false"
 
+  - it: keeps the namespace search of k8s_find_resource off by default
+    asserts:
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "false"
+  - it: turns the namespace search of k8s_find_resource on from ai.findNamespaces, and leaves the tool result details' as it is
+    set:
+      ai.findNamespaces: true
+    asserts:
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "true"
+      - equal:
+          path: data.AI_TOOL_RESULT_DETAILS
+          value: "false"
+  - it: values without ai.findNamespaces, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.findNamespaces: null
+    asserts:
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "false"
+
   - it: keeps the trace span table and the YAML with the spec first off by default
     asserts:
       - equal:

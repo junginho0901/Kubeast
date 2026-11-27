@@ -230,6 +230,9 @@ ai:
                            # 가리키는 오브젝트의 콘솔 경로를 이미 가진 것만으로 붙입니다(features.md). k8s_find_resource는
                            # 네임스페이스 이름도 찾고, 조사 프롬프트의 한 줄이 빈 검색으로 조사를 끝내지 않게 합니다(ai-alerts.md).
                            # 끄면 전과 같습니다
+  findNamespaces: false    # (alpha) true면 라벨도 네임스페이스 하나도 아닌 k8s_find_resource 검색이 아무것도 못 찾았을 때 네임스페이스
+                           # 이름도 찾고(네임스페이스 목록 하나 더), 찾은 네임스페이스 안을 나열하라고 말합니다. 나머지 답은
+                           # toolResultDetails가 꺼졌을 때 그대로입니다(그 스위치는 이미 이렇게 합니다, features.md). 끄면 전과 같습니다
   pastHints: false         # (alpha) true면 이벤트가 하나도 없거나 PolicyViolation 이벤트만 있는 답이 더 앞을 읽을 로그 질의와 지표를
                            # 알려 주고, 줄이 하나도 없는 Pod 로그 답이 그 로그의 줄이 언제부터 언제까지인지 말하며, issues가
                            # PolicyViolation을 맨 뒤에 둡니다(features.md). 끄면 전과 같습니다
@@ -437,6 +440,7 @@ multicluster:
 | `ai.chat.maxSteps` | 20 | beta | 이 한도에 닿는 채팅 질문을 API 키와 Claude 구독으로 kind 개발 설치에서 돌린 경우 |
 | `ai.refuseRepeatedReads` | false | alpha | 끄고 켠 AI 평가(`scripts/ai-eval.py`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.toolResultDetails` | false | alpha | 끄고 켠 AI 평가, 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.findNamespaces` | false | alpha | 끄고 켠 AI 평가(채팅, `ai.toolResultDetails`는 끈 채), 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.pastHints` | false | alpha | 70분 뒤에 묻는 AI 평가의 `16_past_outage`를 끄고 켠 경우, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.traceSpanTable` | false | alpha | 끄고 켠 AI 평가(트레이스가 있는 문제), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.yamlSpecFirst` | false | alpha | 끄고 켠 AI 평가, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |

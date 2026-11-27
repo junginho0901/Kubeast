@@ -1,8 +1,9 @@
 // k8s_find_resource looks for objects by a name fragment or a label across
 // several kinds and namespaces, so the model does not guess namespaces one
 // kubectl get at a time; with AI_TOOL_RESULT_DETAILS it looks among the names
-// of the namespaces too. k8s_explain hands the model the API schema
-// (kubectl explain) so it stops inventing field names.
+// of the namespaces too, and with AI_FIND_NAMESPACES when nothing else matched.
+// k8s_explain hands the model the API schema (kubectl explain) so it stops
+// inventing field names.
 
 package main
 
@@ -12,7 +13,14 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
+
+// findNamespaces is AI_FIND_NAMESPACES (chart ai.findNamespaces, off by default) by the one switch rule, read at each
+// answer: a search of no label and no one namespace that matched nothing looks among the namespaces' names, one list
+// more, the rest of the answer as it is without AI_TOOL_RESULT_DETAILS.
+func findNamespaces() bool { return config.EnvSwitch("AI_FIND_NAMESPACES") }
 
 var findDefaultKinds = []string{"pods", "deployments", "statefulsets", "daemonsets", "services", "ingresses", "configmaps", "jobs", "cronjobs"}
 
@@ -171,28 +179,30 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 	}
 	none := len(matches) == 0
 	hint := findStopHint
-	if resultDetails() {
+	details := resultDetails()
+	if details && namespace != "" {
+		hint = findNothingHint + fmt.Sprintf(findOneNamespaceHint, namespace)
+	} else if details {
 		hint = findNothingHint
-		switch {
-		case namespace != "":
-			hint += fmt.Sprintf(findOneNamespaceHint, namespace)
-		// A namespace is found by its name: beside the default kinds, and for kinds given when they matched nothing.
-		case !byLabel && !truncated && (!kindsGiven || none) && !slices.ContainsFunc(kinds, isNamespaceKind):
-			kinds = append(slices.Clone(kinds), "namespaces")
-			names, note := namespacesNamed(ctx, headers, needle, grant, limit-len(matches)+1)
-			if note != "" {
-				notes = append(notes, note)
+	}
+	// A namespace is found by its name: with the details beside the default kinds, and for kinds given when they matched
+	// nothing; with AI_FIND_NAMESPACES alone only when nothing matched. Not for one namespace or a label.
+	if namespace == "" && !byLabel && !truncated && !slices.ContainsFunc(kinds, isNamespaceKind) &&
+		(details && (!kindsGiven || none) || none && findNamespaces()) {
+		kinds = append(slices.Clone(kinds), "namespaces")
+		names, note := namespacesNamed(ctx, headers, needle, grant, limit-len(matches)+1)
+		if note != "" {
+			notes = append(notes, note)
+		}
+		for _, name := range names {
+			if len(matches) >= limit {
+				truncated = true
+				break
 			}
-			for _, name := range names {
-				if len(matches) >= limit {
-					truncated = true
-					break
-				}
-				matches = append(matches, map[string]string{"kind": "namespaces", "name": name})
-			}
-			if len(matches) > 0 {
-				hint = findNamespaceOnlyHint
-			}
+			matches = append(matches, map[string]string{"kind": "namespaces", "name": name})
+		}
+		if len(matches) > 0 {
+			hint = findNamespaceOnlyHint
 		}
 	}
 	result := map[string]interface{}{

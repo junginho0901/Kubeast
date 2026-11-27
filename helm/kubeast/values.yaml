@@ -409,6 +409,14 @@ ai:
   # the search for that name, not the investigation.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   toolResultDetails: false
+  # That namespace search alone: a k8s_find_resource search that matched
+  # nothing, not in one namespace and not by a label, looks among the
+  # namespaces' names (one list more) and, when one holds the words, says to
+  # list what is in it. The rest of the answer, a search that found nothing
+  # anywhere included, is as it is with toolResultDetails off; beside it, this
+  # adds nothing. Off: the answers and the kubectl runs are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  findNamespaces: false
   # For a question about something that is over: an event read that holds
   # nothing, or nothing but an admission policy's PolicyViolation events, names
   # the log query and the replica and restart metrics that reach further back
