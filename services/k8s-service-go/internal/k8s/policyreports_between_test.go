@@ -16,7 +16,7 @@ func trivyScoped(name, apiVersion, kind, owner, policy, result string) string {
 		`"results":[{"policy":"` + policy + `","result":"` + result + `","source":"Trivy ConfigAudit","severity":"high"}]}`
 }
 
-func ownedPod(name, apiVersion, kind, owner string) string {
+func podOwnedBy(name, apiVersion, kind, owner string) string {
 	return `{"metadata":{"name":"` + name + `","namespace":"shop","ownerReferences":[{"apiVersion":"` + apiVersion + `","kind":"` + kind + `","name":"` + owner + `","controller":true}]},"spec":{"containers":[{"name":"c"}]}}`
 }
 
@@ -43,10 +43,10 @@ func betweenFake(t *testing.T) (*Service, *prServer) {
 		},
 		"/api/v1/namespaces/shop/pods": func(w http.ResponseWriter) {
 			_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"PodList","metadata":{},"items":[` + strings.Join([]string{
-				ownedPod("web-1-a", "apps/v1", "ReplicaSet", "web-1"),
-				ownedPod("api-1-a", "apps/v1", "ReplicaSet", "api-1"),
-				ownedPod("nightly-1-a", "batch/v1", "Job", "nightly-1"),
-				ownedPod("db-0", "apps/v1", "StatefulSet", "db"),
+				podOwnedBy("web-1-a", "apps/v1", "ReplicaSet", "web-1"),
+				podOwnedBy("api-1-a", "apps/v1", "ReplicaSet", "api-1"),
+				podOwnedBy("nightly-1-a", "batch/v1", "Job", "nightly-1"),
+				podOwnedBy("db-0", "apps/v1", "StatefulSet", "db"),
 			}, ",") + `]}`))
 		},
 	})
@@ -98,7 +98,7 @@ func TestPolicyReportsForResource_BetweenKeepsTheAPIGroup(t *testing.T) {
 			_, _ = w.Write([]byte(`{"apiVersion":"batch/v1","kind":"JobList","metadata":{},"items":[]}`))
 		},
 		"/api/v1/namespaces/shop/pods": func(w http.ResponseWriter) {
-			_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"PodList","metadata":{},"items":[` + ownedPod("web-1-a", "apps/v1", "ReplicaSet", "web-1") + `]}`))
+			_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"PodList","metadata":{},"items":[` + podOwnedBy("web-1-a", "apps/v1", "ReplicaSet", "web-1") + `]}`))
 		},
 	})
 	withPolicyDiscovery(s)
