@@ -49,7 +49,7 @@
     { "id": "usage bar on its track", "fg": "primary-bright", "bg": ["slate-700"], "kind": "nontext", "from": "bg-primary-bright on bg-slate-700 tracks (DashboardTopResources, NodeTopUsageCard …)" },
     { "id": "switch that is on", "fg": "primary-600", "bg": ["slate-800"], "kind": "nontext", "from": "DESIGN.md Colors: filled switches use primary-600" },
     { "id": "failed dot", "fg": "red-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-red-500 as a state mark — SC 1.4.11 holds it only where no word says the state beside it: read only until the screens say which" },
-    { "id": "warning dot", "fg": "amber-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-amber-500 as a state mark — read only, as above" },
-    { "id": "healthy dot", "fg": "green-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-green-500 as a state mark — read only, as above" }
+    { "id": "warning dot", "fg": "mark-warning", "bg": ["slate-800"], "kind": "nontext", "from": "bg-mark-warning: a live list's refresh that failed (MonitoringNodes, MonitoringPods)" },
+    { "id": "healthy dot", "fg": "mark-healthy", "bg": ["slate-800"], "kind": "nontext", "from": "bg-mark-healthy: a cluster's health (utils/clusterHealth), the connection (Layout), a live list's refresh (MonitoringNodes, MonitoringPods)" }
   ]
 }

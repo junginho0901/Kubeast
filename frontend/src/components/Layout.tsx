@@ -604,7 +604,7 @@ export default function Layout() {
                 </>
               ) : clusterStatus === 'connected' ? (
                 <>
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse motion-reduce:animate-none"></div>
+                  <div className="w-2 h-2 bg-mark-healthy rounded-full animate-pulse motion-reduce:animate-none"></div>
                   <span>{t('layout.clusterConnected')}</span>
                 </>
               ) : (

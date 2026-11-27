@@ -173,9 +173,9 @@ describe('numbers a refresh of the Pods tab could not replace', () => {
   })
 
   it('do not keep the green light', () => {
-    expect(render(client(ROWS, null))).toContain('bg-green-500')
+    expect(render(client(ROWS, null))).toContain('bg-mark-healthy')
     picked.done = false
-    expect(render(client(ROWS, httpError(503)))).not.toContain('bg-green-500')
+    expect(render(client(ROWS, httpError(503)))).not.toContain('bg-mark-healthy')
   })
 
   it('tell the floating chat they are old, and from when', () => {

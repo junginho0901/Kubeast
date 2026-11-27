@@ -192,8 +192,8 @@ describe('the Monitoring Nodes tab', () => {
     })
 
     it('do not keep the green light', () => {
-      expect(render(aged(null))).toContain('bg-green-500')
-      expect(render(aged(httpError(503)))).not.toContain('bg-green-500')
+      expect(render(aged(null))).toContain('bg-mark-healthy')
+      expect(render(aged(httpError(503)))).not.toContain('bg-mark-healthy')
     })
 
     it('tell the floating chat they are old, and from when', () => {
