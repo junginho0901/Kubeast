@@ -35,6 +35,35 @@ tests:
           content: {name: SHARED_WATCH_EXCLUDE_KINDS, value: ""}
         template: deployments.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_NAMESPACED, value: "false"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: hands the namespaced kinds and the kinds listed out to k8s-service
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        namespaced: true
+        excludeKinds: [events, configmaps]
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_NAMESPACED, value: "true"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_EXCLUDE_KINDS, value: "events,configmaps"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: hands the cluster's other kinds and the kinds listed out to k8s-service
     set:
@@ -222,6 +251,11 @@ tests:
       - hasDocuments:
           count: 0
         template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_NAMESPACED, value: "false"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_ENABLED, value: "false"}

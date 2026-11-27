@@ -1704,12 +1704,20 @@ features:
   # classes) share one watch per kind, opened as kubeast:cache from the
   # cluster's version at that moment and holding no object (the namespaces
   # read the overview's own watch), each person asked as above for that kind.
-  # excludeKinds: kinds of that group whose lists keep a watch per person.
+  # namespaced, with clusterScoped on (the chart stops it alone): the live
+  # lists of the namespaced kinds (pods, deployments, services, ConfigMaps,
+  # and the rest the list screens watch; never Secrets) share one watch per
+  # kind and namespace, opened as kubeast:cache in that namespace alone (a
+  # list of every namespace: one across the cluster), each person asked as
+  # above for that kind in that namespace. A ConfigMap watch reads key names
+  # alone, never a value. excludeKinds: kinds of those two groups whose lists
+  # keep a watch per person.
   # Stage: alpha, not run yet: any run with it on beyond the unit tests.
   sharedWatch:
     enabled: false
     nodes: false
     clusterScoped: false
+    namespaced: false
     excludeKinds: []
     excludeClusters: []
 

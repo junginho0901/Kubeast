@@ -150,10 +150,12 @@ type Config struct {
 	SharedReadChecksExclude []string
 	// The live node lists of a cluster share one watch (chart features.sharedWatch, alpha, off by default): both
 	// switches on, but on the clusters listed. With clusterScoped on too, so do the lists of the cluster's other kinds,
-	// one watch per kind, but the kinds listed.
+	// one watch per kind, but the kinds listed; with namespaced on after it, the lists of the namespaced kinds, one watch
+	// per kind and namespace.
 	SharedWatch                bool
 	SharedWatchNodes           bool
 	SharedWatchClusterScoped   bool
+	SharedWatchNamespaced      bool
 	SharedWatchExcludeKinds    []string
 	SharedWatchExcludeClusters []string
 	// Credential plugins a registered kubeconfig may run (exec.command base
@@ -293,6 +295,7 @@ func Load() Config {
 		SharedWatch:                pkgconfig.GetEnvBool("SHARED_WATCH_ENABLED", false),
 		SharedWatchNodes:           pkgconfig.GetEnvBool("SHARED_WATCH_NODES", false),
 		SharedWatchClusterScoped:   pkgconfig.GetEnvBool("SHARED_WATCH_CLUSTER_SCOPED", false),
+		SharedWatchNamespaced:      pkgconfig.GetEnvBool("SHARED_WATCH_NAMESPACED", false),
 		SharedWatchExcludeKinds:    pkgconfig.GetEnvList("SHARED_WATCH_EXCLUDE_KINDS", ""),
 		SharedWatchExcludeClusters: pkgconfig.GetEnvList("SHARED_WATCH_EXCLUDE_CLUSTERS", ""),
 

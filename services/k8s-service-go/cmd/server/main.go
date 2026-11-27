@@ -390,9 +390,10 @@ func main() {
 	wsMux.WatchStreamWindow = cfg.WSWatchStreamWindowKiB << 10
 	h.SetWatchLimits(wsMux)
 	// The live node lists of a cluster share the overview informer's node watch when the chart turns it on
-	// (features.sharedWatch, alpha), and with clusterScoped the lists of each other kind of the cluster share one watch
-	// as kubeast:cache (the namespaces the overview informer's): each person is asked as themselves whether they may
-	// list and watch the kind. Only a server that keeps informers serves the lists.
+	// (features.sharedWatch, alpha), with clusterScoped the lists of each other kind of the cluster share one watch as
+	// kubeast:cache (the namespaces the overview informer's), and with namespaced the lists of each namespaced kind one
+	// per namespace (and one for every namespace): each person is asked as themselves whether they may list and watch
+	// the kind there. Only a server that keeps informers serves the lists.
 	if limits := shareLimits; limits.Nodes && role.ServesAPI() {
 		if !cfg.ImpersonationEnabled {
 			slog.Warn("shared live lists need auth.impersonation.enabled; every node list watches as before")
@@ -412,7 +413,7 @@ func main() {
 		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Namespaces: k8sSvc, Upstream: k8sSvc, Checks: k8sSvc, Switch: switches, Audit: auditStore}
 		h.SetSharedSwitch(sharedwatch.Switcher{Store: store, Sync: switches, Notices: notices})
 		slog.Info("shared live lists: node lists share one watch per cluster", "cluster_scoped_kinds", limits.ClusterScoped,
-			"excluded_kinds", limits.ExcludeKinds, "excluded_clusters", limits.ExcludeClusters)
+			"namespaced_kinds", limits.Namespaced, "excluded_kinds", limits.ExcludeKinds, "excluded_clusters", limits.ExcludeClusters)
 	}
 
 	// Open terminals, watches and followed logs end when the session behind them stops standing.
@@ -650,8 +651,8 @@ func nodeShellTracker(enabled bool, role config.Role, store nodeshells.Store, re
 }
 
 // sharedWatchLimits are the chart's features.sharedWatch: the node lists share only with both switches on, the lists of
-// the cluster's other kinds only with the node lists on too, and never a kind the switch does not know (the chart
-// refuses one), which is left out with a line in the log.
+// the cluster's other kinds only with the node lists on too, the lists of the namespaced kinds only with those on too,
+// and never a kind the switch does not know (the chart refuses one), which is left out with a line in the log.
 func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
 	nodes := cfg.SharedWatch && cfg.SharedWatchNodes
 	exclude := cfg.SharedWatchExcludeKinds
@@ -659,8 +660,9 @@ func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
 		slog.Warn("shared live lists: excluded kinds the switch does not know are left out", "kinds", unknown)
 		exclude = slices.DeleteFunc(slices.Clone(exclude), func(k string) bool { return slices.Contains(unknown, k) })
 	}
+	clusterScoped := nodes && cfg.SharedWatchClusterScoped
 	return sharedwatch.Limits{
-		Enabled: cfg.SharedWatch, Nodes: nodes, ClusterScoped: nodes && cfg.SharedWatchClusterScoped,
+		Enabled: cfg.SharedWatch, Nodes: nodes, ClusterScoped: clusterScoped, Namespaced: clusterScoped && cfg.SharedWatchNamespaced,
 		ExcludeKinds: exclude, ExcludeClusters: cfg.SharedWatchExcludeClusters,
 	}
 }

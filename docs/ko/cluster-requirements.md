@@ -79,6 +79,7 @@ Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.u
   - Kubeast가 실행 중인 클러스터를 식별할 때는 `kube-system` UID를 읽습니다. `metrics.k8s.io` 그룹을 확인하거나 Prometheus·OpenCost Service를 찾을 때도 같은 신원을 사용합니다.
   - 여러 사용자가 동시에 타임라인을 열 때는 `kubeast:cache`로 이벤트를 읽을 수 있어야 공유가 가능합니다. 읽을 수 없으면 사용자별로 조회하고 첫 페이지 이후부터 `multicluster.bigReadConcurrency`의 빈 자리를 기다립니다. 동시 사용자가 많으면 마지막 요청은 몇 분 동안 대기할 수 있습니다. 대기 중 continue 토큰이 만료되면 조회는 410으로 끝납니다.
 - `features.sharedWatch.clusterScoped`를 켜면(alpha, 기본 꺼짐) `kubeast:cache`로 하나 더: 누가 실시간 목록을 열어 둔 클러스터 종류(PersistentVolume, StorageClass, VolumeAttachment, IngressClass · PriorityClass · RuntimeClass · GatewayClass · DeviceClass, ResourceSlice, CRD, webhook 설정, ClusterRole과 그 바인딩)마다 항목 하나짜리 목록 읽기와 watch 하나 — 종류 · k8s-service 파드마다 하나이고, `kubeast:cluster-reader`가 이미 읽기를 줍니다. 읽을 수 없으면 그 종류의 목록은 공유를 끈 때처럼 사람마다 watch하고, 그 종류는 5분 뒤 다시 시도합니다.
+- `features.sharedWatch.namespaced`까지 켜면(alpha, 기본 꺼짐) `kubeast:cache`로 하나 더: 누가 실시간 목록을 열어 둔 네임스페이스 종류마다, 그 목록이 가리키는 네임스페이스 안에서(종류 · 네임스페이스 · k8s-service 파드마다 하나) 또는 모든 네임스페이스 목록이면 클러스터 전체에서, 항목 하나짜리 목록 읽기와 watch 하나. `view`와 `kubeast:cluster-reader`가 이 종류 읽기를 주지만 셋은 예외입니다: endpointslices, resourceclaims, resourceclaimtemplates는 클러스터의 `view`가 품을 때만 읽습니다. 어떤 종류를 읽을 수 없으면 그 자리의 그 종류 목록은 공유를 끈 때처럼 사람마다 watch하고 5분 뒤 다시 시도합니다. 사람에게는 그 사람으로 그 목록이 가리키는 네임스페이스에서(모든 네임스페이스 목록은 모든 네임스페이스) 그 종류의 `list` · `watch`를 묻습니다 — 그 사람의 watch에 원래 필요한 것과 같아 새로 줄 권한은 없습니다.
 
 나머지 요청에는 로그인한 사용자의 신원이 필요합니다. 신원을 확인할 수 없으면 요청을 보내지 않으며 kubectl 도구도 실행하지 않습니다.
 

@@ -108,6 +108,8 @@ spec:
               value: {{ dig "sharedWatch" "nodes" false $.Values.features | quote }}
             - name: SHARED_WATCH_CLUSTER_SCOPED
               value: {{ dig "sharedWatch" "clusterScoped" false $.Values.features | quote }}
+            - name: SHARED_WATCH_NAMESPACED
+              value: {{ dig "sharedWatch" "namespaced" false $.Values.features | quote }}
             - name: SHARED_WATCH_EXCLUDE_KINDS
               value: {{ join "," (dig "sharedWatch" "excludeKinds" (list) $.Values.features | default (list)) | quote }}
             - name: SHARED_WATCH_EXCLUDE_CLUSTERS

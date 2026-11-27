@@ -420,7 +420,16 @@ features:
                              # 그 watch는 kubeast:cache로 그때의 클러스터 판 번호부터 열고 객체를 들지 않습니다(namespaces는 개요의 watch를
                              # 읽음). 사람마다 그 종류를 위처럼 묻고, 합류한 목록은 목록을 다시 읽으며, kubeast:cache가 watch하지 못하는
                              # 종류는 5분 동안 사람마다 watch를 쓴 뒤 다시 시도합니다
-    excludeKinds: []         # clusterScoped 무리 가운데 사람마다 watch를 그대로 쓰는 종류(위 이름). 다른 이름이나 secrets면 차트가 멈춥니다
+    namespaced: false        # (alpha) clusterScoped를 켠 채로만(혼자 켜면 차트가 멈춤): 네임스페이스 종류 — pods, services, events,
+                             # persistentvolumeclaims(pvcs 경로 포함), configmaps, endpoints, serviceaccounts, limitranges, resourcequotas,
+                             # deployments, statefulsets, daemonsets, replicasets, jobs, cronjobs, ingresses, networkpolicies,
+                             # endpointslices, gateways, httproutes, grpcroutes, referencegrants, backendtlspolicies, roles, rolebindings,
+                             # horizontal · vertical pod autoscaler, resourceclaims, resourceclaimtemplates, leases, poddisruptionbudgets.
+                             # secrets는 절대 아님 — 의 실시간 목록이 종류 · 네임스페이스마다 watch 하나를 나눠 씁니다. 그 watch는
+                             # kubeast:cache로 그 네임스페이스 안에서만 엽니다(모든 네임스페이스 목록은 클러스터 전체 watch 하나). 위와 같고,
+                             # 사람마다 목록이 가리키는 네임스페이스에서 그 종류를 묻습니다. ConfigMap watch는 키 이름만 읽고 값은 읽지 않습니다
+    excludeKinds: []         # clusterScoped · namespaced 무리 가운데 사람마다 watch를 그대로 쓰는 종류(위 이름). 다른 이름이나 secrets면
+                             # 차트가 멈춥니다
     excludeClusters: []      # 노드 목록이 사람마다 watch를 그대로 쓰는 등록 클러스터 ID(셀렉터나 조건으로 답하는 인가자를 둔 클러스터)
 
 # 멀티클러스터 부하/장애 격리 튜닝
@@ -522,6 +531,7 @@ multicluster:
 | `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서는 아직 켜 보지 않았습니다. `features.callGraph.enabled`를 켜고 AI 평가의 `07_one_segment_slow`를 이 기능의 설정별로 비교하는 시험과, 기능을 켜고 입력에 지시를 심는 시험도 남아 있습니다. |
 | `features.sharedWatch.enabled`, `features.sharedWatch.nodes`, `features.sharedWatch.excludeClusters` | false, false, [] | alpha | k8s-service 단위 시험 밖에서 켠 상태로 한 번도 안 돌림: 부여가 다른 계정들의 권한 대조 e2e, 여럿이 한꺼번에 연 Nodes 화면, 목록을 연 채 바인딩을 지운 경우 |
 | `features.sharedWatch.clusterScoped`, `features.sharedWatch.excludeKinds` | false, [] | alpha | k8s-service 단위 시험 밖에서 켠 상태로 한 번도 안 돌림: 여럿이 한꺼번에 연 클러스터 종류 목록(PersistentVolume, StorageClass, CRD, ClusterRole, Namespace), StorageClass · PersistentVolume 권한 대조 e2e, 목록을 연 채 ClusterRole 바인딩을 지운 경우 |
+| `features.sharedWatch.namespaced` | false | alpha | k8s-service 단위 시험 밖에서 켠 상태로 한 번도 안 돌림: 네임스페이스 한정 계정이 섞인 채 여럿이 한꺼번에 연 네임스페이스 종류 목록(모든 네임스페이스 · 한 네임스페이스의 Deployment, PVC, ConfigMap, 네임스페이스 파드 표), 네임스페이스 셋의 Deployment 권한 대조 e2e, 두 네임스페이스 목록을 연 채 한 네임스페이스의 RoleBinding을 지운 경우, 700명이 붙은 채 k8s-service 재시작 |
 | `gateway.servedByHeader` | false | alpha | 기능을 켠 상태에서 미검증 |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 기능을 켠 kind 개발 환경에서 100명이 동시에 화면을 여는 부하 시험(API 서버 대기와 거부를 FlowSchema별로 집계), EKS 클러스터에서 같은 부하로 시험 |
 | `features.logSearch.service`(대상 클러스터의 API 서버로 읽을 Loki Service를 `namespace/[https:]service:port[/path]`로 지정합니다. 클러스터별 설정 위치는 Admin → Clusters입니다), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 클러스터별 저장소 Service에 보낼 수 있는 동시 요청 수와 대기 시간입니다. 시간 안에 자리가 나지 않으면 busy 503을 반환합니다) | "", 8, 10 | alpha | kind 개발 환경에서 미검증. 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터의 로그를 읽을 때 해당 클러스터의 kubectl p95가 1 000 ms 이내인지도 확인해야 합니다. |
