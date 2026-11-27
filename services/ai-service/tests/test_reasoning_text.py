@@ -124,12 +124,16 @@ async def investigate(service, max_steps=4):
 
 
 def model_steps(body):
+    """The model's own steps of a request: step 0's ids are kubeast_step0_<n>, or kstep<nnnn> at an OpenAI-compatible
+    endpoint (openai_compatible.sent)."""
     return [m for m in body["messages"] if m.get("role") == "assistant" and m.get("tool_calls")
-            and not m["tool_calls"][0]["id"].startswith("kubeast_step0_")]
+            and not m["tool_calls"][0]["id"].startswith(("kubeast_step0_", "kstep"))]
 
 
-def step(cid, keys, n):
-    return {"role": "assistant", "content": "", "tool_calls": [call(cid)], **thoughts(keys, n)}
+def step(cid, keys, n, content=None):
+    """A model step as the loop sends it to an OpenAI-compatible endpoint (content null beside calls); content="" as
+    the loop's own messages hold it."""
+    return {"role": "assistant", "content": content, "tool_calls": [call(cid)], **thoughts(keys, n)}
 
 
 # --- which endpoints keep it -----------------------------------------------------------------------------------------

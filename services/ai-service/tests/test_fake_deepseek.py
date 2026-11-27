@@ -79,7 +79,7 @@ async def test_an_investigations_step_0_is_sent_again_with_thinking_off_and_answ
     assert out.answer == "Two clusters: self and default."
     assert len(fake.refused) == 1 and len(fake.requests) == 3
     [[i]] = fake.lacking
-    assert fake.requests[0]["messages"][i]["tool_calls"][0]["id"] == "kubeast_step0_1"
+    assert fake.requests[0]["messages"][i]["tool_calls"][0]["id"] == "kstep0001"  # step 0's (openai_compatible.sent)
     assert [r.get("thinking") for r in fake.requests] == [None, THINKING_OFF["thinking"], THINKING_OFF["thinking"]]
     out, _ = await investigate(investigator(*ENDPOINT))
     assert out.answer.startswith("Two clusters") and len(fake.refused) == 1 and len(fake.requests) == 5

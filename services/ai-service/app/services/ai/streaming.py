@@ -22,6 +22,7 @@ from app.services.ai import chat_steps
 from app.services.ai import formatters
 from app.services.ai import history as history_mod
 from app.services.ai import limits
+from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import repeats as repeats_mod
 from app.services.ai import thought_signatures
@@ -299,8 +300,9 @@ async def suggest_optimization_stream(
                 finish_reason = chunk.choices[0].finish_reason
 
             delta = chunk.choices[0].delta
-            if delta and getattr(delta, "content", None):
-                yield "data: " + json.dumps({"kind": "answer", "content": delta.content}, ensure_ascii=False) + "\n\n"
+            piece = openai_compatible.text(getattr(delta, "content", None)) if delta else ""
+            if piece:
+                yield "data: " + json.dumps({"kind": "answer", "content": piece}, ensure_ascii=False) + "\n\n"
 
         yield (
             "data: "
@@ -1081,10 +1083,11 @@ async def session_chat_stream(
                         last_finish_reason = fr
                     reasoning_text.add_delta(service, collected_reasoning, delta)
 
-                    # 텍스트 content → 즉시 프론트엔드로 스트리밍
-                    if delta.content:
-                        stream_content += delta.content
-                        yield f"data: {json.dumps({'content': delta.content}, ensure_ascii=False)}\n\n"
+                    # the text goes to the screen at once; a list of chunks gives its text chunks (openai_compatible)
+                    piece = openai_compatible.text(delta.content)
+                    if piece:
+                        stream_content += piece
+                        yield f"data: {json.dumps({'content': piece}, ensure_ascii=False)}\n\n"
 
                     # tool_calls delta 누적
                     if delta.tool_calls:
@@ -1237,10 +1240,11 @@ async def session_chat_stream(
                                 usage_acct.add_usage(turn_usage, chunk.usage)
                             if chunk.choices and getattr(chunk.choices[0], "delta", None):
                                 delta = chunk.choices[0].delta
-                                if delta.content:
-                                    continuation_text += delta.content
-                                    assistant_content += delta.content
-                                    yield f"data: {json.dumps({'content': delta.content}, ensure_ascii=False)}\n\n"
+                                piece = openai_compatible.text(delta.content)
+                                if piece:
+                                    continuation_text += piece
+                                    assistant_content += piece
+                                    yield f"data: {json.dumps({'content': piece}, ensure_ascii=False)}\n\n"
                             if chunk.choices and getattr(chunk.choices[0], "finish_reason", None):
                                 cont_finish_reason = chunk.choices[0].finish_reason
 

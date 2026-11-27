@@ -51,7 +51,7 @@ async def test_today_a_call_written_in_content_is_shown_as_the_answer(monkeypatc
     assert errors(events) == [] and written in shown_text(events) and len(fake.requests) == 1  # no tool ran: no second call
     out, _ = await investigate(investigator(*ENDPOINT))
     assert out.answer == written and len(fake.requests) == 2 and fake.refused == []
-    assert answered(fake, 1) == ["kubeast_step0_1"]  # step 0's read only
+    assert answered(fake, 1) == ["kstep0001"]  # step 0's read only (openai_compatible.sent)
 
 
 @pytest.mark.asyncio

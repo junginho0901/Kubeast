@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Optional, Sequence
 
 from app.services.ai import limits
+from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import thought_signatures
 from app.services.ai import tool_results
@@ -119,12 +120,12 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
         msg = resp.choices[0].message
         calls = list(getattr(msg, "tool_calls", None) or []) if not final else []
         if not calls:
-            out.answer = (msg.content or "").strip()
+            out.answer = openai_compatible.text(msg.content).strip()
             out.finish_reason = _finish(resp)
             return out
         messages.append({
             "role": "assistant",
-            "content": msg.content or "",
+            "content": openai_compatible.text(msg.content),
             "tool_calls": [
                 {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments or "{}"},
                  **thought_signatures.kept(getattr(service, "provider", None), c)}
@@ -158,7 +159,7 @@ async def answer_once(service, messages: list[dict[str, Any]], *, remaining: Cal
     if usage is not None:
         usage_acct.add_usage(usage, getattr(resp, "usage", None),
                              prompt_chars=usage_acct.prompt_chars(messages, kept.get("tools")))
-    return (resp.choices[0].message.content or "").strip(), _finish(resp)
+    return openai_compatible.text(resp.choices[0].message.content).strip(), _finish(resp)
 
 
 async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, final_message, remaining, lane,

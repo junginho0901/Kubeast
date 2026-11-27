@@ -420,6 +420,9 @@ Anthropic(provider `anthropic`)은 OpenAI 호환 주소가 아니라 Messages AP
 **OpenAI 호환 엔드포인트**(`custom`, 또는 `base_url`을 적은 다른 공급자. 공급자 자신의 API는 아님)에는 다음이 달라집니다.
 
 - DeepSeek의 사고 모드(기본 켬)는 도구가 든 요청에 앞 답들의 생각(reasoning)을 모두 돌려 달라고 합니다. Kubeast는 생각을 그 턴 밖에 남기지 않고, 알림 조사가 모델의 첫 호출 전에 하는 읽기에는 생각이 없습니다. 엔드포인트가 그런 요청을 돌려 달라는 400으로 거절하면 Kubeast는 `{"thinking": {"type": "disabled"}}`를 넣어 한 번 더 보냅니다. 그 뒤로는 ai-service 파드마다 재시작 전까지, 그 엔드포인트의 도구가 든 요청 가운데 생각이 없는 앞 답이 있는 요청(대화의 둘째 질문부터, 그리고 모든 알림 조사)을 사고를 끄고 보냅니다. options에 `thinking`을 적으면 그대로 보냅니다.
+- `detail`의 `loc`에 매개변수를 대는 422(Mistral이 받지 않는 칸에 답하는 스키마 검사)는 그 이름을 대는 400처럼 읽습니다. 그 매개변수를 빼고 한 번 더 보내고, 그 뒤 호출에서도 뺍니다.
+- 알림 조사가 모델의 첫 호출 전에 하는 읽기는 영문자와 숫자 아홉 자 id(`kstep0001`)로 보내고, 도구 호출만 있고 글이 없는 assistant 메시지는 Mistral API 참조가 허용하는 대로 `content`를 null로 보냅니다. 채팅은 이미 null을 보냈습니다.
+- `content`가 조각 목록으로 오는 답(Mistral의 사고 모델)은 글 조각만 읽습니다. 생각 조각은 보여 주지도 저장하지도 않습니다.
 
 **Claude 구독으로 쓰기 (provider `claude-code`, 개인용)** — API 키 대신 Claude Pro/Max 구독의 `claude setup-token` 값으로 채팅합니다.
 구독 토큰은 Claude Code에서만 쓸 수 있으므로, ai-service는 모델을 호출할 때마다 Claude Agent SDK(`app/services/claude_code.py`)로 Claude Code를 띄웁니다.

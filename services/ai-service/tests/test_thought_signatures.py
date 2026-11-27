@@ -141,7 +141,8 @@ async def test_other_providers_send_the_call_back_as_before_even_when_their_answ
     bodies = serve(monkeypatch, [answer(call("fc-1", signature="SIG_A")), answer(content="Fine.")])
     await turn(service_for(provider, model=model, base_url=base_url))
     [step] = assistant_steps(bodies[1])
-    assert step == {"role": "assistant", "content": "",
+    # an OpenAI-compatible endpoint gets content null beside the calls (openai_compatible.sent), the others ""
+    assert step == {"role": "assistant", "content": None if provider == "custom" else "",
                     "tool_calls": [{"id": "fc-1", "type": "function", "function": {"name": "list_clusters", "arguments": "{}"}}]}
 
 

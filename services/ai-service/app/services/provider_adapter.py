@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from typing import Optional, Dict, Any
 
-from app.services.ai import reasoning_text, thought_signatures
+from app.services.ai import openai_compatible, reasoning_text, thought_signatures
 from app.services.ai.debug_dump import log as logger
 from app.services.ai.limits import KUBEAST_KEYS
 from app.services.ai.model_requests import CountedChat
@@ -71,7 +71,26 @@ _reasoning_refused: set = set()
 _thinking_off: set = set()
 
 
-def _refused_param(err: Exception) -> Optional[str]:
+def _schema_check_fields(err: Exception) -> list:
+    """The body fields a schema check's 422 names (FastAPI and pydantic: "detail": [{"loc": ["body", <field>], …}]),
+    at the top of the answer or under its message or error."""
+    body = getattr(err, "body", None)
+    places = [body, *(body.get(k) for k in ("message", "error"))] if isinstance(body, dict) else []
+    fields = []
+    for place in places:
+        detail = place.get("detail") if isinstance(place, dict) else None
+        for item in detail if isinstance(detail, list) else ():
+            loc = item.get("loc") if isinstance(item, dict) else None
+            if isinstance(loc, list) and len(loc) == 2 and loc[0] == "body" and isinstance(loc[1], str):
+                fields.append(loc[1])
+    return fields
+
+
+def _refused_param(err: Exception, compatible: bool = False) -> Optional[str]:
+    if compatible and getattr(err, "status_code", None) == 422:
+        # an OpenAI-compatible endpoint that checks the body's schema (Mistral answers a field it does not take so):
+        # the first named field that may be left out; the next refusal names the next
+        return next((p for p in _schema_check_fields(err) if p in _DROPPABLE), None)
     if getattr(err, "status_code", None) != 400:
         return None
     param = getattr(err, "param", None)
@@ -152,6 +171,8 @@ class _CompletionsProxy:
             drop(param)
         if key in _reasoning_refused and "messages" in kwargs:
             kwargs["messages"] = reasoning_text.without(kwargs["messages"])
+        if self._compatible and "messages" in kwargs:
+            kwargs["messages"] = openai_compatible.sent(kwargs["messages"])
         # thinking named by the options or the call is sent as it is
         thinking_given = "thinking" in (kwargs.get("extra_body") or {})
         thinking_off = (self._compatible and not thinking_given and key in _thinking_off and bool(kwargs.get("tools"))
@@ -192,7 +213,7 @@ class _CompletionsProxy:
                     logger.info("model %s asked for the reasoning text of earlier answers back; sending again with "
                                 "thinking turned off", kwargs.get("model"))
                     continue
-                param = _refused_param(e)
+                param = _refused_param(e, self._compatible)
                 if param is None and not sent_without_reasoning and reasoning_text.refused(e, kwargs.get("messages")):
                     # kept only when this request without it is taken: a 400 asking for it back is not remembered
                     sent_without_reasoning = True
@@ -267,8 +288,8 @@ class ProviderAdapter:
 
         # base_url 결정: 사용자 지정 > 프로바이더 기본값
         clean_base_url = (base_url or "").strip()
-        # an OpenAI-compatible endpoint that is not a provider's own API, whose requests take the forms of
-        # reasoning_text; the others' are as before
+        # an OpenAI-compatible endpoint that is not a provider's own API, whose requests and answers take the forms of
+        # reasoning_text and openai_compatible; the others' are as before
         self.compatible = reasoning_text.applies(self.provider, clean_base_url)
         # whether both tool loops keep a thinking model's reasoning text and send it back here (reasoning_text)
         self.reasoning_back = self.compatible
