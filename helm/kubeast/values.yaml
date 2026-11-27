@@ -1698,10 +1698,19 @@ features:
   # auth.impersonation.enabled and multicluster.reviewQPS above 0, which the
   # chart checks. excludeClusters: registered cluster ids whose node lists keep
   # their own watches (an authorizer that answers by selector or by condition).
+  # clusterScoped, with nodes on (the chart stops it alone): the live lists of
+  # the cluster's other kinds (namespaces, persistent volumes, storage classes,
+  # cluster roles and bindings, CRDs, webhook configurations and the other
+  # classes) share one watch per kind, opened as kubeast:cache from the
+  # cluster's version at that moment and holding no object (the namespaces
+  # read the overview's own watch), each person asked as above for that kind.
+  # excludeKinds: kinds of that group whose lists keep a watch per person.
   # Stage: alpha, not run yet: any run with it on beyond the unit tests.
   sharedWatch:
     enabled: false
     nodes: false
+    clusterScoped: false
+    excludeKinds: []
     excludeClusters: []
 
 # Argo CD guard. An object that carries Argo CD's tracking annotation

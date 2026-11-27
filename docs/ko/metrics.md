@@ -26,11 +26,12 @@ Kubeast는 콘솔 자체의 상태를 Prometheus 텍스트 포맷으로 내보�
 | `kubeast_ws_watches_waiting_for_place` | gauge | `service`, `places` | 현재 시작 자리를 기다리는 watch 수입니다. 대기가 10초를 넘으면 화면에 알리고 대기 중인 목록의 변경 사항은 추적하지 않습니다 |
 | `kubeast_ws_watch_memory_waits_total` | counter | `service` | 메모리 부족으로 k8s-service가 시작을 보류한 새 watch 수입니다. 보유 메모리가 수집기 한도의 80 %를 넘으면 `limit_scope`가 `memory`인 제한 프레임을 보내고 화면은 잠시 뒤 다시 요청합니다. 최대 10초에 한 번씩 보류한 요청 수와 보유 메모리를 로그에 남깁니다 |
 | `kubeast_ws_watch_openings_in_use` | gauge | `service` | 버전을 지정하지 않은 watch가 초기 객체를 받을 때 사용하는 동시 실행 자리 수입니다. 수집 시점에 측정하며 `multicluster.wsWatchOpeningConcurrency`의 한도는 모든 클러스터를 합쳐 8개입니다. watch는 시작 전에 자리를 확보하고 초기 객체를 모두 받으면 반환합니다(API 서버 응답 후 최대 2초). 서버 전체 자리가 찼거나 대상 클러스터가 자체 한도에 도달하면 새 목록은 대기합니다. 클러스터별 한도는 1부터 시작합니다. API 서버가 시작 요청에 제때 응답할 때마다 1씩 늘리고 늦으면 절반으로 줄입니다. 다른 클러스터가 대기 중이면 전체 자리의 절반까지만 사용할 수 있어 빈 자리가 있어도 대기할 수 있습니다 |
-| `kubeast_ws_shared_hubs` | gauge | `service`, `resource` | 이 k8s-service가 둔 공유 watch 수(`features.sharedWatch`, 기본 꺼짐): 그 자원(`nodes`)의 실시간 목록이 watch 하나를 나눠 쓰는 클러스터마다 하나. 공유를 끄면 0 |
-| `kubeast_ws_shared_subscribers` | gauge | `service`, `resource` | 지금 공유 watch를 읽는 실시간 목록 수. `kubeast_ws_subscriptions` 안의 몫 |
+| `kubeast_ws_shared_hubs` | gauge | `service`, `resource` | 이 k8s-service가 둔 공유 watch 수(`features.sharedWatch`, 기본 꺼짐): 그 자원의 실시간 목록이 watch 하나를 나눠 쓰는 클러스터마다 하나. 줄은 `nodes`와 `clusterScoped` 무리의 종류마다 하나. 공유를 끄면 0 |
+| `kubeast_ws_shared_subscribers` | gauge | `service`, `resource` | 지금 공유 watch를 읽는 실시간 목록 수(자원별). `kubeast_ws_subscriptions` 안의 몫 |
+| `kubeast_ws_shared_upstream_events_total` | counter | `service`, `resource` | 공유 watch가 받은 이벤트 수. 목록이 몇 개가 읽든 한 번씩: 자기 watch를 연 공유 watch는 클러스터에서, Node와 Namespace는 개요 informer에서. 공유를 끄면 목록마다 자기 watch가 이것을 한 번씩 받음 |
 | `kubeast_ws_shared_checks_total` | counter | `service`, `result` | 공유 목록이 보여 주는 것을 그 사람이 list와 watch 둘 다 해도 되는지 그 사람으로 물은 답(목록이 붙을 때와 답의 1분이 끝나기 전): `allowed`, `refused`, `failed`(실패가 몇 퍼센트를 넘으면 리뷰 줄 `multicluster.reviewQPS`를 봄) |
 | `kubeast_ws_shared_handovers_total` | counter | `service`, `reason`, `from` | 그 사람으로 하는 watch로 돌려보낸 공유 목록. `reason`(`refused`, `check_failed`, `behind`, `switch_off`, `upstream_stopped`, `panic`), `from`: 그 watch가 목록이 마지막으로 받은 이벤트부터 이어 가면 `version`, 새 목록처럼 버전 없이 열고 RESYNC를 보내면 `no_version` |
-| `kubeast_ws_shared_resyncs_total` | counter | `service`, `reason` | 공유 목록에 보낸 RESYNC(목록을 다시 읽음): `join`, `behind`(소켓에 자리가 없었음), `answer_gap`(그 사람의 답이 끝났다가 새 허용이 옴) |
+| `kubeast_ws_shared_resyncs_total` | counter | `service`, `reason` | 공유 목록에 보낸 RESYNC(목록을 다시 읽음): `join`, `behind`(소켓에 자리가 없었음), `answer_gap`(그 사람의 답이 끝났다가 새 허용이 옴), `expired`(공유 watch가 판 번호에서 이어 가지 못해 클러스터의 지금 판 번호부터 다시 엶 — 목록들의 다시 읽기는 3초에 흩뜨림) |
 | `kubeast_ws_shared_withheld_total` | counter | `service`, `reason` | 목록에 보내지 않은 공유 이벤트: 그 사람의 답이 끝난 동안 `no_answer`, 소켓에 자리가 없는 동안 `behind` |
 | `kubeast_ws_shared_sent_total` | counter | `service`, `resource` | 목록의 소켓 줄에 넣은 공유 이벤트 |
 | `kubeast_ws_shared_rows_dropped_total` | counter | `service` | 공유 watch를 떠나는 목록의 감사 행 가운데 그 대의 줄(1 024)에 자리가 없어 못 쓴 것, 하나마다 로그. 0보다 크면 감사 저장소가 목록이 떠나는 것보다 느림 |

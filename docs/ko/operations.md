@@ -381,14 +381,14 @@ resources:
 
 ## 공유 실시간 목록: 서버가 도는 중 끄기
 
-`features.sharedWatch.enabled`와 `nodes`를 켜면(alpha, 기본 꺼짐) 클러스터의 Nodes 화면 실시간 목록이 사람마다 watch 대신 공유 노드 watch 하나를 읽습니다. 재시작 없이 끄려면(재시작은 모든 소켓을 한꺼번에 다시 붙게 합니다) 전역 관리자가 보냅니다:
+`features.sharedWatch.enabled`와 `nodes`를 켜면(alpha, 기본 꺼짐) 클러스터의 Nodes 화면 실시간 목록이 사람마다 watch 대신 공유 노드 watch 하나를 읽고, `clusterScoped`까지 켜면 클러스터의 다른 종류(Namespace, PersistentVolume, StorageClass, ClusterRole …) 실시간 목록도 종류마다 공유 watch 하나를 읽습니다. 재시작 없이 끄려면(재시작은 모든 소켓을 한꺼번에 다시 붙게 합니다) 전역 관리자가 보냅니다:
 
 ```bash
 curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer <전역 관리자의 토큰>" -H "Content-Type: application/json" \
   -d '{"off": {"all": true}, "reason": "무엇이 잘못됐고 어디서 다루는지"}'
 ```
 
-- `off`는 `all`, `groups`(`nodes`), `clusters`(등록 클러스터 ID)를 받고, `kinds`는 아직 아무것도 받지 않습니다. 차트가 켠 것을 좁히기만 하며, `{"off": {}}`는 차트가 켠 대로 되돌립니다.
+- `off`는 `all`, `groups`(`nodes`, `clusterScoped`), `kinds`(`clusterScoped` 무리의 자원 이름 — `features.sharedWatch.excludeKinds`와 같은 이름, 예 `storageclasses`), `clusters`(등록 클러스터 ID)를 받습니다. 차트가 켠 것을 좁히기만 하며, `{"off": {}}`는 차트가 켠 대로 되돌립니다.
 - `reason`은 필수입니다. 바꿀 때마다 바꾸기 전 목록과 함께 `k8s.livelist.share_switch` 행이, 옮겨 간 목록마다 `k8s.livelist.share_handover` 행이 남습니다.
 - API 역할 k8s-service마다 약 6초 안에, Redis가 알림을 나르면 바로 읽습니다. 공유 watch에 있던 목록은 마지막으로 받은 이벤트부터 그 사람으로 하는 watch로 돌아가며, 화면은 바뀌는 것이 없고 다시 읽을 빚이 있던 목록만 목록을 다시 읽습니다. 다시 켠 목록은 다시 열 때 공유 watch에 붙습니다.
 - 모든 대가 받았는지: 파드마다 `kubeast_ws_shared_switch_version`이 같고 `kubeast_ws_shared_subscribers`가 0입니다.

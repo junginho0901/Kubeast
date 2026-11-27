@@ -428,6 +428,15 @@ features:
                              # asked as them, that they may both list and watch nodes, asked again before that answer's minute ends, and a
                              # refusal or a failed question sends their list back to a watch of its own; a list with a selector watches as
                              # before. Needs auth.impersonation.enabled and multicluster.reviewQPS above 0 (the chart stops otherwise)
+    clusterScoped: false     # (alpha) with nodes on (the chart stops it alone): the live lists of the cluster's other kinds — namespaces,
+                             # persistentvolumes (also on the pvs path), storageclasses, volumeattachments, ingressclasses, priorityclasses,
+                             # runtimeclasses, customresourcedefinitions, validating and mutating webhook configurations, clusterroles,
+                             # clusterrolebindings, gatewayclasses, deviceclasses, resourceslices — share one watch per kind and cluster,
+                             # opened as kubeast:cache from the cluster's version at that moment and holding no object (the namespaces read
+                             # the overview's own watch); each person is asked as above for that kind, a list joining reads its list again,
+                             # and a kind kubeast:cache may not watch keeps a watch per person for 5 minutes before it is tried again
+    excludeKinds: []         # kinds of the clusterScoped group (the names above) whose lists keep a watch per person; any other name, and
+                             # secrets, stop the chart
     excludeClusters: []      # registered cluster ids whose node lists keep a watch per person (an authorizer that answers by selector or
                              # by condition)
 
@@ -522,6 +531,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `features.callGraph.enabled` | false | alpha | The AI evaluation with it off and on. Tested: the e2e `ai-call-graph.spec.ts` in whole e2e runs on kind (2026-11-25) |
 | `features.callGraph.clientLatency` | false | alpha | Any run with it on against a Prometheus that holds the client histogram, the AI evaluation's `07_one_segment_slow` with it off and on beside `features.callGraph.enabled`, and the planted instruction cases with it on |
 | `features.sharedWatch.enabled`, `features.sharedWatch.nodes`, `features.sharedWatch.excludeClusters` | false, false, [] | alpha | Any run with it on beyond k8s-service's unit tests: the permission check e2e with accounts of different grants, a crowd opening the Nodes page at once, and a binding removed while a list is open |
+| `features.sharedWatch.clusterScoped`, `features.sharedWatch.excludeKinds` | false, [] | alpha | Any run with it on beyond k8s-service's unit tests: a crowd opening the lists of the cluster's kinds at once (persistent volumes, storage classes, CRDs, cluster roles, namespaces), the permission check e2e on storage classes and persistent volumes, and a binding of a cluster role removed while a list is open |
 | `gateway.servedByHeader` | false | alpha | Any run with it on |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 100 people opening the screens at once on the kind dev install with it on, the API server's waits and refusals counted per FlowSchema, and the same crowd on an EKS cluster |
 | `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |

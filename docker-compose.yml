@@ -150,6 +150,8 @@ services:
       # chart features.sharedWatch (off; also needs MC_REVIEW_QPS above 0, which the chart checks)
       - SHARED_WATCH_ENABLED=${SHARED_WATCH_ENABLED:-false}
       - SHARED_WATCH_NODES=${SHARED_WATCH_NODES:-false}
+      - SHARED_WATCH_CLUSTER_SCOPED=${SHARED_WATCH_CLUSTER_SCOPED:-false}
+      - SHARED_WATCH_EXCLUDE_KINDS=${SHARED_WATCH_EXCLUDE_KINDS:-}
       - SHARED_WATCH_EXCLUDE_CLUSTERS=${SHARED_WATCH_EXCLUDE_CLUSTERS:-}
     volumes:
       - kubeconfig_data:/kubeconfig:ro

@@ -106,6 +106,10 @@ spec:
               value: {{ dig "sharedWatch" "enabled" false $.Values.features | quote }}
             - name: SHARED_WATCH_NODES
               value: {{ dig "sharedWatch" "nodes" false $.Values.features | quote }}
+            - name: SHARED_WATCH_CLUSTER_SCOPED
+              value: {{ dig "sharedWatch" "clusterScoped" false $.Values.features | quote }}
+            - name: SHARED_WATCH_EXCLUDE_KINDS
+              value: {{ join "," (dig "sharedWatch" "excludeKinds" (list) $.Values.features | default (list)) | quote }}
             - name: SHARED_WATCH_EXCLUDE_CLUSTERS
               value: {{ join "," (dig "sharedWatch" "excludeClusters" (list) $.Values.features) | quote }}
             - name: WS_MAX_SUBSCRIPTIONS

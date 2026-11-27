@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -156,6 +157,7 @@ func main() {
 	}
 	registry := cluster.NewPostgresRegistry(pgPool, secretStore)
 
+	shareLimits := sharedWatchLimits(cfg)
 	// Init Kubernetes service (cluster-aware; starts even if unconfigured).
 	startCtx, startCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	k8sSvc, err := k8s.NewService(startCtx, registry, cfg.KubeconfigWatch, redisCache, k8s.ServiceOptions{
@@ -179,7 +181,8 @@ func main() {
 
 		SharedReadChecks:        cfg.SharedReadChecks,
 		SharedReadChecksExclude: cfg.SharedReadChecksExclude,
-		SharedNodeFeed:          sharedWatchLimits(cfg).Nodes && role.ServesAPI(),
+		SharedNodeFeed:          shareLimits.Nodes && role.ServesAPI(),
+		SharedNamespaceFeed:     shareLimits.ClusterScoped && role.ServesAPI(),
 	})
 	startCancel()
 	if err != nil {
@@ -387,9 +390,10 @@ func main() {
 	wsMux.WatchStreamWindow = cfg.WSWatchStreamWindowKiB << 10
 	h.SetWatchLimits(wsMux)
 	// The live node lists of a cluster share the overview informer's node watch when the chart turns it on
-	// (features.sharedWatch, alpha): each person is asked as themselves whether they may list and watch nodes. Only a
-	// server that keeps informers serves the lists.
-	if limits := sharedWatchLimits(cfg); limits.Nodes && role.ServesAPI() {
+	// (features.sharedWatch, alpha), and with clusterScoped the lists of each other kind of the cluster share one watch
+	// as kubeast:cache (the namespaces the overview informer's): each person is asked as themselves whether they may
+	// list and watch the kind. Only a server that keeps informers serves the lists.
+	if limits := shareLimits; limits.Nodes && role.ServesAPI() {
 		if !cfg.ImpersonationEnabled {
 			slog.Warn("shared live lists need auth.impersonation.enabled; every node list watches as before")
 		}
@@ -405,9 +409,10 @@ func main() {
 		defer switchCancel()
 		go notices.Listen(switchCtx, reads)
 		go switches.Run(switchCtx)
-		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Checks: k8sSvc, Switch: switches, Audit: auditStore}
+		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Namespaces: k8sSvc, Upstream: k8sSvc, Checks: k8sSvc, Switch: switches, Audit: auditStore}
 		h.SetSharedSwitch(sharedwatch.Switcher{Store: store, Sync: switches, Notices: notices})
-		slog.Info("shared live lists: node lists share one watch per cluster", "excluded_clusters", limits.ExcludeClusters)
+		slog.Info("shared live lists: node lists share one watch per cluster", "cluster_scoped_kinds", limits.ClusterScoped,
+			"excluded_kinds", limits.ExcludeKinds, "excluded_clusters", limits.ExcludeClusters)
 	}
 
 	// Open terminals, watches and followed logs end when the session behind them stops standing.
@@ -644,9 +649,20 @@ func nodeShellTracker(enabled bool, role config.Role, store nodeshells.Store, re
 	return nodeshells.NewTracker(store, remove, w, shellTimeout)
 }
 
-// sharedWatchLimits are the chart's features.sharedWatch: the node lists share only with both switches on.
+// sharedWatchLimits are the chart's features.sharedWatch: the node lists share only with both switches on, the lists of
+// the cluster's other kinds only with the node lists on too, and never a kind the switch does not know (the chart
+// refuses one), which is left out with a line in the log.
 func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
-	return sharedwatch.Limits{Enabled: cfg.SharedWatch, Nodes: cfg.SharedWatch && cfg.SharedWatchNodes, ExcludeClusters: cfg.SharedWatchExcludeClusters}
+	nodes := cfg.SharedWatch && cfg.SharedWatchNodes
+	exclude := cfg.SharedWatchExcludeKinds
+	if unknown := sharedwatch.UnknownKinds(exclude); len(unknown) > 0 {
+		slog.Warn("shared live lists: excluded kinds the switch does not know are left out", "kinds", unknown)
+		exclude = slices.DeleteFunc(slices.Clone(exclude), func(k string) bool { return slices.Contains(unknown, k) })
+	}
+	return sharedwatch.Limits{
+		Enabled: cfg.SharedWatch, Nodes: nodes, ClusterScoped: nodes && cfg.SharedWatchClusterScoped,
+		ExcludeKinds: exclude, ExcludeClusters: cfg.SharedWatchExcludeClusters,
+	}
 }
 
 // clusterNotices is clustersync's Redis client, signed in as the cache is (REDIS_USERNAME, the chart's redis.acl);

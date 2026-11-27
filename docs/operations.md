@@ -381,14 +381,14 @@ resources:
 
 ## Shared live lists: turning them off while the servers run
 
-With `features.sharedWatch.enabled` and `nodes` on (alpha, off by default), the Nodes page's live list of a cluster reads one shared node watch instead of one per person. To turn that off without a restart (a restart makes every socket connect again at once), a global admin sends:
+With `features.sharedWatch.enabled` and `nodes` on (alpha, off by default), the Nodes page's live list of a cluster reads one shared node watch instead of one per person, and with `clusterScoped` on too the live lists of each other kind of the cluster (namespaces, persistent volumes, storage classes, cluster roles …) read one shared watch of that kind. To turn that off without a restart (a restart makes every socket connect again at once), a global admin sends:
 
 ```bash
 curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer <a global admin's token>" -H "Content-Type: application/json" \
   -d '{"off": {"all": true}, "reason": "what is wrong, and where it is tracked"}'
 ```
 
-- `off` takes `all`, `groups` (`nodes`) and `clusters` (registered cluster ids); `kinds` takes none yet. It only narrows what the chart turns on; `{"off": {}}` turns back on what the chart turns on.
+- `off` takes `all`, `groups` (`nodes`, `clusterScoped`), `kinds` (the resources of the `clusterScoped` group, as `features.sharedWatch.excludeKinds` takes them, for example `storageclasses`) and `clusters` (registered cluster ids). It only narrows what the chart turns on; `{"off": {}}` turns back on what the chart turns on.
 - `reason` is required. Each change is a `k8s.livelist.share_switch` row with the list it replaced, and each list moved is a `k8s.livelist.share_handover` row.
 - Every k8s-service of the API role reads the list within about 6 s, at once where Redis carries the notice. A list on the shared watch goes back to a watch as its person from the last event it had: the page shows no change and reads its list again only where it was owed a reading. Lists turned on again join the shared watch when they are opened again.
 - To check that every replica took it: `kubeast_ws_shared_switch_version` is the same on every pod and `kubeast_ws_shared_subscribers` reads 0 there.
