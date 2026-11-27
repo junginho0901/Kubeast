@@ -278,6 +278,9 @@ data:
   LOG_SEARCH_LABEL_CLUSTER: {{ .labels.cluster | quote }}
   LOG_SEARCH_LABEL_NAMESPACE: {{ .labels.namespace | quote }}
   LOG_SEARCH_LABEL_POD: {{ .labels.pod | quote }}
+  {{- if .labels.podInMetadata }}
+  LOG_SEARCH_LABEL_POD_IN_METADATA: "true"
+  {{- end }}
   LOG_SEARCH_LABEL_CONTAINER: {{ .labels.container | quote }}
   LOG_SEARCH_LABEL_SERVICE: {{ .labels.service | default "" | quote }}
   {{- $pairs := list }}

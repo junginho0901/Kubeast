@@ -1343,6 +1343,11 @@ features:
       pod: k8s_pod_name
       container: k8s_container_name
       service: service_name
+      # (alpha) true: the pod is structured metadata, not a stream label
+      # (Grafana's k8s-monitoring chart writes it so by default), so a pod or
+      # workload search matches it after the selector, {…} | pod="…"; off: in
+      # the selector, as before
+      podInMetadata: false
     clusters: {}
     defaultRange: 1h
     maxRange: 24h

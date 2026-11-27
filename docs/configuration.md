@@ -368,6 +368,10 @@ features:
   logSearch:
     queryMaxBytes: 0         # (alpha) a number of bytes: the AI's loki_query asks the store's index first and is refused past it, with how
                              # to narrow it (operations.md); 0: not asked, the query runs as before
+    labels:
+      podInMetadata: false   # (alpha) true: the pod label (labels.pod) is structured metadata, not a stream label, as Grafana's k8s-monitoring
+                             # chart writes it by default, so a pod or workload search matches it after the selector, {…} | pod="…"
+                             # (cluster-requirements.md §14); off: in the selector, as before
   callGraph:
     enabled: false           # (alpha) true: the AI tool resource_graph takes include calls, who calls whom from the traces' service graph
                              # metrics and Hubble (cluster-requirements.md); off: include calls reads nothing and the AI is not offered it
@@ -453,6 +457,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `features.nodeNeighbors.enabled` | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on, and a run on the kind dev install with it on |
 | `features.nodeNeighbors.busiestCPU` (nothing without `enabled`) | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on beside `enabled`, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | A `loki_query` on the kind dev install with it set |
+| `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off |
 | `features.callGraph.enabled` | false | alpha | The AI evaluation with it off and on. Tested: the e2e `ai-call-graph.spec.ts` in whole e2e runs on kind (2026-11-25) |
 | `features.callGraph.clientLatency` | false | alpha | Any run with it on against a Prometheus that holds the client histogram, the AI evaluation's `07_one_segment_slow` with it off and on beside `features.callGraph.enabled`, and the planted instruction cases with it on |
 | `gateway.servedByHeader` | false | alpha | Any run with it on |

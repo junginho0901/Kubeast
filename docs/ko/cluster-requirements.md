@@ -512,6 +512,7 @@ Loki는 최근 3시간치 중 창 안에서 30줄 이상 나온 패턴만 돌려
     - 0.162 이전 이름인 `filelog`·`otlphttp`도 경고와 함께 아직 동작합니다.
   - Promtail이나 Alloy의 Kubernetes 탐색 방식을 쓴다면 `namespace`·`pod`·`container`로 바꾸세요.
   - Promtail은 2026-03-02에 지원이 끝났고(EOL), Grafana는 대신 Alloy를 권합니다. Promtail 차트는 스트림에 클러스터 라벨을 붙이지 않습니다(아래 **클러스터 라벨** 참고).
+  - Grafana `k8s-monitoring` 차트(4.6)는 기본값으로 `namespace`·`container`는 스트림 라벨로 두고 `pod`는 structured metadata로 씁니다. 스트림 셀렉터는 structured metadata를 읽지 못합니다. `features.logSearch.labels.podInMetadata: true`(기본 꺼짐)로 두면 Pod·워크로드 검색이 셀렉터 뒤에서 Pod를 맞춥니다 — `{…} | pod="…"`. 워크로드를 준 좁히기(`anomaly_rank`)의 로그 점검은 여전히 셀렉터 안에서 맞춥니다.
 - **클러스터 라벨**: Loki 하나에 여러 클러스터의 로그를 넣는다면 클러스터마다 다른 `k8s.cluster.name`(수집기의 resource 프로세서)을 붙이고, 그 값을 `features.logSearch.clusters`에 Kubeast 클러스터 ID와 짝지어 적으세요.
   - 여기에 적지 않은 클러스터에서는 검색을 쓸 수 없습니다.
 - **클러스터별 저장소**: 로그가 다른 Loki에 있는 클러스터는 Admin → Clusters → 편집에서 그 저장소의 주소·인증·테넌트·레이블 값을 적습니다(쓸 수 있는 주소: §3). 이 값은 `features.logSearch.url`보다 우선합니다.

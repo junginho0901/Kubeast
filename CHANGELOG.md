@@ -4,6 +4,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- `features.logSearch.labels.podInMetadata` (off): for a Loki whose collector writes the pod as structured metadata, as Grafana's `k8s-monitoring` chart does by default, a pod or workload search matches the pod after the stream selector (`{…} | pod="…"`), where a selector matcher found no line. Off, the query is as before ([Target cluster requirements — Log store](docs/cluster-requirements.md#14-log-store-log-search)).
+
 ### Fixed
 
 - Gateway → Policies reads a policy's `targetSelectors`, where Envoy Gateway and kgateway pick the objects of a kind by their labels: such a target shows the kind and its label selector. A policy attached that way had an empty Target column ([Target cluster requirements — APIs shown when present](docs/cluster-requirements.md#7-apis-shown-when-present)).

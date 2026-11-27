@@ -82,6 +82,29 @@ tests:
             ports: [{protocol: TCP, port: 3100}]
         template: networkpolicy.yaml
         documentSelector: {path: metadata.name, value: RELEASE-NAME-k8s-service}
+  - it: says the pod is structured metadata only when podInMetadata is on
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki:3100
+      features.logSearch.labels.pod: pod
+      features.logSearch.labels.podInMetadata: true
+      features.logSearch.clusters: {self: kind}
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_LABEL_POD_IN_METADATA
+          value: "true"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: leaves the pod a stream label by default
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki:3100
+      features.logSearch.clusters: {self: kind}
+    asserts:
+      - notExists:
+          path: data.LOG_SEARCH_LABEL_POD_IN_METADATA
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
   - it: a store holding one cluster keeps the empty cluster label
     set:
       features.logSearch.enabled: true

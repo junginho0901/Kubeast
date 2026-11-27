@@ -501,6 +501,7 @@ The narrowing's log checks (`anomaly_rank`):
     With the OpenTelemetry Collector, that is `file_log` with the `container` parser or `k8sattributes`, then `otlp_http` → Loki `/otlp`. The pre-0.162 names `filelog` and `otlphttp` still work, with a warning.
   - With Promtail or Alloy Kubernetes discovery, change them to `namespace`, `pod` and `container`.
   - Promtail reached its end of life on 2026-03-02, and Grafana points to Alloy in its place. Promtail's chart puts no cluster label on the streams (see **Cluster label** below).
+  - Grafana's `k8s-monitoring` chart (4.6) keeps `namespace` and `container` as stream labels and writes `pod` as structured metadata by default, which a stream selector does not read. Set `features.logSearch.labels.podInMetadata: true` (off by default): a pod or workload search then matches the pod after the selector, `{…} | pod="…"`. The narrowing's log checks with a workload (`anomaly_rank`) still match it in the selector.
 - **Cluster label**: when several clusters go into one Loki, attach a different `k8s.cluster.name` per cluster with the collector's resource processor.
   Pair those values with Kubeast cluster IDs in `features.logSearch.clusters`. Clusters that are not listed have no search.
 - **Per-cluster store**: for a cluster whose logs are in a different Loki, enter that store's URL, authentication, tenant and label value in Admin → Clusters → Edit (which addresses are allowed: §3). This is used before `features.logSearch.url`.
