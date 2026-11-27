@@ -334,6 +334,9 @@ features:
                              # 묻고 그래도 안 되는 것은 확인 안 됨으로 적습니다. ledger와 함께면 묶음 하나, 다시 묻기 한 번
     verdict: true            # (alpha) true면(evidenceCheck나 ledger와 함께) 묶음에 결론(원인 찾음 · 이상 없음 · 알 수 없음)도 적고 호출로
                              # 확인합니다. 확인했고 정상인 것과 안 본 것은 서버가 적습니다
+    networkPolicy: false     # (alpha) true면 조사자 토큰에 resource.networkpolicy.read가 들어가 조사에 network_policy_check와
+                             # network_policy_effective가 보이고, 시간 초과·거절된 호출을 이것으로 확인하라는 줄이 프롬프트에 들어갑니다
+                             # (ai-alerts.md). kubeast:investigator ClusterRole은 이미 NetworkPolicy를 읽습니다
     pastReports:             # 같은 알림의 지난 조사, 최근 30일 것(ai-alerts.md). 새 표나 칸은 없습니다
       window: false          # (alpha) true면 Alerts의 알림 창에 결론 · 원인 · 보고서와 함께 최대 다섯 개를 보여 줍니다.
                              # 모델에게는 아무것도 가지 않습니다
@@ -449,6 +452,7 @@ multicluster:
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | 스위치를 하나씩 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | 하나씩 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.verdict`(`evidenceCheck`나 `ledger`와 함께, 둘 다 끄면 아무것도 안 함) | true | alpha | `evidenceCheck` 옆에서 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `features.alertInvestigation.networkPolicy` | false | alpha | 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 알림 조사 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.pastReports.window` | false | alpha | 켠 kind 개발 설치에서 e2e `alert-past-investigations.spec.ts` |
 | `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | 이 값만 끄고 켠 AI 평가. 돌려 봄: AI 스위치를 켠 kind 설치의 전체 e2e에서 `ai-anomaly-rank.spec.ts`(2026-11-25), 시험 넷 모두 통과 |
 | `features.nodeNeighbors.enabled` | false | alpha | 끄고 켠 AI 평가의 `03_node_cpu_saturated`, 켠 상태로 kind 개발 설치에서 돌린 경우 |

@@ -1027,6 +1027,29 @@ tests:
           path: data.ALERT_INVESTIGATION_VERDICT
           value: "true"
 
+  - it: keeps the investigator's NetworkPolicy read off by default
+    asserts:
+      - equal:
+          path: data.ALERT_INVESTIGATION_NETWORK_POLICY
+          value: "false"
+  - it: turns the investigator's NetworkPolicy read on from features.alertInvestigation.networkPolicy, on its own
+    set:
+      features.alertInvestigation.networkPolicy: true
+    asserts:
+      - equal:
+          path: data.ALERT_INVESTIGATION_NETWORK_POLICY
+          value: "true"
+      - equal:
+          path: data.ALERT_INVESTIGATION_ENABLED
+          value: "false"
+  - it: values without features.alertInvestigation.networkPolicy, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      features.alertInvestigation.networkPolicy: null
+    asserts:
+      - equal:
+          path: data.ALERT_INVESTIGATION_NETWORK_POLICY
+          value: "false"
+
   - it: writes no switch of an alert's earlier investigations by default
     asserts:
       - notExists:

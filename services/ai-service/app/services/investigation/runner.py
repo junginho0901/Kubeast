@@ -489,7 +489,10 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                       go_on=verdict_on or cfg.tool_result_details,
                                       # the token of an alert with a namespace is limited to it, and get_node_metrics
                                       # spans the cluster, so such a token is refused it (permissions.CLUSTER_WIDE_TOOLS)
-                                      node_neighbors=cfg.node_neighbors and not row.namespace)
+                                      node_neighbors=cfg.node_neighbors and not row.namespace,
+                                      # the token holds what its screen asks only with the switch (auth-service)
+                                      network_policies=cfg.network_policy and inv_prompt.NETWORK_POLICY_TOOL in
+                                      {(t.get("function") or {}).get("name") for t in tools})
     if rca.on(cfg):
         tail = rca.instruction(evidence=cfg.evidence_check, hypotheses=cfg.ledger, verdict=verdict_on, naming=cfg.cause_naming)
     else:

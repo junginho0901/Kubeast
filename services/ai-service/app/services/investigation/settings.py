@@ -58,6 +58,9 @@ class InvestigationSettings:
     # The report's outcome — a cause found, no fault found or cannot tell — in the rca block of evidence_check or ledger,
     # with the server's lists of what was and was not looked at (investigation/verdict.py); nothing with both off.
     verdict: bool = False
+    # features.alertInvestigation.networkPolicy: auth-service's investigator token holds resource.networkpolicy.read, so
+    # network_policy_check and network_policy_effective are offered, and the prompt says when to read them.
+    network_policy: bool = False
     token_url: str = "http://auth-service:8004/api/v1/auth/internal/investigator-token"
     internal_token: str = field(default="", repr=False)
     # A firing inbox alert with no notification for this long shows "status unknown" (Alertmanager resends a
@@ -116,6 +119,7 @@ def load() -> InvestigationSettings:
         console_url=os.getenv("ALERT_INVESTIGATION_CONSOLE_URL", "").strip().rstrip("/"),
         evidence_check=switch.env_on("ALERT_INVESTIGATION_EVIDENCE_CHECK"),
         verdict=switch.env_on("ALERT_INVESTIGATION_VERDICT"),
+        network_policy=switch.env_on("ALERT_INVESTIGATION_NETWORK_POLICY"),
         token_url=os.getenv(
             "AUTH_INVESTIGATOR_TOKEN_URL", "http://auth-service:8004/api/v1/auth/internal/investigator-token"
         ).strip(),

@@ -116,6 +116,10 @@ type Config struct {
 	// /internal/investigator-token; off, that route and the investigator's
 	// token-version answer refuse, so an issued token stops working at once.
 	AlertInvestigationEnabled bool
+	// AlertInvestigationNetworkPolicy (features.alertInvestigation.networkPolicy,
+	// off by default) adds resource.networkpolicy.read to that token, which the
+	// NetworkPolicy tools' screens ask (repository.InvestigatorPermissionsWith).
+	AlertInvestigationNetworkPolicy bool
 	// InvestigatorTokenMinutes is that token's lifetime.
 	InvestigatorTokenMinutes int
 	// ImpersonationCustomRoles is what auth.impersonation.customRoles binds on the
@@ -399,8 +403,10 @@ func Load() Config {
 		ToolServerURL:          pkgconfig.GetEnv("TOOL_SERVER_URL", "http://tool-server:8086"),
 
 		AlertInvestigationEnabled: pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false),
-		InvestigatorTokenMinutes:  pkgconfig.GetEnvInt("INVESTIGATOR_TOKEN_MINUTES", 10),
-		ImpersonationCustomRoles:  pkgconfig.GetEnvList("IMPERSONATION_CUSTOM_ROLES", ""),
+		// the one switch rule (config.EnvSwitch), as ai-service reads the same variable
+		AlertInvestigationNetworkPolicy: pkgconfig.EnvSwitch("ALERT_INVESTIGATION_NETWORK_POLICY"),
+		InvestigatorTokenMinutes:        pkgconfig.GetEnvInt("INVESTIGATOR_TOKEN_MINUTES", 10),
+		ImpersonationCustomRoles:        pkgconfig.GetEnvList("IMPERSONATION_CUSTOM_ROLES", ""),
 
 		PodNamespace:  pkgconfig.GetEnv("POD_NAMESPACE", "kubeast"),
 		KubeconfigDir: pkgconfig.GetEnv("KUBECONFIG_DIR", "/var/kubeast/kubeconfigs"),

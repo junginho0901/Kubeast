@@ -1215,6 +1215,14 @@ features:
     # and lists what was checked and normal and what was not looked at from
     # the run's calls.
     verdict: true
+    # The investigator's token also holds resource.networkpolicy.read, which the
+    # screens of network_policy_check and network_policy_effective ask, so an
+    # investigation is offered those two tools, and its prompt says to check
+    # with them whether a NetworkPolicy allows a call that times out, is
+    # refused or is reset. The kubeast:investigator ClusterRole already reads
+    # NetworkPolicies. Off: the token, the tools and the prompt are as before.
+    # Stage: alpha, not run yet: the AI evaluation's alert investigations with it off and on (docs/configuration.md "Stages of new values").
+    networkPolicy: false
     # The same alert's earlier investigations: the done ones of the same alert
     # (fingerprint), cluster and namespace, of the last 30 days, read from the
     # rows retention.investigationDays keeps; nothing new is stored, and

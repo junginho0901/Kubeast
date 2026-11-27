@@ -88,6 +88,7 @@ Cursor는 `~/.cursor/mcp.json`(프로젝트라면 `.cursor/mcp.json`)에 서버�
   - `ai.redaction.pii`와 `ai.redaction.numbered`를 켜면 한 조사의 알림과 도구 결과는 그 조사 동안만 메모리에 두는 표 하나로 개인 값에 번호를 붙입니다. 같은 주소는 알림 라벨에서도 로그 줄마다도 같은 번호라 모델이 값을 읽지 않고도 둘을 이을 수 있습니다. 새 값은 알림이나 도구 결과(앞서 낸 보고서를 읽은 결과 등)에 이미 있는 번호보다 큰 번호를 받으므로 한 번호가 두 사람을 가리키는 일은 없고, 같은 값도 다른 조사에서는 다른 번호를 받습니다. 보고서와 감사 행에는 자리표시자가 그대로 남습니다.
   - auth-service가 그 클러스터용 **조사 전용 토큰**을 10분짜리로 발급합니다.
     - 권한은 읽기 도구 53개, 목록·상세가 묻는 `resource.objects.read`, 로그 저장소 검색이 확인하는 `resource.pod.read`입니다. Helm·정책 보고·비용·로그 파일·NetworkPolicy·네트워크 흐름·네트워크 차단·상위 통신 도구는 이 권한이 없어 조사에는 보이지 않습니다.
+    - `features.alertInvestigation.networkPolicy`를 켜면(기본은 꺼짐) `resource.networkpolicy.read`도 들어가 조사에 `network_policy_check`와 `network_policy_effective`가 보이고, 시간 초과·거절·끊긴 호출은 어느 한쪽 탓으로 돌리기 전에 NetworkPolicy가 허용하는지 이것으로 확인하라는 줄이 프롬프트에 들어갑니다. 아래 ClusterRole은 이미 NetworkPolicy를 읽으며, 그 밖에 바뀌는 것은 없습니다.
     - 알림에 `namespace` 라벨이 있으면 그 Namespace로 한정합니다.
     - auth-service에서 열리는 경로는 하나입니다. 도구 `clusters_list`가 읽는 클러스터 목록이고, 그 클러스터의 행만 답합니다. 다른 경로는 403을 답하고, `features.alertInvestigation.enabled`가 꺼지면 이 경로도 멈춥니다.
     - 클러스터에는 사용자·그룹 `kubeast:investigator`로 요청합니다. 이 신원은 Secret·exec·쓰기 권한이 없는 읽기 전용 ClusterRole입니다(`templates/impersonation-investigator.yaml`).

@@ -24,9 +24,11 @@ def report_headings(rules: bool) -> tuple[str, ...]:
 
 
 def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = False, call_paths: bool = False,
-                  verdict: bool = False, go_on: bool = False, node_neighbors: bool = False, fault_onset: bool = False) -> str:
+                  verdict: bool = False, go_on: bool = False, node_neighbors: bool = False, fault_onset: bool = False,
+                  network_policies: bool = False) -> str:
     """`go_on`: an empty search ends the search for that name, not the investigation (ai.toolResultDetails, whose tool
-    results say so too, or the verdict, which tells the model to use the calls it has left)."""
+    results say so too, or the verdict, which tells the model to use the calls it has left). `network_policies`:
+    network_policy_check is offered (features.alertInvestigation.networkPolicy), so say when to read it."""
     lang = LANGUAGES.get(language, language or "English")
     scope = f'the namespace "{namespace}" of cluster "{cluster}"' if namespace else f'cluster "{cluster}"'
     names = report_headings(rules)
@@ -52,6 +54,7 @@ def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = 
         "fires several — and whether related ones are silenced.\n"
         + (call_path_rules(rules) if call_paths else "")
         + (_NODE_READ if node_neighbors else "")
+        + (_NETWORK_POLICY_READ if network_policies else "")
         + "- When prometheus_rules is offered, call it first with the alert name to read the rule's expression and threshold, and check that "
         "expression with prometheus_query; find metric and label names with prometheus_metrics and prometheus_labels instead of guessing.\n"
         "- A tool result with status not_found lists similar names: use one of them or call k8s_find_resource once, then "
@@ -93,6 +96,17 @@ _NODE_READ = (
     "suspected_aggressor grew while a CPU of the node was full, a suspected_victim was slowed without being throttled: these are leads "
     "from the figures beside them, so read the workload that grew before you name it. What not_run lists was not looked at, which is "
     "not normal, and an average below the limit does not rule out one full CPU.\n"
+)
+
+
+# features.alertInvestigation.networkPolicy: whether a NetworkPolicy allows a call that times out or is refused, said
+# while this tool is offered.
+NETWORK_POLICY_TOOL = "network_policy_check"
+_NETWORK_POLICY_READ = (
+    "- When a call from one workload to another times out, is refused or is reset, check whether a NetworkPolicy allows it "
+    "before you blame either end: network_policy_check with the caller as src, the callee or its Service as dst and the port. "
+    "It names the policy and rule that decide; network_policy_effective lists what selects one pod. An answer of unknown says "
+    "why: report that reason, not an allow.\n"
 )
 
 
