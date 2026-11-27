@@ -43,10 +43,11 @@ type kindGroupTable struct {
 	groups      map[watchKindGroup][]string
 	clusterWide map[string]bool
 	conditions  map[string]string
+	checks      map[string]func() bool
 }
 
 func todaysKindGroups() kindGroupTable {
-	return kindGroupTable{kinds: watchKinds, groups: watchKindGroups, clusterWide: clusterWideWatch, conditions: watchKindGroupConditions}
+	return kindGroupTable{kinds: watchKinds, groups: watchKindGroups, clusterWide: clusterWideWatch, conditions: watchKindGroupConditions, checks: watchKindGroupChecks}
 }
 
 func (k kindGroupTable) copied() kindGroupTable {
@@ -55,6 +56,7 @@ func (k kindGroupTable) copied() kindGroupTable {
 		groups:      map[watchKindGroup][]string{},
 		clusterWide: map[string]bool{},
 		conditions:  map[string]string{},
+		checks:      map[string]func() bool{},
 	}
 	for name, gvr := range k.kinds {
 		c.kinds[name] = gvr
@@ -67,6 +69,9 @@ func (k kindGroupTable) copied() kindGroupTable {
 	}
 	for name, what := range k.conditions {
 		c.conditions[name] = what
+	}
+	for name, check := range k.checks {
+		c.checks[name] = check
 	}
 	return c
 }
@@ -236,6 +241,24 @@ func (k kindGroupTable) configMapsUnconditioned() []string {
 	return nil
 }
 
+// conditionsUnchecked: every condition has a check on the code, and every check a condition it is for; a condition with
+// no check would hold for no one to see.
+func (k kindGroupTable) conditionsUnchecked() []string {
+	var wrong []string
+	for name := range k.conditions {
+		if k.checks[name] == nil {
+			wrong = append(wrong, fmt.Sprintf("%s: a condition with no check", name))
+		}
+	}
+	for name := range k.checks {
+		if _, ok := k.conditions[name]; !ok {
+			wrong = append(wrong, fmt.Sprintf("%s: a check with no condition", name))
+		}
+	}
+	sort.Strings(wrong)
+	return wrong
+}
+
 func failOnKindGroupProblems(t *testing.T, wrong []string) {
 	t.Helper()
 	if len(wrong) > 0 {
@@ -265,7 +288,42 @@ func TestACustomResourceIsInNoGroup(t *testing.T) {
 
 func TestConfigMapsJoinTheirGroupOnlyOnceTheirValuesAreSkipped(t *testing.T) {
 	k := todaysKindGroups()
-	failOnKindGroupProblems(t, append(k.conditionsOutOfPlace(), k.configMapsUnconditioned()...))
+	failOnKindGroupProblems(t, append(append(k.conditionsOutOfPlace(), k.configMapsUnconditioned()...), k.conditionsUnchecked()...))
+}
+
+// TestTheConfigMapConditionIsTheWatchClientsShape: the condition on ConfigMaps holds with the watch client's shapes of
+// today, and not with a shape that reads a value of data or binaryData, or with none.
+func TestTheConfigMapConditionIsTheWatchClientsShape(t *testing.T) {
+	if !kindConditionHolds("configmaps") || !configMapValuesSkipped(rowShapes) {
+		t.Fatal("the condition on ConfigMaps does not hold with today's shapes")
+	}
+	if !kindConditionHolds("deployments") {
+		t.Fatal("a kind with no condition does not hold")
+	}
+	readsWhole := func(field string) watchShapeOf {
+		return func(apiVersion, kind string) *shape {
+			sh := rowShapes(apiVersion, kind)
+			if kind != "ConfigMap" || sh == nil {
+				return sh
+			}
+			c := &shape{others: sh.others, fields: map[string]*shape{}}
+			for f, v := range sh.fields {
+				c.fields[f] = v
+			}
+			c.fields[field] = nil
+			return c
+		}
+	}
+	for name, shapeOf := range map[string]watchShapeOf{
+		"no shape of a ConfigMap":   func(apiVersion, kind string) *shape { return nil },
+		"data read whole":           readsWhole("data"),
+		"binaryData read whole":     readsWhole("binaryData"),
+		"the shape of another kind": func(apiVersion, kind string) *shape { return rowShapes("apps/v1", "Deployment") },
+	} {
+		if configMapValuesSkipped(shapeOf) {
+			t.Errorf("%s: the condition holds", name)
+		}
+	}
 }
 
 // Each check fails on the mistake it is there for, made on a copy of today's tables.
@@ -313,6 +371,8 @@ func TestTheKindGroupChecksFailOnTheirMistakes(t *testing.T) {
 		}},
 		{"a condition on Secrets", kindGroupTable.conditionsOutOfPlace, func(k kindGroupTable) { k.conditions["secrets"] = "never" }},
 		{"ConfigMaps with no condition", kindGroupTable.configMapsUnconditioned, func(k kindGroupTable) { delete(k.conditions, "configmaps") }},
+		{"a condition with no check", kindGroupTable.conditionsUnchecked, func(k kindGroupTable) { delete(k.checks, "configmaps") }},
+		{"a check with no condition", kindGroupTable.conditionsUnchecked, func(k kindGroupTable) { k.checks["leases"] = func() bool { return true } }},
 	} {
 		t.Run(c.mistake, func(t *testing.T) {
 			k := todaysKindGroups().copied()
@@ -327,7 +387,16 @@ func TestTheKindGroupChecksFailOnTheirMistakes(t *testing.T) {
 			}
 		})
 	}
-	if after := todaysKindGroups(); !reflect.DeepEqual(after.copied(), before) {
+	if after := todaysKindGroups(); !reflect.DeepEqual(after.comparable(), before.comparable()) {
 		t.Error("a case changed the package's tables")
 	}
+}
+
+// comparable is a copy of k that reflect.DeepEqual can compare: the checks by their names, as a func equals none.
+func (k kindGroupTable) comparable() kindGroupTable {
+	c := k.copied()
+	for name := range c.checks {
+		c.checks[name] = nil
+	}
+	return c
 }

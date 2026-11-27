@@ -39,7 +39,29 @@ var watchKindGroups = map[watchKindGroup][]string{
 	watchGroupUndecided:   {},
 }
 
-// watchKindGroupConditions names what a kind's place in its group rests on.
+// watchKindGroupConditions names what a kind's place in its group rests on, and watchKindGroupChecks checks it on the
+// code as it is: a kind whose condition does not hold, or has no check, is shared by no hub.
 var watchKindGroupConditions = map[string]string{
 	"configmaps": "a decoder that skips the values of data and binaryData in the bytes, as the row reads key names only",
+}
+
+var watchKindGroupChecks = map[string]func() bool{
+	"configmaps": func() bool { return configMapValuesSkipped(rowShapes) },
+}
+
+// kindConditionHolds says whether the kind a watch reaches by name may share a watch for its condition: one with none
+// may, one with a condition only while its check passes.
+func kindConditionHolds(name string) bool {
+	if _, conditioned := watchKindGroupConditions[name]; !conditioned {
+		return true
+	}
+	check, ok := watchKindGroupChecks[name]
+	return ok && check()
+}
+
+// configMapValuesSkipped says whether shapeOf, the shapes of the watch client, reads of a ConfigMap the keys of data and
+// binaryData alone (keysOnly), leaving every value in the bytes.
+func configMapValuesSkipped(shapeOf watchShapeOf) bool {
+	sh := shapeOf("v1", "ConfigMap")
+	return sh != nil && sh.fields["data"] == keysOnly && sh.fields["binaryData"] == keysOnly
 }
