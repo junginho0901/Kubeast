@@ -21,9 +21,9 @@ func TestInputRulesPageNumbers(t *testing.T) {
 		"reviewNoteMax":          reviewNoteMax,
 		"PasswordMaxLength":      security.PasswordMaxLength,
 	}
-	// textTooLong counts a reason and a note in characters; the pages say so in their words ("글자" in Korean).
+	// textTooLong counts a reason and a note in characters; the pages say so in their words (U+AE00 U+C790 in Korean).
 	inCharacters := map[string]bool{"accessRequestReasonMax": true, "reviewNoteMax": true}
-	unit := map[string]string{"../../../../docs/input-rules.md": "characters", "../../../../docs/ko/input-rules.md": "글자"}
+	unit := map[string]string{"../../../../docs/input-rules.md": "characters", "../../../../docs/ko/input-rules.md": string([]rune{0xae00, 0xc790})}
 	for _, path := range []string{"../../../../docs/input-rules.md", "../../../../docs/ko/input-rules.md"} {
 		raw, err := os.ReadFile(path)
 		if err != nil {
