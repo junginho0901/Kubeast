@@ -26,7 +26,7 @@ Between servers: a screen may call another module's API, through the gateway; a 
 
 ## Not there yet
 
-Today the chart has no `modules.*` values, the screens have no module registry and tool-server takes no registration: the menus are listed in `frontend/src/components/Layout.tsx` and the feature switches read from `/cluster/features` (`frontend/src/utils/features.ts`).
+Today the chart has no `modules.*` values and tool-server takes no registration. The screens' module registry (`frontend/src/modules/registry.ts`) holds console's contract (`frontend/src/modules/console/contract.ts`), whose menus the sidebar draws in the order the contract numbers them; the routes are still listed in `frontend/src/App.tsx` and the drawer tabs in the drawer, and the feature switches read from `/cluster/features` (`frontend/src/utils/features.ts`).
 
 Rule 4 is not kept everywhere yet: session-service purges the AI chats, while auth-service's retention purge still deletes rows that console features write (`session_recordings`, `alert_investigations`, `alert_inbox`), and which part each of the tables in the shared migrations belongs to is not written down yet.
 

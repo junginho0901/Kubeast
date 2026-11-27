@@ -1,0 +1,228 @@
+import {
+  Activity,
+  BellRing,
+  Bot,
+  Building2,
+  ChartColumn,
+  ClipboardCheck,
+  Cloud,
+  Coins,
+  FileSearch,
+  Film,
+  Gauge,
+  History,
+  Hourglass,
+  IdCard,
+  Layers,
+  LayoutDashboard,
+  MemoryStick,
+  MessageSquare,
+  Microchip,
+  ScrollText,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+  Waypoints,
+  Siren,
+} from 'lucide-react'
+
+import { KIND_ICONS as K } from '@/components/kindIcons'
+import type { MenuItem, ModuleContract } from '@/modules/contract'
+
+// The Storage page lists one kind at a time by its tab (?tab=), pvcs when none is named.
+export function storageTabMatch(tab: string, pathname: string, search: string): boolean {
+  if (!pathname.startsWith('/storage')) return false
+  const current = new URLSearchParams(search).get('tab') || 'pvcs'
+  return current === tab
+}
+
+// Each entry's order is its place, in steps of ten so one can go between two.
+function inOrder(items: Omit<MenuItem, 'order'>[]): MenuItem[] {
+  return items.map((item, i) => ({ ...item, order: (i + 1) * 10 }))
+}
+
+// console: every feature Kubeast has today, always on.
+export const consoleModule: ModuleContract = {
+  name: 'console',
+  stage: 'stable',
+  alwaysOn: true,
+  enabledByDefault: true,
+  menus: [
+    {
+      id: 'core',
+      label: 'nav.core',
+      order: 10,
+      requiredPermission: 'menu.dashboard',
+      items: inOrder([
+        { label: 'nav.dashboard', href: '/', icon: LayoutDashboard, exact: true },
+        { label: 'nav.clusterView', href: '/cluster-view', icon: Layers },
+        { label: 'nav.monitoring', href: '/monitoring', icon: Activity },
+        { label: 'nav.alerts', defaultLabel: 'Alerts', href: '/alerts', icon: BellRing, testId: 'nav-alerts', when: 'alerts' },
+        { label: 'nav.cost', href: '/cost', icon: Coins, when: 'cost' },
+        { label: 'nav.aiChat', href: '/ai-chat', icon: MessageSquare, when: 'ai' },
+        { label: 'nav.resourceGraph', href: '/cluster/resource-graph', icon: Waypoints },
+        { label: 'nav.timeline', href: '/timeline', icon: History },
+        { label: 'nav.advancedSearch', href: '/cluster/search', icon: Search, beta: true },
+      ]),
+    },
+    {
+      id: 'cluster',
+      label: 'nav.cluster',
+      order: 20,
+      requiredPermission: 'menu.cluster',
+      items: inOrder([
+        { label: 'nav.namespaces', href: '/cluster/namespaces', icon: K.Namespace },
+        { label: 'nav.nodes', href: '/cluster/nodes', icon: K.Node },
+        { label: 'nav.priorityClasses', href: '/cluster/priorityclasses', icon: K.PriorityClass },
+        { label: 'nav.runtimeClasses', href: '/cluster/runtimeclasses', icon: K.RuntimeClass },
+        { label: 'nav.mutatingWebhooks', href: '/cluster/mutatingwebhookconfigurations', icon: K.MutatingWebhookConfiguration },
+        { label: 'nav.validatingWebhooks', href: '/cluster/validatingwebhookconfigurations', icon: K.ValidatingWebhookConfiguration },
+        { label: 'nav.validatingAdmissionPolicies', href: '/cluster/validatingadmissionpolicies', icon: K.ValidatingAdmissionPolicy },
+        { label: 'nav.mutatingAdmissionPolicies', href: '/cluster/mutatingadmissionpolicies', icon: K.MutatingAdmissionPolicy },
+        { label: 'nav.clusterHygiene', defaultLabel: 'Cluster Hygiene', href: '/cluster/hygiene', icon: ShieldCheck, testId: 'nav-cluster-hygiene', ownKey: true, when: 'hygiene' },
+      ]),
+    },
+    {
+      id: 'workloads',
+      label: 'nav.workloads',
+      order: 30,
+      requiredPermission: 'menu.workloads',
+      items: inOrder([
+        { label: 'nav.pods', href: '/workloads/pods', icon: K.Pod },
+        { label: 'nav.deployments', href: '/workloads/deployments', icon: K.Deployment },
+        { label: 'nav.statefulSets', href: '/workloads/statefulsets', icon: K.StatefulSet },
+        { label: 'nav.daemonSets', href: '/workloads/daemonsets', icon: K.DaemonSet },
+        { label: 'nav.replicaSets', href: '/workloads/replicasets', icon: K.ReplicaSet },
+        { label: 'nav.jobs', href: '/workloads/jobs', icon: K.Job },
+        { label: 'nav.cronJobs', href: '/workloads/cronjobs', icon: K.CronJob },
+        { label: 'nav.hpas', href: '/workloads/hpas', icon: K.HorizontalPodAutoscaler },
+        { label: 'nav.vpas', href: '/workloads/vpas', icon: K.VerticalPodAutoscaler },
+        { label: 'nav.pdbs', href: '/workloads/pdbs', icon: K.PodDisruptionBudget },
+      ]),
+    },
+    {
+      id: 'storage',
+      label: 'nav.storage',
+      order: 40,
+      requiredPermission: 'menu.storage',
+      items: inOrder([
+        { label: 'nav.pvcs', href: '/storage?tab=pvcs', icon: K.PersistentVolumeClaim, match: (pathname, search) => storageTabMatch('pvcs', pathname, search) },
+        { label: 'nav.pvs', href: '/storage?tab=pvs', icon: K.PersistentVolume, match: (pathname, search) => storageTabMatch('pvs', pathname, search) },
+        { label: 'nav.storageClasses', href: '/storage?tab=storageclasses', icon: K.StorageClass, match: (pathname, search) => storageTabMatch('storageclasses', pathname, search) },
+        { label: 'nav.volumeAttachments', href: '/storage?tab=volumeattachments', icon: K.VolumeAttachment, match: (pathname, search) => storageTabMatch('volumeattachments', pathname, search) },
+      ]),
+    },
+    {
+      id: 'network',
+      label: 'nav.network',
+      order: 50,
+      requiredPermission: 'menu.network',
+      items: inOrder([
+        { label: 'nav.services', href: '/network/services', icon: K.Service },
+        { label: 'nav.endpoints', href: '/network/endpoints', icon: K.Endpoints },
+        { label: 'nav.endpointSlices', href: '/network/endpointslices', icon: K.EndpointSlice },
+        { label: 'nav.ingresses', href: '/network/ingresses', icon: K.Ingress },
+        { label: 'nav.ingressClasses', href: '/network/ingressclasses', icon: K.IngressClass },
+        { label: 'nav.networkPolicies', href: '/network/networkpolicies', icon: K.NetworkPolicy },
+      ]),
+    },
+    {
+      id: 'gateway',
+      label: 'nav.gateway',
+      order: 60,
+      requiredPermission: 'menu.gateway',
+      beta: true,
+      items: inOrder([
+        { label: 'nav.gateways', href: '/gateway/gateways', icon: K.Gateway },
+        { label: 'nav.gatewayClasses', href: '/gateway/gatewayclasses', icon: K.GatewayClass },
+        { label: 'nav.httpRoutes', href: '/gateway/httproutes', icon: K.HTTPRoute },
+        { label: 'nav.grpcRoutes', href: '/gateway/grpcroutes', icon: K.GRPCRoute },
+        { label: 'nav.referenceGrants', href: '/gateway/referencegrants', icon: K.ReferenceGrant },
+        { label: 'nav.backendTlsPolicies', href: '/gateway/backendtlspolicies', icon: K.BackendTLSPolicy },
+        { label: 'nav.policies', href: '/gateway/policies', icon: ScrollText },
+      ]),
+    },
+    {
+      id: 'gpu',
+      label: 'nav.gpu',
+      order: 70,
+      requiredPermission: 'menu.gpu',
+      beta: true,
+      items: inOrder([
+        { label: 'nav.gpuDashboard', href: '/gpu/dashboard', icon: Gauge },
+        { label: 'nav.gpuNodes', href: '/gpu/nodes', icon: MemoryStick },
+        { label: 'nav.gpuPods', href: '/gpu/pods', icon: Microchip },
+        { label: 'nav.deviceClasses', href: '/gpu/deviceclasses', icon: K.DeviceClass },
+        { label: 'nav.resourceClaims', href: '/gpu/resourceclaims', icon: K.ResourceClaim },
+        { label: 'nav.resourceClaimTemplates', href: '/gpu/resourceclaimtemplates', icon: K.ResourceClaimTemplate },
+        { label: 'nav.resourceSlices', href: '/gpu/resourceslices', icon: K.ResourceSlice },
+      ]),
+    },
+    {
+      id: 'security',
+      label: 'nav.security',
+      order: 80,
+      requiredPermission: 'menu.security',
+      items: inOrder([
+        { label: 'nav.serviceAccounts', href: '/security/serviceaccounts', icon: K.ServiceAccount },
+        { label: 'nav.roles', href: '/security/roles', icon: K.Role },
+        { label: 'nav.clusterRoles', href: '/security/clusterroles', icon: K.ClusterRole },
+        { label: 'nav.roleBindings', href: '/security/rolebindings', icon: K.RoleBinding },
+        { label: 'nav.clusterRoleBindings', href: '/security/clusterrolebindings', icon: K.ClusterRoleBinding },
+        { label: 'nav.policyReports', href: '/security/policyreports', icon: ShieldAlert, when: 'policyReports' },
+      ]),
+    },
+    {
+      id: 'configuration',
+      label: 'nav.configuration',
+      order: 90,
+      requiredPermission: 'menu.configuration',
+      items: inOrder([
+        { label: 'nav.configMaps', href: '/configuration/configmaps', icon: K.ConfigMap },
+        { label: 'nav.secrets', href: '/configuration/secrets', icon: K.Secret },
+        { label: 'nav.resourceQuotas', href: '/cluster/resourcequotas', icon: K.ResourceQuota },
+        { label: 'nav.limitRanges', href: '/cluster/limitranges', icon: K.LimitRange },
+        { label: 'nav.leases', href: '/cluster/leases', icon: K.Lease },
+      ]),
+    },
+    {
+      id: 'helm',
+      label: 'nav.helm',
+      order: 100,
+      requiredPermission: 'menu.helm',
+      items: inOrder([
+        { label: 'nav.helmReleases', href: '/helm/releases', icon: K.HelmRelease },
+      ]),
+    },
+    {
+      id: 'customResources',
+      label: 'nav.customResources',
+      order: 110,
+      requiredPermission: 'menu.cluster',
+      items: inOrder([
+        { label: 'nav.customInstances', href: '/custom-resources/instances', icon: K.CustomResourceInstance },
+        { label: 'nav.customGroups', href: '/custom-resources/groups', icon: K.CustomResourceDefinition },
+      ]),
+    },
+    {
+      id: 'admin',
+      label: 'nav.admin',
+      order: 120,
+      adminOnly: true,
+      items: inOrder([
+        { label: 'nav.clusters', defaultLabel: 'Clusters', href: '/admin/clusters', icon: Cloud },
+        { label: 'nav.userManagement', href: '/admin/users', icon: Users },
+        { label: 'nav.roleManagement', href: '/admin/roles', icon: IdCard },
+        { label: 'nav.accessRequests', defaultLabel: 'Access Requests', href: '/admin/access-requests', icon: Hourglass, badge: 'pendingAccessRequests', testId: 'nav-access-requests', when: 'accessRequests' },
+        { label: 'nav.accessReview', defaultLabel: 'Access Review', href: '/admin/access-review', icon: ClipboardCheck, testId: 'nav-access-review', when: 'accessReview' },
+        { label: 'nav.organizations', href: '/admin/organizations', icon: Building2 },
+        { label: 'nav.aiModels', href: '/admin/ai-models', icon: Bot, when: 'ai' },
+        { label: 'nav.auditLogs', href: '/admin/audit', icon: FileSearch },
+        { label: 'nav.sessionRecordings', defaultLabel: 'Session Recordings', href: '/admin/session-recordings', icon: Film, testId: 'nav-session-recordings' },
+        { label: 'nav.aiUsage', href: '/admin/ai-usage', icon: ChartColumn, when: 'ai' },
+        { label: 'nav.investigations', defaultLabel: 'Investigations', href: '/admin/investigations', icon: Siren, testId: 'nav-investigations', when: 'investigations' },
+      ]),
+    },
+  ],
+}

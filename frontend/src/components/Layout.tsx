@@ -2,36 +2,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useCallback, useMemo, useState, useEffect, Suspense, type ComponentType } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import {
-  Activity,
-  BellRing,
-  Bot,
-  Building2,
-  ChartColumn,
-  ClipboardCheck,
-  Cloud,
-  Coins,
-  FileSearch,
-  Film,
-  Gauge,
-  History,
-  Hourglass,
-  IdCard,
-  Layers,
-  LayoutDashboard,
-  LogOut,
-  MemoryStick,
-  MessageSquare,
-  Microchip,
-  ScrollText,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-  Users,
-  Waypoints,
-  Siren,
-} from 'lucide-react'
-import { KIND_ICONS as K } from './kindIcons'
+import { Activity, LogOut } from 'lucide-react'
 import { api } from '@/services/api'
 import { logoutSession } from '@/services/auth'
 import { useSignInOnSessionEnd } from '@/hooks/useSignInOnSessionEnd'
@@ -57,6 +28,7 @@ import ClusterGate from './ClusterGate'
 import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor, costEnabled, policyReportsEnabled } from '@/utils/features'
 import { resolveRouteMeta } from '@/utils/aiContext/routeMatcher'
 import { ADMIN_PAGE_PERMISSIONS, isGlobalAdmin, readsHygiene } from '@/utils/adminAccess'
+import { menuGroups } from '@/modules/registry'
 
 type NavItem = {
   name: string
@@ -232,203 +204,35 @@ export default function Layout() {
   })
   const hygieneOn = canReadHygiene && !!hygieneConfig?.enabled
 
-  const storageTabMatch = (tab: string, pathname: string, search: string) => {
-    if (!pathname.startsWith('/storage')) return false
-    const current = new URLSearchParams(search).get('tab') || 'pvcs'
-    return current === tab
-  }
-
-  const navGroups: NavGroup[] = useMemo(() => [
-    {
-      id: 'core',
-      label: t('nav.core'),
-      requiredPermission: 'menu.dashboard',
-      items: [
-        { name: t('nav.dashboard'), href: '/', icon: LayoutDashboard, exact: true },
-        { name: t('nav.clusterView'), href: '/cluster-view', icon: Layers },
-        { name: t('nav.monitoring'), href: '/monitoring', icon: Activity },
-        ...(alertsOn ? [{ name: t('nav.alerts', { defaultValue: 'Alerts' }), href: '/alerts', icon: BellRing, testId: 'nav-alerts' }] : []),
-        ...(costOn ? [{ name: t('nav.cost'), href: '/cost', icon: Coins }] : []),
-        ...(aiOn ? [{ name: t('nav.aiChat'), href: '/ai-chat', icon: MessageSquare }] : []),
-        { name: t('nav.resourceGraph'), href: '/cluster/resource-graph', icon: Waypoints },
-        { name: t('nav.timeline'), href: '/timeline', icon: History },
-        { name: t('nav.advancedSearch'), href: '/cluster/search', icon: Search, tag: t('common.beta') },
-      ],
-    },
-    {
-      id: 'cluster',
-      label: t('nav.cluster'),
-      requiredPermission: 'menu.cluster',
-      items: [
-        { name: t('nav.namespaces'), href: '/cluster/namespaces', icon: K.Namespace },
-        { name: t('nav.nodes'), href: '/cluster/nodes', icon: K.Node },
-        { name: t('nav.priorityClasses'), href: '/cluster/priorityclasses', icon: K.PriorityClass },
-        { name: t('nav.runtimeClasses'), href: '/cluster/runtimeclasses', icon: K.RuntimeClass },
-        { name: t('nav.mutatingWebhooks'), href: '/cluster/mutatingwebhookconfigurations', icon: K.MutatingWebhookConfiguration },
-        { name: t('nav.validatingWebhooks'), href: '/cluster/validatingwebhookconfigurations', icon: K.ValidatingWebhookConfiguration },
-        { name: t('nav.validatingAdmissionPolicies'), href: '/cluster/validatingadmissionpolicies', icon: K.ValidatingAdmissionPolicy },
-        { name: t('nav.mutatingAdmissionPolicies'), href: '/cluster/mutatingadmissionpolicies', icon: K.MutatingAdmissionPolicy },
-        ...(hygieneOn
-          ? [{ name: t('nav.clusterHygiene', { defaultValue: 'Cluster Hygiene' }), href: '/cluster/hygiene', icon: ShieldCheck, testId: 'nav-cluster-hygiene', ownKey: true }]
-          : []),
-      ],
-    },
-    {
-      id: 'workloads',
-      label: t('nav.workloads'),
-      requiredPermission: 'menu.workloads',
-      items: [
-        { name: t('nav.pods'), href: '/workloads/pods', icon: K.Pod },
-        { name: t('nav.deployments'), href: '/workloads/deployments', icon: K.Deployment },
-        { name: t('nav.statefulSets'), href: '/workloads/statefulsets', icon: K.StatefulSet },
-        { name: t('nav.daemonSets'), href: '/workloads/daemonsets', icon: K.DaemonSet },
-        { name: t('nav.replicaSets'), href: '/workloads/replicasets', icon: K.ReplicaSet },
-        { name: t('nav.jobs'), href: '/workloads/jobs', icon: K.Job },
-        { name: t('nav.cronJobs'), href: '/workloads/cronjobs', icon: K.CronJob },
-        { name: t('nav.hpas'), href: '/workloads/hpas', icon: K.HorizontalPodAutoscaler },
-        { name: t('nav.vpas'), href: '/workloads/vpas', icon: K.VerticalPodAutoscaler },
-        { name: t('nav.pdbs'), href: '/workloads/pdbs', icon: K.PodDisruptionBudget },
-      ],
-    },
-    {
-      id: 'storage',
-      label: t('nav.storage'),
-      requiredPermission: 'menu.storage',
-      items: [
-        {
-          name: t('nav.pvcs'),
-          href: '/storage?tab=pvcs',
-          icon: K.PersistentVolumeClaim,
-          match: (pathname, search) => storageTabMatch('pvcs', pathname, search),
-        },
-        {
-          name: t('nav.pvs'),
-          href: '/storage?tab=pvs',
-          icon: K.PersistentVolume,
-          match: (pathname, search) => storageTabMatch('pvs', pathname, search),
-        },
-        {
-          name: t('nav.storageClasses'),
-          href: '/storage?tab=storageclasses',
-          icon: K.StorageClass,
-          match: (pathname, search) => storageTabMatch('storageclasses', pathname, search),
-        },
-        {
-          name: t('nav.volumeAttachments'),
-          href: '/storage?tab=volumeattachments',
-          icon: K.VolumeAttachment,
-          match: (pathname, search) => storageTabMatch('volumeattachments', pathname, search),
-        },
-      ],
-    },
-    {
-      id: 'network',
-      label: t('nav.network'),
-      requiredPermission: 'menu.network',
-      items: [
-        { name: t('nav.services'), href: '/network/services', icon: K.Service },
-        { name: t('nav.endpoints'), href: '/network/endpoints', icon: K.Endpoints },
-        { name: t('nav.endpointSlices'), href: '/network/endpointslices', icon: K.EndpointSlice },
-        { name: t('nav.ingresses'), href: '/network/ingresses', icon: K.Ingress },
-        { name: t('nav.ingressClasses'), href: '/network/ingressclasses', icon: K.IngressClass },
-        { name: t('nav.networkPolicies'), href: '/network/networkpolicies', icon: K.NetworkPolicy },
-      ],
-    },
-    {
-      id: 'gateway',
-      label: t('nav.gateway'),
-      requiredPermission: 'menu.gateway',
-      tag: t('common.beta'),
-      items: [
-        { name: t('nav.gateways'), href: '/gateway/gateways', icon: K.Gateway },
-        { name: t('nav.gatewayClasses'), href: '/gateway/gatewayclasses', icon: K.GatewayClass },
-        { name: t('nav.httpRoutes'), href: '/gateway/httproutes', icon: K.HTTPRoute },
-        { name: t('nav.grpcRoutes'), href: '/gateway/grpcroutes', icon: K.GRPCRoute },
-        { name: t('nav.referenceGrants'), href: '/gateway/referencegrants', icon: K.ReferenceGrant },
-        { name: t('nav.backendTlsPolicies'), href: '/gateway/backendtlspolicies', icon: K.BackendTLSPolicy },
-        { name: t('nav.policies'), href: '/gateway/policies', icon: ScrollText },
-      ],
-    },
-    {
-      id: 'gpu',
-      label: t('nav.gpu'),
-      requiredPermission: 'menu.gpu',
-      tag: t('common.beta'),
-      items: [
-        { name: t('nav.gpuDashboard'), href: '/gpu/dashboard', icon: Gauge },
-        { name: t('nav.gpuNodes'), href: '/gpu/nodes', icon: MemoryStick },
-        { name: t('nav.gpuPods'), href: '/gpu/pods', icon: Microchip },
-        { name: t('nav.deviceClasses'), href: '/gpu/deviceclasses', icon: K.DeviceClass },
-        { name: t('nav.resourceClaims'), href: '/gpu/resourceclaims', icon: K.ResourceClaim },
-        { name: t('nav.resourceClaimTemplates'), href: '/gpu/resourceclaimtemplates', icon: K.ResourceClaimTemplate },
-        { name: t('nav.resourceSlices'), href: '/gpu/resourceslices', icon: K.ResourceSlice },
-      ],
-    },
-    {
-      id: 'security',
-      label: t('nav.security'),
-      requiredPermission: 'menu.security',
-      items: [
-        { name: t('nav.serviceAccounts'), href: '/security/serviceaccounts', icon: K.ServiceAccount },
-        { name: t('nav.roles'), href: '/security/roles', icon: K.Role },
-        { name: t('nav.clusterRoles'), href: '/security/clusterroles', icon: K.ClusterRole },
-        { name: t('nav.roleBindings'), href: '/security/rolebindings', icon: K.RoleBinding },
-        { name: t('nav.clusterRoleBindings'), href: '/security/clusterrolebindings', icon: K.ClusterRoleBinding },
-        ...(policyReportsOn ? [{ name: t('nav.policyReports'), href: '/security/policyreports', icon: ShieldAlert }] : []),
-      ],
-    },
-    {
-      id: 'configuration',
-      label: t('nav.configuration'),
-      requiredPermission: 'menu.configuration',
-      items: [
-        { name: t('nav.configMaps'), href: '/configuration/configmaps', icon: K.ConfigMap },
-        { name: t('nav.secrets'), href: '/configuration/secrets', icon: K.Secret },
-        { name: t('nav.resourceQuotas'), href: '/cluster/resourcequotas', icon: K.ResourceQuota },
-        { name: t('nav.limitRanges'), href: '/cluster/limitranges', icon: K.LimitRange },
-        { name: t('nav.leases'), href: '/cluster/leases', icon: K.Lease },
-      ],
-    },
-    {
-      id: 'helm',
-      label: t('nav.helm'),
-      requiredPermission: 'menu.helm',
-      items: [
-        { name: t('nav.helmReleases'), href: '/helm/releases', icon: K.HelmRelease },
-      ],
-    },
-    {
-      id: 'customResources',
-      label: t('nav.customResources'),
-      requiredPermission: 'menu.cluster',
-      items: [
-        { name: t('nav.customInstances'), href: '/custom-resources/instances', icon: K.CustomResourceInstance },
-        { name: t('nav.customGroups'), href: '/custom-resources/groups', icon: K.CustomResourceDefinition },
-      ],
-    },
-    {
-      id: 'admin',
-      label: t('nav.admin'),
-      adminOnly: true,
-      items: ([
-        { name: t('nav.clusters', { defaultValue: 'Clusters' }), href: '/admin/clusters', icon: Cloud },
-        { name: t('nav.userManagement'), href: '/admin/users', icon: Users },
-        { name: t('nav.roleManagement'), href: '/admin/roles', icon: IdCard },
-        ...(accessRequestsOn
-          ? [{ name: t('nav.accessRequests', { defaultValue: 'Access Requests' }), href: '/admin/access-requests', icon: Hourglass, badge: pendingAccessCount, testId: 'nav-access-requests' }]
-          : []),
-        ...(accessReviewOn
-          ? [{ name: t('nav.accessReview', { defaultValue: 'Access Review' }), href: '/admin/access-review', icon: ClipboardCheck, testId: 'nav-access-review' }]
-          : []),
-        { name: t('nav.organizations'), href: '/admin/organizations', icon: Building2 },
-        ...(aiOn ? [{ name: t('nav.aiModels'), href: '/admin/ai-models', icon: Bot }] : []),
-        { name: t('nav.auditLogs'), href: '/admin/audit', icon: FileSearch },
-        { name: t('nav.sessionRecordings', { defaultValue: 'Session Recordings' }), href: '/admin/session-recordings', icon: Film, testId: 'nav-session-recordings' },
-        ...(aiOn ? [{ name: t('nav.aiUsage'), href: '/admin/ai-usage', icon: ChartColumn }] : []),
-        ...(investigationsOn ? [{ name: t('nav.investigations', { defaultValue: 'Investigations' }), href: '/admin/investigations', icon: Siren, testId: 'nav-investigations' }] : []),
-      ] as NavItem[]).map((item) => ({ ...item, permissions: ADMIN_PAGE_PERMISSIONS[item.href] })),
-    },
-  ], [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn])
+  // The sidebar: the menus of the modules on (modules/registry), each entry whose switch is on.
+  const navGroups: NavGroup[] = useMemo(() => menuGroups({
+    ai: aiOn,
+    alerts: alertsOn,
+    cost: costOn,
+    policyReports: policyReportsOn,
+    investigations: investigationsOn,
+    hygiene: hygieneOn,
+    accessRequests: accessRequestsOn,
+    accessReview: accessReviewOn,
+  }).map((group) => ({
+    id: group.id,
+    label: t(group.label),
+    tag: group.beta ? t('common.beta') : undefined,
+    adminOnly: group.adminOnly,
+    requiredPermission: group.requiredPermission,
+    items: group.items.map((item): NavItem => ({
+      name: item.defaultLabel ? t(item.label, { defaultValue: item.defaultLabel }) : t(item.label),
+      href: item.href,
+      icon: item.icon,
+      exact: item.exact,
+      match: item.match,
+      badge: item.badge === 'pendingAccessRequests' ? pendingAccessCount : undefined,
+      tag: item.beta ? t('common.beta') : undefined,
+      testId: item.testId,
+      ownKey: item.ownKey,
+      permissions: group.adminOnly ? ADMIN_PAGE_PERMISSIONS[item.href] : undefined,
+    })),
+  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn])
 
   // What a group lists for this user: its menu key opens it, an entry with a key of its own shows without that.
   const groupItems = useCallback((group: NavGroup) => {

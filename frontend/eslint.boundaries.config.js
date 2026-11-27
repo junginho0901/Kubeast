@@ -13,6 +13,8 @@ const shell = [
   'src/components/LazyResourceDetailDrawer.tsx',
   'src/components/login/**',
   'src/pages/Login.tsx',
+  'src/modules/registry.ts',
+  'src/modules/registry.test.ts',
 ]
 const shared = [
   'src/components/**',
@@ -24,6 +26,7 @@ const shared = [
   'src/i18n/**',
   'src/testing/**',
   'src/vite-env.d.ts',
+  'src/modules/contract.ts',
 ]
 const modules = {
   console: ['src/pages/**', 'src/components/resource-detail/**', 'src/components/ResourceDetailDrawer.tsx', 'src/modules/console/**'],
@@ -56,6 +59,9 @@ const moduleTargets = {
 for (const name of Object.keys(modules)) {
   moduleTargets[name] = [...(moduleTargets[name] ?? []), String.raw`^@/modules/${name}(/|$)`, up + String.raw`modules/${name}(/|$)`]
 }
+// A module's contract file (src/modules/<name>/contract.ts) is what the shell's registry reads of it, so the shell
+// imports it directly; the rest of a module only through import().
+const notContract = (targets) => targets.map((t) => t.replace(/\(\/\|\$\)$/, String.raw`(?!/contract(\.tsx?)?(\?|$))(/|$)`))
 const known = String.raw`^@/(?!((App|main)` + end + String.raw`|(components|hooks|utils|services|contexts|constants|i18n|testing|pages|modules)(/|$)|index\.css$))`
 
 function refuse(targets, message, allowTypeImports = false) {
@@ -97,7 +103,7 @@ export default defineConfig([
     { patterns: refuse(shellTargets, 'Shared code does not import the shell.'), lazy: refuseLazy(shellTargets, 'Shared code does not load the shell.') },
   ]),
   block('shell', shell, [], [
-    { patterns: refuse(Object.values(moduleTargets).flat(), 'The shell loads a module with import(), so its code stays in its own chunk.', true) },
+    { patterns: refuse(notContract(Object.values(moduleTargets).flat()), 'The shell loads a module with import(), so its code stays in its own chunk.', true) },
   ]),
   ...Object.keys(modules).map((name) =>
     block(`module-${name}`, modules[name], shell, [

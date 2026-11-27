@@ -1,0 +1,55 @@
+import type { ComponentType } from 'react'
+
+// What a module writes about itself, one file per module (docs/core-and-modules.md, "To be decided"): the fields
+// follow that page; the screens read the menus so far.
+
+// The switches of the console the menus follow, worked out by the layout from /cluster/features, the configs and the
+// person's access.
+export type MenuSwitch = 'ai' | 'alerts' | 'cost' | 'policyReports' | 'investigations' | 'hygiene' | 'accessRequests' | 'accessReview'
+
+export type MenuItem = {
+  // the catalog key of the name, and the English text when the catalog may not hold it
+  label: string
+  defaultLabel?: string
+  href: string
+  icon?: ComponentType<{ className?: string }>
+  exact?: boolean
+  match?: (pathname: string, search: string) => boolean
+  // a Beta label after the name
+  beta?: boolean
+  testId?: string
+  // shown without the group's menu key: the person holds a key of this entry's own
+  ownKey?: boolean
+  // shown only while this switch is on
+  when?: MenuSwitch
+  // a count after the name
+  badge?: 'pendingAccessRequests'
+  // the place among the group's entries, smallest first
+  order: number
+}
+
+export type MenuGroup = {
+  id: string
+  label: string
+  // the place among the groups, smallest first
+  order: number
+  // the one menu key that opens the group
+  requiredPermission?: string
+  // the admin pages: each entry asks its own key (utils/adminAccess)
+  adminOnly?: boolean
+  beta?: boolean
+  items: MenuItem[]
+}
+
+export type ModuleStage = 'alpha' | 'beta' | 'stable'
+
+export type ModuleContract = {
+  // the module's name: its folder, its chart value key, its table prefix
+  name: string
+  stage: ModuleStage
+  // console is always on; another module follows its chart value
+  alwaysOn?: boolean
+  enabledByDefault: boolean
+  dependsOn?: string[]
+  menus: MenuGroup[]
+}
