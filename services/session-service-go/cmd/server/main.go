@@ -28,6 +28,7 @@ import (
 	"github.com/junginho0901/kubeast/services/session-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/session-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/session-service-go/internal/repository"
+	"github.com/junginho0901/kubeast/services/session-service-go/internal/retention"
 )
 
 // Boot waits, inside the chart's 180 s startup probe (kubeast.startupProbe): the database, then the schema.
@@ -109,6 +110,21 @@ func main() {
 	auditStore := audit.Guard(audit.WithStdout(pgAudit, audit.StdoutEnabled()), pgAudit, audit.FailClosedEnabled())
 	sessionHandler := handler.NewSessionHandler(repo, auditStore)
 	healthHandler := handler.NewHealthHandler(pool)
+
+	// Chat retention: delete the AI chats past RETENTION_CHAT_DAYS, once now and then daily, one replica at a time
+	// (an advisory lock on a connection of its own); every run is audited as admin.retention.purge. Off unless the
+	// window is set; auth-service purges the other windows. SIGTERM stops a run under way at its next statement.
+	retentionCfg := retention.Config{ChatDays: cfg.RetentionChatDays}
+	if err := retentionCfg.Validate(); err != nil {
+		slog.Error("invalid retention configuration", "error", err)
+		os.Exit(1)
+	}
+	retentionCtx, stopRetention := context.WithCancel(ctx)
+	defer stopRetention()
+	if retentionCfg.Enabled() {
+		slog.Info("chat retention enabled", "chat_days", retentionCfg.ChatDays)
+		go retention.Run(retentionCtx, retention.Purger{Pool: pool, Cfg: retentionCfg, Audit: auditStore}, retention.PGLock{Pool: pool}, 24*time.Hour)
+	}
 	// Readiness: from serving until SIGTERM. The database stays out of it (a shared database down would take every
 	// replica out at once); /health says whether it answers.
 	ready := probe.New()
@@ -196,6 +212,7 @@ func main() {
 	<-quit
 
 	slog.Info("shutting down server...")
+	stopRetention()
 	ready.Leave()
 	shutdownCtx, cancel := context.WithTimeout(ctx, serverShutdownWait)
 	defer cancel()

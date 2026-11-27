@@ -162,8 +162,8 @@ func (r *Repository) UpdateSessionTitle(ctx context.Context, id, title string) e
 }
 
 // deleteSessionStatements delete a conversation, the rows that name it first: tool_approvals reference sessions
-// without ON DELETE CASCADE (the retention purge in auth-service deletes them first too), and tables the SQLAlchemy
-// ORM created before the migrations may lack it on messages and session_contexts.
+// without ON DELETE CASCADE (the chat retention purge, internal/retention, deletes them first too), and tables the
+// SQLAlchemy ORM created before the migrations may lack it on messages and session_contexts.
 var deleteSessionStatements = []string{
 	deleteSessionApprovals,
 	`DELETE FROM session_contexts WHERE session_id = $1`,

@@ -13,8 +13,9 @@ import (
 // LockKey is the PostgreSQL advisory lock a purge run holds, so that of several auth-service replicas one purges at
 // a time (arbitrary constant: "kbretent"). The database's other advisory lock keys, which it differs from: auth-service's
 // audit sinks 0x6b62617564736e6b (internal/auditsink) and audit chain 7_432_119_027 and 7_432_119_028
-// (internal/auditchain), k8s-service's health status writer 0x6b62686c74687374 (healthStatusLockKey) and ai-service's
-// hourly investigation cap 0x4B55424541535448 (HOURLY_CAP_LOCK in app/services/investigation/store.py).
+// (internal/auditchain), session-service's chat retention purge 0x6b62636861747274 (its internal/retention),
+// k8s-service's health status writer 0x6b62686c74687374 (healthStatusLockKey) and ai-service's hourly investigation
+// cap 0x4B55424541535448 (HOURLY_CAP_LOCK in app/services/investigation/store.py).
 const LockKey int64 = 0x6b62726574656e74
 
 // unlockWait bounds the unlock and the close of the lock's connection at the end of a run, which have a context of

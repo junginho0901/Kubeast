@@ -23,6 +23,10 @@ type Config struct {
 
 	// CORS
 	AllowedOrigins []string
+
+	// RetentionChatDays is the chat window of internal/retention (RETENTION_CHAT_DAYS, chart retention.chatDays;
+	// 0 keeps the chats).
+	RetentionChatDays int
 }
 
 // Load reads configuration from environment variables.
@@ -39,6 +43,8 @@ func Load() Config {
 		JWTAudience:         pkgconfig.GetEnv("JWT_AUDIENCE", "kubeast"),
 
 		AllowedOrigins: pkgconfig.LookupEnvList("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173"),
+
+		RetentionChatDays: pkgconfig.GetEnvInt("RETENTION_CHAT_DAYS", 0),
 	}
 }
 

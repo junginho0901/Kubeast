@@ -759,13 +759,16 @@ audit:
       hours: 24
 
 # --- Data retention ---
-# Days to keep rows before auth-service deletes them (once at boot, then daily;
-# each run is itself audited as admin.retention.purge). 0 keeps everything.
+# Days to keep rows before they are deleted (once at boot, then daily; each run
+# is itself audited as admin.retention.purge). 0 keeps everything. auth-service
+# deletes the audit, review and investigation rows, session-service the chats.
 # auditDays: auth_audit_logs — compliance evidence; the stdout copy in the
 #            cluster log pipeline has its own retention. Finished session
 #            recordings too.
 # chatDays:  AI chat sessions (with their messages and contexts) by last
-#            activity, and tool approval requests by when they were made.
+#            activity, and tool approval requests by when they were made. Set,
+#            each session-service pod counts one more database connection (its
+#            purge's lock).
 retention:
   auditDays: 0
   chatDays: 0
@@ -841,7 +844,7 @@ postgresql:
   # = 260, 4 × 1 for k8s-service's health status lock and 4 × 1 for auth-service's retention lock, the controller's
   # 2 × 4 = 8, the migration pool's 4 and 10 kept for psql and PostgreSQL's 3 superuser slots: 290. streams.enabled
   # adds (streams.replicas + 1) × pool.k8sService.maxConns, 20 by default: 310 with 3 pods of each, so raise
-  # maxConnections then.
+  # maxConnections then. retention.chatDays adds 1 for each session-service pod (its chat retention lock): 294.
   maxConnections: 300
 
 # --- Pod security (Pod Security Standards "restricted") ---

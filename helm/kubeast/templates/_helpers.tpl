@@ -687,7 +687,9 @@ times its pods while a rollout runs — replicas.<key>, or autoscaling.<key>.max
 (every Deployment's maxSurge 1, kubeast.rollingUpdate) — then the migration pool
 (4, dbsession.MigrationPoolMaxConns) and 10 kept for psql and PostgreSQL's 3 superuser slots. Each k8s-service and
 auth-service pod adds one: k8s-service's health status lock (internal/pglock) and auth-service's retention lock
-(internal/retention, while a purge runs) hold a connection of their own outside the pool. ai-service and the
+(internal/retention, while a purge runs) hold a connection of their own outside the pool, and so does each
+session-service pod's chat retention lock (its internal/retention) with retention.chatDays set, the only case it
+runs (read with dig, so values without retention render). ai-service and the
 ModelConfig controller (one pod, two while it rolls) count with ai.enabled. With streams.enabled (read with dig, so
 values without streams render), k8s-service-stream runs the k8s-service image with its pool: streams.replicas pods
 plus one while it rolls (its strategy's maxSurge 1). templates/checks/db-connections.yaml, NOTES.txt.
@@ -708,6 +710,8 @@ plus one while it rolls (its strategy's maxSurge 1). templates/checks/db-connect
 {{- $pods = add $pods 1 -}}
 {{- $perPod := int (dig $key "maxConns" 0 $pool) -}}
 {{- if has $key (list "k8sService" "authService") -}}
+{{- $perPod = add $perPod 1 -}}
+{{- else if and (eq $key "sessionService") (gt (int (dig "chatDays" 0 ($.Values.retention | default dict))) 0) -}}
 {{- $perPod = add $perPod 1 -}}
 {{- end -}}
 {{- $total = add $total (mul $pods $perPod) -}}

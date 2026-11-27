@@ -14,6 +14,22 @@ tests:
       - failedTemplate:
           errorPattern: can hold up to 156 database connections
 
+  - it: counts one connection outside the pool on each session-service pod for the chat retention lock with retention.chatDays set
+    set:
+      retention.chatDays: 180
+      postgresql.maxConnections: 157
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 158 database connections
+
+  - it: counts no chat retention lock with retention.chatDays 0, where session-service does not purge
+    set:
+      retention.chatDays: 0
+      postgresql.maxConnections: 156
+    asserts:
+      - hasDocuments:
+          count: 0
+
   - it: fits three pods of each service in the default 300 (290 with a rollout's extra pod)
     set:
       replicas.authService: 3
