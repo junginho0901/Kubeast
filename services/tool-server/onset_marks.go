@@ -24,8 +24,8 @@ const symptomAfterNote = "symptom_after lists what began failing again and again
 	"compared here. Logs, traces and metrics are not read here: compare them before and after the change before naming it a cause, and a change " +
 	"with [] is a cause only when they show the symptom began after it."
 
-// signal is one failing thing a timeline answer shows and from when.
-type signal struct {
+// symptomSignal is one failing thing a timeline answer shows and from when.
+type symptomSignal struct {
 	at        time.Time
 	namespace string
 	kind      string
@@ -37,7 +37,7 @@ var rolloutKinds = map[string]bool{"Deployment": true, "StatefulSet": true, "Dae
 
 // touches reports whether a signal can follow a change of kind/name in namespace: for a rollout its workload or a pod of
 // it (<name>-…), for another change anything in its namespace, a node's for every change.
-func (s signal) touches(kind, name, namespace string) bool {
+func (s symptomSignal) touches(kind, name, namespace string) bool {
 	switch {
 	case s.kind == "Node":
 		return true
@@ -55,7 +55,7 @@ func timeOf(row map[string]interface{}, key string) time.Time {
 }
 
 // markAfter sets symptom_after on each change row of rows (its time under timeKey) that covered says the signals reach.
-func markAfter(rows []interface{}, timeKey string, signals []signal, covered func(time.Time) bool, isChange func(map[string]interface{}) bool) bool {
+func markAfter(rows []interface{}, timeKey string, signals []symptomSignal, covered func(time.Time) bool, isChange func(map[string]interface{}) bool) bool {
 	sort.SliceStable(signals, func(i, j int) bool { return signals[i].at.Before(signals[j].at) })
 	marked := false
 	for _, r := range rows {
@@ -91,7 +91,7 @@ func markEventsViewAfter(result map[string]interface{}, events, rollouts []inter
 	if !faultOnset() || narrowedToOne || strings.EqualFold(eventType, "Normal") {
 		return
 	}
-	var signals []signal
+	var signals []symptomSignal
 	var oldest time.Time
 	for _, e := range events {
 		row, _ := e.(map[string]interface{})
@@ -108,7 +108,7 @@ func markEventsViewAfter(result map[string]interface{}, events, rollouts []inter
 			continue
 		}
 		kind, name := fmt.Sprint(object["kind"]), fmt.Sprint(object["name"])
-		signals = append(signals, signal{at: first, namespace: fmt.Sprint(object["namespace"]), kind: kind, name: name,
+		signals = append(signals, symptomSignal{at: first, namespace: fmt.Sprint(object["namespace"]), kind: kind, name: name,
 			text: fmt.Sprintf("%s/%s %s ×%d from %s", kind, name, row["reason"], int(count), first.UTC().Format(time.RFC3339))})
 	}
 	whole := read >= matching
@@ -123,7 +123,7 @@ func markChangesViewAfter(result map[string]interface{}, changes []interface{}, 
 	if !faultOnset() || !sourceRead("pods") {
 		return
 	}
-	var signals []signal
+	var signals []symptomSignal
 	var oldest time.Time
 	symptom := func(row map[string]interface{}) bool {
 		what, kind := fmt.Sprint(row["what"]), fmt.Sprint(row["kind"])
@@ -152,7 +152,7 @@ func markChangesViewAfter(result map[string]interface{}, changes []interface{}, 
 		if reason, _ := row["reason"].(string); reason != "" {
 			text += " (" + reason + ")"
 		}
-		signals = append(signals, signal{at: at, namespace: fmt.Sprint(row["namespace"]), kind: fmt.Sprint(row["kind"]), name: fmt.Sprint(row["name"]),
+		signals = append(signals, symptomSignal{at: at, namespace: fmt.Sprint(row["namespace"]), kind: fmt.Sprint(row["kind"]), name: fmt.Sprint(row["name"]),
 			text: text + " at " + at.UTC().Format(time.RFC3339)})
 	}
 	whole := len(changes) >= total
