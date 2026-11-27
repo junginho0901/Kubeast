@@ -132,9 +132,14 @@ func handleTracesGet(ctx context.Context, args map[string]interface{}, headers h
 	if out, done, err := tracesGet(ctx, headers, namespace, "/traces/trace/"+url.PathEscape(traceID), q, &reply); done {
 		return out, err
 	}
+	edges := map[string]interface{}{}
+	edgeChars := 0
+	if edgeGap() {
+		edgeChars = addTraceEdges(ctx, edges, reply.Spans)
+	}
 	if traceSpanTable() {
 		if spans, ok := traceSpansOf(reply.Spans); ok {
-			return traceTable(ctx, traceID, namespace, spans, reply.Total, reply.Hidden, reply.Errors, reply.Truncated)
+			return traceTable(ctx, traceID, namespace, spans, reply.Total, reply.Hidden, reply.Errors, reply.Truncated, edges, edgeChars)
 		}
 	}
 	spans := reply.Spans
@@ -145,6 +150,9 @@ func handleTracesGet(ctx context.Context, args map[string]interface{}, headers h
 	result := map[string]interface{}{
 		"trace_id": traceID, "namespace": namespaceOrAll(namespace), "spans": spans,
 		"shown": len(spans), "errors": reply.Errors,
+	}
+	for k, v := range edges {
+		result[k] = v
 	}
 	if reply.Hidden > 0 {
 		result["hidden"] = reply.Hidden

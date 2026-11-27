@@ -537,11 +537,8 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 		if total != nil {
 			calls["edges_total"] = total // k8s-service's count before its own cap
 		}
-		reply["calls_note"] = graphCallsNote
-		if callsHaveClientLatency(calls) {
-			reply["calls_note"] = graphCallsNote + graphClientLatencyNote
-		}
-		ordered, err := marshalOrdered(calls, []string{"available", "reason", "range", "window", "sources", "paths", "no_start", "suspects", "suspects_total", "time_outside_callee", "edges_total", "truncated"}, []string{"edges"})
+		reply["calls_note"] = callsNote(calls)
+		ordered, err := marshalOrdered(calls, []string{"available", "reason", "range", "window", "sources", "paths", "no_start", "suspects", "suspects_total", "time_outside_callee", "edge_gaps", "edges_total", "truncated"}, []string{"edges"})
 		if err != nil {
 			return "", err
 		}
