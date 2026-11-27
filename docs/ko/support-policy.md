@@ -36,23 +36,24 @@ Kubeast는 관리자가 한 사람이라, 지킬 수 있을 만큼만 작게 약
 
 ## 바깥 부품
 
-Kubeast는 다른 프로젝트의 코드로 만듭니다: Go 모듈, npm 패키지, Python 패키지, 베이스 이미지, 그리고 차트가 그대로 띄우는 이미지 셋입니다.
+Kubeast는 다른 프로젝트의 코드로 만듭니다: Go 모듈, npm 패키지, Python 패키지, 베이스 이미지, 그리고 차트가 게시된 그대로 띄우는 이미지(`helm/kubeast/values.yaml`의 `images.postgres`, `images.redis`, `images.gateway`, `nodeShell.images`)입니다.
 Dependabot이 매주 Go 모듈, 프론트엔드·ai-service 패키지, 베이스 이미지, GitHub Actions의 갱신을 올립니다.
-PR마다 `govulncheck`, `npm audit`, `pip-audit`가 돌고, 릴리스 이미지는 모두 trivy로 스캔합니다.
+PR마다 `govulncheck`, `npm audit`, `pip-audit`가 돌고, 릴리스 이미지는 모두 trivy로 스캔하며, 매주 `main`에서 같은 검사가 돌고 trivy가 최신 릴리스의 이미지와 차트가 그대로 띄우는 이미지를 스캔합니다.
 
-부품에 알려진 문제가 있고 고친 버전이 나왔으면, 고친 버전을 다음 기한 안에 Kubeast 릴리스에 넣습니다:
+보안 공지가 이 부품 가운데 하나를 가리키고 고친 버전이 나왔으면, 고친 버전을 다음 기한 안에 Kubeast 릴리스에 넣습니다:
 
 | 심각도 | 기한 |
 | --- | --- |
 | 치명(Critical) | 7일. 다음 릴리스가 그보다 멀면 그 고침만으로 릴리스를 냅니다 |
 | 높음(High) | 30일 |
 | 중간(Medium) | 60일 |
-| 낮음(Low), 또는 알려진 문제 없음 | 매주 하는 정기 갱신(시험을 통과하면 머지), 기한 없음 |
+| 낮음(Low), 또는 보안 공지 없음 | 다음 릴리스(매주 Dependabot 갱신, 시험을 통과하면 머지) |
 
-- 기한은 고친 버전이 나왔고 위 검사나 Dependabot이 그것을 알린 날부터 셉니다.
-- 심각도는 그 부품의 보안 공지가 매긴 CVSS 등급입니다.
+- 기한은 두 날 가운데 늦은 날부터 셉니다: 고친 버전이 게시된 날, 그리고 검사가 그것을 처음 알린 날.
+- 심각도는 보안 공지가 매긴 CVSS 등급입니다: 모듈 · 패키지는 GitHub 보안 공지(GHSA), Go 보안 공지는 그 GHSA 별칭의 등급, 이미지 안의 패키지는 trivy가 알리는 등급. 등급이 없는 공지는 높음(High)으로 셉니다.
+- 어느 이미지에도 들어가지 않는 개발 도구(시험 · 빌드 의존성)는 매주 Dependabot PR로 올리며 기한이 없습니다.
 
-차트가 그대로 띄우는 이미지 셋(`helm/kubeast/values.yaml`의 `images.postgres`, `images.redis`, `images.gateway`)도 같은 방식으로 둡니다: 새 버전을 다른 부품처럼 지켜보고, 태그와 digest로 고정하고, 릴리스 워크플로가 직접 빌드하는 이미지와 같은 검사로 스캔합니다.
+차트가 게시된 그대로 띄우는 이미지는 digest가 아니라 태그로 고정합니다. 새 버전은 다른 부품처럼 지켜보고, 차트 값을 바꾸는 PR과 매주 검사가 trivy로 스캔합니다. 릴리스 워크플로는 직접 빌드하는 이미지를 스캔하고 이 이미지들은 스캔하지 않습니다. 이 정책의 나머지와 기한을 못 지킬 때 알리는 방법은 [SECURITY.md](../../SECURITY.md)에 있습니다.
 
 ## Kubernetes와 Helm
 

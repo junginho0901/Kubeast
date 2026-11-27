@@ -36,23 +36,24 @@ When the exception branch above is closed, the next release's notes say that too
 
 ## Third-party components
 
-Kubeast is built from other projects' code: Go modules, npm packages, Python packages, base images, and three images the chart runs as they are.
+Kubeast is built from other projects' code: Go modules, npm packages, Python packages, base images, and the images the chart runs as they are published (`images.postgres`, `images.redis`, `images.gateway` and `nodeShell.images` in `helm/kubeast/values.yaml`).
 Dependabot proposes updates every week for the Go modules, the frontend and ai-service packages, the base images and the GitHub Actions.
-Every pull request runs `govulncheck`, `npm audit` and `pip-audit`, and every release image is scanned with trivy.
+Every pull request runs `govulncheck`, `npm audit` and `pip-audit`, every release image is scanned with trivy, and every week the same checks run on `main` while trivy scans the latest release's images and the images the chart runs as they are.
 
-When a component has a known issue and a fixed version is out, the fixed version is in a Kubeast release within:
+When an advisory names one of these components and a fixed version is out, the fixed version is in a Kubeast release within:
 
 | Severity | Within |
 | --- | --- |
-| Critical | 7 days, in a release of its own if the next release is further away |
+| Critical | 7 days; when the next release is further away than that, in a release of its own |
 | High | 30 days |
 | Medium | 60 days |
-| Low, or no known issue | the regular weekly updates, merged when their tests pass; no time frame |
+| Low, or no advisory | the next release (the weekly Dependabot updates, merged when their tests pass) |
 
-- The time counts from the day a fixed version is out and one of the checks above or Dependabot reports it.
-- The severity is the CVSS rating that the advisory for the component gives.
+- The time counts from the later of two days: the day the fixed version is published, and the day one of the checks first reports it.
+- The severity is the CVSS rating the advisory gives: the GitHub advisory (GHSA) for a module or package, whose rating a Go advisory takes from its GHSA alias, and the rating trivy reports for a package in an image. An advisory with no rating counts as High.
+- Development tools no image holds (test and build dependencies) are updated by the weekly Dependabot pull requests, with no time frame.
 
-The three images the chart runs as they are, `images.postgres`, `images.redis` and `images.gateway` in `helm/kubeast/values.yaml`, are kept the same way: their new versions are watched like the others, they are pinned by tag and digest, and the release workflow scans them with the same check as the images it builds.
+The images the chart runs as they are published are pinned by tag, not by digest. Their new versions are watched like the others, a pull request that changes the chart's values scans them with trivy, and the weekly scan scans them; the release workflow scans the images it builds, not these. [SECURITY.md](../SECURITY.md) has the rest of this policy and how a late fix is said.
 
 ## Kubernetes and Helm
 
