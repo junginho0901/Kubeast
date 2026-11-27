@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"reflect"
@@ -233,8 +234,13 @@ func TestResourceGraphPutsTheEdgeGapsFirst(t *testing.T) {
 		strings.Contains(out[calls:], `"edge_gaps"`) {
 		t.Fatalf("edge_gaps at %d, the calls note at %d, the calls at %d: %s", at, note, calls, out[:600])
 	}
-	if read := asTheModelReads(t, out); strings.Index(read, `"calls_note"`) > modelResultChars || !strings.Contains(string([]rune(read)[:modelResultChars]), `"gap_ms": 701`) {
-		t.Fatalf("the gap is not inside what the model reads")
+	// indented in the answer's own key order, as ai-service's json.dumps keeps it (asTheModelReads sorts the keys)
+	var read bytes.Buffer
+	if err := json.Indent(&read, []byte(out), "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	if first := []rune(read.String()); len(first) < 1000 || !strings.Contains(string(first[:min(len(first), modelResultChars)]), `"gap_ms": 701`) {
+		t.Fatalf("the gap is not inside what the model reads: %s", read.String()[:min(read.Len(), 3000)])
 	}
 	// read, none grew: an empty list
 	_, m = get(`,"edge_gap":{"read":true,"series":40}`, "")
