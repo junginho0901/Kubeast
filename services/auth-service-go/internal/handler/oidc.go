@@ -485,12 +485,24 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Without the groups a first sign-in would get defaultRole and a stored account would keep the role and grants its
-	// earlier groups gave it, so the sign-in ends here: no account is made or changed and no session is set.
+	// earlier groups gave it, so the sign-in ends here, unless Microsoft Graph gives them: no account is made or
+	// changed and no session is set.
+	graphLookup := ""
+	if claims.GroupsElsewhere && h.cfg.OIDC.EntraGroups.Enabled {
+		graphLookup = h.addEntraGraphGroups(r.Context(), &claims, tok.AccessToken)
+	}
 	if claims.GroupsElsewhere {
-		h.oidcFailWith(w, r, "oidc_groups_overage", claims.Email, groupsOverage(h.cfg.OIDC.GroupsClaim), map[string]any{"claim": h.cfg.OIDC.GroupsClaim})
+		fields := map[string]any{"claim": h.cfg.OIDC.GroupsClaim}
+		if graphLookup != "" {
+			fields["groups_lookup"] = graphLookup
+		}
+		h.oidcFailWith(w, r, "oidc_groups_overage", claims.Email, groupsOverage(h.cfg.OIDC.GroupsClaim), fields)
 		return
 	}
 	groupsLookup := h.addGoogleGroups(r.Context(), &claims)
+	if graphLookup != "" {
+		groupsLookup = graphLookup
+	}
 
 	user, err := h.provisionOIDCUser(r, claims)
 	if errors.Is(err, errAccountName) {

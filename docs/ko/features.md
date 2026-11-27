@@ -317,6 +317,7 @@
     자격 증명은 Secret의 `credentials.json` 하나로, 키 없는 Workload Identity Federation 설정 파일(`external_account`, 이 클러스터 토큰이면 `tokenAudience`) 또는 서비스 계정 키입니다.
     조회가 실패하면 지금 역할을 그대로 두고 로그인 감사 행에 `groups_lookup: failed`를 남깁니다.
   - 관리자는 `GET /api/v1/auth/admin/oidc/groups?email=`로 그 사람의 매핑 결과를 미리 볼 수 있습니다(매핑된 그룹 이름 + 나머지 개수, 감사 `admin.oidc.groups.read`).
+  - **그룹이 200개보다 많은 Entra ID 사용자**는 ID 토큰에 그룹이 없어 로그인이 거부됩니다. `auth.oidc.entraGroups`를 켜면 그 로그인의 액세스 토큰으로 Microsoft Graph에서 그 사람의 그룹을 읽어 매핑에 걸리는 그룹만 씁니다. 읽기에 실패하면 그대로 거부합니다.
   - 공급자별 설정 순서(Keycloak·Google·Entra ID·Okta), 첫 관리자, 로그인 실패 코드는 [docs/ko/oidc.md](oidc.md)를 보세요.
 - `auth.impersonation.enabled=false`는 데모용입니다. k8s-service는 `cluster-admin`, tool-server는 `*` 권한으로 돌고, 읽기 API는 클러스터 부여만으로 열립니다.
 - **비밀번호**: 새 비밀번호가 흔한 비밀번호 20,000개 목록에 있거나(대소문자 무관) `kubeast` 같은 이 제품의 낱말을 품으면(`Kube-4st`처럼 써도) 거절합니다. 무엇을 · 어디서 검사하고 무엇은 검사하지 않는지는 [보안·감사](security-audit.md#비밀번호-passwords)에 있습니다.

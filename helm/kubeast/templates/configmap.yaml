@@ -58,6 +58,11 @@ data:
   OIDC_GOOGLE_GROUPS_CREDENTIALS: /etc/kubeast/google/credentials.json
   OIDC_GOOGLE_GROUPS_DOMAIN: {{ .googleGroups.domain | quote }}
   {{- end }}
+  {{- if dig "entraGroups" "enabled" false . }}
+  OIDC_ENTRA_GROUPS_ENABLED: "true"
+  OIDC_ENTRA_GRAPH_URL: {{ required "auth.oidc.entraGroups.graphUrl is required when auth.oidc.entraGroups.enabled" .entraGroups.graphUrl | quote }}
+  OIDC_ENTRA_SECURITY_GROUPS_ONLY: {{ dig "entraGroups" "securityGroupsOnly" true . | quote }}
+  {{- end }}
   {{- end }}
   {{- end }}
   NODE_SHELL_ENABLED: {{ .Values.nodeShell.enabled | quote }}

@@ -322,6 +322,7 @@
   - The credential is a single `credentials.json` in a Secret. It is either a keyless Workload Identity Federation config file (`external_account`, `tokenAudience` for this cluster's token) or a service account key.
   - If the lookup fails, the current roles are kept and `groups_lookup: failed` is left in the login audit row.
   - Admins preview a person's mapping result with `GET /api/v1/auth/admin/oidc/groups?email=`. It returns the mapped group names and the count of the rest, and is audited as `admin.oidc.groups.read`.
+  - **An Entra ID person in more than 200 groups** gets no groups in the ID token, and the sign-in is refused. With `auth.oidc.entraGroups` on, Kubeast reads that person's groups from Microsoft Graph with the sign-in's access token and keeps only those that match a mapping; a failed read still refuses the sign-in.
   - Setup steps per provider (Keycloak, Google, Entra ID, Okta), the first admin and login failure codes are in [docs/oidc.md](oidc.md).
 - `auth.impersonation.enabled=false` is for demos: k8s-service runs as `cluster-admin`, tool-server as `*`, and read APIs open with the cluster grant alone.
 - **Passwords**: a new password is refused when it is on a list of 20,000 common passwords, in any case, or holds a word of this product, such as `kubeast`, also written `Kube-4st`. What is checked, where, and what is not: [Security and audit](security-audit.md#passwords).

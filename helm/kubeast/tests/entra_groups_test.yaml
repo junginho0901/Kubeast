@@ -1,0 +1,70 @@
+suite: OIDC Entra ID groups overage read from Microsoft Graph — env and guard
+templates:
+  - configmap.yaml
+set:
+  auth.oidc.enabled: true
+  auth.oidc.issuerUrl: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0
+  auth.oidc.clientId: client
+  auth.oidc.clientSecret: secret
+  auth.oidc.redirectUrl: http://localhost:30080/api/v1/auth/oidc/callback
+tests:
+  - it: is off by default — no env
+    asserts:
+      - notExists:
+          path: data.OIDC_ENTRA_GROUPS_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.OIDC_ENTRA_GRAPH_URL
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders nothing for values of a release before it, which have no entraGroups
+    set:
+      auth.oidc.entraGroups: null
+    asserts:
+      - notExists:
+          path: data.OIDC_ENTRA_GROUPS_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: turned on, names Graph's address and asks for security groups only by default
+    set:
+      auth.oidc.entraGroups.enabled: true
+    asserts:
+      - equal:
+          path: data.OIDC_ENTRA_GROUPS_ENABLED
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_ENTRA_GRAPH_URL
+          value: https://graph.microsoft.com
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_ENTRA_SECURITY_GROUPS_ONLY
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: takes another national cloud's Graph and every kind of group
+    set:
+      auth.oidc.entraGroups.enabled: true
+      auth.oidc.entraGroups.graphUrl: https://graph.microsoft.us
+      auth.oidc.entraGroups.securityGroupsOnly: false
+    asserts:
+      - equal:
+          path: data.OIDC_ENTRA_GRAPH_URL
+          value: https://graph.microsoft.us
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_ENTRA_SECURITY_GROUPS_ONLY
+          value: "false"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: stops a render that turns it on with no Graph address
+    set:
+      auth.oidc.entraGroups.enabled: true
+      auth.oidc.entraGroups.graphUrl: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: auth.oidc.entraGroups.graphUrl is required when auth.oidc.entraGroups.enabled
+  - it: renders nothing while OIDC is off
+    set:
+      auth.oidc.enabled: false
+      auth.oidc.entraGroups.enabled: true
+    asserts:
+      - notExists:
+          path: data.OIDC_ENTRA_GROUPS_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}

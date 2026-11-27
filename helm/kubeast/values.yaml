@@ -133,6 +133,18 @@ auth:
       credentialsSecret: ""
       domain: ""
       tokenAudience: ""
+    # Microsoft Entra ID leaves the groups out of the ID token of a person in
+    # more than 200 and names them in _claim_names (groups overage), and such a
+    # sign-in is refused (oidc_groups_overage). With entraGroups.enabled,
+    # auth-service reads them from Microsoft Graph with the sign-in's access
+    # token (POST <graphUrl>/v1.0/me/getMemberGroups; add User.Read to scopes)
+    # and keeps the groups the mappings use; a failed read refuses the sign-in
+    # as before. securityGroupsOnly: security groups only. graphUrl: another
+    # national cloud's Microsoft Graph.
+    entraGroups:
+      enabled: false
+      graphUrl: https://graph.microsoft.com
+      securityGroupsOnly: true
     # Extra NetworkPolicy egress rules for auth-service to reach an issuer the
     # default rules do not cover (443 and 6443 are open to every address; a
     # Keycloak on 8443 or 8080 is not). Raw NetworkPolicyEgressRule entries.
