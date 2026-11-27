@@ -499,6 +499,17 @@ multicluster:
 | `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 기본값 렌더가 이 값이 생기기 전과 같음(렌더 스냅샷) |
 | `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 읽는 곳이 없음: 하나씩 켜도 기본값과 같은 렌더(렌더 스냅샷) |
 
+## 값 스키마
+
+`helm/kubeast/values.schema.json`에는 `values.yaml`에 있는 값마다 그 타입이 적혀 있습니다. Helm은 `install`, `upgrade`, `template`, `lint` 때 값을 이 스키마에 맞춰 보고, 다른 타입의 값이 있으면 아무것도 렌더하기 전에 그 키와 받는 타입을 알리며 멈춥니다.
+
+- 스위치는 `true`나 `false`입니다. 따옴표로 쓴 `"false"`는 멈춥니다. 템플릿은 그 값을 켬으로 읽기 때문입니다.
+- 정수는 숫자로 된 문자열(`"3"`, `--set-string`)로 써도 되고, 글 값에는 숫자를 써도 됩니다(`cpu: 1`). 값 파일의 긴 숫자는 따옴표로 감싸세요. Helm은 그 자리의 `1234567`을 `1.234567e+06`으로 읽습니다.
+- 차트가 쉼표로 이어 붙이는 목록(`auth.oidc.scopes`, `features.alertInvestigation.severities` 등)은 문자열 하나로 써도 됩니다.
+- `null`은 Helm이 읽는 대로 값을 정하지 않은 것입니다.
+- 스키마에 없는 키는 통과합니다. 그래서 앞 릴리스의 값 파일과 뒤 차트가 더하는 키도 그대로 렌더됩니다.
+- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>`의 `minReplicas` · `maxReplicas` · `targetCPUUtilizationPercentage`, `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`는 차트의 자체 검사에 맡기며, 그 검사가 무엇을 정해야 하는지 알립니다.
+
 ## Redis 사용자
 
 차트의 Redis(Valkey)는 Redis를 쓰는 서비스마다 자기 사용자를 둡니다(`redis.acl.enabled`, 기본 켬).

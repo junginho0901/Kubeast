@@ -513,6 +513,17 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `modules.console.enabled` (false stops the render) | true | beta | Tested: the chart's render with the defaults, the same as before the value (the render snapshot) |
 | `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | Nothing reads them: each on alone renders what the defaults render (the render snapshot) |
 
+## Values schema
+
+`helm/kubeast/values.schema.json` holds the type of each value `values.yaml` has. Helm checks the values against it on `install`, `upgrade`, `template` and `lint`, and a value of another type stops there before anything is rendered, naming the key and the type it takes.
+
+- A switch is `true` or `false`. A quoted `"false"` stops: a template reads it as on.
+- A whole number may also be a string of digits (`"3"`, `--set-string`), and a text value may be a number (`cpu: 1`). Quote a long number in a values file: Helm reads `1234567` there as `1.234567e+06`.
+- A list the chart joins with commas (`auth.oidc.scopes`, `features.alertInvestigation.severities` and the like) may be one string.
+- `null` leaves a value unset, as Helm reads it.
+- A key the schema does not name passes, so a values file of an earlier release and the keys a later chart adds still render.
+- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>` `minReplicas`, `maxReplicas` and `targetCPUUtilizationPercentage`, and `multicluster.maxTerminalsPerAccount`, `maxFollowedLogsPerAccount`, `maxStreamsPerServer` and `clusterHeaderWaitSec` are left to the chart's own check, which says what to set.
+
 ## Redis users
 
 The chart's Redis (Valkey) gives each service that uses it a user of its own (`redis.acl.enabled`, on by default).

@@ -298,6 +298,10 @@ jobs:
       - name: removed values stop
         if: ${{ !cancelled() }}
         run: scripts/chart-removed-values.sh
+      # values.schema.json has an entry for every values path and is what scripts/values-schema.py writes.
+      - name: values schema up to date
+        if: ${{ !cancelled() }}
+        run: scripts/chart-values-schema.sh
       - name: kubeconform
         timeout-minutes: 10
         env:
