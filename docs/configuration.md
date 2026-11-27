@@ -135,6 +135,11 @@ metrics:
 # k8s-service and k8s-service-stream read only these keys of that Secret (kubeast-secrets or secrets.existingSecret):
 # DATABASE_URL, INTERNAL_API_TOKEN, REDIS_PASSWORD while the Redis users are off, and HTTP_PROXY, HTTPS_PROXY and
 # NO_PROXY when it holds them. The other services read it whole as their environment.
+# A Secret you keep yourself (secrets.existingSecret, ai.apiKeysSecret, auth.signingKey.existingSecret), for example
+# one that External Secrets Operator writes, is read when each pod starts, and the chart's checksum annotation covers
+# only the Secrets the chart renders. A value changed in it reaches a service once its pods start again, for example
+#   kubectl -n kubeast rollout restart deploy/auth-service deploy/ai-service
+# (auth-service reads the signing key, ai-service the AI keys, and every Kubeast backend reads secrets.existingSecret).
 
 # Node shell (privileged debug pod), off by default. When on, it uses a dedicated namespace and an image
 # allow list (the first entry is the default). Images are pulled with IfNotPresent, so pin the version

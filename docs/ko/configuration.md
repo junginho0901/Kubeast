@@ -133,6 +133,11 @@ metrics:
 # k8s-service와 k8s-service-stream은 그 Secret(kubeast-secrets 또는 secrets.existingSecret)에서 이 키만 읽습니다:
 # DATABASE_URL, INTERNAL_API_TOKEN, Redis 사용자가 꺼져 있을 때 REDIS_PASSWORD, 그 Secret에 있으면 HTTP_PROXY, HTTPS_PROXY,
 # NO_PROXY. 다른 서비스는 통째로 환경 변수로 읽습니다.
+# 직접 관리하는 Secret(secrets.existingSecret, ai.apiKeysSecret, auth.signingKey.existingSecret)은, 예를 들어
+# External Secrets Operator가 쓰는 Secret이라도, 파드가 시작할 때 읽고 차트의 checksum 주석은 차트가 그리는 Secret만 셉니다.
+# 그 안의 값을 바꾸면 그 서비스의 파드가 다시 시작해야 새 값을 읽습니다. 예:
+#   kubectl -n kubeast rollout restart deploy/auth-service deploy/ai-service
+# (서명 키는 auth-service, AI 키는 ai-service가 읽고, secrets.existingSecret은 Kubeast 백엔드가 모두 읽습니다.)
 
 # 노드 셸(특권 디버그 파드) — 기본으로 꺼져 있습니다.
 # 켜면 전용 네임스페이스와 이미지 허용 목록(첫 항목이 기본)을 씁니다.
