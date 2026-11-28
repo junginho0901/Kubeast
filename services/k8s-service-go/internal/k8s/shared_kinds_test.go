@@ -3,12 +3,14 @@ package k8s
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
@@ -280,6 +283,58 @@ func TestTheNamespaceFeedMarksWhatItReadsAgainAfterA410(t *testing.T) {
 	if last := ev[len(ev)-1]; last.Type != watch.Added || last.Listed || last.Object.GetName() != "c" {
 		t.Fatalf("the change after the read: %s %s listed %v", last.Type, last.Object.GetName(), last.Listed)
 	}
+}
+
+// TestTheNamespaceFeedDoesNotWaitForThePods: the namespace lists follow the namespace informer alone, as the node lists
+// follow the node informer, so a restart's lists find a feed while the pods of a big cluster are still being listed. The
+// reverse: with the namespaces not listed either, there is no feed.
+func TestTheNamespaceFeedDoesNotWaitForThePods(t *testing.T) {
+	sharedNamespaceFeed, impersonationEnabled = true, true
+	t.Cleanup(func() { sharedNamespaceFeed, impersonationEnabled = false, false })
+	cs := fake.NewSimpleClientset(namespaceForSharing("a", "1"))
+	var holdPods, holdNamespaces atomic.Bool
+	holdPods.Store(true)
+	holdNamespaces.Store(true)
+	cs.PrependReactor("list", "pods", func(k8stesting.Action) (bool, k8sruntime.Object, error) {
+		if holdPods.Load() {
+			return true, nil, errors.New("pods not listed yet")
+		}
+		return false, nil, nil
+	})
+	cs.PrependReactor("list", "namespaces", func(k8stesting.Action) (bool, k8sruntime.Object, error) {
+		if holdNamespaces.Load() {
+			return true, nil, errors.New("namespaces not listed yet")
+		}
+		return false, nil, nil
+	})
+	ci := newClusterInformers(cs, time.Hour, nil)
+	t.Cleanup(ci.stopNow)
+	t.Cleanup(func() { holdPods.Store(false) })
+	s := &Service{}
+	s.defaultBundle.Store(&clientBundle{cacheClient: cs, inf: ci})
+	if ci.waitNamespacesSynced(context.Background(), 300*time.Millisecond) {
+		t.Fatal("the namespaces were in step before their list was read")
+	}
+	holdNamespaces.Store(false)
+	if !ci.waitNamespacesSynced(context.Background(), 5*time.Second) {
+		t.Fatal("the namespace informer did not come into step")
+	}
+	if ci.waitSynced(context.Background(), 100*time.Millisecond) {
+		t.Fatal("the whole set in step with the pods held back")
+	}
+	r := &recorder{}
+	f, ok := s.FollowNamespaces(context.Background(), r.handler())
+	if !ok {
+		t.Fatal("no feed with the namespaces in step and the pods held back")
+	}
+	t.Cleanup(f.Stop)
+	if _, err := cs.CoreV1().Namespaces().Create(context.Background(), namespaceForSharing("b", ""), metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the new namespace told with the pods still held back", func() bool {
+		events, _ := r.seen()
+		return len(events) == 1 && events[0].Type == watch.Added && events[0].Object.GetName() == "b"
+	})
 }
 
 // TestWithTheClusterGroupOffTheNamespaceInformerIsClientGosOwn: off, the namespaces carry no mark and there is no feed.

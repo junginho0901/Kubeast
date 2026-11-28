@@ -17,6 +17,7 @@ type sharedMetrics struct {
 	misrouted   *prometheus.CounterVec
 	rowsDropped prometheus.Counter
 	switchReads *prometheus.CounterVec
+	moves       *prometheus.CounterVec
 }
 
 // sharedResources are the resources a hub may follow, the label values of the metrics by resource: the nodes and the
@@ -86,6 +87,9 @@ func newSharedMetrics() *sharedMetrics {
 		switchReads: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kubeast_ws_shared_switch_reads_total", Help: "Readings of the shared live lists' off list, by result: ok, failed (the last reading stands), bad_doc (an off list naming what no shared list has; the last reading stands).", ConstLabels: svc,
 		}, []string{"result"}),
+		moves: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kubeast_ws_shared_moves_total", Help: "Live lists that opened while their shared watch had nothing to follow yet and later moved onto it, by result: joined, or kept when the hub did not take them and their own watch went on.", ConstLabels: svc,
+		}, []string{"result"}),
 	}
 	for _, r := range []string{checkAllowed, checkRefused, checkFailed} {
 		m.checks.WithLabelValues(r)
@@ -106,6 +110,9 @@ func newSharedMetrics() *sharedMetrics {
 		if sharedwatch.Kinds[r] == sharedwatch.GroupNamespaced {
 			m.misrouted.WithLabelValues(r)
 		}
+	}
+	for _, r := range []string{moveJoined, moveKept} {
+		m.moves.WithLabelValues(r)
 	}
 	for _, r := range []string{"ok", "failed", "bad_doc"} {
 		m.switchReads.WithLabelValues(r)
@@ -173,7 +180,7 @@ func SharedCollectors(m *Multiplexer) []prometheus.Collector {
 	svc := prometheus.Labels{"service": "k8s"}
 	c := sharedCounted
 	return []prometheus.Collector{
-		c.checks, c.handovers, c.resyncs, c.withheld, c.sent, c.upstream, c.misrouted, c.rowsDropped, c.switchReads,
+		c.checks, c.handovers, c.resyncs, c.withheld, c.sent, c.upstream, c.misrouted, c.rowsDropped, c.switchReads, c.moves,
 		sharedHubCounts{
 			m: m,
 			hubs: prometheus.NewDesc("kubeast_ws_shared_hubs",

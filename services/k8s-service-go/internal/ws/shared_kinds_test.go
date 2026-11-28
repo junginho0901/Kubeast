@@ -344,7 +344,9 @@ func newKindRig(t *testing.T, limits *sharedwatch.Limits) *kindRig {
 	if limits != nil {
 		r.sync = sharedwatch.NewSync(r.off, *limits, nil)
 		r.sync.Read(context.Background())
-		r.m.Shared = &Shared{Feeds: &fakeFeeds{none: true}, Upstream: r.up, Checks: r.checks, Switch: r.sync}
+		noNodes := &fakeFeeds{}
+		noNodes.none.Store(true)
+		r.m.Shared = &Shared{Feeds: noNodes, Upstream: r.up, Checks: r.checks, Switch: r.sync}
 	}
 	// Before the server closes, which waits for the watches it serves: a hub outlives the sockets of its lists.
 	t.Cleanup(func() {

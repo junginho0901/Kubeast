@@ -255,6 +255,46 @@ func (ci *clusterInformers) waitSynced(ctx context.Context, d time.Duration) boo
 	}
 }
 
+// waitNodesSynced is waitSynced for the node informer alone, all the shared node lists follow: its store is full long
+// before the pods of a big cluster are (a restart, a cluster just registered).
+func (ci *clusterInformers) waitNodesSynced(ctx context.Context, d time.Duration) bool {
+	return ci.waitInformerSynced(ctx, ci.nodeInformer, d)
+}
+
+// waitNamespacesSynced is waitNodesSynced for the namespace informer, all the shared namespace lists follow.
+func (ci *clusterInformers) waitNamespacesSynced(ctx context.Context, d time.Duration) bool {
+	return ci.waitInformerSynced(ctx, ci.namespaceInformer, d)
+}
+
+// waitInformerSynced is waitSynced for inf alone, one of the set's informers.
+func (ci *clusterInformers) waitInformerSynced(ctx context.Context, inf cache.SharedIndexInformer, d time.Duration) bool {
+	ci.touch()
+	ci.waiting.Add(1)
+	defer ci.touch()
+	defer ci.waiting.Add(-1)
+	t := time.NewTimer(d)
+	defer t.Stop()
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if ci.isStopped() {
+			return false
+		}
+		if inf.HasSynced() {
+			return true
+		}
+		select {
+		case <-ci.stop:
+			return false
+		case <-t.C:
+			return false
+		case <-ctx.Done():
+			return false
+		case <-tick.C:
+		}
+	}
+}
+
 // overview computes the dashboard summary from the stores.
 func (ci *clusterInformers) overview() map[string]interface{} {
 	return ci.overviewFor(nil)

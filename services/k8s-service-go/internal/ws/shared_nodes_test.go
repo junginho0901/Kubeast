@@ -41,6 +41,7 @@ type nodeAPI struct {
 	mu      sync.Mutex
 	queries []string
 	watches atomic.Int32
+	open    atomic.Int32 // watches the API server is serving now
 	events  []string
 	status  int
 }
@@ -51,6 +52,8 @@ func (a *nodeAPI) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.watches.Add(1)
+	a.open.Add(1)
+	defer a.open.Add(-1)
 	a.mu.Lock()
 	a.queries = append(a.queries, r.URL.RawQuery)
 	events, status := a.events, a.status
@@ -93,12 +96,12 @@ type fakeFeeds struct {
 	follows atomic.Int32
 	touched atomic.Int32
 	stopped atomic.Int32
-	none    bool
+	none    atomic.Bool
 }
 
 func (f *fakeFeeds) FollowNodes(ctx context.Context, h sharedwatch.Handler) (sharedwatch.Following, bool) {
 	f.asks.Add(1)
-	if f.none {
+	if f.none.Load() {
 		return nil, false
 	}
 	f.follows.Add(1)
@@ -352,7 +355,7 @@ func TestAListThePersonMayNotSurelyReadKeepsItsOwnWatch(t *testing.T) {
 		"refused":      func(r *sharedRig) { r.checks.set(false, r.now().Add(time.Minute), nil) },
 		"check failed": func(r *sharedRig) { r.checks.set(true, r.now().Add(time.Minute), errors.New("429")) },
 		"answer over":  func(r *sharedRig) { r.checks.set(true, r.now(), nil) },
-		"no feed":      func(r *sharedRig) { r.feeds.none = true },
+		"no feed":      func(r *sharedRig) { r.feeds.none.Store(true) },
 		"switch off":   func(r *sharedRig) { r.off.set(1, sharedwatch.Off{All: true}); r.sync.Read(context.Background()) },
 		"cluster off": func(r *sharedRig) {
 			r.off.set(1, sharedwatch.Off{Clusters: []string{"c1"}})
@@ -386,7 +389,7 @@ func TestAListThePersonMayNotSurelyReadKeepsItsOwnWatch(t *testing.T) {
 // once, not once each; after sharedNoFeedFor a feed is asked for again.
 func TestAClusterWithNoFeedIsAskedForOneOnceAWhile(t *testing.T) {
 	r := newSharedRig(t, true)
-	r.feeds.none = true
+	r.feeds.none.Store(true)
 	for range 3 {
 		nodeList(t, r)
 	}
@@ -400,6 +403,125 @@ func TestAClusterWithNoFeedIsAskedForOneOnceAWhile(t *testing.T) {
 	if n := r.feeds.asks.Load(); n != 2 {
 		t.Fatalf("feeds asked %d times, want again after the wait", n)
 	}
+}
+
+// movingRig is a rig whose node lists open while the cluster has no feed and look for the hub again every few
+// milliseconds; its counters are its own.
+func movingRig(t *testing.T) *sharedRig {
+	t.Helper()
+	r := newSharedRig(t, true)
+	r.m.sharedCount = newSharedMetrics()
+	r.m.sharedMoveWait = func() time.Duration { return 5 * time.Millisecond }
+	r.feeds.none.Store(true)
+	r.api.events = []string{fmt.Sprintf(`{"type":"MODIFIED","object":%s}`, fmt.Sprintf(sharedNodeJSON, "101"))}
+	return r
+}
+
+// TestAListOpenedBeforeTheFeedMovesOntoTheHubOnceThereIsOne: a list that opened while the cluster's informers were not in
+// step (a restart, a cluster just registered) follows its own watch, and once there is a feed it moves onto the hub: its
+// watch has ended before the join's RESYNC, and every frame after it is the hub's.
+func TestAListOpenedBeforeTheFeedMovesOntoTheHubOnceThereIsOne(t *testing.T) {
+	r := movingRig(t)
+	c := nodeList(t, r)
+	if f := nextFrame(t, c); f.Type != "DATA" || f.Data.Type != "MODIFIED" {
+		t.Fatalf("first frame %s %s, want its own watch's event", f.Type, f.Data.Type)
+	}
+	if _, n := r.m.sharedCounts(); n != 0 {
+		t.Fatalf("%d lists on a hub before there is a feed", n)
+	}
+	r.feeds.none.Store(false)
+	r.advance(sharedNoFeedFor)
+	waitShared(t, "the list on the hub", func() bool { _, n := r.m.sharedCounts(); return n == 1 })
+	waitShared(t, "its own watch ended", func() bool { return r.api.open.Load() == 0 })
+	if f := nextFrame(t, c); f.Type != "RESYNC" {
+		t.Fatalf("after the move: %s %s, want the join's RESYNC", f.Type, f.Data.Type)
+	}
+	r.feeds.send(sharedwatch.Event{Type: watch.Modified, Object: sharedNode(t, "102")})
+	if f := nextFrame(t, c); f.Type != "DATA" || f.Data.Type != "MODIFIED" || f.Data.Object["name"] != "n1" {
+		t.Fatalf("after the RESYNC: %+v, want the hub's DATA", f)
+	}
+	if n := r.api.watches.Load(); n != 1 {
+		t.Fatalf("watches at the API server = %d, want the one before the move", n)
+	}
+	if got := valueOf(t, r.m.sharedCount, "kubeast_ws_shared_moves_total", "result", moveJoined); got != 1 {
+		t.Fatalf("moves joined = %v, want 1", got)
+	}
+	if got := valueOf(t, r.m.sharedCount, "kubeast_ws_shared_resyncs_total", "reason", resyncJoin); got != 1 {
+		t.Fatalf("join RESYNCs = %v, want 1", got)
+	}
+}
+
+// TestAListTheHubDoesNotTakeGoesOnFromItsWatch is the reverse: when the feed comes but the person's answer no longer
+// allows the list, it is not moved — its watch goes on from the version it had, with no RESYNC and nothing read again.
+func TestAListTheHubDoesNotTakeGoesOnFromItsWatch(t *testing.T) {
+	r := movingRig(t)
+	c := nodeList(t, r)
+	if f := nextFrame(t, c); f.Type != "DATA" {
+		t.Fatalf("first frame %s", f.Type)
+	}
+	r.checks.set(false, r.now().Add(time.Minute), nil)
+	r.feeds.none.Store(false)
+	r.advance(sharedNoFeedFor)
+	waitShared(t, "the move given up", func() bool {
+		return valueOf(t, r.m.sharedCount, "kubeast_ws_shared_moves_total", "result", moveKept) == 1
+	})
+	waitShared(t, "its watch going on", func() bool { return r.api.watches.Load() == 2 })
+	// the last version its watch had: the bookmark that ended the watch list's objects
+	if q := r.api.query(1); !strings.Contains(q, "resourceVersion=100") || strings.Contains(q, "sendInitialEvents") {
+		t.Fatalf("the watch after asked %q, want from 100 with no watch list", q)
+	}
+	if f := nextFrame(t, c); f.Type != "DATA" {
+		t.Fatalf("after: %s, want its own watch's DATA and no RESYNC", f.Type)
+	}
+	if _, n := r.m.sharedCounts(); n != 0 {
+		t.Fatalf("%d lists on a hub", n)
+	}
+	if got := valueOf(t, r.m.sharedCount, "kubeast_ws_shared_moves_total", "result", moveJoined); got != 0 {
+		t.Fatalf("moves joined = %v", got)
+	}
+}
+
+// TestAListWaitingForItsFeedStaysPutWhileTheSharingIsOff, the other reverse: with the cluster's node lists turned off,
+// a waiting list keeps the one watch it has — no hub, no second watch, no frame, nothing counted.
+func TestAListWaitingForItsFeedStaysPutWhileTheSharingIsOff(t *testing.T) {
+	r := movingRig(t)
+	c := nodeList(t, r)
+	if f := nextFrame(t, c); f.Type != "DATA" {
+		t.Fatalf("first frame %s", f.Type)
+	}
+	r.off.set(3, sharedwatch.Off{Clusters: []string{"c1"}})
+	r.sync.Read(context.Background())
+	r.feeds.none.Store(false)
+	r.advance(sharedNoFeedFor)
+	asks := r.feeds.asks.Load()
+	time.Sleep(100 * time.Millisecond) // twenty looks
+	if r.api.watches.Load() != 1 || r.api.open.Load() != 1 {
+		t.Fatalf("watches %d (open %d), want the one it had", r.api.watches.Load(), r.api.open.Load())
+	}
+	if r.feeds.asks.Load() != asks {
+		t.Fatalf("feeds asked again while the sharing is off for the cluster")
+	}
+	_ = c.SetReadDeadline(time.Now().Add(50 * time.Millisecond))
+	if err := c.ReadJSON(&frame{}); err == nil {
+		t.Fatal("a frame came while nothing changed")
+	}
+	for _, res := range []string{moveJoined, moveKept} {
+		if got := valueOf(t, r.m.sharedCount, "kubeast_ws_shared_moves_total", "result", res); got != 0 {
+			t.Fatalf("moves %s = %v", res, got)
+		}
+	}
+}
+
+// TestAListWaitingForItsFeedEndsWithItsSocket: closing the page ends the watch and the wait, and the subscription goes.
+func TestAListWaitingForItsFeedEndsWithItsSocket(t *testing.T) {
+	r := movingRig(t)
+	c := nodeList(t, r)
+	if f := nextFrame(t, c); f.Type != "DATA" {
+		t.Fatalf("first frame %s", f.Type)
+	}
+	_ = c.Close()
+	waitShared(t, "the watch ended", func() bool { return r.api.open.Load() == 0 })
+	waitShared(t, "the subscription gone", func() bool { return r.m.SubscriptionCount() == 0 })
 }
 
 // TestTurnedOffEveryListGoesOnFromItsCursor: a reading of the switch that turns the node lists off hands each list to a

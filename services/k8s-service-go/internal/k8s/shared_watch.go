@@ -84,7 +84,8 @@ func markInitialEvents(w watch.Interface) watch.Interface {
 // FollowNodes (sharedwatch.NodeFeeds) tells h the node events of the cluster in ctx from the overview informers, which
 // watch them as kubeast:cache, from now on: the nodes the informer already holds are not told. ok is false while
 // requests do not go out as the person (a review would be Kubeast's own, not the person's), with the sharing off, with
-// no informers, or when they are not in step within overviewSyncWait.
+// no informers, or when the node informer is not in step within overviewSyncWait — the node informer alone: the pods
+// of a big cluster take longer, and the node lists do not wait for them.
 func (s *Service) FollowNodes(ctx context.Context, h sharedwatch.Handler) (sharedwatch.Following, bool) {
 	if !impersonationEnabled || !sharedNodeFeed {
 		return nil, false
@@ -94,7 +95,7 @@ func (s *Service) FollowNodes(ctx context.Context, h sharedwatch.Handler) (share
 		return nil, false
 	}
 	ci := b.overviewInformers()
-	if ci == nil || ci.nodeInformer == nil || !ci.waitSynced(ctx, overviewSyncWait) {
+	if ci == nil || ci.nodeInformer == nil || !ci.waitNodesSynced(ctx, overviewSyncWait) {
 		return nil, false
 	}
 	return ci.followNodes(h)

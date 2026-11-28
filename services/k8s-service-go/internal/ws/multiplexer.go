@@ -275,6 +275,8 @@ type Multiplexer struct {
 	hubKick      chan struct{}
 	askPlaces    chan struct{}
 	rowQueue     *sharedRowQueue
+	// sharedMoveWait is the wait of a list looking for its hub again (nil = moveWait's).
+	sharedMoveWait func() time.Duration
 	// sharedKindHolds and sharedRefusal stand in for kindConditionHolds and the guarded namespaces' rule in tests; nil =
 	// those.
 	sharedKindHolds func(resource string) bool
@@ -566,13 +568,18 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				}
 				own := req
 				own.Resync = false
-				shared = m.joinedShared(subCtx, clusterID, req, sendCh, shareBase, func(from watchProgress) {
+				handover := func(from watchProgress) {
 					go func() {
 						defer m.forgetSubscription(key, sub, connSubs)
 						m.runWatchFrom(subCtx, own, sendCh, from)
 					}()
-				})
-				if !shared {
+				}
+				switch m.joinShared(subCtx, clusterID, req, sendCh, shareBase, handover) {
+				case joinedHub:
+					shared = true
+				case joinNoFeed:
+					shared = m.ownUntilHub(subCtx, clusterID, req, own, sendCh, shareBase, handover)
+				default:
 					m.runWatch(subCtx, req, sendCh)
 				}
 			}()
@@ -892,14 +899,16 @@ func (m *Multiplexer) runWatch(ctx context.Context, req RequestMessage, sendCh c
 }
 
 // runWatchFrom is runWatch going on from progress: a list a hub let go goes on from the version the hub last told it.
-func (m *Multiplexer) runWatchFrom(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage, progress watchProgress) {
+// It returns where the watch got to, for a list that moves onto a hub (ownUntilHub).
+func (m *Multiplexer) runWatchFrom(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage, progress watchProgress) watchProgress {
 	for m.watchPanicked(ctx, req, sendCh, &progress) {
 		message := "this list could not be followed for a moment; it goes on by itself"
 		if !send(ctx, sendCh, req.errorFrame(message, reasonFailed)) || !pause(ctx, m.panicWait()) {
-			return
+			return progress
 		}
 		progress.resync = true
 	}
+	return progress
 }
 
 // watchPanicked runs one try of req's watch and reports whether a panic ended it.

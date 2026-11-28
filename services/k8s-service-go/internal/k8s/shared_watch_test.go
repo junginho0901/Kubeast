@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -262,6 +263,55 @@ func TestATombstoneIsNoPlaceToGoOnFrom(t *testing.T) {
 	if len(ev) != 1 || !ev[0].Listed || ev[0].Object.GetName() != "n9" {
 		t.Fatalf("events %+v", ev)
 	}
+}
+
+// TestTheNodeFeedDoesNotWaitForThePods: the node lists follow the node informer alone, in step long before the pods of a
+// big cluster are, so a restart's lists find a feed while the pods are still being listed. The reverse: with the nodes
+// not listed either, there is no feed to be had and the lists keep watches of their own.
+func TestTheNodeFeedDoesNotWaitForThePods(t *testing.T) {
+	withSharedNodeFeed(t)
+	cs := fake.NewSimpleClientset(nodeForSharing("n1", "1"))
+	var holdPods, holdNodes atomic.Bool
+	holdPods.Store(true)
+	holdNodes.Store(true)
+	cs.PrependReactor("list", "pods", func(k8stesting.Action) (bool, k8sruntime.Object, error) {
+		if holdPods.Load() {
+			return true, nil, errors.New("pods not listed yet")
+		}
+		return false, nil, nil
+	})
+	cs.PrependReactor("list", "nodes", func(k8stesting.Action) (bool, k8sruntime.Object, error) {
+		if holdNodes.Load() {
+			return true, nil, errors.New("nodes not listed yet")
+		}
+		return false, nil, nil
+	})
+	ci := newClusterInformers(cs, time.Hour, nil)
+	t.Cleanup(ci.stopNow)
+	t.Cleanup(func() { holdPods.Store(false) })
+	if ci.waitNodesSynced(context.Background(), 300*time.Millisecond) {
+		t.Fatal("the nodes were in step before their list was read")
+	}
+	holdNodes.Store(false)
+	if !ci.waitNodesSynced(context.Background(), 5*time.Second) {
+		t.Fatal("the node informer did not come into step")
+	}
+	if ci.waitSynced(context.Background(), 100*time.Millisecond) {
+		t.Fatal("the whole set in step with the pods held back")
+	}
+	r := &recorder{}
+	f, ok := ci.followNodes(r.handler())
+	if !ok {
+		t.Fatal("no feed")
+	}
+	t.Cleanup(f.Stop)
+	if _, err := cs.CoreV1().Nodes().Create(context.Background(), nodeForSharing("n2", "2"), metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the new node told with the pods still held back", func() bool {
+		events, _ := r.seen()
+		return len(events) == 1 && events[0].Type == watch.Added && events[0].Object.GetName() == "n2"
+	})
 }
 
 func TestAFeedEndsWhenTheInformersStop(t *testing.T) {

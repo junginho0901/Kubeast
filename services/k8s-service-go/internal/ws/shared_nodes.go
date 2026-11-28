@@ -59,6 +59,31 @@ const (
 	// sharedNoFeedFor is how long a cluster with no feed to follow sends its lists of the kind to watches of their own
 	// before a feed is asked for again.
 	sharedNoFeedFor = 10 * time.Second
+	// sharedMoveEvery is how often a list that opened while its hub had nothing to follow looks for the hub again, give
+	// or take a fifth; a hub is made at most once in sharedNoFeedFor whoever looks.
+	sharedMoveEvery = sharedNoFeedFor
+	// sharedMoveSettle is the pause between a moving list's watch ending and its join, so the hub's upstream has read what
+	// that watch last sent.
+	sharedMoveSettle = 500 * time.Millisecond
+)
+
+// joinOutcome is what came of a list asking to join its hub.
+type joinOutcome int
+
+const (
+	// joinNot: not shared — the switch, the person's answer or the audit store said no; a watch of its own, as before.
+	joinNot joinOutcome = iota
+	// joinedHub: the list is on the hub.
+	joinedHub
+	// joinNoFeed: everything said yes but the hub had nothing to follow yet; the list follows a watch of its own and
+	// moves onto the hub once one is on (ownUntilHub).
+	joinNoFeed
+)
+
+// Results of a list's move onto its hub (kubeast_ws_shared_moves_total).
+const (
+	moveJoined = "joined"
+	moveKept   = "kept"
 )
 
 // Why a list leaves its hub for a watch of its own.
@@ -123,27 +148,33 @@ func sharedKindOf(req RequestMessage, holds func(resource string) bool) (sharedK
 	return k, true
 }
 
-// joinedShared puts req's list on its hub and reports whether it did: the switch shares the cluster's lists of that kind,
-// the person may list and watch the kind in the namespace the list names, or across the cluster (asked as them, allowed
-// with no evaluation error), a hub follows the kind there, and the audit store took the join's row. Anything else — an
-// answer that failed too — leaves the list to a watch of its own, as before. Every gate of the REQUEST has been passed
-// by then. base is the socket's audit record (address, actor). handover starts that watch for a list the hub lets go.
-func (m *Multiplexer) joinedShared(ctx context.Context, clusterID string, req RequestMessage, sendCh chan<- *ResponseMessage, base audit.Record, handover func(watchProgress)) bool {
+// kindHolds is the check of a kind's condition in the kind groups (kindConditionHolds but in tests).
+func (m *Multiplexer) kindHolds() func(resource string) bool {
+	if m.sharedKindHolds != nil {
+		return m.sharedKindHolds
+	}
+	return kindConditionHolds
+}
+
+// joinShared puts req's list on its hub and says what came of it: joinedHub when the switch shares the cluster's lists of
+// that kind, the person may list and watch the kind in the namespace the list names, or across the cluster (asked as
+// them, allowed with no evaluation error), a hub follows the kind there and the audit store took the join's row;
+// joinNoFeed when all of that held but the hub had nothing to follow yet (the informer of the nodes or the namespaces
+// not in step, or a kind kubeast:cache could not watch a moment ago); joinNot for anything else — an answer that failed
+// too — which leaves the list to a watch of its own, as before. Every gate of the REQUEST has been passed by then. base
+// is the socket's audit record (address, actor). handover starts that watch for a list the hub lets go.
+func (m *Multiplexer) joinShared(ctx context.Context, clusterID string, req RequestMessage, sendCh chan<- *ResponseMessage, base audit.Record, handover func(watchProgress)) joinOutcome {
 	sh := m.Shared
 	if sh == nil || m.sharedOff.Load() {
-		return false
+		return joinNot
 	}
-	holds := kindConditionHolds
-	if m.sharedKindHolds != nil {
-		holds = m.sharedKindHolds
-	}
-	k, ok := sharedKindOf(req, holds)
+	k, ok := sharedKindOf(req, m.kindHolds())
 	if !ok {
-		return false
+		return joinNot
 	}
 	id := effectiveClusterID(clusterID)
 	if !sh.Switch.Now().SharesKind(id, k.group, k.gvr.Resource) {
-		return false
+		return joinNot
 	}
 	if k.group != sharedwatch.GroupNodes {
 		k.gvr = m.servedVersion(ctx, k.gvr)
@@ -151,17 +182,103 @@ func (m *Multiplexer) joinedShared(ctx context.Context, clusterID string, req Re
 	allowed, until, err := sh.Checks.SharedReadAnswer(ctx, k.gvr.Group, k.gvr.Resource, k.namespace, false)
 	m.countCheck(allowed, err)
 	if err != nil || !allowed || !until.After(m.sharedClock()) {
+		return joinNot
+	}
+	h := m.hubFor(id, k)
+	if h == nil {
+		return joinNoFeed
+	}
+	base.Cluster, base.Namespace, base.TargetType, base.TargetID = id, k.namespace, "livelist", k.gvr.Resource
+	if !m.joinRow(ctx, base, req, until) {
+		return joinNot
+	}
+	if !h.join(ctx, req, sendCh, until, base, handover) {
+		return joinNot
+	}
+	return joinedHub
+}
+
+// ownUntilHub follows a list that would have joined its hub but for the hub having nothing to follow with a watch of its
+// own (req, as the list asked, then own), and moves it onto the hub once one is on. The watch is stopped and has sent
+// its last frame before the list joins, so the hub's frames come after the join's RESYNC, and the list read again for it
+// holds whatever changed in between (an event the hub then tells once more lands on that list as it would after any
+// RESYNC). A list the hub does not take then — a refusal, the sharing turned off for it, the audit store — goes on from
+// where its watch stopped, as it would have; with nothing to follow again it goes on and looks later. It reports
+// whether the list ended on the hub (which then keeps its place; handover is the hub's way back).
+func (m *Multiplexer) ownUntilHub(ctx context.Context, clusterID string, req, own RequestMessage, sendCh chan<- *ResponseMessage, base audit.Record, handover func(watchProgress)) bool {
+	id := effectiveClusterID(clusterID)
+	k, ok := sharedKindOf(req, m.kindHolds())
+	if !ok {
+		m.runWatch(ctx, req, sendCh)
+		return false
+	}
+	if k.group != sharedwatch.GroupNodes {
+		k.gvr = m.servedVersion(ctx, k.gvr)
+	}
+	next, progress := req, watchProgress{}
+	for {
+		watchCtx, stop := context.WithCancel(ctx)
+		done := make(chan watchProgress, 1)
+		go func(r RequestMessage, p watchProgress) { done <- m.runWatchFrom(watchCtx, r, sendCh, p) }(next, progress)
+		next = own
+		for !m.hubCanTake(id, k) {
+			t := time.NewTimer(m.moveWait())
+			select {
+			case <-done:
+				t.Stop()
+				stop()
+				return false // the watch ended by itself: the socket went, or there was nothing to follow
+			case <-t.C:
+			}
+		}
+		stop()
+		progress = <-done
+		// the hub's upstream reads the same API server a little behind a watch of its own: after this, what the hub
+		// tells is what came after the watch's last frame, all but always; what changed meanwhile is in the list read
+		// again
+		if !pause(ctx, sharedMoveSettle) {
+			return false
+		}
+		// a watch that never had a version read nothing to go on from: going on, it reads the list again
+		if progress.version == "" {
+			progress.resync = true
+		}
+		switch m.joinShared(ctx, clusterID, req, sendCh, base, handover) {
+		case joinedHub:
+			m.sharedMetrics().moves.WithLabelValues(moveJoined).Inc()
+			return true
+		case joinNot:
+			m.sharedMetrics().moves.WithLabelValues(moveKept).Inc()
+			m.runWatchFrom(ctx, own, sendCh, progress)
+			return false
+		}
+	}
+}
+
+// hubCanTake says whether a list waiting for its hub should try it now: the sharing is on for its kind on the cluster,
+// and there is a hub of it whose upstream is on — a feed of the informers once they are in step, or a watch of its own
+// once the API server answered it (a hub is made at most once in sharedNoFeedFor, once in sharedRefusedFor after
+// kubeast:cache was refused the kind). The person's answer is asked by the join itself.
+func (m *Multiplexer) hubCanTake(id string, k sharedKind) bool {
+	sh := m.Shared
+	if sh == nil || m.sharedOff.Load() || !sh.Switch.Now().SharesKind(id, k.group, k.gvr.Resource) {
 		return false
 	}
 	h := m.hubFor(id, k)
 	if h == nil {
 		return false
 	}
-	base.Cluster, base.Namespace, base.TargetType, base.TargetID = id, k.namespace, "livelist", k.gvr.Resource
-	if !m.joinRow(ctx, base, req, until) {
-		return false
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.on && !h.ended
+}
+
+// moveWait is how long a list waiting for its hub waits before it looks again.
+func (m *Multiplexer) moveWait() time.Duration {
+	if m.sharedMoveWait != nil {
+		return m.sharedMoveWait()
 	}
-	return h.join(ctx, req, sendCh, until, base, handover)
+	return sharedMoveEvery*4/5 + rand.N(sharedMoveEvery*2/5)
 }
 
 func (m *Multiplexer) countCheck(allowed bool, err error) {

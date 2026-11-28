@@ -37,6 +37,7 @@ Kubeast는 콘솔 자체의 상태를 Prometheus 텍스트 포맷으로 내보�
 | `kubeast_ws_shared_sent_total` | counter | `service`, `resource` | 목록의 소켓 줄에 넣은 공유 이벤트 |
 | `kubeast_ws_shared_rows_dropped_total` | counter | `service` | 공유 watch를 떠나는 목록의 감사 행 가운데 그 대의 줄 하나(2 048, 공유 watch 전부가 함께 씀, 쓰는 중인 행 포함)에 자리가 없어 못 쓴 것, 하나마다 로그. 0보다 크면 감사 저장소가 목록이 떠나는 것보다 느림 |
 | `kubeast_ws_shared_switch_reads_total` | counter | `service`, `result` | 공유 목록 끔 목록 읽기(5초 ±1/5마다와 알림마다): `ok`, `failed`와 `bad_doc`은 전 읽기를 그대로 씀 |
+| `kubeast_ws_shared_moves_total` | counter | `service`, `result` | 공유 watch가 따라갈 것이 아직 없을 때 — 노드 · 네임스페이스 informer가 맞춰지기 전(재시작, 막 등록한 클러스터)이나 `kubeast:cache`가 그 종류를 watch하지 못할 때 — 열려 나중에 그 watch가 켜진 뒤 옮긴 목록: `joined`, 또는 그때 허브가 받지 않아(거절, 감사 저장소) 제 watch가 멈춘 자리부터 이어 간 `kept` |
 | `kubeast_ws_shared_switch_version` | gauge | `service` | 이 대가 쓰는 끔 목록 버전: 첫 읽기 전이나 공유를 끄면 -1, 쓴 적이 없으면 0. 대끼리 30초 넘게 다르면 바뀜을 다 읽지 못한 것 |
 | `kubeast_terminals_open` | gauge | `service` | k8s-service에 열려 있는 터미널(Pod exec, 노드 셸) 수 |
 | `kubeast_followed_logs_open` | gauge | `service` | k8s-service에 열려 있는 실시간 로그(컨테이너 출력, 로그 파일) 수 |

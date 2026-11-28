@@ -65,7 +65,8 @@ func listedNamespaceInformer(client kubernetes.Interface, resync time.Duration) 
 		cache.SharedIndexInformerOptions{ResyncPeriod: resync, Indexers: cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc}})
 }
 
-// FollowNamespaces (sharedwatch.NamespaceFeeds) is FollowNodes for the namespaces of the cluster in ctx.
+// FollowNamespaces (sharedwatch.NamespaceFeeds) is FollowNodes for the namespaces of the cluster in ctx, waiting for the
+// namespace informer alone.
 func (s *Service) FollowNamespaces(ctx context.Context, h sharedwatch.Handler) (sharedwatch.Following, bool) {
 	if !impersonationEnabled || !sharedNamespaceFeed {
 		return nil, false
@@ -75,7 +76,7 @@ func (s *Service) FollowNamespaces(ctx context.Context, h sharedwatch.Handler) (
 		return nil, false
 	}
 	ci := b.overviewInformers()
-	if ci == nil || ci.namespaceInformer == nil || !ci.waitSynced(ctx, overviewSyncWait) {
+	if ci == nil || ci.namespaceInformer == nil || !ci.waitNamespacesSynced(ctx, overviewSyncWait) {
 		return nil, false
 	}
 	return ci.follow(ci.namespaceInformer, h, func(obj interface{}) (*unstructured.Unstructured, bool, error) {
