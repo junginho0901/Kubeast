@@ -27,6 +27,8 @@ import {
   Siren,
 } from 'lucide-react'
 
+import { lazy } from 'react'
+
 import { KIND_ICONS as K } from '@/components/kindIcons'
 import type { MenuItem, ModuleContract } from '@/modules/contract'
 
@@ -41,6 +43,17 @@ export function storageTabMatch(tab: string, pathname: string, search: string): 
 function inOrder(items: Omit<MenuItem, 'order'>[]): MenuItem[] {
   return items.map((item, i) => ({ ...item, order: (i + 1) * 10 }))
 }
+
+// The pages of the routes below, each a chunk of its own fetched on the first visit.
+const Dashboard = lazy(() => import('@/pages/Dashboard'))
+const ClusterView = lazy(() => import('@/pages/ClusterView'))
+const Monitoring = lazy(() => import('@/pages/Monitoring'))
+const AlertInbox = lazy(() => import('@/pages/alerts/AlertInbox'))
+const Cost = lazy(() => import('@/pages/Cost'))
+const AIChat = lazy(() => import('@/pages/AIChat'))
+const ResourceGraph = lazy(() => import('@/pages/ResourceGraph'))
+const Timeline = lazy(() => import('@/pages/Timeline'))
+const AdvancedSearch = lazy(() => import('@/pages/AdvancedSearch'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -225,5 +238,15 @@ export const consoleModule: ModuleContract = {
       ]),
     },
   ],
-  routes: [],
+  routes: [
+    { path: '', page: Dashboard },
+    { path: 'cluster-view', page: ClusterView },
+    { path: 'monitoring', page: Monitoring },
+    { path: 'alerts', page: AlertInbox },
+    { path: 'cost', page: Cost },
+    { path: 'ai-chat', page: AIChat, ai: true },
+    { path: 'cluster/resource-graph', page: ResourceGraph },
+    { path: 'timeline', page: Timeline },
+    { path: 'cluster/search', page: AdvancedSearch },
+  ],
 }
