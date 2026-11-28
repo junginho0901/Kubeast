@@ -104,7 +104,8 @@ describe('what the node map says', () => {
     expect(spokenAfter(s, en.cell(cell('n1', 1, 0, 0)), en.endAgain).text).toBe('n1 · 1 pod · 0 errors · 0 warnings')
     expect(spokenAfter({ text: '', said: 0 }, '', en.endAgain).text).toBe('')
     expect(spokenAfter({ text: 'n0 opened · 3 pods', said: 1 }, 'n0 opened · 3 pods').text).toBe('n0 opened · 3 pods')
-    expect(ko.endAgain).toBe('(끝)')
+    // in each language the word alone is the one the whole line ends with
+    for (const say of [en, ko]) expect(say.end(cell('n0', 3, 0, 0))).toBe(`${say.cell(cell('n0', 3, 0, 0))} ${say.endAgain}`)
   })
 
   it('says one pod, one error and one warning in English, the cell and the line under the legend alike', () => {
