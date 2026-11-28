@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalStackEntry } from '@/hooks/useModalStack'
-import { focusables, keepTabIn } from '@/utils/focusables'
+import { firstFocus, keepTabIn } from '@/utils/focusables'
 
 interface ModalOverlayProps {
   children: ReactNode
@@ -30,11 +30,11 @@ export function ModalOverlay({ children, onClose, closeOnOverlayClick = true, zI
   }, [onClose, isTop])
 
   // Focus moves into the modal when it opens (unless a control inside already
-  // took it, e.g. autoFocus) and back to the opener when it closes.
+  // took it, e.g. autoFocus), to the control marked data-initial-focus or the first, and back to the opener when it closes.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     const el = overlayRef.current
-    if (el && !el.contains(document.activeElement)) focusables(el)[0]?.focus()
+    if (el && !el.contains(document.activeElement)) firstFocus(el)?.focus()
     return () => { if (opener?.isConnected) opener.focus() }
   }, [])
 
