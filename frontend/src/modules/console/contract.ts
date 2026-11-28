@@ -31,6 +31,7 @@ import { lazy } from 'react'
 
 import { KIND_ICONS as K } from '@/components/kindIcons'
 import type { MenuItem, ModuleContract } from '@/modules/contract'
+import { readsHygiene } from '@/utils/adminAccess'
 
 // The Storage page lists one kind at a time by its tab (?tab=), pvcs when none is named.
 export function storageTabMatch(tab: string, pathname: string, search: string): boolean {
@@ -54,6 +55,15 @@ const AIChat = lazy(() => import('@/pages/AIChat'))
 const ResourceGraph = lazy(() => import('@/pages/ResourceGraph'))
 const Timeline = lazy(() => import('@/pages/Timeline'))
 const AdvancedSearch = lazy(() => import('@/pages/AdvancedSearch'))
+const Namespaces = lazy(() => import('@/pages/Namespaces'))
+const ClusterNodes = lazy(() => import('@/pages/ClusterNodes'))
+const PriorityClasses = lazy(() => import('@/pages/cluster/PriorityClasses'))
+const RuntimeClasses = lazy(() => import('@/pages/cluster/RuntimeClasses'))
+const MutatingWebhookConfigurations = lazy(() => import('@/pages/cluster/MutatingWebhookConfigurations'))
+const ValidatingWebhookConfigurations = lazy(() => import('@/pages/cluster/ValidatingWebhookConfigurations'))
+const ValidatingAdmissionPolicies = lazy(() => import('@/pages/cluster/ValidatingAdmissionPolicies'))
+const MutatingAdmissionPolicies = lazy(() => import('@/pages/cluster/MutatingAdmissionPolicies'))
+const ClusterHygiene = lazy(() => import('@/pages/admin/ClusterHygiene'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -248,5 +258,15 @@ export const consoleModule: ModuleContract = {
     { path: 'cluster/resource-graph', page: ResourceGraph },
     { path: 'timeline', page: Timeline },
     { path: 'cluster/search', page: AdvancedSearch },
+    { path: 'cluster/namespaces', page: Namespaces },
+    { path: 'cluster/nodes', page: ClusterNodes },
+    { path: 'cluster/priorityclasses', page: PriorityClasses },
+    { path: 'cluster/runtimeclasses', page: RuntimeClasses },
+    { path: 'cluster/mutatingwebhookconfigurations', page: MutatingWebhookConfigurations },
+    { path: 'cluster/validatingwebhookconfigurations', page: ValidatingWebhookConfigurations },
+    { path: 'cluster/validatingadmissionpolicies', page: ValidatingAdmissionPolicies },
+    { path: 'cluster/mutatingadmissionpolicies', page: MutatingAdmissionPolicies },
+    // the report reads the whole cluster: a grant limited to namespaces holding its key goes where a refused page goes
+    { path: 'cluster/hygiene', page: ClusterHygiene, admin: true, allows: ({ has, clusterNamespaces }) => readsHygiene(has, clusterNamespaces) },
   ],
 }

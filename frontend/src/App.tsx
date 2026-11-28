@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 import { BrowserRouter, Navigate, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import RequireAuth from './components/RequireAuth'
@@ -113,11 +113,19 @@ function ClusterHygieneRoute() {
   return readsHygiene(has, clusterNamespaces) ? <ClusterHygiene /> : <Navigate to="/" replace />
 }
 
-// A module's address as the layout serves it: its page, inside AIGate when it needs AI and inside RequireAdmin for an
-// admin page.
+// A route's own check of the person (ModuleRoute.allows): anyone it refuses goes where a refused page goes.
+function RouteAllows({ allows, children }: { allows: NonNullable<ModuleRoute['allows']>; children: ReactElement }) {
+  const { has, clusterNamespaces } = usePermission()
+  return allows({ has, clusterNamespaces }) ? children : <Navigate to="/" replace />
+}
+
+// A module's address as the layout serves it: its page behind its own check, inside AIGate when it needs AI and inside
+// RequireAdmin for an admin page.
 function routeElement(route: ModuleRoute) {
   const Page = route.page
-  const page = route.ai ? <AIGate><Page /></AIGate> : <Page />
+  let page = <Page />
+  if (route.allows) page = <RouteAllows allows={route.allows}>{page}</RouteAllows>
+  if (route.ai) page = <AIGate>{page}</AIGate>
   return route.admin ? <RequireAdmin page={`/${route.path}`}>{page}</RequireAdmin> : page
 }
 

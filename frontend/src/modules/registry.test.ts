@@ -107,6 +107,18 @@ describe('module registry', () => {
     }
   })
 
+  it('opens Cluster Hygiene to a grant of the whole cluster only, as k8s-service reads the report', () => {
+    const route = MODULES.flatMap((m) => m.routes).find((r) => r.path === 'cluster/hygiene')
+    const holds = (...keys: string[]) => (perm: string) => keys.includes(perm)
+    expect(route?.allows).toBeDefined()
+    expect([
+      route!.allows!({ has: holds('resource.hygiene.scan'), clusterNamespaces: null }),
+      route!.allows!({ has: holds('resource.hygiene.scan'), clusterNamespaces: ['team-a'] }),
+      route!.allows!({ has: holds('admin.hygiene.read'), clusterNamespaces: ['team-a'] }),
+      route!.allows!({ has: holds('resource.objects.read'), clusterNamespaces: null }),
+    ]).toEqual([true, false, true, false])
+  })
+
   it('waits for AI on the page of each entry shown only with AI on, and on no other', () => {
     for (const m of MODULES) {
       const withAI = m.menus.flatMap((g) => g.items.filter((i) => i.when === 'ai' || i.when === 'investigations').map((i) => routePath(i.href)))

@@ -51,6 +51,15 @@ export type ModuleRoute = {
   admin?: boolean
   // open while the chart's ai.enabled is on, a notice in its place otherwise (AIGate)
   ai?: boolean
+  // open to the person it answers yes for; anyone else goes to the first page
+  allows?: (access: RouteAccess) => boolean
+}
+
+// What a route's own check reads of the person: their keys on the selected cluster, and the namespaces a grant limits
+// them to there (usePermission).
+export type RouteAccess = {
+  has: (perm: string) => boolean
+  clusterNamespaces: string[] | null
 }
 
 export type ModuleStage = 'alpha' | 'beta' | 'stable'
