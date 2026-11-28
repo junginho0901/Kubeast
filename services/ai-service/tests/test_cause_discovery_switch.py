@@ -52,3 +52,7 @@ def test_on_only_the_listed_tools_get_their_words_after_their_own(monkeypatch):
     assert changed == tools._CAUSE_DISCOVERY
     assert "MixedBackends" in changed["issues"] and "TargetPortNotExposed" in changed["issues"] and "SelectorNotAsApplied" in changed["issues"]
     assert "wiring_note" in changed["anomaly_rank"]
+    # when and how often: the issue check's timing, and the log tools' shapes
+    assert "at_start_only" in changed["issues"] and "keeps its severity" in changed["issues"]
+    assert "timing" in changed["anomaly_rank"]
+    assert changed["logsearch"] == changed["loki_query"] == tools.LOG_SHAPES and "after_start_seconds" in tools.LOG_SHAPES

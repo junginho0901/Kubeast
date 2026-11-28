@@ -2235,7 +2235,24 @@ ANOMALY_RANK_WIRING = (
     " The failing objects include the issue check's Service rows MixedBackends, TargetPortNotExposed and SelectorNotAsApplied (traffic sent to "
     "the pods of several apps, to pods without its target port, or by a selector not as last applied), with wiring_note."
 )
-_CAUSE_DISCOVERY = {"issues": ISSUES_WIRING, "anomaly_rank": ANOMALY_RANK_WIRING}
+ISSUES_TIMING = (
+    " Each row has timing: count (count_of events or restarts), first and last time, after_start_seconds (a pod's: from its start to the first), "
+    "still (yes, no, unknown) and at_start_only (began within a minute of its pod's start, ended within two, not since: start-up, not a failure "
+    "now unless the question asks about that time). It is a mark only: a row keeps its severity, and a pod whose restarts keep coming is still: yes."
+)
+ANOMALY_RANK_TIMING = " A failing object's finding has the issue check's timing (count, first, last, after_start_seconds, still, at_start_only)."
+LOG_SHAPES = (
+    " Ahead of the lines, shapes groups the lines returned by shape (numbers, IDs and addresses as <_>), the most first: count, first and last "
+    "time, pods, after_start_seconds (from its container's start to the first line), still (a line in the window's last 5 minutes) and "
+    "at_start_only (within a minute of its container's start and not after two: start-up, not a failure now unless the question asks about "
+    "that time); counted over the lines returned."
+)
+_CAUSE_DISCOVERY = {
+    "issues": ISSUES_WIRING + ISSUES_TIMING,
+    "anomaly_rank": ANOMALY_RANK_WIRING + ANOMALY_RANK_TIMING,
+    "logsearch": LOG_SHAPES,
+    "loki_query": LOG_SHAPES,
+}
 
 
 def cause_discovery_on() -> bool:

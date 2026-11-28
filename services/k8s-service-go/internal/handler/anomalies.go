@@ -69,7 +69,7 @@ func countOr(n, fallback int) int {
 // the same window within features.anomalyRank.cacheSeconds gets the answer it got, its store rows written again. with_since
 // adds from when each failing object's state is known and ranks what was there before the window after what is new, for
 // the AI tool (AI_FAULT_ONSET in tool-server). with_discovery adds the issue check's rows of the Services' wiring to the
-// failing objects, for the AI tool (AI_CAUSE_DISCOVERY in tool-server).
+// failing objects and each one's timing, for the AI tool (AI_CAUSE_DISCOVERY in tool-server).
 func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) {
 	if !h.cfg.AnomalyRankEnabled {
 		response.Error(w, http.StatusNotFound, "anomaly ranking is off (features.anomalyRank.enabled)")
@@ -180,7 +180,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		defer wg.Done()
 		run(func(c context.Context) {
 			issues, issuesErr = src.CollectIssues(c, k8s.IssuesOptions{Window: win.Length(), Now: win.End, Namespace: namespace, Since: withSince || onset != nil, Onset: onset != nil,
-				ServiceWiring: discovery})
+				ServiceWiring: discovery, Timing: discovery})
 		})
 	}()
 	go func() {
@@ -865,6 +865,9 @@ func issueRows(issues []k8s.Issue, win anomaly.Window) ([]anomaly.IssueRow, stri
 		}
 		row := anomaly.IssueRow{Kind: is.Kind, Name: is.Name, Severity: is.Severity, Reason: is.Reason, Message: is.Message, Since: is.Since,
 			FirstSeen: is.FirstSeen, LastSeen: is.LastSeen, Background: is.Background}
+		if is.Timing != nil {
+			row.Timing = is.Timing
+		}
 		if since, err := time.Parse(time.RFC3339, is.Since); err == nil {
 			row.Before = win.WasThereBefore(since)
 		}

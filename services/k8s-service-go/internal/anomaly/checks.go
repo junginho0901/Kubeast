@@ -24,6 +24,8 @@ type IssueRow struct {
 	FirstSeen  string
 	LastSeen   string
 	Background string
+	// Timing is the issue check's when and how often (k8s.IssueTiming), with with_discovery only; nil without.
+	Timing interface{}
 }
 
 // Pods is what the pod checks keep of a namespace's pods, or of one workload's, folded in one pod row (podrow.Info's) at
@@ -106,7 +108,7 @@ func FromIssues(rows []IssueRow, pods *Pods) CheckResult {
 			continue
 		}
 		f := Finding{Check: CheckIssues, Target: row.Kind + "/" + row.Name, Verdict: VerdictAnomalous,
-			Summary: stateNow(row), Since: row.Since, AlreadyThere: row.Before, critical: row.Severity == "critical"}
+			Summary: stateNow(row), Since: row.Since, AlreadyThere: row.Before, Timing: row.Timing, critical: row.Severity == "critical"}
 		f.since, _ = time.Parse(time.RFC3339, row.Since)
 		f.firstSeen, _ = time.Parse(time.RFC3339, row.FirstSeen)
 		f.given = row.Background

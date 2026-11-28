@@ -366,9 +366,12 @@ func handleLogSearch(ctx context.Context, args map[string]interface{}, headers h
 		if len(lines) == 0 {
 			reply["hint"] = "No log line matched in the window. Widen since, drop the text filter, or check the pod/workload name with k8s_find_resource."
 		}
+		if kept, _ := reply["lines"].([]interface{}); causeDiscovery() && len(kept) > 0 {
+			addLogShapes(ctx, headers, reply, kept, time.Now())
+		}
 	}
 	reply["namespace"] = namespaceOrAll(namespace)
-	return marshalJSON(reply)
+	return logAnswer(reply)
 }
 
 func namespaceOrAll(namespace string) string {
