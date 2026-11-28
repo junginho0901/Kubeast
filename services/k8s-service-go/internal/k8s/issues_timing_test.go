@@ -64,11 +64,11 @@ func TestIssueTiming_MarksWhenAndHowOftenAndChangesNoSeverity(t *testing.T) {
 	api := startedPod("api-1", now.Add(-30*time.Minute))
 	api.Status.ContainerStatuses[0] = corev1.ContainerStatus{Name: "main", RestartCount: 6,
 		State:     corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
-		LastState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 1, FinishedAt: metav1.NewTime(now.Add(-time.Minute))}}}
+		LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 1, FinishedAt: metav1.NewTime(now.Add(-time.Minute))}}}
 	api.Status.Conditions = []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionFalse, LastTransitionTime: metav1.NewTime(now.Add(-29 * time.Minute))}}
 	cart := startedPod("cart-1", now.Add(-50*time.Minute))
 	cart.Status.ContainerStatuses[0].RestartCount = 1
-	cart.Status.ContainerStatuses[0].LastState = corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 1, FinishedAt: metav1.NewTime(now.Add(-30 * time.Minute))}}
+	cart.Status.ContainerStatuses[0].LastTerminationState = corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 1, FinishedAt: metav1.NewTime(now.Add(-30 * time.Minute))}}
 	events := []corev1.Event{
 		podEvent("web-1", "Unhealthy", "Readiness probe failed: connection refused", now.Add(-20*time.Minute+5*time.Second), now.Add(-20*time.Minute+10*time.Second), 2),
 	}
