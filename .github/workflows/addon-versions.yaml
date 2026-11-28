@@ -15,8 +15,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      ZEITGEIST_VERSION: v0.8.0
-      ZEITGEIST_SHA256: 3899d666a6dc8ccfa99bfbb468ee282de56925c6b58a4c5937c763b14a7cae35
+      ZEITGEIST_VERSION: v0.9.0
+      ZEITGEIST_SHA256: 219732e384ff1b9695c2fe316f7e0bfcb24936a41102592083376d919931926a
       GITHUB_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
       TITLE: Dev add-on updates available

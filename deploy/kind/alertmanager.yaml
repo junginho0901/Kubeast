@@ -1,4 +1,4 @@
-# Alertmanager v0.34.1 on the second dev cluster (alert-investigation.spec.ts): every alert goes to Kubeast's webhook
+# Alertmanager v0.35.1 on the second dev cluster (alert-investigation.spec.ts): every alert goes to Kubeast's webhook
 # for cluster "default" (this cluster's id in Kubeast). The Bearer token is the Secret alertmanager-kubeast-webhook,
 # which scripts/add-kind-cluster.sh --addons copies from Kubeast's kubeast-secrets (ALERT_WEBHOOK_TOKEN).
 # Fake alerts: kubectl -n monitoring exec deploy/alertmanager -- amtool alert add <name> severity=warning namespace=… \
@@ -58,7 +58,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: alertmanager
-          image: quay.io/prometheus/alertmanager:v0.34.1
+          image: quay.io/prometheus/alertmanager:v0.35.1
           args:
             - --config.file=/etc/alertmanager/alertmanager.yml
             - --storage.path=/alertmanager

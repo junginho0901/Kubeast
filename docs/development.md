@@ -83,8 +83,8 @@ Prerequisites (without them, the spec does not fail but skips and records the re
 - **Second cluster `default`** — created with `scripts/add-kind-cluster.sh default --addons`. It is a kind cluster with no `kubeast` namespace. It has:
   - metrics-server, kube-state-metrics, node-exporter and a small Prometheus
   - an OpenCost that reads that Prometheus and is scraped by it (`deploy/kind/second-cluster.yaml`)
-  - Kyverno 1.19 with two Audit policies (`deploy/kind/kyverno-values.yaml` and `kyverno-policies.yaml`), the source of the PolicyReports that `policy-reports.spec.ts` reads
-    - Kyverno is chart 3.9.2 rendered with `helm template --no-hooks` and applied server-side.
+  - Kyverno 1.20 with two Audit policies (`deploy/kind/kyverno-values.yaml` and `kyverno-policies.yaml`), the source of the PolicyReports that `policy-reports.spec.ts` reads
+    - Kyverno is chart 3.10.0 rendered with `helm template --no-hooks` and applied server-side.
     - `default` must have no Helm release for the empty-list baseline of `helm.spec.ts` to hold.
   - Screens opened without `?cluster=` show this cluster, so drawer specs that need objects pin `?cluster=self`.
 - **Fixtures** — `deploy/kind/fixtures.yaml`, applied by `kind-deploy.sh`, holds:
@@ -111,7 +111,7 @@ The harder cases of `scripts/ai-eval.py` need faults and services that call each
 - `scripts/kind-chaos.sh up|down`: Chaos Mesh 2.8.8 (pod kill and failure, network delay, loss and partition, DNS errors, CPU and memory stress).
   - The chart is rendered with `deploy/kind/chaos-values.yaml` (the kind node's containerd runtime and socket) and applied server-side, so `default` keeps no Helm release.
   - `up` again with the same version and values does nothing. `down` deletes every experiment first, then what `up` made.
-- `scripts/kind-otel-demo.sh up|down`: the OpenTelemetry Demo, chart 0.42.6, in namespace `otel-demo`.
+- `scripts/kind-otel-demo.sh up|down`: the OpenTelemetry Demo, chart 0.42.8, in namespace `otel-demo`.
   - Run `scripts/kind-logsearch.sh up` and `scripts/kind-tracing.sh up` first.
   - The demo's own Jaeger, Grafana, Prometheus and OpenSearch are off. Its collector writes traces to that Tempo, logs to that Loki and metrics to the second cluster's Prometheus (`OTELDEMO_METRICS=0` keeps the metrics out).
   - Those metrics include who calls whom (`traces_service_graph_*`, from the collector's `service_graph` connector, with the namespace on both sides), which the AI's call graph reads.

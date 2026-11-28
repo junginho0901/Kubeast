@@ -1,4 +1,4 @@
-# DCGM metrics of fake GPUs on the dev cluster test2 (scripts/kind-gpu.sh): a one-pod Prometheus v3.15.1 in `monitoring`
+# DCGM metrics of fake GPUs on the dev cluster test2 (scripts/kind-gpu.sh): a one-pod Prometheus v3.16.0 in `monitoring`
 # that Kubeast finds as monitoring/prometheus:9090, and a stand-in for NVIDIA's dcgm-exporter — busybox httpd serving
 # two files of DCGM series whose values e2e/tests/number-check-gpu.spec.ts writes (kubectl exec, `cat >` a file; the
 # seed below is what they hold until then). The labels are dcgm-exporter 4.8.4's (gpu, UUID, pci_bus_id, device,
@@ -165,7 +165,7 @@ spec:
     spec:
       containers:
         - name: prometheus
-          image: prom/prometheus:v3.15.1
+          image: prom/prometheus:v3.16.0
           args:
             - --config.file=/etc/prometheus/prometheus.yml
             - --storage.tsdb.path=/prometheus

@@ -216,7 +216,7 @@ These read Prometheus:
 
 ### VictoriaMetrics
 
-VictoriaMetrics serves the Prometheus query API as is, so the screens and the AI tools read it with the same queries (verified: v1.155.0 single-node and cluster versions, which return the same values as cluster 2's Prometheus).
+VictoriaMetrics serves the Prometheus query API as is, so the screens and the AI tools read it with the same queries (verified: v1.157.0 single-node and cluster versions, which return the same values as cluster 2's Prometheus).
 The list below covers only the differences.
 
 - **Discovery**: when there is no Prometheus, Kubeast finds the single-node version automatically. If there is a Prometheus, Prometheus comes first.
@@ -279,7 +279,7 @@ What to match when you use hostmetrics:
 - **Host reads**: mount the host `/` read-only at `root_path: /hostfs`, the same as the hostMetrics preset of the opentelemetry-collector chart.
   - Network values are the node interfaces' only with `hostNetwork: true`. Otherwise they are the collector pod's own traffic, so turn off the `network` scraper in that case. Kubeast then hides that cell.
   - Disk leaves out the same devices as node-exporter's default exclusions (partitions, loop, ram).
-- **Example**: [`deploy/kind/hostmetrics-collector.yaml`](../deploy/kind/hostmetrics-collector.yaml) (contrib 0.164.0, `scripts/kind-hostmetrics.sh`).
+- **Example**: [`deploy/kind/hostmetrics-collector.yaml`](../deploy/kind/hostmetrics-collector.yaml) (contrib 0.166.0, `scripts/kind-hostmetrics.sh`).
 
 **Additional paths the AI tools read**: the Prometheus discovery tools use the same store and the same cluster scope as the queries.
 All are GET, so they can also be read through the Grafana data source proxy.
@@ -296,7 +296,7 @@ All are GET, so they can also be read through the Grafana data source proxy.
   It adds OpenCost to the default scrape jobs (cAdvisor, kubelet, kube-state-metrics, node-exporter).
 
   ```bash
-  helm install prometheus prometheus-community/prometheus --version 29.39.0 \
+  helm install prometheus prometheus-community/prometheus --version 29.49.0 \
     -n monitoring --create-namespace -f deploy/examples/target-cluster/prometheus-values.yaml
   ```
 
@@ -322,7 +322,7 @@ In Kubeast, Admin → Clusters → Edit → Prometheus "Check connection" shows 
 - **Example**: [`opencost-values.yaml`](../deploy/examples/target-cluster/opencost-values.yaml) — values that make it read the Prometheus of the §3 example.
 
   ```bash
-  helm install opencost opencost/opencost --version 2.5.33 \
+  helm install opencost opencost/opencost --version 2.5.35 \
     -n opencost --create-namespace -f deploy/examples/target-cluster/opencost-values.yaml
   ```
 
@@ -332,7 +332,7 @@ In Kubeast, Admin → Clusters → Edit → Prometheus "Check connection" shows 
 
 The PolicyReport and ClusterPolicyReport CRDs of `wgpolicyk8s.io/v1alpha2` and a tool that creates the reports must be present. Kubeast only reads the reports.
 
-- **Kyverno**: the [Kyverno chart](https://kyverno.io/docs/installation/methods/) `3.9.2` (Kyverno 1.19.2) creates the CRDs and the reports.
+- **Kyverno**: the [Kyverno chart](https://kyverno.io/docs/installation/methods/) `3.10.0` (Kyverno 1.20.0) creates the CRDs and the reports.
   It aggregates report read access into the default `view` role, so Read can read them too.
   Reports appear only when there are policies, so start with a few Audit policies.
   Development values and example policies: [`deploy/kind/kyverno-values.yaml`](../deploy/kind/kyverno-values.yaml), [`kyverno-policies.yaml`](../deploy/kind/kyverno-policies.yaml).
@@ -423,7 +423,7 @@ For installs that use the label method (`app.kubernetes.io/instance`, etc.), put
 Argo CD itself does not have to be on the target cluster.
 In `mode: block` the guard reads each target as the user before the write (`get`; `list` for an AI delete of everything of a type), so someone who may change an object but not read it is refused.
 
-- **Verification** (e2e `argocd-real.spec.ts`): a Deployment actually synced by an Argo CD 3.5.6 core install (`scripts/kind-argocd.sh`, podinfo chart 6.17.0) carries the annotation `<app>:apps/Deployment:<NS>/<name>`. On that object:
+- **Verification** (e2e `argocd-real.spec.ts`): a Deployment actually synced by an Argo CD 3.6.3 core install (`scripts/kind-argocd.sh`, podinfo chart 6.17.0) carries the annotation `<app>:apps/Deployment:<NS>/<name>`. On that object:
   - Kubeast blocks deleting and rolling back with 409, and writes a `k8s.gitops.refuse` row.
   - The drawer shows a badge.
   - `gitops_status` reads that Application the same as kubectl does.
@@ -451,7 +451,7 @@ The inbox and investigations start with a webhook sent by Alertmanager or Grafan
   - The investigator identity RBAC of §1 on the target cluster.
 
 ```yaml
-# Alertmanager v0.34.1 — receiver example (token from a file)
+# Alertmanager v0.35.1 — receiver example (token from a file)
 receivers:
   - name: kubeast
     webhook_configs:
@@ -556,7 +556,7 @@ The narrowing's log checks (`anomaly_rank`):
   - The trace store (Jaeger, Tempo) is a place the browser opens through a link, so Kubeast does not talk to it.
 
 ```yaml
-# OpenTelemetry Collector contrib 0.164.0 — the node's container logs to Loki (DaemonSet, /var/log/pods mounted read-only)
+# OpenTelemetry Collector contrib 0.166.0 — the node's container logs to Loki (DaemonSet, /var/log/pods mounted read-only)
 receivers:
   file_log:
     include: [/var/log/pods/*/*/*.log]
@@ -697,7 +697,7 @@ For the drawers' "Network Drops" and the AI tool `network_drops`, the cluster's 
   - **One label per end**: `sourceContext=pod` and `destinationContext=pod` give `source`/`destination` = `<namespace>/<pod>`. Retina's chart default writes this shape for the pod's own end only (`sourceEgressContext=pod;destinationIngressContext=pod`).
   - Retina's drop metric on kind's kindnet names no pod at all (`DROP_REASON_UNKNOWN`), so the drawer reports no labels there.
   - A metric with neither shape is reported as having no pod or workload labels.
-- **Cilium Helm values** (1.20.4):
+- **Cilium Helm values** (1.20.5):
 
   ```yaml
   hubble:
@@ -726,7 +726,7 @@ The Resource Graph's Traffic and Both views draw lines from one of two sources. 
   - `hubble_drop_total` (§17) for the dropped packets and their reasons.
   - UDP traffic such as DNS has no SYN and is not drawn from the metrics. Recent flows show it.
   - **Why not `hubble_flows_processed_total`**: Hubble's `flow` metric counts every flow, replies too, and has no label to tell them apart, so every connection would also draw a line back. Leaving replies out takes an `excludeFilters` entry, which only the dynamic metrics exporter has, and Cilium refuses static and dynamic metrics together ("cannot configure both static and dynamic Hubble metrics", 1.20.4).
-- **Cilium Helm values** (1.20.4), next to the `drop` metric of §17:
+- **Cilium Helm values** (1.20.5), next to the `drop` metric of §17:
 
   ```yaml
   hubble:
@@ -802,19 +802,19 @@ With `features.callGraph.enabled` (off by default), the AI tool `resource_graph`
 
 | Component | Version | How |
 | --- | --- | --- |
-| prometheus-community/prometheus | chart 29.39.0 (Prometheus v3.15.1) | Installed on kind with the example values as is (29.36.1) → Kubeast discovered `monitoring/prometheus-server:9090`, queried cAdvisor, node-exporter and kube-state-metrics metrics, optimization source `prometheus`. With 29.39.0 the render of the example values differs only in chart labels |
-| opencost/opencost | chart 2.5.33 (OpenCost 1.121.3) | Installed with the example values as is (2.5.32) → discovered `opencost/opencost:9003`, cost rows per namespace. With 2.5.33 the render of the example values differs only in chart labels |
+| prometheus-community/prometheus | chart 29.49.0 (Prometheus v3.16.0) | Installed on kind with the example values as is (29.36.1) → Kubeast discovered `monitoring/prometheus-server:9090`, queried cAdvisor, node-exporter and kube-state-metrics metrics, optimization source `prometheus`. With 29.39.0 the render of the example values differed only in chart labels; with 29.49.0 also in the images and in the bundled node-exporter's security context (all capabilities dropped, seccomp `RuntimeDefault`), probe timeouts (5 s) and Linux node selector |
+| opencost/opencost | chart 2.5.35 (OpenCost 1.121.5) | Installed with the example values as is (2.5.32) → discovered `opencost/opencost:9003`, cost rows per namespace. With 2.5.35 the render of the example values differs only in chart labels and the OpenCost image |
 | `scripts/render-target-rbac.sh` + `cluster-values.yaml` | — | Before applying, Read cost and Prometheus queries got 403 → after applying, 200 |
 | kube-prometheus-stack | 92.3.0 | Only the Service name and port, checked by render |
-| metrics-server | 0.9.0 | Development cluster 2 (`deploy/kind/second-cluster.yaml`) |
-| Kyverno | 1.19.2 (chart 3.9.2) | Development cluster 2 |
-| Alertmanager | v0.34.1 | Development cluster 2 — an alert added with `amtool alert add` came in through the webhook and was investigated (e2e `alert-investigation.spec.ts`) |
-| Loki · OpenTelemetry Collector contrib | 3.7.9 · 0.164.0 | 10-14 (3.7.8 · 0.162.0), raised 10-21. Collectors of two clusters write to one Loki in development cluster 2: Job logs found by text and by workload, 0 lines from the other cluster, and still found after the Job was deleted (e2e `log-search.spec.ts`) |
-| OpenTelemetry Collector contrib `host_metrics` | 0.164.0 | 10-17 (0.162.0), raised 10-21. Development cluster 1 (no node-exporter, `scripts/kind-hostmetrics.sh`) remote-writes to cluster 2's Prometheus. Compared with cluster 2's node-exporter, which sees the same kernel: memory 70.6% / 70.7%, the same total memory bytes, Load 6.72 / 6.66, CPU 13.3% / 13.5%; the node drawer and dashboard filled (e2e `node-hostmetrics.spec.ts`). In 0.162 the names `hostmetrics` and `prometheusremotewrite` are deprecated aliases, so `host_metrics` and `prometheus_remote_write` are used |
-| VictoriaMetrics | v1.155.0 (single-node, cluster, vmagent) | 10-20 (v1.154.0), raised 10-21. Development cluster 2 (`scripts/kind-victoriametrics.sh`, with the same scrape config as cluster 2's Prometheus): node memory total is the same bytes in Prometheus and in the single-node and cluster versions; `/-/healthy` is 200 on the single-node version and on vmselect with its path; rules and alerts are empty placeholders; the vmselect targets API gives 400 → `up`; metadata types and descriptions are present (e2e `victoriametrics.spec.ts`) |
-| Grafana | 13.3.0 | 10-17, development cluster 2 (`scripts/kind-grafana.sh`). Metrics and logs read through the data source proxy equal the values read directly, and the dashboard and node drawer fill. A wrong token gives 401 in the status. An alert sent by a webhook contact point test is investigated (e2e `grafana.spec.ts`) |
-| Argo CD | 3.5.6 (core install) | 10-21, development cluster 2 (`scripts/kind-argocd.sh`). An Application syncs the podinfo chart. Checked: tracking annotation, 409, audit row, drawer badge, `gitops_status` (e2e `argocd-real.spec.ts`) |
-| Cilium (Hubble Relay) | 1.20.4 | 10-24, a kind cluster of its own without the default CNI (`scripts/kind-cilium.sh`, Relay TLS on). Read in `proxy` mode as a Read user: client → web on port 80 is FORWARDED with the NetworkPolicy `web-only-client` in `ingress_allowed_by` and the replies folded in, and stranger → web is DROPPED with `POLICY_DENIED` at ingress, as the policy says. A namespace-limited user gets 403 from the cluster; the drawer's "Why?" names the rule; MCP gives the same groups (e2e `network-flows.spec.ts`). 10-25: the `drop` metric with the labels of §17, scraped by Prometheus v3.15.0 on that cluster (`deploy/kind/cilium-prometheus.yaml`): the drawer and `network_drops` give the peers, reasons and counts of a direct query, and a namespace-limited user gets 403 from the cluster (e2e `network-drops.spec.ts`) |
+| metrics-server | v0.9.1 | Development cluster 2 (`deploy/kind/second-cluster.yaml`) |
+| Kyverno | 1.20.0 (chart 3.10.0) | Development cluster 2 |
+| Alertmanager | v0.35.1 | Development cluster 2 — an alert added with `amtool alert add` came in through the webhook and was investigated (e2e `alert-investigation.spec.ts`) |
+| Loki · OpenTelemetry Collector contrib | 3.7.9 · 0.166.0 | 10-14 (3.7.8 · 0.162.0), raised 10-21. Collectors of two clusters write to one Loki in development cluster 2: Job logs found by text and by workload, 0 lines from the other cluster, and still found after the Job was deleted (e2e `log-search.spec.ts`) |
+| OpenTelemetry Collector contrib `host_metrics` | 0.166.0 | 10-17 (0.162.0), raised 10-21. Development cluster 1 (no node-exporter, `scripts/kind-hostmetrics.sh`) remote-writes to cluster 2's Prometheus. Compared with cluster 2's node-exporter, which sees the same kernel: memory 70.6% / 70.7%, the same total memory bytes, Load 6.72 / 6.66, CPU 13.3% / 13.5%; the node drawer and dashboard filled (e2e `node-hostmetrics.spec.ts`). In 0.162 the names `hostmetrics` and `prometheusremotewrite` are deprecated aliases, so `host_metrics` and `prometheus_remote_write` are used |
+| VictoriaMetrics | v1.157.0 (single-node, cluster, vmagent) | 10-20 (v1.154.0), raised 10-21. Development cluster 2 (`scripts/kind-victoriametrics.sh`, with the same scrape config as cluster 2's Prometheus): node memory total is the same bytes in Prometheus and in the single-node and cluster versions; `/-/healthy` is 200 on the single-node version and on vmselect with its path; rules and alerts are empty placeholders; the vmselect targets API gives 400 → `up`; metadata types and descriptions are present (e2e `victoriametrics.spec.ts`) |
+| Grafana | 13.3.2 | 10-17, development cluster 2 (`scripts/kind-grafana.sh`). Metrics and logs read through the data source proxy equal the values read directly, and the dashboard and node drawer fill. A wrong token gives 401 in the status. An alert sent by a webhook contact point test is investigated (e2e `grafana.spec.ts`) |
+| Argo CD | 3.6.3 (core install) | 10-21, development cluster 2 (`scripts/kind-argocd.sh`). An Application syncs the podinfo chart. Checked: tracking annotation, 409, audit row, drawer badge, `gitops_status` (e2e `argocd-real.spec.ts`) |
+| Cilium (Hubble Relay) | 1.20.5 | 10-24, a kind cluster of its own without the default CNI (`scripts/kind-cilium.sh`, Relay TLS on). Read in `proxy` mode as a Read user: client → web on port 80 is FORWARDED with the NetworkPolicy `web-only-client` in `ingress_allowed_by` and the replies folded in, and stranger → web is DROPPED with `POLICY_DENIED` at ingress, as the policy says. A namespace-limited user gets 403 from the cluster; the drawer's "Why?" names the rule; MCP gives the same groups (e2e `network-flows.spec.ts`). 10-25: the `drop` metric with the labels of §17, scraped by Prometheus v3.15.0 on that cluster (`deploy/kind/cilium-prometheus.yaml`): the drawer and `network_drops` give the peers, reasons and counts of a direct query, and a namespace-limited user gets 403 from the cluster (e2e `network-drops.spec.ts`) |
 | Microsoft Retina (Hubble control plane) | 1.3.0 | 10-25, a kind cluster with kindnet (`scripts/kind-retina.sh`, `deploy/kind/retina-values.yaml`; the 1.3.1 images were not published). Read in `proxy` mode: a Deployment's recent flows find its pods by name, with the workloads named from the pods; client → web is one line, counted at web's ingress, not at the Service's cluster IP; with the pod labels, the metric lines equal a direct query of the SYNs at web's ingress (e2e `network-retina.spec.ts`). Policy drops were not reported as drops there (kindnet) |
 | Calico (Goldmane, Whisker) | 3.33.0 (Tigera operator 1.44.0) | 10-25, a kind cluster of a control plane and a worker (`scripts/kind-calico.sh`), Whisker on the worker. Without the policy above the API server proxy timed out; with it, read in `proxy` mode: client → web allowed by the NetworkPolicy `web-only-client`, stranger → web denied at web, a Pod drawer showing its set, the Resource Graph's lines with stranger → web dropped; a pod in another namespace still could not reach Whisker (e2e `network-calico.spec.ts`) |
 | GPU, DRA, VPA, Gateway API, ingress-nginx | — | Based on the code, not verified on a real cluster |

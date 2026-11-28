@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
 
-// OIDC sign-in through a real Keycloak (e2e/scripts/oidc-keycloak.sh up: Keycloak 26.8.1 on the host, realm
+// OIDC sign-in through a real Keycloak (e2e/scripts/oidc-keycloak.sh up: Keycloak 26.8.2 on the host, realm
 // deploy/kind/keycloak-realm.json, Kubeast pointed at it with deploy/kind/keycloak-oidc-values.yaml). The groups
 // are the company Keycloak's: sre → Admin, dev → Member + Write on default, viewer → Member + Read on default,
 // none → Pending. Keycloak is reached as host.docker.internal:8180 by auth-service and, through the resolver rule

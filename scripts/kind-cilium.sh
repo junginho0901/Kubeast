@@ -19,7 +19,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="${CILIUM_CLUSTER:-kubeast-cilium}"
-CILIUM_VERSION="1.20.4"
+CILIUM_VERSION="1.20.5"
 MAIN="${KIND_CLUSTER_NAME:-kubeast}"
 NAMESPACE="${KUBEAST_NAMESPACE:-kubeast}"
 RELEASE="${KUBEAST_RELEASE:-kubeast}"

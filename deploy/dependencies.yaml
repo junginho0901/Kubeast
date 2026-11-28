@@ -99,7 +99,7 @@ dependencies:
         match: '(Trivy [0-9]|aquasecurity/trivy/releases/tag/v)'
 
   - name: zeitgeist
-    version: v0.8.0
+    version: v0.9.0
     upstream:
       flavour: github
       url: kubernetes-sigs/zeitgeist
@@ -138,7 +138,7 @@ dependencies:
         match: '^GOVULNCHECK_VERSION='
 
   - name: prometheus
-    version: v3.15.1
+    version: v3.16.0
     upstream:
       flavour: github
       url: prometheus/prometheus
@@ -165,7 +165,7 @@ dependencies:
         match: '\| prometheus-community/prometheus \|'
 
   - name: prometheus-chart
-    version: 29.39.0
+    version: 29.49.0
     upstream:
       flavour: helm
       repo: https://prometheus-community.github.io/helm-charts
@@ -185,7 +185,7 @@ dependencies:
         match: 'prometheus-community/prometheus --version'
 
   - name: node-exporter
-    version: v1.12.1
+    version: v1.13.1
     upstream:
       flavour: github
       url: prometheus/node_exporter
@@ -207,7 +207,7 @@ dependencies:
         match: '# kube-state-metrics v'
 
   - name: metrics-server
-    version: v0.9.0
+    version: v0.9.1
     upstream:
       flavour: github
       url: kubernetes-sigs/metrics-server
@@ -216,6 +216,10 @@ dependencies:
         match: 'metrics-server/metrics-server:v'
       - path: deploy/kind/second-cluster.yaml
         match: 'metrics-server v'
+      - path: docs/cluster-requirements.md
+        match: '^\| metrics-server \|'
+      - path: docs/ko/cluster-requirements.md
+        match: '^\| metrics-server \|'
 
   - name: metrics-server-chart
     version: 3.14.0
@@ -230,7 +234,7 @@ dependencies:
         match: '\[metrics-server 차트\]'
 
   - name: opencost
-    version: 1.121.3
+    version: 1.121.5
     upstream:
       flavour: github
       url: opencost/opencost
@@ -247,7 +251,7 @@ dependencies:
         match: '\| opencost/opencost \|'
 
   - name: opencost-chart
-    version: 2.5.33
+    version: 2.5.35
     upstream:
       flavour: helm
       repo: https://opencost.github.io/opencost-helm-chart
@@ -269,7 +273,7 @@ dependencies:
         match: 'opencost/opencost --version'
 
   - name: alertmanager
-    version: v0.34.1
+    version: v0.35.1
     upstream:
       flavour: github
       url: prometheus/alertmanager
@@ -284,7 +288,7 @@ dependencies:
         match: '(# Alertmanager v|\| Alertmanager \|)'
 
   - name: grafana
-    version: 13.3.0
+    version: 13.3.2
     upstream:
       flavour: github
       url: grafana/grafana
@@ -316,7 +320,7 @@ dependencies:
         match: '\| Loki · OpenTelemetry Collector contrib \|'
 
   - name: otel-collector-contrib
-    version: 0.164.0
+    version: 0.166.0
     upstream:
       flavour: github
       url: open-telemetry/opentelemetry-collector-releases
@@ -335,7 +339,7 @@ dependencies:
         match: '(\(contrib [0-9]|# OpenTelemetry Collector contrib [0-9]|\| Loki · OpenTelemetry Collector contrib \||\| OpenTelemetry Collector contrib `host_metrics` \|)'
 
   - name: telemetrygen
-    version: v0.164.1
+    version: v0.166.0
     upstream:
       flavour: github
       url: open-telemetry/opentelemetry-collector-contrib
@@ -364,7 +368,7 @@ dependencies:
         match: 'pkg/traceql/lexer.go, v'
 
   - name: jaeger
-    version: 2.22.0
+    version: 2.23.0
     upstream:
       flavour: github
       url: jaegertracing/jaeger
@@ -404,7 +408,7 @@ dependencies:
   # The services the hard AI cases break (scripts/kind-otel-demo.sh): the chart version leads, the app and the
   # chart's collector follow it.
   - name: opentelemetry-demo-chart
-    version: 0.42.6
+    version: 0.42.8
     upstream:
       flavour: helm
       repo: https://open-telemetry.github.io/opentelemetry-helm-charts
@@ -426,7 +430,7 @@ dependencies:
         match: '^# \(app [0-9]'
 
   - name: victoriametrics
-    version: v1.155.0
+    version: v1.157.0
     upstream:
       flavour: github
       url: VictoriaMetrics/VictoriaMetrics
@@ -444,7 +448,7 @@ dependencies:
 
   # Kyverno's images come with the chart's CRDs: the chart version leads, the app version follows it.
   - name: kyverno-chart
-    version: 3.9.2
+    version: 3.10.0
     upstream:
       flavour: helm
       repo: https://kyverno.github.io/kyverno
@@ -464,7 +468,7 @@ dependencies:
         match: '차트 [0-9.]+[을를] `helm template --no-hooks`'
 
   - name: kyverno
-    version: 1.19.2
+    version: 1.20.0
     refPaths:
       - path: scripts/add-kind-cluster.sh
         match: 'reg.kyverno.io/kyverno/'
@@ -480,7 +484,7 @@ dependencies:
   # Calico (Tigera operator, Goldmane and Whisker) for network flows on kind (scripts/kind-calico.sh,
   # network-calico.spec.ts); deploy/kind/calico-resources.yaml is that release's custom-resources.yaml.
   - name: calico
-    version: v3.33.0
+    version: v3.33.1
     upstream:
       flavour: github
       url: projectcalico/calico
@@ -490,10 +494,10 @@ dependencies:
       - path: deploy/kind/calico-resources.yaml
         match: '^# Calico v'
 
-  # Microsoft Retina's Hubble control plane for network flows on kind (scripts/kind-retina.sh). v1.3.1 is
-  # released but its images were not on ghcr.io on 2026-10-25, so the chart and images stay at v1.3.0.
+  # Microsoft Retina's Hubble control plane for network flows on kind (scripts/kind-retina.sh). A release's
+  # images can reach ghcr.io days after its GitHub release (v1.3.1's had not on 2026-10-25): bump once they are there.
   - name: retina
-    version: v1.3.0
+    version: v1.3.3
     upstream:
       flavour: github
       url: microsoft/retina
@@ -505,7 +509,7 @@ dependencies:
 
   # Cilium with Hubble Relay for network flows on kind (scripts/kind-cilium.sh, network-flows.spec.ts).
   - name: cilium
-    version: 1.20.4
+    version: 1.20.5
     upstream:
       flavour: helm
       repo: https://helm.cilium.io
@@ -523,7 +527,7 @@ dependencies:
         match: '\| Cilium\(Hubble Relay\) \|'
 
   - name: argo-cd
-    version: 3.5.6
+    version: 3.6.3
     upstream:
       flavour: github
       url: argoproj/argo-cd
@@ -549,7 +553,7 @@ dependencies:
         match: 'podinfo 차트 [0-9]'
 
   - name: keycloak
-    version: 26.8.1
+    version: 26.8.2
     upstream:
       flavour: github
       url: keycloak/keycloak

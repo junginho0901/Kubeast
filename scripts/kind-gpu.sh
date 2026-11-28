@@ -21,7 +21,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLUSTER="${GPU_CLUSTER:-test2}"
 NODE="$CLUSTER-control-plane"
 DRA_IMAGE="registry.k8s.io/dra-example-driver/dra-example-driver:v0.5.0"
-PROM_IMAGE="prom/prometheus:v3.15.1"
+PROM_IMAGE="prom/prometheus:v3.16.0"
 EXPORTER_IMAGE="busybox:1.37"
 # the values number-check-gpu.spec.ts reads back
 GPUS=8

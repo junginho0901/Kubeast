@@ -6,7 +6,7 @@ import path from 'node:path'
 import { sessionToken } from './session-token'
 
 // Policy reports (wgpolicyk8s.io): /api/v1/cluster/policyreports/* and Security → Policy Reports read what
-// Kyverno wrote on the second kind cluster (`default`: Kyverno 1.19 with two Audit policies, see
+// Kyverno wrote on the second kind cluster (`default`: Kyverno 1.20 with two Audit policies, see
 // deploy/kind/kyverno-*.yaml); `self` has no PolicyReport CRD and says so. A throwaway namespace with a
 // Deployment that breaks both policies gets its rows within the admission report cycle; removed at the end.
 

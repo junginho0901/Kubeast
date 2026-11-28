@@ -218,7 +218,7 @@ discovery에 `metrics.k8s.io`가 없으면 모든 사용자에게 metrics-server
 
 ### VictoriaMetrics
 
-VictoriaMetrics는 Prometheus 질의 API를 그대로 제공하므로 화면과 AI 도구 모두 같은 질의로 읽습니다(검증: v1.155.0 단일판·클러스터판, 2번 클러스터 Prometheus와 같은 값). 아래는 Prometheus와 다른 점입니다.
+VictoriaMetrics는 Prometheus 질의 API를 그대로 제공하므로 화면과 AI 도구 모두 같은 질의로 읽습니다(검증: v1.157.0 단일판·클러스터판, 2번 클러스터 Prometheus와 같은 값). 아래는 Prometheus와 다른 점입니다.
 
 - **찾기**: Prometheus가 없으면 단일판을 자동으로 찾습니다. Prometheus가 있으면 Prometheus를 먼저 씁니다.
   - 먼저 VM operator의 `app.kubernetes.io/name=vmsingle` 레이블과 Helm 차트의 `app.kubernetes.io/name=victoria-metrics-single` 레이블을 봅니다.
@@ -288,7 +288,7 @@ VictoriaMetrics는 Prometheus 질의 API를 그대로 제공하므로 화면과 
 - **호스트 읽기**: 호스트 `/`를 `root_path: /hostfs`에 읽기 전용으로 마운트합니다(opentelemetry-collector 차트의 hostMetrics 프리셋과 같음).
   - 네트워크 값은 `hostNetwork: true`일 때만 노드 인터페이스의 값입니다. 그렇지 않으면 수집기 파드 자신의 트래픽이 되므로 `network` 스크레이퍼를 끄세요. Kubeast는 그 칸을 숨깁니다.
   - 디스크는 node-exporter의 기본 제외 대상(파티션·loop·ram)과 같은 장치를 뺍니다.
-- **예시**: [`deploy/kind/hostmetrics-collector.yaml`](../../deploy/kind/hostmetrics-collector.yaml)(contrib 0.164.0, `scripts/kind-hostmetrics.sh`).
+- **예시**: [`deploy/kind/hostmetrics-collector.yaml`](../../deploy/kind/hostmetrics-collector.yaml)(contrib 0.166.0, `scripts/kind-hostmetrics.sh`).
 
 **AI 도구가 추가로 읽는 경로**: Prometheus 찾기 도구는 질의와 같은 저장소, 같은 클러스터 범위에서 다음 경로를 읽습니다. 모두 GET이므로 Grafana 데이터소스 프록시로도 읽을 수 있습니다.
 
@@ -305,7 +305,7 @@ VictoriaMetrics는 Prometheus 질의 API를 그대로 제공하므로 화면과 
   - 기본 수집 작업(cAdvisor·kubelet·kube-state-metrics·node-exporter)에 OpenCost를 추가합니다.
 
   ```bash
-  helm install prometheus prometheus-community/prometheus --version 29.39.0 \
+  helm install prometheus prometheus-community/prometheus --version 29.49.0 \
     -n monitoring --create-namespace -f deploy/examples/target-cluster/prometheus-values.yaml
   ```
 
@@ -334,7 +334,7 @@ Read 사용자에게도 열어 주려면 이 주소를 §1의 `viewerProxyServic
 - **예시**: [`opencost-values.yaml`](../../deploy/examples/target-cluster/opencost-values.yaml) — §3 예시의 Prometheus를 읽도록 맞춘 값입니다.
 
   ```bash
-  helm install opencost opencost/opencost --version 2.5.33 \
+  helm install opencost opencost/opencost --version 2.5.35 \
     -n opencost --create-namespace -f deploy/examples/target-cluster/opencost-values.yaml
   ```
 
@@ -345,7 +345,7 @@ Read 사용자에게도 열어 주려면 이 주소를 §1의 `viewerProxyServic
 
 `wgpolicyk8s.io/v1alpha2`의 PolicyReport·ClusterPolicyReport CRD와 그 보고서를 만드는 도구가 있어야 합니다. Kubeast는 보고서를 읽기만 합니다.
 
-- **Kyverno**: [Kyverno 차트](https://kyverno.io/docs/installation/methods/) `3.9.2`(Kyverno 1.19.2)가 CRD와 보고서를 만듭니다.
+- **Kyverno**: [Kyverno 차트](https://kyverno.io/docs/installation/methods/) `3.10.0`(Kyverno 1.20.0)가 CRD와 보고서를 만듭니다.
   - 보고서 읽기 권한을 기본 `view` 롤에 집계하므로 Read 역할도 보고서를 읽을 수 있습니다.
   - 보고서는 정책이 있어야 생기므로 Audit 정책 몇 개로 시작하세요.
   - 개발용 값과 정책 예시는 [`deploy/kind/kyverno-values.yaml`](../../deploy/kind/kyverno-values.yaml)·[`kyverno-policies.yaml`](../../deploy/kind/kyverno-policies.yaml)에 있습니다.
@@ -434,7 +434,7 @@ Argo CD가 배포한 객체에 추적 어노테이션(`argocd.argoproj.io/tracki
 라벨 방식(`app.kubernetes.io/instance` 등)으로 추적하는 설치라면 `gitops.argocd.instanceLabel`에 그 키를 적으세요. Argo CD 자체는 대상 클러스터에 없어도 됩니다.
 `mode: block`에서 가드는 쓰기 전에 대상을 그 사용자로 읽습니다(`get`, AI 도구로 한 종류를 모두 삭제할 때는 `list`). 객체를 바꿀 수는 있어도 읽을 수 없는 사람의 쓰기는 거부됩니다.
 
-- **검증**: Argo CD 3.5.6 core 설치가 실제로 동기화한 Deployment(`scripts/kind-argocd.sh`, podinfo 차트 6.17.0)로 다음을 확인했습니다(e2e `argocd-real.spec.ts`).
+- **검증**: Argo CD 3.6.3 core 설치가 실제로 동기화한 Deployment(`scripts/kind-argocd.sh`, podinfo 차트 6.17.0)로 다음을 확인했습니다(e2e `argocd-real.spec.ts`).
   - 이 Deployment에 `<앱>:apps/Deployment:<NS>/<이름>` 어노테이션이 붙습니다.
   - Kubeast는 그 객체의 삭제·롤백을 409로 막고 `k8s.gitops.refuse` 행을 남깁니다.
   - 드로어에 배지가 뜹니다.
@@ -466,7 +466,7 @@ Argo CD가 배포한 객체에 추적 어노테이션(`argocd.argoproj.io/tracki
   - 대상 클러스터의 §1 조사 신원 RBAC
 
 ```yaml
-# Alertmanager v0.34.1 — 수신자 예시 (토큰은 파일로)
+# Alertmanager v0.35.1 — 수신자 예시 (토큰은 파일로)
 receivers:
   - name: kubeast
     webhook_configs:
@@ -571,7 +571,7 @@ Loki는 최근 3시간치 중 창 안에서 30줄 이상 나온 패턴만 돌려
   - 트레이스 저장소(Jaeger·Tempo)는 브라우저가 링크로 여는 곳이므로 Kubeast와 직접 통신하지 않습니다.
 
 ```yaml
-# OpenTelemetry Collector contrib 0.164.0 — 노드의 컨테이너 로그를 Loki로 (DaemonSet, /var/log/pods 읽기 전용 마운트)
+# OpenTelemetry Collector contrib 0.166.0 — 노드의 컨테이너 로그를 Loki로 (DaemonSet, /var/log/pods 읽기 전용 마운트)
 receivers:
   file_log:
     include: [/var/log/pods/*/*/*.log]
@@ -712,7 +712,7 @@ service:
   - **끝마다 레이블 하나**: `sourceContext=pod`·`destinationContext=pod`이면 `source`/`destination` = `<namespace>/<pod>`입니다. Retina 차트 기본값은 이 모양을 파드 자기 쪽 끝만 씁니다(`sourceEgressContext=pod;destinationIngressContext=pod`).
   - kind의 kindnet에서 Retina의 차단 지표에는 파드가 전혀 없으므로(`DROP_REASON_UNKNOWN`), 드로어는 레이블이 없다고 알립니다.
   - 둘 다 아니면 파드·워크로드 레이블이 없다고 알려 줍니다.
-- **Cilium Helm 값**(1.20.4):
+- **Cilium Helm 값**(1.20.5):
 
   ```yaml
   hubble:
@@ -741,7 +741,7 @@ Resource Graph의 통신·둘 다 보기는 두 출처 중 하나로 선을 그�
   - `hubble_drop_total`(§17): 차단된 패킷과 사유.
   - DNS 같은 UDP 통신은 SYN이 없어 지표로는 그리지 않습니다. 최근 흐름에는 나옵니다.
   - **`hubble_flows_processed_total`을 안 쓰는 이유**: Hubble `flow` 지표는 응답까지 모든 흐름을 세고 응답을 가리는 레이블이 없어, 연결마다 반대 방향 선이 하나 더 생깁니다. 응답을 빼려면 `excludeFilters`가 필요한데 동적 지표 내보내기에만 있고, Cilium은 정적·동적 지표를 함께 쓰지 못하게 합니다("cannot configure both static and dynamic Hubble metrics", 1.20.4).
-- **Cilium Helm 값**(1.20.4), §17의 `drop` 지표 옆에:
+- **Cilium Helm 값**(1.20.5), §17의 `drop` 지표 옆에:
 
   ```yaml
   hubble:
@@ -817,19 +817,19 @@ Resource Graph의 통신·둘 다 보기는 두 출처 중 하나로 선을 그�
 
 | 구성 | 버전 | 검증 방법 |
 | --- | --- | --- |
-| prometheus-community/prometheus | 차트 29.39.0(Prometheus v3.15.1) | 예시 값 그대로 kind에 설치(29.36.1) → Kubeast가 `monitoring/prometheus-server:9090` 발견, cAdvisor·node-exporter·kube-state-metrics 지표 조회, 최적화 source `prometheus`. 29.39.0은 예시 값 렌더 결과에서 차트 레이블만 다릅니다 |
-| opencost/opencost | 차트 2.5.33(OpenCost 1.121.3) | 예시 값 그대로 설치(2.5.32) → `opencost/opencost:9003` 발견, 비용 Namespace별 행. 2.5.33은 예시 값 렌더 결과에서 차트 레이블만 다릅니다 |
+| prometheus-community/prometheus | 차트 29.49.0(Prometheus v3.16.0) | 예시 값 그대로 kind에 설치(29.36.1) → Kubeast가 `monitoring/prometheus-server:9090` 발견, cAdvisor·node-exporter·kube-state-metrics 지표 조회, 최적화 source `prometheus`. 29.39.0은 예시 값 렌더 결과에서 차트 레이블만 달랐고, 29.49.0은 이미지와 함께 든 node-exporter의 보안 컨텍스트(capability 모두 뺌, seccomp `RuntimeDefault`)·프로브 제한 시간(5초)·Linux 노드 선택도 다릅니다 |
+| opencost/opencost | 차트 2.5.35(OpenCost 1.121.5) | 예시 값 그대로 설치(2.5.32) → `opencost/opencost:9003` 발견, 비용 Namespace별 행. 2.5.35는 예시 값 렌더 결과에서 차트 레이블과 OpenCost 이미지만 다릅니다 |
 | `scripts/render-target-rbac.sh` + `cluster-values.yaml` | — | 적용 전 Read 비용·Prometheus 조회 403 → 적용 뒤 200 |
 | kube-prometheus-stack | 92.3.0 | 렌더로 Service 이름·포트만 확인 |
-| metrics-server | 0.9.0 | 개발용 2번 클러스터(`deploy/kind/second-cluster.yaml`) |
-| Kyverno | 1.19.2(차트 3.9.2) | 개발용 2번 클러스터 |
-| Alertmanager | v0.34.1 | 개발용 2번 클러스터 — `amtool alert add`로 넣은 알림이 웹훅으로 들어와 조사됩니다(e2e `alert-investigation.spec.ts`) |
-| Loki · OpenTelemetry Collector contrib | 3.7.9 · 0.164.0 | 10-14에 3.7.8 · 0.162.0으로 검증하고 10-21에 올렸습니다. 개발용 2번 클러스터의 Loki 하나에 두 클러스터의 수집기가 로그를 보냅니다 — Job 로그를 텍스트와 워크로드로 찾을 수 있고, 다른 클러스터에서는 0줄이며, Job을 삭제한 뒤에도 찾습니다(e2e `log-search.spec.ts`) |
-| OpenTelemetry Collector contrib `host_metrics` | 0.164.0 | 10-17에 0.162.0으로 검증하고 10-21에 올렸습니다. 개발용 1번 클러스터(node-exporter 없음, `scripts/kind-hostmetrics.sh`)에서 2번 클러스터 Prometheus로 remote write합니다 — 같은 커널을 보는 2번 클러스터 node-exporter와 비교해 메모리 70.6% / 70.7%, 전체 메모리는 같은 바이트, Load 6.72 / 6.66, CPU 13.3% / 13.5%였고, 노드 드로어와 대시보드가 채워졌습니다(e2e `node-hostmetrics.spec.ts`). 0.162에서는 `hostmetrics`·`prometheusremotewrite`가 폐기 예정 별칭이라 `host_metrics`·`prometheus_remote_write` 이름을 씁니다 |
-| VictoriaMetrics | v1.155.0(단일판·클러스터판, vmagent) | 10-20에 v1.154.0으로 검증하고 10-21에 올렸습니다. 개발용 2번 클러스터(`scripts/kind-victoriametrics.sh` — 2번 클러스터 Prometheus와 같은 수집 설정)에서 노드 메모리 합계가 Prometheus·단일판·클러스터판 모두 같은 바이트였습니다. 단일판과 경로를 붙인 vmselect의 `/-/healthy`는 200, 규칙·알림은 빈 자리표시, vmselect 대상 API는 400이라 `up`으로 대신하고, 메타데이터 타입·설명도 읽힙니다(e2e `victoriametrics.spec.ts`) |
-| Grafana | 13.3.0 | 10-17, 개발용 2번 클러스터(`scripts/kind-grafana.sh`). 데이터소스 프록시로 읽은 지표·로그가 직접 읽은 값과 같고 대시보드·노드 드로어가 채워집니다. 틀린 토큰은 상태에 401로 나오고, 웹훅 연락처 시험으로 보낸 알림이 조사됩니다(e2e `grafana.spec.ts`) |
-| Argo CD | 3.5.6(core 설치) | 10-21, 개발용 2번 클러스터(`scripts/kind-argocd.sh`). Application이 podinfo 차트를 동기화하고, 추적 어노테이션·409·감사 행·드로어 배지·`gitops_status`를 확인했습니다(e2e `argocd-real.spec.ts`) |
-| Cilium(Hubble Relay) | 1.20.4 | 10-24, 기본 CNI 없이 만든 별도 kind 클러스터(`scripts/kind-cilium.sh`, Relay TLS 켬). Read 사용자로 `proxy` 모드에서 읽었습니다 — client → web 80 포트는 FORWARDED이고 `ingress_allowed_by`에 NetworkPolicy `web-only-client`가 있으며 응답이 합쳐졌고, stranger → web은 정책대로 ingress에서 `POLICY_DENIED`로 DROPPED였습니다. 네임스페이스가 정해진 사용자는 클러스터에서 403을 받고, 드로어의 "왜?"가 규칙을 알려 주며, MCP도 같은 묶음을 줍니다(e2e `network-flows.spec.ts`). 10-25: 같은 클러스터에서 §17 레이블로 켠 `drop` 지표를 Prometheus v3.15.0(`deploy/kind/cilium-prometheus.yaml`)이 수집합니다 — 드로어와 `network_drops`가 직접 질의와 같은 상대·사유·수를 주고, 네임스페이스가 정해진 사용자는 클러스터에서 403을 받습니다(e2e `network-drops.spec.ts`) |
+| metrics-server | v0.9.1 | 개발용 2번 클러스터(`deploy/kind/second-cluster.yaml`) |
+| Kyverno | 1.20.0(차트 3.10.0) | 개발용 2번 클러스터 |
+| Alertmanager | v0.35.1 | 개발용 2번 클러스터 — `amtool alert add`로 넣은 알림이 웹훅으로 들어와 조사됩니다(e2e `alert-investigation.spec.ts`) |
+| Loki · OpenTelemetry Collector contrib | 3.7.9 · 0.166.0 | 10-14에 3.7.8 · 0.162.0으로 검증하고 10-21에 올렸습니다. 개발용 2번 클러스터의 Loki 하나에 두 클러스터의 수집기가 로그를 보냅니다 — Job 로그를 텍스트와 워크로드로 찾을 수 있고, 다른 클러스터에서는 0줄이며, Job을 삭제한 뒤에도 찾습니다(e2e `log-search.spec.ts`) |
+| OpenTelemetry Collector contrib `host_metrics` | 0.166.0 | 10-17에 0.162.0으로 검증하고 10-21에 올렸습니다. 개발용 1번 클러스터(node-exporter 없음, `scripts/kind-hostmetrics.sh`)에서 2번 클러스터 Prometheus로 remote write합니다 — 같은 커널을 보는 2번 클러스터 node-exporter와 비교해 메모리 70.6% / 70.7%, 전체 메모리는 같은 바이트, Load 6.72 / 6.66, CPU 13.3% / 13.5%였고, 노드 드로어와 대시보드가 채워졌습니다(e2e `node-hostmetrics.spec.ts`). 0.162에서는 `hostmetrics`·`prometheusremotewrite`가 폐기 예정 별칭이라 `host_metrics`·`prometheus_remote_write` 이름을 씁니다 |
+| VictoriaMetrics | v1.157.0(단일판·클러스터판, vmagent) | 10-20에 v1.154.0으로 검증하고 10-21에 올렸습니다. 개발용 2번 클러스터(`scripts/kind-victoriametrics.sh` — 2번 클러스터 Prometheus와 같은 수집 설정)에서 노드 메모리 합계가 Prometheus·단일판·클러스터판 모두 같은 바이트였습니다. 단일판과 경로를 붙인 vmselect의 `/-/healthy`는 200, 규칙·알림은 빈 자리표시, vmselect 대상 API는 400이라 `up`으로 대신하고, 메타데이터 타입·설명도 읽힙니다(e2e `victoriametrics.spec.ts`) |
+| Grafana | 13.3.2 | 10-17, 개발용 2번 클러스터(`scripts/kind-grafana.sh`). 데이터소스 프록시로 읽은 지표·로그가 직접 읽은 값과 같고 대시보드·노드 드로어가 채워집니다. 틀린 토큰은 상태에 401로 나오고, 웹훅 연락처 시험으로 보낸 알림이 조사됩니다(e2e `grafana.spec.ts`) |
+| Argo CD | 3.6.3(core 설치) | 10-21, 개발용 2번 클러스터(`scripts/kind-argocd.sh`). Application이 podinfo 차트를 동기화하고, 추적 어노테이션·409·감사 행·드로어 배지·`gitops_status`를 확인했습니다(e2e `argocd-real.spec.ts`) |
+| Cilium(Hubble Relay) | 1.20.5 | 10-24, 기본 CNI 없이 만든 별도 kind 클러스터(`scripts/kind-cilium.sh`, Relay TLS 켬). Read 사용자로 `proxy` 모드에서 읽었습니다 — client → web 80 포트는 FORWARDED이고 `ingress_allowed_by`에 NetworkPolicy `web-only-client`가 있으며 응답이 합쳐졌고, stranger → web은 정책대로 ingress에서 `POLICY_DENIED`로 DROPPED였습니다. 네임스페이스가 정해진 사용자는 클러스터에서 403을 받고, 드로어의 "왜?"가 규칙을 알려 주며, MCP도 같은 묶음을 줍니다(e2e `network-flows.spec.ts`). 10-25: 같은 클러스터에서 §17 레이블로 켠 `drop` 지표를 Prometheus v3.15.0(`deploy/kind/cilium-prometheus.yaml`)이 수집합니다 — 드로어와 `network_drops`가 직접 질의와 같은 상대·사유·수를 주고, 네임스페이스가 정해진 사용자는 클러스터에서 403을 받습니다(e2e `network-drops.spec.ts`) |
 | Microsoft Retina(Hubble 컨트롤 플레인) | 1.3.0 | 10-25, kindnet kind 클러스터(`scripts/kind-retina.sh`, `deploy/kind/retina-values.yaml`, 1.3.1 이미지는 공개되지 않음). `proxy` 모드로 읽음: Deployment의 최근 흐름이 파드 이름으로 찾아지고 워크로드는 파드에서 붙음 · client → web은 Service cluster IP가 아니라 web의 ingress에서 센 선 하나 · 파드 레이블을 더한 지표 선이 web ingress의 SYN 직접 질의와 같음(e2e `network-retina.spec.ts`). 그곳(kindnet)에서는 정책 차단이 차단으로 오지 않음 |
 | Calico(Goldmane·Whisker) | 3.33.0(Tigera 운영자 1.44.0) | 10-25, control plane + worker kind 클러스터(`scripts/kind-calico.sh`), Whisker는 워커. 위 정책이 없으면 API 서버 프록시가 시간 초과, 있으면 `proxy` 모드로 읽음: client → web은 NetworkPolicy `web-only-client`가 허용 · stranger → web은 web에서 거부 · Pod 드로어는 그 묶음 · Resource Graph 선에 stranger → web 차단 · 다른 네임스페이스 파드는 여전히 Whisker에 못 닿음(e2e `network-calico.spec.ts`) |
 | GPU·DRA·VPA·Gateway API·ingress-nginx | — | 코드 기준이며 실제 클러스터에서는 검증하지 않았습니다 |

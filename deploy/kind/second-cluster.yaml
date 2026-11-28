@@ -1,8 +1,8 @@
 # Add-ons for the second kind cluster the e2e suite registers as `default`
-# (scripts/add-kind-cluster.sh --addons): metrics-server v0.9.0 and
+# (scripts/add-kind-cluster.sh --addons): metrics-server v0.9.1 and
 # kube-state-metrics v2.20.0 as published upstream (kube-system), plus a
-# one-pod Prometheus v3.15.1 and node-exporter v1.12.1 in `monitoring`; the
-# Prometheus keeps two hours in memory. OpenCost 1.121.3 in `opencost` reads
+# one-pod Prometheus v3.16.0 and node-exporter v1.13.1 in `monitoring`; the
+# Prometheus keeps two hours in memory. OpenCost 1.121.5 in `opencost` reads
 # that Prometheus and the Prometheus scrapes OpenCost back (cost.spec.ts).
 # The multi-cluster, Prometheus and cost specs compare this cluster with `self`.
 ---
@@ -165,7 +165,7 @@ spec:
       serviceAccountName: prometheus
       containers:
         - name: prometheus
-          image: prom/prometheus:v3.15.1
+          image: prom/prometheus:v3.16.0
           args:
             - --config.file=/etc/prometheus/prometheus.yml
             - --storage.tsdb.path=/prometheus
@@ -228,7 +228,7 @@ spec:
       hostPID: true
       containers:
         - name: node-exporter
-          image: quay.io/prometheus/node-exporter:v1.12.1
+          image: quay.io/prometheus/node-exporter:v1.13.1
           args:
             - --path.rootfs=/host
             - --web.listen-address=:9100
@@ -629,7 +629,7 @@ spec:
         - --kubelet-use-node-status-port
         - --metric-resolution=15s
         - --kubelet-insecure-tls
-        image: registry.k8s.io/metrics-server/metrics-server:v0.9.0
+        image: registry.k8s.io/metrics-server/metrics-server:v0.9.1
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -779,7 +779,7 @@ spec:
       targetPort: http
       nodePort: 30091
 ---
-# OpenCost 1.121.3 (chart opencost-2.5.33's image, env and ClusterRole, as plain manifests): allocation costs from
+# OpenCost 1.121.5 (chart opencost-2.5.35's image, env and ClusterRole, as plain manifests): allocation costs from
 # the Prometheus above, read by Kubeast's Cost page (GET /api/v1/cost) through the API server proxy. Default
 # (on-prem) prices apply on kind.
 apiVersion: v1
@@ -853,7 +853,7 @@ spec:
       serviceAccountName: opencost
       containers:
         - name: opencost
-          image: ghcr.io/opencost/opencost:1.121.3@sha256:4cdd173253e5abba048dfe2cfa968707a5b59d774157d5356940d0d923a6c281
+          image: ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
           env:
             - name: PROMETHEUS_SERVER_ENDPOINT
               value: http://prometheus.monitoring.svc:9090
