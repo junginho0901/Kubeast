@@ -123,6 +123,72 @@ func TestRowsOfTheDecodedPartAreTheRowsOfTheWholeObject(t *testing.T) {
 	}
 }
 
+// A row made from the part of a CustomResourceDefinition event the shape decoder reads is the row of the whole object,
+// over random definitions with schemas, printer columns, field managers and status, which the decoded part never holds.
+func TestCRDRowsOfTheDecodedPartAreTheRowsOfTheWholeObject(t *testing.T) {
+	r := rand.New(rand.NewSource(11))
+	whole := wholeDecoder(t)
+	shaped := rowSerializer{Serializer: whole, shapeOf: rowShapes}
+	const unread = "fake-schema-text"
+	pick := func(values ...interface{}) interface{} { return values[r.Intn(len(values))] }
+	filled := map[string]bool{}
+	for i := range 300 {
+		metadata := map[string]interface{}{"name": fmt.Sprintf("things%d.example.test", i), "resourceVersion": fmt.Sprint(1000 + i), "uid": "u",
+			"managedFields": []interface{}{map[string]interface{}{"manager": unread, "fieldsV1": map[string]interface{}{"f:spec": map[string]interface{}{}}}}}
+		if r.Intn(4) > 0 {
+			metadata["creationTimestamp"] = pick("2026-11-01T00:00:00Z", "2026-03-04T05:06:07+09:00")
+		}
+		if r.Intn(3) > 0 {
+			metadata["labels"] = pick(map[string]interface{}{}, map[string]interface{}{"team": "a", "é": "설정"})
+		}
+		if r.Intn(3) > 0 {
+			metadata["annotations"] = pick(map[string]interface{}{"note": "kept \"quoted\""}, map[string]interface{}{"kubectl.kubernetes.io/last-applied-configuration": `{"kind":"CustomResourceDefinition"}`})
+		}
+		var versions []interface{}
+		for v := range r.Intn(4) {
+			version := map[string]interface{}{"name": pick("v1", "v1beta1", fmt.Sprintf("v%d", v+2)),
+				"schema":                   map[string]interface{}{"openAPIV3Schema": map[string]interface{}{"description": strings.Repeat(unread+` \"x\" `, 200+r.Intn(400))}},
+				"additionalPrinterColumns": []interface{}{map[string]interface{}{"name": unread, "jsonPath": ".status.ready"}}}
+			if r.Intn(4) > 0 {
+				version["served"] = r.Intn(3) > 0
+			}
+			if r.Intn(4) > 0 {
+				version["storage"] = r.Intn(2) == 0
+			}
+			versions = append(versions, version)
+		}
+		crd := map[string]interface{}{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition", "metadata": metadata,
+			"spec": map[string]interface{}{"group": pick("example.test", ""), "scope": pick("Namespaced", "Cluster"), "versions": versions,
+				"names": map[string]interface{}{"kind": pick("Thing", ""), "plural": "things", "shortNames": []interface{}{unread}}, "conversion": map[string]interface{}{"strategy": "None"}},
+			"status": map[string]interface{}{"acceptedNames": map[string]interface{}{"kind": unread}, "storedVersions": []interface{}{"v1"}}}
+		data, err := json.Marshal(crd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		full := decodeWith(t, whole, data)
+		part := decodeWith(t, shaped, data)
+		if part.GetResourceVersion() != full.GetResourceVersion() || part.GetKind() != "CustomResourceDefinition" {
+			t.Fatalf("%d: resourceVersion %q kind %q, want %q CustomResourceDefinition", i, part.GetResourceVersion(), part.GetKind(), full.GetResourceVersion())
+		}
+		if text := rowText(t, part.Object); strings.Contains(text, unread) {
+			t.Fatalf("%d: the decoded part holds what no row reads: %.300s", i, text)
+		}
+		want := objectToInfo("customresourcedefinitions", full)
+		if got := objectToInfo("customresourcedefinitions", part); rowText(t, got) != rowText(t, want) {
+			t.Fatalf("%d:\n got %s\nwant %s", i, rowText(t, got), rowText(t, want))
+		}
+		for key, value := range want {
+			if b, _ := json.Marshal(value); len(b) > 4 {
+				filled[key] = true
+			}
+		}
+	}
+	// so the rows compared are not empty
+	if len(filled) < 9 {
+		t.Errorf("the random definitions filled only %v", filled)
+	}
+}
+
 // A kind no row has a shape for, a Status and a watch of changes: the first two decode whole, the third keeps the
 // resourceVersion only.
 func TestKindsWithoutAShapeDecodeWhole(t *testing.T) {
