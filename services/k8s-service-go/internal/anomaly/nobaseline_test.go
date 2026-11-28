@@ -70,13 +70,15 @@ func TestWithoutABaselineWhatGrewComesBeforeWhatHasNoEarlierData(t *testing.T) {
 	wantOrder(t, Result{Findings: ranked}, "issues Pod/new-1", "cpu_throttling Pod/new-1", "cpu_throttling Pod/new-2", "cpu_throttling Pod/old-1", "issues Deployment/web")
 }
 
-// Most is more than half: half of the values compared without earlier data is not most, and an answer that compared no
-// value (states now only) has a baseline to say nothing of.
+// Most is more than half of three values or more: half of the values compared without earlier data is not most, one or
+// two values without it are not most either, and an answer that compared no value (states now only) has a baseline to
+// say nothing of.
 func TestHalfWithoutEarlierDataIsNotMost(t *testing.T) {
 	for _, c := range []struct {
 		compared, none int
 		want           bool
-	}{{0, 0, false}, {1, 0, false}, {1, 1, true}, {2, 1, false}, {4, 2, false}, {5, 3, true}, {11, 11, true}} {
+	}{{0, 0, false}, {1, 0, false}, {1, 1, false}, {2, 1, false}, {2, 2, false}, {3, 1, false}, {3, 2, true}, {3, 3, true},
+		{4, 2, false}, {5, 3, true}, {11, 11, true}} {
 		if got := (earlierData{compared: c.compared, none: c.none}).note() != nil; got != c.want {
 			t.Errorf("%d of %d: %v", c.none, c.compared, got)
 		}
@@ -89,7 +91,8 @@ func TestHalfWithoutEarlierDataIsNotMost(t *testing.T) {
 }
 
 // A termination markBefore finds of a pod failing since before the window was there before: it is not counted as a value
-// with no earlier data. The same termination of a pod that began failing in the window is.
+// with no earlier data. The same termination of a pod that began failing in the window is. Two throttling values, one
+// with earlier data, make three values compared.
 func TestATerminationThereBeforeIsNotAValueWithNoEarlierData(t *testing.T) {
 	w := Window{Start: now.Add(-time.Hour), End: now}
 	ended := func() CheckResult {
@@ -98,14 +101,61 @@ func TestATerminationThereBeforeIsNotAValueWithNoEarlierData(t *testing.T) {
 		compare(&f, nil, 1)
 		return CheckResult{Check: CheckCrashReasons, Findings: []Finding{f}}
 	}
+	throttled := FromMetric(CheckCPUThrottling, []Sample{podSample("q1", 0.01), podSample("q2", 0.01)}, []Sample{podSample("q1", 0.01)})
 	row := IssueRow{Kind: "Pod", Name: "p1", Severity: "critical", Reason: "CrashLoopBackOff", Before: true}
-	if res := Assemble("shop", nil, w, []CheckResult{FromIssues([]IssueRow{row}, folded(nil, nil, w)), ended()}, 0); res.NoBaseline != nil {
+	if res := Assemble("shop", nil, w, []CheckResult{FromIssues([]IssueRow{row}, folded(nil, nil, w)), ended(), throttled}, 0); res.NoBaseline != nil {
 		t.Fatalf("there before: %+v", res.NoBaseline)
 	}
 	row.Before = false
-	res := Assemble("shop", nil, w, []CheckResult{FromIssues([]IssueRow{row}, folded(nil, nil, w)), ended()}, 0)
-	if res.NoBaseline == nil || res.NoBaseline.Compared != 1 || res.NoBaseline.NoEarlierData != 1 {
+	res := Assemble("shop", nil, w, []CheckResult{FromIssues([]IssueRow{row}, folded(nil, nil, w)), ended(), throttled}, 0)
+	if res.NoBaseline == nil || res.NoBaseline.Compared != 3 || res.NoBaseline.NoEarlierData != 2 {
 		t.Fatalf("begun in the window: %+v", res.NoBaseline)
+	}
+}
+
+// One value compared, as where no metric, log or trace check reaches a store and the terminations of one reason are the
+// only value: no note, though that value has no earlier data, and the findings keep Rank's order. Two such values are
+// not most either.
+func TestASingleValueComparedSaysNoBaseline(t *testing.T) {
+	w := Window{Start: now.Add(-time.Hour), End: now}
+	ended := func(reasons ...string) CheckResult {
+		r := CheckResult{Check: CheckCrashReasons}
+		for _, reason := range reasons {
+			f := Finding{Check: CheckCrashReasons, Target: reason, Verdict: VerdictAnomalous,
+				Summary: "1 container terminations with reason " + reason + " in the window, " + NoEarlier, pods: []string{"p1"}}
+			compare(&f, nil, 1)
+			r.Findings = append(r.Findings, f)
+		}
+		return r
+	}
+	unread := []CheckResult{{Check: CheckRestarts, NotRun: "no Prometheus reaches this cluster"},
+		{Check: CheckMemoryNearLimit, NotRun: "no Prometheus reaches this cluster"}, {Check: CheckCPUThrottling, NotRun: "no Prometheus reaches this cluster"}}
+	warning := FromIssues([]IssueRow{{Kind: "Pod", Name: "p1", Severity: "warning", Reason: "BackOff"}}, folded(nil, nil, w))
+	for _, reasons := range [][]string{{"Error"}, {"Error", "OOMKilled"}} {
+		res := Assemble("shop", nil, w, append([]CheckResult{warning, ended(reasons...)}, unread...), 0)
+		if res.NoBaseline != nil {
+			t.Fatalf("%d values compared: %+v", len(reasons), res.NoBaseline)
+		}
+		ranked := slices.Clone(res.Findings)
+		Rank(ranked)
+		if !slices.EqualFunc(ranked, res.Findings, func(a, b Finding) bool { return a.Check == b.Check && a.Target == b.Target }) {
+			t.Fatalf("%d values compared, the order is not Rank's: %v", len(reasons), targets(res))
+		}
+		b, err := json.Marshal(res)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := m["no_baseline"]; ok {
+			t.Fatalf("%d values compared, no_baseline in the answer: %s", len(reasons), b)
+		}
+	}
+	res := Assemble("shop", nil, w, append([]CheckResult{warning, ended("Error", "OOMKilled", "ContainerCannotRun")}, unread...), 0)
+	if res.NoBaseline == nil || *res.NoBaseline != (NoBaseline{Compared: 3, NoEarlierData: 3, Note: NoBaselineNote}) {
+		t.Fatalf("three values compared: %+v", res.NoBaseline)
 	}
 }
 
@@ -275,9 +325,9 @@ func randomOrder(r *rand.Rand) *CallOrder {
 	}}
 }
 
-// An answer whose window before has data for at least half of what it compared is, to the byte, the answer it was before
-// no_baseline (fields, findings, their order and cut); one without has the same findings and checks with no_baseline, the
-// values with no earlier data after those that grew.
+// An answer that compared fewer than three values, or whose window before has data for at least half of what it
+// compared, is, to the byte, the answer it was before no_baseline (fields, findings, their order and cut); one without
+// has the same findings and checks with no_baseline, the values with no earlier data after those that grew.
 func TestAnAnswerWithABaselineIsTheBytesItWas(t *testing.T) {
 	w := Window{Start: now.Add(-time.Hour), End: now}
 	r := rand.New(rand.NewSource(1126))
@@ -287,7 +337,7 @@ func TestAnAnswerWithABaselineIsTheBytesItWas(t *testing.T) {
 		got := AssembleWith("shop", nil, w, results, i%5, order)
 		was := assembleBefore("shop", nil, w, results, i%5, order)
 		compared, none := valuesCompared(results)
-		if most := 2*none > compared; most != (got.NoBaseline != nil) ||
+		if most := compared >= 3 && 2*none > compared; most != (got.NoBaseline != nil) ||
 			most && (got.NoBaseline.Compared != compared || got.NoBaseline.NoEarlierData != none) {
 			t.Fatalf("case %d: %d of %d values with no earlier data, no_baseline %+v", i, none, compared, got.NoBaseline)
 		}
