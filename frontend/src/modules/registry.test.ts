@@ -94,6 +94,13 @@ describe('module registry', () => {
     expect(paths.filter((p) => p.includes('*'))).toEqual([])
   })
 
+  it('opens every menu entry on a route of its own module', () => {
+    for (const m of MODULES) {
+      const paths = m.routes.map((r) => r.path)
+      for (const group of m.menus) for (const item of group.items) expect(paths, `${m.name} ${item.href}`).toContain(routePath(item.href))
+    }
+  })
+
   it('opens an admin page for the keys adminAccess gives its address, each a key of the catalog', () => {
     const catalog = catalogKeys()
     expect(catalog).toContain('admin.audit.read')
