@@ -65,6 +65,9 @@ type IssuesOptions struct {
 	SymptomStart          time.Time
 	// ServiceEndpoints adds the Services with no ready endpoint (issues_endpoints.go).
 	ServiceEndpoints bool
+	// ServiceWiring adds the Services that send to the pods of several apps, to pods that do not declare their target
+	// port, or by a selector not as last applied (issues_wiring.go).
+	ServiceWiring bool
 }
 
 // CollectIssues gathers the issues of the ctx cluster. Pods are required; a
@@ -94,14 +97,25 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 			endpoints = newEndpointCheck(services)
 		}
 	}
+	var wired *wiringCheck
+	each := endpoints.pod
+	if opts.ServiceWiring {
+		if services, err := s.servicesForWiring(ctx, opts.Namespace); err != nil {
+			issues = append(issues, wiringNotChecked(err))
+		} else {
+			wired = newWiringCheck(services)
+			each = func(p *corev1.Pod) { endpoints.pod(p); wired.pod(p) }
+		}
+	}
 	podsCtx, podsRefused := noteRefusedNamespaces(ctx)
-	podIssues, err := s.podIssuesEach(podsCtx, opts, endpoints.pod)
+	podIssues, err := s.podIssuesEach(podsCtx, opts, each)
 	if err != nil {
 		return nil, err
 	}
 	partly("pods", podsRefused)
 	unreadPods, _ := podsRefused.refused()
 	issues = append(issues, endpoints.issues(unreadPods)...)
+	issues = append(issues, wired.issues(unreadPods)...)
 	collect := func(what string, fn func(context.Context) ([]map[string]interface{}, error)) []map[string]interface{} {
 		listCtx, refused := noteRefusedNamespaces(ctx)
 		items, err := fn(listCtx)

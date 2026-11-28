@@ -399,6 +399,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	}
 	askSince(q)
 	askEndpoints(q)
+	askDiscovery(q)
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err
 	}
@@ -492,5 +493,6 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 		result["listed_last"] = listedLast
 	}
 	noteBackground(result, kept)
-	return marshalOrdered(result, []string{"not_read", "not_read_note", "listed_last"}, nil)
+	noteWiring(result, kept)
+	return marshalOrdered(result, []string{"not_read", "not_read_note", "listed_last", "wiring_note"}, nil)
 }

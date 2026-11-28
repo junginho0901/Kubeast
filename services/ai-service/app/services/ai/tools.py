@@ -2223,6 +2223,40 @@ def offer_fault_onset(tools: List[Dict]) -> List[Dict]:
     return out
 
 
+# Words of the tools whose answers carry more with AI_CAUSE_DISCOVERY on (chart ai.causeDiscovery, off by default), after
+# each one's own (offer_cause_discovery): tool-server then asks k8s-service for the Services' wiring.
+ISSUES_WIRING = (
+    " Service rows say where traffic goes wrong while the pods look healthy: MixedBackends (its selector matches the pods of several apps; two "
+    "workloads running one image with one command, or sharing app.kubernetes.io/name or instance, are one app, so a canary is not one), "
+    "TargetPortNotExposed (some selected pods do not declare the port it sends to) and SelectorNotAsApplied (its selector is not the one last "
+    "applied with kubectl and matches other pods); wiring_note says what they mean. A row service_wiring says the Services could not be listed."
+)
+ANOMALY_RANK_WIRING = (
+    " The failing objects include the issue check's Service rows MixedBackends, TargetPortNotExposed and SelectorNotAsApplied (traffic sent to "
+    "the pods of several apps, to pods without its target port, or by a selector not as last applied), with wiring_note."
+)
+_CAUSE_DISCOVERY = {"issues": ISSUES_WIRING, "anomaly_rank": ANOMALY_RANK_WIRING}
+
+
+def cause_discovery_on() -> bool:
+    """AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, default off; in the ConfigMap every service reads), read with the one
+    switch rule (app/services/switch.py)."""
+    return switch.env_on("AI_CAUSE_DISCOVERY")
+
+
+def offer_cause_discovery(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_CAUSE_DISCOVERY on, the tools of _CAUSE_DISCOVERY with the words of
+    what their answers then carry; otherwise as they are."""
+    if not cause_discovery_on():
+        return tools
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        words = _CAUSE_DISCOVERY.get(fn.get("name"))
+        out.append({**t, "function": {**fn, "description": fn["description"] + words}} if words else t)
+    return out
+
+
 # tool -> its switch, and the words of its description off and on
 _RESULT_SHAPES = {
     "traces_get": ("AI_TRACE_SPAN_TABLE", TRACE_SPANS, TRACE_TABLE),

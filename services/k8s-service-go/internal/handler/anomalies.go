@@ -68,7 +68,8 @@ func countOr(n, fallback int) int {
 // log tools' door and leave the rows those tools leave (k8s.pod.logs.logql, k8s.traces.query). The same caller asking
 // the same window within features.anomalyRank.cacheSeconds gets the answer it got, its store rows written again. with_since
 // adds from when each failing object's state is known and ranks what was there before the window after what is new, for
-// the AI tool (AI_FAULT_ONSET in tool-server).
+// the AI tool (AI_FAULT_ONSET in tool-server). with_discovery adds the issue check's rows of the Services' wiring to the
+// failing objects, for the AI tool (AI_CAUSE_DISCOVERY in tool-server).
 func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) {
 	if !h.cfg.AnomalyRankEnabled {
 		response.Error(w, http.StatusNotFound, "anomaly ranking is off (features.anomalyRank.enabled)")
@@ -111,13 +112,17 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 		onset = &anomaly.Onset{SymptomStart: symptomStart}
 		key += "|with_onset|" + q.Get("symptom_start")
 	}
+	discovery := queryParamBool(r, "with_discovery", false)
+	if discovery {
+		key += "|with_discovery"
+	}
 	ttl := secondsOr(h.cfg.AnomalyRankCacheSec, 60)
 	if e, ok := h.anomalyAnswers.get(key, now, ttl); ok && claims != "" && h.recordStoreReads(r, namespace, e.rows, true) == nil {
 		accesstrail.Cached(ctx, "the same narrowing a moment ago")
 		response.JSON(w, http.StatusOK, e.result)
 		return
 	}
-	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, len(payload.Namespaces[string(id)]) > 0, withSince, onset)
+	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, len(payload.Namespaces[string(id)]) > 0, withSince, onset, discovery)
 	if claims != "" && recorded {
 		h.anomalyAnswers.put(key, now, ttl, anomalyEntry{result: res, rows: rows})
 	}
@@ -132,7 +137,7 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 // call order keeps (callOrderShare); the log checks' reads of one line (logSpare) come last, from what is left.
 // It returns the store rows it wrote and whether they were all written (a check whose row could not be written is not
 // run, and the answer is not kept).
-func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.Workload, win anomaly.Window, namespaceLimited, withSince bool, onset *anomaly.Onset) (anomaly.Result, []storeRow, bool) {
+func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.Workload, win anomaly.Window, namespaceLimited, withSince bool, onset *anomaly.Onset, discovery bool) (anomaly.Result, []storeRow, bool) {
 	src := h.anomalySource()
 	ctx, cancel := context.WithTimeout(r.Context(), secondsOr(h.cfg.AnomalyRankTimeoutSec, 20))
 	defer cancel()
@@ -174,7 +179,8 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 	go func() {
 		defer wg.Done()
 		run(func(c context.Context) {
-			issues, issuesErr = src.CollectIssues(c, k8s.IssuesOptions{Window: win.Length(), Now: win.End, Namespace: namespace, Since: withSince || onset != nil, Onset: onset != nil})
+			issues, issuesErr = src.CollectIssues(c, k8s.IssuesOptions{Window: win.Length(), Now: win.End, Namespace: namespace, Since: withSince || onset != nil, Onset: onset != nil,
+				ServiceWiring: discovery})
 		})
 	}()
 	go func() {
