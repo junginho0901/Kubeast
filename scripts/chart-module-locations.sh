@@ -30,7 +30,9 @@ for set in "" "--set streams.enabled=true --set gateway.servedByHeader=true"; do
   cmp -s "$work/chart.yaml" "$work/off.yaml" || say "$name off: the gateway renders otherwise than this chart's"
   # turned on, the gateway loses no line but its config's checksum
   gone=$(diff "$work/off.yaml" "$work/on.yaml" | grep '^<' || true)
-  [ "$(grep -c . <<<"$gone")" = 1 ] && grep -q 'checksum/nginx-config:' <<<"$gone" || say "$name on: lines other than the checksum went: $gone"
+  if [ "$(grep -c . <<<"$gone")" != 1 ] || ! grep -q 'checksum/nginx-config:' <<<"$gone"; then
+    say "$name on: lines other than the checksum went: $gone"
+  fi
   [ "$(grep -c '^            include /etc/nginx/conf.d/kubeast/server/\*\.conf;$' "$work/on.yaml")" = 1 ] ||
     say "$name on: nginx.conf has not one include of conf.d/kubeast/server"
   grep -A2 'include /etc/nginx/conf.d/kubeast/server/\*\.conf;' "$work/on.yaml" | tail -2 | tr '\n' '|' | grep -qx '        }|    }|' ||
