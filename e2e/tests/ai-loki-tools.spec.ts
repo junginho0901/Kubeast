@@ -190,8 +190,12 @@ test.describe('AI LogQL tools', () => {
     expect(refused.status, JSON.stringify(refused)).toBe('forbidden')
     withUndo(self(`-n ${NS} create rolebinding ${binding} --clusterrole=view --group=kubeast:role:read`), () => self(`-n ${NS} delete rolebinding ${binding} --ignore-not-found`))
     try {
-      const own = await tool(request, scoped, 'loki_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}" | logfmt | level="error"`, since: '20m' })
-      expect(own.returned, JSON.stringify(own)).toBe(60)
+      // the refusal above is kept up to 60 s by the k8s-service pod that asked (accessCheckTTL), as every access check is
+      let own: { returned?: number; status?: string; effective_query?: string } = {}
+      await expect.poll(async () => {
+        own = await tool(request, scoped, 'loki_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}" | logfmt | level="error"`, since: '20m' })
+        return own.status ?? own.returned
+      }, { timeout: 75_000, intervals: [5000] }).toBe(60)
       expect(own.effective_query).toContain(`k8s_namespace_name="${NS}"`)
     } finally {
       self(`-n ${NS} delete rolebinding ${binding} --ignore-not-found`)

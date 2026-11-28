@@ -134,12 +134,15 @@ test.describe('policy reports', () => {
     expect(one.totals).toEqual(clusterCounts(NS))
     expect(one.namespaces.map((n) => n.namespace)).toEqual([NS])
 
-    // A workload's rows: its own (autogen) and its pod's, never the ReplicaSet's or another object's.
+    // A workload's rows: its own (autogen), its pod's and its pod's ReplicaSet's (Kyverno's autogen there; a
+    // trivy-operator-polr-adapter report is about that ReplicaSet), never another object's.
     const forDeploy = await (await request.get(`/api/v1/cluster/namespaces/${NS}/policyreports/resource?cluster=default&kind=Deployment&name=latest-web`, { headers: bearer(admin) })).json()
     const podName = kubectl(`get pods -n ${NS} -l app=latest-web -o jsonpath={.items[0].metadata.name}`)
+    const rsName = kubectl(`get pod -n ${NS} ${podName} -o jsonpath={.metadata.ownerReferences[0].name}`)
     expect(forDeploy.rows.filter((r: Row) => r.kind === 'Pod' && r.name === podName && r.result === 'fail').length).toBe(2)
     expect(forDeploy.rows.filter((r: Row) => r.kind === 'Deployment' && r.name === 'latest-web' && r.result === 'fail').length).toBe(2)
-    expect(forDeploy.rows.every((r: Row) => (r.kind === 'Deployment' && r.name === 'latest-web') || (r.kind === 'Pod' && r.name === podName))).toBeTruthy()
+    expect(forDeploy.rows.filter((r: Row) => r.kind === 'ReplicaSet' && r.name === rsName && r.result === 'fail').length).toBe(2)
+    expect(forDeploy.rows.every((r: Row) => (r.kind === 'Deployment' && r.name === 'latest-web') || (r.kind === 'Pod' && r.name === podName) || (r.kind === 'ReplicaSet' && r.name === rsName))).toBeTruthy()
     expect(forDeploy.totals.fail).toBe(forDeploy.rows.filter((r: Row) => r.result === 'fail').length)
   })
 
