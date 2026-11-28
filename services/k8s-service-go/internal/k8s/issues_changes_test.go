@@ -49,7 +49,8 @@ func TestNearChanges_TheChangesOfWhatARowIsRelatedToAroundItsStart(t *testing.T)
 	}
 }
 
-// Changes after the start come after those before it, the earliest first; with no start known the newest are kept.
+// A change within the 30 s slack after the start counts with those before it, the newest first; changes after that come
+// after them, the earliest first; with no start known the newest are kept.
 func TestNearChanges_AfterTheStartAndNoStart(t *testing.T) {
 	at := func(d time.Duration) TimelineChange {
 		return TimelineChange{Kind: "ConfigMap", Name: "c", What: "written", at: moreNow.Add(d), When: moreNow.Add(d).Format(time.RFC3339)}
@@ -57,7 +58,7 @@ func TestNearChanges_AfterTheStartAndNoStart(t *testing.T) {
 	changes := []TimelineChange{at(10 * time.Minute), at(5 * time.Minute), at(20 * time.Second), at(-time.Minute)}
 	rel := podRel{"ConfigMap/c": RelationConfig}
 	got := nearChangesOf(changes, rel, moreNow)
-	if len(got) != 3 || got[0].FromStart != "1m0s before" || got[1].FromStart != "20s after" || got[2].FromStart != "5m0s after" {
+	if len(got) != 3 || got[0].FromStart != "20s after" || got[1].FromStart != "1m0s before" || got[2].FromStart != "5m0s after" {
 		t.Fatalf("around the start %+v", got)
 	}
 	if none := nearChangesOf(changes, rel, time.Time{}); len(none) != 3 || none[0].FromStart != "start not known" || none[0].When != changes[0].When {
