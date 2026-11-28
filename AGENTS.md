@@ -64,7 +64,7 @@ _, _ = h.auditStore.Write(r.Context(), rec)
 - `admin.audit.read`
 
 전체 카탈로그는 [docs/ko/audit-log-plan.md §5-2](docs/ko/audit-log-plan.md#5-2-카탈로그-초기-확정) 를 항상 기준으로 한다.
-카탈로그에 없는 신규 action 을 추가할 때는 **계획서부터 갱신**한다.
+카탈로그에 없는 신규 action 을 추가할 때는 **계획서부터 갱신**한다. 그다음 그 action 을 `services/pkg/audit/catalog.go` 의 부분 선언(`coreActions`, `consoleActions` 또는 그 모듈의 것)에 표의 차례대로 넣는다 — 둘이 다르면 `TestAuditCatalogIsTheDocs` 가 실패한다.
 
 ### 예외 없는 원칙
 

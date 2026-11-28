@@ -216,7 +216,7 @@ The constants `admin.clusters.*` (create/list/update/delete) in `services/pkg/au
 
 ### 5-3. Adding a new action
 
-1. Add a row to §5-2 (in the same PR).
+1. Add a row to §5-2 (in the same PR), then the action to its part's declaration in `services/pkg/audit/catalog.go` (`coreActions`, `consoleActions` or the module's), in the order of the rows: `TestAuditCatalogIsTheDocs` fails while the two differ.
 2. Record both success and failure in the handler; mask `Before`/`After`.
 3. For a feature that gets a new `docs/*-plan.md`, a table of the target actions and the permission mapping in its `## N. 감사 로그` section.
 

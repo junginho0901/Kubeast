@@ -224,7 +224,7 @@ verb는 지금 쓰고 있는 것에서 고릅니다:
 
 ### 5-3. 새 액션 추가 절차
 
-1. §5-2에 행을 추가합니다(PR에 포함).
+1. §5-2에 행을 추가하고(PR에 포함), 그다음 그 액션을 `services/pkg/audit/catalog.go`의 부분 선언(`coreActions`, `consoleActions` 또는 그 모듈의 것)에 행의 차례대로 넣습니다. 둘이 다르면 `TestAuditCatalogIsTheDocs`가 실패합니다.
 2. 핸들러에서 성공과 실패를 모두 기록하고, `Before`/`After`를 마스킹합니다.
 3. `docs/*-plan.md`를 새로 쓰는 기능이면 `## N. 감사 로그` 절에 대상 액션과 권한 매핑 표를 넣습니다.
 
