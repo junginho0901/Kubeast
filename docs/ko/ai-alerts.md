@@ -137,8 +137,9 @@ Cursor는 `~/.cursor/mcp.json`(프로젝트라면 `.cursor/mcp.json`)에 서버�
 - **모델**: 보고서의 품질은 모델에 달려 있습니다. 작은 로컬 모델은 근거가 약한 인과 관계를 "Likely cause"에 적기도 하므로, 운영 환경에서는 도구 호출을 잘하는 큰 모델을 `model`로 따로 지정하기를 권합니다.
 - **감사·알림**: 조사 1건은 `ai.investigation.run`, 도구 호출 1번은 `ai.tool.call`로 남습니다.
   - 조사 기록의 actor는 `system` / `kubeast:investigator`이고, `after`에 알림, 모델, 토큰, 도구 호출 수, 소요 시간, 500자 요약, 링크, `requested_by`(받은편지함에서 요청한 사람, 웹훅이 시작한 것은 null)가 들어갑니다.
-  - 감사 싱크의 `filter.actions`에 `ai.investigation.run`을 넣으면 요약이 Slack이나 메일로 갑니다.
-  - `consoleUrl`을 설정하면 요약에 Alerts의 그 알림 창으로 가는 링크(`/alerts?cluster=<클러스터>&alert=<id>`)가 붙습니다. 클러스터를 읽는 사람은 거기서 보고서를 엽니다. 알림 줄이 없으면 Investigations의 보고서로 연결합니다.
+  - 감사 싱크의 `filter.actions`에 `ai.investigation.run`을 넣으면 조사마다 그 행이 나갑니다. 채팅 싱크(`slack` · `teams` · `discord` · `telegram`)는 묶음의 건수와 액션을 적은 제목 아래에 행마다 한 줄을 보냅니다: 액션과 결과, actor `kubeast:investigator`, `alert <fingerprint>`, `<namespace>/<클러스터>`, UTC 시각, 실패면 200자로 자른 오류. 이 줄에는 알림 이름 · 보고서 요약 · 링크가 없습니다.
+  - 요약과 링크는 행의 `after`(`summary` = 보고서 앞 500자, `link`)에 있고, 행을 통째로 보내는 싱크로만 나갑니다: `email`은 같은 줄들 다음에 행마다 JSON(NDJSON)을 적고, `json` 웹훅은 행을 보내고, `pagerduty`는 행을 `custom_details`에 넣으며(이벤트의 `summary`는 그 한 줄), `s3` · `file`은 행을 그대로 남깁니다.
+  - `consoleUrl`을 설정하면 `after.link`가 Alerts의 그 알림 창으로 가는 링크(`/alerts?cluster=<클러스터>&alert=<id>`)가 됩니다. 클러스터를 읽는 사람은 거기서 보고서를 엽니다. 알림 줄이 없으면 Investigations의 보고서로 연결합니다.
 - **클러스터 쪽**: 조사 신원의 RBAC과 Alertmanager 설정 예시는 [docs/ko/cluster-requirements.md](cluster-requirements.md) §1·§13에 있습니다.
   - dev에서는 두 번째 클러스터의 Alertmanager에 `amtool alert add`로 가짜 알림을 넣어 확인합니다(`deploy/kind/alertmanager.yaml`).
   - Grafana는 `scripts/kind-grafana.sh`로 띄운 Grafana에서 웹훅 연락처 시험 기능으로 알림을 보냅니다(e2e `grafana.spec.ts`).
