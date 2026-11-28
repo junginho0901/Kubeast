@@ -5,8 +5,9 @@ before its end began is ended right away (DatabaseService.close_cut_tool_approva
 row with end_reason shutdown) instead of at the first look past APPROVED_RUN_LIMIT_SECONDS; a run whose end began keeps
 that end, and one cut while its approval was moving to `approved` is closed once that move has finished, if it made
 it (approving). These go in a task of their own behind asyncio.shield, since the request's cancel scope cancels each of its
-awaits again. The lifespan's end waits for them (settle, main.py): once it returns the event loop cancels what is left,
-and a run not closed by then is ended by that later look, as one a killed process left.
+awaits again. A step of the run that must not fail it goes in one too (finish: the drop of the answers its conversation
+keeps). The lifespan's end waits for them (settle, main.py): once it returns the event loop cancels what is left, and a run
+not closed by then is ended by that later look, as one a killed process left.
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ class Run:
 
 # Per process, as the runs are: another server's runs are its own.
 _open: set[Run] = set()
+_steps: set[asyncio.Task] = set()  # finish's, until they end
 
 
 async def _outcome(step: Awaitable[Any]) -> tuple[Any, Optional[Exception]]:
@@ -68,6 +70,24 @@ def _hold(run: Run, step: Awaitable[Any], what: str) -> asyncio.Task:
 
     task.add_done_callback(done)
     return task
+
+
+async def finish(step: Awaitable[Any], failed: str) -> None:
+    """A step of a run that must not fail it, finished even when the request is cancelled meanwhile, in a task of its
+    own that settle waits for. Its error is one warning line, failed and the error's name, the request there or not."""
+    task = asyncio.ensure_future(_outcome(step))
+    _steps.add(task)
+
+    def done(ended: asyncio.Task) -> None:
+        _steps.discard(ended)
+        if ended.cancelled():
+            return
+        error = ended.exception() or ended.result()[1]
+        if error is not None:
+            log.warning("%s: %s", failed, error.__class__.__name__)
+
+    task.add_done_callback(done)
+    await asyncio.shield(task)
 
 
 async def approving(db: Any, approval_id: str, move: Awaitable[Any]) -> Any:
@@ -111,11 +131,11 @@ async def running(db: Any, approval_id: str) -> AsyncIterator[Run]:
 
 
 async def settle(timeout: float) -> int:
-    """Waits up to timeout seconds for this process's runs to end or close: the lifespan's end, after uvicorn has
-    cancelled the requests still running. Returns how many are left."""
+    """Waits up to timeout seconds for this process's runs to end or close, and for their steps (finish): the lifespan's
+    end, after uvicorn has cancelled the requests still running. Returns how many runs are left."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
-    while _open and loop.time() < deadline:
+    while (_open or _steps) and loop.time() < deadline:
         await asyncio.sleep(0.05)
     if _open:
         log.warning("%d approved run(s) not ended at shutdown: the first look past the run limit ends them", len(_open))

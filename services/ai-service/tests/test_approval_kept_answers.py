@@ -5,10 +5,12 @@ running. The approval endpoint, the turn, the dispatch and the database are the 
 one ai-service process, the model is a script and the cluster is one Deployment."""
 import asyncio
 import contextlib
+import gc
 import json
 import weakref
 from types import SimpleNamespace
 
+import anyio
 import pytest
 from sqlalchemy import event
 
@@ -437,6 +439,31 @@ async def test_a_turn_that_ends_while_the_write_runs_brings_no_old_answer_back(w
     world.hold_write.set()
     await asyncio.gather(run, return_exceptions=True)
     assert await pod.ask() == [3] and await Pod(world).ask() == [3]
+
+
+async def test_a_run_the_shutdown_cuts_after_a_turn_ended_meanwhile_still_clears_the_copy(world, caplog):
+    """The run leaves no message, so only the copy cleared as it ends keeps a pod that starts again from the old answer.
+    The request's cancel scope cancels each of its awaits again (Starlette's task group when uvicorn cancels it): the
+    clear finishes in a task of its own, as the run's close does, and the lifespan's end waits for both."""
+    from app.services import approval_runs
+
+    pod = Pod(world)
+    turn = await (await pod.turn([SCALE], [READ], "It waits.")).until("approval_required")
+    world.hold_write, world.hang = asyncio.Event(), True
+    async with anyio.create_task_group() as requests:
+        requests.start_soon(pod.decide, turn.approval)
+        await world.called.wait()
+        await turn.rest()  # reads what is there before the write, and its end saves it
+        assert turn.answers == [1] and (await world.db.get_context("s1")).cache
+        world.hold_write.set()
+        await world.wrote.wait()
+        requests.cancel_scope.cancel()
+    assert await approval_runs.settle(5) == 0
+    assert (await world.db.get_tool_approval(turn.approval)).status == "failed"
+    assert (await world.db.get_context("s1")).cache == {}
+    assert await Pod(world).ask() == [3]
+    gc.collect()  # a task left pending is logged when it goes
+    assert [r.getMessage() for r in caplog.records if r.name == "asyncio"] == []
 
 
 async def test_a_turn_that_was_reading_the_copy_while_the_write_ran_does_not_use_it(world, monkeypatch):

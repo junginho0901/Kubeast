@@ -458,14 +458,12 @@ async def reject_tool_approval(
 
 async def _drop_kept_answers(db, session_id: str) -> None:
     """The answers the conversation keeps of its reads, in this pod and in the database copy, may be old after this write.
-    A failure here must not stop the write or fail it."""
+    A failure here must not stop the write or fail it, and a request cancelled meanwhile does not cut it (approval_runs)."""
+    from app.services import approval_runs
     from app.services.ai import tool_dispatch
 
     tool_dispatch.wrote_in(session_id)
-    try:
-        await db.update_context(session_id, cache={})
-    except Exception as e:
-        logger.warning("tool approvals: could not clear the kept answers: %s", e.__class__.__name__)
+    await approval_runs.finish(db.update_context(session_id, cache={}), "tool approvals: could not clear the kept answers")
 
 
 @router.post("/tool-approvals/{approval_id}/approve")
