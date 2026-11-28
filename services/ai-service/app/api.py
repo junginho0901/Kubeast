@@ -462,8 +462,11 @@ async def _drop_kept_answers(db, session_id: str) -> None:
     from app.services import approval_runs
     from app.services.ai import tool_dispatch
 
+    async def clear() -> None:  # any error of the update, its call too, is finish's to log
+        await db.update_context(session_id, cache={})
+
     tool_dispatch.wrote_in(session_id)
-    await approval_runs.finish(db.update_context(session_id, cache={}), "tool approvals: could not clear the kept answers")
+    await approval_runs.finish(clear(), "tool approvals: could not clear the kept answers")
 
 
 @router.post("/tool-approvals/{approval_id}/approve")
