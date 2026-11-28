@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react'
 import { focusOrigin } from '@/components/FloatingAIChat/focusReturn'
+import { nameRow } from '@/components/openOnPress'
 import { namedByKey } from './crDetail'
 
 type Doc = { activeElement: Element | null; body: Element | null; querySelector(selector: string): Element | null }
@@ -69,6 +70,8 @@ export function returnFocus(doc: Doc, origin: HTMLElement | null, list: HTMLElem
   const to = order.find((el) => el?.isConnected)
   if (!to) return 'none'
   if (to === origin) {
+    // named before the focus moves, so the name is there when it is read (nameRow)
+    nameRow(origin)
     origin.focus()
     return 'origin'
   }
@@ -101,8 +104,10 @@ export function useDrawerFocus(objectKey: string, panel: RefObject<Inside | null
     else if (left !== objectKey) trail.push(objectKey)
     const named = isBack ? namedByKey(left) : null
     const row = named && rowOpening(panel.current, named)
-    if (row) row.focus()
-    else moveIn(doc, panel.current, title.current)
+    if (row) {
+      nameRow(row)
+      row.focus()
+    } else moveIn(doc, panel.current, title.current)
   }, [doc, objectKey, panel, title, trail])
   return useCallback(() => {
     back.to = 'list'

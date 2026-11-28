@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { elementsOf } from '@/testing/fakeHooks'
-import { openOnPress, opensOnKey, rowName } from './openOnPress'
+import { nameRow, openOnPress, opensOnKey, rowName } from './openOnPress'
 import { VolumeAttachmentTable } from '@/pages/storage/volumeattachments/VolumeAttachmentTable'
 
 // A list row opened its drawer on a click only (WCAG 2.1.1): no Tab stop and no key. The rows now take the Tab order
@@ -56,6 +56,23 @@ describe('a row that opens on a press', () => {
     expect(tr.setAttribute).toHaveBeenCalledTimes(1)
     expect(box.setAttribute).not.toHaveBeenCalled()
     expect(rowName({ tagName: 'TR', cells: [{ textContent: ' a  b ' }], setAttribute: () => {} })).toBe('a b')
+  })
+
+  // D5 VoiceOver: back on a row from the drawer, a name rewritten as the focus arrived (its age went on) was not said
+  it('writes a row\'s name only when its cells read differently from the name it has', () => {
+    const cell = (innerText: string) => ({ innerText, textContent: innerText })
+    const attrs = new Map<string, string>()
+    const tr = { tagName: 'TR', cells: [cell('kbd-cm'), cell('39s')], setAttribute: vi.fn((k: string, v: string) => { attrs.set(k, v) }), getAttribute: (k: string) => attrs.get(k) ?? null }
+    nameRow(tr)
+    nameRow(tr)
+    openOnPress(() => {}).onFocus({ target: tr, currentTarget: tr })
+    expect(tr.setAttribute.mock.calls).toEqual([['aria-label', 'kbd-cm, 39s']])
+    tr.cells[1] = cell('61s')
+    nameRow(tr)
+    expect(tr.setAttribute.mock.calls.at(-1)).toEqual(['aria-label', 'kbd-cm, 61s'])
+    const box = { tagName: 'DIV', setAttribute: vi.fn() }
+    nameRow(box)
+    expect(box.setAttribute).not.toHaveBeenCalled()
   })
 
   it('opens nothing on another key, a held key or a key with a modifier', () => {
