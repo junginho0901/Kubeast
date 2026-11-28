@@ -1,5 +1,6 @@
-import type { MenuGroup, MenuSwitch, ModuleContract, ModuleRoute } from '@/modules/contract'
+import type { MenuGroup, MenuSwitch, ModuleContract, ModuleRedirect, ModuleRoute } from '@/modules/contract'
 import { consoleModule } from '@/modules/console/contract'
+import { movedAddress } from '@/utils/movedScreens'
 
 // The modules the screens know, each by its contract. dashboards, deploy and ci have no screens and no contract here.
 export const MODULES: readonly ModuleContract[] = [consoleModule]
@@ -22,4 +23,15 @@ export function menuGroups(on: Record<MenuSwitch, boolean>, modules: readonly Mo
 // asks for its pages.
 export function moduleRoutes(modules: readonly ModuleContract[] = enabledModules()): ModuleRoute[] {
   return modules.flatMap((m) => m.routes)
+}
+
+// The old addresses of the modules on.
+export function moduleRedirects(modules: readonly ModuleContract[] = enabledModules()): ModuleRedirect[] {
+  return modules.flatMap((m) => m.redirects ?? [])
+}
+
+// Where an old address sends the browser, from its parts, its query and its hash.
+export function redirectAddress(redirect: ModuleRedirect, params: Readonly<Record<string, string | undefined>>, search: string, hash: string): string {
+  const to = typeof redirect.to === 'function' ? redirect.to(params) : redirect.to
+  return redirect.keepQuery ? movedAddress(to, search, hash) : to
 }

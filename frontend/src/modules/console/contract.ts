@@ -32,6 +32,7 @@ import { lazy } from 'react'
 import { KIND_ICONS as K } from '@/components/kindIcons'
 import type { MenuItem, ModuleContract } from '@/modules/contract'
 import { readsHygiene } from '@/utils/adminAccess'
+import { MOVED_SCREENS } from '@/utils/movedScreens'
 
 // The Storage page lists one kind at a time by its tab (?tab=), pvcs when none is named.
 export function storageTabMatch(tab: string, pathname: string, search: string): boolean {
@@ -383,5 +384,14 @@ export const consoleModule: ModuleContract = {
     { path: 'admin/session-recordings', page: AdminSessionRecordings, admin: true },
     { path: 'admin/ai-usage', page: AdminAIUsage, admin: true, ai: true },
     { path: 'admin/investigations', page: AdminInvestigations, admin: true, ai: true },
+  ],
+  redirects: [
+    { path: 'namespaces', to: '/cluster/namespaces', keepQuery: true },
+    { path: 'resources/:namespace', to: '/workloads/pods' },
+    // the per-namespace topology screen's links open the Resource Graph on that namespace
+    { path: 'topology/:namespace', to: ({ namespace = '' }) => `/cluster/resource-graph?namespace=${encodeURIComponent(namespace)}` },
+    { path: 'network/:namespace', to: '/network/services' },
+    { path: MOVED_SCREENS.nodeShell.from, to: MOVED_SCREENS.nodeShell.to, keepQuery: true },
+    { path: MOVED_SCREENS.clusterHygiene.from, to: MOVED_SCREENS.clusterHygiene.to, keepQuery: true },
   ],
 }

@@ -12,8 +12,8 @@ import { PageContextProvider } from './components/PageContextProvider'
 import { usePermission } from './hooks/usePermission'
 import { readsHygiene } from './utils/adminAccess'
 import { MOVED_SCREENS, movedAddress } from './utils/movedScreens'
-import type { ModuleRoute } from './modules/contract'
-import { moduleRoutes } from './modules/registry'
+import type { ModuleRedirect, ModuleRoute } from './modules/contract'
+import { moduleRedirects, moduleRoutes, redirectAddress } from './modules/registry'
 
 // Every page is its own chunk, fetched on first navigation. Login stays in the
 // entry chunk because it is the first screen.
@@ -129,6 +129,13 @@ function routeElement(route: ModuleRoute) {
   return route.admin ? <RequireAdmin page={`/${route.path}`}>{page}</RequireAdmin> : page
 }
 
+// An old address of a module's screen: the browser goes on to the screen's address now, in place of the old entry.
+function OldAddress({ redirect }: { redirect: ModuleRedirect }) {
+  const params = useParams()
+  const { search, hash } = useLocation()
+  return <Navigate to={redirectAddress(redirect, params, search, hash)} replace />
+}
+
 function App() {
   // The confirm window sits under the page context too, so the floating chat can read which confirmation is open.
   return (
@@ -145,6 +152,7 @@ function App() {
             {moduleRoutes().map((route) => (route.path
               ? <Route key={route.path} path={route.path} element={routeElement(route)} />
               : <Route key="index" index element={routeElement(route)} />))}
+            {moduleRedirects().map((redirect) => <Route key={redirect.path} path={redirect.path} element={<OldAddress redirect={redirect} />} />)}
             <Route index element={<Dashboard />} />
             <Route path="namespaces" element={<MovedScreen to="/cluster/namespaces" />} />
             <Route path="cluster/namespaces" element={<Namespaces />} />

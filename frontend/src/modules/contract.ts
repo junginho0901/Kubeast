@@ -55,6 +55,17 @@ export type ModuleRoute = {
   allows?: (access: RouteAccess) => boolean
 }
 
+// An old address of a module's screen, kept so a bookmark or a link in a message still opens it: the browser goes on
+// to the screen's address now.
+export type ModuleRedirect = {
+  // the old address under the layout, without its leading slash
+  path: string
+  // the address now, or how it follows from the old address's parts (:namespace)
+  to: string | ((params: Readonly<Record<string, string | undefined>>) => string)
+  // the old address's query and hash go along (utils/movedScreens)
+  keepQuery?: boolean
+}
+
 // What a route's own check reads of the person: their keys on the selected cluster, and the namespaces a grant limits
 // them to there (usePermission).
 export type RouteAccess = {
@@ -74,4 +85,5 @@ export type ModuleContract = {
   dependsOn?: string[]
   menus: MenuGroup[]
   routes: ModuleRoute[]
+  redirects?: ModuleRedirect[]
 }

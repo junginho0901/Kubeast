@@ -3,7 +3,7 @@ import { lazy } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import type { MenuSwitch, ModuleContract } from '@/modules/contract'
-import { MODULES, enabledModules, menuGroups, moduleRoutes } from '@/modules/registry'
+import { MODULES, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
 import { ADMIN_PAGE_PERMISSIONS } from '@/utils/adminAccess'
 
 const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview']
@@ -16,6 +16,7 @@ const offModule: ModuleContract = {
   enabledByDefault: false,
   menus: [{ id: 'observability', label: 'nav.observability', order: 15, items: [{ label: 'nav.dashboards', href: '/dashboards', order: 10 }] }],
   routes: [{ path: 'dashboards', page: lazy(() => Promise.resolve({ default: () => null })) }],
+  redirects: [{ path: 'old-dashboards', to: '/dashboards' }],
 }
 
 // Every key auth-service's catalog holds (/auth/permissions, which its tests hold to this file).
@@ -117,6 +118,35 @@ describe('module registry', () => {
       route!.allows!({ has: holds('admin.hygiene.read'), clusterNamespaces: ['team-a'] }),
       route!.allows!({ has: holds('resource.objects.read'), clusterNamespaces: null }),
     ]).toEqual([true, false, true, false])
+  })
+
+  it('sends each old address on to a screen there is, with the query and hash where the screen moved', () => {
+    expect(moduleRedirects(enabledModules([...MODULES, offModule])).map((r) => r.path)).not.toContain('old-dashboards')
+    const redirects = moduleRedirects()
+    const at = (path: string, params: Record<string, string>, search: string, hash: string) =>
+      redirectAddress(redirects.find((r) => r.path === path)!, params, search, hash)
+    expect([
+      at('namespaces', {}, '?cluster=self', '#x'),
+      at('resources/:namespace', { namespace: 'shop' }, '?cluster=self', ''),
+      at('topology/:namespace', { namespace: 'a b' }, '?cluster=self', ''),
+      at('network/:namespace', { namespace: 'shop' }, '?cluster=self', ''),
+      at('admin/node-shell', {}, '?cluster=self', '#x'),
+      at('admin/cluster-hygiene', {}, '?cluster=self', ''),
+    ]).toEqual([
+      '/cluster/namespaces?cluster=self#x',
+      '/workloads/pods',
+      '/cluster/resource-graph?namespace=a%20b',
+      '/network/services',
+      '/account?cluster=self#node-shell',
+      '/cluster/hygiene?cluster=self',
+    ])
+    const screens = [...moduleRoutes().map((r) => r.path), 'account']
+    const paths = [...moduleRoutes().map((r) => r.path), ...redirects.map((r) => r.path)]
+    expect(new Set(paths).size).toBe(paths.length)
+    for (const r of redirects) {
+      const to = redirectAddress(r, { namespace: 'shop' }, '', '')
+      expect(screens, r.path).toContain(to.replace(/^\//, '').split(/[?#]/)[0])
+    }
   })
 
   it('waits for AI on the page of each entry shown only with AI on, and on no other', () => {
