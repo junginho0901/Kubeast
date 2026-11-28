@@ -1,6 +1,6 @@
 """A provider with no address of its own (custom, or a name outside the screen's providers, with a base_url) never gets
-OPENAI_API_KEY: a key variable it names must hold its key, and with none named it is called with no key. The other
-providers keep the older fallback."""
+OPENAI_API_KEY: a key variable it names must hold its key, and with none named it is called with no key. Only openai
+keeps the older fallback (test_openai_key_fallback.py)."""
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
