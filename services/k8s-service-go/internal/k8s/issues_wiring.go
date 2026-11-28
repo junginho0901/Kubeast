@@ -34,9 +34,6 @@ const (
 // wiringPodsMax is how many of the pods one Service selects are kept to judge it.
 const wiringPodsMax = 1000
 
-// lastAppliedAnnotation is where kubectl apply keeps what it last applied.
-const lastAppliedAnnotation = "kubectl.kubernetes.io/last-applied-configuration"
-
 // wiredService is what the check keeps of a Service and of the pods its selector, and the one last applied, match.
 type wiredService struct {
 	namespace, name   string
