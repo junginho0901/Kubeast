@@ -11,9 +11,9 @@ base=${1:-$(git merge-base origin/main HEAD)}
 # and the screens' parts those of frontend/eslint.boundaries.config.js.
 part_of() {
   case $1 in
-    services/dashboards-service-go/* | frontend/src/modules/dashboards/*) echo dashboards ;;
-    services/deploy-service-go/* | frontend/src/modules/deploy/*) echo deploy ;;
-    services/ci-controller-go/* | frontend/src/modules/ci/*) echo ci ;;
+    services/dashboards-service-go/* | frontend/src/modules/dashboards/* | helm/kubeast/files/modules/dashboards.yaml) echo dashboards ;;
+    services/deploy-service-go/* | frontend/src/modules/deploy/* | helm/kubeast/files/modules/deploy.yaml) echo deploy ;;
+    services/ci-controller-go/* | frontend/src/modules/ci/* | helm/kubeast/files/modules/ci.yaml) echo ci ;;
     services/k8s-service-go/* | services/tool-server/* | services/ai-service/* | services/session-service-go/* | \
       services/model-config-controller-go/* | services/netpol-oracle/* | frontend/src/pages/* | \
       frontend/src/components/resource-detail/* | frontend/src/modules/console/* | evals/*) echo console ;;

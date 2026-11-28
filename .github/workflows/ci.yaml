@@ -302,6 +302,10 @@ jobs:
       - name: values schema up to date
         if: ${{ !cancelled() }}
         run: scripts/chart-values-schema.sh
+      # A module's gateway locations come from its contract's api: a copy of the chart with one, turned off and on.
+      - name: module gateway locations
+        if: ${{ !cancelled() }}
+        run: scripts/chart-module-locations.sh
       - name: kubeconform
         timeout-minutes: 10
         env:
