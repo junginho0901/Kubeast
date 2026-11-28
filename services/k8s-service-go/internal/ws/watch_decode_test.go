@@ -139,7 +139,7 @@ func TestCRDRowsOfTheDecodedPartAreTheRowsOfTheWholeObject(t *testing.T) {
 			metadata["creationTimestamp"] = pick("2026-11-01T00:00:00Z", "2026-03-04T05:06:07+09:00")
 		}
 		if r.Intn(3) > 0 {
-			metadata["labels"] = pick(map[string]interface{}{}, map[string]interface{}{"team": "a", "é": "설정"})
+			metadata["labels"] = pick(map[string]interface{}{}, map[string]interface{}{"team": "a", "é": "ünïcode  "})
 		}
 		if r.Intn(3) > 0 {
 			metadata["annotations"] = pick(map[string]interface{}{"note": "kept \"quoted\""}, map[string]interface{}{"kubectl.kubernetes.io/last-applied-configuration": `{"kind":"CustomResourceDefinition"}`})

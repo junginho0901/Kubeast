@@ -40,7 +40,7 @@ func randomSchema(r *rand.Rand, size int) map[string]interface{} {
 // puts values of other types than an API server sends at what Info reads, now and then.
 func randomCRD(r *rand.Rand, i int, schemaSize int, odd bool) map[string]interface{} {
 	pick := func(values ...interface{}) interface{} { return values[r.Intn(len(values))] }
-	group := pick("example.test", "numbers.kubeast.io", "a.b.c", "", "그룹.test").(string)
+	group := pick("example.test", "numbers.kubeast.io", "a.b.c", "", "grüppe.test").(string)
 	kind := pick("Widget", "Gadget", "", "Ünïcode").(string)
 	metadata := map[string]interface{}{
 		"name": fmt.Sprintf("things%d.%s", i, group), "uid": fmt.Sprintf("u-%d", i), "resourceVersion": fmt.Sprint(1000 + i), "generation": 3,
