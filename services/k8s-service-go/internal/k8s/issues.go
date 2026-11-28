@@ -9,6 +9,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Issue is one thing wrong in the cluster, for the dashboard's "Check issues"
@@ -42,6 +44,9 @@ type Issue struct {
 	// Timing, with IssuesOptions.Timing only (issues_timing.go): how many times, first and last, after its pod's start,
 	// whether it still happens.
 	Timing *IssueTiming `json:"timing,omitempty"`
+	// ChangedNear, with IssuesOptions.NearChanges only (issues_changes.go): the spec changes of what the row's object is
+	// related to, around when it began.
+	ChangedNear []NearChange `json:"changed_near,omitempty"`
 
 	pod podSince
 }
@@ -73,6 +78,8 @@ type IssuesOptions struct {
 	ServiceWiring bool
 	// Timing marks each issue with when and how often it happened (issues_timing.go).
 	Timing bool
+	// NearChanges gives the issues of a named namespace what changed around when they began (issues_changes.go).
+	NearChanges bool
 }
 
 // CollectIssues gathers the issues of the ctx cluster. Pods are required; a
@@ -117,6 +124,24 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		starts = &podStarts{}
 		before := perPod
 		perPod = func(p *corev1.Pod) { before(p); starts.pod(p) }
+	}
+	var near *nearRelations
+	nearNotChecked := ""
+	switch {
+	case opts.NearChanges && opts.Namespace == "":
+		issues = append(issues, nearNotRead("it is read in a named namespace only"))
+	case opts.NearChanges:
+		policies, err := s.policiesFor(ctx, opts.Namespace)
+		if err != nil {
+			nearNotChecked = "the NetworkPolicies could not be listed: " + response.Public(err)
+		}
+		var services []*wiredService
+		if wired != nil {
+			services = wired.byNamespace[opts.Namespace]
+		}
+		near = newNearRelations(services, policies)
+		before := perPod
+		perPod = func(p *corev1.Pod) { before(p); near.pod(p) }
 	}
 	podsCtx, podsRefused := noteRefusedNamespaces(ctx)
 	podIssues, err := s.podIssuesEach(podsCtx, opts, perPod)
@@ -183,6 +208,9 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	}
 	if opts.Timing {
 		markTiming(issues, own, events, &loops, starts, opts.Now)
+	}
+	if near != nil {
+		issues = append(issues, s.attachNearChanges(ctx, issues, near, opts.Namespace, opts.Now, nearNotChecked)...)
 	}
 	return issues, nil
 }

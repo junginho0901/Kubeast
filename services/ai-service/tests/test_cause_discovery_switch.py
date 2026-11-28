@@ -56,3 +56,5 @@ def test_on_only_the_listed_tools_get_their_words_after_their_own(monkeypatch):
     assert "at_start_only" in changed["issues"] and "keeps its severity" in changed["issues"]
     assert "timing" in changed["anomaly_rank"]
     assert changed["logsearch"] == changed["loki_query"] == tools.LOG_SHAPES and "after_start_seconds" in tools.LOG_SHAPES
+    # what changed around then
+    assert changed["issues"].endswith(tools.ISSUES_CHANGES) and "changed_near" in tools.ISSUES_CHANGES

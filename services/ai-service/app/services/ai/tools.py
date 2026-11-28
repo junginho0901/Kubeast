@@ -2241,6 +2241,11 @@ ISSUES_TIMING = (
     "now unless the question asks about that time). It is a mark only: a row keeps its severity, and a pod whose restarts keep coming is still: yes."
 )
 ANOMALY_RANK_TIMING = " A failing object's finding has the issue check's timing (count, first, last, after_start_seconds, still, at_start_only)."
+ISSUES_CHANGES = (
+    " With namespace, a row may have changed_near: spec changes around when it began of its object, the workload that made its pods, the "
+    "ConfigMaps and Secrets they use and the Services and NetworkPolicies that select them (relation, from_start), at most 3; a change is a "
+    "candidate to check, not a cause by itself, and its time is its manager's last write."
+)
 LOG_SHAPES = (
     " Ahead of the lines, shapes groups the lines returned by shape (numbers, IDs and addresses as <_>), the most first: count, first and last "
     "time, pods, after_start_seconds (from its container's start to the first line), still (a line in the window's last 5 minutes) and "
@@ -2248,7 +2253,7 @@ LOG_SHAPES = (
     "that time); counted over the lines returned."
 )
 _CAUSE_DISCOVERY = {
-    "issues": ISSUES_WIRING + ISSUES_TIMING,
+    "issues": ISSUES_WIRING + ISSUES_TIMING + ISSUES_CHANGES,
     "anomaly_rank": ANOMALY_RANK_WIRING + ANOMALY_RANK_TIMING,
     "logsearch": LOG_SHAPES,
     "loki_query": LOG_SHAPES,

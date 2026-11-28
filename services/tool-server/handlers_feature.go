@@ -403,6 +403,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	askSince(q)
 	askEndpoints(q)
 	askDiscovery(q)
+	askNamespace(q, namespace)
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err
 	}
@@ -497,5 +498,6 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	}
 	noteBackground(result, kept)
 	noteWiring(result, kept)
-	return marshalOrdered(result, []string{"not_read", "not_read_note", "listed_last", "wiring_note"}, nil)
+	noteChanges(result, kept)
+	return marshalOrdered(result, []string{"not_read", "not_read_note", "listed_last", "wiring_note", "changes_note"}, nil)
 }

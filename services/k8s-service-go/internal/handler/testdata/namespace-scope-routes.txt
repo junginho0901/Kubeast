@@ -105,7 +105,7 @@ GET /api/v1/ingressclasses cluster-object
 GET /api/v1/ingressclasses/{name}/describe cluster-object
 GET /api/v1/ingressclasses/{name}/ingresses narrowed
 GET /api/v1/ingresses/all narrowed
-GET /api/v1/issues narrowed
+GET /api/v1/issues query
 GET /api/v1/jobs/all narrowed
 GET /api/v1/leases/all narrowed
 GET /api/v1/limitranges/all narrowed

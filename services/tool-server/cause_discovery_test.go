@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -64,7 +65,14 @@ func TestCauseDiscovery_OnBothAskAndAWiringRowIsExplained(t *testing.T) {
 	for _, value := range []string{"true", "1", "on", " yes "} {
 		on, asked := discoveryAnswers(t, value)
 		for tool := range off {
-			if got := strings.Replace(strings.Replace(asked[tool], "&with_discovery=true", "", 1), "with_discovery=true", "", 1); got != offAsked[tool] || got == asked[tool] {
+			q, _ := url.ParseQuery(asked[tool])
+			// issues names the namespace too, for changed_near; anomaly_rank has it in its path
+			if q.Get("with_discovery") != "true" || (tool == "issues") != (q.Get("namespace") == "shop") {
+				t.Errorf("%q %s asked %s", value, tool, asked[tool])
+			}
+			q.Del("with_discovery")
+			q.Del("namespace")
+			if offQ, _ := url.ParseQuery(offAsked[tool]); q.Encode() != offQ.Encode() {
 				t.Errorf("%q %s asked %s, off %s", value, tool, asked[tool], offAsked[tool])
 			}
 			m := decode(t, on[tool])
@@ -76,8 +84,17 @@ func TestCauseDiscovery_OnBothAskAndAWiringRowIsExplained(t *testing.T) {
 			t.Errorf("%q: the note is not ahead of the rows: %s", value, on["issues"])
 		}
 	}
-	// a row of another kind or reason is no wiring row
+	// a row with changed_near says what that is, near the start
 	t.Setenv("AI_CAUSE_DISCOVERY", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, `{` + issuesWindow + `,"issues":[{"id":"Pod/shop/web-1","kind":"Pod","name":"web-1","namespace":"shop","reason":"CrashLoopBackOff","severity":"critical",` +
+			`"changed_near":[{"when":"2026-10-14T23:00:00Z","kind":"ConfigMap","name":"web","what":"written","relation":"config","from_start":"1m0s before"}]}]}`
+	})
+	out, err := handleIssues(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer())
+	if err != nil || decode(t, out)["changes_note"] != issuesChangesNote || strings.Index(out, `"changes_note"`) > strings.Index(out, `"counts"`) {
+		t.Errorf("changed_near: %v %s", err, out)
+	}
+	// a row of another kind or reason is no wiring row
 	result := map[string]interface{}{}
 	noteWiring(result, []map[string]interface{}{{"kind": "Service", "reason": "NoReadyEndpoints"}, {"kind": "Pod", "reason": "MixedBackends"}})
 	if len(result) != 0 {

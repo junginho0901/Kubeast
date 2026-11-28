@@ -23,6 +23,33 @@ func askDiscovery(q url.Values) {
 	}
 }
 
+// askNamespace names the namespace asked about to k8s-service when the switch is on: the issue check then reads that
+// namespace only and says what changed there near each row (changed_near), which it reads in a named namespace only.
+func askNamespace(q url.Values, namespace string) {
+	if causeDiscovery() && namespace != "" {
+		q.Set("namespace", namespace)
+	}
+}
+
+// issuesChangesNote says in the issues' answer what changed_near is, when a row has it.
+const issuesChangesNote = "changed_near on a row: spec changes, around when it began, of its object, of the workload that made its pods, of the ConfigMaps and " +
+	"Secrets those pods use and of the Services and NetworkPolicies that select them (relation), at most 3, newest before its start first, from_start saying how " +
+	"far. A change's time is the last write of its manager: an earlier write by the same manager is not kept, so when an object first changed may not be known. " +
+	"A change is a candidate to check, not a cause by itself; a row without changed_near had none of those changes in the last 24 hours unless changes_near is in not_read."
+
+// noteChanges adds the note to the issues' answer when a row it lists has changed_near.
+func noteChanges(result map[string]interface{}, kept []map[string]interface{}) {
+	if !causeDiscovery() {
+		return
+	}
+	for _, row := range kept {
+		if near, _ := row["changed_near"].([]interface{}); len(near) > 0 {
+			result["changes_note"] = issuesChangesNote
+			return
+		}
+	}
+}
+
 // The reasons of the issue check's wiring rows (k8s-service internal/k8s/issues_wiring.go).
 var wiringReasons = map[string]bool{"MixedBackends": true, "TargetPortNotExposed": true, "SelectorNotAsApplied": true}
 
