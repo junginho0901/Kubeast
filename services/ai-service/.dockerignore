@@ -1,0 +1,23 @@
+# The image copies this folder whole: what a checkout gathers beside the code (test runs, local settings, virtual environments) stays out.
+**/__pycache__
+**/*.py[cod]
+**/*$py.class
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+**/.env
+**/.env.local
+**/.env.*.local
+**/.env.bak
+**/.env.*.bak
+**/env
+**/venv
+**/ENV
+**/.venv
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.log
+**/.DS_Store
+**/*.swp
