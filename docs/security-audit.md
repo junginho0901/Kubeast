@@ -138,8 +138,6 @@ Without sinks, nothing changes.
 
 `discord` was checked against a real Discord channel on 2026-10-05: a batch arrived as a message. `teams` and `pagerduty` follow each service's published payload format but have not been tested against the real services yet.
 
-For `teams`, the `url` is a Teams Workflows webhook: a flow from the template "Send webhook alerts to a channel" (or "Post to a channel when a webhook request is received"). Microsoft retired the Office 365 connectors in 2026-05, so an Incoming Webhook address made with them no longer takes messages.
-
 ```yaml
 audit:
   sinks:
@@ -158,7 +156,7 @@ retention:
 - **Filter**: the same wildcards as permission patterns (`k8s.*.delete`, `admin.*`) and `results: [failure]`. No filter means everything.
 - **Starting point**: `s3` and `file` start from the beginning (the whole existing history), the rest from when they are turned on (change with `startFrom`).
 - **Message size**: a `teams` card is kept under 24 KiB (Teams takes up to 28 KB in one message). A batch whose card would be larger goes out as several cards, and one line that is still too long is cut to 1000 characters. A `pagerduty` event over 512000 bytes (the Events API v2 limit) goes out without the row's `before` and `after` in `custom_details`, with a `note` saying so.
-- **Teams**: the `url` is that of a Teams workflow (in the channel, Workflows → **Send webhook alerts to a channel**), which takes the Adaptive Card the sink sends. An Office 365 connector address (`*.webhook.office.com`) no longer works: Microsoft retired those connectors in May 2026.
+- **Teams**: the `url` is that of a Teams workflow (in the channel, Workflows → **Send webhook alerts to a channel**, or a flow from the template "Post to a channel when a webhook request is received"), which takes the Adaptive Card the sink sends. An Incoming Webhook address made with an Office 365 connector (`*.webhook.office.com`) no longer takes messages: Microsoft retired those connectors in May 2026.
 - **PagerDuty**: each row is one incident (`dedup_key` `kubeast-audit-<id>`, so a row sent again is the same incident), and Kubeast never resolves it. Narrow the sink with `filter`, such as `results: [failure]` or `actions: ["k8s.*.delete"]`.
 - **Signature**: `json` signs each batch with `hmacSecret` as its HMAC-SHA256 key and still does with one under 32 bytes, but auth-service then logs a warning at start (`audit sinks: the webhook hmacSecret is under 32 bytes`), so put 32 bytes or more (`openssl rand -hex 32`) in the Secret and on the receiver.
 - **Teams pace**: `teams` cards go out at least 300 ms apart, across batches too, since Teams throttles a webhook that gets more than four requests in a second; five cards then reach it more than a second apart. After a 429 with `Retry-After` the sink waits at least that long before it sends again (a `Retry-After` past 5 minutes counts as 5 minutes).
