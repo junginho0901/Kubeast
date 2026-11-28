@@ -36,12 +36,20 @@ interface CustomDropdownProps {
   size?: 'sm' | 'md' | 'lg'
   /** 'up' opens the panel above the trigger (a control at the bottom of the screen) */
   placement?: 'down' | 'up'
+  /** The chosen label goes on to a second line where the field is narrower than its words (a column of a grid, a longer
+   *  translation) instead of being cut; on one line the field keeps the height of its size */
+  wrap?: boolean
 }
 
 const TRIGGER_SIZE: Record<NonNullable<CustomDropdownProps['size']>, string> = {
   sm: 'h-8 px-3 text-xs',
   md: 'h-10 px-4 text-sm',
   lg: 'h-12 px-4 text-sm',
+}
+const TRIGGER_WRAP: Record<NonNullable<CustomDropdownProps['size']>, string> = {
+  sm: 'min-h-8 py-1 px-3 text-xs',
+  md: 'min-h-10 py-2 px-4 text-sm',
+  lg: 'min-h-12 py-2 px-4 text-sm',
 }
 
 /**
@@ -59,6 +67,7 @@ export default function CustomDropdown({
   testId,
   size = 'md',
   placement = 'down',
+  wrap = false,
 }: CustomDropdownProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -82,11 +91,11 @@ export default function CustomDropdown({
         onClick={() => !disabled && setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         disabled={disabled}
-        className={`w-full ${TRIGGER_SIZE[size]} bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 justify-between disabled:opacity-50 disabled:cursor-not-allowed`}
+        className={`w-full ${wrap ? TRIGGER_WRAP[size] : TRIGGER_SIZE[size]} bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 justify-between disabled:opacity-50 disabled:cursor-not-allowed`}
       >
-        <span className="flex items-center gap-2 font-medium truncate">
+        <span className={`flex items-center gap-2 font-medium ${wrap ? 'min-w-0 text-left' : 'truncate'}`}>
           {selected?.icon && <span className="text-base shrink-0">{selected.icon}</span>}
-          <span className="truncate">{selected?.label ?? placeholder}</span>
+          <span className={wrap ? '[overflow-wrap:anywhere]' : 'truncate'}>{selected?.label ?? placeholder}</span>
           {selected?.hint && !selected.muted && (
             <span className="text-[10px] text-slate-400 shrink-0">({selected.hint})</span>
           )}

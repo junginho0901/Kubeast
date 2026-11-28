@@ -893,7 +893,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             />
             <CustomDropdown
               size="sm"
-              className="w-28"
+              className="min-w-28"
               testId="pod-logs-lines"
               value={String(logLines)}
               onChange={(v) => setLogLines(Number(v))}
