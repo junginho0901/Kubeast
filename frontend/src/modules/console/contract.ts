@@ -64,6 +64,16 @@ const ValidatingWebhookConfigurations = lazy(() => import('@/pages/cluster/Valid
 const ValidatingAdmissionPolicies = lazy(() => import('@/pages/cluster/ValidatingAdmissionPolicies'))
 const MutatingAdmissionPolicies = lazy(() => import('@/pages/cluster/MutatingAdmissionPolicies'))
 const ClusterHygiene = lazy(() => import('@/pages/admin/ClusterHygiene'))
+const Pods = lazy(() => import('@/pages/workloads/Pods'))
+const Deployments = lazy(() => import('@/pages/workloads/Deployments'))
+const StatefulSets = lazy(() => import('@/pages/workloads/StatefulSets'))
+const DaemonSets = lazy(() => import('@/pages/workloads/DaemonSets'))
+const ReplicaSets = lazy(() => import('@/pages/workloads/ReplicaSets'))
+const Jobs = lazy(() => import('@/pages/workloads/Jobs'))
+const CronJobs = lazy(() => import('@/pages/workloads/CronJobs'))
+const HPAs = lazy(() => import('@/pages/workloads/HPAs'))
+const VPAs = lazy(() => import('@/pages/workloads/VPAs'))
+const PDBs = lazy(() => import('@/pages/workloads/PDBs'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -268,5 +278,15 @@ export const consoleModule: ModuleContract = {
     { path: 'cluster/mutatingadmissionpolicies', page: MutatingAdmissionPolicies },
     // the report reads the whole cluster: a grant limited to namespaces holding its key goes where a refused page goes
     { path: 'cluster/hygiene', page: ClusterHygiene, admin: true, allows: ({ has, clusterNamespaces }) => readsHygiene(has, clusterNamespaces) },
+    { path: 'workloads/pods', page: Pods },
+    { path: 'workloads/deployments', page: Deployments },
+    { path: 'workloads/statefulsets', page: StatefulSets },
+    { path: 'workloads/daemonsets', page: DaemonSets },
+    { path: 'workloads/replicasets', page: ReplicaSets },
+    { path: 'workloads/jobs', page: Jobs },
+    { path: 'workloads/cronjobs', page: CronJobs },
+    { path: 'workloads/hpas', page: HPAs },
+    { path: 'workloads/vpas', page: VPAs },
+    { path: 'workloads/pdbs', page: PDBs },
   ],
 }
