@@ -2252,7 +2252,13 @@ LOG_SHAPES = (
     "at_start_only (within a minute of its container's start and not after two: start-up, not a failure now unless the question asks about "
     "that time); counted over the lines returned."
 )
+SERVICE_PATH = (
+    " It also answers path, read without sending anything to the pods: the pods its selector matches by app (pods, ready; one image with one "
+    "command is one app, so a canary is not two), ports_not_declared, and hops in order (selector, one_app, ready_pods, target_port, endpoints) "
+    "with broken_at, the first that is not ok."
+)
 _CAUSE_DISCOVERY = {
+    "k8s_check_service_connectivity": SERVICE_PATH,
     "issues": ISSUES_WIRING + ISSUES_TIMING + ISSUES_CHANGES,
     "anomaly_rank": ANOMALY_RANK_WIRING + ANOMALY_RANK_TIMING,
     "logsearch": LOG_SHAPES,

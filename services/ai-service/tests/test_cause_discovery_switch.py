@@ -58,3 +58,5 @@ def test_on_only_the_listed_tools_get_their_words_after_their_own(monkeypatch):
     assert changed["logsearch"] == changed["loki_query"] == tools.LOG_SHAPES and "after_start_seconds" in tools.LOG_SHAPES
     # what changed around then
     assert changed["issues"].endswith(tools.ISSUES_CHANGES) and "changed_near" in tools.ISSUES_CHANGES
+    # a Service's path to its pods
+    assert changed["k8s_check_service_connectivity"] == tools.SERVICE_PATH and "broken_at" in tools.SERVICE_PATH

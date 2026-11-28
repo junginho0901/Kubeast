@@ -552,6 +552,9 @@ func handleCheckServiceConnectivity(ctx context.Context, args map[string]interfa
 	case readyCount+notReadyCount == 0:
 		addDetails(result, "", "", endpointsNoneReason)
 	}
+	if causeDiscovery() {
+		result["path"] = servicePath(ctx, headers, namespace, svcOutput, requestedPort, readyCount, err == nil)
+	}
 
 	return marshalJSON(result)
 }
