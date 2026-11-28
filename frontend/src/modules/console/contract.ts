@@ -108,6 +108,8 @@ const LimitRanges = lazy(() => import('@/pages/cluster/LimitRanges'))
 const Leases = lazy(() => import('@/pages/cluster/Leases'))
 const HelmReleasesPage = lazy(() => import('@/pages/helm/Releases'))
 const HelmReleaseDetailPage = lazy(() => import('@/pages/helm/ReleaseDetail'))
+const CustomResourceInstances = lazy(() => import('@/pages/custom-resources/CustomResourceInstances'))
+const CustomResourceDefinitions = lazy(() => import('@/pages/custom-resources/CustomResourceDefinitions'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -357,5 +359,7 @@ export const consoleModule: ModuleContract = {
     { path: 'cluster/leases', page: Leases },
     { path: 'helm/releases', page: HelmReleasesPage },
     { path: 'helm/releases/:namespace/:name', page: HelmReleaseDetailPage },
+    { path: 'custom-resources/instances', page: CustomResourceInstances },
+    { path: 'custom-resources/groups', page: CustomResourceDefinitions },
   ],
 }
