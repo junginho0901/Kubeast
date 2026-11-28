@@ -75,6 +75,12 @@ const HPAs = lazy(() => import('@/pages/workloads/HPAs'))
 const VPAs = lazy(() => import('@/pages/workloads/VPAs'))
 const PDBs = lazy(() => import('@/pages/workloads/PDBs'))
 const Storage = lazy(() => import('@/pages/Storage'))
+const Services = lazy(() => import('@/pages/network/Services'))
+const Endpoints = lazy(() => import('@/pages/network/Endpoints'))
+const EndpointSlices = lazy(() => import('@/pages/network/EndpointSlices'))
+const Ingresses = lazy(() => import('@/pages/network/Ingresses'))
+const IngressClasses = lazy(() => import('@/pages/network/IngressClasses'))
+const NetworkPolicies = lazy(() => import('@/pages/network/NetworkPolicies'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -291,5 +297,11 @@ export const consoleModule: ModuleContract = {
     { path: 'workloads/pdbs', page: PDBs },
     // one page for the four kinds of the group, by its tab
     { path: 'storage', page: Storage },
+    { path: 'network/services', page: Services },
+    { path: 'network/endpoints', page: Endpoints },
+    { path: 'network/endpointslices', page: EndpointSlices },
+    { path: 'network/ingresses', page: Ingresses },
+    { path: 'network/ingressclasses', page: IngressClasses },
+    { path: 'network/networkpolicies', page: NetworkPolicies },
   ],
 }
