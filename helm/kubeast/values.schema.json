@@ -971,6 +971,7 @@
             "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
             "logql": {"$ref": "#/definitions/switch"},
             "queryMaxBytes": {"$ref": "#/definitions/wholeNumber"},
+            "proxy": {"type": ["object", "null"]},
             "egressCIDRs": {"$ref": "#/definitions/list"}
           }
         },

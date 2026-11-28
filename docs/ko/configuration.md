@@ -508,7 +508,7 @@ multicluster:
 - 차트가 쉼표로 이어 붙이는 목록(`auth.oidc.scopes`, `features.alertInvestigation.severities` 등)은 문자열 하나로 써도 됩니다.
 - `null`은 Helm이 읽는 대로 값을 정하지 않은 것입니다.
 - 스키마에 없는 키는 통과합니다. 그래서 앞 릴리스의 값 파일과 뒤 차트가 더하는 키도 그대로 렌더됩니다.
-- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>`의 `minReplicas` · `maxReplicas` · `targetCPUUtilizationPercentage`, `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`는 차트의 자체 검사에 맡기며, 그 검사가 무엇을 정해야 하는지 알립니다.
+- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>`의 `minReplicas` · `maxReplicas` · `targetCPUUtilizationPercentage`, `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`, `features.logSearch.service` · `features.logSearch.proxy.concurrency` · `proxy.queueSeconds` · `features.logSearch.urlConcurrency`는 차트의 자체 검사에 맡기며, 그 검사가 무엇을 정해야 하는지 알립니다.
 
 ## Redis 사용자
 

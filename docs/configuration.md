@@ -522,7 +522,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 - A list the chart joins with commas (`auth.oidc.scopes`, `features.alertInvestigation.severities` and the like) may be one string.
 - `null` leaves a value unset, as Helm reads it.
 - A key the schema does not name passes, so a values file of an earlier release and the keys a later chart adds still render.
-- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>` `minReplicas`, `maxReplicas` and `targetCPUUtilizationPercentage`, and `multicluster.maxTerminalsPerAccount`, `maxFollowedLogsPerAccount`, `maxStreamsPerServer` and `clusterHeaderWaitSec` are left to the chart's own check, which says what to set.
+- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>` `minReplicas`, `maxReplicas` and `targetCPUUtilizationPercentage`, and `multicluster.maxTerminalsPerAccount`, `maxFollowedLogsPerAccount`, `maxStreamsPerServer` and `clusterHeaderWaitSec`, and `features.logSearch.service`, `features.logSearch.proxy.concurrency`, `proxy.queueSeconds` and `features.logSearch.urlConcurrency` are left to the chart's own check, which says what to set.
 
 ## Redis users
 

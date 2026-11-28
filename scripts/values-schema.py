@@ -41,8 +41,8 @@ DEFS = {
 }
 
 # The templates check these themselves and say what to set (pdb.yaml, _helpers.tpl kubeast.preStopSeconds,
-# checks/stream-caps.yaml, checks/cluster-header-wait.yaml, checks/db-connections.yaml, checks/replicas.yaml); the
-# schema leaves them to that message.
+# checks/stream-caps.yaml, checks/cluster-header-wait.yaml, checks/db-connections.yaml, checks/replicas.yaml, the log
+# store Service and turns in configmap.yaml); the schema leaves them to that message.
 OPEN = [
     "pdb.maxUnavailable",
     "podShutdown.preStopSeconds",
@@ -50,6 +50,10 @@ OPEN = [
     "multicluster.maxFollowedLogsPerAccount",
     "multicluster.maxStreamsPerServer",
     "multicluster.clusterHeaderWaitSec",
+    "features.logSearch.service",
+    "features.logSearch.proxy.concurrency",
+    "features.logSearch.proxy.queueSeconds",
+    "features.logSearch.urlConcurrency",
     "postgresql.maxConnections",
     "postgresql.pool.*",
     "autoscaling.*.minReplicas",
