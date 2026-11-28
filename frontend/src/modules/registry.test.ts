@@ -1,19 +1,31 @@
 import { readFileSync } from 'node:fs'
+import { lazy } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import type { MenuSwitch, ModuleContract } from '@/modules/contract'
-import { MODULES, enabledModules, menuGroups } from '@/modules/registry'
+import { MODULES, enabledModules, menuGroups, moduleRoutes } from '@/modules/registry'
+import { ADMIN_PAGE_PERMISSIONS } from '@/utils/adminAccess'
 
 const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview']
 const all = (value: boolean) => Object.fromEntries(SWITCHES.map((s) => [s, value])) as Record<MenuSwitch, boolean>
 
-// A module that is not on: its menus never show.
+// A module that is not on: its menus and its routes never show.
 const offModule: ModuleContract = {
   name: 'dashboards',
   stage: 'alpha',
   enabledByDefault: false,
   menus: [{ id: 'observability', label: 'nav.observability', order: 15, items: [{ label: 'nav.dashboards', href: '/dashboards', order: 10 }] }],
+  routes: [{ path: 'dashboards', page: lazy(() => Promise.resolve({ default: () => null })) }],
 }
+
+// Every key auth-service's catalog holds (/auth/permissions, which its tests hold to this file).
+function catalogKeys(): string[] {
+  const catalog = JSON.parse(readFileSync('../services/auth-service-go/internal/handler/testdata/permission_catalog.json', 'utf8')) as { permissions: { key: string }[] }[]
+  return catalog.flatMap((c) => c.permissions.map((p) => p.key))
+}
+
+// The address a menu entry opens, as a route writes it: no leading slash, no query.
+const routePath = (href: string) => href.replace(/^\//, '').split('?')[0]
 
 // The menu keys auth-service gives out (internal/handler/role.go allPermissions).
 function menuKeysOfTheCatalog(): string[] {
@@ -69,6 +81,36 @@ describe('module registry', () => {
       const own = MODULES.flatMap((m) => m.menus.flatMap((g) => g.items.filter((i) => i.when === s).map((i) => i.href)))
       expect(own.length, s).toBeGreaterThan(0)
       expect(one.filter((h) => !offHrefs.includes(h)), s).toEqual(own)
+    }
+  })
+
+  it('gives no route of a module that is not on, and each address of the modules once, none of them the core\'s', () => {
+    expect(moduleRoutes(enabledModules([...MODULES, offModule])).map((r) => r.path)).not.toContain('dashboards')
+    expect(moduleRoutes([])).toEqual([])
+    const paths = MODULES.flatMap((m) => m.routes.map((r) => r.path))
+    expect(new Set(paths).size).toBe(paths.length)
+    for (const core of ['login', 'setup', 'account']) expect(paths).not.toContain(core)
+    expect(paths.filter((p) => p.includes('*'))).toEqual([])
+  })
+
+  it('opens an admin page for the keys adminAccess gives its address, each a key of the catalog', () => {
+    const catalog = catalogKeys()
+    expect(catalog).toContain('admin.audit.read')
+    for (const m of MODULES) {
+      const adminEntries = m.menus.filter((g) => g.adminOnly).flatMap((g) => g.items.map((i) => routePath(i.href)))
+      for (const route of m.routes) {
+        const keys = ADMIN_PAGE_PERMISSIONS[`/${route.path}`]
+        expect(!!route.admin, route.path).toBe(!!keys)
+        if (adminEntries.includes(route.path)) expect(route.admin, route.path).toBe(true)
+        for (const key of keys ?? []) expect(catalog, route.path).toContain(key)
+      }
+    }
+  })
+
+  it('waits for AI on the page of each entry shown only with AI on, and on no other', () => {
+    for (const m of MODULES) {
+      const withAI = m.menus.flatMap((g) => g.items.filter((i) => i.when === 'ai' || i.when === 'investigations').map((i) => routePath(i.href)))
+      for (const route of m.routes) expect(!!route.ai, route.path).toBe(withAI.includes(route.path))
     }
   })
 })

@@ -225,4 +225,5 @@ export const consoleModule: ModuleContract = {
       ]),
     },
   ],
+  routes: [],
 }

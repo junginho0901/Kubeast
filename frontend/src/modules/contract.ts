@@ -1,7 +1,7 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, LazyExoticComponent } from 'react'
 
 // What a module writes about itself, one file per module (docs/core-and-modules.md, "To be decided"): the fields
-// follow that page; the screens read the menus so far.
+// follow that page; the screens read the menus and the routes so far.
 
 // The switches of the console the menus follow, worked out by the layout from /cluster/features, the configs and the
 // person's access.
@@ -41,6 +41,18 @@ export type MenuGroup = {
   items: MenuItem[]
 }
 
+// An address of a module's screen under the layout, which App.tsx serves inside the guards it names.
+export type ModuleRoute = {
+  // the address without its leading slash; '' is the first page (the index route)
+  path: string
+  // the page, loaded on demand: a chunk of its own, fetched on the first visit
+  page: LazyExoticComponent<ComponentType>
+  // an admin page: RequireAdmin asks the keys utils/adminAccess gives its address
+  admin?: boolean
+  // open while the chart's ai.enabled is on, a notice in its place otherwise (AIGate)
+  ai?: boolean
+}
+
 export type ModuleStage = 'alpha' | 'beta' | 'stable'
 
 export type ModuleContract = {
@@ -52,4 +64,5 @@ export type ModuleContract = {
   enabledByDefault: boolean
   dependsOn?: string[]
   menus: MenuGroup[]
+  routes: ModuleRoute[]
 }

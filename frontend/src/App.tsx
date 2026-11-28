@@ -12,6 +12,8 @@ import { PageContextProvider } from './components/PageContextProvider'
 import { usePermission } from './hooks/usePermission'
 import { readsHygiene } from './utils/adminAccess'
 import { MOVED_SCREENS, movedAddress } from './utils/movedScreens'
+import type { ModuleRoute } from './modules/contract'
+import { moduleRoutes } from './modules/registry'
 
 // Every page is its own chunk, fetched on first navigation. Login stays in the
 // entry chunk because it is the first screen.
@@ -111,6 +113,14 @@ function ClusterHygieneRoute() {
   return readsHygiene(has, clusterNamespaces) ? <ClusterHygiene /> : <Navigate to="/" replace />
 }
 
+// A module's address as the layout serves it: its page, inside AIGate when it needs AI and inside RequireAdmin for an
+// admin page.
+function routeElement(route: ModuleRoute) {
+  const Page = route.page
+  const page = route.ai ? <AIGate><Page /></AIGate> : <Page />
+  return route.admin ? <RequireAdmin page={`/${route.path}`}>{page}</RequireAdmin> : page
+}
+
 function App() {
   // The confirm window sits under the page context too, so the floating chat can read which confirmation is open.
   return (
@@ -123,6 +133,10 @@ function App() {
           <Route path="/setup" element={<RequireAuth><RequireAdmin page="/setup"><Setup /></RequireAdmin></RequireAuth>} />
           <Route path="/login" element={<Login />} />
           <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
+            {/* the modules' addresses (modules/registry), first: of two routes with one path the first one opens */}
+            {moduleRoutes().map((route) => (route.path
+              ? <Route key={route.path} path={route.path} element={routeElement(route)} />
+              : <Route key="index" index element={routeElement(route)} />))}
             <Route index element={<Dashboard />} />
             <Route path="namespaces" element={<MovedScreen to="/cluster/namespaces" />} />
             <Route path="cluster/namespaces" element={<Namespaces />} />

@@ -1,4 +1,4 @@
-import type { MenuGroup, MenuSwitch, ModuleContract } from '@/modules/contract'
+import type { MenuGroup, MenuSwitch, ModuleContract, ModuleRoute } from '@/modules/contract'
 import { consoleModule } from '@/modules/console/contract'
 
 // The modules the screens know, each by its contract. dashboards, deploy and ci have no screens and no contract here.
@@ -16,4 +16,10 @@ export function menuGroups(on: Record<MenuSwitch, boolean>, modules: readonly Mo
     .flatMap((m) => m.menus)
     .sort((a, b) => a.order - b.order)
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.when || on[item.when]).sort((a, b) => a.order - b.order) }))
+}
+
+// The addresses of the modules on, each with the page it opens: a module that is not on has none, so the browser never
+// asks for its pages.
+export function moduleRoutes(modules: readonly ModuleContract[] = enabledModules()): ModuleRoute[] {
+  return modules.flatMap((m) => m.routes)
 }
