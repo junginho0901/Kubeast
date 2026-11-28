@@ -110,6 +110,17 @@ const HelmReleasesPage = lazy(() => import('@/pages/helm/Releases'))
 const HelmReleaseDetailPage = lazy(() => import('@/pages/helm/ReleaseDetail'))
 const CustomResourceInstances = lazy(() => import('@/pages/custom-resources/CustomResourceInstances'))
 const CustomResourceDefinitions = lazy(() => import('@/pages/custom-resources/CustomResourceDefinitions'))
+const AdminClusters = lazy(() => import('@/pages/admin/Clusters'))
+const AdminUsers = lazy(() => import('@/pages/AdminUsers'))
+const AdminRoles = lazy(() => import('@/pages/AdminRoles'))
+const AdminAccessRequests = lazy(() => import('@/pages/admin/AccessRequests'))
+const AdminAccessReview = lazy(() => import('@/pages/admin/AccessReview'))
+const AdminOrganizations = lazy(() => import('@/pages/AdminOrganizations'))
+const AdminAIModels = lazy(() => import('@/pages/AdminAIModels'))
+const AdminAudit = lazy(() => import('@/pages/AdminAudit'))
+const AdminSessionRecordings = lazy(() => import('@/pages/admin/SessionRecordings'))
+const AdminAIUsage = lazy(() => import('@/pages/AdminAIUsage'))
+const AdminInvestigations = lazy(() => import('@/pages/admin/Investigations'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -361,5 +372,16 @@ export const consoleModule: ModuleContract = {
     { path: 'helm/releases/:namespace/:name', page: HelmReleaseDetailPage },
     { path: 'custom-resources/instances', page: CustomResourceInstances },
     { path: 'custom-resources/groups', page: CustomResourceDefinitions },
+    { path: 'admin/clusters', page: AdminClusters, admin: true },
+    { path: 'admin/users', page: AdminUsers, admin: true },
+    { path: 'admin/roles', page: AdminRoles, admin: true },
+    { path: 'admin/access-requests', page: AdminAccessRequests, admin: true },
+    { path: 'admin/access-review', page: AdminAccessReview, admin: true },
+    { path: 'admin/organizations', page: AdminOrganizations, admin: true },
+    { path: 'admin/ai-models', page: AdminAIModels, admin: true, ai: true },
+    { path: 'admin/audit', page: AdminAudit, admin: true },
+    { path: 'admin/session-recordings', page: AdminSessionRecordings, admin: true },
+    { path: 'admin/ai-usage', page: AdminAIUsage, admin: true, ai: true },
+    { path: 'admin/investigations', page: AdminInvestigations, admin: true, ai: true },
   ],
 }
