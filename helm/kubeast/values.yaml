@@ -1274,7 +1274,7 @@ features:
       changesHours: 4         # changes from this long before the start (1–168)
     model: ""                 # ModelConfig name; empty = the one chosen for alert investigations (docs/features.md), else the default model
     language: en              # report language (en, ko, …)
-    consoleUrl: ""            # e.g. https://kubeast.example.com — links in the audit summary; empty = no link
+    consoleUrl: ""            # e.g. https://kubeast.example.com — the link in each run's audit row (after.link), sent only by sinks that send whole rows; empty = no link
     # The report ends with a block of its causes, each with the numbers of the
     # tool calls that show it; before the report is kept, the server checks
     # that those calls answered, hold the cause's name and that it does not
