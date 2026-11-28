@@ -358,19 +358,20 @@ gatewayApi:
 # --- Modules ---
 # Kubeast's parts (docs/core-and-modules.md), each turned on and off with one value. console is the screens and services
 # this chart runs and stays on (false stops the render, templates/checks/modules.yaml). dashboards, deploy and ci are
-# off, and no template of this chart reads them.
+# off; on, each adds the gateway locations of its contract's api (files/modules/<name>.yaml), none yet, so turning them
+# on changes nothing rendered.
 modules:
   console:
     # Stage: beta, tested: the render of the defaults with it (the render snapshot) (docs/configuration.md "Stages of new values").
     enabled: true
   dashboards:
-    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
     enabled: false
   deploy:
-    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
     enabled: false
   ci:
-    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
     enabled: false
 
 # --- AI Configuration ---

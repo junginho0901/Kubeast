@@ -204,9 +204,9 @@ resources:               # per-container requests / memory limit (the full list 
 # Kubeast's parts (core-and-modules.md), one switch each. console is what this chart runs and stays on: false stops the render.
 modules:
   console: { enabled: true }
-  dashboards: { enabled: false }   # (alpha) no template of this chart reads it
-  deploy: { enabled: false }       # (alpha) no template of this chart reads it
-  ci: { enabled: false }           # (alpha) no template of this chart reads it
+  dashboards: { enabled: false }   # (alpha) its contract has no gateway location yet, so on renders as off
+  deploy: { enabled: false }       # (alpha) its contract has no gateway location yet, so on renders as off
+  ci: { enabled: false }           # (alpha) its contract has no gateway location yet, so on renders as off
 
 # AI keys: injected only as ai-service environment variables and not stored in the DB.
 # Model settings (UI/CRD) point only to the variable name (api_key_env).
@@ -511,7 +511,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |
 | `features.logSearch.urlConcurrency` (reads of one store URL, the chart's or a cluster's, at once from each k8s-service; one past them waits `features.logSearch.proxy.queueSeconds` and is then answered busy; 0 = no limit, as before) | 0 | alpha | Any run with a value set |
 | `modules.console.enabled` (false stops the render) | true | beta | Tested: the chart's render with the defaults, the same as before the value (the render snapshot) |
-| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | Nothing reads them: each on alone renders what the defaults render (the render snapshot) |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | Their contracts have no gateway location yet: each on alone renders what the defaults render (the render snapshot), and all three on together too (`tests/gateway_test.yaml`) |
 
 ## Values schema
 
