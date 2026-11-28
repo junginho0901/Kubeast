@@ -37,6 +37,8 @@
   --color-hairline: #303a49;
   --color-control: #718096;
   --color-control-pressed-shade: rgb(0 0 0 / 10%);
+  /* hover-shade: the darkening of primary-600 to primary-700 (about 14%), laid over a fill instead of a hue step */
+  --color-control-hover-shade: rgb(0 0 0 / 15%);
 
   /* mark-*: a dot that shows a state beside its word (a cluster's health, the connection, a live list's refresh).
      Tailwind's 500 on the dark grounds; light sets its 700 (below), which keeps 3:1 on white (WCAG 1.4.11). */
@@ -630,6 +632,20 @@ body {
   .btn-secondary {
     @apply bg-slate-800 hover:bg-slate-700 text-ink;
     box-shadow: inset 0 0 0 1px var(--color-control);
+  }
+
+  /* A state-coloured fill under white text (Approve, Rollback) is the 700 step, and light turns the 800 step a hover
+     would take into a pale tint (white on it 1.2:1): hover lays a shade over the fill instead, text left as it is.
+     Pressed while hovered, the pressed shade goes over it (this layer wins over the base :active rule). */
+  @media (hover: hover) {
+    .hover-shade:not(:disabled):not([aria-disabled='true']):hover {
+      background-image: linear-gradient(var(--color-control-hover-shade), var(--color-control-hover-shade));
+    }
+    .hover-shade:not(:disabled):not([aria-disabled='true']):hover:active {
+      background-image:
+        linear-gradient(var(--color-control-pressed-shade), var(--color-control-pressed-shade)),
+        linear-gradient(var(--color-control-hover-shade), var(--color-control-hover-shade));
+    }
   }
 
   .btn:focus-visible,

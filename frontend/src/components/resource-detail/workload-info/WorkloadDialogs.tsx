@@ -138,7 +138,7 @@ export default function WorkloadDialogs({
               <button
                 onClick={() => { if (selectedRevision != null) rollbackMut.mutate(selectedRevision) }}
                 disabled={rollbackMut.isPending || selectedRevision == null}
-                className="btn bg-amber-700 text-white disabled:opacity-50"
+                className="btn bg-amber-700 hover-shade text-white disabled:opacity-50"
               >{rollbackMut.isPending ? '...' : tr('rollback.confirm', 'Rollback')}</button>
             </div>
           </div>
