@@ -100,13 +100,12 @@ auth:
   - Add to ID token 켬
 - `issuerUrl`: `https://<keycloak>/realms/<realm>`.
 - Keycloak이 443이 아닌 포트(8443 등)로만 열려 있으면 `auth.oidc.egress`에 그 주소와 포트로 나가는 NetworkPolicy 규칙을 넣으세요. auth-service는 기본으로 443과 6443으로만 나갑니다.
-- 확인함(2026-10-21, Keycloak 26.8.1): 위처럼 설정한 렐름에서 아래 동작을 확인했습니다(e2e `oidc-keycloak.spec.ts`, `e2e/scripts/oidc-keycloak.sh up`).
+- 확인함(2026-11-29, Keycloak 26.8.2): 위처럼 설정한 렐름에서 아래 동작을 확인했습니다(e2e `oidc-keycloak.spec.ts`, `e2e/scripts/oidc-keycloak.sh up`).
   - 렐름: [`deploy/kind/keycloak-realm.json`](../../deploy/kind/keycloak-realm.json) — 그룹 `sre`·`dev`·`viewer`, PKCE S256 필수
   - 그룹이 계정 등급과 클러스터 역할로 연결됩니다.
   - 그룹이 없는 사람은 Pending이 됩니다.
   - Keycloak에서 그룹을 옮기면 다음 로그인 때 클러스터 역할이 바뀌고 `user.cluster_role.set`(`via: oidc`)이 남습니다.
   - Kubeast에서 로그아웃하면 Kubeast 세션만 끝나고 Keycloak 세션은 남습니다. 그래서 같은 브라우저에서 다시 로그인하면 비밀번호를 묻지 않습니다.
-- 2026-11-28부터 `e2e/scripts/oidc-keycloak.sh`는 Keycloak 26.8.2를 띄웁니다. 이 판으로는 `oidc-keycloak.spec.ts`를 아직 돌리지 않았습니다.
 
 ### Google
 
