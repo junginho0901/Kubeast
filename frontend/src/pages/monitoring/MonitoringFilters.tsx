@@ -54,6 +54,7 @@ export function NamespaceFilter({ namespaces, value, onChange }: NamespaceFilter
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
           data-testid="monitoring-namespace"
           aria-label={`${t('monitoring.namespace.label')}: ${label}`}
           title={t('monitoring.namespace.label')}

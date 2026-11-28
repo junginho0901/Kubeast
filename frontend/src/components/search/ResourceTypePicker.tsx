@@ -90,6 +90,7 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
       <button
         ref={buttonRef}
         onClick={() => setOpen(!open)}
+        aria-expanded={open}
         className="btn btn-secondary h-10 flex items-center gap-2 text-sm"
       >
         <Search className="w-4 h-4 text-slate-400" />

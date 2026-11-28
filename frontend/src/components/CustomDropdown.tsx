@@ -80,6 +80,7 @@ export default function CustomDropdown({
         type="button"
         data-testid={testId}
         onClick={() => !disabled && setIsOpen(!isOpen)}
+        aria-expanded={isOpen}
         disabled={disabled}
         className={`w-full ${TRIGGER_SIZE[size]} bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 justify-between disabled:opacity-50 disabled:cursor-not-allowed`}
       >

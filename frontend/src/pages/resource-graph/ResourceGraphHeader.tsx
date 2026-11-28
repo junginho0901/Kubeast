@@ -167,6 +167,7 @@ export function ResourceGraphHeader({
           <button
             type="button"
             onClick={() => setIsNsDropdownOpen(!isNsDropdownOpen)}
+            aria-expanded={isNsDropdownOpen}
             title={[...selectedNamespaces].join(', ') || undefined}
             data-testid="resource-graph-namespaces"
             className="h-9 w-[220px] px-3 bg-slate-900 border border-control rounded-lg text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-400 flex items-center gap-2 justify-between"
