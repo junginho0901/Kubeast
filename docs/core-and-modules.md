@@ -8,7 +8,7 @@ Kubeast's parts are one core and four modules. This page names what each part ho
 
 | Part | What it holds | Today |
 | --- | --- | --- |
-| Core | `auth-service` (sign-in, OIDC, roles, tokens, the audit log, the cluster registry), the shared Go code of `services/pkg`, the frame of the screens (layout, sign-in, settings, the module registry), the `gateway`, PostgreSQL and Redis | All there but the module registry |
+| Core | `auth-service` (sign-in, OIDC, roles, tokens, the audit log, the cluster registry), the shared Go code of `services/pkg`, the frame of the screens (layout, sign-in, settings, the module registry), the `gateway`, PostgreSQL and Redis | All there; the module registry holds console only |
 | `console` module | `k8s-service` and `k8s-service-stream`, `tool-server`, `ai-service`, `session-service` (chat history), `model-config-controller` and `services/netpol-oracle` (tests only): every feature Kubeast has today | There and always on. Its feature switches (`ai.enabled`, `features.*`, `streams.enabled`) keep their names |
 | `dashboards` module | `dashboards-service` (dashboards, the queries behind them, imports, the AI builder) and its screens | Code in `services/dashboards-service-go`, tested in CI. No image and no chart template yet |
 | `deploy` module | `deploy-service` (service specs, rendering, sync to clusters, checks) and its screens | Code in `services/deploy-service-go`, tested in CI. No image and no chart template yet |
@@ -26,7 +26,7 @@ Between servers: a screen may call another module's API, through the gateway; a 
 
 ## Not there yet
 
-The chart has `modules.<name>.enabled` for the four modules: `console` stays on (false stops the render), and no template reads `dashboards`, `deploy` or `ci`, which are off. tool-server takes no registration. The screens' module registry (`frontend/src/modules/registry.ts`) holds console's contract (`frontend/src/modules/console/contract.ts`), whose menus the sidebar draws in the order the contract numbers them; the routes are still listed in `frontend/src/App.tsx` and the drawer tabs in the drawer, and the feature switches read from `/cluster/features` (`frontend/src/utils/features.ts`).
+The chart has `modules.<name>.enabled` for the four modules: `console` stays on (false stops the render), and no template reads `dashboards`, `deploy` or `ci`, which are off. tool-server takes no registration. The screens' module registry (`frontend/src/modules/registry.ts`) holds console's contract (`frontend/src/modules/console/contract.ts`) only, and turns on console alone without reading `modules.*`: the sidebar draws the contract's menus in the order it numbers them, `frontend/src/App.tsx` serves its routes and old addresses, and the drawer shows its tabs; the feature switches read from `/cluster/features` (`frontend/src/utils/features.ts`).
 
 auth-service's permission catalog is made of the categories the core and console declare, each with its place (`permissionDeclarations` in `services/auth-service-go/internal/handler/role.go`), and the released images are listed once, in `deploy/images.txt`. The gateway's locations, the catalog of audit actions and the AI tools are not read from the modules' contracts yet, and modules have no channel of events between them yet.
 

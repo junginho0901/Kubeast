@@ -8,7 +8,7 @@ Kubeast는 코어 하나와 모듈 넷으로 이루어집니다. 이 문서는 �
 
 | 부분 | 들어 있는 것 | 지금 |
 | --- | --- | --- |
-| 코어 | `auth-service`(로그인, OIDC, 역할, 토큰, 감사 로그, 클러스터 레지스트리), `services/pkg`의 공용 Go 코드, 화면의 틀(레이아웃, 로그인, 설정, 모듈 레지스트리), `gateway`, PostgreSQL과 Redis | 모듈 레지스트리 말고는 다 있습니다 |
+| 코어 | `auth-service`(로그인, OIDC, 역할, 토큰, 감사 로그, 클러스터 레지스트리), `services/pkg`의 공용 Go 코드, 화면의 틀(레이아웃, 로그인, 설정, 모듈 레지스트리), `gateway`, PostgreSQL과 Redis | 다 있습니다. 모듈 레지스트리에는 console만 있습니다 |
 | `console` 모듈 | `k8s-service`와 `k8s-service-stream`, `tool-server`, `ai-service`, `session-service`(채팅 기록), `model-config-controller`, `services/netpol-oracle`(시험 전용): 지금 Kubeast의 기능 전부 | 있고 늘 켜져 있습니다. 기능 스위치(`ai.enabled`, `features.*`, `streams.enabled`)는 이름을 그대로 둡니다 |
 | `dashboards` 모듈 | `dashboards-service`(대시보드, 그 뒤의 질의, 가져오기, AI 빌더)와 그 화면 | 코드는 `services/dashboards-service-go`에 있고 CI에서 시험합니다. 이미지와 차트 템플릿은 아직 없습니다 |
 | `deploy` 모듈 | `deploy-service`(서비스 스펙, 렌더, 클러스터 동기화, 검사)와 그 화면 | 코드는 `services/deploy-service-go`에 있고 CI에서 시험합니다. 이미지와 차트 템플릿은 아직 없습니다 |
@@ -26,7 +26,7 @@ Kubeast는 코어 하나와 모듈 넷으로 이루어집니다. 이 문서는 �
 
 ## 아직 없는 것
 
-차트에는 네 모듈의 `modules.<이름>.enabled`가 있습니다. `console`은 늘 켜져 있고(false면 렌더가 멈춤), 꺼져 있는 `dashboards` · `deploy` · `ci`는 어느 템플릿도 읽지 않습니다. tool-server는 등록을 받지 않습니다. 화면의 모듈 레지스트리(`frontend/src/modules/registry.ts`)는 console의 계약(`frontend/src/modules/console/contract.ts`)을 담고, 사이드바는 그 계약의 메뉴를 계약이 매긴 순서대로 그립니다. 라우트는 아직 `frontend/src/App.tsx`에, 서랍 탭은 서랍에 나열돼 있고, 기능 스위치는 `/cluster/features`에서 읽습니다(`frontend/src/utils/features.ts`).
+차트에는 네 모듈의 `modules.<이름>.enabled`가 있습니다. `console`은 늘 켜져 있고(false면 렌더가 멈춤), 꺼져 있는 `dashboards` · `deploy` · `ci`는 어느 템플릿도 읽지 않습니다. tool-server는 등록을 받지 않습니다. 화면의 모듈 레지스트리(`frontend/src/modules/registry.ts`)에는 console의 계약(`frontend/src/modules/console/contract.ts`)만 있고, `modules.*`를 읽지 않고 console만 켭니다. 사이드바는 그 계약의 메뉴를 계약이 매긴 순서대로 그리고, `frontend/src/App.tsx`는 그 계약의 라우트와 옛 주소를 열고, 서랍은 그 계약의 탭을 보여 줍니다. 기능 스위치는 `/cluster/features`에서 읽습니다(`frontend/src/utils/features.ts`).
 
 auth-service의 권한 목록은 코어와 console이 자리와 함께 선언한 갈래로 이루어지고(`services/auth-service-go/internal/handler/role.go`의 `permissionDeclarations`), 릴리스 이미지는 `deploy/images.txt` 한 곳에 적혀 있습니다. 게이트웨이의 location, 감사 액션 목록, AI 도구는 아직 모듈의 계약에서 읽지 않고, 모듈 사이의 이벤트 통로도 아직 없습니다.
 
