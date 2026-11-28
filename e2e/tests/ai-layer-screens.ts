@@ -3,40 +3,12 @@ import { join } from 'node:path'
 
 import type { Page } from '@playwright/test'
 
+import { sidebarHrefs } from './sidebar'
+
 // The screens the floating chat's checks open (floating-context.spec.ts, ai-layers-every-screen.spec.ts), read from the
-// app's own sidebar config: every `href` in `navGroups` of frontend/src/components/Layout.tsx, the entries a feature or
-// a permission shows included. A screen added to the sidebar is checked from then on, unless ai-layer-exempt.json names
+// app's own sidebar config: every `href` in the console module's menus (sidebar.ts), the entries a feature or a
+// permission shows included. A screen added to the sidebar is checked from then on, unless ai-layer-exempt.json names
 // it with a reason and a PR.
-
-const LAYOUT = join(__dirname, '../../frontend/src/components/Layout.tsx')
-
-// The source between the `[` that opens navGroups' useMemo and the `]` that closes it, strings and comments skipped.
-function navGroupsSource(src: string): string {
-  const at = src.indexOf('const navGroups')
-  const open = at < 0 ? -1 : src.indexOf('[', src.indexOf('useMemo(', at))
-  if (open < 0) throw new Error(`${LAYOUT} has no "const navGroups … = useMemo(() => [": the floating chat checks read the sidebar there`)
-  let depth = 0
-  let quote = ''
-  for (let i = open; i < src.length; i++) {
-    const c = src[i]
-    if (quote) {
-      if (c === '\\') i++
-      else if (c === quote) quote = ''
-    } else if (c === '/' && src[i + 1] === '/') i = src.indexOf('\n', i)
-    else if (c === '/' && src[i + 1] === '*') i = src.indexOf('*/', i) + 1
-    else if (c === "'" || c === '"' || c === '`') quote = c
-    else if (c === '[') depth++
-    else if (c === ']' && --depth === 0) return src.slice(open, i + 1)
-  }
-  throw new Error(`${LAYOUT}: navGroups' list does not close`)
-}
-
-// Every sidebar entry's address, in the sidebar's order ("/storage?tab=pvcs" keeps its tab).
-export function sidebarHrefs(): string[] {
-  const hrefs = [...new Set([...navGroupsSource(readFileSync(LAYOUT, 'utf8')).matchAll(/\bhref:\s*'([^']+)'/g)].map((m) => m[1]))]
-  if (hrefs.length < 60) throw new Error(`${LAYOUT}: navGroups lists ${hrefs.length} addresses, not the sidebar's 70-odd: the parse no longer finds them`)
-  return hrefs
-}
 
 export type AILayerExemption = { path: string; reason: string; pr: string }
 

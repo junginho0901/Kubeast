@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test'
 import { sessionToken } from '../tests/session-token'
+import { sidebarSource } from '../tests/sidebar'
 
 // What the safety nets under e2e/guard share: the users, the objects, the screens and drawers the code lists.
 
@@ -37,8 +38,9 @@ export function tr(key: string, vars: Record<string, string> = {}): string {
   return value.replace(/\{\{(\w+)\}\}/g, (all, k: string) => vars[k] ?? all)
 }
 
-export const LAYOUT = source('frontend/src/components/Layout.tsx')
-export const SIDEBAR = [...LAYOUT.matchAll(/href: '([^']+)'/g)].map((m) => m[1])
+// the console module's menus, which the layout draws as the sidebar (tests/sidebar.ts)
+export const MENUS = sidebarSource()
+export const SIDEBAR = [...MENUS.matchAll(/href: '([^']+)'/g)].map((m) => m[1])
 
 const DRAWER_SRC = source('frontend/src/components/ResourceDetailDrawer.tsx')
 const RENDER_AT = DRAWER_SRC.indexOf('const renderInfoContent')
