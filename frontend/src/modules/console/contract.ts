@@ -106,6 +106,8 @@ const Secrets = lazy(() => import('@/pages/configuration/Secrets'))
 const ResourceQuotas = lazy(() => import('@/pages/cluster/ResourceQuotas'))
 const LimitRanges = lazy(() => import('@/pages/cluster/LimitRanges'))
 const Leases = lazy(() => import('@/pages/cluster/Leases'))
+const HelmReleasesPage = lazy(() => import('@/pages/helm/Releases'))
+const HelmReleaseDetailPage = lazy(() => import('@/pages/helm/ReleaseDetail'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -353,5 +355,7 @@ export const consoleModule: ModuleContract = {
     { path: 'cluster/resourcequotas', page: ResourceQuotas },
     { path: 'cluster/limitranges', page: LimitRanges },
     { path: 'cluster/leases', page: Leases },
+    { path: 'helm/releases', page: HelmReleasesPage },
+    { path: 'helm/releases/:namespace/:name', page: HelmReleaseDetailPage },
   ],
 }
