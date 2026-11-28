@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// PGStore keeps the off list in the shared database, one row of shared_watch_switch (migration 00035).
+// PGStore keeps the off list in the shared database, one row of shared_watch_switch (migration 00036).
 type PGStore struct{ Pool *pgxpool.Pool }
 
 // ReadOff (Source) reads the row: version 0 and an empty list when none was written, ErrBadDoc for a list that is not
