@@ -101,6 +101,11 @@ const ClusterRoles = lazy(() => import('@/pages/security/ClusterRoles'))
 const RoleBindings = lazy(() => import('@/pages/security/RoleBindings'))
 const ClusterRoleBindings = lazy(() => import('@/pages/security/ClusterRoleBindings'))
 const PolicyReports = lazy(() => import('@/pages/security/PolicyReports'))
+const ConfigMaps = lazy(() => import('@/pages/configuration/ConfigMaps'))
+const Secrets = lazy(() => import('@/pages/configuration/Secrets'))
+const ResourceQuotas = lazy(() => import('@/pages/cluster/ResourceQuotas'))
+const LimitRanges = lazy(() => import('@/pages/cluster/LimitRanges'))
+const Leases = lazy(() => import('@/pages/cluster/Leases'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -343,5 +348,10 @@ export const consoleModule: ModuleContract = {
     { path: 'security/rolebindings', page: RoleBindings },
     { path: 'security/clusterrolebindings', page: ClusterRoleBindings },
     { path: 'security/policyreports', page: PolicyReports },
+    { path: 'configuration/configmaps', page: ConfigMaps },
+    { path: 'configuration/secrets', page: Secrets },
+    { path: 'cluster/resourcequotas', page: ResourceQuotas },
+    { path: 'cluster/limitranges', page: LimitRanges },
+    { path: 'cluster/leases', page: Leases },
   ],
 }
