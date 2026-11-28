@@ -7,6 +7,7 @@ Resolves the active model config from DB and caches the result for
 
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, Tuple
+from urllib.parse import urlsplit
 import logging
 import os
 import time
@@ -31,8 +32,25 @@ _cached_at: float = 0.0  # time.monotonic() of last resolve
 # API 키가 필수인 클라우드 프로바이더. 그 외(ollama, 셀프호스트, OpenAI-호환
 # 로컬 게이트웨이 등)는 키 없이 동작할 수 있으므로 키 누락을 허용한다.
 _PROVIDERS_REQUIRING_KEY = frozenset({"openai", "anthropic", "google", "gemini", "azure", "azureopenai", "claude-code"})
-# The one provider whose config may fall back to OPENAI_API_KEY (_build_resolved).
+# The one provider whose config may fall back to OPENAI_API_KEY (_build_resolved), at OpenAI's API only (_openai_api).
 _OPENAI_PROVIDER = "openai"
+_OPENAI_API_HOST = "api.openai.com"
+
+
+def _openai_api(base_url: Optional[str]) -> bool:
+    """Whether an openai config sends to OpenAI's API: no base_url (the client's https://api.openai.com/v1), or https on
+    port 443 at api.openai.com or a host under it (OpenAI's data residency hosts, such as eu.api.openai.com)."""
+    url = (base_url or "").strip()
+    if not url:
+        return True
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return (parts.scheme.lower() == "https" and port in (None, 443)
+            and (host == _OPENAI_API_HOST or host.endswith("." + _OPENAI_API_HOST)))
 
 
 class ModelConfigUnusable(ValueError):
@@ -122,9 +140,17 @@ def _build_resolved(config: Optional[ModelConfig], what: str = _ACTIVE) -> Resol
     own_key = _resolve_api_key(config)
     if own_key is not None:
         api_key = own_key
-    elif provider == _OPENAI_PROVIDER:
-        # OPENAI_API_KEY, the old single key, is OpenAI's: only an openai config falls back to it.
+    elif provider == _OPENAI_PROVIDER and _openai_api(config.base_url):
+        # OPENAI_API_KEY, the old single key, is OpenAI's: only an openai config sent to OpenAI's API falls back to it.
         api_key = settings.OPENAI_API_KEY
+    elif provider == _OPENAI_PROVIDER:
+        # An openai config with another base_url (the API or a ModelConfig can give one) gets OPENAI_API_KEY only by
+        # naming it: the key variable it names must hold that endpoint's key.
+        named_variables = _key_variables(config)
+        if named_variables:
+            raise ModelConfigUnusable(f"{what} names the key variable {named_variables[0]}, which is not set in ai-service")
+        raise ModelConfigUnusable(f"{what} has a base_url that is not OpenAI's API, so it does not get OPENAI_API_KEY "
+                                  "in place of its own key: name the key variable that holds that endpoint's key")
     else:
         # Another provider never gets it. One that needs a key is refused below; one that can run without (ollama,
         # custom, a name outside PROVIDERS) is called with no key, unless a key variable it names holds nothing.
