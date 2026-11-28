@@ -81,6 +81,13 @@ const EndpointSlices = lazy(() => import('@/pages/network/EndpointSlices'))
 const Ingresses = lazy(() => import('@/pages/network/Ingresses'))
 const IngressClasses = lazy(() => import('@/pages/network/IngressClasses'))
 const NetworkPolicies = lazy(() => import('@/pages/network/NetworkPolicies'))
+const Gateways = lazy(() => import('@/pages/gateway/Gateways'))
+const GatewayClasses = lazy(() => import('@/pages/gateway/GatewayClasses'))
+const HTTPRoutes = lazy(() => import('@/pages/gateway/HTTPRoutes'))
+const GRPCRoutes = lazy(() => import('@/pages/gateway/GRPCRoutes'))
+const ReferenceGrants = lazy(() => import('@/pages/gateway/ReferenceGrants'))
+const BackendTLSPolicies = lazy(() => import('@/pages/gateway/BackendTLSPolicies'))
+const GatewayPolicies = lazy(() => import('@/pages/gateway/Policies'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -303,5 +310,12 @@ export const consoleModule: ModuleContract = {
     { path: 'network/ingresses', page: Ingresses },
     { path: 'network/ingressclasses', page: IngressClasses },
     { path: 'network/networkpolicies', page: NetworkPolicies },
+    { path: 'gateway/gateways', page: Gateways },
+    { path: 'gateway/gatewayclasses', page: GatewayClasses },
+    { path: 'gateway/httproutes', page: HTTPRoutes },
+    { path: 'gateway/grpcroutes', page: GRPCRoutes },
+    { path: 'gateway/referencegrants', page: ReferenceGrants },
+    { path: 'gateway/backendtlspolicies', page: BackendTLSPolicies },
+    { path: 'gateway/policies', page: GatewayPolicies },
   ],
 }
