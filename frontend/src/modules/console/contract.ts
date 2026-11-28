@@ -88,6 +88,13 @@ const GRPCRoutes = lazy(() => import('@/pages/gateway/GRPCRoutes'))
 const ReferenceGrants = lazy(() => import('@/pages/gateway/ReferenceGrants'))
 const BackendTLSPolicies = lazy(() => import('@/pages/gateway/BackendTLSPolicies'))
 const GatewayPolicies = lazy(() => import('@/pages/gateway/Policies'))
+const GPUDashboard = lazy(() => import('@/pages/gpu/GPUDashboard'))
+const GPUNodes = lazy(() => import('@/pages/gpu/GPUNodes'))
+const GPUPods = lazy(() => import('@/pages/gpu/GPUPods'))
+const DeviceClasses = lazy(() => import('@/pages/gpu/DeviceClasses'))
+const ResourceClaims = lazy(() => import('@/pages/gpu/ResourceClaims'))
+const ResourceClaimTemplates = lazy(() => import('@/pages/gpu/ResourceClaimTemplates'))
+const ResourceSlices = lazy(() => import('@/pages/gpu/ResourceSlices'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -317,5 +324,12 @@ export const consoleModule: ModuleContract = {
     { path: 'gateway/referencegrants', page: ReferenceGrants },
     { path: 'gateway/backendtlspolicies', page: BackendTLSPolicies },
     { path: 'gateway/policies', page: GatewayPolicies },
+    { path: 'gpu/dashboard', page: GPUDashboard },
+    { path: 'gpu/nodes', page: GPUNodes },
+    { path: 'gpu/pods', page: GPUPods },
+    { path: 'gpu/deviceclasses', page: DeviceClasses },
+    { path: 'gpu/resourceclaims', page: ResourceClaims },
+    { path: 'gpu/resourceclaimtemplates', page: ResourceClaimTemplates },
+    { path: 'gpu/resourceslices', page: ResourceSlices },
   ],
 }
