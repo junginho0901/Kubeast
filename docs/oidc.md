@@ -100,11 +100,12 @@ auth:
   - Add to ID token on
 - `issuerUrl`: `https://<keycloak>/realms/<realm>`.
 - If Keycloak is open only on a port other than 443 (8443, etc.), add a NetworkPolicy rule for that address and port in `auth.oidc.egress`. By default, auth-service goes out only on 443 and 6443.
-- Verified (2026-10-21, Keycloak 26.8.2) with e2e `oidc-keycloak.spec.ts` (`e2e/scripts/oidc-keycloak.sh up`), against a realm set up as above: [`deploy/kind/keycloak-realm.json`](../deploy/kind/keycloak-realm.json), with groups `sre`, `dev`, `viewer` and PKCE S256 required.
+- Verified (2026-10-21, Keycloak 26.8.1) with e2e `oidc-keycloak.spec.ts` (`e2e/scripts/oidc-keycloak.sh up`), against a realm set up as above: [`deploy/kind/keycloak-realm.json`](../deploy/kind/keycloak-realm.json), with groups `sre`, `dev`, `viewer` and PKCE S256 required.
   - Groups map to the account level and cluster roles.
   - People without a group are Pending.
   - Moving someone to another group in Keycloak changes their cluster role at the next sign-in and records `user.cluster_role.set` (`via: oidc`).
   - Kubeast sign-out ends only the Kubeast session and leaves the Keycloak session. Signing in again in the same browser does not ask for the password.
+- Since 2026-11-28 `e2e/scripts/oidc-keycloak.sh` starts Keycloak 26.8.2; not run yet: `oidc-keycloak.spec.ts` with it.
 
 ### Google
 
