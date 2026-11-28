@@ -657,6 +657,25 @@ ai:
   # instruction changes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   edgeGap: false
+  # Finding a cause past the first failure. issues and anomaly_rank add Service
+  # rows: MixedBackends (its selector matches the pods of several apps; one
+  # image with one command, or one app.kubernetes.io/name or instance, is one
+  # app, so a canary is not two), TargetPortNotExposed and SelectorNotAsApplied
+  # (not the selector kubectl last applied), from one list of the Services as
+  # the user. Each row has timing (how many times, first and last, seconds
+  # after its pod's start, whether it still happens, at_start_only), out of
+  # the lists read anyway; a row keeps its severity. issues with a namespace
+  # gives each row changed_near, the spec changes around its start of its
+  # object, workload, ConfigMaps and Secrets, and the Services and
+  # NetworkPolicies that select it (the timeline's changes view over 24 hours
+  # and one NetworkPolicy list). logsearch and loki_query group their lines by
+  # shape, with the container starts from one pod read. k8s_check_service_connectivity
+  # adds the Service's path (apps, ports, hops, broken_at) from one pod read.
+  # The chat's instructions say to read these for a why question and drop the
+  # "few calls, one source" lines there; two rule cards change. Off: no read,
+  # answer, card or instruction changes.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeDiscovery: false
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
   # an API key. Claude Code makes each model call and the chat's own tools answer
   # its tool calls (same tools, approval card for writes, masking and audit).
