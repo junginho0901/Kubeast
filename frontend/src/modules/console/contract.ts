@@ -74,6 +74,7 @@ const CronJobs = lazy(() => import('@/pages/workloads/CronJobs'))
 const HPAs = lazy(() => import('@/pages/workloads/HPAs'))
 const VPAs = lazy(() => import('@/pages/workloads/VPAs'))
 const PDBs = lazy(() => import('@/pages/workloads/PDBs'))
+const Storage = lazy(() => import('@/pages/Storage'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -288,5 +289,7 @@ export const consoleModule: ModuleContract = {
     { path: 'workloads/hpas', page: HPAs },
     { path: 'workloads/vpas', page: VPAs },
     { path: 'workloads/pdbs', page: PDBs },
+    // one page for the four kinds of the group, by its tab
+    { path: 'storage', page: Storage },
   ],
 }
