@@ -276,6 +276,7 @@ export function ResourceGraphHeader({
         <button
           type="button"
           onClick={() => setShowFilters(!showFilters)}
+          aria-expanded={showFilters}
           className={`h-9 px-3 rounded-lg text-sm flex items-center gap-1.5 transition-colors ${
             showFilters ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 ring-1 ring-inset ring-control'
           }`}
