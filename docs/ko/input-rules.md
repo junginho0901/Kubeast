@@ -23,7 +23,7 @@
 | 게이트웨이를 지나는 본문 | k8s-service 위치는 4 MiB, ai-service · auth-service · session-service 위치는 1 MiB까지(`client_max_body_size`). 넘는 본문은 JSON 413 | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149` |
 | 쿠키로 로그인한 상태를 바꾸는 요청(GET, HEAD, OPTIONS 밖의 메서드) | `X-Requested-With: XMLHttpRequest`를 실어야 합니다. Bearer 토큰 요청에는 필요 없습니다 | `services/pkg/auth/jwt.go:447-468` |
 | WebSocket(파드 exec, 노드 셸, watch)의 `Origin` | 요청과 같은 호스트이거나 `ALLOWED_ORIGINS`에 그대로 적힌 출처. `*` 항목은 치지 않습니다. `Origin`이 없는 요청은 지나가지만 토큰은 여전히 필요합니다 | `services/k8s-service-go/internal/ws/origin.go:40-60` |
-| 게이트웨이의 로그인 · 가입 · OIDC 로그인 · API 키 교환 빈도 | 클라이언트 주소마다 초당 10건, 한꺼번에 20건까지. 넘으면 429 | `helm/kubeast/files/nginx.conf:86`, `:489-491` |
+| 게이트웨이의 로그인 · 가입 · OIDC 로그인 · API 키 교환 빈도 | 클라이언트 주소마다 초당 10건, 한꺼번에 20건까지. 넘으면 429 | `helm/kubeast/files/nginx.conf:86`, `:509-511` |
 
 ## 2. 계정과 로그인 (auth-service)
 
@@ -54,13 +54,15 @@
 
 | 입력 | 규칙 | 코드 |
 | --- | --- | --- |
-| `display_name` | 있어야 하고 100 글자까지이며 글자나 숫자가 하나는 있어야 합니다. 클러스터 ID를 여기서 만듭니다(소문자로, 다른 글자가 이어진 곳은 `-` 하나로) | `services/auth-service-go/internal/handler/clusters.go:127-138`, `services/pkg/cluster/postgres.go:832-848` |
+| `display_name` | 있어야 하고 100 글자까지이며 글자나 숫자가 하나는 있어야 합니다. 클러스터 ID를 여기서 만듭니다(소문자로, 다른 글자가 이어진 곳은 `-` 하나로) | `services/auth-service-go/internal/handler/clusters.go:127-138`, `services/pkg/cluster/postgres.go:847-863` |
 | `mode` | `external` 또는 `self` | `services/auth-service-go/internal/handler/clusters.go:151-196` |
-| `kubeconfig` | `clusters`와 `users`가 있는 YAML이고 client-go가 읽을 수 있어야 합니다. 거절: `insecure-skip-tls-verify`, `proxy-url`, 파일 참조(`certificate-authority`, `client-certificate`, `client-key`, `tokenFile` — 안에 담는 `*-data` 칸을 씁니다), 기본 이름이 `multicluster.execCommands`(기본 `aws-iam-authenticator`, 빈 목록이면 하나도 안 됨)에 없는 `exec` 명령, `exec` 환경 변수 `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` · `AWS_SESSION_TOKEN`. 등록할 때, 연결을 시험할 때, k8s-service가 읽을 때 검사합니다 | `services/auth-service-go/internal/handler/clusters.go:157`, `:645-657`, `cluster_probe.go:22-27`, `services/pkg/cluster/exec.go:34-80`, `services/k8s-service-go/internal/k8s/client.go:307`, `:514`, `internal/k8s/probe.go:25`, `helm/kubeast/values.yaml:1693` |
+| `kubeconfig` | `clusters`와 `users`가 있는 YAML이고 client-go가 읽을 수 있어야 합니다. 거절: `insecure-skip-tls-verify`, `proxy-url`, 파일 참조(`certificate-authority`, `client-certificate`, `client-key`, `tokenFile` — 안에 담는 `*-data` 칸을 씁니다), 기본 이름이 `multicluster.execCommands`(기본 `aws-iam-authenticator`, 빈 목록이면 하나도 안 됨)에 없는 `exec` 명령, `exec` 환경 변수 `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` · `AWS_SESSION_TOKEN`. 등록할 때, 연결을 시험할 때, k8s-service가 읽을 때 검사합니다 | `services/auth-service-go/internal/handler/clusters.go:157`, `:651-663`, `cluster_probe.go:22-27`, `services/pkg/cluster/exec.go:34-80`, `services/k8s-service-go/internal/k8s/client.go:307`, `:514`, `internal/k8s/probe.go:25`, `helm/kubeast/values.yaml:1803` |
 | `api_server_url` | 비어 있거나, 호스트가 있는 `http` · `https` URL, 또는 `host:port`. 사용자 이름이나 비밀번호가 들어 있으면 안 됩니다 | `services/auth-service-go/internal/handler/clusters.go:98-113`, `:139`, `:283` |
-| `prometheus_url`, `log_search_url` | 절대 `http` · `https` URL. 사용자 이름 · 비밀번호(`prometheus_auth`, `log_search_auth`에 넣음), 쿼리 문자열, 프래그먼트가 없어야 합니다. 클라우드 메타데이터 · 링크 로컬 주소는 절대 안 됩니다. `features.clusterStoreAllowedHosts`가 있으면 거기 적힌 호스트만, 비어 있으면 `localhost`와 서비스 자신의 머신은 안 됩니다. 이름이 가리키는 주소는 k8s-service가 연결할 때 다시 검사합니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:35-53`, `clusters.go:348`, `:370`, `services/pkg/storeurl/storeurl.go:168-192`, `:195` |
-| `log_search_tenant` | 글자, 숫자, `! - _ . * ' ( )`로 1~150. `.`이나 `..`은 안 됩니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:20`, `:56-62`, `clusters.go:354` |
-| `prometheus_cluster_label`, `log_search_cluster_label` | 글자, 숫자, `_ . : / -`로 1~128(값이 질의 안에 그대로 들어감) | `services/auth-service-go/internal/handler/clusters_prometheus.go:16`, `clusters.go:359`, `:375` |
+| `prometheus_url`, `log_search_url` | 절대 `http` · `https` URL. 사용자 이름 · 비밀번호(`prometheus_auth`, `log_search_auth`에 넣음), 쿼리 문자열, 프래그먼트가 없어야 합니다. 클라우드 메타데이터 · 링크 로컬 주소는 절대 안 됩니다. `features.clusterStoreAllowedHosts`가 있으면 거기 적힌 호스트만, 비어 있으면 `localhost`와 서비스 자신의 머신은 안 됩니다. 이름이 가리키는 주소는 k8s-service가 연결할 때 다시 검사합니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:36-54`, `clusters.go:353`, `:375`, `services/pkg/storeurl/storeurl.go:168-192`, `:195` |
+| `prometheus_service` | 비어 있거나, `namespace/service:port` 뒤에 API가 있는 경로를 붙일 수 있는 꼴(`monitoring/vmselect-main:8481/select/0/prometheus`). 두 이름은 소문자 · 숫자 · `-`이고 양 끝은 글자나 숫자이며 63 글자까지, 포트는 1~65535, 경로는 `/` 사이에 글자 · 숫자 · `. _ ~ -`로 200 글자까지이고 `.`이나 `..` 마디는 안 됩니다. 이 Service는 클러스터의 API 서버를 거쳐 읽고, `prometheus_url`도 있으면 그 URL을 읽습니다 | `services/auth-service-go/internal/handler/clusters.go:368-373`, `services/pkg/cluster/prometheus_service.go:10`, `:17-19`, `:49-64` |
+| `log_search_service` | 비어 있거나 같은 꼴. 서비스 이름 앞에 `https:`를 붙이면 API 서버가 TLS로 Service에 닿습니다(`loki/https:loki-gateway:443`). `log_search_url`이나 `none`이 아닌 `log_search_auth`와 함께 보낸 요청은 거절합니다. API 서버가 `Authorization` 헤더를 넘기지 않기 때문입니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:61-77`, `clusters.go:348-351`, `services/pkg/cluster/prometheus_service.go:35-47` |
+| `log_search_tenant` | 글자, 숫자, `! - _ . * ' ( )`로 1~150. `.`이나 `..`은 안 됩니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:21`, `:80-86`, `clusters.go:359` |
+| `prometheus_cluster_label`, `log_search_cluster_label` | 글자, 숫자, `_ . : / -`로 1~128(값이 질의 안에 그대로 들어감) | `services/auth-service-go/internal/handler/clusters_prometheus.go:17`, `clusters.go:364`, `:380` |
 | Cluster Hygiene 서명 메모 | 앞뒤 공백을 뺀 뒤 2000 글자까지(`hygieneNoteMax`) | `services/k8s-service-go/internal/handler/hygiene.go:46`, `:203-209` |
 
 ## 5. 쿠버네티스 오브젝트 (k8s-service)
