@@ -95,6 +95,12 @@ const DeviceClasses = lazy(() => import('@/pages/gpu/DeviceClasses'))
 const ResourceClaims = lazy(() => import('@/pages/gpu/ResourceClaims'))
 const ResourceClaimTemplates = lazy(() => import('@/pages/gpu/ResourceClaimTemplates'))
 const ResourceSlices = lazy(() => import('@/pages/gpu/ResourceSlices'))
+const ServiceAccounts = lazy(() => import('@/pages/security/ServiceAccounts'))
+const Roles = lazy(() => import('@/pages/security/Roles'))
+const ClusterRoles = lazy(() => import('@/pages/security/ClusterRoles'))
+const RoleBindings = lazy(() => import('@/pages/security/RoleBindings'))
+const ClusterRoleBindings = lazy(() => import('@/pages/security/ClusterRoleBindings'))
+const PolicyReports = lazy(() => import('@/pages/security/PolicyReports'))
 
 // console: every feature Kubeast has today, always on.
 export const consoleModule: ModuleContract = {
@@ -331,5 +337,11 @@ export const consoleModule: ModuleContract = {
     { path: 'gpu/resourceclaims', page: ResourceClaims },
     { path: 'gpu/resourceclaimtemplates', page: ResourceClaimTemplates },
     { path: 'gpu/resourceslices', page: ResourceSlices },
+    { path: 'security/serviceaccounts', page: ServiceAccounts },
+    { path: 'security/roles', page: Roles },
+    { path: 'security/clusterroles', page: ClusterRoles },
+    { path: 'security/rolebindings', page: RoleBindings },
+    { path: 'security/clusterrolebindings', page: ClusterRoleBindings },
+    { path: 'security/policyreports', page: PolicyReports },
   ],
 }
