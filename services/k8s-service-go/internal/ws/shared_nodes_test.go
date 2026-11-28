@@ -814,6 +814,146 @@ func TestTheReplicasSweepWaitsForNoCheck(t *testing.T) {
 	}
 }
 
+// queuedChecks allows every list until a minute from the rig's clock, after delay or once hold is closed, and counts
+// the checks out at once.
+type queuedChecks struct {
+	until func() time.Time
+	delay time.Duration
+	hold  chan struct{}
+	fresh atomic.Int32
+	out   atomic.Int32
+	most  atomic.Int32
+}
+
+func (c *queuedChecks) SharedReadAnswer(ctx context.Context, group, resource, namespace string, fresh bool) (bool, time.Time, error) {
+	if fresh {
+		c.fresh.Add(1)
+	}
+	n := c.out.Add(1)
+	defer c.out.Add(-1)
+	for {
+		most := c.most.Load()
+		if n <= most || c.most.CompareAndSwap(most, n) {
+			break
+		}
+	}
+	if c.hold != nil {
+		select {
+		case <-c.hold:
+		case <-ctx.Done():
+			return false, time.Time{}, ctx.Err()
+		}
+	}
+	time.Sleep(c.delay)
+	return true, c.until(), nil
+}
+
+// crowdHub is a hub of the rig's node lists with lists on it whose answers end in 15 s, each with a socket of its own.
+func crowdHub(t *testing.T, r *sharedRig, lists int) (*sharedHub, []chan *ResponseMessage) {
+	t.Helper()
+	h := &sharedHub{m: r.m, key: hubKey{cluster: "c1", gvr: nodesKind.gvr}, group: nodesKind.group, on: true, subs: map[*sharedSub]struct{}{}, done: make(chan struct{})}
+	sockets := make([]chan *ResponseMessage, lists)
+	for i := range sockets {
+		sockets[i] = make(chan *ResponseMessage, 4)
+		s := &sharedSub{ctx: context.Background(), req: RequestMessage{ClusterID: "c1", Path: "/api/v1/nodes", Query: "watch=1"}, sendCh: sockets[i],
+			until: r.now().Add(15 * time.Second), handover: func(watchProgress) { t.Error("a list was handed over") }}
+		h.subs[s] = struct{}{}
+	}
+	return h, sockets
+}
+
+// noneAsking says no list of h has a check out or waiting.
+func noneAsking(h *sharedHub) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for s := range h.subs {
+		if s.asking {
+			return false
+		}
+	}
+	return true
+}
+
+// TestEveryDueListIsAskedBeforeItsAnswerEndsHoweverMany: a sweep that finds 700 lists due asks every one of them again
+// before their answers end, not 32 of them a sweep, so through three lifetimes of the answers no event is held back
+// and no list is sent a RESYNC for a gap in its answer.
+func TestEveryDueListIsAskedBeforeItsAnswerEndsHoweverMany(t *testing.T) {
+	const lists = 700
+	r := newSharedRig(t, true)
+	checks := &queuedChecks{until: func() time.Time { return r.now().Add(time.Minute) }, delay: 10 * time.Millisecond}
+	r.m.Shared.Checks = checks
+	h, sockets := crowdHub(t, r, lists)
+	for round := 1; round <= 3; round++ {
+		r.m.sweepHub(h) // what the replica's sweep does with each hub, once
+		waitShared(t, fmt.Sprintf("round %d: every list asked again", round), func() bool {
+			return checks.fresh.Load() == int32(round*lists) && noneAsking(h)
+		})
+		r.advance(20 * time.Second) // past the end of the answers asked again
+		h.event(sharedwatch.Event{Type: watch.Modified, Object: sharedNode(t, fmt.Sprint(100+round))})
+		for i, socket := range sockets {
+			select {
+			case f := <-socket:
+				if f.Type != "DATA" {
+					t.Fatalf("round %d: list %d got %s, want the event", round, i, f.Type)
+				}
+			default:
+				t.Fatalf("round %d: list %d got nothing: its answer ended before it was asked again", round, i)
+			}
+			if len(socket) != 0 {
+				t.Fatalf("round %d: list %d got more than the event", round, i)
+			}
+		}
+		r.advance(25 * time.Second) // the answers end within sharedAskAhead again
+	}
+	if n := checks.most.Load(); n > sharedAsksAtOnce {
+		t.Fatalf("%d checks out at once, more than %d", n, sharedAsksAtOnce)
+	}
+}
+
+// TestTheReplicaAsksNoMoreThanItsPlacesAtOnce: with every check hanging, 32 are out and the rest wait in the queue; a
+// sweep meanwhile queues none twice; once the checks answer, every list is asked and the goroutines asking end. A list
+// whose socket went while it waited is passed without a check.
+func TestTheReplicaAsksNoMoreThanItsPlacesAtOnce(t *testing.T) {
+	const lists = 700
+	r := newSharedRig(t, true)
+	hold := make(chan struct{})
+	checks := &queuedChecks{until: func() time.Time { return r.now().Add(time.Minute) }, hold: hold}
+	r.m.Shared.Checks = checks
+	h, _ := crowdHub(t, r, lists)
+	r.m.sweepHub(h)
+	waitShared(t, "every place taken", func() bool { return checks.out.Load() == sharedAsksAtOnce })
+	r.m.sweepHub(h)
+	time.Sleep(50 * time.Millisecond)
+	r.m.hubMu.Lock()
+	queued := len(r.m.askQueue)
+	r.m.hubMu.Unlock()
+	if n := checks.most.Load(); n != sharedAsksAtOnce || queued != lists-sharedAsksAtOnce {
+		t.Fatalf("%d checks out at once and %d waiting, want %d and %d", n, queued, sharedAsksAtOnce, lists-sharedAsksAtOnce)
+	}
+	close(hold)
+	waitShared(t, "every list asked", func() bool { return checks.fresh.Load() == lists && noneAsking(h) })
+	waitShared(t, "the goroutines asking ended", func() bool {
+		r.m.hubMu.Lock()
+		defer r.m.hubMu.Unlock()
+		return r.m.askers == 0 && len(r.m.askQueue) == 0
+	})
+	if n := checks.most.Load(); n != sharedAsksAtOnce {
+		t.Fatalf("%d checks out at once, want %d", n, sharedAsksAtOnce)
+	}
+
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	s := &sharedSub{ctx: gone, asking: true}
+	h.mu.Lock()
+	h.subs[s] = struct{}{}
+	h.mu.Unlock()
+	r.m.askLater(h, s)
+	waitShared(t, "the list that went passed", func() bool { return noneAsking(h) })
+	if n := checks.fresh.Load(); n != lists {
+		t.Fatalf("a list whose socket went was asked: %d checks, want %d", n, lists)
+	}
+}
+
 // TestSharedFramesGoIntoQueuesOnlyThroughTell holds the one door: a shared event's bytes are read in tell alone, which
 // checks the list's answer before it puts them into the list's queue.
 func TestSharedFramesGoIntoQueuesOnlyThroughTell(t *testing.T) {

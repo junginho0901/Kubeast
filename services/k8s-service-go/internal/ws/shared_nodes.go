@@ -53,8 +53,9 @@ const (
 	sharedFailedTimes = 2
 	// sharedLinger is how long a hub with nobody on it stays, so a page opened again finds it.
 	sharedLinger = 30 * time.Second
-	// sharedAsksAtOnce bounds the checks a replica's sweep has out together, over every hub; one with no place waits for
-	// the next sweep. The cluster's review rate bounds them too.
+	// sharedAsksAtOnce bounds the checks a replica has out together, over every hub. A list the sweep finds due waits in
+	// the replica's queue for the next free place, not for the next sweep, so the cluster's review rate is what bounds
+	// how many a second are asked.
 	sharedAsksAtOnce = 32
 	// sharedNoFeedFor is how long a cluster with no feed to follow sends its lists of the kind to watches of their own
 	// before a feed is asked for again.
@@ -709,12 +710,15 @@ func (m *Multiplexer) sweepHubs(kick <-chan struct{}) {
 		}
 		m.hubMu.Unlock()
 		for _, h := range hubs {
-			for _, s := range h.sweepOnce() {
-				if !m.askLater(h, s) {
-					h.notAsked(s)
-				}
-			}
+			m.sweepHub(h)
 		}
+	}
+}
+
+// sweepHub is one sweep of h by the replica's sweep: the lists it finds due go into the replica's queue of checks.
+func (m *Multiplexer) sweepHub(h *sharedHub) {
+	for _, s := range h.sweepOnce() {
+		m.askLater(h, s)
 	}
 }
 
@@ -774,25 +778,49 @@ func (h *sharedHub) endIfIdle() {
 	}
 }
 
-// askLater asks s's person again on a goroutine of its own when one of the replica's sharedAsksAtOnce places is free,
-// and says whether it did: the sweep never waits for a check.
-func (m *Multiplexer) askLater(h *sharedHub, s *sharedSub) bool {
+// sharedAsk is a list waiting in the replica's queue for its person to be asked again.
+type sharedAsk struct {
+	h *sharedHub
+	s *sharedSub
+}
+
+// askLater puts s in the replica's queue of checks and starts a goroutine to ask it while fewer than sharedAsksAtOnce
+// are asking: the sweep never waits for a check, and each goroutine asks the next list in the queue as soon as its
+// check is answered, ending when the queue is empty.
+func (m *Multiplexer) askLater(h *sharedHub, s *sharedSub) {
 	m.hubMu.Lock()
-	if m.askPlaces == nil {
-		m.askPlaces = make(chan struct{}, sharedAsksAtOnce)
+	m.askQueue = append(m.askQueue, sharedAsk{h: h, s: s})
+	start := m.askers < sharedAsksAtOnce
+	if start {
+		m.askers++
 	}
-	places := m.askPlaces
 	m.hubMu.Unlock()
-	select {
-	case places <- struct{}{}:
-	default:
-		return false
+	if start {
+		go m.askQueued()
 	}
-	go func() {
-		defer func() { <-places }()
-		h.askOne(s)
-	}()
-	return true
+}
+
+// askQueued asks the lists of the replica's queue one after another until it is empty. A list whose socket went or
+// whose hub ended meanwhile is passed without a check.
+func (m *Multiplexer) askQueued() {
+	for {
+		m.hubMu.Lock()
+		if len(m.askQueue) == 0 {
+			m.askers--
+			m.askQueue = nil
+			m.hubMu.Unlock()
+			return
+		}
+		next := m.askQueue[0]
+		m.askQueue[0] = sharedAsk{}
+		m.askQueue = m.askQueue[1:]
+		m.hubMu.Unlock()
+		if next.s.ctx.Err() != nil || next.h.isEnded() {
+			next.h.notAsked(next.s)
+			continue
+		}
+		next.h.askOne(next.s)
+	}
 }
 
 // askOne asks s's person again, without the answer kept, for no longer than sharedAskAhead (by then the answer it
@@ -813,7 +841,7 @@ func (h *sharedHub) askOne(s *sharedSub) {
 // errCheckPanicked is a check that panicked: it counts as one that failed.
 var errCheckPanicked = errors.New("the check panicked")
 
-// notAsked takes back the mark of a list the sweep found no place to ask: the next sweep asks it.
+// notAsked takes back the mark of a list passed without a check: a later sweep asks it, if it is still on the hub.
 func (h *sharedHub) notAsked(s *sharedSub) {
 	h.mu.Lock()
 	s.asking = false

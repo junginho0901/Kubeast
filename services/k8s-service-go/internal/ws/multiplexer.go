@@ -262,7 +262,8 @@ type Multiplexer struct {
 	// person. sharedOff turns it off for good after a hub panicked; sharedNow is the hubs' clock (nil = time.Now);
 	// sharedSpread: see sharedResyncSpread. hubs are the hubs by cluster, kind and namespace, and noFeed until when a kind
 	// of a cluster (in a namespace) gets none, under hubMu, as are the replica's
-	// one sweep of them (sweeping, hubKick), the places of its checks (askPlaces) and its queue of audit rows.
+	// one sweep of them (sweeping, hubKick), the checks waiting to be asked and the goroutines asking them (askQueue,
+	// askers) and its queue of audit rows.
 	Shared       *Shared
 	sharedOff    atomic.Bool
 	sharedNow    func() time.Time
@@ -273,7 +274,8 @@ type Multiplexer struct {
 	noFeed       map[hubKey]time.Time
 	sweeping     bool
 	hubKick      chan struct{}
-	askPlaces    chan struct{}
+	askQueue     []sharedAsk
+	askers       int
 	rowQueue     *sharedRowQueue
 	// sharedMoveWait is the wait of a list looking for its hub again (nil = moveWait's).
 	sharedMoveWait func() time.Duration
