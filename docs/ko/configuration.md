@@ -294,7 +294,7 @@ postgresql:
   sessionLimits: { statementTimeoutMs: 30000, lockTimeoutMs: 15000, idleInTransactionTimeoutMs: 300000 }  # 각 서비스가 연결한 뒤 SET으로 거는 PostgreSQL statement_timeout, lock_timeout, idle_in_transaction_session_timeout입니다(마이그레이션은 역할(role)에 걸려 있어도 앞의 둘 없이 돕니다). 0이면 걸지 않습니다. RDS Proxy 뒤에서는 SET이 세션을 고정(pinning)하니 0으로 두고 프록시의 초기화 쿼리나 데이터베이스 역할(role)에 거세요. PgBouncer는 session 풀링으로만 쓰세요. transaction 풀링은 트랜잭션 사이에 서버 연결을 다른 클라이언트에게 넘기므로 SET이나 세션 advisory lock(마이그레이션, 감사 디스패처, 보존 기간 정리, k8s-service 상태 확인 잠금)이 그것을 건 클라이언트에 남지 않습니다
   pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 } }  # 파드 하나의 연결 수입니다. 차트의 PostgreSQL이면 파드들(롤아웃 때 하나 더, 오토스케일링의 maxReplicas 포함)이 maxConnections보다 많이 열 수 있을 때 설치가 멈추고, 외부 데이터베이스면 NOTES가 그 합을 보여 주니 그쪽 max_connections와 비교하세요
   maxConnections: 300   # 차트 PostgreSQL의 max_connections
-# 데이터베이스가 행을 보관하는 날 수. auth-service가 시작할 때 한 번, 그 뒤 날마다 지난 행을 지웁니다. 0이면 계속 보관합니다(database-backup-restore.md "보존 기간")
+# 데이터베이스가 행을 보관하는 날 수. 서비스가 시작할 때 한 번, 그 뒤 날마다 지난 행을 지웁니다. 채팅은 session-service가, 나머지는 auth-service가 지웁니다. 0이면 계속 보관합니다(database-backup-restore.md "보존 기간")
 retention:
   auditDays: 0            # 감사 행과 끝난 세션 기록
   chatDays: 0             # AI 대화는 마지막 활동부터, 도구 승인 요청은 만든 때부터
