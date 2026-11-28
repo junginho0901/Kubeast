@@ -1471,6 +1471,7 @@ features:
     # services/proxy "<service>:<port>" — viewerProxyServices above gives it
     # to the Read group), with tenant and without auth or a cluster matcher,
     # as each cluster's Loki holds its own logs. Empty = off.
+    # Stage: alpha, not run yet: any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (docs/configuration.md "Stages of new values").
     service: ""
     # Reads of a store Service go through its cluster's API server, which
     # holds them outside its own request limits: each k8s-service replica
@@ -1478,12 +1479,14 @@ features:
     # up to queueSeconds for its turn and is then answered busy (503 with
     # Retry-After). A cluster gets up to concurrency × replicas. timeout
     # counts from the turn.
+    # Stage: alpha, not run yet: any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (docs/configuration.md "Stages of new values").
     proxy:
       concurrency: 8
       queueSeconds: 10
     # Reads of one store URL (url above, or a cluster's own) at once from
     # each k8s-service replica, waiting proxy.queueSeconds for a turn and
     # then answered busy like a store Service's. 0 = no limit.
+    # Stage: alpha, not run yet: any run with a value set (docs/configuration.md "Stages of new values").
     urlConcurrency: 0
     # With networkPolicy on, k8s-service reaches outside the cluster on 443
     # and 6443 only; a store on another port needs {cidr, port} here. A store
