@@ -24,10 +24,10 @@ func registeredClusters(ids ...string) pgRule {
 		textOID, textOID, textOID, textOID, booleanOID,
 		textOID, stampOID, textOID, stampOID, stampOID,
 		textOID, textOID, textOID, textOID,
-		textOID, textOID, textOID, textOID,
+		textOID, textOID, textOID, textOID, textOID,
 	}}
 	for _, id := range ids {
-		rule.rows = append(rule.rows, []any{id, id, "external", nil, "f", "healthy", nil, "admin", pgNow(), pgNow(), nil, nil, nil, nil, nil, nil, nil, nil})
+		rule.rows = append(rule.rows, []any{id, id, "external", nil, "f", "healthy", nil, "admin", pgNow(), pgNow(), nil, nil, nil, nil, nil, nil, nil, nil, nil})
 	}
 	return rule
 }
