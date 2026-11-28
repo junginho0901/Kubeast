@@ -197,8 +197,8 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
 export const getProvider = (id: string): ProviderDef | undefined =>
   PROVIDER_CATALOG.find((p) => p.id === id)
 
-/** A provider that needs a key with no key variable named: ai-service would then send OPENAI_API_KEY, its older
- * single key, to the setting's address, so Test and Save wait for a name */
+/** A provider that needs a key with no key variable named: ai-service then gives the setting no key, or OPENAI_API_KEY
+ * for an openai setting, so Test and Save wait for a name */
 export const keyVariableMissing = (p: ProviderDef, value: string): boolean => p.needsApiKey && !value.trim()
 
 /** The key variable field's placeholder: the provider's own variable, else the form ai-service takes for another key */

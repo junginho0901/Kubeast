@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 
 // "Custom / Other" offered OPENAI_API_KEY as its key variable, so a setting for another company's address that kept it
-// sent that company OpenAI's key. It offers none now, and since ai-service falls back to OPENAI_API_KEY for a setting
-// with no key variable, Test and Save wait for a name for any provider that needs a key, in Add Model and in setup.
+// sent that company OpenAI's key. It offers none now, and since ai-service gives a setting with no key variable no key
+// (OPENAI_API_KEY for an openai one), Test and Save wait for a name for any provider that needs a key, in Add Model and in setup.
 
 const saved = vi.hoisted(() => ({ creates: [] as unknown[] }))
 
