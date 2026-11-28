@@ -126,16 +126,16 @@ dependencies:
       flavour: github
       url: pypa/pip-audit
     refPaths:
-      - path: .github/workflows/ci.yaml
-        match: 'PIP_AUDIT_VERSION:'
+      - path: scripts/dependency-audit.sh
+        match: '^PIP_AUDIT_VERSION='
 
   # No upstream: golang/vuln's GitHub releases stop at v1.1.4 while the module proxy has newer versions, so the weekly
   # check could not see them. Look with `go list -m -versions golang.org/x/vuln`.
   - name: govulncheck
     version: v1.9.0
     refPaths:
-      - path: .github/workflows/ci.yaml
-        match: 'GOVULNCHECK_VERSION:'
+      - path: scripts/dependency-audit.sh
+        match: '^GOVULNCHECK_VERSION='
 
   - name: prometheus
     version: v3.15.1
