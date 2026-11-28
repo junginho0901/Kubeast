@@ -1,7 +1,7 @@
 import type { ComponentType, LazyExoticComponent } from 'react'
 
 // What a module writes about itself, one file per module (docs/core-and-modules.md, "To be decided"): the fields
-// follow that page; the screens read the menus and the routes so far.
+// follow that page; the screens read the menus, the routes and the drawer tabs so far.
 
 // The switches of the console the menus follow, worked out by the layout from /cluster/features, the configs and the
 // person's access.
@@ -66,6 +66,17 @@ export type ModuleRedirect = {
   keepQuery?: boolean
 }
 
+// A tab of the resource drawer, in the row above the drawer's content.
+export type DrawerTab = {
+  id: string
+  // the catalog key of the name, with its English text; a name the same in every language (YAML) has no key
+  label?: string
+  defaultLabel: string
+  icon: ComponentType<{ className?: string }>
+  // the place among the tabs, smallest first
+  order: number
+}
+
 // What a route's own check reads of the person: their keys on the selected cluster, and the namespaces a grant limits
 // them to there (usePermission).
 export type RouteAccess = {
@@ -86,4 +97,5 @@ export type ModuleContract = {
   menus: MenuGroup[]
   routes: ModuleRoute[]
   redirects?: ModuleRedirect[]
+  drawerTabs?: DrawerTab[]
 }

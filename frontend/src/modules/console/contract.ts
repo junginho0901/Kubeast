@@ -7,12 +7,14 @@ import {
   ClipboardCheck,
   Cloud,
   Coins,
+  FileCode,
   FileSearch,
   Film,
   Gauge,
   History,
   Hourglass,
   IdCard,
+  Info,
   Layers,
   LayoutDashboard,
   MemoryStick,
@@ -393,5 +395,10 @@ export const consoleModule: ModuleContract = {
     { path: 'network/:namespace', to: '/network/services' },
     { path: MOVED_SCREENS.nodeShell.from, to: MOVED_SCREENS.nodeShell.to, keepQuery: true },
     { path: MOVED_SCREENS.clusterHygiene.from, to: MOVED_SCREENS.clusterHygiene.to, keepQuery: true },
+  ],
+  // the drawer draws these two itself (ResourceDetailDrawer)
+  drawerTabs: [
+    { id: 'info', label: 'common.info', defaultLabel: 'Info', icon: Info, order: 10 },
+    { id: 'yaml', defaultLabel: 'YAML', icon: FileCode, order: 20 },
   ],
 }

@@ -8,6 +8,7 @@ import en from '../../i18n/locales/en.json'
 import { ResourceDetailContext, type ResourceDetailTarget } from '../ResourceDetailContext'
 import ResourceDetailDrawer from '../ResourceDetailDrawer'
 import { ConfirmContext } from '@/services/confirm'
+import { consoleModule } from '@/modules/console/contract'
 import { DRAWER_GROUPS, deleteTarget, kindResource } from './crDetail'
 import NodeInfo from './NodeInfo'
 import NamespaceInfo from './NamespaceInfo'
@@ -56,7 +57,7 @@ const render = (el: ReactElement, seed: Seed[] = []) =>
 const drawer = (target: ResourceDetailTarget, seed: Seed[] = []) =>
   render(createElement(ConfirmContext.Provider, { value: async () => true },
     createElement(ResourceDetailContext.Provider, { value: { target, open: () => {}, close: () => {}, goBack: () => {}, canGoBack: false } },
-      createElement(ResourceDetailDrawer))), seed)
+      createElement(ResourceDetailDrawer, { tabs: consoleModule.drawerTabs ?? [] }))), seed)
 const deleteButtons = (html: string, kind: string) => html.split(`</svg>${en.common.deleteKind.replace('{{kind}}', kind)}</button>`).length - 1
 const NOTICE = 'data-testid="detail-unreadable"'
 

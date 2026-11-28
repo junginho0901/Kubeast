@@ -3,7 +3,7 @@ import { lazy } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import type { MenuSwitch, ModuleContract } from '@/modules/contract'
-import { MODULES, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
+import { MODULES, drawerTabs, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
 import { ADMIN_PAGE_PERMISSIONS } from '@/utils/adminAccess'
 
 const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview']
@@ -147,6 +147,15 @@ describe('module registry', () => {
       const to = redirectAddress(r, { namespace: 'shop' }, '', '')
       expect(screens, r.path).toContain(to.replace(/^\//, '').split(/[?#]/)[0])
     }
+  })
+
+  it('gives the drawer the tabs of the modules on by their order, console\'s Info and YAML', () => {
+    const off = { ...offModule, drawerTabs: [{ id: 'dashboard', defaultLabel: 'Dashboard', icon: () => null, order: 15 }] }
+    expect(drawerTabs(enabledModules([...MODULES, off])).map((t) => t.id)).toEqual(['info', 'yaml'])
+    expect(drawerTabs([...MODULES, { ...off, alwaysOn: true }]).map((t) => t.id)).toEqual(['info', 'dashboard', 'yaml'])
+    const tabs = MODULES.flatMap((m) => m.drawerTabs ?? [])
+    expect(new Set(tabs.map((t) => t.id)).size).toBe(tabs.length)
+    expect(new Set(tabs.map((t) => t.order)).size).toBe(tabs.length)
   })
 
   it('waits for AI on the page of each entry shown only with AI on, and on no other', () => {

@@ -9,6 +9,7 @@ import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
 import { ResourceDetailContext, type ResourceDetailTarget } from '../ResourceDetailContext'
 import ResourceDetailDrawer from '../ResourceDetailDrawer'
 import { ConfirmContext } from '@/services/confirm'
+import { consoleModule } from '@/modules/console/contract'
 import { OBJECT_READ_EVERY_MS, drawerObjectLayer, followsObjectForChat, objectReadInterval } from './drawerObjectLayer'
 import { objectResourceType } from './crDetail'
 
@@ -48,7 +49,7 @@ function drawerLayer(target: ResourceDetailTarget, live?: unknown, error?: unkno
   renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc },
     createElement(ConfirmContext.Provider, { value: async () => true },
       createElement(ResourceDetailContext.Provider, { value: { target, open: () => {}, close: () => {}, goBack: () => {}, canGoBack: false } },
-        createElement(ResourceDetailDrawer))))))
+        createElement(ResourceDetailDrawer, { tabs: consoleModule.drawerTabs ?? [] }))))))
   return layers.filter((l) => l.source === 'ResourceDetailDrawer').at(-1)
 }
 const replicas = (layer?: Layer) => ((layer?.data?.raw as { status?: { replicas?: number } } | undefined)?.status?.replicas)

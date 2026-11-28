@@ -1,4 +1,4 @@
-import type { MenuGroup, MenuSwitch, ModuleContract, ModuleRedirect, ModuleRoute } from '@/modules/contract'
+import type { DrawerTab, MenuGroup, MenuSwitch, ModuleContract, ModuleRedirect, ModuleRoute } from '@/modules/contract'
 import { consoleModule } from '@/modules/console/contract'
 import { movedAddress } from '@/utils/movedScreens'
 
@@ -28,6 +28,11 @@ export function moduleRoutes(modules: readonly ModuleContract[] = enabledModules
 // The old addresses of the modules on.
 export function moduleRedirects(modules: readonly ModuleContract[] = enabledModules()): ModuleRedirect[] {
   return modules.flatMap((m) => m.redirects ?? [])
+}
+
+// The resource drawer's tabs, those of the modules on, by their order.
+export function drawerTabs(modules: readonly ModuleContract[] = enabledModules()): DrawerTab[] {
+  return modules.flatMap((m) => m.drawerTabs ?? []).sort((a, b) => a.order - b.order)
 }
 
 // Where an old address sends the browser, from its parts, its query and its hash.
