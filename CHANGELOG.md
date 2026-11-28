@@ -29,6 +29,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The input rules page counts an access request's reason and a review note in characters and lists the approval note and the Cluster Hygiene sign-off note.
 - A person's answer to `get pods/log` for log search is kept up to a minute in each k8s-service pod, as the other access checks are, so a removed binding stops that person's searches within the minute. A read of a log store whose time runs out while its answer is read is a 504, where it was a 502 ([Target cluster requirements — Log store](docs/cluster-requirements.md#14-log-store-log-search)).
 - The AI's log tools answer a busy log store as `{"status": "busy"}`, a failed call in their `ai.tool.call` row, where it was a tool error.
+- With `ai.faultOnset` (off by default), the chat leaves out of the causes a refused connection or a failed readiness check in a pod's first minute that did not come back, as start-up noise, unless the question asks about that time or it still goes on. Off, the chat's prompt is unchanged to the byte ([Features](docs/features.md)).
 - CI runs the token contrast, hand-written colours and bundle size checks as three jobs with `--strict`, "token contrast (frontend)", "hand-written colours (frontend)" and "bundle budget (frontend)", where one job reported them without failing ([Development](docs/development.md)).
 
 ### Fixed
@@ -43,6 +44,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A request body past a Go service's cap (auth-service, k8s-service, session-service) is answered 413 with the cap in the gateway's words, also on the three routes with a cap of their own; it was a 400 or a 500.
 - In the light colour mode the sidebar's dot while the connection is checked and a usage bar past its warning level read at 3:1 (they were under 2:1).
 - A drawer opened from the DaemonSets, StatefulSets, ReplicaSets, Jobs, CronJobs or RoleBindings page shares the page's live list instead of opening a watch of its own.
+- `anomaly_rank` and `GET /api/v1/namespaces/{namespace}/anomalies` answer `no_baseline` only when the checks compared three values or more and most of them have no earlier data. With one or two values compared, more than half is all of them: the order was the ranking's either way and the note rested on one or two values, as when a cluster with no Prometheus had only a new pod's termination to compare. Every other answer is unchanged to the byte ([Features](docs/features.md)).
 
 ## [0.8.0] - 2026-11-28
 
