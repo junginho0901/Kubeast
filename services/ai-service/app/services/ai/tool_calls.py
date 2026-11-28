@@ -34,12 +34,10 @@ TOOL_CALLS = Counter(
 
 @lru_cache(maxsize=1)
 def known_tools() -> frozenset[str]:
-    """The names of every tool Kubeast offers a model (tools.get_tools_definition's lists, before any filter)."""
-    from app.services.ai.tools import (ACTION_TOOLS, ADMIN_READ_TOOLS, CLUSTER_METRICS_TOOLS, K8S_READONLY_TOOLS,
-                                       K8S_WRITE_TOOLS, WRITE_PREVIEW_TOOLS)
+    """The names of every tool Kubeast offers a model (the turned-on modules' tools, before any filter)."""
+    from app.services.ai.tools import module_tools
 
-    lists = (CLUSTER_METRICS_TOOLS, K8S_READONLY_TOOLS, ADMIN_READ_TOOLS, WRITE_PREVIEW_TOOLS, ACTION_TOOLS, K8S_WRITE_TOOLS)
-    return frozenset(t["function"]["name"] for tools in lists for t in tools)
+    return frozenset(t["function"]["name"] for t in module_tools())
 
 
 def tool_label(name: object) -> str:

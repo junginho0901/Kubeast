@@ -8,7 +8,7 @@
 # (tool dispatch) 의 if-elif chain 과 매칭되어야 함. name 변경 / 추가 / 삭제 시
 # dispatch 도 함께 갱신.
 
-from typing import Dict, List
+from typing import Dict, List, NamedTuple, Tuple
 
 from app.services import cause_naming, edge_gap, switch
 
@@ -2018,19 +2018,46 @@ CLUSTER_METRICS_TOOLS: List[Dict] = [
 ]
 
 
+class ModuleTools(NamedTuple):
+    """A module's AI tools by kind, each kind in the order a model reads it."""
+    metrics: List[Dict]
+    reads: List[Dict]
+    admin_reads: List[Dict]
+    previews: List[Dict]
+    actions: List[Dict]
+    writes: List[Dict]
+
+
+# The AI tools of each module (docs/core-and-modules.md, rule 5): console's are every tool there is so far. A module
+# with tools of its own adds its entry here.
+MODULE_TOOLS: Dict[str, ModuleTools] = {
+    "console": ModuleTools(CLUSTER_METRICS_TOOLS, K8S_READONLY_TOOLS, ADMIN_READ_TOOLS, WRITE_PREVIEW_TOOLS, ACTION_TOOLS,
+                           K8S_WRITE_TOOLS),
+}
+
+
+def turned_on_modules() -> Tuple[str, ...]:
+    """The modules whose tools a model is offered: console, which is always on. Another module's chart switch is read
+    here once it has tools."""
+    return ("console",)
+
+
+def module_tools(*kinds: str) -> List[Dict]:
+    """The tools of the turned-on modules, module by module, of the kinds named (every kind when none), in that order."""
+    tools: List[Dict] = []
+    for module in turned_on_modules():
+        for kind in kinds or ModuleTools._fields:
+            tools.extend(getattr(MODULE_TOOLS[module], kind))
+    return tools
+
+
 def get_tools_definition(service) -> List[Dict]:
     """Tools 정의 반환 (상세한 설명 포함).
 
     ai_service.AIService._get_tools_definition 에서 추출. role 기반 필터링은
     service._filter_tools_by_role 에 위임 (해당 메서드는 self._role_allows_*
     프로퍼티에 의존하므로 AIService 에 잔존)."""
-    tools = list(CLUSTER_METRICS_TOOLS)
-    tools.extend(K8S_READONLY_TOOLS)
-    tools.extend(ADMIN_READ_TOOLS)
-    tools.extend(WRITE_PREVIEW_TOOLS)
-    tools.extend(ACTION_TOOLS)
-    tools.extend(K8S_WRITE_TOOLS)
-    return service._filter_tools_by_role(tools)
+    return service._filter_tools_by_role(module_tools())
 
 
 def timeline_changes_on() -> bool:
