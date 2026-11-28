@@ -1,7 +1,7 @@
 suite: features.sharedWatch — the live lists of a cluster's nodes, other kinds and namespaced kinds share one watch per kind (and namespace), off by default
 templates:
   - checks/shared-watch.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - configmap.yaml
   - secret.yaml
 tests:
@@ -13,32 +13,32 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_ENABLED, value: "false"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_NODES, value: "false"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_EXCLUDE_CLUSTERS, value: ""}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_CLUSTER_SCOPED, value: "false"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_EXCLUDE_KINDS, value: ""}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_NAMESPACED, value: "false"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: hands the namespaced kinds and the kinds listed out to k8s-service
@@ -57,12 +57,12 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_NAMESPACED, value: "true"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_EXCLUDE_KINDS, value: "events,configmaps"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: hands the cluster's other kinds and the kinds listed out to k8s-service
@@ -80,12 +80,12 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_CLUSTER_SCOPED, value: "true"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_EXCLUDE_KINDS, value: "storageclasses,customresourcedefinitions"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: stops the cluster's other kinds turned on before the node lists
@@ -201,17 +201,17 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_ENABLED, value: "true"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_NODES, value: "true"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_EXCLUDE_CLUSTERS, value: "cedar-prod,lab"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: stops the node lists turned on with no review rate of their own
@@ -254,25 +254,25 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_NAMESPACED, value: "false"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_ENABLED, value: "false"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_EXCLUDE_CLUSTERS, value: ""}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_CLUSTER_SCOPED, value: "false"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_EXCLUDE_KINDS, value: ""}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
