@@ -118,8 +118,8 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
         </div>
       )}
       {result?.sentence && <p className="mt-2 text-xs text-slate-200">{result.text}</p>}
-      {result && !result.sentence && (
-        <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">{result.text}</pre>
+      {result && (!result.sentence || result.output) && (
+        <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">{result.output ?? result.text}</pre>
       )}
       {error && <div className="mt-2 text-xs text-red-300">{error}</div>}
     </div>

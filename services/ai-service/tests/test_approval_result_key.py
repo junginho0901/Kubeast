@@ -1,9 +1,12 @@
-"""An approval's result is a tool's output or a sentence ai-service itself wrote: the run was interrupted, or the call was
-closed unrun because its audit row could not be stored. Every approval answer names the catalog key of those sentences
-as result_key, beside the English result, so the card words them in the reader's language; a tool's output, and an
+"""An approval's result is a tool's output or a sentence ai-service itself wrote: the run was interrupted, the call was
+closed unrun because its audit row could not be stored, or the run came back after its approval was ended as
+interrupted, that sentence above the tool's output. Every approval answer names the catalog key of those sentences as
+result_key, beside the English result, so the card words them in the reader's language; a tool's output, and an
 approval with no result yet, has the key "". The stored result stays the English sentence."""
 import copy
+import json
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -11,8 +14,8 @@ from fastapi import HTTPException
 
 import app.database
 from app.database import (
-    APPROVAL_RESULT_KEYS, APPROVED_RUN_LIMIT_SECONDS, AUDIT_UNAVAILABLE_RESULT, INTERRUPTED_RESULT, DatabaseService,
-    approval_result_key, utcnow,
+    APPROVAL_RESULT_KEYS, APPROVED_RUN_LIMIT_SECONDS, AUDIT_UNAVAILABLE_RESULT, INTERRUPTED_RESULT, LATE_RESULT_KEYS,
+    DatabaseService, approval_result_key, late_result_note, utcnow,
 )
 from app.services import audit_writer
 
@@ -95,6 +98,30 @@ def test_only_the_sentences_ai_service_writes_have_a_key():
     for output in (None, "", "deployment.apps/web scaled", "error: audit unavailable", "audit unavailable: the database",
                    INTERRUPTED_RESULT + ".", "interrupted: the server stopped twice", AUDIT_UNAVAILABLE_RESULT.upper()):
         assert approval_result_key(output) == "", output
+
+
+def test_a_late_runs_sentence_is_read_from_the_first_paragraph_only():
+    for status in ("executed", "failed"):
+        note = late_result_note(status)
+        assert note == f"{status} after this approval was ended as interrupted: the run took longer than 10 minutes."
+        assert approval_result_key(f"{note}\n\ndeployment.apps/web patched") == f"late_{status}"
+        assert approval_result_key(f"{note}\n\n") == approval_result_key(note) == f"late_{status}"
+    assert sorted(LATE_RESULT_KEYS.values()) == ["late_executed", "late_failed"]
+    for output in (late_result_note("executed") + " deployment.apps/web patched", late_result_note("rejected") + "\n\nx",
+                   "deployment.apps/web patched\n\n" + late_result_note("executed"), INTERRUPTED_RESULT + "\n\nmore",
+                   AUDIT_UNAVAILABLE_RESULT + "\n\nmore"):
+        assert approval_result_key(output) == "", output
+
+
+def test_the_screen_has_a_sentence_for_every_key_in_english_and_korean():
+    locales = Path(__file__).resolve().parents[3] / "frontend" / "src" / "i18n" / "locales"
+    keys = sorted([*APPROVAL_RESULT_KEYS.values(), *LATE_RESULT_KEYS.values()])
+    minutes = str(APPROVED_RUN_LIMIT_SECONDS // 60)
+    for lang in ("en", "ko"):
+        said = json.loads((locales / f"{lang}.json").read_text(encoding="utf-8"))["aiChat"]["approval"]["result"]
+        assert sorted(said) == keys, lang
+        for key in LATE_RESULT_KEYS.values():
+            assert minutes in said[key], (lang, key, "the catalog says the server's limit")
 
 
 async def test_a_waiting_card_and_a_run_card_have_no_key(db, rows, monkeypatch):

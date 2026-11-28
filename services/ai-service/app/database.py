@@ -101,10 +101,24 @@ AUDIT_UNAVAILABLE_RESULT = "audit unavailable"
 APPROVAL_RESULT_KEYS = {INTERRUPTED_RESULT: "interrupted", AUDIT_UNAVAILABLE_RESULT: "audit_unavailable"}
 
 
+def late_result_note(status: str) -> str:
+    """The sentence above the output of a run ("executed" or "failed") that came back after its approval was ended as
+    interrupted: that result is this sentence, a blank line and the tool's output."""
+    return (f"{status} after this approval was ended as interrupted: the run took longer than "
+            f"{APPROVED_RUN_LIMIT_SECONDS // 60} minutes.")
+
+
+# Read from a result's first paragraph, by the same catalog.
+LATE_RESULT_KEYS = {late_result_note("executed"): "late_executed", late_result_note("failed"): "late_failed"}
+
+
 def approval_result_key(result: Optional[str]) -> str:
     """The catalog key of a stored approval result, or "" for a tool's output. Rows stored before the key existed hold
     the same sentences, so they read the same way."""
-    return APPROVAL_RESULT_KEYS.get(result or "", "")
+    text = result or ""
+    if text in APPROVAL_RESULT_KEYS:
+        return APPROVAL_RESULT_KEYS[text]
+    return LATE_RESULT_KEYS.get(text.split("\n\n", 1)[0], "")
 
 
 class ModelConfig(Base):

@@ -1803,7 +1803,9 @@
       },
       "result": {
         "interrupted": "Interrupted: ai-service stopped before this run's outcome was written, so whether it changed the cluster is not known. Check the cluster before asking again.",
-        "audit_unavailable": "Not run: the audit log could not take the record of this approval, so the call was closed without running."
+        "audit_unavailable": "Not run: the audit log could not take the record of this approval, so the call was closed without running.",
+        "late_executed": "Executed after this approval was ended as interrupted: the run took longer than 10 minutes.",
+        "late_failed": "Failed after this approval was ended as interrupted: the run took longer than 10 minutes."
       }
     },
     "copied": "Copied",

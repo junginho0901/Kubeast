@@ -621,7 +621,7 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
     APPROVED_RUN_LIMIT_SECONDS finds its approval ended as interrupted by a sweep meanwhile (or gone with its
     conversation): the outcome is known after all, so the row stays ended and says it, and the outcome row is written
     anyway. Returns the approval as it ended (None when not this run's end) and whether the run came back late."""
-    from app.database import APPROVED_RUN_LIMIT_SECONDS, INTERRUPTED_RESULT, utcnow
+    from app.database import INTERRUPTED_RESULT, late_result_note, utcnow
     from app.services.audit_writer import write_audit
 
     ended = await db.end_tool_run(
@@ -636,8 +636,9 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
             await write_audit(**row)
         return None, False
     late_row = {**outcome_row, "after": {**outcome_row["after"], "late_after_interrupt": True}}
-    note = f"{status} after this approval was ended as interrupted: the run took longer than {APPROVED_RUN_LIMIT_SECONDS // 60} minutes."
-    ended = await db.end_tool_run(approval_id, "failed", late_row, exec_rows, result=f"{note}\n\n{formatted}"[:APPROVAL_RESULT_MAX_CHARS])
+    ended = await db.end_tool_run(
+        approval_id, "failed", late_row, exec_rows, result=f"{late_result_note(status)}\n\n{formatted}"[:APPROVAL_RESULT_MAX_CHARS],
+    )
     if ended is None:
         for row in (late_row, *exec_rows):
             await write_audit(**row)
