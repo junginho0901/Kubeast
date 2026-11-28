@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import i18next from 'i18next'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
-import { bulkCreateFailureRows, createRefusalText } from '@/pages/admin-users/bulkCreate'
-import { passwordFailureText, passwordRuleText, signUpRefusalText } from './passwordRule'
+import { passwordFailureText, passwordRuleText, signUpRefusalText } from '@/utils/passwordRule'
+import { bulkCreateFailureRows, createRefusalText } from './bulkCreate'
 
 async function instFor(lng: 'en' | 'ko') {
   const inst = i18next.createInstance()
