@@ -51,8 +51,9 @@ type apiAsk struct {
 }
 
 type releaseAPI struct {
-	srv     *httptest.Server
-	mu      sync.Mutex
+	srv *httptest.Server
+	mu  sync.Mutex
+	// secrets by namespace/name
 	secrets map[string]*corev1.Secret
 	asks    []apiAsk
 	// page is the most items a list with a limit answers (0: the limit), as an API server may answer fewer.
@@ -61,6 +62,8 @@ type releaseAPI struct {
 	afterMetadataList func(a *releaseAPI)
 	// expired answers a list it is true for 410 Expired, as a continue token the API server no longer keeps.
 	expired func(ask apiAsk) bool
+	// forbidGets answers a Secret read by name 403, as to a user who may list Secrets and not get one.
+	forbidGets bool
 }
 
 func newReleaseAPI(t *testing.T) *releaseAPI {
@@ -103,35 +106,43 @@ func revisions(name string, n int) []*release.Release {
 	return out
 }
 
-// store writes the revisions through Helm's Secrets driver and keeps the Secrets it made.
+// store writes the revisions through Helm's Secrets driver, each in its release's namespace, and keeps the Secrets it
+// made.
 func (a *releaseAPI) store(t *testing.T, rels ...*release.Release) {
 	t.Helper()
 	cs := fake.NewClientset()
-	d := driver.NewSecrets(cs.CoreV1().Secrets(apiNS))
 	for _, r := range rels {
 		key := fmt.Sprintf("%s.%s.v%d", storage.HelmStorageType, r.Name, r.Version)
-		if err := d.Create(key, r); err != nil {
+		if err := driver.NewSecrets(cs.CoreV1().Secrets(r.Namespace)).Create(key, r); err != nil {
 			t.Fatalf("store %s: %v", key, err)
 		}
-		sec, err := cs.CoreV1().Secrets(apiNS).Get(context.Background(), key, metav1.GetOptions{})
+		sec, err := cs.CoreV1().Secrets(r.Namespace).Get(context.Background(), key, metav1.GetOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
+		sec.Namespace = r.Namespace
 		a.put(sec)
 	}
 }
 
+// put keeps a Secret, in apiNS when it names no namespace.
 func (a *releaseAPI) put(sec *corev1.Secret) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	sec.Namespace = apiNS
-	a.secrets[sec.Name] = sec
+	if sec.Namespace == "" {
+		sec.Namespace = apiNS
+	}
+	a.secrets[sec.Namespace+"/"+sec.Name] = sec
 }
 
 func (a *releaseAPI) secret(name string) *corev1.Secret {
+	return a.secretIn(apiNS, name)
+}
+
+func (a *releaseAPI) secretIn(namespace, name string) *corev1.Secret {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.secrets[name]
+	return a.secrets[namespace+"/"+name]
 }
 
 func (a *releaseAPI) reset() {
@@ -157,7 +168,7 @@ func (a *releaseAPI) lists(metadata bool) []apiAsk {
 	return out
 }
 
-// gets are the names of the Secrets asked one by one.
+// gets are the names of the Secrets of apiNS asked one by one.
 func (a *releaseAPI) gets() []string {
 	var out []string
 	prefix := "/api/v1/namespaces/" + apiNS + "/secrets/"
@@ -167,6 +178,37 @@ func (a *releaseAPI) gets() []string {
 		}
 	}
 	return out
+}
+
+// getsIn are the namespace/name of every Secret asked one by one.
+func (a *releaseAPI) getsIn() []string {
+	var out []string
+	for _, ask := range a.asked() {
+		if namespace, name, ok := secretPath(ask.path); ok && name != "" {
+			out = append(out, namespace+"/"+name)
+		}
+	}
+	return out
+}
+
+// secretPath is the namespace ("" for every namespace) and the name ("" for a list) a path of Secrets names, or false.
+func secretPath(path string) (namespace, name string, ok bool) {
+	if path == "/api/v1/secrets" {
+		return "", "", true
+	}
+	rest, ok := strings.CutPrefix(path, "/api/v1/namespaces/")
+	if !ok {
+		return "", "", false
+	}
+	namespace, rest, ok = strings.Cut(rest, "/")
+	if !ok || namespace == "" {
+		return "", "", false
+	}
+	if rest == "secrets" {
+		return namespace, "", true
+	}
+	name, ok = strings.CutPrefix(rest, "secrets/")
+	return namespace, name, ok && name != ""
 }
 
 func writeJSON(w http.ResponseWriter, code int, v interface{}) {
@@ -181,17 +223,18 @@ func (a *releaseAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ask := apiAsk{method: r.Method, path: r.URL.Path, metadata: strings.Contains(r.Header.Get("Accept"), "as=PartialObjectMetadataList"),
 		selector: q.Get("labelSelector"), limit: q.Get("limit"), cont: q.Get("continue")}
 	a.asks = append(a.asks, ask)
-	list := "/api/v1/namespaces/" + apiNS + "/secrets"
+	namespace, name, secrets := secretPath(r.URL.Path)
+	secrets = secrets && r.Method == http.MethodGet
 	switch {
 	case r.URL.Path == "/version":
 		a.mu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]string{"major": "1", "minor": "35", "gitVersion": "v1.35.0"})
-	case r.Method == http.MethodGet && r.URL.Path == list && a.expired != nil && a.expired(ask):
+	case secrets && name == "" && a.expired != nil && a.expired(ask):
 		a.mu.Unlock()
 		writeJSON(w, http.StatusGone, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure,
 			Reason: metav1.StatusReasonExpired, Code: http.StatusGone, Message: "The provided continue parameter is too old"})
-	case r.Method == http.MethodGet && r.URL.Path == list:
-		body := a.listLocked(ask)
+	case secrets && name == "":
+		body := a.listLocked(ask, namespace)
 		after := a.afterMetadataList
 		if ask.metadata && after != nil {
 			a.afterMetadataList = nil
@@ -207,9 +250,13 @@ func (a *releaseAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if after != nil {
 			after(a)
 		}
-	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, list+"/"):
-		name := strings.TrimPrefix(r.URL.Path, list+"/")
-		sec, ok := a.secrets[name]
+	case secrets && a.forbidGets:
+		a.mu.Unlock()
+		writeJSON(w, http.StatusForbidden, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure,
+			Reason: metav1.StatusReasonForbidden, Code: http.StatusForbidden, Message: fmt.Sprintf("secrets %q is forbidden: cannot get resource \"secrets\"", name),
+			Details: &metav1.StatusDetails{Name: name, Kind: "secrets"}})
+	case secrets:
+		sec, ok := a.secrets[namespace+"/"+name]
 		a.mu.Unlock()
 		if !ok {
 			writeJSON(w, http.StatusNotFound, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure,
@@ -244,15 +291,16 @@ func writeSecretList(w http.ResponseWriter, list corev1.SecretList) {
 	_, _ = io.WriteString(w, "]}")
 }
 
-// listLocked answers a list by the label selector, in name order, a page by limit and continue (the next index).
-func (a *releaseAPI) listLocked(ask apiAsk) interface{} {
+// listLocked answers a list of namespace ("" for every namespace) by the label selector, in namespace and name order, a
+// page by limit and continue (the next index).
+func (a *releaseAPI) listLocked(ask apiAsk, namespace string) interface{} {
 	sel, err := labels.Parse(ask.selector)
 	if err != nil {
 		sel = labels.Nothing()
 	}
 	var names []string
 	for name, sec := range a.secrets {
-		if sel.Matches(labels.Set(sec.Labels)) {
+		if (namespace == "" || sec.Namespace == namespace) && sel.Matches(labels.Set(sec.Labels)) {
 			names = append(names, name)
 		}
 	}
@@ -402,7 +450,7 @@ func TestNewestRevisionIsTheHighestVersionLabel(t *testing.T) {
 			a.afterMetadataList = func(a *releaseAPI) {
 				a.mu.Lock()
 				defer a.mu.Unlock()
-				delete(a.secrets, "sh.helm.release.v1.shop.v6")
+				delete(a.secrets, apiNS+"/sh.helm.release.v1.shop.v6")
 			}
 		}, want: 5, viaSDK: true, gets: []string{"sh.helm.release.v1.shop.v6"}},
 	}

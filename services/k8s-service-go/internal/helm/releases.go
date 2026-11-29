@@ -2,6 +2,7 @@ package helm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -38,12 +39,13 @@ func listCacheKey(ctx context.Context, clusterID, namespace, status string) stri
 }
 
 // ListReleases returns every release known to Helm in the cluster, or in
-// the given namespace when non-empty. Results come from Helm's Secret
-// storage driver — the call is fast (O(releases)) but we still cache it
-// because the UI polls the list page.
+// the given namespace when non-empty. From the Secrets driver each
+// release's newest revision is read from its one Secret (newestSummaries),
+// else Helm's List decodes every revision; we still cache it because the
+// UI polls the list page.
 //
-// The status filter is applied by Helm SDK before the cache is consulted,
-// so per-status queries are cached under distinct keys.
+// The status filter is applied before the cache is consulted, as Helm's
+// List applies it, so per-status queries are cached under distinct keys.
 func (s *Service) ListReleases(ctx context.Context, namespace, status string, force bool) ([]ReleaseSummary, error) {
 	if scope := k8s.CallerScope(ctx); namespace == "" && len(scope) > 0 {
 		out, err := k8s.FanOutNamespaces(scope, func(ns string) ([]ReleaseSummary, error) {
@@ -88,14 +90,20 @@ func (s *Service) ListReleases(ctx context.Context, namespace, status string, fo
 		lister.StateMask = parseStateMask(status)
 	}
 
-	releases, err := lister.Run()
-	if err != nil {
-		return nil, translateSDKError(err)
+	// Superseded alone is every superseded revision to action.List, not each release's newest: the SDK answers it.
+	out, err := []ReleaseSummary(nil), errSDKRead
+	if cs, ok := secretsClient(cfg); ok && lister.StateMask != action.ListSuperseded {
+		// action.List asks first whether the cluster answers, and gives that error
+		if err := cfg.KubeClient.IsReachable(); err != nil {
+			return nil, translateSDKError(err)
+		}
+		out, err = newestSummaries(context.WithoutCancel(ctx), cs, namespace, lister.StateMask)
 	}
-
-	out := make([]ReleaseSummary, 0, len(releases))
-	for _, r := range releases {
-		out = append(out, toSummary(r))
+	if errors.Is(err, errSDKRead) {
+		out, err = listedSummaries(lister)
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	sortReleases(out)
@@ -107,6 +115,19 @@ func (s *Service) ListReleases(ctx context.Context, namespace, status string, fo
 		if now, read := s.listGeneration(ctx); !read || now != generation {
 			s.cache.Delete(ctx, cacheKey)
 		}
+	}
+	return out, nil
+}
+
+// listedSummaries is the list through action.List, which decodes every revision of every release to keep the newest.
+func listedSummaries(lister *action.List) ([]ReleaseSummary, error) {
+	releases, err := lister.Run()
+	if err != nil {
+		return nil, translateSDKError(err)
+	}
+	out := make([]ReleaseSummary, 0, len(releases))
+	for _, r := range releases {
+		out = append(out, toSummary(r))
 	}
 	return out, nil
 }
