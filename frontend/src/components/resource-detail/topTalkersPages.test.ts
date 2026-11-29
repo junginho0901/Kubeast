@@ -6,7 +6,7 @@ import '@/i18n'
 import type { NfmResult } from '@/services/api/types'
 import TopTalkers from './TopTalkers'
 
-// The Top Talkers table of a drawer, once its rows are asked for, draws ten rows at a time with the drawers' pager
+// The Top talkers table of a drawer, once its rows are asked for, draws ten rows at a time with the drawers' pager
 // ("1-10 / N"); rows that fit a page are drawn whole without it.
 
 // the section as it is after "Show top talkers": the server renderer cannot click, so the one false state starts true

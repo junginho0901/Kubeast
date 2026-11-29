@@ -27,7 +27,7 @@ describe('a header a click sorts by', () => {
       openDetail: () => {}, tr: (_key, fallback) => fallback,
     })
     const heads = elementsOf(tree, (props, type) => type === 'th' && typeof props.onClick === 'function')
-    expect(heads.map((th) => textsOf(th).join('').trim())).toEqual(['Name', 'Attacher', 'Persistent Volume', 'Node', 'Attached', 'Error', 'Age'])
+    expect(heads.map((th) => textsOf(th).join('').trim())).toEqual(['Name', 'Attacher', 'PersistentVolume', 'Node', 'Attached', 'Error', 'Age'])
     for (const th of heads) {
       const buttons = elementsOf(th, (_props, type) => type === SortButton)
       expect(buttons).toHaveLength(1)

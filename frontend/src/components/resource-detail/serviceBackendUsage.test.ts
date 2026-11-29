@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import ServiceInfo from './ServiceInfo'
 
-// A Service drawer's "Backend Pod Resource Usage" sums the usage of the pods behind its ready endpoints: their names
+// A Service drawer's "Backend Pod resource usage" sums the usage of the pods behind its ready endpoints: their names
 // come from the answer's endpoints (each address with the Pod it points at), every one named in the query once, and a
 // Service whose pods are past what one query can name reads the sums the server adds up over as many queries as it takes.
 
@@ -94,9 +94,9 @@ describe('a Service drawer\'s backend pod usage', () => {
         pod_count: { available: true, results: [{ value: 2 }] },
       },
     })
-    expect(r.html).toContain('Backend Pod Resource Usage')
+    expect(r.html).toContain('Backend Pod resource usage')
     expect(r.html).toMatch(/Total CPU<\/div><div[^>]*>12\.0m</)
-    expect(r.html).toMatch(/Total Memory<\/div><div[^>]*>3\.0 MiB</)
+    expect(r.html).toMatch(/Total memory<\/div><div[^>]*>3\.0 MiB</)
     expect(r.html).toMatch(/Backing Pods<\/div><div[^>]*>2</)
   })
 
@@ -107,7 +107,7 @@ describe('a Service drawer\'s backend pod usage', () => {
     expect(r.enabled).toBe(false)
     expect(r.server).toEqual({ namespace: 'ns', name: 'web', enabled: true })
     expect(r.html).toMatch(/Total CPU<\/div><div[^>]*>640\.0m</)
-    expect(r.html).toMatch(/Total Memory<\/div><div[^>]*>800\.0 MiB</)
+    expect(r.html).toMatch(/Total memory<\/div><div[^>]*>800\.0 MiB</)
     expect(r.html).toMatch(/Backing Pods<\/div><div[^>]*>799</)
     expect(r.html).not.toContain('service-backend-pods-past-query')
   })

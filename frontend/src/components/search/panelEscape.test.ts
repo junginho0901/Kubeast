@@ -27,7 +27,7 @@ const render = <P extends object>(component: FunctionComponent<P>, props: P) =>
 
 describe('Advanced Search toolbar panels on Escape', () => {
   it.each([
-    ['Select Resources', () => render(ResourceTypePicker, { selected: new Set<string>(), onChange: () => {} })],
+    ['Select resources', () => render(ResourceTypePicker, { selected: new Set<string>(), onChange: () => {} })],
     ['Settings', () => render(SearchSettings, { maxItemsPerResource: 10000, setMaxItemsPerResource: () => {}, refetchIntervalMs: 0, setRefetchIntervalMs: () => {} })],
   ])('%s hands its closed state, its button and its setter to usePanelEscape', (name, draw) => {
     const html = draw()

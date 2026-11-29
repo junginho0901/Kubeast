@@ -155,7 +155,7 @@ describe('Roles: the name field', () => {
     const id = nameField(tree).id
     expect(id).toMatch(/^_r_\w+_$/)
     const labels = elementsOf(tree, (p, type) => type === 'label' && p.htmlFor === id)
-    expect(labels.map((l) => textsOf(l).join(''))).toEqual(['Role Name'])
+    expect(labels.map((l) => textsOf(l).join(''))).toEqual(['Role name'])
     expect(problems(tree)[0].props.id).toMatch(/^_r_\w+_$/)
     expect(problems(tree)[0].props.id).not.toBe(id)
   })

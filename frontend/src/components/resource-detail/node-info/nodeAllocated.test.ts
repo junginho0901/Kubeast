@@ -69,19 +69,19 @@ describe('the Node drawer', () => {
   const cells = (part: string) => [...part.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((c) => c[1])).filter((r) => r.length)
 
   it('lists the allocated resources under kubectl\'s columns', () => {
-    const part = section(render('en', { ...NODE, allocated_resources: ROWS }), 'Allocated Resources')
+    const part = section(render('en', { ...NODE, allocated_resources: ROWS }), 'Allocated resources')
     expect(cells(part)).toEqual(ROWS.map((r) => [r.resource, r.requests, r.limits]))
     expect(part).toContain('Total limits may be over 100 percent')
   })
 
   it('says why when the pods could not be read, not a table of zeros', () => {
-    const part = section(render('en', { ...NODE, allocated_error: 'pods is forbidden' }), 'Allocated Resources')
+    const part = section(render('en', { ...NODE, allocated_error: 'pods is forbidden' }), 'Allocated resources')
     expect(cells(part)).toEqual([])
     expect(part).toContain('pods is forbidden')
   })
 
   it('says a grant limited to namespaces counts only those', () => {
-    const part = section(render('en', { ...NODE, allocated_resources: ROWS, allocated_scope: ['a'] }), 'Allocated Resources')
+    const part = section(render('en', { ...NODE, allocated_resources: ROWS, allocated_scope: ['a'] }), 'Allocated resources')
     expect(part).toContain('only the pods in your namespaces (a)')
     expect(part).toContain('data-testid="node-allocated-scope"')
   })
@@ -93,7 +93,7 @@ describe('the Node drawer', () => {
   })
 
   it('names the time since the Ready condition changed for what it is, not an uptime', () => {
-    for (const [lng, word] of [['en', 'Since Ready Changed'], ['ko', 'Ready 변경 후']]) {
+    for (const [lng, word] of [['en', 'Since Ready changed'], ['ko', 'Ready 변경 후']]) {
       const html = render(lng, NODE)
       expect(html, lng).toContain(word)
       expect(html, lng).not.toMatch(/Uptime|가동 시간/)

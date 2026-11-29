@@ -73,7 +73,7 @@ describe('an open NetworkPolicy drawer', () => {
     const html = drawn(opened, { ...rowWith('new-client', 'label-old', []), ingress: [], ingress_rules: 0, default_deny_ingress: true })
     expect(html).not.toContain('old-client')
     expect(html).not.toContain('netpol-rule-peers')
-    expect(html).toContain('Default Deny Ingress')
+    expect(html).toContain('Default deny Ingress')
   })
 
   it('takes a live update of this policy, and of no other', () => {

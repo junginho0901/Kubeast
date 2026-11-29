@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 
-// Typing the API key variable's name in Add Model asked the provider's model list once a letter (34 letters typed,
+// Typing the API key variable's name in Add model asked the provider's model list once a letter (34 letters typed,
 // 35 requests), where the Base URL and CA fields wait 500 ms after the last key. The name waits with them now; a
 // provider picked or a saved model opened still asks at once, with its own key variable.
 // The Base URL and CA wait the same 500 ms, and a provider picked, a saved model opened or the form reset asked first
@@ -47,14 +47,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// Opens Add Model and lets its first ask go; returns the model list call, cleared
+// Opens Add model and lets its first ask go; returns the model list call, cleared
 function opened() {
   const list = vi.spyOn(api, 'listProviderModels').mockResolvedValue({ models: [] })
   render().openCreateForm()
   render()
   vi.advanceTimersByTime(500)
   render()
-  expect(list.mock.calls.map(([p]) => p.api_key_env), 'Add Model asks once, with the default key variable').toEqual(['OPENAI_API_KEY'])
+  expect(list.mock.calls.map(([p]) => p.api_key_env), 'Add model asks once, with the default key variable').toEqual(['OPENAI_API_KEY'])
   list.mockClear()
   return list
 }

@@ -18,7 +18,7 @@ import {
   jobToWorkloadRawJson,
 } from './jobHelpers'
 
-// The Job window's Job Info rows, and the floating chat is told the same values.
+// The Job window's Job info rows, and the floating chat is told the same values.
 describe('what the Job window shows and tells the floating chat', () => {
   const describeAnswer = {
     status: 'Running', completions: 3, parallelism: 2, active: 1, succeeded: 1, failed: 2,

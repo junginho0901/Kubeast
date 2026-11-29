@@ -9,7 +9,7 @@ import en from '../../i18n/locales/en.json'
 import { PageContextProvider } from '@/components/PageContextProvider'
 import PodInfo from './PodInfo'
 
-// The Pod drawer's Real-time Resource Usage, with what the cluster's Prometheus answered for each container.
+// The Pod drawer's Real-time resource usage, with what the cluster's Prometheus answered for each container.
 const prom = vi.hoisted(() => ({ data: {} as Record<string, unknown> }))
 vi.mock('@/hooks/usePrometheusQuery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/usePrometheusQuery')>()),
@@ -30,7 +30,7 @@ describe('the Pod drawer\'s container usage', () => {
     qc.setQueryData(['pod-describe', 'ns', 'p'], { phase: 'Running', status: 'Running', ready: '3/3', containers: [{ name: 'app' }, { name: 'side' }, { name: 'quiet' }] })
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc },
       createElement(MemoryRouter, null, createElement(PageContextProvider, null, createElement(PodInfo, { name: 'p', namespace: 'ns' }))))))
-    const usage = html.slice(html.indexOf('Real-time Resource Usage'))
+    const usage = html.slice(html.indexOf('Real-time resource usage'))
     return [...usage.matchAll(/<span class="text-slate-400">([^<]*)<\/span><span class="font-mono text-slate-300">([^<]*)<\/span>/g)].map((m) => `${m[1]} | ${m[2]}`)
   }
 

@@ -33,7 +33,7 @@ describe("the Describe tab of Cluster View's pod window", () => {
   })
 
   it("shows each container's restart count, 0 for one with no status yet", () => {
-    const restarts = (pod: object) => [...draw(pod).matchAll(/Restart Count: <\/span><span[^>]*>([^<]*)</g)].map((m) => m[1])
+    const restarts = (pod: object) => [...draw(pod).matchAll(/Restart count: <\/span><span[^>]*>([^<]*)</g)].map((m) => m[1])
     const pods = rows as unknown as { containers: { name: string; image: string; restart_count: number }[] }[]
     expect(pods.some((pod) => pod.containers.some((c) => c.restart_count > 0))).toBe(true)
     for (const pod of pods) expect(restarts(pod)).toEqual(pod.containers.map((c) => String(c.restart_count)))

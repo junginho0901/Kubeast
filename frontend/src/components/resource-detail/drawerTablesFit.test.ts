@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // A drawer's table fits the drawer: its narrowest width is no wider than a section's box at the drawer's widest, so
-// no column and no header ("Last Transition" of the Conditions table) sits past the box's edge behind a scroll that
+// no column and no header ("Last transition" of the Conditions table) sits past the box's edge behind a scroll that
 // a trackpad's hidden scrollbar does not show. The box is the drawer less its border and padding (p-5), less a
 // classic scrollbar (17 px, Chrome on Windows). InfoSection has a top divider and no horizontal inset. The tables
 // keep the 648 px limit from the inset sections; e2e drawer-tables-fit also holds tables inside nested cards.

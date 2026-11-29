@@ -115,7 +115,7 @@ describe('an Endpoints drawer\'s targets', () => {
     const html = render({ ...describe_, ready_count: 3, ready_targets: describe_.ready_targets.slice(0, 3), not_ready_count: 0, not_ready_targets: [], not_ready_addresses: [] })
     expect(shown(html, /10\.1\.0\.\d+/g)).toHaveLength(3)
     expect(noPager(html)).toBe(true)
-    expect(render(describe_)).toMatch(/Ready Addresses<\/span><span[^>]*>23</)
+    expect(render(describe_)).toMatch(/Ready addresses<\/span><span[^>]*>23</)
   })
 
   it('draws each subset\'s ready and not-ready addresses ten to a page, each with the range of all of its subset', () => {
@@ -157,7 +157,7 @@ describe('a Service drawer\'s endpoint addresses and slices', () => {
     expect(html).toContain(pagerOf(23))
     expect(html).toContain(pagerOf(12))
     expect(html).toContain('Ready: 23')
-    expect(html).toContain('Not Ready: 12')
+    expect(html).toContain('Not ready: 12')
   })
 
   it('draws ten slices to a page with the range of all, the Slices badge counting all', () => {

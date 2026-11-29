@@ -105,8 +105,8 @@ describe('the setup wizard\'s AI step: the Test answer', () => {
 
   async function tested() {
     vi.spyOn(api, 'testModelConnection').mockResolvedValue(OK)
-    const button = elementsOf(page(), (p, type) => type === 'button' && textsOf(p.children).includes('Test Connection'))
-    expect(button, 'the Test Connection button').toHaveLength(1)
+    const button = elementsOf(page(), (p, type) => type === 'button' && textsOf(p.children).includes('Test connection'))
+    expect(button, 'the Test connection button').toHaveLength(1)
     await (button[0].props.onClick as () => Promise<void>)()
     expect(answerShown(page()), 'the answer for the values tested').toBe(true)
   }

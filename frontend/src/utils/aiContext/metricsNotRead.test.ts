@@ -60,11 +60,11 @@ describe("the Dashboard's top cards whose read failed", () => {
 
 describe("the Dashboard's cluster metrics card when Prometheus did not answer", () => {
   it('tells the chat in its own words, with the reason', () => {
-    const html = draw(createElement(PrometheusClusterMetricsFailure, { title: 'Cluster Resource Utilization', failure: httpError(502, { detail: 'prometheus: connection refused' }) }))
+    const html = draw(createElement(PrometheusClusterMetricsFailure, { title: 'Cluster resource utilization', failure: httpError(502, { detail: 'prometheus: connection refused' }) }))
     expect(html).toContain('data-testid="prometheus-not-answering"')
     expect(told).toHaveLength(1)
     expect(told[0].source).toBe(METRICS_NOT_READ)
-    expect(told[0].data).toEqual({ section: 'Cluster Resource Utilization', prometheus_not_answering: 'prometheus: connection refused' })
+    expect(told[0].data).toEqual({ section: 'Cluster resource utilization', prometheus_not_answering: 'prometheus: connection refused' })
     expect(textOf(html)).toContain('Prometheus did not answer: prometheus: connection refused')
     expect(told[0].summary).toContain('Prometheus did not answer: prometheus: connection refused')
   })
