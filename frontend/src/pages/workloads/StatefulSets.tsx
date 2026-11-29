@@ -210,7 +210,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('statefulsets.title', 'Stateful Sets')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('statefulsets.title', 'StatefulSets')}</h1>
           <p className="mt-2 text-slate-400">{tr('statefulsets.subtitle', 'Inspect and manage StatefulSets across namespaces.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -26,16 +26,16 @@ export default function NodePrometheusMetrics({ name, addresses = [], tr }: Node
   }
 
   return (
-    <PrometheusSection available={promNodeMetrics.available} failure={promNodeMetrics.failure} title={tr('nodes.detail.prometheus', 'Real-time Metrics')}>
+    <PrometheusSection available={promNodeMetrics.available} failure={promNodeMetrics.failure} title={tr('nodes.detail.prometheus', 'Real-time metrics')}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         {findNodeValue('cpu') !== null && (
-          <MetricCard label="CPU Usage" value={findNodeValue('cpu')!} unit="%" />
+          <MetricCard label="CPU usage" value={findNodeValue('cpu')!} unit="%" />
         )}
         {findNodeValue('memory') !== null && (
-          <MetricCard label="Memory Usage" value={findNodeValue('memory')!} unit="%" />
+          <MetricCard label="Memory usage" value={findNodeValue('memory')!} unit="%" />
         )}
         {findNodeValue('filesystem') !== null && (
-          <MetricCard label="Disk Usage" value={findNodeValue('filesystem')!} unit="%" />
+          <MetricCard label="Disk usage" value={findNodeValue('filesystem')!} unit="%" />
         )}
         {findNodeValue('load1') !== null && (
           <MetricCard label="Load (1m)" value={findNodeValue('load1')!} unit="" thresholds={{ warn: 4, danger: 8 }} />
@@ -131,7 +131,7 @@ function NodeResourceTrend({ name, cpuQuery, memoryQuery }: { name: string; cpuQ
       </div>
       <div>
         <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-          <span><Tx>24h Memory%</Tx></span>
+          <span><Tx>24h memory%</Tx></span>
           {memStats && (
             <span className="font-mono"><Tx text="avg {{avg}} · max {{max}}" values={{ avg: memStats.avg.toFixed(1), max: memStats.max.toFixed(1) }} /></span>
           )}

@@ -115,9 +115,9 @@ export default function NetworkPolicies() {
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
       [tr('networkPoliciesPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('networkPoliciesPage.stats.defaultDenyIngress', 'Default Deny Ingress'), cards.defaultDenyIngress, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('networkPoliciesPage.stats.defaultDenyEgress', 'Default Deny Egress'), cards.defaultDenyEgress, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('networkPoliciesPage.stats.selectsAllPods', 'Selects All Pods'), cards.selectsAllPods, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('networkPoliciesPage.stats.defaultDenyIngress', 'Default deny Ingress'), cards.defaultDenyIngress, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('networkPoliciesPage.stats.defaultDenyEgress', 'Default deny Egress'), cards.defaultDenyEgress, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('networkPoliciesPage.stats.selectsAllPods', 'Selects all Pods'), cards.selectsAllPods, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
     ],
     [cards.defaultDenyEgress, cards.defaultDenyIngress, cards.selectsAllPods, cards.total, tr],
   )
@@ -240,7 +240,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('networkPoliciesPage.title', 'Network Policies')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('networkPoliciesPage.title', 'NetworkPolicies')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('networkPoliciesPage.subtitle', 'Inspect and manage NetworkPolicy resources across namespaces.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

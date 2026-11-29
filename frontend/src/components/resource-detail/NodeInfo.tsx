@@ -71,17 +71,17 @@ export default function NodeInfo({ name }: Props) {
       {/* Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="border-l border-hairline px-4 py-2">
-          <p className="text-xs text-slate-400"><Tx>Since Ready Changed</Tx></p>
+          <p className="text-xs text-slate-400"><Tx>Since Ready changed</Tx></p>
           <p className="text-base text-ink mt-1">{fmtRel(readyChangedAt(nodeDescribe.conditions))}</p>
         </div>
         <UsageCard
-          label="CPU Usage"
+          label="CPU usage"
           value={metricForNode ? `${metricForNode.cpu || '-'} (${metricForNode.cpu_percent || '-'})` : tr('nodes.detail.noMetrics', 'No metrics (metrics-server not installed)')}
           percent={Number.isFinite(cpuP) ? cpuP : 0}
           color={cpuP >= 80 ? 'var(--color-red-500)' : cpuP >= 60 ? 'var(--color-amber-500)' : 'var(--color-primary-bright)'}
         />
         <UsageCard
-          label="Memory Usage"
+          label="Memory usage"
           value={metricForNode ? `${metricForNode.memory || '-'} (${metricForNode.memory_percent || '-'})` : tr('nodes.detail.noMetrics', 'No metrics (metrics-server not installed)')}
           percent={Number.isFinite(memP) ? memP : 0}
           color={memP >= 80 ? 'var(--color-red-500)' : memP >= 60 ? 'var(--color-amber-500)' : 'var(--color-primary-bright)'}
@@ -89,12 +89,12 @@ export default function NodeInfo({ name }: Props) {
       </div>
 
       {/* System Info */}
-      <InfoSection title={tr('nodes.detail.system', 'System Info')}>
+      <InfoSection title={tr('nodes.detail.system', 'System info')}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-slate-200 break-words">
           {([
             [tr('nodes.detail.systemOs', 'OS'), nodeDescribe.system_info?.operating_system],
             [tr('nodes.detail.systemArch', 'Arch'), nodeDescribe.system_info?.architecture],
-            [tr('nodes.detail.systemImage', 'OS Image'), nodeDescribe.system_info?.os_image],
+            [tr('nodes.detail.systemImage', 'OS image'), nodeDescribe.system_info?.os_image],
             [tr('nodes.detail.systemKernel', 'Kernel'), nodeDescribe.system_info?.kernel_version],
             [tr('nodes.detail.systemRuntime', 'Runtime'), nodeDescribe.system_info?.container_runtime_version],
             [tr('nodes.detail.systemKubelet', 'Kubelet'), nodeDescribe.system_info?.kubelet_version],
@@ -135,7 +135,7 @@ export default function NodeInfo({ name }: Props) {
       </InfoSection>
 
       {/* Allocated Resources: kubectl describe node's */}
-      <InfoSection title="Allocated Resources">
+      <InfoSection title="Allocated resources">
         {allocated.error ? (
           <p className="text-xs text-red-400" data-testid="node-allocated-error"><Tx text="Could not read the node's pods: {{error}}" values={{ error: allocated.error }} /></p>
         ) : allocated.rows.length > 0 ? (
@@ -315,8 +315,8 @@ function NodeVolumes({ volumesAttached, volumesInUse }: { volumesAttached: any; 
               <table className="w-full text-xs table-fixed min-w-[400px]">
                 <thead className="text-slate-400">
                   <tr>
-                    <Th className="text-left py-1 w-[60%]">Volume Name</Th>
-                    <Th className="text-left py-1 w-[40%]">Device Path</Th>
+                    <Th className="text-left py-1 w-[60%]">Volume name</Th>
+                    <Th className="text-left py-1 w-[40%]">Device path</Th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
@@ -333,7 +333,7 @@ function NodeVolumes({ volumesAttached, volumesInUse }: { volumesAttached: any; 
         )}
         {inUse.length > 0 && (
           <div>
-            <div className="text-xs font-semibold text-slate-300 mb-1"><Tx text="In Use ({{n}})" values={{ n: inUse.length }} /></div>
+            <div className="text-xs font-semibold text-slate-300 mb-1"><Tx text="In use ({{n}})" values={{ n: inUse.length }} /></div>
             <div className="flex flex-wrap gap-1">
               {inUse.map((vi: string, i: number) => (
                 <span key={i} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono break-all">

@@ -34,7 +34,7 @@ export default function AdminAIModels() {
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold text-ink flex items-center gap-2">
             <Bot className="h-5 w-5 text-slate-400" />
-            {tr('admin.aiModels.title', 'AI Model Configuration')}
+            {tr('admin.aiModels.title', 'AI model configuration')}
           </h1>
           <p className="text-sm text-slate-400 mt-1">
             {tr('admin.aiModels.subtitle', 'Manage LLM provider configurations used by the AI assistant.')}
@@ -46,7 +46,7 @@ export default function AdminAIModels() {
             className="btn btn-primary flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            {tr('admin.aiModels.add', 'Add Model')}
+            {tr('admin.aiModels.add', 'Add model')}
           </button>
         )}
       </div>
@@ -56,7 +56,7 @@ export default function AdminAIModels() {
         <ModalFrame
           size="md"
           body="scroll"
-          title={tr('admin.aiModels.new', 'New Model')}
+          title={tr('admin.aiModels.new', 'New model')}
           onClose={resetForm}
           busy={form.isSaving}
           testId="ai-model-create-dialog"

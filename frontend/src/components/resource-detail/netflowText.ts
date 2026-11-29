@@ -1,7 +1,7 @@
 import type { NetflowEnd, NetflowGroup } from '@/services/api/types'
 import type { NetpolCheckInitial, OtherKind } from './NetworkPolicyCheckModal'
 
-// Words and decisions for the drawer's "Recent Flows" (NetworkFlows).
+// Words and decisions for the drawer's "Recent flows" (NetworkFlows).
 
 export interface FlowSelf {
   kind: string

@@ -513,7 +513,7 @@ export function DashboardBody() {
 
       {promCluster.available ? (
         <PrometheusClusterMetrics
-          title={tr('dashboard.clusterMetrics', 'Cluster Resource Utilization')}
+          title={tr('dashboard.clusterMetrics', 'Cluster resource utilization')}
           cpu={getClusterMetric('cpu')}
           memory={getClusterMetric('memory')}
           disk={getClusterMetric('disk')}
@@ -521,7 +521,7 @@ export function DashboardBody() {
           podCapacity={getClusterMetric('pod_capacity')}
         />
       ) : promCluster.failure ? (
-        <PrometheusClusterMetricsFailure title={tr('dashboard.clusterMetrics', 'Cluster Resource Utilization')} failure={promCluster.failure} />
+        <PrometheusClusterMetricsFailure title={tr('dashboard.clusterMetrics', 'Cluster resource utilization')} failure={promCluster.failure} />
       ) : null}
 
       <DashboardTopResources

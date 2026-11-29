@@ -413,7 +413,7 @@
     "gateway": "Gateway",
     "security": "Security",
     "configuration": "Configuration",
-    "customResources": "Custom Resources",
+    "customResources": "Custom resources",
     "helm": "Helm",
     "admin": "Admin",
     "dashboard": "Dashboard",
@@ -492,7 +492,7 @@
     "validatingAdmissionPolicies": "Validating Admission Policies",
     "mutatingAdmissionPolicies": "Mutating Admission Policies",
     "investigations": "Investigations",
-    "tagline": "K8s DevOps Platform"
+    "tagline": "K8s DevOps platform"
   },
   "layout": {
     "accountTitle": "Settings",
@@ -547,7 +547,7 @@
     "stats": {
       "total": "Total",
       "ready": "Ready",
-      "notReady": "Not Ready",
+      "notReady": "Not ready",
       "pending": "Pending",
       "terminating": "Terminating",
       "error": "Error",
@@ -664,14 +664,14 @@
       "addresses": "Addresses",
       "ports": "Ports",
       "ready": "Ready",
-      "notReady": "Not Ready",
+      "notReady": "Not ready",
       "age": "Age"
     },
     "stats": {
       "total": "Total",
-      "withReady": "With Ready",
+      "withReady": "With ready",
       "withNotReady": "With NotReady",
-      "totalAddresses": "Total Addresses"
+      "totalAddresses": "Total addresses"
     },
     "delete": {
       "button": "Delete Endpoints",
@@ -692,18 +692,18 @@
       "namespace": "Namespace",
       "name": "Name",
       "service": "Service",
-      "addressType": "Address Type",
+      "addressType": "Address type",
       "ports": "Ports",
       "endpoints": "Endpoints",
       "total": "Total",
       "ready": "Ready",
-      "notReady": "Not Ready",
+      "notReady": "Not ready",
       "age": "Age"
     },
     "stats": {
       "total": "Total",
-      "withReady": "With Ready",
-      "withNotReady": "With Not Ready",
+      "withReady": "With ready",
+      "withNotReady": "With not ready",
       "totalEndpoints": "Total Endpoints"
     },
     "delete": {
@@ -732,9 +732,9 @@
     },
     "stats": {
       "total": "Total",
-      "withClass": "With Class",
+      "withClass": "With class",
       "withTls": "With TLS",
-      "withAddress": "With Address"
+      "withAddress": "With address"
     },
     "delete": {
       "button": "Delete Ingress",
@@ -760,8 +760,8 @@
     "stats": {
       "total": "Total",
       "default": "Default",
-      "withParameters": "With Parameters",
-      "withAnnotations": "With Annotations"
+      "withParameters": "With parameters",
+      "withAnnotations": "With annotations"
     },
     "delete": {
       "button": "Delete IngressClass",
@@ -781,18 +781,18 @@
     "table": {
       "namespace": "Namespace",
       "name": "Name",
-      "podSelector": "Pod Selector",
+      "podSelector": "Pod selector",
       "types": "Types",
-      "ingressRules": "Ingress Rules",
-      "egressRules": "Egress Rules",
-      "defaultDeny": "Default Deny",
+      "ingressRules": "Ingress rules",
+      "egressRules": "Egress rules",
+      "defaultDeny": "Default deny",
       "age": "Age"
     },
     "stats": {
       "total": "Total",
-      "defaultDenyIngress": "Default Deny Ingress",
-      "defaultDenyEgress": "Default Deny Egress",
-      "selectsAllPods": "Selects All Pods"
+      "defaultDenyIngress": "Default deny Ingress",
+      "defaultDenyEgress": "Default deny Egress",
+      "selectsAllPods": "Selects all Pods"
     },
     "delete": {
       "button": "Delete NetworkPolicy",
@@ -812,10 +812,10 @@
     "table": {
       "namespace": "Namespace",
       "name": "Name",
-      "class": "Class Name",
+      "class": "Class name",
       "status": "Conditions",
       "listeners": "Listeners",
-      "attachedRoutes": "Attached Routes",
+      "attachedRoutes": "Attached routes",
       "addresses": "Addresses",
       "age": "Age"
     },
@@ -823,7 +823,7 @@
       "total": "Total",
       "programmed": "Programmed",
       "accepted": "Accepted",
-      "withAddress": "With Address"
+      "withAddress": "With address"
     },
     "delete": {
       "button": "Delete Gateway",
@@ -843,14 +843,14 @@
       "name": "Name",
       "controller": "Controller",
       "conditions": "Conditions",
-      "parametersRef": "Parameters Ref",
+      "parametersRef": "Parameters ref",
       "age": "Age"
     },
     "stats": {
       "total": "Total",
       "accepted": "Accepted",
-      "withParameters": "With Parameters",
-      "withAnnotations": "With Annotations"
+      "withParameters": "With parameters",
+      "withAnnotations": "With annotations"
     },
     "delete": {
       "button": "Delete GatewayClass",
@@ -871,9 +871,9 @@
       "namespace": "Namespace",
       "name": "Name",
       "hostnames": "Hostnames",
-      "parentRefs": "Parent Refs",
+      "parentRefs": "Parent refs",
       "rules": "Rules",
-      "backendRefs": "Backend Refs",
+      "backendRefs": "Backend refs",
       "status": "Status",
       "age": "Age"
     },
@@ -881,7 +881,7 @@
       "total": "Total",
       "accepted": "Accepted",
       "resolvedRefs": "ResolvedRefs",
-      "withHostnames": "With Hostnames"
+      "withHostnames": "With hostnames"
     },
     "delete": {
       "button": "Delete HTTPRoute",
@@ -902,9 +902,9 @@
       "namespace": "Namespace",
       "name": "Name",
       "hostnames": "Hostnames",
-      "parentRefs": "Parent Refs",
+      "parentRefs": "Parent refs",
       "rules": "Rules",
-      "backendRefs": "Backend Refs",
+      "backendRefs": "Backend refs",
       "status": "Status",
       "age": "Age"
     },
@@ -912,7 +912,7 @@
       "total": "Total",
       "accepted": "Accepted",
       "resolvedRefs": "ResolvedRefs",
-      "withHostnames": "With Hostnames"
+      "withHostnames": "With hostnames"
     },
     "delete": {
       "button": "Delete GRPCRoute",
@@ -938,9 +938,9 @@
     },
     "stats": {
       "total": "Total",
-      "withFrom": "With From",
-      "withTo": "With To",
-      "withLabels": "With Labels"
+      "withFrom": "With from",
+      "withTo": "With to",
+      "withLabels": "With labels"
     },
     "delete": {
       "button": "Delete ReferenceGrant",
@@ -960,14 +960,14 @@
     "table": {
       "namespace": "Namespace",
       "name": "Name",
-      "targetRef": "Target Ref",
+      "targetRef": "Target ref",
       "status": "Status",
       "age": "Age"
     },
     "stats": {
       "total": "Total",
       "accepted": "Accepted",
-      "withTargets": "With Targets"
+      "withTargets": "With targets"
     },
     "delete": {
       "button": "Delete BackendTLSPolicy",
@@ -1061,7 +1061,7 @@
       "updated": "Up to date",
       "available": "Available",
       "status": "Status",
-      "nodeSelector": "Node Selector",
+      "nodeSelector": "Node selector",
       "images": "Images",
       "age": "Age"
     },
@@ -1161,11 +1161,11 @@
       "schedule": "Schedule",
       "suspend": "Suspend",
       "active": "Active",
-      "lastSchedule": "Last Schedule",
+      "lastSchedule": "Last schedule",
       "containers": "Containers",
       "images": "Images",
       "age": "Age",
-      "nextRun": "Next Run"
+      "nextRun": "Next run"
     },
     "stats": {
       "total": "Total",
@@ -1229,13 +1229,13 @@
       "memory": "Memory",
       "provided": "Provided",
       "age": "Age",
-      "minReplicas": "Min Replicas",
-      "oomSeconds": "OOM Seconds"
+      "minReplicas": "Min replicas",
+      "oomSeconds": "OOM seconds"
     },
     "stats": {
       "total": "Total",
       "provided": "Provided",
-      "notProvided": "Not Provided"
+      "notProvided": "Not provided"
     },
     "delete": {
       "button": "Delete VPA",
@@ -1255,9 +1255,9 @@
     "table": {
       "namespace": "Namespace",
       "name": "Name",
-      "minAvailable": "Min Available",
-      "maxUnavailable": "Max Unavailable",
-      "allowedDisruptions": "Allowed Disruptions",
+      "minAvailable": "Min available",
+      "maxUnavailable": "Max unavailable",
+      "allowedDisruptions": "Allowed disruptions",
       "currentHealthy": "Current",
       "desiredHealthy": "Desired",
       "age": "Age"
@@ -1275,8 +1275,8 @@
   "priorityClasses": {
     "title": "PriorityClasses",
     "subtitle": "Manage pod scheduling priority across the cluster.",
-    "create": "Create Priority Class",
-    "createTitle": "Create Priority Class from YAML",
+    "create": "Create PriorityClass",
+    "createTitle": "Create PriorityClass from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "searchPlaceholder": "Search priority classes by name, description or preemption policy...",
@@ -1284,25 +1284,25 @@
     "table": {
       "name": "Name",
       "value": "Value",
-      "globalDefault": "Global Default",
-      "preemptionPolicy": "Preemption Policy",
+      "globalDefault": "Global default",
+      "preemptionPolicy": "Preemption policy",
       "age": "Age"
     },
     "stats": {
       "total": "Total",
-      "globalDefault": "Global Default",
+      "globalDefault": "Global default",
       "preempting": "Preempting"
     },
     "delete": {
-      "button": "Delete Priority Class",
-      "title": "Delete Priority Class"
+      "button": "Delete PriorityClass",
+      "title": "Delete PriorityClass"
     }
   },
   "runtimeClasses": {
     "title": "RuntimeClasses",
     "subtitle": "Manage container runtime configurations for the cluster.",
-    "create": "Create Runtime Class",
-    "createTitle": "Create Runtime Class from YAML",
+    "create": "Create RuntimeClass",
+    "createTitle": "Create RuntimeClass from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "searchPlaceholder": "Search runtime classes by name or handler...",
@@ -1314,18 +1314,18 @@
     },
     "stats": {
       "total": "Total",
-      "uniqueHandlers": "Unique Handlers"
+      "uniqueHandlers": "Unique handlers"
     },
     "delete": {
-      "button": "Delete Runtime Class",
-      "title": "Delete Runtime Class"
+      "button": "Delete RuntimeClass",
+      "title": "Delete RuntimeClass"
     }
   },
   "mutatingWebhooks": {
     "title": "MutatingWebhookConfigurations",
     "subtitle": "Manage mutating admission webhook configurations in the cluster.",
     "create": "Create MutatingWebhookConfiguration",
-    "createTitle": "Create Mutating Webhook Configuration from YAML",
+    "createTitle": "Create MutatingWebhookConfiguration from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "searchPlaceholder": "Search by name...",
@@ -1336,15 +1336,15 @@
       "age": "Age"
     },
     "stats": {
-      "total": "Total Configurations",
-      "totalWebhooks": "Total Webhooks"
+      "total": "Total configurations",
+      "totalWebhooks": "Total webhooks"
     }
   },
   "validatingWebhooks": {
     "title": "ValidatingWebhookConfigurations",
     "subtitle": "Manage validating admission webhook configurations in the cluster.",
     "create": "Create ValidatingWebhookConfiguration",
-    "createTitle": "Create Validating Webhook Configuration from YAML",
+    "createTitle": "Create ValidatingWebhookConfiguration from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "searchPlaceholder": "Search by name...",
@@ -1355,8 +1355,8 @@
       "age": "Age"
     },
     "stats": {
-      "total": "Total Configurations",
-      "totalWebhooks": "Total Webhooks"
+      "total": "Total configurations",
+      "totalWebhooks": "Total webhooks"
     }
   },
   "leases": {
@@ -1378,8 +1378,8 @@
     },
     "stats": {
       "total": "Total",
-      "withHolder": "With Holder",
-      "withoutHolder": "Without Holder"
+      "withHolder": "With holder",
+      "withoutHolder": "Without holder"
     },
     "delete": {
       "button": "Delete Lease",
@@ -1389,7 +1389,7 @@
   "resourceQuotas": {
     "title": "ResourceQuotas",
     "subtitle": "Manage resource quotas across namespaces.",
-    "create": "Create Resource Quota",
+    "create": "Create ResourceQuota",
     "createTitle": "Create ResourceQuota from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
@@ -1404,8 +1404,8 @@
     },
     "stats": {
       "total": "Total",
-      "withCpu": "With CPU Quota",
-      "withMemory": "With Memory Quota"
+      "withCpu": "With CPU quota",
+      "withMemory": "With memory quota"
     },
     "delete": {
       "button": "Delete ResourceQuota",
@@ -1415,7 +1415,7 @@
   "limitRanges": {
     "title": "LimitRanges",
     "subtitle": "Manage limit ranges across namespaces.",
-    "create": "Create Limit Range",
+    "create": "Create LimitRange",
     "createTitle": "Create LimitRange from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
@@ -1430,8 +1430,8 @@
     },
     "stats": {
       "total": "Total",
-      "containerLimits": "Container Limits",
-      "podLimits": "Pod Limits"
+      "containerLimits": "Container limits",
+      "podLimits": "Pod limits"
     },
     "delete": {
       "button": "Delete LimitRange",
@@ -1456,7 +1456,7 @@
       "volume": "Volume",
       "requested": "Requested",
       "capacity": "Capacity",
-      "accessModes": "Access Modes",
+      "accessModes": "Access modes",
       "age": "Age"
     },
     "stats": {
@@ -1484,10 +1484,10 @@
       "status": "Status",
       "storageClass": "StorageClass",
       "capacity": "Capacity",
-      "accessModes": "Access Modes",
-      "reclaimPolicy": "Reclaim Policy",
+      "accessModes": "Access modes",
+      "reclaimPolicy": "Reclaim policy",
       "claim": "Claim",
-      "volumeMode": "Volume Mode",
+      "volumeMode": "Volume mode",
       "source": "Source",
       "reason": "Reason",
       "age": "Age"
@@ -1517,9 +1517,9 @@
       "name": "Name",
       "provisioner": "Provisioner",
       "default": "Default",
-      "reclaimPolicy": "Reclaim Policy",
-      "volumeBindingMode": "Volume Binding Mode",
-      "allowVolumeExpansion": "Allow Volume Expansion",
+      "reclaimPolicy": "Reclaim policy",
+      "volumeBindingMode": "Volume binding mode",
+      "allowVolumeExpansion": "Allow volume expansion",
       "parameters": "Parameters",
       "age": "Age"
     },
@@ -1546,7 +1546,7 @@
     "table": {
       "name": "Name",
       "attacher": "Attacher",
-      "persistentVolume": "Persistent Volume",
+      "persistentVolume": "PersistentVolume",
       "node": "Node",
       "attached": "Attached",
       "error": "Error",
@@ -1670,8 +1670,8 @@
       },
       "loading": "Loading node details...",
       "notFound": "Node details not found.",
-      "cpuUsage": "CPU Usage",
-      "memoryUsage": "Memory Usage",
+      "cpuUsage": "CPU usage",
+      "memoryUsage": "Memory usage",
       "conditions": "Conditions",
       "taints": "Taints",
       "addresses": "Addresses",
@@ -1689,11 +1689,11 @@
       "schedulingDisabled": "Disabled",
       "systemOs": "OS",
       "systemArch": "Arch",
-      "systemImage": "OS Image",
+      "systemImage": "OS image",
       "systemKernel": "Kernel",
       "systemRuntime": "Runtime",
       "systemKubelet": "Kubelet",
-      "systemProxy": "Kube Proxy",
+      "systemProxy": "Kube proxy",
       "systemBootId": "Boot ID",
       "systemMachineId": "Machine ID",
       "systemUuid": "System UUID",
@@ -1719,7 +1719,7 @@
         "type": "Type",
         "reason": "Reason",
         "message": "Message",
-        "lastSeen": "Last Seen",
+        "lastSeen": "Last seen",
         "count": "Count"
       }
     },
@@ -1758,8 +1758,8 @@
       "load": "Load earlier messages",
       "error": "Could not load the earlier messages: {{error}}"
     },
-    "newChat": "New Chat",
-    "newChatTitle": "New Chat",
+    "newChat": "New chat",
+    "newChatTitle": "New chat",
     "multiSelectCancel": "Cancel",
     "multiSelectDelete": "Delete selected chats",
     "selectAll": "Select all",
@@ -2479,9 +2479,9 @@
       "usageUnavailableHint": "The CSI driver reports no volume stats, or Prometheus does not scrape the kubelet",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
-      "pvcStatusTitle": "PVC Status",
+      "pvcStatusTitle": "PVC status",
       "pvcStatusCount": "PVC {{status}} {{count}}",
-      "pvStatusTitle": "PV Status",
+      "pvStatusTitle": "PV status",
       "pvStatusCount": "PV {{status}} {{count}}",
       "tabs": {
         "pvcs": "PVC",
@@ -2498,7 +2498,7 @@
       "noPV": "No PVs to display.",
       "reclaimLabel": "Reclaim",
       "claimLabel": "Claim",
-      "topologyTitle": "Storage Topology",
+      "topologyTitle": "Storage topology",
       "topologySummary": "Nodes: {{nodes}} · Edges: {{edges}}",
       "noTopologyEdges": "No topology edges to display.",
       "topologyLoading": "Loading topology...",
@@ -2526,7 +2526,7 @@
     },
     "nodeModal": {
       "title": "Node details",
-      "componentStatus": "Component Status",
+      "componentStatus": "Component status",
       "componentTable": {
         "name": "NAME",
         "status": "STATUS",
@@ -2535,11 +2535,11 @@
       },
       "basicInfo": "Basic information",
       "name": "Name",
-      "osImage": "OS Image",
-      "kernelVersion": "Kernel Version",
-      "containerRuntime": "Container Runtime",
-      "kubeletVersion": "Kubelet Version",
-      "kubeProxyVersion": "Kube-Proxy Version",
+      "osImage": "OS image",
+      "kernelVersion": "Kernel version",
+      "containerRuntime": "Container runtime",
+      "kubeletVersion": "Kubelet version",
+      "kubeProxyVersion": "Kube-proxy version",
       "addresses": "Addresses",
       "conditions": "Conditions",
       "conditionsTable": {
@@ -2610,7 +2610,7 @@
       "broadRoleBindingTitle": "Broad RoleBinding {{count}} (system:authenticated)",
       "broadRoleBindingHint": "This can include most authenticated subjects and may overstate the actual permissions for this pod.",
       "broadLabel": "Broad",
-      "clusterRoleBindingsTitle": "ClusterRoleBindings (Cluster)",
+      "clusterRoleBindingsTitle": "ClusterRoleBindings (cluster)",
       "broadClusterRoleBindingTitle": "Broad ClusterRoleBinding {{count}} (system:authenticated)",
       "broadClusterRoleBindingHint": "This can include all authenticated subjects and may add noise. Use only for troubleshooting."
     },
@@ -2774,16 +2774,16 @@
       "labels": "Labels",
       "containers": "Containers",
       "containerReady": "Ready",
-      "containerNotReady": "Not Ready",
+      "containerNotReady": "Not ready",
       "containerImage": "Image",
       "containerState": "State",
       "containerWaiting": "Waiting ({{reason}})",
       "containerTerminated": "Terminated ({{reason}})",
-      "containerRestarts": "Restart Count",
+      "containerRestarts": "Restart count",
       "conditions": "Conditions",
       "conditionsType": "Type",
       "conditionsStatus": "Status",
-      "conditionsLastTransition": "Last Transition",
+      "conditionsLastTransition": "Last transition",
       "events": "Events",
       "eventsUnread": "Could not load the events.",
       "eventsError": "Could not load the events: {{error}}"
@@ -2854,7 +2854,7 @@
         "type": "Type",
         "reason": "Reason",
         "message": "Message",
-        "lastSeen": "Last Seen",
+        "lastSeen": "Last seen",
         "count": "Count"
       },
       "tabs": {
@@ -2885,16 +2885,16 @@
         "status": "Status",
         "reason": "Reason",
         "message": "Message",
-        "lastTransition": "Last Transition"
+        "lastTransition": "Last transition"
       },
-      "resourceQuotas": "Resource Quotas",
+      "resourceQuotas": "ResourceQuotas",
       "resourceQuotasEmpty": "No resource quotas.",
       "resourceQuotaTable": {
         "resource": "Resource",
         "used": "Used",
         "hard": "Hard"
       },
-      "limitRanges": "Limit Ranges",
+      "limitRanges": "LimitRanges",
       "limitRangesEmpty": "No limit ranges.",
       "limitRangeTable": {
         "type": "Type",
@@ -2902,7 +2902,7 @@
         "min": "Min",
         "max": "Max",
         "default": "Default",
-        "defaultRequest": "Default Request"
+        "defaultRequest": "Default request"
       },
       "pods": "Pods",
       "podsEmpty": "No pods.",
@@ -2918,7 +2918,7 @@
     },
     "create": {
       "button": "Create Namespace",
-      "title": "Create New Namespace",
+      "title": "Create new Namespace",
       "namePlaceholder": "Enter namespace name",
       "nameHelp": "Lowercase, numbers, and hyphens only (max 63 chars)",
       "nameInvalid": "Invalid name. Use lowercase letters, numbers, and hyphens only, starting and ending with an alphanumeric character.",
@@ -3052,7 +3052,7 @@
       "email": "Email",
       "password": "Password",
       "passwordPlaceholder": "Initial password",
-      "selectTeam": "Select Team",
+      "selectTeam": "Select team",
       "role": "Role",
       "cancel": "Cancel",
       "creating": "Creating...",
@@ -3243,7 +3243,7 @@
       "teamPlaceholder": "e.g. DevOps",
       "email": "Email",
       "password": "Password",
-      "selectTeam": "Select Team",
+      "selectTeam": "Select team",
       "confirmPassword": "Confirm password",
       "processing": "Processing...",
       "submitLogin": "Sign in",
@@ -3296,19 +3296,19 @@
     },
     "wizard": {
       "cluster": "Cluster",
-      "ai": "AI Model"
+      "ai": "AI model"
     },
     "ai": {
-      "badge": "AI Configuration",
-      "title": "Configure AI Model",
+      "badge": "AI configuration",
+      "title": "Configure AI model",
       "subtitle": "Select an LLM provider for the AI assistant. You can change this later.",
       "model": "Model",
       "apiKey": "API key env var",
       "apiKeyHint": "Name of the ai-service environment variable that holds the key (Helm values ai.*ApiKey or a Secret via ai.apiKeysSecret). Keys are never stored in the database.",
       "baseUrl": "Base URL",
-      "test": "Test Connection",
+      "test": "Test connection",
       "skip": "Skip — use defaults",
-      "save": "Save & Continue",
+      "save": "Save & continue",
       "saving": "Saving...",
       "noToolCalling": "This model does not support tool calling (Function Calling)."
     }
@@ -3335,11 +3335,11 @@
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
     "controls": {
-      "zoomIn": "Zoom In",
-      "zoomOut": "Zoom Out",
-      "fitView": "Fit View",
-      "interactive": "Toggle Interactivity",
-      "miniMap": "Mini Map"
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitView": "Fit view",
+      "interactive": "Toggle interactivity",
+      "miniMap": "Mini map"
     },
     "sources": "Sources",
     "issuesOnly": "Issues",
@@ -3454,10 +3454,10 @@
   "advancedSearch": {
     "title": "Advanced Search",
     "subtitle": "Search across Kubernetes resources using JavaScript expressions",
-    "selectResources": "Select Resources",
+    "selectResources": "Select resources",
     "filterResources": "Filter resources...",
-    "selectAll": "Select All",
-    "clearAll": "Clear All",
+    "selectAll": "Select all",
+    "clearAll": "Clear all",
     "allNamespaces": "All namespaces",
     "queryPlaceholder": "Search resources by JavaScript expression...",
     "searching": "Searching...",
@@ -3473,7 +3473,7 @@
     "unreadable": "The expression could not be read: {{reason}}",
     "noResources": "Select resource types to search",
     "tooManyResults": "Found {{total}} results. Showing first {{max}}.",
-    "examplesTitle": "Example Queries",
+    "examplesTitle": "Example queries",
     "examples": {
       "podsNotRunning": "Pods that are not Running",
       "labelApp": "Everything labelled app=nginx",
@@ -3504,7 +3504,7 @@
     "stoppedAt": "stopped after {{count}}: {{error}}",
     "close": "Close",
     "tabInfo": "Info",
-    "basicInfo": "Basic Info",
+    "basicInfo": "Basic info",
     "status": "Status",
     "copy": "Copy",
     "edit": "Edit",
@@ -3546,7 +3546,7 @@
     "matchCount": "{{count}} result(s) match.",
     "stats": {
       "total": "Total",
-      "withPullSecrets": "With Image Pull Secrets"
+      "withPullSecrets": "With image pull Secrets"
     },
     "table": {
       "namespace": "Namespace",
@@ -3571,7 +3571,7 @@
     "matchCount": "{{count}} result(s) match.",
     "stats": {
       "total": "Total",
-      "totalRules": "Total Rules"
+      "totalRules": "Total rules"
     },
     "table": {
       "namespace": "Namespace",
@@ -3596,12 +3596,12 @@
     "matchCount": "{{count}} result(s) match.",
     "stats": {
       "total": "Total",
-      "totalSubjects": "Total Subjects"
+      "totalSubjects": "Total subjects"
     },
     "table": {
       "namespace": "Namespace",
       "name": "Name",
-      "roleRef": "Role Ref",
+      "roleRef": "Role ref",
       "subjects": "Subjects",
       "age": "Age"
     },
@@ -3621,7 +3621,7 @@
     "matchCount": "{{count}} result(s) match.",
     "stats": {
       "total": "Total",
-      "totalRules": "Total Rules"
+      "totalRules": "Total rules"
     },
     "table": {
       "name": "Name",
@@ -3640,11 +3640,11 @@
     "matchCount": "{{count}} result(s) match.",
     "stats": {
       "total": "Total",
-      "totalSubjects": "Total Subjects"
+      "totalSubjects": "Total subjects"
     },
     "table": {
       "name": "Name",
-      "roleRef": "Role Ref",
+      "roleRef": "Role ref",
       "subjects": "Subjects",
       "age": "Age"
     }
@@ -3661,7 +3661,7 @@
     "matchCount": "{{count}} result(s) match.",
     "stats": {
       "total": "Total",
-      "totalKeys": "Total Data Keys"
+      "totalKeys": "Total data keys"
     },
     "table": {
       "namespace": "Namespace",
@@ -3703,21 +3703,21 @@
     }
   },
   "secretInfo": {
-    "basicInfo": "Basic Info",
+    "basicInfo": "Basic info",
     "type": "Type",
     "created": "Created",
     "immutable": "Immutable",
-    "dataKeys": "Data Keys",
+    "dataKeys": "Data keys",
     "data": "Data",
     "searchKeys": "Search keys...",
-    "ownerReferences": "Owner References",
+    "ownerReferences": "Owner references",
     "maskedHint": "Values are hidden without the resource.secret.reveal permission.",
     "yamlMaskedNote": "A value shown as *** stays as it is when you save, as long as its line is there. To change one, write the new value over it. To remove one, delete its line.",
     "appliedKeptMasked": "Applied. Hidden values left as they were: {{count}}"
   },
   "crdPage": {
     "title": "CustomResourceDefinitions",
-    "subtitle": "Manage Custom Resource Definitions registered in the cluster.",
+    "subtitle": "Manage CustomResourceDefinitions registered in the cluster.",
     "searchPlaceholder": "Search by name, group, or kind...",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
@@ -3748,8 +3748,8 @@
     "matchCount": "{{count}} result(s) match.",
     "notLive": "These rows do not update live. Choose a kind of up to {{max}} objects to follow it, or refresh.",
     "stats": {
-      "total": "Total Instances",
-      "kinds": "Unique Kinds",
+      "total": "Total instances",
+      "kinds": "Unique kinds",
       "namespaces": "Namespaces"
     },
     "table": {
@@ -3762,39 +3762,39 @@
   },
   "crdInfo": {
     "notLive": "A table of more than {{max}} objects does not update live. Close and open this window to read it again.",
-    "basicInfo": "Basic Info",
+    "basicInfo": "Basic info",
     "group": "Group",
     "scope": "Scope",
-    "resourceKind": "Resource Kind",
+    "resourceKind": "Resource kind",
     "plural": "Plural",
     "singular": "Singular",
-    "listKind": "List Kind",
-    "shortNames": "Short Names",
+    "listKind": "List kind",
+    "shortNames": "Short names",
     "categories": "Categories",
-    "acceptedNames": "Accepted Names",
+    "acceptedNames": "Accepted names",
     "versions": "Versions",
-    "storedVersions": "Stored Versions",
+    "storedVersions": "Stored versions",
     "conditions": "Conditions",
     "subresources": "Subresources",
     "searchInstances": "Search instances..."
   },
   "crInstanceInfo": {
-    "basicInfo": "Basic Info",
+    "basicInfo": "Basic info",
     "spec": "Spec",
     "status": "Status",
     "conditions": "Conditions",
-    "ownerReferences": "Owner References",
+    "ownerReferences": "Owner references",
     "finalizers": "Finalizers",
     "events": "Events",
-    "printerColumns": "Additional Info",
-    "otherFields": "Other Fields"
+    "printerColumns": "Additional info",
+    "otherFields": "Other fields"
   },
   "cronjob": {
     "suspend": "Suspend",
     "resume": "Resume",
     "suspendSuccess": "CronJob suspended",
     "resumeSuccess": "CronJob resumed",
-    "runNow": "Run Now",
+    "runNow": "Run now",
     "runNowConfirm": "Are you sure you want to trigger a manual job from this CronJob?",
     "runNowSuccess": "Job {{name}} created",
     "runNowFailed": "Job not created: {{reason}}",
@@ -3820,12 +3820,12 @@
     "subtitle": "View K8s events and resource changes in chronological order.",
     "selectNamespace": "Select Namespace",
     "allNamespaces": "All namespaces",
-    "timeRange": "Time Range",
+    "timeRange": "Time range",
     "1h": "1 hour",
     "6h": "6 hours",
     "24h": "24 hours",
     "7d": "7 days",
-    "eventType": "Event Type",
+    "eventType": "Event type",
     "all": "All",
     "normal": "Normal",
     "warning": "Warning",
@@ -3834,16 +3834,16 @@
     "normalEvents": "Normal Events",
     "warningEvents": "Warning Events",
     "rollouts": "Rollouts",
-    "aiSummary": "AI Summary",
+    "aiSummary": "AI summary",
     "summarizing": "Summarizing...",
     "noEvents": "No events in this period.",
     "noEventsHint": "K8s events typically have a ~1 hour TTL. Older events may not be available.",
     "revision": "Revision",
-    "changeCause": "Change Cause",
+    "changeCause": "Change cause",
     "repeated": "{{count}} times",
-    "resourceFilter": "Resource Kind",
+    "resourceFilter": "Resource kind",
     "refresh": "Refresh",
-    "closeSummary": "Close Summary",
+    "closeSummary": "Close summary",
     "listCount": "{{rows}} items ({{events}} events · {{rollouts}} rollouts)",
     "eventsCapped": "The newest {{shown}} of the {{total}} events in this range are listed.",
     "eventsCappedType": "The newest {{shown}} of the {{total}} {{type}} events in this range are listed.",
@@ -4423,7 +4423,7 @@
       "chartBound": "a global admin or this cluster's Admin grants it"
     },
     "aiModels": {
-      "add": "Add Model",
+      "add": "Add model",
       "azureDeploymentHint": "Azure OpenAI: the deployment name, not the model name (Azure AI Foundry → Deployments).",
       "azureEndpointHint": "The v1 endpoint, ending in /openai/v1/. Deployment URLs and api-version are not supported.",
       "deleteConfirm": "Delete model \"{{name}}\"?",
@@ -4497,9 +4497,9 @@
       },
       "caCert": "CA certificate (PEM)",
       "caCertHint": "Trust a self-signed CA for HTTPS self-hosted endpoints. Leave empty to use system CAs.",
-      "edit": "Edit Model",
+      "edit": "Edit model",
       "empty": "No models registered. Until one is added, the AI runs on the chart's ai.* values if they name a key or an address, and otherwise says no model is set up.",
-      "new": "New Model",
+      "new": "New model",
       "options": "Generation options (JSON)",
       "optionsHint": "Standard params (temperature, top_p, seed, max_tokens) are sent to all providers. Provider-specific keys (e.g. num_ctx) are best-effort and may be ignored over OpenAI-compatible endpoints.",
       "subtitle": "Manage model connection settings used by the AI service.",
@@ -4612,26 +4612,26 @@
     "error": "Failed to load GPU data. The cluster may be temporarily unreachable.",
     "modelDist": {
       "empty": "No GPU models detected.",
-      "title": "GPU Models"
+      "title": "GPU models"
     },
     "nodeAllocation": {
       "empty": "No GPU nodes available.",
-      "notReady": "Not Ready",
+      "notReady": "Not ready",
       "ready": "Ready",
-      "title": "GPU Allocation by Node"
+      "title": "GPU allocation by Node"
     },
     "podStatus": {
       "empty": "No running GPU pods.",
-      "title": "Pod Status"
+      "title": "Pod status"
     },
     "realtime": {
-      "avgMemUtil": "Avg Memory Utilization",
-      "avgUtil": "Avg GPU Utilization",
+      "avgMemUtil": "Avg memory utilization",
+      "avgUtil": "Avg GPU utilization",
       "avgUtilOf": "The {{n}} of {{total}} GPUs that report utilization",
       "gpuCount": "Physical GPUs",
-      "memUsed": "Memory Used",
+      "memUsed": "Memory used",
       "notAnswering": "Prometheus did not answer: {{reason}}",
-      "title": "Real-time GPU Metrics"
+      "title": "Real-time GPU metrics"
     },
     "recentPods": {
       "age": "Age",
@@ -4644,52 +4644,52 @@
     },
     "retry": "Retry",
     "status": {
-      "migDisabled": "MIG Disabled",
-      "migEnabled": "MIG Enabled",
+      "migDisabled": "MIG disabled",
+      "migEnabled": "MIG enabled",
       "pluginDetail": "Plugin",
-      "pluginHealthy": "Device Plugin Healthy",
-      "pluginNotFound": "Device Plugin Not Found",
+      "pluginHealthy": "Device plugin healthy",
+      "pluginNotFound": "Device plugin not found",
       "pluginNotFoundNote": "{{vendors}} device plugin: not under the names Kubeast looks for. It may run under another name; the GPU counts come from the nodes.",
       "pluginNotFoundNoteAny": "Device plugin: not under the names Kubeast looks for. It may run under another name; the GPU counts come from the nodes.",
-      "pluginUnhealthy": "Device Plugin Unhealthy",
+      "pluginUnhealthy": "Device plugin unhealthy",
       "ready": "Ready",
-      "timeSlicingDisabled": "Time-Slicing Disabled",
-      "timeSlicingEnabled": "Time-Slicing Enabled"
+      "timeSlicingDisabled": "Time-slicing disabled",
+      "timeSlicingEnabled": "Time-slicing enabled"
     },
     "subtitle": "Cluster-wide GPU resource overview",
     "summary": {
       "allocatable": "Allocatable",
-      "allocationRate": "Allocation Rate",
-      "capacity": "Total Capacity",
-      "used": "In Use",
+      "allocationRate": "Allocation rate",
+      "capacity": "Total capacity",
+      "used": "In use",
       "waiting": "+{{n}} requested by pods waiting for a node"
     },
     "title": "GPU Dashboard",
-    "viewAll": "View All"
+    "viewAll": "View all"
   },
   "gpuNodes": {
     "allocatable": "Allocatable",
     "capacity": "Capacity",
     "metrics": "Metrics",
-    "modelDistribution": "GPU Model Distribution",
-    "realtimeMetrics": "Real-time GPU Utilization",
+    "modelDistribution": "GPU model distribution",
+    "realtimeMetrics": "Real-time GPU utilization",
     "refresh": "Refresh",
     "searchPlaceholder": "Search by node name, vendor, GPU model, or driver version...",
     "stats": {
       "allocatable": "Allocatable",
-      "capacity": "GPU Capacity",
-      "notReady": "Not Ready",
+      "capacity": "GPU capacity",
+      "notReady": "Not ready",
       "ready": "Ready",
       "total": "Total Nodes",
-      "used": "In Use"
+      "used": "In use"
     },
     "subtitle": "GPU node status, capacity, and model information.",
     "table": {
       "allocatable": "Allocatable",
       "capacity": "Capacity",
-      "gpuMemory": "GPU Memory",
-      "gpuModel": "GPU Model",
-      "migStrategy": "MIG Strategy",
+      "gpuMemory": "GPU memory",
+      "gpuModel": "GPU model",
+      "migStrategy": "MIG strategy",
       "name": "Name",
       "status": "Status",
       "vendor": "Vendor"
@@ -4699,24 +4699,24 @@
   "gpuPods": {
     "metrics": "Metrics",
     "noNode": "Not scheduled",
-    "nodeUsage": "GPU Usage by Node",
+    "nodeUsage": "GPU usage by Node",
     "refresh": "Refresh",
     "searchPlaceholder": "Search by pod name, namespace, node, or vendor...",
     "stats": {
       "failed": "Failed",
-      "gpuRequested": "GPUs Requested",
+      "gpuRequested": "GPUs requested",
       "namespaces": "Namespaces",
       "pending": "Pending",
       "running": "Running",
       "total": "Total Pods"
     },
-    "statusDistribution": "Status Distribution",
+    "statusDistribution": "Status distribution",
     "subtitle": "Pods using GPU resources in the cluster.",
     "table": {
       "age": "Age",
-      "gpuUtil": "GPU Utilization",
+      "gpuUtil": "GPU utilization",
       "gpus": "GPUs",
-      "memUtil": "Memory Utilization",
+      "memUtil": "Memory utilization",
       "name": "Name",
       "namespace": "Namespace",
       "node": "Node",
@@ -4779,7 +4779,7 @@
     "searchPlaceholder": "Search by resource slice name, node, driver, or pool...",
     "stats": {
       "total": "Total",
-      "totalDevices": "Total Devices"
+      "totalDevices": "Total devices"
     },
     "subtitle": "View DRA ResourceSlice resources advertised by nodes.",
     "table": {
@@ -5235,8 +5235,8 @@
     "searchPlaceholder": "Search by policy or binding name...",
     "matchCount": "{{count}} polic{{suffix}} match.",
     "stats": {
-      "total": "Total Policies",
-      "bindings": "Total Bindings"
+      "total": "Total policies",
+      "bindings": "Total bindings"
     },
     "table": {
       "name": "Name",

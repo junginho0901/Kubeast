@@ -42,7 +42,7 @@ export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotR
         <div className="flex flex-wrap items-center gap-2">
           <Server className="h-4 w-4 text-slate-400" />
           <h2 className="text-lg font-semibold text-ink">
-            {tr('gpuDashboardPage.nodeAllocation.title', 'Node GPU Allocation')}
+            {tr('gpuDashboardPage.nodeAllocation.title', 'Node GPU allocation')}
           </h2>
           <span className="rounded-full bg-slate-700 px-2 py-0.5 text-xs text-slate-300" data-testid="gpu-node-readiness">
             {nodeReadyCount} {tr('gpuDashboardPage.nodeAllocation.ready', 'ready')}

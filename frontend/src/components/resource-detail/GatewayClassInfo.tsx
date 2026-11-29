@@ -77,7 +77,7 @@ export default function GatewayClassInfo({ name, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="GatewayClass Info">
+      <InfoSection title="GatewayClass info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading gateway class details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
@@ -89,7 +89,7 @@ export default function GatewayClassInfo({ name, rawJson }: Props) {
           <InfoRow label="Name" value={name} />
           <InfoRow label="Controller" value={controllerName || '-'} />
           <InfoRow label="Description" value={text(describe?.description ?? spec?.description)} />
-          <InfoRow label="Parameters Ref" value={formatParametersRef(parametersRef)} />
+          <InfoRow label="Parameters ref" value={formatParametersRef(parametersRef)} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
@@ -99,7 +99,7 @@ export default function GatewayClassInfo({ name, rawJson }: Props) {
       </InfoSection>
 
       {Array.isArray(describe?.supported_features) && describe.supported_features.length > 0 && (
-        <InfoSection title="Supported Features ({{n}})" titleValues={{ n: describe.supported_features.length }}>
+        <InfoSection title="Supported features ({{n}})" titleValues={{ n: describe.supported_features.length }}>
           <div className="flex flex-wrap gap-1.5">
             {describe.supported_features.map((f, i) => (
               <span key={i} data-detail-chip="" className="max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs font-mono text-slate-200">
@@ -115,8 +115,8 @@ export default function GatewayClassInfo({ name, rawJson }: Props) {
       <InfoSection title="Lifecycle">
         <div className="space-y-2">
           <InfoRow label="UID" value={text(describe?.uid)} />
-          <InfoRow label="Resource Version" value={text(describe?.resource_version)} />
-          <InfoRow label="API Version" value={describe?.api_version || text(rawJson?.apiVersion)} />
+          <InfoRow label="Resource version" value={text(describe?.resource_version)} />
+          <InfoRow label="API version" value={describe?.api_version || text(rawJson?.apiVersion)} />
           <InfoRow label="Finalizers" value={finalizers.join(', ') || '-'} />
         </div>
       </InfoSection>

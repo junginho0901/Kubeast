@@ -64,20 +64,20 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
   return (
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-      <InfoSection title="Basic Info">
+      <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Kind" value="ServiceAccount" />
           <InfoRow label="Name" value={name} />
           <InfoRow label="Namespace" value={namespace} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
         </div>
       </InfoSection>
 
-      <InfoSection title="ServiceAccount Details">
+      <InfoSection title="ServiceAccount details">
         <div className="space-y-2">
-          {automount != null && <InfoRow label="Automount Token" value={automount ? 'Yes' : 'No'} />}
+          {automount != null && <InfoRow label="Automount token" value={automount ? 'Yes' : 'No'} />}
           <InfoRow label="Secrets" value={String(describe?.secrets ?? 0)} />
         </div>
       </InfoSection>
@@ -93,7 +93,7 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
       )}
 
       {imagePullSecrets.length > 0 && (
-        <InfoSection title="Image Pull Secrets">
+        <InfoSection title="Image pull Secrets">
           <div className="space-y-1 text-xs text-slate-200">
             {imagePullSecrets.map((s: string) => (
               <div key={s} className="font-mono break-all">{s}</div>
@@ -103,7 +103,7 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
       )}
 
       <InfoSection
-        title={effectivePermsLoading ? 'Effective Permissions ({{n}} bindings, loading…)' : unreadable.kinds.length > 0 && effectivePerms.length === 0 ? 'Effective Permissions' : effectivePerms.length === 1 ? 'Effective Permissions (1 binding)' : 'Effective Permissions ({{n}} bindings)'}
+        title={effectivePermsLoading ? 'Effective permissions ({{n}} bindings, loading…)' : unreadable.kinds.length > 0 && effectivePerms.length === 0 ? 'Effective permissions' : effectivePerms.length === 1 ? 'Effective permissions (1 binding)' : 'Effective permissions ({{n}} bindings)'}
         titleValues={{ n: effectivePerms.length }}
       >
         {unreadable.kinds.length > 0 && (
@@ -165,9 +165,9 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
                           return (
                             <tr key={ri} className="text-slate-200">
                               {ruleTableCells(r).map((cell, ci) => (
-                                <td key={RULE_TABLE_COLUMNS[ci]} className={`py-1 pr-2 font-mono${RULE_TABLE_COLUMNS[ci] === 'Resource Names' ? ' text-slate-400' : ''}`}>
+                                <td key={RULE_TABLE_COLUMNS[ci]} className={`py-1 pr-2 font-mono${RULE_TABLE_COLUMNS[ci] === 'Resource names' ? ' text-slate-400' : ''}`}>
                                   {cell}
-                                  {note && RULE_TABLE_COLUMNS[ci] === 'Non-Resource URLs' && (
+                                  {note && RULE_TABLE_COLUMNS[ci] === 'Non-resource URLs' && (
                                     <span className="block mt-0.5 font-sans text-xs leading-4 text-amber-300" data-testid="sa-rule-url-note"><Tx text={note} /></span>
                                   )}
                                 </td>
@@ -186,7 +186,7 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
         )}
       </InfoSection>
 
-      <InfoSection title="Pods Using This ServiceAccount ({{n}})" titleValues={{ n: usingPods.total }}>
+      <InfoSection title="Pods using this ServiceAccount ({{n}})" titleValues={{ n: usingPods.total }}>
         {usingPods.note}
         {usingPods.loading ? (
           <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>

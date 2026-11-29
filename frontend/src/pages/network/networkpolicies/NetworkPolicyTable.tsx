@@ -109,7 +109,7 @@ export function NetworkPolicyTable({
                 <SortButton>{tr('networkPoliciesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[280px] cursor-pointer" {...sortHead('podSelector')}>
-                <SortButton>{tr('networkPoliciesPage.table.podSelector', 'Pod Selector')}{renderSortIcon('podSelector')}</SortButton>
+                <SortButton>{tr('networkPoliciesPage.table.podSelector', 'Pod selector')}{renderSortIcon('podSelector')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('types')}>
                 <SortButton>{tr('networkPoliciesPage.table.types', 'Types')}{renderSortIcon('types')}</SortButton>
@@ -121,7 +121,7 @@ export function NetworkPolicyTable({
                 <SortButton>{tr('networkPoliciesPage.table.egressRules', 'Egress')}{renderSortIcon('egressRules')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('defaultDeny')}>
-                <SortButton>{tr('networkPoliciesPage.table.defaultDeny', 'Default Deny')}{renderSortIcon('defaultDeny')}</SortButton>
+                <SortButton>{tr('networkPoliciesPage.table.defaultDeny', 'Default deny')}{renderSortIcon('defaultDeny')}</SortButton>
               </th>
               <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('networkPoliciesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>

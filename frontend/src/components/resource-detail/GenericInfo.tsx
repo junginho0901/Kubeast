@@ -54,12 +54,12 @@ export default function GenericInfo({ name, namespace, kind, apiVersion, rawJson
     <>
       {/* a describe that failed: the reason, and that what shows is the object as it was read, not its describe */}
       <DescribeFailure error={describe ? null : error} showingRow className="mb-2" />
-      <InfoSection title="Basic Info">
+      <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Kind" value={kind} />
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="API Version" value={String(rawJson?.apiVersion ?? '-')} />
+          <InfoRow label="API version" value={String(rawJson?.apiVersion ?? '-')} />
           <InfoRow label="Created" value={meta.creationTimestamp ? `${fmtTs(meta.creationTimestamp as string)} (${fmtRel(meta.creationTimestamp as string)})` : '-'} />
           {typeof meta.uid === 'string' && <InfoRow label="UID" value={<span className="font-mono text-xs">{meta.uid}</span>} />}
         </div>
@@ -86,11 +86,11 @@ export default function GenericInfo({ name, namespace, kind, apiVersion, rawJson
       {specShown && (
         <InfoSection title="Spec">
           <div className="space-y-2">
-            {typeof spec.replicas === 'number' && <InfoRow label="Desired Replicas" value={String(spec.replicas)} />}
+            {typeof spec.replicas === 'number' && <InfoRow label="Desired replicas" value={String(spec.replicas)} />}
             {typeof spec.type === 'string' && <InfoRow label="Type" value={spec.type} />}
             {typeof spec.clusterIP === 'string' && <InfoRow label="Cluster IP" value={spec.clusterIP} />}
             {typeof spec.nodeName === 'string' && <InfoRow label="Node" value={spec.nodeName} />}
-            {typeof spec.serviceAccountName === 'string' && <InfoRow label="Service Account" value={spec.serviceAccountName} />}
+            {typeof spec.serviceAccountName === 'string' && <InfoRow label="ServiceAccount" value={spec.serviceAccountName} />}
             {Array.isArray(spec.containers) && (
               <div className="mt-2">
                 <p className="text-xs text-slate-500 mb-1"><Tx>Containers</Tx></p>

@@ -98,7 +98,7 @@ export default function RuntimeClassInfo({ name }: Props) {
       </InfoSection>
 
       {/* Runtime Settings */}
-      <InfoSection title="Runtime Settings">
+      <InfoSection title="Runtime settings">
         <InfoGrid>
           <InfoRow label="Handler" value={handler} />
         </InfoGrid>
@@ -120,7 +120,7 @@ export default function RuntimeClassInfo({ name }: Props) {
         <InfoSection title="Scheduling">
           {scheduling.node_selector && (
             <div className="mb-2">
-              <p className="text-xs text-slate-400 mb-1"><Tx>Node Selector</Tx></p>
+              <p className="text-xs text-slate-400 mb-1"><Tx>Node selector</Tx></p>
               <KeyValueTags data={scheduling.node_selector as Record<string, string>} />
             </div>
           )}
@@ -141,7 +141,7 @@ export default function RuntimeClassInfo({ name }: Props) {
       )}
 
       {schedulableNodes && (
-        <InfoSection title="Nodes Matching scheduling.nodeSelector ({{n}})" titleValues={{ n: schedulableNodes.length }}>
+        <InfoSection title="Nodes matching scheduling.nodeSelector ({{n}})" titleValues={{ n: schedulableNodes.length }}>
           {schedulableNodes.length === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No Node matches scheduling.nodeSelector.</Tx></p>
           ) : (
@@ -157,7 +157,7 @@ export default function RuntimeClassInfo({ name }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title="Used By Pods ({{n}})" titleValues={{ n: usingTotal }}>
+      <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingTotal }}>
         {usingTotal === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No pod in the cluster uses this RuntimeClass.</Tx></p>
         ) : (

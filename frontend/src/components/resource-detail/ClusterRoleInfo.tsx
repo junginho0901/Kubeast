@@ -65,19 +65,19 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {!describe && <DescribeFailure error={describeError} showingRow />}
-      <InfoSection title="Basic Info">
+      <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Kind" value="ClusterRole" />
           <InfoRow label="Name" value={name} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
-          <InfoRow label="Rules Count" value={describe ? String(describe.rules_count ?? rules.length) : '—'} />
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          <InfoRow label="Rules count" value={describe ? String(describe.rules_count ?? rules.length) : '—'} />
         </div>
       </InfoSection>
 
       {aggregationRule.length > 0 && (
-        <InfoSection title="Aggregation Rule">
+        <InfoSection title="Aggregation rule">
           <div className="space-y-2">
             {aggregationRule.map((sel: any, idx: number) => {
               const matchLabels = sel.matchLabels as Record<string, string> | undefined
@@ -85,7 +85,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
               return (
                 <div key={idx} data-detail-card="" className="border-b border-hairline py-3 space-y-1.5">
                   <div className="text-xs text-slate-300">
-                    <span className="text-xs text-slate-500 mr-2"><Tx>Match Labels:</Tx></span>
+                    <span className="text-xs text-slate-500 mr-2"><Tx>Match labels:</Tx></span>
                     {matchLabels && Object.keys(matchLabels).length > 0 ? (
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {Object.entries(matchLabels).map(([k, v]) => (
@@ -100,7 +100,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
                   </div>
                   {matchExpressions.length > 0 && (
                     <div className="text-xs text-slate-300">
-                      <span className="text-xs text-slate-500 mr-2"><Tx>Match Expressions:</Tx></span>
+                      <span className="text-xs text-slate-500 mr-2"><Tx>Match expressions:</Tx></span>
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {matchExpressions.map((e: any, i: number) => (
                           <span key={i} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
@@ -130,7 +130,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
                 <div key={idx} data-detail-card="" className="border-b border-hairline py-3 space-y-2">
                   <div className="text-xs text-slate-300 space-y-1.5">
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>API Groups:</Tx></span>
+                      <span className="text-xs text-slate-500 mr-2"><Tx>API groups:</Tx></span>
                       <span className="font-mono">{ruleApiGroupsText(rule.apiGroups)}</span>
                     </div>
                     <div>
@@ -149,13 +149,13 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
                     </div>
                     {resourceNames.length > 0 && (
                       <div>
-                        <span className="text-xs text-slate-500 mr-2"><Tx>Resource Names:</Tx></span>
+                        <span className="text-xs text-slate-500 mr-2"><Tx>Resource names:</Tx></span>
                         <span className="font-mono">{resourceNames.join(', ')}</span>
                       </div>
                     )}
                     {nonResourceURLs.length > 0 && (
                       <div>
-                        <span className="text-xs text-slate-500 mr-2"><Tx>Non-Resource URLs:</Tx></span>
+                        <span className="text-xs text-slate-500 mr-2"><Tx>Non-resource URLs:</Tx></span>
                         <span className="font-mono">{nonResourceURLs.join(', ')}</span>
                       </div>
                     )}
@@ -167,7 +167,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title={crbError ? 'Referenced By ClusterRoleBindings' : 'Referenced By ClusterRoleBindings ({{n}})'} titleValues={{ n: referencedBy.length }}>
+      <InfoSection title={crbError ? 'Referenced by ClusterRoleBindings' : 'Referenced by ClusterRoleBindings ({{n}})'} titleValues={{ n: referencedBy.length }}>
         {crbError ? (
           <p role="alert" data-testid="referenced-by-read-failed" className="text-xs text-amber-300 break-words"><Tx text={unreadableText(crbError.forbidden)} values={{ kind: 'ClusterRoleBindings', role: 'ClusterRole', reason: crbError.message }} /></p>
         ) : referencedBy.length === 0 ? (
@@ -197,7 +197,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
         )}
       </InfoSection>
 
-      <InfoSection title={rbError ? 'Referenced By RoleBindings' : 'Referenced By RoleBindings ({{n}})'} titleValues={{ n: roleBindings.length }}>
+      <InfoSection title={rbError ? 'Referenced by RoleBindings' : 'Referenced by RoleBindings ({{n}})'} titleValues={{ n: roleBindings.length }}>
         {clusterNamespaces && clusterNamespaces.length > 0 && (
           <p className="mb-2 text-xs text-amber-300">
             <Tx text="Your access to this cluster covers only the namespaces {{namespaces}}, so only RoleBindings there are listed; how many RoleBindings in other namespaces reference this ClusterRole is not known." values={{ namespaces: clusterNamespaces.join(', ') }} />

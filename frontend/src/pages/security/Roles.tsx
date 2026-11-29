@@ -104,7 +104,7 @@ export default function Roles() {
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
       [tr('rolesPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('rolesPage.stats.totalRules', 'Total Rules'), cards.totalRules, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('rolesPage.stats.totalRules', 'Total rules'), cards.totalRules, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
     ],
     [cards.total, cards.totalRules, tr],
   )

@@ -100,7 +100,7 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="GRPCRoute Info">
+      <InfoSection title="GRPCRoute info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading GRPCRoute details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
@@ -113,14 +113,14 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
           <InfoRow label="Hostnames" value={hostnames.length > 0 ? hostnames.map((h) => h || '*').join(', ') : '*'} />
-          <InfoRow label="Parent Refs" value={parentRefCount} />
+          <InfoRow label="Parent refs" value={parentRefCount} />
           <InfoRow label="Rules" value={ruleCount} />
-          <InfoRow label="Backend Refs" value={backendRefCount} />
+          <InfoRow label="Backend refs" value={backendRefCount} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
 
-      <InfoSection title="Parent Refs">
+      <InfoSection title="Parent refs">
         {parentRefs.length === 0 ? (
           <p className="text-xs text-slate-400"><NoneText className="" /></p>
         ) : (
@@ -167,7 +167,7 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
                 <div key={`rule-${idx}`} data-detail-card="" className="border-t border-hairline pt-3">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                     <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Matches:</Tx></span> {matches.length}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Backend Refs:</Tx></span> {backendRefs.length}</div>
+                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Backend refs:</Tx></span> {backendRefs.length}</div>
                     <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Filters:</Tx></span> {filters.length}</div>
                   </div>
 
@@ -231,7 +231,7 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
         )}
       </InfoSection>
 
-      <InfoSection title="Parent Status">
+      <InfoSection title="Parent status">
         {parentStatuses.length === 0 ? (
           <p className="text-xs text-slate-400"><NoneText className="" /></p>
         ) : (
@@ -240,7 +240,7 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
               <div key={`parent-status-${idx}`} data-detail-card="" className="border-t border-hairline pt-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs mb-2">
                   <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Controller:</Tx></span> {text(parent?.controllerName)}</div>
-                  <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Parent Ref:</Tx></span> {formatParentRef(parent?.parentRef || {})}</div>
+                  <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Parent ref:</Tx></span> {formatParentRef(parent?.parentRef || {})}</div>
                 </div>
                 <ConditionsTable conditions={Array.isArray(parent?.conditions) ? parent.conditions : []} />
               </div>
@@ -258,8 +258,8 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
       <InfoSection title="Lifecycle">
         <div className="space-y-2">
           <InfoRow label="UID" value={text(describe?.uid)} />
-          <InfoRow label="Resource Version" value={text(describe?.resource_version)} />
-          <InfoRow label="API Version" value={describe?.api_version || text(rawJson?.apiVersion)} />
+          <InfoRow label="Resource version" value={text(describe?.resource_version)} />
+          <InfoRow label="API version" value={describe?.api_version || text(rawJson?.apiVersion)} />
           <InfoRow label="Finalizers" value={finalizers.join(', ') || '-'} />
         </div>
       </InfoSection>

@@ -54,7 +54,7 @@ export function BindingSubjects({ subjects, namespace }: { subjects: any[]; name
                   )}
                   {subj.apiGroup && (
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>API Group:</Tx></span>
+                      <span className="text-xs text-slate-500 mr-2"><Tx>API group:</Tx></span>
                       <span className="font-mono">{subj.apiGroup}</span>
                     </div>
                   )}

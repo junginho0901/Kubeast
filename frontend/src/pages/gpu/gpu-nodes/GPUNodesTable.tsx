@@ -77,10 +77,10 @@ export default function GPUNodesTable({
                 <SortButton>{tr('gpuNodes.table.vendor', 'Vendor')}{renderSortIcon('gpu_vendor')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[200px] cursor-pointer" {...sortHead('gpu_model')}>
-                <SortButton>{tr('gpuNodes.table.gpuModel', 'GPU Model')}{renderSortIcon('gpu_model')}</SortButton>
+                <SortButton>{tr('gpuNodes.table.gpuModel', 'GPU model')}{renderSortIcon('gpu_model')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('gpu_memory')}>
-                <SortButton>{tr('gpuNodes.table.gpuMemory', 'GPU Memory')}{renderSortIcon('gpu_memory')}</SortButton>
+                <SortButton>{tr('gpuNodes.table.gpuMemory', 'GPU memory')}{renderSortIcon('gpu_memory')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('gpu_capacity')}>
                 <SortButton>{tr('gpuNodes.table.capacity', 'Capacity')}{renderSortIcon('gpu_capacity')}</SortButton>
@@ -92,7 +92,7 @@ export default function GPUNodesTable({
                 <SortButton>{tr('gpuNodes.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('mig_strategy')}>
-                <SortButton>{tr('gpuNodes.table.migStrategy', 'MIG Strategy')}{renderSortIcon('mig_strategy')}</SortButton>
+                <SortButton>{tr('gpuNodes.table.migStrategy', 'MIG strategy')}{renderSortIcon('mig_strategy')}</SortButton>
               </th>
             </tr>
           </thead>

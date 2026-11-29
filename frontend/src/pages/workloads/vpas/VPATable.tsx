@@ -134,12 +134,12 @@ export function VPATable({
               {/* the CRD's wide columns MinReplicas and OOMSeconds (VPA 1.7) */}
               <th className="col-optional text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('minReplicas')}>
                 <SortButton>
-                  {tr('vpas.table.minReplicas', 'Min Replicas')}{renderSortIcon('minReplicas')}
+                  {tr('vpas.table.minReplicas', 'Min replicas')}{renderSortIcon('minReplicas')}
                 </SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('oomSeconds')}>
                 <SortButton>
-                  {tr('vpas.table.oomSeconds', 'OOM Seconds')}{renderSortIcon('oomSeconds')}
+                  {tr('vpas.table.oomSeconds', 'OOM seconds')}{renderSortIcon('oomSeconds')}
                 </SortButton>
               </th>
               <th className="col-low text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('age')}>

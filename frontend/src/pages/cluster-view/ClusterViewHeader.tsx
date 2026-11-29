@@ -14,7 +14,7 @@ export function ClusterViewHeader({ namespaces }: Props) {
   return (
     <div className="page-head items-center">
       <div>
-        <h1 className="text-3xl font-semibold text-ink">{tr('clusterView.title', 'Cluster view')}</h1>
+        <h1 className="text-3xl font-semibold text-ink">{tr('clusterView.title', 'Cluster View')}</h1>
         <p className="mt-2 text-slate-400">
           {tr('clusterView.subtitle', 'Review pod placement across nodes')}
         </p>

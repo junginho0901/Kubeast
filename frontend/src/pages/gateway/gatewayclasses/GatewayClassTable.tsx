@@ -106,7 +106,7 @@ export function GatewayClassTable({
                 <SortButton>{tr('gatewayClassesPage.table.conditions', 'Conditions')}{renderSortIcon('status')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[200px] cursor-pointer" {...sortHead('parameters')}>
-                <SortButton>{tr('gatewayClassesPage.table.parametersRef', 'Parameters Ref')}{renderSortIcon('parameters')}</SortButton>
+                <SortButton>{tr('gatewayClassesPage.table.parametersRef', 'Parameters ref')}{renderSortIcon('parameters')}</SortButton>
               </th>
               <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('gatewayClassesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>

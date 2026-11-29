@@ -73,13 +73,13 @@ export default function DeviceClassInfo({ name, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="DeviceClass Info">
+      <InfoSection title="DeviceClass info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading DeviceClass details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
           <InfoRow label="Name" value={describe?.name || name} />
-          <InfoRow label="Extended Resource Name" value={describe?.extended_resource_name || '-'} />
+          <InfoRow label="Extended resource name" value={describe?.extended_resource_name || '-'} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
@@ -122,7 +122,7 @@ export default function DeviceClassInfo({ name, rawJson }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title="Used By ResourceClaims ({{n}})" titleValues={{ n: describe?.used_by ? usingClaims.length : '-' }}>
+      <InfoSection title="Used by ResourceClaims ({{n}})" titleValues={{ n: describe?.used_by ? usingClaims.length : '-' }}>
         {describe?.used_by_error ? (
           <p className="text-xs text-red-400">{describe.used_by_error}</p>
         ) : describeError && !describe ? (

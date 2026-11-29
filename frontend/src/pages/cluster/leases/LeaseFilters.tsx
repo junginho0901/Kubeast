@@ -53,7 +53,7 @@ export function LeaseFilters({
         >
           <span className="truncate">
             {selectedNamespace === 'all'
-              ? tr('leases.allNamespaces', 'All Namespaces')
+              ? tr('leases.allNamespaces', 'All namespaces')
               : selectedNamespace}
           </span>
           <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
@@ -67,7 +67,7 @@ export function LeaseFilters({
               }`}
               onClick={() => { onNamespaceChange('all'); setIsOpen(false) }}
             >
-              {tr('leases.allNamespaces', 'All Namespaces')}
+              {tr('leases.allNamespaces', 'All namespaces')}
             </button>
             {(namespaces || []).map((ns: any) => (
               <button

@@ -248,11 +248,11 @@ spec:
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('leases.stats.withHolder', 'With Holder')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('leases.stats.withHolder', 'With holder')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.withHolder}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('leases.stats.withoutHolder', 'Without Holder')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('leases.stats.withoutHolder', 'Without holder')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.withoutHolder}</p>
         </div>
       </div>

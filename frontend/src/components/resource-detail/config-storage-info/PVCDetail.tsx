@@ -137,24 +137,24 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
 
   return (
     <>
-      <InfoSection title="PersistentVolumeClaim Info">
+      <InfoSection title="PersistentVolumeClaim info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
           <InfoRow label="Status" value={<StatusBadge status={statusPhase} />} />
           <InfoRow label="Capacity" value={capacityStorage} />
           <InfoRow label="Requested" value={requestedStorage} />
-          <InfoRow label="Access Modes" value={accessModes.join(', ') || '-'} />
-          <InfoRow label="Requested Access Modes" value={requestedAccessModes.join(', ') || '-'} />
-          <InfoRow label="Storage Class" value={storageClass && storageClass !== '-' ? <ResourceLink kind="StorageClass" name={storageClass} /> : '-'} />
-          <InfoRow label="Volume Mode" value={volumeMode} />
-          <InfoRow label="Volume Name" value={volumeName && volumeName !== '-' ? <ResourceLink kind="PersistentVolume" name={volumeName} /> : '-'} />
+          <InfoRow label="Access modes" value={accessModes.join(', ') || '-'} />
+          <InfoRow label="Requested access modes" value={requestedAccessModes.join(', ') || '-'} />
+          <InfoRow label="StorageClass" value={storageClass && storageClass !== '-' ? <ResourceLink kind="StorageClass" name={storageClass} /> : '-'} />
+          <InfoRow label="Volume mode" value={volumeMode} />
+          <InfoRow label="Volume name" value={volumeName && volumeName !== '-' ? <ResourceLink kind="PersistentVolume" name={volumeName} /> : '-'} />
           <InfoRow label="Selected Node" value={selectedNode} />
-          {effectiveDataSource && <InfoRow label="Data Source" value={formatDataSourceRef(effectiveDataSource)} />}
-          {effectiveDataSourceRef && <InfoRow label="Data Source Ref" value={formatDataSourceRef(effectiveDataSourceRef)} />}
-          <InfoRow label="Resize State" value={resizeState} />
+          {effectiveDataSource && <InfoRow label="Data source" value={formatDataSourceRef(effectiveDataSource)} />}
+          {effectiveDataSourceRef && <InfoRow label="Data source ref" value={formatDataSourceRef(effectiveDataSourceRef)} />}
+          <InfoRow label="Resize state" value={resizeState} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{String(describe.uid)}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{String(describe.resource_version)}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{String(describe.resource_version)}</span>} />}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
@@ -178,15 +178,15 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
             />
             <InfoRow label="Status" value={<StatusBadge status={String(boundPv.status ?? '-')} />} />
             <InfoRow label="Capacity" value={String(boundPv.capacity ?? '-')} />
-            <InfoRow label="Access Modes" value={Array.isArray(boundPv.access_modes) ? boundPv.access_modes.join(', ') || '-' : '-'} />
-            <InfoRow label="Storage Class" value={String(boundPv.storage_class ?? '-')} />
-            <InfoRow label="Reclaim Policy" value={String(boundPv.reclaim_policy ?? '-')} />
-            <InfoRow label="Volume Mode" value={String(boundPv.volume_mode ?? '-')} />
+            <InfoRow label="Access modes" value={Array.isArray(boundPv.access_modes) ? boundPv.access_modes.join(', ') || '-' : '-'} />
+            <InfoRow label="StorageClass" value={String(boundPv.storage_class ?? '-')} />
+            <InfoRow label="Reclaim policy" value={String(boundPv.reclaim_policy ?? '-')} />
+            <InfoRow label="Volume mode" value={String(boundPv.volume_mode ?? '-')} />
           </div>
         </InfoSection>
       )}
       {usedByPods.length > 0 && (
-        <InfoSection title="Used By Pods ({{n}})" titleValues={{ n: usedByPods.length }}>
+        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usedByPods.length }}>
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[640px]">
               <thead className="text-slate-400">
@@ -196,7 +196,7 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
                   <Th className="text-left py-2 w-[8%]">Ready</Th>
                   <Th className="text-left py-2 w-[10%]">Restarts</Th>
                   <Th className="text-left py-2 w-[18%]">Node</Th>
-                  <Th className="text-left py-2 w-[18%]">Mounted As</Th>
+                  <Th className="text-left py-2 w-[18%]">Mounted as</Th>
                   <Th className="text-left py-2 w-[10%]">Age</Th>
                 </tr>
               </thead>

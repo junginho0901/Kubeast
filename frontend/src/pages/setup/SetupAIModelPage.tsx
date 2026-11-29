@@ -131,10 +131,10 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/40 px-3 py-1 text-xs text-slate-300">
           <Bot className="h-3.5 w-3.5 text-primary-400" />
-          {tr('setup.ai.badge', 'AI Configuration')}
+          {tr('setup.ai.badge', 'AI configuration')}
         </div>
         <h1 className="text-3xl font-semibold">
-          {tr('setup.ai.title', 'Configure AI Model')}
+          {tr('setup.ai.title', 'Configure AI model')}
         </h1>
         <p className="text-sm text-slate-400">
           {tr('setup.ai.subtitle', 'Select an LLM provider for the AI assistant. You can change this later.')}
@@ -286,7 +286,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
             ) : (
               <Zap className="h-3.5 w-3.5" />
             )}
-            {tr('setup.ai.test', 'Test Connection')}
+            {tr('setup.ai.test', 'Test connection')}
           </button>
 
           {aiTestResult && (
@@ -341,7 +341,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
               {tr('setup.ai.saving', 'Saving...')}
             </span>
           ) : (
-            tr('setup.ai.save', 'Save & Continue')
+            tr('setup.ai.save', 'Save & continue')
           )}
         </button>
       </div>

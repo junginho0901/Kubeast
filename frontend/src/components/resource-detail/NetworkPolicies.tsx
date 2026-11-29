@@ -10,7 +10,7 @@ import NetworkPolicyCheckModal from './NetworkPolicyCheckModal'
 import { peerText, portsText, unevaluatedText, type Tr } from './netpolText'
 import { usePagination } from './usePagination'
 
-// "Network Policies": the NetworkPolicies that select this pod (or a workload's pods by its template),
+// "NetworkPolicies": the NetworkPolicies that select this pod (or a workload's pods by its template),
 // per direction, with what their rules allow, and the window that checks one connection. Nothing is
 // shown when the policies cannot be read.
 
@@ -70,7 +70,7 @@ export default function NetworkPolicies({ kind, namespace, name }: { kind: strin
   const self = `${kind.toLowerCase()}/${namespace}/${name}`
   return (
     <InfoSection
-      title="Network Policies"
+      title="NetworkPolicies"
       actions={
         <button
           type="button"

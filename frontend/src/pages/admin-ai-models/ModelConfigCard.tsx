@@ -111,7 +111,7 @@ export default function ModelConfigCard({
               }}
               disabled={activateMutation.isPending}
               className="btn-row gap-1 px-2 py-1 text-[11px] font-medium"
-              title={tr('admin.aiModels.setActive', 'Set as Active')}
+              title={tr('admin.aiModels.setActive', 'Set as active')}
             >
               <Radio className="h-3 w-3" />
               {tr('admin.aiModels.activate', 'Activate')}

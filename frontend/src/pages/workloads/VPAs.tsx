@@ -203,7 +203,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('vpas.title', 'Vertical Pod Autoscalers')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('vpas.title', 'VerticalPodAutoscalers')}</h1>
           <p className="mt-2 text-slate-400">
             {tr('vpas.subtitle', 'Manage vertical pod autoscaling recommendations across namespaces.')}
           </p>
@@ -254,7 +254,7 @@ spec:
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.provided}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-amber-300">{tr('vpas.stats.notProvided', 'Not Provided')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-amber-300">{tr('vpas.stats.notProvided', 'Not provided')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.notProvided}</p>
         </div>
       </div>

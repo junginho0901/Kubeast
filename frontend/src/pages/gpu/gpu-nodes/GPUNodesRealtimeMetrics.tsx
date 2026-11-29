@@ -25,7 +25,7 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
   if (metricsFailure) {
     return (
       <div className="card shrink-0" data-testid="gpu-realtime-not-answering">
-        <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuNodes.realtimeMetrics', 'Real-time GPU Utilization')}</h2>
+        <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuNodes.realtimeMetrics', 'Real-time GPU utilization')}</h2>
         <p className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) })}</p>
       </div>
     )
@@ -37,7 +37,7 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
       <div className="flex items-center gap-2 mb-4">
         <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
         <h2 className="text-lg font-semibold text-ink">
-          {tr('gpuNodes.realtimeMetrics', 'Real-time GPU Utilization')}
+          {tr('gpuNodes.realtimeMetrics', 'Real-time GPU utilization')}
         </h2>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-list="GPU hosts">
@@ -84,8 +84,8 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
                 ))}
               </div>
               <div className="mt-2 pt-2 border-t border-slate-700/50 flex flex-wrap gap-4 text-xs text-slate-500">
-                <span data-testid="gpu-nodes-avg-core">{tr('gpuNodes.avgCore', 'Avg Core')}: {gpuPercentText(averages.util)}</span>
-                <span data-testid="gpu-nodes-avg-mem">{tr('gpuNodes.avgMem', 'Avg Mem')}: {gpuPercentText(averages.memory)}</span>
+                <span data-testid="gpu-nodes-avg-core">{tr('gpuNodes.avgCore', 'Avg core')}: {gpuPercentText(averages.util)}</span>
+                <span data-testid="gpu-nodes-avg-mem">{tr('gpuNodes.avgMem', 'Avg mem')}: {gpuPercentText(averages.memory)}</span>
               </div>
             </div>
           )

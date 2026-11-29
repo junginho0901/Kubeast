@@ -59,7 +59,7 @@ export default function ResourcesTab({ namespace, name }: { namespace: string; n
           <thead ref={theadRef} className="bg-slate-800 text-slate-300 text-left">
             <tr>
               <th className="px-3 py-2">{t('helmReleaseDetail.resources.col.kind', 'Kind')}</th>
-              <th className="px-3 py-2">API Version</th>
+              <th className="px-3 py-2">API version</th>
               <th className="px-3 py-2">{t('helmReleaseDetail.resources.col.name', 'Name')}</th>
               <th className="px-3 py-2">{t('helmReleaseDetail.resources.col.namespace', 'Namespace')}</th>
             </tr>

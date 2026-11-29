@@ -47,7 +47,7 @@ export function ObjectUnreadable({ kind, name, namespace, notFound = false }: { 
   )
 }
 
-// titleValues fill {{placeholders}} in the title ("Used By Pods ({{n}})").
+// titleValues fill {{placeholders}} in the title ("Used by Pods ({{n}})").
 export function InfoSection({ title, titleValues, children, actions }: { title: string; titleValues?: LabelValues; children: ReactNode; actions?: ReactNode }) {
   const ds = useDetailSection()
   return (
@@ -163,8 +163,8 @@ export function ConditionsTable({ conditions }: { conditions: any[] }) {
             <Th className="text-left py-2 w-[12%]">Status</Th>
             <Th className={`text-left py-2 ${withGeneration ? 'w-[15%]' : 'w-[17%]'}`}>Reason</Th>
             <Th className={`text-left py-2 ${withGeneration ? 'w-[26%]' : 'w-[31%]'}`}>Message</Th>
-            {withGeneration && <Th className="text-left py-2 w-[12%]">Observed Generation</Th>}
-            <Th className="text-left py-2 w-[14%]">Last Transition</Th>
+            {withGeneration && <Th className="text-left py-2 w-[12%]">Observed generation</Th>}
+            <Th className="text-left py-2 w-[14%]">Last transition</Th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800">
@@ -203,7 +203,7 @@ export function EventsTable({ events }: { events: any[] }) {
             <Th className="text-left py-2 w-[12%]">Type</Th>
             <Th className="text-left py-2 w-[18%]">Reason</Th>
             <Th className="text-left py-2 w-[44%]">Message</Th>
-            <Th className="text-left py-2 w-[14%]">Last Seen</Th>
+            <Th className="text-left py-2 w-[14%]">Last seen</Th>
             <Th className="text-left py-2 w-[12%]">Count</Th>
           </tr>
         </thead>

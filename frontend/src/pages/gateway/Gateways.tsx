@@ -275,7 +275,7 @@ spec:
           <p className="text-lg text-ink font-semibold mt-1">{cards.accepted}</p>
         </div>
         <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('gatewaysPage.stats.withAddress', 'With Address')}</p>
+          <p className="text-xs leading-4 break-words text-slate-400">{tr('gatewaysPage.stats.withAddress', 'With address')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{cards.withAddress}</p>
         </div>
       </div>

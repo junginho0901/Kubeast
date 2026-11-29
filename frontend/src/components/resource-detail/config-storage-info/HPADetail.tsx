@@ -70,9 +70,9 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
         <p className="text-xs font-medium text-ink mb-2">{label}</p>
         <div className="space-y-2">
           {cfg.stabilizationWindowSeconds != null && (
-            <InfoRow label="Stabilization Window" value={`${cfg.stabilizationWindowSeconds}s`} />
+            <InfoRow label="Stabilization window" value={`${cfg.stabilizationWindowSeconds}s`} />
           )}
-          {cfg.selectPolicy && <InfoRow label="Select Policy" value={String(cfg.selectPolicy)} />}
+          {cfg.selectPolicy && <InfoRow label="Select policy" value={String(cfg.selectPolicy)} />}
           {policies.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-xs table-fixed min-w-[360px]">
@@ -102,17 +102,17 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
 
   return (
     <>
-      <InfoSection title="HPA Info">
+      <InfoSection title="HPA info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
           {scaleRef && (
-            <InfoRow label="Scale Target" value={`${scaleRef.kind ?? '-'}/${scaleRef.name ?? '-'}${scaleRef.apiVersion ? ` (${scaleRef.apiVersion})` : ''}`} />
+            <InfoRow label="Scale target" value={`${scaleRef.kind ?? '-'}/${scaleRef.name ?? '-'}${scaleRef.apiVersion ? ` (${scaleRef.apiVersion})` : ''}`} />
           )}
-          <InfoRow label="Min Replicas" value={String(spec.minReplicas ?? 1)} />
-          <InfoRow label="Max Replicas" value={String(spec.maxReplicas ?? '-')} />
+          <InfoRow label="Min replicas" value={String(spec.minReplicas ?? 1)} />
+          <InfoRow label="Max replicas" value={String(spec.maxReplicas ?? '-')} />
           <InfoRow
-            label="Current Replicas"
+            label="Current replicas"
             value={
               <span className={replicasMismatch ? 'text-amber-300' : ''}>
                 {String(currentReplicas ?? '-')}
@@ -120,7 +120,7 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
             }
           />
           <InfoRow
-            label="Desired Replicas"
+            label="Desired replicas"
             value={
               <span className={replicasMismatch ? 'text-amber-300' : ''}>
                 {String(desiredReplicas ?? '-')}
@@ -128,7 +128,7 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
             }
           />
           {lastScaleTime && (
-            <InfoRow label="Last Scale Time" value={`${fmtTs(lastScaleTime)} (${fmtRel(lastScaleTime)})`} />
+            <InfoRow label="Last scale time" value={`${fmtTs(lastScaleTime)} (${fmtRel(lastScaleTime)})`} />
           )}
           <InfoRow label="Created" value={meta.creationTimestamp ? `${fmtTs(meta.creationTimestamp as string)} (${fmtRel(meta.creationTimestamp as string)})` : '-'} />
         </div>
@@ -140,7 +140,7 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
             <table className="w-full text-xs table-fixed min-w-[520px]">
               <thead className="text-slate-400">
                 <tr>
-                  <Th className="text-left py-2 w-[28%]">Metric Name</Th>
+                  <Th className="text-left py-2 w-[28%]">Metric name</Th>
                   <Th className="text-left py-2 w-[18%]">Type</Th>
                   <Th className="text-left py-2 w-[27%]">Target</Th>
                   <Th className="text-left py-2 w-[27%]">Current</Th>
@@ -165,10 +165,10 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
       )}
 
       {behavior && (behavior.scaleUp || behavior.scaleDown) && (
-        <InfoSection title="Scaling Behavior">
+        <InfoSection title="Scaling behavior">
           <div className="space-y-3">
-            {renderBehaviorSection('Scale Up', behavior.scaleUp)}
-            {renderBehaviorSection('Scale Down', behavior.scaleDown)}
+            {renderBehaviorSection('Scale up', behavior.scaleUp)}
+            {renderBehaviorSection('Scale down', behavior.scaleDown)}
           </div>
         </InfoSection>
       )}

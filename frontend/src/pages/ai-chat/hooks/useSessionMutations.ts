@@ -28,7 +28,7 @@ export function useSessionMutations({
 
   // 세션 생성 (첫 질문에서만 필요)
   const createSessionMutation = useMutation({
-    mutationFn: ({ title }: { title: string; optimisticId: string }) => api.createSession(title || 'New Chat'),
+    mutationFn: ({ title }: { title: string; optimisticId: string }) => api.createSession(title || 'New chat'),
     onMutate: async ({ title, optimisticId }: { title: string; optimisticId: string }) => {
       // per-cluster 키(['sessions', cluster]) 전부를 스냅샷 — 정확 키 매칭인 getQueryData(['sessions'])
       // 는 죽은 키를 읽어 롤백이 동작하지 않는다.
@@ -37,7 +37,7 @@ export function useSessionMutations({
 
       const optimisticSession: Session = {
         id: optimisticId,
-        title: title || 'New Chat',
+        title: title || 'New chat',
         created_at: nowIso,
         updated_at: nowIso,
         message_count: 0,

@@ -75,7 +75,7 @@ export default function ClusterRoleBindings() {
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
       [tr('clusterRoleBindingsPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('clusterRoleBindingsPage.stats.totalSubjects', 'Total Subjects'), cards.totalSubjects, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('clusterRoleBindingsPage.stats.totalSubjects', 'Total subjects'), cards.totalSubjects, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
     ],
     [cards.total, cards.totalSubjects, tr],
   )
@@ -174,7 +174,7 @@ subjects:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('clusterRoleBindingsPage.title', 'Cluster Role Bindings')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('clusterRoleBindingsPage.title', 'ClusterRoleBindings')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('clusterRoleBindingsPage.subtitle', 'Manage ClusterRoleBindings across the cluster.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +224,7 @@ subjects:
                   <SortButton>{tr('clusterRoleBindingsPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
                 </th>
                 <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('roleRef')}>
-                  <SortButton>{tr('clusterRoleBindingsPage.table.roleRef', 'Role Ref')}{renderSortIcon('roleRef')}</SortButton>
+                  <SortButton>{tr('clusterRoleBindingsPage.table.roleRef', 'Role ref')}{renderSortIcon('roleRef')}</SortButton>
                 </th>
                 <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('subjects')}>
                   <SortButton>{tr('clusterRoleBindingsPage.table.subjects', 'Subjects')}{renderSortIcon('subjects')}</SortButton>

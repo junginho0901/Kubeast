@@ -127,7 +127,7 @@ export default function AccessRequests() {
       <div className="shrink-0">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-6 h-6 text-slate-400" />
-          <h1 className="text-[28px] leading-9 font-medium text-ink">{tr('accessRequests.title', 'Access requests')}</h1>
+          <h1 className="text-[28px] leading-9 font-medium text-ink">{tr('accessRequests.title', 'Access Requests')}</h1>
         </div>
         <p className="text-slate-400 mt-2">
           {tr(

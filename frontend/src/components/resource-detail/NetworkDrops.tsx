@@ -14,7 +14,7 @@ import { InfoSection } from './DetailCommon'
 import NetworkPolicyCheckModal, { type NetpolCheckInitial } from './NetworkPolicyCheckModal'
 import { checkInitial, peerLabel, rows } from './netdropText'
 
-// "Network Drops": the drops the cluster's Hubble agents counted for this pod or workload (Prometheus
+// "Network drops": the drops the cluster's Hubble agents counted for this pod or workload (Prometheus
 // hubble_drop_total) — how many, why and from or to whom. A metrics read like the drawer graphs, so it loads
 // on its own; hidden where the cluster has no Prometheus or no drop metric. A policy drop opens the
 // NetworkPolicy check for that peer.
@@ -40,7 +40,7 @@ export default function NetworkDrops({ kind, namespace, name }: { kind: string; 
   // a first read that failed is said, not hidden as "nothing to show"
   if (on && !res && drops.error) {
     return (
-      <InfoSection title="Network Drops">
+      <InfoSection title="Network drops">
         <p role="alert" data-testid="netdrop-read-error" className="text-xs text-red-400 break-words">
           {tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(drops.error) })}
         </p>
@@ -52,7 +52,7 @@ export default function NetworkDrops({ kind, namespace, name }: { kind: string; 
   const notes = new Set(res.notes ?? [])
   return (
     <InfoSection
-      title="Network Drops"
+      title="Network drops"
       actions={res.available ? (
         <div className="flex flex-wrap items-center gap-2">
           <CustomDropdown

@@ -104,7 +104,7 @@ export default function WorkloadContainers({ containers }: Props) {
                     </ContainerKvRow>
                   )}
                   {container.securityContext.runAsUser != null && (
-                    <ContainerKvRow label="Run As User">
+                    <ContainerKvRow label="Run as user">
                       <span className="font-mono">{String(container.securityContext.runAsUser)}</span>
                     </ContainerKvRow>
                   )}
@@ -114,12 +114,12 @@ export default function WorkloadContainers({ containers }: Props) {
                     </ContainerKvRow>
                   )}
                   {container.securityContext.readOnlyRootFilesystem != null && (
-                    <ContainerKvRow label="RO Root FS">
+                    <ContainerKvRow label="RO root FS">
                       <span>{boolText(container.securityContext.readOnlyRootFilesystem)}</span>
                     </ContainerKvRow>
                   )}
                   {container.securityContext.allowPrivilegeEscalation != null && (
-                    <ContainerKvRow label="Priv Escalation">
+                    <ContainerKvRow label="Priv escalation">
                       <span>{boolText(container.securityContext.allowPrivilegeEscalation)}</span>
                     </ContainerKvRow>
                   )}
