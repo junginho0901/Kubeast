@@ -426,6 +426,8 @@ features:
     maxHistory: 10           # (beta) the revisions of a release left after Kubeast's own upgrade (its Values tab) or rollback (its History
                              # tab), the oldest deleted as helm upgrade --history-max deletes them; 0: no limit, every revision kept. Only
                              # the releases Kubeast upgrades or rolls back: one upgraded with helm or a GitOps tool keeps that tool's limit
+                             # Deleting the oldest revisions takes delete on the release's Secrets; a role that can upgrade but not delete
+                             # them fails the upgrade once the release is past the limit (0 deletes none)
   sharedWatch:
     enabled: false           # (alpha) with nodes: the Nodes page's live list of a cluster reads the overview's one node watch
     nodes: false             # (kubeast:cache) instead of a watch per person; each person gets its events only while the cluster answers,

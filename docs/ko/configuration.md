@@ -411,6 +411,8 @@ features:
     maxHistory: 10           # (beta) Kubeast로 한 업그레이드(릴리스의 Values 탭)나 롤백(History 탭) 뒤에 남는 릴리스 판 수. 가장 오래된
                              # 판부터 helm upgrade --history-max처럼 지웁니다. 0이면 제한 없이 모든 판을 남깁니다. Kubeast로 업그레이드하거나
                              # 롤백한 릴리스만 해당합니다 — helm이나 GitOps 도구로 올린 릴리스는 그 도구의 제한을 따릅니다
+                             # 오래된 판을 지우려면 그 릴리스 Secret의 delete 권한이 필요합니다. 업그레이드는 되지만 delete가 없는
+                             # 역할은 판이 한도를 넘으면 업그레이드가 실패합니다(0이면 지우지 않음)
   sharedWatch:
     enabled: false           # (alpha) nodes와 함께 켜면 클러스터의 Nodes 화면 실시간 목록이 사람마다 watch를 여는 대신 개요의 노드 watch
     nodes: false             # 하나(kubeast:cache)를 읽습니다. 그 사람으로 물어 클러스터가 노드를 list와 watch 둘 다 해도 된다고 답한 동안만
