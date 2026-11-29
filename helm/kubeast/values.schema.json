@@ -931,6 +931,7 @@
             "readOnly": {"$ref": "#/definitions/switch"}
           }
         },
+        "helmReleases": {"type": ["object", "null"]},
         "logFiles": {
           "type": ["object", "null"],
           "properties": {

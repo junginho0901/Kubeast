@@ -1420,6 +1420,9 @@ features:
   # policies change only through Git.
   admissionPolicies:
     readOnly: false
+  # Revisions Kubeast's own Helm upgrade and rollback leave of a release, 0 = all; beta, not run yet (docs/configuration.md).
+  helmReleases:
+    maxHistory: 10
   # Log files inside containers (Pod → Logs → Log files, permission
   # resource.pod.logfile, in the Read and Write roles): for applications that
   # write logs to files instead of stdout. Kubeast runs only "ls" and "tail"

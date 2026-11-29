@@ -45,16 +45,20 @@ type Service struct {
 	// configOverride, set by tests, runs the real Helm actions against in-memory release storage.
 	configOverride func(ctx context.Context, namespace string) (*action.Configuration, error)
 
+	// maxHistory is the revisions an upgrade or a rollback leaves of the release; 0 leaves every one, the SDK's default.
+	maxHistory int
+
 	mu sync.Mutex
 }
 
 // NewService constructs a Helm service. The underlying k8s.Service is
 // reused for namespace listing and shares the same kubeconfig hot-reload
 // semantics (main.go wires a single k8s.Service per process).
-func NewService(k8sSvc *k8s.Service, c *cache.Cache) *Service {
+func NewService(k8sSvc *k8s.Service, c *cache.Cache, maxHistory int) *Service {
 	s := &Service{
-		k8s:   k8sSvc,
-		cache: c,
+		k8s:        k8sSvc,
+		cache:      c,
+		maxHistory: maxHistory,
 	}
 	s.getterFactory = s.defaultGetter
 	return s

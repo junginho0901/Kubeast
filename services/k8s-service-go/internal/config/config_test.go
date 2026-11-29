@@ -31,6 +31,16 @@ func TestTheServersStreamCapIsTheChartsDefaultUnlessSet(t *testing.T) {
 	}
 }
 
+// Kubeast's own Helm upgrade and rollback leave 10 revisions unless set, as the chart's default; 0 is every revision.
+func TestTheHelmRevisionsKeptAreTheChartsDefaultUnlessSet(t *testing.T) {
+	for value, want := range map[string]int{"": 10, "0": 0, "3": 3, "25": 25} {
+		t.Setenv("HELM_MAX_HISTORY", value)
+		if got := Load().HelmMaxHistory; got != want {
+			t.Errorf("HELM_MAX_HISTORY=%q gives %d, want %d", value, got, want)
+		}
+	}
+}
+
 // A read of a cluster waits 20 s for its response headers unless set, as the chart's multicluster.clusterHeaderWaitSec, so
 // compose, which sets none, gets the same; 0 is no limit, not the default.
 func TestTheClusterHeaderWaitIsTheChartsDefaultUnlessSet(t *testing.T) {

@@ -407,6 +407,10 @@ features:
                              # 호출 관계(cluster-requirements.md). 끄면 include calls는 아무것도 읽지 않고 AI에 주지 않습니다
     clientLatency: false     # (alpha) enabled와 함께 true면 호출마다 부른 쪽이 잰 p90을 받은 쪽 p90 옆에 붙입니다. 한 번에 질의 하나가
                              # 늘어납니다(cluster-requirements.md §20). 끄면 그 질의를 하지 않고 답은 이 값이 없을 때와 같습니다
+  helmReleases:
+    maxHistory: 10           # (beta) Kubeast로 한 업그레이드(릴리스의 Values 탭)나 롤백(History 탭) 뒤에 남는 릴리스 판 수. 가장 오래된
+                             # 판부터 helm upgrade --history-max처럼 지웁니다. 0이면 제한 없이 모든 판을 남깁니다. Kubeast로 업그레이드하거나
+                             # 롤백한 릴리스만 해당합니다 — helm이나 GitOps 도구로 올린 릴리스는 그 도구의 제한을 따릅니다
   sharedWatch:
     enabled: false           # (alpha) nodes와 함께 켜면 클러스터의 Nodes 화면 실시간 목록이 사람마다 watch를 여는 대신 개요의 노드 watch
     nodes: false             # 하나(kubeast:cache)를 읽습니다. 그 사람으로 물어 클러스터가 노드를 list와 watch 둘 다 해도 된다고 답한 동안만
@@ -529,6 +533,7 @@ multicluster:
 | `features.logSearch.labels.podInMetadata` | false | alpha | Grafana k8s-monitoring 차트 기본값(Pod가 structured metadata)으로 수집한 Loki에서 기능을 켜고 Pod·워크로드 검색, Pod를 스트림 라벨로 수집한 Loki에서 기능을 끄고 검색 |
 | `features.callGraph.enabled` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교. 돌려 봄: kind에서 전체 e2e의 `ai-call-graph.spec.ts`를 실행했습니다(2026-11-25). |
 | `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서는 아직 켜 보지 않았습니다. `features.callGraph.enabled`를 켜고 AI 평가의 `07_one_segment_slow`를 이 기능의 설정별로 비교하는 시험과, 기능을 켜고 입력에 지시를 심는 시험도 남아 있습니다. |
+| `features.helmReleases.maxHistory` | 10 | beta | kind 개발 설치에서 판이 10개를 넘은 릴리스를 화면으로 업그레이드 · 롤백 |
 | `features.sharedWatch.enabled`, `features.sharedWatch.nodes`, `features.sharedWatch.excludeClusters` | false, false, [] | alpha | k8s-service 단위 시험 밖에서 켠 상태로 한 번도 안 돌림: 부여가 다른 계정들의 권한 대조 e2e, 여럿이 한꺼번에 연 Nodes 화면, 목록을 연 채 바인딩을 지운 경우 |
 | `features.sharedWatch.clusterScoped`, `features.sharedWatch.excludeKinds` | false, [] | alpha | k8s-service 단위 시험 밖에서 켠 상태로 한 번도 안 돌림: 여럿이 한꺼번에 연 클러스터 종류 목록(PersistentVolume, StorageClass, CRD, ClusterRole, Namespace), StorageClass · PersistentVolume 권한 대조 e2e, 목록을 연 채 ClusterRole 바인딩을 지운 경우 |
 | `features.sharedWatch.namespaced` | false | alpha | k8s-service 단위 시험 밖에서 켠 상태로 한 번도 안 돌림: 네임스페이스 한정 계정이 섞인 채 여럿이 한꺼번에 연 네임스페이스 종류 목록(모든 네임스페이스 · 한 네임스페이스의 Deployment, PVC, ConfigMap, 네임스페이스 파드 표), 네임스페이스 셋의 Deployment 권한 대조 e2e, 두 네임스페이스 목록을 연 채 한 네임스페이스의 RoleBinding을 지운 경우, 700명이 붙은 채 k8s-service 재시작 |
@@ -553,6 +558,7 @@ multicluster:
   - 자동 확장: `autoscaling.<service>`의 `minReplicas` · `maxReplicas` · `targetCPUUtilizationPercentage`
   - 클러스터 연결: `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`
   - 로그 검색: `features.logSearch.service` · `features.logSearch.proxy.concurrency` · `proxy.queueSeconds` · `features.logSearch.urlConcurrency`
+  - 릴리스 이력: `features.helmReleases.maxHistory`
 
 ## Redis 사용자
 
