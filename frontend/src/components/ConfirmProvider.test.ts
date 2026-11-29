@@ -30,9 +30,9 @@ describe('a confirm window says what it asks', () => {
 
   it('opens on the marked Tab stop, else on the first', () => {
     const shown = () => [{}]
-    const close = { name: 'Close', dataset: {}, getClientRects: shown }
-    const cancel = { name: 'Cancel', dataset: { initialFocus: '' }, getClientRects: shown }
-    const hidden = { name: 'Cancel', dataset: { initialFocus: '' }, getClientRects: () => [] }
+    const close = { name: 'Close', dataset: {}, tabIndex: 0, getClientRects: shown }
+    const cancel = { name: 'Cancel', dataset: { initialFocus: '' }, tabIndex: 0, getClientRects: shown }
+    const hidden = { name: 'Cancel', dataset: { initialFocus: '' }, tabIndex: 0, getClientRects: () => [] }
     const root = (...controls: object[]) => ({ querySelectorAll: () => controls }) as unknown as HTMLElement
     expect(firstFocus(root(close, cancel))).toBe(cancel)
     expect(firstFocus(root(close))).toBe(close)
