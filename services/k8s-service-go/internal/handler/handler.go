@@ -271,7 +271,11 @@ func statusForError(err error) int {
 	case errors.Is(err, k8s.ErrBadSelector), errors.Is(err, k8s.ErrBadQuery):
 		return http.StatusBadRequest
 	case errors.Is(err, k8s.ErrPrometheusUpstream), errors.Is(err, k8s.ErrCostUpstream):
-		// The metrics or cost store answered with an error (or not at all): not this service's fault.
+		// The metrics or cost store answered with an error (or not at all): not this service's fault. A call to it that
+		// ran out of time is a 504, as a timeout of the other stores is.
+		if response.TimedOut(err) {
+			return http.StatusGatewayTimeout
+		}
 		return http.StatusBadGateway
 	}
 	msg := err.Error()
