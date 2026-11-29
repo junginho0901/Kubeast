@@ -195,10 +195,11 @@ func TestHistoryMemoryDoesNotGrowWithRevisions(t *testing.T) {
 		runtime.KeepAlive(a)
 		return float64(peak-min(peak, base)) / (1 << 20)
 	}
-	few, many := peakAbove(10), peakAbove(157)
-	t.Logf("peak live heap above the start: 10 revisions %.1f MiB, 157 revisions %.1f MiB", few, many)
-	// a page in flight moves the peak by a few MiB from one run to another; Helm's History took 140 MiB more
+	// both in several pages, so both have the moments a page's answer and the page before are held together
+	few, many := peakAbove(40), peakAbove(157)
+	t.Logf("peak live heap above the start: 40 revisions %.1f MiB, 157 revisions %.1f MiB", few, many)
+	// Helm's History took 110 MiB more
 	if many-few > 16 {
-		t.Errorf("157 revisions took %.1f MiB more than 10 to read the history, want under 16", many-few)
+		t.Errorf("157 revisions took %.1f MiB more than 40 to read the history, want under 16", many-few)
 	}
 }

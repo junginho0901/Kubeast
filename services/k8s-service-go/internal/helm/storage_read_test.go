@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"runtime"
+	"runtime/metrics"
 	"slices"
 	"sort"
 	"strconv"
@@ -465,15 +466,21 @@ func bigRevisions(name string, n int) []*release.Release {
 	return rels
 }
 
+// markedLive is the heap the last collection marked live. HeapAlloc read after runtime.GC also counts what was
+// allocated since, which with other test binaries on the CPUs held a page or two of garbage more.
+func markedLive() uint64 {
+	s := []metrics.Sample{{Name: "/gc/heap/live:bytes"}}
+	metrics.Read(s)
+	return s[0].Value.Uint64()
+}
+
 func liveHeap() uint64 {
 	runtime.GC()
 	runtime.GC()
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-	return m.HeapAlloc
+	return markedLive()
 }
 
-// peakLive is the largest heap left after a collection while fn runs, a collection forced every millisecond: what fn
+// peakLive is the largest heap a collection marked live while fn runs, a collection forced every millisecond: what fn
 // held at once.
 func peakLive(fn func()) uint64 {
 	var stop atomic.Bool
@@ -483,9 +490,7 @@ func peakLive(fn func()) uint64 {
 		defer close(done)
 		for !stop.Load() {
 			runtime.GC()
-			var m runtime.MemStats
-			runtime.ReadMemStats(&m)
-			peak = max(peak, m.HeapAlloc)
+			peak = max(peak, markedLive())
 			time.Sleep(time.Millisecond)
 		}
 	}()
