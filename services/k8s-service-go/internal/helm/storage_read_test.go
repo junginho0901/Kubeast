@@ -57,6 +57,8 @@ type releaseAPI struct {
 	page int
 	// afterMetadataList runs once, after the first metadata-only list was answered.
 	afterMetadataList func(a *releaseAPI)
+	// expired answers a list it is true for 410 Expired, as a continue token the API server no longer keeps.
+	expired func(ask apiAsk) bool
 }
 
 func newReleaseAPI(t *testing.T) *releaseAPI {
@@ -182,6 +184,10 @@ func (a *releaseAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/version":
 		a.mu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]string{"major": "1", "minor": "35", "gitVersion": "v1.35.0"})
+	case r.Method == http.MethodGet && r.URL.Path == list && a.expired != nil && a.expired(ask):
+		a.mu.Unlock()
+		writeJSON(w, http.StatusGone, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure,
+			Reason: metav1.StatusReasonExpired, Code: http.StatusGone, Message: "The provided continue parameter is too old"})
 	case r.Method == http.MethodGet && r.URL.Path == list:
 		body := a.listLocked(ask)
 		after := a.afterMetadataList
@@ -419,21 +425,9 @@ func TestReleaseDetailMemoryDoesNotGrowWithRevisions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("stores 157 revisions of a quarter MiB each")
 	}
-	rng := rand.New(rand.NewSource(11))
-	text := make([]byte, 256<<10)
-	for i := range text {
-		text[i] = 'a' + byte(rng.Intn(26))
-	}
-	big := func(name string, n int) []*release.Release {
-		rels := revisions(name, n)
-		for _, r := range rels {
-			r.Manifest += "# " + string(text) + "\n"
-		}
-		return rels
-	}
 	peakAbove := func(n int) float64 {
 		a := newReleaseAPI(t)
-		a.store(t, big("shop", n)...)
+		a.store(t, bigRevisions("shop", n)...)
 		s := a.service()
 		ctx := context.Background()
 		if _, err := s.GetRelease(ctx, apiNS, "shop"); err != nil { // the clients' first allocations are not per revision
@@ -455,6 +449,20 @@ func TestReleaseDetailMemoryDoesNotGrowWithRevisions(t *testing.T) {
 	if many-few > 8 {
 		t.Errorf("157 revisions took %.1f MiB more than 10 to read the newest, want under 8", many-few)
 	}
+}
+
+// bigRevisions are revisions whose manifests carry a quarter MiB of letters that gzip does not shrink much.
+func bigRevisions(name string, n int) []*release.Release {
+	rng := rand.New(rand.NewSource(11))
+	text := make([]byte, 256<<10)
+	for i := range text {
+		text[i] = 'a' + byte(rng.Intn(26))
+	}
+	rels := revisions(name, n)
+	for _, r := range rels {
+		r.Manifest += "# " + string(text) + "\n"
+	}
+	return rels
 }
 
 func liveHeap() uint64 {

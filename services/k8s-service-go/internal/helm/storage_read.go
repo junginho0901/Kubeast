@@ -24,7 +24,8 @@ import (
 // Secrets listed as metadata only, then the one Secret of the highest version label. A read that cannot (another
 // driver or the tests' in-memory storage, a release name Helm refuses, a version label that is not a revision number,
 // that Secret gone or not decoding, any error) is made again through the SDK and gets its answer. As the SDK's own
-// calls, these do not stop when the caller leaves: a write that starts with a read goes on as it did.
+// calls, these do not stop when the caller leaves: a write that starts with a read goes on as it did. Helm's History
+// is the same list of every revision decoded; GetHistory reads it a page at a time (historyPages).
 
 // metadataListAccept asks the API server for a list's metadata only: no data.
 const metadataListAccept = "application/json;as=PartialObjectMetadataList;v=v1;g=meta.k8s.io"
