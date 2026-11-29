@@ -130,22 +130,33 @@ const n = (v: unknown) => Number(v ?? 0)
 const AGE = 'nice-to-have: dates-pages.spec.ts compares the Pods age with kubectl; the format is formatAge everywhere'
 
 // num-crash exits 2 s after each start, so its Ready, Status and Restarts change three times in a few seconds around a
-// restart: past its third restart it waits in CrashLoopBackOff for its back-off (40 s, then longer), and is read then
+// restart. Past its third restart the kubelet waits 40 s, then longer, before it starts it again, and all that time the
+// container is not running: waiting in CrashLoopBackOff, or still terminated (a kubelet from 1.35 may write
+// CrashLoopBackOff only as the wait ends). It is read early in that wait: its last exit 20 s ago at most, the same for 3 s
 async function crashLoopHolds() {
   const state = () => {
     try {
-      return kubectl(`get pod num-crash -n ${NS} -o jsonpath='{.status.containerStatuses[0].restartCount} {.status.containerStatuses[0].state.waiting.reason}'`)
+      const c = JSON.parse(kubectl(`get pod num-crash -n ${NS} -o json`)).status.containerStatuses?.[0] ?? {}
+      const kind = Object.keys(c.state ?? {})[0] ?? ''
+      return `${c.restartCount} ${kind}/${c.state?.[kind]?.reason ?? ''} ${(c.state?.terminated ?? c.lastState?.terminated)?.finishedAt ?? ''}`
     } catch {
       return ''
     }
   }
-  const holds = (s: string) => Number(s.split(' ')[0]) >= 3 && s.split(' ')[1] === 'CrashLoopBackOff'
-  try {
-    await expect.poll(() => holds(state()), { timeout: 150_000, intervals: [1_000] }).toBe(true)
-  } catch {
-    const s = state()
-    expect.soft(holds(s), `num-crash past its third restart, waiting in CrashLoopBackOff (kubectl: "${s}")`).toBe(true)
+  const early = (s: string) => {
+    const [restarts, kind = '', exited] = s.split(' ')
+    return Number(restarts) >= 3 && !kind.startsWith('running/') && Date.now() - Date.parse(exited) <= 20_000
   }
+  const end = Date.now() + 150_000
+  let since = { at: Date.now(), s: state() }
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 1_000))
+    const s = state()
+    if (s !== since.s) since = { at: Date.now(), s }
+    else if (Date.now() - since.at >= 3_000 && early(s)) return
+  }
+  const s = state()
+  expect.soft(early(s), `num-crash past its third restart, early in its back-off (kubectl: "${s}")`).toBe(true)
 }
 
 const SCREENS: Screen[] = [
