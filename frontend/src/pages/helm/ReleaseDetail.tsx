@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +18,7 @@ import UninstallModal from './modals/UninstallModal'
 import TestResultModal from './modals/TestResultModal'
 import { isProtectedNamespaceError } from '@/utils/protectedNamespace'
 import { failureFields } from '@/utils/aiContext/readFailure'
+import { releaseEventReads, shownRelease, type ReleaseEventReads } from './releaseDetailEvents'
 
 type TabKey = 'overview' | 'values' | 'manifest' | 'notes' | 'history' | 'resources'
 
@@ -45,38 +46,32 @@ function HelmReleaseDetail() {
     queryKey: ['helm-release', namespace, name],
     queryFn: () => api.helm.getRelease(namespace, name),
     enabled: !!namespace && !!name,
-    // The watch below invalidates this query on any release event, so
-    // we don't need a polling fallback. staleTime keeps the data warm
-    // until invalidate fires.
+    // The watch below invalidates this query on a release event that
+    // changes what the page shows, so we don't need a polling fallback.
+    // staleTime keeps the data warm until invalidate fires.
     staleTime: Infinity,
   })
 
   // Watch the namespace's Helm releases and invalidate dependent queries
   // when this specific release changes (rollback / upgrade / uninstall).
   // We don't patch a list cache here — pass queryKey: null and rely on
-  // onEvent to drive react-query invalidation instead.
-  const handleHelmEvent = useCallback(
-    (event: HelmWatchEvent) => {
-      const obj = event.object
-      if (obj?.name !== name || obj?.namespace !== namespace) return
-      queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
-      queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name] })
-      queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
-      queryClient.invalidateQueries({ queryKey: ['helm-resources', namespace, name] })
-      // The list page (if mounted in another tab/route) shares this key
-      // and will pick up the change via its own useHelmWatchList — but
-      // invalidating here as well covers the case where the user lands
-      // on the detail page first.
-      queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
-    },
-    [namespace, name, queryClient],
-  )
-  // The stream started over and cannot say what changed meanwhile: this release's queries on screen are read again.
-  const handleHelmResync = useCallback(() => {
-    for (const part of ['helm-release', 'helm-section', 'helm-history', 'helm-resources']) {
-      queryClient.invalidateQueries({ queryKey: [part, namespace, name] })
-    }
+  // onEvent to drive react-query invalidation instead (releaseDetailEvents).
+  const tabRef = useRef(tab)
+  useEffect(() => {
+    tabRef.current = tab
+  }, [tab])
+  const eventReads = useRef<ReleaseEventReads | undefined>(undefined)
+  useEffect(() => {
+    const reads = releaseEventReads(queryClient, {
+      namespace,
+      name,
+      shown: () => shownRelease(queryClient, namespace, name, tabRef.current === 'history'),
+    })
+    eventReads.current = reads
+    return () => reads.stop()
   }, [namespace, name, queryClient])
+  const handleHelmEvent = useCallback((event: HelmWatchEvent) => eventReads.current?.onEvent(event), [])
+  const handleHelmResync = useCallback(() => eventReads.current?.onResync(), [])
 
   useHelmWatchList({
     cluster: currentCluster || 'default',
