@@ -47,7 +47,7 @@ test.describe('modal windows', () => {
     { name: 'user', route: '/admin/users', open: (p) => p.getByRole('button', { name: 'Add user' }).first().click() },
     { name: 'role', route: '/admin/roles', open: (p) => p.getByRole('button', { name: 'Create Role' }).first().click() },
     { name: 'cluster registration', route: '/admin/clusters', open: (p) => p.getByRole('button', { name: 'Register cluster' }).first().click() },
-    { name: 'AI model', route: '/admin/ai-models', open: (p) => p.getByRole('button', { name: 'Add Model' }).first().click() },
+    { name: 'AI model', route: '/admin/ai-models', open: (p) => p.getByRole('button', { name: 'Add model' }).first().click() },
     { name: 'API key', route: '/account', open: (p) => p.getByRole('button', { name: 'Create key' }).first().click() },
     { name: 'password change', route: '/account', open: (p) => p.getByRole('button', { name: 'Change password' }).first().click() },
   ]

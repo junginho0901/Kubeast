@@ -56,16 +56,16 @@ test.describe('Prometheus features — toggle + 4 detail modal sections + #5 eve
   test('Feature #2 — Ingress Response Time P50/P95/P99 (있으면)', async ({ page }) => {
     test.skip(hasPrometheus(kubectl), 'self runs a Prometheus here — this checks the section stays out without one')
     const drawer = await openDrawer(page, '/network/ingresses?cluster=self', 'e2e-fixture')
-    await expect(drawer.locator('text=/^Ingress Info$/').first()).toBeVisible()
+    await expect(drawer.locator('text=/^Ingress info$/').first()).toBeVisible()
     await expect(drawer).toContainText('e2e-fixture-tls')
-    await expect(drawer.getByText(/^Response Time$/i)).toHaveCount(0)
+    await expect(drawer.getByText(/^Response time$/i)).toHaveCount(0)
   })
 
   test('Feature #3 — Node 24h Resource Trend (있으면)', async ({ page }) => {
     test.skip(!hasPrometheus(kubectlB), 'no Prometheus on default (deploy/kind/second-cluster.yaml)')
     const node = kubectlB(`get nodes -o jsonpath='{.items[0].metadata.name}'`)
     const drawer = await openDrawer(page, '/cluster/nodes?cluster=default', node)
-    const section = drawer.getByTestId('prometheus-section').filter({ has: page.getByText(/Real-time Metrics|실시간/i) }).first()
+    const section = drawer.getByTestId('prometheus-section').filter({ has: page.getByText(/Real-time metrics|실시간/i) }).first()
     await expect(section).toBeVisible({ timeout: 20000 })
     await expect(section).toContainText(/\d+(\.\d+)?\s*%/)
   })
@@ -79,7 +79,7 @@ test.describe('Prometheus features — toggle + 4 detail modal sections + #5 eve
     try {
       await expect.poll(() => kubectl(`-n default get events --field-selector involvedObject.name=${name},reason=Pulled -o name`), { timeout: 60000 }).not.toBe('')
       const drawer = await openDrawer(page, '/workloads/pods?cluster=self', name)
-      await expect(drawer.getByText(/Image Pull History \(\d+, last 1h\)/)).toHaveText(/Image Pull History \([1-9]\d*, last 1h\)/, { timeout: 20000 })
+      await expect(drawer.getByText(/Image pull history \(\d+, last 1h\)/)).toHaveText(/Image pull history \([1-9]\d*, last 1h\)/, { timeout: 20000 })
       await expect(drawer).toContainText('Pulled')
     } finally {
       kubectl(`-n default delete pod ${name} --ignore-not-found --wait=false`)
@@ -139,7 +139,7 @@ test.describe('Prometheus toggle smoke — page error 0', () => {
   test('Dashboard 진입 + Prometheus Cluster Resource Utilization', async ({ page }) => {
     test.skip(!hasPrometheus(kubectlB), 'no Prometheus on default (deploy/kind/second-cluster.yaml)')
     await page.goto('/?cluster=default')
-    const card = page.locator('h2').filter({ hasText: /Cluster Resource Utilization/i }).first()
+    const card = page.locator('h2').filter({ hasText: /Cluster resource utilization/i }).first()
     await expect(card).toBeVisible({ timeout: 20000 })
     await expect(page.locator('span.font-mono').filter({ hasText: /%/ }).first()).toHaveText(/\d+(\.\d+)?\s*%/)
   })
@@ -148,7 +148,7 @@ test.describe('Prometheus toggle smoke — page error 0', () => {
     test.skip(!hasPrometheus(kubectlB), 'no Prometheus on default (deploy/kind/second-cluster.yaml)')
     const drawer = await openDrawer(page, '/cluster/namespaces?cluster=default', 'kube-system')
     await expect(drawer.locator('text=/Resource Summary/').first()).toBeVisible({ timeout: 15000 })
-    const usage = drawer.getByTestId('prometheus-section').filter({ has: page.getByText(/^Real-time Resource Usage$/i) }).first()
+    const usage = drawer.getByTestId('prometheus-section').filter({ has: page.getByText(/^Real-time resource usage$/i) }).first()
     await expect(usage).toBeVisible({ timeout: 20000 })
     await expect(usage).toContainText(/\d/)
   })

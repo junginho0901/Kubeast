@@ -111,7 +111,7 @@ test.describe('AI model limits', () => {
     const name = `e2e-limits-form-${id}`
     const byName = async () => (await list(request)).find((c) => c.name === name)
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     await page.getByTestId('provider-select').click()
     await page.getByTestId('provider-option-ollama').click()
     await page.getByPlaceholder(/localhost:11434|api\.example\.com/).fill(`${STUB}/ok`)

@@ -37,7 +37,7 @@ test.describe('Chat list and model field', () => {
 
   test('the model field shows the whole name; the note is in the open list', async ({ page }) => {
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: /Add Model|모델 추가/ }).first().click()
+    await page.getByRole('button', { name: /Add model|모델 추가/ }).first().click()
     await page.getByTestId('provider-select').click()
     await page.getByTestId('provider-option-claude-code').click()
     const field = page.getByTestId('model-select')

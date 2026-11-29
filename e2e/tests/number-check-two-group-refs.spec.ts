@@ -15,7 +15,7 @@ import { waitUntilListed } from './number-check.cr-shared'
 // pod's requests after — and each StatefulSet's drawer lists the policy violations of its own pods. On test2, an
 // HTTPRoute and a GRPCRoute whose parentRefs and backendRefs name a Widget of two groups (group and Kind, no version)
 // beside a Gateway and a Service: each Widget link opens that group's object at the version its CRD prefers (the
-// address's detailApi, the drawer's Basic Info and spec as kubectl reads them), the Gateway and Service links as before.
+// address's detailApi, the drawer's Basic info and spec as kubectl reads them), the Gateway and Service links as before.
 
 const RUN = Date.now().toString(36)
 const LABEL = 'kubeast.io/e2e=two-group-refs'
@@ -24,7 +24,7 @@ const DRAWER = '[data-testid="resource-drawer"]'
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const say = (key: string, fallback: string): string => key.split('.').reduce((o: any, k) => o?.[k], EN) ?? fallback
-const BASIC = say('crInstanceInfo.basicInfo', 'Basic Info')
+const BASIC = say('crInstanceInfo.basicInfo', 'Basic info')
 const SPEC = say('crInstanceInfo.spec', 'Spec')
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -67,7 +67,7 @@ async function waitForKinds(page: Page, cluster: string, kinds: { groupVersion: 
   }, { timeout: 75_000, message: `the API resources of ${cluster} list ${kinds.map((k) => `${k.plural}.${k.groupVersion}`).join(', ')}` }).toBe(true)
 }
 
-// A drawer as the steps read it: the address and, of a custom resource's drawer, its Basic Info rows and spec color
+// A drawer as the steps read it: the address and, of a custom resource's drawer, its Basic info rows and spec color
 type View = { detail: string | null; detailApi: string | null; basic: Record<string, string>; color: string | null }
 
 async function readView(page: Page): Promise<View> {
@@ -92,7 +92,7 @@ async function readView(page: Page): Promise<View> {
   return {
     detail: url.searchParams.get('detail'),
     detailApi: url.searchParams.get('detailApi'),
-    basic: Object.fromEntries(['Kind', 'Name', 'Namespace', 'API Version', 'CRD'].filter((k) => k in basic).map((k) => [k, basic[k]])),
+    basic: Object.fromEntries(['Kind', 'Name', 'Namespace', 'API version', 'CRD'].filter((k) => k in basic).map((k) => [k, basic[k]])),
     color: sections[SPEC]?.color ?? null,
   }
 }
@@ -103,7 +103,7 @@ function wantOf(o: Obj, plural: string): View {
   return {
     detail: `${o.kind}/${o.metadata.namespace}/${o.metadata.name}`,
     detailApi: o.apiVersion,
-    basic: { Kind: o.kind, Name: o.metadata.name, Namespace: o.metadata.namespace, 'API Version': o.apiVersion, CRD: `${plural}.${group}` },
+    basic: { Kind: o.kind, Name: o.metadata.name, Namespace: o.metadata.namespace, 'API version': o.apiVersion, CRD: `${plural}.${group}` },
     color: o.spec.color,
   }
 }

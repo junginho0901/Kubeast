@@ -10,7 +10,7 @@ test.describe('Dashboard modals — Context refactor regression', () => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
 
-    // Storage 카드 (PVCs / PVs 통합 모달) — 'Persistent Volume' 또는 'Storage'
+    // Storage 카드 (PVCs / PVs 통합 모달) — 'PersistentVolume' 또는 'Storage'
     // 진입점이 sidebar 가 아닌 Dashboard 본문에 있다면 그 버튼을 찾아야 함.
     // 일반적으로 Storage 모달은 Stats Grid 의 PVCs 카드 클릭 또는 별도 버튼에서 열림.
     // 우선 'pvcs' Stats Grid 카드를 통한 ResourceModal 만 확인.
@@ -20,7 +20,7 @@ test.describe('Dashboard modals — Context refactor regression', () => {
     await pvcsCard.click()
 
     // ResourceModal 가 뜨면 PVC list 가 render
-    await expect(page.locator('text=/PVC|Persistent Volume/i').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('text=/PVC|PersistentVolume/i').first()).toBeVisible({ timeout: 10000 })
     const title = page.getByRole('heading', { level: 2, name: /PVC|PersistentVolumeClaim/ })
     await expect(title).toHaveCount(1)
 

@@ -107,8 +107,8 @@ const printed = (resource: string, apiGroup: string) => {
 function canIList(namespace: string, account: string): string[] {
   const lines = k(['auth', 'can-i', '--list', '-n', namespace, '--as', `system:serviceaccount:${namespace}:${account}`]).split('\n')
   const header = lines[0]
-  const urlsAt = header.indexOf('Non-Resource URLs')
-  const namesAt = header.indexOf('Resource Names')
+  const urlsAt = header.indexOf('Non-resource URLs')
+  const namesAt = header.indexOf('Resource names')
   const verbsAt = header.indexOf('Verbs')
   const list = (cell: string) => cell.trim().replace(/^\[|\]$/g, '').split(/\s+/).filter(Boolean)
   const out = new Set<string>()

@@ -65,10 +65,10 @@ const webPods = () => kubectl(`-n ${NS} get pods -l app=web -o jsonpath='{.items
 
 type Table = { kind: string; name: string; title: string; asks: Record<string, string>; bySelector?: boolean }
 const tables: Table[] = [
-  { kind: 'ConfigMap', name: 'shared-conf', title: 'Used By Pods', asks: { config_map: 'shared-conf' } },
-  { kind: 'Secret', name: 'shared-secret', title: 'Used By Pods', asks: { secret: 'shared-secret' } },
-  { kind: 'ServiceAccount', name: 'app', title: 'Pods Using This ServiceAccount', asks: { service_account: `${NS}/app` } },
-  { kind: 'RoleBinding', name: 'app-view', title: 'Bound Pods via ServiceAccount Subjects', asks: { service_account: `${NS}/app` } },
+  { kind: 'ConfigMap', name: 'shared-conf', title: 'Used by Pods', asks: { config_map: 'shared-conf' } },
+  { kind: 'Secret', name: 'shared-secret', title: 'Used by Pods', asks: { secret: 'shared-secret' } },
+  { kind: 'ServiceAccount', name: 'app', title: 'Pods using this ServiceAccount', asks: { service_account: `${NS}/app` } },
+  { kind: 'RoleBinding', name: 'app-view', title: 'Bound Pods via ServiceAccount subjects', asks: { service_account: `${NS}/app` } },
   { kind: 'NetworkPolicy', name: 'web-only', title: 'Affected Pods', asks: { label_selector: 'app=web' }, bySelector: true },
 ]
 

@@ -166,14 +166,14 @@ const conditionsTable = (conds: Obj[]): TableView => {
   // the column is there when a condition of the table says which generation it was written for
   const generation = conds.some((c) => c.observedGeneration != null)
   return {
-    head: ['Type', 'Status', 'Reason', 'Message', ...(generation ? ['Observed Generation'] : []), 'Last Transition'],
+    head: ['Type', 'Status', 'Reason', 'Message', ...(generation ? ['Observed generation'] : []), 'Last transition'],
     rows: conds.map((c) => [dash(c.type), dash(c.status), dash(c.reason), dash(c.message), ...(generation ? [dash(c.observedGeneration)] : []), at(c.lastTransitionTime)]),
   }
 }
 const conditionsSection = (conds: Obj[]) => (conds.length ? section({ tables: [conditionsTable(conds)] }) : section({ rest: NONE }))
 // newest first, as kubectl's printEvent dates them
 const eventsSection = (events: Obj[]) => (events.length
-  ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last Seen', 'Count'], rows: events.slice(0, 50).map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }] })
+  ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.slice(0, 50).map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }] })
   : section({ rest: NONE }))
 // a map in the order the server writes it (Go: by key)
 const byKey = (m: Record<string, unknown> = {}) => Object.keys(m).sort().map((k) => [k, m[k]] as const)
@@ -224,7 +224,7 @@ const pager = (n: number) => (n > 10 ? `1-10 / ${n} ${say('detail.Prev', 'Prev')
 type CR = { o: Obj; crd: Obj; cells: unknown[]; columns: { name: string; type: string; format?: string }[]; events: Obj[]; peers: Obj[] }
 // what a custom resource keeps beside apiVersion, kind, metadata, spec and status (a PolicyReport's results, scope,
 // summary), each field a row as the spec's are — kubectl describe prints them all
-const OTHER_FIELDS = say('crInstanceInfo.otherFields', 'Other Fields')
+const OTHER_FIELDS = say('crInstanceInfo.otherFields', 'Other fields')
 function otherFieldsWant(o: Obj): Record<string, Section> {
   const rest = sorted(Object.fromEntries(Object.entries(o).filter(([k]) => !['apiVersion', 'kind', 'metadata', 'spec', 'status'].includes(k)))) as Record<string, unknown>
   return Object.keys(rest).length ? { [OTHER_FIELDS]: section({ rows: Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, shown(v)])) }) } : {}
@@ -247,16 +247,16 @@ function customResourceWant(c: CR): View {
   const t = (key: string, en: string) => say(`crInstanceInfo.${key}`, en)
   return {
     badges: {},
-    counts: { 'Managed Fields': managed.length, 'Peer Instances': peers.length },
+    counts: { 'Managed fields': managed.length, 'Peer instances': peers.length },
     sections: {
-      [t('basicInfo', 'Basic Info')]: section({
+      [t('basicInfo', 'Basic info')]: section({
         rows: {
-          Kind: o.kind, Name: m.name, ...(m.namespace ? { Namespace: m.namespace } : {}), 'API Version': o.apiVersion, CRD: crd.metadata.name,
-          Created: at(m.creationTimestamp), UID: m.uid, 'Resource Version': m.resourceVersion,
+          Kind: o.kind, Name: m.name, ...(m.namespace ? { Namespace: m.namespace } : {}), 'API version': o.apiVersion, CRD: crd.metadata.name,
+          Created: at(m.creationTimestamp), UID: m.uid, 'Resource version': m.resourceVersion,
         },
       }),
       ...(cells.length ? {
-        [t('printerColumns', 'Additional Info')]: section({
+        [t('printerColumns', 'Additional info')]: section({
           rows: Object.fromEntries(cells.map(({ col, value }) => [col.name, cellText({ ...col, jsonPath: printer.find((p) => p.name === col.name)?.jsonPath }, value, o)])),
         }),
       } : {}),
@@ -265,16 +265,16 @@ function customResourceWant(c: CR): View {
       ...otherFieldsWant(o),
       ...(conds.length ? { [t('conditions', 'Conditions')]: section({ tables: [conditionsTable(conds)] }) } : {}),
       ...((m.ownerReferences ?? []).length ? {
-        [t('ownerReferences', 'Owner References')]: section({ cards: m.ownerReferences.map((r: Obj) => ({ text: `Kind: ${r.kind} Name: ${r.name}`, tables: [] })) }),
+        [t('ownerReferences', 'Owner references')]: section({ cards: m.ownerReferences.map((r: Obj) => ({ text: `Kind: ${r.kind} Name: ${r.name}`, tables: [] })) }),
       } : {}),
       ...((m.finalizers ?? []).length ? { [t('finalizers', 'Finalizers')]: section({ rest: m.finalizers.join(' ') }) } : {}),
       ...(managed.length ? {
-        'Managed Fields': section({
+        'Managed fields': section({
           tables: [{ head: ['Manager', 'Operation', 'Subresource', 'Time'], rows: managed.map((f) => [dash(f.manager), dash(f.operation), dash(f.subresource), at(f.time)]) }],
         }),
       } : {}),
       [t('events', 'Events')]: eventsSection(c.events),
-      'Peer Instances': peers.length
+      'Peer instances': peers.length
         ? section({
           tables: [{ head: ['Namespace', 'Name', 'Age'], rows: peers.slice(0, 10).map((p) => [dash(p.metadata.namespace), p.metadata.name, at(p.metadata.creationTimestamp)]) }],
           rest: pager(peers.length),
@@ -313,31 +313,31 @@ function vpaWant(c: VPA): View {
     badges: { Mode: dash(cells.Mode), Provided: dash(cells.Provided), CPU: dash(cells.CPU), Memory: dash(cells.Mem) },
     counts: {},
     sections: {
-      Summary: section({ rows: { Name: m.name, Namespace: m.namespace, UID: m.uid, Created: at(m.creationTimestamp), 'Observed Generation': dash(st.observedGeneration) } }),
-      'Target Reference': section({
+      Summary: section({ rows: { Name: m.name, Namespace: m.namespace, UID: m.uid, Created: at(m.creationTimestamp), 'Observed generation': dash(st.observedGeneration) } }),
+      'Target reference': section({
         rows: {
           Kind: dash(spec.targetRef?.kind), Name: dash(spec.targetRef?.name),
-          ...(targetStatus ? { 'Target Status': `Desired: ${targetStatus[0]} · Ready: ${targetStatus[1]} · Available: ${targetStatus[2]}` } : {}),
+          ...(targetStatus ? { 'Target status': `Desired: ${targetStatus[0]} · Ready: ${targetStatus[1]} · Available: ${targetStatus[2]}` } : {}),
         },
       }),
-      'Update Policy': section({
+      'Update policy': section({
         rows: {
-          'Update Mode': dash(spec.updatePolicy?.updateMode),
+          'Update mode': dash(spec.updatePolicy?.updateMode),
           // VPA 1.7's wide columns as the API server prints them (the object's value on an older CRD), the pod's startupBoost
-          'Min Replicas': 'MinReplicas' in cells ? dash(cells.MinReplicas) : dash(spec.updatePolicy?.minReplicas),
-          'Evict After OOM Seconds': 'OOMSeconds' in cells ? dash(cells.OOMSeconds) : dash(spec.updatePolicy?.evictAfterOOMSeconds),
-          'Startup Boost': boostText(spec.startupBoost),
-          'Eviction Requirements': (spec.updatePolicy?.evictionRequirements ?? []).map((r: Obj) => `${(r.resources ?? []).join(', ')}: ${dash(r.changeRequirement)}`).join('; ') || '-',
+          'Min replicas': 'MinReplicas' in cells ? dash(cells.MinReplicas) : dash(spec.updatePolicy?.minReplicas),
+          'Evict after OOM seconds': 'OOMSeconds' in cells ? dash(cells.OOMSeconds) : dash(spec.updatePolicy?.evictAfterOOMSeconds),
+          'Startup boost': boostText(spec.startupBoost),
+          'Eviction requirements': (spec.updatePolicy?.evictionRequirements ?? []).map((r: Obj) => `${(r.resources ?? []).join(', ')}: ${dash(r.changeRequirement)}`).join('; ') || '-',
           Recommenders: (spec.recommenders ?? []).map((r: Obj) => dash(r.name)).join(', ') || '-',
         },
       }),
       ...(policies.length ? {
-        'Container Policies': section({
+        'Container policies': section({
           tables: [{
-            head: ['Container', 'Mode', 'Controlled Resources', 'Controlled Values', 'Min Allowed', 'Max Allowed'],
+            head: ['Container', 'Mode', 'Controlled resources', 'Controlled values', 'Min allowed', 'Max allowed'],
             rows: policies.map((p) => [dash(p.containerName), dash(p.mode), (p.controlledResources ?? []).join(', ') || '-', dash(p.controlledValues), resources(p.minAllowed), resources(p.maxAllowed)]),
           }, ...(policies.some((p) => VPA17_POLICY_FIELDS.some((f) => p[f] !== undefined)) ? [{
-            head: ['Container', 'OOM Bump Up Ratio', 'OOM Min Bump Up', 'Memory Aggregation Interval Seconds', 'Memory Aggregation Interval Count', 'Startup Boost'],
+            head: ['Container', 'OOM bump up ratio', 'OOM min bump up', 'Memory aggregation interval seconds', 'Memory aggregation interval count', 'Startup boost'],
             rows: policies.map((p) => [dash(p.containerName), ...VPA17_POLICY_FIELDS.slice(0, 4).map((f) => dash(p[f])), boostText(p.startupBoost)]),
           }] : [])],
         }),
@@ -345,7 +345,7 @@ function vpaWant(c: VPA): View {
       ...(recs.length ? {
         Recommendations: section({
           tables: [{
-            head: ['Container', 'Lower Bound', 'Target', 'Upper Bound', 'Uncapped Target'],
+            head: ['Container', 'Lower bound', 'Target', 'Upper bound', 'Uncapped target'],
             rows: recs.map((r) => [dash(r.containerName), resources(r.lowerBound), resources(r.target), resources(r.upperBound), resources(r.uncappedTarget)]),
           }],
         }),
@@ -367,31 +367,31 @@ function crdWant(crd: Obj, instances: Obj[], events: Obj[]): View {
   const t = (key: string, en: string) => say(`crdInfo.${key}`, en)
   return {
     badges: {},
-    counts: { 'Custom Resources': instances.length },
+    counts: { 'Custom resources': instances.length },
     sections: {
-      [t('basicInfo', 'Basic Info')]: section({
+      [t('basicInfo', 'Basic info')]: section({
         rows: {
           Kind: 'CustomResourceDefinition', Name: crd.metadata.name, [t('group', 'Group')]: crd.spec.group, [t('scope', 'Scope')]: crd.spec.scope,
-          [t('resourceKind', 'Resource Kind')]: names.kind, [t('plural', 'Plural')]: names.plural, [t('singular', 'Singular')]: dash(names.singular),
-          [t('listKind', 'List Kind')]: dash(names.listKind),
-          ...((names.shortNames ?? []).length ? { [t('shortNames', 'Short Names')]: names.shortNames.join(' ') } : {}),
+          [t('resourceKind', 'Resource kind')]: names.kind, [t('plural', 'Plural')]: names.plural, [t('singular', 'Singular')]: dash(names.singular),
+          [t('listKind', 'List kind')]: dash(names.listKind),
+          ...((names.shortNames ?? []).length ? { [t('shortNames', 'Short names')]: names.shortNames.join(' ') } : {}),
           ...((names.categories ?? []).length ? { [t('categories', 'Categories')]: names.categories.join(' ') } : {}),
           ...(subresources.length ? { [t('subresources', 'Subresources')]: subresources.join(' ') } : {}),
-          Created: at(crd.metadata.creationTimestamp), UID: crd.metadata.uid, 'Resource Version': crd.metadata.resourceVersion,
+          Created: at(crd.metadata.creationTimestamp), UID: crd.metadata.uid, 'Resource version': crd.metadata.resourceVersion,
         },
       }),
       [t('versions', 'Versions')]: section({
         cards: versions.map((v) => {
           const columns = (v.additionalPrinterColumns ?? []) as Obj[]
           return {
-            text: [v.name, v.storage && 'Storage', v.served ? 'Served' : 'Not Served', columns.length && 'Additional Printer Columns'].filter(Boolean).join(' '),
-            tables: columns.length ? [{ head: ['Name', 'Type', 'JSON Path'], rows: columns.map((col) => [col.name, col.type, col.jsonPath]) }] : [],
+            text: [v.name, v.storage && 'Storage', v.served ? 'Served' : 'Not served', columns.length && 'Additional printer columns'].filter(Boolean).join(' '),
+            tables: columns.length ? [{ head: ['Name', 'Type', 'JSON path'], rows: columns.map((col) => [col.name, col.type, col.jsonPath]) }] : [],
           }
         }),
       }),
-      [t('storedVersions', 'Stored Versions')]: section({ rest: (crd.status?.storedVersions ?? []).join(' ') }),
+      [t('storedVersions', 'Stored versions')]: section({ rest: (crd.status?.storedVersions ?? []).join(' ') }),
       [t('conditions', 'Conditions')]: conditionsSection(crd.status?.conditions ?? []),
-      'Custom Resources': instances.length
+      'Custom resources': instances.length
         ? section({
           tables: [{ head: ['Name', 'Namespace', 'Age'], rows: instances.slice(0, 10).map((i) => [i.metadata.name, dash(i.metadata.namespace), at(i.metadata.creationTimestamp)]) }],
           rest: pager(instances.length),
@@ -411,7 +411,7 @@ function genericWant(o: Obj, events: Obj[]): View {
     badges: {},
     counts: {},
     sections: {
-      'Basic Info': section({ rows: { Kind: o.kind, Name: m.name, Namespace: m.namespace, 'API Version': o.apiVersion, Created: at(m.creationTimestamp), UID: m.uid } }),
+      'Basic info': section({ rows: { Kind: o.kind, Name: m.name, Namespace: m.namespace, 'API version': o.apiVersion, Created: at(m.creationTimestamp), UID: m.uid } }),
       ...(Object.keys(m.labels ?? {}).length ? { Labels: section({ tags: tags(m.labels) }) } : {}),
       ...(Object.keys(m.annotations ?? {}).length ? { Annotations: section({ tags: tags(m.annotations) }) } : {}),
       Events: eventsSection(events),

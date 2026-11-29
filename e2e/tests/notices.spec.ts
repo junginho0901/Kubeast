@@ -220,7 +220,7 @@ test.describe('notices instead of "nothing here"', () => {
       await reader.page.locator('tbody tr').filter({ hasText: 'default' }).first().click()
       const drawer = reader.page.locator(DRAWER).last()
       // the loaded title counts the bindings ("(n bindings)") only when every binding kind could be listed
-      await expect(drawer.getByText(/Effective Permissions \(\d+ bindings?\)|실효 권한 \(바인딩 \d+개\)/)).toHaveCount(1, { timeout: 20000 })
+      await expect(drawer.getByText(/Effective permissions \(\d+ bindings?\)|실효 권한 \(바인딩 \d+개\)/)).toHaveCount(1, { timeout: 20000 })
       await expect(drawer.getByTestId('sa-bindings-unreadable')).toHaveCount(0)
 
       // Kubeast's own namespace says its own reason (protected-namespaces.spec.ts); this is the cluster refusing a Read grant.

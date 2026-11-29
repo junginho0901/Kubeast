@@ -370,7 +370,7 @@ test.describe('number check — no drawer row out of reach', () => {
           .sort((a: Obj, b: Obj) => Date.parse(b.lastTimestamp) - Date.parse(a.lastTimestamp))
         expect(rbs, 'kubectl lists the RoleBindings of hr-role').toHaveLength(N)
         await openDrawer(page, `Role/${NS}/hr-role`)
-        await compare(page, pagesOf(`Referenced By RoleBindings (${rbs.length})`, rbs.map((b) => [b.metadata.name, subjectsText(b)]), 10), 'table')
+        await compare(page, pagesOf(`Referenced by RoleBindings (${rbs.length})`, rbs.map((b) => [b.metadata.name, subjectsText(b)]), 10), 'table')
         await compare(page, pagesOf('Events', evs.map((e) => [e.type, e.reason, e.message, `@${e.lastTimestamp}`, String(e.count)]), 10), 'table')
       })
 
@@ -381,8 +381,8 @@ test.describe('number check — no drawer row out of reach', () => {
         expect(crbs.length, 'kubectl lists the ClusterRoleBindings of hr-crole').toBe(N)
         expect(grants.length, 'kubectl lists the RoleBindings of hr-crole, not the one of a Role named so').toBe(GRANTS[0] + GRANTS[1])
         await openDrawer(page, 'ClusterRole/hr-crole')
-        await compare(page, pagesOf(`Referenced By ClusterRoleBindings (${crbs.length})`, crbs.map((b) => [b.metadata.name, subjectsText(b)]), 10), 'table')
-        await compare(page, pagesOf(`Referenced By RoleBindings (${grants.length})`, grants.map((b) => [b.metadata.namespace, b.metadata.name, subjectsText(b)]), 10), 'table')
+        await compare(page, pagesOf(`Referenced by ClusterRoleBindings (${crbs.length})`, crbs.map((b) => [b.metadata.name, subjectsText(b)]), 10), 'table')
+        await compare(page, pagesOf(`Referenced by RoleBindings (${grants.length})`, grants.map((b) => [b.metadata.namespace, b.metadata.name, subjectsText(b)]), 10), 'table')
       })
 
       await test.step('ValidatingWebhookConfiguration hr-vwc: every resource its rules reach', async () => {
@@ -395,7 +395,7 @@ test.describe('number check — no drawer row out of reach', () => {
         }
         const affected = [...resources].sort()
         await openDrawer(page, 'ValidatingWebhookConfiguration/hr-vwc')
-        await compare(page, pagesOf(`Affected Resources (${affected.length} kinds, ${ops.size} ops)`, affected.map((r) => [r]), 50, ['Resource Types (apiGroup/resource)', 'Operations']), { chipsAfter: 'Resource Types (apiGroup/resource)' })
+        await compare(page, pagesOf(`Affected resources (${affected.length} kinds, ${ops.size} ops)`, affected.map((r) => [r]), 50, ['Resource types (apiGroup/resource)', 'Operations']), { chipsAfter: 'Resource types (apiGroup/resource)' })
       })
 
       await test.step('PersistentVolumeClaim hr-claim and PersistentVolume hr-pv: every pod using the claim', async () => {
@@ -411,7 +411,7 @@ test.describe('number check — no drawer row out of reach', () => {
         })
         for (const ref of [`PersistentVolumeClaim/${NS}/hr-claim`, 'PersistentVolume/hr-pv']) {
           await openDrawer(page, ref)
-          await compare(page, pagesOf(`Used By Pods (${users.length})`, rows, 10), 'table')
+          await compare(page, pagesOf(`Used by Pods (${users.length})`, rows, 10), 'table')
         }
       })
 
@@ -424,7 +424,7 @@ test.describe('number check — no drawer row out of reach', () => {
         const all = [...rbs, ...crbsOfSa]
         expect(all.filter(namesSa), 'kubectl lists the bindings naming hr-sa').toHaveLength(N)
         await openDrawer(page, `ServiceAccount/${NS}/hr-sa`)
-        await compare(page, pagesOf(`Effective Permissions (${all.length} bindings)`, all.map((b) => [`via ${b.metadata.name} → ${b.roleRef.name}`]), 5), 'cards')
+        await compare(page, pagesOf(`Effective permissions (${all.length} bindings)`, all.map((b) => [`via ${b.metadata.name} → ${b.roleRef.name}`]), 5), 'cards')
       })
 
       await test.step('Storage analysis: every line of the topology', async () => {
@@ -489,7 +489,7 @@ test.describe('number check — no drawer row out of reach', () => {
           await openDrawer(page, 'RuntimeClass/hr-rc')
           await expect.poll(() => stood.length, { timeout: 20_000 }).toBeGreaterThan(NODES)
           const matching = stood.filter((n) => Object.entries(selector).every(([key, v]) => n.labels?.[key] === v)).map((n) => [String(n.name)])
-          await compare(page, pagesOf(`Nodes Matching scheduling.nodeSelector (${matching.length})`, matching, 20), 'links')
+          await compare(page, pagesOf(`Nodes matching scheduling.nodeSelector (${matching.length})`, matching, 20), 'links')
         } finally {
           await page.unroute(/\/api\/v1\/cluster\/nodes(\?|$)/)
         }
@@ -505,7 +505,7 @@ test.describe('number check — no drawer row out of reach', () => {
         try {
           await openDrawer(page, 'ClusterRole/hr-crole')
           const note = `Your access to this cluster covers only the namespaces ${scope.join(', ')}, so only RoleBindings there are listed; how many RoleBindings in other namespaces reference this ClusterRole is not known.`
-          const notes = async () => (await readSection(page, 'Referenced By RoleBindings', 'table'))?.notes ?? null
+          const notes = async () => (await readSection(page, 'Referenced by RoleBindings', 'table'))?.notes ?? null
           try {
             await expect.poll(notes, { timeout: 20_000 }).toEqual([note])
           } catch {
@@ -630,7 +630,7 @@ test.describe('number check — no drawer row out of reach', () => {
         // the one subset as kubectl describe lists it: each page a line of ten of its addresses, with the range of all
         for (const [what, testId, label, list] of [
           ['subset addresses', 'endpoints-subset-addresses', 'Addresses', subsets[0]?.addresses ?? []],
-          ['subset not-ready addresses', 'endpoints-subset-not-ready-addresses', 'Not Ready Addresses', subsets[0]?.notReadyAddresses ?? []],
+          ['subset not-ready addresses', 'endpoints-subset-not-ready-addresses', 'Not ready addresses', subsets[0]?.notReadyAddresses ?? []],
         ] as const) {
           const ips: string[] = list.map((a: Obj) => a.ip)
           const pages = range(Math.ceil(ips.length / 10)).map((p) => ips.slice(p * 10, p * 10 + 10))

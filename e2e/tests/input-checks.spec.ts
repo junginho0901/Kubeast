@@ -71,7 +71,7 @@ test.describe('a URL field says what the server would refuse', () => {
       if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/ai/model-configs/models') asked.push(r.postDataJSON()?.base_url ?? '')
     })
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     await page.getByTestId('provider-select').click()
     await page.getByTestId('provider-option-ollama').click()
     const base = page.getByTestId('model-base-url')

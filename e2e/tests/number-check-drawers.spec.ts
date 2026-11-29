@@ -244,7 +244,7 @@ const replicaRows = (desired: number, current: number, ready: number, upToDate: 
   rows: { Desired: String(desired), Current: String(current), Ready: String(ready), 'Up to date': String(upToDate), Available: String(available) },
   pairs: { Desired: String(desired), Ready: String(ready), Updated: String(upToDate), Available: String(available) },
 })
-const generation = (o: Obj) => ({ Generation: String(o.metadata.generation), 'Observed Generation': String(o.status.observedGeneration ?? 0) })
+const generation = (o: Obj) => ({ Generation: String(o.metadata.generation), 'Observed generation': String(o.status.observedGeneration ?? 0) })
 const n = (v: unknown) => Number(v ?? 0)
 
 // pods that name a ConfigMap or Secret: volumes (also projected), env and envFrom of every container
@@ -261,12 +261,12 @@ function podsUsing(s: Snap, kind: 'configMap' | 'secret', name: string) {
 function eventDifferences(d: Drawer, s: Snap, involved: string): string[] {
   const out: string[] = []
   const kube = s.events.filter((e) => e.Object.endsWith(`/${involved}`))
-  const shown = table(d, 'Type', 'Reason', 'Message', 'Last Seen', 'Count')[0]?.rows ?? []
+  const shown = table(d, 'Type', 'Reason', 'Message', 'Last seen', 'Count')[0]?.rows ?? []
   const key = (reason: string, message: string) => `${reason}|${message.trim()}`
   // events of one reason and message (one per container: "Container created") pair by count, then by last seen
   const order = (a: { k: string; last: string; count: string }, b: { k: string; last: string; count: string }) =>
     a.k.localeCompare(b.k) || Number(a.count) - Number(b.count) || ageSeconds(a.last) - ageSeconds(b.last)
-  const want = kube.map((e) => ({ k: key(e.Reason, e.Message), last: e['Last Seen'], count: e.Count })).sort(order)
+  const want = kube.map((e) => ({ k: key(e.Reason, e.Message), last: e['Last seen'], count: e.Count })).sort(order)
   const got = shown.map((r) => ({ k: key(r[1], r[2]), last: r[3], count: r[4] })).sort(order)
   if (got.map((g) => g.k).join('\n') !== want.map((x) => x.k).join('\n')) out.push(`events of ${involved}: drawer ${JSON.stringify(got.map((g) => g.k))}, kubectl ${JSON.stringify(want.map((x) => x.k))}`)
   else got.forEach((g, i) => {
@@ -283,9 +283,9 @@ const TARGETS: Target[] = [
       return {
         rows: {
           ...r.rows, ...generation(o),
-          'Max Unavailable': String(o.spec.strategy.rollingUpdate.maxUnavailable), 'Max Surge': String(o.spec.strategy.rollingUpdate.maxSurge),
-          Revision: o.metadata.annotations['deployment.kubernetes.io/revision'], 'Progress Deadline': `${o.spec.progressDeadlineSeconds}s`,
-          'Revision History Limit': String(o.spec.revisionHistoryLimit),
+          'Max unavailable': String(o.spec.strategy.rollingUpdate.maxUnavailable), 'Max surge': String(o.spec.strategy.rollingUpdate.maxSurge),
+          Revision: o.metadata.annotations['deployment.kubernetes.io/revision'], 'Progress deadline': `${o.spec.progressDeadlineSeconds}s`,
+          'Revision history limit': String(o.spec.revisionHistoryLimit),
         },
         pairs: r.pairs,
         counts: { 'Owned ReplicaSets': (s.by.ReplicaSet ?? []).filter((rs) => (rs.metadata.ownerReferences ?? []).some((ref: Obj) => ref.uid === o.metadata.uid)).length },
@@ -298,9 +298,9 @@ const TARGETS: Target[] = [
       const r = replicaRows(n(o.spec.replicas), n(o.status.replicas), n(o.status.readyReplicas), n(o.status.updatedReplicas), n(o.status.availableReplicas))
       return {
         rows: {
-          ...r.rows, ...generation(o), Partition: String(n(o.spec.updateStrategy.rollingUpdate?.partition)), 'Service Name': o.spec.serviceName,
-          'Pod Management Policy': o.spec.podManagementPolicy, 'Revision History Limit': String(o.spec.revisionHistoryLimit),
-          'Current Revision': o.status.currentRevision, 'Update Revision': o.status.updateRevision, 'Collision Count': String(n(o.status.collisionCount)),
+          ...r.rows, ...generation(o), Partition: String(n(o.spec.updateStrategy.rollingUpdate?.partition)), 'Service name': o.spec.serviceName,
+          'Pod management policy': o.spec.podManagementPolicy, 'Revision history limit': String(o.spec.revisionHistoryLimit),
+          'Current revision': o.status.currentRevision, 'Update revision': o.status.updateRevision, 'Collision count': String(n(o.status.collisionCount)),
         },
         pairs: r.pairs,
         counts: { Pods: matching(s, o.spec.selector.matchLabels).length },
@@ -315,7 +315,7 @@ const TARGETS: Target[] = [
       return {
         rows: {
           ...r.rows, ...generation(o), Misscheduled: String(n(st.numberMisscheduled)), Unavailable: String(n(st.numberUnavailable)),
-          'Max Unavailable': String(o.spec.updateStrategy.rollingUpdate.maxUnavailable), 'Revision History Limit': String(o.spec.revisionHistoryLimit),
+          'Max unavailable': String(o.spec.updateStrategy.rollingUpdate.maxUnavailable), 'Revision history limit': String(o.spec.revisionHistoryLimit),
           'Misscheduled Pods': String(n(st.numberMisscheduled)), 'Unavailable Pods': String(n(st.numberUnavailable)),
         },
         pairs: { ...r.pairs, Misscheduled: String(n(st.numberMisscheduled)), Unavailable: String(n(st.numberUnavailable)) },
@@ -332,13 +332,13 @@ const TARGETS: Target[] = [
         rows: {
           Completions: String(o.spec.completions), Parallelism: String(o.spec.parallelism), Active: String(n(o.status.active)),
           Succeeded: String(n(o.status.succeeded)), Failed: String(n(o.status.failed)), Status: done?.type ?? '-',
-          'Backoff Limit': String(o.spec.backoffLimit), 'Completion Mode': o.spec.completionMode, Suspend: yesNo(o.spec.suspend),
+          'Backoff limit': String(o.spec.backoffLimit), 'Completion mode': o.spec.completionMode, Suspend: yesNo(o.spec.suspend),
           ...(o.status.completionTime ? { Duration: kube.Duration } : {}),
         },
         // a Job not complete (num-fail) runs on, as kubectl's printJob counts it: start to now
         spans: {
-          Duration: since(o.status.startTime, o.status.completionTime), 'Start Time': since(o.status.startTime),
-          ...(o.status.completionTime ? { 'Completion Time': since(o.status.completionTime) } : {}),
+          Duration: since(o.status.startTime, o.status.completionTime), 'Start time': since(o.status.startTime),
+          ...(o.status.completionTime ? { 'Completion time': since(o.status.completionTime) } : {}),
         },
         counts: { Pods: pods(s).filter((p) => p.metadata.labels?.['batch.kubernetes.io/job-name'] === name).length },
       }
@@ -349,8 +349,8 @@ const TARGETS: Target[] = [
       const o = one(s, 'CronJob', 'num-cron')
       return {
         rows: {
-          Schedule: o.spec.schedule, Suspend: yesNo(o.spec.suspend), 'Concurrency Policy': o.spec.concurrencyPolicy,
-          'Successful Jobs History': String(o.spec.successfulJobsHistoryLimit), 'Failed Jobs History': String(o.spec.failedJobsHistoryLimit),
+          Schedule: o.spec.schedule, Suspend: yesNo(o.spec.suspend), 'Concurrency policy': o.spec.concurrencyPolicy,
+          'Successful Jobs history': String(o.spec.successfulJobsHistoryLimit), 'Failed Jobs history': String(o.spec.failedJobsHistoryLimit),
           'Active Jobs': String((o.status.active ?? []).length),
         },
       }
@@ -363,17 +363,17 @@ const TARGETS: Target[] = [
       return {
         rows: {
           Phase: o.status.phase, Node: o.spec.nodeName, 'Pod IP': str(o.status.podIP), 'Host IP': str(o.status.hostIP),
-          'Service Account': o.spec.serviceAccountName, Restarts: restarts, 'QoS Class': o.status.qosClass, Priority: String(n(o.spec.priority)),
-          'Restart Policy': o.spec.restartPolicy,
+          'ServiceAccount': o.spec.serviceAccountName, Restarts: restarts, 'QoS class': o.status.qosClass, Priority: String(n(o.spec.priority)),
+          'Restart policy': o.spec.restartPolicy,
         },
         pairs: { Phase: o.status.phase, Restarts: restarts, Containers: String(o.spec.containers.length) },
-        spans: { 'Start Time': since(o.status.startTime) },
+        spans: { 'Start time': since(o.status.startTime) },
         more: (d) => {
           const out = eventDifferences(d, s, name)
           // pulls in the last hour, as the section's title counts them
           const pulls = s.events.filter((e) => e.Object.endsWith(`/${name}`) && ['Pulling', 'Pulled'].includes(e.Reason)).length
-          const title = /Image Pull History \((\d+), last 1h\)/.exec(d.text)
-          if (Number(title?.[1] ?? 0) !== pulls) out.push(`Image Pull History: drawer ${title?.[1] ?? 'none'}, kubectl ${pulls} pull events in the last hour`)
+          const title = /Image pull history \((\d+), last 1h\)/.exec(d.text)
+          if (Number(title?.[1] ?? 0) !== pulls) out.push(`Image pull history: drawer ${title?.[1] ?? 'none'}, kubectl ${pulls} pull events in the last hour`)
           return out
         },
       }
@@ -409,10 +409,10 @@ const TARGETS: Target[] = [
           }
           const sorted = (o: Record<string, string>) => JSON.stringify(Object.entries(o).sort())
           if (sorted(d.phases) !== sorted(phases)) out.push(`phases: drawer ${JSON.stringify(d.phases)}, cluster ${JSON.stringify(phases)}`)
-          // the Resource Quotas section: status.hard and status.used, as kubectl describe quota
+          // the ResourceQuotas section: status.hard and status.used, as kubectl describe quota
           const rq = table(d, 'Resource', 'Used', 'Hard').find((t) => t.head.length === 3)?.rows ?? []
           const wantRq = Object.keys(quota.status?.hard ?? {}).sort().map((k) => [k, str(used[k]), quota.status.hard[k]])
-          if (JSON.stringify(rq) !== JSON.stringify(wantRq)) out.push(`Resource Quotas: drawer ${JSON.stringify(rq)}, quota ${JSON.stringify(wantRq)}`)
+          if (JSON.stringify(rq) !== JSON.stringify(wantRq)) out.push(`ResourceQuotas: drawer ${JSON.stringify(rq)}, quota ${JSON.stringify(wantRq)}`)
           return out
         },
       }
@@ -453,16 +453,16 @@ const TARGETS: Target[] = [
       const ports = o.spec.ports.map((p: Obj) => `${p.protocol} ${p.port}->${p.targetPort}${p.nodePort ? ` node:${p.nodePort}` : ''}`).join(', ')
       return {
         rows: {
-          Type: o.spec.type, 'Cluster IP': o.spec.clusterIP, 'Session Affinity': o.spec.sessionAffinity, 'Internal Traffic Policy': o.spec.internalTrafficPolicy,
-          'External Traffic Policy': str(o.spec.externalTrafficPolicy), 'IP Family Policy': o.spec.ipFamilyPolicy, Summary: ports,
+          Type: o.spec.type, 'Cluster IP': o.spec.clusterIP, 'Session affinity': o.spec.sessionAffinity, 'Internal traffic policy': o.spec.internalTrafficPolicy,
+          'External traffic policy': str(o.spec.externalTrafficPolicy), 'IP family policy': o.spec.ipFamilyPolicy, Summary: ports,
         },
-        pairs: { Ready: String(eps.filter((e: Obj) => e.conditions?.ready ?? true).length), 'Not Ready': String(eps.filter((e: Obj) => !(e.conditions?.ready ?? true)).length), Slices: String(slices.length) },
+        pairs: { Ready: String(eps.filter((e: Obj) => e.conditions?.ready ?? true).length), 'Not ready': String(eps.filter((e: Obj) => !(e.conditions?.ready ?? true)).length), Slices: String(slices.length) },
         counts: { 'Matching Pods': matching(s, o.spec.selector).length },
         more: (d) => {
           const out: string[] = []
           // the list of each, ten to a page: a page that holds them all is every address; past a page, its total is
           // their count and what it shows is theirs (number-check-hidden-rows reads every page)
-          for (const [label, ready] of [['Ready Addresses', true], ['Not Ready Addresses', false]] as const) {
+          for (const [label, ready] of [['Ready addresses', true], ['Not ready addresses', false]] as const) {
             const want = addrs(ready)
             const list = d.addresses[label]
             const shown = [...(list?.shown ?? [])].sort()
@@ -491,7 +491,7 @@ const TARGETS: Target[] = [
   {
     kind: 'NetworkPolicy', ref: `${NS}/num-np`, want: (s) => {
       const o = one(s, 'NetworkPolicy', 'num-np')
-      return { rows: { 'Policy Types': o.spec.policyTypes.join(', ') }, counts: { 'Affected Pods': matching(s, o.spec.podSelector.matchLabels).length } }
+      return { rows: { 'Policy types': o.spec.policyTypes.join(', ') }, counts: { 'Affected Pods': matching(s, o.spec.podSelector.matchLabels).length } }
     },
   },
   ...['data-num-db-0', 'num-unbound'].map((name): Target => ({
@@ -503,11 +503,11 @@ const TARGETS: Target[] = [
       return {
         rows: {
           Status: o.status.phase, Capacity: str(o.status.capacity?.storage), Requested: o.spec.resources.requests.storage,
-          'Access Modes': str(granted || undefined), 'Requested Access Modes': o.spec.accessModes.join(', '),
-          'Storage Class': str(o.spec.storageClassName), 'Volume Mode': o.spec.volumeMode,
-          'Volume Name': str(o.spec.volumeName), 'Selected Node': str(o.metadata.annotations?.['volume.kubernetes.io/selected-node']),
+          'Access modes': str(granted || undefined), 'Requested access modes': o.spec.accessModes.join(', '),
+          'StorageClass': str(o.spec.storageClassName), 'Volume mode': o.spec.volumeMode,
+          'Volume name': str(o.spec.volumeName), 'Selected Node': str(o.metadata.annotations?.['volume.kubernetes.io/selected-node']),
         },
-        ...(o.status.phase === 'Bound' ? { counts: { 'Used By Pods': usedBy } } : {}),
+        ...(o.status.phase === 'Bound' ? { counts: { 'Used by Pods': usedBy } } : {}),
       }
     },
   })),
@@ -515,7 +515,7 @@ const TARGETS: Target[] = [
     kind: 'ConfigMap', ref: `${NS}/num-cm`, want: (s) => {
       const o = one(s, 'ConfigMap', 'num-cm')
       const keys = Object.keys({ ...o.data, ...o.binaryData }).length
-      return { rows: { 'Data Keys': String(keys) }, counts: { Data: keys, 'Used By Pods': podsUsing(s, 'configMap', 'num-cm').length } }
+      return { rows: { 'Data keys': String(keys) }, counts: { Data: keys, 'Used by Pods': podsUsing(s, 'configMap', 'num-cm').length } }
     },
   },
   {
@@ -523,20 +523,20 @@ const TARGETS: Target[] = [
       const o = one(s, 'Secret', 'num-secret')
       const keys = Object.keys(o.data ?? {}).length
       const sas = (s.by.ServiceAccount ?? []).filter((sa) => [...(sa.secrets ?? []), ...(sa.imagePullSecrets ?? [])].some((r: Obj) => r.name === 'num-secret')).length
-      return { rows: { Type: o.type, 'Data Keys': String(keys) }, counts: { Data: keys, 'Used By Pods': podsUsing(s, 'secret', 'num-secret').length, 'Used By ServiceAccounts': sas } }
+      return { rows: { Type: o.type, 'Data keys': String(keys) }, counts: { Data: keys, 'Used by Pods': podsUsing(s, 'secret', 'num-secret').length, 'Used by ServiceAccounts': sas } }
     },
   },
   {
     kind: 'ServiceAccount', ref: `${NS}/num-sa`, want: (s) => {
       const o = one(s, 'ServiceAccount', 'num-sa')
-      return { rows: { Secrets: String((o.secrets ?? []).length) }, counts: { 'Pods Using This ServiceAccount': pods(s).filter((p) => p.spec.serviceAccountName === 'num-sa').length } }
+      return { rows: { Secrets: String((o.secrets ?? []).length) }, counts: { 'Pods using this ServiceAccount': pods(s).filter((p) => p.spec.serviceAccountName === 'num-sa').length } }
     },
   },
   {
     kind: 'Role', ref: `${NS}/num-role`, want: (s) => {
       const o = one(s, 'Role', 'num-role')
       const refs = (s.by.RoleBinding ?? []).filter((rb) => rb.roleRef.kind === 'Role' && rb.roleRef.name === 'num-role').length
-      return { rows: { 'Rules Count': String(o.rules.length) }, counts: { 'Referenced By RoleBindings': refs } }
+      return { rows: { 'Rules count': String(o.rules.length) }, counts: { 'Referenced by RoleBindings': refs } }
     },
   },
   {
@@ -544,8 +544,8 @@ const TARGETS: Target[] = [
       const o = one(s, 'RoleBinding', 'num-rb')
       const sas = o.subjects.filter((x: Obj) => x.kind === 'ServiceAccount' && (x.namespace ?? NS) === NS).map((x: Obj) => x.name)
       return {
-        rows: { Kind: ['RoleBinding', o.roleRef.kind], Name: ['num-rb', o.roleRef.name], 'API Group': o.roleRef.apiGroup },
-        counts: { Subjects: o.subjects.length, 'Bound Pods via ServiceAccount Subjects': pods(s).filter((p) => sas.includes(p.spec.serviceAccountName ?? 'default')).length },
+        rows: { Kind: ['RoleBinding', o.roleRef.kind], Name: ['num-rb', o.roleRef.name], 'API group': o.roleRef.apiGroup },
+        counts: { Subjects: o.subjects.length, 'Bound Pods via ServiceAccount subjects': pods(s).filter((p) => sas.includes(p.spec.serviceAccountName ?? 'default')).length },
       }
     },
   },
@@ -554,7 +554,7 @@ const TARGETS: Target[] = [
       const o = one(s, 'HorizontalPodAutoscaler', 'num-hpa')
       const v = { min: String(o.spec.minReplicas), max: String(o.spec.maxReplicas), current: String(n(o.status.currentReplicas)), desired: String(n(o.status.desiredReplicas)) }
       return {
-        rows: { 'Min Replicas': v.min, 'Max Replicas': v.max, 'Current Replicas': v.current, 'Desired Replicas': v.desired, Kind: o.spec.scaleTargetRef.kind, Name: ['num-hpa', o.spec.scaleTargetRef.name] },
+        rows: { 'Min replicas': v.min, 'Max replicas': v.max, 'Current replicas': v.current, 'Desired replicas': v.desired, Kind: o.spec.scaleTargetRef.kind, Name: ['num-hpa', o.spec.scaleTargetRef.name] },
         pairs: { Min: v.min, Max: v.max, Current: v.current, Desired: v.desired },
       }
     },
@@ -563,9 +563,9 @@ const TARGETS: Target[] = [
     kind: 'PodDisruptionBudget', ref: `${NS}/num-pdb`, want: (s) => {
       const o = one(s, 'PodDisruptionBudget', 'num-pdb')
       const st = o.status
-      const v = { 'Current Healthy': String(n(st.currentHealthy)), 'Desired Healthy': String(n(st.desiredHealthy)), 'Disruptions Allowed': String(n(st.disruptionsAllowed)), 'Expected Pods': String(n(st.expectedPods)) }
+      const v = { 'Current healthy': String(n(st.currentHealthy)), 'Desired healthy': String(n(st.desiredHealthy)), 'Disruptions allowed': String(n(st.disruptionsAllowed)), 'Expected Pods': String(n(st.expectedPods)) }
       return {
-        rows: { 'Min Available': str(o.spec.minAvailable), 'Max Unavailable': str(o.spec.maxUnavailable), ...v },
+        rows: { 'Min available': str(o.spec.minAvailable), 'Max unavailable': str(o.spec.maxUnavailable), ...v },
         pairs: v,
         counts: { 'Protected Pods': matching(s, o.spec.selector.matchLabels).length },
       }
@@ -593,10 +593,10 @@ const TARGETS: Target[] = [
       const want = Object.keys({ ...lim.min, ...lim.max, ...lim.default, ...lim.defaultRequest }).sort().map((k) => [k, str(lim.min?.[k]), str(lim.max?.[k]), str(lim.default?.[k]), str(lim.defaultRequest?.[k])])
       // no min or max, so no pod can be outside them
       return {
-        pairs: { 'Limit Types': String(o.spec.limits.length), 'Violating Pods': '0' },
+        pairs: { 'Limit types': String(o.spec.limits.length), 'Violating Pods': '0' },
         counts: { 'Violating Pods': 0 },
         more: (d) => {
-          const got = (table(d, 'Resource', 'Min', 'Max', 'Default', 'Default Request')[0]?.rows ?? []).slice().sort((a, b) => a[0].localeCompare(b[0]))
+          const got = (table(d, 'Resource', 'Min', 'Max', 'Default', 'Default request')[0]?.rows ?? []).slice().sort((a, b) => a[0].localeCompare(b[0]))
           return JSON.stringify(got) === JSON.stringify(want) ? [] : [`limits: drawer ${JSON.stringify(got)}, cluster ${JSON.stringify(want)}`]
         },
       }
@@ -679,7 +679,7 @@ test.describe('number check — drawers', () => {
         // the events kubectl describe lists about it in the namespace — its kind, name and UID (a node's are recorded elsewhere)
         const about = (e: Obj) => e.involvedObject?.kind === t.kind && e.involvedObject?.name === o?.metadata.name && e.involvedObject?.uid === o?.metadata.uid
         const events = t.kind === 'Node' ? {} : { events: s.eventObjects.filter(about).length }
-        return { ...w, ...events, ifShown: { 'Resource Version': o?.metadata.resourceVersion ?? '', ...w.ifShown }, spans: { Created: since(o?.metadata.creationTimestamp), ...w.spans } }
+        return { ...w, ...events, ifShown: { 'Resource version': o?.metadata.resourceVersion ?? '', ...w.ifShown }, spans: { Created: since(o?.metadata.creationTimestamp), ...w.spans } }
       }
       // the cluster read before and after the drawer, so a value that moves (a crashing pod's restarts) matches one of them
       const diff = async () => {
@@ -733,10 +733,10 @@ test.describe('number check — drawers', () => {
         return [...want, ...others].filter((p) => re.test(p)).sort()
       }
       for (const q of asked) expect(taken(q), q).toEqual(want)
-      const section = page.locator(DRAWER).last().getByRole('heading', { name: 'Backend Pod Resource Usage', exact: true }).locator('xpath=../..')
+      const section = page.locator(DRAWER).last().getByRole('heading', { name: 'Backend Pod resource usage', exact: true }).locator('xpath=../..')
       const card = (label: string) => section.getByText(label, { exact: true }).locator('xpath=..')
       await expect(card('Total CPU')).toContainText('12.0m', { timeout: 20_000 })
-      await expect(card('Total Memory')).toContainText('5.0 MiB')
+      await expect(card('Total memory')).toContainText('5.0 MiB')
       await expect(card('Backing Pods').locator('div.text-lg')).toHaveText(`${want.length}`)
     } finally {
       await page.unroute(prometheus)

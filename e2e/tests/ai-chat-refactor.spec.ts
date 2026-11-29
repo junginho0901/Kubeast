@@ -116,8 +116,8 @@ test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
       const messages = page.getByTestId('chat-message')
       await expect(messages.first()).toBeVisible()
 
-      // New chat 버튼 — i18n: "새 대화" / "New Chat"
-      await page.getByRole('button', { name: /^(새 대화|New Chat)$/i }).first().click()
+      // New chat 버튼 — i18n: "새 대화" / "New chat"
+      await page.getByRole('button', { name: /^(새 대화|New chat)$/i }).first().click()
 
       // the session is reset: no message on screen, an empty input
       await expect(messages).toHaveCount(0, { timeout: 3000 })

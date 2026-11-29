@@ -8,7 +8,7 @@ import { sessionToken } from './session-token'
 
 // What the screens know, said as it is, on cluster self: a pod being deleted reads Terminating in every drawer's pod
 // table (its command ignores SIGTERM under a long grace period, so it stays that way), a crashing pod's Status tile is
-// kubectl's with the last crash in a row of its own, a node's Allocated Resources are kubectl describe node's, and a
+// kubectl's with the last crash in a row of its own, a node's Allocated resources are kubectl describe node's, and a
 // limited admin's refused cluster access change says why. The states no dev cluster can be put in on demand are stood
 // in: an Optimization row of another owner, rollouts that could not be read, Prometheus with no DCGM series, a cluster
 // whose Test failed.
@@ -168,7 +168,7 @@ test.describe('the screens say what they know', () => {
     }).toPass({ timeout: 60_000 })
     const { reason, exitCode } = last()
     expect(exitCode).toBe(3)
-    await expect(drawerRowValue(page, 'Last State')).toHaveText(new RegExp(`^${reason} \\(exit code 3, `))
+    await expect(drawerRowValue(page, 'Last state')).toHaveText(new RegExp(`^${reason} \\(exit code 3, `))
     const layer = (await ask()).overlays.find((o) => o.source === 'PodInfo')?.data
     expect(layer?.last_states).toMatchObject([{ container: 'app', reason, exit_code: 3 }])
     expect(layer?.phase).toBe('Running')
@@ -187,7 +187,7 @@ test.describe('the screens say what they know', () => {
       expect(await rows.evaluateAll((trs) => trs.map((tr) => [...(tr as HTMLTableRowElement).cells].map((td) => td.innerText.trim())))).toEqual(want)
     }).toPass({ timeout: 90_000 })
     const drawer = page.locator(DRAWER).last()
-    await expect(drawer.getByText('Since Ready Changed')).toHaveCount(1)
+    await expect(drawer.getByText('Since Ready changed')).toHaveCount(1)
     await expect(drawer.getByText('Uptime')).toHaveCount(0)
   })
 

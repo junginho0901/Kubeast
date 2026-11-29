@@ -162,13 +162,13 @@ const conditionsTable = (conds: Obj[]): TableView[] => {
   // the column is there when a condition of the table says which generation it was written for
   const generation = conds.some((c) => c.observedGeneration != null)
   return [{
-    head: ['Type', 'Status', 'Reason', 'Message', ...(generation ? ['Observed Generation'] : []), 'Last Transition'],
+    head: ['Type', 'Status', 'Reason', 'Message', ...(generation ? ['Observed generation'] : []), 'Last transition'],
     rows: conds.map((c) => [dash(c.type), dash(c.status), dash(c.reason), dash(c.message), ...(generation ? [dash(c.observedGeneration)] : []), at(c.lastTransitionTime)]),
   }]
 }
 // newest first, as kubectl's printEvent dates them
 const eventsTable = (events: Obj[]): TableView[] => (events.length
-  ? [{ head: ['Type', 'Reason', 'Message', 'Last Seen', 'Count'], rows: events.map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }]
+  ? [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }]
   : [])
 const backendTable = (refs: Obj[]): TableView => ({
   head: ['Name', 'Namespace', 'Kind', 'Group', 'Port', 'Weight'],
@@ -180,7 +180,7 @@ const parentRef = (r: Obj) => {
   const head = `${dash(r.kind)}${r.group ? `.${r.group}` : ''}/${dash(r.name)}`
   return extras.length ? `${head} (${extras.join(', ')})` : head
 }
-const lifecycle = (o: Obj) => ({ UID: o.metadata.uid, 'Resource Version': o.metadata.resourceVersion, 'API Version': o.apiVersion, Finalizers: (o.metadata.finalizers ?? []).join(', ') || '-' })
+const lifecycle = (o: Obj) => ({ UID: o.metadata.uid, 'Resource version': o.metadata.resourceVersion, 'API version': o.apiVersion, Finalizers: (o.metadata.finalizers ?? []).join(', ') || '-' })
 // the sections after a drawer's own: events, the object's metadata, labels and annotations when it has any
 function closing(c: Ctx, withLifecycle = true): Record<string, Section> {
   return {
@@ -206,14 +206,14 @@ const KINDS: Kind[] = [
         badges: { Status: summary(conds, 'Accepted'), Accepted: dash(cells.Accepted) },
         rows: rowsOf({
           Name: o.metadata.name, Controller: dash(cells.Controller), Description: dash(cells.Description ?? o.spec.description),
-          'Parameters Ref': p ? `${dash(p.kind)}${p.group ? `.${p.group}` : ''}${p.name ? `/${p.name}` : ''}${p.namespace ? ` (ns: ${p.namespace})` : ''}` : '-',
+          'Parameters ref': p ? `${dash(p.kind)}${p.group ? `.${p.group}` : ''}${p.name ? `/${p.name}` : ''}${p.namespace ? ` (ns: ${p.namespace})` : ''}` : '-',
           Created: at(o.metadata.creationTimestamp), ...lifecycle(o),
         }),
-        counts: features.length ? { 'Supported Features': features.length } : {} as Record<string, number>,
+        counts: features.length ? { 'Supported features': features.length } : {} as Record<string, number>,
         sections: {
-          'GatewayClass Info': section(),
+          'GatewayClass info': section(),
           Conditions: section({ tables: conditionsTable(conds) }),
-          ...(features.length ? { 'Supported Features': section({ chips: features.map((f) => dash(f.name)) }) } : {}),
+          ...(features.length ? { 'Supported features': section({ chips: features.map((f) => dash(f.name)) }) } : {}),
           ...closing(c),
         },
       }
@@ -232,28 +232,28 @@ const KINDS: Kind[] = [
       return {
         badges: { Status: summary(conds, 'Programmed', 'Accepted'), Programmed: dash(cells.Programmed), Accepted: conditionOf(conds, 'Accepted') },
         rows: rowsOf({
-          Name: o.metadata.name, Namespace: NS, 'Gateway Class': dash(cells.Class), Listeners: String(listeners.length),
-          'Attached Routes': String(attached), Addresses: String(addresses.length),
+          Name: o.metadata.name, Namespace: NS, 'GatewayClass': dash(cells.Class), Listeners: String(listeners.length),
+          'Attached routes': String(attached), Addresses: String(addresses.length),
           Created: at(o.metadata.creationTimestamp), ...lifecycle(o),
         }),
         counts: {},
         sections: {
-          'Gateway Info': section(),
+          'Gateway info': section(),
           Addresses: addresses.length ? section({ tables: [{ head: ['Type', 'Value'], rows: addresses.map((a) => [dash(a.type), dash(a.value)]) }] }) : section({ notes: ['None'] }),
           Listeners: listeners.length
             ? section({
               cards: listeners.map((l) => {
                 const s = statuses.find((x) => x.name === l.name)
                 return {
-                  lines: { Name: dash(l.name), Hostname: dash(l.hostname), Protocol: dash(l.protocol), Port: dash(l.port), 'Attached Routes': dash(s?.attachedRoutes), 'Supported Kinds': kinds(s) },
+                  lines: { Name: dash(l.name), Hostname: dash(l.hostname), Protocol: dash(l.protocol), Port: dash(l.port), 'Attached routes': dash(s?.attachedRoutes), 'Supported Kinds': kinds(s) },
                   tables: conditionsTable(s?.conditions ?? []),
                 }
               }),
             })
             : section({ notes: ['None'] }),
-          'Attached Routes Summary': statuses.length
+          'Attached routes summary': statuses.length
             ? section({
-              cards: statuses.map((s) => ({ lines: { Listener: dash(s.name), 'Attached Routes': String(Number(s.attachedRoutes ?? 0)), 'Accepted Kinds': kinds(s) }, tables: [] })),
+              cards: statuses.map((s) => ({ lines: { Listener: dash(s.name), 'Attached routes': String(Number(s.attachedRoutes ?? 0)), 'Accepted Kinds': kinds(s) }, tables: [] })),
               notes: [`Total: ${attached} route(s) attached across ${statuses.length} listener(s). Route details are available in HTTPRoute / GRPCRoute resources that reference this gateway.`],
             })
             : section({ notes: ['No listener status data available to determine attached routes.'] }),
@@ -272,8 +272,8 @@ const KINDS: Kind[] = [
       return {
         ...routeHead(c),
         sections: {
-          'HTTPRoute Info': section(),
-          'Parent Refs': parentRefs.length
+          'HTTPRoute info': section(),
+          'Parent refs': parentRefs.length
             ? section({ cards: parentRefs.map((p) => ({ lines: { '#': p.sectionName ? `${p.name} section=${p.sectionName}` : p.name }, tables: [] })) })
             : section({ notes: ['None'] }),
           Rules: rules.length
@@ -282,10 +282,10 @@ const KINDS: Kind[] = [
                 const matches: Obj[] = r.matches ?? []
                 const backends: Obj[] = r.backendRefs ?? []
                 return {
-                  lines: { 'Rule Name': dash(r.name), Matches: String(matches.length), 'Backend Refs': String(backends.length), Filters: String((r.filters ?? []).length) },
+                  lines: { 'Rule Name': dash(r.name), Matches: String(matches.length), 'Backend refs': String(backends.length), Filters: String((r.filters ?? []).length) },
                   tables: [
                     ...(matches.length ? [{
-                      head: ['Path Type', 'Path', 'Method', 'Headers', 'Query Params'],
+                      head: ['Path type', 'Path', 'Method', 'Headers', 'Query params'],
                       rows: matches.map((m) => [dash(m.path?.type), dash(m.path?.value), dash(m.method), String((m.headers ?? []).length), String((m.queryParams ?? []).length)]),
                     }] : []),
                     ...(backends.length ? [backendTable(backends)] : []),
@@ -308,8 +308,8 @@ const KINDS: Kind[] = [
       return {
         ...routeHead(c),
         sections: {
-          'GRPCRoute Info': section(),
-          'Parent Refs': parentRefs.length
+          'GRPCRoute info': section(),
+          'Parent refs': parentRefs.length
             ? section({
               tables: [{
                 head: ['Name', 'Namespace', 'Kind', 'Group', 'Section', 'Port'],
@@ -323,7 +323,7 @@ const KINDS: Kind[] = [
                 const matches: Obj[] = r.matches ?? []
                 const backends: Obj[] = r.backendRefs ?? []
                 return {
-                  lines: { Matches: String(matches.length), 'Backend Refs': String(backends.length), Filters: String((r.filters ?? []).length) },
+                  lines: { Matches: String(matches.length), 'Backend refs': String(backends.length), Filters: String((r.filters ?? []).length) },
                   tables: [
                     ...(matches.length ? [{
                       head: ['Service', 'Method', 'Headers', 'Type'],
@@ -348,10 +348,10 @@ const KINDS: Kind[] = [
       const to: Obj[] = o.spec.to ?? []
       return {
         badges: {},
-        rows: rowsOf({ Name: o.metadata.name, Namespace: NS, 'From Rules': String(from.length), 'To Rules': String(to.length), Created: at(o.metadata.creationTimestamp), ...lifecycle(o) }),
+        rows: rowsOf({ Name: o.metadata.name, Namespace: NS, 'From rules': String(from.length), 'To rules': String(to.length), Created: at(o.metadata.creationTimestamp), ...lifecycle(o) }),
         counts: {},
         sections: {
-          'ReferenceGrant Info': section(),
+          'ReferenceGrant info': section(),
           From: from.length ? section({ tables: [{ head: ['Group', 'Kind', 'Namespace'], rows: from.map((f) => [dash(f.group), dash(f.kind), dash(f.namespace)]) }] }) : section({ notes: ['None'] }),
           To: to.length ? section({ tables: [{ head: ['Group', 'Kind', 'Name'], rows: to.map((t) => [dash(t.group), dash(t.kind), dash(t.name)]) }] }) : section({ notes: ['None'] }),
           ...closing(c),
@@ -370,17 +370,17 @@ const KINDS: Kind[] = [
       return {
         badges: {},
         rows: rowsOf({
-          Name: o.metadata.name, Namespace: NS, 'Target Refs': String(refs.length), Created: at(o.metadata.creationTimestamp),
-          ...(v ? { Hostname: dash(v.hostname), 'Well-Known CA Certificates': dash(v.wellKnownCACertificates) } : {}),
+          Name: o.metadata.name, Namespace: NS, 'Target refs': String(refs.length), Created: at(o.metadata.creationTimestamp),
+          ...(v ? { Hostname: dash(v.hostname), 'Well-known CA certificates': dash(v.wellKnownCACertificates) } : {}),
         }),
         counts: {},
         sections: {
-          'BackendTLSPolicy Info': section(),
-          'Target Refs': refs.length
+          'BackendTLSPolicy info': section(),
+          'Target refs': refs.length
             ? section({ tables: [{ head: ['Group', 'Kind', 'Name', 'Section'], rows: refs.map((r) => [dash(r.group), dash(r.kind), dash(r.name), dash(r.sectionName)]) }] })
             : section({ notes: ['None'] }),
           ...(v ? {
-            'TLS Validation': section(cas.length ? { notes: ['CA Certificate Refs'], tables: [{ head: ['Group', 'Kind', 'Name'], rows: cas.map((r) => [dash(r.group), dash(r.kind), dash(r.name)]) }] } : {}),
+            'TLS validation': section(cas.length ? { notes: ['CA certificate refs'], tables: [{ head: ['Group', 'Kind', 'Name'], rows: cas.map((r) => [dash(r.group), dash(r.kind), dash(r.name)]) }] } : {}),
           } : {}),
           ...(ancestors.length ? {
             Status: section({ cards: ancestors.map((a) => ({ lines: { Controller: dash(a.controllerName), Ancestor: parentRef(a.ancestorRef ?? {}) }, tables: conditionsTable(a.conditions ?? []) })) }),
@@ -402,8 +402,8 @@ function routeHead(c: Ctx): Omit<View, 'sections'> {
     badges: { Status: summary(conds, 'Accepted', 'ResolvedRefs'), Accepted: conditionOf(conds, 'Accepted'), ResolvedRefs: conditionOf(conds, 'ResolvedRefs') },
     rows: rowsOf({
       Name: o.metadata.name, Namespace: NS, Hostnames: hostnames.length ? hostnames.map((h) => h || '*').join(', ') : '*',
-      'Parent Refs': String((o.spec.parentRefs ?? []).length), Rules: String(rules.length),
-      'Backend Refs': String(rules.reduce((s, r) => s + (r.backendRefs ?? []).length, 0)),
+      'Parent refs': String((o.spec.parentRefs ?? []).length), Rules: String(rules.length),
+      'Backend refs': String(rules.reduce((s, r) => s + (r.backendRefs ?? []).length, 0)),
       Created: at(o.metadata.creationTimestamp), ...lifecycle(o),
     }),
     counts: {},
@@ -413,7 +413,7 @@ function routeHead(c: Ctx): Omit<View, 'sections'> {
 function routeTail(c: Ctx): Record<string, Section> {
   const parents: Obj[] = c.o.status?.parents ?? []
   return {
-    'Parent Status': parents.length
+    'Parent status': parents.length
       ? section({ cards: parents.map((p) => ({ lines: { Controller: dash(p.controllerName), 'Parent Ref': parentRef(p.parentRef ?? {}) }, tables: conditionsTable(p.conditions ?? []) })) })
       : section({ notes: ['None'] }),
     Conditions: section({ tables: conditionsTable(routeConds(c.o)) }),
