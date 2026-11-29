@@ -191,6 +191,101 @@ def test_litellms_list_gives_the_first_parameter_that_may_be_left_out():
     assert provider_adapter._refused_param(SimpleNamespace(status_code=500, param=None)) is None
 
 
+# The LiteLLM proxy's 400 (v1.110.4, drop_params off) for one value the Claude model behind it refuses, as the chat
+# passed it on; its param is null, as above.
+LITELLM_VALUE_REFUSAL = ("litellm.UnsupportedParamsError: claude-haiku-5-5 does not support temperature=0.7. Only "
+                         "temperature=1 is supported. To drop unsupported params, set `litellm.drop_params = True`.\n\n"
+                         "LiteLLM: model group 'lab-haiku' failed with the error above. No fallback was attempted.")
+
+
+def litellm_value_refusal(body, param):
+    """That 400 for the value of `param` in the request `body`."""
+    text = LITELLM_VALUE_REFUSAL.replace("temperature=0.7", f"{param}={body[param]}").replace("temperature=1", f"{param}=1")
+    return {"error": {"message": text.replace("'lab-haiku'", f"'{body['model']}'"), "type": "invalid_request_error",
+                      "param": None, "code": "400"}}
+
+
+def test_litellms_refusal_of_one_value_names_its_parameter():
+    def refusal(text, status=400):
+        err = Exception(f"Error code: {status} - {text}")
+        err.status_code, err.param = status, None
+        return err
+
+    assert provider_adapter._refused_param(refusal(LITELLM_VALUE_REFUSAL)) == "temperature"
+    top_p = litellm_value_refusal({"model": "lab-haiku", "top_p": 0.9}, "top_p")["error"]["message"]
+    assert "does not support top_p=0.9. Only top_p=1 is supported." in top_p
+    assert provider_adapter._refused_param(refusal(top_p)) == "top_p"
+    # only "does not support <name>=" of a parameter that may be left out, in a 400
+    for text in ("litellm.UnsupportedParamsError: claude-haiku-5-5 does not support streaming.",
+                 "litellm.UnsupportedParamsError: claude-haiku-5-5 does not support tool_choice=required."):
+        assert provider_adapter._refused_param(refusal(text)) is None
+    assert provider_adapter._refused_param(refusal(LITELLM_VALUE_REFUSAL, status=500)) is None
+
+
+@pytest.mark.asyncio
+async def test_each_value_the_model_behind_litellm_refuses_is_left_out_and_remembered(monkeypatch):
+    import openai
+
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if body["model"] == "lab-other":
+            return httpx.Response(400, json={"error": {
+                "message": "litellm.UnsupportedParamsError: claude-haiku-5-5 does not support streaming.",
+                "type": "invalid_request_error", "param": None, "code": "400"}})
+        refused = next((p for p in ("temperature", "top_p") if p in body), None)
+        return httpx.Response(400, json=litellm_value_refusal(body, refused)) if refused else httpx.Response(200, json=COMPLETION)
+
+    class Fake(httpx.AsyncClient):
+        def __init__(self, **_kw):
+            super().__init__(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(httpx, "AsyncClient", Fake)
+    provider_adapter._refused.clear()
+    adapter = ProviderAdapter(provider="custom", model="lab-haiku", api_key="k", base_url="http://litellm.ai.svc:4000/v1")
+    resp = await adapter.chat.completions.create(model="lab-haiku", messages=MSG, temperature=0.7, top_p=0.9, max_tokens=900)
+    assert resp.choices[0].message.content == "ok"
+    # one left out per refusal, each named by its own refusal, and the answer length kept as it was sent
+    assert [[p for p in ("temperature", "top_p") if p in b] for b in bodies] == [["temperature", "top_p"], ["top_p"], []]
+    assert bodies[2]["max_tokens"] == 900
+    await adapter.chat.completions.create(model="lab-haiku", messages=MSG, temperature=0.2, top_p=0.5)
+    assert len(bodies) == 4 and "temperature" not in bodies[3] and "top_p" not in bodies[3]
+    # a refusal that only reads alike is not sent again
+    with pytest.raises(openai.BadRequestError, match="does not support streaming"):
+        await adapter.chat.completions.create(model="lab-other", messages=MSG, temperature=0.7)
+    assert len(bodies) == 5 and bodies[4]["temperature"] == 0.7
+
+
+@pytest.mark.asyncio
+async def test_the_chat_and_the_investigation_leave_out_a_value_the_model_behind_litellm_refuses(monkeypatch):
+    """The chat's streamed call with tools (temperature 0.7) and the investigation's tool turn (0.2), each against a
+    LiteLLM whose model refuses any temperature: one refusal, the call sent again without it, the turn answered, and
+    that model's later calls sent without it."""
+    from tests.provider_fakes import FakeModel, chat_events, chatter, errors, investigator, shown_text
+    from tests.test_reasoning_text import Kept, investigate, serve as serve_fake
+
+    class FakeLiteLLM(FakeModel):
+        def refuse(self, body):
+            return httpx.Response(400, json=litellm_value_refusal(body, "temperature")) if "temperature" in body else None
+
+    endpoint = ("custom", "http://litellm.ai.svc:4000/v1", "lab-haiku")
+    fake = FakeLiteLLM()
+    serve_fake(monkeypatch, handler=fake)
+    events = await chat_events(chatter(monkeypatch, *endpoint, Kept()))
+    assert errors(events) == [] and "Two clusters" in shown_text(events)
+    assert [("temperature" in r, r.get("stream")) for r in fake.requests] == [(True, True), (False, True), (False, True)]
+    assert len(fake.refused) == 1 and "does not support temperature=0.7" in fake.refused[0][1]
+
+    fake = FakeLiteLLM()
+    serve_fake(monkeypatch, handler=fake)  # and the refusals remembered are forgotten
+    out, _ = await investigate(investigator(*endpoint))
+    assert out.answer.startswith("Two clusters")
+    assert ["temperature" in r for r in fake.requests] == [True, False, False]
+    assert len(fake.refused) == 1 and "does not support temperature=0.2" in fake.refused[0][1]
+
+
 @pytest.mark.asyncio
 async def test_other_refusals_are_not_retried(monkeypatch):
     import openai

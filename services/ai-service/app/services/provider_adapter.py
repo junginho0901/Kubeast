@@ -53,6 +53,9 @@ _REFUSED_IN_MESSAGE = re.compile(
 # v1.111.0): "<provider> does not support parameters: ['temperature', 'top_p'], for model=…", a 400 with param null.
 _REFUSED_BY_GATEWAY = re.compile(r"does not support parameters: \[([^\]]*)\]")
 _LISTED = re.compile(r"\\?'(\w+)\\?'")
+# LiteLLM's form for one value the model behind it refuses, also a 400 with param null (v1.110.4, a Claude model that
+# takes only temperature=1): "<model> does not support temperature=0.7. Only temperature=1 is supported."
+_REFUSED_VALUE_BY_GATEWAY = re.compile(r"does not support (\w+)=")
 # (provider, base URL, model) → the parameters it refused, so later calls leave them out.
 _refused: Dict[tuple, set] = {}
 # Function tools in Chat Completions only with reasoning_effort "none" (developers.openai.com/api/docs/guides/latest-model).
@@ -101,6 +104,9 @@ def _refused_param(err: Exception, compatible: bool = False) -> Optional[str]:
         # the first of the listed parameters that may be left out; the next refusal names the next
         listed = _REFUSED_BY_GATEWAY.search(str(err))
         param = next((p for p in _LISTED.findall(listed.group(1)) if p in _DROPPABLE), None) if listed else None
+    if not param:
+        valued = _REFUSED_VALUE_BY_GATEWAY.search(str(err))
+        param = valued.group(1) if valued else None
     return param if param in _DROPPABLE else None
 
 
