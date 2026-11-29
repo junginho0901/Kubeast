@@ -15,13 +15,15 @@ import pytest
 from app.models.floating_ai import PageContextPayload, VisibleDataLayer
 from tests.test_chat_turn_edges import parsed, stream, text_chunk
 
-# Every v0.7.9 switch, as the chart's ConfigMap names it; each is off when unset (LOG_SEARCH_QUERY_MAX_BYTES: 0, not asked).
+# Every v0.7.9 switch, two of 0.8.0's and the AI switches of 0.8.1, as the chart's ConfigMap names it; each is off when unset (LOG_SEARCH_QUERY_MAX_BYTES: 0, not asked).
 V079_SWITCHES = (
     "AI_TIMELINE_CHANGES", "AI_TIMELINE_CHANGES_MORE", "ANOMALY_RANK_ENABLED", "CALL_GRAPH_ENABLED", "AI_RULE_CARDS_CHAT", "AI_RULE_CARDS_INVESTIGATIONS",
     "AI_RULE_CARDS_SYMPTOMS", "AI_REFUSE_REPEATED_READS", "AI_TOOL_RESULT_DETAILS", "REDACTION_NUMBERED", "LOG_SEARCH_QUERY_MAX_BYTES",
     "ALERT_INVESTIGATION_RULES", "ALERT_INVESTIGATION_CHANGES_FIRST", "ALERT_INVESTIGATION_NARROW_FIRST",
     "ALERT_INVESTIGATION_EVIDENCE_CHECK", "ALERT_INVESTIGATION_LEDGER", "ALERT_INVESTIGATION_VERDICT", "AI_TOOL_RESULTS_JSON",
     "AI_CAUSE_QUESTIONS", "NODE_NEIGHBORS_ENABLED",
+    "AI_FAULT_ONSET", "AI_CAUSE_NAMING", "AI_FIND_NAMESPACES", "AI_ASK_ONCE_MORE", "AI_QUIET_CHANGES", "AI_EDGE_GAP",
+    "AI_CAUSE_DISCOVERY", "ALERT_INVESTIGATION_NETWORK_POLICY",
 )
 
 # The cluster's features with every 0.7.8 feature on and none of 0.7.9's (anomalyRank, callGraph): the most tools 0.7.8 offered.
