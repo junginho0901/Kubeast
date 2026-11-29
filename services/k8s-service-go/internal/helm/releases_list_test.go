@@ -178,12 +178,16 @@ func TestReleaseListIsTheSDKsForEveryStatusFilter(t *testing.T) {
 	}
 }
 
-func TestReleaseListReadsThroughTheSDKWhenItCannotReadTheNewest(t *testing.T) {
-	cases := []struct {
-		name string
-		make func(t *testing.T, a *releaseAPI)
-		gets []string // the Secrets read one by one before the SDK read
-	}{
+type unreadableCase struct {
+	name string
+	make func(t *testing.T, a *releaseAPI)
+	gets []string // the Secrets read one by one before the SDK read
+}
+
+// unreadableNewest are stores whose newest revisions the list cannot read itself: ListReleases and ListManifests run
+// them.
+func unreadableNewest() []unreadableCase {
+	return []unreadableCase{
 		{name: "a version label that is not a number", make: func(t *testing.T, a *releaseAPI) {
 			a.store(t, revisions("shop", 4)...)
 			a.secret("sh.helm.release.v1.shop.v2").Labels["version"] = "two"
@@ -229,7 +233,10 @@ func TestReleaseListReadsThroughTheSDKWhenItCannotReadTheNewest(t *testing.T) {
 			a.expired = func(ask apiAsk) bool { return ask.metadata }
 		}},
 	}
-	for _, tc := range cases {
+}
+
+func TestReleaseListReadsThroughTheSDKWhenItCannotReadTheNewest(t *testing.T) {
+	for _, tc := range unreadableNewest() {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newReleaseAPI(t)
 			tc.make(t, a)

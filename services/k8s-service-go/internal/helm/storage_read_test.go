@@ -64,6 +64,8 @@ type releaseAPI struct {
 	expired func(ask apiAsk) bool
 	// forbidGets answers a Secret read by name 403, as to a user who may list Secrets and not get one.
 	forbidGets bool
+	// versionDown answers /version 503, as a cluster that does not answer.
+	versionDown bool
 }
 
 func newReleaseAPI(t *testing.T) *releaseAPI {
@@ -226,6 +228,10 @@ func (a *releaseAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	namespace, name, secrets := secretPath(r.URL.Path)
 	secrets = secrets && r.Method == http.MethodGet
 	switch {
+	case r.URL.Path == "/version" && a.versionDown:
+		a.mu.Unlock()
+		writeJSON(w, http.StatusServiceUnavailable, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure,
+			Reason: metav1.StatusReasonServiceUnavailable, Code: http.StatusServiceUnavailable, Message: "the server is not answering"})
 	case r.URL.Path == "/version":
 		a.mu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]string{"major": "1", "minor": "35", "gitVersion": "v1.35.0"})

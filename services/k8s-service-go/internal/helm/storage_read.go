@@ -28,8 +28,8 @@ import (
 // that Secret gone or not decoding, any error) is made again through the SDK and gets its answer. As the SDK's own
 // calls, these do not stop when the caller leaves: a write that starts with a read goes on as it did. Helm's History
 // is the same list of every revision decoded; GetHistory reads it a page at a time (historyPages). Helm's List decodes
-// every revision of every release to keep each release's newest; ListReleases reads the newest ones as the detail
-// does (newestSummaries).
+// every revision of every release to keep each release's newest; ListReleases and ListManifests read the newest ones
+// as the detail does (eachNewest).
 
 // metadataListAccept asks the API server for a list's metadata only: no data.
 const metadataListAccept = "application/json;as=PartialObjectMetadataList;v=v1;g=meta.k8s.io"
@@ -122,13 +122,23 @@ func newestRelease(ctx context.Context, cs kubernetes.Interface, namespace, name
 // releaseKey is a release as Helm's list tells releases apart: namespace and name.
 type releaseKey struct{ namespace, name string }
 
-// newestSummaries is the list action.List gives with mask: every release's newest revision, read as newestRelease
-// reads one. The Secrets of namespace ("" for every namespace) are listed as metadata only, with the selector of Helm's
-// list, and only each release's Secret of the highest version label is read, one at a time, kept as its summary. A
-// newest revision whose status is outside mask is left out, as action.List leaves it out once it has kept the newest.
-// errSDKRead when the SDK has to answer: a Secret whose labels give no release name or revision number, two Secrets of
-// one newest revision, a newest Secret gone, not decoding, of another release or without a status, any error.
+// newestSummaries is the list action.List gives with mask, each release's newest revision kept as its summary.
 func newestSummaries(ctx context.Context, cs kubernetes.Interface, namespace string, mask action.ListStates) ([]ReleaseSummary, error) {
+	out := []ReleaseSummary{}
+	if err := eachNewest(ctx, cs, namespace, mask, func(rel *release.Release) { out = append(out, toSummary(rel)) }); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// eachNewest gives keep the releases action.List gives with mask, in namespace and name order: every release's newest
+// revision, read as newestRelease reads one. The Secrets of namespace ("" for every namespace) are listed as metadata
+// only, with the selector of Helm's list, and only each release's Secret of the highest version label is read, one at
+// a time, and given to keep. A newest revision whose status is outside mask is left out, as action.List leaves it out
+// once it has kept the newest. errSDKRead when the SDK has to answer, after keep may have had some: a Secret whose
+// labels give no release name or revision number, two Secrets of one newest revision, a newest Secret gone, not
+// decoding, of another release or without a status, any error.
+func eachNewest(ctx context.Context, cs kubernetes.Interface, namespace string, mask action.ListStates, keep func(rel *release.Release)) error {
 	type newest struct{ version, secrets int }
 	tops := map[releaseKey]newest{}
 	err := eachSecretMetadata(ctx, cs, namespace, ownerSelector, func(item *metav1.PartialObjectMetadata) error {
@@ -146,29 +156,28 @@ func newestSummaries(ctx context.Context, cs kubernetes.Interface, namespace str
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	keys := make([]releaseKey, 0, len(tops))
 	for k, top := range tops {
 		if top.secrets > 1 {
-			return nil, errSDKRead
+			return errSDKRead
 		}
 		keys = append(keys, k)
 	}
 	slices.SortFunc(keys, func(a, b releaseKey) int {
 		return cmp.Or(cmp.Compare(a.namespace, b.namespace), cmp.Compare(a.name, b.name))
 	})
-	out := make([]ReleaseSummary, 0, len(keys))
 	for _, k := range keys {
 		rel, err := revisionSecret(ctx, cs, k.namespace, k.name, tops[k].version)
 		if err != nil || rel.Name != k.name || rel.Namespace != k.namespace || rel.Info == nil {
-			return nil, errSDKRead
+			return errSDKRead
 		}
 		if mask&mask.FromName(rel.Info.Status.String()) != 0 {
-			out = append(out, toSummary(rel))
+			keep(rel)
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // revisionSecret reads and decodes the Secret Helm keeps the revision in, with the labels Helm's storage reads give.
