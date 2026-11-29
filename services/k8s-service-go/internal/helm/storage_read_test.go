@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
@@ -198,7 +199,11 @@ func (a *releaseAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			after = nil
 		}
 		a.mu.Unlock()
-		writeJSON(w, http.StatusOK, body)
+		if secrets, ok := body.(corev1.SecretList); ok {
+			writeSecretList(w, secrets)
+		} else {
+			writeJSON(w, http.StatusOK, body)
+		}
 		if after != nil {
 			after(a)
 		}
@@ -220,6 +225,23 @@ func (a *releaseAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure,
 			Reason: metav1.StatusReasonNotFound, Code: http.StatusNotFound, Message: "not served here"})
 	}
+}
+
+// writeSecretList writes a list of Secrets an item at a time: the stand-in holds one Secret's JSON at once, not the
+// page's, which the heap tests would count with the reads they measure.
+func writeSecretList(w http.ResponseWriter, list corev1.SecretList) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	cont, _ := json.Marshal(list.Continue)
+	_, _ = fmt.Fprintf(w, `{"kind":"SecretList","apiVersion":"v1","metadata":{"continue":%s},"items":[`, cont)
+	for i := range list.Items {
+		if i > 0 {
+			_, _ = io.WriteString(w, ",")
+		}
+		b, _ := json.Marshal(&list.Items[i])
+		_, _ = w.Write(b)
+	}
+	_, _ = io.WriteString(w, "]}")
 }
 
 // listLocked answers a list by the label selector, in name order, a page by limit and continue (the next index).
