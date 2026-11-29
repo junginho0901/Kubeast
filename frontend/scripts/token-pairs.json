@@ -13,6 +13,7 @@
     { "id": "muted on the page", "fg": "slate-400", "bg": ["slate-900"], "kind": "text", "from": "DESIGN.md table slate-400 muted" },
     { "id": "muted on a card", "fg": "slate-400", "bg": ["slate-800"], "kind": "text", "from": "DESIGN.md components.caption" },
     { "id": "muted on a selected row", "fg": "slate-400", "bg": ["slate-700"], "kind": "text", "from": "a selected or hovered row keeps its muted second line" },
+    { "id": "muted on a drawer tag", "fg": "slate-400", "bg": ["slate-900", "slate-700/50"], "kind": "text", "from": "DetailCommon.tsx KeyValueTags: the separator between key and value on the tag's bg-slate-700/50 in a drawer (bg-slate-900)" },
     { "id": "faint on the page", "fg": "slate-500", "bg": ["slate-900"], "kind": "text", "from": "DESIGN.md table slate-500 faint" },
     { "id": "faint on a card", "fg": "slate-500", "bg": ["slate-800"], "kind": "text", "from": "DESIGN.md components.hint" },
     { "id": "placeholder in a field", "fg": "gray-400", "bg": ["slate-900"], "kind": "text", "from": "index.css input::placeholder (gray-400, the slate ladder) on DESIGN.md components.input" },
