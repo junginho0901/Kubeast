@@ -319,6 +319,7 @@
   - 관리자는 `GET /api/v1/auth/admin/oidc/groups?email=`로 그 사람의 매핑 결과를 미리 볼 수 있습니다(매핑된 그룹 이름 + 나머지 개수, 감사 `admin.oidc.groups.read`).
   - 공급자별 설정 순서(Keycloak·Google·Entra ID·Okta), 첫 관리자, 로그인 실패 코드는 [docs/ko/oidc.md](oidc.md)를 보세요.
 - `auth.impersonation.enabled=false`는 데모용입니다. k8s-service는 `cluster-admin`, tool-server는 `*` 권한으로 돌고, 읽기 API는 클러스터 부여만으로 열립니다.
+- **비밀번호**: 새 비밀번호가 흔한 비밀번호 20,000개 목록에 있거나(대소문자 무관) `kubeast` 같은 이 제품의 낱말을 품으면(`Kube-4st`처럼 써도) 거절합니다. 무엇을 · 어디서 검사하고 무엇은 검사하지 않는지는 [보안·감사](security-audit.md#비밀번호-passwords)에 있습니다.
 - **계정 관리는 자기가 가진 범위 안에서만 됩니다.**
   - 비밀번호 재설정은 그 계정을 관리자에게 넘기는 일입니다. 그래서 관리자가 갖지 않은 것을 가진 계정이면 거부합니다. 그 계정의 전역 권한과 클러스터별 부여(네임스페이스 포함)를 비교합니다.
   - SSO가 만든 계정(`auth_source` `oidc`)은 재설정으로 비밀번호를 받지 않습니다. 400으로 거부되고 감사 로그에 실패로 남으며, User Management는 버튼 자리에 "SSO 계정"을 보입니다. 승인을 기다리던 자기 가입 계정(가입 화면이 만든 계정)에 공급자 로그인이 닿으면 그때부터 이런 계정입니다([OIDC](oidc.md) §5). 관리자가 만든 계정은 계정 등급이 무엇이든(`Pending` 포함) 비밀번호 계정으로 남습니다. 공급자가 닿기 전에 관리자가 승인한 자기 가입 계정도 같지만, 공급자가 닿을 때 다시 `Pending`이면 넘겨받습니다. 차트의 admin 계정(`admin.email`)은 무엇이 만들었든 재설정됩니다. 공급자가 만들었으면 화면이 `auth_source`만 읽으므로 User Management에는 "SSO 계정"으로 보이고 Account 화면에는 Change password가 없습니다. 서버는 재설정을 받습니다(`reset-admin`, 또는 `POST /api/v1/auth/admin/users/{user_id}/reset-password`). 이런 계정은 재설정이 비밀번호를 주기 전엔 비밀번호가 없고, 받은 뒤에는 `POST /api/v1/auth/change-password`로 바꿉니다.

@@ -137,7 +137,7 @@ test.describe('audit — admin actions (M15, M27)', () => {
     }
   })
 
-  test('the form that creates a user answers why it refused and leaves a failure row of the same words', async ({ request }) => {
+  test('the form that creates a user answers why it refused and leaves a failure row of the same reason', async ({ request }) => {
     const admin = await adminHeaders(request)
     const stamp = Date.now()
     const taken = `e2e-create-why-${stamp}@kubeast.local`
@@ -161,7 +161,9 @@ test.describe('audit — admin actions (M15, M27)', () => {
       const ofTaken = rows.filter((r) => r.TargetEmail === taken)
       expect(ofTaken.map((r) => [r.Result, r.After?.reason])).toEqual([['failure', 'exists'], ['success', undefined]])
       const ofWeak = rows.filter((r) => r.TargetEmail === weak)
-      expect(ofWeak.map((r) => [r.Result, r.After?.reason, r.Error])).toEqual([['failure', 'password', shortBody.detail]])
+      // The row says the code; the rule's words, which can tell part of the password, stay in the answer.
+      expect(ofWeak.map((r) => [r.Result, r.After?.reason, r.Error])).toEqual([['failure', 'password', 'password_rule']])
+      expect(JSON.stringify(ofWeak)).not.toContain(shortBody.detail)
       expect(ofWeak[0].After?.bulk).toBeUndefined()
       expect(JSON.stringify([...ofTaken, ...ofWeak])).not.toContain(password)
     } finally {

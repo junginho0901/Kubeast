@@ -93,6 +93,25 @@ A locked account is refused password login, SSO and API key exchange alike. The 
 - Turning it off stops the sweeper so no new locks happen, but accounts already locked stay locked until unlocked.
 - The access review counts dormant accounts with the same activity (sign-in, API key use, creation) but its own `dormantDays` (the display threshold), so the two can differ, e.g. "flag from 60 days, lock at 90".
 
+## Passwords
+
+A password is checked when it is chosen: at sign-up (`auth.allowRegistration`), when an admin creates an account (the form or a file) and when a person changes their own. There is no rule on the kinds of characters; these are refused:
+
+- Shorter than `auth.passwordMinLength` (12, never below 8) or longer than 128 characters. A character is a Unicode code point: a Hangul syllable is one, an emoji may be several (a family emoji is five), and a letter with a separate accent mark is two. Every byte goes into the hash (PBKDF2-SHA256, no bcrypt 72-byte cut).
+- The account's address, or the part before its `@`.
+- A password on the list of common passwords, in any case: the 10,000 most common of 8 to 11 characters and the 10,000 most common of 12 or more, from SecLists' Pwdb top-million list (MIT). Its source, commit and how it is made are in `services/auth-service-go/internal/security/wordlists/README.md`. Six more values are refused when they are the whole password: `123456789`, `1234567890`, `admin123`, `administrator`, `welcome1`, `kubernetes`.
+- A password holding one of these anywhere, in any case: `password`, `passw0rd`, `qwerty`, `12345678`, `letmein`, `iloveyou`, `changeme`.
+- A password holding a word of this product, in any case, with separators between its letters or with a stand-in for a letter (`0` o, `1` and `!` i, `3` e, `4` and `@` a, `5` and `$` s, `7` t): `kubeast`, `auth-service`, `ai-service`, `k8s-service`, `session-service`, `tool-server`. So `Kube-4st` and `t00l $erver` are refused. `ai-service` is refused only with no letter right before it, so `thai-service-9` is taken.
+
+The refusal names the rule in English (`password is too common`, `password must not contain "kubeast"`), and the admin's windows put it after "the password does not meet the policy". A refused password leaves one failure row with `error` = `password_rule` and neither the password, its length nor the rule's words: `user.create` with `reason: password` for an admin's creation, `user.register` at sign-up and `user.password.change` on one's own change.
+
+Not checked:
+
+- Signing in. A password chosen before a rule existed still signs in; the rules apply when it is next changed.
+- The password an admin's reset makes (16 random letters and digits).
+- The first admin's password, `DEFAULT_ADMIN_PASSWORD`, is not refused. The chart generates one. When one you set with `admin.password` breaks a rule above, auth-service at start and `reset-admin` log one warning that it does not meet the rules, the same line whichever rule it breaks, and go on; sign in with it and change it. At the starts after the first, auth-service logs it only while the admin account still opens with that value. Neither the value nor the rule is in the log, since a rule's words can tell part of the value.
+- Whether a password is in a published set of breached passwords (ASVS V6.2.12). That needs an outside service or a large download, which Kubeast does not make.
+
 ## Audit sinks (S3 · webhook · email · file)
 
 The audit log's primary store is the DB; sinks **copy** its rows **out**.

@@ -18,6 +18,10 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
+// passwordRuleRefusal is the error of the failure row a password the rules refuse leaves wherever it is chosen: the
+// reason only, never the password or the rule's words, which can tell part of it.
+const passwordRuleRefusal = "password_rule"
+
 // Register handles POST /auth/register. Self-service sign-up is off unless
 // ALLOW_REGISTRATION is set; accounts are otherwise created by an admin.
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +46,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := security.ValidatePassword(req.Password, req.Email, h.cfg.PasswordMinLength); err != nil {
+		writeAudit(h.auditStore, r, auth.TokenPayload{}, auditEvent{action: "user.register", targetType: "user", targetEmail: req.Email, err: errors.New(passwordRuleRefusal)})
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -582,16 +587,18 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Cannot change the password of an account that signs in through single sign-on")
 		return
 	}
-	if err := security.ValidatePassword(req.NewPassword, user.Email, h.cfg.PasswordMinLength); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
 
+	// The person first: a session that does not know the current password learns nothing of the rules.
 	// A wrong current password is a 403 with its reason, not a 401: the console
 	// reads a 401 as the sign-in being over. It counts toward no login lockout.
 	if !security.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
 		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, "password_mismatch", nil)
 		response.JSON(w, http.StatusForbidden, map[string]string{"detail": "Invalid current password", "reason": "password_mismatch"})
+		return
+	}
+	if err := security.ValidatePassword(req.NewPassword, user.Email, h.cfg.PasswordMinLength); err != nil {
+		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, passwordRuleRefusal, nil)
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
