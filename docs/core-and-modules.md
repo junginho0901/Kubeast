@@ -2,7 +2,7 @@
 
 # Core and modules
 
-Kubeast's parts are one core and four modules. This page names what each part holds and the rules between them. The services themselves are described in [Architecture](architecture.md#services).
+Kubeast has a shared core and four modules. Each has its own responsibilities and follows the rules below when it uses another part. For the individual services, see [Architecture](architecture.md#services).
 
 ## Parts
 
@@ -16,21 +16,27 @@ Kubeast's parts are one core and four modules. This page names what each part ho
 
 ## Rules
 
-1. A module is its own services and images. The chart turns it on and off with one value, `modules.<name>.enabled`, as `ai.enabled` does today.
-2. A module's screens are chunks loaded on demand: the browser downloads none of a turned-off module's code. The menus, routes and drawer tabs come from one registry.
-3. Modules do not call each other. They use the core's API (sign-in, audit, and the cluster registry, which keeps each cluster's connection details) and its events.
-4. A module's tables are in the same PostgreSQL database and start with its prefix (`dash_`, `deploy_`, `ci_`). The migrations of every part stay in one numbered list, `services/pkg/dbmigrate/migrations`, and a module's migrations change its own tables only.
-5. A module registers its AI tools with tool-server, and the AI sees the tools of turned-on modules only, as ai-service leaves out today the tools of a feature a cluster does not have (`services/ai-service/app/services/ai/features.py`).
+1. Each module has its own services and images. Use `modules.<name>.enabled` to switch a module on or off in the chart, just as `ai.enabled` controls AI today.
+2. The browser loads module screens on demand and downloads no code for disabled modules. One registry supplies menus, routes and drawer tabs.
+3. Modules communicate through the core's API and events. The API covers sign-in, audit and the cluster registry, which stores each cluster's connection details. Modules don't call one another directly.
+4. Modules share one PostgreSQL database. Each module has a table prefix (`dash_`, `deploy_`, `ci_`) and can migrate only its own tables. All migrations belong to the same numbered sequence in `services/pkg/dbmigrate/migrations`.
+5. Each module registers its AI tools with tool-server. The AI sees tools only from enabled modules. Today ai-service similarly omits tools for features a cluster lacks (`services/ai-service/app/services/ai/features.py`).
 
-Between servers: a screen may call another module's API, through the gateway; a module's server never calls another module's server.
+A screen can call another module's API through the gateway. A module's server never calls another module's server.
 
 ## Not there yet
 
-The chart has `modules.<name>.enabled` for the four modules: `console` stays on (false stops the render), and the chart renders nothing for `dashboards`, `deploy` or `ci`, which are off. A turned-on module's gateway locations come from the `api` of its contract's chart part, `helm/kubeast/files/modules/<name>.yaml` (prefix, Service and port of each), which no module fills yet; console's locations are those `helm/kubeast/files/nginx.conf` writes, the file docker-compose mounts too. tool-server takes no registration. The screens' module registry (`frontend/src/modules/registry.ts`) holds console's contract (`frontend/src/modules/console/contract.ts`) only, and turns on console alone without reading `modules.*`: the sidebar draws the contract's menus in the order it numbers them, `frontend/src/App.tsx` serves its routes and old addresses, and the drawer shows its tabs; the feature switches read from `/cluster/features` (`frontend/src/utils/features.ts`).
+The chart has a `modules.<name>.enabled` switch for each of the four modules. Setting `console` to false stops rendering. The other three modules (`dashboards`, `deploy` and `ci`) are off, and the chart renders nothing for them.
 
-auth-service's permission catalog is made of the categories the core and console declare, each with its place (`permissionDeclarations` in `services/auth-service-go/internal/handler/role.go`), the audit actions are those the core and console declare (`actionDeclarations` in `services/pkg/audit/catalog.go`, held to the catalog of `docs/audit-log-plan.md` §5-2, which comes first), and the released images are listed once, in `deploy/images.txt`. The AI tools a model is offered, in the chat, an investigation and the MCP server, are those of the turned-on modules (`MODULE_TOOLS` in `services/ai-service/app/services/ai/tools.py`): console's alone so far, turned on without reading `modules.*`. The channel of events between modules is a place only: `services/pkg/events` says what an event is and holds which part sends and reads which, none so far. How events travel is chosen with the first one, the `ci` module's image built that the `deploy` module reads.
+For an enabled module, the chart takes each gateway prefix, Service and port from the `api` section of `helm/kubeast/files/modules/<name>.yaml`. No module fills that section yet. For now, `helm/kubeast/files/nginx.conf` defines the console locations. docker-compose mounts the same file. tool-server doesn't accept registrations yet.
 
-Rule 4 is not kept everywhere yet: session-service purges the AI chats, while auth-service's retention purge still deletes rows that console features write (`session_recordings`, `alert_investigations`, `alert_inbox`), and which part each of the tables in the shared migrations belongs to is not written down yet.
+The screen registry in `frontend/src/modules/registry.ts` contains only the console contract, `frontend/src/modules/console/contract.ts`. It enables console without reading `modules.*`. The sidebar uses the contract's menu order, `frontend/src/App.tsx` serves its routes and old addresses, and the drawer shows its tabs. `frontend/src/utils/features.ts` reads feature switches from `/cluster/features`.
+
+The core and console declare permission categories and their positions in `permissionDeclarations` in `services/auth-service-go/internal/handler/role.go`. auth-service builds its catalog from those declarations. The two parts also declare audit actions in `actionDeclarations` in `services/pkg/audit/catalog.go`. Those declarations must match `docs/audit-log-plan.md` §5-2, which takes precedence. `deploy/images.txt` is the single list of released images.
+
+Chat, investigations and the MCP server offer tools from enabled modules through `MODULE_TOOLS` in `services/ai-service/app/services/ai/tools.py`. For now only console is enabled, without reading `modules.*`. `services/pkg/events` defines an event and lists its senders and readers. There are none yet. The first planned event will report an image built by `ci` to `deploy`. The choice of how to deliver events will come with that first use.
+
+Rule 4 still has exceptions. session-service purges AI chats, but auth-service still deletes rows written by console features during retention cleanup (`session_recordings`, `alert_investigations`, `alert_inbox`). The shared migrations do not yet document which part owns each table.
 
 ## To be decided
 

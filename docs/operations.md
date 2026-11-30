@@ -4,46 +4,43 @@
 
 ## Policy reports
 
-Collects and shows the `wgpolicyk8s.io/v1alpha2` `PolicyReport` (namespaced) and `ClusterPolicyReport` (cluster-scoped) objects that policy engines such as Kyverno and Trivy Operator write per resource, **reading only**. Kubeast does not create policies or store the data.
+Policy engines such as Kyverno and Trivy Operator write a report for each resource. Kubeast reads and displays `wgpolicyk8s.io/v1alpha2` objects of both kinds, `PolicyReport` for namespaced resources and `ClusterPolicyReport` for cluster-scoped resources. It doesn't create policies or store the report data.
 
-- **Screen** — Security → Policy Reports:
+- Open Security → Policy Reports to see the results.
   - Totals of fail, warn, error, pass and skip.
   - A by-policy tab (category, severity, source, Namespace count) and a by-Namespace tab.
   - A results tab with result, severity, policy, Namespace and search filters. Clicking a row opens that resource's drawer.
   - The "Policy violations" section of a drawer lists that resource's fail/warn/error rows. A workload also shows its pods' rows, because most policies look at Pods.
-  - A result that names several resources is a row in each one's drawer.
-  - Every other drawer (ConfigMap, Service, Namespace, a custom resource …) has the section after its own; a cluster-scoped object's rows come from the ClusterPolicyReports.
+  - If a result names several resources, each resource's drawer shows the row.
+  - Other drawers, including those for ConfigMaps, Services, Namespaces and custom resources, show policy violations after their own sections. For a cluster-scoped object, the rows come from ClusterPolicyReports.
   - Reports that could not be read show the reason.
-  - A cluster without the CRD shows "is not installed", and the drawer section is hidden.
+  - If the cluster has no CRD, the screen shows "is not installed" and hides the section in the drawer.
 - **API**:
   - `GET /api/v1/cluster/policyreports/status`: enabled, CRD present.
   - `…/summary?namespace=`: by-policy and by-Namespace totals. It counts result rows, not the reports' `summary`.
   - `…/results?namespace=&policy=&result=fail,warn&severity=&kind=&search=&limit=`: default fail, warn, error. At most 2,000 rows; `total` is the count before truncation.
-  - `GET /api/v1/cluster/namespaces/{ns}/policyreports/resource?kind=&name=&api_version=`: `api_version` (optional) leaves out the rows of an object, and a workload's the pods of an owner, of another group with the same Kind and name.
+  - `GET /api/v1/cluster/namespaces/{ns}/policyreports/resource?kind=&name=&api_version=`: pass the optional `api_version` to exclude objects with the same Kind and name in another group. For a workload, this filter also excludes pods whose owner belongs to another group.
   - `GET /api/v1/cluster/policyreports/resource?kind=&name=&api_version=`: a cluster-scoped resource's rows, from the ClusterPolicyReports.
   - Without the CRD, the data routes return an empty list and `X-Kubeast-Not-Installed`.
-- **Identity and scope** — reports are read **as the signed-in user**, so cluster RBAC is the ceiling.
+- Kubeast reads reports as the signed-in user, so cluster RBAC determines which reports they can see.
   - The Kyverno chart default (`rbac.roles.aggregate.view: true`) adds report reads to `view`, so Read (`kubeast:viewer`) can read them too.
-  - A Namespace-scoped grant reads only the reports of those Namespaces, one Namespace at a time, with no full list.
-  - ClusterPolicyReports appear only in the whole-cluster view; a cluster-scoped object's drawer tells a Namespace-scoped grant that they are outside it.
-- **Load** — reads only when opened, and keeps the result for 60 seconds per cluster, Namespace and user.
-  - `force_refresh=true` is the screen's refresh: it skips that cache, reads again and replaces the cache. Kyverno writes a new object's report after about 20 seconds for Pods and Deployments, and after about 40 seconds for ReplicaSets.
-  - Reading stops at 5,000 reports or 50,000 result rows with `truncated: true`. The screen says so; narrow by Namespace or policy.
+  - With a Namespace-scoped grant, Kubeast lists reports separately in each permitted Namespace. It never requests the full list.
+  - Only the whole-cluster view includes ClusterPolicyReports. If someone with a Namespace-scoped grant opens a cluster-scoped object's drawer, it explains that these reports are outside the grant.
+- Kubeast reads reports only when you open them. It caches the results for 60 seconds per cluster, Namespace and user.
+  - Refreshing the screen sets `force_refresh=true`. This reads the reports again and replaces the cached results. Kyverno writes reports for new Pods and Deployments after about 20 seconds and for new ReplicaSets after about 40 seconds.
+  - Reading stops at 5,000 reports or 50,000 result rows with `truncated: true`. The screen flags truncated results. Narrow the query by Namespace or policy.
   - Reports are fetched in pages of 500.
 - Permission, switch and audit:
   - Permission `resource.policyreport.read`, included in the Read role's `resource.*.read`.
   - Chart `features.policyReports.enabled`, default on. When off, the API returns 404 and the menu and section are hidden.
-  - No audit (plain read).
+  - Reading policy reports is an ordinary read and doesn't generate an audit record.
 - The Kyverno install and policies of the dev second cluster are in `deploy/kind/kyverno-*.yaml`.
 
 ## Cluster hygiene check
 
-Gathers the **configuration risks** of what is running in a cluster right now on one page. It also records a sign-off that the monthly check was done (ISMS-P 2.10.2 security configuration monitoring, 2.11.2 periodic inspection).
-Check issues is about "problems that broke just now"; this page is about risky settings, even while everything works.
+Use Cluster Hygiene to find configuration risks in running workloads and other cluster resources, even when they appear healthy. Use Check issues for current failures. Cluster Hygiene also records sign-off on the monthly check for ISMS-P 2.10.2 security configuration monitoring and 2.11.2 periodic inspection.
 
-No external scanner is installed. Pick a cluster in Cluster → Cluster Hygiene, and k8s-service reads Pods, Namespaces, NetworkPolicies, RBAC and `kubernetes.io/tls` Secrets **as the viewer's identity** (impersonation).
-It judges on the spot, with no background job.
-Lists it could not read are not hidden; they are shown as "skipped checks".
+Select a cluster in Cluster → Cluster Hygiene to run the checks. k8s-service reads Pods, Namespaces, NetworkPolicies, RBAC and `kubernetes.io/tls` Secrets as the viewer (impersonation). It evaluates the resources immediately, without installing an external scanner or running a background job. Lists it can't read appear under "skipped checks".
 
 | Check | Basis | Severity |
 |---|---|---|
@@ -64,7 +61,7 @@ Lists it could not read are not hidden; they are shown as "skipped checks".
   - `kubeast.io/hygiene-exempt: "image.latest,pss.hostpath"` (or `*`)
   - `kubeast.io/hygiene-exempt-reason: <reason>`
 
-  The finding then stays as "Exempt: <reason>" and is counted separately. Without a reason, it is not treated as exempt, and the finding says so.
+  The finding then stays as "Exempt: <reason>" and is counted separately. If the reason is missing, the finding explains why the exemption does not apply.
   The `kubeast:admin` binding the chart creates is already exempt this way.
 - **Export and sign-off**:
   - Download CSV (BOM, CRLF, formula characters neutralized) or JSON.
@@ -95,14 +92,14 @@ features:
 
 Objects deployed by Argo CD carry a tracking annotation (`argocd.argoproj.io/tracking-id`, value `<app>:<group>/<Kind>:<ns>/<name>`).
 With `gitops.argocd.enabled: true`, the console reads that mark and puts an "Argo CD · <app>" badge on the drawer header. The badge links to the Argo CD app page when `url` is set.
-When someone tries to change that object from the console:
+The guard checks console changes to tracked objects.
 
-- `mode: warn` (default) — the confirmation window says "a change made here is reverted on the next sync. Change it in Git instead" and then proceeds.
-- `mode: block` — k8s-service refuses write requests with 409 (`managed by Argo CD application <app>; change it in Git`), and the AI write tools (apply, delete, patch, annotate, label, scale, rollout) are refused for the same reason. The drawer's delete and YAML apply buttons are disabled.
-  - The guard looks at the object the write goes to: the path, or the JSON of `resources/yaml/apply`. An object named in the YAML is looked at too, and a managed one there is refused as well.
-  - A target that cannot be read is refused (`could not check whether Argo CD manages …`, the status of the failed read), since the guard cannot say the write is allowed. An object that does not exist and a kind the cluster does not serve are not managed, so the write answers for itself.
-  - A delete of everything of a type through the AI tools reads the objects it would reach, and is refused if one is managed or if there are more than 5,000 to read.
-  - Someone without the route's permission gets 403 first, with no Application name and no `k8s.gitops.refuse` row.
+- With `mode: warn` (default), the confirmation window says "a change made here is reverted on the next sync. Change it in Git instead". The operation can proceed.
+- With `mode: block`, k8s-service returns 409 for write requests (`managed by Argo CD application <app>; change it in Git`). It also refuses AI writes that apply, delete, patch, annotate, label, scale or roll out the object. The drawer disables delete and YAML apply.
+  - The guard identifies the target from the request path or the JSON sent to `resources/yaml/apply`. It also checks the object named in the YAML and refuses the write if Argo CD manages it.
+  - If the guard cannot read the target, it rejects the write with `could not check whether Argo CD manages …` and the status of the failed read. A missing object or a kind the cluster does not serve counts as unmanaged, so the write returns its own result.
+  - Before an AI tool deletes every object of a type, it reads the targets. It refuses the operation if any target is managed or if there are more than 5,000 objects to read.
+  - The route checks permissions first. A caller without permission gets 403. The response contains no Application name, and there is no `k8s.gitops.refuse` row.
 
 The annotation counts only when it points to the object itself; annotations copied along through a pod template are ignored.
 Installations that still use the label method (`app.kubernetes.io/instance` or `application.instanceLabelKey` in `argocd-cm`) set that key in `instanceLabel`.
@@ -118,19 +115,19 @@ All three cards show read-only results computed by k8s-service (the same numbers
   - nodes: Ready≠True, pressure conditions
   - PVCs: unbound
 
-  The Warning events of the last `window` minutes are attached to the same object row, to show "why, when, how many times".
+  Each object row includes its Warning events from the last `window` minutes, with the reason, times and number of occurrences.
 
   - The default range is `features.issues.eventWindowMinutes` (60); the screen can switch it to 1h/6h/24h.
-  - `namespace=<name>` reads that namespace's pods, workloads, PVCs and Warning events only; the nodes are read as without it. A grant limited to namespaces gets 403 for a namespace outside its list, and reads each namespace of its list when it names none.
+  - Set `namespace=<name>` to read pods, workloads, PVCs and Warning events only in that namespace. Node reads are unchanged. For a namespace-limited grant, requesting an unlisted namespace returns 403. Omitting the parameter reads each permitted namespace.
   - Clicking a row opens that object's drawer.
 - **Optimization suggestions** — `GET /api/v1/cluster/optimization?namespace=…&window=<hours>` returns a table of running pods, one row per container.
   - Each row has:
     - the requests/limits
-    - the usage. With Prometheus, this is the CPU 95th percentile and memory maximum over the last `window` hours. Otherwise it is the metrics-server instant value. With neither, it is shown as "None".
+    - Usage over the last `window` hours. With Prometheus, the row shows the CPU 95th percentile and maximum memory. Without Prometheus, it uses the current metrics-server value. If neither is available it shows "None".
     - recommended values: CPU = p95, memory = max + 15%, minimum 10m/100Mi (the simple strategy of Robusta KRR)
     - flags: `cpu_over`, `cpu_under`, `mem_over`, `mem_under`, `no_cpu_request`, `no_mem_request`, `no_mem_limit`
   - The default range is `features.optimization.windowHours` (24).
-  - The "Explain with AI" button sends this table as is to the model and gets an explanation of why the numbers are what they are and what to change first — the model does not change the numbers.
+  - "Explain with AI" sends the table to the model unchanged. The model explains the numbers and suggests what to change first. It does not adjust the numbers.
 - **Apply without restart** — `POST /api/v1/cluster/namespaces/{ns}/optimization/resize` with body `{kind, name, container, cpu_request_m?, mem_request_bytes?, api_version?}`, which is the optimization row as is (`api_version` = the workload's: only the pods of an owner of that group).
   - It changes the container requests of every running pod of that workload through the Pod `resize` subresource, GA in Kubernetes 1.35+.
   - Chart `features.inPlaceResize.enabled`, default on. On an older server, the button is hidden and the API returns 409.
@@ -158,7 +155,7 @@ All three cards show read-only results computed by k8s-service (the same numbers
   - Permission `resource.cost.read`, included in the Read role's `resource.*.read`.
   - Chart `features.cost.enabled`, default on. When off, the API returns 404 and the menu is hidden.
   - No audit (plain read).
-  - OpenCost sets the prices: the pricing API on a cloud, and OpenCost's default prices on kind and on-prem (CPU 0.031611/core-h, RAM 0.004237/GB-h).
+  - OpenCost uses the cloud pricing API on cloud installations. For kind and on-prem installations it uses its default rates of 0.031611/core-h for CPU and 0.004237/GB-h for RAM.
   - When OpenCost is there, the **optimization table** derives unit prices (cost ÷ hours) from the same Namespace's allocation. It adds `pricing` to the response, and these fields to each row:
     - `cost_month_usd`: requests × 730h × pod count
     - `saving_month_usd`: the difference from the recommended value, 0 if negative
@@ -202,12 +199,11 @@ All three cards show read-only results computed by k8s-service (the same numbers
 
 ## Log files inside containers
 
-For **apps that write their logs to files** instead of stdout, nothing shows in `kubectl logs`, nor in Kubeast's Logs tab or AI log tools. The kubelet collects only stdout/stderr.
-When on (`features.logFiles.enabled`, default off), the Logs tab of Pod details and the Logs area of the Pod drawer get a **Container output | Log files** switch.
-There you pick a file in the allowed paths, and read its last N lines or follow it live.
-The AI tool `logfiles` lists and reads the same files through the same routes, with the same permission, paths and audit row, and it masks credentials as in other logs. It never follows a file.
+The kubelet collects only stdout and stderr. If an app writes its logs to files, you won't see those entries in `kubectl logs`, Kubeast's Logs tab or its AI log tools.
 
-- **Fixed commands, no shell**: k8s-service runs only `ls` and `tail` through `pods/exec` as the user's identity.
+Enable `features.logFiles.enabled` (default off) to add the **Container output | Log files** switch to the Pod details Logs tab and the Pod drawer's Logs area. Pick a file under an allowed path to read its last N lines or follow it live. The AI tool `logfiles` can list and read the same files but can't follow them. It uses the same routes, permissions, path restrictions and audit row, and masks credentials as it does for other logs.
+
+- k8s-service runs only `ls` and `tail` through `pods/exec` as the signed-in user. It uses fixed commands without a shell.
   - List: `ls -1p -- <directory>`
   - Read: `tail -n N -- <file>`
   - Live: `ls -lindL -- <file>` (size, inode) + `tail -c +<offset> -- <file>`
@@ -215,7 +211,7 @@ The AI tool `logfiles` lists and reads the same files through the same routes, w
   - Only files matching the `paths` patterns can be read. Patterns are absolute paths, with `*` and `?` in the file name only, e.g. `/var/log/app/*.log`.
   - Paths containing `..`, `.` or doubled `/` are refused.
   - An invalid pattern keeps k8s-service from starting.
-- **Where**: with `namespaces` set, it works only on pods in those namespaces (403 elsewhere).
+- Set `namespaces` to restrict file reads to pods in those namespaces. Requests elsewhere return 403.
   - With impersonation on, the chart creates the ClusterRole `kubeast:logfile-reader` (`pods/exec` create, get). It binds the Read and Write groups (`kubeast:viewer` and `kubeast:operator`) to it with RoleBindings **in those namespaces only**.
     The Admin group is already cluster-admin, and the Write group can already exec through the default `edit`.
   - Apply the same rendering to the other registered clusters: `helm template kubeast helm/kubeast -s templates/logfiles-rbac.yaml -f <values> | kubectl --context <cluster> apply -f -`.
@@ -226,7 +222,7 @@ The AI tool `logfiles` lists and reads the same files through the same routes, w
 - **When it does not work**:
   - An image without `tail` or `ls` (distroless) gets 422 "cannot be viewed in this container".
   - A file the container user cannot read gets 422, and a missing file 404.
-  - File contents are not masked, and the screen says so. If secret values are printed in logs, the app has to stop that.
+  - The screen warns that file contents are unmasked. If the app logs secret values, change what the app writes.
 - **Live view = 2-second polling**: no single long-running `tail -F` is started.
   - The container runtime does not stop that process when the exec client disconnects. So every closed tab would leave a `tail` behind in the app container (measured).
   - Instead, every 2 seconds it reads only what follows the last byte read, with `tail -c +<offset>`. This is a seek, so it does not depend on file size.
@@ -306,13 +302,13 @@ Loki and the collector are set up separately ([docs/cluster-requirements.md §14
 - **The AI's LogQL** (`loki_query`, `loki_labels` and `loki_patterns`): on clusters with log search on, **the AI of anyone who can use structured search** uses them. This does not depend on the screen's `logql` switch.
   - The same injector as above adds the cluster (+Namespace) matcher to every selector, so the AI cannot read more widely than structured search.
   - What it gains is only expressiveness, such as counting, grouping and `| json`.
-  - Metric queries (`count_over_time`, `rate`, `topk`) answer with series, which are also drawn as a chart under the answer (`chart=true`).
+  - Metric queries such as `count_over_time`, `rate` and `topk` return series. The screen also plots them below the response (`chart=true`).
   - API: `GET /api/v1/[cluster/namespaces/{ns}/]logsearch/logql?q=&step=`, `…/logsearch/labels[?label=]` and `…/logsearch/patterns?q=<selector>`.
     - The same gate: Pod read + `get pods/log` + per-minute limit.
     - Audit `k8s.pod.logs.logql` (`kind`). Label lists are not audited.
   - **Volume limit** (`features.logSearch.queryMaxBytes`, default 0 = off): with a number of bytes set, `loki_query` first asks Loki's `index/stats` how much the streams of each selector of the query hold over the range, as mcp-grafana's lokiguard does.
-    - Past the limit it answers 400 with the size and how to narrow it (a shorter range, more label matchers), and reads nothing. The audit row is a failure with `estimated_bytes`.
-    - Under it the answer carries `estimatedBytes`. A store without `index/stats` answers 404 while the limit is set.
+    - Past the limit it returns 400 with the size and how to narrow it (a shorter range, more label matchers), and reads nothing. The audit row is a failure with `estimated_bytes`.
+    - Under it the answer carries `estimatedBytes`. A store without `index/stats` returns 404 while the limit is set.
     - Off, the index is not asked and the answer and the row are as before.
   - Patterns need Loki's `pattern_ingester.enabled: true`. Without it, the AI gets "no patterns" and counts with `loki_query`.
   - Loki returns only patterns that appear in 30 or more lines within the window (a fixed value in 3.7).
@@ -330,12 +326,11 @@ features:
       alpha: eks-alpha
 ```
 
-For development (kind): `scripts/kind-logsearch.sh up` — one Loki in the second cluster, an OpenTelemetry Collector in both clusters, and the Kubeast values (`down` undoes it).
+For development (kind), run `scripts/kind-logsearch.sh up`. It uses one Loki in the second cluster, an OpenTelemetry Collector in both clusters, and the Kubeast values; `down` undoes it.
 
 ## Trace links
 
-Kubeast does not store traces. It builds links to the trace store (Jaeger, Tempo, APM) when `features.tracing.enabled` is on (default off).
-The AI reading traces directly is `features.traceStore` ([Reading traces](ai-alerts.md#reading-traces-ai-tempo)).
+Enable `features.tracing.enabled` to link to traces in Jaeger, Tempo or an APM store. The setting is off by default. Kubeast doesn't store traces itself. To let the AI read traces directly, use `features.traceStore` ([Reading traces](ai-alerts.md#reading-traces-ai-tempo)).
 
 - **Log line → trace**: in log search results, a "Trace" link at the end of lines that have a trace ID (`traceUrl`).
   - The trace ID is looked for first in the line's labels (`traceIdLabels`, default `trace_id` etc.). Loki returns an OTLP log's trace ID along with the line, as the structured metadata `trace_id`.
@@ -345,7 +340,7 @@ The AI reading traces directly is `features.traceStore` ([Reading traces](ai-ale
 - **Templates**: `{{traceId}}`, `{{cluster}}` (Kubeast cluster ID), `{{namespace}}`, `{{pod}}`, `{{container}}` and `{{service}}`.
   - Filled values are URL-encoded, and no link is built when a placeholder is empty.
   - Both must start with `http(s)://` to render.
-  - Links open in a new tab (`noopener noreferrer`). This is not a server action, so there is no audit entry; log search itself is `k8s.pod.logs.search`.
+  - Opening a link starts a new browser tab (`noopener noreferrer`) without a server action or audit entry. The log search itself is audited as `k8s.pod.logs.search`.
 
 ```yaml
 features:
@@ -378,7 +373,7 @@ resources:
 
 - **When k8s-service-stream is replaced** (a rollout, a node drain): the new pod is ready first (`maxSurge: 1`, `maxUnavailable: 0`). The old one waits `preStopSeconds`, then on SIGTERM answers `/readyz` with 503, ends the followed logs at once — the browser reconnects and goes on after the last line it got — and writes on each terminal when it will close. A terminal still open after `drainSeconds` is closed with that reason (close code 1001, `server_shutdown`) and offers Reconnect. `terminationGracePeriodSeconds` is `preStopSeconds + drainSeconds + 35` (105 s by default); k8s-service (api) waits `podShutdown.preStopSeconds` and has that + 30.
 - **Same identity**: both Deployments use the `k8s-service` service account, so the IRSA role and the recording store's credentials (`sessionRecording.secret`) apply to both: the stream server writes the recordings, k8s-service reads them. The spool volume is mounted on the stream server only.
-- **Refused with it**: `sessionRecording.storage: file` (one volume, two pods) and `streams.replicas` above 1. `file` is refused on more than one k8s-service pod too, with streams on or off (`replicas.k8sService` above 1, or `autoscaling.k8sService` with `maxReplicas` above 1).
+- With streams enabled, the chart rejects `sessionRecording.storage: file` because two pods would share one volume. It also rejects `streams.replicas` above 1. With or without streams, `file` recording requires a single k8s-service pod. The chart rejects `replicas.k8sService` above 1 or `autoscaling.k8sService` with `maxReplicas` above 1.
 - **The file store on one k8s-service pod**: a rollout starts the new pod, which mounts `sessionRecording.fileVolume`, before the old one stops (`maxSurge: 1`, `maxUnavailable: 0`), so two pods hold the volume for that while. A ReadWriteOnce volume is mounted on one node at a time: on more than one node, give it a ReadWriteMany volume, or use `s3` or `database`.
 - **NetworkPolicy**: `k8s-service-stream` takes connections from the gateway only, and reaches the database, Redis, auth-service, the clusters' API servers and `sessionRecording.egress`.
 - **In front of the gateway**: the gateway pod's preStop wait (`gateway.preStopSeconds`, else `podShutdown.preStopSeconds`) should last until a load balancer that sends to pod IPs stops sending it new requests (behind an AWS ALB that sends to pod IPs the chart gives the gateway 25 s and the target group a 20 s deregistration delay: with 0.7.8's 5 s and the load balancer's default delay of 300 s requests failed in 3 of 18 gateway pod replacements, and in none of 12 more with the pod readiness gate on; see docs/high-availability.md), and an Envoy Gateway route to the console should not cut a stream at its request timeout (15 s by default).

@@ -4,15 +4,14 @@
 
 ## Quick start
 
-All component images and the Helm chart are published as **public packages on GitHub Container Registry (ghcr.io)**, so they install right away without building anything.
+You can install Kubeast without a local build. GitHub Container Registry (ghcr.io) hosts the public Helm chart and all component images.
 Public packages have no anonymous pull rate limit.
 
-Install from the released chart (`oci://ghcr.io/junginho0901/charts/kubeast`), which carries that release's image versions.
-`helm/kubeast` in the repository source is for development, so its image versions do not match the release.
+Use the released chart at `oci://ghcr.io/junginho0901/charts/kubeast` to get the matching image versions. The repository's `helm/kubeast` chart uses development image versions that differ from the release.
 
 ### Option 1. Install script (a K8s cluster that is already running)
 
-Download the tagged script, check its contents, then run it (do not run an unreviewed script directly with `curl | bash`).
+Download the tagged install script and review it before running it. Running it with `curl | bash` skips that review.
 
 ```bash
 curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.1/install.sh
@@ -61,16 +60,16 @@ cd Kubeast
 #   --uninstall                             # remove containers + volumes
 ```
 
-The script prints the address and the admin password once sign-in answers.
+Once the sign-in service responds, the script prints the address and admin password.
 
-- Sign in, and the Setup page asks for the kubeconfig of the cluster to manage.
-  - Its server address must be reachable from inside the containers. `127.0.0.1` or `localhost` (kind, minikube) points at the container itself.
-  - For a kind cluster, paste `kind get kubeconfig --internal --name <cluster>` and connect the containers that talk to it to kind's network: `docker network connect kind <dir>-auth-service-1`, and the same for `k8s-service` and `tool-server` (`<dir>` is the checkout folder's name, the Compose project).
-- Only the gateway port is published. Reach the other services with `docker compose exec`.
-- Running the script again (for example with another `--port`) keeps the passwords and keys in `.env`, because the database volume keeps the password it was created with.
-- Stopping or replacing a container (`docker compose stop`, `up` with a new image) gives each Kubeast service 35 s to finish (`stop_grace_period`), the chart's grace period with the default `podShutdown.preStopSeconds: 5` for a pod that runs no terminal drain. k8s-service runs none here: Compose stops a container before it starts the next, so no other server would take its terminals over. PostgreSQL and Redis get 30 s, the Kubernetes default grace period. Docker's default of 10 s would stop a service in the middle of its shutdown and can cut PostgreSQL's.
+- After signing in, enter the kubeconfig for the cluster you want to manage on the Setup page.
+  - The containers must be able to reach the API server address in the kubeconfig. From inside a container, `127.0.0.1` and `localhost` point back to that container, including when you use kind or minikube.
+  - For kind, paste the output of `kind get kubeconfig --internal --name <cluster>`. Connect each container that needs the cluster to the kind network. Run `docker network connect kind <dir>-auth-service-1` for auth-service and do the same for `k8s-service` and `tool-server`. Here `<dir>` is the checkout directory name, which Compose uses as the project name.
+- Compose publishes only the gateway port. Use `docker compose exec` to reach the other services.
+- You can rerun the script, for example to change `--port`. It preserves the passwords and keys in `.env` because the database volume still uses the password it was created with.
+- Compose allows each Kubeast service 35 s to shut down when you run `docker compose stop` or replace its container with `up` and a new image. This `stop_grace_period` matches the chart default for a pod with `podShutdown.preStopSeconds: 5` and no terminal drain. Under Compose, k8s-service skips the drain because its replacement starts only after the old container stops. There is no other server to take over its terminals. PostgreSQL and Redis get 30 s, the Kubernetes default. Docker's own 10 s default would interrupt a Kubeast service during shutdown and could interrupt PostgreSQL.
 
-`docker-compose` pulls the published images. By default it uses the version of the tag you checked out; set `KUBEAST_TAG` to change it.
+`docker-compose` pulls the published images for the tag you checked out. To use a different version, set `KUBEAST_TAG`.
 To build from source:
 
 ```bash
@@ -79,7 +78,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### Upgrade
 
-Going from 0.8.0 to 0.8.1, read [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md) first, going from 0.7.9 to 0.8.0, [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), going from 0.7.8 to 0.7.9, [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md), and going from 0.7.7 to 0.7.8, [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md): what to check before, what changes, and how to go back.
+Before upgrading, check the guide for your release. Each guide covers the pre-upgrade checks, what changes and how to roll back: [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
@@ -87,9 +86,15 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
   -n kubeast --reset-then-reuse-values
 ```
 
-`--reset-then-reuse-values` keeps the values you set and adds what the new version brings. `--reuse-values` keeps the defaults of the version you installed, so a value a later version added is missing and the images stay at that version; the chart stops such an upgrade with this hint and leaves the release as it was. A values file of your own copied from `helm show values` of 0.7.7 or later stops the same way. One copied from 0.7.6 or earlier holds no `chartVersion`, and stops on its `global.imageTag`, that version's tag, from 0.7.8 on. Leave `chartVersion` and `global.imageTag` out of a values file of your own. A `global.imageTag` of an image you built yourself, not a release's `vX.Y.Z`, is not stopped. A value you set that the new version no longer reads stops the upgrade too, saying what to set instead; take it out of your values.
+Use `--reset-then-reuse-values` to keep your overrides and pick up the new release's defaults. `--reuse-values` keeps the old defaults, omits newly added values and keeps the old image versions. The chart stops that upgrade, displays a hint and leaves the release unchanged.
 
-Upgrading to 0.7.8 renames the custom roles whose names make another role's group or a built-in's (`ADMIN` beside `Admin`) to `<name>-renamed-<id>` and removes their cluster grants, with an audit row for each change. [Features](features.md) "Role names" says what changes and what to do after. Before the upgrade, this query on Kubeast's database (it reads only) lists the roles it will rename, the role whose group each shares (`same_group_as`), and how many grants, restores of a temporary grant, pending or approved access requests and account levels each holds. The account levels of a role whose `same_group_as` is `Pending` move to the built-in `Pending`; the others stay on the renamed role.
+A values file copied from `helm show values` on 0.7.7 or later triggers the same check. Files copied from 0.7.6 or earlier have no `chartVersion`. Starting in 0.7.8 the chart detects those files by their old release tag in `global.imageTag`. Leave `chartVersion` and `global.imageTag` out of your values file. A `global.imageTag` for an image you built yourself is allowed if it differs from a release tag of the form `vX.Y.Z`.
+
+If the new release no longer reads a value you set, the upgrade stops and reports its replacement. Remove the obsolete value from your file.
+
+Upgrading to 0.7.8 renames custom roles whose names map to another role's group, including a built-in group (for example `ADMIN` alongside `Admin`). Each becomes `<name>-renamed-<id>` and loses its cluster grants. The upgrade records each change in the audit log. See “Role names” in [Features](features.md) for follow-up steps.
+
+Run the read-only query below against Kubeast's database before upgrading. For each role to be renamed, it shows the conflicting role in `same_group_as`. It also counts grants, restores of temporary grants, pending or approved access requests and account levels. If `same_group_as` is `Pending`, account levels move to the built-in `Pending` role. Otherwise they stay on the renamed role.
 
 ```sql
 WITH b(name, slug) AS (VALUES ('Pending', 'pending'), ('Member', 'member'), ('Read', 'read'), ('Write', 'write'), ('Admin', 'admin')),
@@ -154,7 +159,7 @@ From 0.7.8 k8s-service and tool-server sign in to the chart's Redis as users of 
 
 From 0.7.8, `pdb.minAvailable` is gone: a service gets a PodDisruptionBudget only when it is set to two or more replicas or autoscales with `minReplicas` 2 or more, and `pdb.maxUnavailable` (1) says how many of them a node drain may evict at once. Values that still set `pdb.minAvailable` stop the upgrade and say so; take it out, and set `pdb.maxUnavailable` if you want another number.
 
-From 0.8.1 the answers of `POST /api/v1/auth/login` and `POST /api/v1/auth/refresh` are `{"user": …}` and carry no token. The console needs nothing. A script that reads `access_token` from that body gets none, and its next request is answered 401: have it read the session cookie from the answer's `Set-Cookie` header, or use an API key ([Security and audit](security-audit.md#sign-in)).
+Since 0.8.1, `POST /api/v1/auth/login` and `POST /api/v1/auth/refresh` return `{"user": …}` without a token in the response body. The console needs no changes. A script looking for `access_token` there won't find one and will get a 401 on its next request. Read the session cookie from the `Set-Cookie` header or use an API key ([Security and audit](security-audit.md#sign-in)).
 
 **The default model is `gpt-6-luna` from 0.7.8, in place of `gpt-4o-mini`.** OpenAI shuts down `gpt-4o-mini-2024-07-18` on 2027-01-14 and names `gpt-6-luna` as its replacement ([deprecations](https://developers.openai.com/api/docs/deprecations)).
 
@@ -167,7 +172,7 @@ From 0.8.1 the answers of `POST /api/v1/auth/login` and `POST /api/v1/auth/refre
 - With `KUBEAST_TAG` set to v0.7.7 or earlier, keep `OPENAI_MODEL` at a model those images can use: they send no `reasoning_effort`, so every tool call to `gpt-6-luna` is refused.
 - Price per 1M tokens: `gpt-6-luna` $0.10 input and $0.50 output, `gpt-4o-mini` $0.15 and $0.60. A request of more than 272K input tokens to `gpt-6-luna` is billed at twice the input and cached input prices and 1.5 times the output price, for the whole request. Reasoning tokens are billed as output ([pricing](https://developers.openai.com/api/docs/pricing), [model](https://developers.openai.com/api/docs/models/gpt-6-luna), [reasoning](https://developers.openai.com/api/docs/guides/reasoning), read 2026-11-15).
 
-**From 0.8.1, auth-service signs tokens only with an RSA key of 2048 bits or more.** With a smaller key it stops at start, and its log names the key file and its size (`… jwt_private.pem is a 1024-bit RSA key; auth-service signs tokens only with RSA keys of 2048 bits or more …`).
+**From 0.8.1, auth-service signs tokens only with an RSA key of 2048 bits or more.** With a smaller key it stops at startup, and its log names the key file and its size (`… jwt_private.pem is a 1024-bit RSA key; auth-service signs tokens only with RSA keys of 2048 bits or more …`).
 
 - The key the chart makes (`kubeast-auth-keys`) is 4096 bits, and the key auth-service makes in the Docker Compose volume `auth_keys` is 2048 bits. These installs need nothing.
 - Only a key you put there yourself can be too small: the Secret named in `auth.signingKey.existingSecret`, a key you put into `kubeast-auth-keys` in place of the chart's, or a file you placed in the `auth_keys` volume.
@@ -183,9 +188,9 @@ openssl pkey -in jwt_private.pem -pubout | openssl pkey -pubin -noout -text | he
 ```
 
 - Under 2048 bits, make a new key (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`) and put it where the old one was (your Secret, or where it comes from), then restart auth-service (`kubectl -n kubeast rollout restart deploy/auth-service`, or `docker compose up -d auth-service`). Every token signed with the old key stops working, so everyone signs in again.
-- If you upgrade first: on Kubernetes the new auth-service pod stops at start, before it opens the database, and the old pod keeps serving, so its rollout does not finish until the key is replaced. The new pods of the other services refuse the tokens the old pod signs with that key (below), so nobody can use the console once those pods serve. Under Docker Compose auth-service stops and restarts, and nobody can sign in until the key is replaced or `KUBEAST_TAG` is set back.
+- If you upgrade first: on Kubernetes the new auth-service pod stops at startup, before it opens the database, and the old pod keeps serving, so its rollout does not finish until the key is replaced. The new pods of the other services refuse the tokens the old pod signs with that key (below), so nobody can use the console once those pods serve. Under Docker Compose auth-service stops and restarts, and nobody can sign in until the key is replaced or `KUBEAST_TAG` is set back.
 
-**From 0.8.1, the secrets the services share are 32 bytes or more.** These are `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN` and, with `features.alertInvestigation` on, `ALERT_WEBHOOK_TOKEN`. A service that reads a shorter one stops at start, and its log names the variable and its length, never the value (`… INTERNAL_API_TOKEN is 20 bytes; Kubeast services start only with shared secrets of 32 bytes or more …`).
+**From 0.8.1, the secrets the services share are 32 bytes or more.** These are `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN` and, with `features.alertInvestigation` on, `ALERT_WEBHOOK_TOKEN`. A service that reads a shorter one stops at startup, and its log names the variable and its length, never the value (`… INTERNAL_API_TOKEN is 20 bytes; Kubeast services start only with shared secrets of 32 bytes or more …`).
 
 - The values the chart makes (`kubeast-secrets`) are 40 characters. `install-docker.sh` writes 64 characters for `AI_APPROVAL_SECRET` and 40 for `INTERNAL_API_TOKEN` (64 on a new install from 0.8.1). These installs need nothing.
 - Only a value you set yourself can be too short: one in the Secret named in `secrets.existingSecret`, one you put into `kubeast-secrets` in place of the chart's, or one you wrote into the Docker Compose `.env`.
@@ -205,7 +210,7 @@ done
 
 - Under 32, make a new value (`openssl rand -hex 32`) and put it in place of the old one (your Secret, or where it comes from, or `.env`). Then restart the services that read it: `kubectl -n kubeast rollout restart deploy/auth-service deploy/k8s-service deploy/tool-server deploy/ai-service` (also `deploy/k8s-service-stream` with `streams.enabled`), or `docker compose up -d`. Until they have all restarted, a call between a pod with the old value and one with the new value is refused, and an approval given then may need to be given again.
 - A new `ALERT_WEBHOOK_TOKEN` also changes each cluster's own token, which is made from it: put the new tokens in each Alertmanager's `http_config` ([Cluster requirements](cluster-requirements.md) §13).
-- If you upgrade first: on Kubernetes the new pods of those services stop at start and the old pods keep serving, so their rollouts do not finish until the value is replaced. With `migrations.mode: job` and a short `INTERNAL_API_TOKEN`, the migration Job stops first (`kubectl -n kubeast logs job/kubeast-migrate`) and the upgrade fails there, before it changes the database or a workload. Under Docker Compose those services stop and restart until the value is replaced or `KUBEAST_TAG` is set back.
+- If you upgrade first: on Kubernetes the new pods of those services stop at startup and the old pods keep serving, so their rollouts do not finish until the value is replaced. With `migrations.mode: job` and a short `INTERNAL_API_TOKEN`, the migration Job stops first (`kubectl -n kubeast logs job/kubeast-migrate`) and the upgrade fails there, before it changes the database or a workload. Under Docker Compose those services stop and restart until the value is replaced or `KUBEAST_TAG` is set back.
 
 **From 0.8.1, an RSA key under 2048 bits is not used to check a token.** This reaches an install with `auth.oidc.enabled` whose provider signs ID tokens with such a key: that SSO sign-in is refused with `oidc_token`, and the auth-service log names the key (`OIDC: an RSA key of the provider under 2048 bits is not used …`, with its `kid` and size). Sign-in with a password, where `auth.passwordLogin` allows it, goes on. The other services check Kubeast's own tokens by the same rule, which changes something only for an install whose signing key is under 2048 bits (above).
 
@@ -261,7 +266,7 @@ kubectl delete crd modelconfigs.ai.kubeast.io     # every ModelConfig with it
 
 ### 2. Find the admin password
 
-The initial admin password is **generated randomly at install time** (when `admin.password` is left empty), and **the install script prints it on screen when it finishes**.
+If you leave `admin.password` empty, the installer generates a random initial admin password. The install script prints it when it finishes.
 
 ```text
   Sign in
@@ -293,19 +298,24 @@ kubectl -n kubeast exec deploy/auth-service -- /app/server reset-admin
 docker compose exec auth-service /app/server reset-admin
 ```
 
-`--email <account>` recovers another account than `admin`; an account the provider made gets the Admin role and its locks cleared but no password, and still signs in through the provider, since the password form refuses it (only the `admin.email` account signs in with a password whatever made it), and the command's last line says so in place of the password line. When the provider made the `admin.email` account, the Account page shows it no Change password, so the last line names `POST /api/v1/auth/change-password` for changing the password. To use a new password instead of the generated one, change it first (`helm upgrade … --reset-then-reuse-values --set admin.password=<new>`, or `DEFAULT_ADMIN_PASSWORD` in `.env`), restart auth-service (`kubectl -n kubeast rollout restart deploy/auth-service`, or `docker compose up -d auth-service`), then run `reset-admin`.
+Use `--email <account>` to recover an account other than `admin`. For a provider-created account, the command grants Admin and clears its locks. It doesn't set a password because the account must still use the provider to sign in. The last line explains this in place of the password line.
+
+The `admin.email` account can sign in with a password regardless of how it was created. If the provider created it, the Account page has no Change password option. The command's last line identifies `POST /api/v1/auth/change-password` for this case.
+
+To use your own password instead of the generated one, first set it with `helm upgrade … --reset-then-reuse-values --set admin.password=<new>` or change `DEFAULT_ADMIN_PASSWORD` in `.env`. Restart auth-service with `kubectl -n kubeast rollout restart deploy/auth-service` or `docker compose up -d auth-service`, then run `reset-admin`.
 
 ### 3. Log in and connect a cluster (Connect your cluster)
 
-Log in with the `admin` account first. If no cluster is registered, you are taken to the `/setup` wizard right after login (the wizard and its API require admin permission). **Change the password right after logging in.**
+Sign in with the `admin` account and change the password immediately. If Kubeast has no registered cluster, it opens the `/setup` wizard after sign-in. Both the wizard and its API require admin permission.
 
-- **In-cluster** — automatically connects the cluster Kubeast runs in, with its ServiceAccount permissions. Connect that cluster this way: Kubeast then knows it is the one it runs on and [limits its own namespace to global admins](cluster-requirements.md#who-reaches-kubeasts-own-namespace). A kubeconfig of the same cluster is recognized by its `kube-system` UID as well. A cluster is registered once: a second entry for it, in-cluster or by a kubeconfig, is refused with the name it has. A kubeconfig's UID is read with that kubeconfig's own credential, so it needs `get` on the `kube-system` Namespace, which the ClusterRole `kubeast-impersonator` gives ([Cluster requirements](cluster-requirements.md) §1). When the UID cannot be read, the checks are skipped: the kubeconfig is registered without a UID, a second entry for its cluster is not refused, and a new kubeconfig for a registered cluster is refused for pointing at another cluster only when both UIDs were read.
-- **External** — registers another cluster's kubeconfig (multi-cluster).
+- Choose **In-cluster** for the cluster where Kubeast runs. It connects using its ServiceAccount permissions, recognizes its own cluster and [limits its own namespace to global admins](cluster-requirements.md#who-reaches-kubeasts-own-namespace).
+
+  Kubeast also recognizes a kubeconfig for that cluster by the UID of its `kube-system` Namespace. Either registration method rejects a duplicate and reports the existing name. The kubeconfig credential needs `get` on the `kube-system` Namespace to read the UID. The `kubeast-impersonator` ClusterRole grants it ([Cluster requirements](cluster-requirements.md) §1). If Kubeast can't read the UID, it accepts the registration without a UID or duplicate check. When you replace a registered kubeconfig, Kubeast rejects a different cluster only if it could read both UIDs.
+- Choose **External** to register another cluster using its kubeconfig.
   - If you leave the API server address empty, the address actually used during the connection check is filled in.
   - For a cluster registered without an address, the connection test in **Admin > Clusters** fills it in.
 
-**A role on the cluster Kubeast runs on is Kubernetes access to that whole cluster**: Write acts with `edit` in every namespace and Admin as `cluster-admin`.
-The Kubeast app keeps its own namespace, which holds the sign-in key and the other clusters' credentials, to global admins, but someone using Kubernetes directly has to be stopped with RBAC ([details](cluster-requirements.md#who-reaches-kubeasts-own-namespace)).
+A role on Kubeast's own cluster grants Kubernetes access across that cluster. Write has `edit` in every namespace. Admin has `cluster-admin`. In Kubeast, only global admins can access the namespace containing the sign-in key and credentials for other clusters. Use Kubernetes RBAC to enforce the restriction for people who connect directly ([details](cluster-requirements.md#who-reaches-kubeasts-own-namespace)).
 
 **Cluster requirements**: Kubeast installs nothing on the clusters you register.
 Each cluster must already have the permissions (RBAC). Features such as graphs, cost and policy reports read that cluster's metrics-server, Prometheus, OpenCost, Kyverno, etc.
@@ -314,8 +324,7 @@ Each cluster must already have the permissions (RBAC). Features such as graphs, 
 - Example values are in `deploy/examples/target-cluster/`.
 - `scripts/render-target-rbac.sh` renders the permissions for registered clusters.
 
-**EKS clusters** authenticate with IAM.
-The k8s-service and tool-server images include `aws-iam-authenticator`, so the kubeconfig uses the exec plugin instead of static credentials.
+EKS clusters use IAM for authentication. The k8s-service and tool-server images include `aws-iam-authenticator`, so the kubeconfig authenticates with the exec plugin instead of static credentials.
 
 - The Kubeast pod's IRSA role (`aws.irsaRoleArn` in `values.yaml`) assumes the target role given in `-r` (AssumeRole).
 - The target cluster's access entry maps that role to a Kubernetes group.
@@ -368,7 +377,7 @@ When AI is on, ai-service keeps idle memory low: it loads the provider SDK only 
 Anthropic (provider `anthropic`) is called through the Messages API (`/v1/messages`), not an OpenAI-compatible address.
 The code is in `app/services/anthropic_messages.py`, and responses are converted to the same shape as other providers.
 
-- **Sampling values**: `temperature`, `top_p` and `top_k` are not sent to Claude 4.7 and later models (including models whose version cannot be read from the name) — those models return 400 for anything other than the defaults.
+- **Sampling values**: Kubeast omits `temperature`, `top_p` and `top_k` for Claude 4.7 and later, including models whose names do not identify the version. These models return 400 for anything other than the defaults.
 - **thinking**: follows the model default (on by default for the Claude 5 family).
   - Between tool calls, the turn's thinking blocks are sent back as is (an API requirement).
   - Thinking tokens also count toward `max_tokens`, so for the Claude 5 family (including models with no version in the name) 4,096 is added to the caller's `max_tokens`. This is only a cap: you are billed only for what is used.
@@ -392,7 +401,13 @@ The code is in `app/services/anthropic_messages.py`, and responses are converted
 - LiteLLM refuses with 400 ("does not support parameters") a parameter the model behind it does not take, such as `temperature` on a reasoning model, and with 400 ("does not support temperature=0.7") a value other than the one the model takes, such as on a Claude model that takes only `temperature=1`. Kubeast then leaves it out, sends the call again and leaves it out from then on, in each ai-service pod until it restarts. With `drop_params: true` under `litellm_settings` in the proxy's config, LiteLLM drops such parameters itself and refuses no call.
 - A ModelConfig stored with one of them before the upgrade stays, and the controller no longer syncs it. `kubectl get modelconfigs -A` shows each one's provider. Change its `spec.provider` or delete it; deleting it also removes its setting from **Admin > AI Models**.
 
-**The key variable** of a setting in **Admin > AI Models** and on the setup page names the ai-service variable that holds its key. **Custom / Other** offers none: name a `KUBEAST_AI_KEY_<NAME>` variable of `ai.apiKeysSecret`. A setting of `custom`, or of another provider with a `base_url`, never gets `OPENAI_API_KEY`: with no key variable it is called with no key, which a gateway or a local server that takes none answers, and a key variable that holds nothing in ai-service refuses the setting with that variable's name. A refused call of a setting sent no key says that the setting names no key variable. Only an `openai` setting uses `OPENAI_API_KEY` when it names no key variable or one that holds nothing, and only while it sends to OpenAI's API (no `base_url`, or `https://api.openai.com` or a host under it); the setting of another provider never gets it. An `openai` setting given another `base_url` through the API or a ModelConfig is refused until it names the variable that holds that endpoint's key (`OPENAI_API_KEY` itself where that endpoint should have it). An `ollama` setting is then called with no key, and refused as `custom` is when its key variable holds nothing; a setting of a provider that needs a key (`anthropic`, `gemini`, `google`, `azure`) is refused until its key variable holds the key. **Test** and **Create** (or **Update**) wait until a provider that needs a key has a variable named.
+In **Admin > AI Models** and on the setup page, the key variable names the ai-service environment variable that holds the provider's key. **Custom / Other** has no preset. Enter a `KUBEAST_AI_KEY_<NAME>` variable from `ai.apiKeysSecret`.
+
+A `custom` setting, or another provider with a `base_url`, never inherits `OPENAI_API_KEY`. With no variable named, Kubeast sends no key, which works for a gateway or local server that accepts unauthenticated requests. If the endpoint rejects that call, the message explains that the setting names no key variable. If you named a variable but it is empty in ai-service, Kubeast rejects the setting and names the variable.
+
+Only an `openai` setting can fall back to `OPENAI_API_KEY` when its key variable is missing or empty, and only for OpenAI's own API (no `base_url`, or `https://api.openai.com` or a host under it). If you set a different `base_url` through the API or a ModelConfig, you must explicitly name the variable that holds that endpoint's key. You can name `OPENAI_API_KEY` itself if that endpoint should receive it.
+
+For `ollama`, leaving the variable unnamed sends no key. As with `custom`, naming an empty variable causes Kubeast to reject the setting. For providers that require a key (`anthropic`, `gemini`, `google`, `azure`), the variable must contain the key. **Test** and **Create** (or **Update**) stay disabled until you name a variable for those providers.
 
 **A setting saved through the API** (`POST` and `PATCH /api/v1/ai/model-configs`) names one of those providers, `azure`, `google` (Gemini) or `custom`. A new setting for another OpenAI-compatible endpoint uses `custom` with its `base_url`.
 
@@ -414,19 +429,19 @@ The code is in `app/services/anthropic_messages.py`, and responses are converted
 | Fireworks AI | `https://api.fireworks.ai/inference/v1` |
 | A LiteLLM proxy in this cluster | its Service, such as `http://litellm.<namespace>.svc:<port>` |
 
-- **Test** sends a tool with its question, so a model that does not take tools fails **Test**, as it would fail in the chat.
-- A thinking model that answers with `reasoning_content` or `reasoning` (DeepSeek's thinking mode, Together's thinking models) gets that text back in the next requests of a tool loop, as those providers ask.
-- A LiteLLM proxy in the cluster has a private address: list its host in `ai.baseUrlAllowedHosts`, and with `networkPolicy.enabled` its address and port in `networkPolicy.allowExternalEgressCIDRs` (on EKS VPC CNI, the Service's cluster IP; [Cluster requirements §15](cluster-requirements.md#outbound-connections-of-the-ai-services)).
-- **Not yet verified against these services**: the addresses are from each provider's documentation, and the calls were checked against fake servers only.
+- **Test** includes a tool in its question. Models without tool support fail the test just as they would fail in chat.
+- For thinking models such as DeepSeek's and Together's, Kubeast returns `reasoning_content` or `reasoning` from the model's answer in subsequent requests in the same tool loop, as the provider requires.
+- For an in-cluster LiteLLM proxy, allow its private host in `ai.baseUrlAllowedHosts`. If `networkPolicy.enabled` is on, also allow its address and port in `networkPolicy.allowExternalEgressCIDRs`. With EKS VPC CNI, use the Service's cluster IP ([Cluster requirements §15](cluster-requirements.md#outbound-connections-of-the-ai-services)).
+- The addresses come from provider documentation. The calls were tested only against fake servers and haven't been verified against these services.
 
-**An OpenAI-compatible endpoint** (`custom`, or another provider with a `base_url`; not a provider's own API) gets these changes:
+The following behaviour applies to OpenAI-compatible endpoints configured as `custom` or another provider with a `base_url`. It doesn't apply to a provider's own API.
 
-- DeepSeek's thinking mode, on by default, asks for the reasoning of every earlier answer back in a request with tools. Kubeast keeps no reasoning past its turn, and the reads an alert investigation makes before the model's first call have none. When the endpoint refuses such a request with a 400 that asks for it back, Kubeast sends it again with `{"thinking": {"type": "disabled"}}`. From then on, in each ai-service pod until it restarts, that endpoint's requests with tools go with thinking off where an earlier answer has no reasoning: a conversation's second question on, and every alert investigation. Options that name `thinking` are sent as they are.
-- A 422 whose `detail` names a parameter in `loc` (a schema check, as Mistral answers a field it does not take) is read as a 400 that names it: the parameter is left out, the call is sent again and later calls leave it out.
-- The reads an alert investigation makes before the model's first call go with ids of nine letters and digits (`kstep0001`), and an assistant message with tool calls and no text has `content` null, as Mistral's API reference allows. The chat sent null already.
-- An answer whose `content` is a list of parts, as Mistral's thinking models give, is read for its text parts. Thinking parts are not shown or saved.
-- A model that writes a tool call as JSON in its text (`{"name": …, "arguments": …}`) instead of `tool_calls` gets no tool run from it. The chat holds back an answer that starts with `{` until it has it whole, and when it is one call to an offered tool, the chat and the alert investigation end with an error saying the model wrote a tool call as text. Choose a model that returns its tool calls in `tool_calls`. Any other answer that starts with `{` is shown whole when it ends.
-- A model that refuses `tool_choice`: the alert investigation sends the call again without it, as the chat does.
+- DeepSeek's thinking mode is on by default and requires requests with tools to include the reasoning from each earlier answer. Kubeast retains reasoning only for the current turn. The reads an alert investigation makes before its first model call have no reasoning either. If the endpoint returns a 400 requesting the missing reasoning, Kubeast retries with `{"thinking": {"type": "disabled"}}`. Until that ai-service pod restarts, it disables thinking for tool requests to the same endpoint whenever an earlier answer lacks reasoning. This applies from the second chat question onward and to every alert investigation. Explicit `thinking` options pass through unchanged.
+- If a 422 response identifies a parameter in `detail` under `loc` (as Mistral does for an unsupported field), Kubeast handles it like a 400 naming that parameter. It retries without the parameter and omits it from later calls.
+- Kubeast assigns nine-character alphanumeric IDs such as `kstep0001` to an investigation's reads before its first model call. An assistant message with tool calls and no text sends null in `content`, as Mistral's API reference allows. Chat already used null.
+- When `content` contains a list of parts, as it does for Mistral's thinking models, Kubeast reads the text parts. It neither displays nor saves thinking parts.
+- Choose a model that returns calls in `tool_calls`. Kubeast never executes a call written as plain JSON text (`{"name": …, "arguments": …}`). If a chat answer starts with `{`, chat buffers it until the answer is complete. If the text is a single call to an offered tool, chat and alert investigations end with an error explaining that the model wrote the call as text. Chat displays other answers starting with `{` in full when they finish.
+- If a model rejects `tool_choice`, the alert investigation retries without it, just as chat does.
 
 **Using a Claude subscription (provider `claude-code`, personal use)** lets you chat with the `claude setup-token` value of a Claude Pro/Max subscription instead of an API key.
 Only Claude Code accepts subscription tokens, so ai-service starts Claude Code for each model call (Claude Agent SDK, `app/services/claude_code.py`).
@@ -439,24 +454,24 @@ So these are the same as on the API key path: the tool list, approval cards for 
   - For an image you build yourself, build with `--build-arg WITH_CLAUDE_CODE=true` and set `ai.providers.claudeCode.imageTagSuffix: ""`.
   - ② In **Admin > AI Models**, pick "Claude subscription"; the variable name is filled in as `CLAUDE_CODE_OAUTH_TOKEN`.
   - Save after the connection test.
-  - If it cannot be used yet on this install (the value is off or the image has no Claude Code), it appears dimmed as "Not set up" in the list. Picking it shows the reason first and blocks the Test and Save buttons.
+  - If the chart setting is off or the image lacks Claude Code, the list shows the provider dimmed as "Not set up". Selecting it explains why and disables Test and Save.
 - **Isolation**:
   - Each run gets a temporary HOME and config directory and no Claude Code built-in tools (Bash, files, web). It reads no settings files or CLAUDE.md.
-  - All environment variables ai-service received are overwritten with empty values, except path, proxy and CA variables. So model keys and DB addresses are not passed on.
+  - Each run gets empty values for the environment variables inherited by ai-service, except path, proxy and CA variables. This keeps model keys and DB addresses out of the Claude Code process.
   - The token goes only as `CLAUDE_CODE_OAUTH_TOKEN`.
   - Claude Code receives every prompt as written.
 - **Rules**:
   - Only claude-code can use `CLAUDE_CODE_OAUTH_TOKEN`, and claude-code does not accept base_url or other providers' key variables.
-  - On an install where it is off, saving a new claude-code setting is rejected with 400, and the connection test shows the reason.
-- **Limits**: a chat turn needs a slot under two limits, taken in this order.
-  - `maxConcurrent` (default 2) is per ai-service server: how many Claude Code processes one server runs at once, which sets its memory.
-  - `maxConcurrentTotal` (default 0, which means the same number as `maxConcurrent`) is for the whole install: every ai-service replica shares it through the database, so the subscription's use stays within it however many servers run. With 2 per server and 3 servers, 6 turns run at once only when `maxConcurrentTotal` is 6 or more.
-  - A server that stops holding a slot (a crash, a node lost) frees it by itself after 60 seconds.
-  - The slots are rows of the `claude_code_slots` table in the database (lane, slot, owner, heartbeat_at). A row names no person and no conversation: its owner is the ai-service pod's name followed by 12 random hex characters, new for each run.
-  - A run whose server could not refresh its slot for 60 seconds (the database did not answer) loses the slot to the next taker and still finishes. Until it ends the install runs one more than `maxConcurrentTotal`; `maxConcurrent` on each server still holds.
+  - If the provider is off, saving a new claude-code setting returns 400. The connection test explains why.
+- A chat turn acquires slots under two concurrency limits, in this order.
+  - `maxConcurrent` (default 2) limits the number of Claude Code processes one ai-service server runs at once. Use it to size the server's memory.
+  - `maxConcurrentTotal` applies to the whole install. The default, 0, uses the value of `maxConcurrent`. The database coordinates slots across all ai-service replicas, so adding servers doesn't raise the subscription limit. With 2 slots per server and 3 servers, you can run 6 concurrent turns only if `maxConcurrentTotal` is at least 6.
+  - A slot becomes available after 60 seconds if its server stops holding it, for example after a crash or node loss.
+  - The `claude_code_slots` table stores lane, slot, owner and heartbeat_at. The owner is the ai-service pod name followed by 12 random hex characters generated for that run. Rows contain no user or conversation identifier.
+  - If the database does not respond and the server cannot refresh a slot for 60 seconds, the next run can take the slot. The original run still finishes. Until then the install runs one more than `maxConcurrentTotal`, but each server still enforces `maxConcurrent`.
   - One turn is capped at `turnTimeoutSeconds` (default 300 seconds) and `maxTurns` (default 10 model calls).
-  - A chat turn that stops at `maxTurns` is followed by one more run without tools, which answers from what the tools returned. That run takes a slot and has `turnTimeoutSeconds` of its own.
-  - Each turn starts one Claude Code process (up to about 300 MB). While the provider is on, ai-service's memory limit is the larger of `resources.aiService.limits.memory` (default 1Gi) and `ai.providers.claudeCode.memoryLimit` (default 2Gi: the service and 2 chat processes with the investigator's). Raise `memoryLimit` with `maxConcurrent`, about 300 MB for each more; `""` leaves the limit as `resources.aiService.limits.memory` sets it.
+  - When a chat turn reaches `maxTurns`, one more run answers from the existing tool results without calling tools. It occupies a slot and has its own `turnTimeoutSeconds`.
+  - Each turn starts one Claude Code process, which can use about 300 MB. With the provider on, ai-service gets the larger of `resources.aiService.limits.memory` (default 1Gi) and `ai.providers.claudeCode.memoryLimit` (default 2Gi for the service, 2 chat processes and the investigator's process). If you increase `maxConcurrent`, add about 300 MB to `memoryLimit` per additional process. Setting `""` uses `resources.aiService.limits.memory`.
 - **Waiting**: a turn whose slot is not free waits up to `queueWaitSeconds` (default 60).
   - Meanwhile AI Chat and the floating chat show "Waiting for a turn — another question is running".
   - Past that the answer ends with "Claude Code is busy; ask again in a moment."

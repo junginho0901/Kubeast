@@ -2,12 +2,12 @@
 
 # Audit log plan (audit-log-plan)
 
-The document AGENTS.md and CLAUDE.md point to as authoritative. The code is the reference; this document is a summary drawn from the code (rewritten 2026-09-27 — the previous version lived outside the repository, so references to it were broken).
+AGENTS.md and CLAUDE.md use this plan as the authority for audit logging. It describes the implementation. The previous plan was external, and broken links prompted the move into the repository on 2026-09-27.
 
 ## 1. Purpose
 
-Record who (actor) changed or sensitively opened what (target) in which cluster, when and how (action, result).
-Viewing is through the admin screen (`admin.audit.read`) and CSV (`admin.audit.export`). Records are kept in two places: the application DB and the cluster log pipeline.
+For each change or sensitive read, record the actor, target, cluster, time, action and result.
+Admins can view records on the admin screen (`admin.audit.read`) or export them as CSV (`admin.audit.export`). Both the application DB and the cluster log pipeline keep a copy.
 
 ## 2. Principles
 
@@ -37,24 +37,26 @@ Viewing is through the admin screen (`admin.audit.read`) and CSV (`admin.audit.e
 
 ## 4. Storage
 
-- **DB**: `auth_audit_logs` (shared by all services; auth-service manages the schema). Go's `audit.PostgresStore` and Python's `audit_writer.py` INSERT into the same columns.
-  - A row is stored whatever text it holds. What PostgreSQL does not take is written as text it does: U+FFFD for a byte that is not UTF-8 and for half a pair of surrogates, 0x00 dropped (U+FFFD in JSON), and the first 2,692 bytes of an indexed column (`service`, `action`, `actor_user_id`, `target_id`). Any other text is stored as it came (`audit.storable`, `audit_text.py`; shared cases in `audit_text_cases.json`).
-  - A row PostgreSQL refuses for its text all the same is counted and logged (`audit: row refused for its text`, ai-service `audit row refused for its text`) and does not count as a broken store: the next readiness check asks the table with a probe write.
-  - A row a Go service began to write past its caller's deadline (auth-service and session-service give a request 30 s) does not reach the database. It is counted and logged (`audit: write failed`), and like a row refused for its text it does not count as a broken store.
-- **stdout**: one line through the service logger (JSON).
+- All services write to `auth_audit_logs`. auth-service manages the schema. Go's `audit.PostgresStore` and Python's `audit_writer.py` use the same columns for INSERT.
+  - The store preserves each row, including rows with text PostgreSQL can't accept as written. It substitutes U+FFFD for an invalid UTF-8 byte or an unpaired surrogate. It drops 0x00, except in JSON where it substitutes U+FFFD. For indexed columns (`service`, `action`, `actor_user_id`, `target_id`), it keeps the first 2,692 bytes. Other text passes through unchanged. `audit.storable` and `audit_text.py` share the cases in `audit_text_cases.json`.
+  - If PostgreSQL still rejects the text, the service counts the row and logs `audit: row refused for its text` (ai-service logs `audit row refused for its text`). The rejection doesn't mark the store as broken. The next readiness check tests the table with a probe write.
+  - If a Go service starts the write after the caller's deadline, the row doesn't reach the database. auth-service and session-service allow 30 s per request. The service counts the failed write and logs `audit: write failed`. As with rejected text, the failure doesn't mark the store as broken.
+- The service logger writes one JSON line to stdout.
   - Line format: `{"time":…,"level":"INFO","msg":"audit","event":"audit","audit":{id,service,action,result,error,actor_user_id,actor_email,target_type,target_id,target_email,cluster,namespace,path,request_ip,user_agent,request_id,before,after}}`
   - The top-level `event: "audit"` is the routing key for the log pipeline.
   - Turn it off with `AUDIT_STDOUT=false` (chart `audit.stdout`).
-  - If the DB write fails, the line is still written, with `store_error` added.
+  - If the database write fails, the service still writes the log line and includes `store_error`.
   - A row that must land with another change in one transaction (ai-service's `ai.tool.execute`, and an exec's `k8s.pod.exec`, with the end of its approval, and `ai.tool.interrupt` with `AUDIT_FAIL_CLOSED` on) is written after that transaction commits (`audit_writer.commit_row`): an attempt the table refuses or whose commit fails changes nothing and writes no line, and a commit that fails counts as a failed write (2026-11-20).
 - **When the DB cannot be written (D4)**: changes and sensitive reads get 503 `{"detail":"audit unavailable"}`.
   - The reason is in the service log (`audit: refusing unrecorded action`).
-  - An AI read tool (chat, MCP, alert investigation) checks before it runs, and when its row then fails it gives no answer: `audit_unavailable`, as a screen's log read does. A write tool has already happened and keeps its answer. A model connection test and a provider model list, which send the server's key, get the 503 before they start.
+  - AI read tools check the audit store before running in chat, MCP and alert investigations. If the audit write then fails, the tool discards the answer and returns `audit_unavailable`, as a log read from the screen does. A write tool keeps its answer because the action has already run. Model connection tests and provider model lists send the server's key, so they get the 503 before they start.
   - The `audit` block of k8s-service `/health` has `ready`, `write_failures` and `last_error`.
   - When the DB is back, each pod of k8s-service, auth-service and session-service finds it on its own. A pod whose last check failed less than 30 s before refuses the requests that reach it at once until a check started after the DB came back has passed: at most the 2 s a check's answer is kept and the check itself (a ping and a probe write, 2 s each at most). A pod whose last check failed 30 s or more before checks before it answers. So with more than one replica, a request up to about 30 s after the DB is back can still get 503 from a pod that no request reached since, and the same request sent again goes through. ai-service keeps a failed answer 2 s at most. The `ready` of `/health` pings on its own and does not show the answer a pod keeps.
   - Switch: `AUDIT_FAIL_CLOSED` (default true, chart `audit.failClosed`). Boot wait: `AUDIT_DB_WAIT_SEC` (default 90).
-- **Viewing and export**: `GET /api/v1/auth/admin/audit-logs` (filters, pages newest first with id breaking ties; the first page answers `as_of`, the highest id it counted, and the next pages pass it back so rows written meanwhile do not shift them), `GET /api/v1/auth/admin/audit-logs/export` (same filters and `as_of`, CSV UTF-8 BOM, the newest 50,000 rows at most — the list answers that limit as `export_limit`, the export the matching count as `X-Kubeast-Total`). Both are audited (`admin.audit.read`, `admin.audit.export`). `since` and `until` are RFC 3339 times, an offset read as the moment it names; any other value is a 400 that leaves no row. So is a text filter with 0x00 or a byte that is not UTF-8, which no row holds.
-- **Sinks (optional)**: the DB is the primary store, and sinks **copy** DB rows out.
+- Use `GET /api/v1/auth/admin/audit-logs` to filter and page through audit records. The newest rows come first, with id breaking ties. The first page returns `as_of`, the highest id counted. Pass it back on later pages so new records don't shift the results. `GET /api/v1/auth/admin/audit-logs/export` accepts the same filters and `as_of`. It exports up to the newest 50,000 matching rows as CSV with a UTF-8 BOM. The list reports the limit as `export_limit`. The export reports the matching count in `X-Kubeast-Total`. Viewing and exporting generate `admin.audit.read` and `admin.audit.export` respectively.
+
+  Use RFC 3339 timestamps for `since` and `until`. A timestamp with an offset selects the instant it represents. An invalid timestamp returns 400 without an audit row. The same applies to a text filter containing 0x00 or an invalid UTF-8 byte, neither of which a stored row can contain.
+- Optional sinks copy rows from the database, which remains the primary store.
   - One dispatcher in auth-service does this: of several replicas, the one that holds a Postgres advisory lock. For each sink, it reads the rows above its cursor (`audit_sink_cursors.last_id`), sends them in batches, and moves the cursor on success.
   - The lock's connection asks the server for TCP keepalives (after 10 s quiet, every 5 s, 3 probes): when the sending replica's node is gone, the lock is free in about 25 s, not after the operating system's two hours.
   - The writing services (Go, Python) still INSERT only into the DB.
@@ -65,17 +67,17 @@ Viewing is through the admin screen (`admin.audit.read`) and CSV (`admin.audit.e
     - `email`: SMTP. The summary at the top of a mail, like the one-line summaries of the chat webhooks, turns a field's control characters into spaces; the records under it are the row as is.
     - `file`: NDJSON, size rotation.
   - Each sink has an action filter (the same wildcards as permission patterns, e.g. `k8s.*.delete`) and a result filter.
-  - Delivery is **at least once**: if the dispatcher dies after sending but before moving the cursor, it sends again.
-    The record's `id` is the deduplication key on the receiving side. S3 object keys are id ranges, so the same batch overwrites the same key.
-  - It does not block the request path. When a sink fails, its cursor stops and it retries (exponential backoff, up to 5 minutes).
+  - Delivery is at least once. If the dispatcher stops after sending a batch but before advancing the cursor, it sends the batch again.
+    Deduplicate received records by `id`. S3 uses the id range as the object key, so a repeat delivery overwrites the same object.
+  - Requests don't wait for sink delivery. When a send fails, the cursor stays in place and the sink retries with exponential backoff up to 5 minutes.
     This shows in the metrics `kubeast_audit_sink_pending`, `_failures_total` and `_last_success_timestamp_seconds`, and in the alert `KubeastAuditSinkStalled`.
-  - Send results are not recorded as audit rows; that would be a loop of audits producing audits.
+  - Writing an audit row for each send result would produce another record to send, so send results don't generate audit rows.
   - Exported record (snake_case): `id, time, service, action, result, error, actor_user_id, actor_email, target_type, target_id, target_email, cluster, namespace, path, request_ip, user_agent, request_id, before, after`.
-    It is the DB row as is; masking was already done at recording time.
+    Export uses the stored database row. Sensitive fields were masked when it was recorded.
   - Settings: chart `audit.sinks[]`, with secrets by Secret name only.
-  - Object Lock (WORM) is left to the bucket's default retention. Kubeast uses `s3:PutObject`, and `s3:GetObject` to read back the anchor digests and a batch the bucket refuses to write again.
+  - The bucket's default retention governs Object Lock (WORM). Kubeast writes with `s3:PutObject`. It uses `s3:GetObject` to read anchor digests and to read back a batch if the bucket refuses a repeat write.
 - **Integrity (hash chain and anchors, `AUDIT_INTEGRITY_*`, chart `audit.integrity`)**:
-  - **Sealing**: every `AUDIT_INTEGRITY_SEAL_SEC` (default 10 seconds), auth-service's sealer takes the rows not yet sealed, in id order. It fills `chain_seq` (seal sequence), `prev_hash` and `row_hash = sha256(prev_hash ‖ 0x1e ‖ canonical row)`.
+  - Every `AUDIT_INTEGRITY_SEAL_SEC` (default 10 seconds), the auth-service sealer processes unsealed rows in id order. For each row it records the seal sequence in `chain_seq`, the previous hash in `prev_hash` and the new hash as `row_hash = sha256(prev_hash ‖ 0x1e ‖ canonical row)`.
   - The canonical expression is `internal/auditchain.CanonSQL`. Postgres builds the string, so it can be recomputed with one psql line.
   - The write path stays as is; the services only INSERT.
   - **Anchors**: given an s3 sink name in `AUDIT_INTEGRITY_ANCHOR_SINK`, every `AUDIT_INTEGRITY_ANCHOR_HOURS` (default 24) it writes the chain head as a digest JSON to that sink's bucket. It records the anchor in `audit_anchors`.
@@ -103,7 +105,7 @@ Pick the verb from those in use now: `create`, `update`, `delete`, `read`, `reve
 
 ### 5-2. Initial catalog
 
-Extracted from the code (2026-09-27). By service.
+Actions are grouped by service and reflect the code on 2026-09-27.
 
 **auth-service (`auth` / `admin`)** — `cluster` is filled only on rows about a cluster (role grants, access requests, cluster switches, etc.) and left empty on rows unrelated to a cluster, such as sign-in.
 
@@ -139,7 +141,7 @@ Extracted from the code (2026-09-27). By service.
 | `admin.dormant.sweep` | An admin (`admin.users.update`) runs "Sweep dormant now" — `after` = `{cutoff, days, locked, users}` |
 | `admin.users.unlock` | An admin (`admin.users.update`) clears a dormant lock or a password failure lock — target = account, `before` = `{dormant_locked_at, locked_until}`. Refused (403, `failure`) for an account with a global permission (`*`, `admin.*`) the actor lacks |
 | `admin.review.read` / `admin.review.export` / `admin.review.signoff` | Access review (Admin → Access review, `ACCESS_REVIEW_ENABLED`). Report view (`after.counts` = count per section; viewing the snapshot of a past sign-off has `target_id` = sign-off id); section CSV export (`after` = section, row count, `review_id`); review completion sign-off (creates an `access_reviews` row, `target_id` = sign-off id, `after` = counts, note). Failures are recorded as `failure` |
-| `admin.retention.purge` | Deleting rows past their retention period — two daily jobs, each writing its own row, actor `system`. auth-service's for the audit, review and investigation windows (`RETENTION_AUDIT_DAYS`, `RETENTION_REVIEW_DAYS`, `RETENTION_INVESTIGATION_DAYS`): `after` has the periods, the audit and review cutoff times, the deleted row counts (`audit_rows`, `session_recordings`, `access_reviews`, `hygiene_reviews`, `alert_investigations`, `alert_inbox`) and `failed_windows`, the windows that failed (`audit`, `review`, `investigation`). session-service's for the chat window (`RETENTION_CHAT_DAYS`, only when it is set): `after` has `chat_days`, `chat_cutoff`, the deleted `sessions` and `tool_approvals`, `failed_windows` (`chat` when its deletes failed) and `open_approvals`, the tool approvals it deleted while still `approved`, whose call had no outcome row written (`id`, `session_id`, `tool`, `cluster`, `approved_at`, never the arguments; left out when there are none, 2026-11-20). Before 0.8.1 the chat fields were in auth-service's one row. Either row is a `failure` when one of its windows failed, and the windows after it still run; a run that could not start (its lock or the database did not answer) is a `failure` with `failed_windows` empty, and one cut by the pod's stop is a `failure` with what it had deleted until then |
+| `admin.retention.purge` | Deleting rows past their retention period — two daily jobs, each writing its own row, actor `system`. auth-service's for the audit, review and investigation windows (`RETENTION_AUDIT_DAYS`, `RETENTION_REVIEW_DAYS`, `RETENTION_INVESTIGATION_DAYS`): `after` has the periods, the audit and review cutoff times, the deleted row counts (`audit_rows`, `session_recordings`, `access_reviews`, `hygiene_reviews`, `alert_investigations`, `alert_inbox`) and `failed_windows`, the windows that failed (`audit`, `review`, `investigation`). session-service's for the chat window (`RETENTION_CHAT_DAYS`, only when it is set): `after` has `chat_days`, `chat_cutoff`, the deleted `sessions` and `tool_approvals`, `failed_windows` (`chat` when its deletes failed) and `open_approvals`, the tool approvals it deleted while still `approved`, whose call had no outcome row written (`id`, `session_id`, `tool`, `cluster`, `approved_at`, never the arguments; left out when there are none, 2026-11-20). Before 0.8.1 the chat fields were in auth-service's one row. Either row is a `failure` when one of its windows failed, and the windows after it still run; a run that could not start (its lock or the database did not respond) is a `failure` with `failed_windows` empty, and one cut by the pod's stop is a `failure` with what it had deleted until then |
 | `audit.chain.anchor` | Periodic anchor of the audit log hash chain (`AUDIT_INTEGRITY_ANCHOR_SINK`, `_HOURS`) — actor `system`, `target_id` = sink name, `after` = `{from_seq, to_seq, rows, object_key, anchor_hash, sink}`; a sink write failure is `failure` |
 | `admin.audit.verify` | Chain verification by an admin (`admin.audit.read`) — `after` = `{from_seq, to_seq, rows, ok, first_bad_seq, reason, anchors, objects}`; range exceeded (413) and errors are `failure` |
 | `admin.audit.anchor` | "Anchor now" by an admin (`admin.audit.export`) — `after` is the same as for `audit.chain.anchor`, actor = the admin |
@@ -212,7 +214,7 @@ The constants `admin.clusters.*` (create/list/update/delete) in `services/pkg/au
 - Audit sealing failures — that would be a loop of audits producing audits, so they go to metrics and logs (`/health` `audit` block).
 - Creating chat rooms and saving messages, accepted alert webhooks — the reason is in the matching row of §5-2.
 - Malformed requests (unreadable body, empty required value, address shape, FastAPI 422). These are input mistakes where nothing was attempted.
-  - Values refused by policy (keys entered directly, addresses that are not allowed, exec commands that are not allowed in a kubeconfig, TLS verification turned off) and permission refusals are recorded as failure.
+  - Record a failure when permissions or policy prevent the operation. Policy failures include directly entered keys, disallowed addresses, disallowed kubeconfig exec commands and disabled TLS verification.
 - The connection test before registration (`POST /api/v1/clusters/validate`) — it only connects with the kubeconfig it received and saves nothing. Registration is `admin.cluster.register`.
 
 ### 5-3. Adding a new action
@@ -226,24 +228,24 @@ The constants `admin.clusters.*` (create/list/update/delete) in `services/pkg/au
 - The **output shown** in Pod exec and node shell terminals (the screen the user saw) is recorded as asciicast v2.
   - Keystrokes are not recorded, so input that is not echoed, such as passwords, is not kept. This is the same as asciinema's recommendation.
   - At session start, the terminal prints one line: "This session is recorded".
-- k8s-service writes to a local volume, and also uploads **parts every `chunkSeconds` (default 30 s) during the session**. If the k8s-service pod disappears, only up to the last part interval is lost.
+- k8s-service writes to a local volume and uploads parts during the session at intervals of `chunkSeconds` (default 30 s). If the pod disappears, at most one part interval is lost.
   - Store: `s3` (S3-compatible), `database` (`session_recording_parts`, 1 MiB cap per session) or `file` (PVC).
   - The list and status are in `session_recordings`.
 - A session cut off for reasons on the k8s-service side is `interrupted`: a normal shutdown or container restart uploads the remaining output too, and when the pod disappears only the parts uploaded before remain (reason in `last_error`).
-- If recording cannot start (cannot write to the local volume), the session is refused when `required: true` (default).
+- If k8s-service can't write to its local volume, recording can't start. With `required: true` (the default), it refuses the session.
 - Upload failures (30 s limit per part) do not block the session. They are retried and show in the metrics and alerts.
 - Past `maxBytes` per session (default 64 MiB), only the recording stops, leaving a marker and `truncated`.
 - Kubeast does not delete objects in the remote store (bucket lifecycle, Object Lock). DB rows follow `retention.auditDays`.
 
 ## 6. Retention
 
-- auth-service deletes DB rows every day, only those past `RETENTION_AUDIT_DAYS` (chart `retention.auditDays`, default 0 = forever). The admin screen only views and exports CSV.
-  - If there is at least one sink, it deletes only **up to the rows every sink has sent**. With a stopped sink, rows stay past the period.
+- Each day auth-service deletes database rows older than `RETENTION_AUDIT_DAYS`. Set the period with `retention.auditDays`. The default, 0, keeps rows indefinitely. The admin screen supports viewing and CSV export only.
+  - When sinks are configured, delete only rows that every sink has sent. A stopped sink keeps unsent rows past the retention period.
 - Review sign-offs, including snapshots, are deleted by the same daily job once they pass `RETENTION_REVIEW_DAYS` (chart `retention.reviewDays`, default 1095 days).
   - These are the access review's `access_reviews` and cluster hygiene's `hygiene_reviews`.
   - The purge reports them in `after.access_reviews` and `hygiene_reviews` of `admin.retention.purge`.
-- Keep long-term records through the S3 sink (+ the bucket's Object Lock default retention): keep the DB only for the period the console screens, CSV and fail-closed need (about 90 days recommended when S3 is on).
-- With the hash chain on, purge deletes only **a prefix of the chain**: old rows sealed after the smallest `chain_seq` among the rows inside the retention period (rows committed late) stay until the chain reaches them. `audit_anchors` is not deleted (it is small, and it is evidence for past ranges).
+- Use the S3 sink and the bucket's default Object Lock retention for long-term records. Keep enough history in the database for the console, CSV export and fail-closed operation. With S3 on, the recommended database retention is about 90 days.
+- With the hash chain enabled, purge can remove only a continuous prefix of the chain. It stops at the smallest `chain_seq` still inside the retention period. Older rows sealed later because they committed late stay until purge reaches them in sequence. Purge retains `audit_anchors`, a small table that provides evidence for past ranges.
 - The stdout copy follows the cluster operator's log pipeline policy (collection, retention, locking).
 
 ## 7. How to verify

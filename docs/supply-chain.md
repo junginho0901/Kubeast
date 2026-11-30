@@ -2,37 +2,23 @@
 
 # Supply chain: scan, SBOM, provenance, signature
 
-Every release (`v*` tag, `.github/workflows/release.yaml`) publishes the seven
-images to ghcr.io, plus ai-service with Claude Code as `kubeast-ai-service:vX.Y.Z-claude-code`.
-The chart runs that image when `ai.providers.claudeCode.enabled` is on. Its SBOM
-artifacts are `sbom-ai-service-claude-code.spdx.json` (amd64) and
-`sbom-ai-service-claude-code-arm64.spdx.json`.
+A `v*` tag starts the release workflow in `.github/workflows/release.yaml`. It publishes the seven images to ghcr.io and a second ai-service image with Claude Code, `kubeast-ai-service:vX.Y.Z-claude-code`. The chart selects that image when `ai.providers.claudeCode.enabled` is on. Its SBOM files are `sbom-ai-service-claude-code.spdx.json` for amd64 and `sbom-ai-service-claude-code-arm64.spdx.json` for arm64.
 
-- Each image is pushed **by digest first**, and the steps below run against that digest.
-- The version tag (`:vX.Y.Z`) is applied only after the last of them succeeds,
-  so a release that fails a gate leaves nothing a pull by tag can reach.
-- Before any image gets the tag, the Docker Compose install (`install-docker.sh`)
-  starts on the pushed digests and the admin signs in (`scripts/compose-smoke.sh`):
-  every container keeps running without a restart.
+- The release workflow pushes each image by digest first and uses that digest for every step below.
+- The workflow applies the version tag (`:vX.Y.Z`) only after every check passes.
+  If a check fails, the image cannot be pulled by that tag.
+- Before tagging any image, the workflow runs a Docker Compose install (`install-docker.sh`) using the pushed digests. `scripts/compose-smoke.sh` checks that the admin can sign in and every container stays up without restarting.
 - There is no `latest` tag.
 - The workflow's own actions are pinned to commit SHAs
   (`uses: owner/repo@<sha> # vX.Y.Z`) and refreshed by Dependabot.
 
 Before tagging `vX.Y.Z`:
 
-- Set `kubeast` in `deploy/dependencies.yaml` to `X.Y.Z`, together with every
-  place it lists: `install.sh`, `docker-compose.yml`, and the README and
-  `docs/getting-started.md` install lines. CI checks that they agree. The
-  workflow's first step stops a tag that differs, so the install docs and
-  `install.sh` always name the release they ship with.
-- Run the workflow by hand (workflow_dispatch) first. That dry run builds every
-  image without pushing and puts the amd64 and the arm64 variant through the same trivy gate,
-  so a tag is pushed after the gate has passed.
-  It also starts the Compose install on images built from the commit
-  (`scripts/compose-smoke.sh --build`).
+- Set `kubeast` in `deploy/dependencies.yaml` to `X.Y.Z`. Update the corresponding version in `install.sh`, `docker-compose.yml` and the install commands in the README and `docs/getting-started.md`. CI checks that the versions match. The workflow rejects a mismatched tag in its first step, so `install.sh` and the install docs name the release they ship with.
+- Start with a manual workflow_dispatch run. It builds each image without pushing it, applies the same trivy checks to amd64 and arm64, and starts Compose using images built from the commit (`scripts/compose-smoke.sh --build`). Push the tag after the checks pass.
 
-The install docs and the install script install the released OCI chart, whose
-image tags the workflow sets when it packages. The chart in a checkout keeps a
+Both the install guide and the install script use the released OCI chart. The workflow
+sets its image tags during packaging. The chart in a checkout keeps a
 placeholder tag.
 
 Per image, by digest:
@@ -46,11 +32,7 @@ Per image, by digest:
 | `actions/attest-build-provenance` | SLSA build-provenance attestation (which workflow, commit and runner built the image) pushed to the registry | attestation error |
 | cosign keyless (`cosign sign --yes IMAGE@DIGEST`) | signature in the registry, entry in the Rekor transparency log | signing error |
 
-The Helm chart (`oci://ghcr.io/<owner>/charts/kubeast`) gets the same
-build-provenance attestation and keyless signature on its OCI digest after
-`helm push`. The release packages and pushes it with the Helm version CI lints
-and tests it with (`azure/setup-helm` with the same `version:` in `ci.yaml` and
-`release.yaml`), not the Helm preinstalled on the runner.
+After `helm push`, the release signs the OCI digest of `oci://ghcr.io/<owner>/charts/kubeast` and attaches the same build-provenance attestation. For packaging and publishing, it uses the Helm version CI used for lint and tests. `ci.yaml` and `release.yaml` set the same `version:` for `azure/setup-helm`, regardless of the Helm version preinstalled on the runner.
 
 The repository is public, so GitHub's attestations and the Sigstore public
 instance cost nothing. There is no key to keep: the signing identity is the
@@ -81,18 +63,9 @@ a check first reports it:
 | pip-audit (ai-service) | `services/ai-service/requirements.txt`, then with `requirements-claude-code.txt` added | an advisory |
 | trivy (`<image>`) | the latest release's images, listed from that release's chart (`helm show values`), and the images the chart runs as they are published, from that chart and from `main`; the amd64 and the arm64 variant | a finding of any rating that has a fixed version (`ignore-unfixed`) |
 
-- The first three run `scripts/dependency-audit.sh`, the commands CI runs on
-  every pull request, where `npm audit` stops at high and above.
-- `scripts/chart-images.sh` lists the images from a values file: a string
-  under an `images` key that names its own tag or digest is an image the chart
-  runs as it is published (`images.postgres`, `images.redis`, `images.gateway`,
-  `nodeShell.images`); one with neither is Kubeast's own, at the file's
-  `global.imageTag`.
-- A run that fails keeps one open issue, "Weekly dependency scan found
-  components to update", naming the jobs that failed, with a link to the run
-  whose logs list the components and their fixed versions. A later run where
-  every job passes closes it. Only that job may write issues
-  (`permissions: issues: write`); the others read.
+- The first three checks use `scripts/dependency-audit.sh`, as CI does on every pull request. For pull requests, `npm audit` fails on high or higher findings.
+- `scripts/chart-images.sh` reads image references from a values file. Under an `images` key, a string with its own tag or digest identifies an image the chart runs as published (`images.postgres`, `images.redis`, `images.gateway`, `nodeShell.images`). A string with neither refers to a Kubeast image using the file's `global.imageTag`.
+- After a failed run, one issue stays open under the title "Weekly dependency scan found components to update". It names the failed jobs and links to the run. The job logs list the components and their fixed versions. A later run closes the issue when every job passes. Only the issue-management job has `permissions: issues: write`. The other jobs have read access.
 - A pull request that changes `helm/kubeast/values.yaml` runs the trivy job on
   the images the chart runs as they are, failing on a fixed CRITICAL or HIGH
   finding as the release gate does.
