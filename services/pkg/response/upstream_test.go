@@ -1,12 +1,17 @@
 package response
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPublicLeavesTheAddressOfAFailedCallOut(t *testing.T) {
@@ -48,6 +53,100 @@ func TestPublicKeepsWhatTheServerItselfSaid(t *testing.T) {
 		if got := Public(errors.New(msg)); got != msg {
 			t.Errorf("%q became %q", msg, got)
 		}
+	}
+}
+
+// A call whose time ran out reads as a timeout and TimedOut says so, flattened to text or not: http.Client's Timeout
+// (Prometheus at a URL, 15 s), the context's deadline, a dial or name lookup deadline and the transport's own waits.
+func TestPublicSaysACallThatRanOutOfTimeDidNotAnswerInTime(t *testing.T) {
+	stop := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-stop:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(func() { close(stop); slow.Close() })
+	_, clientTimeout := (&http.Client{Timeout: 50 * time.Millisecond}).Get(slow.URL + "/api/v1/query?query=up")
+	if clientTimeout == nil {
+		t.Fatal("the slow server answered")
+	}
+	upstream := errors.New("metrics store error")
+	deadline := &url.Error{Op: "Get", URL: "http://thanos.internal:9090/api/v1/query", Err: context.DeadlineExceeded}
+	dial := &net.OpError{Op: "dial", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(10, 1, 2, 3), Port: 9090}, Err: os.ErrDeadlineExceeded}
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"http.Client's Timeout, flattened", fmt.Errorf("%w: prometheus request failed: %v", upstream, clientTimeout), "metrics store error: prometheus request failed: " + upstreamTimedOut},
+		{"http.Client's Timeout, wrapped", fmt.Errorf("trace store: %w", clientTimeout), "trace store: " + upstreamTimedOut},
+		{"the context's deadline", fmt.Errorf("cost store: %w", deadline), "cost store: " + upstreamTimedOut},
+		{"a dial deadline", fmt.Errorf("log store: %w", dial), "log store: " + upstreamTimedOut},
+		{"a TLS handshake, as text", errors.New(`flow source unavailable: Get "https://hubble.internal:443/": net/http: TLS handshake timeout`), "flow source unavailable: " + upstreamTimedOut},
+		{"the response headers' wait, as text", errors.New(`Post "http://alertmanager.internal:9093/api/v2/silences": net/http: timeout awaiting response headers`), upstreamTimedOut},
+		{"a name lookup, as text", errors.New("log store: lookup loki.internal on 10.96.0.10:53: read udp 10.0.0.5:40000->10.96.0.10:53: i/o timeout"), "log store: " + upstreamTimedOut},
+	}
+	for _, tc := range cases {
+		got := Public(tc.err)
+		if got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+		if !TimedOut(tc.err) {
+			t.Errorf("%s: TimedOut(%q) is false", tc.name, tc.err)
+		}
+		for _, secret := range []string{"127.0.0.1", "thanos.internal", "hubble.internal", "alertmanager.internal", "loki.internal", "10.1.2.3", "10.96.0.10", "10.0.0.5"} {
+			if strings.Contains(got, secret) {
+				t.Errorf("%s: %q names %s", tc.name, got, secret)
+			}
+		}
+	}
+}
+
+// A refused or unresolved address stays unreachable, and a server's own answer that names a timeout is no timeout of
+// the call: it stays as the server said it.
+func TestPublicKeepsUnreachableForACallThatGotNoConnection(t *testing.T) {
+	gone, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := gone.Addr().String()
+	gone.Close()
+	_, refused := (&http.Client{Timeout: 5 * time.Second}).Get("http://" + addr + "/api/v1/query?query=up")
+	if refused == nil {
+		t.Fatal("the closed port answered")
+	}
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"a refused connection, flattened", fmt.Errorf("metrics store error: prometheus request failed: %v", refused)},
+		{"a refused connection, wrapped", fmt.Errorf("trace store: %w", refused)},
+		{"no such host", errors.New("log store: lookup loki.internal on 10.96.0.10:53: no such host")},
+		{"the connection closed", &url.Error{Op: "Post", URL: "https://k8s.internal:6443/api", Err: errors.New("EOF")}},
+	} {
+		got := Public(tc.err)
+		if !strings.HasSuffix(got, upstreamUnreachable) || strings.Contains(got, upstreamTimedOut) {
+			t.Errorf("%s: %q, want it to end %q", tc.name, got, upstreamUnreachable)
+		}
+		if TimedOut(tc.err) {
+			t.Errorf("%s: TimedOut(%q) is true", tc.name, tc.err)
+		}
+	}
+	for _, msg := range []string{
+		`metrics store error: prometheus request failed (status 503): {"status":"error","errorType":"timeout","error":"context deadline exceeded"}`,
+		`trace store answered 504: i/o timeout`,
+		`trace store did not answer in time`,
+	} {
+		if got := Public(errors.New(msg)); got != msg {
+			t.Errorf("%q became %q", msg, got)
+		}
+		if TimedOut(errors.New(msg)) {
+			t.Errorf("TimedOut(%q) is true: the server said it, the call got its answer", msg)
+		}
+	}
+	if TimedOut(nil) {
+		t.Error("TimedOut(nil) is true")
 	}
 }
 

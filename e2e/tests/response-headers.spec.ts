@@ -67,6 +67,14 @@ test.describe('response headers through the gateway', () => {
     await expectPageHeaders(internal, '/api/v1/auth/internal/')
     expect(header(internal, 'cache-control')).toBe('no-store')
 
+    // a path under /api/ that no location routes is the gateway's JSON 404, not the SPA's page with 200
+    const unrouted = await request.get('/api/v1/prometheus/api/v1/query')
+    expect(unrouted.status()).toBe(404)
+    expect(header(unrouted, 'content-type')).toMatch(/^application\/json\b/)
+    expect(typeof (await unrouted.json()).detail).toBe('string')
+    await expectPageHeaders(unrouted, '/api/v1/prometheus/api/v1/query')
+    expect(header(unrouted, 'cache-control')).toBe('no-store')
+
     const health = await request.get('/healthz')
     expect(health.status()).toBe(200)
     await expectPageHeaders(health, '/healthz')

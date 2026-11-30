@@ -19,6 +19,18 @@
           port: {{ .Values.postgresql.externalPort | default 5432 }}
 {{- end }}
 {{- end }}
+{{- /* Egress to the cluster DNS (networkPolicy.dnsNamespace) on 53: allow-dns for every pod, and the migration hook's own. */ -}}
+{{- define "kubeast.np.dnsEgress" }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.dnsNamespace | default "kube-system" }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+{{- end }}
 {{- /* ", k8s-service-stream" with streams.enabled: the stream server is a client wherever k8s-service is one. */ -}}
 {{- define "kubeast.np.alsoStream" }}{{ if .Values.streams.enabled }}, k8s-service-stream{{ end }}{{ end }}
 {{- $aiAllowListOnly := dig "aiEgress" "allowListOnly" false .Values.networkPolicy }}
@@ -77,15 +89,7 @@ spec:
   podSelector: {}
   policyTypes: [Egress]
   egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.networkPolicy.dnsNamespace | default "kube-system" }}
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
+{{- include "kubeast.np.dnsEgress" . }}
 
 # ───────────────────────────────────────────────────────────────────────────
 # Phase 2 — gateway / frontend
@@ -665,7 +669,7 @@ spec:
   egress:
 {{- include "kubeast.np.postgresEgress" . }}
 ---
-# the same rule as a hook one weight before the Job: release resources land only after the pre-install/pre-upgrade hooks
+# the same rule as a hook one weight before the Job, with DNS: release resources, allow-dns too, land only after the pre-install/pre-upgrade hooks
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -684,6 +688,7 @@ spec:
   policyTypes: [Egress]
   egress:
 {{- include "kubeast.np.postgresEgress" . }}
+{{- include "kubeast.np.dnsEgress" . }}
 {{- end }}
 {{- if and .Values.metrics.enabled .Values.metrics.networkPolicy.from }}
 ---

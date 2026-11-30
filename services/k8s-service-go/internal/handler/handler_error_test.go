@@ -1,9 +1,13 @@
 package handler
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -11,6 +15,9 @@ import (
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 )
+
+// storeTimeout is a call to a store at a URL that ran out of time, as net/http writes it.
+var storeTimeout = &url.Error{Op: "Get", URL: "http://thanos.monitoring.internal:9090/api/v1/query?query=up", Err: context.DeadlineExceeded}
 
 func TestStatusForError(t *testing.T) {
 	pods := schema.GroupResource{Resource: "pods"}
@@ -36,6 +43,11 @@ func TestStatusForError(t *testing.T) {
 		// The metrics store: its own error is not this service's (502), a missing API is 404, a bad selector 400.
 		{"metrics store 401", fmt.Errorf("%w: prometheus request failed (status 401): Invalid API key", k8s.ErrPrometheusUpstream), http.StatusBadGateway},
 		{"metrics store unreachable", fmt.Errorf("%w: prometheus request failed: dial tcp: connection refused", k8s.ErrPrometheusUpstream), http.StatusBadGateway},
+		// A call to the store that ran out of time is a 504, as the other stores' timeouts; the store's own answer naming
+		// a timeout stays its error.
+		{"metrics store did not answer in time", fmt.Errorf("%w: prometheus request failed: %v", k8s.ErrPrometheusUpstream, storeTimeout), http.StatusGatewayTimeout},
+		{"cost store did not answer in time", fmt.Errorf("%w: %w", k8s.ErrCostUpstream, storeTimeout), http.StatusGatewayTimeout},
+		{"metrics store answered its own timeout", fmt.Errorf(`%w: prometheus request failed (status 503): {"errorType":"timeout","error":"context deadline exceeded"}`, k8s.ErrPrometheusUpstream), http.StatusBadGateway},
 		{"metrics store without rules", fmt.Errorf("%w: /api/v1/rules", k8s.ErrPrometheusNotServed), http.StatusNotFound},
 		{"bad selector", fmt.Errorf("%w: sum(up) is an expression", k8s.ErrBadSelector), http.StatusBadRequest},
 		{"query a shared store cannot scope", fmt.Errorf("%w: parse error", k8s.ErrBadQuery), http.StatusBadRequest},
@@ -50,6 +62,30 @@ func TestStatusForError(t *testing.T) {
 				t.Fatalf("statusForError(%v) = %d, want %d", tc.err, got, tc.want)
 			}
 		})
+	}
+}
+
+// A metrics store that did not answer in time (a store at a URL behind which Thanos waits on a store gone) is a 504
+// whose detail says so, without the store's address; a refused connection stays a 502 "server unreachable".
+func TestAMetricsStoreThatDidNotAnswerInTimeIsA504SayingSo(t *testing.T) {
+	h := &Handler{}
+	for _, tc := range []struct {
+		err    error
+		status int
+		detail string
+	}{
+		{fmt.Errorf("%w: prometheus request failed: %v", k8s.ErrPrometheusUpstream, storeTimeout), http.StatusGatewayTimeout, "metrics store error: prometheus request failed: server did not answer in time"},
+		{fmt.Errorf("%w: prometheus request failed: %v", k8s.ErrPrometheusUpstream, &url.Error{Op: "Get", URL: storeTimeout.URL, Err: errors.New("dial tcp 10.9.8.7:9090: connect: connection refused")}), http.StatusBadGateway, "metrics store error: prometheus request failed: server unreachable"},
+	} {
+		w := httptest.NewRecorder()
+		h.handleError(w, tc.err)
+		var body map[string]string
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if w.Code != tc.status || body["detail"] != tc.detail {
+			t.Errorf("%v: %d %q, want %d %q", tc.err, w.Code, body["detail"], tc.status, tc.detail)
+		}
 	}
 }
 

@@ -1585,6 +1585,13 @@ AI chats kept 180 days:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -1617,7 +1624,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:
@@ -4565,6 +4572,13 @@ AI off:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -4597,7 +4611,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:
@@ -7447,6 +7461,13 @@ Secrets of your own:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -7479,7 +7500,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:
@@ -10632,6 +10653,13 @@ ci module on:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -10664,7 +10692,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:
@@ -13931,6 +13959,13 @@ dashboards module on:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -13963,7 +13998,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:
@@ -17230,6 +17265,13 @@ defaults:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -17262,7 +17304,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:
@@ -20529,6 +20571,13 @@ deploy module on:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -20561,7 +20610,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:
@@ -24027,6 +24076,13 @@ streams on:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
       streams.conf: |
@@ -24063,7 +24119,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 2d294e5a63dcde69bc2ebd0b777f4c72721e64865a4bf7960d2f1d482d0d7f39
+            checksum/nginx-config: 7802454a113940dff80813998f52064f2930638a5bcbd5c8c75d94aba685d018
           labels:
             app: gateway
         spec:
@@ -27405,6 +27461,13 @@ two pods of each service:
                     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
+
+                # A path under /api/ that no location above routes is a JSON 404, not the SPA's page with 200, which an API
+                # client read as an empty answer. A longer prefix or a regex above still takes its paths.
+                location /api/ {
+                    default_type application/json;
+                    return 404 '{"detail":"Not found: no API has this path"}';
+                }
             }
         }
     kind: ConfigMap
@@ -27437,7 +27500,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: cdb391998e19d8d364638af17279cf06bcafb1b7f30cbe6a5fdc918c223fe5de
+            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
           labels:
             app: gateway
         spec:

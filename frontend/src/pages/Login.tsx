@@ -232,10 +232,10 @@ export default function Login() {
                 )}
               </div>
 
-              <p className="mt-2 text-sm lg:text-base text-slate-400">
+              <p className="mt-2 text-sm lg:text-base text-slate-400" data-testid="login-subtitle">
                 {mode === 'login'
                   ? tr('login.form.loginSubtitle', 'Sign in to access the service.')
-                  : tr('login.form.registerSubtitle', 'Create a new account and sign in.')}
+                  : tr('login.form.registerSubtitle', 'Create a new account. An administrator needs to approve your account before you can access the service.')}
               </p>
 
               {sessionEnded && mode === 'login' && (

@@ -52,6 +52,20 @@ func DecodeReleaseSecret(secret *corev1.Secret) (*ReleaseSummary, error) {
 // stores its payload as a base64-encoded gzip stream inside Data, so we
 // still need one more base64 round.
 func decodeReleaseData(data []byte) (*release.Release, error) {
+	decoded, err := releaseJSON(data)
+	if err != nil {
+		return nil, err
+	}
+
+	var rel release.Release
+	if err := json.Unmarshal(decoded, &rel); err != nil {
+		return nil, fmt.Errorf("json unmarshal: %w", err)
+	}
+	return &rel, nil
+}
+
+// releaseJSON is the release's JSON from a release Secret's Data["release"]: base64, then gunzip when gzipped.
+func releaseJSON(data []byte) ([]byte, error) {
 	// Helm encodes the gzip stream as a base64 string, then stores those
 	// bytes as the Data value. client-go gives us the raw bytes back —
 	// which means we hold the base64 ASCII bytes here.
@@ -71,10 +85,5 @@ func decodeReleaseData(data []byte) (*release.Release, error) {
 			return nil, fmt.Errorf("gzip read: %w", err)
 		}
 	}
-
-	var rel release.Release
-	if err := json.Unmarshal(decoded, &rel); err != nil {
-		return nil, fmt.Errorf("json unmarshal: %w", err)
-	}
-	return &rel, nil
+	return decoded, nil
 }

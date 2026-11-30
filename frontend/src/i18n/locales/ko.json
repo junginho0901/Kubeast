@@ -3368,7 +3368,7 @@
       "switchToRegister": "회원가입",
       "switchToLogin": "로그인",
       "loginSubtitle": "계정으로 로그인하여 서비스를 이용하세요.",
-      "registerSubtitle": "새 계정을 만들고 바로 로그인합니다.",
+      "registerSubtitle": "새 계정을 만듭니다. 관리자가 계정을 승인해야 서비스를 이용할 수 있습니다.",
       "name": "이름",
       "namePlaceholder": "홍길동",
       "team": "팀",

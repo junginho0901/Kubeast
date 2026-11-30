@@ -200,6 +200,19 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
+  - it: answers a path under /api/ that no location routes with a JSON 404, where the SPA's page answered 200
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n        location /api/ \{\n            default_type application/json;\n            return 404 ''\{"detail":"[^"\n]+"\}'';\n        \}\n'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n        location / \{\n            proxy_pass http://frontend;\n'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: marks cookies Secure by default
     asserts:
       - equal:
