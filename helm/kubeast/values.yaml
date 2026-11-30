@@ -1941,5 +1941,6 @@ images:
   # values and REDIS_PASSWORD keep their names. Nothing to carry over: a new
   # pod starts with an empty cache, as on any restart.
   redis: valkey/valkey:9.1-alpine
-  # unprivileged nginx (uid 101, pid/temp under /tmp) — required for runAsNonRoot
-  gateway: nginxinc/nginx-unprivileged:1.31-alpine
+  # unprivileged nginx (uid 101, pid/temp under /tmp) — required for runAsNonRoot.
+  # Published as nginx/nginx-unprivileged from 1.31.7 on (nginxinc/ is archived).
+  gateway: nginx/nginx-unprivileged:1.31.10-alpine3.24
