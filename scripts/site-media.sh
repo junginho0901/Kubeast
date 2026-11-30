@@ -64,8 +64,8 @@ for raw in "$CLIPS"/*.webm; do
   keep=""
   while read -r from to; do keep="${keep:+$keep+}between(t,$from,$to)"; done < "$CLIPS/$name.parts"
   ffmpeg -y -loglevel error -i "$raw" -an \
-    -vf "fps=25,select='$keep',setpts=N/FRAME_RATE/TB,scale=1280:-2" \
-    -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p -movflags +faststart "$MEDIA/$name.mp4"
+    -vf "fps=25,select='$keep',setpts=N/FRAME_RATE/TB" \
+    -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart "$MEDIA/$name.mp4"
   ffmpeg -y -loglevel error -sseof -0.2 -i "$MEDIA/$name.mp4" -frames:v 1 -q:v 4 "$MEDIA/$name.jpg"
   if [ "$name" = floating-chat ]; then
     ffmpeg -y -loglevel error -i "$MEDIA/$name.mp4" -loop 0 \
