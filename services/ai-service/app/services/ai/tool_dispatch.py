@@ -175,6 +175,11 @@ async def execute_function_with_context(
         # A session can be called for another cluster: an answer serves only the cluster it came from.
         cluster = permissions.effective_cluster(service)
         cache_key = f"{cluster}|{function_name}_{json.dumps(function_args, sort_keys=True)}"
+        # ai.causeMode: issues in a request that looks for a cause is told how much of it the model reads, and answers in
+        # the cause mode's shape within it (tool-server issues_shape.go) — an answer made for another length is not given.
+        result_chars = limits.tool_result_chars(service) if function_name == "issues" and limits.in_cause_call(service) else None
+        if result_chars is not None:
+            cache_key = f"{cache_key}|result_chars={result_chars}"
         # Named by the newest approved write too, so what a turn that does not know of it keeps or saves is not given after it.
         if after := getattr(tool_context, "after", 0):
             cache_key = f"{after}|{cache_key}"
@@ -455,6 +460,8 @@ async def execute_function_with_context(
             labels = function_args.get("alert_labels")
             if function_name in ("alerts_list", "alert_investigate") and isinstance(labels, dict):
                 tool_args["alert_labels"] = {str(k): str(v) for k, v in list(labels.items())[:10] if isinstance(v, (str, int, float))}
+            if result_chars is not None:
+                tool_args["result_chars"] = result_chars
             result = await service._call_tool_server(function_name, tool_args)
 
         elif function_name == "k8s_get_available_api_resources":
