@@ -102,7 +102,7 @@ auth:
   - Add to ID token 켬
 - `issuerUrl`: `https://<keycloak>/realms/<realm>`.
 - Keycloak이 8443처럼 443 이외의 포트에서만 요청을 받는다면 `auth.oidc.egress`에 Keycloak 주소와 포트로 나가는 NetworkPolicy 규칙을 추가하세요. auth-service가 기본으로 연결할 수 있는 포트는 443과 6443입니다.
-- 확인: 2026-11-29에 Keycloak 26.8.2 렐름을 위와 같이 설정하고 다음 동작을 확인했습니다(e2e `oidc-keycloak.spec.ts`, `e2e/scripts/oidc-keycloak.sh up`).
+- 확인함(2026-11-29, Keycloak 26.8.2): 렐름을 위와 같이 설정하고 다음 동작을 확인했습니다(e2e `oidc-keycloak.spec.ts`, `e2e/scripts/oidc-keycloak.sh up`).
   - 렐름: [`deploy/kind/keycloak-realm.json`](../../deploy/kind/keycloak-realm.json) — 그룹 `sre`·`dev`·`viewer`, PKCE S256 필수
   - 그룹이 계정 등급과 클러스터 역할로 연결됩니다.
   - 그룹이 없는 사람은 Pending이 됩니다.

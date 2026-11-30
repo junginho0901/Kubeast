@@ -768,7 +768,7 @@ service:
   - 끝마다 레이블 하나: `sourceContext=pod`·`destinationContext=pod`이면 `source`/`destination` = `<namespace>/<pod>`입니다. Retina 차트 기본값은 이 모양을 파드 자기 쪽 끝만 씁니다(`sourceEgressContext=pod;destinationIngressContext=pod`).
   - kind의 kindnet에서 Retina의 차단 지표에는 파드가 전혀 없으므로(`DROP_REASON_UNKNOWN`), 드로어는 레이블이 없다고 알립니다.
   - 둘 다 아니면 파드·워크로드 레이블이 없다고 알려 줍니다.
-- Cilium Helm 값(1.20.5):
+- **Cilium Helm 값**(1.20.5):
 
   ```yaml
   hubble:
@@ -797,7 +797,7 @@ Resource Graph의 통신·둘 다 보기는 아래 두 출처 중 하나에서 �
   - `hubble_drop_total`(§17): 차단된 패킷과 사유.
   - DNS 같은 UDP 통신은 SYN이 없어 지표로는 그리지 않습니다. 최근 흐름에는 나옵니다.
   - `hubble_flows_processed_total`을 안 쓰는 이유: Hubble `flow` 지표는 응답까지 모든 흐름을 세고 응답을 가리는 레이블이 없어, 연결마다 반대 방향 선이 하나 더 생깁니다. 응답을 빼려면 `excludeFilters`가 필요한데 동적 지표 내보내기에만 있고, Cilium은 정적·동적 지표를 함께 쓰지 못하게 합니다("cannot configure both static and dynamic Hubble metrics", 1.20.4).
-- Cilium Helm 값(1.20.5), §17의 `drop` 지표 옆에:
+- **Cilium Helm 값**(1.20.5), §17의 `drop` 지표 옆에:
 
   ```yaml
   hubble:

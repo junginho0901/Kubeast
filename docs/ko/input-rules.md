@@ -52,7 +52,7 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 | API 키 `expires_in_days` | 1부터 `auth.apiKeys.maxDays`(기본 90)까지 | `services/auth-service-go/internal/handler/api_keys.go:125-128`, `internal/config/config.go:340`, `helm/kubeast/values.yaml:248` |
 | API 키 `role_ceiling` | `Read`, `Write`, `Admin`(대소문자 무관). 없으면 `Read` | `services/auth-service-go/internal/handler/api_keys.go:62`, `:129-137` |
 | API 키 `cluster_ids` | 키를 발급하는 사용자가 접근할 수 있는 클러스터만 지정할 수 있습니다. 빈 값과 중복은 제외합니다 | `services/auth-service-go/internal/handler/api_keys.go:147-169` |
-| 접근 요청 | `cluster_id`와 `role`은 필수입니다. 요청할 역할은 `auth.accessRequests.roles`에서 허용해야 합니다. `duration_minutes`는 1부터 `auth.accessRequests.maxHours` × 60까지이며, 사유는 앞뒤 공백을 제외하고 최대 500글자입니다(`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests_policy.go:29`, `:36-61`, `names.go:25-32`, `helm/kubeast/values.yaml:230-233` |
+| 접근 요청 | `cluster_id`와 `role`은 필수입니다. 요청할 역할은 `auth.accessRequests.roles`에서 허용해야 합니다. `duration_minutes`는 1부터 `auth.accessRequests.maxHours` × 60까지이며, 사유는 앞뒤 공백을 제외하고 최대 500 글자입니다(`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests_policy.go:29`, `:36-61`, `names.go:25-32`, `helm/kubeast/values.yaml:230-233` |
 | 접근 요청 승인 · 거절 메모 | 앞뒤 공백을 뺀 뒤 500 글자까지(`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests.go:360-364` |
 | 권한 부여 · 접근 요청의 네임스페이스 | 하나하나 앞뒤 공백을 빼고 DNS 레이블이어야 합니다(소문자, 숫자, `-` — 양 끝은 `-` 아님, 1~63 글자). 겹친 것은 빼고 50개까지(`maxGrantNamespaces`) | `services/auth-service-go/internal/handler/permission_ceiling.go:115-158` |
 | 접근 권한 검토 확인 메모 | 앞뒤 공백을 뺀 뒤 2000 글자까지(`reviewNoteMax`) | `services/auth-service-go/internal/handler/access_review.go:32`, `:252-256` |
