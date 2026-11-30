@@ -29,7 +29,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 
-from app.services import cause_naming
+from app.services import cause_naming, edge_gap
 from app.services.investigation import numbers
 
 KINDS = ("crash", "oom", "image", "config_change", "rollout", "network_policy", "dns", "resource_limit", "quota", "node",
@@ -88,8 +88,9 @@ _OUTCOME_SAYS = (
     "down what was checked and normal and what was not looked at from the calls themselves: the block has no list of them.")
 
 
-def instruction(*, evidence: bool, hypotheses: bool, verdict: bool = False, naming: bool = False) -> str:
-    """The system prompt's last part, with the call numbers' sentence first. `naming`: with how "causes" is filled."""
+def instruction(*, evidence: bool, hypotheses: bool, verdict: bool = False, naming: bool = False, edges: bool = False) -> str:
+    """The system prompt's last part, with the call numbers' sentence first. `naming`: with how "causes" is filled.
+    `edges` (ai.edgeGap): with how the way between two ends of a call is named (app/services/edge_gap.py)."""
     shape = (
         "{" + (_OUTCOME_SHAPE if verdict else "") + '"no_fault": false,\n'
         f' "causes": [{{"resource": "Kind/namespace/name", "kind": "{"|".join(KINDS)}", '
@@ -121,7 +122,8 @@ def instruction(*, evidence: bool, hypotheses: bool, verdict: bool = False, nami
                 + (", and shows the hypotheses as a table under it: do not write that table yourself." if hypotheses
                    else " that is kept."))
     return (numbers.NOTE + " At the very end of the report, after the headings, add one fenced code block tagged rca "
-            "holding one JSON object:\n```rca\n" + shape + "```\n" + (cause_naming.INVESTIGATION if naming else "") + " ".join(says))
+            "holding one JSON object:\n```rca\n" + shape + "```\n" + (cause_naming.INVESTIGATION if naming else "")
+            + (edge_gap.INVESTIGATION if edges else "") + " ".join(says))
 
 
 def _close(body: str) -> Optional[tuple[int, int]]:
@@ -260,9 +262,10 @@ class Checked:
 
 
 def check(answer: str, *, tool_log: list[dict[str, Any]], reads: Optional[list], alert_start, evidence: bool,
-          ledger: bool, finish_reason: str = "", alert: Optional[Any] = None) -> Checked:
+          ledger: bool, finish_reason: str = "", alert: Optional[Any] = None, edges: bool = False) -> Checked:
     """`finish_reason`: the provider's for the answer; "length" (it stopped at its answer length) makes a missing block
-    a cut one and is kept with the failure. `alert`: the alert's object (verdict.alert_of), given with the verdict on."""
+    a cut one and is kept with the failure. `alert`: the alert's object (verdict.alert_of), given with the verdict on.
+    `edges` (ai.edgeGap): the evidence check reads both ends of a cause naming the way between them."""
     from app.services.investigation import evidence as inv_evidence
     from app.services.investigation import ledger as inv_ledger
 
@@ -275,7 +278,7 @@ def check(answer: str, *, tool_log: list[dict[str, Any]], reads: Optional[list],
         out.failures = [failure]
         return out
     if evidence:
-        out.causes, out.cause_problems = inv_evidence.check(block, reads or [], alert_start)
+        out.causes, out.cause_problems = inv_evidence.check(block, reads or [], alert_start, edges=edges)
         out.failures += [{"kind": f"cause_{p.reason}", "resource": p.resource} for p in out.cause_problems]
     if ledger:
         out.hypotheses = inv_ledger.check(block, tool_log)

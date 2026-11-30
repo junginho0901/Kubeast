@@ -408,6 +408,14 @@ def test_the_second_scoring_is_recorded_beside_the_first():
     assert "second" not in easy  # an easy case has the first scoring only
 
 
+def test_a_cases_expect_and_forbid_read_hangul_beside_a_number_as_an_edge():
+    case = {"expect": [["Insufficient cpu", "CPU.{0,25}부족"], [r"\b64\b"]], "forbid": [r"\bmemory\b"]}
+    run_of = lambda answer: {"answer": answer, "calls": [], "error": None}  # noqa: E731
+    assert AI_EVAL.grade(case, run_of("CPU 요청이 64코어라 CPU가 부족합니다."))["pass"]
+    assert AI_EVAL.grade(case, run_of("CPU 요청 640코어, CPU 부족"))["missing"] == [[r"\b64\b"]]
+    assert AI_EVAL.grade(case, run_of("CPU 64코어 요청, CPU 부족, memory가 아님"))["forbidden"] == [r"\bmemory\b"]
+
+
 def test_forms_take_turns_and_each_answer_has_its_own_lateness():
     fake = FakeKubeast()
     with Server(fake) as srv:

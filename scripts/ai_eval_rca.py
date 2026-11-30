@@ -85,10 +85,17 @@ CAUSE_WORDS = re.compile(r"\bcaus(e|es|ed|ing)\b(?!\s+by)|culprit|\bled to|\blea
                          r"|\bmade\b[^.;]{0,40}\b(slow|fail|break)|원인|때문|탓", re.I)
 CAUSED_BY_WORDS = re.compile(r"\bcaused by\b|\bbecause( of)?\b|\bdue to\b|\bresult of\b|\bthanks to\b", re.I)
 FAIL_WORDS = re.compile(r"\bbr(o|ea)k|fail|\b(is|went|goes) down\b|실패|장애|느려지|망가", re.I)
-# A change said of a ConfigMap or Secret cause is its config_change ("raised WEB_WORKERS from 3 to 6").
+# A change said of a ConfigMap or Secret cause is its config_change ("raised WEB_WORKERS from 3 to 6"). The Korean words
+# are the verbs a setting is changed with for the English ones, in their past, adnominal, connective and noun forms (a
+# stem that stays as it is in some of them is read alone too, as a clause cut before -go leaves it), but not the form a
+# Korean negation is built on (the stem with -ji); a noun counts where no negation follows it.
+_KO_NO_NEGATION = r"(?!\s?(?:하|되)지\s?(?:않|못)|(?:이|가|은|는)?\s?없)"
 CHANGE_WORDS = re.compile(r"\b(changed?|changes|changing|edited|raised|lowered|increased|decreased|bumped|added|removed|replaced"
                           r"|updated|modified|rewritten|rewrote|overwritten|overwrote|switched|set to)\b"
-                          r"|바뀌|바꾸|바꿨|수정|변경|올렸|올린|늘렸|늘린|줄였|줄인|추가", re.I)
+                          r"|바뀌|바꾸|바꿨|수정|변경|올렸|올린|늘렸|늘린|줄였|줄인|추가"
+                          r"|바꾼|바꿔|바꿈|바뀐|바뀜|바꼈|올리(?!지)|올려|올림|늘리(?!지)|늘려|늘림|줄여|줄임|줄이는|줄이고"
+                          r"|낮추(?!지)|낮췄|낮춘|낮춰|낮춤|넣(?!지)|지우(?!지)|지웠|지운|지워|지움|덮어쓰(?!지)|덮어썼|덮어쓴|덮어써|덮어씀"
+                          rf"|(?:삭제|제거|교체|업데이트|갱신|전환){_KO_NO_NEGATION}", re.I)
 CONFIG_KINDS = frozenset({"configmap", "secret"})
 _HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t#]*$", re.M)  # an ATX heading: a space after the #s
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
@@ -545,6 +552,42 @@ def _name_at(name: str) -> re.Pattern:
     # a name ends at a character that cannot be part of it: an ASCII letter, digit, "_" or "-" continues it, Hangul does
     # not, so "storefront-config가" holds the name and its particle
     return re.compile(r"(?<![A-Za-z0-9_./-])" + re.escape(name) + r"(?![A-Za-z0-9_-])")
+
+
+_ASCII_WORD = "[A-Za-z0-9_]"
+_EDGES = {"\\b": rf"(?:(?<={_ASCII_WORD})(?!{_ASCII_WORD})|(?<!{_ASCII_WORD})(?={_ASCII_WORD}))",
+          "\\B": rf"(?:(?<={_ASCII_WORD})(?={_ASCII_WORD})|(?<!{_ASCII_WORD})(?!{_ASCII_WORD}))"}
+
+
+def text_pattern(pattern: str) -> str:
+    """A case's pattern (expect, forbid, the needs of a kind it takes) as it is matched in an answer's words: \\b and \\B
+    take only ASCII letters, digits and "_" as word characters, so a Korean particle or counter written right after a
+    word or a number leaves an edge before it, as _name_at reads a name. The rest of the pattern, a \\b inside [...] (a
+    backspace) and an escaped backslash before a b stay as written."""
+    out, i, in_class = [], 0, False
+    while i < len(pattern):
+        if pattern[i] == "\\" and i + 1 < len(pattern):
+            pair = pattern[i:i + 2]
+            out.append(pair if in_class else _EDGES.get(pair, pair))
+            i += 2
+            continue
+        if in_class:
+            in_class = pattern[i] != "]"
+        elif pattern[i] == "[":
+            # a "]" right after "[" or "[^" is one of the set's characters
+            end = i + 1 + (pattern[i + 1:i + 2] == "^")
+            end += pattern[end:end + 1] == "]"
+            out.append(pattern[i:end])
+            i, in_class = end, True
+            continue
+        out.append(pattern[i])
+        i += 1
+    return "".join(out)
+
+
+def search_text(pattern: str, text: str) -> bool:
+    """Whether a case's pattern (text_pattern) is in the text, letter case aside."""
+    return re.search(text_pattern(pattern), text or "", re.I) is not None
 
 
 def _nearest(start: int, end: int, spans: list, after_first: bool = False):

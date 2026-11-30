@@ -182,7 +182,7 @@ retention:
 - **Teams**: `url`은 Teams 워크플로의 주소입니다(채널에서 Workflows → **Send webhook alerts to a channel**). 이 워크플로가 싱크가 보내는 Adaptive Card를 받습니다. Office 365 커넥터 주소(`*.webhook.office.com`)는 더 쓸 수 없습니다. Microsoft가 2026년 5월에 그 커넥터를 끝냈습니다.
 - **PagerDuty**: 행 하나가 인시던트 하나입니다(`dedup_key` `kubeast-audit-<id>`, 그래서 다시 보낸 행은 같은 인시던트입니다). Kubeast는 인시던트를 닫지 않습니다. `filter`로 좁혀 쓰세요(예: `results: [failure]`, `actions: ["k8s.*.delete"]`).
 - **서명**: `json`은 `hmacSecret`을 HMAC-SHA256 키로 배치마다 서명하며 32바이트보다 짧은 값으로도 서명하지만, 그때는 auth-service가 시작할 때 경고 로그(`audit sinks: the webhook hmacSecret is under 32 bytes`)를 남기므로 Secret과 받는 쪽에 32바이트 이상(`openssl rand -hex 32`)을 넣으세요.
-- **Teams 보내는 간격**: `teams` 카드는 배치가 달라도 250 ms 이상 띄워 보냅니다. Teams는 1초에 요청이 네 번을 넘는 웹훅을 막습니다. `Retry-After`가 붙은 429를 받으면 싱크는 적어도 그 시간만큼 기다렸다가 다시 보냅니다(5분을 넘는 값은 5분으로 봅니다).
+- **Teams 보내는 간격**: `teams` 카드는 배치가 달라도 300 ms 이상 띄워 보냅니다. Teams는 1초에 요청이 네 번을 넘는 웹훅을 막고, 이 간격이면 카드 다섯 장이 1초 넘게 벌어져 도착합니다. `Retry-After`가 붙은 429를 받으면 싱크는 적어도 그 시간만큼 기다렸다가 다시 보냅니다(5분을 넘는 값은 5분으로 봅니다).
 - **배치 중간의 거절**: `teams` 카드나 `slack`·`discord`·`telegram` 메시지 하나가 거절되면, 같은 배치에서 그 앞에 간 메시지는 다시 보내지 않고 다음 시도는 거절된 것부터 시작합니다. `pagerduty` 배치는 첫 이벤트부터 다시 보내며, dedup key가 PagerDuty의 사고를 두 번 열지 않게 합니다.
 - **S3 Object Lock(WORM, ISMS-P 증적)**: 버킷을 Object Lock과 버전 관리를 켜서 만들고 **기본 보존**(compliance 또는 governance, 기간)을 거세요.
   - Kubeast는 객체마다 보존을 지정하지 않습니다.

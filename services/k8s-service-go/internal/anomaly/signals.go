@@ -147,10 +147,14 @@ func FromPatterns(patterns []PatternSample, w Window) CheckResult {
 			continue
 		}
 		var now, prev float64
+		var first time.Time
 		for _, s := range p.Samples {
 			switch t := time.Unix(s[0], 0); {
 			case within(t, w):
 				now += float64(s[1])
+				if s[1] > 0 && (first.IsZero() || t.Before(first)) {
+					first = t
+				}
 			case within(t, before):
 				prev += float64(s[1])
 			}
@@ -160,7 +164,7 @@ func FromPatterns(patterns []PatternSample, w Window) CheckResult {
 		}
 		target, cut := cutRunes(strings.Join(strings.Fields(p.Pattern), " "), patternTarget)
 		f := Finding{Check: CheckErrorLogShapes, Target: target, Verdict: VerdictNormal,
-			Summary: fmt.Sprintf("%g lines of this shape in the window, %g in the window before", now, prev)}
+			Summary: fmt.Sprintf("%g lines of this shape in the window, %g in the window before", now, prev), firstSeen: first}
 		if p.Level != "" {
 			f.Summary += " (level " + p.Level + ")"
 		}
@@ -428,6 +432,11 @@ func FromTraceErrors(requests, errs []TraceSeries, w Window) CheckResult {
 			f.Verdict = VerdictAnomalous
 		}
 		compare(&f, prev, share)
+		reqs := pointsOf(requests, svc, w)
+		f.firstSeen = firstPoint(errs, svc, w, func(t int64, v float64) bool { return v > 0 && reqs[t] > 0 && v/reqs[t] >= ErrorShare })
+		if f.firstSeen.IsZero() {
+			f.firstSeen = firstPoint(errs, svc, w, func(_ int64, v float64) bool { return v > 0 })
+		}
 		r.Findings = append(r.Findings, f)
 	}
 	return r
@@ -465,6 +474,8 @@ func FromTraceLatency(p90 []TraceSeries, w Window) CheckResult {
 			Summary: fmt.Sprintf("p90 of server spans up to %.0f ms in the window, %s", tw.now*1000, earlierText(millis(prev), "%.0f ms before"))}
 		if prev != nil && tw.now >= LatencyFloor && tw.now / *prev >= LatencyRatio {
 			f.Verdict = VerdictAnomalous
+			level := math.Max(LatencyFloor, LatencyRatio*(*prev))
+			f.firstSeen = firstPoint(p90, svc, w, func(_ int64, v float64) bool { return v >= level })
 		}
 		if prev != nil {
 			compare(&f, prev, tw.now)
@@ -484,6 +495,36 @@ func FromTraceLatency(p90 []TraceSeries, w Window) CheckResult {
 		}
 	}
 	return r
+}
+
+// pointsOf is a service's values strictly inside the window, by unix second, as split reads them.
+func pointsOf(series []TraceSeries, svc string, w Window) map[int64]float64 {
+	out := map[int64]float64{}
+	for _, s := range series {
+		if s.Service != svc {
+			continue
+		}
+		for _, p := range s.Points {
+			if t := time.Unix(int64(p[0]), 0); t.After(w.Start) && t.Before(w.End) && usable(p[1]) {
+				out[int64(p[0])] += p[1]
+			}
+		}
+	}
+	return out
+}
+
+// firstPoint is the earliest step strictly inside the window at which a service's value passes ok, zero when none does.
+func firstPoint(series []TraceSeries, svc string, w Window, ok func(t int64, v float64) bool) time.Time {
+	var first int64
+	for t, v := range pointsOf(series, svc, w) {
+		if ok(t, v) && (first == 0 || t < first) {
+			first = t
+		}
+	}
+	if first == 0 {
+		return time.Time{}
+	}
+	return time.Unix(first, 0)
 }
 
 // firstOf lists the first n names and how many more there are.

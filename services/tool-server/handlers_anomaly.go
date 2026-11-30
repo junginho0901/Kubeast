@@ -17,7 +17,7 @@ import (
 const anomalyRankChars = 3000
 
 var (
-	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "findings_total", "findings_note", "examples_note", "call_order", "not_run", "normal", "store_queries"}
+	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "findings_total", "findings_note", "examples_note", "call_order", "not_run", "normal", "store_queries"}
 	anomalyLastKeys  = []string{"findings"}
 )
 
@@ -57,6 +57,9 @@ func handleAnomalyRank(ctx context.Context, args map[string]interface{}, headers
 		q.Set("workload_name", name)
 	}
 	askSince(q)
+	if err := askSymptomStart(args, q, time.Now()); err != nil {
+		return "", err
+	}
 	status, body, err := k8sServiceGet(ctx, headers, "/namespaces/"+url.PathEscape(namespace)+"/anomalies", q)
 	if err != nil {
 		return "", err

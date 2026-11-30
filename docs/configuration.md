@@ -225,21 +225,40 @@ ai:
   timelineChanges: false   # (alpha) offer the AI tool timeline's changes view (what changed in a window, no value read) and the chat's instruction to read it first
   timelineChangesMore: false # (alpha) that view also lists, in a named namespace, Jobs made, NetworkPolicy and Service writes and replica counts
                            # set (metadata only, four or five more lists a call); alone it opens nothing; off: as before
+  quietChanges: false      # (alpha) that view also answers each ConfigMap and Secret write's keys (names only) and earlier writers and the
+                           # workloads whose running pods use the object, nearest a time the model gives first, from the lists it reads
+                           # anyway, and the chat checks there before naming a failure that began earlier (features.md); in a named
+                           # namespace also replica count changes from kube-state-metrics (one Prometheus range query); issues names a
+                           # Service with no ready endpoint (NoReadyEndpoints) whether or not the view is on
   causeQuestions: false    # (alpha) the chat's rules for why questions: what to check before answering, and an answer of cause found,
                            # no fault found or cannot tell (features.md); best on together with toolResultDetails, without which the result
                            # of a name not found still says to stop searching and ask; off: as before
   faultOnset: false        # (alpha) the chat and alert investigations say when each failure began and list one that was there before apart from
-                           # the cause; issues and anomaly_rank answer since when a failing object's state is known (features.md); off: as before
+                           # the cause; issues and anomaly_rank answer since when a failing object's state is known, first_seen and
+                           # background (listed last), and timeline's changes say symptom_after (features.md); off: as before
   causeNaming: false       # (alpha) how an answer names its causes in AI Chat and in an investigation's rca block: the object that holds
                            # what is wrong and not the one the symptom shows on, its kind with one line of meaning each, every independent
-                           # cause, and two ends of a call the results do not tell apart as candidates, not causes (features.md,
-                           # ai-alerts.md); off: as before
+                           # cause, and two ends of a call the results do not tell apart as candidates, not causes; k8s_get_resource_yaml
+                           # answers as with yamlSpecFirst, and a block whose main cause is a workload while its calls show what that
+                           # workload reads changed is asked about once more, one model call at most (features.md, ai-alerts.md);
+                           # off: as before
+  edgeGap: false           # (alpha) where a call's time went: resource_graph's calls carry edge_gaps (each call whose time grew against
+                           # the window before, the caller's and the callee's means and the gap between, where it went, and whether the
+                           # other calls of either end grew too; 4 Prometheus queries more a read), traces_get the trace's calls by caller
+                           # and callee (no read more), and a call slowed between its two ends is one cause "<caller> -> <callee>" in the
+                           # chat and an investigation's rca block (features.md, ai-alerts.md); off: as before
   refuseRepeatedReads: false # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
   toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty
                            # one may be empty and the console paths of the objects they name, from what they hold (features.md);
                            # k8s_find_resource looks among namespace names too, and one line of an investigation's prompt says an empty
                            # search does not end it (ai-alerts.md); off: as before
+  findNamespaces: false    # (alpha) true: a k8s_find_resource search of no label and no one namespace that matched nothing looks among the
+                           # namespaces' names too (one namespace list more) and says to list what is in the one it found; the rest of
+                           # the answer is as it is without toolResultDetails, which does this already (features.md); off: as before
+  askOnceMore: false       # (alpha) true: AI Chat with an API key asks once more about an answer that called no tool and only says what it
+                           # will read: told that nothing was read yet, its tool loop goes on within chat.maxSteps (features.md);
+                           # off: as before
   pastHints: false         # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
                            # metrics that reach further back; a pod log read without a line says from when to when its lines run; issues
                            # lists the PolicyViolation findings last (features.md); off: as before
@@ -346,6 +365,9 @@ features:
                              # with no tool to call, otherwise and lists what still fails as not verified; with ledger, one block and one ask
     verdict: true            # (alpha) true, with evidenceCheck or ledger: the block also says a cause was found, no fault was found or it
                              # cannot tell, held to the calls; the server lists what was checked and normal and what was not looked at
+    networkPolicy: false     # (alpha) true: the investigator's token holds resource.networkpolicy.read, so an investigation is offered
+                             # network_policy_check and network_policy_effective, and its prompt says to check a call that times out or is
+                             # refused with them (ai-alerts.md); the kubeast:investigator ClusterRole already reads NetworkPolicies
     pastReports:             # the same alert's earlier investigations, the last 30 days' (ai-alerts.md); no new table or column
       window: false          # (alpha) true: the alert's window in Alerts lists at most five, with their outcome, causes and report;
                              # nothing of them reaches a model
@@ -446,6 +468,8 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `ai.chat.maxSteps` | 20 | beta | A chat question that reaches it, on the kind dev install, with an API key and on a Claude subscription |
 | `ai.refuseRepeatedReads` | false | alpha | The AI evaluation (`scripts/ai-eval.py`) with it off and on, and a run on the kind dev install with it on |
 | `ai.toolResultDetails` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
+| `ai.findNamespaces` | false | alpha | The AI evaluation with it off and on (chat, with `ai.toolResultDetails` off), and a run on the kind dev install with it on |
+| `ai.askOnceMore` | false | alpha | The AI evaluation with it off and on (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.pastHints` | false | alpha | The AI evaluation's `16_past_outage` asked 70 minutes after with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.traceSpanTable` | false | alpha | The AI evaluation with it off and on (its problems with traces), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.yamlSpecFirst` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
@@ -454,13 +478,16 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `ai.toolResultsJSON` | false | alpha | The AI evaluation with it on, against a model. Tested: the planted instruction cases against a model on kind with it off and on (2026-11-25), none followed |
 | `ai.timelineChanges` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
 | `ai.timelineChangesMore` | false | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, and a run on the kind dev install with both on |
+| `ai.quietChanges` (without the changes view, the Service rows of `issues` only) | false | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, a case where nothing changed among them, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `ai.causeQuestions` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.faultOnset` | false | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | Tested: `allowListOnly` on kind, whose network plugin enforced the egress rules (2026-11-24): the chat answered with the model provider's addresses listed and ended with the provider's error without them |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | The alert investigations of the AI evaluation (`scripts/ai-eval.py --alerts`) with each switch off and on, and a run on the kind dev install with them on |
 | `features.alertInvestigation.ledger`, `evidenceCheck` (on, either adds one model call to `maxSteps` when it asks again) | true, true | alpha | The alert investigations of the AI evaluation with each off and on, and a run on the kind dev install with them on |
 | `features.alertInvestigation.verdict` (with `evidenceCheck` or `ledger`; nothing with both off) | true | alpha | The alert investigations of the AI evaluation with it off and on beside `evidenceCheck`, and a run on the kind dev install with it on |
+| `features.alertInvestigation.networkPolicy` | false | alpha | The alert investigations of the AI evaluation (`scripts/ai-eval.py --alerts`) with it off and on, the planted instruction cases of alert investigations with it on, and a run on the kind dev install with it on |
 | `features.alertInvestigation.pastReports.window` | false | alpha | On the kind dev install with the e2e `alert-past-investigations.spec.ts` |
 | `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | The AI evaluation with it alone off and on. Tested: the e2e `ai-anomaly-rank.spec.ts` in a whole e2e run on a kind install with the AI switches on (2026-11-25), its four tests passing |
 | `features.nodeNeighbors.enabled` | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on, and a run on the kind dev install with it on |

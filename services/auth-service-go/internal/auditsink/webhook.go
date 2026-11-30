@@ -198,9 +198,11 @@ func slackEscape(s string) string {
 // teamsMaxBytes keeps a card under the 28 KB Teams takes in one message.
 const teamsMaxBytes = 24 << 10
 
-// teamsCardGap keeps the cards a quarter of a second apart, across batches
-// too: Teams throttles a webhook that gets more than four requests in a second.
-const teamsCardGap = 250 * time.Millisecond
+// teamsCardGap keeps the cards 300 ms apart, across batches too: Teams
+// throttles a webhook that gets more than four requests in a second, and five
+// requests started 300 ms apart reach it more than a second apart however it
+// counts the second.
+const teamsCardGap = 300 * time.Millisecond
 
 // teamsCard is one card and the index of the first event it holds.
 type teamsCard struct {

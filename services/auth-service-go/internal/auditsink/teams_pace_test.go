@@ -67,8 +67,11 @@ func (s *scriptedReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(status)
 }
 
-// Cards go out a quarter of a second apart, within a batch and across batches.
-func TestTeamsCardsGoAQuarterSecondApart(t *testing.T) {
+// Cards go out 300 ms apart, within a batch and across batches.
+func TestTeamsCardsGo300msApart(t *testing.T) {
+	if teamsCardGap != 300*time.Millisecond {
+		t.Fatalf("teamsCardGap %v, want 300ms: five requests started 250ms apart can reach the receiver within one rolling second", teamsCardGap)
+	}
 	recv := &scriptedReceiver{}
 	srv := httptest.NewServer(recv)
 	defer srv.Close()

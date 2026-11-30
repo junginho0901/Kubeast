@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 import httpx
 
 from app.security import require_admin, require_auth
-from app.services.ai import limits
+from app.services.ai import limits, reasoning_text
 from app.services.ai.debug_dump import safe_error
 from app.services import claude_code, model_config_policy
 from app.services.anthropic_messages import API_VERSION as ANTHROPIC_VERSION, api_root as anthropic_root
@@ -73,10 +73,11 @@ async def _test_openai_compatible(
     provider: str = "",
     judged: bool = True,
     options: Optional[dict] = None,
+    compatible: bool = False,
 ) -> dict:
     """Test OpenAI-compatible endpoints (OpenAI, Groq, DeepSeek, Mistral, etc.) — with the chat's parameter handling
     (OpenAI's max_completion_tokens, a refused parameter left out), the config's options and a tool, so a model passes
-    only as it chats."""
+    only as it chats. `compatible`: not a provider's own API (ProviderAdapter.compatible)."""
     from openai import AsyncOpenAI
     from app.services.provider_adapter import _CompletionsProxy
 
@@ -86,7 +87,7 @@ async def _test_openai_compatible(
         http_client=model_client(verify, judged=judged),
         timeout=15.0,
     )
-    resp = await _CompletionsProxy(client.chat.completions, provider, options, base_url).create(
+    resp = await _CompletionsProxy(client.chat.completions, provider, options, base_url, compatible).create(
         model=model,
         messages=[{"role": "user", "content": "ping"}],
         tools=_TEST_TOOLS,
@@ -326,7 +327,7 @@ async def _test_model_connection(request: dict) -> dict:
             # OpenAI-compatible providers, Gemini at a base_url too, as the chat calls them
             base = user_base_url or model_config_policy.default_base_url(provider)
             return await _test_openai_compatible(api_key, model, base, verify, provider=provider, judged=judged,
-                                                 options=options)
+                                                 options=options, compatible=reasoning_text.applies(provider, user_base_url))
 
     except HTTPException:
         raise

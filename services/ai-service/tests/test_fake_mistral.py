@@ -2,8 +2,10 @@
 (tests/provider_fakes.py FakeMistral) with each reading of what Mistral's documentation leaves open: tool-call ids,
 empty assistant content, refusals of fields as 422, and a thinking model's content as a list of chunks.
 
-Tests named "today" pin what Kubeast does under a reading it does not meet; they pass while that holds. What only
-Mistral can show: which of these readings its API holds to now, the real refusals, and which models stream chunks."""
+Kubeast meets each reading: a 422 that names an option is read as a 400 is, the calls the server made get ids of nine
+letters and digits on such an endpoint, an assistant message with calls and no text has content null, and a list of
+chunks is read for its text. What only Mistral can show: which of these readings its API holds to now, the real
+refusals (the 422's form here is the fake's), and which models stream chunks."""
 import openai
 import pytest
 
@@ -58,10 +60,11 @@ async def test_a_422_for_stream_options_is_sent_again_without_it_by_the_chat(mon
 
 
 @pytest.mark.asyncio
-async def test_today_a_422_naming_an_option_is_not_left_out(monkeypatch):
-    """An option of the model setting Mistral does not take (logit_bias): refused with 400 and its param, Kubeast
-    leaves it out and sends again; refused with 422, as a schema check answers, the investigation ends with the 422.
-    Proves: the 400/422 difference where it matters. Only Mistral: which status it uses."""
+async def test_a_422_naming_an_option_is_left_out_as_a_400_is(monkeypatch):
+    """An option of the model setting Mistral does not take (logit_bias): refused with 400 and its param, or with 422
+    as a schema check answers (detail[].loc), Kubeast leaves it out, sends again and leaves it out of the later calls,
+    in the investigation and in the connection test. Proves: either status takes the same path. Only Mistral: which
+    status it uses and the 422's real form."""
     options = {"logit_bias": {"1": -100}}
     as_400 = FakeMistral()
     as_400.refuse = lambda body: (openai_400("logit_bias") if "logit_bias" in body else None)
@@ -71,9 +74,14 @@ async def test_today_a_422_naming_an_option_is_not_left_out(monkeypatch):
 
     as_422 = FakeMistral(fields="422")
     serve(monkeypatch, handler=as_422)
-    with pytest.raises(openai.UnprocessableEntityError):
-        await investigate(investigator(*ENDPOINT, options=options))
-    assert len(as_422.requests) == 1 and "logit_bias" in as_422.refused[0][1]
+    out, _ = await investigate(investigator(*ENDPOINT, options=options))
+    assert out.answer.startswith("Two clusters") and len(as_422.requests) == 3
+    assert [status for status, _ in as_422.refused] == [422] and "logit_bias" in as_422.refused[0][1]
+    assert "logit_bias" in as_422.requests[0] and not any("logit_bias" in r for r in as_422.requests[1:])
+
+    serve(monkeypatch, handler=as_422)
+    test = await _test_openai_compatible("k", ENDPOINT[2], ENDPOINT[1], provider="custom", options=options, compatible=True)
+    assert test["success"] is True and [status for status, _ in as_422.refused] == [422, 422]
 
 
 def openai_400(param):
@@ -82,52 +90,49 @@ def openai_400(param):
 
 
 @pytest.mark.asyncio
-async def test_today_step_0s_ids_are_refused_where_ids_must_be_nine_letters_and_digits(monkeypatch):
+async def test_step_0s_ids_meet_a_rule_of_nine_letters_and_digits(monkeypatch):
     """Where ids must be nine letters and digits (as older Mistral checked): the chat, which sends back Mistral's own
-    ids, is taken; an investigation's first call carries step 0's `kubeast_step0_1` and ends with the 400. Proves:
-    which path such a rule would stop. Only Mistral: whether it checks ids today."""
+    ids, is taken; an investigation's first call carries step 0's call as `kstep0001` in the call and in its tool
+    message, and is taken too, while the loop's own messages keep `kubeast_step0_1`. Proves: such a rule stops no path.
+    Only Mistral: whether it checks ids today."""
     fake = FakeMistral(ids="nine")
     serve(monkeypatch, handler=fake)
     events = await chat_events(chatter(monkeypatch, *ENDPOINT, Kept()))
     assert errors(events) == []
-    with pytest.raises(openai.BadRequestError):
-        await investigate(investigator(*ENDPOINT))
-    [(status, text)] = fake.refused
-    assert status == 400 and "Tool call id was kubeast_step0_1 but must be a-z, A-Z, 0-9, with a length of 9." in text
+    out, messages = await investigate(investigator(*ENDPOINT))
+    assert out.answer.startswith("Two clusters") and fake.refused == []
+    first = fake.requests[2]["messages"]
+    assert [c["id"] for m in first for c in m.get("tool_calls") or []] == ["kstep0001"]
+    assert [m["tool_call_id"] for m in first if m["role"] == "tool"] == ["kstep0001"]
+    assert messages[2]["tool_calls"][0]["id"] == "kubeast_step0_1" and messages[3]["tool_call_id"] == "kubeast_step0_1"
 
 
 @pytest.mark.asyncio
 async def test_empty_assistant_content_under_each_reading(monkeypatch):
-    """LiteLLM's reading ("" refused only where a message holds no tool call): Kubeast sends "" only beside tool calls
-    (the investigation) and null in the chat, so both are taken. The strictest reading ("" refused anywhere): the chat
-    is taken, the investigation's first call, step 0's message with "", ends with the 400. Proves: where Kubeast sends
-    "" and null. Only Mistral: which reading holds."""
-    lenient = FakeMistral(empty_content="refused_without_calls")
-    serve(monkeypatch, handler=lenient)
-    assert errors(await chat_events(chatter(monkeypatch, *ENDPOINT, Kept()))) == []
-    out, _ = await investigate(investigator(*ENDPOINT))
-    assert out.answer.startswith("Two clusters") and lenient.refused == []
-    [chat_step] = [m for m in lenient.requests[1]["messages"] if m.get("tool_calls")]
-    assert chat_step["content"] is None
-
-    strict = FakeMistral(empty_content="refused")
-    serve(monkeypatch, handler=strict)
-    assert errors(await chat_events(chatter(monkeypatch, *ENDPOINT, Kept()))) == []
-    with pytest.raises(openai.BadRequestError):
-        await investigate(investigator(*ENDPOINT))
-    assert len(strict.refused) == 1
+    """Kubeast sends null, not "", beside tool calls on such an endpoint: in the chat and in the investigation, step 0's
+    message too. So LiteLLM's reading ("" refused only where a message holds no tool call) and the strictest ("" refused
+    anywhere) take both. Proves: no assistant message with "" reaches the endpoint. Only Mistral: which reading holds."""
+    for reading in ("refused_without_calls", "refused"):
+        fake = FakeMistral(empty_content=reading)
+        serve(monkeypatch, handler=fake)
+        assert errors(await chat_events(chatter(monkeypatch, *ENDPOINT, Kept()))) == []
+        out, _ = await investigate(investigator(*ENDPOINT))
+        assert out.answer.startswith("Two clusters") and fake.refused == []
+        steps = [m for r in fake.requests for m in r["messages"] if m.get("tool_calls")]
+        # the chat's step; step 0's in both investigation requests and the model's step in the second
+        assert len(steps) == 4 and all(m["content"] is None for m in steps)
 
 
 @pytest.mark.asyncio
-async def test_today_a_thinking_models_chunked_content_ends_the_turn_with_an_error(monkeypatch):
-    """A thinking model whose content comes as a list of chunks (a thinking chunk, then text): the chat adds the
-    stream's content as text and ends the turn with a shown error, with none of the thinking on screen; the
-    investigation's last answer is read as text and fails too. Proves: the gap and that the chat ends it as an error.
-    Only Mistral: which models answer so and the chunks' exact form."""
+async def test_a_thinking_models_chunked_content_is_read_as_its_text(monkeypatch):
+    """A thinking model whose content comes as a list of chunks (a thinking chunk, then text): the chat shows the text
+    chunks and none of the thinking, and saves the text; the investigation's answer is the text. Proves: such a model
+    answers in both. Only Mistral: which models answer so and the chunks' exact form."""
     fake = FakeMistral(chunks=True)
     serve(monkeypatch, handler=fake)
-    events = await chat_events(chatter(monkeypatch, *ENDPOINT, Kept()))
-    [shown] = errors(events)
-    assert "list" in shown and "The tool said two" not in shown_text(events)
-    with pytest.raises(AttributeError):
-        await investigate(investigator(*ENDPOINT))
+    kept = Kept()
+    events = await chat_events(chatter(monkeypatch, *ENDPOINT, kept))
+    assert errors(events) == [] and shown_text(events).endswith("Two clusters: self and default.")
+    assert "The tool said two" not in shown_text(events) and "The tool said two" not in str(kept.saved)
+    out, _ = await investigate(investigator(*ENDPOINT))
+    assert out.answer == "Two clusters: self and default."

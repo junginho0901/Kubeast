@@ -110,7 +110,8 @@ func (h *Handler) resourceGraphCalls(r *http.Request, namespace string, graph ma
 // cluster's Prometheus and read through src as the user, placed on the graph's boxes, with the failing workloads
 // ordered and the paths between them. Each source that could not be read says why; a source's failure does not fail
 // the graph. At most 1 + 3 queries for the traces (1 + 2 without the 90th percentile, which ranks nothing, 1 + 4 with
-// features.callGraph.clientLatency) and the traffic lines' reads (5 at most).
+// features.callGraph.clientLatency, 4 more with ai.edgeGap, never without the 90th percentile) and the traffic lines'
+// reads (5 at most).
 func (h *Handler) callsIn(r *http.Request, namespace string, graph map[string]interface{}, w promWindow, src netdropsSource, p90 bool) (callgraph.Result, error) {
 	if !h.cfg.CallGraphEnabled {
 		return callgraph.Off(), nil
@@ -158,6 +159,7 @@ func (h *Handler) callsIn(r *http.Request, namespace string, graph map[string]in
 	rk := callgraph.Suspects(ix, res.Edges)
 	res.Suspects, res.SuspectsTotal, res.Paths, res.NoStart = rk.Suspects, rk.Total, rk.Paths, rk.NoStart
 	res.TimeOutsideCallee = callgraph.TimeOutsideCallee(res.Edges)
+	res.EdgeGaps = callgraph.EdgeGaps(ix, traces)
 	if res.Suspects == nil {
 		res.Suspects = []callgraph.Suspect{}
 	}
@@ -219,7 +221,32 @@ func (h *Handler) callGraphTraces(ctx context.Context, r *http.Request, src netd
 	if p90 && h.cfg.CallGraphClientLatency {
 		state.ClientP90 = callGraphClientP90(ctx, src, w, q.ClientP90, tr)
 	}
+	if p90 && h.cfg.AIEdgeGap {
+		state.EdgeGap = callGraphEdgeGap(ctx, src, w, callgraph.BuildGapQueries(shape, namespace, w.Range), tr)
+	}
 	return tr, state
+}
+
+// callGraphEdgeGap reads both sides' means over the window and the window before into tr, four queries, not asked when
+// the traces count no call; any failure leaves all four out. An empty answer for calls they do count is a Prometheus
+// without those series.
+func callGraphEdgeGap(ctx context.Context, src netdropsSource, w promWindow, q callgraph.GapQueries, tr *callgraph.Traces) *callgraph.ClientP90 {
+	if len(tr.Requests) == 0 {
+		return &callgraph.ClientP90{Reason: callgraph.ReasonNoCalls}
+	}
+	answers := make([][]callgraph.Sample, 4)
+	for i, query := range []string{q.Client, q.Server, q.ClientBefore, q.ServerBefore} {
+		answer, err := w.query(ctx, src, query)
+		if err != nil {
+			return &callgraph.ClientP90{Reason: callgraph.ReasonFailed, Detail: err.Error()}
+		}
+		answers[i] = callGraphSamples(answer)
+	}
+	if len(answers[0]) == 0 || len(answers[1]) == 0 {
+		return &callgraph.ClientP90{Reason: callgraph.ReasonNoMetrics, Detail: callgraph.DetailNoGapMeans}
+	}
+	tr.ClientMean, tr.ServerMean, tr.ClientMeanBefore, tr.ServerMeanBefore = answers[0], answers[1], answers[2], answers[3]
+	return &callgraph.ClientP90{Read: true, Series: len(answers[0]), Truncated: tr.GapCut()}
 }
 
 // callGraphClientP90 reads the client side's 90th percentile into tr, one query, not asked when the traces count no
