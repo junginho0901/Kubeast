@@ -246,6 +246,17 @@ tests:
       - equal:
           path: data.PROMETHEUS_SERVICE
           value: ""
+      - notExists:
+          path: data.PROMETHEUS_TENANT
+
+  - it: names the external store's tenant only when features.prometheus.tenant is set
+    set:
+      features.prometheus.url: http://mimir.monitoring.svc:8080/prometheus
+      features.prometheus.tenant: team-a|team-b
+    asserts:
+      - equal:
+          path: data.PROMETHEUS_TENANT
+          value: team-a|team-b
 
   - it: takes the external Prometheus source from features.prometheus
     set:

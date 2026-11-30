@@ -44,6 +44,9 @@ type prometheusResponse struct {
 		ResultType string                   `json:"resultType"`
 		Result     []map[string]interface{} `json:"result"`
 	} `json:"data"`
+	// Warnings: what a store that answered with part of the data says it left out (Thanos with partial_response on,
+	// its default, when a store did not answer).
+	Warnings []string `json:"warnings"`
 }
 
 // promServiceInfo holds the discovered Prometheus service location; Path is

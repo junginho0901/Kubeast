@@ -31,7 +31,8 @@ const REFUSED = 'AI 모델을 호출하지 못했습니다'
 async function withStubModel<T>(request: APIRequestContext, headers: Record<string, string>, path: string, fn: (configName: string, madeAt: number) => Promise<T>, endpoint = STUB) {
   const name = `e2e-refusal-${path.split('/')[0]}-${Date.now().toString(36)}`
   const created = await request.post('/api/v1/ai/model-configs', {
-    headers, data: { name, provider: 'custom', model: 'gpt-stub', base_url: `${endpoint}/${path}`, tier: 'economy', enabled: true, is_default: false },
+    // the stand-in takes no key: the config names no key variable, so no key is sent
+    headers, data: { name, provider: 'custom', model: 'gpt-stub', base_url: `${endpoint}/${path}`, api_key_env: null, tier: 'economy', enabled: true, is_default: false },
   })
   expect(created.ok(), `create ${name}: ${await created.text()}`).toBeTruthy()
   const madeAt = Date.now()
@@ -109,7 +110,7 @@ test.describe('AI provider refusals', () => {
     const headers = await adminHeaders(request)
     for (const [path, key, words] of [
       ['credit/v1', 'modelCredit', 'insufficient_quota'], ['rate/v1', 'modelRateLimit', 'Rate limit reached'],
-      ['auth/v1', 'modelAuth', 'Incorrect API key'], ['down/v1', 'modelUnavailable', 'overloaded'],
+      ['auth/v1', 'modelAuthNoKey', 'Incorrect API key'], ['down/v1', 'modelUnavailable', 'overloaded'],
     ]) {
       const err = await withStubModel(request, headers, path, (_name, madeAt) => floatingError(request, headers, madeAt, key))
       expect(err.error_key, `${path}: ${err.error}`).toBe(key)

@@ -2,6 +2,7 @@ package auditsink
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -163,7 +164,10 @@ func (d *Dispatcher) runSink(ctx context.Context, s *sinkRun) {
 				backoff = maxBackoff
 			}
 			wait = backoff
-			log.Warn("audit sink: send failed; retrying", "err", sendErr, "retry_in", backoff.String(), "cursor", cursor)
+			if ra := (*retryAfterError)(nil); errors.As(sendErr, &ra) && ra.after > wait {
+				wait = ra.after
+			}
+			log.Warn("audit sink: send failed; retrying", "err", sendErr, "retry_in", wait.String(), "cursor", cursor)
 		case full:
 			backoff, wait = 0, 0
 		default:
@@ -175,9 +179,27 @@ func (d *Dispatcher) runSink(ctx context.Context, s *sinkRun) {
 	}
 }
 
+// sentBeforeError is a Send that failed after its first n events went out.
+type sentBeforeError struct {
+	n   int
+	err error
+}
+
+func (e *sentBeforeError) Error() string { return e.err.Error() }
+func (e *sentBeforeError) Unwrap() error { return e.err }
+
+// sentBefore is err of a Send whose first n events went out before it.
+func sentBefore(n int, err error) error {
+	if n <= 0 {
+		return err
+	}
+	return &sentBeforeError{n: n, err: err}
+}
+
 // step reads one page past cursor, sends what the filter keeps in chunks of
 // maxEvents and returns the new cursor: past the whole page when every chunk
-// went out, or just before the first event of the chunk that failed.
+// went out, or just before the first event that did not go out of the chunk
+// that failed.
 func (d *Dispatcher) step(ctx context.Context, s *sinkRun, cursor int64) (next int64, full bool, sendErr error) {
 	if max, err := d.store.MaxID(ctx); err == nil {
 		s.pending.Store(max - cursor)
@@ -201,7 +223,13 @@ func (d *Dispatcher) step(ctx context.Context, s *sinkRun, cursor int64) (next i
 		if err != nil {
 			s.failures.Add(1)
 			_ = d.store.Fail(ctx, s.cfg.Name, err.Error())
-			upTo := matched[i].ID - 1
+			// Events a Send got out before it failed are not sent again.
+			first := i
+			if sb := (*sentBeforeError)(nil); errors.As(err, &sb) && sb.n < end-i {
+				s.sent.Add(int64(sb.n))
+				first += sb.n
+			}
+			upTo := matched[first].ID - 1
 			if upTo > cursor {
 				if aerr := d.store.Advance(ctx, s.cfg.Name, upTo); aerr == nil {
 					cursor = upTo

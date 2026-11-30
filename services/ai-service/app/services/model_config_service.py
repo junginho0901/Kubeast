@@ -58,11 +58,9 @@ class ResolvedModelConfig:
     installer_base_url: bool = False
 
 
-def _resolve_api_key(config: ModelConfig) -> Optional[str]:
-    # Keys live only in ai-service's environment; the config names the
-    # variable — one of the key variables (model_config_policy), never an
-    # arbitrary one such as the database URL. Checked here as well as at
-    # save time so a row written before the rule cannot read other secrets.
+def _key_variables(config: ModelConfig) -> list:
+    """The key variables the config names that are allowed (model_config_policy), in the order they are read."""
+    out = []
     for name in (config.api_key_env, config.api_key_secret_key):
         if not name:
             continue
@@ -71,10 +69,26 @@ def _resolve_api_key(config: ModelConfig) -> Optional[str]:
         except model_config_policy.PolicyError:
             logger.warning("model config %s names a disallowed key variable %s; ignoring it", getattr(config, "id", "?"), name)
             continue
+        out.append(name)
+    return out
+
+
+def _resolve_api_key(config: ModelConfig) -> Optional[str]:
+    # Keys live only in ai-service's environment; the config names the
+    # variable — one of the key variables (model_config_policy), never an
+    # arbitrary one such as the database URL. Checked here as well as at
+    # save time so a row written before the rule cannot read other secrets.
+    for name in _key_variables(config):
         value = os.getenv(name)
         if value:
             return value
     return None
+
+
+def _runs_as_custom(provider: str) -> bool:
+    """A provider with no address of its own: custom, or a name outside PROVIDERS, which runs only at its base_url as an
+    OpenAI-compatible endpoint (model_config_policy.check_provider)."""
+    return provider == model_config_policy.CUSTOM_PROVIDER or provider not in model_config_policy.PROVIDERS
 
 
 _ACTIVE = "active model config"  # what a refusal calls the config it is about
@@ -105,12 +119,21 @@ def _build_resolved(config: Optional[ModelConfig], what: str = _ACTIVE) -> Resol
         )
 
     provider = (config.provider or "openai").strip().lower()
-    # OPENAI_API_KEY is the old single-key fallback; a subscription config never borrows another vendor's key.
-    api_key = _resolve_api_key(config) or ("" if provider == model_config_policy.SUBSCRIPTION_PROVIDER else settings.OPENAI_API_KEY)
     try:
         model_config_policy.check_provider_fields(provider, (config.api_key_env, config.api_key_secret_key), config.base_url)
     except model_config_policy.PolicyError as e:
         raise ModelConfigUnusable(f"{what} is not allowed: {e}")
+    own_key = _resolve_api_key(config)
+    if own_key is None and _runs_as_custom(provider):
+        # Another company's endpoint never gets OPENAI_API_KEY: a key variable it names must hold its key, and with
+        # none named it is called with no key (a gateway or a local server that takes none).
+        named_variables = _key_variables(config)
+        if named_variables:
+            raise ModelConfigUnusable(f"{what} names the key variable {named_variables[0]}, which is not set in ai-service")
+        api_key = ""
+    else:
+        # OPENAI_API_KEY is the old single-key fallback; a subscription config never borrows another vendor's key.
+        api_key = own_key or ("" if provider == model_config_policy.SUBSCRIPTION_PROVIDER else settings.OPENAI_API_KEY)
     # A provider error can repeat the key; masked by value from now on (redact.remember_secret).
     remember_secret(api_key)
     # 로컬/셀프호스트(Ollama 등)는 키 없이 동작. 클라우드 프로바이더만 키 필수.

@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,6 +46,12 @@ type webhookSink struct {
 	token  string
 	key    string
 	client *http.Client
+
+	// teams: when the next card may go out. One dispatcher loop sends
+	// through a sink, so it needs no lock.
+	nextCard time.Time
+	now      func() time.Time
+	wait     func(ctx context.Context, d time.Duration) bool
 }
 
 func newWebhookSink(s SinkConfig) (Sink, error) {
@@ -52,7 +59,7 @@ func newWebhookSink(s SinkConfig) (Sink, error) {
 	if c.Format == "" {
 		c.Format = "json"
 	}
-	w := &webhookSink{cfg: c, hmac: s.secret("hmacSecret"), client: &http.Client{Timeout: 15 * time.Second}}
+	w := &webhookSink{cfg: c, hmac: s.secret("hmacSecret"), client: &http.Client{Timeout: 15 * time.Second}, now: time.Now, wait: sleepCtx}
 	w.url = s.secret("url")
 	if w.url == "" {
 		w.url = c.URL
@@ -135,8 +142,8 @@ func (w *webhookSink) Send(ctx context.Context, events []Event) error {
 			body = mustJSON(slackMessage(events, start, end))
 		case "teams":
 			for _, card := range teamsBodies(events, start, end) {
-				if err := w.post(ctx, target, card, nil); err != nil {
-					return err
+				if err := w.postCard(ctx, card.body); err != nil {
+					return sentBefore(card.start, err)
 				}
 			}
 			continue
@@ -147,7 +154,7 @@ func (w *webhookSink) Send(ctx context.Context, events []Event) error {
 			target = strings.TrimRight(w.url, "/") + "/bot" + w.token + "/sendMessage"
 		}
 		if err := w.post(ctx, target, body, nil); err != nil {
-			return err
+			return sentBefore(start, err)
 		}
 	}
 	return nil
@@ -191,18 +198,37 @@ func slackEscape(s string) string {
 // teamsMaxBytes keeps a card under the 28 KB Teams takes in one message.
 const teamsMaxBytes = 24 << 10
 
+// teamsCardGap keeps the cards a quarter of a second apart, across batches
+// too: Teams throttles a webhook that gets more than four requests in a second.
+const teamsCardGap = 250 * time.Millisecond
+
+// teamsCard is one card and the index of the first event it holds.
+type teamsCard struct {
+	start int
+	body  []byte
+}
+
 // teamsBodies is the card for events[start:end], split in halves while a card
 // is over teamsMaxBytes; a card of one line still over it has the line cut to
 // 1000 characters.
-func teamsBodies(events []Event, start, end int) [][]byte {
+func teamsBodies(events []Event, start, end int) []teamsCard {
 	if body := mustJSON(teamsMessage(events, start, end, 0)); len(body) <= teamsMaxBytes {
-		return [][]byte{body}
+		return []teamsCard{{start, body}}
 	}
 	if end-start == 1 {
-		return [][]byte{mustJSON(teamsMessage(events, start, end, 1000))}
+		return []teamsCard{{start, mustJSON(teamsMessage(events, start, end, 1000))}}
 	}
 	mid := start + (end-start)/2
 	return append(teamsBodies(events, start, mid), teamsBodies(events, mid, end)...)
+}
+
+// postCard sends one Teams card no sooner than teamsCardGap after the one before.
+func (w *webhookSink) postCard(ctx context.Context, card []byte) error {
+	if d := w.nextCard.Sub(w.now()); d > 0 && !w.wait(ctx, d) {
+		return ctx.Err()
+	}
+	w.nextCard = w.now().Add(teamsCardGap)
+	return w.post(ctx, w.url, card, nil)
 }
 
 // teamsMessage: lineMax > 0 cuts each line to that many characters.
@@ -321,10 +347,48 @@ func (w *webhookSink) post(ctx context.Context, url string, body []byte, headers
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
-		return fmt.Errorf("webhook %s: HTTP %d: %s", w.cfg.Format, resp.StatusCode, strings.TrimSpace(string(snippet)))
+		err := fmt.Errorf("webhook %s: HTTP %d: %s", w.cfg.Format, resp.StatusCode, strings.TrimSpace(string(snippet)))
+		if w.cfg.Format == "teams" && resp.StatusCode == http.StatusTooManyRequests {
+			if d := retryAfter(resp.Header.Get("Retry-After"), w.now()); d > 0 {
+				return &retryAfterError{err: err, after: d}
+			}
+		}
+		return err
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 	return nil
+}
+
+// retryAfterError is a refusal that said when to send again; the dispatcher
+// waits at least that long before it does.
+type retryAfterError struct {
+	err   error
+	after time.Duration
+}
+
+func (e *retryAfterError) Error() string { return e.err.Error() }
+func (e *retryAfterError) Unwrap() error { return e.err }
+
+// retryAfter reads a Retry-After value, seconds or an HTTP date (RFC 9110
+// §10.2.3), as a wait of at most maxBackoff; 0 when there is none to keep.
+func retryAfter(v string, now time.Time) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	var d time.Duration
+	if s, err := strconv.ParseInt(v, 10, 64); err == nil {
+		if s > int64(maxBackoff/time.Second) {
+			return maxBackoff
+		}
+		d = time.Duration(s) * time.Second
+	} else if at, err := http.ParseTime(v); err == nil {
+		d = at.Sub(now)
+	}
+	if d <= 0 {
+		return 0
+	}
+	return min(d, maxBackoff)
 }
 
 // redactToken keeps a Telegram bot token (part of the URL) out of error text,

@@ -32,6 +32,7 @@ type listAPI struct {
 	objects map[string]any  // a GET path → the object answered
 	refused map[string]bool // a GET path the cluster answers 403
 	podAsks []map[string]string
+	paths   []string // every path asked, in order
 }
 
 func (a *listAPI) serve(t testing.TB) *Service {
@@ -39,6 +40,9 @@ func (a *listAPI) serve(t testing.TB) *Service {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		q := r.URL.Query()
+		a.mu.Lock()
+		a.paths = append(a.paths, r.URL.Path)
+		a.mu.Unlock()
 		if a.refused[r.URL.Path] {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`))
@@ -48,8 +52,8 @@ func (a *listAPI) serve(t testing.TB) *Service {
 			_ = json.NewEncoder(w).Encode(o)
 			return
 		}
-		// a DaemonSet asked for by name and not given is not there
-		if strings.Contains(r.URL.Path, "/daemonsets/") {
+		// a DaemonSet or a ConfigMap asked for by name and not given is not there
+		if strings.Contains(r.URL.Path, "/daemonsets/") || strings.Contains(r.URL.Path, "/configmaps/") {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`))
 			return

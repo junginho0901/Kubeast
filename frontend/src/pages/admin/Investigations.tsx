@@ -196,7 +196,7 @@ export default function Investigations() {
                     </td>
                     <td className="px-3 py-2 font-mono text-xs text-slate-300 whitespace-nowrap">{r.namespace || '-'}</td>
                     <td className="px-3 py-2">
-                      <span className={`inline-block whitespace-nowrap rounded-sm border px-2 py-0.5 text-xs ${statusClass[r.status] ?? ''}`} title={statusTitle(r)}>
+                      <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-xs ${statusClass[r.status] ?? ''}`} title={statusTitle(r)}>
                         {tr(`investigations.status.${r.status}`, r.status)}
                       </span>
                     </td>

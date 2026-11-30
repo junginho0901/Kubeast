@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ModelConfigResponse } from '@/services/api'
-import { PROVIDER_CATALOG, getDefaultModel, getProvider, type ProviderDef } from '@/constants/modelCatalog'
+import { PROVIDER_CATALOG, getDefaultModel, getProvider, keyVariableMissing, type ProviderDef } from '@/constants/modelCatalog'
 import { urlProblem } from '@/utils/urlField'
 import { useResultFor } from '@/hooks/useResultFor'
 import { buildOptions, listDefault, modelListError, modelOptions, splitLimits, type LimitsError } from './helpers'
@@ -79,6 +79,7 @@ export function useModelForm() {
   const currentProviderDef: ProviderDef = getProvider(formProvider) ?? PROVIDER_CATALOG[0]
   // checked as ai-service checks it, so a half-typed address asks the provider for nothing and Test and Save wait
   const baseUrlProblem = currentProviderDef.needsBaseUrl ? urlProblem(formBaseUrl) : null
+  const keyEnvMissing = keyVariableMissing(currentProviderDef, formApiKeyEnv)
   // The provider's own model list for the open form; the built-in list when it cannot be had.
   // Typed values are asked 500 ms after the last key; values set in one go (provider, opened model, reset) at once.
   const [listBaseUrl, setListBaseUrl] = useState(formBaseUrl)
@@ -221,6 +222,7 @@ export function useModelForm() {
   }
 
   const handleSubmit = () => {
+    if (keyEnvMissing) return
     const payload: Record<string, any> = {
       name: formName,
       provider: formProvider,
@@ -255,7 +257,7 @@ export function useModelForm() {
   }
 
   const handleTest = async () => {
-    if (!formApiKeyEnv.trim() && currentProviderDef.needsApiKey !== false) {
+    if (keyEnvMissing) {
       setTestResult({ success: false, message: t('admin.aiModels.apiKeyEnvMissing', { defaultValue: 'Enter the name of the env var that holds the API key' }) })
       return
     }
@@ -297,7 +299,7 @@ export function useModelForm() {
     formModel, setFormModel,
     formCustomModel, setFormCustomModel,
     formBaseUrl, setFormBaseUrl, baseUrlProblem,
-    formApiKeyEnv, setFormApiKeyEnv,
+    formApiKeyEnv, setFormApiKeyEnv, keyEnvMissing,
     formEnabled, setFormEnabled,
     formIsDefault, setFormIsDefault,
     formTier, setFormTier,

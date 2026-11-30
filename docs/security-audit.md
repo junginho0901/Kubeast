@@ -138,6 +138,8 @@ Without sinks, nothing changes.
 
 `discord` was checked against a real Discord channel on 2026-10-05: a batch arrived as a message. `teams` and `pagerduty` follow each service's published payload format but have not been tested against the real services yet.
 
+For `teams`, the `url` is a Teams Workflows webhook: a flow from the template "Send webhook alerts to a channel" (or "Post to a channel when a webhook request is received"). Microsoft retired the Office 365 connectors in 2026-05, so an Incoming Webhook address made with them no longer takes messages.
+
 ```yaml
 audit:
   sinks:
@@ -159,6 +161,8 @@ retention:
 - **Teams**: the `url` is that of a Teams workflow (in the channel, Workflows → **Send webhook alerts to a channel**), which takes the Adaptive Card the sink sends. An Office 365 connector address (`*.webhook.office.com`) no longer works: Microsoft retired those connectors in May 2026.
 - **PagerDuty**: each row is one incident (`dedup_key` `kubeast-audit-<id>`, so a row sent again is the same incident), and Kubeast never resolves it. Narrow the sink with `filter`, such as `results: [failure]` or `actions: ["k8s.*.delete"]`.
 - **Signature**: `json` signs each batch with `hmacSecret` as its HMAC-SHA256 key and still does with one under 32 bytes, but auth-service then logs a warning at start (`audit sinks: the webhook hmacSecret is under 32 bytes`), so put 32 bytes or more (`openssl rand -hex 32`) in the Secret and on the receiver.
+- **Teams pace**: `teams` cards go out at least 250 ms apart, across batches too, since Teams throttles a webhook that gets more than four requests in a second. After a 429 with `Retry-After` the sink waits at least that long before it sends again (a `Retry-After` past 5 minutes counts as 5 minutes).
+- **A batch refused part way**: when a `teams` card or a `slack`, `discord` or `telegram` message is refused, the messages of its batch that went out before it are not sent again; the next try starts at the refused one. A `pagerduty` batch is sent again from its first event, whose dedup key keeps PagerDuty from opening a second incident.
 - **S3 Object Lock (WORM, ISMS-P evidence)**: create the bucket with Object Lock and versioning, and set a **default retention** (compliance or governance mode, and a period).
   - Kubeast does not set retention per object.
   - IAM permissions on the sink's prefix: `s3:PutObject` and `s3:GetObject`. The anchor's **Verify** reads the digests back with `GetObject` (`<prefix>digests/*`), and a batch that a locked bucket refuses to write again is read back (below). Without `s3:GetObject`, Verify marks each anchor's object check as failed with the access error, and such a batch keeps failing.
@@ -225,7 +229,7 @@ When a session opens, the terminal first prints one line, "This session is recor
 An exec through an AI tool has no recording: it is one command and its result, not a terminal. Its command, masked, is in the `k8s.pod.exec` row and in `ai.tool.execute` or `ai.mcp.call`. A terminal's own command is masked in its row the same way.
 
 - **Storage**: during the session, k8s-service writes to a local volume and uploads chunks every `chunkSeconds` (default 30 seconds). If the k8s-service pod disappears, only the last chunk interval is lost. The store is one of:
-  - `s3`: recommended for production, with the same fields as the audit S3 sink. S3 keys are mounted as files, so they do not touch k8s-service's IRSA identity.
+  - `s3`: recommended for production, with the same fields as the audit S3 sink. S3 keys are mounted as files, so they do not touch k8s-service's IRSA identity. For Google Cloud Storage (`endpoint: https://storage.googleapis.com`) it signs its requests as the audit S3 sink does, leaving `Accept-Encoding` out of the signature and dropping `x-id`; requests to other endpoints are unchanged.
   - `database`: 1 MiB per session, for small installs without S3.
   - `file`: a PVC.
 - **Interrupted sessions**: a session cut off for reasons on the k8s-service side stays as `interrupted`.

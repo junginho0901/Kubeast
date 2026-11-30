@@ -60,7 +60,7 @@ export default function InvestigationReportModal({ id, load, onClose }: {
       {data && (
         <div className="space-y-5">
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400" data-testid="investigation-meta">
-            <span>{tr('investigations.meta.status', 'Status')}: <span className={`rounded-sm border px-1.5 py-0.5 ${statusClass[data.status] ?? ''}`}>{tr(`investigations.status.${data.status}`, data.status)}</span></span>
+            <span>{tr('investigations.meta.status', 'Status')}: <span className={`rounded-full border px-1.5 py-0.5 ${statusClass[data.status] ?? ''}`}>{tr(`investigations.status.${data.status}`, data.status)}</span></span>
             <span>{tr('investigations.meta.severity', 'Severity')}: <span className={severityClass[data.severity] ?? 'text-slate-300'}>{data.severity || '-'}</span></span>
             {data.model && <span>{tr('investigations.meta.model', 'Model')}: <span className="text-slate-300">{data.model}</span></span>}
             <span>{tr('investigations.meta.tokens', 'Tokens')}: <span className="text-slate-300">{data.prompt_tokens ?? '-'} + {data.completion_tokens ?? '-'}</span></span>
