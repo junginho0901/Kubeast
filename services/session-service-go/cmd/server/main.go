@@ -36,7 +36,7 @@ const (
 )
 
 // waitForDatabase pings until the database answers, for up to wait or until ctx ends. audit.WaitReady gives each ping
-// 5 s: without it one pgxpool connect runs for two minutes (pgxpool's ConnectTimeout default).
+// 5 s, as the pool gives a connection attempt (dbsession.ConnectTimeout, unless the URL sets connect_timeout).
 func waitForDatabase(ctx context.Context, db audit.Pinger, wait time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()

@@ -16,7 +16,7 @@ const (
 )
 
 // newPoolConfig is the pool of auth-service's requests and background jobs (and of reset-admin): DB_POOL_MAX_AUTH
-// connections (20), 2 kept open, each with the session limits.
+// connections (20), 2 kept open, each with the session limits and dbsession.ConnectTimeout.
 func newPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
@@ -25,11 +25,12 @@ func newPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Confi
 	cfg.MaxConns = dbsession.PoolMaxConns(envPoolMaxConns, defaultPoolMaxConns)
 	cfg.MinConns = min(2, cfg.MaxConns)
 	sessionLimits.Apply(&cfg.ConnConfig.Config)
+	dbsession.ApplyConnectTimeout(&cfg.ConnConfig.Config)
 	return cfg, nil
 }
 
 // newMigrationPoolConfig is the pool the schema migrations run through, without the statement and lock limits (also
-// those of the role).
+// those of the role), with dbsession.ConnectTimeout.
 func newMigrationPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
@@ -37,6 +38,7 @@ func newMigrationPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxp
 	}
 	cfg.MaxConns = dbsession.MigrationPoolMaxConns
 	sessionLimits.ApplyMigrations(&cfg.ConnConfig.Config)
+	dbsession.ApplyConnectTimeout(&cfg.ConnConfig.Config)
 	return cfg, nil
 }
 

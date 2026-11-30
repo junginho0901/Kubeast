@@ -82,6 +82,22 @@ func TestPoolSizeComesFromTheEnvironment(t *testing.T) {
 	}
 }
 
+func TestPoolGivesAConnectionAttemptFiveSecondsUnlessTheURLSetsIt(t *testing.T) {
+	t.Setenv("PGCONNECT_TIMEOUT", "")
+	for url, want := range map[string]time.Duration{
+		"postgres://kubeast:pw@db.example:5432/kubeast":                    5 * time.Second,
+		"postgres://kubeast:pw@db.example:5432/kubeast?connect_timeout=12": 12 * time.Second,
+	} {
+		cfg, err := newPoolConfig(url, dbsession.Defaults)
+		if err != nil {
+			t.Fatalf("newPoolConfig: %v", err)
+		}
+		if cfg.ConnConfig.ConnectTimeout != want {
+			t.Errorf("%s: ConnectTimeout = %v, want %v", url, cfg.ConnConfig.ConnectTimeout, want)
+		}
+	}
+}
+
 func TestPoolTakesTheLimitsFromTheEnvironment(t *testing.T) {
 	t.Setenv(dbsession.EnvStatementTimeout, "45000")
 	t.Setenv(dbsession.EnvLockTimeout, "0")
@@ -96,6 +112,7 @@ func TestPoolTakesTheLimitsFromTheEnvironment(t *testing.T) {
 }
 
 func TestMigrationPoolHasNoStatementOrLockLimit(t *testing.T) {
+	t.Setenv("PGCONNECT_TIMEOUT", "")
 	srv := dbsessiontest.Start(t)
 	cfg, err := newMigrationPoolConfig(srv.URL(), dbsession.Defaults)
 	if err != nil {
@@ -103,6 +120,9 @@ func TestMigrationPoolHasNoStatementOrLockLimit(t *testing.T) {
 	}
 	if cfg.MaxConns != dbsession.MigrationPoolMaxConns || cfg.MinConns != 0 {
 		t.Fatalf("MaxConns, MinConns = %d, %d, want %d, 0", cfg.MaxConns, cfg.MinConns, dbsession.MigrationPoolMaxConns)
+	}
+	if cfg.ConnConfig.ConnectTimeout != dbsession.ConnectTimeout {
+		t.Fatalf("ConnectTimeout = %v, want %v", cfg.ConnConfig.ConnectTimeout, dbsession.ConnectTimeout)
 	}
 	pingThrough(t, cfg)
 	assertSetFirst(t, srv, "SET statement_timeout = 0; SET lock_timeout = 0; SET idle_in_transaction_session_timeout = 300000")
