@@ -22,6 +22,14 @@ import (
 
 const privateKeyFile = "jwt_private.pem"
 
+// minRSAKeyBits is the smallest RSA key auth-service signs tokens with: 2048 bits, NIST SP 800-57 Part 1's
+// minimum through 2030 (112-bit security strength). The key it makes is this size; a key file smaller than this
+// stops it at start.
+const minRSAKeyBits = 2048
+
+// ErrSigningKeyTooSmall is the start-up error for an RSA key under minRSAKeyBits.
+var ErrSigningKeyTooSmall = errors.New("RSA signing key too small")
+
 // JWTManager handles RSA key pair and JWT operations.
 type JWTManager struct {
 	PrivateKey     *rsa.PrivateKey
@@ -37,7 +45,8 @@ type JWTManager struct {
 // Kubernetes, a volume in docker-compose). When the file does not exist a key
 // is generated and written there (dev / first boot on a writable volume). A
 // file that exists but cannot be parsed is an error: silently generating a
-// new key would invalidate every issued token.
+// new key would invalidate every issued token. So is a key, read or made,
+// under minRSAKeyBits (ErrSigningKeyTooSmall), whose message names its size.
 func NewJWTManager(keyDir, issuer, audience string, expiresMinutes int) (*JWTManager, error) {
 	privKeyPath := filepath.Join(keyDir, privateKeyFile)
 
@@ -50,6 +59,11 @@ func NewJWTManager(keyDir, issuer, audience string, expiresMinutes int) (*JWTMan
 		if err != nil {
 			return nil, err
 		}
+	}
+	if bits := privKey.N.BitLen(); bits < minRSAKeyBits {
+		return nil, fmt.Errorf("%w: %s is a %d-bit RSA key; auth-service signs tokens only with RSA keys of %d bits or more. "+
+			"Put a key of %d bits or more in its place; tokens signed with the old key stop working and everyone signs in again",
+			ErrSigningKeyTooSmall, privKeyPath, bits, minRSAKeyBits, minRSAKeyBits)
 	}
 
 	return &JWTManager{
@@ -85,7 +99,7 @@ func loadPrivateKey(path string) (*rsa.PrivateKey, error) {
 }
 
 func generatePrivateKey(keyDir, privKeyPath string) (*rsa.PrivateKey, error) {
-	privKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	privKey, err := rsa.GenerateKey(rand.Reader, minRSAKeyBits)
 	if err != nil {
 		return nil, fmt.Errorf("generate RSA key: %w", err)
 	}

@@ -77,6 +77,18 @@ func main() {
 		os.Exit(1)
 	}
 
+	// The signing key comes before the database, so a start it stops has changed nothing there and its reason is in the
+	// first lines of the log. A run of the migrations alone signs nothing and has no key mounted.
+	var jwtMgr *security.JWTManager
+	if !cfg.MigrateOnly {
+		var err error
+		if jwtMgr, err = security.NewJWTManager(cfg.KeyDir, cfg.JWTIssuer, cfg.JWTAudience, cfg.JWTExpiresMinutes); err != nil {
+			slog.Error("failed to initialize JWT manager", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("JWT keys loaded")
+	}
+
 	// Database
 	dbURL := cfg.DatabaseURLForPgx()
 	sessionLimits := dbsession.FromEnv()
@@ -247,14 +259,6 @@ func main() {
 			grantDemoClusterRoles(ctx, repo, cfg, ids)
 		}
 	}
-
-	// JWT Manager
-	jwtMgr, err := security.NewJWTManager(cfg.KeyDir, cfg.JWTIssuer, cfg.JWTAudience, cfg.JWTExpiresMinutes)
-	if err != nil {
-		slog.Error("failed to initialize JWT manager", "error", err)
-		os.Exit(1)
-	}
-	slog.Info("JWT keys loaded")
 
 	// Auth middleware (validates tokens using local public key, no JWKS fetch needed)
 	authMiddleware := security.AuthMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName)

@@ -52,6 +52,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == jqWorkerArg {
 		os.Exit(runJQWorker(os.Stdin, os.Stdout))
 	}
+	if err := sharedSecretsError(approvalSecret, internalAPIToken); err != nil {
+		log.Fatalf("invalid shared secret: %v", err)
+	}
 	memlimit.Set(kubectlReservedBytes(kubectlSlots.Cap()))
 	port := envOrDefault("PORT", "8086")
 
@@ -550,4 +553,14 @@ func invalidateHandler(token string) http.Handler {
 		invalidateClusterKubeconfig(r.URL.Query().Get("cluster"))
 		w.WriteHeader(http.StatusNoContent)
 	}))
+}
+
+// sharedSecretsError is tool-server's start-up check of the secrets it shares with ai-service (AI_APPROVAL_SECRET) and
+// with k8s-service and auth-service (INTERNAL_API_TOKEN): one that is set and shorter than internalauth.MinSecretBytes
+// stops the start.
+func sharedSecretsError(approval, internal string) error {
+	if err := internalauth.CheckSecretLength(approvalSecretEnv, approval); err != nil {
+		return err
+	}
+	return internalauth.CheckSecretLength(internalauth.Env, internal)
 }

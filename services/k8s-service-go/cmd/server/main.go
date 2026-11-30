@@ -88,6 +88,11 @@ func main() {
 		}
 		slog.Warn("INTERNAL_API_TOKEN is not set; /internal routes will answer 503")
 	}
+	// One set, in DEBUG too, is 32 bytes or more.
+	if err := internalauth.CheckSecretLength(internalauth.Env, cfg.InternalAPIToken); err != nil {
+		slog.Error("invalid INTERNAL_API_TOKEN", "error", err)
+		os.Exit(1)
+	}
 
 	// Init Redis cache. One whose Redis did not answer is in memory until Redis answers (asked every 5 s).
 	redisCache := cache.NewWithUser(cfg.RedisHost, cfg.RedisPort, cfg.RedisDB, cfg.RedisUsername, cfg.RedisPassword)

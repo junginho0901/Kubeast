@@ -10,9 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/internalauth"
 )
 
 // WebhookConfig: an outbound HTTP POST per batch in one of these formats.
@@ -84,6 +87,14 @@ func newWebhookSink(s SinkConfig) (Sink, error) {
 		return nil, fmt.Errorf("webhook.format %q: json, slack, teams, discord, telegram or pagerduty", c.Format)
 	}
 	return w, nil
+}
+
+// warnShortSecret logs a json signing key under internalauth.MinSecretBytes; it still signs with it.
+func (w *webhookSink) warnShortSecret(sink string) {
+	if n := len(w.hmac); w.cfg.Format == "json" && n > 0 && n < internalauth.MinSecretBytes {
+		slog.Warn("audit sinks: the webhook hmacSecret is under 32 bytes and still signs the batches; use 32 bytes or more (openssl rand -hex 32) in the sink Secret and on the receiver",
+			"sink", sink, "bytes", n)
+	}
 }
 
 func (w *webhookSink) Send(ctx context.Context, events []Event) error {
