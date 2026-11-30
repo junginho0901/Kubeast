@@ -11,7 +11,7 @@ Kubeast의 서비스는 기본으로 하나씩 파드 1개로 뜹니다.
 | --- | --- | --- | --- |
 | gateway | 됨 | 없음. WebSocket은 처음 연 업스트림 연결에 계속 붙어 있습니다 | — |
 | frontend | 됨 | 없음(정적 파일) | — |
-| auth-service | 됨 | 없음. 배경 작업은 데이터베이스 잠금으로 차례를 정합니다. 보존 기간 정리는 한 번에 한 파드만 돕니다. 도는 파드는 `admin.retention.purge` 행을 쓸 때까지 풀 밖의 자기 연결 하나에 PostgreSQL advisory lock을 쥐고, 그동안 하루 차례가 온 파드는 그 차례를 건너뜁니다. 다른 파드가 먼저 돌았으면 지울 것이 없습니다 | `migrations.mode: job`(아래) |
+| auth-service | 됨 | 2초에 끊긴 토큰 버전 읽기 로그의 수와 마지막 줄 시각을 자리(`where`)마다 둡니다. 그래서 파드는 자리마다 10초에 많아야 한 줄씩 따로 남깁니다(`docs/audit-log-plan.md` D4). 배경 작업은 데이터베이스 잠금으로 차례를 정합니다. 보존 기간 정리는 한 번에 한 파드만 돕니다. 도는 파드는 `admin.retention.purge` 행을 쓸 때까지 풀 밖의 자기 연결 하나에 PostgreSQL advisory lock을 쥐고, 그동안 하루 차례가 온 파드는 그 차례를 건너뜁니다. 다른 파드가 먼저 돌았으면 지울 것이 없습니다 | `migrations.mode: job`(아래) |
 | session-service | 됨 | 없음. 세션과 메시지는 데이터베이스에 있습니다 | — |
 | ai-service | 됨 | 답 스트림. 대기 중인 알림 조사는 데이터베이스 행이고 한 파드가 가져갑니다. Claude Code 실행 수에는 파드당 상한(`ai.providers.claudeCode.maxConcurrent`)과 설치 전체 상한이 있습니다 | — |
 | k8s-service | Redis가 있으면 됨 | 맡은 클러스터의 목록과 감시, AI 노드 이웃 답을 1분(`features.nodeNeighbors`를 켠 경우 256개까지, 그 `busiestCPU`도 켜면 가장 바쁜 CPU 줄 256개까지, 모두 자기 메모리). 목록 · YAML · Helm 캐시는 Redis에 있습니다. 클러스터가 바뀌면 10초 안에 모든 파드가 압니다. 노드 드레인 진행은 데이터베이스에 있습니다 | `redis.enabled: true` |
@@ -46,6 +46,7 @@ Kubeast의 서비스는 기본으로 하나씩 파드 1개로 뜹니다.
 | tool-server, frontend, gateway | 0 | — |
 
 차트 내장 postgres는 `max_connections`를 `postgresql.maxConnections`(300)로 두고, 파드들이 그보다 많이 쥘 수 있으면 설치가 멈춥니다. 셈은 풀마다 배포 중의 파드 수(Deployment마다 `maxSurge`가 1이라 개수에 하나 더함, autoscaling을 켰으면 `maxReplicas`에 하나 더함)를 곱해 더하고, 마이그레이션 4와 psql·PostgreSQL superuser 몫 10을 더합니다(`templates/checks/db-connections.yaml`).
+auth-service가 2초에 끊은 토큰 버전 읽기의 연결은 pgx가 취소 요청을 보내고 연결을 닫을 때까지, 늦어도 끊긴 뒤 15초까지 풀의 자리를 그대로 쥡니다(`docs/audit-log-plan.md` D4). 그때까지는 새 연결이 그 자리를 쓰지 못하므로 파드가 쥐는 연결은 위 표를 넘지 않고, 데이터베이스가 멈춰 많은 읽기가 한꺼번에 끊긴 뒤에는 그 파드의 다른 읽기와 쓰기가 그만큼 더 자리를 기다립니다. 취소 요청이 서버에 닿지 못한 질의만 그 15초 뒤에도 서버에서 `statement_timeout`(30초)까지 돌아 그 자리의 새 연결과 함께 있을 수 있고, 이 셈은 그런 질의를 세지 않습니다.
 바깥 데이터베이스는 자기 한도를 쓰고, 차트는 그 값을 읽지 못합니다. NOTES가 같은 합을 적어 주니 그 값과 견주세요. Kubeast 사용자가 superuser가 아니면 그중 3개는 기본으로 superuser 몫입니다.
 예: 서비스마다 1대면 배포 중의 여분 파드까지 최대 156개, 서비스마다 3대면 290개입니다. `streams.enabled`를 켜면 스트림 서버와 그 여분 파드 몫으로 k8s-service 풀이 더해져(기본 20) 서비스마다 3대면 310개로 기본 300을 넘습니다.
 `postgresql.maxConnections`를 올리거나, 풀이나 파드 수를 줄이거나, 연결을 더 받는 데이터베이스를 쓰세요.
