@@ -2,24 +2,24 @@
 
 [English](README.md) | **한국어**
 
-여러 Kubernetes 클러스터를 웹 콘솔 하나로 다루고, 궁금한 건 AI에게 물어보세요. Workloads, Network, Storage, RBAC, GPU, Helm까지 리소스를 살펴보고 고칠 수 있고, AI는 내 권한 그대로 클러스터를 읽고 원인을 찾아 답합니다.
+Kubeast에서는 여러 Kubernetes 클러스터를 웹 콘솔 하나로 관리합니다. Workloads, Network, Storage, RBAC, GPU, Helm 리소스를 조회하고 수정할 수 있습니다. 클러스터 상태가 궁금할 때는 AI에게 물어보세요. AI가 내 권한으로 클러스터를 조회해 원인을 찾아 줍니다.
 
 <p align="center"><a href="https://junginho0901.github.io/Kubeast/"><img src="docs/images/floating-chat.gif" alt="화면에 띄운 파드가 왜 계속 죽는지 플로팅 AI에게 묻는 장면"></a></p>
 
-소개 사이트(기능 영상): https://junginho0901.github.io/Kubeast/
+소개 사이트에서 기능을 영상으로 볼 수 있습니다. https://junginho0901.github.io/Kubeast/
 
 주요 기능:
 
-- 원하는 모델로 쓰는 AI 어시스턴트(OpenAI · Anthropic · Gemini · Azure OpenAI · Ollama) — 도구로 클러스터를 직접 읽고, 승인한 작업만 실행
-- Alertmanager·Grafana 알림이 오면 AI가 읽기 전용으로 먼저 조사하고 보고서를 남김
-- 여러 클러스터를 한 화면에서, 권한은 사람마다·클러스터마다 따로 — 필요할 때만 쓰는 임시 권한 요청·승인
-- Helm 릴리스 관리(롤백·업그레이드·삭제·테스트, 실행 전 dry-run 미리보기)
-- GPU·DRA 모니터링, Prometheus 메트릭, Loki 로그 검색, 리소스 연결 그래프, Node Shell
-- 모든 변경과 민감한 조회를 감사 로그(해시 체인)로, 터미널 세션은 녹화로
-- AI 도구가 읽은 내용 속 비밀번호·키·토큰은 모델에 닿기 전에 가림
-- Claude Code·Cursor 같은 외부 AI 에이전트가 쓰는 MCP 서버
-- 공개 이미지(ghcr.io)로 한 줄 설치 — Kubernetes·Docker 모두
-- 한국어·영어 화면
+- AI 어시스턴트에 쓸 모델은 OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama 중에서 고릅니다. 어시스턴트는 도구로 클러스터를 직접 조회하며, 작업을 실행하려면 사용자의 승인이 필요합니다.
+- Alertmanager나 Grafana에서 알림을 보내면 AI가 먼저 읽기 전용으로 조사하고 결과를 보고서에 남깁니다.
+- 한 화면에서 여러 클러스터를 관리하되, 각 사용자의 권한은 클러스터별로 정합니다. 잠시 필요한 권한은 요청과 승인을 거쳐 부여할 수 있습니다.
+- Helm 릴리스를 롤백하거나 업그레이드, 삭제, 테스트할 때는 dry-run으로 결과를 미리 확인할 수 있습니다.
+- GPU와 DRA를 모니터링하고 Prometheus 메트릭이나 리소스 연결 그래프를 확인하세요. Loki에서 로그를 검색하거나 Node Shell을 열 수도 있습니다.
+- 모든 변경과 민감한 조회는 해시 체인으로 연결한 감사 로그에 남기고 터미널 세션은 녹화합니다.
+- AI 도구가 조회한 데이터에서 비밀번호와 키, 토큰을 가린 뒤 모델에 보냅니다.
+- Claude Code나 Cursor 같은 외부 AI 에이전트에서는 MCP 서버로 연결할 수 있습니다.
+- ghcr.io의 공개 이미지를 사용하면 Kubernetes와 Docker 모두 명령 한 줄로 설치할 수 있습니다.
+- 화면 언어는 한국어와 영어 중에서 고를 수 있습니다.
 
 ## 빠른 시작
 
@@ -28,9 +28,9 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
   --namespace kubeast --create-namespace
 ```
 
-설치 스크립트·Docker Compose·제거, 관리자 비밀번호 확인, 클러스터 연결, AI 켜기는 [설치와 첫 설정](docs/ko/getting-started.md)에 있습니다.
+설치 스크립트나 Docker Compose를 쓰려면 [설치와 첫 설정](docs/ko/getting-started.md)을 보세요. 관리자 비밀번호 확인부터 클러스터 연결, AI 활성화까지 순서대로 따라 할 수 있습니다. 제거 절차도 같은 페이지에 있습니다.
 
-차트는 k8s-service에 512 Mi를 줍니다. 많은 사람이 큰 클러스터를 한꺼번에 쓴다면(계정 수백 개, 파드 수만 개) `resources.k8sService.limits.memory`를 `1Gi`로 올리세요. 어떻게 쟀고 무엇을 버텼는지는 [많은 사람이 큰 클러스터를 쓸 때](docs/ko/architecture.md#많은-사람이-큰-클러스터를-쓸-때)에 있습니다.
+차트는 k8s-service의 메모리 한도를 512 Mi로 설정합니다. 파드가 수만 개 있는 클러스터에 계정 수백 개가 동시에 접속한다면 `resources.k8sService.limits.memory`를 `1Gi`로 올리세요. [많은 사람이 큰 클러스터를 쓸 때](docs/ko/architecture.md#많은-사람이-큰-클러스터를-쓸-때)에서 부하 측정 방법과 결과를 확인할 수 있습니다.
 
 ## 문서
 
@@ -46,25 +46,25 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
 | [기능 한눈에](docs/ko/features.md) | AI 어시스턴트 · 멀티클러스터와 역할·권한 · 리소스 관리 · Helm · GPU · 관측성 · 인증·감사 |
 | [AI·알림](docs/ko/ai-alerts.md) | MCP 서버 · 알림 → AI 조사 · Alerts 받은편지함 · 트레이스·알림 읽기 · AI 분석 평가 |
 | [보안·감사](docs/ko/security-audit.md) | API 키 · 접근 권한 검토 · 휴면 계정 잠금 · 감사 싱크 · 감사 로그 무결성 · 세션 기록 |
-| [입력 규칙](docs/ko/input-rules.md) | 서비스마다 요청에서 받는 입력과 입력별 검사 규칙 |
+| [입력 규칙](docs/ko/input-rules.md) | 각 서비스가 받는 입력과 검증 규칙 |
 | [운영 기능](docs/ko/operations.md) | 정책 보고서 · 클러스터 위생 점검 · Argo CD 가드 · 대시보드 빠른 작업 · 로그 파일 · 로그 검색 · 트레이스 링크 · 신뢰할 CA |
-| [클러스터 준비물](docs/ko/cluster-requirements.md) | 관리할 클러스터에 있어야 하는 것(RBAC·metrics-server·Prometheus·OpenCost 등)과 확인 방법 |
+| [클러스터 준비물](docs/ko/cluster-requirements.md) | 대상 클러스터에 필요한 RBAC·metrics-server·Prometheus·OpenCost 등과 확인 방법 |
 | [SSO(OIDC) 설정](docs/ko/oidc.md) | Keycloak · Google · Entra ID · Okta 연결 |
-| [아키텍처](docs/ko/architecture.md) | 서비스 구성 · 컨테이너 이미지 · 자원 사용량 · 많은 사람이 쓸 때 메모리 |
-| [코어와 모듈](docs/ko/core-and-modules.md) | 코어와 모듈 넷(console · dashboards · deploy · ci) · 부분 사이의 규칙 · 아직 없는 것 |
+| [아키텍처](docs/ko/architecture.md) | 서비스 구성 · 컨테이너 이미지 · 자원 사용량 · 동시 사용자가 많을 때의 메모리 사용량 |
+| [코어와 모듈](docs/ko/core-and-modules.md) | 코어와 네 모듈(console · dashboards · deploy · ci)의 구성 · 구성 요소 간 규칙 · 아직 구현하지 않은 기능 |
 | [설정 (values.yaml)](docs/ko/configuration.md) | 차트 값 설명 |
 | [데이터베이스: TLS·백업·복원](docs/ko/database-backup-restore.md) | DB 연결 TLS · 백업·복원 · 보존 기간 |
-| [여러 대로 띄우기](docs/ko/high-availability.md) | 여러 대로 띄울 수 있는 서비스 · Redis와 데이터베이스 연결 · 대수와 autoscaling · 크기 표 |
-| [콘솔 메트릭](docs/ko/metrics.md) | Kubeast 자신의 `/metrics` |
+| [여러 대로 띄우기](docs/ko/high-availability.md) | 여러 대로 실행할 수 있는 서비스 · Redis와 데이터베이스 연결 · 서비스별 대수와 autoscaling · 크기 표 |
+| [콘솔 메트릭](docs/ko/metrics.md) | Kubeast가 `/metrics`에서 제공하는 메트릭 |
 | [공급망 보안](docs/ko/supply-chain.md) | 이미지 스캔 · SBOM · 출처 증명 · 서명 |
 | [감사 로그 계획](docs/ko/audit-log-plan.md) | 감사 액션 카탈로그와 권한 매핑 |
 | [개발](docs/ko/development.md) | 디렉터리 구조 · kind 개발 루프 · E2E · 서비스별 개발 · 기술 스택 |
 
 ## 문의와 기여
 
-- **질문 · 버그 신고 · 기능 제안**: [GitHub 이슈](https://github.com/junginho0901/Kubeast/issues)로 남기세요. 이 저장소는 GitHub Discussions를 쓰지 않아 질문도 이슈로 받습니다.
+- 궁금한 점이나 버그, 제안하고 싶은 기능은 [GitHub 이슈](https://github.com/junginho0901/Kubeast/issues)에 남겨 주세요. 질문도 여기서 받습니다. 이 저장소는 GitHub Discussions를 쓰지 않습니다.
 - **보안 문제**: 공개 이슈로 올리지 마세요. [SECURITY.md](SECURITY.md)에 적힌 대로 비공개로 알려 주세요.
-- **변경 보내기**: `main`으로 pull request를 보내세요. 변경이 들어가는 과정과 지켜야 할 규칙은 [기여 안내](CONTRIBUTING.md)(영어)에 있습니다.
+- 변경 사항은 `main`으로 pull request를 보내세요. 반영 절차와 기여 규칙은 영어로 작성한 [기여 안내](CONTRIBUTING.md)에서 확인할 수 있습니다.
 
 ## 라이선스
 

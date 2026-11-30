@@ -2,36 +2,38 @@
 
 # SSO(OIDC) 설정
 
-Kubeast는 OpenID Connect 공급자(Keycloak, Google, Entra ID, Okta 등) 하나로 로그인할 수 있습니다.
-이 문서는 공급자에 클라이언트를 만들고, 차트 값을 넣고, 첫 관리자를 정하고, 그룹을 역할에 연결하는 순서를 안내합니다.
-각 값의 정식 설명은 [`helm/kubeast/values.yaml`](../../helm/kubeast/values.yaml)의 `auth.oidc`에 있습니다.
+Kubeast 로그인에는 OpenID Connect 공급자 하나를 연결할 수 있습니다. Keycloak, Google, Entra ID, Okta 등을 지원합니다.
+공급자에 클라이언트를 등록하고 차트를 설정하세요. 첫 관리자에게 권한을 부여한 다음 공급자 그룹을 Kubeast 역할에 연결합니다.
+설정값의 정의는 [`helm/kubeast/values.yaml`](../../helm/kubeast/values.yaml)의 `auth.oidc`에서 확인하세요.
 
 ## 1. 동작
 
-- authorization code + PKCE(S256) 흐름을 씁니다. state, nonce, PKCE verifier는 서명한 쿠키에 담습니다.
-- ID 토큰은 discovery(`<issuerUrl>/.well-known/openid-configuration`)에서 받은 키로 서명, issuer, audience(`clientId`), 만료, nonce를 확인합니다.
-- 공급자의 키 묶음에 있는 2048비트 미만 RSA 키는 쓰지 않습니다(0.8.1부터). auth-service가 그 키를 로그에 남기고(`OIDC: an RSA key of the provider under 2048 bits is not used …`, `kid`와 크기 함께), 그 키로 서명한 ID 토큰은 `oidc_token`으로 거절합니다.
-- `email_verified`가 `false`면 로그인을 거부합니다. `allowedDomains`를 설정하면 그 도메인의 메일 주소만 받습니다.
-- 계정은 첫 로그인 때 비밀번호 없이 만듭니다. 같은 이메일의 계정이 이미 있으면 그 계정으로 로그인합니다.
-- 공급자가 만든 계정은 관리자의 비밀번호 재설정을 거부합니다(400). 재설정으로 비밀번호를 받지 않습니다. 공급자가 넘겨받은 자기 가입 계정(§5)도 같고, 차트의 `admin` 계정(아래)은 거부하지 않습니다.
-- 공급자가 만든 계정은 비밀번호로 로그인하지 않습니다. 이전 버전에서 관리자 재설정으로 받은 비밀번호도 같습니다. 답은 틀린 비밀번호와 같은 `Invalid credentials`(401)이고, 감사 행에는 `single_sign_on_account`가 남습니다. 차트의 `admin` 계정(`admin.email`)은 무엇이 만들었든 비밀번호로 로그인하므로, 공급자가 멈췄을 때 들어오는 길로 그대로 남습니다(`auth.passwordLogin: admin-only` 포함). 그 주소 그대로 저장된 계정이 차트의 `admin` 계정이고, 대소문자만 다른 주소의 계정(공급자가 소문자로 바꾼 클레임으로 만든 계정 등)은 다른 계정입니다.
-- 주소 꼴이 아닌 이름(`claims.email`을 사용자 이름 클레임으로 둔 경우)은 차트의 `admin`처럼 비밀번호로 만든 계정에 닿지 않습니다. 로그인을 `oidc_account_conflict`로 거부합니다. 공급자가 만든 계정과, 어느 클레임이든 주소 꼴인 값은 전과 같이 로그인합니다.
-- `claims.email`을 사용자가 공급자에서 직접 고칠 수 있는 클레임으로 두면 `allowedDomains`를 설정하세요. 주소 꼴 값은 어느 클레임에 있든 공급자가 보증한 값으로 받으므로, 받을 주소를 좁히는 것은 이 목록입니다.
-- 성공과 실패 모두 감사 로그에 남습니다. 성공은 `user.login.success`, 실패는 `user.login.failed`와 사유 코드(§6)로 남습니다.
+- 로그인에는 authorization code + PKCE(S256) 흐름을 사용합니다. state, nonce, PKCE verifier는 서명된 쿠키에 보관합니다.
+- ID 토큰을 받으면 discovery(`<issuerUrl>/.well-known/openid-configuration`)에서 가져온 키로 서명을 검증하고 issuer, audience(`clientId`), 만료, nonce를 확인합니다.
+- 0.8.1부터 auth-service는 공급자의 RSA 키 중 2048비트 미만인 키를 검증에서 제외합니다. 해당 키의 `kid`와 크기는 로그에 남습니다(`OIDC: an RSA key of the provider under 2048 bits is not used …`). 제외된 키로 서명한 ID 토큰을 받으면 `oidc_token`으로 로그인을 거절합니다.
+- `email_verified`가 `false`이면 로그인을 거절합니다. `allowedDomains`를 지정하면 목록에 있는 도메인의 이메일 주소만 허용합니다.
+- 첫 로그인 때 같은 이메일 주소로 등록된 계정이 있으면 기존 계정을 사용하고, 없으면 비밀번호 없이 새 계정을 만듭니다.
+- 관리자가 공급자 계정의 비밀번호를 재설정하면 요청이 400으로 거절됩니다. 직접 가입했다가 공급자 계정으로 전환된 경우(§5)에도 재설정으로 비밀번호를 부여할 수 없습니다. 예외로 차트의 `admin` 계정은 재설정할 수 있습니다.
+- 공급자 계정은 비밀번호로 로그인할 수 없습니다. 이전 버전에서 관리자가 비밀번호를 재설정한 계정도 마찬가지입니다. 응답은 비밀번호가 틀렸을 때와 같은 `Invalid credentials`(401)이고, 감사 로그에는 `single_sign_on_account`를 남깁니다.
+  - 차트의 `admin` 계정은 생성 방식과 관계없이 비밀번호 로그인을 지원합니다. 공급자가 중단됐을 때도 사용할 수 있습니다(`auth.passwordLogin: admin-only` 포함).
+  - 이 예외는 저장된 주소가 `admin.email`과 대소문자까지 일치할 때만 적용됩니다. 공급자가 소문자로 변환한 클레임으로 계정을 만든 경우처럼 주소의 대소문자가 다르면 별도 계정입니다.
+- `claims.email`에 사용자 이름 클레임을 지정했다면 이름의 형식에 따라 로그인 결과가 달라집니다. 이메일 주소 형식이 아닌 이름이 차트의 `admin`처럼 비밀번호로 만든 계정과 일치하면 `oidc_account_conflict`로 거절합니다. 공급자가 만든 계정은 계속 로그인할 수 있습니다. 클레임 값이 이메일 주소 형식일 때도 클레임 종류와 관계없이 기존 로그인 규칙을 따릅니다.
+- 사용자가 공급자에서 직접 수정할 수 있는 클레임을 `claims.email`로 사용한다면 `allowedDomains`에 허용할 도메인을 지정하세요. Kubeast는 어느 클레임에서 읽었든 이메일 형식의 값을 공급자가 보증한 주소로 취급합니다.
+- 로그인에 성공하면 감사 로그에 `user.login.success`를 기록하고 실패하면 `user.login.failed`와 사유 코드(§6)를 남깁니다.
 
 ## 2. 공통 순서
 
-1. **공급자에 클라이언트 등록** — 웹 애플리케이션(confidential), redirect URI = `<Kubeast 공개 주소>/api/v1/auth/oidc/callback`, scope `openid email profile`. 그룹을 쓰려면 그룹 클레임이 ID 토큰에 들어오도록 설정하세요(§4).
-2. **client secret을 Secret으로**
+1. 공급자에 웹 애플리케이션(confidential) 클라이언트를 등록하세요. redirect URI는 `<Kubeast 공개 주소>/api/v1/auth/oidc/callback`, scope는 `openid email profile`입니다. 그룹을 사용한다면 ID 토큰에 그룹 클레임을 포함하도록 설정하세요(§4).
+2. client secret을 담을 Secret을 만드세요.
 
    ```bash
    kubectl -n <ns> create secret generic kubeast-oidc --from-literal=client_secret='<secret>'
    ```
 
-   그리고 `auth.oidc.existingSecret: kubeast-oidc`를 지정합니다.
-   값으로 직접 넣으려면 `clientSecret`을 쓰세요. 그러면 `kubeast-secrets`의 `OIDC_CLIENT_SECRET`에 들어갑니다.
-   `secrets.existingSecret`을 쓰는 설치는 그 Secret에 `OIDC_CLIENT_SECRET`을 넣거나 `existingSecret`을 씁니다.
-3. **차트 값**
+   Secret을 만든 뒤 `auth.oidc.existingSecret: kubeast-oidc`를 지정하세요.
+   차트 값으로 직접 지정하려면 `clientSecret`을 사용하세요. 차트가 `kubeast-secrets`의 `OIDC_CLIENT_SECRET`에 저장합니다.
+   `secrets.existingSecret`을 사용하는 설치에서는 지정한 Secret에 `OIDC_CLIENT_SECRET`을 추가하거나 `existingSecret`으로 별도 Secret을 지정하세요.
+3. 차트 값
 
    ```yaml
    auth:
@@ -47,21 +49,21 @@ Kubeast는 OpenID Connect 공급자(Keycloak, Google, Entra ID, Okta 등) 하나
        defaultRole: Pending      # 매핑되는 그룹이 없는 사람
    ```
 
-4. **사설 CA** — 공급자 인증서를 사내 CA가 서명했다면 `customCAs`에 그 CA를 넣으세요([신뢰할 CA 추가](operations.md#신뢰할-ca-추가-사설-catls-가로채는-프록시)). 넣지 않으면 discovery가 x509 오류로 실패하고, 로그인은 `oidc_provider` 오류로 돌아옵니다.
-5. **첫 관리자** — 차트의 `admin` 계정으로 로그인한 뒤(비밀번호는 `kubeast-secrets`의 `DEFAULT_ADMIN_PASSWORD`) Admin → User Management에서 본인 SSO 계정을 Admin으로 바꾸세요. 그룹 매핑(§3)으로 Admin을 준다면 이 단계는 필요 없습니다.
-6. **비밀번호 로그인 줄이기** — SSO가 동작하면 `auth.passwordLogin: "admin-only"` 또는 `"off"`로 설정하세요. 앞의 값은 공급자 장애에 대비해 `admin` 계정만 비상 경로로 남깁니다. `admin-only`는 `admin.email`을 적힌 그대로만 엽니다. 대소문자만 다른 주소는 `Password login is disabled`(403)를 받고, 예전에 `admin.email`을 다른 대소문자로 적었을 때 남은 계정도 같으므로 `admin.email`을 적힌 그대로 써서 로그인하세요(그렇게 저장된 계정이 없으면 부팅이 만들고, `reset-admin`이 되살립니다).
-7. **확인** — 로그인 화면의 버튼을 눌러 공급자를 거쳐 돌아온 뒤 앱이 열리면 끝입니다. 실패하면 주소가 `/login?error=<코드>`로 바뀌고 auth-service 로그에 `oidc: login failed`가 남습니다(§6).
+4. 사설 CA — 공급자 인증서에 사내 CA가 서명했다면 `customCAs`에 CA를 추가하세요([신뢰할 CA 추가](operations.md#신뢰할-ca-추가-사설-catls-가로채는-프록시)). 생략하면 discovery 단계에서 x509 오류가 발생하고 로그인 화면에 `oidc_provider`가 표시됩니다.
+5. 첫 관리자 — `kubeast-secrets`의 `DEFAULT_ADMIN_PASSWORD`로 차트의 `admin` 계정에 로그인하세요. Admin → User Management에서 본인의 SSO 계정에 Admin 등급을 부여하세요. 그룹 매핑(§3)으로 Admin을 부여한다면 이 단계는 건너뛰세요.
+6. 비밀번호 로그인 제한 — SSO 로그인을 확인한 뒤 `auth.passwordLogin: "admin-only"` 또는 `"off"`를 설정하세요. `admin-only`는 공급자 장애 시 `admin` 계정으로 비밀번호 로그인을 할 수 있도록 남겨 둡니다. 로그인 주소는 `admin.email`과 대소문자까지 일치해야 합니다. 대소문자가 다르면 `Password login is disabled`(403)를 반환합니다. 과거에 `admin.email`의 대소문자를 다르게 지정해 만든 계정에도 같은 제한이 적용됩니다. 정확히 일치하는 계정이 없으면 시작할 때 만들고 `reset-admin`으로 복구할 수 있습니다.
+7. 확인 — 로그인 화면의 버튼을 눌러 공급자에서 인증하세요. Kubeast로 돌아와 앱이 열리면 설정이 끝났습니다. 실패하면 주소에 `/login?error=<코드>`가 표시되고 auth-service 로그에 `oidc: login failed`가 남습니다(§6).
 
 ## 3. 역할 연결
 
-Kubeast 권한은 두 층으로 나뉩니다.
+Kubeast는 계정 등급과 클러스터별 역할을 따로 관리합니다.
 
-| 층 | 값 | 무엇 |
+| 권한 범위 | 값 | 적용 방식 |
 | --- | --- | --- |
-| 계정 등급 | Admin · 커스텀 역할 · Member · Pending | Admin = 모든 권한, Member = 승인된 계정(권한은 클러스터별 부여로 받음), Pending = 로그인은 되지만 API는 403(관리자 승인 대기) |
-| 클러스터별 부여 | Read · Write · Admin(클러스터마다) | 그 클러스터에서 할 수 있는 일. 최종 상한은 클러스터 RBAC입니다([cluster-requirements §1](cluster-requirements.md)) |
+| 계정 등급 | Admin · 커스텀 역할 · Member · Pending | Admin은 모든 권한을 가집니다. Member는 승인된 계정으로, 클러스터별로 권한을 부여받습니다. Pending은 관리자 승인 대기 상태입니다. 로그인은 가능하지만 API 요청은 403으로 거절됩니다 |
+| 클러스터별 부여 | Read · Write · Admin(클러스터마다) | 대상 클러스터에서 수행할 수 있는 작업을 정합니다. 권한의 최종 상한은 클러스터 RBAC입니다([cluster-requirements §1](cluster-requirements.md)) |
 
-공급자 그룹을 이 두 층에 연결합니다.
+공급자 그룹별로 계정 등급과 클러스터 역할을 지정하세요.
 
 ```yaml
 auth:
@@ -77,13 +79,13 @@ auth:
     syncRoles: true
 ```
 
-- 여러 그룹이 걸리면 넓은 권한을 줍니다. 계정 등급은 Admin > 커스텀 > Member > Pending, 클러스터별로는 Admin > Write > Read 순입니다.
-- `syncRoles: true`이고 **토큰에 그룹 클레임이 있으면** 로그인할 때마다 역할을 다시 맞춥니다. 공급자에서 그룹을 빼면 다음 로그인 때 권한도 빠지고, 매핑되는 그룹이 없으면 `defaultRole`이 됩니다. Google처럼 **그룹 클레임이 없으면** 관리자가 화면에서 준 권한을 덮어쓰지 않습니다.
-- Namespace 범위 권한은 커스텀 역할(`auth.impersonation.customRoles`의 `namespaces`)로 줍니다.
+- 사용자가 여러 그룹에 속하면 범위별로 가장 높은 권한을 적용합니다. 계정 등급은 Admin > 커스텀 > Member > Pending 순이고, 각 클러스터의 역할은 Admin > Write > Read 순입니다.
+- `syncRoles: true`이고 토큰에 그룹 클레임이 있으면 로그인할 때마다 그룹 매핑을 다시 적용합니다. 공급자에서 그룹을 제거하면 다음 로그인 때 해당 권한이 사라지고, 매핑과 일치하는 그룹이 없으면 `defaultRole`을 적용합니다. Google처럼 토큰에 그룹 클레임이 없으면 관리자가 화면에서 부여한 권한을 유지합니다.
+- Namespace 단위로 권한을 제한하려면 커스텀 역할을 사용하고 `auth.impersonation.customRoles`의 `namespaces`에 범위를 지정하세요.
 - 승인 대기 화면의 안내 문구는 설치에 따라 다릅니다.
   - 로그인할 때마다 그룹으로 역할을 다시 맞추는 설치: "관리자에게 그룹 추가를 요청하세요"
   - 그 밖의 설치: "관리자가 역할을 부여하면 다시 로그인하세요"
-  - 그룹으로 역할을 맞추는 설치는 `syncRoles`를 켜고 그룹 클레임을 받는 공급자를 쓰거나, Google에서 `googleGroups`를 켠 설치입니다. `GET /api/v1/auth/oidc/config`의 `roles_from_groups`가 이를 알려 줍니다.
+  - 그룹에 따라 역할을 정하는 설치인지는 `GET /api/v1/auth/oidc/config`의 `roles_from_groups`에서 확인할 수 있습니다. `syncRoles`를 켜고 그룹 클레임을 제공하는 공급자를 사용하거나 Google에서 `googleGroups`를 켠 경우에 해당합니다.
 
 ## 4. 공급자별
 
@@ -96,11 +98,11 @@ auth:
   - (고급) PKCE method S256
 - 그룹: 클라이언트 전용 scope(또는 기본 scope)에 **Group Membership** 매퍼를 추가합니다.
   - Token Claim Name `groups`
-  - **Full group path 끔**. 켜면 `/kubeast-admins`처럼 앞에 `/`가 붙어 `roleMapping`과 맞지 않습니다.
+  - **Full group path**를 끄세요. 켜면 `/kubeast-admins`처럼 그룹 이름 앞에 `/`가 붙어 `roleMapping`과 일치하지 않습니다.
   - Add to ID token 켬
 - `issuerUrl`: `https://<keycloak>/realms/<realm>`.
-- Keycloak이 443이 아닌 포트(8443 등)로만 열려 있으면 `auth.oidc.egress`에 그 주소와 포트로 나가는 NetworkPolicy 규칙을 넣으세요. auth-service는 기본으로 443과 6443으로만 나갑니다.
-- 확인함(2026-11-29, Keycloak 26.8.2): 위처럼 설정한 렐름에서 아래 동작을 확인했습니다(e2e `oidc-keycloak.spec.ts`, `e2e/scripts/oidc-keycloak.sh up`).
+- Keycloak이 8443처럼 443 이외의 포트에서만 요청을 받는다면 `auth.oidc.egress`에 Keycloak 주소와 포트로 나가는 NetworkPolicy 규칙을 추가하세요. auth-service가 기본으로 연결할 수 있는 포트는 443과 6443입니다.
+- 확인: 2026-11-29에 Keycloak 26.8.2 렐름을 위와 같이 설정하고 다음 동작을 확인했습니다(e2e `oidc-keycloak.spec.ts`, `e2e/scripts/oidc-keycloak.sh up`).
   - 렐름: [`deploy/kind/keycloak-realm.json`](../../deploy/kind/keycloak-realm.json) — 그룹 `sre`·`dev`·`viewer`, PKCE S256 필수
   - 그룹이 계정 등급과 클러스터 역할로 연결됩니다.
   - 그룹이 없는 사람은 Pending이 됩니다.
@@ -110,42 +112,51 @@ auth:
 ### Google
 
 - Google Auth Platform → Branding(User type **Internal**) → Clients → Web application, Authorized redirect URI = 위 callback.
-- `issuerUrl: https://accounts.google.com`, `allowedDomains: [<Workspace 도메인>]`을 설정합니다. 도메인을 지정하지 않으면 어떤 Google 계정이든 Pending 계정이 생깁니다.
-- **Google ID 토큰에는 그룹이 없습니다.** 다음 둘 중 하나를 고르세요:
-  - 관리자가 User Management에서 역할을 부여합니다(기본 `defaultRole: Pending` → 승인). 이 역할은 `syncRoles`가 덮어쓰지 않습니다.
-  - `auth.oidc.googleGroups.enabled: true` — 로그인할 때 Admin SDK Directory API로 그 사람의 Workspace 그룹을 읽어 매핑에 걸리는 그룹만 씁니다.
-    - 서비스 계정에는 Workspace 관리자 역할 **Groups Reader**를 주고, 도메인 전체 위임은 쓰지 않습니다.
+- `issuerUrl: https://accounts.google.com`을 설정하고 `allowedDomains: [<Workspace 도메인>]`으로 도메인을 제한하세요. 도메인을 지정하지 않으면 어떤 Google 계정으로 로그인해도 Pending 계정이 생깁니다.
+- Google ID 토큰에는 그룹이 없습니다. 다음 두 방법 중 하나로 역할을 연결하세요.
+  - 관리자가 User Management에서 역할을 부여합니다(기본 `defaultRole: Pending` → 승인). 그룹 클레임이 없으므로 `syncRoles`가 이 역할을 덮어쓰지 않습니다.
+  - `auth.oidc.googleGroups.enabled: true` — 로그인할 때 Admin SDK Directory API로 사용자의 Workspace 그룹을 읽고, 매핑에 해당하는 그룹만 적용합니다.
+    - 서비스 계정에 Workspace 관리자 역할인 **Groups Reader**를 부여하세요. 도메인 전체 위임은 사용하지 않습니다.
     - 자격 증명은 Secret의 `credentials.json`에 둡니다. Workload Identity Federation이면 키 없이 `tokenAudience`를 설정합니다.
     - `domain`에는 Workspace 도메인을 넣습니다.
     - 미리 보기: `GET /api/v1/auth/admin/oidc/groups?email=<메일>`
-    - Google 그룹은 이름이 메일 주소이므로 `clusterGroupMapping`을 쓰세요.
+    - Google 그룹 이름은 이메일 주소이므로 `clusterGroupMapping`으로 매핑하세요.
 
 ### Microsoft Entra ID
 
-- 앱 등록 → Web redirect URI = 위 callback, client secret 발급. `issuerUrl: https://login.microsoftonline.com/<tenant-id>/v2.0`.
-- 그룹 클레임(Token configuration → groups claim)은 기본으로 **그룹 객체 ID**를 담으므로 `clusterGroupMapping`·`roleMapping`에 ID를 적으세요.
-- 토큰에는 그룹이 200개까지 들어갑니다. 그보다 많은 그룹에 든 사람이면 Entra ID는 그룹을 빼고 그 자리에 `_claim_names`와 `_claim_sources`를 보냅니다(groups overage). 이때 Kubeast는 `syncRoles` 값과 상관없이 로그인을 `oidc_groups_overage`로 거부합니다(§6). 그룹 없이 진행하면 첫 로그인은 `defaultRole`을 받고, 이미 있는 계정은 전에 그룹이 준 역할과 클러스터 권한을 그대로 갖기 때문입니다. `auth.oidc.entraGroups.enabled`를 켜면(기본 꺼짐) Kubeast가 대신 Microsoft Graph에서 그룹을 읽습니다(아래). 켜지 않았다면 그룹이 많은 조직은 다음 중 하나를 쓰세요.
-  - 애플리케이션에 할당된 그룹만 보내기: groups claim에서 **Groups assigned to the application**(매니페스트의 `groupMembershipClaims: ApplicationGroup`)을 고르고, 매핑할 그룹을 엔터프라이즈 애플리케이션에 할당합니다. 중첩 그룹은 세지 않습니다.
-  - 그룹 대신 앱 역할 쓰기: 앱 등록에 앱 역할을 만들어 사용자나 그룹에 할당하고 `auth.oidc.claims.groups: roles`로 둡니다. 그러면 `roleMapping`·`clusterGroupMapping`에는 앱 역할의 값을 적습니다.
-- **Microsoft Graph에서 그룹 읽기**(`auth.oidc.entraGroups`): ID 토큰이 그룹을 `_claim_names`에 이름만 적은 로그인이면, auth-service가 그 로그인의 액세스 토큰으로 Microsoft Graph에 그 사람의 그룹을 묻고(`POST https://graph.microsoft.com/v1.0/me/getMemberGroups`) `roleMapping`·`clusterGroupMapping`·`clusterGroupPrefix`가 쓰는 그룹으로 로그인을 이어 갑니다. 그룹을 담은 토큰은 Graph에 아무것도 묻지 않습니다.
-  - 액세스 토큰에 Microsoft Graph의 위임 권한 `User.Read`가 있어야 합니다. scope에 더하세요(`auth.oidc.scopes: [openid, email, profile, User.Read]`).
-  - `securityGroupsOnly: true`(기본)는 groups claim의 **Security groups**처럼 보안 그룹만 묻고, `false`는 그 사람이 든 그룹을 모두 묻습니다.
-  - `graphUrl`은 Microsoft Graph 주소이며, 국가별 클라우드는 그 주소를 넣습니다. auth-service는 그 주소의 리다이렉트를 따라가지 않으므로 토큰은 그 주소로만 갑니다.
-  - Graph가 그룹을 주지 않으면(오류, 또는 5초 안에 답이 없음) 읽기를 끈 때처럼 로그인을 `oidc_groups_overage`로 거부합니다. 로그인 행의 `after.groups_lookup`에 읽기 결과가 남습니다(`microsoft graph ok: <읽은 수>, <매핑된 수>`, 또는 `failed:`와 이유).
-- 메일함이 없는 계정은 `email` 클레임이 없어 `oidc_no_email`로 로그인이 거부됩니다. 이런 계정으로 로그인하려면 `auth.oidc.claims.email: preferred_username`(사용자 계정 이름, `이름@<테넌트 도메인>`)으로 두고 `allowedDomains`에 테넌트의 도메인을 적으세요. 그러면 모든 로그인이 이 클레임을 읽으므로, 메일 주소와 사용자 계정 이름이 다른 사람은 전과 다른 계정으로 로그인합니다. Microsoft는 이 클레임이 바뀔 수 있다고 하므로, Entra ID에서 이름이 바뀐 사람은 Kubeast에서 새 계정이 됩니다.
+- 앱 등록에서 Web redirect URI를 위 callback으로 지정하고 client secret을 발급하세요. 발급자 주소는 `issuerUrl: https://login.microsoftonline.com/<tenant-id>/v2.0`입니다.
+- 그룹 클레임(Token configuration → groups claim)에는 기본적으로 그룹 객체 ID가 들어갑니다. `clusterGroupMapping`·`roleMapping`에도 그룹 이름 대신 ID를 지정하세요.
+- Entra ID 토큰에는 그룹을 최대 200개까지 담을 수 있습니다. 사용자가 더 많은 그룹에 속하면 그룹 목록 대신 `_claim_names`와 `_claim_sources`가 들어갑니다(groups overage). 그룹 정보 없이 로그인하면 새 계정에는 `defaultRole`이 적용되고 기존 계정에는 이전 그룹에서 받은 역할과 클러스터 권한이 남게 됩니다. 이를 방지하기 위해 Kubeast는 `syncRoles` 값과 관계없이 `oidc_groups_overage`로 로그인을 거절합니다(§6).
+  - `auth.oidc.entraGroups.enabled`를 켜면(기본 꺼짐) Microsoft Graph에서 그룹을 조회해 로그인을 진행할 수 있습니다. 이 기능을 사용하지 않을 때는 다음 두 방법 중 하나로 설정하세요.
+  - 애플리케이션에 할당한 그룹만 전송하려면 groups claim에서 **Groups assigned to the application**을 선택하세요(매니페스트의 `groupMembershipClaims: ApplicationGroup`). 매핑할 그룹을 엔터프라이즈 애플리케이션에 할당하세요. 중첩 그룹은 포함되지 않습니다.
+  - 앱 역할을 사용하려면 앱 등록에서 역할을 만들어 사용자나 그룹에 할당하세요. `auth.oidc.claims.groups: roles`를 설정하고 `roleMapping`·`clusterGroupMapping`에는 그룹 대신 앱 역할 값을 지정하세요.
+- Microsoft Graph에서 그룹 읽기(`auth.oidc.entraGroups`): ID 토큰에 그룹 목록 없이 `_claim_names`에 클레임 이름만 있으면 auth-service가 로그인 시 받은 액세스 토큰으로 사용자 그룹을 조회합니다(`POST https://graph.microsoft.com/v1.0/me/getMemberGroups`). 조회한 그룹 중 `roleMapping`·`clusterGroupMapping`·`clusterGroupPrefix`에서 사용하는 그룹을 역할 매핑에 반영한 뒤 로그인을 계속합니다. 토큰에 그룹 목록이 들어 있으면 Graph를 조회하지 않습니다.
+  - Microsoft Graph에서 그룹을 조회하려면 액세스 토큰에 위임 권한 `User.Read`가 필요합니다. scope에 이 권한을 추가하세요(`auth.oidc.scopes: [openid, email, profile, User.Read]`).
+  - `securityGroupsOnly: true`(기본)이면 groups claim의 **Security groups**와 같이 보안 그룹만 조회합니다. `false`이면 사용자가 속한 모든 그룹을 조회합니다.
+  - `graphUrl`에는 Microsoft Graph 주소를 지정하세요. 국가별 클라우드를 사용하면 해당 클라우드의 주소를 지정합니다. auth-service는 리다이렉트를 따라가지 않으므로 토큰을 지정한 주소에만 전송합니다.
+- Graph 조회가 실패하거나 5초 안에 응답을 받지 못하면 그룹 조회를 껐을 때와 마찬가지로 `oidc_groups_overage`로 로그인을 거절합니다. 로그인 감사 기록의 `after.groups_lookup`에서 성공 결과(`microsoft graph ok: <읽은 수>, <매핑된 수>`) 또는 `failed:`와 실패 사유를 확인할 수 있습니다.
+- 메일함이 없는 계정의 ID 토큰에는 `email` 클레임이 없어 로그인이 `oidc_no_email`로 거절됩니다. 해당 계정을 허용하려면 `auth.oidc.claims.email: preferred_username`으로 설정해 사용자 계정 이름(`이름@<테넌트 도메인>`)을 읽고 `allowedDomains`에 테넌트 도메인을 지정하세요.
+  - 이 설정은 모든 로그인에 적용됩니다. 메일 주소와 사용자 계정 이름이 다른 사용자는 변경 전과 다른 계정으로 로그인합니다.
+  - Microsoft는 이 클레임의 값이 바뀔 수 있다고 명시합니다. Entra ID에서 사용자 계정 이름을 변경하면 Kubeast는 새 계정으로 인식합니다.
 
 ### Okta
 
-- OIDC Web Application, Sign-in redirect URI = 위 callback. `issuerUrl`에는 사용하는 authorization server 주소를 넣습니다(`https://<org>.okta.com/oauth2/default` 등).
-- 그룹을 쓰려면 authorization server에 groups claim을 만들고 **ID Token**에 넣되 **Always**로 두세요. **Always**가 아니면 그 claim을 요청한 토큰에만 들어가므로 그룹 없이 로그인합니다(`defaultRole`).
+- OIDC Web Application을 등록하고 Sign-in redirect URI를 위 callback으로 지정하세요. `issuerUrl`에는 사용할 authorization server의 주소를 입력하세요(예: `https://<org>.okta.com/oauth2/default`).
+- 그룹을 사용한다면 authorization server에 groups claim을 만들고 **ID Token**에 **Always**로 포함하세요. **Always**를 선택하지 않으면 해당 claim을 요청한 토큰에만 그룹이 포함됩니다. 그룹이 없는 토큰으로 로그인하면 `defaultRole`을 적용합니다.
 - org authorization server(`issuerUrl: https://<org>.okta.com`)를 쓰거나 claim을 `groups` scope에 묶었다면 `auth.oidc.scopes`에 `groups`를 더하세요.
-- claim의 filter는 좁게 두세요(예: **Starts with** `kubeast-`). 토큰에는 그룹이 100개까지 들어가고, 그보다 많으면 Okta가 로그인을 거부해 `oidc_denied`로 돌아옵니다.
+- claim의 filter로 필요한 그룹만 선택하세요(예: **Starts with** `kubeast-`). 토큰에 넣을 수 있는 그룹은 최대 100개입니다. 한도를 넘으면 Okta가 로그인을 거절하고 Kubeast에 `oidc_denied`가 표시됩니다.
 
 ## 5. Kubernetes 쪽
 
-로그인한 사람의 요청은 대상 클러스터에 **그 사람 이메일 + 그룹 `kubeast:viewer`/`operator`/`admin`**으로 전달됩니다(impersonation).
-공급자 그룹이 클러스터 RBAC으로 직접 넘어가지는 않습니다.
-승인을 기다리는 자기 가입 계정(가입 화면이 만든 계정)에 로그인이 닿으면 그 계정의 비밀번호를 지우고 토큰을 끝냅니다. 가입은 주소의 주인임을 증명하지 않기 때문입니다. 그리고 그 계정은 공급자가 만든 계정(`auth_source` `oidc`)이 됩니다. 승인된 뒤에도 비밀번호 로그인은 그 계정을 거부하고, 관리자 재설정은 비밀번호를 주지 않습니다. 이전 버전이 이렇게 넘겨받은 자기 가입 계정은 업그레이드 때(마이그레이션 32) 그렇게 되고, 그 뒤 관리자 재설정으로 받은 비밀번호가 있어도 같으며, 비밀번호가 있으면 토큰이 끝납니다. 업그레이드는 `user.register` 행으로 자기 가입 계정을 알아보므로, 감사 보관 기간 정리가 그 행을 이미 지운 계정은 비밀번호 계정으로 남습니다. 롤링 업그레이드 중이나 되돌린 뒤에 이전 버전이 넘겨받은 자기 가입 계정은 다음 공급자 로그인 때 그렇게 됩니다. 그 전에 관리자가 승인하고 비밀번호를 주었으면 그렇지 않습니다. 업그레이드의 마이그레이션이 돈 뒤에 이전 버전이 만든 자기 가입 계정(롤링 업그레이드 중이나 되돌린 뒤)은 자기 가입 표시가 없어 비밀번호 계정으로 남습니다. 관리자가 만든 계정은 계정 등급이 무엇이든(`Pending` 포함, 관리자가 고른 것이든 역할 동기화의 `defaultRole`이든) 비밀번호 계정으로 남고, 공급자가 닿기 전에 관리자가 승인한 자기 가입 계정도 `Pending`보다 높은 등급인 동안은 같으므로, 두 길로 로그인하던 사람은 둘 다 그대로 씁니다.
+Kubeast는 impersonation으로 로그인한 사용자의 요청을 대상 클러스터에 전달합니다. 클러스터가 받는 신원은 사용자 이메일과 역할에 해당하는 그룹 `kubeast:viewer`/`operator`/`admin`입니다.
+공급자 그룹이 클러스터 RBAC으로 직접 전달되지는 않습니다.
+직접 가입한 계정이 승인 대기 중일 때 공급자로 로그인하면 Kubeast가 기존 비밀번호를 삭제하고 토큰을 만료시킵니다. 가입 양식만으로는 이메일 소유자를 확인할 수 없기 때문입니다. 이때부터 공급자 계정(`auth_source` `oidc`)으로 관리하므로 나중에 승인되더라도 비밀번호로 로그인하거나 관리자 재설정으로 비밀번호를 부여할 수 없습니다.
+
+이전 버전에서 직접 가입한 뒤 공급자로 인계된 계정은 업그레이드 시 마이그레이션 32에서 공급자 계정으로 전환합니다. 인계 후 관리자가 비밀번호를 재설정한 계정도 포함하며 비밀번호가 남아 있으면 토큰도 만료시킵니다. 직접 가입했는지는 감사 로그의 `user.register` 기록으로 판단합니다. 보존 기간이 지나 기록을 삭제했다면 비밀번호 계정으로 남습니다.
+
+롤링 업그레이드 중이나 롤백 후에 이전 버전이 직접 가입 계정을 공급자로 인계했다면 다음 공급자 로그인 때 전환합니다. 단, 로그인 전에 관리자가 승인하고 비밀번호까지 설정했다면 전환하지 않습니다. 마이그레이션이 끝난 뒤 이전 버전에서 새로 가입한 계정에는 직접 가입 표시가 없습니다. 롤링 업그레이드 중에 가입했든 롤백 후에 가입했든 이런 계정은 비밀번호 계정으로 남습니다.
+
+관리자가 직접 만든 계정은 등급이 `Pending`이어도 비밀번호 계정으로 유지합니다. 관리자가 등급을 선택했는지, 역할 동기화에서 `defaultRole`을 적용했는지는 영향을 주지 않습니다. 직접 가입한 계정도 첫 공급자 로그인 전에 관리자가 승인했고 현재 등급이 `Pending`보다 높으면 비밀번호 계정으로 유지합니다. 기존에 두 방식으로 로그인할 수 있었다면 둘 다 계속 사용할 수 있습니다.
 클러스터 쪽 바인딩은 [cluster-requirements §1](cluster-requirements.md)을 참고하세요.
 
 ## 6. 로그인 실패 코드
@@ -154,14 +165,14 @@ auth:
 | --- | --- | --- |
 | `oidc_provider` | discovery 실패(주소·네트워크·TLS) | `issuerUrl`, NetworkPolicy egress, 사설 CA(`customCAs`) |
 | `oidc_state` | state 쿠키 없음 또는 불일치 | `cookieSecure`와 접속 스킴(HTTP에서는 Secure 쿠키가 버려짐), 다른 탭, 만료 |
-| `oidc_denied` | 공급자가 거부(`error=` 응답) | 공급자 쪽 사용자 할당·동의 |
-| `oidc_exchange` | code → 토큰 교환 실패 | client secret, redirect URI 일치 |
+| `oidc_denied` | 공급자가 로그인을 거절하고 `error=`를 반환했습니다 | 공급자의 사용자 할당·동의 상태 |
+| `oidc_exchange` | code를 토큰으로 교환하지 못했습니다 | client secret과 redirect URI가 등록값과 일치하는지 확인 |
 | `oidc_token` | ID 토큰 없음 또는 검증 실패(서명·audience·만료·nonce) | `clientId`, 시계, 2048비트 미만 공급자 키를 알리는 auth-service 로그(§1) |
-| `oidc_account_conflict` | 공급자의 이름이 주소 꼴이 아니고 비밀번호로 만든 계정과 같음 | 공급자에서 이름을 바꾸거나 `claims.email`을 주소가 든 클레임으로 지정. 그 계정의 비밀번호 로그인은 그대로입니다 |
+| `oidc_account_conflict` | 공급자가 보낸 사용자 이름이 이메일 주소 형식이 아니며 기존 비밀번호 계정의 이름과 일치합니다 | 공급자에서 사용자 이름을 바꾸거나 `claims.email`에 이메일 주소가 들어 있는 클레임을 지정하세요. 기존 계정은 계속 비밀번호로 로그인할 수 있습니다 |
 | `oidc_no_email` | 이메일 클레임 없음 | scope `email`, `claims.email` |
 | `oidc_email_unverified` | `email_verified=false` | 공급자의 메일 확인 |
-| `oidc_domain` | `allowedDomains` 밖 | 값 |
-| `oidc_email_invalid` | 첫 로그인의 이름이 쿠버네티스 사용자 이름이 될 수 없음: 콜론(`system:`, `eks:`, `kubeast:` 등은 클러스터 자체 사용자의 몫입니다)·공백·제어 문자가 있습니다. 이미 있는 계정은 거절하지 않습니다 | `claims.email` |
-| `oidc_groups_overage` | ID 토큰이 그룹 클레임(`claims.groups`)을 담지 않고 `_claim_names`에 이름만 적음. Entra ID는 200개보다 많은 그룹에 든 사람에게 이렇게 보내므로 그 사람의 그룹을 알 수 없습니다. 계정을 만들거나 바꾸지 않고, 그 사람이 이미 가진 세션은 끝날 때까지 그대로입니다. 서버 로그와 실패 행(`after.claim`)에 그 클레임 이름이 남습니다. `auth.oidc.entraGroups`를 켰다면 Microsoft Graph가 그룹을 주지 않을 때 이 코드입니다(`after.groups_lookup`) | Entra ID: 애플리케이션에 할당된 그룹, `claims.groups: roles`로 앱 역할, 또는 `auth.oidc.entraGroups`(§4) |
-| `oidc_role_missing` | `roleMapping`(그 사람의 그룹)이나 `defaultRole`이 주는 이름 그대로인 역할이 없음: 설정의 오타이거나 업그레이드로 역할 이름이 바뀜(0.7.8, [기능](features.md)의 "역할 이름"). 서버 로그와 실패 행(`after.role`, `after.setting`)에 둘 다 남습니다 | 그 값을 Admin → Roles와 비교. auth-service는 시작할 때 그런 이름마다 설정과 함께 경고를 남깁니다 |
+| `oidc_domain` | 이메일 도메인이 `allowedDomains` 목록에 없습니다 | 허용 도메인 설정 |
+| `oidc_email_invalid` | 첫 로그인에 사용한 이름에 콜론·공백·제어 문자가 있어 쿠버네티스 사용자 이름으로 사용할 수 없습니다. `system:`, `eks:`, `kubeast:` 같은 이름은 클러스터 자체 사용자용입니다. 이미 등록된 계정에는 이 검사를 적용해 로그인을 거절하지 않습니다 | `claims.email` |
+| `oidc_groups_overage` | ID 토큰의 `_claim_names`에는 그룹 클레임(`claims.groups`) 이름만 있고 실제 목록은 없어 사용자 그룹을 확인할 수 없습니다. Entra ID에서는 소속 그룹이 200개를 넘을 때 이 형식을 사용합니다. Kubeast는 계정을 만들거나 수정하지 않으며 기존 세션도 종료될 때까지 유지됩니다. 클레임 이름은 서버 로그와 실패 기록의 `after.claim`에 남습니다. `auth.oidc.entraGroups`를 켰다면 Microsoft Graph에서 그룹을 받지 못한 경우입니다(`after.groups_lookup`) | Entra ID에서 애플리케이션에 할당한 그룹만 보내거나 `claims.groups: roles`로 앱 역할을 매핑하세요. `auth.oidc.entraGroups`로 그룹을 조회할 수도 있습니다(§4) |
+| `oidc_role_missing` | 사용자 그룹의 `roleMapping` 또는 `defaultRole`에 지정한 이름과 정확히 일치하는 역할이 없습니다. 설정에 오타가 있거나 업그레이드에서 역할 이름이 바뀐 경우입니다(0.7.8, [기능](features.md)의 "역할 이름"). 서버 로그와 실패 기록에서 역할 이름(`after.role`)과 설정(`after.setting`)을 확인할 수 있습니다 | 설정값을 Admin → Roles의 역할 이름과 대조하세요. auth-service는 시작할 때 일치하는 역할이 없는 이름마다 해당 설정과 함께 경고를 남깁니다 |
 | `oidc_provision` | 계정 생성 또는 역할 반영 실패 | DB |
