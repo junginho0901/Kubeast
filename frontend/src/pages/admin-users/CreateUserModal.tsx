@@ -52,7 +52,7 @@ export function CreateUserModal({
   // the form stays filled after a refusal, so the window has to say which field to change
   const refused = mutation.error?.response?.data
   const refusal: string = refused?.reason
-    ? createRefusalText(tr, refused.reason, refused.reason_detail)
+    ? createRefusalText(tr, refused.reason, refused.reason_detail, refused)
     : refused?.detail || mutation.error?.message || ''
   return (
     <ModalFrame

@@ -173,9 +173,10 @@ func main() {
 
 	// Data retention: delete rows past their window, once now and then daily, one
 	// replica at a time (advisory lock); every run is audited as
-	// admin.retention.purge. With all four windows 0 nothing runs; by default
-	// only the audit and chat windows are 0.
-	retentionCfg := retention.Config{AuditDays: cfg.RetentionAuditDays, ChatDays: cfg.RetentionChatDays, ReviewDays: cfg.RetentionReviewDays, InvestigationDays: cfg.RetentionInvestigationDays}
+	// admin.retention.purge. With all three windows 0 nothing runs; by default
+	// only the audit window is 0. session-service purges the AI chats
+	// (RETENTION_CHAT_DAYS).
+	retentionCfg := retention.Config{AuditDays: cfg.RetentionAuditDays, ReviewDays: cfg.RetentionReviewDays, InvestigationDays: cfg.RetentionInvestigationDays}
 	if err := retentionCfg.Validate(); err != nil {
 		slog.Error("invalid retention configuration", "error", err)
 		os.Exit(1)
@@ -184,7 +185,7 @@ func main() {
 	if !retentionCfg.Enabled() {
 		close(retentionStopped)
 	} else {
-		slog.Info("retention enabled", "audit_days", retentionCfg.AuditDays, "chat_days", retentionCfg.ChatDays,
+		slog.Info("retention enabled", "audit_days", retentionCfg.AuditDays,
 			"review_days", retentionCfg.ReviewDays, "investigation_days", retentionCfg.InvestigationDays)
 		purger := retention.Purger{Pool: pool, Cfg: retentionCfg, Audit: auditStore}
 		if names := sinks.Names(); len(names) > 0 {

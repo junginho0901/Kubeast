@@ -56,6 +56,47 @@ The repository is public, so GitHub's attestations and the Sigstore public
 instance cost nothing. There is no key to keep: the signing identity is the
 release workflow itself (`https://github.com/junginho0901/Kubeast/.github/workflows/release.yaml@refs/tags/vX.Y.Z`).
 
+## Weekly scan and the time to ship a fix
+
+When an advisory names a component Kubeast ships and a fixed version is out,
+the fixed version is in a Kubeast release within the time
+[SECURITY.md](../SECURITY.md#third-party-components) gives for its severity,
+counted from the later of the day the fixed version is published and the day
+a check first reports it:
+
+| Severity | Within |
+| --- | --- |
+| Critical | 7 days; when the next release is further away than that, in a release of its own |
+| High | 30 days |
+| Medium | 60 days |
+| Low, or no advisory | the next release (the weekly Dependabot updates, merged when their tests pass) |
+
+`.github/workflows/dependency-scan.yaml` runs every Monday at 02:29 UTC on
+`main`, and by hand (workflow_dispatch):
+
+| Job | What it reads | Fails when |
+| --- | --- | --- |
+| govulncheck (every module) | each Go module under `services/` with code that is not a test, with the images' Go | an advisory is on a reachable call path |
+| npm audit (frontend, every severity) | the frontend's runtime packages (`--omit=dev`) | an advisory rated low or above (`--audit-level=low`) |
+| pip-audit (ai-service) | `services/ai-service/requirements.txt`, then with `requirements-claude-code.txt` added | an advisory |
+| trivy (`<image>`) | the latest release's images, listed from that release's chart (`helm show values`), and the images the chart runs as they are published, from that chart and from `main`; the amd64 and the arm64 variant | a finding of any rating that has a fixed version (`ignore-unfixed`) |
+
+- The first three run `scripts/dependency-audit.sh`, the commands CI runs on
+  every pull request, where `npm audit` stops at high and above.
+- `scripts/chart-images.sh` lists the images from a values file: a string
+  under an `images` key that names its own tag or digest is an image the chart
+  runs as it is published (`images.postgres`, `images.redis`, `images.gateway`,
+  `nodeShell.images`); one with neither is Kubeast's own, at the file's
+  `global.imageTag`.
+- A run that fails keeps one open issue, "Weekly dependency scan found
+  components to update", naming the jobs that failed, with a link to the run
+  whose logs list the components and their fixed versions. A later run where
+  every job passes closes it. Only that job may write issues
+  (`permissions: issues: write`); the others read.
+- A pull request that changes `helm/kubeast/values.yaml` runs the trivy job on
+  the images the chart runs as they are, failing on a fixed CRITICAL or HIGH
+  finding as the release gate does.
+
 ## Verifying an image
 
 ```bash
@@ -110,8 +151,8 @@ policy-controller. That is a cluster-side setting and is not part of the chart.
 
 ## Not covered yet
 
-- Scanning runs at release time only; there is no scheduled rescan of already
-  published images.
+- The weekly scan reads the latest release only; earlier releases, which get
+  no more fixes, are not scanned again.
 - The Claude Code binary in `kubeast-ai-service:vX.Y.Z-claude-code` is one
   executable inside the `claude-agent-sdk` wheel. trivy, syft and pip-audit see
   the wheel and its version, not what the binary was built from, so the gate

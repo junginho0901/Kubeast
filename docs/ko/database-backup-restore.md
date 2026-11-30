@@ -143,6 +143,7 @@ docker-compose에서는 다음 순서로 옮깁니다.
 감사 행과 AI 대화는 기간을 정하지 않으면 계속 보관합니다. `0`은 그 종류를 계속 보관한다는 뜻입니다.
 검토 서명과 알림 조사는 기본 기간이 있어서(아래 표), 스키마 소유자인 auth-service는 어느 설치에서나 부팅할 때 한 번, 그 뒤 24시간마다 지웁니다. 네 기간이 모두 `0`이면 돌지 않습니다.
 실행할 때마다 감사 액션 `admin.retention.purge`를 남깁니다(actor `system`, `after`에 기간, 기준 시각, 지운 개수).
+`retention.chatDays`를 정하면 session-service가 같은 주기로 AI 채팅을 지우고 같은 액션으로 채팅 기간의 칸을 담은 자기 행을 남기므로, 그 기간을 정한 날에는 두 서비스의 행이 하나씩 남습니다.
 기간마다 따로 지웁니다. 실패한 기간은 `after.failed_windows`에 이름이 남고 레코드가 `failure`가 되며, 뒤의 기간은 그대로 지웁니다.
 한 번에 많아야 5000행씩 나눠 지웁니다(대화는 5000개와 그 메시지를 한 트랜잭션에서). 한 묶음이 데이터베이스의 문장 제한 시간(`postgresql.sessionLimits.statementTimeoutMs`, 30초)에 걸리면 되돌리고, 같은 실행이 절반으로 줄여 이어 갑니다.
 비워진 공간은 PostgreSQL의 autovacuum이 다시 쓰며, 파일 크기는 줄지 않습니다.
@@ -150,7 +151,7 @@ docker-compose에서는 다음 순서로 옮깁니다.
 | 값 | env | 지우는 것 |
 |---|---|---|
 | `retention.auditDays` (0) | `RETENTION_AUDIT_DAYS` | N일보다 오래된 `auth_audit_logs` 행. 각 레코드의 stdout 사본(`audit.stdout` 참고)이 로그 파이프라인에 그쪽 보존 기간만큼 남으므로, 데이터베이스가 유일한 사본은 아닙니다. `audit.sinks`가 있으면 싱크가 아직 보내지 않은 행은 보낼 때까지 지우지 않습니다. N일보다 오래된, 이미 끝난 세션 기록(`session_recordings`, `database` 저장소면 그 조각까지)도 지워져 콘솔 목록에서 빠집니다. S3나 파일에 있는 기록은 그 저장소의 수명주기가 지울 때까지 남습니다. |
-| `retention.chatDays` (0) | `RETENTION_CHAT_DAYS` | 마지막 활동(`sessions.updated_at`)이 N일보다 오래된 AI 채팅 세션과 그 메시지·컨텍스트, 그리고 N일보다 오래된 도구 승인 요청. 승인 결정은 이미 감사 레코드로 남아 있고, 아직 `approved`라 그 호출의 결과 행이 없는 승인은 삭제 작업의 `admin.retention.purge` 행에 `open_approvals`로 남습니다. 지운 계정의 대화와 등록을 뺀 클러스터의 대화는 이 기간이 지날 때까지 남습니다. |
+| `retention.chatDays` (0) | `RETENTION_CHAT_DAYS` | 마지막 활동(`sessions.updated_at`)이 N일보다 오래된 AI 채팅 세션과 그 메시지·컨텍스트, 그리고 N일보다 오래된 도구 승인 요청. 승인 결정은 이미 감사 레코드로 남아 있고, 아직 `approved`라 그 호출의 결과 행이 없는 승인은 session-service의 `admin.retention.purge` 행에 `open_approvals`로 남습니다. 지운 계정의 대화와 등록을 뺀 클러스터의 대화는 이 기간이 지날 때까지 남습니다. |
 | `retention.reviewDays` (1095) | `RETENTION_REVIEW_DAYS` | N일보다 오래된 검토 서명과 그 안에 저장한 보고서. 접근 권한 검토(`access_reviews`)와 클러스터 위생 점검(`hygiene_reviews`)입니다. |
 | `retention.investigationDays` (90) | `RETENTION_INVESTIGATION_DAYS` | 받은 지 N일이 지난 알림 조사(`alert_investigations`, 보고서가 파드 로그를 인용할 수 있음)와 마지막으로 받은 지 N일이 지난 Alerts 받은편지함 행(`alert_inbox`). |
 
@@ -162,4 +163,4 @@ retention:
   chatDays: 180
 ```
 
-감사 보존 기간은 적용받는 규제 기준에 맞춰 정하세요. 예를 들어 한국의 개인정보의 안전성 확보조치 기준은 접속기록을 최소 1년, 일부 처리자에게는 2년 보관하도록 요구합니다. auth-service replica가 둘 이상이면 replica마다 자기 하루 주기로 삭제를 실행하되, 한 번에 하나씩만 돕니다. 실행은 감사 레코드를 쓸 때까지 PostgreSQL advisory lock을 쥐고, 다른 replica가 도는 동안 차례가 온 replica는 그 차례를 건너뜁니다. 다른 replica가 먼저 돌았으면 지울 것이 없으므로 감사 레코드는 replica마다 하루에 많아야 하나이고, 한 실행의 개수가 두 레코드에 나뉘지 않습니다.
+감사 보존 기간은 적용받는 규제 기준에 맞춰 정하세요. 예를 들어 한국의 개인정보의 안전성 확보조치 기준은 접속기록을 최소 1년, 일부 처리자에게는 2년 보관하도록 요구합니다. auth-service나 session-service의 replica가 둘 이상이면 replica마다 자기 하루 주기로 삭제를 실행하되, 서비스마다 한 번에 하나씩만 돕니다. 실행은 감사 레코드를 쓸 때까지 그 서비스의 PostgreSQL advisory lock을 쥐고, 다른 replica가 도는 동안 차례가 온 replica는 그 차례를 건너뜁니다. 다른 replica가 먼저 돌았으면 지울 것이 없으므로 감사 레코드는 replica마다 하루에 많아야 하나이고, 한 실행의 개수가 두 레코드에 나뉘지 않습니다.

@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"sync"
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
 // ErrNotConfigured is a search on a cluster with no log store.
@@ -27,8 +30,27 @@ type Searcher struct {
 	OwnStore         func(ctx context.Context, id string) *Store
 	OwnStoreClusters func(ctx context.Context) []string
 
+	// ProxyClient and ProxyAllowed read a store that is a Service in its
+	// cluster (Store.Service) through that cluster's API server as the person
+	// in ctx: the API server's address with a client that sends as them, and
+	// the cluster's answer to their get on the Service's services/proxy. A
+	// Service store is not read without both.
+	ProxyClient  func(ctx context.Context) (host string, client *http.Client, err error)
+	ProxyAllowed func(ctx context.Context, namespace, name string) (bool, error)
+
+	// Clusters lists every registered cluster: with Config.Service each of
+	// them that names no store of its own has log search in that Service.
+	Clusters func(ctx context.Context) []string
+
+	// service is Config.Service read.
+	service *ServiceRef
+
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
+
+	placesMu  sync.Mutex
+	places    map[string]*limits.Slots // cluster ID → its reads through the API server
+	urlPlaces map[string]*limits.Slots // store URL → its reads, with URLConcurrency
 }
 
 // New validates cfg and returns a searcher.
@@ -36,24 +58,76 @@ func New(cfg Config) (*Searcher, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Searcher{cfg: cfg, store: newLoki(cfg), users: map[string]*rate.Limiter{}}, nil
+	s := &Searcher{cfg: cfg, store: newLoki(cfg), users: map[string]*rate.Limiter{}}
+	if cfg.Service != "" {
+		svc, _ := ParseService(cfg.Service) // Validate read it
+		s.service = &svc
+	}
+	return s, nil
 }
 
 // Config returns the configuration the searcher was built with.
 func (s *Searcher) Config() Config { return s.cfg }
 
 // resolve picks cluster id's store and the value of the cluster label its
-// streams carry there.
+// streams carry there: the cluster's own store (its URL, else its Service),
+// then the deployment's URL for the clusters it lists, then the deployment's
+// Service, a Loki in each cluster that holds that cluster's logs.
 func (s *Searcher) resolve(ctx context.Context, id string) (Store, string, bool) {
 	if s.OwnStore != nil {
 		if own := s.OwnStore(ctx, id); own != nil {
-			return *own, own.ClusterLabel, true
+			return s.readsOf(id, *own), own.ClusterLabel, true
 		}
 	}
 	if value, ok := s.cfg.Clusters[id]; ok && s.cfg.URL != "" {
-		return s.cfg.global(), value, true
+		return s.readsOf(id, s.cfg.global()), value, true
+	}
+	if s.service != nil && id != "" {
+		return s.readsOf(id, Store{Service: s.service, Tenant: s.cfg.Tenant}), "", true
 	}
 	return Store{}, "", false
+}
+
+// readsOf is store as cluster id reads it: a Service through id's API server,
+// in its places; a URL in that URL's places when URLConcurrency sets them.
+func (s *Searcher) readsOf(id string, store Store) Store {
+	if store.Service != nil {
+		store.through = &serviceReads{client: s.ProxyClient, allowed: s.ProxyAllowed, places: s.placesOf(id), queue: s.cfg.proxyQueue(), timeout: s.cfg.Timeout}
+	} else if s.cfg.URLConcurrency > 0 && store.URL != "" {
+		store.urlPlaces, store.urlQueue = s.urlPlacesOf(store.URL), s.cfg.proxyQueue()
+	}
+	return store
+}
+
+// urlPlacesOf is the places of the reads of store URL u, made on its first
+// read: clusters sharing a store share its places.
+func (s *Searcher) urlPlacesOf(u string) *limits.Slots {
+	s.placesMu.Lock()
+	defer s.placesMu.Unlock()
+	if s.urlPlaces == nil {
+		s.urlPlaces = map[string]*limits.Slots{}
+	}
+	places := s.urlPlaces[u]
+	if places == nil {
+		places = limits.NewSlots("log store reads of one store URL", s.cfg.URLConcurrency)
+		s.urlPlaces[u] = places
+	}
+	return places
+}
+
+// placesOf is cluster id's places for reads through its API server, made on its first read.
+func (s *Searcher) placesOf(id string) *limits.Slots {
+	s.placesMu.Lock()
+	defer s.placesMu.Unlock()
+	if s.places == nil {
+		s.places = map[string]*limits.Slots{}
+	}
+	places := s.places[id]
+	if places == nil {
+		places = limits.NewSlots("log store reads through the API server of cluster "+id, s.cfg.proxyPlaces())
+		s.places[id] = places
+	}
+	return places
 }
 
 // Configured reports whether cluster id has log search.
@@ -76,6 +150,11 @@ func (s *Searcher) ClusterIDs(ctx context.Context) []string {
 	}
 	if s.OwnStoreClusters != nil {
 		for _, id := range s.OwnStoreClusters(ctx) {
+			seen[id] = true
+		}
+	}
+	if s.service != nil && s.Clusters != nil {
+		for _, id := range s.Clusters(ctx) {
 			seen[id] = true
 		}
 	}
@@ -232,9 +311,9 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 	if s.OwnStore != nil && s.OwnStore(ctx, id) != nil {
 		source = "cluster"
 	}
-	healthy, msg := s.store.healthy(ctx, store)
+	err := s.store.health(ctx, store)
 	out := map[string]interface{}{
-		"available":     healthy,
+		"available":     err == nil,
 		"source":        source,
 		"endpoint":      store.URL,
 		"auth":          store.AuthHeader != "",
@@ -242,8 +321,17 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 		"cluster_label": value,
 		"label_name":    s.cfg.Labels.Cluster,
 	}
-	if !healthy {
-		out["message"] = msg
+	if store.Service != nil {
+		out["via"] = "service"
+		out["endpoint"] = store.Service.String()
+		out["auth"] = false
+	}
+	if err != nil {
+		out["message"] = err.Error()
+		if errors.Is(err, ErrBusy) {
+			// every place of the cluster is reading: the store is not asked now
+			out["busy"] = true
+		}
 	}
 	return out
 }

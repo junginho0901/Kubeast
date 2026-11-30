@@ -188,7 +188,7 @@ export default function MonitoringPods({
           <div className="flex flex-col items-end gap-1 text-right">
             {latestPodMetricTime && (
               <div className="flex items-center gap-2 text-sm text-slate-400">
-                <div className={`w-2 h-2 rounded-full ${refreshFailure ? 'bg-amber-500' : 'bg-green-500'}`}></div>
+                <div className={`w-2 h-2 rounded-full ${refreshFailure ? 'bg-mark-warning' : 'bg-mark-healthy'}`}></div>
                 <span className="text-slate-400">{t('monitoring.autoRefresh')}</span>
               </div>
             )}

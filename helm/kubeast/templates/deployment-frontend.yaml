@@ -1,0 +1,46 @@
+---
+# --- Frontend ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  {{- include "kubeast.replicas" (dict "root" $ "key" "frontend") | nindent 2 }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      automountServiceAccountToken: false
+      {{- include "kubeast.terminationGrace" . | nindent 6 }}
+      {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 101) | nindent 6 }}
+      {{- include "kubeast.topologySpread" (dict "root" $ "app" "frontend") | nindent 6 }}
+      containers:
+        - name: frontend
+          image: "{{ .Values.images.frontend }}:{{ .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "kubeast.containerSecurityContext" . | nindent 10 }}
+          {{- include "kubeast.resources" (dict "root" $ "key" "frontend") | nindent 10 }}
+          ports:
+            - containerPort: 5173
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          {{- include "kubeast.preStop" . | nindent 10 }}
+          {{- include "kubeast.quickReadiness" (dict "root" $ "path" "/" "port" 5173 "delay" 2) | nindent 10 }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5173
+            initialDelaySeconds: 5
+            periodSeconds: 30
+      volumes:
+        - name: tmp
+          emptyDir: {}

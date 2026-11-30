@@ -1,0 +1,161 @@
+**English** | [한국어](ko/input-rules.md)
+
+# Input rules
+
+This page lists the inputs Kubeast's services accept, the rule each one is checked against and where the check is in the code. It covers the services the chart installs — auth-service, k8s-service, session-service, ai-service and tool-server — and the gateway in front of them.
+
+- Every check runs in a service, not in the browser. A request sent without the screens meets the same rules.
+- A value that breaks a rule is refused and changes nothing. The answer is 400 unless a row says otherwise (422 where FastAPI checks a body or a query parameter).
+- The rules are written from the code. The file and line next to each are those of the tree this page was last checked against; a pull request that changes a rule changes this page too.
+- `TestInputRulesPageMatchesToolArgumentChecks` (tool-server) and `TestInputRulesPageNumbers` (auth-service) fail when a number on this page and the code's differ.
+- Kubeast takes no file uploads: no service reads a `multipart/form-data` body.
+- "Printable" means no character below U+0020 and not U+007F. A length in bytes counts UTF-8 bytes; a length in characters counts Unicode code points (a Hangul syllable is one).
+
+## 1. Every request
+
+| Input | Rule | Code |
+| --- | --- | --- |
+| Body, auth-service | At most 1 MiB (`MAX_REQUEST_BODY_BYTES`). A read past the cap fails and the answer is 413, naming the cap; the connection closes after it | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:363` |
+| Body, k8s-service | At most 4 MiB (`MAX_REQUEST_BODY_BYTES`), the same way | `services/k8s-service-go/cmd/server/main.go:455`, `services/k8s-service-go/internal/config/config.go:305` |
+| Body, session-service | At most 1 MiB, the same way | `services/session-service-go/cmd/server/main.go:124`, `services/pkg/limits/body.go:19` |
+| Body, ai-service | Over 1 MiB (`MAX_REQUEST_BODY_BYTES`) is answered 413: at once for a `Content-Length` over it, at the read that passes it for a body sent without one | `services/ai-service/main.py:144-146`, `services/ai-service/app/request_body_limit.py:15-53`, `services/ai-service/app/config.py:58` |
+| Body through the gateway | k8s-service's locations take 4 MiB, ai-service's, auth-service's and session-service's 1 MiB (`client_max_body_size`); a larger body is answered 413 in JSON | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149` |
+| A state-changing request signed in by cookie (any method but GET, HEAD and OPTIONS) | Carries `X-Requested-With: XMLHttpRequest`. A request with a Bearer token does not need it | `services/pkg/auth/jwt.go:447-468` |
+| `Origin` of a WebSocket (pod exec, node shell, watch) | The same host as the request, or an origin listed in `ALLOWED_ORIGINS` spelled out; a `*` entry does not count. A request without `Origin` passes and still needs its token | `services/k8s-service-go/internal/ws/origin.go:40-60` |
+| Rate of sign-in, sign-up, OIDC sign-in and API key exchange at the gateway | 10 requests per second per client address, bursts of 20; past that, 429 | `helm/kubeast/files/nginx.conf:86`, `:489-491` |
+
+## 2. Accounts and sign-in (auth-service)
+
+| Input | Rule | Code |
+| --- | --- | --- |
+| Account address, for a new account (sign-up, an admin's create or bulk import, a first sign-in through OIDC) | Holds an `@` (sign-up, create, bulk import). No colon, no white space and no control character anywhere, since the address is the user name a cluster sees. An account that exists keeps its address | `services/auth-service-go/internal/handler/account_name.go:18-28`, `auth_user.go:38-47`, `auth_admin_users.go:188-197`, `:316-323`, `oidc.go:596-598` |
+| Password, wherever one is chosen (sign-up, an admin's create or bulk import, a change) | At least `auth.passwordMinLength` characters (default 12, never fewer than 8) and at most 128 (`PasswordMaxLength`). Not a common value or holding a common fragment such as `qwerty`, not holding a word of this product, not the address or the part before its `@`, and not on the built-in list of 20,000 common passwords. No rule on which kinds of characters it holds. The lists are in [Security and audit, Passwords](security-audit.md#passwords) | `services/auth-service-go/internal/security/password.go:46`, `:52-56`, `:62-63`, `:76`, `:140-178`, `internal/config/config.go:384`, `helm/kubeast/values.yaml:69` |
+| Password sign-in | The address is required. The password is compared with the stored hash; an unknown address costs the same hashing work as a wrong password | `services/auth-service-go/internal/handler/auth_user.go:118-152` |
+| OIDC callback | `state` equals the one in the signed sign-in cookie, which has not expired; the ID token's nonce matches; a provider that says `email_verified: false` is refused | `services/auth-service-go/internal/handler/oidc.go:428`, `:458-459`, `:472` |
+| A person's name | At most 255 characters (`userNameMax`); on a change, a name stored before is not checked again | `services/auth-service-go/internal/handler/names.go:12-32`, `auth_user.go:53`, `auth_admin_users.go:192`, `:312`, `:471` |
+
+## 3. Roles, teams, API keys and access (auth-service)
+
+| Input | Rule | Code |
+| --- | --- | --- |
+| Name of a role, a team or organization, a cluster | At most 100 characters (`nameMax`) | `services/auth-service-go/internal/handler/names.go:13`, `role.go:315`, `:389`, `auth_admin_orgs.go:54`, `clusters.go:131`, `:278` |
+| A role's permissions | Each is a permission Kubeast knows, and the person making the role holds each one (403 otherwise) | `services/auth-service-go/internal/handler/role.go:319`, `:324` |
+| API key name | Required after trimming, at most 64 characters (`apiKeyNameMax`) | `services/auth-service-go/internal/handler/api_keys.go:52`, `:119-123` |
+| API key `expires_in_days` | From 1 to `auth.apiKeys.maxDays` (default 90) | `services/auth-service-go/internal/handler/api_keys.go:125-128`, `internal/config/config.go:340`, `helm/kubeast/values.yaml:248` |
+| API key `role_ceiling` | `Read`, `Write` or `Admin`, in any case; none is `Read` | `services/auth-service-go/internal/handler/api_keys.go:62`, `:129-137` |
+| API key `cluster_ids` | Each is a cluster the person reaches; blanks and repeats are dropped | `services/auth-service-go/internal/handler/api_keys.go:147-169` |
+| Access request | `cluster_id` and `role` required; the role is one the chart lists as requestable (`auth.accessRequests.roles`); `duration_minutes` from 1 to `auth.accessRequests.maxHours` × 60; a reason, at most 500 characters after trimming (`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests_policy.go:29`, `:36-61`, `names.go:25-32`, `helm/kubeast/values.yaml:230-233` |
+| Access request approval or rejection note | At most 500 characters after trimming (`accessRequestReasonMax`) | `services/auth-service-go/internal/handler/access_requests.go:360-364` |
+| Namespaces of a grant or an access request | Each trimmed and a DNS label: lowercase letters, digits and `-`, not at either end, 1 to 63 characters. Repeats dropped, at most 50 (`maxGrantNamespaces`) | `services/auth-service-go/internal/handler/permission_ceiling.go:115-158` |
+| Access review sign-off note | At most 2000 characters after trimming (`reviewNoteMax`) | `services/auth-service-go/internal/handler/access_review.go:32`, `:252-256` |
+
+## 4. Clusters (auth-service, k8s-service)
+
+| Input | Rule | Code |
+| --- | --- | --- |
+| `display_name` | Required, at most 100 characters, and it must hold a letter or digit: the cluster's ID is made from it (lowercase, every run of other characters one `-`) | `services/auth-service-go/internal/handler/clusters.go:127-138`, `services/pkg/cluster/postgres.go:832-848` |
+| `mode` | `external` or `self` | `services/auth-service-go/internal/handler/clusters.go:151-196` |
+| `kubeconfig` | YAML with `clusters` and `users`, read by client-go. Refused: `insecure-skip-tls-verify`, `proxy-url`, file references (`certificate-authority`, `client-certificate`, `client-key`, `tokenFile` — the inline `*-data` fields are the form to use), an `exec` command whose base name is not in `multicluster.execCommands` (default `aws-iam-authenticator`; an empty list allows none), and `exec` environment variables `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` or `AWS_SESSION_TOKEN`. Checked when the cluster is registered, when it is tested and when k8s-service loads it | `services/auth-service-go/internal/handler/clusters.go:157`, `:645-657`, `cluster_probe.go:22-27`, `services/pkg/cluster/exec.go:34-80`, `services/k8s-service-go/internal/k8s/client.go:307`, `:514`, `internal/k8s/probe.go:25`, `helm/kubeast/values.yaml:1693` |
+| `api_server_url` | Empty, or an `http` or `https` URL with a host, or `host:port`; no user or password in it | `services/auth-service-go/internal/handler/clusters.go:98-113`, `:139`, `:283` |
+| `prometheus_url`, `log_search_url` | An absolute `http` or `https` URL, no user or password (they go in `prometheus_auth` and `log_search_auth`), no query string or fragment. Never a cloud metadata or link-local address. With `features.clusterStoreAllowedHosts` set, only a host on it; with it empty, not `localhost` or the service's own machine. The address a name resolves to is checked again when k8s-service connects | `services/auth-service-go/internal/handler/clusters_prometheus.go:35-53`, `clusters.go:348`, `:370`, `services/pkg/storeurl/storeurl.go:168-192`, `:195` |
+| `log_search_tenant` | 1 to 150 of letters, digits and `! - _ . * ' ( )`; not `.` or `..` | `services/auth-service-go/internal/handler/clusters_prometheus.go:20`, `:56-62`, `clusters.go:354` |
+| `prometheus_cluster_label`, `log_search_cluster_label` | 1 to 128 of letters, digits and `_ . : / -` (the value is written into a query) | `services/auth-service-go/internal/handler/clusters_prometheus.go:16`, `clusters.go:359`, `:375` |
+| Cluster Hygiene sign-off note | At most 2000 characters after trimming (`hygieneNoteMax`) | `services/k8s-service-go/internal/handler/hygiene.go:46`, `:203-209` |
+
+## 5. Kubernetes objects (k8s-service)
+
+| Input | Rule | Code |
+| --- | --- | --- |
+| Object name, namespace and resource in a route | Passed to client-go, which refuses one that is not a safe path segment (`.`, `..`, or holding `/` or `%`) before any request; the API server then holds the name to Kubernetes' own rules | client-go v0.37.2 `rest/request.go` (`Name`, `Namespace`, `Resource`, `IsValidPathSegmentName`) |
+| `label_selector` of the pod list | Parsed as a Kubernetes label selector | `services/k8s-service-go/internal/handler/pods.go:64-70` |
+| `group_top` of the pod list | From 0 to 1000 | `services/k8s-service-go/internal/handler/pods.go:60-63`, `internal/k8s/pods_page.go:86` |
+| YAML to apply or create | Read as Kubernetes objects; each needs the edit or create permission of its kind in that cluster, and the API server checks the object | `services/k8s-service-go/internal/handler/resources.go:169-188`, `:228` |
+| A log file in a container | Absolute, already clean (no `.` or `..` segment), no control character, and matching a pattern of `features.logFiles.paths`; `*` never crosses a `/`. The patterns themselves are absolute and clean, with `*` and `?` in the file name only and no `[`, `]` or `\` | `services/k8s-service-go/internal/logfiles/paths.go:39-57`, `:80-90`, `internal/handler/logfiles.go:184` |
+
+## 6. AI (ai-service, session-service, tool-server)
+
+| Input | Rule | Code |
+| --- | --- | --- |
+| Chat message | In the JSON body, not blank (422). No length rule besides the body cap | `services/ai-service/app/api.py:269-271` |
+| Chat session title | At most 100 characters; empty is `New Chat` | `services/session-service-go/internal/handler/session.go:27`, `:157-164`, `:311` |
+| Alerts inbox marks | `assignee` is `me` or empty; `note` at most 2000 characters (422) | `services/ai-service/app/api_alert_inbox.py:33`, `:200-201` |
+| Alerts inbox list | `cluster` 1 to 128 characters, `status` at most 16, `severity` at most 50, `q` at most 200 (422) | `services/ai-service/app/api_alert_inbox.py:160-166` |
+| Model configuration | `name` and `model` not empty. `api_key_env` is `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` (provider `claude-code` only) or a name starting with `KUBEAST_AI_KEY_` made of capitals, digits and `_`. `base_url` is `http` or `https` with a host and no user or password, never a cloud metadata address, and every address its host resolves to is public unless the host is in `ai.baseUrlAllowedHosts`; the addresses are checked again on each connection. `extra_headers` carry no authentication header. The provider is a known one or has a `base_url`; Azure OpenAI takes its v1 endpoint only; `claude-code` takes no `base_url` | `services/ai-service/app/models/model_config.py:49-51`, `app/services/model_config_policy.py:132-141`, `:162-173`, `:185-210`, `:274-301`, `:325-339`, `app/api.py:783-790` |
+| Model use | `config_id` an integer from 1 to 2147483647, or null | `services/ai-service/app/api_model_uses.py:24` |
+| Tool call | The tool exists (404 otherwise) and names a `cluster`. Each argument is checked by section 7 before any permission is looked at | `services/tool-server/server.go:101-127` |
+| Write tool approval | A write tool runs only with an approval token signed for that approval, user, cluster, tool and the SHA-256 of its arguments, valid for 120 seconds (403 otherwise). Only the person who asked decides, and only an approval still pending (409 otherwise) | `services/tool-server/authz.go:43-63`, `services/ai-service/app/services/approval_token.py:35-43`, `app/api.py:361-366`, `:501` |
+
+## 7. Tool arguments (tool-server)
+
+The arguments come from the model. Every argument that can land in kubectl's command line is checked against the shape Kubernetes gives it, so that kubectl never reads it as a flag; the others are kept to bounded, printable text. Values kubectl reads from standard input or as the value of a flag (manifests, patches, the command after `--`) are left to the cluster. An argument that is not in this table is not checked here.
+
+| Argument | Accepted | Longest (bytes) | Code |
+| --- | --- | --- | --- |
+| `resource_type`, `kinds` (each) | A resource type, `type.group` or `type.version.group`, or several separated by commas; letters in any case, digits, `-` and `.` | 1012 | `services/tool-server/argcheck.go:43-44`, `:610-615` |
+| `resource_name`, `pod_name`, `service_name`, `service`, `name`, `pod`, `workload_name`, `release`, `project`, `node`, `review_id` | An object name: not `.` or `..`, not starting with `-`, and no `/`, `%`, space, tab or other control character | 253 | `services/tool-server/argcheck.go:620-626` |
+| `namespace`, `container`, `destination_namespace` | A DNS-1123 label: lowercase letters, digits and `-`, a letter or digit at both ends | 63 | `services/tool-server/argcheck.go:628-633` |
+| `labels` (keys), `annotations` (keys), `keys` (each) | A qualified name: an optional DNS subdomain prefix of at most 253 bytes and a `/`, then letters, digits, `-`, `_` and `.`, a letter or digit at both ends | 63 | `services/tool-server/argcheck.go:221-245`, `:635-648` |
+| `labels` (values) | Empty, or the name part of a qualified name | 63 | `services/tool-server/argcheck.go:226-230`, `:650-655` |
+| `alert_labels` (keys) | A letter or `_`, then letters, digits and `_` | 128 | `services/tool-server/argcheck.go:233-236`, `:469` |
+| `alert_labels` (values) | One printable line | 200 | `services/tool-server/argcheck.go:237-239` |
+| `output` | `json`, `yaml`, `wide`, `name`, or one line after `jsonpath=`, `jsonpath-as-json=`, `custom-columns=` or `go-template=`; the forms that read a file are refused | — | `services/tool-server/argcheck.go:66-69`, `:657-667` |
+| `action` | One of `restart`, `undo`, `pause`, `resume`, `status`, `history` | — | `services/tool-server/argcheck.go:64`, `:669-674` |
+| `patch_type` | One of `json`, `merge`, `strategic` | — | `services/tool-server/argcheck.go:65`, `:676-681` |
+| `timeout` | Digits followed by `ms`, `s`, `m` or `h` | — | `services/tool-server/argcheck.go:45`, `:683-688` |
+| `since` | A relative duration of digits and `s`, `m` or `h` (`5s`, `1h30m`), from 1 second to 7 days | 20 | `services/tool-server/argcheck.go:47`, `:254-263` |
+| `field_selector` | Comma-separated `field=value`, `field==value` or `field!=value`; the field a dotted path of names, the value without spaces or commas and at most 253 bytes. For `k8s_get_events` the fields are those the events API selects on | 512 | `services/tool-server/argcheck.go:361-390`, `:58-62`, `:691-702`, `handlers_read.go:281` |
+| `kind`, `workload_kind` | A letter, then letters and digits | 63 | `services/tool-server/argcheck.go:51`, `:392-397` |
+| `query` | A name fragment, or `key=value` for a label; letters, digits and `. _ / -`; at least 2 bytes | 126 | `services/tool-server/argcheck.go:55`, `:399-404` |
+| `resource` | A resource type with an optional dotted field path | 253 | `services/tool-server/argcheck.go:49`, `:406-411` |
+| `api_version` | `v1`, or `group/v1`, with an optional `alpha` or `beta` and a number after the version | 253 | `services/tool-server/argcheck.go:50`, `:413-418` |
+| `grep` | Printable text | 200 | `services/tool-server/argcheck.go:422-427` |
+| `promql`, `selector` | Printable text | 2000 | `services/tool-server/argcheck.go:429-434` |
+| `text`, `search` | Printable text | 500 | `services/tool-server/argcheck.go:480-485` |
+| `severity` | One of `critical`, `warning`, `info`, in any case | — | `services/tool-server/argcheck.go:487-493` |
+| `what` | One of `list`, `get`, `values`, `manifest`, `notes`, `hooks`, `history`, `resources`, `images`, `diff`, `revision` | — | `services/tool-server/argcheck.go:104` |
+| `view` | `summary` or `results`. For the timeline tool also `events` and `changes`, while k8s-service serves that view | — | `services/tool-server/argcheck.go:105`, `:189-200` |
+| `section` | One of `manifest`, `values`, `notes`, `hooks` | — | `services/tool-server/argcheck.go:106` |
+| `aggregate` | One of `namespace`, `controller` | — | `services/tool-server/argcheck.go:107` |
+| `window` | One of `1h`, `6h`, `12h`, `24h`, `48h`, `7d`, `14d`, `30d` | — | `services/tool-server/argcheck.go:108` |
+| `status`, `verb` | A lowercase word: a lowercase letter, then lowercase letters, digits and `-` | 63 | `services/tool-server/argcheck.go:523-528` |
+| `policy` | Letters, digits and `. _ / -`, a letter or digit at both ends | 253 | `services/tool-server/argcheck.go:537-542` |
+| `results`, `severities` | Lowercase words separated by commas | 200 | `services/tool-server/argcheck.go:530-535` |
+| `check` | Lowercase words joined by dots, such as `upgrade.removed-api.helm` | 63 | `services/tool-server/argcheck.go:516-521` |
+| `group` | An API group: lowercase letters, digits, `-` and `.`, a letter or digit at both ends | 253 | `services/tool-server/argcheck.go:544-549` |
+| `jq` | Printable text; line breaks and tabs are allowed | 1000 | `services/tool-server/argcheck.go:560-565` |
+| `columns` | `HEADER:.path` pairs separated by commas | 1000 | `services/tool-server/argcheck.go:554`, `:567-572` |
+| `sort_by`, `group_by` | A field path starting with `.`, such as `.status.phase` | 200 | `services/tool-server/argcheck.go:555`, `:574-579` |
+| `label_selector` | Printable text, not starting with `-` | 500 | `services/tool-server/argcheck.go:583-588` |
+| `audit_action` | A lowercase letter, then lowercase letters, digits and `_ . * -` | 80 | `services/tool-server/argcheck.go:266`, `:313-318` |
+| `actor_email`, `target_id`, `pattern`, `rule`, `job`, `alertname` | One printable line | 200 | `services/tool-server/argcheck.go:321-333` |
+| `cluster_id` | One printable line | 128 | `services/tool-server/argcheck.go:321-333` |
+| `alert_severity` | One printable line | 50 | `services/tool-server/argcheck.go:321-333` |
+| `policy_source` | One printable line | 253 | `services/tool-server/argcheck.go:321-333` |
+| `result` | One of `success`, `failure` | — | `services/tool-server/argcheck.go:130` |
+| `since_time` | A window of digits and `m`, `h` or `d` from 1 minute to 90 days, or an RFC 3339 time | 40 | `services/tool-server/argcheck.go:335-343`, `handlers_admin.go:40-59` |
+| `until_time` | An RFC 3339 time | — | `services/tool-server/argcheck.go:267`, `:345-350` |
+| `rank_by` | One of `memory`, `cpu`, `ephemeral_storage` | — | `services/tool-server/argcheck.go:134` |
+| `source` | A service name such as `kubelet`, or an absolute file path; letters, digits and `_ . / -`, never `..` | 120 | `services/tool-server/argcheck.go:268`, `:354-359` |
+| `review_section` | One of `summary`, `users`, `cluster_roles`, `api_keys`, `access_requests`, `roles`, `history` | — | `services/tool-server/argcheck.go:138` |
+| `usage_group` | One of `user`, `model`, `cluster` | — | `services/tool-server/argcheck.go:140` |
+| `investigation_id`, `recording_id`, `alert_id` | A letter or digit, then letters, digits and `. _ -` | 128 | `services/tool-server/argcheck.go:590-597` |
+| `recording_kind` | One of `exec`, `node-shell` | — | `services/tool-server/argcheck.go:144` |
+| `src`, `dst` | `<kind>/<namespace>/<name>` with the kind one of pod, deployment, statefulset, daemonset, replicaset, job, cronjob, service; or an IP address | — | `services/tool-server/argcheck.go:269`, `:273-278` |
+| `port` | A number from 1 to 65535, or a port name (a DNS-1123 label) | 63 | `services/tool-server/argcheck.go:270`, `:280-291` |
+| `protocol` | One of `TCP`, `UDP`, `SCTP`, in any case | — | `services/tool-server/argcheck.go:305-311` |
+| `verdict` | One or more of `FORWARDED`, `DROPPED`, `ERROR`, `AUDIT`, `REDIRECTED`, `TRACED`, `TRANSLATED`, separated by commas, in any case | — | `services/tool-server/argcheck.go:294-303` |
+| `metric` | One of `data_transferred`, `retransmissions`, `timeouts` | — | `services/tool-server/argcheck.go:153` |
+| `destination` | One of `cluster`, `aws`, `external` | — | `services/tool-server/argcheck.go:154` |
+| `label` | A Prometheus label name: a letter or `_`, then letters, digits and `_ . : -` | 128 | `services/tool-server/argcheck.go:471-478` |
+| `rule_type` | One of `alert`, `record` | — | `services/tool-server/argcheck.go:159` |
+| `health` | One of `up`, `down`, `unknown` | — | `services/tool-server/argcheck.go:160` |
+| `logql` | Printable text | 4096 | `services/tool-server/argcheck.go:436-441` |
+| `traceql` | Printable text | 4096 | `services/tool-server/argcheck.go:443-448` |
+| `trace_id` | Hexadecimal digits | 32 | `services/tool-server/argcheck.go:451`, `:455-460` |
+| `scope` | One of `resource`, `span`, `intrinsic`, `event`, `link`, `instrumentation` | — | `services/tool-server/argcheck.go:167` |
+| `tag` | A letter or `_`, then letters, digits and `_ . : / -` | 200 | `services/tool-server/argcheck.go:452`, `:462-467` |
+| `state` | One of `firing`, `silenced`, `inhibited`, `all` | — | `services/tool-server/argcheck.go:170` |
+| `path` | An absolute path of printable text; k8s-service then holds it to the log file patterns (section 5) | 1024 | `services/tool-server/argcheck.go:599-604` |
+| `event_type` | One of `Normal`, `Warning` | — | `services/tool-server/argcheck.go:179` |
+| `sort` | One of `result`, `policy`, `namespace`, `name` | — | `services/tool-server/argcheck.go:182` |
+| `dir` | One of `asc`, `desc` | — | `services/tool-server/argcheck.go:183` |

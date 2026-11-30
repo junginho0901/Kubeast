@@ -75,6 +75,8 @@ auth:
     viewerProxyServices: []
     #  - {namespace: monitoring, service: prometheus, port: 9090}
     #  - {namespace: opencost, service: opencost, port: 9003}
+    #  - {namespace: loki, service: loki, port: 3100}                     # 로그 저장소 Service(cluster-requirements §14)
+    #  - {namespace: loki, service: loki-gateway, port: 443, https: true}  # "https:loki-gateway:443", TLS로 닿음
   # 임시 권한 요청 — 기본으로 꺼져 있습니다.
   # 켜면 사용자가 Settings → Cluster access에서, 이미 권한이 있는 클러스터의 더 높은 역할(기본 Write까지)을
   # 사유와 함께 최대 maxHours 동안 요청할 수 있습니다.
@@ -192,6 +194,13 @@ resources:               # 컨테이너별 requests / memory limit(전체 목록
   k8sServiceStream:      # streams.enabled일 때만. 아직 재지 않아 k8sService 값으로 시작
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
+
+# Kubeast의 부분(core-and-modules.md)마다 스위치 하나. console은 이 차트가 돌리는 것이라 늘 켜 둡니다. false면 렌더가 멈춥니다.
+modules:
+  console: { enabled: true }
+  dashboards: { enabled: false }   # (alpha) 이 차트의 템플릿은 읽지 않습니다
+  deploy: { enabled: false }       # (alpha) 이 차트의 템플릿은 읽지 않습니다
+  ci: { enabled: false }           # (alpha) 이 차트의 템플릿은 읽지 않습니다
 
 # AI 키 — ai-service 환경변수로만 주입하고 DB에는 저장하지 않습니다.
 # 모델 설정(UI/CRD)은 변수 이름(api_key_env)만 가리킵니다.
@@ -485,6 +494,21 @@ multicluster:
 | `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서 켠 상태로 한 번도 안 돌림, `features.callGraph.enabled`를 켠 채 끄고 켠 AI 평가의 `07_one_segment_slow`, 켠 상태의 심어 둔 지시 문제 |
 | `gateway.servedByHeader` | false | alpha | 켠 상태로 한 번도 안 돌림 |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 켠 상태로 kind 개발 설치에서 100명이 한꺼번에 화면을 연 부하(API 서버의 기다림과 거절을 FlowSchema마다 셈), 같은 부하를 EKS 클러스터에서 |
+| `features.logSearch.service`(클러스터마다 있는 Loki Service, `namespace/[https:]service:port[/path]`, 그 클러스터 API 서버를 거쳐 읽음 — 클러스터 자기 것은 Admin → Clusters에서), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 한 클러스터의 저장소 Service를 한꺼번에 읽는 수, 차례를 기다리다 busy 503으로 답하기까지의 시간) | "", 8, 10 | alpha | kind 개발 설치에서 한 번도 안 돌림, 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터 로그를 읽는 부하 시험(그 클러스터 kubectl p95 1 000 ms 안)도 아직 |
+| `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나 — 차트 것이든 클러스터 것이든 — 를 한꺼번에 읽는 수. 넘는 읽기는 `features.logSearch.proxy.queueSeconds`를 기다린 뒤 busy로 답함. 0 = 한도 없음, 전과 같음) | 0 | alpha | 값을 넣고 돌린 적 없음 |
+| `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 기본값 렌더가 이 값이 생기기 전과 같음(렌더 스냅샷) |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 읽는 곳이 없음: 하나씩 켜도 기본값과 같은 렌더(렌더 스냅샷) |
+
+## 값 스키마
+
+`helm/kubeast/values.schema.json`에는 `values.yaml`에 있는 값마다 그 타입이 적혀 있습니다. Helm은 `install`, `upgrade`, `template`, `lint` 때 값을 이 스키마에 맞춰 보고, 다른 타입의 값이 있으면 아무것도 렌더하기 전에 그 키와 받는 타입을 알리며 멈춥니다.
+
+- 스위치는 `true`나 `false`입니다. 따옴표로 쓴 `"false"`는 멈춥니다. 템플릿은 그 값을 켬으로 읽기 때문입니다.
+- 정수는 숫자로 된 문자열(`"3"`, `--set-string`)로 써도 되고, 글 값에는 숫자를 써도 됩니다(`cpu: 1`). 값 파일의 긴 숫자는 따옴표로 감싸세요. Helm은 그 자리의 `1234567`을 `1.234567e+06`으로 읽습니다.
+- 차트가 쉼표로 이어 붙이는 목록(`auth.oidc.scopes`, `features.alertInvestigation.severities` 등)은 문자열 하나로 써도 됩니다.
+- `null`은 Helm이 읽는 대로 값을 정하지 않은 것입니다.
+- 스키마에 없는 키는 통과합니다. 그래서 앞 릴리스의 값 파일과 뒤 차트가 더하는 키도 그대로 렌더됩니다.
+- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>`의 `minReplicas` · `maxReplicas` · `targetCPUUtilizationPercentage`, `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`, `features.logSearch.service` · `features.logSearch.proxy.concurrency` · `proxy.queueSeconds` · `features.logSearch.urlConcurrency`는 차트의 자체 검사에 맡기며, 그 검사가 무엇을 정해야 하는지 알립니다.
 
 ## Redis 사용자
 

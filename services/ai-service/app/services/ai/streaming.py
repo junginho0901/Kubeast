@@ -29,6 +29,8 @@ from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import repeats as repeats_mod
 from app.services.ai import thought_signatures
+from app.services.ai import tool_calls
+from app.services.ai import tool_dispatch
 from app.services.ai import tool_replay
 from app.services.ai import tool_results
 from app.services.ai import tool_turn
@@ -447,8 +449,9 @@ async def _audit_chat_complete(
 
 
 # A tool answer that is a refusal or an error is a failed call in the audit log; "not_found" or "unavailable" is
-# the tool answering (its status is kept with the row).
-_FAILED_TOOL_STATUSES = {"forbidden", "not_permitted", "audit_unavailable", "rate_limited"}
+# the tool answering (its status is kept with the row). "busy": the log store was not read, every turn of its
+# cluster being taken.
+_FAILED_TOOL_STATUSES = tool_calls.REFUSAL_STATUSES
 
 AUDIT_UNAVAILABLE_RESULT = json.dumps({
     "status": "audit_unavailable",
@@ -507,6 +510,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     pending_approval_id = None
     ran = False
     repeat_of = None
+    if repeats is not None:
+        repeats.conversation_wrote(tool_context)
     refusal = _perm.tool_refusal(service, function_name, function_args)
     if refusal:
         # Needs what a screen asks and this role does not hold: no approval card, and the model can say why.
@@ -627,6 +632,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
             function_response = AUDIT_UNAVAILABLE_RESULT
     if repeats is not None and ran and read_outcome(function_name, function_response, service)[0] == "success":
         repeats.note(function_name, function_args, step=iteration, call=call_id, writes=writes_before)
+    tool_calls.counted(function_name, tool_calls.REPEATED if repeat_of is not None else tool_calls.outcome_of(
+        function_response, read_outcome(function_name, function_response, service) if ran else None))
 
     log.debug("[DEBUG] Function response length: %d", len(str(function_response)))
 
@@ -834,8 +841,10 @@ async def session_chat_stream(
                 restored = context_data.cache or {}
                 tc = TTLCache()
                 tc.update(restored)
-                service.tool_contexts[session_id].cache = tc
+                if not service.tool_contexts[session_id].writes:  # an approved write ran while the copy was read
+                    service.tool_contexts[session_id].cache = tc
         tool_context = service.tool_contexts[session_id]
+        tool_dispatch.heard_of_writes(tool_context, messages_history)
 
         # The recent window goes verbatim; everything before it as one running summary
         # (app/services/ai/history.py — AI_CHAT_HISTORY_MESSAGES, AI_CHAT_SUMMARY_ENABLED).
@@ -957,6 +966,7 @@ async def session_chat_stream(
         ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
                      and once_more.enabled())
         asked_again = False
+        asked_more = False  # an answer is asked once more at most, by ai.askOnceMore or by ai.causeNaming
         final = False
         last_finish_reason = not_started = None
         iteration = 0
@@ -1279,6 +1289,7 @@ async def session_chat_stream(
                     again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
                                                  steps_left=max_steps - iteration)
                     if again is not None:  # no tool was called: the loop goes on once, told so
+                        asked_more = True
                         parts.append(("text", assistant_content))
                         yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
                         messages.append({"role": "user", "content": again})
@@ -1291,7 +1302,7 @@ async def session_chat_stream(
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
             assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
-        elif system_prompt_override is None and cause_naming.on():
+        elif system_prompt_override is None and cause_naming.on() and not asked_more:
             # ai.causeNaming: an rca block naming the workload while the results show what it reads changed, asked about once
             more = await cause_check.second_look(service, messages, assistant_content, tool_calls_log, tools, turn_usage,
                                                  earlier=cc_results if delegated else None)

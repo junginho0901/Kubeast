@@ -98,6 +98,7 @@ async def test_a_run_that_outlives_the_limit_says_it_finished_after_its_approval
     assert card["status"] == stored.status == "failed", "the approval stays ended as the sweep ended it"
     assert card["result"] == stored.result and stored.result != INTERRUPTED_RESULT
     assert stored.result.startswith(f"{outcome} after this approval was ended as interrupted")
+    assert card["result_key"] == f"late_{outcome}", "the card words that sentence from its key, the output under it"
     assert FAKE not in json.dumps(card["args"]) and FAKE not in json.dumps(stored.args)
 
     [message] = await db.get_messages("s1")

@@ -22,7 +22,7 @@ interface Props {
 
 function threshold(v: number, normalClass: string): string {
   if (v >= 80) return 'bg-red-500'
-  if (v >= 60) return 'bg-amber-500'
+  if (v >= 60) return 'bg-mark-warning'
   return normalClass
 }
 

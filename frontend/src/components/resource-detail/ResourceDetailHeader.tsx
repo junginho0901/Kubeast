@@ -7,8 +7,9 @@
 
 import type { RefObject } from 'react'
 import type { TFunction } from 'i18next'
-import { ArrowLeft, X, Info, FileCode, Trash2 } from 'lucide-react'
+import { ArrowLeft, X, Trash2 } from 'lucide-react'
 import { kindIconComponent } from '@/components/kindIcons'
+import type { DrawerTab } from '@/modules/contract'
 import { TabId } from './utils'
 import { HelmReleaseBadge } from './HelmReleaseBadge'
 import { ArgoBadge } from './ArgoBadge'
@@ -24,6 +25,8 @@ interface Props {
   canGoBack: boolean
   canDelete: boolean
   tab: TabId
+  // the tabs of the row, in their order (modules/registry drawerTabs)
+  tabs: readonly DrawerTab[]
   // the title takes the focus as the drawer opens (drawerFocus)
   titleRef?: RefObject<HTMLHeadingElement | null>
   // the kind (`<labelId>-kind`) and the title (`<labelId>-title`) name the drawer's dialog
@@ -45,6 +48,7 @@ export function ResourceDetailHeader({
   canGoBack,
   canDelete,
   tab,
+  tabs,
   titleRef,
   labelId,
   onClose,
@@ -96,10 +100,7 @@ export function ResourceDetailHeader({
       <div className="flex flex-wrap items-center justify-between px-5 py-2 border-b border-hairline text-xs shrink-0 gap-2">
         {/* as tall as the Delete button, so the row does not move while the cluster is asked or when it is hidden */}
         <div className="flex items-center gap-2 min-h-7.5">
-          {([
-            { id: 'info' as TabId, label: t('common.info', { defaultValue: 'Info' }), icon: Info },
-            { id: 'yaml' as TabId, label: 'YAML', icon: FileCode },
-          ]).map(({ id, label, icon: Icon }) => (
+          {tabs.map(({ id, label, defaultLabel, icon: Icon }) => (
             <button
               key={id}
               onClick={() => onTabChange(id)}
@@ -111,7 +112,7 @@ export function ResourceDetailHeader({
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
-              {label}
+              {label ? t(label, { defaultValue: defaultLabel }) : defaultLabel}
             </button>
           ))}
         </div>

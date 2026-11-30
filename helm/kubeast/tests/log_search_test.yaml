@@ -1,7 +1,7 @@
 suite: Log search — env, auth header Secret, k8s-service egress, guard
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - networkpolicy.yaml
   - secret.yaml
 tests:
@@ -20,7 +20,7 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: LOG_SEARCH_AUTH_HEADER}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
   - it: renders the store, labels, clusters, limits, the header and the egress
     set:
@@ -73,7 +73,7 @@ tests:
           content:
             name: LOG_SEARCH_AUTH_HEADER
             valueFrom: {secretKeyRef: {name: loki-auth, key: authorization}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.egress
@@ -154,7 +154,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch needs url and clusters
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses to render when enabled without clusters
     set:
       features.logSearch.enabled: true
@@ -162,4 +162,119 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.logSearch needs url and clusters
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
+
+  - it: names no Service by default and sends 8 reads at once per cluster, each waiting up to 10 s
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki:3100
+      features.logSearch.clusters: {self: kind}
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_SERVICE
+          value: ""
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.LOG_SEARCH_PROXY_CONCURRENCY
+          value: "8"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.LOG_SEARCH_PROXY_QUEUE_SECONDS
+          value: "10"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: takes a Loki Service in each cluster with neither url nor clusters, and its turns
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.service: loki/https:loki-gateway:443/loki
+      features.logSearch.proxy.concurrency: 4
+      features.logSearch.proxy.queueSeconds: 0
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_SERVICE
+          value: loki/https:loki-gateway:443/loki
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.LOG_SEARCH_URL
+          value: ""
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.LOG_SEARCH_PROXY_CONCURRENCY
+          value: "4"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.LOG_SEARCH_PROXY_QUEUE_SECONDS
+          value: "0"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: refuses a Service not written namespace/[https:]service:port[/path]
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.service: loki:3100
+    asserts:
+      - failedTemplate:
+          errorPattern: features.logSearch.service must be namespace/\[https:\]service:port\[/path\]
+        template: deployment-tool-server.yaml
+
+  - it: refuses turns below 0 or not whole
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.service: loki/loki:3100
+      features.logSearch.proxy.concurrency: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: features.logSearch.proxy.concurrency must be a whole number
+        template: deployment-tool-server.yaml
+
+  - it: leaves the reads of a store URL without turns unless urlConcurrency is set
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki:3100
+      features.logSearch.clusters: {self: kind}
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_URL_CONCURRENCY
+          value: "0"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: gives the reads of a store URL turns when urlConcurrency is set
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki:3100
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.urlConcurrency: 16
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_URL_CONCURRENCY
+          value: "16"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: refuses URL turns below 0
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki:3100
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.urlConcurrency: -2
+    asserts:
+      - failedTemplate:
+          errorPattern: features.logSearch.urlConcurrency must be a whole number
+        template: deployment-tool-server.yaml
+
+  - it: refuses a wait that is not a whole number of seconds
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.service: loki/loki:3100
+      features.logSearch.proxy.queueSeconds: 2.5
+    asserts:
+      - failedTemplate:
+          errorPattern: features.logSearch.proxy.queueSeconds must be a whole number
+        template: deployment-tool-server.yaml

@@ -94,6 +94,31 @@ INTERRUPTED_RESULT = (
     "interrupted: ai-service stopped before this run's outcome was written, so whether it changed the cluster is not "
     "known; check the cluster before asking again"
 )
+# An approved call closed without running because its ai.tool.approve row could not be stored (fail-closed).
+AUDIT_UNAVAILABLE_RESULT = "audit unavailable"
+# The sentences ai-service itself writes into tool_approvals.result, by the catalog key the screen words them with
+# (aiChat.approval.result.<key>); any other result is the tool's own output and has no key.
+APPROVAL_RESULT_KEYS = {INTERRUPTED_RESULT: "interrupted", AUDIT_UNAVAILABLE_RESULT: "audit_unavailable"}
+
+
+def late_result_note(status: str) -> str:
+    """The sentence above the output of a run ("executed" or "failed") that came back after its approval was ended as
+    interrupted: that result is this sentence, a blank line and the tool's output."""
+    return (f"{status} after this approval was ended as interrupted: the run took longer than "
+            f"{APPROVED_RUN_LIMIT_SECONDS // 60} minutes.")
+
+
+# Read from a result's first paragraph, by the same catalog.
+LATE_RESULT_KEYS = {late_result_note("executed"): "late_executed", late_result_note("failed"): "late_failed"}
+
+
+def approval_result_key(result: Optional[str]) -> str:
+    """The catalog key of a stored approval result, or "" for a tool's output. Rows stored before the key existed hold
+    the same sentences, so they read the same way."""
+    text = result or ""
+    if text in APPROVAL_RESULT_KEYS:
+        return APPROVAL_RESULT_KEYS[text]
+    return LATE_RESULT_KEYS.get(text.split("\n\n", 1)[0], "")
 
 
 class ModelConfig(Base):
@@ -223,7 +248,7 @@ class ClaudeCodeSlot(Base):
 
 # Schema version this build needs — the newest file in
 # services/pkg/dbmigrate/migrations (goose records it in goose_db_version).
-REQUIRED_SCHEMA_VERSION = 34
+REQUIRED_SCHEMA_VERSION = 35
 
 
 async def read_schema_version(engine) -> int:

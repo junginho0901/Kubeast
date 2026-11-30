@@ -1,0 +1,4 @@
+# The ci module's contract, the part the chart reads (docs/core-and-modules.md).
+name: ci
+# The gateway's locations while modules.ci.enabled is on, each {prefix, service, port}: none until its Service exists.
+api: []

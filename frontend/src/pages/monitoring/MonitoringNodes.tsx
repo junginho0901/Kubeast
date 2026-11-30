@@ -35,7 +35,7 @@ const COLUMNS = 5
 function UsageCell({ text, testId }: { text: string; testId: string }) {
   // a node without a sample ('-') draws an empty bar
   const percent = parseFloat(text) || 0
-  const bar = percent >= 80 ? 'bg-red-500' : percent >= 60 ? 'bg-yellow-500' : 'bg-primary-bright'
+  const bar = percent >= 80 ? 'bg-red-500' : percent >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'
   const tone = percent >= 80 ? 'text-red-400' : percent >= 60 ? 'text-yellow-400' : 'text-slate-200'
   return (
     <div className="flex items-center gap-3">
@@ -210,7 +210,7 @@ export default function MonitoringNodes({
         <div className="flex flex-col items-end gap-1 text-right">
           {latestNodeMetricTime && (
             <div className="flex items-center gap-2 text-sm text-slate-400">
-              <div className={`w-2 h-2 rounded-full ${refreshFailure ? 'bg-amber-500' : 'bg-green-500'}`}></div>
+              <div className={`w-2 h-2 rounded-full ${refreshFailure ? 'bg-mark-warning' : 'bg-mark-healthy'}`}></div>
               <span className="text-slate-400">{t('monitoring.autoRefresh')}</span>
             </div>
           )}

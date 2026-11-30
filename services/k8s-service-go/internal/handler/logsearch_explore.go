@@ -167,7 +167,7 @@ func (h *Handler) serveLogLabels(w http.ResponseWriter, r *http.Request, namespa
 		if errors.Is(err, logsearch.ErrNotServed) {
 			err = fmt.Errorf("label lists %w", err)
 		}
-		response.Error(w, logReadStatus(err), response.Public(err))
+		logStoreError(w, logReadStatus(err), err)
 		return
 	}
 	response.JSON(w, http.StatusOK, res)
@@ -202,7 +202,7 @@ func (h *Handler) serveLogPatterns(w http.ResponseWriter, r *http.Request, names
 		return
 	}
 	if perr != nil {
-		response.Error(w, logReadStatus(perr), response.Public(perr))
+		logStoreError(w, logReadStatus(perr), perr)
 		return
 	}
 	response.JSON(w, http.StatusOK, out)
@@ -252,7 +252,7 @@ func (h *Handler) serveLogQLSearch(w http.ResponseWriter, r *http.Request, names
 		return
 	}
 	if qerr != nil {
-		response.Error(w, logReadStatus(qerr), response.Public(qerr))
+		logStoreError(w, logReadStatus(qerr), qerr)
 		return
 	}
 	response.JSON(w, http.StatusOK, out)

@@ -1,0 +1,10 @@
+# The image builds from this folder: what a checkout gathers beside the code (test runs, local settings, kubeconfigs) stays out.
+**/.env
+**/.env.local
+**/.env.*.local
+**/*.log
+**/.DS_Store
+**/*.swp
+**/kubeconfig*.yaml
+**/*-kubeconfig.yaml
+**/.kubeconfig-kind

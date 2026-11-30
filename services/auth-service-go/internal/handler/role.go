@@ -532,19 +532,46 @@ func (h *RoleHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// allPermissions returns the full permission catalog for the UI.
+// allPermissions returns the full permission catalog for the UI: the categories the core and each module declare
+// (permissionDeclarations), in their order. Source language is English; the frontend translates by category name /
+// permission key (adminRoles.catalog.* in its locale files).
 func allPermissions() []map[string]interface{} {
-	type perm struct {
-		Key         string `json:"key"`
-		Description string `json:"description"`
+	var categories []permissionCategory
+	for _, declared := range permissionDeclarations {
+		categories = append(categories, declared()...)
 	}
-	// Source language is English; the frontend translates by category name /
-	// permission key (adminRoles.catalog.* in its locale files).
-	categories := []map[string]interface{}{
-		{"category": "All", "permissions": []perm{
+	sort.SliceStable(categories, func(i, j int) bool { return categories[i].order < categories[j].order })
+	catalog := make([]map[string]interface{}, 0, len(categories))
+	for _, c := range categories {
+		catalog = append(catalog, map[string]interface{}{"category": c.name, "permissions": c.keys})
+	}
+	return catalog
+}
+
+// perm is a key of the catalog and what it lets one do.
+type perm struct {
+	Key         string `json:"key"`
+	Description string `json:"description"`
+}
+
+// permissionCategory is a category of the catalog: its place among the categories, its name and its keys.
+type permissionCategory struct {
+	order int
+	name  string
+	keys  []perm
+}
+
+// permissionDeclarations are the functions that declare the catalog's categories: the core's and each module's. A
+// module adds its own, with places of its own among the categories.
+var permissionDeclarations = []func() []permissionCategory{corePermissions, consolePermissions, coreAdminPermissions}
+
+// corePermissions: every key at once and the menus.
+func corePermissions() []permissionCategory {
+	return []permissionCategory{
+		{10, "All", []perm{
 			{"*", "All permissions"},
 		}},
-		{"category": "Menu", "permissions": []perm{
+		{20, "Menu", []perm{
 			{"menu.*", "All menus"},
 			{"menu.dashboard", "Dashboard"},
 			{"menu.workloads", "Workloads"},
@@ -558,7 +585,13 @@ func allPermissions() []map[string]interface{} {
 			{"menu.configuration", "Configuration"},
 			{"menu.admin", "Admin"},
 		}},
-		{"category": "Resources", "permissions": []perm{
+	}
+}
+
+// consolePermissions: the keys of the console module's features, the resources of the clusters and the AI tools.
+func consolePermissions() []permissionCategory {
+	return []permissionCategory{
+		{30, "Resources", []perm{
 			{"resource.*.*", "All resources, every action"},
 			{"resource.*.read", "Opens the lists and details of every kind, and Pod logs, log search, Alerts, Helm, Cost, Policy Reports and network reads. The cluster's RBAC still decides what the role's group sees."},
 			{"resource.objects.read", "Lists and details of every kind, without Pod logs, log search, Alerts, Helm, Cost, Policy Reports or network reads. Without this or All resources: read a role's screens read nothing."},
@@ -566,35 +599,35 @@ func allPermissions() []map[string]interface{} {
 			{"resource.*.edit", "All resources: edit"},
 			{"resource.*.delete", "All resources: delete"},
 		}},
-		{"category": "Node", "permissions": []perm{
+		{40, "Node", []perm{
 			{"resource.node.cordon", "Cordon / uncordon"},
 			{"resource.node.drain", "Drain"},
 			{"resource.node.shell", "Node shell"},
 		}},
-		{"category": "Cluster", "permissions": []perm{
+		{50, "Cluster", []perm{
 			{"resource.hygiene.scan", "View this cluster's hygiene report (not in Read or Write; Admin holds it)"},
 		}},
-		{"category": "Pod", "permissions": []perm{
+		{60, "Pod", []perm{
 			{"resource.pod.exec", "Pod exec"},
 			{"resource.pod.logfile", "Read log files inside containers"},
 		}},
-		{"category": "Workload", "permissions": []perm{
+		{70, "Workload", []perm{
 			{"resource.workload.restart", "Restart"},
 			{"resource.workload.rollback", "Rollback"},
 			{"resource.cronjob.suspend", "Suspend CronJob"},
 			{"resource.cronjob.trigger", "Run CronJob now"},
 		}},
-		{"category": "Secret", "permissions": []perm{
+		{80, "Secret", []perm{
 			{"resource.secret.reveal", "Reveal Secret values"},
 		}},
-		{"category": "Alerts", "permissions": []perm{
+		{90, "Alerts", []perm{
 			{"resource.alert.silence", "Create and expire alert silences"},
 			{"resource.alert.investigate", "Start an AI investigation of an alert now (Alerts inbox)"},
 		}},
-		{"category": "Network", "permissions": []perm{
+		{100, "Network", []perm{
 			{"resource.networkflow.read", "Read network flows and drop counts (Hubble)"},
 		}},
-		{"category": "Helm", "permissions": []perm{
+		{110, "Helm", []perm{
 			{"resource.helm.*", "All Helm actions"},
 			{"resource.helm.read", "View releases"},
 			{"resource.helm.rollback", "Roll back releases"},
@@ -602,7 +635,7 @@ func allPermissions() []map[string]interface{} {
 			{"resource.helm.uninstall", "Uninstall releases"},
 			{"resource.helm.test", "Run release tests"},
 		}},
-		{"category": "AI tools", "permissions": []perm{
+		{120, "AI tools", []perm{
 			{"ai.tool.*", "All AI tools (each call also needs the permission its screen asks for)"},
 			{"ai.tool.get_cluster_overview", "Read tool: cluster overview"},
 			{"ai.tool.get_pod_metrics", "Read tool: pod metrics"},
@@ -677,7 +710,13 @@ func allPermissions() []map[string]interface{} {
 			{"ai.tool.k8s_cronjob_trigger", "Run a CronJob now (also needs Run CronJob now)"},
 			{"ai.mcp.use", "Connect an external AI agent (MCP) to this cluster"},
 		}},
-		{"category": "Admin", "permissions": []perm{
+	}
+}
+
+// coreAdminPermissions: the keys of the admin pages, last in the catalog.
+func coreAdminPermissions() []permissionCategory {
+	return []permissionCategory{
+		{130, "Admin", []perm{
 			{"admin.*", "All admin features"},
 			{"admin.users.*", "User management"},
 			{"admin.users.create", "Create users"},
@@ -710,5 +749,4 @@ func allPermissions() []map[string]interface{} {
 			{"admin.nodes.read", "Read node internals through the API server proxy: kubelet stats summary and node logs"},
 		}},
 	}
-	return categories
 }

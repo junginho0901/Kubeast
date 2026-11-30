@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -201,7 +202,8 @@ func (h *Handler) SignoffHygiene(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	note := strings.TrimSpace(req.Note)
-	if len(note) > hygieneNoteMax {
+	// counted in characters, not bytes, as the refusal says (2 000 Korean letters are 6 000 bytes)
+	if utf8.RuneCountInString(note) > hygieneNoteMax {
 		response.Error(w, http.StatusBadRequest, "note must be at most "+strconv.Itoa(hygieneNoteMax)+" characters")
 		return
 	}

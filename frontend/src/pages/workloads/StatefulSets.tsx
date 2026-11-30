@@ -55,8 +55,8 @@ export default function StatefulSets() {
     enabled: true,
     queryKey: listQueryKey,
     path: selectedNamespace === 'all'
-      ? '/api/v1/statefulsets'
-      : `/api/v1/namespaces/${selectedNamespace}/statefulsets`,
+      ? '/apis/apps/v1/statefulsets'
+      : `/apis/apps/v1/namespaces/${selectedNamespace}/statefulsets`,
     query: 'watch=1',
     gatherEveryMs: LIST_GATHER_MS,
   })

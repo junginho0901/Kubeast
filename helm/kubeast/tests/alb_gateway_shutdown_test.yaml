@@ -5,7 +5,7 @@ suite: gateway shutdown behind an AWS ALB that sends to pod IPs — the gateway 
 templates:
   - gateway.yaml
   - ingress.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - configmap.yaml
   - secret.yaml
 tests:
@@ -143,28 +143,32 @@ tests:
       ingress.enabled: true
       ingress.annotations:
         alb.ingress.kubernetes.io/target-type: ip
-    template: deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop
           value: { sleep: { seconds: 5 } }
+        template: deployment-auth-service.yaml
         documentSelector: { path: metadata.name, value: auth-service }
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 35
+        template: deployment-auth-service.yaml
         documentSelector: { path: metadata.name, value: auth-service }
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop
           value: { sleep: { seconds: 5 } }
+        template: deployment-frontend.yaml
         documentSelector: { path: metadata.name, value: frontend }
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop
           value: { sleep: { seconds: 5 } }
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       # 5 preStop + 60 streams.drainSeconds + 5 close wait + 25 shutdown + 5
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 100
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
 
   - it: leaves k8s-service-stream at streams.preStopSeconds behind that ALB
@@ -177,12 +181,12 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].lifecycle
           value: { preStop: { sleep: { seconds: 10 } } }
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service-stream }
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 105
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service-stream }
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop
@@ -302,7 +306,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop
           value: { sleep: { seconds: 5 } }
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: { path: metadata.name, value: auth-service }
 
   - it: turns the gateway's wait off at gateway.preStopSeconds 0 behind that ALB

@@ -252,6 +252,7 @@ def test_tool_outcome_reads_errors_refusals_and_answers():
     assert tool_outcome('{"error": "boom"}') == ("failure", "boom", None)
     assert tool_outcome('{"status": "not_permitted"}') == ("failure", "not_permitted", "not_permitted")
     assert tool_outcome('{"status": "rate_limited"}')[0] == "failure"
+    assert tool_outcome('{"status": "busy", "reason": "this cluster\'s log store is busy"}') == ("failure", "busy", "busy")
     assert tool_outcome('{"status": "unavailable"}') == ("success", None, "unavailable")
     assert tool_outcome("NAME READY\npod-1 1/1") == ("success", None, None)  # kubectl text
     assert tool_outcome('[1, 2]') == ("success", None, None)

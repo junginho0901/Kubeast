@@ -32,7 +32,7 @@ A "target cluster" is a cluster Kubeast manages, including the cluster it is ins
 | Apply without restart (resize) | Kubernetes 1.35 or later — §8 | `features.inPlaceResize.enabled` (on) | The button is hidden and the API returns 409 |
 | Node shell | Privileged pods allowed, and the image — §9 | `nodeShell.enabled` (off) | Pod creation fails |
 | Log files inside containers | `ls` and `tail` in the image, exec permission — §10 | `features.logFiles.enabled` (off) | 422 "cannot be read" |
-| Log search | A collector that sends logs to Loki, `pods/log` read permission — §14 | `features.logSearch.enabled` (off) | Search is not shown and the API returns 404 |
+| Log search | A collector that sends logs to Loki, `pods/log` read permission; for a Loki Service read through the API server, `get` on its `services/proxy` too — §14 | `features.logSearch.enabled` (off) | Search is not shown and the API returns 404 |
 | AI alert reading | Alertmanager or Grafana alerting that puts a cluster label (default `cluster`) on alerts — end of §14 | `features.alertStore.enabled` (off) | `alerts_list` is left out and the API returns 404 |
 | AI trace reading | A collector that sends spans to Tempo (resource attributes `k8s.cluster.name`, `k8s.namespace.name`), `pods/log` read permission — end of §14 | `features.traceStore.enabled` (off) | The `traces_*` tools are left out and the API returns 404 |
 | Deprecated API item of the hygiene and upgrade checks | Read permission on the API server's `/metrics` — §11 | `features.hygiene.enabled` (on) | Only that item shows "collection failed" |
@@ -58,7 +58,7 @@ Kubeast sends requests to the cluster **as the signed-in person** (impersonation
 | ClusterRole `kubeast-impersonator` + binding (group `kubeast:impersonator`) | So that Kubeast's credentials impersonate only users and the fixed groups. It also gives `get` on the `kube-system` Namespace, that one only: its UID refuses a second entry for a cluster and a registered cluster's kubeconfig replaced by another cluster's ([Installation and first setup — Connect your cluster](getting-started.md#3-log-in-and-connect-a-cluster-connect-your-cluster)). Without it a kubeconfig is registered without a UID and both checks are skipped (since 2026-11-19: re-apply the RBAC on clusters where it was applied before) | [`helm/kubeast/files/impersonation-rbac.yaml`](../helm/kubeast/files/impersonation-rbac.yaml) |
 | Group bindings `kubeast:viewer` (view + `kubeast:cluster-reader`), `kubeast:operator` (edit) and `kubeast:admin` (cluster-admin) | What the Read, Write and Admin roles can do on the cluster. `kubeast:cluster-reader` adds the cluster-scoped objects and Roles and RoleBindings, which `view` leaves out (Roles and RoleBindings since 2026-10-27: re-apply the RBAC on clusters where it was applied before), and Leases, IngressClasses, DeviceClasses, ResourceSlices and the Gateway API, VPA and policy report kinds, whose installers do not add them to `view` (since 2026-11-01: re-apply the RBAC on clusters where it was applied before). Secrets stay out | Same file |
 | Custom role groups `kubeast:role:<name>`, namespace-scoped grants | When you use custom roles or namespace-limited grants. A list screen follows its objects with `watch` on the kind: a role that may list but not watch shows what it read when the screen opened, and a notice above the page says so. An open window does the same for what it shows: a workload's or an HPA's events, a Node's pods, a Namespace drawer's own Namespace (not for a grant limited to namespaces, which is refused a watch of them), the bindings and roles of a pod's RBAC tab, and the custom resources of a CRD or of the chosen kind (for those a `list` of one item first, then `watch`, with no object sent to the browser) | `auth.impersonation.customRoles` → `templates/impersonation-custom-roles.yaml` |
-| Prometheus and OpenCost proxy GET for Read | When Read views cost and graphs | `auth.impersonation.viewerProxyServices` → `templates/impersonation-viewer-proxy.yaml` |
+| Prometheus, OpenCost and Loki proxy GET for Read | When Read views cost and graphs, or searches logs in a Loki Service (§14) | `auth.impersonation.viewerProxyServices` → `templates/impersonation-viewer-proxy.yaml` |
 | Admin's `nodes/proxy` get, for the AI tools `nodes_stats_summary` and `nodes_log` | When reading a node's kubelet stats summary and running log queries through the API server proxy. `kubeast:admin` (cluster-admin) already has it. To use the Admin tools with a custom role, give the role `admin.nodes.read` and its group `nodes` get and `nodes/proxy` get. `nodes_log` also needs the kubelet settings `enableSystemLogHandler: true` and `enableSystemLogQuery: true` (NodeLogQuery, GA in 1.36). When they are off, the tool answers unavailable; kind's default has query off | Chart `impersonation-rbac` (cluster-admin), kubelet settings |
 | `pods/exec` in the log file namespaces | When you turn on log file viewing (§10) | `features.logFiles` → `templates/logfiles-rbac.yaml` |
 | Alert investigator identity `kubeast:investigator`: impersonation allowed, plus a read-only ClusterRole (get, list and watch; no Secrets, exec, proxy or writes) | When you turn on alerts → AI investigation. Kubeast runs the read tools as this identity instead of a person. If the investigation also has to read CRDs such as Kyverno PolicyReport or Argo Rollout, add read rules in `features.alertInvestigation.extraRules`. The render refuses verbs other than get, list and watch, `apiGroups "*"`, Secrets, exec, proxy and tokens | `features.alertInvestigation` → `templates/impersonation-investigator.yaml` (the render fails when impersonation is off) |
@@ -199,14 +199,12 @@ These read Prometheus:
   - Discovery runs as the overview cache identity (`kubeast:cache`, `view`), so it must be able to read the Service list of every namespace (as in §1).
 - **Central store** (a Prometheus-compatible API such as Thanos, Mimir or VictoriaMetrics): enter the URL, authentication and cluster label value in Admin → Clusters → Edit.
   The metrics below must then carry that cluster label.
-  - **Mimir**: the URL ends in its Prometheus prefix (`http://<mimir>/prometheus` by default). Kubeast sends no tenant header (`X-Scope-OrgID`), which Mimir asks of every request while multi-tenancy is on, as it is by default. For such a Mimir, register it **Through Grafana** (below) with the tenant on the Grafana data source, put a proxy that adds the header in front of it, or run Mimir with `-auth.multitenancy-enabled=false`.
   - **Addresses allowed** (this URL and the log store's in §14): private addresses and cluster DNS names work as they are. Cloud metadata (`169.254.169.254`, AWS's `fd00:ec2::254`, Alibaba Cloud's `100.100.100.200`, Azure's platform address `168.63.129.16`) and link-local addresses never do, in an IPv6 form either: a form counts as each IPv4 address it carries. k8s-service's own machine (`localhost`, `127.0.0.1`) and addresses nothing answers on (multicast, `255.255.255.255`, `100::/64`) need their host in `features.clusterStoreAllowedHosts`; a non-empty list allows only the hosts on it (exact, or `.example.com` for the host and its subdomains). The rule runs when the URL is saved and when k8s-service connects, where a refusal shows as the store's status. With a proxy in k8s-service's environment (`HTTP_PROXY`, `HTTPS_PROXY`, read from `kubeast-secrets` or the Secret of `secrets.existingSecret` — [Configuration](configuration.md)) the proxy resolves the store's name, so only the host as written is checked and the proxy decides what that name reaches; a host under `NO_PROXY`, read from the same Secret, connects directly and is checked when it connects. The model addresses work the same way.
   - A store's redirect is followed on its own host only (http to https, a path behind a proxy). A redirect to another host is refused: register the address the store answers on. So is a redirect from https to http when the store has authentication set, which would send it unencrypted; with no authentication it is followed.
   - `features.prometheus.url` and `features.logSearch.url` are the installer's and are not limited by this.
-  - Grafana Mimir: the URL ends in its query prefix (`…/prometheus` by default). With multi-tenancy on, its default, Mimir refuses a request without `X-Scope-OrgID`, so the status reads unhealthy and the graphs are empty: for the deployment-wide store (`features.prometheus.url`) set the tenant in `features.prometheus.tenant`; a store registered here sends no tenant, so register such a Mimir through Grafana (below), whose data source adds the header, or behind a proxy that adds it.
   - A store that answers with part of the data, as Thanos Query does by default (`partial_response`) when a store behind it does not answer, names what is missing in `warnings`. The screens and the AI tools use the series that came, and k8s-service writes one log line a minute per cluster with the API path, how many warnings there were and the first.
   See [Operations — "Prometheus source" in dashboard quick actions](operations.md#dashboard-quick-actions-issues--optimization--storage).
-  - **Grafana Mimir**: the URL is Mimir's address with its Prometheus prefix, `/prometheus` by default (`http://<mimir>/prometheus`). Kubeast sends no tenant header (`X-Scope-OrgID`), so a Mimir with multi-tenancy on, its default, answers 401 and the store shows as unhealthy. Read such a Mimir through Grafana (below), whose data source sends the tenant, or run Mimir with `-auth.multitenancy-enabled=false`.
+  - **Grafana Mimir**: the URL is Mimir's address with its Prometheus prefix, `/prometheus` by default (`http://<mimir>/prometheus`). With multi-tenancy on, its default, Mimir answers a request without a tenant header (`X-Scope-OrgID`) with 401, so the store shows as unhealthy and the graphs are empty. For the deployment-wide store (`features.prometheus.url`), set the tenant in `features.prometheus.tenant`. A store registered here sends no tenant header: read such a Mimir through Grafana (below), whose data source sends the tenant, put a proxy that adds the header in front of it, or run Mimir with `-auth.multitenancy-enabled=false`.
 - **Through Grafana**: use this when the store's query API is not exposed and exists only as a Grafana data source.
   - URL: Grafana's data source proxy, `https://<Grafana>/api/datasources/proxy/uid/<data source UID>`.
   - Authentication: a Grafana service account token (Viewer, bearer).
@@ -218,7 +216,7 @@ These read Prometheus:
 
 ### VictoriaMetrics
 
-VictoriaMetrics serves the Prometheus query API as is, so the screens and the AI tools read it with the same queries (verified: v1.155.0 single-node and cluster versions, which return the same values as cluster 2's Prometheus).
+VictoriaMetrics serves the Prometheus query API as is, so the screens and the AI tools read it with the same queries (verified: v1.157.0 single-node and cluster versions, which return the same values as cluster 2's Prometheus).
 The list below covers only the differences.
 
 - **Discovery**: when there is no Prometheus, Kubeast finds the single-node version automatically. If there is a Prometheus, Prometheus comes first.
@@ -281,7 +279,7 @@ What to match when you use hostmetrics:
 - **Host reads**: mount the host `/` read-only at `root_path: /hostfs`, the same as the hostMetrics preset of the opentelemetry-collector chart.
   - Network values are the node interfaces' only with `hostNetwork: true`. Otherwise they are the collector pod's own traffic, so turn off the `network` scraper in that case. Kubeast then hides that cell.
   - Disk leaves out the same devices as node-exporter's default exclusions (partitions, loop, ram).
-- **Example**: [`deploy/kind/hostmetrics-collector.yaml`](../deploy/kind/hostmetrics-collector.yaml) (contrib 0.164.0, `scripts/kind-hostmetrics.sh`).
+- **Example**: [`deploy/kind/hostmetrics-collector.yaml`](../deploy/kind/hostmetrics-collector.yaml) (contrib 0.166.0, `scripts/kind-hostmetrics.sh`).
 
 **Additional paths the AI tools read**: the Prometheus discovery tools use the same store and the same cluster scope as the queries.
 All are GET, so they can also be read through the Grafana data source proxy.
@@ -298,7 +296,7 @@ All are GET, so they can also be read through the Grafana data source proxy.
   It adds OpenCost to the default scrape jobs (cAdvisor, kubelet, kube-state-metrics, node-exporter).
 
   ```bash
-  helm install prometheus prometheus-community/prometheus --version 29.39.0 \
+  helm install prometheus prometheus-community/prometheus --version 29.49.0 \
     -n monitoring --create-namespace -f deploy/examples/target-cluster/prometheus-values.yaml
   ```
 
@@ -324,7 +322,7 @@ In Kubeast, Admin → Clusters → Edit → Prometheus "Check connection" shows 
 - **Example**: [`opencost-values.yaml`](../deploy/examples/target-cluster/opencost-values.yaml) — values that make it read the Prometheus of the §3 example.
 
   ```bash
-  helm install opencost opencost/opencost --version 2.5.33 \
+  helm install opencost opencost/opencost --version 2.5.35 \
     -n opencost --create-namespace -f deploy/examples/target-cluster/opencost-values.yaml
   ```
 
@@ -334,7 +332,7 @@ In Kubeast, Admin → Clusters → Edit → Prometheus "Check connection" shows 
 
 The PolicyReport and ClusterPolicyReport CRDs of `wgpolicyk8s.io/v1alpha2` and a tool that creates the reports must be present. Kubeast only reads the reports.
 
-- **Kyverno**: the [Kyverno chart](https://kyverno.io/docs/installation/methods/) `3.9.2` (Kyverno 1.19.2) creates the CRDs and the reports.
+- **Kyverno**: the [Kyverno chart](https://kyverno.io/docs/installation/methods/) `3.10.0` (Kyverno 1.20.0) creates the CRDs and the reports.
   It aggregates report read access into the default `view` role, so Read can read them too.
   Reports appear only when there are policies, so start with a few Audit policies.
   Development values and example policies: [`deploy/kind/kyverno-values.yaml`](../deploy/kind/kyverno-values.yaml), [`kyverno-policies.yaml`](../deploy/kind/kyverno-policies.yaml).
@@ -425,7 +423,7 @@ For installs that use the label method (`app.kubernetes.io/instance`, etc.), put
 Argo CD itself does not have to be on the target cluster.
 In `mode: block` the guard reads each target as the user before the write (`get`; `list` for an AI delete of everything of a type), so someone who may change an object but not read it is refused.
 
-- **Verification** (e2e `argocd-real.spec.ts`): a Deployment actually synced by an Argo CD 3.5.6 core install (`scripts/kind-argocd.sh`, podinfo chart 6.17.0) carries the annotation `<app>:apps/Deployment:<NS>/<name>`. On that object:
+- **Verification** (e2e `argocd-real.spec.ts`): a Deployment actually synced by an Argo CD 3.6.3 core install (`scripts/kind-argocd.sh`, podinfo chart 6.17.0) carries the annotation `<app>:apps/Deployment:<NS>/<name>`. On that object:
   - Kubeast blocks deleting and rolling back with 409, and writes a `k8s.gitops.refuse` row.
   - The drawer shows a badge.
   - `gitops_status` reads that Application the same as kubectl does.
@@ -453,7 +451,7 @@ The inbox and investigations start with a webhook sent by Alertmanager or Grafan
   - The investigator identity RBAC of §1 on the target cluster.
 
 ```yaml
-# Alertmanager v0.34.1 — receiver example (token from a file)
+# Alertmanager v0.35.1 — receiver example (token from a file)
 receivers:
   - name: kubeast
     webhook_configs:
@@ -512,8 +510,18 @@ The narrowing's log checks (`anomaly_rank`):
 - **Per-cluster store**: for a cluster whose logs are in a different Loki, enter that store's URL, authentication, tenant and label value in Admin → Clusters → Edit (which addresses are allowed: §3). This is used before `features.logSearch.url`.
   - The label names must be the same as the deployment-wide values, so that store's collector must also send with the same label names.
   - Add that store's host and port to the network policy (below) too.
+- **Loki in the cluster, through the API server**: instead of a URL, name a Loki Service in that cluster as `namespace/service:port[/path]` (`https:` before the name when the API server reaches it over TLS: `loki/https:loki-gateway:443`) under **Or a Service in the cluster** in Admin → Clusters → Edit (`log_search_service` in `PATCH`), or for every cluster that names no store in `features.logSearch.service`. The order is the cluster's URL, its Service, `features.logSearch.url` for the clusters it lists, `features.logSearch.service`.
+  - Kubeast reads it at `/api/v1/namespaces/<namespace>/services/<[https:]service:port>/proxy<path>/loki/api/v1/…` on that cluster's API server, as the person searching, with the tenant (`X-Scope-OrgID`). The API server sends no `Authorization` header on, so a Loki that needs credentials is read by its URL instead; a Service is refused next to credentials.
+  - The store is taken to hold this cluster's logs: no cluster matcher is added unless the cluster's label value is set.
+  - **Permission**: `get` on `services/proxy` named `<service>:<port>` (`https:<service>:<port>`) in the Loki namespace, besides `get pods/log`. `edit` and `cluster-admin` have it; for the Read group list the Service in `viewerProxyServices` (`{namespace: loki, service: loki, port: 3100}`, with `https: true` for TLS) and render its template for that cluster (§1). A grant limited to namespaces is not bound, so its search there is refused. Kubeast asks the cluster for this answer before each read and keeps it up to a minute per k8s-service pod. Check: `kubectl auth can-i get services/loki:3100 --subresource=proxy -n loki --as=<user> --as-group=kubeast:viewer`.
+  - **Network**: the API server must reach the Loki pod's port. kind and EKS VPC CNI do (on EKS the control plane's security group to the pod's port); an overlay CNI may not, and a NetworkPolicy in the Loki namespace that does not let the API server in makes each read time out. k8s-service itself only reaches the API server, so `features.logSearch.egressCIDRs` is not needed. `features.clusterStoreAllowedHosts` (§3) does not apply: the API server sends only to the Service's own pods.
+  - **Turns**: such a read is a long-running request to the API server, outside its own request limits and its 60 s timeout, so Kubeast holds them: each k8s-service pod sends at most `features.logSearch.proxy.concurrency` (8) reads of one cluster's store at once, and a cluster gets up to that many times the k8s-service pods. A read waits up to `features.logSearch.proxy.queueSeconds` (10 s) for its turn, then is answered 503 with `Retry-After` ("this cluster's log store is busy: …"), which the AI's log tools read as `busy`. `features.logSearch.timeout` counts from the turn. The connection check in Edit cluster takes no turn: while every turn is taken it answers `available: false` with `busy: true` and does not ask the store.
+  - Set Loki's `limits_config.query_timeout` a little above `features.logSearch.timeout` (30 s for the default 15 s), since no one waits past it.
+  - The cluster's own audit log records each read with the person's name and its request path, which holds the query and the search text.
+  - Check: `kubectl get --raw "/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/labels"`.
 - **Permissions**: Kubeast asks for `get pods/log` as the user's identity, in that namespace, or in all namespaces for a cluster-wide search.
   It is part of `view` and `edit`, so the Read and Write groups of §1 are enough. A namespace-scoped grant needs a binding in that namespace.
+  Each k8s-service pod keeps a person's answer up to a minute (a SelfSubjectAccessReview, as for the screens above), so a binding removed stops log reads within that minute.
 - **Network**: from k8s-service to Loki. If `networkPolicy` is on and the port is not 443, set `features.logSearch.egressCIDRs`.
 - **Through Grafana** (as in §3):
   - URL: `https://<Grafana>/api/datasources/proxy/uid/<Loki data source UID>`
@@ -548,7 +556,7 @@ The narrowing's log checks (`anomaly_rank`):
   - The trace store (Jaeger, Tempo) is a place the browser opens through a link, so Kubeast does not talk to it.
 
 ```yaml
-# OpenTelemetry Collector contrib 0.164.0 — the node's container logs to Loki (DaemonSet, /var/log/pods mounted read-only)
+# OpenTelemetry Collector contrib 0.166.0 — the node's container logs to Loki (DaemonSet, /var/log/pods mounted read-only)
 receivers:
   file_log:
     include: [/var/log/pods/*/*/*.log]
@@ -608,6 +616,7 @@ The release namespace holds the key that signs sign-ins (`kubeast-auth-keys`), t
   - reading its Secrets and Helm releases (a list across namespaces leaves them out, and so does a Cluster Hygiene report a global admin signed off: its TLS certificate and Helm release findings there, with their counts),
   - any change there: creating pods or workloads, applying YAML, deleting, ServiceAccount tokens, the Namespace object itself,
   - exec, attach, port-forward and log files in its pods, and proxying to its pods and Services through the API server. Keep a Prometheus or OpenCost that Kubeast reads in its own namespace: Kubeast reads them through that proxy.
+  - A Loki Service named as a log store (§14) in this namespace is refused the same way: the search answers 403 "forbidden: the cluster does not let you read the log store's Service (get on services/proxy loki:3100 in <release namespace>): forbidden: namespace <release namespace> holds Kubeast's own credentials on this cluster: …" to everyone but global admins. Keep that Loki in a namespace of its own too.
 - Its pods, logs, events and ConfigMaps stay readable, and a drain can still move its pods.
 - **Kubernetes does not know this limit.** Someone who uses the cluster directly, with their own kubeconfig or from a pod they run in another namespace, is stopped only by the cluster's RBAC and Pod Security. Kubeast cannot limit that:
   - Give a role on this cluster only to people you would give the cluster to.
@@ -688,7 +697,7 @@ For the drawers' "Network Drops" and the AI tool `network_drops`, the cluster's 
   - **One label per end**: `sourceContext=pod` and `destinationContext=pod` give `source`/`destination` = `<namespace>/<pod>`. Retina's chart default writes this shape for the pod's own end only (`sourceEgressContext=pod;destinationIngressContext=pod`).
   - Retina's drop metric on kind's kindnet names no pod at all (`DROP_REASON_UNKNOWN`), so the drawer reports no labels there.
   - A metric with neither shape is reported as having no pod or workload labels.
-- **Cilium Helm values** (1.20.4):
+- **Cilium Helm values** (1.20.5):
 
   ```yaml
   hubble:
@@ -717,7 +726,7 @@ The Resource Graph's Traffic and Both views draw lines from one of two sources. 
   - `hubble_drop_total` (§17) for the dropped packets and their reasons.
   - UDP traffic such as DNS has no SYN and is not drawn from the metrics. Recent flows show it.
   - **Why not `hubble_flows_processed_total`**: Hubble's `flow` metric counts every flow, replies too, and has no label to tell them apart, so every connection would also draw a line back. Leaving replies out takes an `excludeFilters` entry, which only the dynamic metrics exporter has, and Cilium refuses static and dynamic metrics together ("cannot configure both static and dynamic Hubble metrics", 1.20.4).
-- **Cilium Helm values** (1.20.4), next to the `drop` metric of §17:
+- **Cilium Helm values** (1.20.5), next to the `drop` metric of §17:
 
   ```yaml
   hubble:
@@ -793,19 +802,19 @@ With `features.callGraph.enabled` (off by default), the AI tool `resource_graph`
 
 | Component | Version | How |
 | --- | --- | --- |
-| prometheus-community/prometheus | chart 29.39.0 (Prometheus v3.15.1) | Installed on kind with the example values as is (29.36.1) → Kubeast discovered `monitoring/prometheus-server:9090`, queried cAdvisor, node-exporter and kube-state-metrics metrics, optimization source `prometheus`. With 29.39.0 the render of the example values differs only in chart labels |
-| opencost/opencost | chart 2.5.33 (OpenCost 1.121.3) | Installed with the example values as is (2.5.32) → discovered `opencost/opencost:9003`, cost rows per namespace. With 2.5.33 the render of the example values differs only in chart labels |
+| prometheus-community/prometheus | chart 29.49.0 (Prometheus v3.16.0) | Installed on kind with the example values as is (29.36.1) → Kubeast discovered `monitoring/prometheus-server:9090`, queried cAdvisor, node-exporter and kube-state-metrics metrics, optimization source `prometheus`. With 29.39.0 the render of the example values differed only in chart labels; with 29.49.0 also in the images and in the bundled node-exporter's security context (all capabilities dropped, seccomp `RuntimeDefault`), probe timeouts (5 s) and Linux node selector |
+| opencost/opencost | chart 2.5.35 (OpenCost 1.121.5) | Installed with the example values as is (2.5.32) → discovered `opencost/opencost:9003`, cost rows per namespace. With 2.5.35 the render of the example values differs only in chart labels and the OpenCost image |
 | `scripts/render-target-rbac.sh` + `cluster-values.yaml` | — | Before applying, Read cost and Prometheus queries got 403 → after applying, 200 |
 | kube-prometheus-stack | 92.3.0 | Only the Service name and port, checked by render |
-| metrics-server | 0.9.0 | Development cluster 2 (`deploy/kind/second-cluster.yaml`) |
-| Kyverno | 1.19.2 (chart 3.9.2) | Development cluster 2 |
-| Alertmanager | v0.34.1 | Development cluster 2 — an alert added with `amtool alert add` came in through the webhook and was investigated (e2e `alert-investigation.spec.ts`) |
-| Loki · OpenTelemetry Collector contrib | 3.7.9 · 0.164.0 | 10-14 (3.7.8 · 0.162.0), raised 10-21. Collectors of two clusters write to one Loki in development cluster 2: Job logs found by text and by workload, 0 lines from the other cluster, and still found after the Job was deleted (e2e `log-search.spec.ts`) |
-| OpenTelemetry Collector contrib `host_metrics` | 0.164.0 | 10-17 (0.162.0), raised 10-21. Development cluster 1 (no node-exporter, `scripts/kind-hostmetrics.sh`) remote-writes to cluster 2's Prometheus. Compared with cluster 2's node-exporter, which sees the same kernel: memory 70.6% / 70.7%, the same total memory bytes, Load 6.72 / 6.66, CPU 13.3% / 13.5%; the node drawer and dashboard filled (e2e `node-hostmetrics.spec.ts`). In 0.162 the names `hostmetrics` and `prometheusremotewrite` are deprecated aliases, so `host_metrics` and `prometheus_remote_write` are used |
-| VictoriaMetrics | v1.155.0 (single-node, cluster, vmagent) | 10-20 (v1.154.0), raised 10-21. Development cluster 2 (`scripts/kind-victoriametrics.sh`, with the same scrape config as cluster 2's Prometheus): node memory total is the same bytes in Prometheus and in the single-node and cluster versions; `/-/healthy` is 200 on the single-node version and on vmselect with its path; rules and alerts are empty placeholders; the vmselect targets API gives 400 → `up`; metadata types and descriptions are present (e2e `victoriametrics.spec.ts`) |
-| Grafana | 13.3.0 | 10-17, development cluster 2 (`scripts/kind-grafana.sh`). Metrics and logs read through the data source proxy equal the values read directly, and the dashboard and node drawer fill. A wrong token gives 401 in the status. An alert sent by a webhook contact point test is investigated (e2e `grafana.spec.ts`) |
-| Argo CD | 3.5.6 (core install) | 10-21, development cluster 2 (`scripts/kind-argocd.sh`). An Application syncs the podinfo chart. Checked: tracking annotation, 409, audit row, drawer badge, `gitops_status` (e2e `argocd-real.spec.ts`) |
-| Cilium (Hubble Relay) | 1.20.4 | 10-24, a kind cluster of its own without the default CNI (`scripts/kind-cilium.sh`, Relay TLS on). Read in `proxy` mode as a Read user: client → web on port 80 is FORWARDED with the NetworkPolicy `web-only-client` in `ingress_allowed_by` and the replies folded in, and stranger → web is DROPPED with `POLICY_DENIED` at ingress, as the policy says. A namespace-limited user gets 403 from the cluster; the drawer's "Why?" names the rule; MCP gives the same groups (e2e `network-flows.spec.ts`). 10-25: the `drop` metric with the labels of §17, scraped by Prometheus v3.15.0 on that cluster (`deploy/kind/cilium-prometheus.yaml`): the drawer and `network_drops` give the peers, reasons and counts of a direct query, and a namespace-limited user gets 403 from the cluster (e2e `network-drops.spec.ts`) |
+| metrics-server | v0.9.1 | Development cluster 2 (`deploy/kind/second-cluster.yaml`) |
+| Kyverno | 1.20.0 (chart 3.10.0) | Development cluster 2 |
+| Alertmanager | v0.35.1 | Development cluster 2 — an alert added with `amtool alert add` came in through the webhook and was investigated (e2e `alert-investigation.spec.ts`) |
+| Loki · OpenTelemetry Collector contrib | 3.7.9 · 0.166.0 | 10-14 (3.7.8 · 0.162.0), raised 10-21. Collectors of two clusters write to one Loki in development cluster 2: Job logs found by text and by workload, 0 lines from the other cluster, and still found after the Job was deleted (e2e `log-search.spec.ts`) |
+| OpenTelemetry Collector contrib `host_metrics` | 0.166.0 | 10-17 (0.162.0), raised 10-21. Development cluster 1 (no node-exporter, `scripts/kind-hostmetrics.sh`) remote-writes to cluster 2's Prometheus. Compared with cluster 2's node-exporter, which sees the same kernel: memory 70.6% / 70.7%, the same total memory bytes, Load 6.72 / 6.66, CPU 13.3% / 13.5%; the node drawer and dashboard filled (e2e `node-hostmetrics.spec.ts`). In 0.162 the names `hostmetrics` and `prometheusremotewrite` are deprecated aliases, so `host_metrics` and `prometheus_remote_write` are used |
+| VictoriaMetrics | v1.157.0 (single-node, cluster, vmagent) | 10-20 (v1.154.0), raised 10-21. Development cluster 2 (`scripts/kind-victoriametrics.sh`, with the same scrape config as cluster 2's Prometheus): node memory total is the same bytes in Prometheus and in the single-node and cluster versions; `/-/healthy` is 200 on the single-node version and on vmselect with its path; rules and alerts are empty placeholders; the vmselect targets API gives 400 → `up`; metadata types and descriptions are present (e2e `victoriametrics.spec.ts`) |
+| Grafana | 13.3.2 | 10-17, development cluster 2 (`scripts/kind-grafana.sh`). Metrics and logs read through the data source proxy equal the values read directly, and the dashboard and node drawer fill. A wrong token gives 401 in the status. An alert sent by a webhook contact point test is investigated (e2e `grafana.spec.ts`) |
+| Argo CD | 3.6.3 (core install) | 10-21, development cluster 2 (`scripts/kind-argocd.sh`). An Application syncs the podinfo chart. Checked: tracking annotation, 409, audit row, drawer badge, `gitops_status` (e2e `argocd-real.spec.ts`) |
+| Cilium (Hubble Relay) | 1.20.5 | 10-24, a kind cluster of its own without the default CNI (`scripts/kind-cilium.sh`, Relay TLS on). Read in `proxy` mode as a Read user: client → web on port 80 is FORWARDED with the NetworkPolicy `web-only-client` in `ingress_allowed_by` and the replies folded in, and stranger → web is DROPPED with `POLICY_DENIED` at ingress, as the policy says. A namespace-limited user gets 403 from the cluster; the drawer's "Why?" names the rule; MCP gives the same groups (e2e `network-flows.spec.ts`). 10-25: the `drop` metric with the labels of §17, scraped by Prometheus v3.15.0 on that cluster (`deploy/kind/cilium-prometheus.yaml`): the drawer and `network_drops` give the peers, reasons and counts of a direct query, and a namespace-limited user gets 403 from the cluster (e2e `network-drops.spec.ts`) |
 | Microsoft Retina (Hubble control plane) | 1.3.0 | 10-25, a kind cluster with kindnet (`scripts/kind-retina.sh`, `deploy/kind/retina-values.yaml`; the 1.3.1 images were not published). Read in `proxy` mode: a Deployment's recent flows find its pods by name, with the workloads named from the pods; client → web is one line, counted at web's ingress, not at the Service's cluster IP; with the pod labels, the metric lines equal a direct query of the SYNs at web's ingress (e2e `network-retina.spec.ts`). Policy drops were not reported as drops there (kindnet) |
 | Calico (Goldmane, Whisker) | 3.33.0 (Tigera operator 1.44.0) | 10-25, a kind cluster of a control plane and a worker (`scripts/kind-calico.sh`), Whisker on the worker. Without the policy above the API server proxy timed out; with it, read in `proxy` mode: client → web allowed by the NetworkPolicy `web-only-client`, stranger → web denied at web, a Pod drawer showing its set, the Resource Graph's lines with stranger → web dropped; a pod in another namespace still could not reach Whisker (e2e `network-calico.spec.ts`) |
 | GPU, DRA, VPA, Gateway API, ingress-nginx | — | Based on the code, not verified on a real cluster |

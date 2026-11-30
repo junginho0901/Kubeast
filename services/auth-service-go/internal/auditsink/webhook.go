@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"strconv"
 	"strings"
 	"time"
@@ -224,13 +225,27 @@ func teamsBodies(events []Event, start, end int) []teamsCard {
 	return append(teamsBodies(events, start, mid), teamsBodies(events, mid, end)...)
 }
 
-// postCard sends one Teams card no sooner than teamsCardGap after the one before.
+// postCard sends one Teams card no sooner than teamsCardGap after the one
+// before started. The request is made before the wait, and the gap counts from
+// when the transport takes the request (from its answer with a transport that
+// does not say), so whatever runs between the wait and the send only adds to it.
 func (w *webhookSink) postCard(ctx context.Context, card []byte) error {
+	started := false
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GetConn: func(string) {
+		w.nextCard, started = w.now().Add(teamsCardGap), true
+	}})
+	req, err := w.request(ctx, w.url, card, nil)
+	if err != nil {
+		return err
+	}
 	if d := w.nextCard.Sub(w.now()); d > 0 && !w.wait(ctx, d) {
 		return ctx.Err()
 	}
-	w.nextCard = w.now().Add(teamsCardGap)
-	return w.post(ctx, w.url, card, nil)
+	err = w.do(req)
+	if !started {
+		w.nextCard = w.now().Add(teamsCardGap)
+	}
+	return err
 }
 
 // teamsMessage: lineMax > 0 cuts each line to that many characters.
@@ -333,15 +348,27 @@ func mustJSON(v any) []byte {
 }
 
 func (w *webhookSink) post(ctx context.Context, url string, body []byte, headers map[string]string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	req, err := w.request(ctx, url, body, headers)
 	if err != nil {
 		return err
+	}
+	return w.do(req)
+}
+
+func (w *webhookSink) request(ctx context.Context, url string, body []byte, headers map[string]string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "kubeast-audit-sink")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
+	return req, nil
+}
+
+func (w *webhookSink) do(req *http.Request) error {
 	resp, err := w.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("webhook %s: %w", w.cfg.Format, redactToken(err, w.token))

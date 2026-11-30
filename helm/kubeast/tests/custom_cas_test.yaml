@@ -1,7 +1,7 @@
 suite: customCAs — one projected volume, SSL_CERT_DIR for the Go services, CUSTOM_CA_DIR for ai-service
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - secret.yaml
 tests:
   - it: is off by default — no volume, no env
@@ -10,15 +10,15 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - notExists:
           path: spec.template.spec.containers[0].env
-        template: deployments.yaml
+        template: deployment-session-service.yaml
         documentSelector: {path: metadata.name, value: session-service}
       - notExists:
           path: spec.template.spec.volumes
-        template: deployments.yaml
+        template: deployment-session-service.yaml
         documentSelector: {path: metadata.name, value: session-service}
   - it: mounts a Secret and a ConfigMap into the six services that open TLS outward
     set:
@@ -34,42 +34,42 @@ tests:
               sources:
                 - secret: {name: corp-root-ca}
                 - configMap: {name: proxy-ca}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: custom-ca, mountPath: /etc/kubeast/ca, readOnly: true}
-        template: deployments.yaml
+        template: deployment-model-config-controller-go.yaml
         documentSelector: {path: metadata.name, value: model-config-controller-go}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
-        template: deployments.yaml
+        template: deployment-session-service.yaml
         documentSelector: {path: metadata.name, value: session-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
         documentSelector: {path: metadata.name, value: tool-server}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
-        template: deployments.yaml
+        template: deployment-model-config-controller-go.yaml
         documentSelector: {path: metadata.name, value: model-config-controller-go}
       - contains:
           path: spec.template.spec.volumes
           content: {name: custom-ca, projected: {sources: [{secret: {name: corp-root-ca}}, {configMap: {name: proxy-ca}}]}}
-        template: deployments.yaml
+        template: deployment-session-service.yaml
         documentSelector: {path: metadata.name, value: session-service}
   # httpx would let SSL_CERT_DIR replace its bundle; ai-service adds the CAs itself.
   - it: gives ai-service CUSTOM_CA_DIR and not SSL_CERT_DIR
@@ -80,18 +80,18 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: CUSTOM_CA_DIR, value: /etc/kubeast/ca}
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector: {path: metadata.name, value: ai-service}
       - notContains:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
           any: true
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector: {path: metadata.name, value: ai-service}
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: custom-ca, mountPath: /etc/kubeast/ca, readOnly: true}
-        template: deployments.yaml
+        template: deployment-ai-service.yaml
         documentSelector: {path: metadata.name, value: ai-service}
   - it: keeps the OIDC client secret env next to the CA env on auth-service
     set:
@@ -105,12 +105,12 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: OIDC_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: oidc, key: client_secret}}}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
   - it: refuses an entry with neither a secret nor a configMap
     set:
@@ -118,11 +118,11 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "customCAs: every entry needs secret or configMap"
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses an entry with both
     set:
       customCAs: [{secret: a, configMap: b}]
     asserts:
       - failedTemplate:
           errorMessage: "customCAs: an entry names a secret or a configMap, not both"
-        template: deployments.yaml
+        template: deployment-tool-server.yaml

@@ -83,8 +83,8 @@ Prerequisites (without them, the spec does not fail but skips and records the re
 - **Second cluster `default`** — created with `scripts/add-kind-cluster.sh default --addons`. It is a kind cluster with no `kubeast` namespace. It has:
   - metrics-server, kube-state-metrics, node-exporter and a small Prometheus
   - an OpenCost that reads that Prometheus and is scraped by it (`deploy/kind/second-cluster.yaml`)
-  - Kyverno 1.19 with two Audit policies (`deploy/kind/kyverno-values.yaml` and `kyverno-policies.yaml`), the source of the PolicyReports that `policy-reports.spec.ts` reads
-    - Kyverno is chart 3.9.2 rendered with `helm template --no-hooks` and applied server-side.
+  - Kyverno 1.20 with two Audit policies (`deploy/kind/kyverno-values.yaml` and `kyverno-policies.yaml`), the source of the PolicyReports that `policy-reports.spec.ts` reads
+    - Kyverno is chart 3.10.0 rendered with `helm template --no-hooks` and applied server-side.
     - `default` must have no Helm release for the empty-list baseline of `helm.spec.ts` to hold.
   - Screens opened without `?cluster=` show this cluster, so drawer specs that need objects pin `?cluster=self`.
 - **Fixtures** — `deploy/kind/fixtures.yaml`, applied by `kind-deploy.sh`, holds:
@@ -111,7 +111,7 @@ The harder cases of `scripts/ai-eval.py` need faults and services that call each
 - `scripts/kind-chaos.sh up|down`: Chaos Mesh 2.8.8 (pod kill and failure, network delay, loss and partition, DNS errors, CPU and memory stress).
   - The chart is rendered with `deploy/kind/chaos-values.yaml` (the kind node's containerd runtime and socket) and applied server-side, so `default` keeps no Helm release.
   - `up` again with the same version and values does nothing. `down` deletes every experiment first, then what `up` made.
-- `scripts/kind-otel-demo.sh up|down`: the OpenTelemetry Demo, chart 0.42.6, in namespace `otel-demo`.
+- `scripts/kind-otel-demo.sh up|down`: the OpenTelemetry Demo, chart 0.42.8, in namespace `otel-demo`.
   - Run `scripts/kind-logsearch.sh up` and `scripts/kind-tracing.sh up` first.
   - The demo's own Jaeger, Grafana, Prometheus and OpenSearch are off. Its collector writes traces to that Tempo, logs to that Loki and metrics to the second cluster's Prometheus (`OTELDEMO_METRICS=0` keeps the metrics out).
   - Those metrics include who calls whom (`traces_service_graph_*`, from the collector's `service_graph` connector, with the namespace on both sides), which the AI's call graph reads.
@@ -163,13 +163,14 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
+npm run lint:boundaries   # shell, shared code and modules: a crossing not in eslint-boundaries-suppressions.json
 npm run test     # vitest
 npm run check:contrast   # colour token pairs in the three colour modes against WCAG 2.2 (scripts/token-pairs.json)
 npm run check:colours    # colours written by hand in src (scripts/hand-colours-exempt.json lets some through, with why)
 npm run check:bundle     # after vite build: gzip sizes of dist against scripts/bundle-budget.json
 ```
 
-The three checks report and fail only with `--strict` (`npm run check:contrast -- --strict`). The CI job "design checks (informational)" runs them; it is not one of the main branch's required checks.
+The three checks report and fail only with `--strict` (`npm run check:contrast -- --strict`). CI runs each with `--strict` as a job of its own — "token contrast (frontend)", "hand-written colours (frontend)" and "bundle budget (frontend)" — and all three are required checks of the main branch, so a pull request that fails one is not merged.
 
 ### Go services
 
@@ -177,6 +178,10 @@ The three checks report and fail only with `--strict` (`npm run check:contrast -
 cd services/k8s-service-go
 go run ./cmd/server
 go test ./...
+scripts/check-module-boundaries.sh   # from the repository root: which modules each go.mod requires, no go.work
+scripts/check-image-lists.sh         # every place that names the released images names those of deploy/images.txt
+scripts/changed-parts.sh [<base>]    # the parts a change touches and what that asks to run (a module alone, or everything)
+scripts/dev-env init                 # this worktree's dependencies, kind cluster name and port; status|lock|unlock: one heavy run at a time
 ```
 
 The services run in debug only with `DEBUG=true`; unset, empty or `false` is off, as the chart and `install-docker.sh` set it. In debug auth-service, session-service and k8s-service log at debug level, and auth-service starts on the built-in admin password placeholder (`DEFAULT_ADMIN_PASSWORD` unset or that value) and, without `COOKIE_SECURE`, sets its cookies without `Secure`, for plain HTTP on localhost; k8s-service starts without `INTERNAL_API_TOKEN`. `.env.example` sets `DEBUG=true`.

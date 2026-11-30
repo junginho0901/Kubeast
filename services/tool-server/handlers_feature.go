@@ -115,6 +115,10 @@ func featureFailure(feature, alternative string, status int, body []byte) (strin
 	case status == http.StatusTooManyRequests:
 		result = map[string]interface{}{"status": "rate_limited", "feature": feature, "reason": detail,
 			"hint": "Too many calls in a minute. Do not retry now; answer with what you already have."}
+	case status == http.StatusServiceUnavailable && strings.Contains(detail, "log store is busy"):
+		// k8s-service waited for one of the store's turns and none came (logsearch.BusyError)
+		result = map[string]interface{}{"status": "busy", "feature": feature, "reason": detail,
+			"hint": "The log store is busy. Do not retry now; answer with what you have or narrow the query."}
 	case status == http.StatusBadRequest:
 		return "", false, wrapBadRequest(detail)
 	default:

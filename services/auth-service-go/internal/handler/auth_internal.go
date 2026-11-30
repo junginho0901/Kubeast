@@ -16,6 +16,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -102,6 +103,10 @@ func (h *AuthHandler) InvestigatorToken(w http.ResponseWriter, r *http.Request) 
 	}
 	var req investigatorTokenRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+		if limits.TooLarge(err) {
+			response.Error(w, http.StatusRequestEntityTooLarge, limits.TooLargeDetail(4096))
+			return
+		}
 		response.Error(w, http.StatusBadRequest, "invalid body")
 		return
 	}

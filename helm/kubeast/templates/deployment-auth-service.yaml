@@ -1,0 +1,134 @@
+# --- Auth Service ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  labels:
+    app: auth-service
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  {{- include "kubeast.replicas" (dict "root" $ "key" "authService") | nindent 2 }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+      annotations:
+        checksum/config: {{ include "kubeast.configChecksum" . }}
+    spec:
+      serviceAccountName: auth-service
+      {{- include "kubeast.terminationGrace" . | nindent 6 }}
+      # fsGroup lets uid 65532 read the 0440 Secret-mounted signing key
+      {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 65532 "fsGroup" 65532) | nindent 6 }}
+      {{- include "kubeast.topologySpread" (dict "root" $ "app" "auth-service") | nindent 6 }}
+      containers:
+        - name: auth-service
+          image: "{{ .Values.images.authService }}:{{ .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "kubeast.containerSecurityContext" . | nindent 10 }}
+          {{- include "kubeast.resources" (dict "root" $ "key" "authService") | nindent 10 }}
+          ports:
+            - containerPort: 8004
+          {{- if or (and .Values.auth.oidc.enabled .Values.auth.oidc.existingSecret) .Values.customCAs }}
+          env:
+            {{- if and .Values.auth.oidc.enabled .Values.auth.oidc.existingSecret }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.oidc.existingSecret }}
+                  key: client_secret
+            {{- end }}
+            {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: kubeast-config
+            - secretRef:
+                name: {{ include "kubeast.secretsName" . }}
+          volumeMounts:
+            - name: auth-keys
+              mountPath: /app/.keys
+              readOnly: true
+            {{- if .Values.audit.sinks }}
+            - name: audit-sinks
+              mountPath: /etc/kubeast/audit-sinks/sinks.yaml
+              subPath: sinks.yaml
+              readOnly: true
+            {{- range .Values.audit.sinks }}
+            {{- if .secret }}
+            - name: audit-sink-{{ .name }}
+              mountPath: /etc/kubeast/audit-sinks/secrets/{{ .name }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
+            {{- if include "kubeast.auditFileSinks" . }}
+            - name: audit-files
+              mountPath: /var/lib/kubeast-audit
+            {{- end }}
+            {{- end }}
+            {{- if include "kubeast.googleGroups" . }}
+            - name: google-groups
+              mountPath: /etc/kubeast/google
+              readOnly: true
+            {{- if .Values.auth.oidc.googleGroups.tokenAudience }}
+            - name: google-token
+              mountPath: /var/run/secrets/google
+              readOnly: true
+            {{- end }}
+            {{- end }}
+            {{- include "kubeast.dbCAVolumeMount" . | nindent 12 }}
+            {{- include "kubeast.customCAVolumeMount" . | nindent 12 }}
+          {{- include "kubeast.startupProbe" (dict "root" $ "path" "/health" "port" 8004) | nindent 10 }}
+          {{- include "kubeast.preStop" . | nindent 10 }}
+          {{- include "kubeast.readinessProbe" (dict "root" $ "path" "/readyz" "port" 8004 "delay" 3) | nindent 10 }}
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8004
+            initialDelaySeconds: 5
+            periodSeconds: 30
+      volumes:
+        - name: auth-keys
+          secret:
+            secretName: {{ .Values.auth.signingKey.existingSecret | default "kubeast-auth-keys" }}
+            defaultMode: {{ include "kubeast.secretMode" $ }}
+        {{- if include "kubeast.googleGroups" . }}
+        - name: google-groups
+          secret:
+            secretName: {{ .Values.auth.oidc.googleGroups.credentialsSecret }}
+            defaultMode: {{ include "kubeast.secretMode" $ }}
+            items:
+              - key: credentials.json
+                path: credentials.json
+        {{- with .Values.auth.oidc.googleGroups.tokenAudience }}
+        - name: google-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ . | quote }}
+                  expirationSeconds: 3600
+                  path: token
+        {{- end }}
+        {{- end }}
+        {{- if .Values.audit.sinks }}
+        - name: audit-sinks
+          configMap:
+            name: kubeast-audit-sinks
+        {{- range .Values.audit.sinks }}
+        {{- if .secret }}
+        - name: audit-sink-{{ .name }}
+          secret:
+            secretName: {{ .secret }}
+            defaultMode: {{ include "kubeast.secretMode" $ }}
+        {{- end }}
+        {{- end }}
+        {{- if include "kubeast.auditFileSinks" . }}
+        - name: audit-files
+          {{- toYaml (.Values.audit.fileSinkVolume | default (dict "emptyDir" (dict))) | nindent 10 }}
+        {{- end }}
+        {{- end }}
+        {{- include "kubeast.dbCAVolume" . | nindent 8 }}
+        {{- include "kubeast.customCAVolume" . | nindent 8 }}

@@ -22,6 +22,15 @@ func nameTooLong(field, value string, max int) string {
 	return ""
 }
 
+// textTooLong is the 400's text for an access request's reason or a decision or sign-off note past its limit, counted
+// in characters, not bytes, as the text says (500 Korean letters are 1 500 bytes), or "" when it is within it.
+func textTooLong(field, value string, max int) string {
+	if utf8.RuneCountInString(value) > max {
+		return fmt.Sprintf("%s must be at most %d characters", field, max)
+	}
+	return ""
+}
+
 // changedNameTooLong is nameTooLong on an update: the value the object already holds is not checked again, so a name
 // stored before the limit came keeps working until it is changed.
 func changedNameTooLong(field, value, stored string, max int) string {

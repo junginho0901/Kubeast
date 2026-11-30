@@ -1,7 +1,7 @@
 suite: Trace store — env, auth header Secret, k8s-service egress, guards
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - networkpolicy.yaml
   - secret.yaml
 tests:
@@ -20,7 +20,7 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: TRACE_STORE_AUTH_HEADER}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
   - it: renders the store through a Grafana proxy, attributes, clusters, limits, the header and the egress
     set:
@@ -62,7 +62,7 @@ tests:
           content:
             name: TRACE_STORE_AUTH_HEADER
             valueFrom: {secretKeyRef: {name: grafana-reader, key: authorization}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.egress
@@ -78,7 +78,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.traceStore needs url and clusters
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses a URL that is not http(s)
     set:
       features.traceStore.enabled: true
@@ -87,4 +87,4 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.traceStore.url must start with http
-        template: deployments.yaml
+        template: deployment-tool-server.yaml

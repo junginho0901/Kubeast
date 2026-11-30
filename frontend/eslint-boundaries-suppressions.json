@@ -1,0 +1,137 @@
+{
+  "src/components/AIMarkdown.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/ChatAnswerMarkdown.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/ExternalHttpLink.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/FloatingAIChat/shortcut.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/InvestigationReportModal.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/SortButton.test.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/components/TerminalKeyHint.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/chatMarkdown.test.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/components/iconButtonNames.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/listPagerChatButton.test.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/components/openOnPress.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/pageEndChatButton.test.ts": {
+    "no-restricted-imports": {
+      "count": 4
+    }
+  },
+  "src/components/search/SearchResultTable.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/search/searchShown.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/components/sharedNotices.chat.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/contexts/ClusterProvider.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/hooks/resultFor.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/hooks/useCanCreate.test.ts": {
+    "no-restricted-imports": {
+      "count": 4
+    }
+  },
+  "src/hooks/useWritesRefusedIn.test.ts": {
+    "no-restricted-imports": {
+      "count": 19
+    }
+  },
+  "src/i18n/pseudo.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/services/maskValues.test.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/services/podPageRead.test.ts": {
+    "no-restricted-imports": {
+      "count": 6
+    }
+  },
+  "src/services/useKubeWatchList.test.ts": {
+    "no-restricted-imports": {
+      "count": 20
+    }
+  },
+  "src/services/watchRows.cases.test.ts": {
+    "no-restricted-imports": {
+      "count": 52
+    }
+  },
+  "src/utils/aiContext/metricsNotRead.test.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/utils/alertInbox.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/utils/detailTargets.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  }
+}

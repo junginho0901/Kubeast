@@ -204,9 +204,9 @@ jobs:
       # Bundling monaco-editor exceeds Node's default heap.
       - run: NODE_OPTIONS=--max-old-space-size=4096 npx vite build
 
-  # Token contrast, hand-written colours and the bundle's size. Not a required check: each step reports, and fails only with --strict.
-  design-checks:
-    name: design checks (informational)
+  # Token contrast, hand-written colours and the bundle's size: a job each, so each is a required check of its own.
+  token-contrast:
+    name: token contrast (frontend)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -220,15 +220,44 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: token contrast
-        run: npm run check:contrast
+        run: npm run check:contrast -- --strict
+
+  hand-colours:
+    name: hand-written colours (frontend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
       - name: hand-written colours
-        if: ${{ !cancelled() }}
-        run: npm run check:colours
+        run: npm run check:colours -- --strict
+
+  # TODO 12-30: write the baseline of frontend/scripts/bundle-budget.json again from the v0.8.0 tag (--write-baseline v0.8.0).
+  bundle-budget:
+    name: bundle budget (frontend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
       - name: bundle size
-        if: ${{ !cancelled() }}
         run: |
           NODE_OPTIONS=--max-old-space-size=4096 npx vite build
-          npm run check:bundle
+          npm run check:bundle -- --strict
 
   helm:
     name: helm lint + unittest + kubeconform
@@ -269,6 +298,14 @@ jobs:
       - name: removed values stop
         if: ${{ !cancelled() }}
         run: scripts/chart-removed-values.sh
+      # values.schema.json has an entry for every values path and is what scripts/values-schema.py writes.
+      - name: values schema up to date
+        if: ${{ !cancelled() }}
+        run: scripts/chart-values-schema.sh
+      # A module's gateway locations come from its contract's api: a copy of the chart with one, turned off and on.
+      - name: module gateway locations
+        if: ${{ !cancelled() }}
+        run: scripts/chart-module-locations.sh
       - name: kubeconform
         timeout-minutes: 10
         env:
@@ -356,16 +393,46 @@ jobs:
           cd frontend && npm ci
           npm run lint
 
+  # Core and module boundaries (docs/core-and-modules.md). Not a required check: it reports a crossing its baseline
+  # does not hold.
+  boundaries:
+    name: boundaries (informational)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the pull request's merge base for the parts it touches
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: console
+        run: |
+          cd frontend && npm ci
+          npm run lint:boundaries
+      - name: go modules
+        if: ${{ !cancelled() }}
+        run: scripts/check-module-boundaries.sh
+      - name: one list of images
+        if: ${{ !cancelled() }}
+        run: scripts/check-image-lists.sh
+      - name: parts the change touches
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/changed-parts.sh "$(git merge-base "origin/$BASE_REF" HEAD)"
+
   # Known-vulnerability gates on what the images ship. govulncheck reports only
   # vulnerabilities on a reachable call path; npm audit and pip-audit are
   # lockfile/requirements based and fail at high or above. The release trivy
   # scan does not see bundled JavaScript dependencies, so this is where they
-  # are checked.
+  # are checked. The commands and tool versions are in scripts/dependency-audit.sh,
+  # which the weekly scan (dependency-scan.yaml) runs on main.
   govulncheck:
     name: govulncheck (${{ matrix.module }})
     runs-on: ubuntu-latest
-    env:
-      GOVULNCHECK_VERSION: v1.9.0
     strategy:
       fail-fast: false
       matrix:
@@ -390,8 +457,9 @@ jobs:
           go-version: "1.27"
           check-latest: true
           cache-dependency-path: ${{ matrix.module }}/go.sum
-      - working-directory: ${{ matrix.module }}
-        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+      - env:
+          MODULE: ${{ matrix.module }}
+        run: scripts/dependency-audit.sh go "$MODULE"
 
   npm-audit:
     name: npm audit (frontend)
@@ -403,32 +471,24 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: |
-          cd frontend && npm ci
-          npm audit --omit=dev --audit-level=high
+      - run: scripts/dependency-audit.sh npm high
 
   pip-audit:
     name: pip-audit (ai-service)
     runs-on: ubuntu-latest
-    env:
-      PIP_AUDIT_VERSION: 2.10.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      # The second run is the -claude-code image, which installs both files (WITH_CLAUDE_CODE=true).
-      - run: |
-          pip install "pip-audit==${PIP_AUDIT_VERSION}"
-          pip-audit -r services/ai-service/requirements.txt
-          pip-audit -r services/ai-service/requirements.txt -r services/ai-service/requirements-claude-code.txt
+      - run: scripts/dependency-audit.sh pip
 
   dependencies:
     name: dev add-on versions agree (zeitgeist)
     runs-on: ubuntu-latest
     env:
-      ZEITGEIST_VERSION: v0.8.0
-      ZEITGEIST_SHA256: b004b91e0ad881732f2ba0e63def2e3c35950323e221b50c50cbad75b3f5c2b1
+      ZEITGEIST_VERSION: v0.9.0
+      ZEITGEIST_SHA256: e19cd88e04386222b26797b5635017a06fbc30479de8cc24023dc5bcddb707a6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - timeout-minutes: 10

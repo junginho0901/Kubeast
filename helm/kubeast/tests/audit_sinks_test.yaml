@@ -1,7 +1,7 @@
 suite: Audit sinks — the sinks file, Secret mounts for auth-service only, egress and the stalled-sink alert
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - networkpolicy.yaml
   - prometheusrule.yaml
   - secret.yaml
@@ -49,7 +49,6 @@ tests:
           value: kubeast-audit-sinks
 
   - it: mounts the file and each sink Secret into auth-service only
-    template: deployments.yaml
     set:
       audit.sinks:
         - name: archive
@@ -67,6 +66,7 @@ tests:
             secret:
               secretName: kubeast-audit-slack
               defaultMode: 0440
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service
@@ -76,6 +76,7 @@ tests:
             name: audit-sink-slack
             mountPath: /etc/kubeast/audit-sinks/secrets/slack
             readOnly: true
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service
@@ -84,6 +85,7 @@ tests:
           content:
             name: audit-sink-archive
           any: true
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service
@@ -92,12 +94,13 @@ tests:
           content:
             name: audit-sink-slack
           any: true
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
 
   - it: refuses a sink name that cannot be a volume name
-    template: deployments.yaml   # the checksum include renders the ConfigMap first
+    template: deployment-tool-server.yaml   # the first Deployment Helm renders; its checksum include renders the ConfigMap
     set:
       audit.sinks:
         - name: Slack_Alerts
@@ -107,7 +110,7 @@ tests:
           errorPattern: 'audit.sinks: name "Slack_Alerts"'
 
   - it: refuses the same sink name twice
-    template: deployments.yaml   # the checksum include renders the ConfigMap first
+    template: deployment-tool-server.yaml   # the first Deployment Helm renders; its checksum include renders the ConfigMap
     set:
       audit.sinks:
         - {name: a, type: file, file: {path: /var/lib/kubeast-audit/a}}
@@ -180,7 +183,6 @@ tests:
           any: true
 
   - it: gives file sinks a writable volume and refuses paths outside it
-    template: deployments.yaml
     set:
       audit.sinks:
         - {name: local, type: file, file: {path: /var/lib/kubeast-audit/a}}
@@ -192,6 +194,7 @@ tests:
           content:
             name: audit-files
             persistentVolumeClaim: {claimName: kubeast-audit}
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service
@@ -200,12 +203,13 @@ tests:
           content:
             name: audit-files
             mountPath: /var/lib/kubeast-audit
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service
 
   - it: refuses a file sink outside the mounted volume
-    template: deployments.yaml   # the checksum include renders the ConfigMap first
+    template: deployment-tool-server.yaml   # the first Deployment Helm renders; its checksum include renders the ConfigMap
     set:
       audit.sinks:
         - {name: local, type: file, file: {path: /tmp/audit}}

@@ -66,8 +66,8 @@ export default function Jobs() {
     enabled: true,
     queryKey: ['workloads', 'jobs', selectedNamespace],
     path: selectedNamespace === 'all'
-      ? '/api/v1/jobs'
-      : `/api/v1/namespaces/${selectedNamespace}/jobs`,
+      ? '/apis/batch/v1/jobs'
+      : `/apis/batch/v1/namespaces/${selectedNamespace}/jobs`,
     query: 'watch=1',
     applyEvent: (prev, event) => applyJobWatchEvent(prev as JobInfo[] | undefined, event),
     gatherEveryMs: LIST_GATHER_MS,

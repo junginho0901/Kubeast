@@ -11,3 +11,7 @@ auth:
     viewerProxyServices:
       - {namespace: monitoring, service: prometheus-server, port: 9090}
       - {namespace: opencost, service: opencost, port: 9003}
+      # a Loki Service the cluster's log search reads through the API server
+      # (Admin → Clusters → edit → Log search, or features.logSearch.service; §14)
+      # - {namespace: loki, service: loki, port: 3100}
+      # - {namespace: loki, service: loki-gateway, port: 443, https: true}

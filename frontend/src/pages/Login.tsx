@@ -10,6 +10,7 @@ import CustomDropdown from '@/components/CustomDropdown'
 import { LoginHero } from '@/components/login/LoginHero'
 import { LOGIN_WORDS } from '@/components/login/features'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
+import { signUpRefusalText } from '@/utils/passwordRule'
 
 type Mode = 'login' | 'register'
 
@@ -356,8 +357,7 @@ export default function Login() {
                         ? (String((loginMutation.error as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? '').startsWith('Sign-in token too large')
                           ? tr('login.errors.tokenTooLarge', 'Your roles differ across too many clusters to fit in a sign-in token. Ask an administrator to align them.')
                           : tr('login.errors.loginFailed', 'Failed to sign in.'))
-                        : ((registerMutation.error as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail
-                          || tr('login.errors.registerFailed', 'Failed to create account.')))}
+                        : (signUpRefusalText(registerMutation.error, tr) || tr('login.errors.registerFailed', 'Failed to create account.')))}
                     {mode === 'login' && loginMutation.isError && failCount >= 3 && (
                       <p className="mt-1 text-xs text-red-200/80">
                         {tr('login.errors.lockoutHint', 'Repeated failures lock the account for a while. Check the password, then wait a few minutes before trying again.')}

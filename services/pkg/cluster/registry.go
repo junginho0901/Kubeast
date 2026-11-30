@@ -68,6 +68,11 @@ type Info struct {
 	LogSearchAuthHeader   string
 	LogSearchTenant       string
 	LogSearchClusterLabel string
+	// LogSearchService names a Loki Service in the cluster
+	// ("namespace/[https:]service:port[/path]", ParseLogSearchService), read
+	// through the cluster's API server as the person searching. Ignored with
+	// a URL; the tenant and the cluster label value apply to it too.
+	LogSearchService string
 }
 
 // Registry is the source of truth for the set of managed clusters.

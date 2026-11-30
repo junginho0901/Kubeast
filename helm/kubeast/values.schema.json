@@ -1,0 +1,1187 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Kubeast chart values",
+  "description": "The type of each value values.yaml has; a key not listed here passes. Some values are checked by the templates instead, with their own message.",
+  "definitions": {
+    "switch": {"description": "true or false; a quoted \"false\" would turn the switch on", "type": ["boolean", "null"]},
+    "wholeNumber": {"description": "a whole number, also written as a string of digits (quoted, --set-string) or empty", "anyOf": [{"type": ["integer", "null"]}, {"type": "string", "pattern": "^(-?[0-9]+)?$"}]},
+    "number": {"description": "a number, also written as a string of one or empty", "anyOf": [{"type": ["number", "null"]}, {"type": "string", "pattern": "^(-?[0-9]+([.][0-9]+)?)?$"}]},
+    "text": {"description": "a string; a number is taken too (cpu: 1), though a long one in a values file prints as 1.234567e+06", "type": ["string", "number", "null"]},
+    "list": {"type": ["array", "null"]},
+    "listOrText": {"description": "a list; the chart joins it with commas, so one string is read as one entry", "type": ["array", "string", "null"]},
+    "map": {"type": ["object", "null"]}
+  },
+  "type": "object",
+  "properties": {
+    "global": {
+      "type": ["object", "null"],
+      "properties": {
+        "imageTag": {"$ref": "#/definitions/text"},
+        "imagePullPolicy": {"$ref": "#/definitions/text"}
+      }
+    },
+    "chartVersion": {"$ref": "#/definitions/text"},
+    "admin": {
+      "type": ["object", "null"],
+      "properties": {
+        "email": {"$ref": "#/definitions/text"},
+        "password": {"$ref": "#/definitions/text"}
+      }
+    },
+    "secrets": {
+      "type": ["object", "null"],
+      "properties": {
+        "existingSecret": {"$ref": "#/definitions/text"}
+      }
+    },
+    "auth": {
+      "type": ["object", "null"],
+      "properties": {
+        "signingKey": {
+          "type": ["object", "null"],
+          "properties": {
+            "existingSecret": {"$ref": "#/definitions/text"}
+          }
+        },
+        "tokenTTLMinutes": {"$ref": "#/definitions/wholeNumber"},
+        "sessionAbsoluteHours": {"$ref": "#/definitions/wholeNumber"},
+        "allowRegistration": {"$ref": "#/definitions/switch"},
+        "bootstrapDemoUsers": {"$ref": "#/definitions/switch"},
+        "passwordMinLength": {"$ref": "#/definitions/wholeNumber"},
+        "cookieSecure": {"$ref": "#/definitions/switch"},
+        "passwordLogin": {"$ref": "#/definitions/text"},
+        "oidc": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "displayName": {"$ref": "#/definitions/text"},
+            "issuerUrl": {"$ref": "#/definitions/text"},
+            "clientId": {"$ref": "#/definitions/text"},
+            "clientSecret": {"$ref": "#/definitions/text"},
+            "existingSecret": {"$ref": "#/definitions/text"},
+            "redirectUrl": {"$ref": "#/definitions/text"},
+            "scopes": {"$ref": "#/definitions/listOrText"},
+            "claims": {
+              "type": ["object", "null"],
+              "properties": {
+                "email": {"$ref": "#/definitions/text"},
+                "name": {"$ref": "#/definitions/text"},
+                "groups": {"$ref": "#/definitions/text"}
+              }
+            },
+            "allowedDomains": {"$ref": "#/definitions/listOrText"},
+            "roleMapping": {"$ref": "#/definitions/listOrText"},
+            "defaultRole": {"$ref": "#/definitions/text"},
+            "syncRoles": {"$ref": "#/definitions/switch"},
+            "clusterGroupPrefix": {"$ref": "#/definitions/text"},
+            "clusterGroupMapping": {"$ref": "#/definitions/listOrText"},
+            "googleGroups": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "credentialsSecret": {"$ref": "#/definitions/text"},
+                "domain": {"$ref": "#/definitions/text"},
+                "tokenAudience": {"$ref": "#/definitions/text"}
+              }
+            },
+            "entraGroups": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "graphUrl": {"$ref": "#/definitions/text"},
+                "securityGroupsOnly": {"$ref": "#/definitions/switch"}
+              }
+            },
+            "egress": {"$ref": "#/definitions/list"}
+          }
+        },
+        "impersonation": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "clusterRoles": {"$ref": "#/definitions/switch"},
+            "userPrefix": {"$ref": "#/definitions/text"},
+            "sharedReadChecks": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "excludeClusters": {"$ref": "#/definitions/listOrText"}
+              }
+            },
+            "customRoles": {"$ref": "#/definitions/list"},
+            "viewerProxyServices": {"$ref": "#/definitions/list"}
+          }
+        },
+        "accessRequests": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "maxHours": {"$ref": "#/definitions/wholeNumber"},
+            "roles": {"$ref": "#/definitions/listOrText"},
+            "sweepSeconds": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "accessHelp": {
+          "type": ["object", "null"],
+          "properties": {
+            "text": {"$ref": "#/definitions/text"},
+            "url": {"$ref": "#/definitions/text"}
+          }
+        },
+        "apiKeys": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "maxDays": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "accessReview": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "dormantDays": {"$ref": "#/definitions/wholeNumber"},
+            "intervalDays": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "dormantAccounts": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "days": {"$ref": "#/definitions/wholeNumber"},
+            "exemptAdmins": {"$ref": "#/definitions/switch"},
+            "sweepHours": {"$ref": "#/definitions/wholeNumber"}
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "serviceMonitor": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "interval": {"$ref": "#/definitions/text"},
+            "labels": {"$ref": "#/definitions/map"}
+          }
+        },
+        "networkPolicy": {
+          "type": ["object", "null"],
+          "properties": {
+            "from": {"$ref": "#/definitions/list"}
+          }
+        },
+        "prometheusRule": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "labels": {"$ref": "#/definitions/map"},
+            "errorRatio": {"$ref": "#/definitions/number"},
+            "p95Seconds": {"$ref": "#/definitions/number"}
+          }
+        }
+      }
+    },
+    "nodeShell": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "namespace": {"$ref": "#/definitions/text"},
+        "images": {"$ref": "#/definitions/listOrText"},
+        "timeoutSeconds": {"$ref": "#/definitions/wholeNumber"}
+      }
+    },
+    "sessionRecording": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "required": {"$ref": "#/definitions/switch"},
+        "maxBytes": {"$ref": "#/definitions/wholeNumber"},
+        "chunkSeconds": {"$ref": "#/definitions/wholeNumber"},
+        "storage": {"$ref": "#/definitions/text"},
+        "s3": {
+          "type": ["object", "null"],
+          "properties": {
+            "bucket": {"$ref": "#/definitions/text"},
+            "prefix": {"$ref": "#/definitions/text"},
+            "region": {"$ref": "#/definitions/text"},
+            "endpoint": {"$ref": "#/definitions/text"},
+            "forcePathStyle": {"$ref": "#/definitions/switch"},
+            "sse": {"$ref": "#/definitions/text"},
+            "kmsKeyId": {"$ref": "#/definitions/text"}
+          }
+        },
+        "secret": {"$ref": "#/definitions/text"},
+        "spoolVolume": {"$ref": "#/definitions/map"},
+        "fileVolume": {"$ref": "#/definitions/map"},
+        "egress": {"$ref": "#/definitions/list"}
+      }
+    },
+    "gatewayApi": {
+      "type": ["object", "null"],
+      "properties": {
+        "policyKinds": {"$ref": "#/definitions/listOrText"}
+      }
+    },
+    "modules": {
+      "type": ["object", "null"],
+      "properties": {
+        "console": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "dashboards": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "deploy": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "ci": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        }
+      }
+    },
+    "ai": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "openaiApiKey": {"$ref": "#/definitions/text"},
+        "anthropicApiKey": {"$ref": "#/definitions/text"},
+        "geminiApiKey": {"$ref": "#/definitions/text"},
+        "claudeCodeOAuthToken": {"$ref": "#/definitions/text"},
+        "apiKeysSecret": {"$ref": "#/definitions/text"},
+        "model": {"$ref": "#/definitions/text"},
+        "baseUrl": {"$ref": "#/definitions/text"},
+        "baseUrlAllowedHosts": {"$ref": "#/definitions/listOrText"},
+        "writeApproval": {"$ref": "#/definitions/switch"},
+        "refuseRepeatedReads": {"$ref": "#/definitions/switch"},
+        "toolResultDetails": {"$ref": "#/definitions/switch"},
+        "findNamespaces": {"$ref": "#/definitions/switch"},
+        "askOnceMore": {"$ref": "#/definitions/switch"},
+        "pastHints": {"$ref": "#/definitions/switch"},
+        "traceSpanTable": {"$ref": "#/definitions/switch"},
+        "yamlSpecFirst": {"$ref": "#/definitions/switch"},
+        "redaction": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "pii": {"$ref": "#/definitions/switch"},
+            "numbered": {"$ref": "#/definitions/switch"},
+            "disable": {"$ref": "#/definitions/listOrText"}
+          }
+        },
+        "chat": {
+          "type": ["object", "null"],
+          "properties": {
+            "maxSteps": {"$ref": "#/definitions/wholeNumber"},
+            "historyMessages": {"$ref": "#/definitions/wholeNumber"},
+            "summary": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "maxChars": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "budget": {
+              "type": ["object", "null"],
+              "properties": {
+                "sessionTokens": {"$ref": "#/definitions/wholeNumber"},
+                "userDailyTokens": {"$ref": "#/definitions/wholeNumber"}
+              }
+            }
+          }
+        },
+        "ruleCards": {
+          "type": ["object", "null"],
+          "properties": {
+            "chat": {"$ref": "#/definitions/switch"},
+            "investigations": {"$ref": "#/definitions/switch"},
+            "symptoms": {"$ref": "#/definitions/switch"},
+            "cards": {"$ref": "#/definitions/list"},
+            "remove": {"$ref": "#/definitions/list"}
+          }
+        },
+        "debugDump": {"$ref": "#/definitions/switch"},
+        "toolResultsJSON": {"$ref": "#/definitions/switch"},
+        "timelineChanges": {"$ref": "#/definitions/switch"},
+        "timelineChangesMore": {"$ref": "#/definitions/switch"},
+        "quietChanges": {"$ref": "#/definitions/switch"},
+        "causeQuestions": {"$ref": "#/definitions/switch"},
+        "faultOnset": {"$ref": "#/definitions/switch"},
+        "causeNaming": {"$ref": "#/definitions/switch"},
+        "edgeGap": {"$ref": "#/definitions/switch"},
+        "providers": {
+          "type": ["object", "null"],
+          "properties": {
+            "claudeCode": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "imageTagSuffix": {"$ref": "#/definitions/text"},
+                "maxConcurrent": {"$ref": "#/definitions/wholeNumber"},
+                "maxConcurrentTotal": {"$ref": "#/definitions/wholeNumber"},
+                "memoryLimit": {"$ref": "#/definitions/text"},
+                "queueWaitSeconds": {"$ref": "#/definitions/wholeNumber"},
+                "turnTimeoutSeconds": {"$ref": "#/definitions/wholeNumber"},
+                "maxTurns": {"$ref": "#/definitions/wholeNumber"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "mcp": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "writeTools": {"$ref": "#/definitions/switch"}
+      }
+    },
+    "audit": {
+      "type": ["object", "null"],
+      "properties": {
+        "stdout": {"$ref": "#/definitions/switch"},
+        "failClosed": {"$ref": "#/definitions/switch"},
+        "sinks": {"$ref": "#/definitions/list"},
+        "sinkEgress": {"$ref": "#/definitions/list"},
+        "fileSinkVolume": {"$ref": "#/definitions/map"},
+        "integrity": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "sealSeconds": {"$ref": "#/definitions/wholeNumber"},
+            "anchor": {
+              "type": ["object", "null"],
+              "properties": {
+                "sink": {"$ref": "#/definitions/text"},
+                "hours": {"$ref": "#/definitions/wholeNumber"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "retention": {
+      "type": ["object", "null"],
+      "properties": {
+        "auditDays": {"$ref": "#/definitions/wholeNumber"},
+        "chatDays": {"$ref": "#/definitions/wholeNumber"},
+        "reviewDays": {"$ref": "#/definitions/wholeNumber"},
+        "investigationDays": {"$ref": "#/definitions/wholeNumber"}
+      }
+    },
+    "migrations": {
+      "type": ["object", "null"],
+      "properties": {
+        "mode": {"$ref": "#/definitions/text"}
+      }
+    },
+    "postgresql": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "user": {"$ref": "#/definitions/text"},
+        "password": {"$ref": "#/definitions/text"},
+        "database": {"$ref": "#/definitions/text"},
+        "storage": {"$ref": "#/definitions/text"},
+        "storageClassName": {"$ref": "#/definitions/text"},
+        "persistence": {
+          "type": ["object", "null"],
+          "properties": {
+            "resourcePolicy": {"$ref": "#/definitions/text"},
+            "existingClaim": {"$ref": "#/definitions/text"},
+            "annotations": {"$ref": "#/definitions/map"}
+          }
+        },
+        "sslMode": {"$ref": "#/definitions/text"},
+        "sslRootCert": {
+          "type": ["object", "null"],
+          "properties": {
+            "secretName": {"$ref": "#/definitions/text"},
+            "key": {"$ref": "#/definitions/text"}
+          }
+        },
+        "sessionLimits": {
+          "type": ["object", "null"],
+          "properties": {
+            "statementTimeoutMs": {"$ref": "#/definitions/wholeNumber"},
+            "lockTimeoutMs": {"$ref": "#/definitions/wholeNumber"},
+            "idleInTransactionTimeoutMs": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "pool": {"type": ["object", "null"]}
+      }
+    },
+    "podSecurity": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "seccompProfile": {"$ref": "#/definitions/text"},
+        "hostUsers": {"$ref": "#/definitions/switch"},
+        "readOnlyRootFilesystem": {"$ref": "#/definitions/switch"}
+      }
+    },
+    "replicas": {
+      "type": ["object", "null"],
+      "properties": {
+        "authService": {"$ref": "#/definitions/wholeNumber"},
+        "aiService": {"$ref": "#/definitions/wholeNumber"},
+        "k8sService": {"$ref": "#/definitions/wholeNumber"},
+        "sessionService": {"$ref": "#/definitions/wholeNumber"},
+        "frontend": {"$ref": "#/definitions/wholeNumber"},
+        "toolServer": {"$ref": "#/definitions/wholeNumber"},
+        "gateway": {"$ref": "#/definitions/wholeNumber"}
+      }
+    },
+    "streams": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "replicas": {"$ref": "#/definitions/wholeNumber"},
+        "drainSeconds": {"$ref": "#/definitions/wholeNumber"},
+        "preStopSeconds": {"$ref": "#/definitions/wholeNumber"}
+      }
+    },
+    "pdb": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"}
+      }
+    },
+    "autoscaling": {
+      "type": ["object", "null"],
+      "properties": {
+        "authService": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "behavior": {"$ref": "#/definitions/map"}
+          }
+        },
+        "aiService": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "behavior": {"$ref": "#/definitions/map"}
+          }
+        },
+        "k8sService": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "behavior": {"$ref": "#/definitions/map"}
+          }
+        },
+        "sessionService": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "behavior": {"$ref": "#/definitions/map"}
+          }
+        },
+        "frontend": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "behavior": {"$ref": "#/definitions/map"}
+          }
+        },
+        "toolServer": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "behavior": {"$ref": "#/definitions/map"}
+          }
+        },
+        "gateway": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "behavior": {"$ref": "#/definitions/map"}
+          }
+        }
+      }
+    },
+    "topologySpread": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"}
+      }
+    },
+    "podShutdown": {"type": ["object", "null"]},
+    "podStartup": {
+      "type": ["object", "null"],
+      "properties": {
+        "quickReady": {"$ref": "#/definitions/switch"}
+      }
+    },
+    "resources": {
+      "type": ["object", "null"],
+      "properties": {
+        "authService": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "aiService": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "k8sService": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "k8sServiceStream": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "sessionService": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "frontend": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "toolServer": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "modelConfigController": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "gateway": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "postgres": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
+        "redis": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "redis": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "password": {"$ref": "#/definitions/text"},
+        "acl": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "existingSecretHasKeys": {"$ref": "#/definitions/switch"},
+            "existingSecret": {"$ref": "#/definitions/text"}
+          }
+        }
+      }
+    },
+    "gateway": {
+      "type": ["object", "null"],
+      "properties": {
+        "service": {
+          "type": ["object", "null"],
+          "properties": {
+            "type": {"$ref": "#/definitions/text"},
+            "nodePort": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "trustedProxies": {"$ref": "#/definitions/list"},
+        "allowedOrigins": {"$ref": "#/definitions/list"},
+        "servedByHeader": {"$ref": "#/definitions/switch"},
+        "accessLog": {
+          "type": ["object", "null"],
+          "properties": {
+            "upstreamTimes": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "preStopSeconds": {}
+      }
+    },
+    "ingress": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "className": {"$ref": "#/definitions/text"},
+        "host": {"$ref": "#/definitions/text"},
+        "tls": {"$ref": "#/definitions/switch"},
+        "tlsSecretName": {"$ref": "#/definitions/text"}
+      }
+    },
+    "customCAs": {"$ref": "#/definitions/list"},
+    "networkPolicy": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "dnsNamespace": {"$ref": "#/definitions/text"},
+        "allowExternalEgressCIDRs": {"$ref": "#/definitions/list"},
+        "apiserverCIDR": {"$ref": "#/definitions/text"},
+        "aiEgress": {
+          "type": ["object", "null"],
+          "properties": {
+            "allowListOnly": {"$ref": "#/definitions/switch"},
+            "clusterAPIs": {"$ref": "#/definitions/list"},
+            "stsEndpoints": {"$ref": "#/definitions/list"}
+          }
+        }
+      }
+    },
+    "features": {
+      "type": ["object", "null"],
+      "properties": {
+        "clusterStoreAllowedHosts": {"$ref": "#/definitions/listOrText"},
+        "prometheus": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "url": {"$ref": "#/definitions/text"},
+            "auth": {
+              "type": ["object", "null"],
+              "properties": {
+                "existingSecret": {"$ref": "#/definitions/text"}
+              }
+            },
+            "tenant": {"$ref": "#/definitions/text"},
+            "clusterLabel": {"$ref": "#/definitions/text"},
+            "service": {"$ref": "#/definitions/text"},
+            "discover": {"$ref": "#/definitions/switch"},
+            "egressCIDRs": {"$ref": "#/definitions/list"}
+          }
+        },
+        "issues": {
+          "type": ["object", "null"],
+          "properties": {
+            "eventWindowMinutes": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "optimization": {
+          "type": ["object", "null"],
+          "properties": {
+            "windowHours": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "cost": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "policyReports": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "alertInvestigation": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "webhookClusterTokensOnly": {"$ref": "#/definitions/switch"},
+            "automatic": {"$ref": "#/definitions/switch"},
+            "manual": {"$ref": "#/definitions/switch"},
+            "severities": {"$ref": "#/definitions/listOrText"},
+            "dedupeHours": {"$ref": "#/definitions/wholeNumber"},
+            "maxPerHour": {"$ref": "#/definitions/wholeNumber"},
+            "dailyTokenBudget": {"$ref": "#/definitions/wholeNumber"},
+            "manualDailyTokenBudget": {"$ref": "#/definitions/wholeNumber"},
+            "providerPauseMinutes": {"$ref": "#/definitions/wholeNumber"},
+            "maxSteps": {"$ref": "#/definitions/wholeNumber"},
+            "timeoutSeconds": {"$ref": "#/definitions/wholeNumber"},
+            "rules": {"$ref": "#/definitions/switch"},
+            "changesFirst": {"$ref": "#/definitions/switch"},
+            "narrowFirst": {"$ref": "#/definitions/switch"},
+            "ledger": {"$ref": "#/definitions/switch"},
+            "window": {
+              "type": ["object", "null"],
+              "properties": {
+                "metricsMinutes": {"$ref": "#/definitions/wholeNumber"},
+                "logsMinutes": {"$ref": "#/definitions/wholeNumber"},
+                "changesHours": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "model": {"$ref": "#/definitions/text"},
+            "language": {"$ref": "#/definitions/text"},
+            "consoleUrl": {"$ref": "#/definitions/text"},
+            "evidenceCheck": {"$ref": "#/definitions/switch"},
+            "verdict": {"$ref": "#/definitions/switch"},
+            "networkPolicy": {"$ref": "#/definitions/switch"},
+            "pastReports": {
+              "type": ["object", "null"],
+              "properties": {
+                "window": {"$ref": "#/definitions/switch"}
+              }
+            },
+            "inbox": {
+              "type": ["object", "null"],
+              "properties": {
+                "staleAfterHours": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "extraRules": {"$ref": "#/definitions/list"}
+          }
+        },
+        "anomalyRank": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "maxQueries": {"$ref": "#/definitions/wholeNumber"},
+            "checkTimeoutSeconds": {"$ref": "#/definitions/wholeNumber"},
+            "timeoutSeconds": {"$ref": "#/definitions/wholeNumber"},
+            "concurrency": {"$ref": "#/definitions/wholeNumber"},
+            "cacheSeconds": {"$ref": "#/definitions/wholeNumber"},
+            "logMaxBytes": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "nodeNeighbors": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "busiestCPU": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "hygiene": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "intervalDays": {"$ref": "#/definitions/wholeNumber"},
+            "excludeNamespaces": {"$ref": "#/definitions/listOrText"},
+            "tlsWarnDays": {"$ref": "#/definitions/wholeNumber"},
+            "tlsCriticalDays": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "inPlaceResize": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "admissionPolicies": {
+          "type": ["object", "null"],
+          "properties": {
+            "readOnly": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "logFiles": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "paths": {"$ref": "#/definitions/listOrText"},
+            "namespaces": {"$ref": "#/definitions/list"},
+            "maxLines": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
+        "logSearch": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "backend": {"$ref": "#/definitions/text"},
+            "url": {"$ref": "#/definitions/text"},
+            "auth": {
+              "type": ["object", "null"],
+              "properties": {
+                "existingSecret": {"$ref": "#/definitions/text"}
+              }
+            },
+            "tenant": {"$ref": "#/definitions/text"},
+            "labels": {
+              "type": ["object", "null"],
+              "properties": {
+                "cluster": {"$ref": "#/definitions/text"},
+                "namespace": {"$ref": "#/definitions/text"},
+                "pod": {"$ref": "#/definitions/text"},
+                "container": {"$ref": "#/definitions/text"},
+                "service": {"$ref": "#/definitions/text"},
+                "podInMetadata": {"$ref": "#/definitions/switch"}
+              }
+            },
+            "clusters": {"$ref": "#/definitions/map"},
+            "defaultRange": {"$ref": "#/definitions/text"},
+            "maxRange": {"$ref": "#/definitions/text"},
+            "maxLines": {"$ref": "#/definitions/wholeNumber"},
+            "timeout": {"$ref": "#/definitions/text"},
+            "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
+            "logql": {"$ref": "#/definitions/switch"},
+            "queryMaxBytes": {"$ref": "#/definitions/wholeNumber"},
+            "proxy": {"type": ["object", "null"]},
+            "egressCIDRs": {"$ref": "#/definitions/list"}
+          }
+        },
+        "tracing": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "traceUrl": {"$ref": "#/definitions/text"},
+            "searchUrl": {"$ref": "#/definitions/text"},
+            "traceIdLabels": {"$ref": "#/definitions/listOrText"},
+            "traceIdPattern": {"$ref": "#/definitions/text"}
+          }
+        },
+        "traceStore": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "url": {"$ref": "#/definitions/text"},
+            "auth": {
+              "type": ["object", "null"],
+              "properties": {
+                "existingSecret": {"$ref": "#/definitions/text"}
+              }
+            },
+            "tenant": {"$ref": "#/definitions/text"},
+            "attributes": {
+              "type": ["object", "null"],
+              "properties": {
+                "cluster": {"$ref": "#/definitions/text"},
+                "namespace": {"$ref": "#/definitions/text"}
+              }
+            },
+            "clusters": {"$ref": "#/definitions/map"},
+            "defaultRange": {"$ref": "#/definitions/text"},
+            "maxRange": {"$ref": "#/definitions/text"},
+            "maxTraces": {"$ref": "#/definitions/wholeNumber"},
+            "timeout": {"$ref": "#/definitions/text"},
+            "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
+            "egressCIDRs": {"$ref": "#/definitions/list"}
+          }
+        },
+        "networkFlows": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "clusters": {"$ref": "#/definitions/map"},
+            "relay": {"$ref": "#/definitions/text"},
+            "whisker": {"$ref": "#/definitions/text"},
+            "tls": {
+              "type": ["object", "null"],
+              "properties": {
+                "existingSecret": {"$ref": "#/definitions/text"},
+                "clientCertificate": {"$ref": "#/definitions/switch"},
+                "serverName": {"$ref": "#/definitions/text"}
+              }
+            },
+            "defaultRange": {"$ref": "#/definitions/text"},
+            "maxRange": {"$ref": "#/definitions/text"},
+            "maxFlows": {"$ref": "#/definitions/wholeNumber"},
+            "graphMaxFlows": {"$ref": "#/definitions/wholeNumber"},
+            "timeout": {"$ref": "#/definitions/text"},
+            "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
+            "egressCIDRs": {"$ref": "#/definitions/list"}
+          }
+        },
+        "networkFlowMonitor": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "region": {"$ref": "#/definitions/text"},
+            "clusters": {"$ref": "#/definitions/map"},
+            "existingSecret": {"$ref": "#/definitions/text"},
+            "endpoint": {"$ref": "#/definitions/text"},
+            "defaultRange": {"$ref": "#/definitions/text"},
+            "maxRange": {"$ref": "#/definitions/text"},
+            "limit": {"$ref": "#/definitions/wholeNumber"},
+            "timeout": {"$ref": "#/definitions/text"},
+            "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
+            "egress": {"$ref": "#/definitions/list"}
+          }
+        },
+        "callGraph": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "clientLatency": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "alertStore": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "url": {"$ref": "#/definitions/text"},
+            "auth": {
+              "type": ["object", "null"],
+              "properties": {
+                "existingSecret": {"$ref": "#/definitions/text"}
+              }
+            },
+            "tenant": {"$ref": "#/definitions/text"},
+            "clusterLabel": {"$ref": "#/definitions/text"},
+            "clusters": {"$ref": "#/definitions/map"},
+            "maxAlerts": {"$ref": "#/definitions/wholeNumber"},
+            "timeout": {"$ref": "#/definitions/text"},
+            "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
+            "silences": {"$ref": "#/definitions/switch"},
+            "silenceMaxHours": {"$ref": "#/definitions/wholeNumber"},
+            "egressCIDRs": {"$ref": "#/definitions/list"}
+          }
+        }
+      }
+    },
+    "gitops": {
+      "type": ["object", "null"],
+      "properties": {
+        "argocd": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "mode": {"$ref": "#/definitions/text"},
+            "trackingAnnotation": {"$ref": "#/definitions/text"},
+            "instanceLabel": {"$ref": "#/definitions/text"},
+            "url": {"$ref": "#/definitions/text"}
+          }
+        }
+      }
+    },
+    "multicluster": {
+      "type": ["object", "null"],
+      "properties": {
+        "maxClusters": {"$ref": "#/definitions/wholeNumber"},
+        "healthcheckIntervalSec": {"$ref": "#/definitions/wholeNumber"},
+        "queryCacheTTLSec": {"$ref": "#/definitions/wholeNumber"},
+        "rateLimitQPS": {"$ref": "#/definitions/wholeNumber"},
+        "rateLimitBurst": {"$ref": "#/definitions/wholeNumber"},
+        "breakerConsecutiveFails": {"$ref": "#/definitions/wholeNumber"},
+        "breakerOpenSec": {"$ref": "#/definitions/wholeNumber"},
+        "clientQPS": {"$ref": "#/definitions/wholeNumber"},
+        "clientBurst": {"$ref": "#/definitions/wholeNumber"},
+        "reviewQPS": {"$ref": "#/definitions/wholeNumber"},
+        "reviewBurst": {"$ref": "#/definitions/wholeNumber"},
+        "wsMaxSubscriptions": {"$ref": "#/definitions/wholeNumber"},
+        "wsMaxSubscriptionsPerConn": {"$ref": "#/definitions/wholeNumber"},
+        "wsWatchStartConcurrency": {"$ref": "#/definitions/wholeNumber"},
+        "wsWatchOpeningConcurrency": {"$ref": "#/definitions/wholeNumber"},
+        "wsWatchStreamWindowKiB": {"$ref": "#/definitions/wholeNumber"},
+        "bigReadConcurrency": {"$ref": "#/definitions/wholeNumber"},
+        "eventListConcurrency": {"$ref": "#/definitions/wholeNumber"},
+        "flowSchemas": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "cachePriorityLevel": {"$ref": "#/definitions/text"},
+            "priorityLevel": {"$ref": "#/definitions/text"}
+          }
+        },
+        "toolServerKubectlConcurrency": {"$ref": "#/definitions/wholeNumber"},
+        "execCommands": {"$ref": "#/definitions/listOrText"}
+      }
+    },
+    "aws": {
+      "type": ["object", "null"],
+      "properties": {
+        "irsaRoleArn": {"$ref": "#/definitions/text"},
+        "region": {"$ref": "#/definitions/text"}
+      }
+    },
+    "serviceAccounts": {
+      "type": ["object", "null"],
+      "properties": {
+        "authService": {
+          "type": ["object", "null"],
+          "properties": {
+            "annotations": {"$ref": "#/definitions/map"}
+          }
+        },
+        "k8sService": {
+          "type": ["object", "null"],
+          "properties": {
+            "annotations": {"$ref": "#/definitions/map"}
+          }
+        },
+        "toolServer": {
+          "type": ["object", "null"],
+          "properties": {
+            "annotations": {"$ref": "#/definitions/map"}
+          }
+        },
+        "modelConfigController": {
+          "type": ["object", "null"],
+          "properties": {
+            "annotations": {"$ref": "#/definitions/map"}
+          }
+        }
+      }
+    },
+    "images": {
+      "type": ["object", "null"],
+      "properties": {
+        "frontend": {"$ref": "#/definitions/text"},
+        "authService": {"$ref": "#/definitions/text"},
+        "aiService": {"$ref": "#/definitions/text"},
+        "k8sService": {"$ref": "#/definitions/text"},
+        "sessionService": {"$ref": "#/definitions/text"},
+        "toolServer": {"$ref": "#/definitions/text"},
+        "modelConfigController": {"$ref": "#/definitions/text"},
+        "postgres": {"$ref": "#/definitions/text"},
+        "redis": {"$ref": "#/definitions/text"},
+        "gateway": {"$ref": "#/definitions/text"}
+      }
+    }
+  }
+}

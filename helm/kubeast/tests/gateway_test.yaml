@@ -407,3 +407,27 @@ tests:
           pattern: '\n\s*location [\s\S]*\n\s*add_header '
         template: gateway.yaml
         documentIndex: 0
+
+  - it: with every module turned on, no module has gateway locations yet, so the server block includes none
+    set:
+      modules.dashboards.enabled: true
+      modules.deploy.enabled: true
+      modules.ci.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'conf\.d/kubeast/server'
+        template: gateway.yaml
+        documentIndex: 0
+      - notExists:
+          path: data["module-locations.conf"]
+        template: gateway.yaml
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: nginx-config
+            mountPath: /etc/nginx/conf.d/kubeast/server/module-locations.conf
+            subPath: module-locations.conf
+        template: gateway.yaml
+        documentIndex: 1

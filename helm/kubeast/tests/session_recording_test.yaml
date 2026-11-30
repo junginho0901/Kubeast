@@ -1,7 +1,7 @@
 suite: Session recording — env, k8s-service volumes only, the file store needs a PVC, egress and the upload alert
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - networkpolicy.yaml
   - prometheusrule.yaml
   - secret.yaml
@@ -23,13 +23,13 @@ tests:
           value: kubeast-config
       - notExists:
           path: spec.template.spec.volumes
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
       - notExists:
           path: spec.template.spec.securityContext.fsGroup
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
@@ -67,14 +67,14 @@ tests:
           content:
             name: recording-spool
             emptyDir: {}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
       - equal:
           path: spec.template.spec.securityContext.fsGroup
           value: 65532
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
@@ -84,7 +84,7 @@ tests:
             name: recording-secret
             mountPath: /etc/kubeast/recording-secret
             readOnly: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector:
           path: metadata.name
           value: k8s-service
@@ -93,7 +93,7 @@ tests:
           content:
             name: recording-secret
           any: true
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector:
           path: metadata.name
           value: auth-service
@@ -103,7 +103,7 @@ tests:
       sessionRecording.enabled: true
       sessionRecording.secret: kubeast-recording-s3
       sessionRecording.s3.bucket: kubeast-sessions
-    template: deployments.yaml
+    template: deployment-k8s-service.yaml
     documentSelector:
       path: metadata.name
       value: k8s-service
@@ -120,7 +120,7 @@ tests:
       sessionRecording.storage: file
       sessionRecording.fileVolume:
         persistentVolumeClaim: {claimName: kubeast-recordings}
-    template: deployments.yaml
+    template: deployment-k8s-service.yaml
     documentSelector:
       path: metadata.name
       value: k8s-service
@@ -135,7 +135,7 @@ tests:
     set:
       sessionRecording.enabled: true
       sessionRecording.storage: file
-    template: deployments.yaml   # the checksum include renders the ConfigMap first
+    template: deployment-tool-server.yaml   # the first Deployment Helm renders; its checksum include renders the ConfigMap
     asserts:
       - failedTemplate:
           errorPattern: 'sessionRecording.storage: file needs sessionRecording.fileVolume'

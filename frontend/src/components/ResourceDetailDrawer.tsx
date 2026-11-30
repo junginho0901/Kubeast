@@ -36,6 +36,7 @@ import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFol
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
 import { ObjectUnreadable } from './resource-detail/DetailCommon'
 import { useConfirm } from '@/services/confirm'
+import type { DrawerTab } from '@/modules/contract'
 
 import NodeInfo from './resource-detail/NodeInfo'
 import NamespaceInfo from './resource-detail/NamespaceInfo'
@@ -88,7 +89,8 @@ const SYSTEM_REASON_EN: Record<SystemReason, string> = {
   systemRbac: 'It is a system permission (system:*, cluster-admin).',
 }
 
-export default function ResourceDetailDrawer() {
+// tabs: the drawer's tabs the module registry gives (LazyResourceDetailDrawer); this drawer draws Info and YAML
+export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTab[] }) {
   const { t } = useTranslation()
   const { target: asked, close, goBack, canGoBack } = useResourceDetail()
   // An object named with an apiVersion of another group than its Kind's drawer (a second group's Widget, opened from
@@ -409,6 +411,7 @@ export default function ResourceDetailDrawer() {
           canDelete={canDelete && !argoBlocked && !unreadable && !linkPending}
           argo={argo}
           tab={tab}
+          tabs={tabs}
           titleRef={titleRef}
           labelId={labelId}
           onClose={handleClose}

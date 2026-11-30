@@ -1,0 +1,158 @@
+suite: render snapshot — what the chart renders with the defaults and with a few switch sets
+# Each template is asserted on its own, in this order, so its documents keep their place in the snapshot when a
+# template file is split (its parts take its place in the list, in its order). NOTES.txt comes last: a document
+# added or removed anywhere moves it, and the run fails instead of adding or dropping a snapshot entry at the end.
+# A new template file goes into this list and into render_snapshot_cover_test.yaml. Kubeast's Secrets are found
+# already there (kubernetesProvider), so the generated values and the checksum annotations are the same every run.
+# A change to the render: `helm unittest -u helm/kubeast`, then read the snapshot's diff.
+templates:
+  - "*"
+release:
+  name: kubeast
+  namespace: kubeast
+# The version helm template assumes without --kube-version (Helm 4's client, 1.36): checks/kube-version.yaml renders too.
+capabilities:
+  majorVersion: 1
+  minorVersion: 36
+kubernetesProvider:
+  scheme:
+    "v1/Secret":
+      gvr: {version: v1, resource: secrets}
+      namespaced: true
+  objects:
+    - kind: Secret
+      apiVersion: v1
+      metadata: {name: kubeast-secrets, namespace: kubeast}
+      data:
+        POSTGRES_PASSWORD: a2VwdC1wb3N0Z3Jlcw==               # kept-postgres
+        REDIS_PASSWORD: a2VwdC1yZWRpcw==                     # kept-redis
+        DEFAULT_ADMIN_PASSWORD: a2VwdC1hZG1pbg==             # kept-admin
+        AI_APPROVAL_SECRET: a2VwdC1hcHByb3ZhbA==             # kept-approval
+        INTERNAL_API_TOKEN: a2VwdC1pbnRlcm5hbA==             # kept-internal
+        ALERT_WEBHOOK_TOKEN: a2VwdC13ZWJob29r                # kept-webhook
+    - kind: Secret
+      apiVersion: v1
+      metadata: {name: kubeast-redis-users, namespace: kubeast}
+      data:
+        REDIS_K8S_SERVICE_PASSWORD: a2VwdC1yZWRpcy1rOHMtc2VydmljZQ==   # kept-redis-k8s-service
+        REDIS_PROBE_PASSWORD: a2VwdC1yZWRpcy1wcm9iZQ==                 # kept-redis-probe
+        REDIS_TOOL_SERVER_PASSWORD: a2VwdC1yZWRpcy10b29sLXNlcnZlcg==   # kept-redis-tool-server
+    - kind: Secret
+      apiVersion: v1
+      metadata: {name: kubeast-auth-keys, namespace: kubeast}
+      data:
+        jwt_private.pem: a2VwdC1zaWduaW5nLWtleQ==                      # kept-signing-key
+tests:
+  - it: defaults
+    asserts: &each-template
+      - matchSnapshot: {}
+        template: configmap.yaml
+      - matchSnapshot: {}
+        template: deployment-auth-service.yaml
+      - matchSnapshot: {}
+        template: deployment-ai-service.yaml
+      - matchSnapshot: {}
+        template: deployment-k8s-service.yaml
+      - matchSnapshot: {}
+        template: deployment-session-service.yaml
+      - matchSnapshot: {}
+        template: deployment-frontend.yaml
+      - matchSnapshot: {}
+        template: deployment-tool-server.yaml
+      - matchSnapshot: {}
+        template: deployment-model-config-controller-go.yaml
+      - matchSnapshot: {}
+        template: flowschemas.yaml
+      - matchSnapshot: {}
+        template: gateway.yaml
+      - matchSnapshot: {}
+        template: hpa.yaml
+      - matchSnapshot: {}
+        template: impersonation-custom-roles.yaml
+      - matchSnapshot: {}
+        template: impersonation-investigator.yaml
+      - matchSnapshot: {}
+        template: impersonation-rbac.yaml
+      - matchSnapshot: {}
+        template: impersonation-viewer-hubble.yaml
+      - matchSnapshot: {}
+        template: impersonation-viewer-proxy.yaml
+      - matchSnapshot: {}
+        template: impersonation-viewer-whisker.yaml
+      - matchSnapshot: {}
+        template: ingress.yaml
+      - matchSnapshot: {}
+        template: logfiles-rbac.yaml
+      - matchSnapshot: {}
+        template: migrate-job.yaml
+      - matchSnapshot: {}
+        template: model-config-crd.yaml
+      - matchSnapshot: {}
+        template: networkpolicy.yaml
+      - matchSnapshot: {}
+        template: pdb.yaml
+      - matchSnapshot: {}
+        template: postgres.yaml
+      - matchSnapshot: {}
+        template: prometheusrule.yaml
+      - matchSnapshot: {}
+        template: rbac.yaml
+      - matchSnapshot: {}
+        template: redis.yaml
+      - matchSnapshot: {}
+        template: secret.yaml
+      - matchSnapshot: {}
+        template: servicemonitor.yaml
+      - matchSnapshot: {}
+        template: services.yaml
+      - matchSnapshotRaw: {}
+        template: NOTES.txt
+
+  - it: streams on
+    set:
+      streams.enabled: true
+    asserts: *each-template
+
+  - it: AI off
+    set:
+      ai.enabled: false
+    asserts: *each-template
+
+  - it: Secrets of your own
+    set:
+      secrets.existingSecret: company-kubeast
+      auth.signingKey.existingSecret: company-kubeast-signing-key
+    asserts: *each-template
+
+  - it: two pods of each service
+    set:
+      replicas:
+        authService: 2
+        aiService: 2
+        k8sService: 2
+        sessionService: 2
+        frontend: 2
+        toolServer: 2
+        gateway: 2
+    asserts: *each-template
+
+  - it: AI chats kept 180 days
+    set:
+      retention.chatDays: 180
+    asserts: *each-template
+
+  # Every module off is the defaults; each module on alone renders what that module adds.
+  - it: dashboards module on
+    set:
+      modules.dashboards.enabled: true
+    asserts: *each-template
+
+  - it: deploy module on
+    set:
+      modules.deploy.enabled: true
+    asserts: *each-template
+
+  - it: ci module on
+    set:
+      modules.ci.enabled: true
+    asserts: *each-template

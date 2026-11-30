@@ -56,7 +56,7 @@ export default function GPUNodesModelDistribution({ modelDistribution }: Props) 
                 </div>
                 <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${usedPct >= 80 ? 'bg-red-500' : usedPct >= 60 ? 'bg-amber-500' : 'bg-primary-bright'}`}
+                    className={`h-full rounded-full ${usedPct >= 80 ? 'bg-red-500' : usedPct >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                     style={{ width: `${Math.min(usedPct, 100)}%` }}
                   />
                 </div>

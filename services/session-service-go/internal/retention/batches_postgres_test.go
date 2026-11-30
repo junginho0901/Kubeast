@@ -93,7 +93,7 @@ func TestPostgresARunStoppedBetweenBatchesWritesItsRow(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	Purger{Pool: &stoppingDB{Pool: pool, stop: cancel}, Cfg: Config{ChatDays: 180}, Audit: audit.NewPostgresStore(pool, audit.ServiceAuth),
+	Purger{Pool: &stoppingDB{Pool: pool, stop: cancel}, Cfg: Config{ChatDays: 180}, Audit: audit.NewPostgresStore(pool, audit.ServiceAI),
 		Now: func() time.Time { return now }}.turn(ctx, PGLock{Pool: pool})
 
 	if n := count(t, pool, "sessions"); n != 1 {

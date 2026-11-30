@@ -19,6 +19,8 @@ export interface ToolApproval {
   args: Record<string, unknown>
   status: 'pending' | 'approved' | 'executed' | 'failed' | 'rejected' | 'expired'
   result: string | null
+  // the catalog key of a result ai-service itself wrote ("interrupted", "audit_unavailable", "late_executed", "late_failed"); "" or absent for a tool's output
+  result_key?: string
   created_at: string | null
   expires_at: string | null
   decided_at: string | null

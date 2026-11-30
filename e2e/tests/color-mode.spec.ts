@@ -73,4 +73,21 @@ test.describe('Color mode', () => {
     expect(cardBg.dark).toBe(cardBg.default)
     expect(cardBg.light).toBe(cardBg.default)
   })
+
+  test('the app sets the stored mode when public/color-mode.js did not run', async ({ browser }) => {
+    const ctx = await browser.newContext()
+    await ctx.addInitScript(([k, m]) => localStorage.setItem(k, m), [KEY, 'dark'])
+    let blocked = 0
+    await ctx.route('**/color-mode.js', (route) => {
+      blocked++
+      return route.abort()
+    })
+    const page = await ctx.newPage()
+    await page.goto('/login')
+    await expect(page.locator('input[autocomplete="email"]').first()).toBeVisible()
+    expect(blocked).toBeGreaterThan(0)
+    await expect.poll(() => htmlMode(page)).toBe('dark')
+    await expect.poll(() => htmlBg(page)).toBe(PAGE_BG.dark)
+    await ctx.close()
+  })
 })

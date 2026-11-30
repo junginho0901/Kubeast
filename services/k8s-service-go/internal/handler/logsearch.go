@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	authorizationv1 "k8s.io/api/authorization/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -110,31 +110,35 @@ func (h *Handler) serveLogSearch(w http.ResponseWriter, r *http.Request, namespa
 		if errors.Is(serr, logsearch.ErrTimeout) {
 			status = http.StatusGatewayTimeout
 		}
-		response.Error(w, status, response.Public(serr))
+		logStoreError(w, status, serr)
 		return
 	}
 	response.JSON(w, http.StatusOK, res)
 }
 
+// logStoreError answers a failed read of the log store with status, but a
+// store Service whose cluster had no free place for the whole wait (503 and
+// when to ask again) or that the cluster does not let the person read (403),
+// which every read answers alike.
+func logStoreError(w http.ResponseWriter, status int, err error) {
+	var busy *logsearch.BusyError
+	switch {
+	case errors.As(err, &busy):
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(busy.RetryAfter.Seconds()))))
+		status = http.StatusServiceUnavailable
+	case errors.Is(err, logsearch.ErrServiceRefused):
+		status = http.StatusForbidden
+	}
+	response.Error(w, status, response.Public(err))
+}
+
 // canReadPodLogs asks the cluster, as the signed-in user, for get pods/log in
-// namespace ("" = every namespace).
+// namespace ("" = every namespace), the answer remembered up to a minute.
 func (h *Handler) canReadPodLogs(ctx context.Context, namespace string) (bool, error) {
 	if h.logSearchCanI != nil {
 		return h.logSearchCanI(ctx, namespace)
 	}
-	cs, err := h.svc.ClientsetFor(ctx)
-	if err != nil {
-		return false, err
-	}
-	review, err := cs.AuthorizationV1().SelfSubjectAccessReviews().Create(ctx, &authorizationv1.SelfSubjectAccessReview{
-		Spec: authorizationv1.SelfSubjectAccessReviewSpec{ResourceAttributes: &authorizationv1.ResourceAttributes{
-			Verb: "get", Resource: "pods", Subresource: "log", Namespace: namespace,
-		}},
-	}, metav1.CreateOptions{})
-	if err != nil {
-		return false, err
-	}
-	return review.Status.Allowed, nil
+	return h.svc.MayReadPodLogs(ctx, namespace)
 }
 
 // logSearchRequest reads the query string; ranges are RFC 3339 or a "since" duration.

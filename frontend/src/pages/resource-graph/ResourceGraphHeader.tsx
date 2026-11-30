@@ -327,7 +327,7 @@ export function ResourceGraphHeader({
                   }}
                   className={`px-1.5 py-0.5 rounded-md text-xs transition-colors ${
                     kindFilters.has(kind)
-                      ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400/50'
+                      ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400'
                       : 'bg-slate-800 text-slate-500'
                   }`}
                 >

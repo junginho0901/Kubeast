@@ -1,7 +1,7 @@
 suite: ai.enabled — the AI services, the ModelConfig CRD and their RBAC and policies come and go together
-# deployments.yaml includes configmap.yaml and secret.yaml for its checksum annotation.
+# The Deployments include configmap.yaml and secret.yaml for their checksum annotation.
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - configmap.yaml
   - secret.yaml
   - services.yaml
@@ -23,23 +23,26 @@ tests:
       replicas.gateway: 2
     asserts:
       - hasDocuments:
-          count: 7
-        template: deployments.yaml
+          count: 1
+        template: deployment-ai-service.yaml
       - equal:
           path: metadata.name
           value: ai-service
-        template: deployments.yaml
-        documentIndex: 1
+        template: deployment-ai-service.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-tool-server.yaml
       - equal:
           path: metadata.name
           value: tool-server
-        template: deployments.yaml
-        documentIndex: 5
+        template: deployment-tool-server.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-model-config-controller-go.yaml
       - equal:
           path: metadata.name
           value: model-config-controller-go
-        template: deployments.yaml
-        documentIndex: 6
+        template: deployment-model-config-controller-go.yaml
       - hasDocuments:
           count: 4
         template: model-config-crd.yaml
@@ -79,13 +82,27 @@ tests:
       replicas.gateway: 2
     asserts:
       - hasDocuments:
-          count: 4
-        template: deployments.yaml
+          count: 0
+        template: deployment-ai-service.yaml
+      - hasDocuments:
+          count: 0
+        template: deployment-tool-server.yaml
+      - hasDocuments:
+          count: 0
+        template: deployment-model-config-controller-go.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-auth-service.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-k8s-service.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-session-service.yaml
       - equal:
           path: metadata.name
           value: frontend
-        template: deployments.yaml
-        documentIndex: 3
+        template: deployment-frontend.yaml
       - hasDocuments:
           count: 5
         template: services.yaml

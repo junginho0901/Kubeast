@@ -283,7 +283,22 @@ data:
   LOG_SEARCH_ENABLED: {{ .enabled | quote }}
 {{- if .enabled }}
 {{- if ne (empty .url) (empty .clusters) }}
-  {{- fail "features.logSearch needs url and clusters together (Kubeast cluster ID: value of labels.cluster) when enabled — or neither, when every cluster names its own store in Admin → Clusters" }}
+  {{- fail "features.logSearch needs url and clusters together (Kubeast cluster ID: value of labels.cluster) when enabled — or neither, when every cluster names its own store in Admin → Clusters or features.logSearch.service names a Loki Service in each" }}
+{{- end }}
+{{- with .service }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?/(https:)?[a-z0-9]([-a-z0-9]*[a-z0-9])?:[0-9]{1,5}(/[A-Za-z0-9._~-]+)*$" .) }}
+  {{- fail "features.logSearch.service must be namespace/[https:]service:port[/path]" }}
+{{- end }}
+{{- end }}
+{{- range $key := list "concurrency" "queueSeconds" }}
+{{- $value := dig "proxy" $key 0 $.Values.features.logSearch }}
+{{- if not (and (include "kubeast.wholeNumber" $value) (ge (int $value) 0)) }}
+  {{- fail (printf "features.logSearch.proxy.%s must be a whole number, 0 (the default) or more (got %v)" $key $value) }}
+{{- end }}
+{{- end }}
+{{- $urlTurns := dig "urlConcurrency" 0 . }}
+{{- if not (and (include "kubeast.wholeNumber" $urlTurns) (ge (int $urlTurns) 0)) }}
+  {{- fail (printf "features.logSearch.urlConcurrency must be a whole number, 0 (no limit) or more (got %v)" $urlTurns) }}
 {{- end }}
   LOG_SEARCH_BACKEND: {{ .backend | quote }}
   LOG_SEARCH_URL: {{ .url | quote }}
@@ -306,6 +321,10 @@ data:
   LOG_SEARCH_PER_USER_PER_MINUTE: {{ .perUserPerMinute | quote }}
   LOG_SEARCH_LOGQL: {{ .logql | default false | quote }}
   LOG_SEARCH_QUERY_MAX_BYTES: {{ dig "queryMaxBytes" 0 . | int64 | quote }}
+  LOG_SEARCH_SERVICE: {{ .service | default "" | quote }}
+  LOG_SEARCH_PROXY_CONCURRENCY: {{ dig "proxy" "concurrency" 0 . | int | quote }}
+  LOG_SEARCH_PROXY_QUEUE_SECONDS: {{ dig "proxy" "queueSeconds" 0 . | int | quote }}
+  LOG_SEARCH_URL_CONCURRENCY: {{ dig "urlConcurrency" 0 . | int | quote }}
 {{- end }}
 {{- end }}
 {{- with .Values.features.tracing }}

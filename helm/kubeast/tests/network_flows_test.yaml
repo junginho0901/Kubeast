@@ -1,7 +1,7 @@
 suite: Network flows — env, Relay TLS Secret, k8s-service egress, target-cluster RBAC, guards
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - networkpolicy.yaml
   - secret.yaml
   - impersonation-viewer-hubble.yaml
@@ -61,12 +61,12 @@ tests:
       - contains:
           path: spec.template.spec.volumes
           content: {name: network-flows-tls, secret: {secretName: relay-tls}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: network-flows-tls, mountPath: /etc/kubeast/network-flows, readOnly: true}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.egress
@@ -102,7 +102,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "features.networkFlows needs clusters"
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses an entry that is not proxy, https or calico
     set:
       features.networkFlows.enabled: true
@@ -110,7 +110,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "is not proxy, proxy:<namespace>/<service>:<port>, https://<host>:<port>, calico or calico:<namespace>/<service>:<port>"
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: renders calico clusters, and no Whisker RBAC in the release until whisker names one
     set:
       features.networkFlows.enabled: true

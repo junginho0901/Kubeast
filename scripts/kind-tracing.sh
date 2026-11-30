@@ -18,10 +18,10 @@ MAIN="${KIND_CLUSTER_NAME:-kubeast}"
 STORE="${LOGSEARCH_STORE_CLUSTER:-kubeast-b}"
 NAMESPACE="${NAMESPACE:-kubeast}"
 RELEASE="${RELEASE:-kubeast}"
-JAEGER_IMAGE="jaegertracing/jaeger:2.22.0"
+JAEGER_IMAGE="jaegertracing/jaeger:2.23.0"
 TEMPO_IMAGE="grafana/tempo:3.1.1"
 # e2e/tests/ai-traces-tools.spec.ts sends its traces with this from the first cluster
-TELEMETRYGEN_IMAGE="ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.164.1"
+TELEMETRYGEN_IMAGE="ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0"
 
 store_kubectl() { kubectl --kubeconfig <(kind get kubeconfig --name "$STORE") "$@"; }
 

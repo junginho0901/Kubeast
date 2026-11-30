@@ -16,6 +16,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -170,6 +171,10 @@ func (h *Handler) CreateAlertSilence(w http.ResponseWriter, r *http.Request) {
 	var in silenceIn
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
 		h.recordAuditWithPayload(r, "alert.silence.create", "silence", "", "", errors.New("unreadable body"), nil, nil)
+		if limits.TooLarge(err) {
+			response.Error(w, http.StatusRequestEntityTooLarge, limits.TooLargeDetail(64<<10))
+			return
+		}
 		response.Error(w, http.StatusBadRequest, "body: {matchers, durationMinutes, comment}")
 		return
 	}

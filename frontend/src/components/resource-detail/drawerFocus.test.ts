@@ -375,7 +375,7 @@ describe('the drawer', () => {
     const titleRef = { current: null }
     const tree = ResourceDetailHeader({
       kind: 'ConfigMap', displayKind: 'ConfigMap', ns: 'shop', name: 'a', effectiveRawJson: {}, canGoBack: false, canDelete: false,
-      tab: 'info', titleRef, onClose: () => {}, onGoBack: () => {}, onTabChange: () => {}, onDeleteClick: () => {}, t: ((k: string) => k) as never,
+      tab: 'info', tabs: [], titleRef, onClose: () => {}, onGoBack: () => {}, onTabChange: () => {}, onDeleteClick: () => {}, t: ((k: string) => k) as never,
     })
     const [title] = elementsOf(tree, (_props, type) => type === 'h2')
     expect(title.props.ref).toBe(titleRef)

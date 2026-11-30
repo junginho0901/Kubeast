@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def chart_probe_paths(port: int) -> set[str]:
     """The paths the chart's kubelet probes ask on this port: httpGet blocks and the probe helpers' dict arguments."""
-    text = (ROOT / "helm/kubeast/templates/deployments.yaml").read_text()
+    text = "".join(p.read_text() for p in sorted((ROOT / "helm/kubeast/templates").glob("deployment-*.yaml")))
     found = {path for path, num in re.findall(r"httpGet:\s*\n\s*path:\s*(\S+)\s*\n\s*port:\s*(\d+)", text) if int(num) == port}
     for args in re.findall(r'include "kubeast\.\w+" \(dict ([^)]*)\)', text):
         path, num = re.search(r'"path" "([^"]+)"', args), re.search(r'"port" (\d+)', args)

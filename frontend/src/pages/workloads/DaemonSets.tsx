@@ -58,8 +58,8 @@ export default function DaemonSets() {
     enabled: true,
     queryKey: ['workloads', 'daemonsets', selectedNamespace],
     path: selectedNamespace === 'all'
-      ? '/api/v1/daemonsets'
-      : `/api/v1/namespaces/${selectedNamespace}/daemonsets`,
+      ? '/apis/apps/v1/daemonsets'
+      : `/apis/apps/v1/namespaces/${selectedNamespace}/daemonsets`,
     query: 'watch=1',
     applyEvent: (prev, event) => applyDaemonSetWatchEvent(prev as DaemonSetInfo[] | undefined, event),
     gatherEveryMs: LIST_GATHER_MS,

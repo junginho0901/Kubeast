@@ -612,6 +612,49 @@ true
 
 
 {{/*
+The gateway's locations of the turned-on modules (modules.<name>.enabled), made from the api of each module's contract,
+files/modules/<name>.yaml: one location per entry, its prefix to http://<service>:<port>, with ^~ so no regex location
+of files/nginx.conf takes its requests. Empty while no turned-on module has an api, as now; console's locations are
+files/nginx.conf's own, which docker-compose mounts too. kubeast.gatewayNginxConf adds the server block's include when it
+is not empty, and gateway.yaml mounts it as conf.d/kubeast/server/module-locations.conf. scripts/chart-module-locations.sh
+renders a contract with an api.
+*/}}
+{{- define "kubeast.moduleLocations" -}}
+{{- range $path, $_ := .Files.Glob "files/modules/*.yaml" -}}
+{{- $contract := $.Files.Get $path | fromYaml -}}
+{{- $name := base $path | trimSuffix ".yaml" -}}
+{{- if ne (toString $contract.name) $name -}}
+{{- fail (printf "%s: name is %q, not %q, the file's name" $path (toString $contract.name) $name) -}}
+{{- end -}}
+{{- if eq (toString (dig $name "enabled" false ($.Values.modules | default dict))) "true" -}}
+{{- range $contract.api -}}
+{{- $prefix := toString .prefix -}}
+{{- $service := toString .service -}}
+{{- $port := toString .port -}}
+{{- if not (regexMatch `^(/[a-z0-9_-]+){2,}/?$` $prefix) -}}
+{{- fail (printf "%s: api prefix %q is not two or more lowercase path segments, such as /api/v1/%s/" $path $prefix $name) -}}
+{{- end -}}
+{{- if not (regexMatch `^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$` $service) -}}
+{{- fail (printf "%s: api service %q is not the name of a Service" $path $service) -}}
+{{- end -}}
+{{- if not (and (regexMatch `^[1-9][0-9]{0,4}$` $port) (le (atoi $port) 65535)) -}}
+{{- fail (printf "%s: api port %q is not a port number" $path $port) -}}
+{{- end }}
+        # The {{ $name }} module ({{ $path }}).
+        location ^~ {{ $prefix }} {
+            proxy_pass http://{{ $service }}:{{ $port }};
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 The gateway's nginx.conf: files/nginx.conf as written, or with streams.enabled the terminals' and followed logs'
 locations (the ones holding exec/ws, logs/stream, logfiles/stream and debug-shell/ws, each with its 3600 s timeouts)
 sent to k8s-service-stream, plus a location for a node shell as API clients open it. The upstream is in
@@ -640,6 +683,20 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 
 ` -}}
 {{- $conf = replace "        location /api/v1/nodes {\n" (print $nodeShell "        location /api/v1/nodes {\n") $conf -}}
+{{- end -}}
+{{- $moduleLocations := include "kubeast.moduleLocations" . -}}
+{{- if $moduleLocations -}}
+{{- range $prefix := regexFindAll `(?m)^        location \^~ \S+ \{$` $moduleLocations -1 -}}
+{{- $p := trimSuffix " {" (trimPrefix "        location ^~ " $prefix) -}}
+{{- if regexMatch (printf `(?m)^[ \t]*location (= |\^~ )?%s \{` (regexQuoteMeta $p)) $conf -}}
+{{- fail (printf "a module's contract (files/modules) takes %s, which files/nginx.conf has a location of already" $p) -}}
+{{- end -}}
+{{- end -}}
+{{- $include := "\n\n        # The turned-on modules' locations, made from the api of their contracts (kubeast.moduleLocations).\n        include /etc/nginx/conf.d/kubeast/server/*.conf;\n    }\n}\n" -}}
+{{- if not (regexMatch `\n    \}\n\}\n*$` $conf) -}}
+{{- fail "files/nginx.conf does not end with its server block's and the http block's closing braces, where the modules' include goes" -}}
+{{- end -}}
+{{- $conf = regexReplaceAll `\n    \}\n\}\n*$` $conf $include -}}
 {{- end -}}
 {{- if eq (toString (dig "servedByHeader" false .Values.gateway)) "true" -}}
 {{- $conf = regexReplaceAll `(?m)^([ \t]*)(add_header Content-Security-Policy "[^"\n]*"[^\n]*\n)` $conf "${1}${2}${1}add_header X-Kubeast-Gateway $$hostname always;\n" -}}
@@ -687,7 +744,9 @@ times its pods while a rollout runs — replicas.<key>, or autoscaling.<key>.max
 (every Deployment's maxSurge 1, kubeast.rollingUpdate) — then the migration pool
 (4, dbsession.MigrationPoolMaxConns) and 10 kept for psql and PostgreSQL's 3 superuser slots. Each k8s-service and
 auth-service pod adds one: k8s-service's health status lock (internal/pglock) and auth-service's retention lock
-(internal/retention, while a purge runs) hold a connection of their own outside the pool. ai-service and the
+(internal/retention, while a purge runs) hold a connection of their own outside the pool, and so does each
+session-service pod's chat retention lock (its internal/retention) with retention.chatDays set, the only case it
+runs (read with dig, so values without retention render). ai-service and the
 ModelConfig controller (one pod, two while it rolls) count with ai.enabled. With streams.enabled (read with dig, so
 values without streams render), k8s-service-stream runs the k8s-service image with its pool: streams.replicas pods
 plus one while it rolls (its strategy's maxSurge 1). templates/checks/db-connections.yaml, NOTES.txt.
@@ -708,6 +767,8 @@ plus one while it rolls (its strategy's maxSurge 1). templates/checks/db-connect
 {{- $pods = add $pods 1 -}}
 {{- $perPod := int (dig $key "maxConns" 0 $pool) -}}
 {{- if has $key (list "k8sService" "authService") -}}
+{{- $perPod = add $perPod 1 -}}
+{{- else if and (eq $key "sessionService") (gt (int (dig "chatDays" 0 ($.Values.retention | default dict))) 0) -}}
 {{- $perPod = add $perPod 1 -}}
 {{- end -}}
 {{- $total = add $total (mul $pods $perPod) -}}

@@ -2,12 +2,10 @@ package retention
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/auditsink"
-	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
 )
 
@@ -71,9 +68,9 @@ func TestPostgresPurgeDeletesOnlyExpiredRows(t *testing.T) {
 	pool := freshMigratedDatabase(t)
 	ctx := context.Background()
 	now := time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
-	old := now.AddDate(0, 0, -400)    // beyond both windows
-	middle := now.AddDate(0, 0, -200) // beyond chat (180), within audit (365)
-	recent := now.AddDate(0, 0, -10)  // within both
+	old := now.AddDate(0, 0, -400)    // beyond the audit window (365)
+	middle := now.AddDate(0, 0, -200) // within it
+	recent := now.AddDate(0, 0, -10)  // within it
 
 	// One statement per Exec: the extended protocol does not take several
 	// parameterised statements in one call.
@@ -102,157 +99,24 @@ func TestPostgresPurgeDeletesOnlyExpiredRows(t *testing.T) {
 		}
 	}
 
-	res, err := Purger{Pool: pool, Cfg: Config{AuditDays: 365, ChatDays: 180}}.Purge(ctx, now)
+	res, err := Purger{Pool: pool, Cfg: Config{AuditDays: 365}}.Purge(ctx, now)
 	if err != nil {
 		t.Fatalf("purge: %v", err)
 	}
-	// audit: only the 400-day row; chat: s-old and s-mid (with their messages,
-	// contexts); tool approvals: t-old (by age and by session), t-mid-in-new (by age).
-	if res.AuditRows != 1 || res.Sessions != 2 || res.ToolApprovals != 2 {
-		t.Fatalf("result = %+v, want audit 1, sessions 2, tool_approvals 2", res)
+	// audit: only the 400-day row. Every chat row stays, the old ones too: session-service purges them.
+	if res.AuditRows != 1 {
+		t.Fatalf("result = %+v, want audit 1", res)
 	}
-	if n := count(t, pool, "auth_audit_logs"); n != 2 {
-		t.Fatalf("audit rows left = %d, want 2", n)
-	}
-	if n := count(t, pool, "sessions"); n != 1 {
-		t.Fatalf("sessions left = %d, want 1", n)
-	}
-	if n := count(t, pool, "messages"); n != 1 {
-		t.Fatalf("messages left = %d (cascade), want 1", n)
-	}
-	if n := count(t, pool, "session_contexts"); n != 1 {
-		t.Fatalf("session_contexts left = %d (cascade), want 1", n)
-	}
-	if n := count(t, pool, "tool_approvals"); n != 1 {
-		t.Fatalf("tool_approvals left = %d, want 1", n)
-	}
-	var left string
-	if err := pool.QueryRow(ctx, "SELECT id FROM sessions").Scan(&left); err != nil || left != "s-new" {
-		t.Fatalf("remaining session = %q, %v", left, err)
+	for table, want := range map[string]int64{"auth_audit_logs": 2, "sessions": 3, "messages": 3, "session_contexts": 3, "tool_approvals": 3} {
+		if n := count(t, pool, table); n != want {
+			t.Fatalf("%s left = %d, want %d", table, n, want)
+		}
 	}
 
 	// A second run finds nothing.
-	again, err := Purger{Pool: pool, Cfg: Config{AuditDays: 365, ChatDays: 180}}.Purge(ctx, now)
+	again, err := Purger{Pool: pool, Cfg: Config{AuditDays: 365}}.Purge(ctx, now)
 	if err != nil || !reflect.DeepEqual(again, Result{}) {
 		t.Fatalf("second purge = %+v, %v; want zero", again, err)
-	}
-}
-
-// An install whose chat tables the ai-service ORM created before the migrations has no ON DELETE CASCADE on
-// messages and session_contexts (the baseline's CREATE TABLE IF NOT EXISTS left them as they were).
-func TestPostgresPurgeDeletesConversationsWhoseTablesDoNotCascade(t *testing.T) {
-	pool := freshMigratedDatabase(t)
-	ctx := context.Background()
-	for _, table := range []string{"messages", "session_contexts"} {
-		var name string
-		if err := pool.QueryRow(ctx, `SELECT conname FROM pg_constraint WHERE conrelid = $1::regclass AND confrelid = 'sessions'::regclass AND contype = 'f'`, table).Scan(&name); err != nil {
-			t.Fatalf("%s: foreign key: %v", table, err)
-		}
-		if _, err := pool.Exec(ctx, `ALTER TABLE `+table+` DROP CONSTRAINT `+pgx.Identifier{name}.Sanitize()+`, ADD FOREIGN KEY (session_id) REFERENCES sessions (id)`); err != nil {
-			t.Fatalf("%s: foreign key as the ORM made it: %v", table, err)
-		}
-		var onDelete string
-		if err := pool.QueryRow(ctx, `SELECT confdeltype FROM pg_constraint WHERE conrelid = $1::regclass AND confrelid = 'sessions'::regclass AND contype = 'f'`, table).Scan(&onDelete); err != nil || onDelete != "a" {
-			t.Fatalf("%s: on delete %q (%v), want no action", table, onDelete, err)
-		}
-	}
-	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	old, recent := now.AddDate(0, 0, -200), now.AddDate(0, 0, -10)
-	seed := []string{
-		`INSERT INTO sessions (id, user_id, title, created_at, updated_at) VALUES ('s-old', 'u1', 'old', $1, $1), ('s-new', 'u1', 'new', $2, $2)`,
-		`INSERT INTO messages (session_id, role, content, created_at) VALUES ('s-old', 'user', 'a', $1), ('s-old', 'assistant', 'b', $1), ('s-new', 'user', 'c', $2)`,
-		`INSERT INTO session_contexts (session_id, state, cache, updated_at) VALUES ('s-old', '{}', '{}', $1), ('s-new', '{}', '{}', $2)`,
-	}
-	for _, stmt := range seed {
-		if _, err := pool.Exec(ctx, stmt, old, recent); err != nil {
-			t.Fatalf("seed %q: %v", stmt[:40], err)
-		}
-	}
-	// a recent approval in the old conversation: it goes with the conversation, not by its age
-	if _, err := pool.Exec(ctx, `INSERT INTO tool_approvals (id, session_id, user_id, user_email, cluster, tool, args, status, created_at, expires_at)
-		VALUES ('t-recent-in-old', 's-old', 'u1', 'u1@example.com', 'self', 'k8s_scale', '{}', 'rejected', $1, $1)`, recent); err != nil {
-		t.Fatalf("seed approval: %v", err)
-	}
-
-	res, err := Purger{Pool: pool, Cfg: Config{ChatDays: 180}}.Purge(ctx, now)
-	if err != nil {
-		t.Fatalf("purge: %v", err)
-	}
-	if res.Sessions != 1 || res.ToolApprovals != 1 {
-		t.Fatalf("result = %+v, want sessions 1, tool_approvals 1", res)
-	}
-	for table, want := range map[string]int64{"sessions": 1, "messages": 1, "session_contexts": 1, "tool_approvals": 0} {
-		if n := count(t, pool, table); n != want {
-			t.Errorf("%s left = %d, want %d", table, n, want)
-		}
-	}
-	var left string
-	if err := pool.QueryRow(ctx, "SELECT session_id FROM messages").Scan(&left); err != nil || left != "s-new" {
-		t.Fatalf("remaining message is of %q, %v", left, err)
-	}
-}
-
-// The tool approvals a purge deletes while approved, by age or with their idle conversation, are named in the run's
-// record by ids and names, without the call's arguments; one deleted in another state is only counted.
-func TestPostgresPurgeNamesTheApprovalsItDeletedWhileApproved(t *testing.T) {
-	pool := freshMigratedDatabase(t)
-	ctx := context.Background()
-	now := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
-	old, recent := now.AddDate(0, 0, -200), now.AddDate(0, 0, -1)
-	seed := []string{
-		`INSERT INTO auth_users (id, name, email, password_hash) VALUES ('u1', 'U', 'u1@example.com', 'x')`,
-		`INSERT INTO sessions (id, user_id, title, created_at, updated_at) VALUES ('s-idle', 'u1', 'idle', $1, $1), ('s-live', 'u1', 'live', $2, $2)`,
-		`INSERT INTO tool_approvals (id, session_id, user_id, user_email, cluster, tool, args, status, created_at, expires_at, decided_at) VALUES
-		   ('a-old-approved', 's-live', 'u1', 'u1@example.com', 'self', 'k8s_patch_resource', '{"env":"raw-arg-value"}', 'approved', $1, $1, $1),
-		   ('a-old-executed', 's-live', 'u1', 'u1@example.com', 'self', 'k8s_scale', '{}', 'executed', $1, $1, $1),
-		   ('a-idle-approved', 's-idle', 'u1', 'u1@example.com', 'prod', 'k8s_scale', '{}', 'approved', $2, $2, $2),
-		   ('a-new-approved', 's-live', 'u1', 'u1@example.com', 'self', 'k8s_scale', '{}', 'approved', $2, $2, $2)`,
-	}
-	for _, stmt := range seed {
-		args := []any{old, recent}
-		if !strings.Contains(stmt, "$1") {
-			args = nil
-		}
-		if _, err := pool.Exec(ctx, stmt, args...); err != nil {
-			t.Fatalf("seed %q: %v", stmt[:40], err)
-		}
-	}
-
-	w := &captureWriter{}
-	res := Purger{Pool: pool, Cfg: Config{ChatDays: 180}, Audit: w, Now: func() time.Time { return now }}.RunOnce(ctx)
-	if res.ToolApprovals != 3 || res.Sessions != 1 {
-		t.Fatalf("result = %+v, want tool_approvals 3, sessions 1", res)
-	}
-	if len(w.recs) != 1 || w.recs[0].Result != audit.ResultSuccess {
-		t.Fatalf("records = %+v", w.recs)
-	}
-	var after struct {
-		OpenApprovals []OpenApproval `json:"open_approvals"`
-	}
-	if err := json.Unmarshal(w.recs[0].After, &after); err != nil {
-		t.Fatal(err)
-	}
-	got := after.OpenApprovals
-	slices.SortFunc(got, func(a, b OpenApproval) int { return strings.Compare(a.ID, b.ID) })
-	want := []OpenApproval{
-		{ID: "a-idle-approved", SessionID: "s-idle", Tool: "k8s_scale", Cluster: "prod", ApprovedAt: &recent},
-		{ID: "a-old-approved", SessionID: "s-live", Tool: "k8s_patch_resource", Cluster: "self", ApprovedAt: &old},
-	}
-	if len(got) != len(want) {
-		t.Fatalf("open_approvals = %+v, want %+v", got, want)
-	}
-	for i := range want {
-		g, e := got[i], want[i]
-		if g.ID != e.ID || g.SessionID != e.SessionID || g.Tool != e.Tool || g.Cluster != e.Cluster || g.ApprovedAt == nil || !g.ApprovedAt.Equal(*e.ApprovedAt) {
-			t.Errorf("open_approvals[%d] = %+v, want %+v", i, g, e)
-		}
-	}
-	if strings.Contains(string(w.recs[0].After), "raw-arg-value") {
-		t.Fatalf("the record holds a call's argument: %s", w.recs[0].After)
-	}
-	var left string
-	if err := pool.QueryRow(ctx, `SELECT string_agg(id, ',') FROM tool_approvals`).Scan(&left); err != nil || left != "a-new-approved" {
-		t.Fatalf("approvals left = %q, %v", left, err)
 	}
 }
 
@@ -266,22 +130,12 @@ func TestPostgresPurgeBatches(t *testing.T) {
 		now.AddDate(0, 0, -400), total); err != nil {
 		t.Fatal(err)
 	}
-	for _, stmt := range []string{
-		`INSERT INTO sessions (id, user_id, title, created_at, updated_at) SELECT 's-' || g, 'u1', 't', $1, $1 FROM generate_series(1, $2) g`,
-		`INSERT INTO messages (session_id, role, content, created_at) SELECT 's-' || g, 'user', 'x', $1 FROM generate_series(1, $2) g`,
-	} {
-		if _, err := pool.Exec(ctx, stmt, now.AddDate(0, 0, -400), total); err != nil {
-			t.Fatal(err)
-		}
+	res, err := Purger{Pool: pool, Cfg: Config{AuditDays: 365}}.Purge(ctx, now)
+	if err != nil || res.AuditRows != int64(total) {
+		t.Fatalf("batched purge = %+v, %v; want %d rows", res, err, total)
 	}
-	res, err := Purger{Pool: pool, Cfg: Config{AuditDays: 365, ChatDays: 365}}.Purge(ctx, now)
-	if err != nil || res.AuditRows != int64(total) || res.Sessions != int64(total) {
-		t.Fatalf("batched purge = %+v, %v; want %d rows and %d sessions", res, err, total, total)
-	}
-	for _, table := range []string{"auth_audit_logs", "sessions", "messages"} {
-		if n := count(t, pool, table); n != 0 {
-			t.Fatalf("%s rows left = %d", table, n)
-		}
+	if n := count(t, pool, "auth_audit_logs"); n != 0 {
+		t.Fatalf("auth_audit_logs rows left = %d", n)
 	}
 }
 

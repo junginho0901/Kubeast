@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/junginho0901/kubeast/services/pkg/turnlock"
 )
 
 // Store is the database side of the chain (PG below; fakes in tests).
@@ -35,12 +37,12 @@ type Store interface {
 	ReviewHashes(ctx context.Context, ids []string) (map[string][]byte, error)
 }
 
-// lockKey is the advisory lock the sealing transaction takes (distinct from
-// the sink dispatcher's).
-const lockKey int64 = 7_432_119_027
-
-// anchorLockKey is the advisory lock an anchor's transaction takes.
-const anchorLockKey int64 = 7_432_119_028
+// lockKey is the advisory lock the sealing transaction takes, anchorLockKey the
+// one an anchor's transaction takes (services/pkg/turnlock).
+const (
+	lockKey       = turnlock.AuditChain
+	anchorLockKey = turnlock.AuditChainAnchor
+)
 
 // anchorLockWait is the lock_timeout and statement_timeout of an anchor's transaction: another replica holds the lock
 // through its whole anchor, the sink upload included (putTimeout, 60 s), which is longer than the session limits every

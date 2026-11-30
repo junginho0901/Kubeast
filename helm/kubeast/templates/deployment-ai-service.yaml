@@ -1,0 +1,68 @@
+{{- if .Values.ai.enabled }}
+---
+# --- AI Service ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-service
+  labels:
+    app: ai-service
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  {{- include "kubeast.replicas" (dict "root" $ "key" "aiService") | nindent 2 }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  selector:
+    matchLabels:
+      app: ai-service
+  template:
+    metadata:
+      labels:
+        app: ai-service
+      annotations:
+        checksum/config: {{ include "kubeast.configChecksum" . }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "kubeast.terminationGrace" . | nindent 6 }}
+      {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 6 }}
+      {{- include "kubeast.topologySpread" (dict "root" $ "app" "ai-service") | nindent 6 }}
+      containers:
+        - name: ai-service
+          image: "{{ .Values.images.aiService }}:{{ .Values.global.imageTag }}{{ if .Values.ai.providers.claudeCode.enabled }}{{ .Values.ai.providers.claudeCode.imageTagSuffix }}{{ end }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "kubeast.containerSecurityContext" . | nindent 10 }}
+          {{- include "kubeast.aiServiceResources" $ | nindent 10 }}
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - configMapRef:
+                name: kubeast-config
+            - secretRef:
+                name: {{ include "kubeast.secretsName" . }}
+            {{- with .Values.ai.apiKeysSecret }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          {{- if .Values.customCAs }}
+          env:
+            - name: CUSTOM_CA_DIR
+              value: /etc/kubeast/ca
+          {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- include "kubeast.dbCAVolumeMount" . | nindent 12 }}
+            {{- include "kubeast.customCAVolumeMount" . | nindent 12 }}
+          {{- include "kubeast.preStop" . | nindent 10 }}
+          {{- include "kubeast.quickReadiness" (dict "root" $ "path" "/api/v1/ai/health" "port" 8001 "delay" 5) | nindent 10 }}
+          livenessProbe:
+            httpGet:
+              path: /api/v1/ai/health
+              port: 8001
+            initialDelaySeconds: 15
+            periodSeconds: 30
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- include "kubeast.dbCAVolume" . | nindent 8 }}
+        {{- include "kubeast.customCAVolume" . | nindent 8 }}
+{{- end }}

@@ -358,8 +358,8 @@ func (h *AuthHandler) decideAccessRequest(w http.ResponseWriter, r *http.Request
 		}
 	}
 	in.Note = strings.TrimSpace(in.Note)
-	if len(in.Note) > accessRequestReasonMax {
-		response.Error(w, http.StatusBadRequest, "note too long")
+	if msg := textTooLong("note", in.Note, accessRequestReasonMax); msg != "" {
+		response.Error(w, http.StatusBadRequest, msg)
 		return
 	}
 	if req.Status != repository.AccessRequestPending {

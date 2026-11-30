@@ -1,4 +1,4 @@
-# The number check's policy reports, on the second cluster (`default`, Kyverno 1.19), written by hand — Kyverno's
+# The number check's policy reports, on the second cluster (`default`, Kyverno 1.20), written by hand — Kyverno's
 # report controller keeps to the reports it labels app.kubernetes.io/managed-by=kyverno. One policy name comes from
 # two sources, two results name their resources instead of a scope (one names two ConfigMaps), a report is about a
 # Service, and every result appears once.

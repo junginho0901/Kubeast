@@ -2,6 +2,9 @@ import type { TFunction } from 'i18next'
 
 import type { BulkCreateAnswer, BulkCreateFailure } from '@/services/api'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
+import { passwordRuleText, type PasswordRule } from '@/utils/passwordRule'
+
+type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => string
 
 export interface BulkCsvUser {
   name: string
@@ -79,8 +82,10 @@ export function bulkCreateFailures(err: unknown): BulkCreateFailure[] {
 }
 
 // What the server's reason says, with what its words cannot: a policy, the permissions, a team.
-export function createRefusalText(t: (key: string, fallback: string) => string, reason: BulkCreateFailure['reason'], detail?: string): string {
-  return `${reasonText(t, reason)}${detail ? `: ${detail}` : ''}`
+// A password the rules refused adds the rule in the reader's language (the server's English for one it does not know).
+export function createRefusalText(t: Tr, reason: BulkCreateFailure['reason'], detail?: string, rule?: PasswordRule): string {
+  const said = detail && reason === 'password' ? passwordRuleText(rule, detail, t) : detail
+  return `${reasonText(t, reason)}${said ? `: ${said}` : ''}`
 }
 
 function reasonText(t: (key: string, fallback: string) => string, reason: BulkCreateFailure['reason']): string {
@@ -110,7 +115,8 @@ function reasonText(t: (key: string, fallback: string) => string, reason: BulkCr
 
 // One line per account left out, with why.
 export function bulkCreateFailureRows(t: TFunction, failed: BulkCreateFailure[]): string[] {
-  return failed.map((f) => `${f.email || '-'}: ${createRefusalText(t, f.reason, f.detail)}`)
+  const tr: Tr = (key, fallback, opts) => t(key, { defaultValue: fallback, ...opts })
+  return failed.map((f) => `${f.email || '-'}: ${createRefusalText(tr, f.reason, f.detail, f)}`)
 }
 
 export function bulkCreateSummary(t: TFunction, total: number, failed: number): string {

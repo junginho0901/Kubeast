@@ -1,7 +1,7 @@
 suite: OIDC Google group lookup — env, auth-service credential volume, projected token, guard
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - secret.yaml
 set:
   auth.oidc.enabled: true
@@ -27,7 +27,7 @@ tests:
           path: spec.template.spec.volumes
           content: {name: google-groups}
           any: true
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
   - it: mounts the credential file and the projected token for a federation from this cluster
     set:
@@ -51,19 +51,19 @@ tests:
           content:
             name: google-groups
             secret: {secretName: kubeast-google-groups, defaultMode: 0440, items: [{key: credentials.json, path: credentials.json}]}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.volumes
           content:
             name: google-token
             projected: {sources: [{serviceAccountToken: {audience: //iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/k, expirationSeconds: 3600, path: token}}]}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: google-token, mountPath: /var/run/secrets/google, readOnly: true}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
   - it: a key file needs no projected token
     set:
@@ -73,7 +73,7 @@ tests:
       - notContains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: google-token, mountPath: /var/run/secrets/google, readOnly: true}
-        template: deployments.yaml
+        template: deployment-auth-service.yaml
         documentSelector: {path: metadata.name, value: auth-service}
   - it: fails without the credential Secret
     set:
@@ -81,4 +81,4 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "auth.oidc.googleGroups needs credentialsSecret: a Secret with credentials.json (external_account or service_account)"
-        template: deployments.yaml
+        template: deployment-auth-service.yaml

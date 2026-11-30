@@ -720,6 +720,10 @@ export interface LogSearchStatus {
   cluster_label?: string
   label_name?: string
   message?: string
+  // 'service': a Loki Service read through the cluster's API server (endpoint names it); busy: every turn of that
+  // cluster was taken, so the store was not asked
+  via?: 'service'
+  busy?: boolean
 }
 
 // Range query — one (t, v) per sample, points ordered chronologically.
@@ -2301,6 +2305,9 @@ export interface BulkCreateFailure {
   // cluster_role: said by the screen before anything is sent, the rest by the server too
   reason: 'missing_fields' | 'name' | 'name_length' | 'password' | 'role' | 'cluster_role' | 'ceiling' | 'team' | 'exists' | 'failed'
   detail?: string
+  // a password the rules refused: the rule of `detail` (utils/passwordRule)
+  code?: string
+  values?: Record<string, string | number>
 }
 
 export interface BulkCreateAnswer {

@@ -1,0 +1,64 @@
+"""kubeast_ai_tool_calls_total: each tool call of Kubeast's AI, by tool and outcome.
+
+Counted once per call where its ai.tool.call row is written, whether the row was stored or not: the chat and the floating
+chat in streaming._call_tool (both loops), alert investigations in investigation.runner's call_tool. MCP calls of outside
+agents are ai.mcp.call rows and not counted here. outcome is repeated (ai.refuseRepeatedReads held the call, nothing ran),
+refused (an answer whose status is a refusal — forbidden, not_permitted, audit_unavailable, rate_limited, busy — or a
+tool an investigation may not call, a report of an earlier investigation too), error (the tool answered with an error or its run failed) or ok (any other answer, a
+not_found and a write waiting for approval included), as the row's result and status read. tool is the tool's name when
+Kubeast has that tool, else "other", so a name the model made up adds no series. No cluster, namespace, user or model
+label; no series is made before a call (no alert reads this counter).
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from prometheus_client import Counter
+
+from app.metrics import SERVICE
+
+OK, ERROR, REFUSED, REPEATED = "ok", "error", "refused", "repeated"
+OUTCOMES = (OK, ERROR, REFUSED, REPEATED)
+OTHER_TOOL = "other"
+# The answer statuses that are refusals (streaming.tool_outcome counts them as failed calls); not_found and unavailable
+# are the tool answering.
+REFUSAL_STATUSES = frozenset({"forbidden", "not_permitted", "audit_unavailable", "rate_limited", "busy"})
+
+TOOL_CALLS = Counter(
+    "kubeast_ai_tool_calls_total",
+    "Tool calls of the chat, the floating chat and alert investigations, by tool and outcome (ok, error, refused, "
+    "repeated).",
+    ["service", "tool", "outcome"],
+)
+
+
+@lru_cache(maxsize=1)
+def known_tools() -> frozenset[str]:
+    """The names of every tool Kubeast offers a model (the turned-on modules' tools, before any filter)."""
+    from app.services.ai.tools import module_tools
+
+    return frozenset(t["function"]["name"] for t in module_tools())
+
+
+def tool_label(name: object) -> str:
+    return name if isinstance(name, str) and name in known_tools() else OTHER_TOOL
+
+
+def outcome_of(answer, read=None) -> str:
+    """ok, error or refused for a tool's answer, read as its ai.tool.call row reads it: read is that row's (result, error,
+    status) where the caller made it otherwise (streaming.read_outcome of a call that ran, an investigation's raw-text
+    reading), else streaming.tool_outcome's."""
+    if read is None:
+        from app.services.ai.streaming import tool_outcome
+
+        read = tool_outcome(answer)
+    result, _error, status = read
+    if status in REFUSAL_STATUSES:
+        return REFUSED
+    return OK if result == "success" else ERROR
+
+
+def counted(name: object, outcome: str) -> None:
+    """Counts one call of the tool name as outcome; an outcome other than the four counts nothing."""
+    if outcome in OUTCOMES:
+        TOOL_CALLS.labels(SERVICE, tool_label(name), outcome).inc()
