@@ -78,6 +78,8 @@ auth:
     viewerProxyServices: []
     #  - {namespace: monitoring, service: prometheus, port: 9090}
     #  - {namespace: opencost, service: opencost, port: 9003}
+    #  - {namespace: loki, service: loki, port: 3100}                     # a log store Service (cluster-requirements §14)
+    #  - {namespace: loki, service: loki-gateway, port: 443, https: true}  # "https:loki-gateway:443", reached over TLS
   # Temporary access requests (off by default). When on:
   # - In Settings → Cluster access, users request a higher role (up to Write by default) on a cluster
   #   they already have access to, for up to maxHours, with a reason.
@@ -198,6 +200,13 @@ resources:               # per-container requests / memory limit (the full list 
   k8sServiceStream:      # streams.enabled only; k8sService's numbers for a start, not measured yet
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
+
+# Kubeast's parts (core-and-modules.md), one switch each. console is what this chart runs and stays on: false stops the render.
+modules:
+  console: { enabled: true }
+  dashboards: { enabled: false }   # (alpha) no template of this chart reads it
+  deploy: { enabled: false }       # (alpha) no template of this chart reads it
+  ci: { enabled: false }           # (alpha) no template of this chart reads it
 
 # AI keys: injected only as ai-service environment variables and not stored in the DB.
 # Model settings (UI/CRD) point only to the variable name (api_key_env).
@@ -499,6 +508,21 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `features.callGraph.clientLatency` | false | alpha | Any run with it on against a Prometheus that holds the client histogram, the AI evaluation's `07_one_segment_slow` with it off and on beside `features.callGraph.enabled`, and the planted instruction cases with it on |
 | `gateway.servedByHeader` | false | alpha | Any run with it on |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 100 people opening the screens at once on the kind dev install with it on, the API server's waits and refusals counted per FlowSchema, and the same crowd on an EKS cluster |
+| `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |
+| `features.logSearch.urlConcurrency` (reads of one store URL, the chart's or a cluster's, at once from each k8s-service; one past them waits `features.logSearch.proxy.queueSeconds` and is then answered busy; 0 = no limit, as before) | 0 | alpha | Any run with a value set |
+| `modules.console.enabled` (false stops the render) | true | beta | Tested: the chart's render with the defaults, the same as before the value (the render snapshot) |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | Nothing reads them: each on alone renders what the defaults render (the render snapshot) |
+
+## Values schema
+
+`helm/kubeast/values.schema.json` holds the type of each value `values.yaml` has. Helm checks the values against it on `install`, `upgrade`, `template` and `lint`, and a value of another type stops there before anything is rendered, naming the key and the type it takes.
+
+- A switch is `true` or `false`. A quoted `"false"` stops: a template reads it as on.
+- A whole number may also be a string of digits (`"3"`, `--set-string`), and a text value may be a number (`cpu: 1`). Quote a long number in a values file: Helm reads `1234567` there as `1.234567e+06`.
+- A list the chart joins with commas (`auth.oidc.scopes`, `features.alertInvestigation.severities` and the like) may be one string.
+- `null` leaves a value unset, as Helm reads it.
+- A key the schema does not name passes, so a values file of an earlier release and the keys a later chart adds still render.
+- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>` `minReplicas`, `maxReplicas` and `targetCPUUtilizationPercentage`, and `multicluster.maxTerminalsPerAccount`, `maxFollowedLogsPerAccount`, `maxStreamsPerServer` and `clusterHeaderWaitSec`, and `features.logSearch.service`, `features.logSearch.proxy.concurrency`, `proxy.queueSeconds` and `features.logSearch.urlConcurrency` are left to the chart's own check, which says what to set.
 
 ## Redis users
 

@@ -7,6 +7,7 @@ import re
 import json
 import os
 import time
+import weakref
 from app.config import settings
 from app.services.k8s_client import K8sServiceClient
 from app.services.tool_server_client import ToolServerClient
@@ -58,11 +59,15 @@ class TTLCache(dict):
 
 class ToolContext:
     """Tool 실행 컨텍스트"""
+    live = weakref.WeakSet()  # this pod's, a running turn's too (tool_dispatch.wrote_in)
+
     def __init__(self, session_id: str):
         self.session_id = session_id
         self.state = {}  # 실행 상태
         self.cache = TTLCache()  # 결과 캐시 (5분 TTL)
         self.writes = 0  # the writes that ran (tool_dispatch): an answer read before one is not kept after it
+        self.after = 0  # the newest approved write its turns know of (tool_dispatch.heard_of_writes): no answer read before it is given
+        ToolContext.live.add(self)
 
 
 _TOOL_BLOCK_START = re.compile(r"^<details>[ \t\r\n]*<summary>🔧", re.MULTILINE)

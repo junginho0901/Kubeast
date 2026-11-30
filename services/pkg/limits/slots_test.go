@@ -68,6 +68,29 @@ func TestSlotsLetAWaitingCallerLeave(t *testing.T) {
 	}
 }
 
+// A caller that does not wait gets a free place, or none at once while every place is taken, and holds nothing then.
+func TestSlotsTryTakeDoesNotWait(t *testing.T) {
+	s := NewSlots("test", 1)
+	release, ok := s.TryTake()
+	if !ok || s.InUse() != 1 {
+		t.Fatalf("a free place: ok %v, %d taken", ok, s.InUse())
+	}
+	start := time.Now()
+	if _, ok := s.TryTake(); ok {
+		t.Fatal("a second place was taken from one")
+	}
+	if waited := time.Since(start); waited > 50*time.Millisecond {
+		t.Errorf("waited %v with every place taken", waited)
+	}
+	if s.InUse() != 1 {
+		t.Fatalf("%d places taken after a refused try, want the one held", s.InUse())
+	}
+	release()
+	if _, ok := s.TryTake(); !ok {
+		t.Fatal("the place given back could not be taken")
+	}
+}
+
 func TestSlotsHaveAtLeastOnePlace(t *testing.T) {
 	if got := NewSlots("test", 0).Cap(); got != 1 {
 		t.Fatalf("cap = %d", got)

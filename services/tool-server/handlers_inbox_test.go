@@ -58,6 +58,7 @@ func holderOf(perms ...string) auth.TokenPayload {
 const clusterRowAlpha = `{"id":"alpha","display_name":"Alpha","mode":"external","api_server_url":"https://alpha.example:6443","is_self_cluster":false,
  "prometheus_url":"https://prom.example","prometheus_cluster_label":"alpha","prometheus_auth":true,"prometheus_service":"mon/prom:9090",
  "log_search_url":"https://loki.example","log_search_tenant":"t1","log_search_cluster_label":"alpha","log_search_auth":false,
+ "log_search_service":"loki/https:loki-gateway:443",
  "health_status":"unreachable","last_healthcheck_at":"2026-11-06T10:00:00Z","created_by":"ops@example.com","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-11-06T10:00:00Z",
  "kubeconfig":"fake-kubeconfig-value","kubeconfig_secret":"fake-secret-ref"}`
 
@@ -124,6 +125,7 @@ func TestClustersList_AHolderOfTheClusterListGetsTheAdminScreensRows(t *testing.
 		"api_server_url": "https://alpha.example:6443", "created_by": "ops@example.com", "prometheus_url": "https://prom.example",
 		"prometheus_cluster_label": "alpha", "prometheus_auth": true, "prometheus_service": "mon/prom:9090",
 		"log_search_url": "https://loki.example", "log_search_tenant": "t1", "log_search_cluster_label": "alpha", "log_search_auth": false,
+		"log_search_service": "loki/https:loki-gateway:443",
 	} {
 		if alpha[field] != value {
 			t.Errorf("%s: got %v, want %v", field, alpha[field], value)

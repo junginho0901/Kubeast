@@ -3,21 +3,29 @@ suite: pod shutdown — a pod behind a Service answers while its endpoint leaves
 # k8s-service 3 s for the node drains, 12 s for the server, 10 s for the recorder), and on a k8s-service that holds
 # terminals the drain's wait + its 5 s close wait.
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - gateway.yaml
   - redis.yaml
   - postgres.yaml
   - configmap.yaml
   - secret.yaml
 tests:
-  - it: lists every Deployment of deployments.yaml in this suite
-    template: deployments.yaml
+  # A new deployment-*.yaml stops render_snapshot_cover_test.yaml until it is listed there; it goes here too.
+  - it: lists every Deployment file in this suite
+    templates:
+      - deployment-auth-service.yaml
+      - deployment-ai-service.yaml
+      - deployment-k8s-service.yaml
+      - deployment-session-service.yaml
+      - deployment-frontend.yaml
+      - deployment-tool-server.yaml
+      - deployment-model-config-controller-go.yaml
     asserts:
       - hasDocuments:
-          count: 7
+          count: 1
 
   - it: gives auth-service the preStop wait inside its grace period
-    template: deployments.yaml
+    template: deployment-auth-service.yaml
     documentSelector: { path: metadata.name, value: auth-service }
     asserts: &waits
       - equal:
@@ -28,12 +36,12 @@ tests:
           value: 35
 
   - it: gives ai-service the preStop wait inside its grace period
-    template: deployments.yaml
+    template: deployment-ai-service.yaml
     documentSelector: { path: metadata.name, value: ai-service }
     asserts: *waits
 
   - it: gives k8s-service the preStop wait, then the drain of its terminals, inside its grace period
-    template: deployments.yaml
+    template: deployment-k8s-service.yaml
     documentSelector: { path: metadata.name, value: k8s-service }
     asserts:
       - equal:
@@ -47,39 +55,42 @@ tests:
   - it: gives each k8s-service role its own preStop wait and the waits it makes after SIGTERM, + 5 s
     set:
       streams.enabled: true
-    template: deployments.yaml
     asserts:
       # api: 5 podShutdown.preStopSeconds + 25 shutdown + 5
       - equal:
           path: spec.template.spec.containers[0].lifecycle
           value: { preStop: { sleep: { seconds: 5 } } }
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 35
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       # stream: 10 streams.preStopSeconds + 60 drain + 5 close wait + 25 shutdown + 5
       - equal:
           path: spec.template.spec.containers[0].lifecycle
           value: { preStop: { sleep: { seconds: 10 } } }
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service-stream }
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 105
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service-stream }
 
   - it: gives session-service the preStop wait inside its grace period
-    template: deployments.yaml
+    template: deployment-session-service.yaml
     documentSelector: { path: metadata.name, value: session-service }
     asserts: *waits
 
   - it: gives frontend the preStop wait inside its grace period
-    template: deployments.yaml
+    template: deployment-frontend.yaml
     documentSelector: { path: metadata.name, value: frontend }
     asserts: *waits
 
   - it: gives tool-server the preStop wait inside its grace period
-    template: deployments.yaml
+    template: deployment-tool-server.yaml
     documentSelector: { path: metadata.name, value: tool-server }
     asserts: *waits
 
@@ -90,14 +101,14 @@ tests:
 
   - it: leaves the wait out where no Service sends traffic or no other pod takes it over
     templates:
-      - deployments.yaml
+      - deployment-model-config-controller-go.yaml
       - postgres.yaml
       - redis.yaml
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].lifecycle
         documentSelector: { path: metadata.name, value: model-config-controller-go }
-        template: deployments.yaml
+        template: deployment-model-config-controller-go.yaml
       - notExists:
           path: spec.template.spec.containers[0].lifecycle
         documentSelector: { path: kind, value: Deployment }
@@ -137,21 +148,24 @@ tests:
   - it: turns the wait off at 0 and gives the 30 s alone
     set:
       podShutdown.preStopSeconds: 0
-    template: deployments.yaml
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].lifecycle
+        template: deployment-tool-server.yaml
         documentSelector: { path: metadata.name, value: tool-server }
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 30
+        template: deployment-tool-server.yaml
         documentSelector: { path: metadata.name, value: tool-server }
       - notExists:
           path: spec.template.spec.containers[0].lifecycle
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 95
+        template: deployment-k8s-service.yaml
         documentSelector: { path: metadata.name, value: k8s-service }
 
   # Helm renders same-depth templates in reverse name order and stops at the first that fails: gateway.yaml.

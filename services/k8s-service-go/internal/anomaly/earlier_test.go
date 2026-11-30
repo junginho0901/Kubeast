@@ -380,8 +380,8 @@ func TestTheAnswersFieldsAreAsBefore(t *testing.T) {
 	}
 	w := Window{Start: now.Add(-time.Hour), End: now}
 	res := AssembleWith("shop", &Workload{Kind: "Deployment", Name: "web"}, w, []CheckResult{
-		{Check: CheckRestarts, Findings: []Finding{whole}, Partial: "p"}, {Check: CheckCPUThrottling, NotRun: "n"}}, 1, &CallOrder{})
-	// whole's one value has no earlier data, so the answer says it has no baseline (nobaseline_test.go)
+		{Check: CheckRestarts, Findings: []Finding{whole, whole, whole}, Partial: "p"}, {Check: CheckCPUThrottling, NotRun: "n"}}, 1, &CallOrder{})
+	// whole three times is three values with no earlier data, so the answer says it has no baseline (nobaseline_test.go)
 	if got := keys(res); got != "call_order,compared_with,findings,findings_total,namespace,no_baseline,normal,not_run,partial,store_queries,window,workload" {
 		t.Errorf("the answer: %s", got)
 	}

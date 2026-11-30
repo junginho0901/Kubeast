@@ -1,0 +1,172 @@
+# Weekly on main: are the components Kubeast ships behind a published fix? govulncheck, npm audit and pip-audit
+# (scripts/dependency-audit.sh, as CI runs them on pull requests) and trivy on the images of the latest release and
+# on the images the chart runs as they are published (scripts/chart-images.sh). Each check fails on what it finds,
+# and one open issue lists the checks that did, until a run finds nothing (SECURITY.md "Third-party components").
+# On a pull request that changes the chart's values, trivy checks those images alone, as the release gate does.
+name: dependency-scan
+
+on:
+  schedule:
+    - cron: "29 2 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - helm/kubeast/values.yaml
+      - scripts/chart-images.sh
+      - scripts/test-chart-images.sh
+      - scripts/values-paths.sh
+      - .github/workflows/dependency-scan.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-scan-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image-list:
+    name: images to scan
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+      - run: scripts/test-chart-images.sh
+      # Beside the checkout's: the latest release's chart, whose values hold its image tags.
+      - id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          images=$(scripts/chart-images.sh)
+          if [ "$EVENT" != pull_request ]; then
+            tag=$(gh release view --json tagName --jq .tagName)
+            values="$RUNNER_TEMP/release-values.yaml"
+            helm show values "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/kubeast" --version "${tag#v}" > "$values"
+            images=$(jq -c --argjson published "$(scripts/chart-images.sh "$values")" \
+              --argjson own "$(scripts/chart-images.sh --kubeast "$values")" \
+              '. + $published + $own | unique_by(.image)' <<<"$images")
+          fi
+          jq -r '.[] | "\(.path)  \(.image)"' <<<"$images"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: trivy (${{ matrix.image }})
+    needs: image-list
+    runs-on: ubuntu-latest
+    # not measured yet; a hang stops here, not at 6 hours
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.image-list.outputs.images) }}
+    env:
+      # Each platform variant read by its digest from the registry, as the release gate reads its images.
+      TRIVY_IMAGE_SRC: remote
+      # A pull request holds the chart's images to the release gate; the weekly run lists every fixed finding,
+      # those with no rating too (SECURITY.md counts them as High).
+      SEVERITY: ${{ github.event_name == 'pull_request' && 'CRITICAL,HIGH' || 'CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN' }}
+    steps:
+      - name: trivy (amd64)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_PLATFORM: linux/amd64
+        with:
+          image-ref: ${{ matrix.image }}
+          scan-type: image
+          scanners: vuln
+          severity: ${{ env.SEVERITY }}
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+      - name: trivy (arm64)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_PLATFORM: linux/arm64
+        with:
+          image-ref: ${{ matrix.image }}
+          scan-type: image
+          scanners: vuln
+          severity: ${{ env.SEVERITY }}
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+  govulncheck:
+    name: govulncheck (every module)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # not measured yet; a hang stops here, not at 6 hours
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # ci.yaml's govulncheck Go: the images' (golang:1.27-alpine), its newest patch
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          check-latest: true
+          cache-dependency-path: services/**/go.sum
+      - run: scripts/dependency-audit.sh go --all
+
+  npm-audit:
+    name: npm audit (frontend, every severity)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: scripts/dependency-audit.sh npm low
+
+  pip-audit:
+    name: pip-audit (ai-service)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: scripts/dependency-audit.sh pip
+
+  # Keeps one open issue naming the checks that found something, and closes it after a run where none did.
+  report:
+    name: open issue
+    needs: [image-list, images, govulncheck, npm-audit, pip-audit]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Weekly dependency scan found components to update
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - run: |
+          set -euo pipefail
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          lines=$(jq -r 'to_entries[] | select(.value.result != "success") | "- `\(.key)`: \(.value.result)"' <<<"$NEEDS")
+          issue=$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$lines" ]; then
+            {
+              echo "The weekly dependency scan ([run](${run_url})) did not pass these checks; each job's log names the components and their fixed versions:"
+              echo
+              echo "$lines"
+              echo
+              echo "A component's time to ship its fix counts from the first run that listed it, by the severity table in SECURITY.md (\"Third-party components\"). A job that failed for another reason (a registry that did not answer) says so in its log. This issue closes itself after a run where every check passes."
+            } > body.md
+            if [ -n "$issue" ]; then gh issue edit "$issue" --body-file body.md; else gh issue create --title "$TITLE" --body-file body.md; fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Every check of the weekly dependency scan passed ([run](${run_url}))."
+          fi

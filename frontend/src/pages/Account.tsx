@@ -11,7 +11,7 @@ import { useAccountSectionsReady } from './account/accountReady'
 import NodeShellSection from './account/NodeShellSection'
 import { wrongCurrentPassword } from './account/passwordChange'
 import { COLOR_MODES, setColorMode, useColorMode } from '@/utils/colorMode'
-import { failureText } from '@/utils/failureText'
+import { passwordFailureText } from '@/utils/passwordRule'
 import { useDismiss } from '@/hooks/useDismiss'
 
 export default function Account() {
@@ -281,7 +281,7 @@ export default function Account() {
 
             {(localError || (changePasswordMutation.isError && !currentRefused)) && (
               <div role="alert" data-testid="password-error" className="mb-4 rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200 break-words">
-                {localError ?? tr('account.password.failed', 'Password not changed: {{reason}}', { reason: failureText(changePasswordMutation.error) })}
+                {localError ?? tr('account.password.failed', 'Password not changed: {{reason}}', { reason: passwordFailureText(changePasswordMutation.error, tr) })}
               </div>
             )}
 

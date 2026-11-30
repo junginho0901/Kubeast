@@ -40,3 +40,30 @@ func TestValidateLogSearchFields(t *testing.T) {
 		t.Fatalf("basic without a password: %v", err)
 	}
 }
+
+func TestALogStoreServiceIsNamedAloneWithoutAHeader(t *testing.T) {
+	str := func(s string) *string { return &s }
+	ok := []model.UpdateClusterRequest{
+		{LogSearchService: str("loki/loki:3100")},
+		{LogSearchService: str("loki/https:loki-gateway:443/loki"), LogSearchTenant: str("team-a")},
+		{LogSearchService: str("loki/loki:3100"), LogSearchURL: str(""), LogSearchAuth: &model.AuthHeaderRequest{Type: "none"}},
+		{LogSearchService: str(""), LogSearchURL: str("http://loki.logging.svc:3100")},
+		{LogSearchURL: str("http://loki.logging.svc:3100"), LogSearchAuth: &model.AuthHeaderRequest{Type: "bearer", Token: "t"}},
+	}
+	for i, req := range ok {
+		if err := validateLogSearchService(req); err != nil {
+			t.Errorf("ok %d: %v", i, err)
+		}
+	}
+	bad := map[string]model.UpdateClusterRequest{
+		"want namespace/[https:]service:port": {LogSearchService: str("loki:3100")},
+		"not both":                            {LogSearchService: str("loki/loki:3100"), LogSearchURL: str("http://loki.logging.svc:3100")},
+		"no Authorization header":             {LogSearchService: str("loki/loki:3100"), LogSearchAuth: &model.AuthHeaderRequest{Type: "bearer", Token: "t"}},
+	}
+	for want, req := range bad {
+		err := validateLogSearchService(req)
+		if err == nil || !strings.HasPrefix(err.Error(), "log_search_service: ") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+}

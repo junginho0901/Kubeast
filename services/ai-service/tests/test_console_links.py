@@ -205,9 +205,11 @@ def test_an_empty_object_takes_the_block_alone():
 
 
 def test_the_pages_are_routes_of_the_console_and_the_kinds_open_a_drawer():
-    """Held to frontend/src: each page is a Route of App.tsx and each kind one the drawer draws (by name or by its set)."""
-    app = (FRONTEND / "App.tsx").read_text(encoding="utf-8")
-    routes = set(re.findall(r'<Route path="([^"*:]+)"', app))
+    """Held to frontend/src: each page is a route of the console module's contract, which App.tsx serves through the
+    module registry, and each kind one the drawer draws (by name or by its set)."""
+    contract = (FRONTEND / "modules" / "console" / "contract.ts").read_text(encoding="utf-8")
+    routes = set(re.findall(r"\{ path: '([^'*:]+)', page: ", contract))
+    assert len(routes) > 70, len(routes)
     pages = set(console_links.LIST_PAGES.values()) | {console_links.ALERTS_PAGE, console_links.GRAPH_PAGE}
     for page in pages:
         assert page.lstrip("/") in routes, page

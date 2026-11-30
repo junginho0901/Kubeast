@@ -11,7 +11,8 @@
 
 import type { YamlOpened } from '@/services/api/types'
 
-export type TabId = 'info' | 'yaml'
+// a tab the module registry gives the drawer (drawerTabs): the drawer draws console's 'info' and 'yaml'
+export type TabId = string
 
 export const WORKLOAD_KINDS = new Set(['Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet', 'Job', 'CronJob'])
 export const NETWORK_KINDS = new Set(['Ingress', 'IngressClass', 'NetworkPolicy', 'Endpoints', 'EndpointSlice'])

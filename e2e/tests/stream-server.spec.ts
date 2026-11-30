@@ -154,10 +154,10 @@ test.describe('terminals and followed logs on their own server', () => {
     const printed = kubectl(`-n ${NS} logs ${POD}`).split('\n').map((l) => l.trim()).filter(Boolean)
     expect(shown.map((l) => l.replace(/^\S+\s/, ''))).toEqual(printed)
 
-    // each end the server made has its row, and the log's reconnect went on after its last line
+    // each terminal the server closed has its row, and the log's reconnect went on after its last line
     const ends = (await auditRows(request, 'k8s.session.end', since)).filter((r) => r.TargetID === POD)
     expect(ends.map((r) => r.After?.reason)).toContain('server_shutdown')
-    expect(ends.map((r) => r.After?.stream).sort()).toEqual(expect.arrayContaining(['exec', 'pod-logs']))
+    expect(ends.filter((r) => r.After?.stream === 'exec' && r.After?.reason === 'server_shutdown')).toHaveLength(2)
     const reads = (await auditRows(request, 'k8s.pod.logs.read', since)).filter((r) => r.TargetID === POD && r.After?.follow === true)
     expect(reads.some((r) => typeof r.After?.resume_from === 'string')).toBe(true)
 

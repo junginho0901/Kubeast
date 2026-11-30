@@ -1,6 +1,6 @@
 suite: rollouts and disruptions — a new pod is ready before an old one stops, and a PDB only where a second pod can take over
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - gateway.yaml
   - postgres.yaml
   - pdb.yaml
@@ -8,7 +8,14 @@ templates:
   - secret.yaml
 tests:
   - it: starts the new pod first in every Deployment behind a Service and in the ModelConfig controller
-    template: deployments.yaml
+    templates:
+      - deployment-auth-service.yaml
+      - deployment-ai-service.yaml
+      - deployment-k8s-service.yaml
+      - deployment-session-service.yaml
+      - deployment-frontend.yaml
+      - deployment-tool-server.yaml
+      - deployment-model-config-controller-go.yaml
     asserts:
       - equal:
           path: spec.strategy
@@ -35,23 +42,26 @@ tests:
           value: Recreate
 
   - it: asks liveness of the process alone and readiness of the server not leaving, never of the database
-    template: deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet.path
           value: /livez
+        template: deployment-tool-server.yaml
         documentSelector: { path: metadata.name, value: tool-server }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /readyz
+        template: deployment-tool-server.yaml
         documentSelector: { path: metadata.name, value: tool-server }
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet.path
           value: /api/v1/ai/health
+        template: deployment-ai-service.yaml
         documentSelector: { path: metadata.name, value: ai-service }
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /api/v1/ai/health
+        template: deployment-ai-service.yaml
         documentSelector: { path: metadata.name, value: ai-service }
 
   - it: renders no PDB while every Deployment has one replica

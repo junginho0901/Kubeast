@@ -25,6 +25,7 @@ from app.security import require_auth
 from app import metrics as console_metrics
 from app import mcp_flags
 from app import shared_secrets
+from app.request_body_limit import RequestBodyLimit
 from app.services.ai import tool_replay
 import uvicorn
 
@@ -141,14 +142,8 @@ app.add_middleware(
 # Request body cap (second review M30): uvicorn imposes none. A chat message or
 # a model config is a few KB; anything near the limit is not ours.
 MAX_REQUEST_BODY_BYTES = int(getattr(settings, "MAX_REQUEST_BODY_BYTES", 0) or 0) or (1 << 20)
-
-
-@app.middleware("http")
-async def limit_request_body(request: Request, call_next):
-    length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > MAX_REQUEST_BODY_BYTES:
-        return JSONResponse(status_code=413, content={"detail": "request body too large"})
-    return await call_next(request)
+# a body with no length (chunked) is counted as it is read (app/request_body_limit.py)
+app.add_middleware(RequestBodyLimit, max_bytes=MAX_REQUEST_BODY_BYTES)
 
 
 # API 라우터 등록 (인증 필요)

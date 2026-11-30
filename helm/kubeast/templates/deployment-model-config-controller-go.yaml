@@ -1,0 +1,69 @@
+{{- if .Values.ai.enabled }}
+---
+# --- Model Config Controller ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-config-controller-go
+  labels:
+    app: model-config-controller-go
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Leader election keeps the new controller waiting until the old one lets go.
+  {{- include "kubeast.rollingUpdate" . | nindent 2 }}
+  selector:
+    matchLabels:
+      app: model-config-controller-go
+  template:
+    metadata:
+      labels:
+        app: model-config-controller-go
+      annotations:
+        checksum/config: {{ include "kubeast.configChecksum" . }}
+    spec:
+      serviceAccountName: model-config-controller-go
+      {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 6 }}
+      containers:
+        - name: controller
+          image: "{{ .Values.images.modelConfigController }}:{{ .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "kubeast.containerSecurityContext" . | nindent 10 }}
+          {{- include "kubeast.resources" (dict "root" $ "key" "modelConfigController") | nindent 10 }}
+          env:
+            - name: WATCH_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: LEADER_ELECTION_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: LEADER_ELECTION
+              value: "true"
+            - name: METRICS_ADDR
+              value: "0"
+            - name: HEALTH_PROBE_ADDR
+              value: ":8081"
+            - name: MODEL_CONFIG_GROUP
+              value: ai.kubeast.io
+            - name: MODEL_CONFIG_VERSION
+              value: v1alpha1
+            - name: MODEL_CONFIG_PLURAL
+              value: modelconfigs
+            {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
+          envFrom:
+            - configMapRef:
+                name: kubeast-config
+            - secretRef:
+                name: {{ include "kubeast.secretsName" . }}
+          {{- include "kubeast.serviceVolumeMountsBlock" . | nindent 10 }}
+          {{- include "kubeast.quickReadiness" (dict "root" $ "path" "/readyz" "port" 8081 "delay" 3) | nindent 10 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 30
+      {{- include "kubeast.serviceVolumesBlock" . | nindent 6 }}
+{{- end }}

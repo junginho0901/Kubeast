@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -84,11 +85,18 @@ func TestMiddleware_FixedPathsAndStreaming(t *testing.T) {
 // chartProbePaths reads the paths the chart's kubelet probes ask, by port: httpGet blocks and the probe helpers' dict arguments.
 func chartProbePaths(t *testing.T) map[string][]string {
 	t.Helper()
-	raw, err := os.ReadFile("../../../helm/kubeast/templates/deployments.yaml")
-	if err != nil {
-		t.Fatal(err)
+	files, err := filepath.Glob("../../../helm/kubeast/templates/deployment-*.yaml")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no Deployment template found (%v)", err)
 	}
-	text := string(raw)
+	var text string
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text += string(raw)
+	}
 	out := map[string][]string{}
 	for _, m := range regexp.MustCompile(`httpGet:\s*\n\s*path:\s*(\S+)\s*\n\s*port:\s*(\d+)`).FindAllStringSubmatch(text, -1) {
 		out[m[2]] = append(out[m[2]], m[1])
@@ -111,7 +119,7 @@ func TestChartProbePathsAreNotCounted(t *testing.T) {
 	h := m.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	for service, port := range map[string]string{"auth-service": "8004", "k8s-service": "8002", "session-service": "8003", "tool-server": "8086"} {
 		if len(probes[port]) == 0 {
-			t.Fatalf("no probe path found for %s (port %s) in deployments.yaml", service, port)
+			t.Fatalf("no probe path found for %s (port %s) in the chart's Deployments", service, port)
 		}
 		for _, p := range probes[port] {
 			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, p, nil))

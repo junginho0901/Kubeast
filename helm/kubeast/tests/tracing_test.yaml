@@ -1,7 +1,7 @@
 suite: Trace links — env and render checks
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - secret.yaml
 tests:
   - it: is off by default — no templates
@@ -48,7 +48,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.tracing needs traceUrl or searchUrl
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses a template that is not an http(s) URL
     set:
       features.tracing.enabled: true
@@ -56,7 +56,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.tracing.traceUrl must start with http:// or https://
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses a search template that is not an http(s) URL
     set:
       features.tracing.enabled: true
@@ -65,4 +65,4 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.tracing.searchUrl must start with http:// or https://
-        template: deployments.yaml
+        template: deployment-tool-server.yaml

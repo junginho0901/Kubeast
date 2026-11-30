@@ -47,7 +47,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := security.ValidatePassword(req.Password, req.Email, h.cfg.PasswordMinLength); err != nil {
 		writeAudit(h.auditStore, r, auth.TokenPayload{}, auditEvent{action: "user.register", targetType: "user", targetEmail: req.Email, err: errors.New(passwordRuleRefusal)})
-		response.Error(w, http.StatusBadRequest, err.Error())
+		refusePassword(w, err)
 		return
 	}
 	if msg := nameTooLong("name", req.Name, userNameMax); msg != "" {
@@ -590,7 +590,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := security.ValidatePassword(req.NewPassword, user.Email, h.cfg.PasswordMinLength); err != nil {
 		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, passwordRuleRefusal, nil)
-		response.Error(w, http.StatusBadRequest, err.Error())
+		refusePassword(w, err)
 		return
 	}
 

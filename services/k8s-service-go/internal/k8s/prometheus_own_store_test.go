@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
@@ -138,5 +140,42 @@ func TestDeploymentWideStoreIsLeftAsItWas(t *testing.T) {
 func TestOwnLogStoreIsMarkedAsRegistered(t *testing.T) {
 	if store := logStoreFromInfo(cluster.Info{LogSearchURL: "http://loki:3100"}); store == nil || !store.Registered {
 		t.Errorf("store = %+v", store)
+	}
+}
+
+// A cluster's log store Service is read through its API server with its tenant and cluster label value; a URL
+// registered beside it comes first, and a Service that cannot be read names no store.
+func TestOwnLogStoreServiceComesAfterItsURL(t *testing.T) {
+	store := logStoreFromInfo(cluster.Info{LogSearchService: "logs/https:loki-gateway:443/loki", LogSearchTenant: " team-a ", LogSearchClusterLabel: "prod", LogSearchAuthHeader: "Bearer x"})
+	want := logsearch.ServiceRef{Namespace: "logs", Name: "loki-gateway", Port: 443, HTTPS: true, Path: "/loki"}
+	if store == nil || store.Service == nil || *store.Service != want || store.Registered || store.URL != "" || store.AuthHeader != "" ||
+		store.Tenant != "team-a" || store.ClusterLabel != "prod" {
+		t.Fatalf("store = %+v", store)
+	}
+	if store := logStoreFromInfo(cluster.Info{LogSearchURL: "http://loki:3100", LogSearchService: "loki/loki:3100"}); store == nil || store.Service != nil || store.URL != "http://loki:3100" {
+		t.Errorf("URL and Service: %+v", store)
+	}
+	if store := logStoreFromInfo(cluster.Info{LogSearchService: "loki:3100"}); store != nil {
+		t.Errorf("unreadable Service: %+v", store)
+	}
+}
+
+// The clusters with a log store of their own are those naming a URL or a Service; every registered cluster is
+// listed for a deployment-wide Service.
+func TestLogStoreClustersNameTheirStoreByURLOrService(t *testing.T) {
+	s := &Service{registry: &mockRegistry{clusters: map[cluster.ID]cluster.Info{
+		"by-url":     {ID: "by-url", LogSearchURL: "http://loki:3100"},
+		"by-service": {ID: "by-service", LogSearchService: "loki/loki:3100"},
+		"none":       {ID: "none"},
+	}}}
+	got := s.LogStoreClusters(context.Background())
+	sort.Strings(got)
+	if strings.Join(got, ",") != "by-service,by-url" {
+		t.Errorf("own stores: %v", got)
+	}
+	all := s.LogStoreAllClusters(context.Background())
+	sort.Strings(all)
+	if strings.Join(all, ",") != "by-service,by-url,none" {
+		t.Errorf("all: %v", all)
 	}
 }

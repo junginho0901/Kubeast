@@ -1,0 +1,87 @@
+{{- if .Values.ai.enabled }}
+---
+# --- Tool Server ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tool-server
+  labels:
+    app: tool-server
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  {{- include "kubeast.replicas" (dict "root" $ "key" "toolServer") | nindent 2 }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  selector:
+    matchLabels:
+      app: tool-server
+  template:
+    metadata:
+      labels:
+        app: tool-server
+      annotations:
+        checksum/config: {{ include "kubeast.configChecksum" . }}
+    spec:
+      serviceAccountName: tool-server
+      {{- include "kubeast.terminationGrace" . | nindent 6 }}
+      {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 6 }}
+      {{- include "kubeast.topologySpread" (dict "root" $ "app" "tool-server") | nindent 6 }}
+      containers:
+        - name: tool-server
+          image: "{{ .Values.images.toolServer }}:{{ .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "kubeast.containerSecurityContext" . | nindent 10 }}
+          {{- include "kubeast.resources" (dict "root" $ "key" "toolServer") | nindent 10 }}
+          ports:
+            - containerPort: 8086
+          envFrom:
+            - configMapRef:
+                name: kubeast-config
+            - secretRef:
+                name: {{ include "kubeast.secretsName" . }}
+          env:
+            # step 14: tool-server fetches the selected cluster's kubeconfig from
+            # k8s-service at runtime (no mounted kubeconfig, rollout-free).
+            - name: K8S_SERVICE_URL
+              value: http://k8s-service:8002
+            # the audit_search tool reads the audit log through auth-service as the user
+            - name: AUTH_SERVICE_URL
+              value: http://auth-service:8004
+            # the alert_investigate tool presses "Investigate now" on ai-service's route as the user
+            - name: AI_SERVICE_URL
+              value: http://ai-service:8001
+            # kubectl discovery cache; root fs is read-only
+            - name: KUBECACHEDIR
+              value: /tmp/kube-cache
+            - name: TOOL_SERVER_KUBECTL_CONCURRENCY
+              value: "{{ .Values.multicluster.toolServerKubectlConcurrency | default 3 }}"
+            {{- if include "kubeast.redisAcl" . }}
+            # Redis user tool-server (redis.acl): listens to the cluster change notices, reads no key. This REDIS_PASSWORD
+            # takes the place of kubeast-secrets' one; optional, as k8s-service's: without it the kubeconfigs still expire.
+            - name: REDIS_USERNAME
+              value: tool-server
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kubeast.redisUsersSecretName" . }}
+                  key: REDIS_TOOL_SERVER_PASSWORD
+                  optional: true
+            {{- end }}
+            {{- with include "kubeast.awsEnv" . }}{{ nindent 12 . }}{{- end }}
+            {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- include "kubeast.customCAVolumeMount" . | nindent 12 }}
+          {{- include "kubeast.preStop" . | nindent 10 }}
+          {{- include "kubeast.quickReadiness" (dict "root" $ "path" "/readyz" "port" 8086 "delay" 2) | nindent 10 }}
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8086
+            initialDelaySeconds: 5
+            periodSeconds: 30
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- include "kubeast.customCAVolume" . | nindent 8 }}
+{{- end }}

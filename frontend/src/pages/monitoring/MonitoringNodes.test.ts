@@ -151,6 +151,16 @@ describe('the Monitoring Nodes tab', () => {
     })
   })
 
+  // A bar past 60 % is mark-warning, which light sets to a shade that keeps 3:1 on the bar's track.
+  it('draws a usage bar in the accent, then mark-warning from 60 %, then red from 80 %', () => {
+    const bars = (percent: string) => {
+      const qc = seeded()
+      qc.setQueryData(KEY, [{ name: 'n1', cpu: '100m', cpu_percent: percent, memory: '10Mi', memory_percent: '1%' }])
+      return render(qc).match(/bg-slate-700 rounded-full overflow-hidden"><div class="[^"]*"/)?.[0] ?? ''
+    }
+    expect([bars('59%'), bars('60%'), bars('80%')].map((b) => b.match(/bg-(primary-bright|mark-warning|red-500)/)?.[1])).toEqual(['primary-bright', 'mark-warning', 'red-500'])
+  })
+
   it('a failed refresh keeps the last numbers on screen', () => {
     const html = render(failed(httpError(503), [{ name: 'n1', cpu: '100m', cpu_percent: '5%', memory: '10Mi', memory_percent: '1%' }]))
     expect(html).toContain('100m')
@@ -192,8 +202,8 @@ describe('the Monitoring Nodes tab', () => {
     })
 
     it('do not keep the green light', () => {
-      expect(render(aged(null))).toContain('bg-green-500')
-      expect(render(aged(httpError(503)))).not.toContain('bg-green-500')
+      expect(render(aged(null))).toContain('bg-mark-healthy')
+      expect(render(aged(httpError(503)))).not.toContain('bg-mark-healthy')
     })
 
     it('tell the floating chat they are old, and from when', () => {

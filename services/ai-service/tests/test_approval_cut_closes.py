@@ -216,7 +216,7 @@ async def test_a_close_that_fails_is_one_warning_line_in_the_pod_log(db, monkeyp
     assert "hunter2" not in buf.getvalue() and not approval_runs._open
 
 
-@pytest.mark.parametrize("step", ["end", "close", "move", "close of a move"])
+@pytest.mark.parametrize("step", ["end", "close", "move", "close of a move", "drop of the kept answers"])
 async def test_a_step_refused_once_the_request_has_gone_is_one_line_with_the_errors_name(db, rows, monkeypatch, caplog, step):
     """asyncio.shield gives the error of a task whose waiter was cancelled to the event loop, whose asyncio logger writes
     its text and traceback to stderr, which kubectl logs shows as well."""
@@ -240,6 +240,7 @@ async def test_a_step_refused_once_the_request_has_gone_is_one_line_with_the_err
         "close": {"close_cut_tool_approval": refused},
         "move": {"transition_tool_approval": refused},
         "close of a move": {"transition_tool_approval": moved_slowly, "close_cut_tool_approval": refused},
+        "drop of the kept answers": {"update_context": refused},
     }[step].items():
         monkeypatch.setattr(db, name, stand_in)
     api = _api(monkeypatch, _in_the_call(at) if step == "close" else _answered)
@@ -251,8 +252,9 @@ async def test_a_step_refused_once_the_request_has_gone_is_one_line_with_the_err
             requests.cancel_scope.cancel()  # Starlette's task group: it cancels each await of the request again
         assert await approval_runs.settle(5) == 0
     gc.collect()  # an error nobody read is logged when its task goes
-    what = "end" if step == "end" else "close"
-    assert _lines(buf) == [f"approval {row.id}: the run's {what} was not written: RuntimeError"]
+    said = {"end": f"approval {row.id}: the run's end was not written",
+            "drop of the kept answers": "tool approvals: could not clear the kept answers"}.get(step, f"approval {row.id}: the run's close was not written")
+    assert _lines(buf) == [f"{said}: RuntimeError"]
     assert [r.getMessage() for r in caplog.records if r.name == "asyncio"] == []
     assert "hunter2" not in caplog.text + buf.getvalue()
 

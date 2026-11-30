@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Several work sessions on one laptop, each in its own worktree. `init` installs this worktree's frontend and e2e
+# dependencies (--no-install skips it) and prints the kind cluster name and host port it uses, so two sessions do not
+# share one cluster: the main checkout keeps kubeast and 30080, another worktree takes kubeast-<its folder> and a port
+# from 30081 to 30180 made from that name (scripts/kind-deploy.sh reads both). One heavy run at a time: the full e2e, a
+# load or KWOK run, a build of every image. `lock <what>` takes the lock or says who holds it (with --wait, waits for
+# it), `unlock` gives back the lock this worktree holds, `status` says who holds it, since when and for what. Unit tests
+# and a module's own e2e take no lock.
+# Usage: scripts/dev-env init [--no-install] | status | lock [--wait] <what> | unlock
+set -euo pipefail
+L=${KUBEAST_DEV_ENV_LOCK:-${TMPDIR:-/tmp}/kubeast-dev-env.lock}
+here=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+holder() { [ -f "$L/owner" ] && cat "$L/owner" || echo "(no owner file)"; }
+case ${1:-status} in
+  init)
+    name=kubeast
+    port=30080
+    if [ "$(git rev-parse --git-dir)" != "$(git rev-parse --git-common-dir)" ]; then
+      folder=$(basename "$here" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-')
+      name=$(printf 'kubeast-%s' "${folder#kubeast-}" | cut -c1-40 | sed 's/-*$//')
+      port=$((30081 + $(printf '%s' "$name" | cksum | cut -d' ' -f1) % 100))
+    fi
+    if [ "${2:-}" != --no-install ]; then
+      (cd "$here/frontend" && npm ci)
+      (cd "$here/e2e" && npm ci)
+    fi
+    echo "export KIND_CLUSTER_NAME=$name KIND_HOST_PORT=$port"
+    ;;
+  status)
+    if [ -d "$L" ]; then echo "held: $(holder)"; else echo "free"; fi
+    ;;
+  lock)
+    shift
+    wait=0
+    [ "${1:-}" = --wait ] && { wait=1; shift; }
+    [ $# -ge 1 ] || { echo "lock: say what the run is"; exit 2; }
+    until mkdir "$L" 2>/dev/null; do
+      [ "$wait" = 1 ] || { echo "held: $(holder)"; exit 1; }
+      sleep 10
+    done
+    printf '%s · %s · since %s\n' "$here" "$*" "$(date '+%F %T')" > "$L/owner"
+    echo "locked: $here · $*"
+    ;;
+  unlock)
+    [ -d "$L" ] || { echo "free"; exit 0; }
+    case $(holder) in
+      "$here · "*) rm -f "$L/owner" && rmdir "$L" && echo "unlocked" ;;
+      *) echo "held by another worktree: $(holder)"; exit 1 ;;
+    esac
+    ;;
+  *) awk 'NR > 1 && /^#/ {sub(/^# ?/, ""); print; next} NR > 1 {exit}' "$0"; exit 2 ;;
+esac

@@ -55,7 +55,7 @@ tests:
           path: data.RETENTION_CHAT_DAYS
           value: "0"
 
-  - it: retention days are handed to auth-service as env values
+  - it: retention days are handed to auth-service and session-service as env values
     set:
       retention.auditDays: 365
       retention.chatDays: 180

@@ -343,6 +343,11 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		DisplayName: req.DisplayName, APIServerURL: req.APIServerURL,
 		PrometheusURL: req.PrometheusURL, PrometheusClusterLabel: req.PrometheusClusterLabel, PrometheusService: req.PrometheusService,
 		LogSearchURL: req.LogSearchURL, LogSearchTenant: req.LogSearchTenant, LogSearchClusterLabel: req.LogSearchClusterLabel,
+		LogSearchService: req.LogSearchService,
+	}
+	if verr := validateLogSearchService(req); verr != nil {
+		response.Error(w, http.StatusBadRequest, verr.Error())
+		return
 	}
 	if req.LogSearchURL != nil && *req.LogSearchURL != "" {
 		if verr := validateLogSearchURL(*req.LogSearchURL); verr != nil {
@@ -454,7 +459,8 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	// config_version for it, which every k8s-service process reads; the call
 	// tells one of them at once.
 	if req.PrometheusURL != nil || req.PrometheusClusterLabel != nil || req.PrometheusAuth != nil || req.PrometheusService != nil ||
-		req.LogSearchURL != nil || req.LogSearchTenant != nil || req.LogSearchClusterLabel != nil || req.LogSearchAuth != nil {
+		req.LogSearchURL != nil || req.LogSearchTenant != nil || req.LogSearchClusterLabel != nil || req.LogSearchAuth != nil ||
+		req.LogSearchService != nil {
 		h.invalidateK8sBundle(r, id)
 	}
 	after := struct {

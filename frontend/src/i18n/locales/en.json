@@ -1800,6 +1800,12 @@
         "failed": "failed",
         "rejected": "rejected",
         "expired": "expired"
+      },
+      "result": {
+        "interrupted": "Interrupted: ai-service stopped before this run's outcome was written, so whether it changed the cluster is not known. Check the cluster before asking again.",
+        "audit_unavailable": "Not run: the audit log could not take the record of this approval, so the call was closed without running.",
+        "late_executed": "Executed after this approval was ended as interrupted: the run took longer than 10 minutes.",
+        "late_failed": "Failed after this approval was ended as interrupted: the run took longer than 10 minutes."
       }
     },
     "copied": "Copied",
@@ -3104,6 +3110,13 @@
       "submit": "Update password",
       "wrongCurrent": "The current password is wrong."
     },
+    "passwordRule": {
+      "password_too_short": "password must be at least {{min_length}} characters",
+      "password_too_long": "password must be at most {{max_length}} characters",
+      "password_too_common": "password is too common",
+      "password_common_word": "password must not contain \"{{word}}\"",
+      "password_is_account_name": "password must not be the account name"
+    },
     "title": "Settings",
     "subtitle": "Manage your profile, password, language, and color mode.",
     "profile": {
@@ -4379,7 +4392,13 @@
         "check": "Check connection",
         "resultCluster": "This cluster's store {{endpoint}} — {{state}}",
         "resultGlobal": "Deployment store {{endpoint}} — {{state}}",
-        "resultNone": "No log store: {{message}}"
+        "resultNone": "No log store: {{message}}",
+        "resultService": "Service {{endpoint}} through the cluster's API server — {{state}}",
+        "service": "Or a Service in the cluster",
+        "serviceHint": "namespace/service:port, https: before the name for TLS (loki/https:loki-gateway:443), read through the cluster's API server as the person searching, who needs get on that Service's services/proxy. Its Loki holds this cluster's logs.",
+        "serviceInvalid": "Use namespace/[https:]service:port[/path], for example loki/loki:3100.",
+        "serviceWithUrl": "Name the store by its URL or by its Service, not both: clear one of them.",
+        "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."
       }
     },
     "noAccess": {

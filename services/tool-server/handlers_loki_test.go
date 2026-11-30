@@ -81,6 +81,7 @@ func TestLokiTools_StoreMissingRefusedOrBroken(t *testing.T) {
 		{404, `{"detail":"log search is not configured for this cluster"}`, `"unavailable"`},
 		{403, `{"detail":"forbidden: the cluster does not let you read pod logs in shop"}`, `"forbidden"`},
 		{429, `{"detail":"too many log searches: 20 per minute"}`, `"rate_limited"`},
+		{503, `{"detail":"this cluster's log store is busy: 8 reads are running through its API server; try again in a moment or narrow the search"}`, `"busy"`},
 	}
 	for _, c := range cases {
 		fakeK8sService(t, func(r *http.Request) (int, string) { return c.status, c.body })

@@ -43,8 +43,7 @@ from app.services.ai.permissions import app_permission_error, missing_permission
 from app.services.ai import features as feature_gate
 from app.services.ai.access import with_mode
 from app.services.ai.debug_dump import safe_error
-from app.services.ai.tools import ACTION_TOOLS as ACTION_TOOL_ENTRIES
-from app.services.ai.tools import ADMIN_READ_TOOLS, CLUSTER_METRICS_TOOLS, K8S_READONLY_TOOLS, K8S_WRITE_TOOLS, WRITE_PREVIEW_TOOLS, anomaly_rank_on, offer_call_graph, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
+from app.services.ai.tools import anomaly_rank_on, module_tools, offer_call_graph, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
 from app.services.k8s_client import K8sServiceClient
 from app.services.approval_token import ApprovalTokenUnavailable, sign as sign_approval
 from app.services.audit_target import EXEC_TOOL, pod_exec_row, tool_target, write_tool_input
@@ -88,7 +87,7 @@ def _with_cluster(parameters: Dict[str, Any]) -> Dict[str, Any]:
 def _read_tools() -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
     for entry in offer_edge_gap(offer_node_neighbors(offer_client_latency(offer_call_graph(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(
-            [*CLUSTER_METRICS_TOOLS, *K8S_READONLY_TOOLS, *ADMIN_READ_TOOLS, *WRITE_PREVIEW_TOOLS]))))))))):
+            module_tools("metrics", "reads", "admin_reads", "previews")))))))))):
         fn = entry["function"]
         if fn["name"] == "anomaly_rank" and not anomaly_rank_on():
             continue  # listed only where it is turned on (ANOMALY_RANK_ENABLED)
@@ -103,7 +102,7 @@ def _read_tools() -> Dict[str, Tool]:
 
 READ_TOOLS: Dict[str, Tool] = _read_tools()
 
-# The chat's write tools (app/services/ai/tools.py K8S_WRITE_TOOLS), offered only
+# The chat's write tools (the turned-on modules' writes, app/services/ai/tools.py), offered only
 # when MCP_WRITE_TOOLS is on and the token holds ai.tool.<name> somewhere, and for
 # Pod exec the screen's permission too — a key with a Read ceiling carries neither
 # that nor ai.mcp.use, one with a Write ceiling not the exec permission. No approval step: the
@@ -115,7 +114,7 @@ WRITE_NON_DESTRUCTIVE = frozenset({"k8s_annotate_resource", "k8s_remove_annotati
 
 def _write_tools() -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
-    for entry in K8S_WRITE_TOOLS:
+    for entry in module_tools("writes"):
         fn = entry["function"]
         tools[fn["name"]] = Tool(
             name=fn["name"],
@@ -136,7 +135,7 @@ WRITE_TOOLS: Dict[str, Tool] = _write_tools()
 
 def _action_tools() -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
-    for entry in ACTION_TOOL_ENTRIES:
+    for entry in module_tools("actions"):
         fn = entry["function"]
         tools[fn["name"]] = Tool(
             name=fn["name"],

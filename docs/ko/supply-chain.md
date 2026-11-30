@@ -40,6 +40,32 @@ Helm 차트(`oci://ghcr.io/<owner>/charts/kubeast`)도 `helm push`한 뒤 그 OC
 
 저장소가 공개이므로 GitHub attestation과 Sigstore 공개 인스턴스를 비용 없이 쓰고, 따로 보관할 키도 없습니다. 서명 신원은 릴리스 워크플로 자체입니다(`https://github.com/junginho0901/Kubeast/.github/workflows/release.yaml@refs/tags/vX.Y.Z`).
 
+## 주간 검사와 수정판을 내는 기한 (Weekly scan and the time to ship a fix)
+
+Kubeast가 싣는 부품에 공지(advisory)가 나오고 수정판이 나와 있으면, 그 수정판은 [SECURITY.md](../../SECURITY.md#third-party-components)가 심각도별로 정한 기간 안에 Kubeast 릴리스에 들어갑니다.
+기간은 수정판이 게시된 날과 검사가 그것을 처음 알린 날 가운데 늦은 날부터 셉니다.
+
+| 심각도 | 기간 |
+| --- | --- |
+| Critical | 7일. 다음 릴리스가 그보다 멀면 따로 릴리스를 냅니다 |
+| High | 30일 |
+| Medium | 60일 |
+| Low, 또는 공지 없음 | 다음 릴리스(매주 오는 Dependabot 갱신을 테스트가 통과하면 머지) |
+
+`.github/workflows/dependency-scan.yaml`은 매주 월요일 02:29 UTC에 `main`에서 돌고, 수동으로도(workflow_dispatch) 돌릴 수 있습니다.
+
+| job | 읽는 것 | 실패하는 경우 |
+| --- | --- | --- |
+| govulncheck (every module) | `services/` 아래에서 테스트가 아닌 코드가 있는 Go 모듈 전부, 이미지의 Go로 | 공지가 호출 경로에서 닿을 때 |
+| npm audit (frontend, every severity) | 프런트엔드의 런타임 패키지(`--omit=dev`) | low 이상으로 매겨진 공지가 있을 때(`--audit-level=low`) |
+| pip-audit (ai-service) | `services/ai-service/requirements.txt`, 그다음 `requirements-claude-code.txt`를 더해서 | 공지가 있을 때 |
+| trivy (`<image>`) | 최신 릴리스의 이미지(그 릴리스의 차트에서 목록을 읽음, `helm show values`)와 차트가 게시된 그대로 쓰는 이미지(그 차트와 `main`에서 읽음). amd64 변형과 arm64 변형 | 등급과 상관없이 수정판이 있는 항목이 있을 때(`ignore-unfixed`) |
+
+- 앞의 셋은 `scripts/dependency-audit.sh`를 돌립니다. CI가 모든 pull request에서 돌리는 명령과 같고, pull request에서는 `npm audit`이 high 이상에서만 멈춥니다.
+- `scripts/chart-images.sh`는 values 파일에서 이미지 목록을 읽습니다. `images` 키 아래 문자열 가운데 자기 태그나 digest를 적은 것은 차트가 게시된 그대로 쓰는 이미지이고(`images.postgres`, `images.redis`, `images.gateway`, `nodeShell.images`), 둘 다 없는 것은 Kubeast 자체 이미지로 그 파일의 `global.imageTag`를 붙여 읽습니다.
+- 실패한 실행은 열린 이슈 하나("Weekly dependency scan found components to update")를 남깁니다. 이슈에는 실패한 job과, 부품과 수정판을 로그에 적은 실행의 링크가 있습니다. 모든 job이 통과한 다음 실행이 이슈를 닫습니다. 이슈를 쓸 수 있는 것은 그 job 하나뿐이고(`permissions: issues: write`), 나머지는 읽기만 합니다.
+- `helm/kubeast/values.yaml`을 바꾸는 pull request는 차트가 그대로 쓰는 이미지에 trivy job을 돌리고, 릴리스 게이트처럼 수정판이 있는 CRITICAL이나 HIGH 항목에서 실패합니다.
+
 ## 이미지 검증 (Verifying an image)
 
 ```bash
@@ -87,5 +113,5 @@ cosign verify \
 
 ## 아직 다루지 않는 것 (Not covered yet)
 
-- 스캔은 릴리스할 때만 실행합니다. 이미 게시한 이미지를 주기적으로 다시 스캔하지는 않습니다.
+- 주간 검사는 최신 릴리스만 읽습니다. 더는 수정을 받지 않는 이전 릴리스는 다시 스캔하지 않습니다.
 - `kubeast-ai-service:vX.Y.Z-claude-code`의 Claude Code 바이너리는 `claude-agent-sdk` 휠 안에 든 실행 파일 하나입니다. trivy·syft·pip-audit는 휠과 그 판만 보고, 바이너리를 만든 재료는 보지 못합니다. 그래서 게이트는 바이너리 안의 라이브러리를 검사하지 않습니다.

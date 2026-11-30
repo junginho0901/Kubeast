@@ -98,15 +98,12 @@ func readMatrix(body []byte, query string, step time.Duration) (Result, error) {
 func (l *loki) getJSON(ctx context.Context, store Store, path string, params url.Values) ([]byte, error) {
 	resp, err := l.get(ctx, store, path, params)
 	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) || isTimeout(err) {
-			return nil, ErrTimeout
-		}
-		return nil, fmt.Errorf("log store: %w", err)
+		return nil, readFailed(err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		return nil, fmt.Errorf("log store: %w", err)
+		return nil, readFailed(err)
 	}
 	switch {
 	case resp.StatusCode == http.StatusNotFound:

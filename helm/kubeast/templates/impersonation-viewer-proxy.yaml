@@ -4,7 +4,8 @@ The Read group (kubeast:viewer = view + kubeast:cluster-reader) has no
 services/proxy, so the screens that query Prometheus or OpenCost through the
 API server proxy refuse it. This lets that group GET exactly the listed
 Services — a Role in each Service's namespace, resourceNames "<service>:<port>"
-(the proxy URL segment Kubeast uses), verb get only — and nothing else.
+(the proxy URL segment Kubeast uses; "https:<service>:<port>" with https: true,
+for a Service the API server reaches over TLS), verb get only — and nothing else.
 Namespace-scoped grants (kubeast:role:*) are not bound; the alert investigator
 (kubeast:investigator) is, while features.alertInvestigation is on. Apply to every
 registered cluster with that cluster's list:
@@ -15,8 +16,10 @@ registered cluster with that cluster's list:
 {{- $ns := required "auth.impersonation.viewerProxyServices[].namespace is required" .namespace }}
 {{- $svc := required "auth.impersonation.viewerProxyServices[].service is required" .service }}
 {{- $port := required "auth.impersonation.viewerProxyServices[].port is required" .port }}
+{{- $name := printf "%s:%v" $svc $port }}
+{{- if .https }}{{ $name = printf "https:%s" $name }}{{ end }}
 {{- $names := get $byNamespace $ns | default list }}
-{{- $_ := set $byNamespace $ns (append $names (printf "%s:%v" $svc $port)) }}
+{{- $_ := set $byNamespace $ns (append $names $name) }}
 {{- end }}
 {{- range $ns, $names := $byNamespace }}
 ---

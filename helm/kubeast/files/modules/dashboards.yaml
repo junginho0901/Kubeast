@@ -1,0 +1,4 @@
+# The dashboards module's contract, the part the chart reads (docs/core-and-modules.md).
+name: dashboards
+# The gateway's locations while modules.dashboards.enabled is on, each {prefix, service, port}: none until its Service exists.
+api: []

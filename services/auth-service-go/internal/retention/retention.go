@@ -1,19 +1,14 @@
 // Package retention deletes rows whose retention period has passed.
 //
-// auth-service owns the schema, so it also owns retention. Four independent
-// windows, in days, 0 = keep forever; the first two are off by default and the
-// other two on (1095 and 90 days):
+// auth-service owns the schema and purges the audit, review and investigation
+// rows; session-service purges the AI chats past retention.chatDays (its
+// internal/retention). Three independent windows, in days, 0 = keep forever;
+// the first is off by default and the other two on (1095 and 90 days):
 //
 //   - AuditDays: auth_audit_logs older than the cutoff. The stdout copy of
 //     every record (services/pkg/audit StdoutTee) lives in the cluster log
 //     pipeline with its own retention, so the database is not the only copy.
 //     Finished session recordings go with it.
-//   - ChatDays: AI chat sessions by last activity (sessions.updated_at) with
-//     their messages, session_contexts and tool approvals, and tool approval
-//     requests by created_at (their decisions are already in the audit log as
-//     ai.tool.approve / ai.tool.reject; one deleted while still approved had
-//     no outcome of its call written, and the run's record names it in
-//     open_approvals).
 //   - ReviewDays and InvestigationDays: see Config.
 //
 // Deletes run in batches so a first purge on an old database does not hold a
@@ -40,7 +35,7 @@ import (
 // Action is the audit action written for every purge run.
 const Action = "admin.retention.purge"
 
-// BatchSize bounds the rows one DELETE statement takes (for a batch of conversations, the conversations).
+// BatchSize bounds the rows one DELETE statement takes.
 const BatchSize = 5000
 
 // recordWait bounds the row of a run that was stopped part way, which has a context of its own.
@@ -53,20 +48,19 @@ const recordWait = 5 * time.Second
 // the alert inbox rows (alert_inbox) by the last notification.
 type Config struct {
 	AuditDays         int
-	ChatDays          int
 	ReviewDays        int
 	InvestigationDays int
 }
 
 // Enabled reports whether any window is set.
 func (c Config) Enabled() bool {
-	return c.AuditDays > 0 || c.ChatDays > 0 || c.ReviewDays > 0 || c.InvestigationDays > 0
+	return c.AuditDays > 0 || c.ReviewDays > 0 || c.InvestigationDays > 0
 }
 
 // Validate rejects negative windows.
 func (c Config) Validate() error {
-	if c.AuditDays < 0 || c.ChatDays < 0 || c.ReviewDays < 0 || c.InvestigationDays < 0 {
-		return fmt.Errorf("retention: days must be 0 or positive (audit=%d chat=%d review=%d investigation=%d)", c.AuditDays, c.ChatDays, c.ReviewDays, c.InvestigationDays)
+	if c.AuditDays < 0 || c.ReviewDays < 0 || c.InvestigationDays < 0 {
+		return fmt.Errorf("retention: days must be 0 or positive (audit=%d review=%d investigation=%d)", c.AuditDays, c.ReviewDays, c.InvestigationDays)
 	}
 	return nil
 }
@@ -89,46 +83,28 @@ func (c Config) InvestigationCutoff(now time.Time) time.Time {
 	return time.Time{}
 }
 
-// Cutoffs returns the timestamps before which rows are deleted (zero when off).
-func (c Config) Cutoffs(now time.Time) (audit, chat time.Time) {
+// AuditCutoff returns the timestamp before which audit rows are deleted (zero when off).
+func (c Config) AuditCutoff(now time.Time) time.Time {
 	if c.AuditDays > 0 {
-		audit = now.UTC().AddDate(0, 0, -c.AuditDays)
+		return now.UTC().AddDate(0, 0, -c.AuditDays)
 	}
-	if c.ChatDays > 0 {
-		chat = now.UTC().AddDate(0, 0, -c.ChatDays)
-	}
-	return audit, chat
+	return time.Time{}
 }
 
 // Result counts what one run deleted.
 type Result struct {
 	AuditRows         int64 `json:"audit_rows"`
-	Sessions          int64 `json:"sessions"`
-	ToolApprovals     int64 `json:"tool_approvals"`
 	SessionRecordings int64 `json:"session_recordings"` // index rows (and database-stored parts); objects in S3/files are the store's to expire
 	AccessReviews     int64 `json:"access_reviews"`
 	HygieneReviews    int64 `json:"hygiene_reviews"`
 	Investigations    int64 `json:"alert_investigations"`
 	InboxAlerts       int64 `json:"alert_inbox"`
-	// the tool approvals deleted while still approved: no outcome of their calls had been written
-	OpenApprovals []OpenApproval `json:"open_approvals,omitempty"`
-}
-
-// OpenApproval names a tool approval by ids and names only, never the call's arguments.
-type OpenApproval struct {
-	ID         string     `json:"id"`
-	SessionID  string     `json:"session_id"`
-	Tool       string     `json:"tool"`
-	Cluster    string     `json:"cluster"`
-	ApprovedAt *time.Time `json:"approved_at"`
 }
 
 // DB is what the purge uses of the database: the service's *pgxpool.Pool.
 type DB interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
 // Purger executes the policy against a database.
@@ -175,9 +151,9 @@ func (p Purger) RunOnce(ctx context.Context) Result {
 	if err != nil {
 		slog.Error("retention: purge failed", "error", err, "failed_windows", failed, "deleted", res)
 	} else {
-		slog.Info("retention: purge done", "audit_rows", res.AuditRows, "sessions", res.Sessions, "tool_approvals", res.ToolApprovals, "session_recordings", res.SessionRecordings,
+		slog.Info("retention: purge done", "audit_rows", res.AuditRows, "session_recordings", res.SessionRecordings,
 			"access_reviews", res.AccessReviews, "hygiene_reviews", res.HygieneReviews, "alert_investigations", res.Investigations, "alert_inbox", res.InboxAlerts,
-			"audit_days", p.Cfg.AuditDays, "chat_days", p.Cfg.ChatDays, "review_days", p.Cfg.ReviewDays, "investigation_days", p.Cfg.InvestigationDays)
+			"audit_days", p.Cfg.AuditDays, "review_days", p.Cfg.ReviewDays, "investigation_days", p.Cfg.InvestigationDays)
 	}
 	p.record(ctx, now, res, failed, err)
 	return res
@@ -202,15 +178,13 @@ func (p Purger) purge(ctx context.Context, now time.Time) (res Result, failed []
 	if p.Pool == nil {
 		return res, nil, errors.New("retention: no database pool")
 	}
-	auditCutoff, chatCutoff := p.Cfg.Cutoffs(now)
 	var errs []error
 	for _, w := range []struct {
 		name   string
 		cutoff time.Time
 		purge  func(context.Context, time.Time, *Result) error
 	}{
-		{"audit", auditCutoff, p.purgeAudit},
-		{"chat", chatCutoff, p.purgeChat},
+		{"audit", p.Cfg.AuditCutoff(now), p.purgeAudit},
 		{"review", p.Cfg.ReviewCutoff(now), p.purgeReviews},
 		{"investigation", p.Cfg.InvestigationCutoff(now), p.purgeInvestigations},
 	} {
@@ -257,22 +231,6 @@ func (p Purger) purgeAudit(ctx context.Context, cutoff time.Time, res *Result) e
 	return nil
 }
 
-func (p Purger) purgeChat(ctx context.Context, cutoff time.Time, res *Result) error {
-	n, err := deleteApprovalsBatched(ctx, p.Pool, res,
-		`DELETE FROM tool_approvals WHERE id IN (SELECT id FROM tool_approvals WHERE created_at < $1 ORDER BY id LIMIT $2)`+approvalReturning, cutoff)
-	res.ToolApprovals += n
-	if err != nil {
-		return fmt.Errorf("tool approvals: %w", err)
-	}
-	sessions, approvals, err := deleteExpiredSessions(ctx, p.Pool, res, cutoff)
-	res.Sessions += sessions
-	res.ToolApprovals += approvals
-	if err != nil {
-		return fmt.Errorf("sessions: %w", err)
-	}
-	return nil
-}
-
 func (p Purger) purgeReviews(ctx context.Context, cutoff time.Time, res *Result) error {
 	var err error
 	res.AccessReviews, err = deleteBatched(ctx, p.Pool,
@@ -305,9 +263,9 @@ func (p Purger) purgeInvestigations(ctx context.Context, cutoff time.Time, res *
 
 // inBatches calls batch with a number of rows, BatchSize at first, until one takes fewer. A batch cut by the
 // connection's statement_timeout (dbsession, 30 s by default) has deleted nothing: it is tried again with half of what
-// it took, and the run goes on at that size. A row takes others with it that its own count does not say (a
-// conversation's messages hold the tools' answers, a recording its parts), so a batch that is too much today would be
-// too much again every day. batch returns what it took also with its error, 0 when it cannot know.
+// it took, and the run goes on at that size. A row takes others with it that its own count does not say (a recording
+// its parts), so a batch that is too much today would be too much again every day. batch returns what it took also
+// with its error, 0 when it cannot know. session-service's internal/retention has the same rule for the chats.
 func inBatches(batch func(size int) (taken int, err error)) error {
 	size := BatchSize
 	for {
@@ -350,116 +308,8 @@ func deleteBatched(ctx context.Context, db DB, sql string, cutoff time.Time, ext
 	return total, err
 }
 
-// expiredSessionStatements delete a batch of conversations ($1, their ids), the rows that name them first:
-// tool_approvals reference sessions without ON DELETE CASCADE, and tables the SQLAlchemy ORM created before the
-// migrations lack it on messages and session_contexts too (as session-service's DeleteSession). The tool_approvals
-// statement is first and the sessions one last, as deleteSessionBatch counts them.
-var expiredSessionStatements = []string{
-	`DELETE FROM tool_approvals WHERE session_id = ANY($1)`,
-	`DELETE FROM session_contexts WHERE session_id = ANY($1)`,
-	`DELETE FROM messages WHERE session_id = ANY($1)`,
-	`DELETE FROM sessions WHERE id = ANY($1)`,
-}
-
-// deleteExpiredSessions deletes the conversations last active before cutoff, in batches.
-func deleteExpiredSessions(ctx context.Context, db DB, res *Result, cutoff time.Time) (sessions, approvals int64, err error) {
-	err = inBatches(func(size int) (int, error) {
-		taken, s, a, err := deleteSessionBatch(ctx, db, res, cutoff, size)
-		sessions += s
-		approvals += a
-		return taken, err
-	})
-	return sessions, approvals, err
-}
-
-// deleteSessionBatch deletes one batch of at most size conversations in one transaction. Its sessions are locked first,
-// so no row naming one is added before it goes, whether or not the tables cascade. The tool approvals' delete returns
-// its rows (approvalReturning); those deleted while approved go to res.OpenApprovals once the batch has committed.
-// taken is how many conversations it locked, also when it failed after that; sessions and approvals are what it deleted.
-func deleteSessionBatch(ctx context.Context, db DB, res *Result, cutoff time.Time, size int) (taken int, sessions, approvals int64, err error) {
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return 0, 0, 0, err
-	}
-	defer tx.Rollback(ctx)
-	rows, err := tx.Query(ctx, `SELECT id FROM sessions WHERE updated_at < $1 ORDER BY updated_at LIMIT $2 FOR UPDATE`, cutoff, size)
-	if err != nil {
-		return 0, 0, 0, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || len(ids) == 0 {
-		return 0, 0, 0, err
-	}
-	deleted := make([]int64, len(expiredSessionStatements))
-	var open []OpenApproval
-	for i, stmt := range expiredSessionStatements {
-		if i == 0 {
-			rows, err := tx.Query(ctx, stmt+approvalReturning, ids)
-			if err != nil {
-				return len(ids), 0, 0, err
-			}
-			if deleted[i], open, err = readApprovals(rows); err != nil {
-				return len(ids), 0, 0, err
-			}
-			continue
-		}
-		tag, err := tx.Exec(ctx, stmt, ids)
-		if err != nil {
-			return len(ids), 0, 0, err
-		}
-		deleted[i] = tag.RowsAffected()
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return len(ids), 0, 0, err
-	}
-	res.OpenApprovals = append(res.OpenApprovals, open...)
-	return len(ids), deleted[len(deleted)-1], deleted[0], nil
-}
-
-// approvalReturning returns each tool approval as it was deleted, after any write to it that committed first.
-const approvalReturning = ` RETURNING id, session_id, tool, cluster, status, decided_at`
-
-// deleteApprovalsBatched is deleteBatched for tool approvals: it adds those deleted while approved to res.OpenApprovals.
-func deleteApprovalsBatched(ctx context.Context, db DB, res *Result, sql string, cutoff time.Time) (int64, error) {
-	var total int64
-	err := inBatches(func(size int) (int, error) {
-		rows, err := db.Query(ctx, sql, cutoff, size)
-		if err != nil {
-			return 0, err
-		}
-		n, open, err := readApprovals(rows)
-		if err != nil {
-			return 0, err
-		}
-		total += n
-		res.OpenApprovals = append(res.OpenApprovals, open...)
-		return int(n), nil
-	})
-	return total, err
-}
-
-// readApprovals reads the rows of a tool approvals' delete with approvalReturning: how many it deleted, and those
-// deleted while approved.
-func readApprovals(rows pgx.Rows) (n int64, open []OpenApproval, err error) {
-	for rows.Next() {
-		var a OpenApproval
-		var status string
-		if err := rows.Scan(&a.ID, &a.SessionID, &a.Tool, &a.Cluster, &status, &a.ApprovedAt); err != nil {
-			rows.Close()
-			return 0, nil, err
-		}
-		n++
-		if status == "approved" {
-			open = append(open, a)
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, nil, err
-	}
-	return n, open, nil
-}
-
+// record writes the run's admin.retention.purge row: the fields of the audit, review and investigation windows. The
+// chat window's are in session-service's row (its internal/retention).
 func (p Purger) record(ctx context.Context, now time.Time, res Result, failed []string, runErr error) {
 	if p.Audit == nil {
 		return
@@ -467,15 +317,10 @@ func (p Purger) record(ctx context.Context, now time.Time, res Result, failed []
 	if failed == nil {
 		failed = []string{}
 	}
-	auditCutoff, chatCutoff := p.Cfg.Cutoffs(now)
 	fields := map[string]any{
 		"audit_days":           p.Cfg.AuditDays,
-		"chat_days":            p.Cfg.ChatDays,
-		"audit_cutoff":         nullableTime(auditCutoff),
-		"chat_cutoff":          nullableTime(chatCutoff),
+		"audit_cutoff":         nullableTime(p.Cfg.AuditCutoff(now)),
 		"audit_rows":           res.AuditRows,
-		"sessions":             res.Sessions,
-		"tool_approvals":       res.ToolApprovals,
 		"session_recordings":   res.SessionRecordings,
 		"review_days":          p.Cfg.ReviewDays,
 		"review_cutoff":        nullableTime(p.Cfg.ReviewCutoff(now)),
@@ -485,9 +330,6 @@ func (p Purger) record(ctx context.Context, now time.Time, res Result, failed []
 		"alert_investigations": res.Investigations,
 		"alert_inbox":          res.InboxAlerts,
 		"failed_windows":       failed,
-	}
-	if len(res.OpenApprovals) > 0 {
-		fields["open_approvals"] = res.OpenApprovals
 	}
 	after, _ := json.Marshal(fields)
 	rec := audit.Record{

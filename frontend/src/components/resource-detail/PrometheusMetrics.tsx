@@ -23,7 +23,7 @@ export function MetricBar({
   const displayVal = value === null ? '-' : `${unit === '%' ? Math.round(value) : value.toFixed(1)}${unit}`
   const color =
     pct >= thresholds.danger ? 'bg-red-500'
-    : pct >= thresholds.warn ? 'bg-amber-500'
+    : pct >= thresholds.warn ? 'bg-mark-warning'
     : 'bg-primary-bright'
 
   return (

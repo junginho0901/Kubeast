@@ -1,0 +1,7 @@
+{{- /*
+modules.console.enabled stays true: the console is the screens and services every other part runs beside
+(docs/core-and-modules.md). Values of a release without modules hold none and render as with it on.
+*/}}
+{{- if not (dig "console" "enabled" true (.Values.modules | default dict)) }}
+{{- fail "modules.console.enabled must be true: the console is the screens and services every other part of Kubeast runs beside (docs/core-and-modules.md)" }}
+{{- end }}

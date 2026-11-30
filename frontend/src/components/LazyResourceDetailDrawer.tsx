@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { useCluster } from '@/contexts/ClusterContext'
+import { drawerTabs } from '@/modules/registry'
 import { useResourceDetail } from './ResourceDetailContext'
 
 // The drawer bundles every resource kind's info panel, the YAML editor and the
@@ -11,9 +12,10 @@ export default function LazyResourceDetailDrawer() {
   // a drawer of another cluster starts again: its tab, a YAML being edited and a message of the cluster before go
   const { currentCluster } = useCluster()
   if (!target) return null
+  // its tabs are those of the modules on (modules/registry)
   return (
     <Suspense fallback={null}>
-      <ResourceDetailDrawer key={currentCluster} />
+      <ResourceDetailDrawer key={currentCluster} tabs={drawerTabs()} />
     </Suspense>
   )
 }

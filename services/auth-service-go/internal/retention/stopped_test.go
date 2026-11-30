@@ -25,22 +25,22 @@ func (w *ctxWriter) Write(ctx context.Context, rec audit.Record) (int64, error) 
 func TestARunStoppedPartWayIsRecordedWithWhatItDeleted(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	db := &limitedDB{rows: map[string]int{"sessions": 12_000}, cutTable: "messages", limit: 12_000, committed: cancel}
+	db := &limitedDB{rows: map[string]int{"session_recordings": 12_000}, cutTable: "session_recordings", limit: 12_000, afterBatch: cancel}
 	w := &ctxWriter{}
 	now := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
-	res := Purger{Pool: db, Cfg: Config{ChatDays: 180}, Audit: w, Now: func() time.Time { return now }}.RunOnce(ctx)
-	if res.Sessions != BatchSize || len(w.recs) != 1 || w.recs[0].Result != audit.ResultFailure {
-		t.Fatalf("deleted %d sessions, records %+v; want one batch and its failure row", res.Sessions, w.recs)
+	res := Purger{Pool: db, Cfg: Config{AuditDays: 365}, Audit: w, Now: func() time.Time { return now }}.RunOnce(ctx)
+	if res.SessionRecordings != BatchSize || len(w.recs) != 1 || w.recs[0].Result != audit.ResultFailure {
+		t.Fatalf("deleted %d recordings, records %+v; want one batch and its failure row", res.SessionRecordings, w.recs)
 	}
 	var after struct {
-		Sessions      int64    `json:"sessions"`
-		FailedWindows []string `json:"failed_windows"`
+		SessionRecordings int64    `json:"session_recordings"`
+		FailedWindows     []string `json:"failed_windows"`
 	}
 	if err := json.Unmarshal(w.recs[0].After, &after); err != nil {
 		t.Fatal(err)
 	}
-	if after.Sessions != BatchSize || !slices.Equal(after.FailedWindows, []string{"chat"}) {
-		t.Fatalf("row %s, want %d sessions and the chat window failed", w.recs[0].After, BatchSize)
+	if after.SessionRecordings != BatchSize || !slices.Equal(after.FailedWindows, []string{"audit"}) {
+		t.Fatalf("row %s, want %d recordings and the audit window failed", w.recs[0].After, BatchSize)
 	}
 }
 
@@ -49,7 +49,7 @@ func TestATurnStoppedWhileItAsksForTheLockWritesNoRow(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	log := &turnLog{}
-	Purger{Cfg: Config{ChatDays: 180}, Audit: &loggedWriter{log: log}}.turn(ctx, fakeLock{log: log, err: context.Canceled, onTry: cancel})
+	Purger{Cfg: Config{AuditDays: 365}, Audit: &loggedWriter{log: log}}.turn(ctx, fakeLock{log: log, err: context.Canceled, onTry: cancel})
 	if want := []string{"lock"}; !slices.Equal(log.events, want) {
 		t.Fatalf("events = %v, want %v", log.events, want)
 	}

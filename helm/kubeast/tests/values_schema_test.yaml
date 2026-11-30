@@ -1,0 +1,56 @@
+suite: values schema — a value of another type stops before the render, a key it does not name passes
+templates:
+  - configmap.yaml
+# helm/kubeast/values.schema.json holds the type of each value values.yaml has (docs/configuration.md "Values schema").
+tests:
+  - it: renders on this chart's own values
+    asserts:
+      - hasDocuments:
+          count: 1
+  - it: renders a key the schema does not name, a whole number in quotes, one string for a joined list and a number for text
+    set:
+      notAKubeastValue: 1
+      replicas.authService: "2"
+      auth.oidc.scopes: openid
+      resources.authService.requests.cpu: 1
+      metrics.prometheusRule.p95Seconds: 1.5
+    asserts:
+      - hasDocuments:
+          count: 1
+  - it: stops a quoted "false" for a switch, which a template reads as on
+    set:
+      features.cost.enabled: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/features/cost/enabled"
+  - it: stops a quoted "false" for a module's switch before the modules check
+    set:
+      modules.console.enabled: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/modules/console/enabled"
+  - it: stops a word for a whole number
+    set:
+      auth.tokenTTLMinutes: fifteen
+    asserts:
+      - failedTemplate:
+          errorPattern: "/auth/tokenTTLMinutes"
+  - it: stops a map for text
+    set:
+      postgresql.storage:
+        size: 5Gi
+    asserts:
+      - failedTemplate:
+          errorPattern: "/postgresql/storage"
+  - it: stops a boolean for text (YAML reads a bare off as false)
+    set:
+      auth.passwordLogin: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "/auth/passwordLogin"
+  - it: stops one string for a list the chart does not join
+    set:
+      gateway.trustedProxies: 10.0.0.0/8
+    asserts:
+      - failedTemplate:
+          errorPattern: "/gateway/trustedProxies"

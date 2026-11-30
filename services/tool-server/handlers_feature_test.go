@@ -191,6 +191,19 @@ func TestLogSearch_ParamsScopeAndRefusals(t *testing.T) {
 		t.Fatalf("rate limited: %v %s", err, out)
 	}
 
+	// every turn of the store's cluster was taken: an answer the model handles, not a tool failure
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 503, `{"detail":"this cluster's log store is busy: 8 reads are running through its API server; try again in a moment or narrow the search"}`
+	})
+	out, err = handleLogSearch(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer())
+	if m := decode(t, out); err != nil || m["status"] != "busy" || !strings.Contains(m["hint"].(string), "Do not retry now") {
+		t.Fatalf("busy: %v %s", err, out)
+	}
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 503, `{"detail":"audit unavailable"}` })
+	if _, err := handleLogSearch(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer()); err == nil {
+		t.Fatal("another 503 stays an error")
+	}
+
 	fakeK8sService(t, func(r *http.Request) (int, string) { return 400, `{"detail":"since must be a positive duration"}` })
 	if _, err := handleLogSearch(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer()); !errors.Is(err, errBadRequest) {
 		t.Fatalf("400 is the caller's: %v", err)

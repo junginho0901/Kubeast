@@ -1,0 +1,31 @@
+suite: modules — console stays on, dashboards, deploy and ci are switches no template reads
+templates:
+  - checks/modules.yaml
+tests:
+  - it: renders nothing with the defaults
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing on the values of a release before modules
+    set:
+      modules: null
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing with dashboards, deploy and ci on
+    set:
+      modules.dashboards.enabled: true
+      modules.deploy.enabled: true
+      modules.ci.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: stops the render with console off
+    set:
+      modules.console.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "modules.console.enabled must be true: the console is the screens and services every other part of Kubeast runs beside (docs/core-and-modules.md)"

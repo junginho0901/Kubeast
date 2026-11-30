@@ -1799,6 +1799,12 @@
         "failed": "실패",
         "rejected": "거부됨",
         "expired": "만료"
+      },
+      "result": {
+        "interrupted": "중단됨: 이 실행의 결과를 적기 전에 ai-service가 멈춰 클러스터가 바뀌었는지 알 수 없습니다. 다시 요청하기 전에 클러스터를 확인하세요.",
+        "audit_unavailable": "실행하지 않았습니다. 이 승인을 감사 로그에 기록할 수 없어 실행하지 않고 닫았습니다.",
+        "late_executed": "이 승인이 중단으로 끝난 뒤에 실행되었습니다. 실행이 10분을 넘겼습니다.",
+        "late_failed": "이 승인이 중단으로 끝난 뒤에 실패했습니다. 실행이 10분을 넘겼습니다."
       }
     },
     "copied": "복사됨",
@@ -3234,6 +3240,13 @@
       "updating": "변경 중...",
       "submit": "비밀번호 변경",
       "wrongCurrent": "현재 비밀번호가 틀립니다."
+    },
+    "passwordRule": {
+      "password_too_short": "비밀번호는 {{min_length}}자 이상이어야 합니다",
+      "password_too_long": "비밀번호는 {{max_length}}자 이하여야 합니다",
+      "password_too_common": "너무 흔한 비밀번호입니다",
+      "password_common_word": "비밀번호에 쓸 수 없는 단어가 들어 있습니다: {{word}}",
+      "password_is_account_name": "계정 이름과 같은 비밀번호는 쓸 수 없습니다"
     },
     "title": "Settings",
     "subtitle": "프로필, 비밀번호, 언어, 색 모드를 관리합니다.",
@@ -4793,7 +4806,13 @@
         "check": "연결 확인",
         "resultCluster": "이 클러스터의 저장소 {{endpoint}} — {{state}}",
         "resultGlobal": "배포 저장소 {{endpoint}} — {{state}}",
-        "resultNone": "로그 저장소 없음: {{message}}"
+        "resultNone": "로그 저장소 없음: {{message}}",
+        "resultService": "클러스터 API 서버를 거친 Service {{endpoint}} — {{state}}",
+        "service": "또는 클러스터 안 Service",
+        "serviceHint": "namespace/service:port 꼴이고, TLS면 이름 앞에 https:를 붙입니다(loki/https:loki-gateway:443). 검색하는 사람으로 클러스터 API 서버를 거쳐 읽으므로, 그 사람에게 그 Service의 services/proxy get 권한이 있어야 합니다. 그 Loki에는 이 클러스터의 로그가 있습니다.",
+        "serviceInvalid": "namespace/[https:]service:port[/path] 꼴로 적습니다. 예: loki/loki:3100.",
+        "serviceWithUrl": "저장소는 주소와 Service 가운데 하나로만 적습니다. 둘 중 하나를 비웁니다.",
+        "serviceWithAuth": "Service는 클러스터 API 서버를 거쳐 읽고, API 서버는 인증 정보를 넘기지 않습니다. 인증을 없음으로 둡니다."
       }
     },
     "noAccess": {

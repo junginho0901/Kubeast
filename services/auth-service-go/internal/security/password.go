@@ -134,9 +134,29 @@ func productWordIn(lower string) string {
 	return ""
 }
 
+// The rules ValidatePassword refuses a password by, as the code beside an answer's English detail.
+const (
+	PasswordTooShort      = "password_too_short"
+	PasswordTooLong       = "password_too_long"
+	PasswordTooCommon     = "password_too_common"
+	PasswordCommonWord    = "password_common_word"
+	PasswordIsAccountName = "password_is_account_name"
+)
+
+// PasswordRefusal is why ValidatePassword refused a password: Error is the English sentence, Code and Values the same
+// sentence for the screen's catalog, which words it in the reader's language.
+type PasswordRefusal struct {
+	Code   string
+	Values map[string]any
+	text   string
+}
+
+func (e *PasswordRefusal) Error() string { return e.text }
+
 // ValidatePassword applies the NIST SP 800-63B style policy: a length window,
 // not the account identifier, not a well-known value, not a product word and
 // not on the common-password list. No composition rules.
+// A refusal is a *PasswordRefusal.
 func ValidatePassword(password, email string, minLength int) error {
 	if minLength < 8 {
 		minLength = 8
@@ -145,22 +165,26 @@ func ValidatePassword(password, email string, minLength int) error {
 	// a letter with a separate accent mark may be more than one.
 	length := utf8.RuneCountInString(password)
 	if length < minLength {
-		return fmt.Errorf("password must be at least %d characters", minLength)
+		return &PasswordRefusal{Code: PasswordTooShort, Values: map[string]any{"min_length": minLength},
+			text: fmt.Sprintf("password must be at least %d characters", minLength)}
 	}
 	if length > PasswordMaxLength {
-		return fmt.Errorf("password must be at most %d characters", PasswordMaxLength)
+		return &PasswordRefusal{Code: PasswordTooLong, Values: map[string]any{"max_length": PasswordMaxLength},
+			text: fmt.Sprintf("password must be at most %d characters", PasswordMaxLength)}
 	}
 	lower := strings.ToLower(password)
 	if _, common := commonPasswords[lower]; common {
-		return fmt.Errorf("password is too common")
+		return &PasswordRefusal{Code: PasswordTooCommon, text: "password is too common"}
 	}
 	for _, frag := range commonFragments {
 		if strings.Contains(lower, frag) {
-			return fmt.Errorf("password must not contain %q", frag)
+			return &PasswordRefusal{Code: PasswordCommonWord, Values: map[string]any{"word": frag},
+				text: fmt.Sprintf("password must not contain %q", frag)}
 		}
 	}
 	if word := productWordIn(lower); word != "" {
-		return fmt.Errorf("password must not contain %q", word)
+		return &PasswordRefusal{Code: PasswordCommonWord, Values: map[string]any{"word": word},
+			text: fmt.Sprintf("password must not contain %q", word)}
 	}
 	if e := strings.ToLower(strings.TrimSpace(email)); e != "" {
 		local := e
@@ -168,11 +192,11 @@ func ValidatePassword(password, email string, minLength int) error {
 			local = e[:at]
 		}
 		if lower == e || lower == local {
-			return fmt.Errorf("password must not be the account name")
+			return &PasswordRefusal{Code: PasswordIsAccountName, text: "password must not be the account name"}
 		}
 	}
 	if isCommonPassword(lower) {
-		return fmt.Errorf("password is too common")
+		return &PasswordRefusal{Code: PasswordTooCommon, text: "password is too common"}
 	}
 	return nil
 }

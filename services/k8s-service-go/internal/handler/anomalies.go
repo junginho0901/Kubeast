@@ -285,6 +285,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		}
 		rows = append(rows, row)
 	}
+	anomaly.CountChecks(results)
 	order := h.callOrder(r, run, budget, namespace, win, results)
 	return anomaly.AssembleOnset(namespace, wl, win, results, budget.used(), order, onset), rows, recorded
 }

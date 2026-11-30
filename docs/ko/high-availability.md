@@ -12,7 +12,7 @@ Kubeast의 서비스는 기본으로 하나씩 파드 1개로 뜹니다.
 | gateway | 됨 | 없음. WebSocket은 처음 연 업스트림 연결에 계속 붙어 있습니다 | — |
 | frontend | 됨 | 없음(정적 파일) | — |
 | auth-service | 됨 | 감사 저장소 확인(자기 메모리, `audit.Guarded`: 통과는 2초 기억, 실패는 마지막 확인 뒤 30초까지 확인을 기다리지 않고 거부, 도는 확인 하나, `broken`, 실패한 쓰기와 시험 쓰기 수 `failSeen`, 글 때문에 거절됐거나 부른 쪽 마감 뒤에 쓰기 시작한 행 수 `rowsRefused`). 2초에 끊긴 토큰 버전 읽기 로그의 수와 마지막 줄 시각을 자리(`where`)마다 둡니다. 그래서 파드는 자리마다 10초에 많아야 한 줄씩 따로 남깁니다(`docs/audit-log-plan.md` D4). 배경 작업은 데이터베이스 잠금으로 차례를 정합니다. 보존 기간 정리는 한 번에 한 파드만 돕니다. 도는 파드는 `admin.retention.purge` 행을 쓸 때까지 풀 밖의 자기 연결 하나에 PostgreSQL advisory lock을 쥐고, 그동안 하루 차례가 온 파드는 그 차례를 건너뜁니다. 다른 파드가 먼저 돌았으면 지울 것이 없습니다 | `migrations.mode: job`(아래) |
-| session-service | 됨 | 감사 저장소 확인(자기 메모리, `audit.Guarded`: 통과는 2초 기억, 실패는 마지막 확인 뒤 30초까지 확인을 기다리지 않고 거부, 도는 확인 하나, `broken`, 실패한 쓰기와 시험 쓰기 수 `failSeen`, 글 때문에 거절됐거나 부른 쪽 마감 뒤에 쓰기 시작한 행 수 `rowsRefused`). 세션과 메시지는 데이터베이스에 있습니다 | — |
+| session-service | 됨 | 감사 저장소 확인(자기 메모리, `audit.Guarded`: 통과는 2초 기억, 실패는 마지막 확인 뒤 30초까지 확인을 기다리지 않고 거부, 도는 확인 하나, `broken`, 실패한 쓰기와 시험 쓰기 수 `failSeen`, 글 때문에 거절됐거나 부른 쪽 마감 뒤에 쓰기 시작한 행 수 `rowsRefused`). 세션과 메시지는 데이터베이스에 있습니다. `retention.chatDays`를 정하면 채팅 보존 기간 정리는 한 번에 한 파드만 돕니다. 도는 파드는 `admin.retention.purge` 행을 쓸 때까지 풀 밖의 자기 연결 하나에 PostgreSQL advisory lock을 쥐고, 그동안 하루 차례가 온 파드는 그 차례를 건너뜁니다. 다른 파드가 먼저 돌았으면 지울 것이 없습니다 | — |
 | ai-service | 됨 | 답 스트림. 대기 중인 알림 조사는 데이터베이스 행이고 한 파드가 가져갑니다. Claude Code 실행 수에는 파드당 상한(`ai.providers.claudeCode.maxConcurrent`)과 설치 전체 상한이 있습니다. 감사 준비 상태(프로세스 안, 확인 답 2초, 도는 확인 하나와 놓은 확인 최대 2개(파드당 확인 태스크 최대 3개), `_write_broken`, 실패한 쓰기와 시험 쓰기 수 `_fail_seen`, 글 때문에 거절된 행 수 `_rows_refused`) | — |
 | k8s-service | Redis가 있으면 됨 | 맡은 클러스터의 목록과 감시, AI 노드 이웃 답을 1분(`features.nodeNeighbors`를 켠 경우 256개까지, 그 `busiestCPU`도 켜면 가장 바쁜 CPU 줄 256개까지, 모두 자기 메모리). 목록 · YAML · Helm 캐시는 Redis에 있습니다. 클러스터가 바뀌면 10초 안에 모든 파드가 압니다. 노드 드레인 진행은 데이터베이스에 있습니다. 감사 저장소 확인(자기 메모리, `audit.Guarded`: 통과는 2초 기억, 실패는 마지막 확인 뒤 30초까지 확인을 기다리지 않고 거부, 도는 확인 하나, `broken`, 실패한 쓰기와 시험 쓰기 수 `failSeen`, 글 때문에 거절됐거나 부른 쪽 마감 뒤에 쓰기 시작한 행 수 `rowsRefused`) | `redis.enabled: true` |
 | tool-server | Redis가 있으면 됨 | 클러스터의 kubeconfig를 길어야 10초. 클러스터가 바뀐 것을 Redis로 듣습니다 | `redis.enabled: true` |
@@ -38,7 +38,7 @@ Kubeast의 서비스는 기본으로 하나씩 파드 1개로 뜹니다.
 | 서비스 | 파드당 연결, 최대 | 수의 근거 |
 | --- | --- | --- |
 | auth-service | 20, 더하기 1 | `postgresql.pool.authService.maxConns`와, 정리가 도는 동안 풀 밖에서 연결을 따로 하나 쥐는 보존 기간 정리 잠금(`internal/retention`) |
-| session-service | 20 | `postgresql.pool.sessionService.maxConns` |
+| session-service | 20, `retention.chatDays`를 정하면 더하기 1 | `postgresql.pool.sessionService.maxConns`와, 정리가 도는 동안 풀 밖에서 연결을 따로 하나 쥐는 채팅 보존 기간 정리 잠금(`internal/retention`) |
 | k8s-service | 10, 더하기 1 | `postgresql.pool.k8sService.maxConns`와, 풀 밖에서 연결을 따로 하나 쥐는 상태 확인 잠금(`internal/pglock`). k8s-service-stream은 풀만 |
 | ai-service | 15 | `postgresql.pool.aiService.maxConns` |
 | ModelConfig controller | 4 | `postgresql.pool.modelConfigController.maxConns`. 1대 |
@@ -48,7 +48,7 @@ Kubeast의 서비스는 기본으로 하나씩 파드 1개로 뜹니다.
 차트 내장 postgres는 `max_connections`를 `postgresql.maxConnections`(300)로 두고, 파드들이 그보다 많이 쥘 수 있으면 설치가 멈춥니다. 셈은 풀마다 배포 중의 파드 수(Deployment마다 `maxSurge`가 1이라 개수에 하나 더함, autoscaling을 켰으면 `maxReplicas`에 하나 더함)를 곱해 더하고, 마이그레이션 4와 psql·PostgreSQL superuser 몫 10을 더합니다(`templates/checks/db-connections.yaml`).
 auth-service가 2초에 끊은 토큰 버전 읽기의 연결은 pgx가 취소 요청을 보내고 연결을 닫을 때까지, 늦어도 끊긴 뒤 15초까지 풀의 자리를 그대로 쥡니다(`docs/audit-log-plan.md` D4). 그때까지는 새 연결이 그 자리를 쓰지 못하므로 파드가 쥐는 연결은 위 표를 넘지 않고, 데이터베이스가 멈춰 많은 읽기가 한꺼번에 끊긴 뒤에는 그 파드의 다른 읽기와 쓰기가 그만큼 더 자리를 기다립니다. 취소 요청이 서버에 닿지 못한 질의만 그 15초 뒤에도 서버에서 `statement_timeout`(30초)까지 돌아 그 자리의 새 연결과 함께 있을 수 있고, 이 셈은 그런 질의를 세지 않습니다.
 바깥 데이터베이스는 자기 한도를 쓰고, 차트는 그 값을 읽지 못합니다. NOTES가 같은 합을 적어 주니 그 값과 견주세요. Kubeast 사용자가 superuser가 아니면 그중 3개는 기본으로 superuser 몫입니다.
-예: 서비스마다 1대면 배포 중의 여분 파드까지 최대 156개, 서비스마다 3대면 290개입니다. `streams.enabled`를 켜면 스트림 서버와 그 여분 파드 몫으로 k8s-service 풀이 더해져(기본 20) 서비스마다 3대면 310개로 기본 300을 넘습니다.
+예: 서비스마다 1대면 배포 중의 여분 파드까지 최대 156개, 서비스마다 3대면 290개입니다. `streams.enabled`를 켜면 스트림 서버와 그 여분 파드 몫으로 k8s-service 풀이 더해져(기본 20) 서비스마다 3대면 310개로 기본 300을 넘습니다. `retention.chatDays`를 정하면 session-service 파드와 그 여분 파드마다 하나씩 더해져 서비스마다 3대면 294개입니다.
 `postgresql.maxConnections`를 올리거나, 풀이나 파드 수를 줄이거나, 연결을 더 받는 데이터베이스를 쓰세요.
 auth-service, session-service, k8s-service 풀은 연결 시도에 접속·TLS·로그인까지 주소 하나에 5초를 줍니다(이름이 주소 여럿으로 풀리면 주소마다). pgxpool만 쓰면 2분입니다. 그래서 데이터베이스가 답하지 않는 동안에도 주소 하나의 시도는 5초에 끝납니다.
 `DATABASE_URL`의 0보다 큰 `connect_timeout`이나, URL에 `connect_timeout`이 없을 때 서비스 환경의 0보다 큰 `PGCONNECT_TIMEOUT`으로 이 풀들에 다른 한도를 줄 수 있습니다.
@@ -120,6 +120,7 @@ autoscaling을 끄는 `helm upgrade`나 `helm rollback`, 또는 그다음 명령
 - WebSocket(실시간 목록, 터미널)은 연 파드에 계속 붙어 있습니다. 그 파드가 나가면(판 올리기, 대수 줄이기, 노드 드레인) 브라우저가 다시 붙고 목록을 다시 읽습니다. 따라가던 로그는 마지막으로 보인 줄 다음부터 이어집니다. 터미널은 1대일 때 재시작하면 그렇듯 끝납니다.
 - 노드 셸 파드는 그것을 연 k8s-service 파드와 함께 데이터베이스(`node_shells`)에 적히고, 연 파드가 노드 셸을 연 동안 풀에서 하나 떼어 둔 연결로 15초마다 살아 있음을 적습니다. 그 파드가 죽으면(메모리 부족, 노드 잃음) 1분 동안 그렇게 적히지 않은 행을 다른 k8s-service 파드나 같은 파드에서 다시 뜬 컨테이너가 30초마다 찾아 그 셸 파드를 지웁니다. 살아 있고 데이터베이스에 닿는 k8s-service 파드의 셸은 다른 파드가 지우지 않습니다. 45초 동안 살아 있음을 적지 못한 파드(데이터베이스가 멈췄거나 그 파드에서 가는 길만 끊김)는 자기 노드 셸을 먼저 스스로 닫습니다. 그 셸들의 `k8s.session.end` 행은 감사 저장소가 다시 받을 때까지 그 파드의 메모리에 있다가 그 파드가 씁니다(많아야 256개). 그 전에 멈춘 파드의 행은 로그의 감사 줄에만 남습니다.
 - 승인된 AI 쓰기는 그 승인을 받은 ai-service 파드에서 돌고, 파드는 닫기 위해서만 자기 실행을 자기 메모리에 둡니다(`approval_runs`). 종료가 실행을 끊으면(SIGTERM 뒤 20초가 지나도 돌던 요청을 uvicorn이 취소) 그 파드가 바로 중단(`ai.tool.interrupt` 행)으로 실패 처리하고, lifespan의 끝이 이를 최대 4초 기다립니다. 결과를 적기 전에 그 파드가 죽거나 그 닫기가 끝나지 못하면, 카드는 승인 10분 뒤까지 "실행 중"으로 보입니다. 그 뒤 처음 들여다본 ai-service 파드(새 승인 카드, 카드 열기, 파드의 첫 데이터베이스 사용)가 중단(`ai.tool.interrupt` 행)으로 실패 처리하고, 승인 행을 잡은 한 트랜잭션에서 그 감사 행과 함께 끝내므로 승인 하나를 한 파드만 끝냅니다. 실행은 10분보다 훨씬 짧으므로 다른 파드가 아직 도는 실행을 끝내는 일은 없습니다. 쓰기가 클러스터를 바꿨는지는 알 수 없고, 다시 실행되지 않습니다.
+- 대화는 읽기의 답을 5분 동안 갖고 있습니다. 읽은 ai-service 파드의 메모리에 있고, 답이 끝나면 데이터베이스에도 있습니다. 승인한 쓰기는 데이터베이스의 것과 승인을 받은 파드의 것을 버리며, 그 파드에서 아직 나오고 있는 답도 마찬가지입니다. 다른 파드는 실행이 대화에 남긴 글을 보고 알므로, 그 글 뒤에 시작한 답은 어느 파드가 쓰든 클러스터를 새로 읽습니다. 그 사이 다른 파드에서 나오고 있던 답은 끝날 때까지 갖고 있던 것을 쓸 수 있고, 글을 남기기 전에 끊긴 실행은 다른 파드가 갖고 있던 것을 버리지 못합니다. 둘 다 길어야 5분 전에 읽은 것입니다.
 - k8s-service 파드는 저마다 클러스터를 감시하므로, 두 파드에 간 두 요청이 잠깐 감시 이벤트 하나만큼 다를 수 있습니다.
 - k8s-service 파드는 읽은 정책 보고서를 자기 메모리에 60초 동안 둡니다. 새 정책 보고서가 다른 파드에서 읽은 드로어나 목록에 보이기까지 1분까지 걸릴 수 있습니다. Policy Reports 화면의 Refresh는 요청이 닿은 파드에서 새로 읽습니다.
 - k8s-service 파드는 맡은 클러스터를 저마다 읽고 감시합니다. informer는 종류마다 watch list로 시작하고 API 서버는 이것을 감시로 셉니다. watch list를 내주지 않는 API 서버에는 종류마다 LIST 하나가 대신 갑니다. API 서버는 이것을 파드 수만큼 받습니다.
@@ -129,6 +130,7 @@ autoscaling을 끄는 `helm upgrade`나 `helm rollback`, 또는 그다음 명령
 - 그 순간 묻는 모두를 위한 한 번 읽기(드로어의 이벤트, 노드의 파드, 타임라인과 이벤트 API의 이벤트, 타임라인의 롤아웃, Pods 화면 · 노드 지도 답)는 k8s-service 파드마다 따로 합니다. 한 파드에서 대략 두 번(하고 있던 읽기와, 그 사이에 온 사람들을 위한 한 번 더)이므로, 사람들이 N대에 나뉘면 많아야 대략 2N번입니다.
 - 파드를 지키는 한도(메모리, 동시 작업, 실시간 감시 `multicluster.wsMaxSubscriptions`와 그 열기 `multicluster.wsWatchOpeningConcurrency`)는 파드마다입니다. 클러스터로 보내는 요청 속도(`multicluster.clientQPS`)도 파드마다라, N대면 N배까지 보낼 수 있습니다.
 - k8s-service 파드는 등록된 클러스터마다 차단기를 저마다 둡니다. 클러스터가 답하지 않게 되면, 이미 보낸 읽기는 응답 헤더가 오지 않을 때 `multicluster.clusterHeaderWaitSec`(20초) 안에 끝납니다. 닿지 못한 요청이 `multicluster.breakerConsecutiveFails`번 오거나 상태 확인(60초마다)이 실패하면 그 클러스터 요청은 바로 503으로 답하고, 파드마다 `multicluster.breakerOpenSec`에 요청 하나만 클러스터로 보내 보므로 N대면 N개입니다. 다른 클러스터는 영향받지 않습니다.
+- 클러스터 API 서버를 거쳐 읽는 Loki Service 로그 저장소([클러스터 요구사항 §14](cluster-requirements.md#14-로그-저장소-로그-검색))의 차례도 파드마다입니다. k8s-service 파드 하나는 한 클러스터에 그런 읽기를 한꺼번에 `features.logSearch.proxy.concurrency`(8)개까지 보내므로, 그 클러스터 API 서버에는 8 × k8s-service 파드 수(두 대면 16)까지 걸립니다. 이 읽기는 API 서버 자기 요청 한도 밖이라 Kubeast가 거는 몫은 이것이 전부이고, 파드가 늘면 값을 낮춥니다. 자기 파드의 차례가 다 찬 읽기는 다른 파드에 빈 차례가 있어도 `features.logSearch.proxy.queueSeconds`(10초)까지 기다립니다.
 - k8s-service 파드는 계정마다 자기에게 열린 터미널(파드 exec, 노드 셸)과 실시간 로그 수를 세고, `multicluster.maxTerminalsPerAccount`나 `multicluster.maxFollowedLogsPerAccount`(각 20)를 넘는 것을 거절합니다. 이 수는 파드끼리 나누지 않으므로, 이것을 받는 파드(k8s-service, `streams.enabled`면 k8s-service-stream)가 N대면 Service가 나누는 대로 한 계정이 N배까지 열 수 있습니다. 파드가 떠나면(롤아웃, 축소, 노드 잃음) 그 파드의 실시간 로그는 남은 파드로 다시 붙고, 거기서 상한을 넘는 것은 거절됩니다. N배가 아니라 상한을 기준으로 잡으세요.
 - 이 파드는 모든 계정의 터미널과 실시간 로그를 합쳐서도 세고, `multicluster.maxStreamsPerServer`(443)를 넘는 것을 거절합니다. 파드가 N대면 설치 전체로는 그 N배까지 열립니다. kind 노드에서 하나가 파드 메모리를 약 0.37 MiB 썼으므로(2026-11-22), 상한을 약 1 160까지 올리면 차트의 512 Mi 파드가 한도에 닿을 수 있습니다. 파드가 떠나면 그 파드의 실시간 로그는 남은 파드로 다시 붙고, 남은 파드는 자기 상한을 넘는 것을 거절합니다.
 

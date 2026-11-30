@@ -866,7 +866,7 @@ export default function AdminUsers() {
                     type="button"
                     onClick={() => handlePendingBulkApprove('Member')}
                     disabled={pendingSelectedIds.size === 0 || bulkUpdateRoleMutation.isPending}
-                    className="rounded-lg bg-green-700 px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
+                    className="rounded-lg bg-green-700 hover-shade px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
                   >
                     {tr('adminUsers.bulk.approveMember', 'Approve as Member')}
                   </button>

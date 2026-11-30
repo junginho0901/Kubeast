@@ -12,7 +12,7 @@ import { retryUnlessRefused } from '@/services/queryDefaults'
 import { keepSameRead } from '@/utils/keepSameRead'
 
 import { objectResourceType } from './crDetail'
-import { encodeSecretYaml, yamlOpenedOf } from './utils'
+import { encodeSecretYaml, yamlOpenedOf, type TabId } from './utils'
 
 interface Target {
   kind: string
@@ -28,7 +28,7 @@ export const YAML_NONCE_AT = 5
 
 interface Args {
   target: Target | null
-  tab: 'info' | 'yaml'
+  tab: TabId
   canEditYaml: boolean
 }
 

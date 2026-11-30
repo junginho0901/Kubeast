@@ -259,7 +259,7 @@ export default function AccessReview() {
           <span>
             <History className="inline w-4 h-4 mr-1" />
             {tr('accessReview.snapshot.viewing', 'Viewing the report as signed off on {{when}} by {{who}}.', { when: formatWhen(viewed.reviewed_at), who: viewed.reviewed_by_email })}
-            {viewed.note && <span className="text-primary-200/80"> · {viewed.note}</span>}
+            {viewed.note && <span className="text-primary-300"> · {viewed.note}</span>}
           </span>
           <button onClick={() => setViewId(null)} className="rounded-sm bg-slate-700 hover:bg-slate-600 px-2 py-1 text-xs text-ink flex items-center gap-1 hit-area-40">
             <X className="w-3 h-3" /> {tr('accessReview.snapshot.back', 'Back to now')}

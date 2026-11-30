@@ -1,6 +1,6 @@
 suite: streams — the terminals and followed logs on k8s-service-stream (same image, SERVER_ROLE), off by default
 templates:
-  - deployments.yaml
+  - deployment-*.yaml
   - services.yaml
   - gateway.yaml
   - networkpolicy.yaml
@@ -14,17 +14,17 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: SERVER_ROLE}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - equal:
           path: spec.strategy.rollingUpdate
           value: {maxSurge: 1, maxUnavailable: 0}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /readyz
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - notMatchRegex:
           path: data["nginx.conf"]
@@ -46,24 +46,24 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: STREAM_DRAIN_SECONDS, value: "60"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 100
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       # the rollout (maxSurge 1, maxUnavailable 0) brings the new pod up first, and the old one answers /readyz with 503
       # from SIGTERM on while it drains; the preStop wait is podShutdown's
       - equal:
           path: spec.template.spec.containers[0].lifecycle
           value: {preStop: {sleep: {seconds: 5}}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /readyz
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: takes the default k8s-service's wait from streams.drainSeconds and keeps its grace period past it
@@ -73,12 +73,12 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: STREAM_DRAIN_SECONDS, value: "120"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 160
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: renders no stream Service by default
@@ -103,32 +103,32 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SERVER_ROLE, value: api}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SERVER_ROLE, value: stream}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/junginho0901/kubeast-k8s-service:test
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.serviceAccountName
           value: k8s-service
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.selector.matchLabels.app
           value: k8s-service-stream
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].labelSelector.matchLabels.app
           value: k8s-service-stream
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
 
   - it: drains the stream server for drainSeconds after the preStop sleep, ready on /readyz, replaced before it leaves
@@ -138,49 +138,49 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: STREAM_DRAIN_SECONDS, value: "60"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.containers[0].lifecycle
           value: {preStop: {sleep: {seconds: 10}}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 105
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.strategy.rollingUpdate
           value: {maxUnavailable: 0, maxSurge: 1}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /readyz
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet.path
           value: /livez
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       # the api server holds no terminal: no drain, podShutdown's preStop + 30
       - notContains:
           path: spec.template.spec.containers[0].env
           content: {name: STREAM_DRAIN_SECONDS}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - equal:
           path: spec.template.spec.containers[0].lifecycle
           value: {preStop: {sleep: {seconds: 5}}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 35
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
 
   - it: takes the wait from streams.drainSeconds and keeps the grace period past it
@@ -192,12 +192,12 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: STREAM_DRAIN_SECONDS, value: "300"}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 340
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
 
   - it: gives the recording spool to the stream server only, and the store credentials to both
@@ -210,22 +210,22 @@ tests:
       - contains:
           path: spec.template.spec.volumes
           content: {name: recording-spool, emptyDir: {}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - notContains:
           path: spec.template.spec.volumes
           content: {name: recording-spool, emptyDir: {}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: recording-secret, mountPath: /etc/kubeast/recording-secret, readOnly: true}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: recording-secret, mountPath: /etc/kubeast/recording-secret, readOnly: true}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
 
   - it: leaves the metrics, log and flow store credentials off the stream server
@@ -239,17 +239,17 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: PROMETHEUS_AUTH_HEADER, valueFrom: {secretKeyRef: {name: prom-auth, key: authorization}}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - notContains:
           path: spec.template.spec.containers[0].env
           content: {name: PROMETHEUS_AUTH_HEADER}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
       - notExists:
           path: spec.template.spec.volumes
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service-stream}
 
   - it: refuses a file recording store and a second stream server
@@ -258,7 +258,7 @@ tests:
       sessionRecording.enabled: true
       sessionRecording.storage: file
       sessionRecording.fileVolume: {persistentVolumeClaim: {claimName: store}}
-    template: deployments.yaml
+    template: deployment-k8s-service.yaml
     asserts:
       - failedTemplate:
           errorPattern: "sessionRecording.storage file and streams.enabled"
@@ -267,7 +267,7 @@ tests:
     set:
       streams.enabled: true
       streams.replicas: 2
-    template: deployments.yaml
+    template: deployment-k8s-service.yaml
     asserts:
       - failedTemplate:
           errorPattern: "streams.replicas must be 1"

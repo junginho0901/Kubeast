@@ -85,7 +85,7 @@ npx playwright test cluster-hygiene.spec.ts   # 스펙 하나
 - **두 번째 클러스터 `default`** — `scripts/add-kind-cluster.sh default --addons`로 만드는 kind 클러스터입니다. `kubeast` 네임스페이스는 없습니다.
   - metrics-server, kube-state-metrics, node-exporter, 작은 Prometheus가 있습니다.
   - 그 Prometheus를 읽으면서 그 Prometheus에 수집되는 OpenCost(`deploy/kind/second-cluster.yaml`)도 있습니다.
-  - Audit 정책 2개를 둔 Kyverno 1.19도 있습니다. 차트 3.9.2를 `helm template --no-hooks`로 렌더해 server-side로 적용합니다. `default`에 Helm 릴리스가 없어야 `helm.spec.ts`의 빈 목록 기준선이 맞기 때문입니다.
+  - Audit 정책 2개를 둔 Kyverno 1.20도 있습니다. 차트 3.10.0을 `helm template --no-hooks`로 렌더해 server-side로 적용합니다. `default`에 Helm 릴리스가 없어야 `helm.spec.ts`의 빈 목록 기준선이 맞기 때문입니다.
   - Kyverno 설정은 `deploy/kind/kyverno-values.yaml`·`kyverno-policies.yaml`이고, `policy-reports.spec.ts`가 읽는 PolicyReport가 여기서 나옵니다.
   - `?cluster=` 없이 연 화면은 이 클러스터를 보여 주므로, 객체가 필요한 드로어 스펙은 `?cluster=self`로 고정합니다.
 - **픽스처** — `kind-deploy.sh`가 `deploy/kind/fixtures.yaml`을 적용하며, 다음이 준비됩니다.
@@ -111,7 +111,7 @@ npx playwright test cluster-hygiene.spec.ts   # 스펙 하나
 - `scripts/kind-chaos.sh up|down`: Chaos Mesh 2.8.8(파드 죽임·실패, 네트워크 지연·손실·차단, DNS 오류, CPU·메모리 부하).
   - 차트를 `deploy/kind/chaos-values.yaml`(kind 노드의 containerd 런타임과 소켓)로 렌더해 server-side로 적용하므로 `default`에 Helm 릴리스가 생기지 않습니다.
   - 같은 버전·값으로 `up`을 다시 하면 아무것도 하지 않습니다. `down`은 실험을 먼저 모두 지우고 `up`이 만든 것을 지웁니다.
-- `scripts/kind-otel-demo.sh up|down`: OpenTelemetry Demo(차트 0.42.6), 네임스페이스 `otel-demo`.
+- `scripts/kind-otel-demo.sh up|down`: OpenTelemetry Demo(차트 0.42.8), 네임스페이스 `otel-demo`.
   - `scripts/kind-logsearch.sh up`과 `scripts/kind-tracing.sh up`을 먼저 실행하세요.
   - 데모에 딸린 Jaeger·Grafana·Prometheus·OpenSearch는 끕니다. 데모 수집기는 트레이스를 그 Tempo로, 로그를 그 Loki로, 지표를 두 번째 클러스터의 Prometheus로 보냅니다(`OTELDEMO_METRICS=0`이면 지표는 보내지 않습니다).
   - 그 지표에는 누가 누구를 부르는지도 들어 있으며(`traces_service_graph_*`, 수집기의 `service_graph` 커넥터가 양쪽 네임스페이스를 붙여 씁니다), AI의 호출 관계가 이것을 읽습니다.
@@ -165,13 +165,14 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
+npm run lint:boundaries   # 틀 · 공용 코드 · 모듈 경계: eslint-boundaries-suppressions.json에 없는 넘나듦
 npm run test     # vitest
 npm run check:contrast   # 색 모드 셋에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
 npm run check:colours    # src에 손으로 쓴 색(scripts/hand-colours-exempt.json이 까닭과 함께 일부를 넘김)
 npm run check:bundle     # vite build 뒤: dist의 gzip 크기를 scripts/bundle-budget.json과 비교
 ```
 
-세 검사는 결과만 알리고 `--strict`를 붙일 때만 실패합니다(`npm run check:contrast -- --strict`). CI 작업 "design checks (informational)"이 돌리며, main 브랜치의 필수 검사가 아닙니다.
+세 검사는 결과만 알리고 `--strict`를 붙일 때만 실패합니다(`npm run check:contrast -- --strict`). CI는 세 검사를 저마다 한 작업으로 `--strict`를 붙여 돌립니다 — "token contrast (frontend)" · "hand-written colours (frontend)" · "bundle budget (frontend)". 셋 다 main 브랜치의 필수 검사라 하나라도 실패한 PR은 머지되지 않습니다.
 
 ### Go 서비스
 
@@ -179,6 +180,10 @@ npm run check:bundle     # vite build 뒤: dist의 gzip 크기를 scripts/bundle
 cd services/k8s-service-go
 go run ./cmd/server
 go test ./...
+scripts/check-module-boundaries.sh   # 저장소 맨 위에서: go.mod마다 require하는 모듈 · go.work 없음
+scripts/check-image-lists.sh         # 릴리스 이미지를 적는 곳마다 deploy/images.txt의 이미지를 적었는지
+scripts/changed-parts.sh [<base>]    # 바꾼 것이 닿는 부분과 돌릴 것(모듈 하나만, 또는 전부)
+scripts/dev-env init                 # 이 worktree의 의존 · kind 클러스터 이름 · 포트; status|lock|unlock: 무거운 실행은 한 번에 하나
 ```
 
 서비스는 `DEBUG=true`일 때만 디버그로 뜹니다. 값이 없거나 비었거나 `false`면 꺼지며, 차트와 `install-docker.sh`도 그렇게 둡니다. 디버그면 auth-service, session-service, k8s-service는 debug 수준 로그를 남기고, auth-service는 내장 admin 비밀번호 자리 표시 값으로도 뜨며(`DEFAULT_ADMIN_PASSWORD`가 없거나 그 값일 때), `COOKIE_SECURE`가 없으면 localhost의 평문 HTTP를 위해 쿠키에 `Secure`를 붙이지 않습니다. k8s-service는 `INTERNAL_API_TOKEN` 없이도 뜹니다. `.env.example`은 `DEBUG=true`를 둡니다.

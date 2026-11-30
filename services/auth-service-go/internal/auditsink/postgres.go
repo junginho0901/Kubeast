@@ -8,11 +8,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/junginho0901/kubeast/services/pkg/turnlock"
 )
 
-// lockKey is the Postgres advisory lock the sending replica holds
-// (arbitrary constant: "kubeast-audit-sinks").
-const lockKey int64 = 0x6b62617564736e6b
+// lockKey is the Postgres advisory lock the sending replica holds (services/pkg/turnlock).
+const lockKey = turnlock.AuditSinks
 
 // PG is the Store and Locker over the shared database.
 type PG struct{ Pool *pgxpool.Pool }

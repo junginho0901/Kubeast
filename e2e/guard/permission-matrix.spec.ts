@@ -3,7 +3,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Browser, type Page, type Response } from '@playwright/test'
 
 import {
-  ADM, ADMIN_EMAIL, ADMIN_PASSWORD, BASE, CLUSTER, CR_GROUP, DRAWER, DRAWER_KINDS, DRAWERS, LAYOUT, NOT_SERVED_ON_SELF, NS_A, NS_B, PW, RBAC, ROLES, SIDEBAR, TEST2, TEST2_DRAWERS,
+  ADM, ADMIN_EMAIL, ADMIN_PASSWORD, BASE, CLUSTER, CR_GROUP, DRAWER, DRAWER_KINDS, DRAWERS, MENUS, NOT_SERVED_ON_SELF, NS_A, NS_B, PW, RBAC, ROLES, SIDEBAR, TEST2, TEST2_DRAWERS,
   applyFixtures, applyTest2Fixtures, bearer, drawerTargets, kubectl, login, loginUI, openCluster, quiet, removeFixtures, removeTest2Fixtures, roleTable, source, tr, track,
   type DrawerRow, type DrawerTarget, type Role, type Tracker,
 } from './shared'
@@ -24,8 +24,7 @@ const FORBIDDEN_PHRASE = tr('common.forbiddenEmpty').split('{{resource}}')[0].tr
 const FORBIDDEN_EMPTY = new RegExp(escape(tr('common.forbiddenEmpty')).replace(escape('{{resource}}'), '(.+?)'))
 
 // What the code lists: the sidebar's entries and groups, the admin pages' permissions, the drawer's kinds.
-const NAV = LAYOUT.slice(LAYOUT.indexOf('const navGroups'), LAYOUT.indexOf('const active = useMemo'))
-const GROUPS = NAV.split(/\n\s*\{\n\s*id: '/).slice(1).map((chunk) => ({
+const GROUPS = MENUS.split(/\n\s*\{\n\s*id: '/).slice(1).map((chunk) => ({
   id: chunk.slice(0, chunk.indexOf("'")),
   menu: chunk.match(/requiredPermission: '([^']+)'/)?.[1] ?? null,
   adminOnly: /adminOnly: true/.test(chunk),
@@ -394,10 +393,10 @@ let adminMenu = new Set<string>()
 // Read from the code only, so a new menu entry or drawer kind fails here before anything is opened.
 test('the table has every sidebar screen, /account and every drawer kind', () => {
   const screens = [...SIDEBAR, '/account']
-  expect(SIDEBAR.length, 'menu entries read from Layout.tsx').toBeGreaterThan(70)
+  expect(SIDEBAR.length, 'menu entries read from the console contract').toBeGreaterThan(70)
   expect(screens.filter((p) => !(p in SCREENS)), 'screens with no place in the table').toEqual([])
   expect(Object.keys(SCREENS).filter((p) => !screens.includes(p)), 'table rows for screens that are gone').toEqual([])
-  expect(GROUPS.flatMap((g) => g.hrefs).sort(), 'the menu groups read from Layout.tsx hold every entry').toEqual([...SIDEBAR].sort())
+  expect(GROUPS.flatMap((g) => g.hrefs).sort(), 'the menu groups read from the console contract hold every entry').toEqual([...SIDEBAR].sort())
   const admin = GROUPS.find((g) => g.adminOnly)?.hrefs ?? []
   expect(admin.filter((p) => SCREENS[p]?.type !== 'admin'), 'admin entries not compared as admin pages').toEqual([])
   expect(admin.filter((p) => !ADMIN_KEYS[p]), 'admin entries adminAccess.ts gives no permission').toEqual([])

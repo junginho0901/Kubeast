@@ -221,6 +221,8 @@ auth:
     viewerProxyServices: []
     #  - {namespace: monitoring, service: prometheus, port: 9090}
     #  - {namespace: opencost, service: opencost, port: 9003}
+    #  - {namespace: loki, service: loki, port: 3100}
+    #  - {namespace: loki, service: loki-gateway, port: 443, https: true}  # "https:loki-gateway:443"
   # Access requests: a user who already reaches a cluster asks for a higher
   # role on it for a bounded time with a reason; an admin (admin.users.update,
   # never the requester) approves or rejects in Admin → Access requests. The
@@ -352,6 +354,24 @@ sessionRecording:
 gatewayApi:
   policyKinds: []
   #  - gateway.kgateway.dev/trafficpolicies
+
+# --- Modules ---
+# Kubeast's parts (docs/core-and-modules.md), each turned on and off with one value. console is the screens and services
+# this chart runs and stays on (false stops the render, templates/checks/modules.yaml). dashboards, deploy and ci are
+# off, and no template of this chart reads them.
+modules:
+  console:
+    # Stage: beta, tested: the render of the defaults with it (the render snapshot) (docs/configuration.md "Stages of new values").
+    enabled: true
+  dashboards:
+    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    enabled: false
+  deploy:
+    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    enabled: false
+  ci:
+    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    enabled: false
 
 # --- AI Configuration ---
 # Provider keys reach ai-service only as environment variables; a model config
@@ -757,13 +777,16 @@ audit:
       hours: 24
 
 # --- Data retention ---
-# Days to keep rows before auth-service deletes them (once at boot, then daily;
-# each run is itself audited as admin.retention.purge). 0 keeps everything.
+# Days to keep rows before they are deleted (once at boot, then daily; each run
+# is itself audited as admin.retention.purge). 0 keeps everything. auth-service
+# deletes the audit, review and investigation rows, session-service the chats.
 # auditDays: auth_audit_logs — compliance evidence; the stdout copy in the
 #            cluster log pipeline has its own retention. Finished session
 #            recordings too.
 # chatDays:  AI chat sessions (with their messages and contexts) by last
-#            activity, and tool approval requests by when they were made.
+#            activity, and tool approval requests by when they were made. Set,
+#            each session-service pod counts one more database connection (its
+#            purge's lock).
 retention:
   auditDays: 0
   chatDays: 0
@@ -839,7 +862,7 @@ postgresql:
   # = 260, 4 × 1 for k8s-service's health status lock and 4 × 1 for auth-service's retention lock, the controller's
   # 2 × 4 = 8, the migration pool's 4 and 10 kept for psql and PostgreSQL's 3 superuser slots: 290. streams.enabled
   # adds (streams.replicas + 1) × pool.k8sService.maxConns, 20 by default: 310 with 3 pods of each, so raise
-  # maxConnections then.
+  # maxConnections then. retention.chatDays adds 1 for each session-service pod (its chat retention lock): 294.
   maxConnections: 300
 
 # --- Pod security (Pod Security Standards "restricted") ---
@@ -1251,7 +1274,7 @@ features:
       changesHours: 4         # changes from this long before the start (1–168)
     model: ""                 # ModelConfig name; empty = the one chosen for alert investigations (docs/features.md), else the default model
     language: en              # report language (en, ko, …)
-    consoleUrl: ""            # e.g. https://kubeast.example.com — links in the audit summary; empty = no link
+    consoleUrl: ""            # e.g. https://kubeast.example.com — the link in each run's audit row (after.link), sent only by sinks that send whole rows; empty = no link
     # The report ends with a block of its causes, each with the numbers of the
     # tool calls that show it; before the report is kept, the server checks
     # that those calls answered, hold the cause's name and that it does not
@@ -1441,6 +1464,30 @@ features:
     # this many bytes. 0 = not asked: the query runs as it always did.
     # Stage: alpha, not run yet: a loki_query on the kind dev install with it set (docs/configuration.md "Stages of new values").
     queryMaxBytes: 0
+    # A Loki Service in each cluster, "namespace/[https:]service:port[/path]"
+    # (e.g. loki/loki:3100, loki/https:loki-gateway:443), for every cluster
+    # that names no store in Admin → Clusters and is not in clusters: read
+    # through that cluster's API server as the person searching (get on
+    # services/proxy "<service>:<port>" — viewerProxyServices above gives it
+    # to the Read group), with tenant and without auth or a cluster matcher,
+    # as each cluster's Loki holds its own logs. Empty = off.
+    # Stage: alpha, not run yet: any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (docs/configuration.md "Stages of new values").
+    service: ""
+    # Reads of a store Service go through its cluster's API server, which
+    # holds them outside its own request limits: each k8s-service replica
+    # sends at most concurrency of them to one cluster at once, a read waits
+    # up to queueSeconds for its turn and is then answered busy (503 with
+    # Retry-After). A cluster gets up to concurrency × replicas. timeout
+    # counts from the turn.
+    # Stage: alpha, not run yet: any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (docs/configuration.md "Stages of new values").
+    proxy:
+      concurrency: 8
+      queueSeconds: 10
+    # Reads of one store URL (url above, or a cluster's own) at once from
+    # each k8s-service replica, waiting proxy.queueSeconds for a turn and
+    # then answered busy like a store Service's. 0 = no limit.
+    # Stage: alpha, not run yet: any run with a value set (docs/configuration.md "Stages of new values").
+    urlConcurrency: 0
     # With networkPolicy on, k8s-service reaches outside the cluster on 443
     # and 6443 only; a store on another port needs {cidr, port} here. A store
     # behind a Service of this cluster: on EKS VPC CNI its ClusterIP (§15).

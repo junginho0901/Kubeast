@@ -3,8 +3,11 @@ import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { queryDefaults } from './services/queryDefaults'
+import { restoreColorMode } from './utils/colorMode'
 import './i18n'
 import './index.css'
+
+restoreColorMode()
 
 window.addEventListener('unhandledrejection', (e) => {
   if (e.reason?.type === 'cancelation') e.preventDefault()

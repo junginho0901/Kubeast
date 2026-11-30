@@ -1,4 +1,5 @@
 {{- $accessLog := include "kubeast.gatewayAccessLog" . -}}
+{{- $moduleLocations := include "kubeast.moduleLocations" . -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -36,6 +37,11 @@ data:
         server k8s-service-stream:8002;
     }
 {{- end }}
+{{- if $moduleLocations }}
+  # The turned-on modules' locations, from their contracts' api (kubeast.moduleLocations).
+  module-locations.conf: |
+    {{- trimSuffix "\n" (trimPrefix "\n" $moduleLocations) | nindent 4 }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -55,7 +61,7 @@ spec:
       labels:
         app: gateway
       annotations:
-        checksum/nginx-config: {{ print (include "kubeast.gatewayNginxConf" .) (toJson .Values.gateway.trustedProxies) $accessLog | sha256sum }}
+        checksum/nginx-config: {{ print (include "kubeast.gatewayNginxConf" .) (toJson .Values.gateway.trustedProxies) $accessLog $moduleLocations | sha256sum }}
     spec:
       automountServiceAccountToken: false
       {{- /* the gateway's own wait (kubeast.gatewayPreStopSeconds), 25 s for nginx to end, 5 s to spare */}}
@@ -87,6 +93,11 @@ spec:
             - name: nginx-config
               mountPath: /etc/nginx/conf.d/kubeast/streams.conf
               subPath: streams.conf
+            {{- end }}
+            {{- if $moduleLocations }}
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/kubeast/server/module-locations.conf
+              subPath: module-locations.conf
             {{- end }}
             - name: tmp
               mountPath: /tmp

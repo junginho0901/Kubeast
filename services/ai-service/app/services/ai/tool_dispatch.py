@@ -126,6 +126,32 @@ def _wrote(tool_context) -> None:
     tool_context.cache.clear()
 
 
+def wrote_in(session_id: str) -> None:
+    """A write approved from its card, which does not come through here: what this pod keeps of its conversation."""
+    from app.services.ai_service import ToolContext
+
+    for tool_context in list(ToolContext.live):
+        if tool_context.session_id == session_id:
+            _wrote(tool_context)
+
+
+def approved_write(messages) -> int:
+    """The id of the newest message an approved write left in the conversation as it ended, 0 without one. The ids are the
+    database's, the messages' times the pods'."""
+    ended = [m.id for m in messages if isinstance(calls := getattr(m, "tool_calls", None), list)
+             and any(isinstance(c, dict) and c.get("approval_status") in ("executed", "failed") for c in calls)]
+    return max(ended, default=0)
+
+
+def heard_of_writes(tool_context, messages) -> None:
+    """A turn reads its conversation anyway, so it knows of an approved write another pod ran: what was read before is dropped."""
+    newest = approved_write(messages)
+    if newest > tool_context.after:
+        tool_context.after = newest
+        for key in [k for k in tool_context.cache if not k.startswith(f"{newest}|")]:
+            del tool_context.cache[key]
+
+
 async def execute_function_with_context(
     service: "AIService",
     function_name: str,
@@ -149,6 +175,9 @@ async def execute_function_with_context(
         # A session can be called for another cluster: an answer serves only the cluster it came from.
         cluster = permissions.effective_cluster(service)
         cache_key = f"{cluster}|{function_name}_{json.dumps(function_args, sort_keys=True)}"
+        # Named by the newest approved write too, so what a turn that does not know of it keeps or saves is not given after it.
+        if after := getattr(tool_context, "after", 0):
+            cache_key = f"{after}|{cache_key}"
         # A grant can shrink while an answer is cached: outside it the call goes on to where the refusal is made.
         in_grant = permissions.namespace_scope_error(getattr(service, "token", None), cluster, function_name, function_args) is None
         if in_grant and cache_key in tool_context.cache:

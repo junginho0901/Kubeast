@@ -11,7 +11,7 @@ describe('healthDotClass', () => {
   })
 
   it('keeps green for a healthy cluster and grey for one not checked', () => {
-    expect(healthDotClass('healthy')).toBe('bg-green-500')
+    expect(healthDotClass('healthy')).toBe('bg-mark-healthy')
     expect(healthDotClass('unknown')).toBe('bg-slate-500')
     expect(healthDotClass(undefined)).toBe('bg-slate-500')
   })

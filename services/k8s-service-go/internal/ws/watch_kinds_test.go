@@ -147,8 +147,8 @@ func socketAs(t *testing.T, m *Multiplexer, payload auth.TokenPayload) *websocke
 }
 
 // The paths the list screens and the drawers open, the API path each has to reach, and the row the list API gives for
-// the same object: the watch carries that row. RoleBindings are asked for under /api/v1 by their list page and under
-// their own group by the drawers.
+// the same object: the watch carries that row. RoleBindings are asked for under their own group by the list page and
+// the drawers, and under /api/v1 by a page an earlier release loaded.
 func TestEachListsWatchReachesItsKindAndSendsTheListRow(t *testing.T) {
 	const rbac = "/apis/rbac.authorization.k8s.io/v1"
 	for _, c := range []struct {

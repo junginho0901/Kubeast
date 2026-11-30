@@ -202,7 +202,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                         className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${cpuPercent >= 80
                             ? 'bg-red-500'
                             : cpuPercent >= 60
-                              ? 'bg-amber-500'
+                              ? 'bg-mark-warning'
                               : 'bg-primary-bright'
                           }`}
                         style={{ width: `${Math.min(cpuPercent, 100)}%` }}
@@ -226,7 +226,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                         className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${memoryPercent >= 80
                             ? 'bg-red-500'
                             : memoryPercent >= 60
-                              ? 'bg-amber-500'
+                              ? 'bg-mark-warning'
                               : 'bg-primary-bright'
                           }`}
                         style={{ width: `${Math.min(memoryPercent, 100)}%` }}

@@ -8,6 +8,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
+	"github.com/junginho0901/kubeast/services/pkg/pathparams"
 )
 
 // publicAuthRoutes registers the /api/v1/auth routes that take no token.
@@ -26,7 +27,7 @@ func publicAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, setupHandl
 	r.Get("/.well-known/jwks.json", authHandler.JWKS)
 	// Service-to-service: the other services' validators ask for the
 	// bearer's current token_version (not routed by the gateway).
-	r.Get("/internal/token-version/{userID}", authHandler.TokenVersion)
+	r.With(pathparams.Unescape).Get("/internal/token-version/{userID}", authHandler.TokenVersion)
 	// The alert investigator's short token (features.alertInvestigation):
 	// ai-service asks with the internal token, per investigation.
 	r.With(internalauth.Middleware(internalAPIToken)).Post("/internal/investigator-token", authHandler.InvestigatorToken)
@@ -52,6 +53,7 @@ func topLevelRoutes(r chi.Router, authMiddleware, clusterListAuth func(http.Hand
 	r.Group(func(r chi.Router) {
 		r.Use(authMiddleware)
 		r.Use(handler.AdminWritesGate(auditStore))
+		r.Use(pathparams.Unescape)
 
 		r.Post("/api/v1/clusters", clustersHandler.RegisterCluster)
 		r.Post("/api/v1/clusters/validate", clustersHandler.ValidateCluster)
@@ -66,8 +68,10 @@ func topLevelRoutes(r chi.Router, authMiddleware, clusterListAuth func(http.Hand
 }
 
 // protectedAuthRoutes registers the /api/v1/auth routes that take a token. The
-// caller adds the auth middleware and the audit gate around them.
+// caller adds the auth middleware and the audit gate around them, in an inline
+// group, where pathparams.Unescape sees the matched route.
 func protectedAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, roleHandler *handler.RoleHandler, setupHandler *handler.SetupHandler, auditStore audit.Store) {
+	r.Use(pathparams.Unescape)
 	sessionOnly := func(action string) func(http.Handler) http.Handler {
 		return handler.RefuseAPIKeyToken(auditStore, action)
 	}

@@ -20,7 +20,9 @@ CAUSE = "AI_CAUSE_QUESTIONS"
 OTHERS = ("AI_TIMELINE_CHANGES", "ANOMALY_RANK_ENABLED", "CALL_GRAPH_ENABLED")
 COMBINATIONS = [on for n in range(len(OTHERS) + 1) for on in itertools.combinations(OTHERS, n)]
 # What the section adds to any of them, so a longer text is seen here: every model call of an answer sends it.
-ADDED_CHARS, ADDED_BYTES = 783, 1793
+ADDED_CHARS, ADDED_BYTES = 928, 2115
+# The section's line on a failure in a pod's first minute that did not come back.
+STARTUP_LINE = "- **기동 직후 한때의 오류는 원인이 아닙니다**"
 # An investigation's system prompt before this switch (981d53f65), without the rules and with them: sha256.
 INVESTIGATION_BEFORE = {
     False: "0a39f3d9ffc2990bd020f0f25ef3e5e54cc50055e5eaf7c7947abfe74c08ae55",
@@ -65,7 +67,7 @@ def test_the_switch_is_off_otherwise(monkeypatch, value):
 def test_off_the_chats_prompt_is_to_the_byte_what_it_was(monkeypatch, on, value):
     off = _prompt(monkeypatch, *on, value=value)
     assert (len(off), len(off.encode()), hashlib.sha256(off.encode()).hexdigest()) == BEFORE[on]
-    assert "전부터 있던" not in off
+    assert "전부터 있던" not in off and "기동 직후" not in off and "기동 중에 지나간" not in off
 
 
 @pytest.mark.parametrize("cause", [False, True], ids=["", "why questions on"])
@@ -103,6 +105,25 @@ def test_on_the_section_says_when_each_failure_began_and_when_an_older_one_is_th
         assert words in older, words
     # it names no outcome and no first call: those stay with the rules for why questions and the order rules
     assert "원인 확인" not in section and "먼저 부를" not in section and "## " not in section
+
+
+@pytest.mark.parametrize("cause", [False, True], ids=["", "why questions on"])
+@pytest.mark.parametrize("on", COMBINATIONS, ids=lambda on: "+".join(on) or "none")
+def test_on_a_failure_in_a_pods_first_minute_that_did_not_come_back_is_not_the_cause(monkeypatch, on, cause):
+    on = (*on, CAUSE) if cause else on
+    text = _prompt(monkeypatch, *on, value="true")
+    lines = _section(text).split("\n")
+    (line,) = [line for line in lines if line.startswith(STARTUP_LINE)]
+    assert text.count(STARTUP_LINE) == 1 and line.count("다.") == 1  # one sentence, in the section only
+    for words in ("파드가 뜬 뒤 몇 초~1분 안에", "연결 거부·readiness 실패", "그 뒤 다시 나지 않았으면", "원인 목록에 넣지 마세요"):
+        assert words in line, words
+    # a boot that keeps failing goes on now, and a question about that time asks about it: both stay causes
+    assert line.endswith("질문이 그때를 묻거나 지금도 이어질 때만 원인입니다.")
+    # after the line on what was failing before, before the line on finding nothing new
+    at = lines.index(line)
+    assert lines[at - 1].startswith("- **전부터 있던 것은 따로**") and lines[at + 1].startswith("- **새로 시작된 것을 못 찾았으면**")
+    # no tool, workload or service name: it is about any pod
+    assert "`" not in line
 
 
 def test_on_the_section_names_only_defined_tools_and_no_value_of_the_install(monkeypatch):

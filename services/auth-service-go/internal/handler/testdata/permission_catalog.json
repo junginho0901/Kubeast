@@ -1,0 +1,635 @@
+[
+  {
+    "category": "All",
+    "permissions": [
+      {
+        "key": "*",
+        "description": "All permissions"
+      }
+    ]
+  },
+  {
+    "category": "Menu",
+    "permissions": [
+      {
+        "key": "menu.*",
+        "description": "All menus"
+      },
+      {
+        "key": "menu.dashboard",
+        "description": "Dashboard"
+      },
+      {
+        "key": "menu.workloads",
+        "description": "Workloads"
+      },
+      {
+        "key": "menu.network",
+        "description": "Network"
+      },
+      {
+        "key": "menu.storage",
+        "description": "Storage"
+      },
+      {
+        "key": "menu.security",
+        "description": "Security"
+      },
+      {
+        "key": "menu.cluster",
+        "description": "Cluster"
+      },
+      {
+        "key": "menu.gateway",
+        "description": "Gateway"
+      },
+      {
+        "key": "menu.gpu",
+        "description": "GPU"
+      },
+      {
+        "key": "menu.helm",
+        "description": "Helm"
+      },
+      {
+        "key": "menu.configuration",
+        "description": "Configuration"
+      },
+      {
+        "key": "menu.admin",
+        "description": "Admin"
+      }
+    ]
+  },
+  {
+    "category": "Resources",
+    "permissions": [
+      {
+        "key": "resource.*.*",
+        "description": "All resources, every action"
+      },
+      {
+        "key": "resource.*.read",
+        "description": "Opens the lists and details of every kind, and Pod logs, log search, Alerts, Helm, Cost, Policy Reports and network reads. The cluster's RBAC still decides what the role's group sees."
+      },
+      {
+        "key": "resource.objects.read",
+        "description": "Lists and details of every kind, without Pod logs, log search, Alerts, Helm, Cost, Policy Reports or network reads. Without this or All resources: read a role's screens read nothing."
+      },
+      {
+        "key": "resource.*.create",
+        "description": "All resources: create"
+      },
+      {
+        "key": "resource.*.edit",
+        "description": "All resources: edit"
+      },
+      {
+        "key": "resource.*.delete",
+        "description": "All resources: delete"
+      }
+    ]
+  },
+  {
+    "category": "Node",
+    "permissions": [
+      {
+        "key": "resource.node.cordon",
+        "description": "Cordon / uncordon"
+      },
+      {
+        "key": "resource.node.drain",
+        "description": "Drain"
+      },
+      {
+        "key": "resource.node.shell",
+        "description": "Node shell"
+      }
+    ]
+  },
+  {
+    "category": "Cluster",
+    "permissions": [
+      {
+        "key": "resource.hygiene.scan",
+        "description": "View this cluster's hygiene report (not in Read or Write; Admin holds it)"
+      }
+    ]
+  },
+  {
+    "category": "Pod",
+    "permissions": [
+      {
+        "key": "resource.pod.exec",
+        "description": "Pod exec"
+      },
+      {
+        "key": "resource.pod.logfile",
+        "description": "Read log files inside containers"
+      }
+    ]
+  },
+  {
+    "category": "Workload",
+    "permissions": [
+      {
+        "key": "resource.workload.restart",
+        "description": "Restart"
+      },
+      {
+        "key": "resource.workload.rollback",
+        "description": "Rollback"
+      },
+      {
+        "key": "resource.cronjob.suspend",
+        "description": "Suspend CronJob"
+      },
+      {
+        "key": "resource.cronjob.trigger",
+        "description": "Run CronJob now"
+      }
+    ]
+  },
+  {
+    "category": "Secret",
+    "permissions": [
+      {
+        "key": "resource.secret.reveal",
+        "description": "Reveal Secret values"
+      }
+    ]
+  },
+  {
+    "category": "Alerts",
+    "permissions": [
+      {
+        "key": "resource.alert.silence",
+        "description": "Create and expire alert silences"
+      },
+      {
+        "key": "resource.alert.investigate",
+        "description": "Start an AI investigation of an alert now (Alerts inbox)"
+      }
+    ]
+  },
+  {
+    "category": "Network",
+    "permissions": [
+      {
+        "key": "resource.networkflow.read",
+        "description": "Read network flows and drop counts (Hubble)"
+      }
+    ]
+  },
+  {
+    "category": "Helm",
+    "permissions": [
+      {
+        "key": "resource.helm.*",
+        "description": "All Helm actions"
+      },
+      {
+        "key": "resource.helm.read",
+        "description": "View releases"
+      },
+      {
+        "key": "resource.helm.rollback",
+        "description": "Roll back releases"
+      },
+      {
+        "key": "resource.helm.upgrade",
+        "description": "Upgrade releases (edit values)"
+      },
+      {
+        "key": "resource.helm.uninstall",
+        "description": "Uninstall releases"
+      },
+      {
+        "key": "resource.helm.test",
+        "description": "Run release tests"
+      }
+    ]
+  },
+  {
+    "category": "AI tools",
+    "permissions": [
+      {
+        "key": "ai.tool.*",
+        "description": "All AI tools (each call also needs the permission its screen asks for)"
+      },
+      {
+        "key": "ai.tool.get_cluster_overview",
+        "description": "Read tool: cluster overview"
+      },
+      {
+        "key": "ai.tool.get_pod_metrics",
+        "description": "Read tool: pod metrics"
+      },
+      {
+        "key": "ai.tool.get_node_metrics",
+        "description": "Read tool: node metrics"
+      },
+      {
+        "key": "ai.tool.k8s_get_resources",
+        "description": "Read tool: list resources"
+      },
+      {
+        "key": "ai.tool.k8s_get_resource_yaml",
+        "description": "Read tool: resource YAML"
+      },
+      {
+        "key": "ai.tool.k8s_describe_resource",
+        "description": "Read tool: describe a resource"
+      },
+      {
+        "key": "ai.tool.k8s_get_pod_logs",
+        "description": "Read tool: pod logs"
+      },
+      {
+        "key": "ai.tool.k8s_get_events",
+        "description": "Read tool: events"
+      },
+      {
+        "key": "ai.tool.k8s_get_available_api_resources",
+        "description": "Read tool: API resources"
+      },
+      {
+        "key": "ai.tool.k8s_get_cluster_configuration",
+        "description": "Read tool: cluster configuration"
+      },
+      {
+        "key": "ai.tool.k8s_check_service_connectivity",
+        "description": "Read tool: service connectivity"
+      },
+      {
+        "key": "ai.tool.k8s_find_resource",
+        "description": "Read tool: find resources by name or label"
+      },
+      {
+        "key": "ai.tool.k8s_explain",
+        "description": "Read tool: explain a resource type or field"
+      },
+      {
+        "key": "ai.tool.issues",
+        "description": "Read tool: the cluster issue check"
+      },
+      {
+        "key": "ai.tool.prometheus_query",
+        "description": "Read tool: PromQL through the cluster's Prometheus"
+      },
+      {
+        "key": "ai.tool.prometheus_metrics",
+        "description": "Read tool: find metric names in the cluster's Prometheus"
+      },
+      {
+        "key": "ai.tool.prometheus_labels",
+        "description": "Read tool: label names and values in the cluster's Prometheus"
+      },
+      {
+        "key": "ai.tool.prometheus_rules",
+        "description": "Read tool: alerting and recording rules of the cluster's Prometheus"
+      },
+      {
+        "key": "ai.tool.prometheus_targets",
+        "description": "Read tool: scrape targets of the cluster's Prometheus"
+      },
+      {
+        "key": "ai.tool.logsearch",
+        "description": "Read tool: search the log store"
+      },
+      {
+        "key": "ai.tool.loki_query",
+        "description": "Read tool: LogQL on the log store (lines, or series for counts over time)"
+      },
+      {
+        "key": "ai.tool.loki_labels",
+        "description": "Read tool: label names and values on the log store"
+      },
+      {
+        "key": "ai.tool.loki_patterns",
+        "description": "Read tool: log patterns from the log store"
+      },
+      {
+        "key": "ai.tool.traces_search",
+        "description": "Read tool: TraceQL search on the trace store"
+      },
+      {
+        "key": "ai.tool.traces_get",
+        "description": "Read tool: one trace's spans by ID"
+      },
+      {
+        "key": "ai.tool.traces_tags",
+        "description": "Read tool: span attribute names and values on the trace store"
+      },
+      {
+        "key": "ai.tool.traces_metrics",
+        "description": "Read tool: TraceQL metrics (rate, error rate, latency) over time"
+      },
+      {
+        "key": "ai.tool.traces_compare",
+        "description": "Read tool: fastest, typical and slowest traces"
+      },
+      {
+        "key": "ai.tool.alerts_list",
+        "description": "Read tool: the cluster's alerts and silences in the alert store"
+      },
+      {
+        "key": "ai.tool.policy_reports",
+        "description": "Read tool: policy report summary and results"
+      },
+      {
+        "key": "ai.tool.helm_read",
+        "description": "Read tool: Helm releases read-only (values, history, diff)"
+      },
+      {
+        "key": "ai.tool.cost",
+        "description": "Read tool: OpenCost allocation"
+      },
+      {
+        "key": "ai.tool.optimization",
+        "description": "Read tool: requests vs usage with recommendations"
+      },
+      {
+        "key": "ai.tool.can_i",
+        "description": "Read tool: whether the user may do an action (can-i)"
+      },
+      {
+        "key": "ai.tool.network_policy_check",
+        "description": "Read tool: whether NetworkPolicy allows a connection"
+      },
+      {
+        "key": "ai.tool.network_flows",
+        "description": "Read tool: recent network flows (Hubble)"
+      },
+      {
+        "key": "ai.tool.network_drops",
+        "description": "Read tool: network drops by reason and peer (Hubble metrics)"
+      },
+      {
+        "key": "ai.tool.network_top_flows",
+        "description": "Read tool: top talkers from AWS Network Flow Monitor"
+      },
+      {
+        "key": "ai.tool.resource_graph",
+        "description": "Read tool: a namespace's resource graph"
+      },
+      {
+        "key": "ai.tool.timeline",
+        "description": "Read tool: change history (events and rollouts)"
+      },
+      {
+        "key": "ai.tool.gpu",
+        "description": "Read tool: GPU and DRA summary"
+      },
+      {
+        "key": "ai.tool.anomaly_rank",
+        "description": "Read tool: what differs from the window before, ranked"
+      },
+      {
+        "key": "ai.tool.hygiene",
+        "description": "Admin tool: the cluster hygiene report"
+      },
+      {
+        "key": "ai.tool.k8s_jq_query",
+        "description": "Read tool: a resource list filtered by jq"
+      },
+      {
+        "key": "ai.tool.k8s_tabular_query",
+        "description": "Read tool: a resource list as chosen columns"
+      },
+      {
+        "key": "ai.tool.k8s_count",
+        "description": "Read tool: count objects, grouped by a field"
+      },
+      {
+        "key": "ai.tool.k8s_diff",
+        "description": "Write tool: preview a manifest's changes (server dry run, nothing applied)"
+      },
+      {
+        "key": "ai.tool.gitops_status",
+        "description": "Read tool: Argo CD Application status (sync, health, operation, conditions)"
+      },
+      {
+        "key": "ai.tool.clusters_list",
+        "description": "Read tool: the clusters the user can see and their connection status"
+      },
+      {
+        "key": "ai.tool.pod_rbac",
+        "description": "Read tool: a pod's service account and the roles bound to it"
+      },
+      {
+        "key": "ai.tool.logfiles",
+        "description": "Read tool: log files inside a container (also needs Read log files inside containers)"
+      },
+      {
+        "key": "ai.tool.storage_summary",
+        "description": "Read tool: claims and volumes by status, their usage and topology"
+      },
+      {
+        "key": "ai.tool.network_policy_effective",
+        "description": "Read tool: the NetworkPolicies that select a pod or workload"
+      },
+      {
+        "key": "ai.tool.limit_range_violations",
+        "description": "Read tool: the containers outside a LimitRange's bounds"
+      },
+      {
+        "key": "ai.tool.alerts_inbox",
+        "description": "Read tool: the Alerts inbox with its marks and notes"
+      },
+      {
+        "key": "ai.tool.alert_investigate",
+        "description": "Start an AI investigation of an alert from the chat (also needs Investigate now and reading its pods)"
+      },
+      {
+        "key": "ai.tool.audit_search",
+        "description": "Admin tool: search the Kubeast audit log"
+      },
+      {
+        "key": "ai.tool.nodes_stats_summary",
+        "description": "Admin tool: a node's kubelet stats summary (cpu, memory, fs, PSI, top pods)"
+      },
+      {
+        "key": "ai.tool.nodes_log",
+        "description": "Admin tool: a node's kubelet and system logs"
+      },
+      {
+        "key": "ai.tool.access_review",
+        "description": "Admin tool: who has what (access review report and past sign-offs)"
+      },
+      {
+        "key": "ai.tool.ai_usage",
+        "description": "Admin tool: AI use by user, model or cluster"
+      },
+      {
+        "key": "ai.tool.access_requests",
+        "description": "Admin tool: read access requests (deciding stays on the screen)"
+      },
+      {
+        "key": "ai.tool.audit_integrity",
+        "description": "Admin tool: how far the audit log's chain is sealed"
+      },
+      {
+        "key": "ai.tool.hygiene_history",
+        "description": "Admin tool: a cluster's hygiene sign-offs"
+      },
+      {
+        "key": "ai.tool.investigations",
+        "description": "Admin tool: alert investigation reports (opening one is recorded)"
+      },
+      {
+        "key": "ai.tool.ai_models",
+        "description": "Admin tool: AI models, without keys or addresses"
+      },
+      {
+        "key": "ai.tool.session_recordings",
+        "description": "Admin tool: terminal session recordings' details, never what the terminal showed"
+      },
+      {
+        "key": "ai.tool.k8s_execute_command",
+        "description": "Run a command in a pod (also needs Pod exec)"
+      },
+      {
+        "key": "ai.tool.k8s_cordon_node",
+        "description": "Cordon or uncordon a node (also needs Cordon / uncordon)"
+      },
+      {
+        "key": "ai.tool.k8s_cronjob_suspend",
+        "description": "Suspend a CronJob or let it run again (also needs Suspend CronJob)"
+      },
+      {
+        "key": "ai.tool.k8s_cronjob_trigger",
+        "description": "Run a CronJob now (also needs Run CronJob now)"
+      },
+      {
+        "key": "ai.mcp.use",
+        "description": "Connect an external AI agent (MCP) to this cluster"
+      }
+    ]
+  },
+  {
+    "category": "Admin",
+    "permissions": [
+      {
+        "key": "admin.*",
+        "description": "All admin features"
+      },
+      {
+        "key": "admin.users.*",
+        "description": "User management"
+      },
+      {
+        "key": "admin.users.create",
+        "description": "Create users"
+      },
+      {
+        "key": "admin.users.read",
+        "description": "View users"
+      },
+      {
+        "key": "admin.users.update",
+        "description": "Update users"
+      },
+      {
+        "key": "admin.users.delete",
+        "description": "Delete users"
+      },
+      {
+        "key": "admin.clusters.*",
+        "description": "Cluster management"
+      },
+      {
+        "key": "admin.clusters.list",
+        "description": "List every registered cluster"
+      },
+      {
+        "key": "admin.clusters.create",
+        "description": "Register clusters"
+      },
+      {
+        "key": "admin.clusters.update",
+        "description": "Update cluster settings"
+      },
+      {
+        "key": "admin.clusters.delete",
+        "description": "Remove clusters"
+      },
+      {
+        "key": "admin.roles.*",
+        "description": "Role management"
+      },
+      {
+        "key": "admin.roles.create",
+        "description": "Create roles"
+      },
+      {
+        "key": "admin.roles.update",
+        "description": "Update roles"
+      },
+      {
+        "key": "admin.roles.delete",
+        "description": "Delete roles"
+      },
+      {
+        "key": "admin.organizations.*",
+        "description": "Team management"
+      },
+      {
+        "key": "admin.organizations.create",
+        "description": "Create teams"
+      },
+      {
+        "key": "admin.organizations.delete",
+        "description": "Delete teams"
+      },
+      {
+        "key": "admin.ai_models.*",
+        "description": "AI model settings"
+      },
+      {
+        "key": "admin.audit.read",
+        "description": "View audit log"
+      },
+      {
+        "key": "admin.audit.export",
+        "description": "Export audit log (CSV)"
+      },
+      {
+        "key": "admin.sessions.read",
+        "description": "View terminal session recordings"
+      },
+      {
+        "key": "admin.review.read",
+        "description": "View the access review report"
+      },
+      {
+        "key": "admin.review.export",
+        "description": "Export the access review (CSV)"
+      },
+      {
+        "key": "admin.review.signoff",
+        "description": "Sign off an access review"
+      },
+      {
+        "key": "admin.hygiene.read",
+        "description": "View the hygiene report of every cluster"
+      },
+      {
+        "key": "admin.hygiene.export",
+        "description": "Export the cluster hygiene report (CSV/JSON)"
+      },
+      {
+        "key": "admin.hygiene.signoff",
+        "description": "Sign off a cluster hygiene report"
+      },
+      {
+        "key": "admin.investigations.read",
+        "description": "View alert investigation reports"
+      },
+      {
+        "key": "admin.nodes.read",
+        "description": "Read node internals through the API server proxy: kubelet stats summary and node logs"
+      }
+    ]
+  }
+]

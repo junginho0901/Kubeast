@@ -1,7 +1,7 @@
 suite: Network Flow Monitor — env, key Secret, stand-in egress, guards
 templates:
   - configmap.yaml
-  - deployments.yaml
+  - deployment-*.yaml
   - networkpolicy.yaml
   - secret.yaml
 tests:
@@ -20,7 +20,7 @@ tests:
           path: spec.template.spec.volumes
           content: {name: network-flow-monitor}
           any: true
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
   - it: renders the monitors, the limits and the AWS identity of the default chain
     set:
@@ -82,12 +82,12 @@ tests:
       - contains:
           path: spec.template.spec.volumes
           content: {name: network-flow-monitor, secret: {secretName: nfm-keys}}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: network-flow-monitor, mountPath: /etc/kubeast/network-flow-monitor, readOnly: true}
-        template: deployments.yaml
+        template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.egress
@@ -103,7 +103,7 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "features.networkFlowMonitor needs region and clusters"
-        template: deployments.yaml
+        template: deployment-tool-server.yaml
   - it: refuses a monitor name NFM would not take
     set:
       features.networkFlowMonitor.enabled: true
@@ -112,4 +112,4 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "is not a monitor name"
-        template: deployments.yaml
+        template: deployment-tool-server.yaml

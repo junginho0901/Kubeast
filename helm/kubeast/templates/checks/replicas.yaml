@@ -3,7 +3,7 @@ Pods per service: replicas.<service>, or autoscaling.<service> (templates/hpa.ya
 (docs/high-availability.md). k8s-service and tool-server run more than one pod only with the chart's Redis: k8s-service's
 pods share their list, YAML and Helm caches through it, and both hear of a cluster's change there; without it each pod
 answers from what it alone holds. With sessionRecording.storage file k8s-service runs one pod: every pod mounts the
-store, one file volume (the same refusal as with streams.enabled, deployments.yaml). The ModelConfig controller (one
+store, one file volume (the same refusal as with streams.enabled, deployment-k8s-service.yaml). The ModelConfig controller (one
 works at a time, by leader election), postgres and redis run one pod and have no key.
 */}}
 {{- $services := list "authService" "aiService" "k8sService" "sessionService" "frontend" "toolServer" "gateway" }}

@@ -20,6 +20,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alerts"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/clustersync"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/config"
@@ -52,6 +53,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/memlimit"
 	"github.com/junginho0901/kubeast/services/pkg/metrics"
 	"github.com/junginho0901/kubeast/services/pkg/probe"
+	"github.com/junginho0901/kubeast/services/pkg/turnlock"
 )
 
 // streamCloseWait is how long the drain waits, after the wait, for the cut terminals to say so and hang their shells up
@@ -261,8 +263,14 @@ func main() {
 		// deployment-wide one).
 		searcher.OwnStore = k8sSvc.LogStore
 		searcher.OwnStoreClusters = k8sSvc.LogStoreClusters
+		// A store that is a Service in its cluster is read through that
+		// cluster's API server as the person searching.
+		searcher.ProxyClient = k8sSvc.LogStoreProxyClient
+		searcher.ProxyAllowed = k8sSvc.MayProxyService
+		// features.logSearch.service: a Loki Service in every cluster that names no store.
+		searcher.Clusters = k8sSvc.LogStoreAllClusters
 		h.SetLogSearch(searcher)
-		slog.Info("log search enabled", "backend", lsCfg.Backend, "clusters", lsCfg.ClusterIDs(), "max_range", lsCfg.MaxRange.String(), "max_lines", lsCfg.MaxLines)
+		slog.Info("log search enabled", "backend", lsCfg.Backend, "clusters", lsCfg.ClusterIDs(), "service", lsCfg.Service, "max_range", lsCfg.MaxRange.String(), "max_lines", lsCfg.MaxLines)
 	}
 
 	// Trace store reads for the AI's traces_* tools (off unless
@@ -396,7 +404,7 @@ func main() {
 
 	// Console metrics (services/pkg/metrics): HTTP by route pattern, the audit
 	// store's readiness and write failures, live watches, open terminals and followed logs, the
-	// requests' wait for the client's rate to the clusters.
+	// requests' wait for the client's rate to the clusters, the namespace rankings' checks.
 	m := metrics.New("k8s")
 	m.Route = metrics.ChiRoute
 	if s, ok := any(auditStore).(audit.Statuser); ok {
@@ -419,6 +427,7 @@ func main() {
 		ConstLabels: prometheus.Labels{"service": "k8s"},
 	}, func() float64 { return float64(handler.BigWritesWithoutPlace()) }))
 	m.Registry.MustRegister(handler.BigWriteWaitCollectors()...)
+	m.Registry.MustRegister(anomaly.CheckCollectors()...)
 	if role.ServesStreams() {
 		m.Gauge("kubeast_terminals_open", "Open terminals (pod exec, node shell).",
 			func() float64 { terminals, _ := streams.Open(); return float64(terminals) })
@@ -486,6 +495,8 @@ func main() {
 		r.Use(func(next http.Handler) http.Handler {
 			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
 		})
+		// The route's parameters as the path's words for everything below (a 400 for a name no object can have).
+		r.Use(handler.PathParams)
 		// Resolve the target cluster from ?cluster= for every protected route
 		// (+ fail-fast for clusters the health checker has marked down).
 		r.Use(h.ClusterMiddleware)
@@ -516,6 +527,7 @@ func main() {
 		r.Use(func(next http.Handler) http.Handler {
 			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
 		})
+		r.Use(handler.PathParams)
 		r.Get("/api/v1/recordings/config", h.RecordingsConfig)
 		r.Get("/api/v1/recordings", h.ListRecordings)
 		r.Get("/api/v1/recordings/{id}", h.GetRecording)
@@ -535,6 +547,7 @@ func main() {
 		r.Use(func(next http.Handler) http.Handler {
 			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
 		})
+		r.Use(handler.PathParams)
 		r.Get("/internal/clusters/{id}/kubeconfig", h.GetClusterKubeconfig)
 		r.Post("/internal/clusters/{id}/invalidate", h.InvalidateCluster)
 		// auth-service delegates connectivity probes here so a kubeconfig's
@@ -628,8 +641,8 @@ const (
 )
 
 // healthStatusLockKey is the advisory lock of the replica that writes
-// clusters.health_status (arbitrary constant: "kubeast-health-status").
-const healthStatusLockKey int64 = 0x6b62686c74687374
+// clusters.health_status (services/pkg/turnlock).
+const healthStatusLockKey = turnlock.HealthStatus
 
 // shutdown stops the server, waits within the same time for the connections it
 // leaves alone (WebSockets, which Leave closed with 1001 and whose shells hang

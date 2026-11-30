@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
@@ -48,6 +49,29 @@ func validateStoreURL(field, authField, raw string) error {
 	}
 	if err := storeurl.CheckURL(raw); err != nil {
 		return errors.New(field + ": " + err.Error())
+	}
+	return nil
+}
+
+// validateLogSearchService checks a cluster's log store Service in req
+// ("namespace/[https:]service:port[/path]"). It is read through the cluster's
+// API server, which drops an Authorization header once it has authenticated
+// the request, so a request naming it with a header, or with a URL as well, is
+// refused.
+func validateLogSearchService(req model.UpdateClusterRequest) error {
+	if req.LogSearchService == nil || *req.LogSearchService == "" {
+		return nil
+	}
+	if _, err := cluster.ParseLogSearchService(*req.LogSearchService); err != nil {
+		return err
+	}
+	if req.LogSearchURL != nil && strings.TrimSpace(*req.LogSearchURL) != "" {
+		return errors.New("log_search_service: name the cluster's log store by its URL or by its Service, not both")
+	}
+	if req.LogSearchAuth != nil {
+		if t := strings.ToLower(strings.TrimSpace(req.LogSearchAuth.Type)); t != "" && t != "none" {
+			return errors.New("log_search_service: a Service is read through the cluster's API server, which sends no Authorization header on; leave log_search_auth out or set it to none")
+		}
 	}
 	return nil
 }

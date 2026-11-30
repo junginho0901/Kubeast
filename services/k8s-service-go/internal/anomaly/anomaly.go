@@ -417,7 +417,7 @@ type Result struct {
 	// CallOrder: how the call graph ordered the findings of the namespace's failing workloads, present only when it was
 	// asked (features.callGraph on and findings on two workloads or more).
 	CallOrder *CallOrderNote `json:"call_order,omitempty"`
-	// NoBaseline: present only when the window before has no data for most of the values the checks compared.
+	// NoBaseline: present only when the window before has no data for most of the values the checks compared, three or more.
 	NoBaseline *NoBaseline `json:"no_baseline,omitempty"`
 	// SymptomStart and BackgroundNote, with an Onset only: the symptom's start the findings were set against, and what
 	// background means when a finding has it.
@@ -453,9 +453,11 @@ func (e *earlierData) add(f Finding) {
 	}
 }
 
-// note is NoBaseline when the window before has no data for more than half of the values compared, else nil.
+// note is NoBaseline when the window before has no data for more than half of the values compared, three or more, else
+// nil.
 func (e earlierData) note() *NoBaseline {
-	if 2*e.none <= e.compared {
+	// under three values more than half is all of them: the order stays Rank's and the note would rest on one or two values
+	if e.compared < 3 || 2*e.none <= e.compared {
 		return nil
 	}
 	return &NoBaseline{Compared: e.compared, NoEarlierData: e.none, Note: NoBaselineNote}

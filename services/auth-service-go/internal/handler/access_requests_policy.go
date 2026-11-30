@@ -51,8 +51,8 @@ func validateAccessRequestInput(in accessRequestInput, cfg config.AccessRequests
 	if reason == "" {
 		return errors.New("reason required")
 	}
-	if len(reason) > accessRequestReasonMax {
-		return fmt.Errorf("reason must be at most %d characters", accessRequestReasonMax)
+	if msg := textTooLong("reason", reason, accessRequestReasonMax); msg != "" {
+		return errors.New(msg)
 	}
 	if _, err := normalizeNamespaces(in.Namespaces); err != nil {
 		return err

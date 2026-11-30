@@ -2,8 +2,8 @@
 # The chart's unit tests: `helm unittest` of each helm/kubeast/tests/*_test.yaml (the files the plugin takes by itself;
 # the chart has no subcharts), a process for each file and as many at once as there are CPUs. In one process the plugin
 # runs the files one after another on one CPU, 12 to 20 minutes on a GitHub runner, nearly all of it the RSA keys
-# secret.yaml makes in each render of deployments.yaml. The files share nothing: every test renders its own copy of the
-# chart and none keeps a snapshot. (In one process the Kubernetes version a test sets stays for the tests after it; here
+# secret.yaml makes in each render of the Deployments. The files share nothing: every test renders its own copy of the
+# chart, and the one snapshot (render_snapshot_test.yaml's, in tests/__snapshot__/) is that file's own. (In one process the Kubernetes version a test sets stays for the tests after it; here
 # it stays in its file.) Fails when a file's tests fail or it ran none. CI's helm job runs this.
 #   scripts/chart-unittest.sh           JOBS=2 for two at once
 #   scripts/chart-unittest.sh --list    the files, nothing runs

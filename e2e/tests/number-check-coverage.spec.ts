@@ -3,11 +3,12 @@ import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
 
+import { sidebarHrefs } from './sidebar'
+
 // Every screen the sidebar lists has its numbers compared with the cluster (or Kubeast's own API and database), or
 // says why not. A new menu entry fails here until it is placed; a screen marked as compared must be in that spec.
 
-const repo = path.join(__dirname, '..', '..')
-const sidebar = [...fs.readFileSync(path.join(repo, 'frontend/src/components/Layout.tsx'), 'utf8').matchAll(/href: '([^']+)'/g)].map((m) => m[1])
+const sidebar = sidebarHrefs()
 
 // where each screen's numbers are compared: a spec file whose screens list has the path, or the step that will
 const WHERE: Record<string, string> = {
@@ -52,7 +53,7 @@ const WHERE: Record<string, string> = {
 }
 
 test('every sidebar screen has a place in the number check', () => {
-  expect(sidebar.length, 'menu entries read from Layout.tsx').toBeGreaterThan(70)
+  expect(sidebar.length, 'menu entries read from the console contract').toBeGreaterThan(70)
   expect(sidebar.filter((p) => !(p in WHERE)), 'menu entries with no place').toEqual([])
   expect(Object.keys(WHERE).filter((p) => !sidebar.includes(p)), 'places for menu entries that are gone').toEqual([])
   const specs: Record<string, string> = {}

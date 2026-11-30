@@ -21,6 +21,12 @@
     { "id": "link on a card", "fg": "primary-400", "bg": ["slate-800"], "kind": "text", "from": "DESIGN.md Colors" },
     { "id": "primary button", "fg": "white", "bg": ["primary-600"], "kind": "text", "fill": "btn-primary", "from": "index.css .btn-primary (DESIGN.md: 4.6:1)" },
     { "id": "primary button, hovered", "fg": "white", "bg": ["primary-700"], "kind": "text", "fill": "btn-primary", "from": "index.css .btn-primary hover" },
+    { "id": "approve button, hovered", "fg": "white", "bg": ["emerald-700", "control-hover-shade"], "kind": "text", "from": "index.css .hover-shade on bg-emerald-700 (AccessRequests.tsx, ApprovalCard.tsx Approve)" },
+    { "id": "approve button, pressed", "fg": "white", "bg": ["emerald-700", "control-hover-shade", "control-pressed-shade"], "kind": "text", "from": "index.css .hover-shade:hover:active on bg-emerald-700" },
+    { "id": "approve as member button, hovered", "fg": "white", "bg": ["green-700", "control-hover-shade"], "kind": "text", "from": "index.css .hover-shade on bg-green-700 (AdminUsers.tsx Approve as Member)" },
+    { "id": "approve as member button, pressed", "fg": "white", "bg": ["green-700", "control-hover-shade", "control-pressed-shade"], "kind": "text", "from": "index.css .hover-shade:hover:active on bg-green-700" },
+    { "id": "rollback button, hovered", "fg": "white", "bg": ["amber-700", "control-hover-shade"], "kind": "text", "from": "index.css .hover-shade on bg-amber-700 (WorkloadDialogs.tsx, RollbackModal.tsx Rollback)" },
+    { "id": "rollback button, pressed", "fg": "white", "bg": ["amber-700", "control-hover-shade", "control-pressed-shade"], "kind": "text", "from": "index.css .hover-shade:hover:active on bg-amber-700" },
     { "id": "secondary button text", "fg": "ink", "bg": ["slate-800"], "kind": "text", "from": "index.css .btn-secondary" },
     { "id": "badge success", "fg": "green-400", "bg": ["slate-800", "green-500/10"], "kind": "text", "from": "index.css .badge-success" },
     { "id": "badge warning", "fg": "yellow-400", "bg": ["slate-800", "yellow-500/10"], "kind": "text", "from": "index.css .badge-warning" },
@@ -46,10 +52,12 @@
     { "id": "focus outline on a card", "fg": "primary-400", "bg": ["slate-800"], "kind": "nontext", "from": "index.css :focus-visible" },
     { "id": "focus outline on a selected row", "fg": "primary-400", "bg": ["slate-700"], "kind": "nontext", "from": "index.css :focus-visible" },
     { "id": "selected marker", "fg": "primary-400", "bg": ["slate-700"], "kind": "nontext", "from": "index.css .sidebar-selected::before bg-primary-400" },
+    { "id": "selected tab or filter ring", "fg": "primary-400", "bg": ["slate-700"], "kind": "nontext", "from": "ring-1 ring-inset ring-primary-400 on bg-slate-700: PolicyReports tabs, ResourceGraphHeader grouping and kind filters" },
     { "id": "usage bar on its track", "fg": "primary-bright", "bg": ["slate-700"], "kind": "nontext", "from": "bg-primary-bright on bg-slate-700 tracks (DashboardTopResources, NodeTopUsageCard …)" },
     { "id": "switch that is on", "fg": "primary-600", "bg": ["slate-800"], "kind": "nontext", "from": "DESIGN.md Colors: filled switches use primary-600" },
     { "id": "failed dot", "fg": "red-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-red-500 as a state mark — SC 1.4.11 holds it only where no word says the state beside it: read only until the screens say which" },
-    { "id": "warning dot", "fg": "amber-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-amber-500 as a state mark — read only, as above" },
-    { "id": "healthy dot", "fg": "green-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-green-500 as a state mark — read only, as above" }
+    { "id": "usage bar past its warning level", "fg": "mark-warning", "bg": ["slate-700"], "kind": "nontext", "from": "bg-mark-warning on bg-slate-700 tracks (DashboardTopResources, NodeTopUsageCard, MonitoringNodes, the GPU screens …)" },
+    { "id": "warning dot", "fg": "mark-warning", "bg": ["slate-800"], "kind": "nontext", "from": "bg-mark-warning: a live list's refresh that failed (MonitoringNodes, MonitoringPods), the connection being checked (Layout)" },
+    { "id": "healthy dot", "fg": "mark-healthy", "bg": ["slate-800"], "kind": "nontext", "from": "bg-mark-healthy: a cluster's health (utils/clusterHealth), the connection (Layout), a live list's refresh (MonitoringNodes, MonitoringPods)" }
   ]
 }

@@ -80,7 +80,7 @@ describe('the drawer as a dialog', () => {
   it('is a modal dialog named by its kind and its title, which the header carries', () => {
     const tree = ResourceDetailHeader({
       kind: 'ConfigMap', displayKind: 'ConfigMap', ns: 'kube-system', name: 'kube-root-ca.crt', effectiveRawJson: null,
-      canGoBack: false, canDelete: true, tab: 'info', labelId: 'drawer-7', onClose: vi.fn(), onGoBack: vi.fn(),
+      canGoBack: false, canDelete: true, tab: 'info', tabs: [], labelId: 'drawer-7', onClose: vi.fn(), onGoBack: vi.fn(),
       onTabChange: vi.fn(), onDeleteClick: vi.fn(), t: as((_key: string, o: { defaultValue: string }) => o.defaultValue),
     })
     const byId = (id: string) => elementsOf(tree, (props) => props.id === id)
@@ -103,7 +103,7 @@ describe('the drawer as a dialog', () => {
   it('names nothing without an id, as other callers of the header draw it', () => {
     const tree = ResourceDetailHeader({
       kind: 'Pod', displayKind: 'Pod', ns: 'shop', name: 'web-0', effectiveRawJson: null, canGoBack: false, canDelete: false,
-      tab: 'info', onClose: vi.fn(), onGoBack: vi.fn(), onTabChange: vi.fn(), onDeleteClick: vi.fn(),
+      tab: 'info', tabs: [], onClose: vi.fn(), onGoBack: vi.fn(), onTabChange: vi.fn(), onDeleteClick: vi.fn(),
       t: as((_key: string, o: { defaultValue: string }) => o.defaultValue),
     })
     expect(elementsOf(tree, (props) => typeof props.id === 'string')).toEqual([])

@@ -18,7 +18,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="${RETINA_CLUSTER:-kubeast-retina}"
-RETINA_VERSION="v1.3.0"
+RETINA_VERSION="v1.3.3"
 MAIN="${KIND_CLUSTER_NAME:-kubeast}"
 NAMESPACE="${KUBEAST_NAMESPACE:-kubeast}"
 RELEASE="${KUBEAST_RELEASE:-kubeast}"

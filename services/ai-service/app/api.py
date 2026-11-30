@@ -302,6 +302,8 @@ APPROVAL_RESULT_MAX_CHARS = 4000
 
 
 def _approval_dict(a) -> dict:
+    from app.database import approval_result_key
+
     return {
         "id": a.id,
         "session_id": a.session_id,
@@ -310,6 +312,8 @@ def _approval_dict(a) -> dict:
         "args": a.args or {},
         "status": a.status,
         "result": a.result,
+        # the screen words a result ai-service itself wrote from its catalog key; a tool's output has none
+        "result_key": approval_result_key(a.result),
         "created_at": a.created_at.isoformat() + "Z" if a.created_at else None,
         "expires_at": a.expires_at.isoformat() + "Z" if a.expires_at else None,
         "decided_at": a.decided_at.isoformat() + "Z" if a.decided_at else None,
@@ -452,6 +456,19 @@ async def reject_tool_approval(
     return _approval_dict(approval)
 
 
+async def _drop_kept_answers(db, session_id: str) -> None:
+    """The answers the conversation keeps of its reads, in this pod and in the database copy, may be old after this write.
+    A failure here must not stop the write or fail it, and a request cancelled meanwhile does not cut it (approval_runs)."""
+    from app.services import approval_runs
+    from app.services.ai import tool_dispatch
+
+    async def clear() -> None:  # any error of the update, its call too, is finish's to log
+        await db.update_context(session_id, cache={})
+
+    tool_dispatch.wrote_in(session_id)
+    await approval_runs.finish(clear(), "tool approvals: could not clear the kept answers")
+
+
 @router.post("/tool-approvals/{approval_id}/approve")
 async def approve_tool_approval(
     approval_id: str,
@@ -511,7 +528,7 @@ async def approve_tool_approval(
 
 async def _run_approved(db, run, approval, approval_token: str, ai_service, payload, request: Request, authorization: str) -> dict:
     """An approval this request moved to `approved`: its row, the call, its end and the chat message."""
-    from app.database import APPROVED_RUN_LIMIT_SECONDS, utcnow
+    from app.database import APPROVED_RUN_LIMIT_SECONDS, AUDIT_UNAVAILABLE_RESULT, utcnow
     from app.services.audit_target import EXEC_TOOL, kept_tool_args, pod_exec_row, tool_target, write_tool_input
     from app.services.audit_writer import fail_closed_enabled, write_audit
     from app.services.ai import access as tool_access, formatters
@@ -529,7 +546,7 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
         # The database went away between the readiness probe and the row: the
         # tool has not run, so close the approval instead of executing unrecorded.
         await db.transition_tool_approval(
-            approval.id, "approved", status="failed", result="audit unavailable", decided_at=utcnow(), args=kept_tool_args(approval.args),
+            approval.id, "approved", status="failed", result=AUDIT_UNAVAILABLE_RESULT, decided_at=utcnow(), args=kept_tool_args(approval.args),
         )
         _invalidate_caches()
         raise HTTPException(status_code=503, detail="audit unavailable")
@@ -542,7 +559,12 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
         if refusal:
             response = json.dumps({"status": "forbidden", "message": refusal})
         else:
-            response = await ai_service._call_tool_server(approval.tool, args, approval_id=approval.id, approval_token=approval_token)
+            # As it starts, for a run cut with this ai-service, and as it ends, for what was read meanwhile.
+            await _drop_kept_answers(db, approval.session_id)
+            try:
+                response = await ai_service._call_tool_server(approval.tool, args, approval_id=approval.id, approval_token=approval_token)
+            finally:
+                await _drop_kept_answers(db, approval.session_id)
         formatted, _, _ = formatters._format_tool_result(approval.tool, args, response)
         # refused before tool-server (a namespace-scoped grant): not executed
         _outcome, problem, _status = tool_outcome(response)
@@ -599,7 +621,7 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
     APPROVED_RUN_LIMIT_SECONDS finds its approval ended as interrupted by a sweep meanwhile (or gone with its
     conversation): the outcome is known after all, so the row stays ended and says it, and the outcome row is written
     anyway. Returns the approval as it ended (None when not this run's end) and whether the run came back late."""
-    from app.database import APPROVED_RUN_LIMIT_SECONDS, INTERRUPTED_RESULT, utcnow
+    from app.database import INTERRUPTED_RESULT, late_result_note, utcnow
     from app.services.audit_writer import write_audit
 
     ended = await db.end_tool_run(
@@ -614,8 +636,9 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
             await write_audit(**row)
         return None, False
     late_row = {**outcome_row, "after": {**outcome_row["after"], "late_after_interrupt": True}}
-    note = f"{status} after this approval was ended as interrupted: the run took longer than {APPROVED_RUN_LIMIT_SECONDS // 60} minutes."
-    ended = await db.end_tool_run(approval_id, "failed", late_row, exec_rows, result=f"{note}\n\n{formatted}"[:APPROVAL_RESULT_MAX_CHARS])
+    ended = await db.end_tool_run(
+        approval_id, "failed", late_row, exec_rows, result=f"{late_result_note(status)}\n\n{formatted}"[:APPROVAL_RESULT_MAX_CHARS],
+    )
     if ended is None:
         for row in (late_row, *exec_rows):
             await write_audit(**row)

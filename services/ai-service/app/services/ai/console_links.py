@@ -27,7 +27,8 @@ MAX_PARSE_CHARS = 512 * 1024
 NOTE = ("Kubeast screens of what this result names, as paths on the console's own address. To point the user at one, "
         "link it as [text](path) with the path exactly as given.")
 
-# The list page of each kind whose drawer the console opens from ?detail= (App.tsx routes, ResourceDetailDrawer kinds).
+# The list page of each kind whose drawer the console opens from ?detail= (the console contract's routes,
+# ResourceDetailDrawer kinds).
 LIST_PAGES = {
     "Pod": "/workloads/pods",
     "Deployment": "/workloads/deployments",

@@ -62,8 +62,8 @@ export default function ReplicaSets() {
     enabled: true,
     queryKey: ['workloads', 'replicasets', selectedNamespace],
     path: selectedNamespace === 'all'
-      ? '/api/v1/replicasets'
-      : `/api/v1/namespaces/${selectedNamespace}/replicasets`,
+      ? '/apis/apps/v1/replicasets'
+      : `/apis/apps/v1/namespaces/${selectedNamespace}/replicasets`,
     query: 'watch=1',
     applyEvent: (prev, event) => applyReplicaSetWatchEvent(prev as ReplicaSetInfo[] | undefined, event),
     gatherEveryMs: LIST_GATHER_MS,

@@ -19,7 +19,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="${CALICO_CLUSTER:-kubeast-calico}"
-CALICO_VERSION="v3.33.0"
+CALICO_VERSION="v3.33.1"
 MAIN="${KIND_CLUSTER_NAME:-kubeast}"
 NAMESPACE="${KUBEAST_NAMESPACE:-kubeast}"
 RELEASE="${KUBEAST_RELEASE:-kubeast}"
