@@ -492,12 +492,15 @@ def read_outcome(tool: str, response, service) -> tuple[str, Optional[str], Opti
 
 
 async def _call_tool(service, db, session, session_id, tools, tool_context, function_name, function_args, *,
-                     iteration, audit_actor, audit_http, call_id=None, repeats=None) -> tuple[list[str], dict, str]:
+                     iteration, audit_actor, audit_http, call_id=None, repeats=None,
+                     timeout: Optional[float] = None) -> tuple[list[str], dict, str]:
     """Answer one tool call of the model: park a write for approval or run the tool, audit it, and return the
     SSE events for the chat, the tool_calls entry the saved message keeps, and the result text for the model.
     Both the API-key loop and Claude Code (provider claude-code) call tools through here. call_id is the call's
     number in the turn, also on its start event, so the chat pairs a result with its call, not by tool name.
-    repeats (ai.refuseRepeatedReads, app/services/ai/repeats.py) is the turn's RepeatGuard, or None."""
+    repeats (ai.refuseRepeatedReads, app/services/ai/repeats.py) is the turn's RepeatGuard, or None. timeout (the
+    incident brief's reads, cause_brief.READ_SECONDS): seconds the tool may take, after which its answer is an error
+    and its row is written as a failure; None, as long as the tool takes."""
     from app.services.audit_target import EXEC_TOOL, pod_exec_row, tool_target, write_tool_input
     from app.services.audit_writer import audit_ready, fail_closed_enabled, write_audit
     from app.services.ai import permissions as _perm
@@ -567,9 +570,16 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
         ran = True
         writes_before = repeats.writes if repeats is not None else None
         access_mod.reset(service)
-        function_response = await service._execute_function_with_context(
-            function_name, function_args, tool_context
-        )
+        if timeout is None:
+            function_response = await service._execute_function_with_context(
+                function_name, function_args, tool_context
+            )
+        else:
+            try:
+                function_response = await asyncio.wait_for(
+                    service._execute_function_with_context(function_name, function_args, tool_context), timeout=timeout)
+            except asyncio.TimeoutError:
+                function_response = json.dumps({"error": f"timed out after {timeout:.1f}s, the incident brief's time for a read"})
         if repeats is not None:
             repeats.changed(function_name)
         call_access = access_mod.of_call(service, function_name)
@@ -707,6 +717,44 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
         if summed is not None:
             return events, log_entry, charts.for_model(summed, shown_to_user=False)
     return events, log_entry, formatters._truncate_tool_result_for_llm(formatted_result, result_chars, tool=function_name)
+
+
+async def _incident_brief(service, db, session, session_id, tools, tool_context, message, cause, messages, tool_calls_log,
+                          parts, *, audit_actor, audit_http):
+    """ai.causeMode: the incident brief of a cause question (app/services/ai/cause_brief.py), before the first model call.
+    Its reads go through _call_tool as the model's calls do (the user's identity, the permission tables, an ai.tool.call
+    row of iteration 0, a tool block on screen, no repeat guard: the model reads the brief, not those answers), each
+    within the brief's time; the axes and the checks count them as call 0. The brief goes after the question as one
+    tool result (tool_turn.server_calls); one that cannot be built leaves the messages as they were. Yields the reads'
+    SSE events and sets cause.brief, which the answer's usage keeps."""
+    from app.services.ai import cause_brief
+    from app.services.ai.tools import changes_view_on
+
+    plan = cause_brief.Plan(message, cause.offered, changes_view=changes_view_on(session_id))
+    try:
+        while (step := plan.next_read()) is not None:
+            name, args = step
+            call_id = len(tool_calls_log)
+            yield f"data: {json.dumps({'function': name, 'args': shown_tool_args(name, args), 'call_id': call_id}, ensure_ascii=False)}\n\n"
+            events, entry, llm_text = await _call_tool(
+                service, db, session, session_id, tools, tool_context, name, args,
+                iteration=0, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id, timeout=plan.timeout(),
+            )
+            for event in events:
+                yield event
+            tool_calls_log.append(entry)
+            parts.append(("tool", call_id))
+            ok = cause_mode.answered(entry.get("result"))
+            cause.brief_read(name, args, ok=ok, text=llm_text)
+            plan.took(name, args, ok=ok, text=entry.get("result"))
+        brief = plan.brief(limits.tool_result_chars(service))
+    except Exception as e:  # noqa: BLE001 - the answer goes on without a brief
+        log.warning("the incident brief could not be put together: %s", safe_error(e))
+        cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
+        return
+    cause.brief = brief.record
+    if brief.text:
+        messages.extend(tool_turn.server_calls(service, [(cause_brief.CALL_NAME, {}, brief.text)]))
 
 
 def _answer_numbers(service) -> Optional[Numbers]:
@@ -993,6 +1041,12 @@ async def session_chat_stream(
         repeats = repeats_mod.RepeatGuard() if repeats_mod.enabled() else None
 
         delegated = getattr(service, "provider", None) == "claude-code"
+        if cause is not None and not delegated:
+            # ai.causeMode: the incident brief, read before the first model call (cause_brief.py)
+            async for event in _incident_brief(service, db, session, session_id, tools, tool_context, message, cause,
+                                               messages, tool_calls_log, parts, audit_actor=audit_actor,
+                                               audit_http=audit_http):
+                yield event
         if delegated:
             # Claude subscription: Claude Code runs this turn's model loop, and its tool calls come back to _call_tool.
             from app.services.claude_code import TurnResult

@@ -15,9 +15,12 @@ investigated in AI Chat as every alert investigation is:
   the rca block naming different causes, another failure or change before the start left unnamed); once, the model is told
   what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
   once, two notes in all at most, never while the last round's calls all failed;
+- in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
+  made as the model's calls are, put together as one tool result, call 0; the axes count its reads and the checks read
+  them as call 0 (Turn.brief_read);
 - the answer keeps which axes were read, tried and left (Turn.record) and which checks the note named and which the answer
-  the loop ended with still fails (Turn.record_checks): the chat's message in its usage (`cause_axes`, `cause_checks`), an
-  investigation in its result.
+  the loop ended with still fails (Turn.record_checks): the chat's message in its usage (`cause_axes`, `cause_checks`,
+  and `cause_brief`), an investigation in its result.
 
 Off, or for any other question, the chat and the investigations are as before to the byte. The floating chat and the MCP
 server keep their paths, and a Claude subscription's own loop is not told the axes or the checks (its calls are counted and
@@ -469,6 +472,7 @@ class Turn:
     notes: int = 0
     noted_checks: list = field(default_factory=list)
     kept_checks: list = field(default_factory=list)
+    brief: Optional[dict] = None  # the incident brief's record (cause_brief.Plan.brief), the chat's only
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -479,11 +483,20 @@ class Turn:
     def called(self, name: str, args: Any, *, ok: bool, step: Any, text: Any = "") -> None:
         """A call of the answer: its axes are read when it answered, tried when it failed; `text`, what the model read of
         its result, is kept for the checks."""
+        self._count(name, args, ok=ok, step=step, text=text,
+                    number=sum(1 for c in self.calls if c.number) + 1)
+
+    def brief_read(self, name: str, args: Any, *, ok: bool, text: Any = "") -> None:
+        """A read of the incident brief (cause_brief), made before the first model call: its axes count as a call's, and
+        the checks read it as call 0, the number the model reads the brief under, so the model's own calls keep theirs."""
+        self._count(name, args, ok=ok, step=0, text=text, number=0)
+
+    def _count(self, name: str, args: Any, *, ok: bool, step: Any, text: Any, number: int) -> None:
         (self.read if ok else self.tried).update(axes_of(name, args))
         if step != self._step:
             self._step, self._last = step, []
         self._last.append(bool(ok))
-        self.calls.append(cause_verify.Call(len(self.calls) + 1, str(name or ""), args if isinstance(args, dict) else {},
+        self.calls.append(cause_verify.Call(number, str(name or ""), args if isinstance(args, dict) else {},
                                             bool(ok), text if ok and isinstance(text, str) else ""))
 
     def unread(self) -> list:
@@ -564,7 +577,11 @@ def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = Non
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn]) -> Optional[dict]:
-    """The chat message's usage with the turn's axes (`cause_axes`) and checks (`cause_checks`); as it was without the mode."""
+    """The chat message's usage with the turn's axes (`cause_axes`), checks (`cause_checks`) and, when one was tried, the
+    incident brief (`cause_brief`: given, its size, its candidates, what it could not read); as it was without the mode."""
     if turn is None:
         return usage
-    return {**(usage or {}), "cause_axes": turn.record(), "cause_checks": turn.record_checks()}
+    out = {**(usage or {}), "cause_axes": turn.record(), "cause_checks": turn.record_checks()}
+    if turn.brief is not None:
+        out["cause_brief"] = turn.brief
+    return out

@@ -1,15 +1,15 @@
 """What the model is told holds none of the words of tests/fixtures/prompt_deny_words.txt: the chat's system prompt with
 every prompt switch off and on, the prompt of a cause question with ai.causeMode, an alert investigation's prompt with
-and without the mode, the mode's notes (the axes', the checks', both), the tool descriptions, and the sources that write
-the mode's words, its checks' lines and tool-server's answer of a search that found nothing. A word is found in any case
-where no letter or digit is next to it."""
+and without the mode, the mode's notes (the axes', the checks', both), the tool descriptions, the incident brief's own
+words, and the sources that write the mode's words, its checks' lines, the brief and tool-server's answer of a search
+that found nothing. A word is found in any case where no letter or digit is next to it."""
 import json
 import re
 from pathlib import Path
 
 import pytest
 
-from app.services.ai import cause_mode, prompts
+from app.services.ai import cause_brief, cause_mode, prompts
 from app.services.ai import tools as catalog
 from app.services.investigation import prompt as inv_prompt
 
@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 WORDS_FILE = HERE / "fixtures" / "prompt_deny_words.txt"
 SERVICES = HERE.parents[1]
 SOURCES = (
+    SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_brief.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_mode.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_verify.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "prompts.py",
@@ -58,6 +59,8 @@ def texts(monkeypatch) -> dict[str, str]:
         out[f"the checks' note, report {report}"] = cause_mode.note_text([], all_names, report=report, checks="- x")
         out[f"both notes, report {report}"] = cause_mode.note_text(cause_mode.AXES, all_names, report=report, checks="- x")
     out["the tool descriptions"] = json.dumps(catalog.module_tools(), ensure_ascii=False)
+    # the incident brief's own words: its header, the links, what it says it could not read (written in cause_brief.py)
+    out["the incident brief's words"] = json.dumps({"head": cause_brief.HEAD, "links": cause_brief.LINKS}, ensure_ascii=False)
     for path in SOURCES:
         out[str(path.relative_to(SERVICES))] = path.read_text(encoding="utf-8")
     return out
