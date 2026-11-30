@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.ai import features, prompts, tools
+from app.services.ai import cause_brief, features, prompts, tools
 from app.services.ai.tool_dispatch import execute_function_with_context
 from tests import cause_brief_fixtures as fx
 from tests.test_chat_turn_edges import parsed, stream, text_chunk
@@ -28,6 +28,12 @@ def _clear_cache():
     features.clear_cache()
     yield
     features.clear_cache()
+
+
+@pytest.fixture(autouse=True)
+def _brief_clock_at_the_fixtures_now(monkeypatch):
+    """The chat's brief (a cause_brief.Plan given no `now`) ends its window at cause_brief._now: the fixtures' NOW."""
+    monkeypatch.setattr(cause_brief, "_now", lambda: fx.NOW)
 
 
 def tool_chunk(cid, name, args):
