@@ -331,7 +331,7 @@
   - 키보드 포커스가 있는 상자에서 Enter를 누르면 클릭과 같은 동작을 합니다. 상자의 상세 창을 열고, 묶음이면 파드 목록을 엽니다. Space는 이전처럼 선택만 합니다. 상세 창이나 목록을 닫으면 포커스가 상자로 돌아갑니다.
 - **그 밖의 파드 목록**도 같은 서버 페이지에서 표시할 항목만 받습니다. RuntimeClass·PriorityClass·ClusterRoleBinding 상세 창은 해당 리소스를 사용하는 파드를 10개씩 받습니다. Dashboard의 Pods 창은 그림에서 고른 phase와 검색 조건을 서버가 거른 파드를 50개씩 받습니다. Monitoring Pods는 사용량과 함께 파드마다 limit을 받습니다. Cluster Hygiene는 파드를 500개씩 받는 대로 점검하고 결과만 남깁니다. 네트워크 흐름에는 모든 파드의 워크로드 이름을 붙입니다(전에는 네임스페이스당 5,000개까지).
 - **파드 상세 창**의 Status 항목에는 Pods 목록·kubectl과 같은 글자를 표시합니다. Reason·Message에는 파드 자체의 값(`Evicted`와 그 까닭)을, Last State에는 컨테이너별로 직전 종료 이유와 종료 코드·시각을 표시합니다. 모든 상세 창의 파드 표도 phase가 아닌 같은 Status를 표시합니다.
-- **노드 상세 창**의 Allocated Resources는 사용자 권한으로 파드를 읽어 계산하며 `kubectl describe node`의 값과 같습니다. 네임스페이스로 한정된 부여는 해당 네임스페이스의 파드만 세며, 파드를 읽지 못하면 0이 아닌 까닭을 표시합니다. "Ready 변경 후"는 Ready 조건이 마지막으로 바뀐 뒤의 시간입니다. API에는 가동 시간 값이 없습니다.
+- **노드 상세 창**의 Allocated Resources는 사용자 권한으로 파드를 읽어 계산하며 `kubectl describe node`의 값과 같습니다. 네임스페이스로 한정된 부여는 그 네임스페이스만 세며 그렇다고 알려 주고, 파드를 읽지 못하면 0이 아니라 까닭을 보여 줍니다. "Ready 변경 후"는 Ready 조건이 마지막으로 바뀐 뒤의 시간입니다. API에는 가동 시간 값이 없습니다.
 - **초기화 중인 파드**는 Pods 목록·다른 파드 목록·상세 창에서 kubectl과 같은 STATUS·READY·RESTARTS로 표시합니다. `Init:Error`·`Init:CrashLoopBackOff`·`Init:1/2`와 init 컨테이너의 재시작 수를 표시하며, `PodInitializing`·0으로 표시하지 않습니다. 네이티브 사이드카(`restartPolicy: Always`인 init 컨테이너)도 kubectl처럼 READY에 셉니다.
 - **목록 화면은 네임스페이스를 주소(`?namespace=`)에 저장합니다.** 링크를 열거나 새로고침해도 같은 네임스페이스가 열리며, All namespaces를 선택하면 주소에서 빠집니다.
 - **Resource Graph에서 네임스페이스를 여러 개 선택하면** 클러스터 전체가 아니라 선택한 네임스페이스별로 받습니다. 따라서 네임스페이스 권한만 있는 계정도 볼 수 있으며, 일부 네임스페이스에서만 거부된 종류는 해당 네임스페이스와 함께 알립니다. **Issues** 필터는 노랑·빨강으로 그려진 항목(아직 `Progressing`인 Deployment 포함)을 남기며, 떠 있는 채팅도 같은 항목을 문제로 셉니다.
