@@ -179,6 +179,31 @@ func TestOnlyACallThatCouldNotReachTheClusterIsUnreached(t *testing.T) {
 	}
 }
 
+// A call that started while its caller still waited began, whoever ended it: the caller leaving while it was still
+// connecting marks neither a failure nor a call the cluster took, and says it began.
+func TestACallCancelledBeforeItsHeadersWentStillBegan(t *testing.T) {
+	base, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	time.AfterFunc(200*time.Millisecond, cancel)
+	ctx, calls := WithClusterCalls(base, "c1", func() {})
+	callThrough(t, ctx, silentListener(t))
+	if !calls.Began() || calls.Unreached() || calls.Unanswered() {
+		t.Errorf("began %v, unreached %v, unanswered %v; want true, false, false", calls.Began(), calls.Unreached(), calls.Unanswered())
+	}
+}
+
+// A call that starts once its caller has left did not begin: a trial whose caller left before any call gives its try
+// back.
+func TestACallStartedOnAnEndedContextDidNotBegin(t *testing.T) {
+	base, cancel := context.WithCancel(context.Background())
+	cancel()
+	ctx, calls := WithClusterCalls(base, "c1", func() {})
+	callThrough(t, ctx, closedAddress(t))
+	if calls.Began() || calls.Unreached() || calls.Unanswered() {
+		t.Errorf("began %v, unreached %v, unanswered %v; want all false", calls.Began(), calls.Unreached(), calls.Unanswered())
+	}
+}
+
 // A request is a failure only when none of its calls got a response: one that did, an API server's 503 or a proxy's
 // 502 too, says the cluster's address was reached, whatever another call met; a proxy's 5xx is left to the sweep.
 func TestARequestWithAResponseToOneCallIsNotUnreached(t *testing.T) {
@@ -328,8 +353,8 @@ func TestACallToAnotherClusterIsNotRecorded(t *testing.T) {
 			answered := false
 			ctx, calls := WithClusterCalls(context.Background(), "c1", func() { answered = true })
 			callThroughCluster(t, ctx, "c2", url(t))
-			if calls.Unreached() || calls.Unanswered() || answered {
-				t.Errorf("a call to c2 went into c1's record: unreached %v, unanswered %v, answered %v", calls.Unreached(), calls.Unanswered(), answered)
+			if calls.Unreached() || calls.Unanswered() || answered || calls.Began() {
+				t.Errorf("a call to c2 went into c1's record: unreached %v, unanswered %v, answered %v, began %v", calls.Unreached(), calls.Unanswered(), answered, calls.Began())
 			}
 		})
 	}

@@ -199,6 +199,8 @@ type ServiceOptions struct {
 	ReviewBurst    int           // 0 = ReviewQPS
 	BreakerFails   int           // open breaker after N consecutive fails; 0 = off
 	BreakerOpen    time.Duration // breaker open duration before half-open; 0 = 30 s
+	// ClusterHeaderWait ends a read of a cluster whose response headers do not come this long (readWait); 0 = no limit.
+	ClusterHeaderWait time.Duration
 	// Impersonation makes every API call carry the signed-in user as
 	// Impersonate-User/-Group headers (Kubernetes user impersonation), so the
 	// cluster authorizes and audits the person instead of Kubeast's credential.
@@ -220,7 +222,7 @@ type ServiceOptions struct {
 }
 
 // impersonationEnabled and execCommands are read by buildClientBundle (set once
-// in NewService).
+// in NewService), as clusterReadWait is.
 var (
 	impersonationEnabled bool
 	execCommands         []string
@@ -240,6 +242,7 @@ func NewService(ctx context.Context, registry cluster.Registry, watchEnabled boo
 	clientRates = rates{opts.ClientQPS, opts.ClientBurst, opts.ReviewQPS, opts.ReviewBurst}
 	installNamespace, nodeShellNamespace = opts.InstallNamespace, opts.NodeShellNamespace
 	informersOff = opts.NoInformers
+	clusterReadWait = opts.ClusterHeaderWait
 	sharedReadChecks.on, sharedReadChecks.exclude = opts.SharedReadChecks, opts.SharedReadChecksExclude
 	switch {
 	case opts.SharedReadChecks && opts.Impersonation:
@@ -335,7 +338,8 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 	if u, _, err := rest.DefaultServerUrlFor(cfg); err == nil {
 		serverPath = u.Path
 	}
-	cfg.Wrap(func(rt http.RoundTripper) http.RoundTripper { return newReadWait(rt, info.ID, serverPath) })
+	wait := clusterReadWait
+	cfg.Wrap(func(rt http.RoundTripper) http.RoundTripper { return newReadWait(rt, info.ID, serverPath, wait) })
 	// The overview informers run outside any user request: with impersonation
 	// on they act as a fixed viewer identity instead of the per-request user
 	// the wrapped transport adds.

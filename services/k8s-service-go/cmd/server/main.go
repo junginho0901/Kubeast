@@ -162,6 +162,7 @@ func main() {
 		ReviewBurst:        cfg.ReviewBurst,
 		BreakerFails:       cfg.BreakerConsecutiveFails,
 		BreakerOpen:        time.Duration(cfg.BreakerOpenSec) * time.Second,
+		ClusterHeaderWait:  time.Duration(cfg.ClusterHeaderWaitSec) * time.Second,
 		Impersonation:      cfg.ImpersonationEnabled,
 		ExecCommands:       cfg.KubeconfigExecCommands,
 		InstallNamespace:   cfg.PodNamespace,

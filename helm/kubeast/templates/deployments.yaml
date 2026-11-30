@@ -290,6 +290,8 @@ spec:
               value: "{{ $.Values.multicluster.breakerConsecutiveFails }}"
             - name: MC_BREAKER_OPEN_SEC
               value: "{{ $.Values.multicluster.breakerOpenSec }}"
+            - name: MC_CLUSTER_HEADER_WAIT_SEC
+              value: {{ dig "clusterHeaderWaitSec" 20 $.Values.multicluster | quote }}
             - name: MC_CLIENT_QPS
               value: "{{ $.Values.multicluster.clientQPS | default 100 }}"
             - name: MC_CLIENT_BURST

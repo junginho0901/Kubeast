@@ -1,0 +1,11 @@
+{{- /*
+multicluster.clusterHeaderWaitSec: how long a read of a cluster waits for its response headers (k8s-service
+internal/k8s/cluster_read_wait.go); 0 is no limit. The health check gives the cluster's /version 5 s itself (probeBudget):
+a shorter wait would end that read first, and one slow answer would open the cluster's breaker for everyone. So 1 to 4
+stops the render here, as does a value below 0 or not a whole number, which k8s-service would read as no limit or as 20
+without a word.
+*/}}
+{{- $value := dig "clusterHeaderWaitSec" 20 .Values.multicluster }}
+{{- if not (and (include "kubeast.wholeNumber" $value) (or (eq (int $value) 0) (ge (int $value) 5))) }}
+{{- fail (printf "multicluster.clusterHeaderWaitSec must be a whole number of seconds, 0 (no limit) or 5 or more (got %v): a shorter wait also ends the health check's read of a cluster, which waits 5 s, and a slow answer would make every request to that cluster fail" $value) }}
+{{- end }}

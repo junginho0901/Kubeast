@@ -5,14 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
 
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
@@ -125,7 +128,7 @@ func TestAReadWaitsForTheStartOfItsAnswerOnly(t *testing.T) {
 	shortReadWait(t, 200*time.Millisecond)
 	tr := &http.Transport{}
 	t.Cleanup(tr.CloseIdleConnections)
-	rt := newReadWait(tr, "c1", "")
+	rt := newReadWait(tr, "c1", "", clusterReadWait)
 
 	silent, _ := standIn(t, 10*time.Second, 0)
 	start := time.Now()
@@ -158,6 +161,108 @@ func TestAReadWaitsForTheStartOfItsAnswerOnly(t *testing.T) {
 	}
 }
 
+// What the API server keeps open or passes on, and a write, wait for their answer past the wait, also the shapes exec,
+// attach, port-forward and the proxy subresource are sent in without an Upgrade header (client-go adds it underneath).
+func TestWhatTheAPIServerKeepsOpenOutlivesTheWait(t *testing.T) {
+	const wait = 200 * time.Millisecond
+	tr := &http.Transport{}
+	t.Cleanup(tr.CloseIdleConnections)
+	rt := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "", wait)
+	late, _ := standIn(t, 4*wait, 0)
+	var wg sync.WaitGroup
+	for _, c := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/namespaces/a/pods?watch=true"},
+		{http.MethodGet, "/apis/apps/v1/deployments?watch=1&sendInitialEvents=true&resourceVersionMatch=NotOlderThan&resourceVersion=0"},
+		{http.MethodGet, "/api/v1/watch/namespaces/a/pods"},
+		{http.MethodGet, "/api/v1/namespaces/a/pods/p/log?follow=true&timestamps=true"},
+		{http.MethodGet, "/api/v1/namespaces/a/pods/p/exec?command=sh&stdin=true"},
+		{http.MethodPost, "/api/v1/namespaces/a/pods/p/exec?command=tail"},
+		{http.MethodPost, "/api/v1/namespaces/a/pods/p/attach?stdin=true"},
+		{http.MethodPost, "/api/v1/namespaces/a/pods/p/portforward"},
+		{http.MethodGet, "/api/v1/namespaces/monitoring/services/http:prometheus:9090/proxy/api/v1/query_range"},
+		{http.MethodPost, "/api/v1/namespaces/kube-system/services/https:hubble-relay:443/proxy/observer.Observer/GetFlows"},
+		{http.MethodGet, "/api/v1/namespaces/a/pods/p/proxy/metrics"},
+		{http.MethodGet, "/api/v1/nodes/n1/proxy/stats/summary"},
+		{http.MethodPost, "/api/v1/namespaces/a/configmaps"},
+		{http.MethodPatch, "/apis/apps/v1/namespaces/a/deployments/d"},
+	} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx, calls := WithClusterCalls(context.Background(), "c1", func() {})
+			body, err := send(t, ctx, rt, c.method, late+c.path)
+			if err != nil || body != "end" || calls.Unreached() || calls.Unanswered() || calls.WaitedOut() {
+				t.Errorf("%s %s: body %q, error %v, unreached %v, unanswered %v, waited out %v; want its answer",
+					c.method, c.path, body, err, calls.Unreached(), calls.Unanswered(), calls.WaitedOut())
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// A dial that hangs ends with the wait as a call that could not reach the cluster.
+func TestADialThatHangsEndsWithTheWait(t *testing.T) {
+	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}}
+	rt := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "", 200*time.Millisecond)
+	ctx, calls := WithClusterCalls(context.Background(), "c1", func() {})
+	start := time.Now()
+	_, err := send(t, ctx, rt, http.MethodGet, "http://127.0.0.1:1/api/v1/pods")
+	if took := time.Since(start); !errors.Is(err, ErrClusterNoAnswer) || took > 2*time.Second {
+		t.Errorf("ended after %s with %v, want the wait's error at the wait", took, err)
+	}
+	if !calls.Unreached() || calls.Unanswered() || !calls.Began() {
+		t.Errorf("unreached %v, unanswered %v, began %v; want true, false, true", calls.Unreached(), calls.Unanswered(), calls.Began())
+	}
+}
+
+// A wait of 0 times nothing: the transport under it is used as it is.
+func TestAWaitOfZeroTimesNothing(t *testing.T) {
+	tr := &http.Transport{}
+	if rt := newReadWait(tr, "c1", "", 0); rt != http.RoundTripper(tr) {
+		t.Errorf("a wait of 0 wraps the transport: %T", rt)
+	}
+}
+
+// ServiceOptions.ClusterHeaderWait is the wait of a bundle's reads, as the person and as kubeast:cache, and of their
+// error; 0 is no limit.
+func TestTheServicesHeaderWaitIsTheWaitOfItsReads(t *testing.T) {
+	shortReadWait(t, clusterReadWait) // NewService sets it
+	bundle := func(url string, wait time.Duration) *clientBundle {
+		info := extCluster("a")
+		info.KubeconfigBlob = strings.Replace(testKubeconfig, "https://127.0.0.1:6443", url, 1)
+		s, err := NewService(context.Background(), &mockRegistry{def: "a", clusters: map[cluster.ID]cluster.Info{"a": info}}, false, nil,
+			ServiceOptions{MaxClusters: 20, ClusterHeaderWait: wait})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := s.For(context.Background(), "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = b.Close() })
+		return b
+	}
+	const wait = 300 * time.Millisecond
+	silent, _ := standIn(t, 10*time.Second, 0)
+	b := bundle(silent, wait)
+	bundle(silent, time.Minute) // another Service's wait: a bundle keeps its own
+	for name, cs := range map[string]kubernetes.Interface{"as the person": b.clientset, "as kubeast:cache": b.cacheClient} {
+		start := time.Now()
+		_, err := cs.CoreV1().Namespaces().List(context.Background(), metav1.ListOptions{})
+		if took := time.Since(start); !errors.Is(err, ErrClusterNoAnswer) || !strings.Contains(err.Error(), "within 300ms") || took > 3*time.Second {
+			t.Errorf("%s: ended after %s with %v, want the wait of %s", name, took, err, wait)
+		}
+	}
+	late, _ := standIn(t, 2*wait, 0)
+	body, err := bundle(late, 0).clientset.Discovery().RESTClient().Get().AbsPath("/version").DoRaw(context.Background())
+	if err != nil || string(body) != "end" {
+		t.Errorf("with no limit: body %q, error %v; want its answer", body, err)
+	}
+}
+
 // A read readWait stopped waiting for counts as a deadline does: unanswered once its headers went out (the breaker
 // leaves it to the health sweep), unreached while it was still connecting; a caller leaving is still neither.
 func TestAReadThatRanOutItsWaitCountsAsADeadline(t *testing.T) {
@@ -174,7 +279,7 @@ func TestAReadThatRanOutItsWaitCountsAsADeadline(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tr := &http.Transport{}
 			t.Cleanup(tr.CloseIdleConnections)
-			rt := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "")
+			rt := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "", clusterReadWait)
 			ctx, calls := WithClusterCalls(context.Background(), "c1", func() {})
 			if _, err := send(t, ctx, rt, http.MethodGet, c.url(t)+"/api/v1/namespaces"); !errors.Is(err, ErrClusterNoAnswer) {
 				t.Fatalf("not ended by the wait: %v", err)
@@ -187,7 +292,7 @@ func TestAReadThatRanOutItsWaitCountsAsADeadline(t *testing.T) {
 	t.Run("the caller left first", func(t *testing.T) {
 		tr := &http.Transport{}
 		t.Cleanup(tr.CloseIdleConnections)
-		rt := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "")
+		rt := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "", clusterReadWait)
 		base, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(50*time.Millisecond, cancel)
 		ctx, calls := WithClusterCalls(base, "c1", func() {})
@@ -208,8 +313,8 @@ func TestARequestSendsNoOtherReadOnceOneRanOutItsWait(t *testing.T) {
 	tr := &http.Transport{}
 	t.Cleanup(tr.CloseIdleConnections)
 	silent, hits := standIn(t, 10*time.Second, 0)
-	c1 := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "")
-	c2 := newReadWait(answerNotice{base: tr, id: "c2"}, "c2", "")
+	c1 := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "", clusterReadWait)
+	c2 := newReadWait(answerNotice{base: tr, id: "c2"}, "c2", "", clusterReadWait)
 
 	ctx, calls := WithClusterCalls(context.Background(), "c1", func() {})
 	if _, err := send(t, ctx, c1, http.MethodPost, silent+"/apis/authorization.k8s.io/v1/selfsubjectaccessreviews"); !errors.Is(err, ErrClusterNoAnswer) {
@@ -255,7 +360,7 @@ func TestARequestSendsNoOtherReadOnceOneRanOutItsWait(t *testing.T) {
 }
 
 // A request that waited on another's access check the cluster did not answer in time sends no read of its own after it,
-// as the one whose call it was.
+// as the one whose call it was; it says it ran out a wait, and that it began no call of its own.
 func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 	s := &Service{}
 	b := &clientBundle{id: "c1"}
@@ -265,7 +370,7 @@ func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 		if runs.Add(1) == 1 {
 			<-release
 		}
-		return false, noAnswer()
+		return false, noAnswer(clusterReadWait)
 	}
 	first, firstCalls := WithClusterCalls(context.Background(), "c1", func() {})
 	firstDone := make(chan error, 1)
@@ -291,10 +396,13 @@ func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 			t.Fatalf("a joined question: %v", err)
 		}
 	}
-	if !joinerCalls.waitedOut.Load() || !firstCalls.waitedOut.Load() {
-		t.Errorf("a request of the unanswered check would send its own reads: waiter %v, asker %v", joinerCalls.waitedOut.Load(), firstCalls.waitedOut.Load())
+	if !joinerCalls.WaitedOut() || !firstCalls.WaitedOut() {
+		t.Errorf("a request of the unanswered check would send its own reads: waiter %v, asker %v", joinerCalls.WaitedOut(), firstCalls.WaitedOut())
 	}
-	if otherCalls.waitedOut.Load() {
+	if joinerCalls.Began() || joinerCalls.Unreached() || joinerCalls.Unanswered() {
+		t.Errorf("the waiter: began %v, unreached %v, unanswered %v; want all false, its call was another's", joinerCalls.Began(), joinerCalls.Unreached(), joinerCalls.Unanswered())
+	}
+	if otherCalls.WaitedOut() {
 		t.Error("a record of another cluster was marked")
 	}
 	// a check that was answered, or refused for another reason, marks no one
@@ -302,8 +410,94 @@ func TestARequestThatWaitedOnAnUnansweredCheckSendsNoRead(t *testing.T) {
 	ctx, calls := WithClusterCalls(context.Background(), "c1", func() {})
 	_, _ = s2.askOnce(ctx, b, "c1|q2|u", func(context.Context) (bool, error) { return false, errors.New("forbidden") })
 	_, _ = s2.askOnce(ctx, b, "c1|q3|u", func(context.Context) (bool, error) { return true, nil })
-	if calls.waitedOut.Load() {
+	if calls.WaitedOut() {
 		t.Error("a check with another error, or an answer, marked the request")
+	}
+}
+
+// A check that was not sent, as the request it would go for waited an earlier read out (a live list's socket is one
+// request as long as it is open), holds no one who waited on it: their own reads go, and they waited no cluster out. A
+// check that is answered answers them all.
+func TestAWaiterOnACheckThatWasNotSentIsNotHeld(t *testing.T) {
+	shortReadWait(t, clusterReadWait) // NewService sets it
+	for name, answered := range map[string]bool{"the check under way ends with no answer": false, "the check under way is answered": true} {
+		t.Run(name, func(t *testing.T) {
+			var checks atomic.Int32
+			release := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews") {
+					_, _ = io.Copy(io.Discard, r.Body)
+					if checks.Add(1) == 1 {
+						select {
+						case <-release:
+						case <-r.Context().Done():
+							return
+						}
+					}
+					_, _ = w.Write([]byte(`{"kind":"SelfSubjectAccessReview","apiVersion":"authorization.k8s.io/v1","status":{"allowed":true}}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{}`))
+			}))
+			t.Cleanup(srv.Close)
+			info := extCluster("c1")
+			info.KubeconfigBlob = strings.Replace(testKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)
+			s, err := NewService(context.Background(), &mockRegistry{def: "c1", clusters: map[cluster.ID]cluster.Info{"c1": info}}, false, nil,
+				ServiceOptions{MaxClusters: 20, ClusterHeaderWait: 20 * time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := s.For(context.Background(), "c1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = b.Close() })
+			base := cluster.WithID(context.Background(), "c1")
+			ask := func(ctx context.Context) chan error {
+				done := make(chan error, 1)
+				go func() { _, err := s.MayListKind(ctx, "", "nodes"); done <- err }()
+				return done
+			}
+			waiters := func(n int) {
+				t.Helper()
+				if !eventually(t, 5*time.Second, func() bool { return s.accessChecks.Waiting(s.clusterCacheKey(base, "nodes_list_allowed:")) == n }) {
+					t.Fatalf("%d wait on the check after the one under way, want %d", s.accessChecks.Waiting(s.clusterCacheKey(base, "nodes_list_allowed:")), n)
+				}
+			}
+			first, leave := context.WithCancel(base)
+			defer leave()
+			firstDone := ask(first)
+			if !eventually(t, 5*time.Second, func() bool { return checks.Load() == 1 }) {
+				t.Fatal("the first check never went out")
+			}
+			held, heldCalls := WithClusterCalls(base, "c1", func() {})
+			heldCalls.waitedOut.Store(true)
+			heldDone := ask(held)
+			waiters(1)
+			waiter, calls := WithClusterCalls(base, "c1", func() {})
+			waiterDone := ask(waiter)
+			waiters(2)
+			if answered {
+				close(release)
+			} else {
+				leave()
+			}
+			<-firstDone
+			<-heldDone
+			if err := <-waiterDone; (err == nil) != answered {
+				t.Errorf("the waiter's answer: %v, want one: %v", err, answered)
+			}
+			if n := checks.Load(); n != 1 {
+				t.Errorf("%d checks went out, want the first only", n)
+			}
+			if calls.WaitedOut() {
+				t.Error("the waiter reads as having waited the cluster out")
+			}
+			if _, err := b.clientset.CoreV1().RESTClient().Get().AbsPath("/version").DoRaw(waiter); err != nil {
+				t.Errorf("the waiter's own read: %v", err)
+			}
+		})
 	}
 }
 
