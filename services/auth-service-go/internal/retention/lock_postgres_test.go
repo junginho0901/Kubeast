@@ -237,13 +237,16 @@ func (w *poolWriter) Write(ctx context.Context, rec audit.Record) (int64, error)
 }
 
 // With a pool of one connection (postgresql.pool.authService.maxConns: 1) a turn runs to its row: the lock is held on
-// a connection of its own, so the chain floor, the sink floor, the deletes and the row each get the pool's one
-// connection. A lock held on that connection would leave them waiting for it until the deadline below.
+// a connection of its own, so the chain floor, the sink floor, the deletes (a batch of conversations in its
+// transaction) and the row each get the pool's one connection. A lock held on that connection would leave them waiting
+// for it until the deadline below.
 func TestPostgresATurnWithAPoolOfOneConnectionRunsToItsRow(t *testing.T) {
 	pool := freshMigratedDatabase(t)
 	now := time.Date(2026, 11, 21, 3, 0, 0, 0, time.UTC)
 	seedRows(t, pool, now.AddDate(0, 0, -100),
-		`INSERT INTO auth_audit_logs (service, action, created_at) VALUES ('auth', 'x', $1), ('auth', 'x', $1)`)
+		`INSERT INTO auth_audit_logs (service, action, created_at) VALUES ('auth', 'x', $1), ('auth', 'x', $1)`,
+		`INSERT INTO sessions (id, user_id, title, created_at, updated_at) VALUES ('s-old', 'u1', 'old', $1, $1)`,
+		`INSERT INTO messages (session_id, role, content, created_at) VALUES ('s-old', 'user', 'x', $1)`)
 	cfg := pool.Config()
 	cfg.MaxConns, cfg.MinConns = 1, 0
 	one, err := pgxpool.NewWithConfig(context.Background(), cfg)
@@ -255,7 +258,7 @@ func TestPostgresATurnWithAPoolOfOneConnectionRunsToItsRow(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	w := &poolWriter{pool: one}
-	Purger{Pool: one, Cfg: Config{AuditDays: 30}, Audit: w, Now: func() time.Time { return now },
+	Purger{Pool: one, Cfg: Config{AuditDays: 30, ChatDays: 30}, Audit: w, Now: func() time.Time { return now },
 		AuditFloor: func(ctx context.Context) (int64, error) {
 			_, err := one.Exec(ctx, `SELECT 1`) // auditsink.Floor reads the sinks' cursors through the pool
 			return noSinkFloor, err
@@ -267,7 +270,9 @@ func TestPostgresATurnWithAPoolOfOneConnectionRunsToItsRow(t *testing.T) {
 	if len(w.recs) != 1 || w.recs[0].Result != audit.ResultSuccess {
 		t.Fatalf("records = %+v, want one success", w.recs)
 	}
-	if n := count(t, pool, "auth_audit_logs"); n != 0 {
-		t.Fatalf("auth_audit_logs left = %d, want 0", n)
+	for _, table := range []string{"auth_audit_logs", "sessions", "messages"} {
+		if n := count(t, pool, table); n != 0 {
+			t.Fatalf("%s left = %d, want 0", table, n)
+		}
 	}
 }

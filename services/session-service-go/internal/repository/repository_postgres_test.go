@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
@@ -193,5 +195,111 @@ func TestPostgresDeleteSessionNamesTheApprovalAsTheWriteItWaitedForLeftIt(t *tes
 				t.Fatalf("named %+v (%v), want %d", got.open, got.err, c.named)
 			}
 		})
+	}
+}
+
+// waitForLockWait waits until a statement that starts with query waits for a lock in the test database.
+func waitForLockWait(t *testing.T, pool *pgxpool.Pool, query string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for rowsOf(t, pool, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND starts_with(query, $1)`, query) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("no %q waited for a lock", query)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// The retention purge (auth-service) locks a conversation's row and then deletes its approvals, context and messages. A
+// delete of that conversation made meanwhile waits for the row and finds nothing left to delete. Had it taken the
+// approvals first, each would wait for rows the other holds, and PostgreSQL would end one of the two (40P01).
+func TestPostgresDeleteSessionWaitsForAPurgeOfItsConversation(t *testing.T) {
+	pool := freshMigratedDatabase(t)
+	repo := New(pool)
+	ctx := context.Background()
+	seedConversation(t, repo, "s-old", "approved")
+
+	purge, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer purge.Rollback(ctx)
+	if _, err := purge.Exec(ctx, `SELECT id FROM sessions WHERE updated_at < $1 ORDER BY updated_at LIMIT 5000 FOR UPDATE`, time.Now().UTC().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	type answer struct {
+		open []model.OpenApproval
+		err  error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		open, err := repo.DeleteSession(ctx, "s-old")
+		done <- answer{open, err}
+	}()
+	waitForLockWait(t, pool, "")
+	for _, stmt := range []string{
+		`DELETE FROM tool_approvals WHERE session_id = ANY($1)`,
+		`DELETE FROM session_contexts WHERE session_id = ANY($1)`,
+		`DELETE FROM messages WHERE session_id = ANY($1)`,
+		`DELETE FROM sessions WHERE id = ANY($1)`,
+	} {
+		if _, err := purge.Exec(ctx, stmt, []string{"s-old"}); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := purge.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-done; got.err != nil || len(got.open) != 0 {
+		t.Fatalf("the delete named %+v (%v), want none: the purge's row names the approval it deleted", got.open, got.err)
+	}
+}
+
+// A card made while its conversation is deleted waits for the delete and is refused, as its conversation is gone.
+// tool_approvals does not cascade: one added after the delete took the others would refuse the conversation's own
+// delete, and the delete would fail.
+func TestPostgresDeleteSessionRefusesACardMadeMeanwhile(t *testing.T) {
+	pool := freshMigratedDatabase(t)
+	repo := New(pool)
+	ctx := context.Background()
+	seedConversation(t, repo, "s-run", "executed")
+
+	// the delete is held at the messages, past its delete of the approvals
+	held, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Rollback(ctx)
+	if _, err := held.Exec(ctx, `SELECT id FROM messages WHERE session_id = 's-run' FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	deleted := make(chan error, 1)
+	go func() {
+		_, err := repo.DeleteSession(ctx, "s-run")
+		deleted <- err
+	}()
+	waitForLockWait(t, pool, "DELETE FROM messages")
+	made := make(chan error, 1)
+	go func() {
+		now := time.Now().UTC()
+		_, err := pool.Exec(ctx, `INSERT INTO tool_approvals (id, session_id, user_id, user_email, cluster, tool, args, status, created_at, expires_at)
+			VALUES ('a-late', 's-run', 'u1', 'u1@example.com', 'self', 'k8s_scale_deployment', '{}', 'pending', $1, $1)`, now)
+		made <- err
+	}()
+	waitForLockWait(t, pool, "INSERT INTO tool_approvals")
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-deleted; err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	var pgErr *pgconn.PgError
+	if err := <-made; !errors.As(err, &pgErr) || pgErr.Code != "23503" {
+		t.Fatalf("the card made meanwhile: %v, want its conversation missing (23503)", err)
+	}
+	for _, table := range []string{"sessions", "messages", "session_contexts", "tool_approvals"} {
+		if n := rowsOf(t, pool, `SELECT count(*) FROM `+table); n != 0 {
+			t.Errorf("%s: %d rows left, want none", table, n)
+		}
 	}
 }

@@ -1281,6 +1281,7 @@ async def session_chat_stream(
         turn_completed = True
         
         # Tool Context를 DB에 저장
+        tool_context.cache.drop_expired()
         await db.update_context(
             session_id,
             state=tool_context.state,

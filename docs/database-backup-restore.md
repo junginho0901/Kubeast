@@ -170,18 +170,26 @@ Do the same checks.
 
 ## Retention
 
-Off by default: nothing is deleted unless you set a window. auth-service (the
-schema owner) purges once at boot and then every 24 hours, in batches of 5000
-rows, and records every run as the audit action `admin.retention.purge`
-(actor `system`, with the windows, cutoffs and deleted counts in `after`).
+Audit rows and AI conversations are kept forever unless you set a window; `0`
+keeps a kind forever. Sign-offs and alert investigations have a window by
+default (the table below), so auth-service (the schema owner) purges on every
+install, once at boot and then every 24 hours, and records every run as the
+audit action `admin.retention.purge` (actor `system`, with the windows, cutoffs
+and deleted counts in `after`). With all four windows `0` nothing runs.
 Each window runs on its own: one that fails is named in `after.failed_windows`
 and makes the record a `failure`, and the windows after it still delete.
-PostgreSQL's autovacuum reuses the freed space; the files do not shrink.
+Rows go in batches of at most 5000 (5000 conversations, each with its messages,
+in one transaction). A batch that reaches the database's statement limit
+(`postgresql.sessionLimits.statementTimeoutMs`, 30 s) is rolled back, and the
+same run goes on with half as many. PostgreSQL's autovacuum reuses the freed
+space; the files do not shrink.
 
 | values | env | deletes |
 |---|---|---|
-| `retention.auditDays` | `RETENTION_AUDIT_DAYS` | `auth_audit_logs` rows older than N days. The stdout copy of each record (see `audit.stdout`) stays in your log pipeline under its own retention, so the database is not the only copy. With `audit.sinks`, rows a sink has not sent yet are kept until it has. Finished session recordings (`session_recordings`, and their parts with the `database` store) older than N days go too, so they leave the console list; recordings in S3 or files stay until the store's own lifecycle removes them. |
-| `retention.chatDays` | `RETENTION_CHAT_DAYS` | AI chat sessions whose last activity (`sessions.updated_at`) is older than N days, with their messages and contexts, and tool approval requests older than N days (their decisions are already audit records; one still `approved`, whose call had no outcome row written, is named in the purge's `admin.retention.purge` row as `open_approvals`). |
+| `retention.auditDays` (0) | `RETENTION_AUDIT_DAYS` | `auth_audit_logs` rows older than N days. The stdout copy of each record (see `audit.stdout`) stays in your log pipeline under its own retention, so the database is not the only copy. With `audit.sinks`, rows a sink has not sent yet are kept until it has. Finished session recordings (`session_recordings`, and their parts with the `database` store) older than N days go too, so they leave the console list; recordings in S3 or files stay until the store's own lifecycle removes them. |
+| `retention.chatDays` (0) | `RETENTION_CHAT_DAYS` | AI chat sessions whose last activity (`sessions.updated_at`) is older than N days, with their messages and contexts, and tool approval requests older than N days (their decisions are already audit records; one still `approved`, whose call had no outcome row written, is named in the purge's `admin.retention.purge` row as `open_approvals`). Conversations of a deleted account or of a cluster that was removed stay until this window deletes them. |
+| `retention.reviewDays` (1095) | `RETENTION_REVIEW_DAYS` | Sign-offs older than N days, with the report saved in each: access reviews (`access_reviews`) and cluster hygiene reviews (`hygiene_reviews`). |
+| `retention.investigationDays` (90) | `RETENTION_INVESTIGATION_DAYS` | Alert investigations received more than N days ago (`alert_investigations`; a report can quote pod logs) and Alerts inbox rows last received more than N days ago (`alert_inbox`). |
 
 Example — access-log retention of one year and six months for chat:
 

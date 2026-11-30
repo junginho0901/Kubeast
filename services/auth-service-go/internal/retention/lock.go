@@ -30,10 +30,14 @@ type Locker interface {
 // turn is one scheduled run, taken through lock. A replica whose turn comes while another replica's run holds the lock
 // leaves the turn to that run, which deletes what both would have and writes the one admin.retention.purge row, so a
 // run's counts (open_approvals among them) are never split over two rows. The lock is held until that row is written.
-// A lock that cannot be asked (the database down) is a failed run, recorded as RunOnce records one.
+// A lock that cannot be asked (the database down) is a failed run, recorded as RunOnce records one; a service that stops
+// while it asks has run nothing and records nothing.
 func (p Purger) turn(ctx context.Context, lock Locker) {
 	release, ok, err := lock.TryLock(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		now := time.Now()
 		if p.Now != nil {
 			now = p.Now()

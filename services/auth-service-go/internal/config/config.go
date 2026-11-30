@@ -20,13 +20,12 @@ type Config struct {
 	MigrationsMode string
 	MigrateOnly    bool
 
-	// Data retention in days (0 = keep forever): audit log rows, and AI chat
-	// sessions with their messages and tool approvals. auth-service purges
-	// once at boot and then daily (internal/retention).
-	RetentionAuditDays         int
-	RetentionChatDays          int
-	RetentionReviewDays        int // access review sign-offs (0 = keep forever)
-	RetentionInvestigationDays int // alert_investigations (RETENTION_INVESTIGATION_DAYS, 90; 0 = keep)
+	// Data retention in days (0 = keep forever). auth-service purges once at
+	// boot and then daily (internal/retention).
+	RetentionAuditDays         int // audit log rows and finished session recordings (RETENTION_AUDIT_DAYS, 0)
+	RetentionChatDays          int // AI chat sessions with their messages and tool approvals (RETENTION_CHAT_DAYS, 0)
+	RetentionReviewDays        int // access review and hygiene sign-offs (RETENTION_REVIEW_DAYS, 1095)
+	RetentionInvestigationDays int // alert_investigations and alert_inbox (RETENTION_INVESTIGATION_DAYS, 90)
 
 	// JWT
 	JWTIssuer         string
