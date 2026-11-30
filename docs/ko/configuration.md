@@ -534,7 +534,7 @@ multicluster:
 | `ai.causeNaming` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.edgeGap` | false | alpha | `features.callGraph`를 켜고 AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeDiscovery` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.causeMode` | true | alpha | 끄고 켠 0.8.2 AI 관문(채팅과 알림 조사, 같은 모델로 세 번 이상), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우. 시험함: 끈 경로가 바이트까지 같음, 받는 질문과 한 번의 알림을 단위 시험의 대역 모델 답으로, 지어낸 클러스터 상태 여덟 가지에서 `issues` 꼴(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 전에는 6) |
+| `ai.causeMode` | true | alpha | 0.8.2 AI 관문에서 기능을 켠 결과와 끈 결과 비교(채팅과 알림 조사, 같은 모델로 세 번 이상), 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작. 돌려 봄: 끈 경로가 바이트 단위까지 같고, 받는 질문과 한 번의 알림은 단위 시험의 대역 모델 답으로 확인했습니다. 가상의 클러스터 상태 여덟 가지에서 `issues` 형식을 확인했습니다(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 이전에는 6). |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 외부 연결 규칙을 적용하는 네트워크 플러그인을 쓰는 kind에서 `allowListOnly`를 켰습니다(2026-11-24). 모델 공급자 주소가 목록에 있으면 채팅이 정상적으로 응답했고, 주소를 빼면 공급자 오류가 발생했습니다. |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사 비교, 기능을 켠 kind 개발 환경에서의 동작 |
