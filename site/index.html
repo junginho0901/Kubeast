@@ -16,20 +16,59 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#050b1a">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- Before the style sheets: an inline script after them waits until they have loaded. -->
+<script>
+  (function () {
+    var root = document.documentElement
+    var lang = new URLSearchParams(location.search).get('lang')
+    if (lang !== 'ko' && lang !== 'en') {
+      try { lang = localStorage.getItem('kubeast-site-lang') } catch (e) { lang = null }
+    }
+    root.lang = lang === 'ko' ? 'ko' : 'en'
+    // The demo's address (interactions.js builds it here too): the frame's data-src, ?phone=1 for the narrow layout, and
+    // the screen and the language in the hash. The frame gets it as soon as the parser has made it, on its first screen
+    // (interactions.js routes.chat), so the demo loads beside the page's own files, under a picture of that screen.
+    var demo = window.KubeastDemo = {
+      drawn: false,
+      phone: function () { return matchMedia('(max-width: 760px)').matches },
+      hash: function (path) { return '#' + path + '?' + new URLSearchParams({ cluster: 'default', lang: root.lang }).toString() },
+      address: function (frame, phone, path) {
+        var at = (frame.dataset.src || 'demo/').split('?'), params = new URLSearchParams(at[1] || '')
+        if (phone) params.set('phone', '1')
+        var query = params.toString()
+        return at[0] + (query ? '?' + query : '') + demo.hash(path)
+      },
+      // The picture in the page's language and layout; data-src names the English one for a computer at 1x.
+      picture: function (img, phone) {
+        var one = img.dataset.src.replace('-en.webp', (phone ? '-phone-' : '-') + root.lang + '.webp')
+        img.srcset = phone ? '' : one + ' 1x, ' + one.replace('.webp', '@2x.webp') + ' 2x'
+        img.src = one
+      },
+    }
+    // The demo says when it has drawn its first screen (site-demo/main.tsx), maybe before interactions.js runs.
+    addEventListener('message', function (event) {
+      var frame = document.getElementById('product-demo')
+      if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin || event.data !== 'kubeast-demo:drawn') return
+      demo.drawn = true
+      if (demo.ondrawn) demo.ondrawn()
+    })
+    new MutationObserver(function (records, observer) {
+      var snapshot = document.getElementById('demo-snapshot'), frame = document.getElementById('product-demo')
+      if (!frame) return
+      observer.disconnect()
+      var phone = demo.phone()
+      if (snapshot) demo.picture(snapshot, phone)
+      frame.style.visibility = 'hidden'
+      // Chrome ignores a src set here while the page is being parsed, so it is set in a task of its own.
+      setTimeout(function () { if (!frame.getAttribute('src')) frame.src = demo.address(frame, phone, '/ai-chat') })
+    }).observe(root, { childList: true, subtree: true })
+  })()
+</script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="concept.css">
 <link rel="stylesheet" href="refinement.css">
 <link rel="stylesheet" href="panels.css">
 <link rel="stylesheet" href="integrations.css">
-<script>
-  (function () {
-    var lang = new URLSearchParams(location.search).get('lang')
-    if (lang !== 'ko' && lang !== 'en') {
-      try { lang = localStorage.getItem('kubeast-site-lang') } catch (e) { lang = null }
-    }
-    document.documentElement.lang = lang === 'ko' ? 'ko' : 'en'
-  })()
-</script>
 </head>
 <body>
 <a class="skip-link" href="#try"><span lang="ko">체험 영역으로 이동</span><span lang="en">Skip to the interactive demo</span></a>
@@ -73,7 +112,7 @@
 <section class="try-section" id="try" aria-label="Kubeast demo">
   <div class="demo-shell" id="demo-shell">
     <div class="demo-toolbar"><div class="demo-label"><img src="icon.svg" alt="" width="24" height="24"><b>Kubeast</b></div><div class="demo-controls" id="demo-controls" role="group" aria-label="Demo screens"><button type="button" data-demo-route="chat" aria-pressed="true">AI Chat</button><button type="button" data-demo-route="overview" aria-pressed="false">Overview</button><button type="button" data-demo-route="cluster" aria-pressed="false">Cluster View</button><button type="button" data-demo-route="pods" aria-pressed="false">Pods</button><button type="button" data-demo-route="monitoring" aria-pressed="false">Monitoring</button><button type="button" data-demo-route="cost" aria-pressed="false">Cost</button><button type="button" data-demo-route="helm" aria-pressed="false">Helm</button><button type="button" data-demo-route="audit" aria-pressed="false">Audit</button></div></div>
-    <div class="demo-viewport" id="demo-viewport"><div class="demo-canvas"><iframe id="product-demo" data-src="demo/" title="Kubeast — eight screens with sample data" referrerpolicy="no-referrer"></iframe></div></div>
+    <div class="demo-viewport" id="demo-viewport"><div class="demo-canvas"><img class="demo-snapshot" id="demo-snapshot" data-src="media/demo-chat-en.webp" width="1280" height="700" alt="The demo's AI Chat screen, loading" fetchpriority="high"><iframe id="product-demo" data-src="demo/" title="Kubeast — eight screens with sample data" referrerpolicy="no-referrer"></iframe></div></div>
     <figure class="demo-poster" id="demo-poster" hidden><video muted playsinline loop preload="none"></video><div class="demo-poster-text" hidden></div><figcaption><p></p><span class="demo-pc-note"><span lang="ko">PC에서 전체 체험</span><span lang="en">Try all eight screens on a computer</span></span></figcaption></figure>
     <p class="demo-state" id="demo-state" aria-live="polite"></p>
   </div>
@@ -163,7 +202,7 @@
 
     <div class="grid" id="clips">
       <article class="card" data-clip="ai-chat">
-        <div class="thumb"><video muted playsinline preload="none" poster="media/ai-chat.jpg" data-src="media/ai-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/ai-chat.jpg" data-src="media/ai-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Ask the cluster</span><span lang="ko">클러스터에게 물어보세요</span></h3>
           <p lang="en">The assistant reads the cluster with tools and answers with causes and fixes. It sees only what you can see.</p>
@@ -177,7 +216,7 @@
       </article>
 
       <article class="card" data-clip="floating-chat">
-        <div class="thumb"><video muted playsinline preload="none" poster="media/floating-chat.jpg" data-src="media/floating-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/floating-chat.jpg" data-src="media/floating-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Ask about what you see</span><span lang="ko">보고 있는 화면 그대로 물어보세요</span></h3>
           <p lang="en">Ask the assistant in the corner of any screen about the list, drawer or dialog you have open. It reads what you see.</p>
@@ -191,7 +230,7 @@
       </article>
 
       <article class="card" data-clip="alert-investigation">
-        <div class="thumb"><video muted playsinline preload="none" poster="media/alert-investigation.jpg" data-src="media/alert-investigation.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/alert-investigation.jpg" data-src="media/alert-investigation.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Investigate alerts first</span><span lang="ko">알림이 오면, AI가 먼저 조사합니다</span></h3>
           <p lang="en">Turn on alert investigation, and an alert from Alertmanager or Grafana<span class="tm">®</span> gets a read-only investigation under its own identity, with a report of what was checked.</p>
@@ -205,7 +244,7 @@
       </article>
 
       <article class="card" data-clip="dashboard">
-        <div class="thumb"><video muted playsinline preload="none" poster="media/dashboard.jpg" data-src="media/dashboard.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard.jpg" data-src="media/dashboard.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Many clusters, one screen</span><span lang="ko">여러 클러스터를, 한 화면에서</span></h3>
           <p lang="en">Check each cluster for issues and switch clusters in one click. You see only the clusters your account can access.</p>
@@ -219,7 +258,7 @@
       </article>
 
       <article class="card" data-clip="helm">
-        <div class="thumb"><video muted playsinline preload="none" poster="media/helm.jpg" data-src="media/helm.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/helm.jpg" data-src="media/helm.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Helm releases</span><span lang="ko">Helm 릴리스</span></h3>
           <p lang="en">View history, values and manifests. Preview a rollback, upgrade or uninstall as a dry run.</p>
@@ -233,7 +272,7 @@
       </article>
 
       <article class="card" data-clip="access-audit">
-        <div class="thumb"><video muted playsinline preload="none" poster="media/access-audit.jpg" data-src="media/access-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/access-audit.jpg" data-src="media/access-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Temporary access, full audit</span><span lang="ko">필요할 때만 권한을. 기록은 빠짐없이</span></h3>
           <p lang="en">With access requests on, request a higher cluster role for up to 8 hours by default. Another admin approves it. Your original role returns when the grant expires. Every step is audited.</p>
@@ -248,7 +287,7 @@
 
       <!-- The six above show first; app.js hides the six marked data-more behind the button under the list. -->
       <article class="card" data-clip="resource-drawer" data-more>
-        <div class="thumb"><video muted playsinline preload="none" poster="media/resource-drawer.jpg" data-src="media/resource-drawer.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/resource-drawer.jpg" data-src="media/resource-drawer.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Every resource in a drawer</span><span lang="ko">모든 리소스를, 패널 하나에</span></h3>
           <p lang="en">Check status, usage and events, and edit YAML in the same drawer.</p>
@@ -263,7 +302,7 @@
       </article>
 
       <article class="card" data-clip="logs" data-more>
-        <div class="thumb"><video muted playsinline preload="none" poster="media/logs.jpg" data-src="media/logs.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/logs.jpg" data-src="media/logs.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Live logs</span><span lang="ko">실시간 로그</span></h3>
           <p lang="en">Logs stream in from Cluster View. With Loki, search the logs of pods already gone.</p>
@@ -276,7 +315,7 @@
       </article>
 
       <article class="card" data-clip="terminal" data-more>
-        <div class="thumb"><video muted playsinline preload="none" poster="media/terminal.jpg" data-src="media/terminal.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/terminal.jpg" data-src="media/terminal.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">A terminal in the browser</span><span lang="ko">브라우저 속 터미널</span></h3>
           <p lang="en">Open a pod shell without a local kubeconfig if your role allows exec (Admin by default). Enable session recording to replay each session.</p>
@@ -290,7 +329,7 @@
       </article>
 
       <article class="card" data-clip="changes" data-more>
-        <div class="thumb"><video muted playsinline preload="none" poster="media/changes.jpg" data-src="media/changes.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/changes.jpg" data-src="media/changes.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">What changed, what connects</span><span lang="ko">무엇이 바뀌었고, 어떻게 이어져 있는지</span></h3>
           <p lang="en">Change History shows events alongside rollouts. Resource Graph shows object relationships and, with Cilium Hubble, who talks to whom.</p>
@@ -305,7 +344,7 @@
       </article>
 
       <article class="card" data-clip="masking" data-more>
-        <div class="thumb"><video muted playsinline preload="none" poster="media/masking.jpg" data-src="media/masking.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/masking.jpg" data-src="media/masking.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Secrets stay out of the AI</span><span lang="ko">비밀번호는 AI에게도 비밀로</span></h3>
           <p lang="en">Passwords, keys, tokens and credentials in URLs are masked before anything reaches the model. Secret values never leave.</p>
@@ -319,7 +358,7 @@
       </article>
 
       <article class="card" data-clip="security-audit" data-more>
-        <div class="thumb"><video muted playsinline preload="none" poster="media/security-audit.jpg" data-src="media/security-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/security-audit.jpg" data-src="media/security-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Security you can prove</span><span lang="ko">증명할 수 있는 보안</span></h3>
           <p lang="en">Check the audit log's hash chain for edits or deletions. Compare it with an S3 anchor if you keep one. Review access grants and check workloads for risky settings.</p>

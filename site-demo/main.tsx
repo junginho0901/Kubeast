@@ -67,6 +67,32 @@ i18n.on('languageChanged', (lang) => {
 // The site sends ?phone=1 for its narrow layout: the AI Chat screen there leaves out its conversation list.
 document.documentElement.classList.toggle('tour-phone', new URLSearchParams(location.search).get('phone') === '1')
 
+// The site's frame shows a picture of the first screen until the demo has drawn it with its data (site/index.html,
+// KubeastDemo). Inside the Suspense around the routes this mounts with the first page, not with its fallback, and it
+// tells the site once no query has been fetching for 100 ms.
+function Drawn() {
+  useEffect(() => {
+    if (window.parent === window) return
+    let timer = 0
+    const check = () => {
+      window.clearTimeout(timer)
+      if (client.isFetching()) return
+      timer = window.setTimeout(() => {
+        if (client.isFetching()) return
+        stop()
+        window.parent.postMessage('kubeast-demo:drawn', location.origin)
+      }, 100)
+    }
+    const stop = client.getQueryCache().subscribe(check)
+    check()
+    return () => {
+      stop()
+      window.clearTimeout(timer)
+    }
+  }, [])
+  return null
+}
+
 function Tour() {
   const location = useLocation()
   const ko = useTranslation().i18n.language.startsWith('ko')
@@ -106,6 +132,7 @@ function Tour() {
             <Route path="/ai-chat" element={<AIChat />} />
             <Route path="*" element={<Navigate to="/overview?cluster=default" replace />} />
           </Routes>
+          <Drawn />
         </Suspense>
       </main>
     </ResourceDetailProvider>

@@ -100,27 +100,32 @@
   new MutationObserver(renderAll).observe(root,{attributes:true,attributeFilter:['lang']});
 
   // The demo: eight screens of the released console (demo/, built by site-demo/build.sh) on sample data answered in the
-  // page, never by a server. It starts loading when its section comes near, after the first screen and the recordings.
+  // page, never by a server. It starts loading as the page opens: the script in the page's head gives the frame its
+  // address (KubeastDemo) as soon as the parser has made it, and this takes it over from there. A picture of AI Chat
+  // (KubeastDemo.picture) stands over the frame until the demo has drawn its first screen.
   // On a phone the frame holds AI Chat only; the other screens show their recording or a short note.
   (()=>{
-    const shell=document.getElementById('demo-shell'),frame=document.getElementById('product-demo'),viewport=document.getElementById('demo-viewport'),canvas=viewport.querySelector('.demo-canvas'),poster=document.getElementById('demo-poster'),video=poster.querySelector('video'),posterText=poster.querySelector('.demo-poster-text'),caption=poster.querySelector('figcaption p'),line=document.getElementById('demo-state');
+    const demo=window.KubeastDemo,shell=document.getElementById('demo-shell'),frame=document.getElementById('product-demo'),viewport=document.getElementById('demo-viewport'),canvas=viewport.querySelector('.demo-canvas'),poster=document.getElementById('demo-poster'),video=poster.querySelector('video'),posterText=poster.querySelector('.demo-poster-text'),caption=poster.querySelector('figcaption p'),line=document.getElementById('demo-state'),snapshot=document.getElementById('demo-snapshot');
     const narrow=matchMedia('(max-width: 760px)'),still=matchMedia('(prefers-reduced-motion: reduce)');
     const routes={overview:'/overview',cluster:'/cluster-view',pods:'/workloads/pods',monitoring:'/monitoring',cost:'/cost',helm:'/helm/releases',audit:'/admin/audit',chat:'/ai-chat'};
     const clips={overview:'dashboard',pods:'resource-drawer',helm:'helm',audit:'access-audit'};
     const notes={cluster:['Cluster View','지도와 카드에서 Node별 Pod 배치를 보고 Pod를 열어 실시간 로그를 확인하세요.','See each node’s Pods on a map and as cards. Open a Pod to follow logs.'],monitoring:['Monitoring','Node와 Pod의 CPU와 메모리 사용량을 표에서 Namespace별로 봅니다.','Node and Pod CPU and memory usage in tables, narrowed by namespace.'],cost:['Cost','기간을 골라 Namespace와 워크로드별 OpenCost 비용을 비교하세요.','OpenCost allocations by namespace and workload, over the window you choose.']};
-    let route='chat',mode='',loaded=false,started=false,chosen=false;
+    let route='chat',mode='',loaded=false,started=!!frame.getAttribute('src'),chosen=false,fitted=null,ready=false,waited=false,late=0,leave=0;
     const shown=()=>mode==='phone'?'chat':route;
-    const hash=()=>'#'+routes[shown()]+'?'+new URLSearchParams({cluster:'default',lang:root.lang}).toString();
-    function address(){const [path,query='']=(frame.dataset.src||'demo/').split('?');const params=new URLSearchParams(query);if(mode==='phone')params.set('phone','1');const q=params.toString();return path+(q?'?'+q:'')+hash();}
-    function open(){started=true;loaded=false;frame.style.visibility='hidden';frame.src=address();}
-    function go(){if(!started)return open();if(!loaded)return open();try{if(frame.contentWindow.location.hash!==hash())frame.contentWindow.location.hash=hash();}catch(e){open();}}
+    const hash=()=>demo.hash(routes[shown()]);
+    const address=()=>demo.address(frame,mode==='phone',routes[shown()]);
+    // The picture comes back with each new page of the frame that opens on AI Chat.
+    function picture(){clearTimeout(leave);snapshot.classList.remove('leaving');snapshot.removeAttribute('aria-hidden');snapshot.hidden=shown()!=='chat';if(!snapshot.hidden)demo.picture(snapshot,mode==='phone');}
+    function open(){started=true;loaded=false;fitted=null;ready=false;waited=false;demo.drawn=false;clearTimeout(late);frame.style.visibility='hidden';picture();frame.src=address();}
+    // A frame still loading is opened again only for another address, so the head's start is not loaded twice.
+    function go(){if(!started)return open();if(!loaded){if(frame.getAttribute('src')!==address())open();return;}try{if(frame.contentWindow.location.hash!==hash())frame.contentWindow.location.hash=hash();}catch(e){open();}}
     // The page's language in the frame's own address: what is open there (a drawer, a release's page) stays.
     function speak(){if(!started||!loaded)return go();try{const at=frame.contentWindow.location,[path,query='']=at.hash.slice(1).split('?'),params=new URLSearchParams(query);if(params.get('lang')===root.lang)return;params.set('lang',root.lang);at.hash='#'+path+'?'+params.toString();}catch(e){open();}}
     function stopVideo(){video.pause();}
     function showRecording(key){
       const clip=clips[key],card=clip&&document.querySelector('.card[data-clip="'+clip+'"]');
       video.hidden=!card;posterText.hidden=!!card;
-      if(card){const source=card.querySelector('video');video.poster=source.getAttribute('poster');if(video.dataset.clip!==clip){video.dataset.clip=clip;video.src=source.dataset.src;}video.controls=still.matches;if(!still.matches)video.play().catch(()=>{});caption.textContent=t('녹화 영상 · ','Recording · ')+card.querySelector('h3 [lang="'+root.lang+'"]').textContent;}
+      if(card){const source=card.querySelector('video');video.poster=source.dataset.poster;if(video.dataset.clip!==clip){video.dataset.clip=clip;video.src=source.dataset.src;}video.controls=still.matches;if(!still.matches)video.play().catch(()=>{});caption.textContent=t('녹화 영상 · ','Recording · ')+card.querySelector('h3 [lang="'+root.lang+'"]').textContent;}
       else{stopVideo();const [title,ko,en]=notes[key];posterText.innerHTML='<b>'+esc(title)+'</b><span>'+esc(t(ko,en))+'</span>';caption.textContent=t('예시 데이터 화면','Sample data screen');}
     }
     function hint(){
@@ -130,7 +135,7 @@
     function show(){
       press('data-demo-route',route);
       const recording=mode==='phone'&&route!=='chat';
-      viewport.hidden=recording;poster.hidden=!recording;
+      viewport.hidden=recording;poster.hidden=!recording;if(shown()!=='chat')snapshot.hidden=true;
       if(recording)showRecording(route);else{stopVideo();go();}
       line.textContent=hint();
     }
@@ -140,19 +145,37 @@
     }
     function setMode(){const next=narrow.matches?'phone':'desktop';if(next===mode)return;const before=mode;mode=next;shell.dataset.mode=mode;if(!chosen)route='chat';fit();if(before&&started){loaded=false;show();}else{press('data-demo-route',route);line.textContent=hint();}}
     // On a computer the frame is a 1280×700 window, on a phone AI Chat at the phone's width and 640 px tall: demo-frame.css
-    // fits each screen into it, and the frame shows once it has.
+    // fits each screen into it, added once to each page of the frame, when it has loaded or drawn, whichever comes first.
+    // The frame shows once the sheet is in and the demo has drawn (or 5 s after its page has loaded, if the demo never
+    // says so), and the picture then fades out (at once with reduced motion) and leaves the accessibility tree.
     const sheet=new URL('demo-frame.css',document.baseURI),version=new URLSearchParams((frame.dataset.src||'').split('?')[1]||'').get('v');if(version)sheet.searchParams.set('v',version);
     function fitScreens(){
-      const done=()=>{frame.style.visibility='';};
-      try{const page=frame.contentDocument,link=page.createElement('link');link.rel='stylesheet';link.href=sheet.href;link.onload=link.onerror=done;page.head.appendChild(link);}catch(e){done();}
+      let page=null;try{page=frame.contentDocument;}catch(e){}
+      if(!page){ready=true;return reveal();}
+      if(page===fitted||!page.head||page.URL==='about:blank')return;
+      fitted=page;
+      const link=page.createElement('link');link.rel='stylesheet';link.href=sheet.href;link.onload=link.onerror=()=>{if(fitted===page){ready=true;reveal();}};page.head.appendChild(link);
     }
-    frame.addEventListener('load',()=>{loaded=true;fitScreens();});
+    function reveal(){
+      if(!ready||!(demo.drawn||waited)||!frame.style.visibility)return;
+      frame.style.visibility='';
+      if(snapshot.hidden)return;
+      snapshot.setAttribute('aria-hidden','true');
+      if(still.matches){snapshot.hidden=true;return;}
+      snapshot.classList.add('leaving');leave=setTimeout(()=>{snapshot.hidden=true;snapshot.classList.remove('leaving');},300);
+    }
+    function onLoad(){loaded=true;fitScreens();clearTimeout(late);late=setTimeout(()=>{waited=true;reveal();},5000);}
+    frame.addEventListener('load',onLoad);
+    demo.ondrawn=()=>{fitScreens();reveal();};
+    // The frame the head started may have loaded, and drawn, before this script ran.
+    try{if(started&&frame.contentWindow.location.href!=='about:blank'&&frame.contentDocument.readyState==='complete')onLoad();}catch(e){}
+    if(demo.drawn)demo.ondrawn();
     document.querySelectorAll('[data-demo-route]').forEach(button=>button.addEventListener('click',()=>{route=button.dataset.demoRoute;chosen=true;show();}));
     new ResizeObserver(fit).observe(viewport);
     narrow.addEventListener('change',setMode);
     setMode();
-    new IntersectionObserver((items,observer)=>{if(items.some(item=>item.isIntersecting)){observer.disconnect();show();}},{rootMargin:'400px 0px'}).observe(shell);
-    new MutationObserver(()=>{if(!poster.hidden)showRecording(route);line.textContent=hint();if(started)speak();}).observe(root,{attributes:true,attributeFilter:['lang']});
+    show();
+    new MutationObserver(()=>{if(!poster.hidden)showRecording(route);if(!snapshot.hidden)demo.picture(snapshot,mode==='phone');line.textContent=hint();if(started)speak();}).observe(root,{attributes:true,attributeFilter:['lang']});
   })();
   const lightbox=document.getElementById('lightbox');
   document.addEventListener('keydown',event=>{
