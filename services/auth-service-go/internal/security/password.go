@@ -4,10 +4,14 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/pbkdf2"
 )
@@ -49,18 +53,101 @@ var commonPasswords = map[string]struct{}{
 	"123456789": {}, "1234567890": {}, "admin123": {}, "administrator": {}, "welcome1": {}, "kubernetes": {},
 }
 
-var commonFragments = []string{"password", "passw0rd", "qwerty", "12345678", "letmein", "iloveyou", "changeme", "kubeast"}
+var commonFragments = []string{"password", "passw0rd", "qwerty", "12345678", "letmein", "iloveyou", "changeme"}
+
+// commonPasswordList is the 10,000 most common passwords of 8 to 11 characters and the 10,000 most common of 12 or
+// more from a public list, lower case, sorted, one a line. wordlists/README.md says where it comes from and how it
+// is made again.
+//
+//go:embed wordlists/common-passwords.txt
+var commonPasswordList string
+
+var commonPasswordLines = sync.OnceValue(func() []string {
+	return strings.Split(strings.TrimSuffix(commonPasswordList, "\n"), "\n")
+})
+
+func isCommonPassword(lower string) bool {
+	_, found := slices.BinarySearch(commonPasswordLines(), lower)
+	return found
+}
+
+// productWords are this product's names, refused anywhere in a password in any case, with separators and with the
+// usual stand-ins ("Kube-4st"). docs/security-audit.md lists them; a change here changes that list.
+var productWords = []string{"kubeast", "auth-service", "ai-service", "k8s-service", "session-service", "tool-server"}
+
+// wordEnds are the product words that ordinary words end in ("Thai service"): refused where no letter comes right before.
+var wordEnds = map[string]bool{"ai-service": true}
+
+var productWordForms = func() []string {
+	forms := make([]string, len(productWords))
+	for i, w := range productWords {
+		forms[i], _ = lookAlike(w)
+	}
+	return forms
+}()
+
+// lookAlike lower-cases s, reads 0 1 ! 3 4 @ 5 $ 7 as the letters they stand in for and keeps only a-z and 0-9. inWord
+// says of each character kept whether a letter of s, a-z as written, comes right before it.
+func lookAlike(s string) (plain string, inWord []bool) {
+	var b strings.Builder
+	letter := false
+	for _, r := range strings.ToLower(s) {
+		before := letter
+		letter = r >= 'a' && r <= 'z'
+		switch r {
+		case '0':
+			r = 'o'
+		case '1', '!':
+			r = 'i'
+		case '3':
+			r = 'e'
+		case '4', '@':
+			r = 'a'
+		case '5', '$':
+			r = 's'
+		case '7':
+			r = 't'
+		}
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			inWord = append(inWord, before)
+		}
+	}
+	return b.String(), inWord
+}
+
+// productWordIn returns the product word the lower-cased password holds, or "".
+func productWordIn(lower string) string {
+	plain, inWord := lookAlike(lower)
+	for i, w := range productWords {
+		for from := 0; ; from++ {
+			at := strings.Index(plain[from:], productWordForms[i])
+			if at < 0 {
+				break
+			}
+			from += at
+			if !wordEnds[w] || !inWord[from] {
+				return w
+			}
+		}
+	}
+	return ""
+}
 
 // ValidatePassword applies the NIST SP 800-63B style policy: a length window,
-// not the account identifier, not a well-known value. No composition rules.
+// not the account identifier, not a well-known value, not a product word and
+// not on the common-password list. No composition rules.
 func ValidatePassword(password, email string, minLength int) error {
 	if minLength < 8 {
 		minLength = 8
 	}
-	if len(password) < minLength {
+	// Characters are Unicode code points, as NIST SP 800-63B-4 counts them: a Hangul syllable is one, an emoji or
+	// a letter with a separate accent mark may be more than one.
+	length := utf8.RuneCountInString(password)
+	if length < minLength {
 		return fmt.Errorf("password must be at least %d characters", minLength)
 	}
-	if len(password) > PasswordMaxLength {
+	if length > PasswordMaxLength {
 		return fmt.Errorf("password must be at most %d characters", PasswordMaxLength)
 	}
 	lower := strings.ToLower(password)
@@ -72,6 +159,9 @@ func ValidatePassword(password, email string, minLength int) error {
 			return fmt.Errorf("password must not contain %q", frag)
 		}
 	}
+	if word := productWordIn(lower); word != "" {
+		return fmt.Errorf("password must not contain %q", word)
+	}
 	if e := strings.ToLower(strings.TrimSpace(email)); e != "" {
 		local := e
 		if at := strings.Index(e, "@"); at > 0 {
@@ -80,6 +170,9 @@ func ValidatePassword(password, email string, minLength int) error {
 		if lower == e || lower == local {
 			return fmt.Errorf("password must not be the account name")
 		}
+	}
+	if isCommonPassword(lower) {
+		return fmt.Errorf("password is too common")
 	}
 	return nil
 }

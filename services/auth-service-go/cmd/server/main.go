@@ -421,6 +421,9 @@ func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config
 
 	for _, u := range users {
 		existing, _ := repo.GetUserByEmail(ctx, u.email)
+		if u.email == cfg.DefaultAdminEmail {
+			warnWeakAdminPassword(slog.Default(), cfg, existing)
+		}
 		if existing != nil {
 			continue
 		}

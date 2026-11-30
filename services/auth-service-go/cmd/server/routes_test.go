@@ -33,11 +33,16 @@ type recordedAudit struct {
 	audit.Store
 	mu   sync.Mutex
 	rows []audit.Record
+	// refuse, when set, is the error every write answers with, keeping no row.
+	refuse error
 }
 
 func (s *recordedAudit) Write(_ context.Context, rec audit.Record) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuse != nil {
+		return 0, s.refuse
+	}
 	s.rows = append(s.rows, rec)
 	return int64(len(s.rows)), nil
 }
