@@ -12,6 +12,14 @@ const LABEL: Record<ChosenUse, string> = {
   investigation: 'Alert investigations',
   investigate_now: 'Investigate now',
   optimization: 'Optimization explanation',
+  cause_conclusion: 'Cause conclusion',
+}
+// The choice each use runs on without one, as the server picks it (model_uses.py).
+const AS_BEFORE: Record<ChosenUse, string> = {
+  investigation: 'Active model',
+  investigate_now: 'Same as alert investigations',
+  optimization: 'Active model',
+  cause_conclusion: 'The model that read',
 }
 
 // Which model answers the uses that have none of their own until one is chosen here. The chat's is Activate on a card
@@ -29,8 +37,7 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
   if (uses.isPending) return null
 
   const label = (use: ChosenUse) => tr(`admin.aiModels.use.${use}`, LABEL[use])
-  const asBefore = (use: ChosenUse) =>
-    tr(`admin.aiModels.perUse.asBefore.${use}`, use === 'investigate_now' ? 'Same as alert investigations' : 'Active model')
+  const asBefore = (use: ChosenUse) => tr(`admin.aiModels.perUse.asBefore.${use}`, AS_BEFORE[use])
 
   const options = (u: ModelUseState): DropdownOption[] => [
     { value: '', label: asBefore(u.use), testId: `model-use-${u.use}-none` },
@@ -70,9 +77,9 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
           {tr('admin.aiModels.perUse.readFailed', 'Could not read which model answers: {{reason}}', { reason: failureText(uses.error) })}
         </p>
       ) : (
-        <div className="grid divide-y divide-hairline md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="grid divide-y divide-hairline xl:grid-cols-4 xl:divide-x xl:divide-y-0">
           {uses.data?.map((u) => (
-            <div key={u.use} className="min-w-0 py-4 first:pt-0 last:pb-0 md:px-5 md:py-0 md:first:pl-0 md:last:pr-0" data-testid={`model-use-${u.use}`}>
+            <div key={u.use} className="min-w-0 py-4 first:pt-0 last:pb-0 xl:px-5 xl:py-0 xl:first:pl-0 xl:last:pr-0" data-testid={`model-use-${u.use}`}>
               {u.chart_model ? (
                 <CustomDropdown
                   label={label(u.use)}
