@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
+import { sessionToken } from './session-token'
 
 // A cluster's log store as a Loki Service in it, read through its API server as the person searching
 // (log_search_service): on kind the Loki of scripts/kind-logsearch.sh runs in the second cluster (kubeast-b, Kubeast id
@@ -32,7 +33,7 @@ function storeKubectl(args: string): string | null {
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
   const res = await request.post('/api/v1/auth/login', { data: { email, password } })
   expect(res.ok(), `login ${email}: ${res.status()}`).toBeTruthy()
-  return (await res.json()).access_token
+  return sessionToken(res)
 }
 
 const patch = (request: APIRequestContext, admin: string, body: object) =>
@@ -60,7 +61,10 @@ test.describe('a log store Service read through the API server', () => {
 
   test.beforeAll(async ({ request }) => {
     admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
-    const features = await (await request.get('/api/v1/cluster/features', { headers: bearer(admin) })).json()
+    // a refused read is not a cluster with log search off
+    const read = await request.get('/api/v1/cluster/features', { headers: bearer(admin) })
+    expect(read.status(), await read.text()).toBe(200)
+    const features = await read.json()
     test.skip(!features.logSearch?.clusters?.includes(CLUSTER), 'log search is off for cluster default — run scripts/kind-logsearch.sh up')
     test.skip(storeKubectl('-n loki get role kubeast:viewer-proxy -o name') === null, 'no Read Role for the Loki Service in kubeast-b — run scripts/kind-logsearch.sh proxy-rbac')
     const meta = await metaOf(request, admin)

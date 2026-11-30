@@ -172,7 +172,7 @@ export default function Timeline() {
         {/* Namespace */}
         <CustomDropdown
           testId="timeline-namespace"
-          className="w-44"
+          className="min-w-44 max-w-xs"
           options={[
             { value: '', label: t('timeline.allNamespaces', 'All namespaces') },
             ...namespaceOptions.map((ns: string) => ({ value: ns, label: ns })),

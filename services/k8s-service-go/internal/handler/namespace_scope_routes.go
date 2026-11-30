@@ -12,7 +12,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/can-i":             scopeSelfChecked,
 	"GET /api/v1/componentstatuses": scopeClusterObject,
 	"GET /api/v1/features":          scopeNoObjects,
-	"GET /api/v1/issues":            scopeNarrowed,
+	"GET /api/v1/issues":            scopeQuery,
 	"GET /api/v1/optimization":      scopeQuery,
 	"GET /api/v1/cost":              scopeNarrowed,
 	"GET /api/v1/cost/status":       scopeNoObjects,

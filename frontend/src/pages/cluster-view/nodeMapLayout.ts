@@ -94,13 +94,15 @@ export function mapNodeCount(entries: NodeEntry[], nodeList?: ClusterViewNode[])
   return nodeList ? nodeList.length : entries.filter((e) => e.node !== '').length
 }
 
-// The live region's text and how many lines it was given: each line is a new node of the region, so a line said again
-// (an arrow at the end, Enter twice) is read out again.
+// The live region's text and how many lines it was given: each line is a new node of the region. VoiceOver still read
+// nothing when that node held the words it had just read, so a line given in place of the same words (an arrow pressed
+// again at the end: `short`, "(end)") is said in its place, and the next press says the whole line again.
 export interface MapSpoken {
   text: string
   said: number
 }
-export const spokenAfter = (prev: MapSpoken, text: string): MapSpoken => ({ text, said: prev.said + 1 })
+export const spokenAfter = (prev: MapSpoken, text: string, short?: string): MapSpoken =>
+  ({ text: short && text !== '' && text === prev.text ? short : text, said: prev.said + 1 })
 
 type Tr = (key: string, fallback: string, options?: Record<string, any>) => string
 
@@ -119,6 +121,7 @@ export function mapSpeech(tr: Tr) {
   return {
     cell,
     end: (e: NodeEntry) => tr('clusterView.map.end', '{{cell}} (end)', { cell: cell(e) }),
+    endAgain: tr('clusterView.map.endAgain', '(end)'),
     opened: (e: NodeEntry) => tr('clusterView.map.opened', '{{node}} opened · {{pods}}', { node: e.label, pods: pods(e.counts.total) }),
     name: (n: { nodes: number; pods: number; error: number; warn: number; notReady: number; cordoned: number }) => {
       const map = tr('clusterView.map.aria', 'Node map: {{nodes}}, {{pods}} ({{errors}}, {{warnings}}).', {

@@ -151,6 +151,10 @@ export default function AlertInbox() {
   const totalPages = Math.max(1, Math.ceil(total / shown.limit))
   const severities = severityChoices(data?.severities, severity)
   const forbidden = (error as { response?: { status?: number } } | null)?.response?.status === 403
+  const forbiddenText = tr('alertInbox.forbidden', 'Alerts cover the whole cluster: they are shown to users who can read this cluster without a namespace limit.')
+  // A refused read is told to the floating chat in the notice's words with the server's reason, and never as a count:
+  // with no answer before it that is the whole layer, after one the rows are that answer's.
+  const refusedReason = forbidden ? failureText(error) : null
 
   const open = (id: string | null) => {
     const next = new URLSearchParams(params)
@@ -166,6 +170,7 @@ export default function AlertInbox() {
     summary: `알림 ${total}건 (울리는 중 ${counts.firing}, 상태 확인 안 됨 ${counts.stale}, 해결됨 ${counts.resolved})${shown.status ? ` — ${shown.status}만` : ''}`,
     data: {
       cluster: currentCluster,
+      refused: refusedReason ?? undefined,
       filters: { status: shown.status || undefined, severity: shown.severity || undefined, mine: shown.mine || undefined, open: shown.open || undefined, search: shown.q || undefined, page: shown.page },
       counts,
       // the store's list was cut at its limit: "live" is left out for the alerts it did not send
@@ -184,7 +189,10 @@ export default function AlertInbox() {
         investigation_skip: r.investigation?.status === 'skipped' ? r.investigation.skip_reason || undefined : undefined,
       })),
     },
-  } : null, [inbox, data, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom])
+  } : refusedReason !== null ? {
+    summary: forbiddenText,
+    data: { cluster: currentCluster, refused: refusedReason },
+  } : null, [inbox, data, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom, refusedReason, forbiddenText])
 
   const statusLabel = (s: string) => tr(`alertInbox.status.${s}`, s)
   const tab = (value: string, label: string, count: number) => (
@@ -223,7 +231,7 @@ export default function AlertInbox() {
       <RefreshFailure failure={!forbidden && rows.length ? failureOf(error, errorUpdatedAt) : null} />
       {forbidden && (
         <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-inbox-forbidden">
-          {tr('alertInbox.forbidden', 'Alerts cover the whole cluster: they are shown to users who can read this cluster without a namespace limit.')}
+          {forbiddenText}
         </div>
       )}
       {cut && !silencesShown && (

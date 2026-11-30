@@ -248,7 +248,12 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
     // so does the drawer of an end
     await panel.getByTestId('traffic-panel-open').filter({ hasText: 'stranger' }).click()
     await expect(page).toHaveURL(/[?&]detail=Deployment(%2F|\/)flows-demo(%2F|\/)stranger/, { timeout: 20_000 })
+    // the address changes as the drawer is asked for; its code is fetched the first time one opens, and it takes the
+    // keys once it is drawn and has moved the focus to its title
+    const drawer = page.getByRole('dialog', { name: 'Deployment stranger', exact: true })
+    await expect(drawer.locator('h2')).toBeFocused({ timeout: 20_000 })
     await page.keyboard.press('Escape')
+    await expect(drawer).toHaveCount(0)
     await expect(page).not.toHaveURL(/[?&]detail=/)
     await expect(panel, 'the panel stays under the drawer').toHaveCount(1)
     // then the panel, the focus back on the line it opened from

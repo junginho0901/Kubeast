@@ -128,6 +128,7 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
   const panelRef = useRef<HTMLDivElement | null>(null)
   const titleRef = useRef<HTMLHeadingElement | null>(null)
   const labelId = useId()
+  const deleteMessageId = useId()
   const focusListOnClose = useDrawerFocus(objectId, panelRef, titleRef)
 
   const {
@@ -488,6 +489,7 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
         </div>
       </div>
 
+      {/* as the shared confirm window: it opens on Cancel (Close when the delete is refused) and its message describes it */}
       {deleteDialogOpen && (
         <ModalFrame
           size="sm"
@@ -495,13 +497,14 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
           onClose={() => setDeleteDialogOpen(false)}
           busy={deletePending}
           testId="delete-dialog"
+          describedBy={deleteMessageId}
           footer={system.blocked ? (
-            <button type="button" className={modalButton.cancel} onClick={() => setDeleteDialogOpen(false)}>
+            <button type="button" className={modalButton.cancel} onClick={() => setDeleteDialogOpen(false)} data-initial-focus="">
               {t('common.close', { defaultValue: 'Close' })}
             </button>
           ) : (
             <>
-              <button type="button" className={modalButton.cancel} onClick={() => setDeleteDialogOpen(false)} disabled={deletePending}>
+              <button type="button" className={modalButton.cancel} onClick={() => setDeleteDialogOpen(false)} disabled={deletePending} data-initial-focus="">
                 {t('common.cancel', { defaultValue: 'Cancel' })}
               </button>
               <button
@@ -519,12 +522,12 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
           )}
         >
           {system.blocked ? (
-            <p className="text-sm text-slate-300 [overflow-wrap:anywhere]" data-testid="delete-refused">
+            <p id={deleteMessageId} className="text-sm text-slate-300 [overflow-wrap:anywhere]" data-testid="delete-refused">
               {t('common.deleteRefused', { kind: displayKind, name, defaultValue: 'Kubernetes does not allow deleting {{kind}} "{{name}}".' })}
             </p>
           ) : (
             <>
-              <p className="text-sm text-slate-300 [overflow-wrap:anywhere]">
+              <p id={deleteMessageId} className="text-sm text-slate-300 [overflow-wrap:anywhere]">
                 {ns
                   // `ns` is i18next's namespace option, so the value goes in as `namespace`
                   ? t('common.deleteKindConfirmNs', { kind: displayKind, name, namespace: ns, defaultValue: 'Are you sure you want to delete {{kind}} "{{name}}" in "{{namespace}}"?' })

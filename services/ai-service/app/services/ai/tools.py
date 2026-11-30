@@ -2223,6 +2223,68 @@ def offer_fault_onset(tools: List[Dict]) -> List[Dict]:
     return out
 
 
+# Words of the tools whose answers carry more with AI_CAUSE_DISCOVERY on (chart ai.causeDiscovery, off by default), after
+# each one's own (offer_cause_discovery): tool-server then asks k8s-service for the Services' wiring.
+ISSUES_WIRING = (
+    " Service rows say where traffic goes wrong while the pods look healthy: MixedBackends (its selector matches the pods of several apps; two "
+    "workloads running one image with one command, or sharing app.kubernetes.io/name or instance, are one app, so a canary is not one), "
+    "TargetPortNotExposed (some selected pods do not declare the port it sends to) and SelectorNotAsApplied (its selector is not the one last "
+    "applied with kubectl and matches other pods); wiring_note says what they mean. A row service_wiring says the Services could not be listed."
+)
+ANOMALY_RANK_WIRING = (
+    " The failing objects include the issue check's Service rows MixedBackends, TargetPortNotExposed and SelectorNotAsApplied (traffic sent to "
+    "the pods of several apps, to pods without its target port, or by a selector not as last applied), with wiring_note."
+)
+ISSUES_TIMING = (
+    " Each row has timing: count (count_of events or restarts), first and last time, after_start_seconds (a pod's: from its start to the first), "
+    "still (yes, no, unknown) and at_start_only (began within a minute of its pod's start, ended within two, not since: start-up, not a failure "
+    "now unless the question asks about that time). It is a mark only: a row keeps its severity, and a pod whose restarts keep coming is still: yes."
+)
+ANOMALY_RANK_TIMING = " A failing object's finding has the issue check's timing (count, first, last, after_start_seconds, still, at_start_only)."
+ISSUES_CHANGES = (
+    " With namespace, a row may have changed_near: spec changes around when it began of its object, the workload that made its pods, the "
+    "ConfigMaps and Secrets they use and the Services and NetworkPolicies that select them (relation, from_start), at most 3; a change is a "
+    "candidate to check, not a cause by itself, and its time is its manager's last write."
+)
+LOG_SHAPES = (
+    " Ahead of the lines, shapes groups the lines returned by shape (numbers, IDs and addresses as <_>), the most first: count, first and last "
+    "time, pods, after_start_seconds (from its container's start to the first line), still (a line in the window's last 5 minutes) and "
+    "at_start_only (within a minute of its container's start and not after two: start-up, not a failure now unless the question asks about "
+    "that time); counted over the lines returned."
+)
+SERVICE_PATH = (
+    " It also answers path, read without sending anything to the pods: the pods its selector matches by app (pods, ready; one image with one "
+    "command is one app, so a canary is not two), ports_not_declared, and hops in order (selector, one_app, ready_pods, target_port, endpoints) "
+    "with broken_at, the first that is not ok."
+)
+_CAUSE_DISCOVERY = {
+    "k8s_check_service_connectivity": SERVICE_PATH,
+    "issues": ISSUES_WIRING + ISSUES_TIMING + ISSUES_CHANGES,
+    "anomaly_rank": ANOMALY_RANK_WIRING + ANOMALY_RANK_TIMING,
+    "logsearch": LOG_SHAPES,
+    "loki_query": LOG_SHAPES,
+}
+
+
+def cause_discovery_on() -> bool:
+    """AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, default off; in the ConfigMap every service reads), read with the one
+    switch rule (app/services/switch.py)."""
+    return switch.env_on("AI_CAUSE_DISCOVERY")
+
+
+def offer_cause_discovery(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_CAUSE_DISCOVERY on, the tools of _CAUSE_DISCOVERY with the words of
+    what their answers then carry; otherwise as they are."""
+    if not cause_discovery_on():
+        return tools
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        words = _CAUSE_DISCOVERY.get(fn.get("name"))
+        out.append({**t, "function": {**fn, "description": fn["description"] + words}} if words else t)
+    return out
+
+
 # tool -> its switch, and the words of its description off and on
 _RESULT_SHAPES = {
     "traces_get": ("AI_TRACE_SPAN_TABLE", TRACE_SPANS, TRACE_TABLE),

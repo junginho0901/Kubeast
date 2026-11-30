@@ -198,9 +198,9 @@ resources:               # 컨테이너별 requests / memory limit(전체 목록
 # Kubeast의 부분(core-and-modules.md)마다 스위치 하나. console은 이 차트가 돌리는 것이라 늘 켜 둡니다. false면 렌더가 멈춥니다.
 modules:
   console: { enabled: true }
-  dashboards: { enabled: false }   # (alpha) 이 차트의 템플릿은 읽지 않습니다
-  deploy: { enabled: false }       # (alpha) 이 차트의 템플릿은 읽지 않습니다
-  ci: { enabled: false }           # (alpha) 이 차트의 템플릿은 읽지 않습니다
+  dashboards: { enabled: false }   # (alpha) 계약에 게이트웨이 location이 아직 없어 켜도 렌더가 같습니다
+  deploy: { enabled: false }       # (alpha) 계약에 게이트웨이 location이 아직 없어 켜도 렌더가 같습니다
+  ci: { enabled: false }           # (alpha) 계약에 게이트웨이 location이 아직 없어 켜도 렌더가 같습니다
 
 # AI 키 — ai-service 환경변수로만 주입하고 DB에는 저장하지 않습니다.
 # 모델 설정(UI/CRD)은 변수 이름(api_key_env)만 가리킵니다.
@@ -245,6 +245,11 @@ ai:
                            # 부른 쪽·불린 쪽 평균과 그 차이, 늘어난 곳, 두 끝의 다른 호출도 늘었는지. 읽기마다 Prometheus 쿼리 4개 더),
                            # traces_get에 trace의 호출을 부른 쪽·불린 쪽별로(더 읽지 않음). 두 끝 사이에서 느려진 호출은 채팅과 조사의
                            # rca 묶음에서 원인 하나 "<부른 쪽> -> <불린 쪽>"(features.md, ai-alerts.md). 끄면 전과 같습니다
+  causeDiscovery: false    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은
+                           # 대상 포트, 마지막으로 적용한 것과 다른 셀렉터. Services 목록 한 번)과 행마다 timing, 네임스페이스를 준
+                           # issues에 행마다 그 무렵 바뀐 것(24시간 changes 보기, NetworkPolicy 목록 한 번), logsearch와 loki_query에
+                           # 같은 모양 줄 묶음, k8s_check_service_connectivity에 Service의 경로와 broken_at(각각 파드 읽기 한 번), 채팅은
+                           # 원인 질문에서 이것들을 읽습니다. 규칙 카드 둘이 바뀜(features.md). 끄면 전과 같습니다
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
   toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
@@ -294,7 +299,7 @@ postgresql:
   sessionLimits: { statementTimeoutMs: 30000, lockTimeoutMs: 15000, idleInTransactionTimeoutMs: 300000 }  # 각 서비스가 연결한 뒤 SET으로 거는 PostgreSQL statement_timeout, lock_timeout, idle_in_transaction_session_timeout입니다(마이그레이션은 역할(role)에 걸려 있어도 앞의 둘 없이 돕니다). 0이면 걸지 않습니다. RDS Proxy 뒤에서는 SET이 세션을 고정(pinning)하니 0으로 두고 프록시의 초기화 쿼리나 데이터베이스 역할(role)에 거세요. PgBouncer는 session 풀링으로만 쓰세요. transaction 풀링은 트랜잭션 사이에 서버 연결을 다른 클라이언트에게 넘기므로 SET이나 세션 advisory lock(마이그레이션, 감사 디스패처, 보존 기간 정리, k8s-service 상태 확인 잠금)이 그것을 건 클라이언트에 남지 않습니다
   pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 } }  # 파드 하나의 연결 수입니다. 차트의 PostgreSQL이면 파드들(롤아웃 때 하나 더, 오토스케일링의 maxReplicas 포함)이 maxConnections보다 많이 열 수 있을 때 설치가 멈추고, 외부 데이터베이스면 NOTES가 그 합을 보여 주니 그쪽 max_connections와 비교하세요
   maxConnections: 300   # 차트 PostgreSQL의 max_connections
-# 데이터베이스가 행을 보관하는 날 수. auth-service가 시작할 때 한 번, 그 뒤 날마다 지난 행을 지웁니다. 0이면 계속 보관합니다(database-backup-restore.md "보존 기간")
+# 데이터베이스가 행을 보관하는 날 수. 서비스가 시작할 때 한 번, 그 뒤 날마다 지난 행을 지웁니다. 채팅은 session-service가, 나머지는 auth-service가 지웁니다. 0이면 계속 보관합니다(database-backup-restore.md "보존 기간")
 retention:
   auditDays: 0            # 감사 행과 끝난 세션 기록
   chatDays: 0             # AI 대화는 마지막 활동부터, 도구 승인 요청은 만든 때부터
@@ -478,6 +483,7 @@ multicluster:
 | `ai.faultOnset` | false | alpha | 끄고 켠 AI 평가(채팅과 `--alerts`), `ai.causeQuestions`가 있을 때와 없을 때, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.causeNaming` | false | alpha | 끄고 켠 AI 평가의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.edgeGap` | false | alpha | `features.callGraph`를 켠 채 끄고 켠 AI 평가의 채팅과 알림 조사, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.causeDiscovery` | false | alpha | 끄고 켠 AI 평가의 채팅과 알림 조사, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 네트워크 플러그인이 밖으로 나가는 규칙을 지킨 kind에서 `allowListOnly`를 켬(2026-11-24). 모델 공급자 주소를 목록에 넣은 채팅은 답했고, 뺀 채팅은 공급자 오류로 끝남 |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | 스위치를 하나씩 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | 하나씩 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |
@@ -497,7 +503,7 @@ multicluster:
 | `features.logSearch.service`(클러스터마다 있는 Loki Service, `namespace/[https:]service:port[/path]`, 그 클러스터 API 서버를 거쳐 읽음 — 클러스터 자기 것은 Admin → Clusters에서), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 한 클러스터의 저장소 Service를 한꺼번에 읽는 수, 차례를 기다리다 busy 503으로 답하기까지의 시간) | "", 8, 10 | alpha | kind 개발 설치에서 한 번도 안 돌림, 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터 로그를 읽는 부하 시험(그 클러스터 kubectl p95 1 000 ms 안)도 아직 |
 | `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나 — 차트 것이든 클러스터 것이든 — 를 한꺼번에 읽는 수. 넘는 읽기는 `features.logSearch.proxy.queueSeconds`를 기다린 뒤 busy로 답함. 0 = 한도 없음, 전과 같음) | 0 | alpha | 값을 넣고 돌린 적 없음 |
 | `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 기본값 렌더가 이 값이 생기기 전과 같음(렌더 스냅샷) |
-| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 읽는 곳이 없음: 하나씩 켜도 기본값과 같은 렌더(렌더 스냅샷) |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 계약에 게이트웨이 location이 아직 없음: 하나씩 켜도, 셋 다 켜도 기본값과 같은 렌더(렌더 스냅샷, `tests/gateway_test.yaml`) |
 
 ## 값 스키마
 

@@ -139,13 +139,16 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		if len(lines) == 0 {
 			result["hint"] = "No line matched. Check the label names and values with loki_labels, loosen the line filter, or widen the window."
 		}
+		if causeDiscovery() && len(lines) > 0 {
+			addLogShapes(ctx, headers, result, lines, end)
+		}
 	}
 	if truncated {
 		result["truncated"] = true
 		result["hint"] = "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again."
 	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
-	return marshalJSON(result)
+	return logAnswer(result)
 }
 
 // handleLokiLabels lists the label names on the cluster's (namespace's)

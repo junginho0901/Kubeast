@@ -174,6 +174,10 @@ export default function YamlEditor({
     }
   }
 
+  // What the last press came to, said once the focus has moved, or when it will not move
+  const result = toast ?? (applyError ? { type: 'error' as const, message: applyError } : showInlineApplied && applySuccess ? { type: 'success' as const, message: labels.applied } : null)
+  const settled = !isApplying && (!focusNext || !isReady)
+
   return (
     <div className="flex min-w-0 flex-col h-full">
       {/* Toolbar */}
@@ -263,7 +267,7 @@ export default function YamlEditor({
             <div
               data-testid="yaml-apply-toast"
               data-type={toast.type}
-              role={toast.type === 'error' ? 'alert' : 'status'}
+              aria-hidden="true"
               className={`pointer-events-none absolute right-3 top-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border px-3 py-1.5 text-xs [overflow-wrap:anywhere] shadow-lg ${
                 toast.type === 'success'
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
@@ -304,10 +308,15 @@ export default function YamlEditor({
           </p>
         )}
         {note && <p className="text-xs text-slate-400" data-testid="yaml-editor-note">{note}</p>}
-        {applyError && <p className="text-xs text-red-400" role="alert">{applyError}</p>}
+        {applyError && <p className="text-xs text-red-400" aria-hidden="true">{applyError}</p>}
         {showInlineApplied && applySuccess && !toast && (
-          <p className="text-xs text-emerald-300" role="status">{labels.applied}</p>
+          <p className="text-xs text-emerald-300" aria-hidden="true">{labels.applied}</p>
         )}
+        {/* The lines above and the toast are hidden from assistive technology: these two regions say them. They are
+            there before their words, and take them once the focus has moved to Edit or back to Apply, since words in a
+            region made with them, or set while the focus moves, went unsaid (VoiceOver). */}
+        <p className="sr-only" role="status" data-testid="yaml-result-status">{settled && result?.type === 'success' ? result.message : ''}</p>
+        <p className="sr-only" role="alert" data-testid="yaml-result-alert">{settled && result?.type === 'error' ? result.message : ''}</p>
       </div>
     </div>
   )

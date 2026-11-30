@@ -17,7 +17,7 @@ import (
 const anomalyRankChars = 3000
 
 var (
-	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "findings_total", "findings_note", "examples_note", "call_order", "not_run", "normal", "store_queries"}
+	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "wiring_note", "findings_total", "findings_note", "examples_note", "call_order", "not_run", "normal", "store_queries"}
 	anomalyLastKeys  = []string{"findings"}
 )
 
@@ -57,6 +57,7 @@ func handleAnomalyRank(ctx context.Context, args map[string]interface{}, headers
 		q.Set("workload_name", name)
 	}
 	askSince(q)
+	askDiscovery(q)
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err
 	}
@@ -68,6 +69,7 @@ func handleAnomalyRank(ctx context.Context, args map[string]interface{}, headers
 	if err != nil || out != "" {
 		return out, err
 	}
+	noteWiringFindings(reply)
 	return fitAnomalies(reply)
 }
 

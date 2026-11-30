@@ -29,6 +29,7 @@ export function PodExecPanel() {
               setIsExecContainerDropdownOpen(!isExecContainerDropdownOpen)
               setIsExecShellDropdownOpen(false)
             }}
+            aria-expanded={isExecContainerDropdownOpen}
             className="h-8 px-3 bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 min-w-[160px] justify-between"
           >
             <span className="text-xs font-medium truncate">{execContainer || '-'}</span>
@@ -59,6 +60,7 @@ export function PodExecPanel() {
               setIsExecShellDropdownOpen(!isExecShellDropdownOpen)
               setIsExecContainerDropdownOpen(false)
             }}
+            aria-expanded={isExecShellDropdownOpen}
             className="h-8 px-3 bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 min-w-[120px] justify-between"
           >
             <span className="text-xs font-medium">{execCommand}</span>

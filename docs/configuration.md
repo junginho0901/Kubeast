@@ -204,9 +204,9 @@ resources:               # per-container requests / memory limit (the full list 
 # Kubeast's parts (core-and-modules.md), one switch each. console is what this chart runs and stays on: false stops the render.
 modules:
   console: { enabled: true }
-  dashboards: { enabled: false }   # (alpha) no template of this chart reads it
-  deploy: { enabled: false }       # (alpha) no template of this chart reads it
-  ci: { enabled: false }           # (alpha) no template of this chart reads it
+  dashboards: { enabled: false }   # (alpha) its contract has no gateway location yet, so on renders as off
+  deploy: { enabled: false }       # (alpha) its contract has no gateway location yet, so on renders as off
+  ci: { enabled: false }           # (alpha) its contract has no gateway location yet, so on renders as off
 
 # AI keys: injected only as ai-service environment variables and not stored in the DB.
 # Model settings (UI/CRD) point only to the variable name (api_key_env).
@@ -256,6 +256,12 @@ ai:
                            # other calls of either end grew too; 4 Prometheus queries more a read), traces_get the trace's calls by caller
                            # and callee (no read more), and a call slowed between its two ends is one cause "<caller> -> <callee>" in the
                            # chat and an investigation's rca block (features.md, ai-alerts.md); off: as before
+  causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
+                           # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
+                           # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
+                           # logsearch and loki_query group lines by shape, k8s_check_service_connectivity adds the Service's path and
+                           # broken_at (one pod read each), and the chat reads them for a why question; two rule cards change
+                           # (features.md); off: as before
   refuseRepeatedReads: false # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
   toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty
@@ -306,7 +312,7 @@ postgresql:
   sessionLimits: { statementTimeoutMs: 30000, lockTimeoutMs: 15000, idleInTransactionTimeoutMs: 300000 }  # PostgreSQL statement_timeout, lock_timeout and idle_in_transaction_session_timeout each service SETs on its connections once connected (migrations always run without the first two, also when the role sets them); 0 sets nothing. Behind RDS Proxy a SET pins the session: set 0 and put them in the proxy's initialization query or on the database role. Through PgBouncer use session pooling only: transaction pooling hands a server connection to other clients between transactions, so a SET or a session advisory lock (the migrations', the audit dispatcher's, the retention purge's, k8s-service's health status lock) does not stay with its client
   pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 } }  # connections per pod; with the chart's PostgreSQL the install stops when the pods (a rollout's extra pod and autoscaling's maxReplicas counted) could open more than maxConnections, for an external database NOTES prints the sum to compare with its max_connections
   maxConnections: 300   # the chart's PostgreSQL max_connections
-# Days the database keeps rows; auth-service deletes older ones once at its start and then daily. 0 keeps them (database-backup-restore.md "Retention")
+# Days the database keeps rows; older ones are deleted once at the service's start and then daily, the chats by session-service and the others by auth-service. 0 keeps them (database-backup-restore.md "Retention")
 retention:
   auditDays: 0            # audit rows and finished session recordings
   chatDays: 0             # AI conversations by last activity, and tool approval requests by when they were made
@@ -492,6 +498,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `ai.faultOnset` | false | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeDiscovery` | false | alpha | The AI evaluation with it off and on, chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | Tested: `allowListOnly` on kind, whose network plugin enforced the egress rules (2026-11-24): the chat answered with the model provider's addresses listed and ended with the provider's error without them |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | The alert investigations of the AI evaluation (`scripts/ai-eval.py --alerts`) with each switch off and on, and a run on the kind dev install with them on |
 | `features.alertInvestigation.ledger`, `evidenceCheck` (on, either adds one model call to `maxSteps` when it asks again) | true, true | alpha | The alert investigations of the AI evaluation with each off and on, and a run on the kind dev install with them on |
@@ -511,7 +518,7 @@ A value that an install with the chart's defaults reads is beta; a value used on
 | `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |
 | `features.logSearch.urlConcurrency` (reads of one store URL, the chart's or a cluster's, at once from each k8s-service; one past them waits `features.logSearch.proxy.queueSeconds` and is then answered busy; 0 = no limit, as before) | 0 | alpha | Any run with a value set |
 | `modules.console.enabled` (false stops the render) | true | beta | Tested: the chart's render with the defaults, the same as before the value (the render snapshot) |
-| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | Nothing reads them: each on alone renders what the defaults render (the render snapshot) |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | Their contracts have no gateway location yet: each on alone renders what the defaults render (the render snapshot), and all three on together too (`tests/gateway_test.yaml`) |
 
 ## Values schema
 

@@ -94,6 +94,20 @@ describe('what the node map says', () => {
     expect(spokenAfter(again, '')).toEqual({ text: '', said: 3 })
   })
 
+  // D5 VoiceOver: the end said again was not read, though it was a new node of the region
+  it('says an end pressed again in other words than the line before it, the whole line and "(end)" in turn', () => {
+    const line = en.end(cell('n0', 3, 0, 0))
+    let s = { text: '', said: 0 }
+    const presses = [0, 1, 2, 3].map(() => (s = spokenAfter(s, line, en.endAgain)).text)
+    expect(presses).toEqual([line, '(end)', line, '(end)'])
+    // another cell, a cleared region and a line given no short form are said as they are
+    expect(spokenAfter(s, en.cell(cell('n1', 1, 0, 0)), en.endAgain).text).toBe('n1 · 1 pod · 0 errors · 0 warnings')
+    expect(spokenAfter({ text: '', said: 0 }, '', en.endAgain).text).toBe('')
+    expect(spokenAfter({ text: 'n0 opened · 3 pods', said: 1 }, 'n0 opened · 3 pods').text).toBe('n0 opened · 3 pods')
+    // in each language the word alone is the one the whole line ends with
+    for (const say of [en, ko]) expect(say.end(cell('n0', 3, 0, 0))).toBe(`${say.cell(cell('n0', 3, 0, 0))} ${say.endAgain}`)
+  })
+
   it('says one pod, one error and one warning in English, the cell and the line under the legend alike', () => {
     expect(en.cell(cell('n1', 1, 1, 0))).toBe('n1 · 1 pod · 1 error · 0 warnings')
     expect(en.cell(cell('n2', 2, 0, 1))).toBe('n2 · 2 pods · 0 errors · 1 warning')

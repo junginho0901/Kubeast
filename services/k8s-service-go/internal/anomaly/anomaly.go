@@ -356,6 +356,8 @@ type Finding struct {
 	// ranked after the rest.
 	FirstSeen  string `json:"first_seen,omitempty"`
 	Background string `json:"background,omitempty"`
+	// Timing, on a failing object's finding with the issue check's timing only (IssueRow.Timing).
+	Timing interface{} `json:"timing,omitempty"`
 
 	// For Rank, not in the answer: critical is a critical state now, which no window before is compared with; noEarlier a
 	// value past its threshold with nothing known of the window before; pods are those the terminations are of.

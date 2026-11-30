@@ -16,6 +16,10 @@ resource_pressure) are read. The phrases are looked for in the alert's name, in 
 in its summary and description and in the question. A phrase is never one word: it is what it is about with how that
 is, near each other in one sentence ("latency" and "high"), or a run of two words or more ("error spike"). Off, the
 `symptoms` of every card and those cards are not read.
+
+With ai.causeDiscovery a card marked `cause_discovery` (traffic_misrouted) is among the defaults, and a check's
+`cause_discovery_check` is read in the place of its `check` (crash's line on a dependency refusing at start). Off, neither
+is read.
 """
 
 from __future__ import annotations
@@ -310,9 +314,10 @@ def _symptoms(raw: Any, where: str) -> tuple[tuple[str, ...], tuple[Phrase, ...]
     return _strings(raw.get("alerts"), f"{where}: alerts"), tuple(phrases)
 
 
-def card_of(raw: Any, symptoms: bool = False) -> Card:
-    """One card from the defaults file or the chart (its `symptoms` only with that switch on); ValueError says what is wrong
-    with it."""
+def card_of(raw: Any, symptoms: bool = False, discovery: bool = False) -> Card:
+    """One card from the defaults file or the chart (its `symptoms` only with that switch on, a check's
+    `cause_discovery_check` in the place of its `check` only with ai.causeDiscovery on); ValueError says what is wrong with
+    it."""
     if not isinstance(raw, Mapping):
         raise ValueError("a card is not an object")
     kind = str(raw.get("kind") or "").strip()
@@ -338,7 +343,8 @@ def card_of(raw: Any, symptoms: bool = False) -> Card:
     for n, item in enumerate(raw_checks, 1):
         if not isinstance(item, Mapping):
             raise ValueError(f"card {kind}: check {n} is not an object")
-        text = _text(item.get("check"), MAX_CHECK_CHARS, f"card {kind}: check {n}")
+        worded = item.get("cause_discovery_check") if discovery and item.get("cause_discovery_check") else item.get("check")
+        text = _text(worded, MAX_CHECK_CHARS, f"card {kind}: check {n}")
         tools = _strings(item.get("tools"), f"card {kind}: check {n} tools")
         if not tools:
             raise ValueError(f"card {kind}: check {n} names no tool")
@@ -348,17 +354,19 @@ def card_of(raw: Any, symptoms: bool = False) -> Card:
     return Card(kind, title, alerts, terms, tuple(checks), phrases)
 
 
-def defaults(symptoms: bool = False) -> tuple[Card, ...]:
-    """The cards of the defaults file; those that only their symptoms pick are among them with that switch on."""
+def defaults(symptoms: bool = False, discovery: bool = False) -> tuple[Card, ...]:
+    """The cards of the defaults file; those that only their symptoms pick are among them with that switch on, and those
+    marked `cause_discovery` with ai.causeDiscovery on."""
     listed = json.loads(DEFAULTS_FILE.read_text(encoding="utf-8"))
-    return tuple(card_of(raw, symptoms) for raw in listed if symptoms or raw.get("alerts") or raw.get("terms"))
+    return tuple(card_of(raw, symptoms, discovery) for raw in listed
+                 if (symptoms or raw.get("alerts") or raw.get("terms")) and (discovery or not raw.get("cause_discovery")))
 
 
-@lru_cache(maxsize=4)
-def cards_of(added: str = "", removed: str = "", symptoms: bool = False) -> tuple[Card, ...]:
+@lru_cache(maxsize=8)
+def cards_of(added: str = "", removed: str = "", symptoms: bool = False, discovery: bool = False) -> tuple[Card, ...]:
     """The defaults less the kinds in `removed` (comma separated), then the chart's cards (`added`, a JSON list): one of
     a kind already there takes its place. A card the chart got wrong is left out with a log line saying why."""
-    by_kind = {card.kind: card for card in defaults(symptoms)}
+    by_kind = {card.kind: card for card in defaults(symptoms, discovery)}
     for kind in removed.split(","):
         if kind.strip() and kind.strip() not in by_kind:
             log.warning("ai.ruleCards.remove: no default card of kind %r", kind.strip())
@@ -372,8 +380,10 @@ def cards_of(added: str = "", removed: str = "", symptoms: bool = False) -> tupl
         log.warning("ai.ruleCards.cards is not a list; no card of the chart's is used")
         listed = []
     for raw in listed:
+        if not discovery and isinstance(raw, Mapping) and raw.get("cause_discovery"):
+            continue
         try:
-            card = card_of(raw, symptoms)
+            card = card_of(raw, symptoms, discovery)
         except ValueError as e:
             log.warning("ai.ruleCards.cards: %s; that card is left out", e)
             continue
@@ -386,8 +396,14 @@ def load() -> Settings:
     if not (chat or investigations):
         return Settings()
     symptoms = switch.env_on("AI_RULE_CARDS_SYMPTOMS")
-    cards = cards_of(os.getenv("AI_RULE_CARDS", ""), os.getenv("AI_RULE_CARDS_REMOVE", ""), symptoms)
+    cards = cards_of(os.getenv("AI_RULE_CARDS", ""), os.getenv("AI_RULE_CARDS_REMOVE", ""), symptoms, discovery_on())
     return Settings(chat, investigations, cards, symptoms)
+
+
+def discovery_on() -> bool:
+    """AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, off by default): the cards marked `cause_discovery` are among the defaults
+    and a check's `cause_discovery_check` takes the place of its `check`."""
+    return switch.env_on("AI_CAUSE_DISCOVERY")
 
 
 def _found(text: str, needles: Sequence[str]) -> list[tuple[int, int]]:

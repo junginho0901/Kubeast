@@ -106,6 +106,7 @@ test.describe('log search', () => {
   // The cluster decides (get pods/log as the user): the scoped Read group is bound by hand here, the way the
   // chart's per-namespace bindings would do it, and removed at the end.
   test('a grant limited to namespaces searches where the cluster lets it, not every namespace', async ({ request }) => {
+    test.setTimeout(150_000)
     const id = Date.now().toString(36)
     const email = `e2e-logsearch-${id}@kubeast.local`
     const ns = withUndo(`e2e-logsearch-${id}`, (n) => tryKubectl(`delete namespace ${n} --wait=false`))
@@ -130,7 +131,8 @@ test.describe('log search', () => {
       kubectl(`create clusterrole ${rbac}-imp --verb=impersonate --resource=groups --resource-name=kubeast:role:read`)
       kubectl(`create clusterrolebinding ${rbac}-imp --clusterrole=${rbac}-imp --serviceaccount=kubeast:k8s-service`)
       kubectl(`-n ${ns} create rolebinding ${rbac}-view --clusterrole=view --group=kubeast:role:read`)
-      await expect.poll(async () => (await own()).status(), { timeout: 20_000 }).toBe(200)
+      // the refusal above is kept up to 60 s by the k8s-service pod that asked (accessCheckTTL), as every access check is
+      await expect.poll(async () => (await own()).status(), { timeout: 75_000, intervals: [5000] }).toBe(200)
 
       const every = await request.get(`/api/v1/cluster/logsearch?cluster=${CLUSTER}&since=5m`, { headers: bearer(user) })
       expect(every.status()).toBe(403)

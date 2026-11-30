@@ -52,6 +52,7 @@ AGENTS.md와 CLAUDE.md가 정본으로 가리키는 문서입니다.
   - 변경과 민감 읽기는 503 `{"detail":"audit unavailable"}`을 돌려줍니다(사유는 서비스 로그의 `audit: refusing unrecorded action`).
   - AI 읽기 도구(채팅, MCP, 알림 조사)는 실행 전에 확인하고, 그 뒤 행 쓰기가 실패하면 답을 주지 않습니다(`audit_unavailable`). 화면의 로그 읽기와 같습니다. 쓰기 도구는 이미 실행됐으므로 답을 그대로 줍니다. 서버 키를 보내는 모델 연결 시험과 공급자 모델 목록은 시작 전에 503을 돌려줍니다.
   - k8s-service `/health`의 `audit` 블록에 `ready`·`write_failures`·`last_error`가 나옵니다.
+  - DB가 돌아오면 k8s-service·auth-service·session-service의 파드는 각자 그것을 알아챕니다. 마지막 확인이 실패한 지 30초가 안 된 파드는 DB가 돌아온 뒤 시작한 확인이 통과할 때까지 오는 요청을 바로 거부합니다. 그 시간은 확인 답을 두는 2초와 확인 자체(ping과 시험 쓰기, 각각 최대 2초)를 넘지 않습니다. 마지막 확인이 실패한 지 30초가 넘은 파드는 답하기 전에 확인합니다. 그래서 레플리카가 둘 이상이면 DB가 돌아온 뒤 30초쯤까지는 그동안 요청이 닿지 않은 파드에서 503이 나올 수 있고, 같은 요청을 다시 보내면 통과합니다. ai-service는 실패한 답을 최대 2초 둡니다. `/health`의 `ready`는 따로 ping한 결과라 파드가 두고 있는 답을 보여 주지 않습니다.
   - 스위치는 `AUDIT_FAIL_CLOSED`(기본 true, 차트 `audit.failClosed`), 부팅 대기는 `AUDIT_DB_WAIT_SEC`(기본 90)입니다.
 - **조회·내보내기**: 둘 다 감사 대상입니다(`admin.audit.read`, `admin.audit.export`).
   - `GET /api/v1/auth/admin/audit-logs` — 필터·페이지(최신 순, 같은 시각은 id 순). 첫 쪽이 센 가장 큰 id를 `as_of`로 답하고, 다음 쪽이 그 값을 실어 그사이 들어온 행에 쪽이 밀리지 않습니다. `since`·`until`은 RFC 3339 시각이고, 오프셋은 그것이 가리키는 시각으로 읽습니다. 그 밖의 값은 400이고 행을 남기지 않습니다. 0x00이나 UTF-8이 아닌 바이트가 든 글 필터도 그렇습니다(그런 글이 든 행은 없습니다).

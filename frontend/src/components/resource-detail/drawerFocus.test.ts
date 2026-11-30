@@ -125,6 +125,21 @@ describe('as the drawer opens', () => {
 })
 
 describe('as the drawer closes', () => {
+  // D5 VoiceOver: a name rewritten as the focus arrived was not said, only "in a table"
+  it('a table row it goes back to is named from its cells before the focus moves to it', () => {
+    const order: string[] = []
+    const body = { isConnected: true }
+    const doc = { activeElement: body, body, querySelector: () => null }
+    const row = {
+      tagName: 'TR', isConnected: true, cells: [{ innerText: 'kbd-cm', textContent: 'kbd-cm' }, { innerText: '61s', textContent: '61s' }],
+      getAttribute: () => 'kbd-cm, 39s',
+      setAttribute: (k: string, v: string) => { order.push(`${k}=${v}`) },
+      focus: () => { order.push('focus') },
+    }
+    expect(returnFocus(doc as never, row as never, null, 'opener')).toBe('origin')
+    expect(order).toEqual(['aria-label=kbd-cm, 61s', 'focus'])
+  })
+
   it('the focus goes back to the row that opened it (Escape, X or the backdrop: the drawer is gone)', () => {
     const { page, row, table, panel, title } = scene()
     title.focus()

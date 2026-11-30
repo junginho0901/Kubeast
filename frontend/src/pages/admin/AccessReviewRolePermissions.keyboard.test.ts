@@ -15,7 +15,7 @@ vi.mock('@/hooks/useModalStack', () => ({ useModalStackEntry: () => ({ isTop: ()
 import { ModalFrame } from '@/components/ModalFrame'
 import { ModalOverlay } from '@/components/ModalOverlay'
 
-type Control = { focus: () => void; getClientRects: () => object[]; isConnected: boolean; compareDocumentPosition: (other: Control) => number }
+type Control = { focus: () => void; tabIndex: number; getClientRects: () => object[]; isConnected: boolean; compareDocumentPosition: (other: Control) => number }
 let active: Control | null
 let opener: Control
 let first: Control
@@ -24,7 +24,7 @@ let order: Control[]
 let listeners: Set<(event: unknown) => void>
 const control = (): Control => {
   // in document order as made: Node.DOCUMENT_POSITION_FOLLOWING (4) or _PRECEDING (2)
-  const el: Control = { focus: vi.fn(() => { active = el }), getClientRects: () => [{}], isConnected: true,
+  const el: Control = { focus: vi.fn(() => { active = el }), tabIndex: 0, getClientRects: () => [{}], isConnected: true,
     compareDocumentPosition: (other) => (order.indexOf(other) > order.indexOf(el) ? 4 : 2) }
   order.push(el)
   return el

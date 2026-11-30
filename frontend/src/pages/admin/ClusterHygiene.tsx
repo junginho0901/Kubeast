@@ -398,7 +398,7 @@ export default function ClusterHygiene() {
       {tab === 'findings' && (
         <>
           <div className="shrink-0 flex flex-wrap items-end gap-2">
-            <div className="w-44">
+            <div className="min-w-44">
               <CustomDropdown options={severityOptions} value={severity} onChange={(v) => setSeverity(v as SeverityFilter)} testId="hygiene-filter-severity" />
             </div>
             <div className="w-72">

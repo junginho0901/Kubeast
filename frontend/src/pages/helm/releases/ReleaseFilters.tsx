@@ -43,6 +43,7 @@ export default function ReleaseFilters({
           type="button"
           data-testid="helm-namespace"
           onClick={() => setNsOpen(!nsOpen)}
+          aria-expanded={nsOpen}
           className="h-12 w-full px-3 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent flex items-center justify-between gap-2"
         >
           <span className="text-sm font-medium truncate">

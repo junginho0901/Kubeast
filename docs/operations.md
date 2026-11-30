@@ -121,6 +121,7 @@ All three cards show read-only results computed by k8s-service (the same numbers
   The Warning events of the last `window` minutes are attached to the same object row, to show "why, when, how many times".
 
   - The default range is `features.issues.eventWindowMinutes` (60); the screen can switch it to 1h/6h/24h.
+  - `namespace=<name>` reads that namespace's pods, workloads, PVCs and Warning events only; the nodes are read as without it. A grant limited to namespaces gets 403 for a namespace outside its list, and reads each namespace of its list when it names none.
   - Clicking a row opens that object's drawer.
 - **Optimization suggestions** — `GET /api/v1/cluster/optimization?namespace=…&window=<hours>` returns a table of running pods, one row per container.
   - Each row has:

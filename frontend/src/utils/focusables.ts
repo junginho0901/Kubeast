@@ -3,9 +3,17 @@ const FOCUSABLE = [
   'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-// The visible elements Tab can reach inside root, in order.
+// The visible elements Tab can reach inside root, in order. A control with a negative tabIndex is one the browser's Tab
+// skips, such as the hidden input Monaco puts after its editor, so it is not counted as a place Tab goes next.
 export function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0)
+}
+
+// Where a window's focus goes as it opens: the Tab stop marked `data-initial-focus` (a confirm's Cancel, its least
+// destructive action — W3C APG Dialog), else its first Tab stop.
+export function firstFocus(root: HTMLElement): HTMLElement | undefined {
+  const list = focusables(root)
+  return list.find((el) => el.dataset?.initialFocus !== undefined) ?? list[0]
 }
 
 type TabKey = Pick<KeyboardEvent, 'shiftKey' | 'defaultPrevented' | 'preventDefault'>

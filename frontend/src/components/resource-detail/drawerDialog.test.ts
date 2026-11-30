@@ -51,6 +51,7 @@ class El {
     return at
   }
   querySelectorAll() { return this.page.order.filter((el) => el !== this && this.contains(el) && el.tabbable) }
+  get tabIndex() { return this.tabbable ? 0 : -1 }
   getClientRects() { return this.shown ? [{}] : [] }
 }
 

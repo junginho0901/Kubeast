@@ -9,7 +9,12 @@ export function opensOnKey(e: RowKey): boolean {
   return !(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
 }
 
-type Row = { tagName: string; cells?: ArrayLike<{ innerText?: string; textContent: string | null }>; setAttribute: (name: string, value: string) => void }
+type Row = {
+  tagName: string
+  cells?: ArrayLike<{ innerText?: string; textContent: string | null }>
+  setAttribute: (name: string, value: string) => void
+  getAttribute?: (name: string) => string | null
+}
 type RowFocus = { target: unknown; currentTarget: Row }
 
 /** A table row's cells as they read on screen, joined: the name a focused row is given. */
@@ -17,11 +22,21 @@ export function rowName(row: Row): string {
   return Array.from(row.cells ?? [], (c) => (c.innerText ?? c.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ')
 }
 
+/**
+ * A table row's cells become its name, written only when they read differently from the name it has. The drawer names
+ * the row it gives the focus back to before it moves the focus: a name changed while the focus moved (an age that went
+ * on) left VoiceOver saying only "in a table".
+ */
+export function nameRow(row: Row): void {
+  if (row.tagName !== 'TR') return
+  const name = rowName(row)
+  if (name && row.getAttribute?.('aria-label') !== name) row.setAttribute('aria-label', name)
+}
+
 /** On the row's own focus its cells become its name (WCAG 4.1.2): VoiceOver read a focused `<tr>` as "list box" and none of its text. */
 export function nameRowOnFocus(e: RowFocus): void {
-  if (e.target !== e.currentTarget || e.currentTarget.tagName !== 'TR') return
-  const name = rowName(e.currentTarget)
-  if (name) e.currentTarget.setAttribute('aria-label', name)
+  if (e.target !== e.currentTarget) return
+  nameRow(e.currentTarget)
 }
 
 /**
