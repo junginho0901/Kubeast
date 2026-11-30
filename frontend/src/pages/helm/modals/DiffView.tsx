@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { html as diffToHtml, parse as diffParse } from 'diff2html'
 import 'diff2html/bundles/css/diff2html.min.css'
 import { revisionFiles } from './diffFiles'
+import DiffHtml from './DiffHtml'
 
 // DiffView renders a unified-diff string as diff2html side-by-side
 // coloured diff. Falls back to <pre> when the parser returns nothing
@@ -35,7 +36,8 @@ export default function DiffView({ diff }: { diff: string }) {
   return (
     <div
       className="helm-diff2html max-h-[60vh] overflow-auto rounded-lg border border-hairline bg-slate-900"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    >
+      <DiffHtml html={html} />
+    </div>
   )
 }
