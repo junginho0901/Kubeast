@@ -172,7 +172,7 @@ def table(monkeypatch):
     monkeypatch.setenv("AUDIT_STDOUT", "true")
     monkeypatch.setattr(app.database, "get_db_service", db)
     monkeypatch.setattr(audit_writer, "_write_broken", False)
-    monkeypatch.setattr(audit_writer, "_write_doubt", False)
+    monkeypatch.setattr(audit_writer, "_rows_seen", audit_writer._rows_refused)
     monkeypatch.setattr(audit_writer, "write_failures", 0)
     monkeypatch.setattr(audit_writer, "_ready_cache", {"at": 0.0, "ok": True, "error": None})
     return table
