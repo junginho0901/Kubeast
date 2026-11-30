@@ -2,9 +2,13 @@ package security
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
@@ -16,6 +20,68 @@ import (
 // is a read that failed (auth.ReadFailed): the token is refused with 503, to be
 // asked again, since a 401 signs the console out.
 type TokenVersionLookup func(ctx context.Context, userID, apiKeyID string) (auth.SessionState, error)
+
+// TokenVersionReadTimeout bounds each read of the token version (ReadTokenVersion): one not answered by then fails as
+// any other, refused with 503, so a slow database counts as one that cannot be read (audit-log-plan D4).
+var TokenVersionReadTimeout = 2 * time.Second
+
+// tokenVersionCutLogEvery bounds the log of reads the timeout cut: while the database does not answer, every request
+// to auth-service's own routes is one.
+const tokenVersionCutLogEvery = 10 * time.Second
+
+// paceEpoch is the time the log pacing counts from: a difference of two time.Now() readings is taken on the monotonic
+// clock, which a step of the wall clock does not move.
+var paceEpoch = time.Now()
+
+// errTokenVersionReadCut is the cause ReadTokenVersion's timeout gives the read, so a cut is told apart from the end of
+// the caller's own context (a client that left, a deadline of its own).
+var errTokenVersionReadCut = errors.New("token version read cut at its timeout")
+
+// TokenVersionReadPlace is where a token version is read, named in the log of the reads the timeout cut (where). Each
+// place paces its own line, in the process: each pod logs its own cuts.
+type TokenVersionReadPlace struct {
+	where   string
+	cuts    atomic.Int64 // reads cut since the last line
+	nextLog atomic.Int64 // time since paceEpoch, in nanoseconds, before which no line is written
+}
+
+var (
+	// ReadInMiddleware is the middleware of auth-service's own routes.
+	ReadInMiddleware = &TokenVersionReadPlace{where: "middleware"}
+	// ReadForInternalRoute is the internal token-version route the other services' validators ask.
+	ReadForInternalRoute = &TokenVersionReadPlace{where: "internal"}
+)
+
+// ReadTokenVersion reads with lookup within TokenVersionReadTimeout, for the middleware and the internal token-version
+// route, and logs a read the timeout cut, whose 503 is otherwise the same as any other.
+func ReadTokenVersion(ctx context.Context, at *TokenVersionReadPlace, lookup TokenVersionLookup, userID, apiKeyID string) (auth.SessionState, error) {
+	limit := TokenVersionReadTimeout
+	readCtx, cancel := context.WithTimeoutCause(ctx, limit, errTokenVersionReadCut)
+	defer cancel()
+	state, err := lookup(readCtx, userID, apiKeyID)
+	if err != nil && errors.Is(context.Cause(readCtx), errTokenVersionReadCut) {
+		at.noteCut(time.Now(), limit, err)
+	}
+	return state, err
+}
+
+// noteCut counts a cut read and logs the first at once, then at most one line every tokenVersionCutLogEvery with the
+// reads cut since the last line, this one included. The line carries fixed values only: the read's error text can
+// name the database's user, name and host (a connection that failed at the timeout).
+func (p *TokenVersionReadPlace) noteCut(now time.Time, limit time.Duration, err error) {
+	p.cuts.Add(1)
+	at := int64(now.Sub(paceEpoch))
+	next := p.nextLog.Load()
+	if at < next || !p.nextLog.CompareAndSwap(next, at+int64(tokenVersionCutLogEvery)) {
+		return
+	}
+	reason := "deadline_exceeded"
+	if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, errTokenVersionReadCut) {
+		reason = "other_error"
+	}
+	slog.Warn("token version reads cut at their timeout", "where", p.where, "timeout", limit.String(),
+		"cuts_since_last_line", p.cuts.Swap(0), "reason", reason)
+}
 
 // RefreshPath is the one route a token of a signed-out sign-in reaches: the
 // middleware marks it (SignedOut) and Refresh refuses it as it refuses a
@@ -123,7 +189,7 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			if tokenVersion != nil && sys == "" {
 				claimed, _ := claims["tv"].(float64) // JSON numbers decode as float64; missing claim = 0
 				akid, _ := claims["akid"].(string)
-				current, err := tokenVersion(r.Context(), userID, akid)
+				current, err := ReadTokenVersion(r.Context(), ReadInMiddleware, tokenVersion, userID, akid)
 				if auth.ReadFailed(err) {
 					auth.RefuseSessionUnreadable(w)
 					return
