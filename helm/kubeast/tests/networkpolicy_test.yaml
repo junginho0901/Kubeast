@@ -264,6 +264,22 @@ tests:
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-migrate-hook
+      # a fresh install: allow-dns is not there before the hooks, and the Job looks up externalHost
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: kube-system
+            ports:
+              - protocol: UDP
+                port: 53
+              - protocol: TCP
+                port: 53
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-migrate-hook
 
   - it: opens the migration Job's database egress as a hook one weight before the Job, so an upgrade into job mode does not wait behind default-deny
     set:
@@ -295,6 +311,15 @@ tests:
                 ports:
                   - protocol: TCP
                     port: 5432
+              - to:
+                  - namespaceSelector:
+                      matchLabels:
+                        kubernetes.io/metadata.name: kube-system
+                ports:
+                  - protocol: UDP
+                    port: 53
+                  - protocol: TCP
+                    port: 53
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-migrate-hook

@@ -1,14 +1,18 @@
 package helm
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
 
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/release"
+	"k8s.io/client-go/kubernetes"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -38,12 +42,13 @@ func listCacheKey(ctx context.Context, clusterID, namespace, status string) stri
 }
 
 // ListReleases returns every release known to Helm in the cluster, or in
-// the given namespace when non-empty. Results come from Helm's Secret
-// storage driver — the call is fast (O(releases)) but we still cache it
-// because the UI polls the list page.
+// the given namespace when non-empty. From the Secrets driver each
+// release's newest revision is read from its one Secret (newestSummaries),
+// else Helm's List decodes every revision; we still cache it because the
+// UI polls the list page.
 //
-// The status filter is applied by Helm SDK before the cache is consulted,
-// so per-status queries are cached under distinct keys.
+// The status filter is applied before the cache is consulted, as Helm's
+// List applies it, so per-status queries are cached under distinct keys.
 func (s *Service) ListReleases(ctx context.Context, namespace, status string, force bool) ([]ReleaseSummary, error) {
 	if scope := k8s.CallerScope(ctx); namespace == "" && len(scope) > 0 {
 		out, err := k8s.FanOutNamespaces(scope, func(ns string) ([]ReleaseSummary, error) {
@@ -88,14 +93,20 @@ func (s *Service) ListReleases(ctx context.Context, namespace, status string, fo
 		lister.StateMask = parseStateMask(status)
 	}
 
-	releases, err := lister.Run()
-	if err != nil {
-		return nil, translateSDKError(err)
+	// Superseded alone is every superseded revision to action.List, not each release's newest: the SDK answers it.
+	out, err := []ReleaseSummary(nil), errSDKRead
+	if cs, ok := secretsClient(cfg); ok && lister.StateMask != action.ListSuperseded {
+		// action.List asks first whether the cluster answers, and gives that error
+		if err := cfg.KubeClient.IsReachable(); err != nil {
+			return nil, translateSDKError(err)
+		}
+		out, err = newestSummaries(context.WithoutCancel(ctx), cs, namespace, lister.StateMask)
 	}
-
-	out := make([]ReleaseSummary, 0, len(releases))
-	for _, r := range releases {
-		out = append(out, toSummary(r))
+	if errors.Is(err, errSDKRead) {
+		out, err = listedSummaries(lister)
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	sortReleases(out)
@@ -107,6 +118,19 @@ func (s *Service) ListReleases(ctx context.Context, namespace, status string, fo
 		if now, read := s.listGeneration(ctx); !read || now != generation {
 			s.cache.Delete(ctx, cacheKey)
 		}
+	}
+	return out, nil
+}
+
+// listedSummaries is the list through action.List, which decodes every revision of every release to keep the newest.
+func listedSummaries(lister *action.List) ([]ReleaseSummary, error) {
+	releases, err := lister.Run()
+	if err != nil {
+		return nil, translateSDKError(err)
+	}
+	out := make([]ReleaseSummary, 0, len(releases))
+	for _, r := range releases {
+		out = append(out, toSummary(r))
 	}
 	return out, nil
 }
@@ -227,7 +251,10 @@ func trimSpace(s string) string {
 
 // ListManifests returns every release's stored manifest across namespaces
 // (the hygiene report's removed-API check reads it); the caller's own Helm
-// permissions apply, no cache.
+// permissions apply, no cache. These are the releases Helm's List gives by
+// default, each release's newest revision when deployed or failed: from the
+// Secrets driver read from its one Secret as ListReleases reads them
+// (newestManifests), else through action.List.
 func (s *Service) ListManifests(ctx context.Context) ([]k8s.HelmManifest, error) {
 	cfg, err := s.actionConfig(ctx, "")
 	if err != nil {
@@ -236,13 +263,44 @@ func (s *Service) ListManifests(ctx context.Context) ([]k8s.HelmManifest, error)
 	lister := action.NewList(cfg)
 	lister.AllNamespaces = true
 	lister.SetStateMask()
+
+	out, err := []k8s.HelmManifest(nil), errSDKRead
+	if cs, ok := secretsClient(cfg); ok && lister.StateMask != action.ListSuperseded {
+		if err := cfg.KubeClient.IsReachable(); err != nil {
+			return nil, fmt.Errorf("list releases: %w", err)
+		}
+		out, err = newestManifests(context.WithoutCancel(ctx), cs, lister.StateMask)
+	}
+	if errors.Is(err, errSDKRead) {
+		out, err = listedManifests(lister)
+	}
+	return out, err
+}
+
+// listedManifests is the manifests through action.List, which decodes every revision of every release to keep the newest.
+func listedManifests(lister *action.List) ([]k8s.HelmManifest, error) {
 	releases, err := lister.Run()
 	if err != nil {
 		return nil, fmt.Errorf("list releases: %w", err)
 	}
 	out := make([]k8s.HelmManifest, 0, len(releases))
 	for _, r := range releases {
-		out = append(out, k8s.HelmManifest{Namespace: r.Namespace, Name: r.Name, Manifest: r.Manifest})
+		out = append(out, manifestOf(r))
 	}
 	return out, nil
+}
+
+// newestManifests is the manifests of the releases action.List gives with mask across namespaces, read with eachNewest,
+// in action.List's order: by name.
+func newestManifests(ctx context.Context, cs kubernetes.Interface, mask action.ListStates) ([]k8s.HelmManifest, error) {
+	out := []k8s.HelmManifest{}
+	if err := eachNewest(ctx, cs, "", mask, func(r *release.Release) { out = append(out, manifestOf(r)) }); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(out, func(a, b k8s.HelmManifest) int { return cmp.Compare(a.Name, b.Name) })
+	return out, nil
+}
+
+func manifestOf(r *release.Release) k8s.HelmManifest {
+	return k8s.HelmManifest{Namespace: r.Namespace, Name: r.Name, Manifest: r.Manifest}
 }

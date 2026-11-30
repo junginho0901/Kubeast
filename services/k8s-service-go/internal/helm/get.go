@@ -3,6 +3,7 @@ package helm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"helm.sh/helm/v3/pkg/action"
@@ -79,12 +80,20 @@ func (s *Service) GetRevisionSection(ctx context.Context, namespace, name string
 }
 
 // fetchRelease pulls a release from Helm storage. revision == 0 resolves
-// to the latest deployed revision via action.Get; otherwise action.Get
+// to the newest revision: from the Secrets driver by reading that one
+// Secret (newestRelease), else through action.Get; otherwise action.Get
 // with Version set is used.
 func (s *Service) fetchRelease(ctx context.Context, namespace, name string, revision int) (*release.Release, error) {
 	cfg, err := s.actionConfig(ctx, namespace)
 	if err != nil {
 		return nil, err
+	}
+	if revision <= 0 {
+		if cs, ok := releaseSecrets(cfg, name); ok {
+			if rel, err := newestRelease(context.WithoutCancel(ctx), cs, namespace, name); !errors.Is(err, errSDKRead) {
+				return rel, err
+			}
+		}
 	}
 	getter := action.NewGet(cfg)
 	getter.Version = revision

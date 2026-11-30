@@ -3236,7 +3236,7 @@
       "switchToRegister": "Create account",
       "switchToLogin": "Sign in",
       "loginSubtitle": "Sign in to access the service.",
-      "registerSubtitle": "Create a new account and sign in.",
+      "registerSubtitle": "Create a new account. An administrator needs to approve your account before you can access the service.",
       "name": "Name",
       "namePlaceholder": "Jane Doe",
       "team": "Team",
