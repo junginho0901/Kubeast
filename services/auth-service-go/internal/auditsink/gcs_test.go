@@ -23,40 +23,6 @@ import (
 	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
-func TestIsGCSEndpoint(t *testing.T) {
-	for endpoint, want := range map[string]bool{
-		"https://storage.googleapis.com":             true,
-		"https://storage.googleapis.com/":            true,
-		"HTTPS://Storage.GoogleAPIs.com:443":         true,
-		"https://audit.storage.googleapis.com":       true,
-		"":                                           false,
-		"https://s3.us-west-2.amazonaws.com":         false,
-		"https://0123abcd.r2.cloudflarestorage.com":  false,
-		"http://minio.kubeast.svc:9000":              false,
-		"https://storage.googleapis.com.example.com": false,
-		"https://mystorage.googleapis.com":           false,
-		"https://example.com/storage.googleapis.com": false,
-	} {
-		if got := isGCSEndpoint(endpoint); got != want {
-			t.Errorf("isGCSEndpoint(%q) = %v, want %v", endpoint, got, want)
-		}
-	}
-}
-
-func TestWithoutQueryParam(t *testing.T) {
-	for raw, want := range map[string]string{
-		"":                           "",
-		"x-id=PutObject":             "",
-		"tagging&x-id=GetObject":     "tagging",
-		"a=1%202&x-id=Get&b=c+d":     "a=1%202&b=c+d",
-		"x-idx=1&x-id=Put&prefix=x-": "x-idx=1&prefix=x-",
-	} {
-		if got := withoutQueryParam(raw, "x-id"); got != want {
-			t.Errorf("withoutQueryParam(%q) = %q, want %q", raw, got, want)
-		}
-	}
-}
-
 // The requests a sink sends to any endpoint other than Google Cloud Storage are
 // the bytes the client made before GCS endpoints got their own steps.
 func TestS3RequestsOutsideGCSAreUnchanged(t *testing.T) {

@@ -14,6 +14,7 @@ import {
   CircleDot,
 } from 'lucide-react'
 import { useProviderAvailability } from '@/hooks/useProviderAvailability'
+import { keyVariablePlaceholder } from '@/constants/modelCatalog'
 import { listDefault, providerOptions } from './helpers'
 import type { ModelFormState } from './useModelForm'
 import { NAME_MAX } from '@/utils/nameLimits'
@@ -34,7 +35,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
     formModel, setFormModel,
     formCustomModel, setFormCustomModel,
     formBaseUrl, setFormBaseUrl, baseUrlProblem,
-    formApiKeyEnv, setFormApiKeyEnv,
+    formApiKeyEnv, setFormApiKeyEnv, keyEnvMissing,
     formEnabled, setFormEnabled,
     formIsDefault, setFormIsDefault,
     formTier, setFormTier,
@@ -196,10 +197,16 @@ export default function ModelConfigForm({ form, inModal }: Props) {
               type="text"
               value={formApiKeyEnv}
               onChange={(e) => setFormApiKeyEnv(e.target.value)}
-              placeholder={currentProviderDef.defaultApiKeyEnv || 'OPENAI_API_KEY'}
+              placeholder={keyVariablePlaceholder(currentProviderDef)}
               spellCheck={false}
+              data-testid="model-key-env"
               className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
             />
+            {keyEnvMissing && (
+              <p role="alert" data-testid="model-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
+                {tr('admin.aiModels.apiKeyEnvMissing', 'Enter the name of the env var that holds the API key')}
+              </p>
+            )}
             <p className="mt-1 text-xs text-slate-500">
               {tr('admin.aiModels.apiKeyEnvHint', 'Name of the environment variable in ai-service that holds the key (Helm values ai.*ApiKey or ai.apiKeysSecret). Keys are never stored in the database.')}
             </p>
@@ -356,7 +363,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
       <div className="flex flex-wrap items-center gap-3 pt-2">
         <button
           onClick={handleTest}
-          disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem}
+          disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}
           title={unavailableReason ?? undefined}
           className="btn-row inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
         >
@@ -380,7 +387,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
           </button>
           <button
             onClick={handleSubmit}
-            disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem}
+            disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}
             title={unavailableReason ?? undefined}
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-50"
           >

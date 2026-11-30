@@ -165,6 +165,16 @@ type OIDCConfig struct {
 	ClusterGroupMapping map[string]string
 	DisplayName         string
 	GoogleGroups        GoogleGroupsConfig
+	EntraGroups         EntraGroupsConfig
+}
+
+// EntraGroupsConfig reads the groups of a person whose ID token leaves them out (Microsoft Entra ID's groups overage,
+// past 200) from Microsoft Graph: POST <GraphURL>/v1.0/me/getMemberGroups with the sign-in's access token, which needs
+// Graph's delegated User.Read. SecurityGroupsOnly asks for security groups only. Off, such a sign-in is refused.
+type EntraGroupsConfig struct {
+	Enabled            bool
+	GraphURL           string
+	SecurityGroupsOnly bool
 }
 
 // GoogleGroupsConfig adds the signed-in user's Google Workspace groups (Admin
@@ -291,6 +301,11 @@ func Load() Config {
 				Enabled:         pkgconfig.GetEnvBool("OIDC_GOOGLE_GROUPS_ENABLED", false),
 				CredentialsFile: pkgconfig.GetEnv("OIDC_GOOGLE_GROUPS_CREDENTIALS", ""),
 				Domain:          pkgconfig.GetEnv("OIDC_GOOGLE_GROUPS_DOMAIN", ""),
+			},
+			EntraGroups: EntraGroupsConfig{
+				Enabled:            pkgconfig.GetEnvBool("OIDC_ENTRA_GROUPS_ENABLED", false),
+				GraphURL:           pkgconfig.GetEnv("OIDC_ENTRA_GRAPH_URL", "https://graph.microsoft.com"),
+				SecurityGroupsOnly: pkgconfig.GetEnvBool("OIDC_ENTRA_SECURITY_GROUPS_ONLY", true),
 			},
 		},
 		AccessRequests: AccessRequestsConfig{

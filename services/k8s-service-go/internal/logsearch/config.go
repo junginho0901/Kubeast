@@ -28,6 +28,10 @@ type Labels struct {
 	// Service is the OpenTelemetry service name (OTLP service.name → service_name);
 	// read when present, never queried on.
 	Service string
+	// PodInMetadata: the pod is structured metadata, not a stream label (Grafana's
+	// k8s-monitoring chart writes it so by default), so a search matches it with a
+	// label filter after the stream selector.
+	PodInMetadata bool
 }
 
 // Store is one log store: the deployment-wide one (Config URL, AuthHeader and
@@ -90,6 +94,8 @@ func LoadConfig() Config {
 			Pod:       envOr("LOG_SEARCH_LABEL_POD", "k8s_pod_name"),
 			Container: envOr("LOG_SEARCH_LABEL_CONTAINER", "k8s_container_name"),
 			Service:   envOr("LOG_SEARCH_LABEL_SERVICE", "service_name"),
+			// chart features.logSearch.labels.podInMetadata, off by default
+			PodInMetadata: pkgconfig.EnvSwitch("LOG_SEARCH_LABEL_POD_IN_METADATA"),
 		},
 		Clusters:         parseClusters(os.Getenv("LOG_SEARCH_CLUSTERS")),
 		LogQLEnabled:     pkgconfig.GetEnvBool("LOG_SEARCH_LOGQL", false),

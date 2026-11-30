@@ -6,6 +6,8 @@ import {
   PROVIDER_CATALOG,
   getDefaultModel,
   getProvider,
+  keyVariableMissing,
+  keyVariablePlaceholder,
   modelNoteText,
   noToolsText,
   providerLabel,
@@ -58,6 +60,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
   const unavailable = useProviderAvailability()
   const unavailableReason = unavailable[selectedProvider] ?? null
   const baseUrlProblem = currentProviderDef.needsBaseUrl ? urlProblem(aiBaseUrl) : null
+  const keyEnvMissing = keyVariableMissing(currentProviderDef, aiApiKeyEnv)
 
   const modelDropdownOptions: DropdownOption[] = useMemo(
     () =>
@@ -232,10 +235,16 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
               type="text"
               value={aiApiKeyEnv}
               onChange={(e) => setAiApiKeyEnv(e.target.value)}
-              placeholder={currentProviderDef.defaultApiKeyEnv || 'OPENAI_API_KEY'}
+              placeholder={keyVariablePlaceholder(currentProviderDef)}
               spellCheck={false}
+              data-testid="setup-key-env"
               className="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 font-mono text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
             />
+            {keyEnvMissing && (
+              <p role="alert" data-testid="setup-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
+                {tr('admin.aiModels.apiKeyEnvMissing', 'Enter the name of the env var that holds the API key')}
+              </p>
+            )}
             <p className="mt-1 text-xs text-slate-500">
               {tr('setup.ai.apiKeyHint', 'Name of the ai-service environment variable that holds the key (Helm values ai.*ApiKey or a Secret via ai.apiKeysSecret). Keys are never stored in the database.')}
             </p>
@@ -268,7 +277,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
           <button
             type="button"
             onClick={handleTestConnection}
-            disabled={aiTesting || !aiModel || !!unavailableReason || !!baseUrlProblem}
+            disabled={aiTesting || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}
             title={unavailableReason ?? undefined}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600 disabled:opacity-50"
           >
@@ -322,7 +331,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
         <button
           type="button"
           onClick={handleSaveModel}
-          disabled={aiSaving || !aiModel || !!unavailableReason || !!baseUrlProblem}
+          disabled={aiSaving || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}
           title={unavailableReason ?? undefined}
           className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
         >

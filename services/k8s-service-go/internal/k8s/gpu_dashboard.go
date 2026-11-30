@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	resourcehelper "k8s.io/component-helpers/resource"
@@ -169,6 +170,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 	gpuNodes := make([]map[string]interface{}, 0)
 	totalCapacity := 0
 	totalAllocatable := 0
+	var gfd gfdSharing
 
 	for _, node := range nodeList.Items {
 		capByVendor := gpuByVendor(node.Status.Capacity)
@@ -222,6 +224,9 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		if v, ok := labels["nvidia.com/mig.strategy"]; ok {
 			gpuNode["mig_strategy"] = v
 		}
+		if capByVendor["NVIDIA"] > 0 {
+			gfd.add(labels)
+		}
 
 		gpuNodes = append(gpuNodes, gpuNode)
 	}
@@ -235,6 +240,15 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 			migEnabled = true
 			break
 		}
+	}
+	// time-slicing is on when a config was found or GPU Feature Discovery says a node's GPUs are time-sliced
+	if !podsOnly && timeSlicingConfig == nil {
+		if ns, names := timeSlicingNext(devicePlugins["NVIDIA"], gfd); len(names) > 0 {
+			timeSlicingConfig = timeSlicingConfigIn(dashCtx, s, ns, names)
+		}
+	}
+	if timeSlicingConfig == nil && gfd.shared() {
+		timeSlicingConfig = map[string]interface{}{"node_label": "nvidia.com/gpu.replicas", "replicas": gfd.replicas}
 	}
 	if timeSlicingConfig != nil {
 		timeSlicingEnabled = true
@@ -430,31 +444,39 @@ func gpuDriverVersion(labels map[string]string) string {
 	return v
 }
 
-type dsRef struct{ namespace, name string }
+// dsRef names a DaemonSet. With suffix in place of a name it is one of the namespace's DaemonSets whose name ends in
+// suffix, read with one list of the namespace: the names in prefer first, then the others by name.
+type dsRef struct {
+	namespace, name string
+	suffix          string
+	prefer          []string
+}
 
 // devicePluginNames are the DaemonSets each company's device plugin runs as when installed its documented ways:
 // NVIDIA's (static manifest, GPU Operator, its nvidia-device-plugin chart as release nvdp in the namespace its README
 // and Amazon EKS's guide use); AMD's manifest k8s-ds-amdgpu-dp.yaml, its amd-gpu chart in kube-system and its GPU
-// Operator's DeviceConfig of the example name; Intel's kustomize base in default or kube-system and its operator's
+// Operator, whose plugin is named after its DeviceConfig (<name>-device-plugin: the Helm chart's default DeviceConfig
+// "default", the example's "gpu-operator"); Intel's kustomize base in default or kube-system and its operator's
 // GpuDevicePlugin of the example and chart name.
 var devicePluginNames = map[string][]dsRef{
 	"NVIDIA": {
-		{"kube-system", "nvidia-device-plugin-daemonset"},
-		{"gpu-operator", "nvidia-device-plugin-daemonset"},
-		{"nvidia-gpu-operator", "nvidia-device-plugin-daemonset"},
-		{"kube-system", "nvidia-device-plugin"},
-		{"nvidia-device-plugin", "nvdp-nvidia-device-plugin"},
-		{"nvidia", "nvdp-nvidia-device-plugin"},
+		{namespace: "kube-system", name: "nvidia-device-plugin-daemonset"},
+		{namespace: "gpu-operator", name: "nvidia-device-plugin-daemonset"},
+		{namespace: "nvidia-gpu-operator", name: "nvidia-device-plugin-daemonset"},
+		{namespace: "kube-system", name: "nvidia-device-plugin"},
+		{namespace: "nvidia-device-plugin", name: "nvdp-nvidia-device-plugin"},
+		{namespace: "nvidia", name: "nvdp-nvidia-device-plugin"},
 	},
 	"AMD": {
-		{"kube-system", "amdgpu-device-plugin-daemonset"},
-		{"kube-system", "amd-gpu-device-plugin-daemonset"},
-		{"kube-amd-gpu", "gpu-operator-device-plugin"},
+		{namespace: "kube-system", name: "amdgpu-device-plugin-daemonset"},
+		{namespace: "kube-system", name: "amd-gpu-device-plugin-daemonset"},
+		// one list, as many requests as the get of the example's name it replaces
+		{namespace: "kube-amd-gpu", suffix: "-device-plugin", prefer: []string{"default-device-plugin", "gpu-operator-device-plugin"}},
 	},
 	"Intel": {
-		{"default", "intel-gpu-plugin"},
-		{"kube-system", "intel-gpu-plugin"},
-		{"inteldeviceplugins-system", "intel-gpu-plugin-gpudeviceplugin-sample"},
+		{namespace: "default", name: "intel-gpu-plugin"},
+		{namespace: "kube-system", name: "intel-gpu-plugin"},
+		{namespace: "inteldeviceplugins-system", name: "intel-gpu-plugin-gpudeviceplugin-sample"},
 	},
 }
 
@@ -486,9 +508,18 @@ func getDevicePluginStatus(ctx context.Context, s *Service, candidates []dsRef) 
 		}
 		// Short timeout per candidate so we don't block if the namespace doesn't exist
 		tryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		ds, err := s.clientsetCtx(ctx).AppsV1().DaemonSets(c.namespace).Get(tryCtx, c.name, metav1.GetOptions{})
+		var ds *appsv1.DaemonSet
+		var err error
+		if c.suffix != "" {
+			var list *appsv1.DaemonSetList
+			if list, err = s.clientsetCtx(ctx).AppsV1().DaemonSets(c.namespace).List(tryCtx, metav1.ListOptions{}); err == nil {
+				ds = pickBySuffix(list.Items, c.suffix, c.prefer)
+			}
+		} else {
+			ds, err = s.clientsetCtx(ctx).AppsV1().DaemonSets(c.namespace).Get(tryCtx, c.name, metav1.GetOptions{})
+		}
 		cancel()
-		if err != nil {
+		if err != nil || ds == nil {
 			continue
 		}
 		return map[string]interface{}{
@@ -503,48 +534,124 @@ func getDevicePluginStatus(ctx context.Context, s *Service, candidates []dsRef) 
 	return nil
 }
 
-func getTimeSlicingConfig(ctx context.Context, s *Service) map[string]interface{} {
-	namespaces := []string{"gpu-operator", "nvidia-gpu-operator", "kube-system"}
-	names := []string{"time-slicing-config", "nvidia-plugin-configs", "time-slicing"}
-
-	for _, ns := range namespaces {
-		if !inCallerScope(ctx, ns) {
+// pickBySuffix is the DaemonSet of items named first in prefer, else the first by name of those ending in suffix.
+func pickBySuffix(items []appsv1.DaemonSet, suffix string, prefer []string) *appsv1.DaemonSet {
+	var pick *appsv1.DaemonSet
+	rank := func(name string) int {
+		for i, p := range prefer {
+			if p == name {
+				return i
+			}
+		}
+		return len(prefer)
+	}
+	for i := range items {
+		d := &items[i]
+		if !strings.HasSuffix(d.Name, suffix) || d.Name == suffix {
 			continue
 		}
-		for _, name := range names {
-			tryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			cm, err := s.clientsetCtx(ctx).CoreV1().ConfigMaps(ns).Get(tryCtx, name, metav1.GetOptions{})
-			cancel()
-			if err != nil {
-				continue
-			}
-			result := map[string]interface{}{
-				"name":      cm.Name,
-				"namespace": cm.Namespace,
-			}
-			if cm.Data != nil {
-				// Try to extract replica count info
-				for k, v := range cm.Data {
-					if strings.Contains(v, "replicas") {
-						result["config_key"] = k
-						// Parse replicas count from config
-						if idx := strings.Index(v, "replicas:"); idx >= 0 {
-							rest := v[idx+len("replicas:"):]
-							rest = strings.TrimSpace(rest)
-							parts := strings.Fields(rest)
-							if len(parts) > 0 {
-								if n, err := strconv.Atoi(parts[0]); err == nil {
-									result["replicas"] = n
-								}
-							}
-						}
-						break
-					}
-				}
-			}
-			return result
+		if pick == nil || rank(d.Name) < rank(pick.Name) || (rank(d.Name) == rank(pick.Name) && d.Name < pick.Name) {
+			pick = d
 		}
 	}
+	return pick
+}
 
+// timeSlicingNamespaces × timeSlicingNames are where every read looks for a time-slicing config (nine gets).
+var (
+	timeSlicingNamespaces = []string{"gpu-operator", "nvidia-gpu-operator", "kube-system"}
+	timeSlicingNames      = []string{"time-slicing-config", "nvidia-plugin-configs", "time-slicing"}
+)
+
+// timeSlicingBesidePlugin are the ConfigMaps NVIDIA's documents name in the namespace its device plugin runs in: the GPU
+// Operator's examples (time-slicing-config-all, time-slicing-config-fine) and the device plugin chart's README
+// (nvidia-plugin-configs). They are asked only where that plugin was found and the nine found nothing (timeSlicingNext).
+var timeSlicingBesidePlugin = map[string][]string{
+	"gpu-operator":         {"time-slicing-config-all", "time-slicing-config-fine"},
+	"nvidia-gpu-operator":  {"time-slicing-config-all", "time-slicing-config-fine"},
+	"nvidia-device-plugin": {"nvidia-plugin-configs"},
+	"nvidia":               {"nvidia-plugin-configs"},
+}
+
+// gfdSharing is what GPU Feature Discovery's labels on the NVIDIA GPU nodes say about sharing: whether any node carries
+// them, and the most replicas a node's GPU is shared into (nvidia.com/gpu.replicas) where the sharing is time-slicing —
+// a node whose nvidia.com/gpu.sharing-strategy names another (mps) does not count.
+type gfdSharing struct {
+	seen     bool
+	replicas int
+}
+
+func (g *gfdSharing) add(labels map[string]string) {
+	_, product := labels["nvidia.com/gpu.product"]
+	raw, hasReplicas := labels["nvidia.com/gpu.replicas"]
+	if !product && !hasReplicas {
+		return
+	}
+	g.seen = true
+	if strategy, ok := labels["nvidia.com/gpu.sharing-strategy"]; ok && strategy != "time-slicing" {
+		return
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n > g.replicas {
+		g.replicas = n
+	}
+}
+
+// shared: a node's GPUs are time-sliced into more than one.
+func (g gfdSharing) shared() bool { return g.replicas > 1 }
+
+// timeSlicingNext names the namespace and ConfigMaps to look in after the nine found nothing: those beside NVIDIA's
+// device plugin, only when GPU Feature Discovery's labels say the GPUs are shared or no NVIDIA GPU node carries them (a
+// GPU Operator install runs it, and its labels then say time-slicing is off without a request).
+func timeSlicingNext(plugin map[string]interface{}, gfd gfdSharing) (string, []string) {
+	if plugin == nil || (gfd.seen && !gfd.shared()) {
+		return "", nil
+	}
+	ns, _ := plugin["namespace"].(string)
+	return ns, timeSlicingBesidePlugin[ns]
+}
+
+func getTimeSlicingConfig(ctx context.Context, s *Service) map[string]interface{} {
+	for _, ns := range timeSlicingNamespaces {
+		if cfg := timeSlicingConfigIn(ctx, s, ns, timeSlicingNames); cfg != nil {
+			return cfg
+		}
+	}
+	return nil
+}
+
+// timeSlicingConfigIn is the first of names found in namespace ns, with the replicas its config holds.
+func timeSlicingConfigIn(ctx context.Context, s *Service, ns string, names []string) map[string]interface{} {
+	if ns == "" || !inCallerScope(ctx, ns) {
+		return nil
+	}
+	for _, name := range names {
+		tryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		cm, err := s.clientsetCtx(ctx).CoreV1().ConfigMaps(ns).Get(tryCtx, name, metav1.GetOptions{})
+		cancel()
+		if err != nil {
+			continue
+		}
+		result := map[string]interface{}{
+			"name":      cm.Name,
+			"namespace": cm.Namespace,
+		}
+		// Try to extract replica count info
+		for k, v := range cm.Data {
+			if strings.Contains(v, "replicas") {
+				result["config_key"] = k
+				// Parse replicas count from config
+				if idx := strings.Index(v, "replicas:"); idx >= 0 {
+					parts := strings.Fields(strings.TrimSpace(v[idx+len("replicas:"):]))
+					if len(parts) > 0 {
+						if n, err := strconv.Atoi(parts[0]); err == nil {
+							result["replicas"] = n
+						}
+					}
+				}
+				break
+			}
+		}
+		return result
+	}
 	return nil
 }

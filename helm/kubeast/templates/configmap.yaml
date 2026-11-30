@@ -58,6 +58,11 @@ data:
   OIDC_GOOGLE_GROUPS_CREDENTIALS: /etc/kubeast/google/credentials.json
   OIDC_GOOGLE_GROUPS_DOMAIN: {{ .googleGroups.domain | quote }}
   {{- end }}
+  {{- if dig "entraGroups" "enabled" false . }}
+  OIDC_ENTRA_GROUPS_ENABLED: "true"
+  OIDC_ENTRA_GRAPH_URL: {{ required "auth.oidc.entraGroups.graphUrl is required when auth.oidc.entraGroups.enabled" .entraGroups.graphUrl | quote }}
+  OIDC_ENTRA_SECURITY_GROUPS_ONLY: {{ dig "entraGroups" "securityGroupsOnly" true . | quote }}
+  {{- end }}
   {{- end }}
   {{- end }}
   NODE_SHELL_ENABLED: {{ .Values.nodeShell.enabled | quote }}
@@ -188,6 +193,9 @@ data:
   PROMETHEUS_ENABLED: {{ .Values.features.prometheus.enabled | quote }}
   CLUSTER_STORE_ALLOWED_HOSTS: {{ join "," (dig "clusterStoreAllowedHosts" (list) .Values.features) | quote }}
   PROMETHEUS_URL: {{ .Values.features.prometheus.url | quote }}
+{{- with .Values.features.prometheus.tenant }}
+  PROMETHEUS_TENANT: {{ . | quote }}
+{{- end }}
   PROMETHEUS_CLUSTER_LABEL: {{ .Values.features.prometheus.clusterLabel | quote }}
   PROMETHEUS_DISCOVER: {{ .Values.features.prometheus.discover | quote }}
 {{- with .Values.features.prometheus.service }}
@@ -278,6 +286,9 @@ data:
   LOG_SEARCH_LABEL_CLUSTER: {{ .labels.cluster | quote }}
   LOG_SEARCH_LABEL_NAMESPACE: {{ .labels.namespace | quote }}
   LOG_SEARCH_LABEL_POD: {{ .labels.pod | quote }}
+  {{- if .labels.podInMetadata }}
+  LOG_SEARCH_LABEL_POD_IN_METADATA: "true"
+  {{- end }}
   LOG_SEARCH_LABEL_CONTAINER: {{ .labels.container | quote }}
   LOG_SEARCH_LABEL_SERVICE: {{ .labels.service | default "" | quote }}
   {{- $pairs := list }}

@@ -3,6 +3,7 @@ module github.com/junginho0901/kubeast/services/pkg
 go 1.26.0
 
 require (
+	github.com/aws/smithy-go v1.28.8
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/jackc/pgx/v5 v5.12.0

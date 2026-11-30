@@ -32,9 +32,25 @@ const LISTED_KEY = `fake-listed-key-${STAMP}`
 const PLACEHOLDER_RE = /메시지|message/i
 const SEND_RE = /^전송$|^send$/i
 
-// The conversation the chat screen makes for its first question, and its removal after the test, passed or not.
-const conversationMade = (page: Page) =>
-  page.waitForResponse((r) => /\/api\/v1\/sessions(\?|$)/.test(r.url()) && r.request().method() === 'POST', { timeout: 90_000 })
+// A POST answer the page gets, read as it passes: API answers are no-store, so the browser keeps no copy of the body to read back.
+async function passing(page: Page, url: RegExp, timeout?: number) {
+  let got!: (body: string) => void
+  const body = new Promise<string>((resolve) => (got = resolve))
+  await page.route(url, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const response = await route.fetch({ timeout })
+    const text = await response.text()
+    await route.fulfill({ response })
+    got(text)
+  })
+  return { body }
+}
+
+// The chat answer the screen reads (it holds the tool result the model saw), and the conversation the screen makes for
+// its first question and its removal after the test, passed or not.
+const chatStream = (page: Page) => passing(page, /\/api\/v1\/ai\/sessions\/[^/]+\/chat/, 120_000)
+const conversationMade = (page: Page) => passing(page, /\/api\/v1\/sessions(\?|$)/)
+const madeId = async (made: { body: Promise<string> }) => (JSON.parse(await made.body) as { id: string }).id
 const deleteConversation = (page: Page, id: string) =>
   page.request.delete(`/api/v1/sessions/${id}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, failOnStatusCode: false })
 
@@ -100,19 +116,14 @@ test.describe('AI tool results are redacted', () => {
     const input = page.getByPlaceholder(PLACEHOLDER_RE)
     await expect(input).toBeVisible()
 
-    // Capture the SSE body the UI receives — it holds the tool result the model saw.
-    const streamPromise = page.waitForResponse(
-      (r) => /\/api\/v1\/ai\/sessions\/[^/]+\/chat/.test(r.url()) && r.request().method() === 'POST',
-      { timeout: 90_000 },
-    )
-    const created = conversationMade(page)
+    const stream = await chatStream(page)
+    const created = await conversationMade(page)
     await input.fill(`${NS} 네임스페이스의 configmap ${NAME} 의 YAML 을 k8s_get_resource_yaml 로 보여줘`)
     await page.getByRole('button', { name: SEND_RE }).click()
-    const sessionId = withUndo((await (await created).json()).id as string, (i) => deleteConversation(page, i))
+    const sessionId = withUndo(await madeId(created), (i) => deleteConversation(page, i))
     try {
-      const stream = await streamPromise
       await expect(input).toBeEnabled({ timeout: 120_000 })
-      const body = await stream.text()
+      const body = await stream.body
 
       expect(body, 'the tool must have run').toContain('function_result')
       expect(body).not.toContain(PW_VALUE)
@@ -180,19 +191,15 @@ test.describe('AI tool results are redacted', () => {
     await page.goto(`/ai-chat?cluster=${CLUSTER}`)
     await page.waitForLoadState('networkidle')
     const input = page.getByPlaceholder(PLACEHOLDER_RE)
-    const streamPromise = page.waitForResponse(
-      (r) => /\/api\/v1\/ai\/sessions\/[^/]+\/chat/.test(r.url()) && r.request().method() === 'POST',
-      { timeout: 90_000 },
-    )
-    const created = conversationMade(page)
+    const stream = await chatStream(page)
+    const created = await conversationMade(page)
     // kubeast-secrets exists in the kubeast namespace on the dev cluster.
     await input.fill('kubeast 네임스페이스의 secret kubeast-secrets 의 YAML 을 k8s_get_resource_yaml 로 보여줘')
     await page.getByRole('button', { name: SEND_RE }).click()
-    const sessionId = withUndo((await (await created).json()).id as string, (i) => deleteConversation(page, i))
+    const sessionId = withUndo(await madeId(created), (i) => deleteConversation(page, i))
     try {
-      const stream = await streamPromise
       await expect(input).toBeEnabled({ timeout: 120_000 })
-      const body = await stream.text()
+      const body = await stream.body
       expect(body).toContain('function_result')
       expect(body).toContain('<REDACTED:secret>')
       // no base64 secret value: every data value is the placeholder

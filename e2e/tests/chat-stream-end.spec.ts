@@ -207,7 +207,19 @@ async function savedMessages(page: Page, id: string) {
   return ((await read.json()) as { messages: { role: string; content: string; usage?: Record<string, unknown> | null }[] }).messages
 }
 
-const pageSave = (page: Page) => page.waitForResponse((r) => /\/api\/v1\/sessions\/[^/]+\/messages/.test(r.url()) && r.request().method() === 'POST')
+// The page's save, read as it passes: the answer is no-store, so the browser keeps no copy of its body to read back.
+async function pageSave(page: Page) {
+  let got!: (save: { sent: unknown; answer: unknown }) => void
+  const saved = new Promise<{ sent: unknown; answer: unknown }>((resolve) => (got = resolve))
+  await page.route(/\/api\/v1\/sessions\/[^/]+\/messages/, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const response = await route.fetch()
+    const answer = await response.json()
+    await route.fulfill({ response })
+    got({ sent: route.request().postDataJSON(), answer })
+  })
+  return { saved }
+}
 
 test.describe('A cut answer is saved as it showed', () => {
   test('AI chat: a stream that closes without [DONE] leaves its letters saved under the question, marked ended by an error', async ({ page }) => {
@@ -217,12 +229,12 @@ test.describe('A cut answer is saved as it showed', () => {
     })
     await chat.ready
     try {
-      const saved = pageSave(page)
+      const save = await pageSave(page)
       await sendInAIChat(page)
       await chat.answered
-      const response = await saved
-      expect(response.request().postDataJSON()).toEqual({ messages: [{ role: 'assistant', content: PARTIAL, failed: true, answers: QUESTION }] })
-      expect(await response.json()).toMatchObject({ saved: 1 })
+      const { sent, answer } = await save.saved
+      expect(sent).toEqual({ messages: [{ role: 'assistant', content: PARTIAL, failed: true, answers: QUESTION }] })
+      expect(answer).toMatchObject({ saved: 1 })
       await expect(page.locator(ASSISTANT).last()).toContainText(ENDINGS[1].error)
       const messages = await savedMessages(page, chat.session())
       expect(messages.map((m) => [m.role, m.content])).toEqual([['user', QUESTION], ['assistant', PARTIAL]])
@@ -240,10 +252,10 @@ test.describe('A cut answer is saved as it showed', () => {
     })
     await chat.ready
     try {
-      const saved = pageSave(page)
+      const save = await pageSave(page)
       await sendInAIChat(page)
       await chat.answered
-      expect(await (await saved).json()).toMatchObject({ saved: 0 })
+      expect((await save.saved).answer).toMatchObject({ saved: 0 })
       const messages = await savedMessages(page, chat.session())
       expect(messages.map((m) => [m.role, m.content])).toEqual([['user', QUESTION], ['assistant', whole]])
     } finally {
@@ -265,11 +277,11 @@ test.describe('A cut answer is saved as it showed', () => {
     await chat.ready
     try {
       const input = await openFloating(page)
-      const saved = pageSave(page)
+      const save = await pageSave(page)
       await input.fill(QUESTION)
       await input.press('Enter')
       await chat.answered
-      expect(await (await saved).json()).toMatchObject({ saved: 1 })
+      expect((await save.saved).answer).toMatchObject({ saved: 1 })
       const list = page.getByTestId('floating-messages')
       await expect(list).toContainText(ENDINGS[1].error)
 

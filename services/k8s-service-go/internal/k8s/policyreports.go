@@ -447,6 +447,10 @@ func (s *Service) PolicyReportsForResource(ctx context.Context, namespace, kind,
 	clusterRows, clusterReportsError := s.clusterReportsNaming(ctx, namespace, force)
 	results := append(set.results[:len(set.results):len(set.results)], clusterRows.results...)
 	pods := map[string]bool{}
+	// the ReplicaSets and Jobs between the workload and its running pods (a Deployment's, a CronJob's) by kind/name,
+	// with their apiVersion: Trivy Operator's reports, and the PolicyReports its adapter writes from them, are about a
+	// pod's owner
+	between := map[string]string{}
 	picking := policyReportSet{results: results}.picksByLabel()
 	var targets []policyReportTarget
 	if policyReportWorkloadKinds[kind] {
@@ -462,6 +466,9 @@ func (s *Service) PolicyReportsForResource(ctx context.Context, namespace, kind,
 		err = eachPod(ctx, cs.CoreV1(), namespace, metav1.ListOptions{}, func(p *corev1.Pod) {
 			if k, n, v := owner(*p); k == kind && n == name && sameAPIGroup(apiVersion, v) {
 				pods[p.Name] = true
+				if c := metav1.GetControllerOf(p); c != nil && (c.Kind == "ReplicaSet" || c.Kind == "Job") && (c.Kind != kind || c.Name != name) {
+					between[c.Kind+"/"+c.Name] = c.APIVersion
+				}
 				if picking {
 					targets = append(targets, policyReportTarget{policyReportRef{namespace, "Pod", p.Name, "v1"}, p.Labels})
 				}
@@ -481,7 +488,13 @@ func (s *Service) PolicyReportsForResource(ctx context.Context, namespace, kind,
 		}
 	}
 	out.keep(results, func(ref policyReportRef) bool {
-		return ref.Namespace == namespace && ((ref.Kind == kind && ref.Name == name && sameAPIGroup(apiVersion, ref.APIVersion)) || (ref.Kind == "Pod" && pods[ref.Name]))
+		if ref.Namespace != namespace {
+			return false
+		}
+		if v, ok := between[ref.Kind+"/"+ref.Name]; ok && sameAPIGroup(v, ref.APIVersion) {
+			return true
+		}
+		return (ref.Kind == kind && ref.Name == name && sameAPIGroup(apiVersion, ref.APIVersion)) || (ref.Kind == "Pod" && pods[ref.Name])
 	}, targets...)
 	return out, nil
 }

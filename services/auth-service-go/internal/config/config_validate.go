@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
@@ -69,6 +70,12 @@ func (c Config) Validate() error {
 	}
 	if c.OIDC.GoogleGroups.Enabled && c.OIDC.GoogleGroups.CredentialsFile == "" {
 		return fmt.Errorf("OIDC_GOOGLE_GROUPS_CREDENTIALS is required when OIDC_GOOGLE_GROUPS_ENABLED=true")
+	}
+	// The sign-in's access token goes to this address.
+	if eg := c.OIDC.EntraGroups; eg.Enabled {
+		if u, err := url.Parse(strings.TrimSpace(eg.GraphURL)); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" {
+			return fmt.Errorf("OIDC_ENTRA_GRAPH_URL %q: the https address of Microsoft Graph, such as https://graph.microsoft.com", eg.GraphURL)
+		}
 	}
 	return nil
 }

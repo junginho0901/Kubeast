@@ -74,3 +74,9 @@
 @media (max-width: 320px) {
   .tour-phone .tour-chat [data-testid="chat-messages"] .chat-table-wrap :is(th, td) { padding-inline: 3px; }
 }
+/* A frame 266 px wide (a 320 px phone): the English questions take more lines, so the welcome's mark and buttons are smaller. */
+@media (max-width: 290px) {
+  .tour-phone .tour-chat .py-10.justify-center [class*="clamp(220px"] { width: 64px; height: 64px; }
+  .tour-phone .tour-chat .py-10.justify-center .grid { gap: 6px; }
+  .tour-phone .tour-chat .py-10.justify-center .grid button { padding-block: 8px; }
+}

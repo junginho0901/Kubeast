@@ -1819,6 +1819,7 @@
       "modelRateLimit": "AI 모델을 호출하지 못했습니다 ({{provider}}): 지금 요청이 너무 많습니다. 잠시 뒤 다시 시도하세요. ({{detail}})",
       "modelUsageWindow": "AI 모델을 호출하지 못했습니다 ({{provider}}): 사용량 한도에 닿았습니다. {{retry_at}}(UTC)에 풀립니다. ({{detail}})",
       "modelAuth": "AI 모델을 호출하지 못했습니다 ({{provider}}): 공급자가 키나 토큰을 거부했습니다. 관리자가 Admin → AI Models에서 확인하세요. ({{detail}})",
+      "modelAuthNoKey": "AI 모델을 호출하지 못했습니다 ({{provider}}): 이 모델 설정에 키 변수가 없어 키를 보내지 않았습니다. 관리자가 Admin → AI Models에서 키를 담은 변수 이름을 적으세요. ({{detail}})",
       "modelUnavailable": "AI 모델을 호출하지 못했습니다 ({{provider}}): 공급자가 과부하이거나 응답하지 않았습니다. 잠시 뒤 다시 시도하세요. ({{detail}})",
       "modelAddress": "AI 모델을 호출하지 못했습니다 ({{provider}}): 모델 주소가 허용되지 않아 아무것도 보내지 않았습니다. 관리자가 Admin → AI Models에서 이 모델의 연결 테스트로 이유를 확인하세요.",
       "streamHttp": "채팅 요청이 실패했습니다 (HTTP {{status}}): {{detail}}",
@@ -5695,7 +5696,6 @@
       "alert": "알림",
       "tools": "도구 호출 ({{count}})"
     },
-    "noAnnotations": "주석 없음",
     "noTools": "모델이 도구를 부르지 않고 답했습니다.",
     "ranAs": "클러스터를 {{user}}(그룹 {{groups}}) 신원으로 읽었습니다. 읽기 전용입니다.",
     "link": {

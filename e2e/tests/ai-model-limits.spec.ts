@@ -216,7 +216,8 @@ test.describe('AI model limits', () => {
   test('a reasoning model: the chat leaves out what it refuses, the length goes as max_completion_tokens', async ({ request }) => {
     // a model name of this run's own: ai-service keeps what a model refused while it runs, so an earlier run's
     // stub-small would skip the refusals
-    await economy(request, { name: `e2e-limits-reasoning-${id}`, provider: 'custom', model: `reasoning-${id}`, base_url: `${STUB}/reasoning/v1` })
+    // the stand-in takes no key: the config names no key variable, so no key is sent
+    await economy(request, { name: `e2e-limits-reasoning-${id}`, provider: 'custom', model: `reasoning-${id}`, base_url: `${STUB}/reasoning/v1`, api_key_env: null })
     stub('DELETE')
     expect(await floating(request)).toContain('"content": "ok"')
     const calls = stub('GET').filter((c) => c.case === 'reasoning')

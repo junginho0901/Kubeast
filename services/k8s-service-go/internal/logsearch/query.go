@@ -100,18 +100,27 @@ func (c Config) NormalizeRange(start, end *time.Time, limit *int, now time.Time)
 // user value is a quoted literal; the matchers of scope (the cluster's when
 // the store has a cluster label and this cluster a value in it — a cluster's
 // own store may hold it alone — and a namespace matcher) are always present.
+// With Labels.PodInMetadata the pod matcher follows the selector as a label
+// filter, which reads structured metadata: {…} | pod="…".
 func (c Config) LogQL(req Request, clusterValue string) string {
 	m := c.scope(clusterValue, req.Namespace, req.HiddenNamespace)
+	var pod *Matcher
 	switch {
 	case req.Pod != "":
-		m = append(m, Matcher{Name: c.Labels.Pod, Value: req.Pod})
+		pod = &Matcher{Name: c.Labels.Pod, Value: req.Pod}
 	case req.WorkloadKind != "":
-		m = append(m, Matcher{Name: c.Labels.Pod, Value: (&anomaly.Workload{Kind: req.WorkloadKind, Name: req.WorkloadName}).PodPattern(), Regex: true})
+		pod = &Matcher{Name: c.Labels.Pod, Value: (&anomaly.Workload{Kind: req.WorkloadKind, Name: req.WorkloadName}).PodPattern(), Regex: true}
+	}
+	if pod != nil && !c.Labels.PodInMetadata {
+		m = append(m, *pod)
 	}
 	if req.Container != "" {
 		m = append(m, Matcher{Name: c.Labels.Container, Value: req.Container})
 	}
 	q := string(append(appendMatchers([]byte{'{'}, m), '}'))
+	if pod != nil && c.Labels.PodInMetadata {
+		q = string(pod.appendTo([]byte(q + " | ")))
+	}
 	switch {
 	case req.Text == "":
 	case req.Regex && req.IgnoreCase:

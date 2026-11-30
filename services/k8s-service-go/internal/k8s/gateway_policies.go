@@ -11,6 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
@@ -21,7 +22,8 @@ import (
 //  1. CRDs carrying the GEP-713 label gateway.networking.k8s.io/policy
 //     (upstream experimental policies, NGINX Gateway Fabric, kgateway, …);
 //  2. a built-in table for implementations that ship policy CRDs without the
-//     label (Envoy Gateway 1.5, Istio 1.28 — checked against their CRD files);
+//     label (Envoy Gateway 1.5 and 1.10, Istio 1.28 — checked against their
+//     CRD files);
 //  3. GATEWAY_POLICY_KINDS ("group/plural,…", chart gatewayApi.policyKinds).
 //
 // A kind whose CRD is not installed is skipped; one the caller may not list is
@@ -287,9 +289,12 @@ func policyRow(item *unstructured.Unstructured, k resolvedPolicyKind) map[string
 }
 
 // policyTargets reads what a policy attaches to. GEP-713 kinds use
-// targetRefs/targetRef; Istio kinds select workloads by labels
-// (selector.matchLabels, workloadSelector.labels) or name a host
-// (DestinationRule). Each target is {kind, name[, namespace, group, section]}.
+// targetRefs/targetRef, and Envoy Gateway and kgateway also targetSelectors
+// (the objects of a kind whose labels match); Istio kinds select workloads by
+// labels (selector.matchLabels, workloadSelector.labels) or name a host
+// (DestinationRule). Each target is {kind, name[, namespace, group, section]};
+// a targetSelectors entry has the label selector as kubectl prints it for its
+// name and `selector: true`.
 func policyTargets(spec map[string]interface{}) []map[string]interface{} {
 	out := make([]map[string]interface{}, 0)
 	if spec == nil {
@@ -318,6 +323,11 @@ func policyTargets(spec map[string]interface{}) []map[string]interface{} {
 		}
 		out = append(out, t)
 	}
+	for _, s := range mapSlice(spec, "targetSelectors") {
+		if t := targetSelectorTarget(s); t != nil {
+			out = append(out, t)
+		}
+	}
 	if len(out) > 0 {
 		return out
 	}
@@ -331,6 +341,52 @@ func policyTargets(spec map[string]interface{}) []map[string]interface{} {
 		out = append(out, map[string]interface{}{"kind": "host", "name": host})
 	}
 	return out
+}
+
+// targetSelectorTarget is one targetSelectors entry: {group, kind, matchLabels,
+// matchExpressions[, sectionName, namespaces]}. Its namespace is the policy's
+// own unless namespaces.from says All ("*") or Selector (that selector).
+func targetSelectorTarget(raw interface{}) map[string]interface{} {
+	sm, ok := raw.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	t := map[string]interface{}{
+		"kind":     mapStr(sm, "kind"),
+		"name":     formatSelector(sm),
+		"selector": true,
+	}
+	if v := mapStr(sm, "group"); v != "" {
+		t["group"] = v
+	}
+	if v := mapStr(sm, "sectionName"); v != "" {
+		t["section"] = v
+	}
+	if ns := mapMap(sm, "namespaces"); ns != nil {
+		switch mapStr(ns, "from") {
+		case "All":
+			t["namespace"] = "*"
+		case "Selector":
+			t["namespace"] = formatSelector(mapMap(ns, "selector"))
+		}
+	}
+	return t
+}
+
+// formatSelector prints a label selector as kubectl does ("<none>" for an empty one); one the API could not have
+// written prints as "<error>".
+func formatSelector(m map[string]interface{}) string {
+	fields := map[string]interface{}{}
+	for _, k := range []string{"matchLabels", "matchExpressions"} {
+		if v, ok := m[k]; ok && v != nil {
+			fields[k] = v
+		}
+	}
+	var ls metav1.LabelSelector
+	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(fields, &ls); err != nil {
+		return "<error>"
+	}
+	return metav1.FormatLabelSelector(&ls)
 }
 
 func joinLabels(labels map[string]interface{}) string {

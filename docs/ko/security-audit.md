@@ -159,6 +159,8 @@ auth-service replica 하나가 싱크마다 "어디까지 보냈는지"(커서)�
 
 `discord`는 2026-10-05에 실제 Discord 채널로 확인했습니다. 배치가 메시지로 도착했습니다. `teams`·`pagerduty`는 각 서비스가 공개한 페이로드 형식을 따르지만, 실제 서비스에서는 아직 시험하지 않았습니다.
 
+`teams`의 `url`은 Teams Workflows 웹훅입니다. 템플릿 "Send webhook alerts to a channel"(또는 "Post to a channel when a webhook request is received")로 만든 흐름의 주소를 넣으세요. Microsoft는 2026-05에 Office 365 커넥터를 은퇴시켰으므로, 그것으로 만든 Incoming Webhook 주소는 더 이상 메시지를 받지 않습니다.
+
 ```yaml
 audit:
   sinks:
@@ -180,6 +182,8 @@ retention:
 - **Teams**: `url`은 Teams 워크플로의 주소입니다(채널에서 Workflows → **Send webhook alerts to a channel**). 이 워크플로가 싱크가 보내는 Adaptive Card를 받습니다. Office 365 커넥터 주소(`*.webhook.office.com`)는 더 쓸 수 없습니다. Microsoft가 2026년 5월에 그 커넥터를 끝냈습니다.
 - **PagerDuty**: 행 하나가 인시던트 하나입니다(`dedup_key` `kubeast-audit-<id>`, 그래서 다시 보낸 행은 같은 인시던트입니다). Kubeast는 인시던트를 닫지 않습니다. `filter`로 좁혀 쓰세요(예: `results: [failure]`, `actions: ["k8s.*.delete"]`).
 - **서명**: `json`은 `hmacSecret`을 HMAC-SHA256 키로 배치마다 서명하며 32바이트보다 짧은 값으로도 서명하지만, 그때는 auth-service가 시작할 때 경고 로그(`audit sinks: the webhook hmacSecret is under 32 bytes`)를 남기므로 Secret과 받는 쪽에 32바이트 이상(`openssl rand -hex 32`)을 넣으세요.
+- **Teams 보내는 간격**: `teams` 카드는 배치가 달라도 250 ms 이상 띄워 보냅니다. Teams는 1초에 요청이 네 번을 넘는 웹훅을 막습니다. `Retry-After`가 붙은 429를 받으면 싱크는 적어도 그 시간만큼 기다렸다가 다시 보냅니다(5분을 넘는 값은 5분으로 봅니다).
+- **배치 중간의 거절**: `teams` 카드나 `slack`·`discord`·`telegram` 메시지 하나가 거절되면, 같은 배치에서 그 앞에 간 메시지는 다시 보내지 않고 다음 시도는 거절된 것부터 시작합니다. `pagerduty` 배치는 첫 이벤트부터 다시 보내며, dedup key가 PagerDuty의 사고를 두 번 열지 않게 합니다.
 - **S3 Object Lock(WORM, ISMS-P 증적)**: 버킷을 Object Lock과 버전 관리를 켜서 만들고 **기본 보존**(compliance 또는 governance, 기간)을 거세요.
   - Kubeast는 객체마다 보존을 지정하지 않습니다.
   - IAM 권한은 싱크 prefix에 `s3:PutObject`와 `s3:GetObject`가 필요합니다. 앵커 **검증**은 `GetObject`로 digest를 다시 읽고(`<prefix>digests/*`), 잠긴 버킷이 다시 쓰기를 거절한 배치도 다시 읽어 봅니다(아래). `s3:GetObject`가 없으면 검증은 앵커마다 객체 확인을 실패로 표시하고 접근 오류를 보여 주며, 그런 배치는 계속 실패합니다.
@@ -244,6 +248,7 @@ AI 도구로 한 exec는 터미널이 아니라 명령 하나와 그 결과이�
   그래서 k8s-service 파드가 사라져도 마지막 조각 간격만큼만 잃습니다. 저장소는 다음 중에서 고릅니다.
   - `s3`(운영 권장, 감사 S3 싱크와 같은 필드)
     - S3 키는 파일로 마운트되므로 k8s-service의 IRSA 신원을 건드리지 않습니다.
+    - Google Cloud Storage(`endpoint: https://storage.googleapis.com`)에는 감사 S3 싱크처럼 `Accept-Encoding`을 요청 서명에서 빼고 `x-id`를 지워 서명합니다. 다른 주소로 가는 요청은 그대로입니다.
   - `database`(세션당 1 MiB, S3가 없는 작은 설치)
   - `file`(PVC)
 - **끊긴 세션**: k8s-service 쪽 사정으로 끊긴 세션은 `interrupted`로 남습니다.
