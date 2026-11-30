@@ -11,7 +11,7 @@
       ['output','Warning / BackOff\nContainer exited with code 1'],
       ['command','k8s_get_pod_logs  ·  previous=true'],
       ['output','ERROR  PAYMENT_GATEWAY_URL is not set'],
-      ['result',text('환경변수 설정을 확인합니다.\nDeployment와 ConfigMap 참조가 다음 확인 대상입니다.','Check the environment configuration.\nReview the Deployment and its ConfigMap reference.')]
+      ['result',text('환경 변수 설정을 점검한 뒤\nDeployment와 ConfigMap 참조를 살펴봅니다.','Check the environment settings.\nReview the Deployment and its ConfigMap reference.')]
     ],
     evidence:()=>[
       ['question',text('checkout 요청이 느려진 시점을 찾아 주세요.','When did checkout requests slow down?')],
@@ -21,7 +21,7 @@
       ['output','trace: 7d91c64fe2b8\nspan checkout-api: 1.82s'],
       ['command','traces_get  ·  7d91c64fe2b8'],
       ['output','checkout → payment-gateway\npayment-gateway: 1.64s'],
-      ['result',text('결제 연결 구간에서 시간이 늘었습니다.\n같은 시간대의 로그와 span을 함께 확인합니다.','Most time is spent in the payment call.\nCompare its span with logs from the same window.')]
+      ['result',text('결제 연결이 느려졌습니다.\n같은 시간대의 로그와 span을 비교하세요.','The payment call takes the most time.\nCompare its span with logs from the same window.')]
     ],
     change:()=>[
       ['question',text('commerce의 자원 사용량과 비용을 비교해 주세요.','Compare commerce resource usage and cost.')],
@@ -29,7 +29,7 @@
       ['output','commerce: $1.42 / 24h\ncluster: $6.68 / 24h'],
       ['command','optimization  ·  namespace=commerce'],
       ['output','storefront CPU\nrequested: 100m   observed: 77m'],
-      ['result',text('storefront의 요청량을 검토합니다.\n피크 사용량과 여유를 확인한 뒤 값을 정합니다.','Review storefront CPU requests.\nCheck peak usage and headroom before changing values.')]
+      ['result',text('storefront의 요청량을 검토하세요.\n피크 사용량과 남은 용량을 보고 값을 정합니다.','Review storefront CPU requests.\nCheck peak usage and headroom before resizing.')]
     ],
     choice:()=>[
       ['question',text('storefront의 최근 릴리스 차이를 보여 주세요.','Show the latest storefront release changes.')],
@@ -38,7 +38,7 @@
       ['command','helm_read  ·  diff / revisions 7..8'],
       ['output','- image.tag: 1.4.1\n+ image.tag: 1.4.2\n  replicaCount: 2'],
       ['command','can_i  ·  Helm / commerce'],
-      ['result',text('차이를 확인했습니다.\n다음 변경 전에 릴리스 값과 권한을 함께 검토합니다.','Release differences reviewed.\nReview the release values and access before the next change.')]
+      ['result',text('릴리스 차이를 확인했습니다.\n다음 변경 전에는 값과 권한을 검토하세요.','Release changes checked.\nReview values and access before the next change.')]
     ],
     alerts:()=>[
       ['question',text('지금 발생한 알림을 조사해 주세요.','Investigate the firing alert.')],
@@ -47,7 +47,7 @@
       ['command','alert_investigate  ·  KubePodCrashLooping'],
       ['output','Pod: 0/1 Ready · 75 restarts\nEvent: BackOff · exit code 1'],
       ['output','Previous logs\nERROR  PAYMENT_GATEWAY_URL is not set'],
-      ['result',text('누락된 설정 참조가 확인 대상입니다.\n조사 보고서에서 근거를 열고 질문을 이어 갑니다.','Review the missing configuration reference.\nOpen the report evidence and continue the conversation.')]
+      ['result',text('설정 참조가 빠졌는지 보세요.\n조사 보고서에서 근거를 열어 보고 이어서 질문하세요.','Check the missing configuration reference.\nOpen the evidence in the report and ask a follow-up.')]
     ],
     audit:()=>[
       ['question',text('checkout-api의 최근 변경을 찾아 주세요.','Find the latest change to checkout-api.')],
@@ -55,7 +55,7 @@
       ['output','release-bot@northstar.example\nk8s.yaml.apply · success · 25m ago'],
       ['command','audit_search  ·  action=k8s.yaml.apply'],
       ['output','Deployment / checkout-api\nresource_type: deployments\nyaml_len: 846'],
-      ['result',text('실행 주체와 대상을 확인했습니다.\n실제 설정은 리소스와 배포 이력에서 이어서 읽습니다.','The audit identifies the actor and target.\nInspect the resource and deployment history for its configuration.')]
+      ['result',text('변경 주체와 대상을 확인했습니다.\n실제 설정은 리소스와 배포 이력에서 보세요.','The audit log shows the actor and target.\nCheck the resource and deployment history for its configuration.')]
     ]
   };
   const terminal=document.getElementById('depth-detail');
