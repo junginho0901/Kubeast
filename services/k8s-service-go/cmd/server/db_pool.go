@@ -15,7 +15,7 @@ const (
 )
 
 // newPoolConfig is k8s-service's pool (audit rows, the cluster registry, recordings, sessions): DB_POOL_MAX_K8S
-// connections (10), each with the session limits.
+// connections (10), each with the session limits and dbsession.ConnectTimeout.
 func newPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
@@ -23,5 +23,6 @@ func newPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Confi
 	}
 	cfg.MaxConns = dbsession.PoolMaxConns(envPoolMaxConns, defaultPoolMaxConns)
 	sessionLimits.Apply(&cfg.ConnConfig.Config)
+	dbsession.ApplyConnectTimeout(&cfg.ConnConfig.Config)
 	return cfg, nil
 }

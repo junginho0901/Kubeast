@@ -13,7 +13,7 @@ const (
 )
 
 // newPoolConfig is session-service's pool: DB_POOL_MAX_SESSION connections (20), 2 kept open, each with the session
-// limits.
+// limits and dbsession.ConnectTimeout.
 func newPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
@@ -22,5 +22,6 @@ func newPoolConfig(dbURL string, sessionLimits dbsession.Limits) (*pgxpool.Confi
 	cfg.MaxConns = dbsession.PoolMaxConns(envPoolMaxConns, defaultPoolMaxConns)
 	cfg.MinConns = min(2, cfg.MaxConns)
 	sessionLimits.Apply(&cfg.ConnConfig.Config)
+	dbsession.ApplyConnectTimeout(&cfg.ConnConfig.Config)
 	return cfg, nil
 }

@@ -50,6 +50,9 @@ auth-service가 2초에 끊은 토큰 버전 읽기의 연결은 pgx가 취소 �
 바깥 데이터베이스는 자기 한도를 쓰고, 차트는 그 값을 읽지 못합니다. NOTES가 같은 합을 적어 주니 그 값과 견주세요. Kubeast 사용자가 superuser가 아니면 그중 3개는 기본으로 superuser 몫입니다.
 예: 서비스마다 1대면 배포 중의 여분 파드까지 최대 156개, 서비스마다 3대면 290개입니다. `streams.enabled`를 켜면 스트림 서버와 그 여분 파드 몫으로 k8s-service 풀이 더해져(기본 20) 서비스마다 3대면 310개로 기본 300을 넘습니다.
 `postgresql.maxConnections`를 올리거나, 풀이나 파드 수를 줄이거나, 연결을 더 받는 데이터베이스를 쓰세요.
+auth-service, session-service, k8s-service 풀은 연결 시도에 접속·TLS·로그인까지 주소 하나에 5초를 줍니다(이름이 주소 여럿으로 풀리면 주소마다). pgxpool만 쓰면 2분입니다. 그래서 데이터베이스가 답하지 않는 동안에도 주소 하나의 시도는 5초에 끝납니다.
+`DATABASE_URL`의 0보다 큰 `connect_timeout`이나, URL에 `connect_timeout`이 없을 때 서비스 환경의 0보다 큰 `PGCONNECT_TIMEOUT`으로 이 풀들에 다른 한도를 줄 수 있습니다.
+둘 중 `PGCONNECT_TIMEOUT`이 더 안전합니다. ai-service는 URL의 쿼리 매개변수 중 `sslmode`·`sslrootcert` 말고는 URL에 그대로 두고, SQLAlchemy의 asyncpg 방언이 그것을 `asyncpg.connect()`에 키워드 인자로 넘기는데 여기에는 `connect_timeout`이 없어서(`services/ai-service/app/db_ssl.py`), 모든 서비스가 읽는 URL 하나에 넣으면 ai-service가 연결하지 못할 수 있습니다.
 
 ## 대수 정하기
 
