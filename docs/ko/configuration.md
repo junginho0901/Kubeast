@@ -254,8 +254,9 @@ ai:
                            # 문제를 찾아 달라는 질문과 모든 알림 조사: "호출은 적게, 한 소스로, 검색을 멈추고" 줄을 빼고 여러 곳에서
                            # 근거를 모으라는 짧은 규칙, 읽기 도구 20개 이하, 호출마다 읽은 곳을 코드가 셈, 답 전에 한 번 어느 호출도 읽지
                            # 않은 곳을 모델에 알림(모델 호출 하나 이상 더, 그 답은 다 쓴 뒤에 나옴). 저장된 답은 usage(cause_axes)에,
-                           # 조사는 result에 남깁니다. k8s_find_resource의 못 찾음 답은 일이 아니라 그 검색이 끝났다고 말합니다
-                           # (features.md, ai-alerts.md). 끄면 전과 같습니다
+                           # 조사는 result에 남깁니다. k8s_find_resource의 못 찾음 답은 일이 아니라 그 검색이 끝났다고 말합니다.
+                           # 도구 결과는 모델이 따로 정하지 않았으면 12,000자까지 읽고, issues는 그 안에 요약·근원 후보·워크로드별
+                           # 증상 차례로 답합니다(features.md, ai-alerts.md). 끄면 전과 같습니다
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
   toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
@@ -532,7 +533,7 @@ multicluster:
 | `ai.causeNaming` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.edgeGap` | false | alpha | `features.callGraph`를 켜고 AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeDiscovery` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.causeMode` | true | alpha | 끄고 켠 0.8.2 AI 관문(채팅과 알림 조사, 같은 모델로 세 번 이상), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우. 시험함: 끈 경로가 바이트까지 같음, 받는 질문과 한 번의 알림을 단위 시험의 대역 모델 답으로 |
+| `ai.causeMode` | true | alpha | 끄고 켠 0.8.2 AI 관문(채팅과 알림 조사, 같은 모델로 세 번 이상), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우. 시험함: 끈 경로가 바이트까지 같음, 받는 질문과 한 번의 알림을 단위 시험의 대역 모델 답으로, 지어낸 클러스터 상태 여덟 가지에서 `issues` 꼴(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 전에는 6) |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 외부 연결 규칙을 적용하는 네트워크 플러그인을 쓰는 kind에서 `allowListOnly`를 켰습니다(2026-11-24). 모델 공급자 주소가 목록에 있으면 채팅이 정상적으로 응답했고, 주소를 빼면 공급자 오류가 발생했습니다. |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사 비교, 기능을 켠 kind 개발 환경에서의 동작 |

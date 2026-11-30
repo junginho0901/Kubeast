@@ -706,8 +706,12 @@ ai:
   # call more at least, and the reads it then makes. The saved answer keeps the
   # places read in its usage (cause_axes), an investigation in its result.
   # k8s_find_resource's answer of nothing found says the search ended, not the
-  # work, for every question. Other questions, the floating chat and the MCP
-  # server are as before. Off: everything as before.
+  # work, for every question. Such a question and an investigation read a tool
+  # result up to 12,000 characters, not 6,000, unless the model sets its own
+  # tool_result_chars, and issues answers a summary, the root-cause
+  # candidates, then the symptoms by workload, within that length (nothing
+  # more read). Other questions, the floating chat and the MCP server are as
+  # before. Off: everything as before.
   # Stage: alpha, on by default (the 0.8.2 AI gate decides; this is the way back).
   causeMode: true
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
