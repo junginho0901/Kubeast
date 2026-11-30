@@ -270,7 +270,7 @@ ai:
                            # its usage (cause_axes), an investigation in its result. k8s_find_resource's answer of nothing found says
                            # the search ended, not the work. Its tool results are read up to 12,000 characters unless the model sets
                            # its own, and issues answers a summary, root-cause candidates, then symptoms by workload, within that
-                           # (features.md, ai-alerts.md); off: as before
+                           # (features.md, ai-alerts.md); off: as before. Compose sets AI_CAUSE_MODE=true too
   refuseRepeatedReads: false # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
   toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty

@@ -256,7 +256,8 @@ ai:
                            # 않은 곳을 모델에 알림(모델 호출 하나 이상 더, 그 답은 다 쓴 뒤에 나옴). 저장된 답은 usage(cause_axes)에,
                            # 조사는 result에 남깁니다. k8s_find_resource의 못 찾음 답은 일이 아니라 그 검색이 끝났다고 말합니다.
                            # 도구 결과는 모델이 따로 정하지 않았으면 12,000자까지 읽고, issues는 그 안에 요약·근원 후보·워크로드별
-                           # 증상 차례로 답합니다(features.md, ai-alerts.md). 끄면 전과 같습니다
+                           # 증상 차례로 답합니다(features.md, ai-alerts.md). 끄면 전과 같습니다. Compose도
+                           # AI_CAUSE_MODE=true를 정합니다
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
   toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
