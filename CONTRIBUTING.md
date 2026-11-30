@@ -1,12 +1,12 @@
 # Contributing to Kubeast
 
-Thank you for helping. This page says how to ask a question or report a bug, how a change gets into Kubeast, and what a change must meet. The rules come from [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md), which every contributor, a person or an AI assistant, follows; those two files have the details and win where this page is shorter.
+All contributors, including AI assistants, follow [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md). Those files take precedence and give the full rules for contributing.
 
 ## Questions, bug reports and feature requests
 
-Open a [GitHub issue](https://github.com/junginho0901/Kubeast/issues). The repository has no GitHub Discussions, so questions go in issues too.
+Use a [GitHub issue](https://github.com/junginho0901/Kubeast/issues) for questions, bug reports and feature requests. This repository has no GitHub Discussions.
 
-A bug report is easier to act on when it says:
+When reporting a bug, include:
 
 - the Kubeast version and how it was installed (Helm chart, `install.sh` or Docker Compose),
 - what you did, what you expected and what you saw,
@@ -14,14 +14,14 @@ A bug report is easier to act on when it says:
 
 ## Security issues
 
-Do not open a public issue. Report the issue privately as [SECURITY.md](SECURITY.md) says, through GitHub's private reporting on this repository.
+Use GitHub's private reporting for this repository. Follow [SECURITY.md](SECURITY.md) and keep the report out of public issues.
 
 ## How a change gets in
 
 1. Fork the repository and make a branch from `main`.
-2. Open a pull request to `main`. Every change to `main` is a pull request: the `main` ruleset takes no direct push and no force push.
-3. CI ([`.github/workflows/ci.yaml`](.github/workflows/ci.yaml)) runs on the pull request. The `main` ruleset requires the Go tests and govulncheck of the main modules, the PostgreSQL tests, pytest, the frontend checks, the Helm checks (with the docs check), gofmt, eslint, npm audit and pip-audit to pass on a branch up to date with `main`, and every review conversation to be resolved. Pull requests are merged with every CI job passing, the required ones and the others, but for a job whose name says `(informational)`: it reports and holds no merge.
-4. The maintainer (`.github/CODEOWNERS`) merges it by squash, as one commit on `main`. Its first line is the pull request's title, or the first line of its only commit, with the pull request's number.
+2. Open a pull request against `main`. The ruleset blocks direct pushes and force pushes, so all changes go through a pull request.
+3. CI runs on the pull request ([`.github/workflows/ci.yaml`](.github/workflows/ci.yaml)). Keep your branch up to date with `main` and resolve every review conversation. The ruleset requires the Go tests and govulncheck for the main modules, PostgreSQL tests, pytest, frontend checks, Helm checks including the docs check, gofmt, eslint, npm audit and pip-audit. All CI jobs must pass before merge except those marked `(informational)`, which only report results.
+4. The maintainer listed in `.github/CODEOWNERS` squash-merges the pull request into one commit on `main`. The first line uses the pull request title or, for a single commit, its first line. It includes the pull request number.
 
 ### Running the checks yourself
 
@@ -42,32 +42,32 @@ Do not open a public issue. Report the issue privately as [SECURITY.md](SECURITY
 | Known issues in dependencies | `scripts/dependency-audit.sh go services/<module>` (govulncheck), `scripts/dependency-audit.sh npm high` (`npm audit --omit=dev` in `frontend`), `scripts/dependency-audit.sh pip` (`pip-audit` of `services/ai-service/requirements.txt`, then with `requirements-claude-code.txt` added) | `govulncheck (<module>)`, `npm audit (frontend)`, `pip-audit (ai-service)` |
 | Images the chart runs as they are published | `scripts/test-chart-images.sh`; `scripts/chart-images.sh` lists them from `helm/kubeast/values.yaml` | `images to scan` and `trivy (<image>)` of [`dependency-scan.yaml`](.github/workflows/dependency-scan.yaml), on a pull request that changes the chart's values |
 
-The Playwright e2e suite runs against the local kind dev cluster, not in CI: [docs/development.md](docs/development.md) says how to set it up and run it. Build and deploy to that cluster through `scripts/rebuild-kind.sh`, not with `docker build` or `kubectl apply`, and change chart objects through `helm upgrade` only.
+Run the Playwright e2e suite on the local kind dev cluster. CI doesn't run it. Follow [docs/development.md](docs/development.md) for setup and test commands. Use `scripts/rebuild-kind.sh` to build and deploy there. Direct `docker build` and `kubectl apply` commands are outside this workflow. Change chart objects only through `helm upgrade`.
 
 ## What a change must meet
 
 - **Tests.** A pull request that adds or changes behaviour adds tests for it, in the suite that runs that code (Go tests, pytest, Vitest, helm-unittest or the e2e specs). An e2e test asserts the outcome it is named for, not only that something is on screen (`check-assertions.mjs`). A test that needs PostgreSQL reads `DBMIGRATE_TEST_DATABASE_URL` and skips without it.
 - **Docs in English and Korean.** A pull request that changes `docs/X.md` changes `docs/ko/X.md` too, and `README.md` with `README.ko.md`. A values path added to `helm/kubeast/values.yaml` is named in `docs/configuration.md` and `docs/ko/configuration.md`. When one side stays as it is on purpose, a commit of the pull request says why in a trailer in the last paragraph of its message, next to `Co-Authored-By`: `Docs-Pair: en-only [<file>...] <reason>` (or `ko-only`, or `values-not-in-docs [<path>...] <reason>`). `scripts/check-docs-pair.sh` checks it.
 - **Audit records.** Every HTTP handler that writes (create, update, delete, rollback, restart, …) and every read of something sensitive (such as a Secret's values, a node shell, pod exec, pod logs, container log files, a session recording or the audit log itself) records an audit row through [`services/pkg/audit`](services/pkg/audit), on success and on failure, with sensitive fields masked. A new action name is added to the catalog in [docs/audit-log-plan.md](docs/audit-log-plan.md) §5-2 first. A pull request that adds or changes a writing handler without its audit row is not merged. A new feature plan (`docs/*-plan.md`) has an audit section. [AGENTS.md](AGENTS.md) has the pattern.
-- **Commands in a container.** Code that runs a command through `pods/exec` passes an argument array, never a shell, and runs short commands that end on their own. Arguments a user typed are checked against an allow list and follow `--`.
-- **Database schema.** A schema change is a new file in `services/pkg/dbmigrate/migrations/` with a `Required` bump (and ai-service's `REQUIRED_SCHEMA_VERSION`), never start-up code. A new table goes into `expectedTables` (`dbmigrate_postgres_test.go`).
-- **Redis.** A service that sends a new Redis command adds it to that service's user in `kubeast.redisUsersAcl` (`helm/kubeast/templates/_helpers.tpl`) with a case in `helm/kubeast/tests/redis_test.yaml`.
-- **More than one replica.** Work only one pod may do takes turns through the database (an advisory lock or `FOR UPDATE SKIP LOCKED`), never through process memory, and [docs/high-availability.md](docs/high-availability.md) (en, ko) says what a pod keeps.
-- **Clusters Kubeast manages.** A feature that reads something new from a managed cluster adds it to [docs/cluster-requirements.md](docs/cluster-requirements.md) (en, ko).
-- **Chart values.** A new values path that changes the default render goes into `helm/kubeast/templates/checks/upgrade-values.yaml`; a removed one goes into `helm/kubeast/templates/checks/removed-values.yaml` with what to set instead.
-- **Screens.** Screen text has English and Korean keys (`frontend/src/i18n`). The colours, type and shapes follow [DESIGN.md](DESIGN.md), in all three colour modes. A change of screen text runs `scripts/e2e-specs-for-strings.py` to find the e2e specs that assert the old words.
-- **Formatting.** Go code is `gofmt`-formatted, and the frontend passes `tsc` and eslint with no warnings.
+- When running a command through `pods/exec`, pass an argument array and use a short command that exits on its own. Never invoke a shell. Check user-supplied arguments against an allow list and place them after `--`.
+- For a schema change, add a file in `services/pkg/dbmigrate/migrations/`. Bump `Required` and ai-service's `REQUIRED_SCHEMA_VERSION`. Keep migrations out of startup code. Add any new table to `expectedTables` in `dbmigrate_postgres_test.go`.
+- If a service needs another Redis command, add it to that service's user in `kubeast.redisUsersAcl` (`helm/kubeast/templates/_helpers.tpl`). Add a matching case in `helm/kubeast/tests/redis_test.yaml`.
+- Coordinate work that only one pod may do through the database. Use an advisory lock or `FOR UPDATE SKIP LOCKED`. Process memory can't coordinate replicas. Document what each pod keeps in both languages in [docs/high-availability.md](docs/high-availability.md).
+- If a feature reads something new from a managed cluster, update the English and Korean versions of [docs/cluster-requirements.md](docs/cluster-requirements.md).
+- Add any new values path that changes the default render to `helm/kubeast/templates/checks/upgrade-values.yaml`. For a removed path, list its replacement in `helm/kubeast/templates/checks/removed-values.yaml`.
+- Give screen text English and Korean keys in `frontend/src/i18n`. Follow [DESIGN.md](DESIGN.md) for colours, type and shapes in all three colour modes. When you change screen text, run `scripts/e2e-specs-for-strings.py` to find tests that assert the old wording.
+- Format Go code with `gofmt`. The frontend must pass `tsc` and eslint without warnings.
 
 ## Commit messages
 
-- The first line says what the change does, as a sentence; a component in front helps when the change is in one place (`gateway: one 3 s connect timeout for every upstream`).
+- Describe the change in a sentence on the first line. For a change to one component, you can start with its name (`gateway: one 3 s connect timeout for every upstream`).
 - The body says what changed and why, then the tests, then the docs.
 - The last paragraph holds the trailers, with no blank line between them: `Docs-Pair:` when it is needed, and `Co-Authored-By:`.
 - The pull request's title follows the same form, since the squash merge makes it, or the only commit's first line, the first line on `main`.
 
 ## Pull requests
 
-The description says what changes, the tests that hold it and the docs it touched; recent pull requests use the headings `## What changes`, `## Tests` and `## Docs`, and say which checks were run locally.
+Describe the change, the tests that cover it and the documentation you updated. Recent pull requests use `## What changes`, `## Tests` and `## Docs` and list the checks run locally.
 
 ## License
 

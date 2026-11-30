@@ -2,44 +2,44 @@
 
 # Input rules
 
-This page lists the inputs Kubeast's services accept, the rule each one is checked against and where the check is in the code. It covers the services the chart installs — auth-service, k8s-service, session-service, ai-service and tool-server — and the gateway in front of them.
+The gateway and the chart's services validate incoming requests. The services are auth-service, k8s-service, session-service, ai-service and tool-server. Each table identifies the input and the code that checks it.
 
-- Every check runs in a service, not in the browser. A request sent without the screens meets the same rules.
-- A value that breaks a rule is refused and changes nothing. The answer is 400 unless a row says otherwise (422 where FastAPI checks a body or a query parameter).
-- The rules are written from the code. The file and line next to each are those of the tree this page was last checked against; a pull request that changes a rule changes this page too.
-- `TestInputRulesPageMatchesToolArgumentChecks` (tool-server) and `TestInputRulesPageNumbers` (auth-service) fail when a number on this page and the code's differ.
-- Kubeast takes no file uploads: no service reads a `multipart/form-data` body.
-- "Printable" means no character below U+0020 and not U+007F. A length in bytes counts UTF-8 bytes; a length in characters counts Unicode code points (a Hangul syllable is one).
+- Services enforce these rules even if the request comes directly to the API without a browser.
+- Invalid input leaves the system unchanged. The service returns 400 unless the row specifies another status. FastAPI returns 422 for a body or query parameter that fails validation.
+- The code defines the rules. File and line references point to the revision used to check them. If a pull request changes a rule, update its entry here.
+- tool-server's `TestInputRulesPageMatchesToolArgumentChecks` and auth-service's `TestInputRulesPageNumbers` check that the documented numbers match the code.
+- No service accepts file uploads or reads `multipart/form-data` request bodies.
+- A "printable" character is U+0020 or higher, excluding U+007F. Byte limits count UTF-8 bytes. Character limits count Unicode code points, so a Hangul syllable counts as one.
 
 ## 1. Every request
 
 | Input | Rule | Code |
 | --- | --- | --- |
-| Body, auth-service | At most 1 MiB (`MAX_REQUEST_BODY_BYTES`). A read past the cap fails and the answer is 413, naming the cap; the connection closes after it | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:363` |
+| Body, auth-service | The limit is 1 MiB (`MAX_REQUEST_BODY_BYTES`). A read past the limit fails. The service returns 413 with the limit and closes the connection. | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:363` |
 | Body, k8s-service | At most 4 MiB (`MAX_REQUEST_BODY_BYTES`), the same way | `services/k8s-service-go/cmd/server/main.go:455`, `services/k8s-service-go/internal/config/config.go:305` |
 | Body, session-service | At most 1 MiB, the same way | `services/session-service-go/cmd/server/main.go:124`, `services/pkg/limits/body.go:19` |
-| Body, ai-service | Over 1 MiB (`MAX_REQUEST_BODY_BYTES`) is answered 413: at once for a `Content-Length` over it, at the read that passes it for a body sent without one | `services/ai-service/main.py:144-146`, `services/ai-service/app/request_body_limit.py:15-53`, `services/ai-service/app/config.py:58` |
-| Body through the gateway | k8s-service's locations take 4 MiB, ai-service's, auth-service's and session-service's 1 MiB (`client_max_body_size`); a larger body is answered 413 in JSON | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149` |
+| Body, ai-service | ai-service returns 413 above 1 MiB (`MAX_REQUEST_BODY_BYTES`). If `Content-Length` exceeds the limit, it rejects the request immediately. Without that header, it rejects the request on the read that exceeds the limit. | `services/ai-service/main.py:144-146`, `services/ai-service/app/request_body_limit.py:15-53`, `services/ai-service/app/config.py:58` |
+| Body through the gateway | The gateway accepts 4 MiB on k8s-service routes and 1 MiB on ai-service, auth-service and session-service routes (`client_max_body_size`). Larger bodies get a JSON response with status 413. | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149` |
 | A state-changing request signed in by cookie (any method but GET, HEAD and OPTIONS) | Carries `X-Requested-With: XMLHttpRequest`. A request with a Bearer token does not need it | `services/pkg/auth/jwt.go:447-468` |
-| `Origin` of a WebSocket (pod exec, node shell, watch) | The same host as the request, or an origin listed in `ALLOWED_ORIGINS` spelled out; a `*` entry does not count. A request without `Origin` passes and still needs its token | `services/k8s-service-go/internal/ws/origin.go:40-60` |
+| `Origin` of a WebSocket (pod exec, node shell, watch) | The origin must match the request host or an origin explicitly listed in `ALLOWED_ORIGINS`. A `*` entry doesn't count. A request without `Origin` passes this check but still needs its token. | `services/k8s-service-go/internal/ws/origin.go:40-60` |
 | Rate of sign-in, sign-up, OIDC sign-in and API key exchange at the gateway | 10 requests per second per client address, bursts of 20; past that, 429 | `helm/kubeast/files/nginx.conf:86`, `:509-511` |
 
 ## 2. Accounts and sign-in (auth-service)
 
 | Input | Rule | Code |
 | --- | --- | --- |
-| Account address, for a new account (sign-up, an admin's create or bulk import, a first sign-in through OIDC) | Holds an `@` (sign-up, create, bulk import). No colon, no white space and no control character anywhere, since the address is the user name a cluster sees. An account that exists keeps its address | `services/auth-service-go/internal/handler/account_name.go:18-28`, `auth_user.go:38-47`, `auth_admin_users.go:188-197`, `:316-323`, `oidc.go:596-598` |
+| Account address, for a new account (sign-up, an admin's create or bulk import, a first sign-in through OIDC) | For sign-up, create and bulk import, the address must contain `@`. New addresses can't contain a colon, whitespace or a control character because the cluster uses the address as the user name. Existing accounts keep their addresses. | `services/auth-service-go/internal/handler/account_name.go:18-28`, `auth_user.go:38-47`, `auth_admin_users.go:188-197`, `:316-323`, `oidc.go:596-598` |
 | Password, wherever one is chosen (sign-up, an admin's create or bulk import, a change) | At least `auth.passwordMinLength` characters (default 12, never fewer than 8) and at most 128 (`PasswordMaxLength`). Not a common value or holding a common fragment such as `qwerty`, not holding a word of this product, not the address or the part before its `@`, and not on the built-in list of 20,000 common passwords. No rule on which kinds of characters it holds. The lists are in [Security and audit, Passwords](security-audit.md#passwords) | `services/auth-service-go/internal/security/password.go:46`, `:52-56`, `:62-63`, `:76`, `:140-178`, `internal/config/config.go:384`, `helm/kubeast/values.yaml:69` |
-| Password sign-in | The address is required. The password is compared with the stored hash; an unknown address costs the same hashing work as a wrong password | `services/auth-service-go/internal/handler/auth_user.go:118-152` |
-| OIDC callback | `state` equals the one in the signed sign-in cookie, which has not expired; the ID token's nonce matches; a provider that says `email_verified: false` is refused | `services/auth-service-go/internal/handler/oidc.go:428`, `:458-459`, `:472` |
-| A person's name | At most 255 characters (`userNameMax`); on a change, a name stored before is not checked again | `services/auth-service-go/internal/handler/names.go:12-32`, `auth_user.go:53`, `auth_admin_users.go:192`, `:312`, `:471` |
+| Password sign-in | An address is required. The service compares the password with the stored hash. An unknown address takes the same hashing work as an incorrect password. | `services/auth-service-go/internal/handler/auth_user.go:118-152` |
+| OIDC callback | The signed sign-in cookie must still be valid and its `state` must match. The ID token's nonce must also match. Kubeast rejects sign-in if the provider reports `email_verified: false`. | `services/auth-service-go/internal/handler/oidc.go:428`, `:458-459`, `:472` |
+| A person's name | The limit is 255 characters (`userNameMax`). An update doesn't revalidate a previously stored name. | `services/auth-service-go/internal/handler/names.go:12-32`, `auth_user.go:53`, `auth_admin_users.go:192`, `:312`, `:471` |
 
 ## 3. Roles, teams, API keys and access (auth-service)
 
 | Input | Rule | Code |
 | --- | --- | --- |
 | Name of a role, a team or organization, a cluster | At most 100 characters (`nameMax`) | `services/auth-service-go/internal/handler/names.go:13`, `role.go:315`, `:389`, `auth_admin_orgs.go:54`, `clusters.go:131`, `:278` |
-| A role's permissions | Each is a permission Kubeast knows, and the person making the role holds each one (403 otherwise) | `services/auth-service-go/internal/handler/role.go:319`, `:324` |
+| A role's permissions | Kubeast must recognize every permission, and the person creating the role must hold each one. Otherwise the request returns 403. | `services/auth-service-go/internal/handler/role.go:319`, `:324` |
 | API key name | Required after trimming, at most 64 characters (`apiKeyNameMax`) | `services/auth-service-go/internal/handler/api_keys.go:52`, `:119-123` |
 | API key `expires_in_days` | From 1 to `auth.apiKeys.maxDays` (default 90) | `services/auth-service-go/internal/handler/api_keys.go:125-128`, `internal/config/config.go:340`, `helm/kubeast/values.yaml:248` |
 | API key `role_ceiling` | `Read`, `Write` or `Admin`, in any case; none is `Read` | `services/auth-service-go/internal/handler/api_keys.go:62`, `:129-137` |
@@ -89,7 +89,7 @@ This page lists the inputs Kubeast's services accept, the rule each one is check
 
 ## 7. Tool arguments (tool-server)
 
-The arguments come from the model. Every argument that can land in kubectl's command line is checked against the shape Kubernetes gives it, so that kubectl never reads it as a flag; the others are kept to bounded, printable text. Values kubectl reads from standard input or as the value of a flag (manifests, patches, the command after `--`) are left to the cluster. An argument that is not in this table is not checked here.
+The model supplies the tool arguments. For arguments that can appear on kubectl's command line, Kubeast checks the format Kubernetes expects so kubectl won't interpret them as flags. Other checked arguments must be printable text of bounded length. The cluster handles manifests, patches and commands after `--` that kubectl reads from standard input or as a flag value. Arguments absent from the table have no check here.
 
 | Argument | Accepted | Longest (bytes) | Code |
 | --- | --- | --- | --- |
