@@ -712,7 +712,7 @@ class Brief:
 class Plan:
     """The brief of one cause question. next_read() gives the next read (tool, arguments) or None, took() takes its answer,
     brief() puts the answers together. `offered`: the tools of the answer; `changes_view`: the timeline's changes view is
-    reachable (tools.changes_view_on); `clock`: seconds, for the budget."""
+    reachable (tools.brief_changes_view_on: with ai.causeMode itself in the chat); `clock`: seconds, for the budget."""
 
     def __init__(self, question: str, offered: Sequence[str], *, changes_view: bool,
                  clock: Callable[[], float] = time.monotonic, now: Optional[datetime] = None,

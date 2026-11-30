@@ -1,6 +1,7 @@
 """The incident brief on synthetic cluster states (tests/cause_brief_fixtures.py), no model: whether the object at fault
 and the change that made it are in the brief, within the result's length, and whether an unrelated change is ever linked
-to a candidate. UPDATE_CAUSE_BRIEF_TABLE=<path> writes the table of every state."""
+to a candidate. UPDATE_CAUSE_BRIEF_TABLE=<path> writes the table of every state; UPDATE_CAUSE_BRIEF_VIEW_TABLE=<path> the
+cells of its changes-view-off columns as the chat reads them with ai.causeMode, with and without ai.timelineChangesMore."""
 import json
 import os
 
@@ -13,12 +14,12 @@ TOOLS = ["issues", "timeline", "resource_graph"]
 CLUSTER_QUESTION = "What is wrong in the cluster? Find the root cause."
 
 
-def run(state, switches, question, view, limit=12000, tools=TOOLS):
+def run(state, switches, question, view, limit=12000, tools=TOOLS, more=True):
     plan = cause_brief.Plan(question, tools, changes_view=view, now=fx.NOW, clock=lambda: 0.0)
     reads = []
     while (step := plan.next_read()) is not None:
         reads.append(step)
-        plan.took(step[0], step[1], ok=True, text=fx.answer(state, switches, step[0], step[1]))
+        plan.took(step[0], step[1], ok=True, text=fx.answer(state, switches, step[0], step[1], more))
     brief = plan.brief(limit)
     return brief, reads
 
@@ -228,6 +229,72 @@ def table() -> str:
 def test_the_table():
     text = table()
     if path := os.environ.get("UPDATE_CAUSE_BRIEF_TABLE"):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    assert "**" in text
+
+
+# ai.timelineChanges off (the chart's default) with ai.causeMode on: the brief reads the changes view all the same
+# (tools.brief_changes_view_on), so its briefs are those of the view on; the view's further sources come with
+# ai.timelineChangesMore only, as they do for an alert investigation's step 0.
+def chart_view(monkeypatch, timeline_changes):
+    from app.services.ai import tools as catalog
+
+    monkeypatch.setenv("AI_TIMELINE_CHANGES", timeline_changes)
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    return catalog.brief_changes_view_on()
+
+
+def test_with_the_changes_view_off_the_mode_gives_the_brief_of_the_view_on(monkeypatch):
+    assert chart_view(monkeypatch, "false") is True
+    for state, switches, view, question in cases():
+        if view:
+            assert run(state, switches, question, chart_view(monkeypatch, "false"))[0].text == \
+                run(state, switches, question, True)[0].text, (state.name, switches, question)
+
+
+def view_table(monkeypatch) -> str:
+    """The cells of the table's "off" columns, read as the chat now reads them (ai.timelineChanges off, ai.causeMode on),
+    with ai.timelineChangesMore on as the fixtures' named-namespace reads have it, and off as the chart's default."""
+    head = ["state", "decisive change"]
+    for more in ("more on", "more off"):
+        for switches in ("0.8.1 defaults", "causeDiscovery"):
+            for q in ("cluster", "named"):
+                head.append(f"{switches}, {q}, {more}")
+    rows, totals = [], {}
+    view = chart_view(monkeypatch, "false")
+    for state in fx.states():
+        if state.name == "quiet":
+            continue
+        line = [state.title, "`" + state.decisive[3] + "`" if state.decisive else "none a source sees"]
+        for more in (True, False):
+            for switches in ("081", "causeDiscovery"):
+                for question in (CLUSTER_QUESTION, named(state)):
+                    m = fx.measure(state, json.loads(run(state, switches, question, view, more=more)[0].text))
+                    got = f"#{m['found_rank']}" if m["found_rank"] else "no"
+                    t = totals.setdefault((more, switches, question == CLUSTER_QUESTION), [0, 0, 0, 0])
+                    t[0] += m["found_rank"] is not None and m["found_rank"] <= cause_brief.K
+                    t[1] += 1
+                    if state.decisive:
+                        got += " / " + (m["linked"]["link"] if m["linked"] else "no")
+                        t[2] += m["linked"] is not None
+                        t[3] += 1
+                    line.append(got)
+        rows.append(line)
+    out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)] + ["| " + " | ".join(r) + " |" for r in rows]
+    total = ["**object in the first 3 / decisive change linked**", ""]
+    for more in (True, False):
+        for switches in ("081", "causeDiscovery"):
+            for cluster in (True, False):
+                t = totals[(more, switches, cluster)]
+                total.append(f"**{t[0]}/{t[1]} · {t[2]}/{t[3]}**")
+    out.append("| " + " | ".join(total) + " |")
+    return "\n".join(out) + "\n"
+
+
+def test_the_view_table(monkeypatch):
+    text = view_table(monkeypatch)
+    if path := os.environ.get("UPDATE_CAUSE_BRIEF_VIEW_TABLE"):
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
     assert "**" in text

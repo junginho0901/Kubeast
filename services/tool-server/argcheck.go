@@ -199,13 +199,16 @@ func validateCallArgs(tool string, args map[string]interface{}) error {
 	return validateToolArgs(args)
 }
 
-// changesViewServed is k8s-service's TimelineChangesView: AI_TIMELINE_CHANGES, or alert investigations on with their
-// step 0 reading the view. ALERT_INVESTIGATION_ENABLED (0.7.8) is read as ai-service reads it ("true" in any case);
-// the v0.7.9 switches with the one switch rule.
+// changesViewServed is k8s-service's TimelineChangesView: AI_TIMELINE_CHANGES, alert investigations on with their
+// step 0 reading the view, or the cause question mode (causeMode), whose incident brief reads it (k8s-service also
+// asks AI_ENABLED, which a tool-server, made only with the AI, has on). ALERT_INVESTIGATION_ENABLED (0.7.8) is read
+// as ai-service reads it ("true" in any case); the v0.7.9 and later switches with the one switch rule. ai-service
+// sends the view only in the calls these switches are for (tools.changes_view_on).
 func changesViewServed() bool {
 	return config.EnvSwitch("AI_TIMELINE_CHANGES") ||
 		(strings.EqualFold(strings.TrimSpace(os.Getenv("ALERT_INVESTIGATION_ENABLED")), "true") &&
-			config.EnvSwitch("ALERT_INVESTIGATION_CHANGES_FIRST"))
+			config.EnvSwitch("ALERT_INVESTIGATION_CHANGES_FIRST")) ||
+		causeMode()
 }
 
 // validateToolArgs rejects any argument that would not be read by kubectl as

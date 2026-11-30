@@ -286,13 +286,14 @@ def graph(state: State, issues: dict, namespace: str) -> dict:
     return {"namespace": namespace, "counts_by_kind": {}, "nodes": list(nodes.values()), "edges": edges}
 
 
-def changes(state: State, args: dict) -> dict:
+def changes(state: State, args: dict, more: bool = True) -> dict:
+    """The changes view's answer; `more`: with ai.timelineChangesMore, whose sources a named namespace's read adds."""
     ns = args.get("namespace") or ""
     since = args.get("since_time") or ""
     out = []
     for c in state.changes + NOISE_CHANGES:
-        if c.get("more") and not ns:
-            continue  # NetworkPolicy and Service writes and replica counts: a named namespace's only
+        if c.get("more") and not (ns and more):
+            continue  # NetworkPolicy and Service writes and replica counts: a named namespace's only, with the switch
         if ns and c.get("namespace") and c["namespace"] != ns:
             continue  # a node's conditions are in every read (k8s-service nodeChanges), a namespace's objects in its own
         if since and c["when"] < since:
@@ -324,8 +325,9 @@ def events(state: State, issues: dict, args: dict) -> dict:
             "rollout_history": rollouts, "events": rows}
 
 
-def answer(state: State, switches: str, tool: str, args: dict) -> str:
-    """tool-server's answer of one read of the brief in a state (a JSON string, as the chat keeps it)."""
+def answer(state: State, switches: str, tool: str, args: dict, more: bool = True) -> str:
+    """tool-server's answer of one read of the brief in a state (a JSON string, as the chat keeps it); `more`: the changes
+    view with ai.timelineChangesMore."""
     issues = state.issues[switches]
     if tool == "issues":
         if args.get("namespace"):
@@ -335,7 +337,7 @@ def answer(state: State, switches: str, tool: str, args: dict) -> str:
             return json.dumps(scoped)
         return json.dumps(issues)
     if tool == "timeline" and args.get("view") == "changes":
-        return json.dumps(changes(state, args))
+        return json.dumps(changes(state, args, more))
     if tool == "timeline":
         return json.dumps(events(state, issues, args))
     if tool == "resource_graph":

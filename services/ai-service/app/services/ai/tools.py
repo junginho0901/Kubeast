@@ -8,7 +8,9 @@
 # (tool dispatch) 의 if-elif chain 과 매칭되어야 함. name 변경 / 추가 / 삭제 시
 # dispatch 도 함께 갱신.
 
-from typing import Dict, List, NamedTuple, Tuple
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Dict, Iterator, List, NamedTuple, Tuple
 
 from app.services import cause_naming, edge_gap, switch
 
@@ -2079,11 +2081,36 @@ def quiet_changes_on() -> bool:
     return switch.env_on("AI_QUIET_CHANGES")
 
 
+# Set while the chat's incident brief makes its own reads (streaming._incident_brief, brief_reads), never for a model's call.
+_BRIEF_READ: ContextVar[bool] = ContextVar("kubeast_incident_brief_read", default=False)
+
+
+@contextmanager
+def brief_reads() -> Iterator[None]:
+    """Around one read of the incident brief (cause_brief), made by the server before the first model call: its timeline
+    calls may keep the changes view with AI_CAUSE_MODE (changes_view_on)."""
+    token = _BRIEF_READ.set(True)
+    try:
+        yield
+    finally:
+        _BRIEF_READ.reset(token)
+
+
+def brief_changes_view_on() -> bool:
+    """Whether the incident brief reads the changes view: with AI_TIMELINE_CHANGES or AI_CAUSE_MODE (chart ai.causeMode,
+    whose brief it is), as an alert investigation's step 0 reads it with its own switch. The model is offered the view
+    only with AI_TIMELINE_CHANGES (offer_timeline_changes)."""
+    return timeline_changes_on() or switch.env_on("AI_CAUSE_MODE")
+
+
 def changes_view_on(session_id: object = None) -> bool:
-    """Whether a timeline call of this session may keep the changes view: with AI_TIMELINE_CHANGES, or in an alert
-    investigation (its session id starts "investigation:") with ALERT_INVESTIGATION_CHANGES_FIRST, whose step 0 reads it.
-    Otherwise dispatch drops view, as before the view: a chat keeps none with only the investigation's switch on."""
+    """Whether a timeline call of this session may keep the changes view: with AI_TIMELINE_CHANGES, in an alert
+    investigation (its session id starts "investigation:") with ALERT_INVESTIGATION_CHANGES_FIRST, whose step 0 reads it,
+    or in a read of the chat's incident brief (brief_reads) with AI_CAUSE_MODE. Otherwise dispatch drops view, as before
+    the view: a chat's model keeps none with only the investigation's switch or the cause mode on."""
     if timeline_changes_on():
+        return True
+    if _BRIEF_READ.get() and switch.env_on("AI_CAUSE_MODE"):
         return True
     return str(session_id or "").startswith("investigation:") and switch.env_on("ALERT_INVESTIGATION_CHANGES_FIRST")
 

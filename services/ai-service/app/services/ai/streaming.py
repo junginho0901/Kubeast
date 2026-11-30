@@ -733,18 +733,21 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
     theirs for its hypotheses (cause_ledger), within the length less that number; one that cannot be built leaves the
     messages as they were. Yields the reads' SSE events and sets cause.brief, which the answer's usage keeps."""
     from app.services.ai import cause_brief
-    from app.services.ai.tools import changes_view_on
+    from app.services.ai.tools import brief_changes_view_on, brief_reads
 
-    plan = cause_brief.Plan(message, cause.offered, changes_view=changes_view_on(session_id))
+    # the changes view with the mode itself, as an investigation's step 0 reads it with its own switch; the model's
+    # calls keep it only with ai.timelineChanges (tools.changes_view_on)
+    plan = cause_brief.Plan(message, cause.offered, changes_view=brief_changes_view_on())
     try:
         while (step := plan.next_read()) is not None:
             name, args = step
             call_id = len(tool_calls_log)
             yield f"data: {json.dumps({'function': name, 'args': shown_tool_args(name, args), 'call_id': call_id}, ensure_ascii=False)}\n\n"
-            events, entry, llm_text = await _call_tool(
-                service, db, session, session_id, tools, tool_context, name, args,
-                iteration=0, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id, timeout=plan.timeout(),
-            )
+            with brief_reads():  # around the call only: never across a yield of this generator
+                events, entry, llm_text = await _call_tool(
+                    service, db, session, session_id, tools, tool_context, name, args,
+                    iteration=0, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id, timeout=plan.timeout(),
+                )
             for event in events:
                 yield event
             tool_calls_log.append(entry)
