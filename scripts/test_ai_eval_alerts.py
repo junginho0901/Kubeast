@@ -160,7 +160,7 @@ class FakeKubeast:
                     claims["exp"] = 1_700_000_000 + self.lifetime
                 token = jwt(claims)
                 self.valid.add(token)
-                return 200, {"access_token": token}
+                return 200, {"user": {"email": body.get("email")}, "cookie": token}
             if path == "/api/v1/alerts/webhook":
                 return self.webhook(query, headers, body)
             auth = headers.get("Authorization", "")
@@ -262,13 +262,15 @@ class Server:
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(length)) if length else {}
                 status, answer = outer.fake.handle(self.command, url.path, query, self.headers, body)
+                # A sign-in's token goes in the cookie only, as auth-service sends it: the body holds the person.
+                cookie = answer.pop("cookie") if url.path == "/api/v1/auth/login" and status == 200 else None
                 stream = isinstance(answer, str)
                 data = answer.encode() if stream else b"" if answer is None else json.dumps(answer).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "text/event-stream" if stream else "application/json")
                 self.send_header("Content-Length", str(len(data)))
-                if url.path == "/api/v1/auth/login" and status == 200:  # the token in the cookie too, as auth-service sets it
-                    self.send_header("Set-Cookie", f"kubeast.token={answer['access_token']}; Path=/; HttpOnly; SameSite=Strict")
+                if cookie:
+                    self.send_header("Set-Cookie", f"kubeast.token={cookie}; Path=/; HttpOnly; SameSite=Strict")
                 self.end_headers()
                 self.wfile.write(data)
 

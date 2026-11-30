@@ -151,6 +151,8 @@ SELECT name, 'kubeast:role:' || slug_0_7_7 AS group_0_7_7, 'kubeast:role:' || sl
 
 0.7.8부터 `pdb.minAvailable`은 없습니다. 레플리카를 2개 이상으로 두거나 autoscaling의 `minReplicas`가 2 이상인 서비스만 PodDisruptionBudget을 받고, 노드 drain이 그중 한 번에 몇 개를 내보낼 수 있는지는 `pdb.maxUnavailable`(1)이 정합니다. 값에 `pdb.minAvailable`이 남아 있으면 업그레이드가 그렇다고 말하고 멈춥니다. 그 줄을 지우고, 다른 수를 원하면 `pdb.maxUnavailable`을 넣으세요.
 
+0.8.1부터 `POST /api/v1/auth/login`과 `POST /api/v1/auth/refresh`의 응답은 `{"user": …}`이고 토큰이 없습니다. 콘솔에는 할 일이 없습니다. 본문에서 `access_token`을 읽던 스크립트는 토큰을 받지 못하고 다음 요청에서 401을 받습니다. 응답의 `Set-Cookie` 헤더에서 세션 쿠키를 읽게 하거나 API 키를 쓰세요([보안·감사](security-audit.md#로그인)).
+
 **0.7.8부터 기본 모델은 `gpt-4o-mini` 대신 `gpt-6-luna`입니다.** OpenAI는 2027-01-14에 `gpt-4o-mini-2024-07-18`을 종료하고 대체 모델로 `gpt-6-luna`를 안내합니다([deprecations](https://developers.openai.com/api/docs/deprecations)).
 
 - 업그레이드는 저장된 모델 설정의 모델을 바꾸지 않습니다. ai-service가 처음 시작할 때 `ai.model`로 만든 `default-openai` 설정도 그대로입니다. 2027-01-14 전에 **Admin > AI Models**에서 바꾸세요.

@@ -153,6 +153,8 @@ From 0.7.8 k8s-service and tool-server sign in to the chart's Redis as users of 
 
 From 0.7.8, `pdb.minAvailable` is gone: a service gets a PodDisruptionBudget only when it is set to two or more replicas or autoscales with `minReplicas` 2 or more, and `pdb.maxUnavailable` (1) says how many of them a node drain may evict at once. Values that still set `pdb.minAvailable` stop the upgrade and say so; take it out, and set `pdb.maxUnavailable` if you want another number.
 
+From 0.8.1 the answers of `POST /api/v1/auth/login` and `POST /api/v1/auth/refresh` are `{"user": …}` and carry no token. The console needs nothing. A script that reads `access_token` from that body gets none, and its next request is answered 401: have it read the session cookie from the answer's `Set-Cookie` header, or use an API key ([Security and audit](security-audit.md#sign-in)).
+
 **The default model is `gpt-6-luna` from 0.7.8, in place of `gpt-4o-mini`.** OpenAI shuts down `gpt-4o-mini-2024-07-18` on 2027-01-14 and names `gpt-6-luna` as its replacement ([deprecations](https://developers.openai.com/api/docs/deprecations)).
 
 - An upgrade leaves the model of every saved setting as it is, also the `default-openai` setting ai-service made from `ai.model` at its first start. Change it in **Admin > AI Models** before 2027-01-14.

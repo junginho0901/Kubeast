@@ -88,7 +88,7 @@ kube-prometheus-stack은 기본으로 `release` 라벨로 ServiceMonitor와 Prom
 
 | 이름 | 식 | 뜻 |
 |---|---|---|
-| `KubeastAuditStoreDown` | `min by (service) (kubeast_audit_store_up) == 0` 2분 | 감사 DB에 쓸 수 없어 감사 대상 동작을 거부하는 중 |
+| `KubeastAuditStoreDown` | `min by (service) (kubeast_audit_store_up) == 0` 2분 | 2분 동안 읽을 때마다 그 서비스의 파드 하나 이상이 감사 DB의 답을 500 ms 안에 받지 못함. 파드는 자기 확인도 답을 받지 못하는 동안 감사 대상 동작을 거부함 |
 | `KubeastHighErrorRate` | 5xx 비율 > `errorRatio`(0.05) 10분 | 콘솔 오류율. 데이터베이스 장애가 그보다 길면 로그인한 사람의 읽기만으로도 울립니다. 세션을 읽을 수 없는 요청은 503으로 답하기 때문입니다(0.7.7은 이 알림이 세지 않는 4xx인 401로 답했습니다). API 서버가 20초 안에 답을 시작하지 않는 클러스터 읽기도 k8s-service의 503이므로, 끊긴 클러스터 하나의 화면을 사람들이 계속 열어 두면 그것만으로 울 수 있습니다. 클라이언트가 떠나서 끊긴 읽기(화면을 닫거나 새로 고침, 채팅을 멈춤)는 `499`(위)라 전체에는 들어가고 오류에는 들어가지 않으므로, 사람들이 5초 안에 새로 고치는 장애에서는 비율이 조금 낮게 나옵니다 |
 | `KubeastSlowRequests` | p95 > `p95Seconds`(2 s) 10분 | 콘솔 지연 |
 | `KubeastAuditSinkStalled` | `kubeast_audit_sink_pending > 0`이고 마지막 전송 성공 뒤 10분이 넘게 지남, 5분 | 감사 싱크 전송이 멈춤(auth-service 로그에 오류가 남고, 보내지 못한 행은 보존 작업이 지우지 않고 남겨 둠) |
