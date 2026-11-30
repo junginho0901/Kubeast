@@ -137,13 +137,14 @@ func (m *Metrics) Gauge(name, help string, fn func() float64) {
 	}, fn))
 }
 
-// AuditStore exposes the audit store: kubeast_audit_store_up (its Ready check,
-// cached by the store) and kubeast_audit_write_failures_total.
+// AuditStore exposes the audit store: kubeast_audit_store_up (Status's own
+// ping at each scrape, 500 ms at most with Guarded, not Ready's answer) and
+// kubeast_audit_write_failures_total.
 func (m *Metrics) AuditStore(s audit.Statuser) {
 	svc := prometheus.Labels{"service": m.Service}
 	m.Registry.MustRegister(
 		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "kubeast_audit_store_up", Help: "1 when the audit store accepts rows (actions that need an audit row are refused otherwise).", ConstLabels: svc,
+			Name: "kubeast_audit_store_up", Help: "1 when the audit store answers the ping Status makes at each scrape (not the readiness answer that refuses audited actions).", ConstLabels: svc,
 		}, func() float64 {
 			if s.Status(context.Background()).Ready {
 				return 1

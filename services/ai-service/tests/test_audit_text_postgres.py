@@ -57,7 +57,7 @@ async def db(monkeypatch):
     monkeypatch.setattr(app.database, "db_initialized", True)
     monkeypatch.setattr(app.database, "interrupted_checked", True)
     monkeypatch.setattr(audit_writer, "_write_broken", False)
-    monkeypatch.setattr(audit_writer, "_write_doubt", False)
+    monkeypatch.setattr(audit_writer, "_rows_seen", audit_writer._rows_refused)
     monkeypatch.setattr(audit_writer, "_ready_cache", {"at": 0.0, "ok": True, "error": None})
     try:
         async with service.engine.begin() as conn:

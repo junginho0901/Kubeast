@@ -44,4 +44,7 @@ def _fresh_audit_readiness():
 
     audit_writer._ready_cache.update(at=0.0, ok=True, error=None)
     audit_writer._write_broken = False
+    audit_writer._rows_seen = audit_writer._rows_refused
+    audit_writer._check = None  # 앞 시험의 이벤트 루프에서 띄운 확인은 이 시험의 확인이 아니다
+    audit_writer._check_tasks.clear()
     yield
