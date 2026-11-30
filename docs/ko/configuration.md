@@ -224,6 +224,7 @@ ai:
                            # 화면과 감사 로그의 오류 글, debugDump 줄은 enabled와 disable의 값과 상관없이 모든 자격 증명 규칙으로 가립니다
   timelineChanges: false   # (alpha) AI 도구 timeline의 changes 보기(기간 동안 바뀐 것, 값은 읽지 않음)와 그것을 먼저 보라는 채팅 지시를 켭니다
   timelineChangesMore: false # (alpha) 그 보기가 지정한 네임스페이스에서 만들어진 Job, NetworkPolicy·Service 쓰기, 레플리카 수 변경도 답합니다
+                             # (causeMode의 사건 요약은 이 값과 상관없이 자기 읽기에서 요청합니다)
                            # (메타데이터만, 호출마다 목록 4~5번 더). 이것만 켜면 아무것도 열리지 않습니다. 끄면 전과 같습니다
   quietChanges: false      # (alpha) 그 보기가 ConfigMap·Secret 쓰기마다 키(이름만)와 앞서 쓴 매니저, 그 객체를 쓰는 실행 중 파드의 워크로드를
                            # 모델이 준 시각에 가까운 순으로 답합니다(원래 읽는 목록에서, 요청 더 없음). 채팅은 전부터 있던 고장을 원인으로
@@ -257,7 +258,9 @@ ai:
                            # 조사는 result에 남깁니다. k8s_find_resource의 못 찾음 답은 일이 아니라 그 검색이 끝났다고 말합니다.
                            # 도구 결과는 모델이 따로 정하지 않았으면 12,000자까지 읽고, issues는 그 안에 요약·근원 후보·워크로드별
                            # 증상 차례로 답합니다(features.md, ai-alerts.md). 채팅의 사건 요약은 timeline의 changes 보기를 읽고,
-                           # 그래서 k8s-service가 그 경로에 답합니다. 모델에는 timelineChanges를 켰을 때만 그 보기를 줍니다.
+                           # 그래서 k8s-service가 그 경로에 답합니다. 이 경로는 언제 무엇이 바뀌었는지만 답하고 값은 답하지 않으며,
+                           # 물어본 사람으로 읽습니다. 모델에는 timelineChanges를 켰을 때만 그 보기를 줍니다. 요약이 이름을 정한
+                           # 네임스페이스를 읽을 때는 timelineChangesMore의 목록도 요청합니다.
                            # 끄면 전과 같습니다. Compose도 ai-service·tool-server·k8s-service에 AI_CAUSE_MODE=true를 정합니다
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다

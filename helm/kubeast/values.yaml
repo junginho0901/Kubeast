@@ -589,7 +589,7 @@ ai:
   # selector or ports and replica counts set, read as the user and as metadata only: four lists more a call, five where
   # the namespace may have a StatefulSet, none without a namespace. Adds to the view wherever it is served
   # (timelineChanges, alert investigations' changesFirst, or causeMode's incident brief); alone it opens nothing. Off: the
-  # view is as it was.
+  # view is as it was; causeMode's incident brief still asks for these in its reads of a named namespace.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   timelineChangesMore: false
   # ConfigMap and Secret writes edited in place, which start no rollout, no new pod and no event. The changes view answers
@@ -716,7 +716,10 @@ ai:
   # before the first model call (the incident brief), the timeline's changes
   # view included: k8s-service serves the view's routes with this on, as with
   # alert investigations' changesFirst, while the model is offered the view
-  # only with timelineChanges. Other questions, the floating chat and the MCP
+  # only with timelineChanges. The routes answer when and what changed (times,
+  # managers, names, images, field and key names), never a value, and read as
+  # the person who asked; the brief's reads of a named namespace also ask for
+  # timelineChangesMore's lists. Other questions, the floating chat and the MCP
   # server are as before. Off: everything as before.
   # Stage: alpha, on by default (the 0.8.2 AI gate decides; this is the way back).
   causeMode: true

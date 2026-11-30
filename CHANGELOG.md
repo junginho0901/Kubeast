@@ -7,7 +7,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Upgrading from 0.8.1
 
 - `ai.logReadWhole` and `ai.causeMode` are new and on by default, where the AI switches of earlier releases were off: the chart reads both with `dig … true`, so an upgrade with values kept from 0.8.1 (`--reset-then-reuse-values`) turns them on as well. The ConfigMap gains `AI_LOG_READ_WHOLE` and `AI_CAUSE_MODE`, both `"true"`, so its checksum changes and the pods that read it roll once. Set either to `false` to keep 0.8.1's tools, prompts and answers; off, they are the bytes they were.
-- With `ai.causeMode` on, k8s-service serves the timeline's changes routes (`/api/v1/timeline/changes`, `/api/v1/namespaces/{namespace}/timeline/changes`) also while `ai.timelineChanges` is off, as it does for alert investigations with `changesFirst`: the chat's incident brief reads them as the person. They read metadata only and ask the same `list` permissions ([Cluster requirements](docs/cluster-requirements.md)). The model is still offered the view only with `ai.timelineChanges`. Compose sets `AI_CAUSE_MODE` for k8s-service too.
+- With `ai.causeMode` on, k8s-service serves the timeline's changes routes (`/api/v1/timeline/changes`, `/api/v1/namespaces/{namespace}/timeline/changes`) also while `ai.timelineChanges` is off, as it does for alert investigations with `changesFirst`: the chat's incident brief reads them as the person. They answer when and what changed (times, managers, names, images, field and key names), never a value, and ask the same `list` permissions ([Cluster requirements](docs/cluster-requirements.md)). The model is still offered the view only with `ai.timelineChanges`. Compose sets `AI_CAUSE_MODE` for k8s-service too.
+- The brief's reads of a named namespace also ask for the lists of `ai.timelineChangesMore` (Jobs, NetworkPolicies, Services, Deployments and StatefulSets, as metadata) with that switch off: k8s-service gives them to a changes request that asks (`with_more`) while `ai.causeMode` is on. The model's calls get them only with `ai.timelineChangesMore`, as before. With `ai.causeMode` off nothing asks for them.
+- The gateway runs a new image (Security below), so its pods roll for it as well. An install that sets `images.gateway` itself keeps its own image.
 
 ### Added
 
@@ -22,6 +24,12 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Changed
 
 - English text on the screens is in sentence case, by the rule now in [DESIGN.md](DESIGN.md) "Typography": buttons, menu items, tabs, labels, column heads and titles take a capital only on their first word and on names ("New chat", "Add model", "Load logs", "Run now", "Next run"), while Kubernetes kinds, products, acronyms and the names of screens (the sidebar items and their page titles) keep theirs. The drawers' labels and their Korean entries changed with them, and a few labels now name the kind they point at ("ServiceAccount", "PriorityClass", "Create LimitRange"). A script or test that finds the console's elements by their English text finds them by the new text.
+
+### Security
+
+- The gateway runs `nginx/nginx-unprivileged:1.31.10-alpine3.24`, where it ran `nginxinc/nginx-unprivileged:1.31-alpine`. NGINX publishes this image as `nginx/nginx-unprivileged` from 1.31.7 on, and the `nginxinc` tag stayed at 1.31.7 on Alpine 3.24.2. That image holds brotli-libs 1.2.0-r1 (CVE-2026-111497, critical) and 19 high findings that Alpine has fixed. The new image is on Alpine 3.24.4, and trivy finds no fixed critical or high finding in it.
+- The console's image is built on the same `nginx/nginx-unprivileged:1.31.10-alpine3.24`, where it was built on `nginxinc/nginx-unprivileged:1.31-alpine`, so it serves with nginx 1.31.10, not 1.31.7. Its build still upgrades the Alpine packages of its base, as before. The user (101), the port, the paths and the nginx configuration it relies on are the same.
+- `images.postgres` stays `postgres:18-alpine`. Its `gosu` is built with Go 1.24.6, which trivy reports for CVE-2025-68121 (critical, in `crypto/tls`). No `postgres:18` image holds a later build of `gosu` (18.7 on Alpine 3.24 and 3.23, 2026-11-21, and on Debian 13, 2026-11-26). `gosu` holds no `crypto/tls` code, and govulncheck finds the advisory in none of its packages. The chart runs PostgreSQL as uid 70, so the image's entrypoint does not start `gosu`. This is an advisory that cannot reach Kubeast, in the terms of [SECURITY.md](SECURITY.md) "Third-party components".
 
 ## [0.8.1] - 2026-11-30
 
