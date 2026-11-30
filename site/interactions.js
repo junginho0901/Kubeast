@@ -125,7 +125,7 @@
     function showRecording(key){
       const clip=clips[key],card=clip&&document.querySelector('.card[data-clip="'+clip+'"]');
       video.hidden=!card;posterText.hidden=!!card;
-      if(card){const source=card.querySelector('video');video.poster=source.getAttribute('poster');if(video.dataset.clip!==clip){video.dataset.clip=clip;video.src=source.dataset.src;}video.controls=still.matches;if(!still.matches)video.play().catch(()=>{});caption.textContent=t('녹화 영상 · ','Recording · ')+card.querySelector('h3 [lang="'+root.lang+'"]').textContent;}
+      if(card){const source=card.querySelector('video');video.poster=source.dataset.poster;if(video.dataset.clip!==clip){video.dataset.clip=clip;video.src=source.dataset.src;}video.controls=still.matches;if(!still.matches)video.play().catch(()=>{});caption.textContent=t('녹화 영상 · ','Recording · ')+card.querySelector('h3 [lang="'+root.lang+'"]').textContent;}
       else{stopVideo();const [title,ko,en]=notes[key];posterText.innerHTML='<b>'+esc(title)+'</b><span>'+esc(t(ko,en))+'</span>';caption.textContent=t('예시 데이터 화면','Sample data screen');}
     }
     function hint(){
