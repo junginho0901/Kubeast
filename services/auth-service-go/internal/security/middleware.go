@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // TokenVersionLookup returns the user's current revocation counter and
@@ -148,7 +149,7 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			if authHeader := r.Header.Get("Authorization"); authHeader != "" {
 				parts := strings.SplitN(authHeader, " ", 2)
 				if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") {
-					http.Error(w, `{"detail":"Invalid Authorization header"}`, http.StatusUnauthorized)
+					response.Error(w, http.StatusUnauthorized, "Invalid Authorization header")
 					return
 				}
 				tokenStr = strings.TrimSpace(parts[1])
@@ -159,29 +160,29 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 				}
 			}
 			if tokenStr == "" {
-				http.Error(w, `{"detail":"Missing Authorization header"}`, http.StatusUnauthorized)
+				response.Error(w, http.StatusUnauthorized, "Missing Authorization header")
 				return
 			}
 			if !auth.CSRFSafe(r, fromCookie) {
-				http.Error(w, `{"detail":"Missing X-Requested-With header"}`, http.StatusForbidden)
+				response.Error(w, http.StatusForbidden, "Missing X-Requested-With header")
 				return
 			}
 
 			claims, err := jwtMgr.ValidateToken(tokenStr)
 			if err != nil {
-				http.Error(w, `{"detail":"Invalid token"}`, http.StatusUnauthorized)
+				response.Error(w, http.StatusUnauthorized, "Invalid token")
 				return
 			}
 
 			userID := strings.TrimSpace(fmt.Sprintf("%v", claims["sub"]))
 			if userID == "" || userID == "<nil>" {
-				http.Error(w, `{"detail":"Invalid token"}`, http.StatusUnauthorized)
+				response.Error(w, http.StatusUnauthorized, "Invalid token")
 				return
 			}
 
 			sys, _ := claims["sys"].(string)
 			if sys != "" && (!takesInvestigator || fromCookie || sys != auth.SystemInvestigator || userID != InvestigatorSubject) {
-				http.Error(w, `{"detail":"This route does not take a system token"}`, http.StatusForbidden)
+				response.Error(w, http.StatusForbidden, "This route does not take a system token")
 				return
 			}
 
@@ -195,12 +196,12 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 					return
 				}
 				if err != nil || int(claimed) != current.Version {
-					http.Error(w, `{"detail":"Token revoked"}`, http.StatusUnauthorized)
+					response.Error(w, http.StatusUnauthorized, "Token revoked")
 					return
 				}
 				if current.SignedOutAt(SignInTime(claims)) {
 					if r.URL.Path != RefreshPath {
-						http.Error(w, `{"detail":"Session expired; sign in again"}`, http.StatusUnauthorized)
+						response.Error(w, http.StatusUnauthorized, "Session expired; sign in again")
 						return
 					}
 					ctx = context.WithValue(ctx, signedOutKey{}, true)
@@ -222,7 +223,7 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			// to nil → reject so the stale token forces a re-login.
 			perms := auth.ParsePermissions(claims["permissions"])
 			if perms == nil {
-				http.Error(w, `{"detail":"Invalid token"}`, http.StatusUnauthorized)
+				response.Error(w, http.StatusUnauthorized, "Invalid token")
 				return
 			}
 
@@ -235,7 +236,7 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			// sign out (same rule as pkg/auth's middleware in the other services).
 			if role == "Pending" {
 				if _, allowed := auth.PendingAllowedPaths[r.URL.Path]; !allowed {
-					http.Error(w, `{"detail":"Account pending approval"}`, http.StatusForbidden)
+					response.Error(w, http.StatusForbidden, "Account pending approval")
 					return
 				}
 			}

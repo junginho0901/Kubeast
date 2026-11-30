@@ -18,6 +18,8 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"strings"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Header carries the token.
@@ -33,12 +35,12 @@ func Middleware(token string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if token == "" {
-				http.Error(w, `{"detail":"internal API token not configured"}`, http.StatusServiceUnavailable)
+				response.Error(w, http.StatusServiceUnavailable, "internal API token not configured")
 				return
 			}
 			got := strings.TrimSpace(r.Header.Get(Header))
 			if got == "" || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
-				http.Error(w, `{"detail":"internal API token required"}`, http.StatusUnauthorized)
+				response.Error(w, http.StatusUnauthorized, "internal API token required")
 				return
 			}
 			next.ServeHTTP(w, r)

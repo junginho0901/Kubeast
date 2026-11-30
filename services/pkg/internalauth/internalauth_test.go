@@ -38,6 +38,19 @@ func TestMiddleware(t *testing.T) {
 	}
 }
 
+// A refusal is a JSON body and says so in its Content-Type, with the bytes it had before.
+func TestMiddlewareRefusalsAreJSON(t *testing.T) {
+	for token, want := range map[string]string{
+		"s3cret": `{"detail":"internal API token required"}` + "\n",
+		"":       `{"detail":"internal API token not configured"}` + "\n",
+	} {
+		w := serve(token, "nope")
+		if w.Header().Get("Content-Type") != "application/json" || w.Body.String() != want {
+			t.Errorf("token %q: %q %q, want application/json %q", token, w.Header().Get("Content-Type"), w.Body.String(), want)
+		}
+	}
+}
+
 func TestSet(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	Set(req, "")
