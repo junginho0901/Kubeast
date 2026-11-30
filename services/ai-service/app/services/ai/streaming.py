@@ -15,13 +15,17 @@ import json
 import time
 from typing import Callable, Optional, TYPE_CHECKING
 
+from app.services import cause_naming
 from app.services.ai import access as access_mod
 from app.services.ai import budget as budget_mod
+from app.services.ai import cause_check
 from app.services.ai import charts
 from app.services.ai import chat_steps
 from app.services.ai import formatters
 from app.services.ai import history as history_mod
 from app.services.ai import limits
+from app.services.ai import once_more
+from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import repeats as repeats_mod
 from app.services.ai import thought_signatures
@@ -299,8 +303,9 @@ async def suggest_optimization_stream(
                 finish_reason = chunk.choices[0].finish_reason
 
             delta = chunk.choices[0].delta
-            if delta and getattr(delta, "content", None):
-                yield "data: " + json.dumps({"kind": "answer", "content": delta.content}, ensure_ascii=False) + "\n\n"
+            piece = openai_compatible.text(getattr(delta, "content", None)) if delta else ""
+            if piece:
+                yield "data: " + json.dumps({"kind": "answer", "content": piece}, ensure_ascii=False) + "\n\n"
 
         yield (
             "data: "
@@ -948,6 +953,10 @@ async def session_chat_stream(
         limit_setting = chat_steps.SETTING
         no_calls = tool_turn.no_more_calls(service, tools)  # what a call that may call no tool adds to its request
         read_so_far = ""  # on a subscription stopped at its limit, what the tools returned, for the last call
+        # ai.askOnceMore: AI Chat with an API key asks once more about an answer that called no tool and says what it will read
+        ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
+                     and once_more.enabled())
+        asked_again = False
         final = False
         last_finish_reason = not_started = None
         iteration = 0
@@ -1065,6 +1074,10 @@ async def session_chat_stream(
                 collected_reasoning: dict = {}  # a thinking model's reasoning text by key (reasoning_text)
                 stream_usage = None
                 last_finish_reason = None
+                # how much of the text is on screen; an OpenAI-compatible endpoint's answer that opens a JSON object
+                # waits until it is whole, in case it is a tool call written as text (openai_compatible)
+                shown = 0
+                hold_calls = openai_compatible.is_compatible(service.client) and bool(_fc_kwargs.get("tools"))
 
                 async for chunk in stream:
                     if read_so_far and getattr(chunk, "queued", None) is not None:
@@ -1081,10 +1094,13 @@ async def session_chat_stream(
                         last_finish_reason = fr
                     reasoning_text.add_delta(service, collected_reasoning, delta)
 
-                    # 텍스트 content → 즉시 프론트엔드로 스트리밍
-                    if delta.content:
-                        stream_content += delta.content
-                        yield f"data: {json.dumps({'content': delta.content}, ensure_ascii=False)}\n\n"
+                    # the text goes to the screen at once; a list of chunks gives its text chunks (openai_compatible)
+                    piece = openai_compatible.text(delta.content)
+                    if piece:
+                        stream_content += piece
+                        if not (hold_calls and openai_compatible.may_be_call(stream_content)):
+                            yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
+                            shown = len(stream_content)
 
                     # tool_calls delta 누적
                     if delta.tool_calls:
@@ -1119,6 +1135,13 @@ async def session_chat_stream(
                         )
                         + "\n\n"
                     )
+
+                if shown < len(stream_content):
+                    # held back: one call written as text runs no tool and ends the turn, any other text is shown
+                    if not collected_tool_calls and openai_compatible.call_in_text(stream_content, _fc_kwargs.get("tools")):
+                        stream_content = ""
+                        raise openai_compatible.ToolCallAsText()
+                    yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
 
             except Exception as api_error:
                 if read_so_far and not getattr(api_error, "started", True):
@@ -1237,10 +1260,11 @@ async def session_chat_stream(
                                 usage_acct.add_usage(turn_usage, chunk.usage)
                             if chunk.choices and getattr(chunk.choices[0], "delta", None):
                                 delta = chunk.choices[0].delta
-                                if delta.content:
-                                    continuation_text += delta.content
-                                    assistant_content += delta.content
-                                    yield f"data: {json.dumps({'content': delta.content}, ensure_ascii=False)}\n\n"
+                                piece = openai_compatible.text(delta.content)
+                                if piece:
+                                    continuation_text += piece
+                                    assistant_content += piece
+                                    yield f"data: {json.dumps({'content': piece}, ensure_ascii=False)}\n\n"
                             if chunk.choices and getattr(chunk.choices[0], "finish_reason", None):
                                 cont_finish_reason = chunk.choices[0].finish_reason
 
@@ -1250,6 +1274,16 @@ async def session_chat_stream(
                         if cont_finish_reason != "length":
                             break
 
+                if ask_again and not asked_again and assistant_content.strip():
+                    asked_again = True
+                    again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
+                                                 steps_left=max_steps - iteration)
+                    if again is not None:  # no tool was called: the loop goes on once, told so
+                        parts.append(("text", assistant_content))
+                        yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
+                        messages.append({"role": "user", "content": again})
+                        assistant_content = ""
+                        continue
                 break
         
         # The last step wrote nothing either
@@ -1257,6 +1291,17 @@ async def session_chat_stream(
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
             assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
+        elif system_prompt_override is None and cause_naming.on():
+            # ai.causeNaming: an rca block naming the workload while the results show what it reads changed, asked about once
+            more = await cause_check.second_look(service, messages, assistant_content, tool_calls_log, tools, turn_usage,
+                                                 earlier=cc_results if delegated else None)
+            if more:
+                iteration += 1
+                yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"
+                if delegated and any(kind == "text" for kind, _ in parts):
+                    parts.append(("text", more))
+                else:
+                    assistant_content += more
 
         log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
         

@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from typing import Optional, Dict, Any
 
-from app.services.ai import reasoning_text, thought_signatures
+from app.services.ai import openai_compatible, reasoning_text, thought_signatures
 from app.services.ai.debug_dump import log as logger
 from app.services.ai.limits import KUBEAST_KEYS
 from app.services.ai.model_requests import CountedChat
@@ -66,9 +66,31 @@ _SAMPLING_AT_NONE = frozenset({"temperature", "top_p", "top_logprobs", "logprobs
 # (provider, base URL, model) that refused the reasoning text sent back and took the request without it
 # (reasoning_text.refused): later calls leave it out.
 _reasoning_refused: set = set()
+# (provider, base URL, model) that asked for the reasoning of earlier answers back and took the request with thinking
+# turned off (reasoning_text.asked_back): later calls with tools turn it off where an earlier answer has none.
+_thinking_off: set = set()
 
 
-def _refused_param(err: Exception) -> Optional[str]:
+def _schema_check_fields(err: Exception) -> list:
+    """The body fields a schema check's 422 names (FastAPI and pydantic: "detail": [{"loc": ["body", <field>], …}]),
+    at the top of the answer or under its message or error."""
+    body = getattr(err, "body", None)
+    places = [body, *(body.get(k) for k in ("message", "error"))] if isinstance(body, dict) else []
+    fields = []
+    for place in places:
+        detail = place.get("detail") if isinstance(place, dict) else None
+        for item in detail if isinstance(detail, list) else ():
+            loc = item.get("loc") if isinstance(item, dict) else None
+            if isinstance(loc, list) and len(loc) == 2 and loc[0] == "body" and isinstance(loc[1], str):
+                fields.append(loc[1])
+    return fields
+
+
+def _refused_param(err: Exception, compatible: bool = False) -> Optional[str]:
+    if compatible and getattr(err, "status_code", None) == 422:
+        # an OpenAI-compatible endpoint that checks the body's schema (Mistral answers a field it does not take so):
+        # the first named field that may be left out; the next refusal names the next
+        return next((p for p in _schema_check_fields(err) if p in _DROPPABLE), None)
     if getattr(err, "status_code", None) != 400:
         return None
     param = getattr(err, "param", None)
@@ -92,6 +114,11 @@ def _leave_out(kwargs: Dict[str, Any], param: str) -> None:
         kwargs.setdefault("max_completion_tokens", value)
 
 
+def _turn_thinking_off(kwargs: Dict[str, Any]) -> None:
+    kwargs["extra_body"] = {**(kwargs.get("extra_body") or {}), "thinking": dict(reasoning_text.THINKING_OFF)}
+    kwargs["messages"] = reasoning_text.without(kwargs["messages"])
+
+
 class _CompletionsProxy:
     """chat.completions.create 호출에 기본 생성 옵션을 주입하는 얇은 래퍼.
 
@@ -100,11 +127,14 @@ class _CompletionsProxy:
     best-effort 전달한다. Ollama /v1 은 비표준 파라미터를 무시할 수 있다.
     """
 
-    def __init__(self, inner, provider: str, default_options: Optional[Dict[str, Any]], base_url: str = ""):
+    def __init__(self, inner, provider: str, default_options: Optional[Dict[str, Any]], base_url: str = "",
+                 compatible: bool = False):
         self._inner = inner
         self._provider = provider
         self._default_options = default_options or None
         self._base_url = base_url
+        # an OpenAI-compatible endpoint that is not a provider's own API (ProviderAdapter.compatible)
+        self._compatible = compatible
 
     async def create(self, **kwargs: Any):
         if "messages" in kwargs and thought_signatures.is_google(self._provider):
@@ -141,12 +171,22 @@ class _CompletionsProxy:
             drop(param)
         if key in _reasoning_refused and "messages" in kwargs:
             kwargs["messages"] = reasoning_text.without(kwargs["messages"])
-        sent_without_reasoning = False
+        if self._compatible and "messages" in kwargs:
+            kwargs["messages"] = openai_compatible.sent(kwargs["messages"])
+        # thinking named by the options or the call is sent as it is
+        thinking_given = "thinking" in (kwargs.get("extra_body") or {})
+        thinking_off = (self._compatible and not thinking_given and key in _thinking_off and bool(kwargs.get("tools"))
+                        and reasoning_text.lacking(kwargs.get("messages")))
+        if thinking_off:
+            _turn_thinking_off(kwargs)
+        sent_without_reasoning = sent_without_thinking = False
         while True:
             try:
                 out = await self._inner.create(**kwargs)
                 if sent_without_reasoning:
                     _reasoning_refused.add(key)
+                if sent_without_thinking:
+                    _thinking_off.add(key)
                 return out
             except Exception as e:
                 # Sent once at "none" at most: after it reasoning_effort is in the call, or refused and remembered.
@@ -165,7 +205,15 @@ class _CompletionsProxy:
                     else:
                         logger.info("model %s takes tools only at reasoning_effort none; sending it", kwargs.get("model"))
                     continue
-                param = _refused_param(e)
+                if (self._compatible and not thinking_given and not thinking_off and kwargs.get("tools")
+                        and "messages" in kwargs and reasoning_text.asked_back(e)):
+                    # kept only when this request with thinking off is taken
+                    thinking_off = sent_without_thinking = True
+                    _turn_thinking_off(kwargs)
+                    logger.info("model %s asked for the reasoning text of earlier answers back; sending again with "
+                                "thinking turned off", kwargs.get("model"))
+                    continue
+                param = _refused_param(e, self._compatible)
                 if param is None and not sent_without_reasoning and reasoning_text.refused(e, kwargs.get("messages")):
                     # kept only when this request without it is taken: a 400 asking for it back is not remembered
                     sent_without_reasoning = True
@@ -192,9 +240,10 @@ class _CompletionsProxy:
 class _ChatProxy:
     """self.chat 자리를 대체하며 completions 만 래핑."""
 
-    def __init__(self, inner_chat, provider: str, default_options: Optional[Dict[str, Any]], base_url: str = ""):
+    def __init__(self, inner_chat, provider: str, default_options: Optional[Dict[str, Any]], base_url: str = "",
+                 compatible: bool = False):
         self._inner_chat = inner_chat
-        self.completions = _CompletionsProxy(inner_chat.completions, provider, default_options, base_url)
+        self.completions = _CompletionsProxy(inner_chat.completions, provider, default_options, base_url, compatible)
 
     def __getattr__(self, name):
         return getattr(self._inner_chat, name)
@@ -239,8 +288,11 @@ class ProviderAdapter:
 
         # base_url 결정: 사용자 지정 > 프로바이더 기본값
         clean_base_url = (base_url or "").strip()
+        # an OpenAI-compatible endpoint that is not a provider's own API, whose requests and answers take the forms of
+        # reasoning_text and openai_compatible; the others' are as before
+        self.compatible = reasoning_text.applies(self.provider, clean_base_url)
         # whether both tool loops keep a thinking model's reasoning text and send it back here (reasoning_text)
-        self.reasoning_back = reasoning_text.applies(self.provider, clean_base_url)
+        self.reasoning_back = self.compatible
 
         if self.provider in AZURE_PROVIDERS:
             # The v1 API: an OpenAI-compatible endpoint per resource. Without one the
@@ -300,7 +352,8 @@ class ProviderAdapter:
         )
 
         # 생성 옵션(num_ctx 등)을 매 요청에 주입하는 프록시로 chat 인터페이스 노출
-        self.chat = CountedChat(_ChatProxy(self._openai_client.chat, self.provider, self._default_options, resolved_base_url))
+        self.chat = CountedChat(_ChatProxy(self._openai_client.chat, self.provider, self._default_options, resolved_base_url,
+                                           self.compatible))
 
         print(
             f"[Provider Adapter] provider={self.provider}, "

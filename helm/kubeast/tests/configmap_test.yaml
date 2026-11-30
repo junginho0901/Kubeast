@@ -914,6 +914,25 @@ tests:
       - equal:
           path: data.AI_TIMELINE_CHANGES_MORE
           value: "false"
+  - it: keeps the users of ConfigMap and Secret writes off by default
+    asserts:
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "false"
+  - it: turns the users of ConfigMap and Secret writes on from ai.quietChanges
+    set:
+      ai.quietChanges: true
+    asserts:
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "true"
+  - it: values without ai.quietChanges, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.quietChanges: null
+    asserts:
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "false"
   - it: keeps the chat's rules for why questions off by default
     asserts:
       - equal:
@@ -975,6 +994,32 @@ tests:
           path: data.AI_CAUSE_NAMING
           value: "false"
 
+  - it: keeps where a call's time went off by default
+    asserts:
+      - equal:
+          path: data.AI_EDGE_GAP
+          value: "false"
+  - it: turns where a call's time went on from ai.edgeGap, on its own
+    set:
+      ai.edgeGap: true
+    asserts:
+      - equal:
+          path: data.AI_EDGE_GAP
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_NAMING
+          value: "false"
+      - equal:
+          path: data.CALL_GRAPH_CLIENT_LATENCY
+          value: "false"
+  - it: values without ai.edgeGap, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.edgeGap: null
+    asserts:
+      - equal:
+          path: data.AI_EDGE_GAP
+          value: "false"
+
   - it: values without ai.redaction.numbered, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.redaction.pii: true
@@ -1026,6 +1071,29 @@ tests:
       - equal:
           path: data.ALERT_INVESTIGATION_VERDICT
           value: "true"
+
+  - it: keeps the investigator's NetworkPolicy read off by default
+    asserts:
+      - equal:
+          path: data.ALERT_INVESTIGATION_NETWORK_POLICY
+          value: "false"
+  - it: turns the investigator's NetworkPolicy read on from features.alertInvestigation.networkPolicy, on its own
+    set:
+      features.alertInvestigation.networkPolicy: true
+    asserts:
+      - equal:
+          path: data.ALERT_INVESTIGATION_NETWORK_POLICY
+          value: "true"
+      - equal:
+          path: data.ALERT_INVESTIGATION_ENABLED
+          value: "false"
+  - it: values without features.alertInvestigation.networkPolicy, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      features.alertInvestigation.networkPolicy: null
+    asserts:
+      - equal:
+          path: data.ALERT_INVESTIGATION_NETWORK_POLICY
+          value: "false"
 
   - it: writes no switch of an alert's earlier investigations by default
     asserts:
@@ -1101,6 +1169,55 @@ tests:
     asserts:
       - equal:
           path: data.AI_PAST_HINTS
+          value: "false"
+
+  - it: keeps the namespace search of k8s_find_resource off by default
+    asserts:
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "false"
+  - it: turns the namespace search of k8s_find_resource on from ai.findNamespaces, and leaves the tool result details' as it is
+    set:
+      ai.findNamespaces: true
+    asserts:
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "true"
+      - equal:
+          path: data.AI_TOOL_RESULT_DETAILS
+          value: "false"
+  - it: values without ai.findNamespaces, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.findNamespaces: null
+    asserts:
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "false"
+
+  - it: keeps the chat's one more question off by default
+    asserts:
+      - equal:
+          path: data.AI_ASK_ONCE_MORE
+          value: "false"
+  - it: turns the chat's one more question on from ai.askOnceMore, on its own
+    set:
+      ai.askOnceMore: true
+    asserts:
+      - equal:
+          path: data.AI_ASK_ONCE_MORE
+          value: "true"
+      - equal:
+          path: data.AI_FIND_NAMESPACES
+          value: "false"
+      - equal:
+          path: data.AI_CAUSE_QUESTIONS
+          value: "false"
+  - it: values without ai.askOnceMore, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.askOnceMore: null
+    asserts:
+      - equal:
+          path: data.AI_ASK_ONCE_MORE
           value: "false"
 
   - it: keeps the trace span table and the YAML with the spec first off by default

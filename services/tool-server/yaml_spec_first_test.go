@@ -17,6 +17,7 @@ import (
 func withYAMLSpecFirst(t *testing.T, value string) {
 	t.Helper()
 	t.Setenv("AI_YAML_SPEC_FIRST", value)
+	t.Setenv("AI_CAUSE_NAMING", "") // which turns the same answer on (TestYAMLSpecFirst_CauseNamingTurnsItOn)
 	was := redactOpts
 	redactOpts = redact.Options{Enabled: true, Disabled: map[string]bool{}}
 	t.Cleanup(func() { redactOpts = was })
@@ -191,6 +192,27 @@ func TestYAMLSpecFirst_OffTheAnswerIsKubectlsText(t *testing.T) {
 	// what the model reads of it: the annotation's older values, and not the spec
 	if at := strings.Index(out, "\nspec:\n"); at < 4000 {
 		t.Errorf("the spec starts at %d", at)
+	}
+}
+
+// ai.causeNaming gives the same answer with AI_YAML_SPEC_FIRST off, so the field that changed shows; both off, kubectl's.
+func TestYAMLSpecFirst_CauseNamingTurnsItOn(t *testing.T) {
+	out := indexerYAML(t)
+	withYAMLSpecFirst(t, "true")
+	want := readYAML(t, "statefulset", out)
+	if want == out || !strings.HasSuffix(want, indexerDiffers+"\n") {
+		t.Fatalf("not the spec-first answer:\n%s", want)
+	}
+	for _, value := range []string{"", "false"} {
+		withYAMLSpecFirst(t, value)
+		t.Setenv("AI_CAUSE_NAMING", "true")
+		if got := readYAML(t, "statefulset", out); got != want {
+			t.Errorf("AI_YAML_SPEC_FIRST %q with AI_CAUSE_NAMING on: another answer:\n%s", value, got)
+		}
+		t.Setenv("AI_CAUSE_NAMING", "false")
+		if got := readYAML(t, "statefulset", out); got != out {
+			t.Errorf("AI_YAML_SPEC_FIRST %q with AI_CAUSE_NAMING off: the answer changed", value)
+		}
 	}
 }
 

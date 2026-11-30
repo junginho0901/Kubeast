@@ -91,9 +91,11 @@ def test_off_the_rca_instruction_is_to_the_byte_what_it_was_with_every_set_of_it
 
 
 @pytest.mark.asyncio
-async def test_off_the_model_is_sent_what_it_was_and_on_only_the_chats_system_prompt_changes(monkeypatch):
-    """The chat's and the floating chat's messages and tools, an investigation without the block, the MCP tools, the masking."""
-    for name in (*V079_SWITCHES, SWITCH):
+async def test_off_the_model_is_sent_what_it_was_and_on_the_chats_prompt_and_the_yaml_tools_words_change(monkeypatch):
+    """The chat's and the floating chat's messages and tools, an investigation without the block, the MCP tools, the masking.
+    On, the chat's system prompt changes, and every list of tools by k8s_get_resource_yaml's words alone, since the switch
+    turns its spec-first answer on (test_result_shapes.py holds those words)."""
+    for name in (*V079_SWITCHES, SWITCH, "AI_YAML_SPEC_FIRST"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("REDACTION_PII", "true")
     monkeypatch.setenv(SWITCH, "false")
@@ -101,8 +103,15 @@ async def test_off_the_model_is_sent_what_it_was_and_on_only_the_chats_system_pr
     monkeypatch.setenv(SWITCH, "true")
     on = await _what_the_model_reads(monkeypatch)
     assert sorted(name for name in V078 if on[name] != V078[name]) == [
-        "chat messages en", "chat messages fr", "chat messages ko", "chat second call"]
+        "chat messages en", "chat messages fr", "chat messages ko", "chat second call", "chat tools", "floating tools",
+        "investigation first call", "mcp tools"]
     assert on.keys() == V078.keys()
+    # the same lists of tools as with AI_YAML_SPEC_FIRST alone
+    monkeypatch.setenv(SWITCH, "false")
+    monkeypatch.setenv("AI_YAML_SPEC_FIRST", "true")
+    shapes = await _what_the_model_reads(monkeypatch)
+    for name in ("chat tools", "floating tools", "mcp tools"):
+        assert on[name] == shapes[name], name
 
 
 # --- on: what is added, and where ------------------------------------------------------------------------------------

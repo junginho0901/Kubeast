@@ -71,6 +71,11 @@ type Config struct {
 	// Service writes and replica counts set, in a namespace. Alone it opens no route.
 	TimelineChangesMore bool
 
+	// Changes that start no rollout, no new pod and no event (chart ai.quietChanges, off by default): the changes view's
+	// ConfigMap and Secret writes with the running pods that use them, from the lists the view reads anyway. Alone it opens
+	// no route.
+	QuietChanges bool
+
 	// Narrowing for the AI (chart features.anomalyRank, on by default): GET
 	// /namespaces/{namespace}/anomalies ranks what differs from the window
 	// before. Off = the route answers 404 and reads nothing. The rest bound one
@@ -94,6 +99,10 @@ type Config struct {
 	// The calls' client side (chart features.callGraph.clientLatency, off by default): the 90th percentile the caller
 	// measured beside its callee's, one query more. Off = that query is not made and the answer is as before it.
 	CallGraphClientLatency bool
+
+	// Where a call's time went (chart ai.edgeGap, off by default): the means of both sides of each call edge over the
+	// calls' window and the window before it, four queries more. Off = they are not made and the answer is as before it.
+	AIEdgeGap bool
 
 	// Log files inside containers (chart features.logFiles). Off = the routes
 	// answer 404. Only files matching LogFilesPaths (absolute, glob in the file
@@ -229,6 +238,7 @@ func Load() Config {
 		TimelineChangesView: pkgconfig.EnvSwitch("AI_TIMELINE_CHANGES") ||
 			(pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false) && pkgconfig.EnvSwitch("ALERT_INVESTIGATION_CHANGES_FIRST")),
 		TimelineChangesMore: pkgconfig.EnvSwitch("AI_TIMELINE_CHANGES_MORE"),
+		QuietChanges:        pkgconfig.EnvSwitch("AI_QUIET_CHANGES"),
 
 		AnomalyRankEnabled:         pkgconfig.EnvSwitch("ANOMALY_RANK_ENABLED"),
 		AnomalyRankMaxQueries:      pkgconfig.GetEnvInt("ANOMALY_RANK_MAX_QUERIES", 12),
@@ -240,6 +250,7 @@ func Load() Config {
 
 		CallGraphEnabled:       pkgconfig.EnvSwitch("CALL_GRAPH_ENABLED"),
 		CallGraphClientLatency: pkgconfig.EnvSwitch("CALL_GRAPH_CLIENT_LATENCY"),
+		AIEdgeGap:              pkgconfig.EnvSwitch("AI_EDGE_GAP"),
 
 		LogFilesEnabled:    pkgconfig.GetEnvBool("LOG_FILES_ENABLED", false),
 		LogFilesPaths:      pkgconfig.GetEnvList("LOG_FILES_PATHS", ""),

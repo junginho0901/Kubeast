@@ -1,4 +1,5 @@
-// k8s_get_resource_yaml's answer with AI_YAML_SPEC_FIRST (chart ai.yamlSpecFirst, off by default). kubectl prints an
+// k8s_get_resource_yaml's answer with AI_YAML_SPEC_FIRST (chart ai.yamlSpecFirst, off by default) or AI_CAUSE_NAMING
+// (chart ai.causeNaming, off by default). kubectl prints an
 // object's keys by name, so an object kubectl apply made starts with the last-applied-configuration annotation, a copy of
 // older values, and what the model reads of a long one (its first 6,000 characters unless its config says another) ends
 // before the spec. With the switch the spec (data, rules …) comes first, then the metadata without managedFields and
@@ -18,8 +19,11 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
 
-// yamlSpecFirst is AI_YAML_SPEC_FIRST by the one switch rule (config.SwitchOn), read at each answer.
-func yamlSpecFirst() bool { return config.EnvSwitch("AI_YAML_SPEC_FIRST") }
+// yamlSpecFirst is AI_YAML_SPEC_FIRST, or AI_CAUSE_NAMING (chart ai.causeNaming), which turns this answer on too so the
+// field that changed is in what the model reads, by the one switch rule (config.SwitchOn), read at each answer.
+func yamlSpecFirst() bool {
+	return config.EnvSwitch("AI_YAML_SPEC_FIRST") || config.EnvSwitch("AI_CAUSE_NAMING")
+}
 
 // yamlShapeMaxBytes: a longer answer stays as kubectl printed it. The decoded object is the memory, and an answer past
 // bigAnswerBytes has places of its own to wait for.

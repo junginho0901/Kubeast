@@ -58,6 +58,9 @@ class InvestigationSettings:
     # The report's outcome — a cause found, no fault found or cannot tell — in the rca block of evidence_check or ledger,
     # with the server's lists of what was and was not looked at (investigation/verdict.py); nothing with both off.
     verdict: bool = False
+    # features.alertInvestigation.networkPolicy: auth-service's investigator token holds resource.networkpolicy.read, so
+    # network_policy_check and network_policy_effective are offered, and the prompt says when to read them.
+    network_policy: bool = False
     token_url: str = "http://auth-service:8004/api/v1/auth/internal/investigator-token"
     internal_token: str = field(default="", repr=False)
     # A firing inbox alert with no notification for this long shows "status unknown" (Alertmanager resends a
@@ -75,6 +78,9 @@ class InvestigationSettings:
     # ai.causeNaming: the rca block's instruction says how its causes are named (app/services/cause_naming.py); nothing with
     # evidence_check and ledger off.
     cause_naming: bool = False
+    # ai.edgeGap: the rca block's instruction says how the way between two ends of a call is named, and the evidence check
+    # reads both ends of such a cause (app/services/edge_gap.py); nothing with evidence_check and ledger off.
+    edge_gap: bool = False
     # features.alertInvestigation.pastReports.window (investigation/past.py): the alert's window lists the same alert's
     # earlier investigations; nothing of them reaches a model.
     past_window: bool = False
@@ -116,6 +122,7 @@ def load() -> InvestigationSettings:
         console_url=os.getenv("ALERT_INVESTIGATION_CONSOLE_URL", "").strip().rstrip("/"),
         evidence_check=switch.env_on("ALERT_INVESTIGATION_EVIDENCE_CHECK"),
         verdict=switch.env_on("ALERT_INVESTIGATION_VERDICT"),
+        network_policy=switch.env_on("ALERT_INVESTIGATION_NETWORK_POLICY"),
         token_url=os.getenv(
             "AUTH_INVESTIGATOR_TOKEN_URL", "http://auth-service:8004/api/v1/auth/internal/investigator-token"
         ).strip(),
@@ -126,5 +133,6 @@ def load() -> InvestigationSettings:
         call_paths=switch.env_on("CALL_GRAPH_ENABLED"),  # the one switch rule, as tools.call_graph_on
         fault_onset=switch.env_on("AI_FAULT_ONSET"),
         cause_naming=switch.env_on("AI_CAUSE_NAMING"),
+        edge_gap=switch.env_on("AI_EDGE_GAP"),
         past_window=switch.env_on("ALERT_INVESTIGATION_PAST_WINDOW"),
     )

@@ -11,8 +11,8 @@
 # 키워드 ("Kubeast", "도구 호출", "Critical Rules" 등) 가 사라지면 행동이
 # 바뀐다 — tests/test_prompts.py 의 회귀 테스트로 보호.
 
-from app.services import cause_naming, switch
-from app.services.ai.tools import anomaly_rank_on, call_graph_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
+from app.services import cause_naming, edge_gap, switch
+from app.services.ai.tools import anomaly_rank_on, call_graph_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
 
@@ -514,6 +514,11 @@ CAUSE_QUESTION_LINES = {
 _LANGUAGE_HEADING = _line("## Language / 언어")
 CAUSE_NAMING_LINES = {_LANGUAGE_HEADING: cause_naming.CHAT_SECTION + "\n\n" + _LANGUAGE_HEADING}
 
+# Where a call's time went (AI_EDGE_GAP, chart ai.edgeGap, off by default; app/services/edge_gap.py): when to read the edge
+# gaps and how to name the way between two services, right before the language rules, after how to name causes where that
+# is on.
+EDGE_GAP_SECTION = edge_gap.CHAT_SECTION
+
 
 # When a failure began (AI_FAULT_ONSET, chart ai.faultOnset, off by default): a section right before the naming rules
 # (_NAMESPACE_HEADING), after the rules for why questions where they are on. It names no tool to call first and no outcome.
@@ -526,10 +531,24 @@ ONSET_SECTION = """### 전부터 있던 고장과 물은 고장
 - **새로 시작된 것을 못 찾았으면** 어디까지 보았는지와 함께 그렇게 말하고, 전부터 있던 것은 가능성으로만 적으세요."""
 
 
+# ConfigMap and Secret writes edited in place (AI_QUIET_CHANGES, chart ai.quietChanges, off by default), where the changes
+# view is offered: a line after the rule for state questions (and after the one order rule where it is on), since that rule
+# reads only what issues names. What was failing before is a cause on the same terms as in ONSET_SECTION.
+CONFIG_CHANGE_RULE = (
+    "- **조용히 바뀐 설정을 먼저 보세요**: 무엇이 안 되는지 말하지 않은 질문이거나, 먼저 보인 고장(재시작·CrashLoopBackOff 등)이 증상보다 뚜렷이 먼저 "
+    "시작됐으면(`issues`의 since, 재시작 횟수와 처음 시각), 그것을 원인으로 대기 전에 `timeline`을 `view: \"changes\"`로 증상 무렵을 불러(증상이 시작된 "
+    "시각을 알면 `near_time`으로, 모르면 지난 1시간) `config_in_use`를 보세요. ConfigMap·Secret을 제자리에서 고치면 롤아웃·새 파드·이벤트가 없어도 그것을 "
+    "볼륨으로 마운트한 실행 중 파드는 1~2분 안에 새 내용을 읽습니다(env·subPath로 쓰면 컨테이너가 다시 시작된 뒤에야). `used_by`의 워크로드 로그를 그 쓰기 "
+    "앞뒤로 읽어 증상이 그 쓰기 뒤에 시작됐으면 원인은 그 ConfigMap·Secret과 바뀐 키(`keys`)입니다. 쓰기가 증상보다 늦거나 그 워크로드에 증상이 없으면 원인으로 "
+    "대지 마세요. 앞서 시작된 고장은 물은 증상이 그것에서 온다는 호출이 없으면 원인과 따로, 시작한 때와 함께 적으세요."
+)
+
+
 def system_message() -> str:
     """The chat's system prompt: SYSTEM_MESSAGE, with the lines of each switch that is on (timeline's changes view and its
     further sources, anomaly_rank, resource_graph's calls, get_node_metrics with a node, the rules for why questions, when a
-    failure began, how to name causes); with every one off, SYSTEM_MESSAGE as it is."""
+    failure began, how to name causes, ConfigMap and Secret writes edited in place, where a call's time went); with every
+    one off, SYSTEM_MESSAGE as it is."""
     lines: dict = {}
     changes, anomaly, calls = timeline_changes_on(), anomaly_rank_on(), call_graph_on()
     state_rule = _STATE_RULE
@@ -547,6 +566,9 @@ def system_message() -> str:
         lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, ONSET_SECTION + "\n\n" + _NAMESPACE_HEADING)
     if cause_naming.on():
         lines.update(CAUSE_NAMING_LINES)
+    if edge_gap.on():
+        heading = lines.get(_LANGUAGE_HEADING, _LANGUAGE_HEADING)
+        lines[_LANGUAGE_HEADING] = _swapped(heading, _LANGUAGE_HEADING, EDGE_GAP_SECTION + "\n\n" + _LANGUAGE_HEADING)
     rule = None
     if anomaly:
         lines.update(ANOMALY_RANK_LINES)
@@ -557,6 +579,8 @@ def system_message() -> str:
         lines[_STATE_RULE] = state_rule + "\n" + rule
         if changes:
             del lines[_TIME_RULE]
+    if changes and quiet_changes_on():
+        lines[_STATE_RULE] = lines.get(_STATE_RULE, _STATE_RULE) + "\n" + CONFIG_CHANGE_RULE
     if not lines:
         return SYSTEM_MESSAGE
     return "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))

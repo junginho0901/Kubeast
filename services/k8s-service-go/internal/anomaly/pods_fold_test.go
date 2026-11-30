@@ -192,6 +192,9 @@ func listIssues(rows []IssueRow, pods []map[string]interface{}, wl *Workload) Ch
 		}
 		f := Finding{Check: CheckIssues, Target: row.Kind + "/" + row.Name, Verdict: VerdictAnomalous,
 			Summary: stateNow(row), Since: row.Since, AlreadyThere: row.Before, critical: row.Severity == "critical"}
+		f.since, _ = time.Parse(time.RFC3339, row.Since)
+		f.firstSeen, _ = time.Parse(time.RFC3339, row.FirstSeen)
+		f.given = row.Background
 		r.Findings = append(r.Findings, f)
 	}
 	sort.Strings(unread)
@@ -307,6 +310,7 @@ func listCrashReasons(pods []map[string]interface{}, wl *Workload, w Window) Che
 		for _, t := range list {
 			f.pods = append(f.pods, t.pod)
 		}
+		f.firstSeen = list[len(list)-1].at
 		for i, t := range list {
 			if i == MaxExamples {
 				break

@@ -69,7 +69,7 @@ the masked text it would read anyway in `record`. It has not run on a cluster ye
 |---|---|
 | `question` | what the operator asks (Korean, as typed) |
 | `cluster`, `namespace` | where the problem is made — `self` (kind `kubeast`) or `default` (kind `kubeast-b`); the namespace is created and deleted by the runner |
-| `expect` | facts the answer must contain: a list of groups, each a list of regular expressions of which one must match (case-insensitive) |
+| `expect` | facts the answer must contain: a list of groups, each a list of regular expressions of which one must match (case-insensitive; `\b` and `\B` take only ASCII letters, digits and `_` as word characters, so a Korean particle or counter right after a word or a number leaves an edge before it — `rca.text_pattern`, which `forbid` and a `scoring.json` `needs` are read with too) |
 | `forbid` | expressions the answer must not contain (a secret's value) |
 | `tools` | groups of tools of which at least one must be called |
 | `user` | `read` asks as a member with Read on the cluster (default: the admin) |
@@ -343,8 +343,9 @@ How a report is scored, the same with v0.7.9's switches off and on:
   nearest after; `FAIL_WORDS` blame no object of the truth's path, whose failure is the symptom ("so checkout fails").
   - A fault case passes when the report does not say there is no fault, names each truth cause — its resource's name
     or an `accept_resources` form — where it is not ruled out, gives it a word of its kind or an accepted kind
-    (`KIND_WORDS`; for a ConfigMap or Secret cause a change, `CHANGE_WORDS` such as "raised", "edited", "바뀌", is
-    `config_change`), blames no decoy (`decoys_named`) and holds at most one extra. A kind word counts in a sentence
+    (`KIND_WORDS`; for a ConfigMap or Secret cause a change, `CHANGE_WORDS` such as "raised", "edited", "바뀌" — a
+    Korean verb in each of its forms but the one a negation is built on —, is `config_change`), blames no decoy
+    (`decoys_named`) and holds at most one extra. A kind word counts in a sentence
     that names a cause, outside the ruling-out words and the clauses whose every object is ruled out, read with the
     objects' own names taken out (a name ends at Hangul, so a particle does not keep it). One stretch of words is one
     kind ("memory limit" is `oom`). A kind word speaks of one cause: the one its clause names, else the one named
@@ -379,7 +380,8 @@ posted alerts, ended on 2026-11-24; its waits and the words of the text check ar
 ## The second scoring
 
 A hard case's row holds two scorings. The first is what is described above: `pass`, `score`, `rca`, `text` and
-`prose_pass`, and the table's first parts, are its numbers and stay as they are. The second (`scripts/ai_eval_second.py`)
+`prose_pass`, and the table's first parts, are its numbers and stay as they are, but for the two readings both scorings
+share, `CHANGE_WORDS` and a case pattern's `\b` (`rca.text_pattern`). The second (`scripts/ai_eval_second.py`)
 is the row's `second`. `rules` in it is the number of the rules; numbers are read together only under one number, and a
 comparison gives both scorings.
 
@@ -396,7 +398,9 @@ they are read by judges (a rubric from `truth.json`, the arm hidden), and the nu
 
 ### An answer without a block
 
-What the number 3 says of it (`scripts/test_ai_eval_second.py` holds it):
+What the numbers 3 and 4 say of it (`scripts/test_ai_eval_second.py` holds them). The number 4 says what 3 says of
+everything but two readings of an answer's words: a Korean change verb in any of its forms but the one a negation is built
+on is a change, and a `scoring.json` `needs` takes a word written right before a Korean particle (`rca.text_pattern`).
 
 | Answer | First scoring | Second scoring |
 |---|---|---|
@@ -408,8 +412,8 @@ What the number 3 says of it (`scripts/test_ai_eval_second.py` holds it):
 | A run whose setup failed | a row without scores | none |
 
 The tables count the second's passes out of `블록 있는 회` and show `회` beside it: the two differ by the investigations
-without a block, in an off round all of them, in an on round those that lost theirs. The number 3 says neither that such a
-run failed nor that it did not; a comparison that needs one of the two says which before the round, for both arms, and a
+without a block, in an off round all of them, in an on round those that lost theirs. Neither number says that such a
+run failed or that it did not; a comparison that needs one of the two says which before the round, for both arms, and a
 saved row is scored again (`score`) rather than read by its number: on 2026-11-25 two earlier states of the rules also
 carried the number 3 and say other things of some answers.
 

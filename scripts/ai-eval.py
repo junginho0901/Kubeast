@@ -294,8 +294,8 @@ def ask_kept(api: Api, cluster: str, question: str, timeout: int) -> dict:
 
 def grade(case: dict, run: dict) -> dict:
     text = run["answer"]
-    missing = [group for group in case.get("expect", []) if not any(re.search(p, text, re.I) for p in group)]
-    forbidden = [p for p in case.get("forbid", []) if re.search(p, text, re.I)]
+    missing = [group for group in case.get("expect", []) if not any(rca.search_text(p, text) for p in group)]
+    forbidden = [p for p in case.get("forbid", []) if rca.search_text(p, text)]
     called = {c["tool"] for c in run["calls"]}
     no_tool = [group for group in case.get("tools", []) if not called.intersection(group)]
     return {"pass": not missing and not forbidden and not no_tool and not run["error"],

@@ -29,6 +29,12 @@ const (
 	ServerSeconds  = "traces_service_graph_request_server_seconds_bucket"
 	// ClientSeconds is read only with features.callGraph.clientLatency.
 	ClientSeconds = "traces_service_graph_request_client_seconds_bucket"
+	// The two histograms' sums and counts, read only with ai.edgeGap (EdgeGaps): a mean of each side, so the caller's
+	// mean less the callee's is the mean time each call spent outside the callee (90th percentiles do not subtract).
+	ClientSecondsSum   = "traces_service_graph_request_client_seconds_sum"
+	ClientSecondsCount = "traces_service_graph_request_client_seconds_count"
+	ServerSecondsSum   = "traces_service_graph_request_server_seconds_sum"
+	ServerSecondsCount = "traces_service_graph_request_server_seconds_count"
 )
 
 // connectionLabel says what a service graph series pairs: empty for a client span and its server span, else database,
@@ -88,6 +94,9 @@ const DetailUnscoped = "the metric has no namespace dimension: services are plac
 
 // DetailNoClientSeconds is ClientP90's detail when its answer held nothing for calls the traces do count.
 const DetailNoClientSeconds = "not available: this Prometheus has no " + ClientSeconds + " series for these calls, so no edge has client_p90_ms"
+
+// DetailNoGapMeans is EdgeGap's detail when the means held nothing for calls the traces do count.
+const DetailNoGapMeans = "not available: this Prometheus has no " + ClientSecondsSum + " or " + ServerSecondsSum + " series for these calls, so there are no edge_gaps"
 
 // NoStartCycle: workloads fail but each calls another failing one, so no path has a start.
 const NoStartCycle = "cycle"
@@ -204,6 +213,49 @@ func BuildQueries(s Shape, namespace string, rng time.Duration) Queries {
 	}
 	q.ClientP90 = p90(ClientSeconds, by)
 	return q
+}
+
+// GapQueries are the reads of the edge gaps (ai.edgeGap): each side's mean over the range and over the range of the same
+// length right before it, by connectionLabel too where the metric has it.
+type GapQueries struct {
+	Client, Server, ClientBefore, ServerBefore string
+}
+
+// BuildGapQueries: sum over count of each histogram, the halves joined with or where the metric has the namespace labels,
+// else the MaxSeries slowest (topk), as BuildQueries reads the 90th percentile.
+func BuildGapQueries(s Shape, namespace string, rng time.Duration) GapQueries {
+	labels := s.by()
+	if s.Connection {
+		labels = append(labels, connectionLabel)
+	}
+	by := strings.Join(labels, ", ")
+	secs := int(rng.Seconds())
+	mean := func(sumMetric, countMetric string, before bool) string {
+		at := ""
+		if before {
+			at = fmt.Sprintf(" offset %ds", secs)
+		}
+		total := func(metric string) string {
+			if s.Namespace == "" {
+				return fmt.Sprintf("sum by (%s) (increase(%s[%ds]%s))", by, metric, secs, at)
+			}
+			half := func(end string) string {
+				return fmt.Sprintf(`sum by (%s) (increase(%s{%s_%s="%s"}[%ds]%s))`, by, metric, end, s.Namespace, namespace, secs, at)
+			}
+			return "(" + half("server") + " or " + half("client") + ")"
+		}
+		q := total(sumMetric) + " / " + total(countMetric)
+		if s.Namespace == "" {
+			return fmt.Sprintf("topk(%d, %s)", MaxSeries, q)
+		}
+		return q
+	}
+	return GapQueries{
+		Client:       mean(ClientSecondsSum, ClientSecondsCount, false),
+		Server:       mean(ServerSecondsSum, ServerSecondsCount, false),
+		ClientBefore: mean(ClientSecondsSum, ClientSecondsCount, true),
+		ServerBefore: mean(ServerSecondsSum, ServerSecondsCount, true),
+	}
 }
 
 // Sample is one series of an answer.
@@ -555,6 +607,13 @@ type Traces struct {
 	P90      []Sample
 	// ClientP90 is the client side's, empty when it was not asked (features.callGraph.clientLatency).
 	ClientP90 []Sample
+	// The means of GapQueries, empty when they were not asked (ai.edgeGap).
+	ClientMean, ServerMean, ClientMeanBefore, ServerMeanBefore []Sample
+}
+
+// GapCut: one of the means' answers came back full, so an edge's gap may not have been read.
+func (tr *Traces) GapCut() bool {
+	return tr.full(tr.ClientMean) || tr.full(tr.ServerMean) || tr.full(tr.ClientMeanBefore) || tr.full(tr.ServerMeanBefore)
 }
 
 // full: the answer of a query capped at MaxSeries (no namespace labels) came back with that many series, each above 0,
@@ -595,6 +654,25 @@ func seriesKey(labels map[string]string) string {
 	return b.String()
 }
 
+// placer puts a series' client and server on the graph's ends by the labels the shape has.
+func placer(ix *Index, shape Shape) func(map[string]string) (End, End) {
+	return func(l map[string]string) (End, End) {
+		ends := [2]End{}
+		for i, side := range []string{"client", "server"} {
+			ns := ""
+			if shape.Namespace != "" {
+				ns = l[side+"_"+shape.Namespace]
+			}
+			workloads := map[string]string{}
+			for suffix := range shape.Workloads {
+				workloads[suffix] = l[side+"_"+suffix]
+			}
+			ends[i] = ix.placeService(l[side], ns, workloads)
+		}
+		return ends[0], ends[1]
+	}
+}
+
 // Build folds the trace answers and the traffic lines into call edges with an end in the namespace, the busiest first,
 // at most MaxEdges (truncated when more, or when the requests answer came back full: an edge below it is not there).
 func Build(ix *Index, tr *Traces, traffic []nettraffic.Line) (edges []Edge, total int, truncated bool) {
@@ -607,21 +685,7 @@ func Build(ix *Index, tr *Traces, traffic []nettraffic.Line) (edges []Edge, tota
 				failedRead[seriesKey(s.Labels)] = true
 			}
 		}
-		place := func(l map[string]string) (End, End) {
-			ends := [2]End{}
-			for i, side := range []string{"client", "server"} {
-				ns := ""
-				if tr.Shape.Namespace != "" {
-					ns = l[side+"_"+tr.Shape.Namespace]
-				}
-				workloads := map[string]string{}
-				for suffix := range tr.Shape.Workloads {
-					workloads[suffix] = l[side+"_"+suffix]
-				}
-				ends[i] = ix.placeService(l[side], ns, workloads)
-			}
-			return ends[0], ends[1]
-		}
+		place := placer(ix, tr.Shape)
 		for _, s := range tr.Requests {
 			n := int64(math.Round(s.Value))
 			if n <= 0 {
@@ -728,6 +792,220 @@ func TimeOutsideCallee(edges []Edge) []Outside {
 		out = out[:MaxOutside]
 	}
 	return out
+}
+
+// A side of a call grew when its mean is GapGrewMs above the window before and at least GapGrewRatio times it (1 ms at
+// least, so a side near 0 before needs the GapGrewMs alone). An edge with no call in the window before is compared with
+// itself by TimeOutsideCallee's rule. MaxGaps caps EdgeGaps.
+const (
+	GapGrewMs    = 50
+	GapGrewRatio = 2
+	MaxGaps      = 5
+)
+
+// Where the time of a call that grew went (Gap.Where).
+const (
+	WhereBetween = "between" // the caller waits longer, the callee works as long as before
+	WhereCallee  = "callee"  // the callee works longer, the caller waits no longer outside it
+	WhereBoth    = "both"
+)
+
+// How far a grown gap reaches (Gap.Scope): the other calls of the same caller and of the same callee.
+const (
+	ScopeThisCall    = "this_call"    // neither end's other calls waited longer outside their callee
+	ScopeCallerSide  = "caller_side"  // the caller's calls to others did too: the caller, its node or its way out
+	ScopeCalleeSide  = "callee_side"  // the callee's other callers did too: the callee's way in, its node or a proxy before it
+	ScopeBothSides   = "both_sides"   // both did
+	ScopeNotCompared = "not_compared" // neither end has another call read in both windows
+)
+
+// GapSide is one window's means of a call edge: the caller's (its client spans), the callee's (its server spans) and the
+// difference, the time each call spent outside the callee's own handling.
+type GapSide struct {
+	ClientMs float64 `json:"client_ms"`
+	ServerMs float64 `json:"server_ms"`
+	GapMs    float64 `json:"gap_ms"`
+}
+
+// GapPeers counts the other calls of one end read in both windows and those whose gap grew.
+type GapPeers struct {
+	Read    int `json:"read"`
+	GapGrew int `json:"gap_grew"`
+}
+
+// Gap is a call edge whose time grew against the window before, and where it went.
+type Gap struct {
+	From string  `json:"from"`
+	To   string  `json:"to"`
+	Now  GapSide `json:"now"`
+	// Before: the window of the same length right before; null when the edge had no call there.
+	Before *GapSide `json:"before"`
+	Where  string   `json:"where"`
+	// Scope, CallerOtherCalls and CalleeOtherCallers: only where the gap grew.
+	Scope              string    `json:"scope,omitempty"`
+	CallerOtherCalls   *GapPeers `json:"caller_other_calls,omitempty"`
+	CalleeOtherCallers *GapPeers `json:"callee_other_callers,omitempty"`
+	// CalleeCallsGrew: where the callee took longer, its own calls that grew too ("from → to"), whose time is in its own.
+	CalleeCallsGrew []string `json:"callee_calls_grew,omitempty"`
+
+	from, to string
+	grew     float64
+}
+
+// edgeMeans is one series' four means (NaN: not read).
+type edgeMeans struct {
+	from, to   End
+	now, prior [2]float64 // client, server
+}
+
+func (m edgeMeans) side(v [2]float64) (GapSide, bool) {
+	if math.IsNaN(v[0]) || math.IsNaN(v[1]) {
+		return GapSide{}, false
+	}
+	round := func(s float64) float64 { return math.Round(s*1000*10) / 10 }
+	return GapSide{ClientMs: round(v[0]), ServerMs: round(v[1]), GapMs: round(v[0] - v[1])}, true
+}
+
+func grew(now, before float64) bool {
+	return now-before >= GapGrewMs && now >= GapGrewRatio*math.Max(before, 1)
+}
+
+// EdgeGaps lists the call edges with an end in the namespace whose time grew against the window before (both sides of a
+// traced call, connectionLabel unset: the two ends of one call), the largest growth first, at most MaxGaps: where the
+// time went, and for a gap that grew whether the other calls of either end waited longer too. Of several series on one
+// edge the one with the largest gap is kept, its sides together.
+func EdgeGaps(ix *Index, tr *Traces) []Gap {
+	if tr == nil || len(tr.ClientMean) == 0 {
+		return nil
+	}
+	place := placer(ix, tr.Shape)
+	series := map[string]*edgeMeans{}
+	for i, answer := range [][]Sample{tr.ClientMean, tr.ServerMean, tr.ClientMeanBefore, tr.ServerMeanBefore} {
+		for _, s := range answer {
+			if s.Labels[connectionLabel] != "" || math.IsNaN(s.Value) || math.IsInf(s.Value, 0) || s.Value < 0 {
+				continue
+			}
+			k := seriesKey(s.Labels)
+			m := series[k]
+			if m == nil {
+				from, to := place(s.Labels)
+				if !from.local() && !to.local() && from.Namespace != ix.namespace && to.Namespace != ix.namespace {
+					continue
+				}
+				m = &edgeMeans{from: from, to: to, now: [2]float64{math.NaN(), math.NaN()}, prior: [2]float64{math.NaN(), math.NaN()}}
+				series[k] = m
+			}
+			if i < 2 {
+				m.now[i] = s.Value
+			} else {
+				m.prior[i-2] = s.Value
+			}
+		}
+	}
+	type edge struct {
+		now    GapSide
+		before *GapSide
+		from   End
+		to     End
+	}
+	edges := map[string]*edge{}
+	keys := make([]string, 0, len(series))
+	for k := range series {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		m := series[k]
+		now, ok := m.side(m.now)
+		if !ok {
+			continue
+		}
+		e := &edge{now: now, from: m.from, to: m.to}
+		if before, ok := m.side(m.prior); ok {
+			e.before = &before
+		}
+		id := m.from.key() + "→" + m.to.key()
+		if have, ok := edges[id]; !ok || now.GapMs > have.now.GapMs {
+			edges[id] = e
+		}
+	}
+	gapGrew := func(e *edge) bool { return e.before != nil && grew(e.now.GapMs, e.before.GapMs) }
+	peers := func(this *edge, same func(o *edge) bool) *GapPeers {
+		p := &GapPeers{}
+		for _, o := range edges {
+			if o == this || !same(o) || o.before == nil {
+				continue
+			}
+			p.Read++
+			if gapGrew(o) {
+				p.GapGrew++
+			}
+		}
+		return p
+	}
+	var out []Gap
+	for _, e := range edges {
+		g := Gap{From: e.from.title(), To: e.to.title(), Now: e.now, Before: e.before, from: e.from.key(), to: e.to.key()}
+		between, callee := false, false
+		if e.before == nil {
+			between = e.now.GapMs >= OutsideMinMs && e.now.ClientMs >= OutsideRatio*e.now.ServerMs
+			g.grew = e.now.GapMs
+		} else {
+			between, callee = gapGrew(e), grew(e.now.ServerMs, e.before.ServerMs)
+			g.grew = math.Max(e.now.GapMs-e.before.GapMs, e.now.ServerMs-e.before.ServerMs)
+		}
+		switch {
+		case between && callee:
+			g.Where = WhereBoth
+		case between:
+			g.Where = WhereBetween
+		case callee:
+			g.Where = WhereCallee
+		default:
+			continue
+		}
+		if between {
+			from, to := e.from.key(), e.to.key()
+			g.CallerOtherCalls = peers(e, func(o *edge) bool { return o.from.key() == from && o.to.key() != to })
+			g.CalleeOtherCallers = peers(e, func(o *edge) bool { return o.to.key() == to && o.from.key() != from })
+			g.Scope = scopeOf(g.CallerOtherCalls, g.CalleeOtherCallers)
+		}
+		out = append(out, g)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].grew != out[j].grew {
+			return out[i].grew > out[j].grew
+		}
+		return out[i].from+"→"+out[i].to < out[j].from+"→"+out[j].to
+	})
+	for i := range out {
+		if out[i].Where == WhereBetween {
+			continue
+		}
+		for _, o := range out {
+			if o.from == out[i].to && o.to != out[i].from {
+				out[i].CalleeCallsGrew = append(out[i].CalleeCallsGrew, o.From+" → "+o.To)
+			}
+		}
+	}
+	if len(out) > MaxGaps {
+		out = out[:MaxGaps]
+	}
+	return out
+}
+
+func scopeOf(caller, callee *GapPeers) string {
+	switch {
+	case caller.GapGrew > 0 && callee.GapGrew > 0:
+		return ScopeBothSides
+	case caller.GapGrew > 0:
+		return ScopeCallerSide
+	case callee.GapGrew > 0:
+		return ScopeCalleeSide
+	case caller.Read+callee.Read == 0:
+		return ScopeNotCompared
+	}
+	return ScopeThisCall
 }
 
 // Suspect is a failing workload of the graph and where it stands among the calls.
@@ -899,6 +1177,8 @@ type SourceState struct {
 	Truncated bool `json:"truncated,omitempty"`
 	// ClientP90: what came of the client side's 90th percentile (the traces read, features.callGraph.clientLatency on).
 	ClientP90 *ClientP90 `json:"client_p90,omitempty"`
+	// EdgeGap: what came of the means behind EdgeGaps (the traces read, ai.edgeGap on), in ClientP90's shape.
+	EdgeGap *ClientP90 `json:"edge_gap,omitempty"`
 }
 
 // ClientP90 says whether the client side's 90th percentile was read and, when not, why. Not read is no failure of the
@@ -931,6 +1211,8 @@ type Result struct {
 	Edges         []Edge `json:"edges"`
 	// TimeOutsideCallee: the edges whose caller waited much longer than its callee worked (nothing without ClientP90Ms).
 	TimeOutsideCallee []Outside `json:"time_outside_callee,omitempty"`
+	// EdgeGaps: the edges whose time grew against the window before and where it went (nothing without ai.edgeGap).
+	EdgeGaps []Gap `json:"edge_gaps,omitempty"`
 }
 
 // Window is a fixed window as RFC3339 times.

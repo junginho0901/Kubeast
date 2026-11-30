@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.services import switch
+from app.services import cause_naming, switch
 from app.services.ai import console_links
 
 
@@ -56,8 +56,8 @@ def _cut_log_answer(content: str, max_chars: int, field: Optional[str]) -> Optio
 
 _CUT_MARK = "\n... (truncated for LLM) ..."
 
-# How the last line of k8s_get_resource_yaml's answer starts with AI_YAML_SPEC_FIRST, where the object has kubectl apply's
-# annotation (tool-server yaml_last_applied.go).
+# How the last line of k8s_get_resource_yaml's answer starts with AI_YAML_SPEC_FIRST or AI_CAUSE_NAMING
+# (cause_naming.yaml_spec_first), where the object has kubectl apply's annotation (tool-server yaml_last_applied.go).
 YAML_DIFFERS = "# differs from last-applied: "
 
 
@@ -79,7 +79,7 @@ def _truncate_tool_result_for_llm(content: Optional[str], max_chars: int = LLM_R
             cut = _cut_log_answer(content, max_chars, _LOG_TOOLS[tool])
             if cut is not None:
                 return cut
-        if tool == "k8s_get_resource_yaml" and switch.env_on("AI_YAML_SPEC_FIRST"):
+        if tool == "k8s_get_resource_yaml" and cause_naming.yaml_spec_first():
             cut = _cut_yaml_above_its_line(content, max_chars)
             if cut is not None:
                 return cut

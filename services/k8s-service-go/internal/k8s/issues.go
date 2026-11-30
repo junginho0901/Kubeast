@@ -35,6 +35,10 @@ type Issue struct {
 	// Since, with IssuesOptions.Since only: the time from which the record shows the object failing without a gap
 	// (issues_since.go). It may have begun earlier; "" is not known, which is not new.
 	Since string `json:"since,omitempty"`
+	// FirstSeen and Background, with IssuesOptions.Onset only (issues_onset.go): the earliest time the record shows the
+	// issue, and why it is listed after the rest.
+	FirstSeen  string `json:"first_seen,omitempty"`
+	Background string `json:"background,omitempty"`
 
 	pod podSince
 }
@@ -48,13 +52,19 @@ const (
 // IssuesOptions: Window is how far back Warning events are read;
 // IncludeRestartHistory also lists healthy pods whose last restart is older
 // than a day (as info); Namespace reads that namespace's objects only (the
-// nodes stay whole); Since fills each issue's Since from the same lists.
+// nodes stay whole); Since fills each issue's Since from the same lists; Onset
+// does that too and marks and orders the issues by when they began against
+// SymptomStart (zero: the window's start) — issues_onset.go.
 type IssuesOptions struct {
 	Window                time.Duration
 	IncludeRestartHistory bool
 	Now                   time.Time
 	Namespace             string
 	Since                 bool
+	Onset                 bool
+	SymptomStart          time.Time
+	// ServiceEndpoints adds the Services with no ready endpoint (issues_endpoints.go).
+	ServiceEndpoints bool
 }
 
 // CollectIssues gathers the issues of the ctx cluster. Pods are required; a
@@ -66,6 +76,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	if opts.Now.IsZero() {
 		opts.Now = time.Now()
 	}
+	opts.Since = opts.Since || opts.Onset
 	var issues []Issue
 	unread := func(what, why string, namespaces []string) {
 		issues = append(issues, Issue{ID: "Collector/" + what, Kind: "Collector", Name: what, Severity: severityInfo, Reason: "ListFailed", Message: why, Namespaces: namespaces})
@@ -75,12 +86,22 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 			unread(what, notReadIn(names, why.Error()), names)
 		}
 	}
+	var endpoints *endpointCheck
+	if opts.ServiceEndpoints {
+		if services, why := s.servicesForEndpoints(ctx, opts.Namespace); why != "" {
+			issues = append(issues, endpointsNotChecked(why))
+		} else {
+			endpoints = newEndpointCheck(services)
+		}
+	}
 	podsCtx, podsRefused := noteRefusedNamespaces(ctx)
-	podIssues, err := s.podIssues(podsCtx, opts)
+	podIssues, err := s.podIssuesEach(podsCtx, opts, endpoints.pod)
 	if err != nil {
 		return nil, err
 	}
 	partly("pods", podsRefused)
+	unreadPods, _ := podsRefused.refused()
+	issues = append(issues, endpoints.issues(unreadPods)...)
 	collect := func(what string, fn func(context.Context) ([]map[string]interface{}, error)) []map[string]interface{} {
 		listCtx, refused := noteRefusedNamespaces(ctx)
 		items, err := fn(listCtx)
@@ -132,17 +153,28 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	if opts.Since {
 		fillSince(issues, own, events, &loops, opts.Now)
 	}
+	if opts.Onset {
+		issues = markOnset(issues, own, events, opts)
+	}
 	return issues, nil
 }
 
 // podIssues reads the pods podListChunk at a time — in each namespace of a namespace-limited user's scope, as
 // listAcrossNamespaces — and keeps each page's issues only: 50 000 pods as one list took k8s-service past 512 Mi.
 func (s *Service) podIssues(ctx context.Context, opts IssuesOptions) ([]Issue, error) {
+	return s.podIssuesEach(ctx, opts, func(*corev1.Pod) {})
+}
+
+// podIssuesEach is podIssues giving each every pod of each page.
+func (s *Service) podIssuesEach(ctx context.Context, opts IssuesOptions, each func(*corev1.Pod)) ([]Issue, error) {
 	list := func(namespace string) ([]Issue, error) {
 		var out []Issue
 		err := eachPage(ctx, metav1.ListOptions{Limit: podListChunk}, func(lo metav1.ListOptions) (*corev1.PodList, error) {
 			return s.clientsetCtx(ctx).CoreV1().Pods(namespace).List(ctx, lo)
 		}, func(l *corev1.PodList) {
+			for i := range l.Items {
+				each(&l.Items[i])
+			}
 			found := issuesFromPods(formatPodList(l.Items), opts)
 			if opts.Since {
 				withPodSince(found, l.Items)

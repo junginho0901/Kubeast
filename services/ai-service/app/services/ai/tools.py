@@ -10,7 +10,7 @@
 
 from typing import Dict, List
 
-from app.services import switch
+from app.services import cause_naming, edge_gap, switch
 
 # resource_graph's call parameters, offered only where the cluster has features.callGraph on (features.PARAM_GATES), and
 # in the MCP server's list only with CALL_GRAPH_ENABLED (offer_call_graph).
@@ -76,6 +76,33 @@ TIMELINE_CHANGES_DESCRIPTION = (
     "not zero (without a namespace, every namespace's restarts need listing pods across the cluster: name a namespace). Use it first for \"why did this break?\", then line the changes up with when the symptom started."
 )
 
+# The view's ConfigMap and Secret writes with the running pods that use them, said only with AI_QUIET_CHANGES (chart
+# ai.quietChanges, off by default) where the view is offered (offer_quiet_changes): these words after the view's, and
+# near_time, which tool-server ranks the writes from.
+CONFIG_CHANGES_PARAM = "near_time"
+CONFIG_CHANGES_DESCRIPTION = (
+    " view \"changes\" also answers config_in_use ahead of the changes: the ConfigMap and Secret writes of the window, those a running pod uses "
+    "first, then the nearest to near_time (default the window's end) — when, by which field manager, the data keys that writer sets (never a "
+    "value), the managers that wrote it before, and the workloads whose running pods use it (as a volume, through subPath or env; "
+    "pods_with_new_data, pods_with_old_data). A ConfigMap or Secret edited in place starts no rollout, no new pod and no event, yet a pod "
+    "that mounts it as a volume reads the new data within a minute or two: when nothing rolled out near a symptom's start, read the logs of "
+    "the workloads in used_by around the write. In a named namespace it also lists each Deployment's and StatefulSet's replica count changes "
+    "over the window from kube-state-metrics (what \"replicas\", by kube-state-metrics: the lowest count of each step), so a scale to 0 and "
+    "back shows after its events are gone; summary.notes.replica_history says when there is no Prometheus to read them from."
+)
+# issues' words with AI_QUIET_CHANGES, whether or not the changes view is offered: tool-server then asks for the Services
+# with no ready endpoint (offer_quiet_changes).
+ISSUES_SERVICE_ENDPOINTS = (
+    " A Service whose selector matches no pod, or no ready one, is a warning too (kind Service, reason NoReadyEndpoints): requests to it find "
+    "no endpoint, which is what a workload scaled to 0 leaves, with no pod to fail. That check reads Kubeast's shared cache only: without it "
+    "the row service_endpoints (NotChecked, or not_read in a namespace's answer) says it was not run, which is not \"no such Service\"."
+)
+CONFIG_CHANGES_PARAM_SPEC = {
+    "type": "string",
+    "description": "With view changes: when the symptom started (an RFC3339 time, or 30m back from the end); config_in_use lists the writes "
+                   "nearest it first (default the window's end)",
+}
+
 # The last words of two tools: as they answer with AI_TOOL_RESULT_DETAILS off, and on (offer_result_details).
 FIND_ONCE = "Call it at most once per name: an empty result means the object is not in this cluster's searched kinds — say so and ask, do not keep guessing."
 FIND_ONCE_DETAILS = (
@@ -90,14 +117,24 @@ ISSUES_EMPTY_DETAILS = ISSUES_EMPTY[:-1] + " unless not_read is there: it names 
 ISSUES_NUMBERS = "plus counts per severity. "
 ISSUES_SINCE = (
     "since, where it is there, is the time from which the record shows the object failing without a gap: it may have begun earlier, "
-    "and no since is not known, not new. "
+    "and no since is not known, not new. first_seen is the earliest time the record shows the row. background puts a row after the rest: "
+    "stopped (no longer failing), before_symptom (failing since more than 5 minutes before symptom_start), before_window (since before the "
+    "event window and an hour more). "
 )
 ANOMALY_RANK_ORDER = "then the larger ratio, the warnings of the state now last. "
 ANOMALY_RANK_SINCE = (
     "since on a failing object is the time from which the record shows it failing (none: not known); already_there says it was failing all "
     "through the window before this one too, an hour and more, and such a finding comes after the rest unless it has worse: another check "
-    "found the same pod new or grown in the window. "
+    "found the same pod new or grown in the window. first_seen is the earliest time a finding's reads show it. background ranks a finding "
+    "last: stopped, before_symptom (against symptom_start), before_window (already_there and not worse). "
 )
+# The argument both tools take with AI_FAULT_ONSET on (offer_fault_onset).
+SYMPTOM_START_PARAM = "symptom_start"
+SYMPTOM_START = {
+    "type": "string",
+    "description": "When the symptom asked about began, if known (the time the question names, or the first error a result showed): an RFC3339 "
+                   "time, or 10m, 2h back from now. What failed from more than 5 minutes before it is marked background",
+}
 
 # What traces_get and k8s_get_resource_yaml say they answer with, and what they answer with AI_TRACE_SPAN_TABLE and
 # AI_YAML_SPEC_FIRST on (offer_result_shapes).
@@ -2007,6 +2044,14 @@ def timeline_changes_more_on() -> bool:
     return switch.env_on("AI_TIMELINE_CHANGES_MORE")
 
 
+def quiet_changes_on() -> bool:
+    """AI_QUIET_CHANGES (chart ai.quietChanges, default off; in the ConfigMap every service reads): k8s-service's changes
+    view answers the users of ConfigMap and Secret writes and the replica counts, and where the view is offered
+    (AI_TIMELINE_CHANGES) the model is told so and offered near_time; issues answers the Services with no ready endpoint and
+    says so."""
+    return switch.env_on("AI_QUIET_CHANGES")
+
+
 def changes_view_on(session_id: object = None) -> bool:
     """Whether a timeline call of this session may keep the changes view: with AI_TIMELINE_CHANGES, or in an alert
     investigation (its session id starts "investigation:") with ALERT_INVESTIGATION_CHANGES_FIRST, whose step 0 reads it.
@@ -2070,6 +2115,42 @@ def offer_timeline_changes(tools: List[Dict]) -> List[Dict]:
     return [_timeline_without_changes(t) if timeline(t) else t for t in tools]
 
 
+def _timeline_with_config_changes(tool: Dict) -> Dict:
+    fn = dict(tool.get("function") or {})
+    parameters = dict(fn.get("parameters") or {})
+    parameters["properties"] = {**(parameters.get("properties") or {}), CONFIG_CHANGES_PARAM: CONFIG_CHANGES_PARAM_SPEC}
+    fn["parameters"] = parameters
+    if isinstance(fn.get("description"), str):
+        fn["description"] = fn["description"] + CONFIG_CHANGES_DESCRIPTION
+    return {**tool, "function": fn}
+
+
+def _issues_with_service_endpoints(tool: Dict) -> Dict:
+    fn = dict(tool.get("function") or {})
+    if isinstance(fn.get("description"), str):
+        fn["description"] = fn["description"] + ISSUES_SERVICE_ENDPOINTS
+    return {**tool, "function": fn}
+
+
+def offer_quiet_changes(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_QUIET_CHANGES on, issues with the words of its Service rows, and with
+    AI_TIMELINE_CHANGES on too, timeline with near_time and the words of config_in_use; otherwise as they are (so after
+    offer_timeline_changes)."""
+    if not quiet_changes_on():
+        return tools
+    view = timeline_changes_on()
+
+    def offered(t: Dict) -> Dict:
+        name = ((t or {}).get("function") or {}).get("name")
+        if name == "issues":
+            return _issues_with_service_endpoints(t)
+        if name == "timeline" and view:
+            return _timeline_with_config_changes(t)
+        return t
+
+    return [offered(t) for t in tools]
+
+
 _RESULT_DETAILS = {"k8s_find_resource": (FIND_ONCE, FIND_ONCE_DETAILS), "issues": (ISSUES_EMPTY, ISSUES_EMPTY_DETAILS)}
 
 
@@ -2098,14 +2179,20 @@ def fault_onset_on() -> bool:
 
 def offer_fault_onset(tools: List[Dict]) -> List[Dict]:
     """tools as the model is offered them: with AI_FAULT_ONSET on, the tools of _FAULT_ONSET with the words of what
-    tool-server then asks for (since, already_there, worse)."""
+    tool-server then asks for (since, already_there, worse, first_seen, background) and symptom_start among their
+    parameters."""
     if not fault_onset_on():
         return tools
     out = []
     for t in tools:
         fn = (t or {}).get("function") or {}
         words = _FAULT_ONSET.get(fn.get("name"))
-        out.append({**t, "function": {**fn, "description": fn["description"].replace(words[0], words[0] + words[1])}} if words else t)
+        if not words:
+            out.append(t)
+            continue
+        params = fn.get("parameters") or {}
+        params = {**params, "properties": {**(params.get("properties") or {}), SYMPTOM_START_PARAM: SYMPTOM_START}}
+        out.append({**t, "function": {**fn, "description": fn["description"].replace(words[0], words[0] + words[1]), "parameters": params}})
     return out
 
 
@@ -2118,8 +2205,10 @@ _RESULT_SHAPES = {
 
 def offer_result_shapes(tools: List[Dict]) -> List[Dict]:
     """tools as the model is offered them: with AI_TRACE_SPAN_TABLE (chart ai.traceSpanTable) and AI_YAML_SPEC_FIRST (chart
-    ai.yamlSpecFirst), both off by default, traces_get and k8s_get_resource_yaml say the shape of the answers they then give."""
-    on = {name: words for name, (env, *words) in _RESULT_SHAPES.items() if switch.env_on(env)}
+    ai.yamlSpecFirst, or ai.causeNaming, which turns that answer on too: cause_naming.yaml_spec_first), all off by default,
+    traces_get and k8s_get_resource_yaml say the shape of the answers they then give."""
+    on = {name: words for name, (env, *words) in _RESULT_SHAPES.items()
+          if (cause_naming.yaml_spec_first() if env == "AI_YAML_SPEC_FIRST" else switch.env_on(env))}
     if not on:
         return tools
     out = []
@@ -2178,6 +2267,30 @@ def offer_client_latency(tools: List[Dict]) -> List[Dict]:
         fn = (t or {}).get("function") or {}
         if fn.get("name") == "resource_graph" and CALLS_DESCRIPTION in fn.get("description", ""):
             t = {**t, "function": {**fn, "description": fn["description"].replace(CALLS_DESCRIPTION, CALLS_DESCRIPTION + CALLS_CLIENT_DESCRIPTION)}}
+        out.append(t)
+    return out
+
+
+# traces_get's words after which AI_EDGE_GAP says what its edges are.
+TRACES_EDGES_ANCHOR = "spent its time."
+
+
+def offer_edge_gap(tools: List[Dict]) -> List[Dict]:
+    """tools as the gates leave them: with AI_EDGE_GAP (chart ai.edgeGap, off by default) on, resource_graph's words about its
+    calls go on to edge_gaps where the calls are offered, its client-side words leave the two ends to them, and traces_get
+    says what its edges are; off, the same list."""
+    if not edge_gap.on():
+        return tools
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        words = fn.get("description", "")
+        if fn.get("name") == "resource_graph" and CALLS_DESCRIPTION in words:
+            words = words.replace(CALLS_DESCRIPTION, CALLS_DESCRIPTION + edge_gap.EDGE_CALLS_DESCRIPTION)
+            words = words.replace(edge_gap.CLIENT_CANDIDATES, edge_gap.CLIENT_WITH_GAPS)
+            t = {**t, "function": {**fn, "description": words}}
+        elif fn.get("name") == "traces_get" and TRACES_EDGES_ANCHOR in words:
+            t = {**t, "function": {**fn, "description": words.replace(TRACES_EDGES_ANCHOR, TRACES_EDGES_ANCHOR + edge_gap.EDGE_TRACES_DESCRIPTION, 1)}}
         out.append(t)
     return out
 

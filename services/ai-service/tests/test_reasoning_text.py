@@ -96,6 +96,7 @@ def serve(monkeypatch, replies=None, handler=None):
     provider_adapter._refused.clear()
     provider_adapter._without_reasoning.clear()
     provider_adapter._reasoning_refused.clear()
+    provider_adapter._thinking_off.clear()
     return bodies
 
 
@@ -123,12 +124,16 @@ async def investigate(service, max_steps=4):
 
 
 def model_steps(body):
+    """The model's own steps of a request: step 0's ids are kubeast_step0_<n>, or kstep<nnnn> at an OpenAI-compatible
+    endpoint (openai_compatible.sent)."""
     return [m for m in body["messages"] if m.get("role") == "assistant" and m.get("tool_calls")
-            and not m["tool_calls"][0]["id"].startswith("kubeast_step0_")]
+            and not m["tool_calls"][0]["id"].startswith(("kubeast_step0_", "kstep"))]
 
 
-def step(cid, keys, n):
-    return {"role": "assistant", "content": "", "tool_calls": [call(cid)], **thoughts(keys, n)}
+def step(cid, keys, n, content=None):
+    """A model step as the loop sends it to an OpenAI-compatible endpoint (content null beside calls); content="" as
+    the loop's own messages hold it."""
+    return {"role": "assistant", "content": content, "tool_calls": [call(cid)], **thoughts(keys, n)}
 
 
 # --- which endpoints keep it -----------------------------------------------------------------------------------------
@@ -362,21 +367,91 @@ async def test_an_endpoint_that_refuses_the_field_gets_the_request_again_without
     assert ("custom", "https://api.together.ai/v1", TOGETHER[2]) in provider_adapter._reasoning_refused
 
 
+ASKED_BACK = "The reasoning_content in the thinking mode must be passed back to the API."
+
+
+def asking_back(request):
+    """An endpoint that answers 400 ASKED_BACK to a request with thinking on and tools whose assistant message has no
+    reasoning_content, else a text answer."""
+    body = json.loads(request.content)
+    lacking = any(m["role"] == "assistant" and "reasoning_content" not in m for m in body["messages"])
+    if (body.get("thinking") or {}).get("type") == "disabled" or not body.get("tools") or not lacking:
+        return httpx.Response(200, json=answer((), 1, content="Two."))
+    return httpx.Response(400, json={"error": {"message": ASKED_BACK, "type": "invalid_request_error", "param": None,
+                                                "code": "invalid_request_error"}})
+
+
 @pytest.mark.asyncio
-async def test_a_400_asking_for_it_back_is_sent_once_without_it_and_not_remembered(monkeypatch):
-    refusal = "The reasoning_content in the thinking mode must be passed back to the API."
-    bodies = serve(monkeypatch, handler=lambda request: httpx.Response(
-        400, json={"error": {"message": refusal, "type": "invalid_request_error", "param": None, "code": "invalid_request_error"}}))
-    messages = [{"role": "user", "content": "why?"}, step("fc-1", ("reasoning_content",), 1),
+async def test_a_400_asking_for_it_back_is_sent_once_with_thinking_off_and_remembered_when_taken(monkeypatch, caplog):
+    import logging
+
+    bodies = serve(monkeypatch, handler=asking_back)
+    history = [{"role": "user", "content": "clusters?"}, {"role": "assistant", "content": "Two clusters."}]
+    messages = [*history, {"role": "user", "content": "why?"}, step("fc-1", ("reasoning_content",), 1),
                 {"role": "tool", "tool_call_id": "fc-1", "content": "two"}]
     service = service_for(*DEEPSEEK)
-    with pytest.raises(Exception) as err:
-        await service.client.chat.completions.create(model=DEEPSEEK[2], messages=messages, tools=TOOLS)
-    assert getattr(err.value, "status_code", None) == 400
+    logger = logging.getLogger("kubeast.ai")
+    logger.addHandler(caplog.handler)
+    try:
+        out = await service.client.chat.completions.create(model=DEEPSEEK[2], messages=messages, tools=TOOLS)
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert out.choices[0].message.content == "Two."
+    # (the record may come twice: through this handler and through the root logger)
+    assert {r.getMessage() for r in caplog.records if "thinking turned off" in r.getMessage()} == {
+        f"model {DEEPSEEK[2]} asked for the reasoning text of earlier answers back; sending again with thinking turned off"}
     sent = loads(bodies)
-    assert len(sent) == 2 and "reasoning_content" in sent[0]["messages"][1] and "reasoning_content" not in sent[1]["messages"][1]
-    assert provider_adapter._reasoning_refused == set()
-    assert messages[1]["reasoning_content"]  # the caller's history is as it was
+    assert len(sent) == 2 and "thinking" not in sent[0] and "reasoning_content" in sent[0]["messages"][3]
+    # sent again with thinking off, without the reasoning it no longer needs; not read as a refusal of the field
+    assert sent[1]["thinking"] == {"type": "disabled"} and not any("reasoning_content" in m for m in sent[1]["messages"])
+    assert provider_adapter._thinking_off == {DEEPSEEK} and provider_adapter._reasoning_refused == set()
+    assert messages[3]["reasoning_content"]  # the caller's history is as it was
+
+    # from then on: off at once where an earlier answer has no reasoning, on where each has its own or there is none
+    await service.client.chat.completions.create(model=DEEPSEEK[2], messages=messages, tools=TOOLS)
+    await service.client.chat.completions.create(model=DEEPSEEK[2], messages=[{"role": "user", "content": "hi"}], tools=TOOLS)
+    await service.client.chat.completions.create(model=DEEPSEEK[2], messages=messages[2:], tools=TOOLS)
+    await service.client.chat.completions.create(model=DEEPSEEK[2], messages=messages)  # no tools: no rule
+    assert [b.get("thinking") for b in loads(bodies)[2:]] == [{"type": "disabled"}, None, None, None]
+    assert "reasoning_content" in loads(bodies)[4]["messages"][1] and len(bodies) == 6
+
+
+@pytest.mark.asyncio
+async def test_a_400_asking_for_it_back_that_thinking_off_does_not_take_is_raised_and_not_remembered(monkeypatch):
+    bodies = serve(monkeypatch, handler=lambda request: httpx.Response(
+        400, json={"error": {"message": ASKED_BACK, "type": "invalid_request_error", "param": None, "code": None}}))
+    service = service_for(*DEEPSEEK)
+    with pytest.raises(Exception) as err:
+        await service.client.chat.completions.create(model=DEEPSEEK[2], messages=[
+            {"role": "user", "content": "why?"}, {"role": "assistant", "content": "Two."}, {"role": "user", "content": "and?"}],
+            tools=TOOLS)
+    assert getattr(err.value, "status_code", None) == 400 and len(bodies) == 2
+    assert provider_adapter._thinking_off == set() and provider_adapter._reasoning_refused == set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider,base_url,model", OWN_API)
+async def test_a_providers_own_api_gets_no_thinking_switch_for_such_a_400(monkeypatch, provider, base_url, model):
+    bodies = serve(monkeypatch, handler=asking_back)
+    service = service_for(provider, base_url, model)
+    with pytest.raises(Exception):
+        await service.client.chat.completions.create(model=model, messages=[
+            {"role": "user", "content": "why?"}, {"role": "assistant", "content": "Two."}, {"role": "user", "content": "and?"}],
+            tools=TOOLS)
+    assert len(bodies) == 1 and "thinking" not in loads(bodies)[0]
+
+
+@pytest.mark.asyncio
+async def test_thinking_named_in_the_options_is_sent_as_it_is(monkeypatch):
+    bodies = serve(monkeypatch, handler=asking_back)
+    provider, base_url, model = DEEPSEEK
+    client = ProviderAdapter(provider=provider, model=model, api_key="k", base_url=base_url,
+                             options={"thinking": {"type": "enabled"}})
+    with pytest.raises(Exception):
+        await client.chat.completions.create(model=model, messages=[
+            {"role": "user", "content": "why?"}, {"role": "assistant", "content": "Two."}, {"role": "user", "content": "and?"}],
+            tools=TOOLS)
+    assert [b["thinking"] for b in loads(bodies)] == [{"type": "enabled"}]
 
 
 def test_a_refusal_names_the_field_as_a_word_for_a_request_that_carried_one():
@@ -389,6 +464,14 @@ def test_a_refusal_names_the_field_as_a_word_for_a_request_that_carried_one():
 
     assert reasoning_text.refused(err("property 'reasoning' is unsupported"), carried)
     assert reasoning_text.refused(err("Extra inputs are not permitted: messages.1.reasoning_content"), carried)
+    # asking for it back is not refusing it
+    for back in (ASKED_BACK, "Missing `reasoning_content` field in the assistant message at index 3",
+                 "reasoning_content is required for assistant messages in thinking mode"):
+        assert reasoning_text.asked_back(err(back)) and not reasoning_text.refused(err(back), carried)
+    for other in ("property 'reasoning' is unsupported", "The reasoning_content must be passed as a string",
+                  "Missing required parameter: 'tools[0].function'", ASKED_BACK.replace("reasoning_content", "content")):
+        assert not reasoning_text.asked_back(err(other))
+    assert not reasoning_text.asked_back(err(ASKED_BACK, 422))
     assert not reasoning_text.refused(err("function tools with reasoning_effort are not supported"), carried)
     assert not reasoning_text.refused(err("property 'reasoning' is unsupported", 500), carried)
     assert not reasoning_text.refused(err("property 'reasoning' is unsupported"), [{"role": "assistant", "content": ""}])

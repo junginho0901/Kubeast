@@ -156,6 +156,50 @@ func TestInvestigatorToken(t *testing.T) {
 	}
 }
 
+// features.alertInvestigation.networkPolicy: the investigator's token holds
+// resource.networkpolicy.read beside its other keys only with the switch on,
+// so the NetworkPolicy tools are offered to an investigation only then.
+func TestInvestigatorToken_NetworkPolicyReadOnlyWithItsSwitch(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		h, m := investigatorHandler(t, true)
+		h.cfg.AlertInvestigationNetworkPolicy = on
+		rec := postInvestigatorToken(h, `{"cluster_id":"default","namespace":"apps"}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("switch %v: got %d (%s)", on, rec.Code, rec.Body.String())
+		}
+		var out struct {
+			AccessToken string `json:"access_token"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		claims, err := m.ValidateToken(out.AccessToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		perms := auth.ParsePermissions(claims["permissions"])["default"]
+		want := len(repository.InvestigatorPermissions)
+		if on {
+			want++
+		}
+		if len(perms) != want {
+			t.Fatalf("switch %v: %d keys, want %d: %v", on, len(perms), want, perms)
+		}
+		holds := false
+		for _, p := range perms {
+			switch {
+			case p == repository.InvestigatorNetworkPolicyRead:
+				holds = true
+			case !strings.HasPrefix(p, "ai.tool.") && p != "resource.pod.read" && p != auth.PermObjectsRead:
+				t.Fatalf("switch %v: unexpected permission %q", on, p)
+			}
+		}
+		if holds != on {
+			t.Fatalf("switch %v: holds %s = %v", on, repository.InvestigatorNetworkPolicyRead, holds)
+		}
+	}
+}
+
 // The investigator has no user row: its token-version answer is 0 while the
 // feature is on and 404 once it is off (validators then refuse the token).
 func TestTokenVersion_Investigator(t *testing.T) {

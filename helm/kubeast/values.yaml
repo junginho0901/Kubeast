@@ -409,6 +409,22 @@ ai:
   # the search for that name, not the investigation.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   toolResultDetails: false
+  # That namespace search alone: a k8s_find_resource search that matched
+  # nothing, not in one namespace and not by a label, looks among the
+  # namespaces' names (one list more) and, when one holds the words, says to
+  # list what is in it. The rest of the answer, a search that found nothing
+  # anywhere included, is as it is with toolResultDetails off; beside it, this
+  # adds nothing. Off: the answers and the kubectl runs are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  findNamespaces: false
+  # AI Chat with an API key asks once more about an answer that called no
+  # tool and only says what it will read (one short paragraph whose last
+  # sentence says it will check or look, read from the answer alone): the
+  # model is told that nothing was read yet and the answer's tool loop goes
+  # on, within chat.maxSteps. The floating chat, alert investigations, the MCP
+  # server and a Claude subscription are as before. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  askOnceMore: false
   # For a question about something that is over: an event read that holds
   # nothing, or nothing but an admission policy's PolicyViolation events, names
   # the log query and the replica and restart metrics that reach further back
@@ -541,6 +557,20 @@ ai:
   # (timelineChanges, or alert investigations' changesFirst); alone it opens nothing. Off: the view is as it was.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   timelineChangesMore: false
+  # ConfigMap and Secret writes edited in place, which start no rollout, no new pod and no event. The changes view answers
+  # for each write of the window the data keys its last writer sets (managedFields: key names only, a Secret's too, never a
+  # value), the managers that wrote it before and the workloads whose running pods use it (as a volume, through subPath or
+  # env, and how many read the new data or keep the old until a container starts again), the nearest to a time the model
+  # gives first; the chat looks there before naming a failure that began well before the symptom. Read from the lists the
+  # view reads anyway: no more requests to the cluster. In a named namespace the view also lists each Deployment's and
+  # StatefulSet's replica count changes over the window from kube-state-metrics, one Prometheus range query a call, so a
+  # scale to 0 and back shows after its events are gone. The AI tool issues also names each Service whose selector matches
+  # no ready pod (NoReadyEndpoints), from the pods it reads anyway and the Services the overview informers keep (with
+  # their selectors while this is on); without those informers the check is not run and says so, listing nothing. Adds to the view wherever it is served (timelineChanges, or alert
+  # investigations' changesFirst, whose step 0 answer then has it); the chat's line and the near_time argument come with
+  # timelineChanges only. Off: the view, the issue check, the tools and the instructions are as they were.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  quietChanges: false
   # The chat's rules for a question that asks why something is broken: what to
   # check before answering (whether the symptom was there, what changed as a
   # candidate only, the caller's and the callee's logs, a crashing pod's
@@ -566,7 +596,11 @@ ai:
   # object failing (since), out of the lists they read anyway, and anomaly_rank
   # puts a state that was there all through the window before its own, an hour
   # and more (an alert's rule may wait that long), after the rest unless another
-  # check found it grown. The floating chat and the MCP server get those results, not the
+  # check found it grown. Both say when each finding was first seen and mark
+  # what is no longer failing, or failed from well before the symptom_start the
+  # tool is given, as background, listed last; timeline marks each change with
+  # what began failing after it in the same answer (symptom_after). Nothing more
+  # is read. The floating chat and the MCP server get those results, not the
   # instructions. Off: the instructions and the results are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   faultOnset: false
@@ -580,10 +614,28 @@ ai:
   # block keeps its shape. Adds about 2,300 characters to the chat's
   # instructions and 3,000 to an investigation's with
   # features.alertInvestigation.evidenceCheck or ledger on (nothing with
-  # both off); the floating chat and the MCP server are as before. Off: the
-  # instructions are as before.
+  # both off). k8s_get_resource_yaml answers as with yamlSpecFirst, for every
+  # caller. A block whose main cause is a workload or pod while the answer's
+  # own calls show a ConfigMap, Secret, claim or Service it reads changed near
+  # the symptom's start (or its workload's image) is asked about once more
+  # without tools: one model call at most, nothing more read (in AI Chat only
+  # when the answer ends with such a block). Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNaming: false
+  # Where a call's time went: resource_graph's calls (features.callGraph)
+  # carry edge_gaps, each call whose time grew against the window of the same
+  # length before, with the caller's and the callee's mean time (both sides of
+  # traces_service_graph_request_*_seconds) and the gap between them, where the
+  # growth went (between the two, or the callee) and whether the other calls of
+  # either end grew too; four Prometheus queries more a read with the calls,
+  # none for the narrowing. traces_get carries the trace's calls by caller and
+  # callee from the spans it already read (no read more). The chat's and an
+  # investigation's instructions say when to read them and that a call slowed
+  # between its two ends is one cause, written "<caller> -> <callee>" with kind
+  # dependency_slow; the rca block keeps its shape. Off: no query, answer or
+  # instruction changes.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  edgeGap: false
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
   # an API key. Claude Code makes each model call and the chat's own tools answer
   # its tool calls (same tools, approval card for writes, masking and audit).
@@ -1215,6 +1267,14 @@ features:
     # and lists what was checked and normal and what was not looked at from
     # the run's calls.
     verdict: true
+    # The investigator's token also holds resource.networkpolicy.read, which the
+    # screens of network_policy_check and network_policy_effective ask, so an
+    # investigation is offered those two tools, and its prompt says to check
+    # with them whether a NetworkPolicy allows a call that times out, is
+    # refused or is reset. The kubeast:investigator ClusterRole already reads
+    # NetworkPolicies. Off: the token, the tools and the prompt are as before.
+    # Stage: alpha, not run yet: the AI evaluation's alert investigations with it off and on (docs/configuration.md "Stages of new values").
+    networkPolicy: false
     # The same alert's earlier investigations: the done ones of the same alert
     # (fingerprint), cluster and namespace, of the last 30 days, read from the
     # rows retention.investigationDays keeps; nothing new is stored, and

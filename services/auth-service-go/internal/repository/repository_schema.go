@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
@@ -76,6 +77,19 @@ var ReadAIToolPermissions = []string{
 // decides through the investigator's RBAC). Not resource.*.read, which would add
 // Helm, Cost and the network reads.
 var InvestigatorPermissions = append(append([]string{}, ReadAIToolPermissions...), auth.PermObjectsRead, "resource.pod.read")
+
+// InvestigatorNetworkPolicyRead is what network_policy_check and network_policy_effective ask beside their ai.tool.*
+// keys (the NetworkPolicy check's screen); the investigator's ClusterRole already reads NetworkPolicies.
+const InvestigatorNetworkPolicyRead = "resource.networkpolicy.read"
+
+// InvestigatorPermissionsWith is InvestigatorPermissions, and InvestigatorNetworkPolicyRead after them with
+// features.alertInvestigation.networkPolicy on, so an investigation is offered the two NetworkPolicy tools.
+func InvestigatorPermissionsWith(networkPolicy bool) []string {
+	if !networkPolicy {
+		return InvestigatorPermissions
+	}
+	return append(slices.Clone(InvestigatorPermissions), InvestigatorNetworkPolicyRead)
+}
 
 // SeedSystemRoles ensures the four system roles exist and migrates auth_users.role → role_id.
 func (r *Repository) SeedSystemRoles(ctx context.Context) error {

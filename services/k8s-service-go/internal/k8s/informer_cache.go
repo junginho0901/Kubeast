@@ -511,7 +511,7 @@ func stripForOverview(obj interface{}) (interface{}, error) {
 		meta.Labels, meta.CreationTimestamp = o.Labels, o.CreationTimestamp
 		return &corev1.Namespace{ObjectMeta: meta, Status: corev1.NamespaceStatus{Phase: o.Status.Phase}}, nil
 	case *corev1.Service:
-		return &corev1.Service{ObjectMeta: keyMeta(o.ObjectMeta)}, nil
+		return stripService(o), nil // with its selector for the issue check with ai.quietChanges (issues_endpoints.go)
 	case *appsv1.Deployment:
 		return &appsv1.Deployment{ObjectMeta: keyMeta(o.ObjectMeta)}, nil
 	case *corev1.PersistentVolumeClaim:

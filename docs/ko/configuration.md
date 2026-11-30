@@ -216,20 +216,37 @@ ai:
   timelineChanges: false   # (alpha) AI 도구 timeline의 changes 보기(기간 동안 바뀐 것, 값은 읽지 않음)와 그것을 먼저 보라는 채팅 지시를 켭니다
   timelineChangesMore: false # (alpha) 그 보기가 지정한 네임스페이스에서 만들어진 Job, NetworkPolicy·Service 쓰기, 레플리카 수 변경도 답합니다
                            # (메타데이터만, 호출마다 목록 4~5번 더). 이것만 켜면 아무것도 열리지 않습니다. 끄면 전과 같습니다
+  quietChanges: false      # (alpha) 그 보기가 ConfigMap·Secret 쓰기마다 키(이름만)와 앞서 쓴 매니저, 그 객체를 쓰는 실행 중 파드의 워크로드를
+                           # 모델이 준 시각에 가까운 순으로 답합니다(원래 읽는 목록에서, 요청 더 없음). 채팅은 전부터 있던 고장을 원인으로
+                           # 대기 전에 거기를 봅니다(features.md). 지정한 네임스페이스에서는 kube-state-metrics의 레플리카 수 변화도
+                           # 답합니다(Prometheus 구간 조회 한 번). issues는 보기와 상관없이 준비된 엔드포인트가 없는 Service를
+                           # 적습니다(NoReadyEndpoints)
   causeQuestions: false    # (alpha) 채팅의 원인 질문 규칙: 답하기 전에 확인할 것과, 원인 확인·이상 없음·알 수 없음 중 하나로
                            # 답하기(features.md). toolResultDetails와 함께 켜기를 권합니다. 그것이 꺼져 있으면 못 찾은 이름의
                            # 결과 글은 여전히 검색을 멈추고 물으라고 합니다. 끄면 전과 같습니다
   faultOnset: false        # (alpha) 채팅과 알림 조사가 고장마다 시작한 때를 말하고, 전부터 있던 고장은 원인과 따로 적습니다.
+                           # issues·anomaly_rank는 since·first_seen·background(뒤에 둠)를, timeline의 변경은 symptom_after를 답합니다(features.md).
                            # issues와 anomaly_rank는 고장 난 객체의 상태를 언제부터 아는지 답합니다(features.md). 끄면 전과 같습니다
   causeNaming: false       # (alpha) AI Chat의 답과 조사의 rca 묶음에서 원인을 적는 법: 증상이 보이는 객체가 아니라 잘못된 것을 가진 객체,
-                           # 뜻을 한 줄씩 붙인 고장 종류, 서로 다른 원인 모두. 결과로 못 가르는 호출의 양 끝은 원인이 아니라 후보
+                           # 뜻을 한 줄씩 붙인 고장 종류, 서로 다른 원인 모두. 결과로 못 가르는 호출의 양 끝은 원인이 아니라 후보.
+                           # k8s_get_resource_yaml은 yamlSpecFirst를 켰을 때처럼 답하고, 가장 큰 원인이 워크로드인데 호출이 그
+                           # 워크로드가 읽는 것이 바뀐 것을 보여 주면 한 번 더 묻습니다(모델 호출 많아야 하나)
                            # (features.md, ai-alerts.md). 끄면 전과 같습니다
+  edgeGap: false           # (alpha) 호출의 시간이 어디에 쓰였나: resource_graph의 calls에 edge_gaps(앞 구간보다 시간이 늘어난 호출마다
+                           # 부른 쪽·불린 쪽 평균과 그 차이, 늘어난 곳, 두 끝의 다른 호출도 늘었는지. 읽기마다 Prometheus 쿼리 4개 더),
+                           # traces_get에 trace의 호출을 부른 쪽·불린 쪽별로(더 읽지 않음). 두 끝 사이에서 느려진 호출은 채팅과 조사의
+                           # rca 묶음에서 원인 하나 "<부른 쪽> -> <불린 쪽>"(features.md, ai-alerts.md). 끄면 전과 같습니다
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
   toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
                            # 가리키는 오브젝트의 콘솔 경로를 이미 가진 것만으로 붙입니다(features.md). k8s_find_resource는
                            # 네임스페이스 이름도 찾고, 조사 프롬프트의 한 줄이 빈 검색으로 조사를 끝내지 않게 합니다(ai-alerts.md).
                            # 끄면 전과 같습니다
+  findNamespaces: false    # (alpha) true면 라벨도 네임스페이스 하나도 아닌 k8s_find_resource 검색이 아무것도 못 찾았을 때 네임스페이스
+                           # 이름도 찾고(네임스페이스 목록 하나 더), 찾은 네임스페이스 안을 나열하라고 말합니다. 나머지 답은
+                           # toolResultDetails가 꺼졌을 때 그대로입니다(그 스위치는 이미 이렇게 합니다, features.md). 끄면 전과 같습니다
+  askOnceMore: false       # (alpha) true면 API 키로 도는 AI Chat이 도구를 하나도 부르지 않고 읽겠다고만 한 답에 한 번 더 묻습니다.
+                           # 아직 아무것도 읽지 않았다고 알리고 chat.maxSteps 안에서 도구 반복을 이어 갑니다(features.md). 끄면 전과 같습니다
   pastHints: false         # (alpha) true면 이벤트가 하나도 없거나 PolicyViolation 이벤트만 있는 답이 더 앞을 읽을 로그 질의와 지표를
                            # 알려 주고, 줄이 하나도 없는 Pod 로그 답이 그 로그의 줄이 언제부터 언제까지인지 말하며, issues가
                            # PolicyViolation을 맨 뒤에 둡니다(features.md). 끄면 전과 같습니다
@@ -334,6 +351,9 @@ features:
                              # 묻고 그래도 안 되는 것은 확인 안 됨으로 적습니다. ledger와 함께면 묶음 하나, 다시 묻기 한 번
     verdict: true            # (alpha) true면(evidenceCheck나 ledger와 함께) 묶음에 결론(원인 찾음 · 이상 없음 · 알 수 없음)도 적고 호출로
                              # 확인합니다. 확인했고 정상인 것과 안 본 것은 서버가 적습니다
+    networkPolicy: false     # (alpha) true면 조사자 토큰에 resource.networkpolicy.read가 들어가 조사에 network_policy_check와
+                             # network_policy_effective가 보이고, 시간 초과·거절된 호출을 이것으로 확인하라는 줄이 프롬프트에 들어갑니다
+                             # (ai-alerts.md). kubeast:investigator ClusterRole은 이미 NetworkPolicy를 읽습니다
     pastReports:             # 같은 알림의 지난 조사, 최근 30일 것(ai-alerts.md). 새 표나 칸은 없습니다
       window: false          # (alpha) true면 Alerts의 알림 창에 결론 · 원인 · 보고서와 함께 최대 다섯 개를 보여 줍니다.
                              # 모델에게는 아무것도 가지 않습니다
@@ -434,6 +454,8 @@ multicluster:
 | `ai.chat.maxSteps` | 20 | beta | 이 한도에 닿는 채팅 질문을 API 키와 Claude 구독으로 kind 개발 설치에서 돌린 경우 |
 | `ai.refuseRepeatedReads` | false | alpha | 끄고 켠 AI 평가(`scripts/ai-eval.py`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.toolResultDetails` | false | alpha | 끄고 켠 AI 평가, 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.findNamespaces` | false | alpha | 끄고 켠 AI 평가(채팅, `ai.toolResultDetails`는 끈 채), 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.askOnceMore` | false | alpha | 끄고 켠 AI 평가(채팅), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.pastHints` | false | alpha | 70분 뒤에 묻는 AI 평가의 `16_past_outage`를 끄고 켠 경우, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.traceSpanTable` | false | alpha | 끄고 켠 AI 평가(트레이스가 있는 문제), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.yamlSpecFirst` | false | alpha | 끄고 켠 AI 평가, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
@@ -442,13 +464,16 @@ multicluster:
 | `ai.toolResultsJSON` | false | alpha | 켠 상태의 AI 평가를 모델로 돌린 경우. 돌려 봄: kind에서 끄고 켠 심어 둔 지시 문제를 모델로 돌림(2026-11-25), 따른 답 0 |
 | `ai.timelineChanges` | false | alpha | 끄고 켠 AI 평가, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.timelineChangesMore` | false | alpha | `ai.timelineChanges`와 함께 끄고 켠 AI 평가, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.quietChanges`(changes 보기 없이는 `issues`의 Service 행만) | false | alpha | `ai.timelineChanges`와 함께 끄고 켠 AI 평가(아무것도 안 바뀐 문제 포함), 켠 상태의 심어 둔 지시 문제, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.causeQuestions` | false | alpha | 끄고 켠 AI 평가, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.faultOnset` | false | alpha | 끄고 켠 AI 평가(채팅과 `--alerts`), `ai.causeQuestions`가 있을 때와 없을 때, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `ai.causeNaming` | false | alpha | 끄고 켠 AI 평가의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `ai.edgeGap` | false | alpha | `features.callGraph`를 켠 채 끄고 켠 AI 평가의 채팅과 알림 조사, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 네트워크 플러그인이 밖으로 나가는 규칙을 지킨 kind에서 `allowListOnly`를 켬(2026-11-24). 모델 공급자 주소를 목록에 넣은 채팅은 답했고, 뺀 채팅은 공급자 오류로 끝남 |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | 스위치를 하나씩 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | 하나씩 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.verdict`(`evidenceCheck`나 `ledger`와 함께, 둘 다 끄면 아무것도 안 함) | true | alpha | `evidenceCheck` 옆에서 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |
+| `features.alertInvestigation.networkPolicy` | false | alpha | 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 알림 조사 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
 | `features.alertInvestigation.pastReports.window` | false | alpha | 켠 kind 개발 설치에서 e2e `alert-past-investigations.spec.ts` |
 | `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | 이 값만 끄고 켠 AI 평가. 돌려 봄: AI 스위치를 켠 kind 설치의 전체 e2e에서 `ai-anomaly-rank.spec.ts`(2026-11-25), 시험 넷 모두 통과 |
 | `features.nodeNeighbors.enabled` | false | alpha | 끄고 켠 AI 평가의 `03_node_cpu_saturated`, 켠 상태로 kind 개발 설치에서 돌린 경우 |

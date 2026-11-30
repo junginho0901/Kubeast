@@ -101,13 +101,23 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 	if withSince {
 		key += "|with_since"
 	}
+	withOnset, symptomStart, err := onsetOf(r, now)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var onset *anomaly.Onset
+	if withOnset {
+		onset = &anomaly.Onset{SymptomStart: symptomStart}
+		key += "|with_onset|" + q.Get("symptom_start")
+	}
 	ttl := secondsOr(h.cfg.AnomalyRankCacheSec, 60)
 	if e, ok := h.anomalyAnswers.get(key, now, ttl); ok && claims != "" && h.recordStoreReads(r, namespace, e.rows, true) == nil {
 		accesstrail.Cached(ctx, "the same narrowing a moment ago")
 		response.JSON(w, http.StatusOK, e.result)
 		return
 	}
-	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, len(payload.Namespaces[string(id)]) > 0, withSince)
+	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, len(payload.Namespaces[string(id)]) > 0, withSince, onset)
 	if claims != "" && recorded {
 		h.anomalyAnswers.put(key, now, ttl, anomalyEntry{result: res, rows: rows})
 	}
@@ -122,7 +132,7 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 // call order keeps (callOrderShare); the log checks' reads of one line (logSpare) come last, from what is left.
 // It returns the store rows it wrote and whether they were all written (a check whose row could not be written is not
 // run, and the answer is not kept).
-func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.Workload, win anomaly.Window, namespaceLimited, withSince bool) (anomaly.Result, []storeRow, bool) {
+func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.Workload, win anomaly.Window, namespaceLimited, withSince bool, onset *anomaly.Onset) (anomaly.Result, []storeRow, bool) {
 	src := h.anomalySource()
 	ctx, cancel := context.WithTimeout(r.Context(), secondsOr(h.cfg.AnomalyRankTimeoutSec, 20))
 	defer cancel()
@@ -164,7 +174,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 	go func() {
 		defer wg.Done()
 		run(func(c context.Context) {
-			issues, issuesErr = src.CollectIssues(c, k8s.IssuesOptions{Window: win.Length(), Now: win.End, Namespace: namespace, Since: withSince})
+			issues, issuesErr = src.CollectIssues(c, k8s.IssuesOptions{Window: win.Length(), Now: win.End, Namespace: namespace, Since: withSince || onset != nil, Onset: onset != nil})
 		})
 	}()
 	go func() {
@@ -276,7 +286,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		rows = append(rows, row)
 	}
 	order := h.callOrder(r, run, budget, namespace, win, results)
-	return anomaly.AssembleWith(namespace, wl, win, results, budget.used(), order), rows, recorded
+	return anomaly.AssembleOnset(namespace, wl, win, results, budget.used(), order, onset), rows, recorded
 }
 
 // callOrderReads are the Prometheus reads of the call order's traces source: the label names, the requests and the
@@ -846,7 +856,8 @@ func issueRows(issues []k8s.Issue, win anomaly.Window) ([]anomaly.IssueRow, stri
 			nodesErr = is.Message
 			continue
 		}
-		row := anomaly.IssueRow{Kind: is.Kind, Name: is.Name, Severity: is.Severity, Reason: is.Reason, Message: is.Message, Since: is.Since}
+		row := anomaly.IssueRow{Kind: is.Kind, Name: is.Name, Severity: is.Severity, Reason: is.Reason, Message: is.Message, Since: is.Since,
+			FirstSeen: is.FirstSeen, LastSeen: is.LastSeen, Background: is.Background}
 		if since, err := time.Parse(time.RFC3339, is.Since); err == nil {
 			row.Before = win.WasThereBefore(since)
 		}

@@ -312,7 +312,9 @@ func spanTable(order []*traceSpan, first time.Time, budget int) (kept []*traceSp
 }
 
 // traceTable is traces_get's answer with the table in place of the spans. cut says the answer k8s-service gave was cut.
-func traceTable(ctx context.Context, traceID, namespace string, spans []*traceSpan, total, hidden, errors int, cut bool) (string, error) {
+// edges holds what AI_EDGE_GAP adds (edge_gap.go), edgeChars its length, which the table's lines give up.
+func traceTable(ctx context.Context, traceID, namespace string, spans []*traceSpan, total, hidden, errors int, cut bool,
+	edges map[string]interface{}, edgeChars int) (string, error) {
 	var first, last time.Time
 	for _, s := range spans {
 		if !s.start.IsZero() && (first.IsZero() || s.start.Before(first)) {
@@ -326,7 +328,7 @@ func traceTable(ctx context.Context, traceID, namespace string, spans []*traceSp
 	for _, s := range order {
 		s.measure()
 	}
-	kept, lines := spanTable(order, first, traceTableChars)
+	kept, lines := spanTable(order, first, traceTableChars-edgeChars)
 	table := make([]string, len(lines))
 	for i, l := range lines {
 		table[i] = l.text
@@ -352,8 +354,11 @@ func traceTable(ctx context.Context, traceID, namespace string, spans []*traceSp
 		result["hint"] = tableHint(order, kept, cut)
 		addDetails(result, cutOf(len(table), total-hidden, "spans in your scope"), "", "")
 	}
+	for k, v := range edges {
+		result[k] = v
+	}
 	return marshalOrdered(result, []string{"trace_id", "namespace", "namespaces", "start", "trace_ms", "errors", "shown", "truncated", "hint", "cut",
-		"hidden", "note", "columns", "table"}, []string{"legend", "attributes"})
+		"hidden", "note", "edges", "edges_note", "columns", "table"}, []string{"legend", "attributes"})
 }
 
 func spanNamespaces(spans []*traceSpan) []string {

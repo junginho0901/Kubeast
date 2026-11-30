@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+from app.services import edge_gap
 from app.services.investigation import answers, rca
 from app.services.investigation.numbers import tag  # noqa: F401 - the numbers the causes name
 from app.services.investigation.rca import KINDS, FINAL_NOTE, split  # noqa: F401 - the shared block
@@ -117,11 +118,12 @@ def answered(numbers: list, reads: list[Read]) -> tuple[list[tuple[Any, Read]], 
     return good, bad
 
 
-def check(block: dict, reads: list[Read], alert_start: Optional[datetime]) -> tuple[int, list[Problem]]:
+def check(block: dict, reads: list[Read], alert_start: Optional[datetime], edges: bool = False) -> tuple[int, list[Problem]]:
     """(the causes checked, what is wrong with them), one problem per cause, the first found. A cause whose other
     checks pass but that also gives a number naming no call that answered is bad_calls too. An entry of kind "none"
     is not a cause (rca.is_cause); one whose kind is missing or null is. The rows keep UTC without a zone, as
-    `alert_start` does."""
+    `alert_start` does. `edges` (ai.edgeGap): a cause naming the way between two ends ("<caller> -> <callee>") needs both
+    ends' names in what its calls returned."""
     given = block.get("causes")
     causes = [(i, c) for i, c in enumerate(given if isinstance(given, list) else [])
               if isinstance(c, dict) and rca.is_cause(c)]
@@ -140,8 +142,10 @@ def check(block: dict, reads: list[Read], alert_start: Optional[datetime]) -> tu
         if not held:
             problems.append(Problem(resource, "empty_answer", {"calls": [n for n, _ in good]}, index))
             continue
-        if not any(_names(read.text, resource_name(resource)) for _, read in held):
-            problems.append(Problem(resource, "name_missing", {"name": resource_name(resource), "calls": [n for n, _ in held]},
+        names = [resource_name(end) for end in (edge_gap.ends(resource) if edges else [resource])]
+        missing = [name for name in names if not any(_names(read.text, name) for _, read in held)]
+        if missing:
+            problems.append(Problem(resource, "name_missing", {"name": ", ".join(missing), "calls": [n for n, _ in held]},
                                     index))
             continue
         started = _time(c.get("started_at"))
