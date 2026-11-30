@@ -308,8 +308,10 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     progress.update(provider=service.provider or "", model=service.model or "")
     from app.services.ai import features as feature_gate
     tools = await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service)
-    # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, and the axes the run's calls read (app/services/ai/cause_mode.py)
-    cause = cause_mode.investigation_turn(tools) if cfg.cause_mode and tools else None
+    # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, the axes the run's calls read and the checks of the report
+    # against them (app/services/ai/cause_mode.py)
+    cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg)) \
+        if cfg.cause_mode and tools else None
     if cause is not None:
         tools = cause.tools
     context = ToolContext(session_id=f"investigation:{row.id}")
@@ -434,7 +436,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
             outcome = tool_calls.REFUSED
         tool_calls.counted(name, outcome)
         if cause is not None:
-            cause.called(name, args, ok=ran and not entry.get("error"), step=step)
+            cause.called(name, args, ok=ran and not entry.get("error"), step=step, text=result)
         if repeats is not None and ran and not entry.get("error"):
             repeats.note(name, args, step=step, call=number)
         if read is not None:
@@ -546,6 +548,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     usage = turn.usage
     if not turn.answer:
         raise InvestigationError("the model returned no report")
+    if cause is not None:
+        cause.keep(turn.answer)  # ai.causeMode: the checks the report the loop ended with still fails
     answer, steps, extra = turn.answer, turn.steps, {}
     if rca.on(cfg):
         answer, extra["result"], asked = await settle(service, messages, answer, tool_log=tool_log, reads=reads,
@@ -555,6 +559,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         steps += asked
         if cause is not None and isinstance(extra["result"], dict):
             extra["result"]["cause_axes"] = cause.record()  # ai.causeMode: the axes read, tried and left
+            extra["result"]["cause_checks"] = cause.record_checks()  # and the checks the notes named and the report fails
     return {
         "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
         + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else ""),

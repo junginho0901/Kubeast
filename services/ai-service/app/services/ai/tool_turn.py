@@ -107,8 +107,9 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
     once the caller's time is up). `usage` (usage.new_turn_usage) is added to as each model call answers, so a
     caller whose turn fails still has what the calls before used. `answer_tokens`: each API-key call's answer length
     when the model's options set none (any step's answer may be the report). `cause` (ai.causeMode, a cause_mode.Turn
-    the caller's run_tool counts the calls in): on the API-key path an answer before the last step that its note finds
-    axes for is not kept, the note goes to the model once and the loop goes on (cause_mode.Turn.note_before_answer)."""
+    the caller's run_tool counts the calls in): on the API-key path an answer before the last step that a note is given
+    for (axes no call read, checks the answer fails) is not kept, the note goes to the model and the loop goes on, two
+    notes at most (cause_mode.Turn.note_before_answer)."""
     out = ToolTurn() if usage is None else ToolTurn(usage=usage)
     if getattr(service, "provider", None) == "claude-code":
         return await _claude_code_turn(service, messages, tools, run_tool, max_steps=max_steps,
@@ -146,8 +147,8 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
             out.answer = openai_compatible.text(msg.content).strip()
             out.finish_reason = _finish(resp)
             if cause is not None and not final and out.answer and out.finish_reason != "length" and \
-                    (note := cause.note_before_answer(steps_left=max_steps - step)):
-                # ai.causeMode: this answer is not kept; the model reads which axes no call read, once
+                    (note := cause.note_before_answer(steps_left=max_steps - step, draft=out.answer)):
+                # ai.causeMode: this answer is not kept; the model reads which axes no call read and what the checks found
                 messages.append({"role": "assistant", "content": out.answer})
                 messages.append({"role": "user", "content": note})
                 out.answer, out.finish_reason = "", ""

@@ -10,20 +10,29 @@ investigated in AI Chat as every alert investigation is:
 - each call is counted by the axes its tool and arguments read (axes_of, TOOL_AXES); once, before the answer, the model is
   told the axes the offered tools could read and no call read (Turn.note_before_answer) — no order, one note at most, none
   while the last round's calls all failed or fewer than two model calls are left;
-- the answer keeps which axes were read, tried and left (Turn.record): the chat's message in its usage (`cause_axes`), an
+- before the answer is kept, code reads its main cause against the calls' results (ai/cause_verify.py: the cause not read,
+  only a start-up error that ended, a workload named while what it depends on failed or changed before, the report and
+  the rca block naming different causes, another failure or change before the start left unnamed); once, the model is told
+  what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
+  once, two notes in all at most, never while the last round's calls all failed;
+- the answer keeps which axes were read, tried and left (Turn.record) and which checks the note named and which the answer
+  the loop ended with still fails (Turn.record_checks): the chat's message in its usage (`cause_axes`, `cause_checks`), an
   investigation in its result.
 
 Off, or for any other question, the chat and the investigations are as before to the byte. The floating chat and the MCP
-server keep their paths, and a Claude subscription's own loop is not told the axes (its calls are counted).
+server keep their paths, and a Claude subscription's own loop is not told the axes or the checks (its calls are counted and
+its answer checked).
 """
 from __future__ import annotations
 
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Collection, Iterable, Optional, Sequence
 
 from app.services import switch
+from app.services.ai import cause_verify
 
 
 def on() -> bool:
@@ -404,16 +413,28 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
 # ---------------------------------------------------------------------------------------------------------------------
 # The turn
 
-def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False) -> str:
-    """What the model is told once before its answer: the axes no call read, with tools it is offered for them."""
+MAX_NOTES = 2  # the model calls the notes add to one answer at most: the axes' and the checks', or one with both
+CHECKS_LEAD = "the server read it against the results of this answer's calls and found:"
+CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call already settles one, say so in one short line.")
+
+
+def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "") -> str:
+    """What the model is told before its answer: the axes no call read, with tools it is offered for them, and `checks`,
+    the lines of the checks the answer failed (cause_verify), each part only when it has something."""
     parts = []
     for axis in unread:
         tools = [t for t in SUGGEST[axis] if t in offered][:2]
         parts.append(f"{DESCRIBE[axis]} ({', '.join(tools)})" if tools else DESCRIBE[axis])
     held = "The report above was not kept." if report else "The answer above was not shown to the user."
-    return (f"{held} Before you answer: no call has read " + "; ".join(parts) + ". Check with the tools the ones that can "
-            "matter for this question, in any order; for the others, say in one short line why they cannot matter. Then "
-            "write your whole " + ("report." if report else "answer."))
+    end = "Then write your whole " + ("report." if report else "answer.")
+    axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
+            "any order; for the others, say in one short line why they cannot matter.") if parts else ""
+    if not checks:
+        return f"{held} Before you answer: {axes} {end}"
+    found = f"{CHECKS_LEAD}\n{checks}\n{CHECKS_ASK}"
+    if not axes:
+        return f"{held} Before you answer: {found} {end}"
+    return f"{held} Before you answer: {axes} Also, {found} {end}"
 
 
 def answered(result: Any) -> bool:
@@ -431,7 +452,9 @@ def answered(result: Any) -> bool:
 
 @dataclass
 class Turn:
-    """One answer in the mode: the tools offered, the axes they can read (relevant) and what the calls read."""
+    """One answer in the mode: the tools offered, the axes they can read (relevant), what the calls read and returned, and
+    the notes given. `start`: the symptom's start (an alert's), for the checks; `naming_after`: ai.causeNaming asks about
+    the rca block after the answer (cause_verify.check)."""
     offered: frozenset
     report: bool = False
     tools: list = field(default_factory=list)
@@ -439,6 +462,13 @@ class Turn:
     read: set = field(default_factory=set)
     tried: set = field(default_factory=set)
     noted: bool = False
+    start: Optional[datetime] = None
+    naming_after: bool = False
+    calls: list = field(default_factory=list)  # cause_verify.Call of each call, numbered from 1 as the rca block numbers them
+    checked: bool = False  # the checks' note was given
+    notes: int = 0
+    noted_checks: list = field(default_factory=list)
+    kept_checks: list = field(default_factory=list)
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -446,12 +476,15 @@ class Turn:
     def relevant(self) -> tuple:
         return tuple(a for a in AXES if any(a in can_read(t) for t in self.offered))
 
-    def called(self, name: str, args: Any, *, ok: bool, step: Any) -> None:
-        """A call of the answer: its axes are read when it answered, tried when it failed."""
+    def called(self, name: str, args: Any, *, ok: bool, step: Any, text: Any = "") -> None:
+        """A call of the answer: its axes are read when it answered, tried when it failed; `text`, what the model read of
+        its result, is kept for the checks."""
         (self.read if ok else self.tried).update(axes_of(name, args))
         if step != self._step:
             self._step, self._last = step, []
         self._last.append(bool(ok))
+        self.calls.append(cause_verify.Call(len(self.calls) + 1, str(name or ""), args if isinstance(args, dict) else {},
+                                            bool(ok), text if ok and isinstance(text, str) else ""))
 
     def unread(self) -> list:
         return [a for a in self.relevant if a not in self.read and a not in self.tried]
@@ -460,21 +493,51 @@ class Turn:
         """The last round's calls all failed."""
         return bool(self._last) and not any(self._last)
 
-    def note_before_answer(self, *, steps_left: int) -> Optional[str]:
-        """The note to give before the answer, once: None when it was given, fewer than two model calls are left (one to
-        read, one to answer), the last round's calls all failed or every relevant axis was read or tried."""
-        if self.noted or steps_left < 2 or not self.offered or self.failing():
+    def may_note(self) -> bool:
+        """Whether a note may still come: the axes' or the checks', MAX_NOTES in all."""
+        return self.notes < MAX_NOTES and not (self.noted and self.checked)
+
+    def check(self, answer: Optional[str]) -> list:
+        """The checks `answer` fails against this answer's calls (cause_verify.Found); none when the checks themselves
+        fail, which never ends the answer."""
+        try:
+            return cause_verify.check(answer or "", self.calls, start=self.start, naming_after=self.naming_after,
+                                      offered=self.offered)
+        except Exception as e:  # noqa: BLE001 - a fault of the checks leaves the answer as it is
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's checks failed: %s", safe_error(e))
+            return []
+
+    def note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
+        """The note to give before the answer `draft`, or None: the axes no call read, once, and the checks the draft
+        fails, once, in one note when both come at once, MAX_NOTES in all. None when fewer than two model calls are left
+        (one to read, one to answer), the last round's calls all failed, or there is nothing to say."""
+        if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
             return None
-        unread = self.unread()
-        if not unread:
+        unread = [] if self.noted else self.unread()
+        found = [] if self.checked or draft is None else self.check(draft)
+        if not unread and not found:
             return None
-        self.noted = True
-        return note_text(unread, self.offered, report=self.report)
+        self.notes += 1
+        self.noted = self.noted or bool(unread)
+        if found:
+            self.checked, self.noted_checks = True, [f.check for f in found]
+        return note_text(unread, self.offered, report=self.report, checks="\n".join(f.line for f in found))
+
+    def keep(self, answer: Optional[str]) -> None:
+        """The answer the loop ended with: the checks it still fails are kept for the record (no note)."""
+        self.kept_checks = [f.check for f in self.check(answer)]
 
     def record(self) -> dict:
         """What the answer keeps: the axes read, tried (failed, not read), left unread, and whether the note was given."""
         return {"read": [a for a in AXES if a in self.read], "tried": [a for a in AXES if a in self.tried - self.read],
                 "unread": self.unread(), "noted": self.noted}
+
+    def record_checks(self) -> dict:
+        """What the answer keeps of the checks: those the note named, those the answer the loop ended with still fails,
+        and how many notes were given in all (the axes' too)."""
+        return {"noted": list(self.noted_checks), "kept": list(self.kept_checks), "notes": self.notes}
 
 
 def chat_turn(message: Optional[str], tools: Sequence[dict]) -> Optional[Turn]:
@@ -484,19 +547,24 @@ def chat_turn(message: Optional[str], tools: Sequence[dict]) -> Optional[Turn]:
         return None
     from app.services.ai import prompts
 
+    from app.services import cause_naming
+
     picked = pick_tools(tools)
     offered = frozenset(tool_name(t) for t in picked)
-    return Turn(offered=offered, tools=picked, prompt=prompts.cause_mode_message(offered))
+    # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
+    return Turn(offered=offered, tools=picked, prompt=prompts.cause_mode_message(offered), naming_after=cause_naming.on())
 
 
-def investigation_turn(tools: Sequence[dict]) -> Turn:
-    """The mode for one alert investigation: its alert asks why. prometheus_rules first, as its prompt reads it first."""
+def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False) -> Turn:
+    """The mode for one alert investigation: its alert asks why. prometheus_rules first, as its prompt reads it first.
+    `start`: the alert's start; `naming_after`: ai.causeNaming asks about its rca block in the second ask (runner.settle)."""
     picked = pick_tools(tools, first=("prometheus_rules",))
-    return Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked)
+    return Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
+                naming_after=naming_after)
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn]) -> Optional[dict]:
-    """The chat message's usage with the turn's axes (`cause_axes`); as it was without the mode."""
+    """The chat message's usage with the turn's axes (`cause_axes`) and checks (`cause_checks`); as it was without the mode."""
     if turn is None:
         return usage
-    return {**(usage or {}), "cause_axes": turn.record()}
+    return {**(usage or {}), "cause_axes": turn.record(), "cause_checks": turn.record_checks()}

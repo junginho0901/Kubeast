@@ -1007,7 +1007,7 @@ async def session_chat_stream(
                 )
                 tool_calls_log.append(entry)
                 if cause is not None:
-                    cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=turn_no)
+                    cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=turn_no, text=llm_text)
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
                 return events, tool_results.for_model(name, llm_text, limits.tool_result_chars(service))
 
@@ -1054,9 +1054,9 @@ async def session_chat_stream(
             log.debug("[DEBUG] Messages count: %d, Tools count: %d", len(messages), len(tools))
 
             stream_content = ""
-            # ai.causeMode: while its note may still come, a call's text waits until the call has answered — an answer
-            # the note is given for is not shown (cause_mode.Turn.note_before_answer)
-            cause_hold = (cause is not None and not cause.noted and not final and bool(tools)
+            # ai.causeMode: while a note may still come, a call's text waits until the call has answered — an answer
+            # a note is given for is not shown (cause_mode.Turn.note_before_answer)
+            cause_hold = (cause is not None and cause.may_note() and not final and bool(tools)
                           and max_steps - iteration >= 2)
             cause_note = None
             try:
@@ -1165,7 +1165,7 @@ async def session_chat_stream(
                         stream_content = ""
                         raise openai_compatible.ToolCallAsText()
                     if cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip():
-                        cause_note = cause.note_before_answer(steps_left=max_steps - iteration)
+                        cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
                     if cause_note is None:
                         yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
 
@@ -1189,7 +1189,8 @@ async def session_chat_stream(
                 return
 
             if cause_note is not None:
-                # ai.causeMode: the answer was not shown; the model reads which axes no call read, once, and goes on
+                # ai.causeMode: the answer was not shown; the model reads which axes no call read and what the checks
+                # found, and goes on
                 messages.append({"role": "assistant", "content": stream_content})
                 messages.append({"role": "user", "content": cause_note})
                 continue
@@ -1243,7 +1244,8 @@ async def session_chat_stream(
                         yield event
                     tool_calls_log.append(log_entry)
                     if cause is not None:
-                        cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration)
+                        cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration,
+                                     text=tool_message_content)
                     parts.append(("tool", call_id))
 
                     messages.append({
@@ -1321,6 +1323,8 @@ async def session_chat_stream(
                         continue
                 break
         
+        if cause is not None:
+            cause.keep(assistant_content)  # ai.causeMode: the checks the answer the loop ended with still fails
         # The last step wrote nothing either
         if final and not assistant_content.strip():
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)

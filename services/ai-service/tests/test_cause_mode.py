@@ -290,7 +290,8 @@ def test_the_usage_keeps_the_axes_only_in_the_mode():
     assert cause_mode.with_axes({"prompt_tokens": 1}, None) == {"prompt_tokens": 1}
     assert cause_mode.with_axes(None, None) is None
     turn = _turn("timeline")
-    assert cause_mode.with_axes(None, turn) == {"cause_axes": turn.record()}
+    assert cause_mode.with_axes(None, turn) == {"cause_axes": turn.record(), "cause_checks": turn.record_checks()}
+    assert turn.record_checks() == {"noted": [], "kept": [], "notes": 0}
 
 
 # --- the chat's loop ----------------------------------------------------------------------------------------------

@@ -86,7 +86,8 @@ class InvestigationSettings:
     past_window: bool = False
     # ai.causeMode (app/services/ai/cause_mode.py): the alert's question is why, so the prompt drops "a few targeted calls" for
     # the mode's rules, at most 20 tools are offered, the axes each call reads are counted and, once before the report, the
-    # model is told the ones no call read; the result keeps them (cause_axes).
+    # model is told the ones no call read, and once what the checks of the report against the calls found
+    # (ai/cause_verify.py); the result keeps them (cause_axes, cause_checks).
     cause_mode: bool = False
 
 
