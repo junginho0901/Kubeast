@@ -29,7 +29,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		Port:  pkgconfig.GetEnvInt("PORT", 8003),
-		Debug: pkgconfig.GetEnvBool("DEBUG", true),
+		Debug: pkgconfig.GetEnvBool("DEBUG", false),
 
 		DatabaseURL: pkgconfig.GetEnv("DATABASE_URL", "postgres://kubeast:password@localhost:5432/kubeast?sslmode=disable"),
 

@@ -181,6 +181,8 @@ go run ./cmd/server
 go test ./...
 ```
 
+서비스는 `DEBUG=true`일 때만 디버그로 뜹니다. 값이 없거나 비었거나 `false`면 꺼지며, 차트와 `install-docker.sh`도 그렇게 둡니다. 디버그면 auth-service, session-service, k8s-service는 debug 수준 로그를 남기고, auth-service는 내장 admin 비밀번호 자리 표시 값으로도 뜨며(`DEFAULT_ADMIN_PASSWORD`가 없거나 그 값일 때), `COOKIE_SECURE`가 없으면 localhost의 평문 HTTP를 위해 쿠키에 `Secure`를 붙이지 않습니다. k8s-service는 `INTERNAL_API_TOKEN` 없이도 뜹니다. `.env.example`은 `DEBUG=true`를 둡니다.
+
 ### Python AI 서비스
 
 ```bash
@@ -189,6 +191,8 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8001
 pytest
 ```
+
+ai-service는 API 페이지(`/docs`, `/redoc`, `/openapi.json`)를 내지 않습니다.
 
 ### 기본 모델
 

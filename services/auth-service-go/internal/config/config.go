@@ -268,6 +268,7 @@ func parseRoleMapping(s string) map[string]string {
 }
 
 func Load() Config {
+	debug := pkgconfig.GetEnvBool("DEBUG", false)
 	return Config{
 		PasswordLogin: pkgconfig.GetEnv("PASSWORD_LOGIN", "on"),
 		OIDC: OIDCConfig{
@@ -325,7 +326,7 @@ func Load() Config {
 			MaxDays: pkgconfig.GetEnvInt("API_KEYS_MAX_DAYS", 90),
 		},
 		Port:  pkgconfig.GetEnvInt("PORT", 8004),
-		Debug: pkgconfig.GetEnvBool("DEBUG", true),
+		Debug: debug,
 
 		DatabaseURL: pkgconfig.GetEnv("DATABASE_URL", "postgres://kubeast:password@localhost:5432/kubeast?sslmode=disable"),
 
@@ -362,7 +363,7 @@ func Load() Config {
 		DefaultWritePassword: pkgconfig.GetEnv("DEFAULT_WRITE_PASSWORD", "write"),
 
 		AuthCookieName: pkgconfig.GetEnv("AUTH_COOKIE_NAME", "kubeast.token"),
-		CookieSecure:   pkgconfig.GetEnvBool("COOKIE_SECURE", !pkgconfig.GetEnvBool("DEBUG", true)),
+		CookieSecure:   pkgconfig.GetEnvBool("COOKIE_SECURE", !debug),
 
 		AllowRegistration:  pkgconfig.GetEnvBool("ALLOW_REGISTRATION", false),
 		BootstrapDemoUsers: pkgconfig.GetEnvBool("BOOTSTRAP_DEMO_USERS", false),
