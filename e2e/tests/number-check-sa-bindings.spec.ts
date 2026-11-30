@@ -190,7 +190,7 @@ test.describe('number check — a ServiceAccount drawer counts what applies to i
       // the Role's one rule, its core group written "" as the Role drawer writes it, no URL
       expect(card?.rows, `${b.name} rules`).toEqual([['""', b.resource, '-', 'list', '-']])
     }
-    // the URLs a rule names in their own column, as kubectl describe's Non-resource URLs, the resource rule beside it "-" there
+    // the URLs a rule names in their own column, as kubectl describe's Non-Resource URLs, the resource rule beside it "-" there
     const urlCard = cards.find((c) => c.head === `via ${URLS} → ${URLS}`)
     expect(urlCard?.rows, `${URLS} rules`).toEqual([['-', '-', URL_RULE.join(', '), 'get', '-'], ['""', 'nodes', '-', 'get', '-']])
     // the same through a RoleBinding: the row of URLs says they are not in effect, the resource row beside it nothing

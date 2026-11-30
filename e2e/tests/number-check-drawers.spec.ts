@@ -266,7 +266,7 @@ function eventDifferences(d: Drawer, s: Snap, involved: string): string[] {
   // events of one reason and message (one per container: "Container created") pair by count, then by last seen
   const order = (a: { k: string; last: string; count: string }, b: { k: string; last: string; count: string }) =>
     a.k.localeCompare(b.k) || Number(a.count) - Number(b.count) || ageSeconds(a.last) - ageSeconds(b.last)
-  const want = kube.map((e) => ({ k: key(e.Reason, e.Message), last: e['Last seen'], count: e.Count })).sort(order)
+  const want = kube.map((e) => ({ k: key(e.Reason, e.Message), last: e['Last Seen'], count: e.Count })).sort(order)
   const got = shown.map((r) => ({ k: key(r[1], r[2]), last: r[3], count: r[4] })).sort(order)
   if (got.map((g) => g.k).join('\n') !== want.map((x) => x.k).join('\n')) out.push(`events of ${involved}: drawer ${JSON.stringify(got.map((g) => g.k))}, kubectl ${JSON.stringify(want.map((x) => x.k))}`)
   else got.forEach((g, i) => {
