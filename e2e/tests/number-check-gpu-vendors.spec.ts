@@ -376,12 +376,12 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
     test.setTimeout(180_000)
     await prepare(page)
     // the badges and their details by their words, as main's page shows them too
-    const badges = () => page.getByText(/Device Plugin (Healthy|Unhealthy|Not Found)$/).allInnerTexts()
+    const badges = () => page.getByText(/Device plugin (healthy|unhealthy|not found)$/).allInnerTexts()
     const details = () => page.getByText(/Plugin: \d+\/\d+ ready$/i).allInnerTexts()
     // a reload drops the page: read the badges once the dashboard has drawn them again
     const reloaded = async () => {
       await page.reload()
-      await page.getByText(/Device Plugin (Healthy|Unhealthy|Not Found)$/).first().waitFor({ timeout: 15_000 })
+      await page.getByText(/Device plugin (healthy|unhealthy|not found)$/).first().waitFor({ timeout: 15_000 })
     }
     const ds = JSON.stringify({
       apiVersion: 'apps/v1', kind: 'DaemonSet', metadata: { name: AMD_PLUGIN.name, namespace: AMD_PLUGIN.namespace },

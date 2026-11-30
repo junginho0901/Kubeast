@@ -245,7 +245,7 @@ const KINDS: Kind[] = [
               cards: listeners.map((l) => {
                 const s = statuses.find((x) => x.name === l.name)
                 return {
-                  lines: { Name: dash(l.name), Hostname: dash(l.hostname), Protocol: dash(l.protocol), Port: dash(l.port), 'Attached routes': dash(s?.attachedRoutes), 'Supported Kinds': kinds(s) },
+                  lines: { Name: dash(l.name), Hostname: dash(l.hostname), Protocol: dash(l.protocol), Port: dash(l.port), 'Attached routes': dash(s?.attachedRoutes), 'Supported kinds': kinds(s) },
                   tables: conditionsTable(s?.conditions ?? []),
                 }
               }),
@@ -253,7 +253,7 @@ const KINDS: Kind[] = [
             : section({ notes: ['None'] }),
           'Attached routes summary': statuses.length
             ? section({
-              cards: statuses.map((s) => ({ lines: { Listener: dash(s.name), 'Attached routes': String(Number(s.attachedRoutes ?? 0)), 'Accepted Kinds': kinds(s) }, tables: [] })),
+              cards: statuses.map((s) => ({ lines: { Listener: dash(s.name), 'Attached routes': String(Number(s.attachedRoutes ?? 0)), 'Accepted kinds': kinds(s) }, tables: [] })),
               notes: [`Total: ${attached} route(s) attached across ${statuses.length} listener(s). Route details are available in HTTPRoute / GRPCRoute resources that reference this gateway.`],
             })
             : section({ notes: ['No listener status data available to determine attached routes.'] }),
@@ -282,7 +282,7 @@ const KINDS: Kind[] = [
                 const matches: Obj[] = r.matches ?? []
                 const backends: Obj[] = r.backendRefs ?? []
                 return {
-                  lines: { 'Rule Name': dash(r.name), Matches: String(matches.length), 'Backend refs': String(backends.length), Filters: String((r.filters ?? []).length) },
+                  lines: { 'Rule name': dash(r.name), Matches: String(matches.length), 'Backend refs': String(backends.length), Filters: String((r.filters ?? []).length) },
                   tables: [
                     ...(matches.length ? [{
                       head: ['Path type', 'Path', 'Method', 'Headers', 'Query params'],
@@ -414,7 +414,7 @@ function routeTail(c: Ctx): Record<string, Section> {
   const parents: Obj[] = c.o.status?.parents ?? []
   return {
     'Parent status': parents.length
-      ? section({ cards: parents.map((p) => ({ lines: { Controller: dash(p.controllerName), 'Parent Ref': parentRef(p.parentRef ?? {}) }, tables: conditionsTable(p.conditions ?? []) })) })
+      ? section({ cards: parents.map((p) => ({ lines: { Controller: dash(p.controllerName), 'Parent ref': parentRef(p.parentRef ?? {}) }, tables: conditionsTable(p.conditions ?? []) })) })
       : section({ notes: ['None'] }),
     Conditions: section({ tables: conditionsTable(routeConds(c.o)) }),
     ...closing(c),

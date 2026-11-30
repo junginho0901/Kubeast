@@ -253,7 +253,7 @@ const KINDS: Kind[] = [
       const target = (a: Obj) => card({ notes: [a.ip, a.targetRef?.name ? `${a.targetRef.kind || 'Target'}:${a.targetRef.name}` : 'targetRef: -', ...(a.nodeName ? [`node=${a.nodeName}`] : [])] })
       const ips = (list: Obj[] | undefined) => (list ?? []).map((a) => a.ip).join(', ') || 'None'
       const sections: Record<string, Section> = {
-        'Endpoints Info': section({
+        'Endpoints info': section({
           rows: rowsOf({
             Kind: 'Endpoints', Name: o.metadata.name, Namespace: NS, 'Ready addresses': String(ready.length), 'Not ready addresses': String(notReady.length),
             'Ready ratio': total ? `${Math.round((ready.length / total) * 100)}% (${ready.length}/${total})` : undefined,

@@ -38,8 +38,8 @@ const DRA_CLASS = 'gpu.example.com' // the DRA example driver's (scripts/kind-gp
 const DRAWER = '[data-testid="resource-drawer"]'
 // the badges and the counts next to a section title, found by what main's page shows too, so a reverse check on its
 // build fails on the value and not on a test id it never had
-const pluginBadge = (page: Page) => page.getByText(/^Device Plugin /).first()
-const migBadge = (page: Page) => page.getByText(/^MIG (Enabled|Disabled)$/).first()
+const pluginBadge = (page: Page) => page.getByText(/^Device plugin /).first()
+const migBadge = (page: Page) => page.getByText(/^MIG (enabled|disabled)$/).first()
 const besideTitle = (page: Page, title: string) => page.locator('h2', { hasText: new RegExp(`^${title}$`) }).locator('xpath=following-sibling::span[1]')
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

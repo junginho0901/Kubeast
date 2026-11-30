@@ -50,7 +50,7 @@ test.describe('Prometheus features — toggle + 4 detail modal sections + #5 eve
     const drawer = await openDrawer(page, '/workloads/hpas?cluster=self', 'e2e-fixture')
     await expect(drawer).toContainText('80%')
     // no Prometheus on self: the section is not drawn
-    await expect(drawer.getByText(/Scaling History/)).toHaveCount(0)
+    await expect(drawer.getByText(/Scaling history/)).toHaveCount(0)
   })
 
   test('Feature #2 — Ingress Response Time P50/P95/P99 (있으면)', async ({ page }) => {
@@ -147,7 +147,7 @@ test.describe('Prometheus toggle smoke — page error 0', () => {
   test('Namespace detail — Real-time Resource Usage (Prometheus dependent)', async ({ page }) => {
     test.skip(!hasPrometheus(kubectlB), 'no Prometheus on default (deploy/kind/second-cluster.yaml)')
     const drawer = await openDrawer(page, '/cluster/namespaces?cluster=default', 'kube-system')
-    await expect(drawer.locator('text=/Resource Summary/').first()).toBeVisible({ timeout: 15000 })
+    await expect(drawer.locator('text=/Resource summary/').first()).toBeVisible({ timeout: 15000 })
     const usage = drawer.getByTestId('prometheus-section').filter({ has: page.getByText(/^Real-time resource usage$/i) }).first()
     await expect(usage).toBeVisible({ timeout: 20000 })
     await expect(usage).toContainText(/\d/)

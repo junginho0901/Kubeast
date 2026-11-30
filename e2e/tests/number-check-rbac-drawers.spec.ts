@@ -391,7 +391,7 @@ const KINDS: Kind[] = [
           ...(selectors.length ? {
             'Aggregation rule': section({
               cards: selectors.map((s) => card({
-                'Match Labels': labelTerms(s).join(' ') || '-',
+                'Match labels': labelTerms(s).join(' ') || '-',
                 ...((s.matchExpressions ?? []).length ? { 'Match expressions': s.matchExpressions.map(exprText).join(' ') } : {}),
               })),
               chips: selectors.flatMap((s) => [...labelTerms(s), ...(s.matchExpressions ?? []).map(exprText)]),

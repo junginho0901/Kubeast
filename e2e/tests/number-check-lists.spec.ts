@@ -2418,9 +2418,9 @@ test.describe('number check — list screens', () => {
     }
     // what the drawer says of the slice, whitespace aside: its info rows, each endpoint, each port, labels, annotations
     const drawerWants = (o: Obj): string[] => [
-      `AddressType${o.addressType}`,
-      `ManagedBy${o.metadata.labels?.['endpointslice.kubernetes.io/managed-by'] ?? '-'}`,
-      `Endpoints(Ready/Total)${ready(o)}/${(o.endpoints ?? []).length}`,
+      `Addresstype${o.addressType}`,
+      `Managedby${o.metadata.labels?.['endpointslice.kubernetes.io/managed-by'] ?? '-'}`,
+      `Endpoints(ready/total)${ready(o)}/${(o.endpoints ?? []).length}`,
       ...(o.endpoints ?? []).flatMap((e: Obj) => [
         `Addresses:${e.addresses.join(',')}`,
         ...(e.hostname ? [`Hostname:${e.hostname}`] : []),

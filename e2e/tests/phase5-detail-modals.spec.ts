@@ -134,7 +134,7 @@ test.describe('Phase 5 — detail modal sections', () => {
     const cpu = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(2)} cores` : `${Math.round(m)}m`)
     const mem = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GiB` : `${(b / 1024 ** 2).toFixed(0)} MiB`)
     const drawer = await openDrawer(page, '/cluster/namespaces', 'kubeast')
-    await expect(drawer.locator('text=/Resource Summary/').first()).toHaveText(new RegExp(`\\b${list.length} pods`), { timeout: 30000 })
+    await expect(drawer.locator('text=/Resource summary/').first()).toHaveText(new RegExp(`\\b${list.length} pods`), { timeout: 30000 })
     const row = (name: string) => drawer.locator('tr').filter({ has: page.getByRole('cell', { name, exact: true }) }).first()
     await expect(row('CPU')).toHaveText(new RegExp(`CPU\\s*${cpu(cpuReq)}\\s*${cpu(cpuLim)}`))
     await expect(row('Memory')).toHaveText(new RegExp(`Memory\\s*${mem(memReq)}\\s*${mem(memLim)}`))
