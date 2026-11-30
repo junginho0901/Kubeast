@@ -45,10 +45,10 @@ const (
 	wholeLogCharsMax = 60000
 	// wholeLogLineKeep is how much of one line is read; the rest of a longer line is counted.
 	wholeLogLineKeep = 64 << 10
-	// wholeLogHeldChars is how much of a masked line is held for the answer, which shows less; a line held before it is
-	// masked is at most wholeLogRawChars long.
-	wholeLogHeldChars = 4096
-	wholeLogRawChars  = 16 << 10
+	// wholeLogHeldChars is how much of a masked line is held for the answer: one more than it shows of a line with
+	// personal data, so it knows a longer one. A line held before it is masked is at most wholeLogRawChars long.
+	wholeLogHeldChars = wholeLogPersonalChars + 1
+	wholeLogRawChars  = 4 << 10
 	// wholeLogMinLine is the fewest characters a line takes in the answer, its number and time.
 	wholeLogMinLine = 20
 	// wholeLogShapeBytes of a line are read for its shape, which keeps logShapeChars.
@@ -248,6 +248,7 @@ func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
 	creds.PII = false // numbered over the whole answer, after this
 	// no more lines are held than the answer can show, at least wholeLogMinLine characters each
 	fit := ask.chars/wholeLogMinLine + 1
+	ask.head = min(ask.head, fit)
 	tail := 0
 	if ask.head == 0 && !ask.summary && len(ask.needles) == 0 {
 		tail = min(max(ask.tail, 1), fit)

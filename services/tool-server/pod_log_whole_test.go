@@ -513,6 +513,7 @@ func TestLogReadWhole_CredentialsAreMaskedBeforeALineIsCut(t *testing.T) {
 	lines[10].text = "ERROR login failed: password=hunter2-very-secret for reader@example.com " + strings.Repeat("y", 400)
 	lines[11].text = strings.Repeat("z", 230) + " Authorization: Bearer " + jwt
 	lines[12].text = "ERROR s3 put failed with AKIAIOSFODNN7EXAMPLE"
+	lines[13].text = "ERROR mail to writer@example.org failed: " + strings.Repeat("q", 1200)
 	onePod(lines).serve(t)
 	resetKubeconfigCache()
 	_, restore := mockK8sService(t, func(w http.ResponseWriter, r *http.Request) {
@@ -532,10 +533,13 @@ func TestLogReadWhole_CredentialsAreMaskedBeforeALineIsCut(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("%d %v: %s", rec.Code, err, rec.Body.String())
 		}
-		for _, secret := range []string{"hunter2", "reader@example.com", jwt[:20], "AKIAIOSFODNN7EXAMPLE", "c2lnbmF0dXJl"} {
+		for _, secret := range []string{"hunter2", "reader@example.com", "writer@example", jwt[:20], "AKIAIOSFODNN7EXAMPLE", "c2lnbmF0dXJl"} {
 			if strings.Contains(resp.Content, secret) {
 				t.Fatalf("%v: %q is in the answer:\n%s", a, secret, resp.Content)
 			}
+		}
+		if _, head := a["head_lines"]; head && !strings.Contains(resp.Content, "L14 06:00:13 (more than 1000 characters, personal data)") {
+			t.Fatalf("a long line with personal data is not cut:\n%s", resp.Content)
 		}
 		if resp.Redacted == nil || resp.Redacted.Count == 0 {
 			t.Fatalf("%v: the masks are not counted: %+v", a, resp.Redacted)

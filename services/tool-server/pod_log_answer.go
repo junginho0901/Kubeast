@@ -63,8 +63,8 @@ func shown(l logLineOut, limit int) string {
 	}
 	if redactOpts.PII {
 		if _, personal := redact.Text(text, redactOpts); personal.Count > 0 {
-			if n := runes(text); n > wholeLogPersonalChars {
-				return fmt.Sprintf("(%d characters, personal data)", n)
+			if runes(text) > wholeLogPersonalChars {
+				return fmt.Sprintf("(more than %d characters, personal data)", wholeLogPersonalChars)
 			}
 			return text
 		}
