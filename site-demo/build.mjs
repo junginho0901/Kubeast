@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const release = resolve(here, '.release')
 const frontend = resolve(release, 'frontend')
 const outDir = resolve(here, '../site/demo')
-const commit = 'ce70615c3feea0143d5cec7ed813593c8e176bd5'
+const commit = '10ad48ec3e9809b082cdd99ceb151218c6086d2e'
 const base = process.env.KUBEAST_DEMO_BASE || '/Kubeast/demo/'
 
 if (!existsSync(resolve(release, 'SOURCE')) || readFileSync(resolve(release, 'SOURCE'), 'utf8').trim() !== commit) {

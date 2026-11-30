@@ -9,7 +9,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 HERE="$ROOT/site-demo"
 RELEASE="$HERE/.release"
-COMMIT=ce70615c3feea0143d5cec7ed813593c8e176bd5   # v0.8.0
+COMMIT=10ad48ec3e9809b082cdd99ceb151218c6086d2e   # v0.8.1
 
 # The console's source at v0.8.1 (a shallow clone fetches that one commit).
 if [ ! -f "$RELEASE/SOURCE" ] || [ "$(cat "$RELEASE/SOURCE")" != "$COMMIT" ]; then
