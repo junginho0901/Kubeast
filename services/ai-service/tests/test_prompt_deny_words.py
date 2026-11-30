@@ -22,6 +22,7 @@ SOURCES = (
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_mode.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_verify.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_ledger.py",
+    SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_conclusion.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "prompts.py",
     SERVICES / "ai-service" / "app" / "services" / "investigation" / "prompt.py",
     SERVICES / "tool-server" / "handlers_find.go",

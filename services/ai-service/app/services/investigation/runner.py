@@ -109,18 +109,10 @@ async def fetch_token(cfg: inv_settings.InvestigationSettings, cluster: str, nam
     return token
 
 
-async def build_service(cfg: inv_settings.InvestigationSettings, token: str, cluster: str):
+def _service_of(resolved):
     from app.services.ai_service import AIService
-    from app.services.model_config_service import resolve_model_config
 
-    config_id: Optional[int] = None
-    if cfg.model:
-        db = await get_db_service()
-        config_id = await store.model_config_id(db, cfg.model)
-        if config_id is None:
-            raise InvestigationError(f'model config "{cfg.model}" ({cfg.model_from}) not found')
-    resolved = await resolve_model_config(config_id=config_id) if config_id is not None else await resolve_model_config()
-    service = AIService(
+    return AIService(
         provider=resolved.provider,
         model=resolved.model,
         base_url=resolved.base_url,
@@ -131,6 +123,28 @@ async def build_service(cfg: inv_settings.InvestigationSettings, token: str, clu
         options=resolved.options,
         installer_base_url=resolved.installer_base_url,
     )
+
+
+async def _cause_conclusion():
+    """The config chosen for the cause conclusion (app/services/ai/cause_conclusion.py) on a service of the run's own, as
+    the run's model is; None without a choice."""
+    from app.services.ai import cause_conclusion
+
+    return await cause_conclusion.choice(_service_of)
+
+
+async def build_service(cfg: inv_settings.InvestigationSettings, token: str, cluster: str):
+    from app.services.model_config_service import resolve_model_config
+
+    config_id: Optional[int] = None
+    if cfg.model:
+        db = await get_db_service()
+        config_id = await store.model_config_id(db, cfg.model)
+        if config_id is None:
+            raise InvestigationError(f'model config "{cfg.model}" ({cfg.model_from}) not found')
+    resolved = await resolve_model_config(config_id=config_id) if config_id is not None else await resolve_model_config()
+    service = _service_of(resolved)
+    service.cause_conclusion = _cause_conclusion  # read by a run in the cause question mode only
     service.update_authorization(f"Bearer {token}", cluster_name=cluster)
     return service
 
@@ -285,7 +299,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     from app.services.ai import permissions as perm
     from app.services.ai import usage as usage_acct
     from app.services.ai.streaming import tool_outcome
-    from app.services.ai.tool_turn import run_tool_turn, server_calls
+    from app.services.ai import cause_conclusion
+    from app.services.ai.tool_turn import ANSWER_TOKENS, run_tool_turn, server_calls
     from app.services.ai.tools import anomaly_rank_on
     from app.services.ai_service import ToolContext
     from app.services.tool_whitelists import READONLY_TOOL_NAMES, readonly_tool_filter
@@ -547,20 +562,40 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                remaining=remaining, lane="investigation", usage=progress["usage"], **longer,
                                **({"cause": cause} if cause is not None else {}))
     usage = turn.usage
-    if not turn.answer:
+    answer, steps, extra, finish_reason = turn.answer, turn.steps, {}, turn.finish_reason
+    # A config chosen for the cause conclusion writes the report from the same messages, in one call; the report the loop
+    # ended with stands when it cannot (app/services/ai/cause_conclusion.py). Later asks about the report go to its writer.
+    conclusion = await cause_conclusion.start(service, cause)
+    writer, written_from = service, messages
+    if conclusion is not None and conclusion.runs and cause_conclusion.due(cause):
+        text = await conclusion.write(messages, closing=final_message, tools=tools, usage=usage,
+                                      answer_tokens=longer.get("answer_tokens", ANSWER_TOKENS), remaining=remaining,
+                                      draft=answer, turn=cause)
+        steps += 1
+        if text:
+            answer, finish_reason, writer, written_from = text, conclusion.finish_reason, conclusion.writer, conclusion.sent
+    if conclusion is not None:
+        progress["cause_conclusion"] = conclusion.record(usage)
+    if not answer:
         raise InvestigationError("the model returned no report")
     if cause is not None:
-        cause.keep(turn.answer)  # ai.causeMode: the checks the report the loop ended with still fails
-    answer, steps, extra = turn.answer, turn.steps, {}
+        cause.keep(answer)  # ai.causeMode: the checks the report the loop ended with still fails
     if rca.on(cfg):
-        answer, extra["result"], asked = await settle(service, messages, answer, tool_log=tool_log, reads=reads,
+        before = dict(usage)
+        answer, extra["result"], asked = await settle(writer, written_from, answer, tool_log=tool_log, reads=reads,
                                                       same_as=same_as, row=row, cfg=cfg, remaining=remaining,
-                                                      usage=usage, progress=progress, finish_reason=turn.finish_reason,
+                                                      usage=usage, progress=progress, finish_reason=finish_reason,
                                                       tool_results=turn.results, tools=tools, facts=facts)
         steps += asked
+        if conclusion is not None and conclusion.wrote:
+            conclusion.took(before, usage)  # the second ask went to the model that wrote the report
         if cause is not None and isinstance(extra["result"], dict):
             extra["result"]["cause_axes"] = cause.record()  # ai.causeMode: the axes read, tried and left
             extra["result"]["cause_checks"] = cause.record_checks()  # and the checks the notes named and the report fails
+    if conclusion is not None:
+        progress["cause_conclusion"] = conclusion.record(usage)
+        if isinstance(extra.get("result"), dict):
+            extra["result"]["cause_conclusion"] = progress["cause_conclusion"]
     return {
         "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
         + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else ""),
@@ -643,6 +678,8 @@ async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
             **({"cause_naming": progress["cause_naming"]} if progress.get("cause_naming") else {}),
             # ai.ruleCards.investigations: the kinds of the cards in the first message (not their text); absent when off
             **({"rule_cards": progress["rule_cards"]} if "rule_cards" in progress else {}),
+            # a config chosen for the cause conclusion: who wrote the report and why, each model's share of the tokens
+            **({"cause_conclusion": progress["cause_conclusion"]} if progress.get("cause_conclusion") else {}),
         },
     )
     log.info("investigation %s %s in %dms", row.id, status, duration_ms)

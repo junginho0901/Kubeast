@@ -35,10 +35,11 @@ def results(service: Any, tool_calls: Sequence[dict]) -> list[tuple[str, Any, st
 
 
 async def second_look(service: Any, messages: list[dict], answer: str, tool_calls: Sequence[dict], tools: Sequence[dict],
-                      usage: dict, earlier: Optional[Sequence[str]] = None) -> str:
+                      usage: dict, earlier: Optional[Sequence[str]] = None, writer: Any = None) -> str:
     """The text to add after the answer (SEPARATOR first), or "". `messages`: the turn's, ending with the answer on the API-key
     path; `earlier`: on a Claude subscription, what the tools returned in its turn, which its messages do not hold. The call's
-    tokens are added to `usage`."""
+    tokens are added to `usage`. `writer`: the service of the model that wrote the answer, which is asked, when it is not
+    the turn's (ai/cause_conclusion.py); the results are read as the turn's model read them."""
     from app.services.ai.tool_turn import answer_once, tool_results_text
     from app.services.investigation import rca
 
@@ -58,7 +59,7 @@ async def second_look(service: Any, messages: list[dict], answer: str, tool_call
         ask = tool_results_text(earlier) + "\n\n" + ask
     sent.append({"role": "user", "content": ask})
     try:
-        text, _finish = await answer_once(service, sent, remaining=lambda: SECONDS, lane="chat", usage=usage,
+        text, _finish = await answer_once(writer or service, sent, remaining=lambda: SECONDS, lane="chat", usage=usage,
                                           answer_tokens=4096, tools=tools)
     except Exception as e:  # the first answer stands
         log.warning("the chat's second look at its rca block failed: %s", safe_error(e))

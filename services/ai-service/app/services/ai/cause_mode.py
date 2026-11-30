@@ -698,10 +698,11 @@ def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = Non
                 naming_after=naming_after)
 
 
-def with_axes(usage: Optional[dict], turn: Optional[Turn]) -> Optional[dict]:
+def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[dict] = None) -> Optional[dict]:
     """The chat message's usage with the turn's axes (`cause_axes`), checks (`cause_checks`), with the ledger its
-    hypotheses (`cause_ledger`) and, when one was tried, the incident brief (`cause_brief`: given, its size, its
-    candidates, what it could not read); as it was without the mode."""
+    hypotheses (`cause_ledger`), when one was tried the incident brief (`cause_brief`: given, its size, its candidates,
+    what it could not read), and with a config chosen for the cause conclusion its record (`cause_conclusion`,
+    ai/cause_conclusion.py); as it was without the mode."""
     if turn is None:
         return usage
     out = {**(usage or {}), "cause_axes": turn.record(), "cause_checks": turn.record_checks()}
@@ -709,4 +710,6 @@ def with_axes(usage: Optional[dict], turn: Optional[Turn]) -> Optional[dict]:
         out["cause_ledger"] = turn.record_ledger()
     if turn.brief is not None:
         out["cause_brief"] = turn.brief
+    if conclusion is not None:
+        out["cause_conclusion"] = conclusion
     return out
