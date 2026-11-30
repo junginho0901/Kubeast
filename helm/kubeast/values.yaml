@@ -696,9 +696,10 @@ audit:
 # Days to keep rows before auth-service deletes them (once at boot, then daily;
 # each run is itself audited as admin.retention.purge). 0 keeps everything.
 # auditDays: auth_audit_logs — compliance evidence; the stdout copy in the
-#            cluster log pipeline has its own retention.
-# chatDays:  AI chat sessions (with their messages and contexts) and tool
-#            approval requests, by last activity.
+#            cluster log pipeline has its own retention. Finished session
+#            recordings too.
+# chatDays:  AI chat sessions (with their messages and contexts) by last
+#            activity, and tool approval requests by when they were made.
 retention:
   auditDays: 0
   chatDays: 0

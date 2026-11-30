@@ -152,10 +152,6 @@ func main() {
 	auditStore := audit.Guard(audit.WithStdout(pgAudit, audit.StdoutEnabled()), pgAudit, audit.FailClosedEnabled())
 	slog.Info("audit writer ready", "stdout", audit.StdoutEnabled(), "fail_closed", audit.FailClosedEnabled())
 
-	// Data retention: delete audit / chat rows past their window, once now and
-	// then daily, one replica at a time (advisory lock); every run is audited as
-	// admin.retention.purge. Off unless a window is set (RETENTION_AUDIT_DAYS /
-	// RETENTION_CHAT_DAYS).
 	// Audit sinks: copies of the audit rows to S3 / webhooks / mail / a file,
 	// sent by one replica (advisory lock) from each sink's cursor. A bad sinks
 	// file stops the service — a silently missing archive is worse.
@@ -175,18 +171,29 @@ func main() {
 		go sinks.Run(ctx)
 	}
 
+	// Data retention: delete rows past their window, once now and then daily, one
+	// replica at a time (advisory lock); every run is audited as
+	// admin.retention.purge. With all four windows 0 nothing runs; by default
+	// only the audit and chat windows are 0.
 	retentionCfg := retention.Config{AuditDays: cfg.RetentionAuditDays, ChatDays: cfg.RetentionChatDays, ReviewDays: cfg.RetentionReviewDays, InvestigationDays: cfg.RetentionInvestigationDays}
 	if err := retentionCfg.Validate(); err != nil {
 		slog.Error("invalid retention configuration", "error", err)
 		os.Exit(1)
 	}
-	if retentionCfg.Enabled() {
-		slog.Info("retention enabled", "audit_days", retentionCfg.AuditDays, "chat_days", retentionCfg.ChatDays, "review_days", retentionCfg.ReviewDays)
+	retentionStopped := make(chan struct{})
+	if !retentionCfg.Enabled() {
+		close(retentionStopped)
+	} else {
+		slog.Info("retention enabled", "audit_days", retentionCfg.AuditDays, "chat_days", retentionCfg.ChatDays,
+			"review_days", retentionCfg.ReviewDays, "investigation_days", retentionCfg.InvestigationDays)
 		purger := retention.Purger{Pool: pool, Cfg: retentionCfg, Audit: auditStore}
 		if names := sinks.Names(); len(names) > 0 {
 			purger.AuditFloor = func(ctx context.Context) (int64, error) { return auditsink.Floor(ctx, pool, names) }
 		}
-		go retention.Run(ctx, purger, retention.PGLock{Pool: pool}, 24*time.Hour)
+		go func() {
+			defer close(retentionStopped)
+			retention.Run(ctx, purger, retention.PGLock{Pool: pool}, 24*time.Hour)
+		}()
 	}
 
 	// Temporary grants from approved access requests end on time: restore the
@@ -390,6 +397,11 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), serverShutdownWait)
 	defer cancel()
 	srv.Shutdown(shutdownCtx)
+	// A retention run the signal stopped part way writes its row before the pool closes.
+	select {
+	case <-retentionStopped:
+	case <-shutdownCtx.Done():
+	}
 	slog.Info("server stopped")
 }
 
