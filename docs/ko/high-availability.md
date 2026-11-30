@@ -125,6 +125,7 @@ autoscaling을 끄는 `helm upgrade`나 `helm rollback`, 또는 그다음 명령
 - k8s-service 파드는 맡은 클러스터를 저마다 읽고 감시합니다. informer는 종류마다 watch list로 시작하고 API 서버는 이것을 감시로 셉니다. watch list를 내주지 않는 API 서버에는 종류마다 LIST 하나가 대신 갑니다. API 서버는 이것을 파드 수만큼 받습니다.
 - k8s-service 파드 하나의 메모리는 1대일 때와 같고, 합은 파드 수만큼 늡니다.
 - k8s-service 파드는 Cluster View의 노드 칸을 저마다의 informer로 답하고, 모든 네임스페이스를 볼 수 있는 사람에게 준 답을 들고 있습니다. 노드 256개와 답 8 MiB(파드당 약 300바이트)까지이고, 파드 행은 들고 있지 않습니다. 한 노드의 칸은 그 노드의 파드가 그대로인 동안 k8s-service 파드마다 한 번 만듭니다.
+- k8s-service 파드는 읽은 Prometheus 답을 `multicluster.queryCacheTTLSec`(30초) 동안 들고 있고, API 서버 프록시로 읽은 답은 사람마다 따로 듭니다. 답 8 192개와 16 MiB까지이고, 넘으면 오래된 답부터 버리며, 시간이 다 된 답도 버립니다. Prometheus에는 파드마다 따로 묻습니다.
 - 그 순간 묻는 모두를 위한 한 번 읽기(드로어의 이벤트, 노드의 파드, 타임라인과 이벤트 API의 이벤트, 타임라인의 롤아웃, Pods 화면 · 노드 지도 답)는 k8s-service 파드마다 따로 합니다. 한 파드에서 대략 두 번(하고 있던 읽기와, 그 사이에 온 사람들을 위한 한 번 더)이므로, 사람들이 N대에 나뉘면 많아야 대략 2N번입니다.
 - 파드를 지키는 한도(메모리, 동시 작업, 실시간 감시 `multicluster.wsMaxSubscriptions`와 그 열기 `multicluster.wsWatchOpeningConcurrency`)는 파드마다입니다. 클러스터로 보내는 요청 속도(`multicluster.clientQPS`)도 파드마다라, N대면 N배까지 보낼 수 있습니다.
 - k8s-service 파드는 등록된 클러스터마다 차단기를 저마다 둡니다. 클러스터가 답하지 않게 되면, 이미 보낸 읽기는 응답 헤더가 오지 않을 때 `multicluster.clusterHeaderWaitSec`(20초) 안에 끝납니다. 닿지 못한 요청이 `multicluster.breakerConsecutiveFails`번 오거나 상태 확인(60초마다)이 실패하면 그 클러스터 요청은 바로 503으로 답하고, 파드마다 `multicluster.breakerOpenSec`에 요청 하나만 클러스터로 보내 보므로 N대면 N개입니다. 다른 클러스터는 영향받지 않습니다.

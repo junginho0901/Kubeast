@@ -401,6 +401,7 @@ func main() {
 	m.Gauge("kubeast_ws_subscriptions", "Live watches counted against WS_MAX_SUBSCRIPTIONS: the live lists' WebSocket subscriptions across all connections and the Helm releases streams' Secret watches.",
 		func() float64 { return float64(wsMux.SubscriptionCount()) })
 	m.Registry.MustRegister(ws.WatchWaitCollectors()...)
+	m.Registry.MustRegister(ws.OpeningCollectors(wsMux)...)
 	m.Registry.MustRegister(k8s.ClientWaitCollectors()...)
 	m.Registry.MustRegister(k8s.AccessReviewCollectors()...)
 	m.Registry.MustRegister(k8s.BreakerCollectors(k8sSvc)...)
