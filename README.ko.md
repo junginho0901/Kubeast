@@ -56,6 +56,12 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.0 \
 | [감사 로그 계획](docs/ko/audit-log-plan.md) | 감사 액션 카탈로그와 권한 매핑 |
 | [개발](docs/ko/development.md) | 디렉터리 구조 · kind 개발 루프 · E2E · 서비스별 개발 · 기술 스택 |
 
+## 문의와 기여
+
+- **질문 · 버그 신고 · 기능 제안**: [GitHub 이슈](https://github.com/junginho0901/Kubeast/issues)로 남기세요. 이 저장소는 GitHub Discussions를 쓰지 않아 질문도 이슈로 받습니다.
+- **보안 문제**: 공개 이슈로 올리지 마세요. [SECURITY.md](SECURITY.md)에 적힌 대로 비공개로 알려 주세요.
+- **변경 보내기**: `main`으로 pull request를 보내세요. 변경이 들어가는 과정과 지켜야 할 규칙은 [기여 안내](CONTRIBUTING.md)(영어)에 있습니다.
+
 ## 라이선스
 
 MIT License

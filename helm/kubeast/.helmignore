@@ -1,0 +1,2 @@
+# The helm-unittest suites stay out of the packaged chart; the leading / keeps a templates/tests/ (helm test hooks).
+/tests/
