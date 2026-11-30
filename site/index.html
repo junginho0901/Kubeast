@@ -27,8 +27,9 @@
     root.lang = lang === 'ko' ? 'ko' : 'en'
     // The demo's address (interactions.js builds it here too): the frame's data-src, ?phone=1 for the narrow layout, and
     // the screen and the language in the hash. The frame gets it as soon as the parser has made it, on its first screen
-    // (interactions.js routes.chat), so the demo loads beside the page's own files.
+    // (interactions.js routes.chat), so the demo loads beside the page's own files, under a picture of that screen.
     var demo = window.KubeastDemo = {
+      drawn: false,
       phone: function () { return matchMedia('(max-width: 760px)').matches },
       hash: function (path) { return '#' + path + '?' + new URLSearchParams({ cluster: 'default', lang: root.lang }).toString() },
       address: function (frame, phone, path) {
@@ -37,14 +38,29 @@
         var query = params.toString()
         return at[0] + (query ? '?' + query : '') + demo.hash(path)
       },
+      // The picture in the page's language and layout; data-src names the English one for a computer at 1x.
+      picture: function (img, phone) {
+        var one = img.dataset.src.replace('-en.webp', (phone ? '-phone-' : '-') + root.lang + '.webp')
+        img.srcset = phone ? '' : one + ' 1x, ' + one.replace('.webp', '@2x.webp') + ' 2x'
+        img.src = one
+      },
     }
-    new MutationObserver(function (records, observer) {
+    // The demo says when it has drawn its first screen (site-demo/main.tsx), maybe before interactions.js runs.
+    addEventListener('message', function (event) {
       var frame = document.getElementById('product-demo')
+      if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin || event.data !== 'kubeast-demo:drawn') return
+      demo.drawn = true
+      if (demo.ondrawn) demo.ondrawn()
+    })
+    new MutationObserver(function (records, observer) {
+      var snapshot = document.getElementById('demo-snapshot'), frame = document.getElementById('product-demo')
       if (!frame) return
       observer.disconnect()
+      var phone = demo.phone()
+      if (snapshot) demo.picture(snapshot, phone)
       frame.style.visibility = 'hidden'
       // Chrome ignores a src set here while the page is being parsed, so it is set in a task of its own.
-      setTimeout(function () { if (!frame.getAttribute('src')) frame.src = demo.address(frame, demo.phone(), '/ai-chat') })
+      setTimeout(function () { if (!frame.getAttribute('src')) frame.src = demo.address(frame, phone, '/ai-chat') })
     }).observe(root, { childList: true, subtree: true })
   })()
 </script>
@@ -96,7 +112,7 @@
 <section class="try-section" id="try" aria-label="Kubeast demo">
   <div class="demo-shell" id="demo-shell">
     <div class="demo-toolbar"><div class="demo-label"><img src="icon.svg" alt="" width="24" height="24"><b>Kubeast</b></div><div class="demo-controls" id="demo-controls" role="group" aria-label="Demo screens"><button type="button" data-demo-route="chat" aria-pressed="true">AI Chat</button><button type="button" data-demo-route="overview" aria-pressed="false">Overview</button><button type="button" data-demo-route="cluster" aria-pressed="false">Cluster View</button><button type="button" data-demo-route="pods" aria-pressed="false">Pods</button><button type="button" data-demo-route="monitoring" aria-pressed="false">Monitoring</button><button type="button" data-demo-route="cost" aria-pressed="false">Cost</button><button type="button" data-demo-route="helm" aria-pressed="false">Helm</button><button type="button" data-demo-route="audit" aria-pressed="false">Audit</button></div></div>
-    <div class="demo-viewport" id="demo-viewport"><div class="demo-canvas"><iframe id="product-demo" data-src="demo/" title="Kubeast — eight screens with sample data" referrerpolicy="no-referrer"></iframe></div></div>
+    <div class="demo-viewport" id="demo-viewport"><div class="demo-canvas"><img class="demo-snapshot" id="demo-snapshot" data-src="media/demo-chat-en.webp" width="1280" height="700" alt="The demo's AI Chat screen, loading" fetchpriority="high"><iframe id="product-demo" data-src="demo/" title="Kubeast — eight screens with sample data" referrerpolicy="no-referrer"></iframe></div></div>
     <figure class="demo-poster" id="demo-poster" hidden><video muted playsinline loop preload="none"></video><div class="demo-poster-text" hidden></div><figcaption><p></p><span class="demo-pc-note"><span lang="ko">PC에서 전체 체험</span><span lang="en">Try all eight screens on a computer</span></span></figcaption></figure>
     <p class="demo-state" id="demo-state" aria-live="polite"></p>
   </div>
