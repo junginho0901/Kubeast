@@ -47,6 +47,10 @@ type Issue struct {
 	// ChangedNear, with IssuesOptions.NearChanges only (issues_changes.go): the spec changes of what the row's object is
 	// related to, around when it began.
 	ChangedNear []NearChange `json:"changed_near,omitempty"`
+	// Owner and Support, with IssuesOptions.Shape only (issues_shape.go): the workload that made a pod row's pod, and
+	// what else supports a TargetPortNotExposed row.
+	Owner   string   `json:"owner,omitempty"`
+	Support []string `json:"support,omitempty"`
 
 	pod podSince
 }
@@ -80,6 +84,8 @@ type IssuesOptions struct {
 	Timing bool
 	// NearChanges gives the issues of a named namespace what changed around when they began (issues_changes.go).
 	NearChanges bool
+	// Shape, when set, asks for what the AI's answer shape reads and holds what is not on a row (issues_shape.go).
+	Shape *IssuesShape
 }
 
 // CollectIssues gathers the issues of the ctx cluster. Pods are required; a
@@ -124,6 +130,10 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		starts = &podStarts{}
 		before := perPod
 		perPod = func(p *corev1.Pod) { before(p); starts.pod(p) }
+	}
+	if opts.Shape != nil {
+		before := perPod
+		perPod = func(p *corev1.Pod) { before(p); opts.Shape.pod(p) }
 	}
 	var near *nearRelations
 	nearNotChecked := ""
@@ -177,10 +187,14 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	cronjobs := collect("cronjobs", each(s.GetAllCronJobs, s.GetCronJobs))
 	hpas := collect("hpas", each(s.GetAllHPAs, s.GetHPAs))
 	pvcs := collect("pvcs", each(s.GetAllPVCs, s.GetPVCs))
+	opts.Shape.workloads(deployments, statefulsets, daemonsets)
 	var loops backOffs
 	var also []func(*corev1.Event)
 	if opts.Since || opts.Timing {
 		also = append(also, loops.add)
+	}
+	if opts.Shape != nil {
+		also = append(also, opts.Shape.event)
 	}
 	events := collect("events", func(ctx context.Context) ([]map[string]interface{}, error) {
 		if opts.Namespace != "" {
@@ -195,6 +209,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	issues = append(issues, issuesFromJobs(jobs, cronjobs)...)
 	issues = append(issues, issuesFromHPAs(hpas)...)
 	issues = append(issues, issuesFromPVCs(pvcs)...)
+	issues = opts.Shape.judgePorts(issues, wired, events, unreadPods)
 	var own map[string]bool
 	if opts.Since || opts.Timing {
 		own = issueIDs(issues)
@@ -212,6 +227,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	if near != nil {
 		issues = append(issues, s.attachNearChanges(ctx, issues, near, opts.Namespace, opts.Now, nearNotChecked)...)
 	}
+	opts.Shape.finish(issues)
 	return issues, nil
 }
 
