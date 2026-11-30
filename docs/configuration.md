@@ -17,6 +17,7 @@ admin:
 
 # JWT signing key. When empty, it is generated at install, kept in a Secret (kubeast-auth-keys) and reused on upgrade.
 # Set this if you manage your own Secret (key name jwt_private.pem).
+# The key is RSA of 2048 bits or more: auth-service stops at start with a smaller one. The chart makes a 4096-bit key.
 # Tokens last 15 minutes (the UI renews them automatically while you are active).
 # Self sign-up and demo accounts are off by default.
 auth:
@@ -129,6 +130,8 @@ metrics:
 # Secret kubeast-secrets as X-Internal-Token. The chart generates and keeps it.
 # To rotate it, replace the value, then roll out auth-service, k8s-service and tool-server.
 # If you use secrets.existingSecret, put it in that Secret.
+# It, AI_APPROVAL_SECRET and (with the alert investigation on) ALERT_WEBHOOK_TOKEN are 32 bytes or more:
+# a service that reads one stops at start when it is shorter. The chart makes each 40 characters.
 # k8s-service and k8s-service-stream read only these keys of that Secret (kubeast-secrets or secrets.existingSecret):
 # DATABASE_URL, INTERNAL_API_TOKEN, REDIS_PASSWORD while the Redis users are off, and HTTP_PROXY, HTTPS_PROXY and
 # NO_PROXY when it holds them. The other services read it whole as their environment.

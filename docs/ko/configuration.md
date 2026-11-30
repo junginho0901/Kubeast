@@ -17,6 +17,7 @@ admin:
 
 # JWT 서명 키 — 비우면 설치할 때 생성해 Secret(kubeast-auth-keys)에 보관하고 upgrade 때 다시 씁니다.
 # 직접 관리하는 Secret(키 이름 jwt_private.pem)이 있으면 지정하세요.
+# 키는 2048비트 이상의 RSA여야 합니다. 더 작으면 auth-service가 시작하지 않고 멈춥니다. 차트가 만드는 키는 4096비트입니다.
 # 토큰 유효 시간은 15분입니다(활동 중이면 UI가 자동 갱신). 셀프 가입과 데모 계정은 기본으로 꺼져 있습니다.
 auth:
   signingKey:
@@ -127,6 +128,8 @@ metrics:
 # 해당 라우트: tool-server의 kubeconfig 조회, auth-service의 validate·invalidate
 # 회전하려면 값을 바꾼 뒤 auth-service, k8s-service, tool-server를 롤아웃하세요.
 # secrets.existingSecret를 쓰면 그 Secret에 넣으세요.
+# 이 토큰과 AI_APPROVAL_SECRET, (알림 조사를 켰다면) ALERT_WEBHOOK_TOKEN은 32바이트 이상이어야 합니다.
+# 더 짧으면 그 값을 읽는 서비스가 시작하지 않고 멈춥니다. 차트는 각각 40자로 만듭니다.
 # k8s-service와 k8s-service-stream은 그 Secret(kubeast-secrets 또는 secrets.existingSecret)에서 이 키만 읽습니다:
 # DATABASE_URL, INTERNAL_API_TOKEN, Redis 사용자가 꺼져 있을 때 REDIS_PASSWORD, 그 Secret에 있으면 HTTP_PROXY, HTTPS_PROXY,
 # NO_PROXY. 다른 서비스는 통째로 환경 변수로 읽습니다.

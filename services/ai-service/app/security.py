@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import threading
 import time
@@ -8,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, Iterable, Mapping, Optional, Tuple
 
 import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import Depends, HTTPException, Request
 
 
@@ -15,7 +17,23 @@ AUTH_JWKS_URL = os.getenv("AUTH_JWKS_URL", "http://auth-service:8004/api/v1/auth
 JWT_ISSUER = os.getenv("JWT_ISSUER", "kubeast-auth")
 JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "kubeast")
 
+logger = logging.getLogger(__name__)
+
 _jwk_client = jwt.PyJWKClient(AUTH_JWKS_URL)
+
+# The smallest RSA key a token is checked with, as in services/pkg/auth: auth-service signs only with keys of 2048 bits
+# or more (NIST SP 800-57 Part 1). A token a smaller key signed is refused, and the key logged once per kid.
+MIN_RSA_KEY_BITS = 2048
+_small_keys_logged: set = set()
+
+
+def _note_small_key(kid: Optional[str], bits: int) -> None:
+    if kid in _small_keys_logged:
+        return
+    _small_keys_logged.add(kid)
+    logger.warning("JWKS: an RSA key under %d bits is not used; tokens it signed are refused (jwks_url=%s kid=%s bits=%d)",
+                   MIN_RSA_KEY_BITS, AUTH_JWKS_URL, kid, bits)
+
 
 # Token revocation (same rules as services/pkg/auth token_version.go).
 # auth-service bumps a user's token_version to revoke every token issued so
@@ -290,7 +308,11 @@ GO_SPACE = "\t\n\v\f\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\
 
 def decode_access_token(token: str) -> TokenPayload:
     try:
-        signing_key = _jwk_client.get_signing_key_from_jwt(token).key
+        signing = _jwk_client.get_signing_key_from_jwt(token)
+        signing_key = signing.key
+        if isinstance(signing_key, rsa.RSAPublicKey) and signing_key.key_size < MIN_RSA_KEY_BITS:
+            _note_small_key(getattr(signing, "key_id", None), signing_key.key_size)
+            raise HTTPException(status_code=401, detail="Invalid token")
         payload = jwt.decode(
             token,
             signing_key,

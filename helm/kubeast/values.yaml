@@ -41,11 +41,15 @@ admin:
 # REDIS_PASSWORD (while the Redis users are off) and, when the Secret holds
 # them, HTTP_PROXY, HTTPS_PROXY and NO_PROXY from it; the other services take
 # it whole as environment.
+# AI_APPROVAL_SECRET, INTERNAL_API_TOKEN and, with features.alertInvestigation
+# on, ALERT_WEBHOOK_TOKEN are 32 bytes or more: a service that reads one stops
+# at start when it is shorter. The chart makes each 40 characters.
 secrets:
   existingSecret: ""
 
 # --- JWT signing key ---
-# auth-service reads /app/.keys/jwt_private.pem (RSA, PKCS#8 or PKCS#1 PEM).
+# auth-service reads /app/.keys/jwt_private.pem (RSA, PKCS#8 or PKCS#1 PEM) and
+# stops at start when the key is under 2048 bits.
 # Empty existingSecret = the chart generates one at install and keeps it across
 # upgrades. Set it to a Secret you manage (e.g. via ExternalSecrets) that holds
 # the key under `jwt_private.pem`.

@@ -62,6 +62,8 @@ func (c *oidcClient) get(ctx context.Context) (*oidc.Provider, *oauth2.Config, e
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	// The provider keeps this client for its keys (go-oidc's remote key set), which come without RSA keys under 2048 bits.
+	ctx = oidc.ClientContext(ctx, &http.Client{Transport: security.DropSmallRSAKeys(http.DefaultTransport)})
 	p, err := oidc.NewProvider(ctx, c.cfg.IssuerURL)
 	if err != nil {
 		return nil, nil, fmt.Errorf("oidc discovery %s: %w", c.cfg.IssuerURL, err)

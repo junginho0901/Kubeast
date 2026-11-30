@@ -164,6 +164,57 @@ From 0.7.8, `pdb.minAvailable` is gone: a service gets a PodDisruptionBudget onl
 - With `KUBEAST_TAG` set to v0.7.7 or earlier, keep `OPENAI_MODEL` at a model those images can use: they send no `reasoning_effort`, so every tool call to `gpt-6-luna` is refused.
 - Price per 1M tokens: `gpt-6-luna` $0.10 input and $0.50 output, `gpt-4o-mini` $0.15 and $0.60. A request of more than 272K input tokens to `gpt-6-luna` is billed at twice the input and cached input prices and 1.5 times the output price, for the whole request. Reasoning tokens are billed as output ([pricing](https://developers.openai.com/api/docs/pricing), [model](https://developers.openai.com/api/docs/models/gpt-6-luna), [reasoning](https://developers.openai.com/api/docs/guides/reasoning), read 2026-11-15).
 
+**From 0.8.1, auth-service signs tokens only with an RSA key of 2048 bits or more.** With a smaller key it stops at start, and its log names the key file and its size (`… jwt_private.pem is a 1024-bit RSA key; auth-service signs tokens only with RSA keys of 2048 bits or more …`).
+
+- The key the chart makes (`kubeast-auth-keys`) is 4096 bits, and the key auth-service makes in the Docker Compose volume `auth_keys` is 2048 bits. These installs need nothing.
+- Only a key you put there yourself can be too small: the Secret named in `auth.signingKey.existingSecret`, a key you put into `kubeast-auth-keys` in place of the chart's, or a file you placed in the `auth_keys` volume.
+- Before you upgrade, read its size. These commands print one line such as `Public-Key: (2048 bit)` and nothing of the key itself:
+
+```bash
+# K8s / Helm — the Secret named in auth.signingKey.existingSecret, or kubeast-auth-keys
+kubectl -n kubeast get secret <your-secret> -o go-template='{{index .data "jwt_private.pem" | base64decode}}' \
+  | openssl pkey -pubout | openssl pkey -pubin -noout -text | head -1
+
+# A key file of your own
+openssl pkey -in jwt_private.pem -pubout | openssl pkey -pubin -noout -text | head -1
+```
+
+- Under 2048 bits, make a new key (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`) and put it where the old one was (your Secret, or where it comes from), then restart auth-service (`kubectl -n kubeast rollout restart deploy/auth-service`, or `docker compose up -d auth-service`). Every token signed with the old key stops working, so everyone signs in again.
+- If you upgrade first: on Kubernetes the new auth-service pod stops at start, before it opens the database, and the old pod keeps serving, so its rollout does not finish until the key is replaced. The new pods of the other services refuse the tokens the old pod signs with that key (below), so nobody can use the console once those pods serve. Under Docker Compose auth-service stops and restarts, and nobody can sign in until the key is replaced or `KUBEAST_TAG` is set back.
+
+**From 0.8.1, the secrets the services share are 32 bytes or more.** These are `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN` and, with `features.alertInvestigation` on, `ALERT_WEBHOOK_TOKEN`. A service that reads a shorter one stops at start, and its log names the variable and its length, never the value (`… INTERNAL_API_TOKEN is 20 bytes; Kubeast services start only with shared secrets of 32 bytes or more …`).
+
+- The values the chart makes (`kubeast-secrets`) are 40 characters. `install-docker.sh` writes 64 characters for `AI_APPROVAL_SECRET` and 40 for `INTERNAL_API_TOKEN` (64 on a new install from 0.8.1). These installs need nothing.
+- Only a value you set yourself can be too short: one in the Secret named in `secrets.existingSecret`, one you put into `kubeast-secrets` in place of the chart's, or one you wrote into the Docker Compose `.env`.
+- Before you upgrade, read their lengths. These commands print a number for each key, `not set` for one the Secret does not hold, and nothing of the values. They count quotes in `.env`, and spaces or a line break around a value, which the services do not:
+
+```bash
+# K8s / Helm — the Secret named in secrets.existingSecret, or kubeast-secrets
+for k in AI_APPROVAL_SECRET INTERNAL_API_TOKEN ALERT_WEBHOOK_TOKEN; do
+  printf '%s ' "$k"; kubectl -n kubeast get secret <your-secret> -o go-template="{{with index .data \"$k\"}}{{. | base64decode | len}}{{else}}not set{{end}}"; echo
+done
+
+# Docker Compose — the .env next to docker-compose.yml
+for k in AI_APPROVAL_SECRET INTERNAL_API_TOKEN; do
+  printf '%s ' "$k"; grep "^$k=" .env | cut -d= -f2- | tr -d '\n' | wc -c
+done
+```
+
+- Under 32, make a new value (`openssl rand -hex 32`) and put it in place of the old one (your Secret, or where it comes from, or `.env`). Then restart the services that read it: `kubectl -n kubeast rollout restart deploy/auth-service deploy/k8s-service deploy/tool-server deploy/ai-service` (also `deploy/k8s-service-stream` with `streams.enabled`), or `docker compose up -d`. Until they have all restarted, a call between a pod with the old value and one with the new value is refused, and an approval given then may need to be given again.
+- A new `ALERT_WEBHOOK_TOKEN` also changes each cluster's own token, which is made from it: put the new tokens in each Alertmanager's `http_config` ([Cluster requirements](cluster-requirements.md) §13).
+- If you upgrade first: on Kubernetes the new pods of those services stop at start and the old pods keep serving, so their rollouts do not finish until the value is replaced. With `migrations.mode: job` and a short `INTERNAL_API_TOKEN`, the migration Job stops first (`kubectl -n kubeast logs job/kubeast-migrate`) and the upgrade fails there, before it changes the database or a workload. Under Docker Compose those services stop and restart until the value is replaced or `KUBEAST_TAG` is set back.
+
+**From 0.8.1, an RSA key under 2048 bits is not used to check a token.** This reaches an install with `auth.oidc.enabled` whose provider signs ID tokens with such a key: that SSO sign-in is refused with `oidc_token`, and the auth-service log names the key (`OIDC: an RSA key of the provider under 2048 bits is not used …`, with its `kid` and size). Sign-in with a password, where `auth.passwordLogin` allows it, goes on. The other services check Kubeast's own tokens by the same rule, which changes something only for an install whose signing key is under 2048 bits (above).
+
+- Before you upgrade, read the sizes of the provider's RSA keys (public keys; the command prints each `kid` and its size in bits, to the byte):
+
+```bash
+curl -s "$(curl -s <issuerUrl>/.well-known/openid-configuration | jq -r .jwks_uri)" \
+  | jq -r '.keys[] | select(.kty == "RSA") | "\(.kid) \((.n | length) * 6 / 8 | floor * 8)"'
+```
+
+- Under 2048, give the provider a signing key of 2048 bits or more and have it sign ID tokens with that key.
+
 ### Uninstall
 
 ```bash

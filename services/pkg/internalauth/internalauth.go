@@ -16,6 +16,8 @@ package internalauth
 
 import (
 	"crypto/subtle"
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -27,6 +29,27 @@ const Header = "X-Internal-Token"
 
 // Env is the variable every service reads the token from.
 const Env = "INTERNAL_API_TOKEN"
+
+// MinSecretBytes is the shortest shared secret a service starts with: 32 bytes, the output size of SHA-256, under which
+// RFC 2104 §3 strongly discourages an HMAC key. It holds for this token and for AI_APPROVAL_SECRET, the HMAC key
+// ai-service and tool-server sign approvals with.
+const MinSecretBytes = 32
+
+// ErrSecretTooShort is the start-up error for a shared secret that is set but shorter than MinSecretBytes.
+var ErrSecretTooShort = errors.New("shared secret too short")
+
+// CheckSecretLength returns ErrSecretTooShort when value, without surrounding spaces, is set and shorter than
+// MinSecretBytes; the message names env and the length, never the value. An empty value passes: each service already
+// answers an unset secret (503 on the calls that need it, or no start).
+func CheckSecretLength(env, value string) error {
+	n := len(strings.TrimSpace(value))
+	if n == 0 || n >= MinSecretBytes {
+		return nil
+	}
+	return fmt.Errorf("%w: %s is %d bytes; Kubeast services start only with shared secrets of %d bytes or more. "+
+		"Put a value of %d bytes or more (openssl rand -hex 32) in %s of every service that reads it",
+		ErrSecretTooShort, env, n, MinSecretBytes, MinSecretBytes, env)
+}
 
 // Middleware refuses requests whose token does not match. token == "" refuses
 // all of them (503) so a misconfigured deployment fails closed and visibly.
