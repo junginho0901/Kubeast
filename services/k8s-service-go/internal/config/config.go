@@ -117,6 +117,7 @@ type Config struct {
 	ReviewBurst             int
 	BreakerConsecutiveFails int // open the per-cluster breaker after N fails; 0 = off
 	BreakerOpenSec          int // breaker open duration before half-open; 0 = 30
+	ClusterHeaderWaitSec    int // a read of a cluster with no response headers this long ends; 0 = no limit
 
 	// Auth
 	AuthJWKSURL string
@@ -256,6 +257,7 @@ func Load() Config {
 		ReviewBurst:             pkgconfig.GetEnvInt("MC_REVIEW_BURST", 0),
 		BreakerConsecutiveFails: pkgconfig.GetEnvInt("MC_BREAKER_CONSECUTIVE_FAILS", 5),
 		BreakerOpenSec:          pkgconfig.GetEnvInt("MC_BREAKER_OPEN_SEC", 30),
+		ClusterHeaderWaitSec:    pkgconfig.GetEnvInt("MC_CLUSTER_HEADER_WAIT_SEC", 20),
 
 		AuthJWKSURL:          pkgconfig.GetEnv("AUTH_JWKS_URL", "http://auth-service:8004/api/v1/auth/jwks.json"),
 		AuthTokenVersionURL:  pkgconfig.GetEnv("AUTH_TOKEN_VERSION_URL", "http://auth-service:8004/api/v1/auth/internal/token-version"),

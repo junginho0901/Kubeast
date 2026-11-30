@@ -488,7 +488,7 @@ func TestPrometheusDiscovery_ASearchIsNotHeldAndIsItsStartersOnTheRecord(t *test
 	promDiscoveryEnv(t)
 	_, srv := newPromServer(t, true, false)
 	cs, err := kubernetes.NewForConfig(&rest.Config{Host: srv.url, QPS: -1, WrapTransport: func(rt http.RoundTripper) http.RoundTripper {
-		return newReadWait(answerNotice{base: rt}, "", "")
+		return newReadWait(answerNotice{base: rt}, "", "", clusterReadWait)
 	}})
 	if err != nil {
 		t.Fatalf("clientset: %v", err)
@@ -523,7 +523,7 @@ func TestPrometheusDiscovery_ASearchThatCouldNotReachTheClusterSaysSo(t *testing
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 	cs, err := kubernetes.NewForConfig(&rest.Config{Host: gone.URL, QPS: -1, WrapTransport: func(rt http.RoundTripper) http.RoundTripper {
-		return newReadWait(answerNotice{base: rt}, "", "")
+		return newReadWait(answerNotice{base: rt}, "", "", clusterReadWait)
 	}})
 	if err != nil {
 		t.Fatalf("clientset: %v", err)

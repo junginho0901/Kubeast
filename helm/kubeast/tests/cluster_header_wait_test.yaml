@@ -1,0 +1,104 @@
+suite: multicluster.clusterHeaderWaitSec — k8s-service ends a read of a cluster with no response headers in time
+templates:
+  - checks/cluster-header-wait.yaml
+  - deployments.yaml
+  - configmap.yaml
+  - secret.yaml
+tests:
+  - it: refuses nothing on the chart's default
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/cluster-header-wait.yaml
+
+  - it: refuses nothing on the values of a release before the key
+    set:
+      multicluster.clusterHeaderWaitSec: null
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/cluster-header-wait.yaml
+
+  - it: takes 0, no limit
+    set:
+      multicluster.clusterHeaderWaitSec: 0
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/cluster-header-wait.yaml
+
+  - it: takes 5, what the health check waits itself
+    set:
+      multicluster.clusterHeaderWaitSec: 5
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/cluster-header-wait.yaml
+
+  - it: refuses 4, which would end the health check's read first
+    set:
+      multicluster.clusterHeaderWaitSec: 4
+    asserts:
+      - failedTemplate:
+          errorPattern: "multicluster.clusterHeaderWaitSec must be a whole number of seconds, 0 \\(no limit\\) or 5 or more \\(got 4\\)"
+        template: checks/cluster-header-wait.yaml
+
+  - it: refuses a wait below 0 instead of turning it off without a word
+    set:
+      multicluster.clusterHeaderWaitSec: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: "0 \\(no limit\\) or 5 or more \\(got -1\\)"
+        template: checks/cluster-header-wait.yaml
+
+  - it: refuses a wait that is not a whole number instead of taking the default without a word
+    set:
+      multicluster.clusterHeaderWaitSec: 10s
+    asserts:
+      - failedTemplate:
+          errorPattern: "0 \\(no limit\\) or 5 or more \\(got 10s\\)"
+        template: checks/cluster-header-wait.yaml
+
+  - it: gives k8s-service 20 s by default
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_CLUSTER_HEADER_WAIT_SEC, value: "20"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: hands 0 (no limit) on as set
+    set:
+      multicluster.clusterHeaderWaitSec: 0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_CLUSTER_HEADER_WAIT_SEC, value: "0"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: renders 20 s on the values of a release before the key (--reuse-values)
+    set:
+      multicluster.clusterHeaderWaitSec: null
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_CLUSTER_HEADER_WAIT_SEC, value: "20"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: gives both k8s-service roles the same wait with streams on
+    set:
+      streams.enabled: true
+      multicluster.clusterHeaderWaitSec: 10
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_CLUSTER_HEADER_WAIT_SEC, value: "10"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_CLUSTER_HEADER_WAIT_SEC, value: "10"}
+        template: deployments.yaml
+        documentSelector: {path: metadata.name, value: k8s-service-stream}

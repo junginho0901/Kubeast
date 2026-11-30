@@ -2,12 +2,15 @@ package handler
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
@@ -24,8 +27,9 @@ import (
 // cluster alike — so existing single-cluster callers keep working unchanged.
 //
 // Step 15 (failure isolation): a request to a cluster the health checker has
-// marked down returns 503 immediately (fail-fast) instead of waiting out the
-// API-server timeout — so one dead cluster can't tie up requests. The calls a
+// marked down returns 503 immediately (fail-fast) instead of waiting for the
+// cluster (a read waits MC_CLUSTER_HEADER_WAIT_SEC for its headers at most) —
+// so one dead cluster can't tie up requests. The calls a
 // request made then feed the health state back: calls that could not reach the
 // cluster, with no response to any, count a failure (so the next request fails
 // fast before the periodic poll), whatever the handler answered; an answer of
@@ -78,12 +82,14 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		admitted, trial := h.svc.AdmitToCluster(id)
+		start := time.Now()
 		if !admitted {
 			response.Error(w, http.StatusServiceUnavailable, "cluster "+c+" is currently unreachable")
 			return
 		}
 		if !h.svc.AllowRequest(id) {
 			h.svc.TrialAskedNothing(id, trial)
+			logTrialEnd(c, trial, start, "gave_back")
 			response.Error(w, http.StatusTooManyRequests, "rate limit exceeded for cluster "+c)
 			return
 		}
@@ -109,18 +115,41 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 		})
 		r = r.WithContext(ctx)
 		defer func() {
+			end := "answered"
 			switch {
 			case calls.Unreached():
 				h.svc.MarkClusterDown(id)
+				end = "unreached"
 			case trial.IsZero() || answered.Load():
 			case calls.Unanswered():
 				h.svc.TrialUnanswered(id, trial)
+				end = "unanswered"
+			case calls.Began() || calls.WaitedOut():
+				end = "began" // the period admit booked from the trial's start stands, whoever ended its call or the check it waited on
 			default:
 				h.svc.TrialAskedNothing(id, trial)
+				end = "gave_back"
 			}
+			logTrialEnd(c, trial, start, end)
 		}()
 		next.ServeHTTP(sr, r)
 	})
+}
+
+// giveBackInfoAfter is how long a trial that gave its try back took before its line is Info; a quicker one (a cached answer) is Debug.
+var giveBackInfoAfter = time.Second
+
+// logTrialEnd writes one line for the trial of an open breaker on cluster c: how it ended and how long it took.
+func logTrialEnd(c string, trial, start time.Time, end string) {
+	if trial.IsZero() {
+		return
+	}
+	took := time.Since(start)
+	level := slog.LevelInfo
+	if end == "gave_back" && took < giveBackInfoAfter {
+		level = slog.LevelDebug
+	}
+	slog.Log(context.Background(), level, "cluster breaker: trial ended", "cluster", c, "end", end, "took", took.Round(time.Millisecond))
 }
 
 // statusRecorder stamps the access trail on the answer while transparently

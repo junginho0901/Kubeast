@@ -3,8 +3,13 @@ package handler
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -641,6 +646,418 @@ func TestATrialWhoseCallerLeftAfterItsHeadersWentHoldsThePeriod(t *testing.T) {
 	a.reached = 0
 	if code := askC1(a.h, a.askTheCluster).Code; code != http.StatusServiceUnavailable || a.reached != 0 {
 		t.Fatalf("right after a trial whose caller left once the cluster had its call: %d with the handler run %d times, want a fast 503", code, a.reached)
+	}
+}
+
+// silentAddress is an https address that takes TCP connections and never answers on them: a TLS handshake to it never
+// ends, as with a cluster cut off behind a load balancer that still accepts.
+func silentAddress(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var held []net.Conn
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			held = append(held, c)
+			mu.Unlock()
+		}
+	}()
+	t.Cleanup(func() {
+		_ = ln.Close()
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range held {
+			_ = c.Close()
+		}
+	})
+	return "https://" + ln.Addr().String()
+}
+
+// askC1LeavingAfter is askC1 from a caller who gives up after d, as a browser does.
+func askC1LeavingAfter(h *Handler, d time.Duration, next http.HandlerFunc) {
+	ctx, cancel := context.WithCancel(auth.WithPayload(context.Background(), auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}}))
+	defer cancel()
+	time.AfterFunc(d, cancel)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/cluster/overview?cluster=c1", nil).WithContext(ctx)
+	h.ClusterMiddleware(next).ServeHTTP(httptest.NewRecorder(), req)
+}
+
+// A trial whose call began and was still connecting when its caller left (a TLS handshake that does not end, a caller
+// who gives up before a dial would) keeps the period booked from its start: the next request fails fast, and one
+// request tries the cluster once that period ends.
+func TestATrialWhoseCallerLeftBeforeItsCallWentOutKeepsItsBooking(t *testing.T) {
+	const period = time.Second
+	a := &breakerAnswers{h: handlerOn(t, silentAddress(t), k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+	out := logTo(t, slog.LevelInfo)
+	a.h.svc.MarkClusterDown("c1")
+	time.Sleep(period + 50*time.Millisecond)
+	start := time.Now()
+	askC1LeavingAfter(a.h, 600*time.Millisecond, a.read("/api/v1/pods", 0))
+	ended := time.Now()
+	if a.reached != 1 {
+		t.Fatalf("the trial ran %d times", a.reached)
+	}
+	if got := trialEnds(t, out.String()); got != "INFO began" {
+		t.Errorf("the trial's log lines: %q, want one Info line that it began", got)
+	}
+	a.reached = 0
+	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 0 {
+		t.Fatalf("right after a trial whose call began: %d with the handler run %d times, want a fast 503", code, a.reached)
+	}
+	time.Sleep(time.Until(start.Add(period + 250*time.Millisecond)))
+	if !time.Now().Before(ended.Add(period)) {
+		t.Fatalf("the check came a period after the trial's end, so it cannot tell its start from its end")
+	}
+	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 1 {
+		t.Fatalf("a period after the trial's start: %d with the handler run %d times, want one request let through", code, a.reached)
+	}
+}
+
+// A trial whose caller left before it began any call to the cluster gives its try back, as before: the next request
+// tries the cluster at once.
+func TestATrialWhoseCallerLeftBeforeAnyCallGivesItsTryBack(t *testing.T) {
+	const period = 500 * time.Millisecond
+	a := &breakerAnswers{h: breakerHandler(t, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+	openC1(t, a)
+	time.Sleep(period + 50*time.Millisecond)
+	a.reached = 0
+	askC1LeavingAfter(a.h, 100*time.Millisecond, func(w http.ResponseWriter, r *http.Request) {
+		a.reached++
+		<-r.Context().Done() // the caller left before the screen asked the cluster anything
+		_, _, _ = a.h.svc.RawRequest(r.Context(), http.MethodGet, "/version")
+	})
+	if a.reached != 1 {
+		t.Fatalf("the trial ran %d times", a.reached)
+	}
+	a.reached = 0
+	if code := askC1(a.h, a.askTheCluster).Code; code != http.StatusOK || a.reached != 1 || a.h.svc.ClusterDown("c1") {
+		t.Fatalf("the next request: %d with the handler run %d times, open %v: want it to try the cluster at once and close", code, a.reached, a.h.svc.ClusterDown("c1"))
+	}
+}
+
+// Closed, a request whose caller left while its call was still connecting counts nothing, however many there are.
+func TestACallerLeavingBeforeItsHeadersCountsNothingOnAClosedBreaker(t *testing.T) {
+	a := &breakerAnswers{h: handlerOn(t, silentAddress(t), k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: time.Minute})}
+	for i := range 2 {
+		askC1LeavingAfter(a.h, 100*time.Millisecond, a.read("/api/v1/pods", 0))
+		if a.reached != i+1 || a.h.svc.ClusterDown("c1") {
+			t.Fatalf("request %d: the handler ran %d times, open %v; want it run and the breaker closed", i+1, a.reached, a.h.svc.ClusterDown("c1"))
+		}
+	}
+}
+
+// A trial stuck before its headers went out (a TLS handshake that does not end) ends at MC_CLUSTER_HEADER_WAIT_SEC,
+// before its screen's own limit, as a request that could not reach the cluster: the breaker opens again for a period
+// from its end, so the next request fails fast and one tries once that period ends.
+func TestATrialStuckBeforeItsHeadersEndsAtTheWaitAndHoldsThePeriod(t *testing.T) {
+	const period, wait = 500 * time.Millisecond, 200 * time.Millisecond
+	a := &breakerAnswers{h: handlerOn(t, silentAddress(t), k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period, ClusterHeaderWait: wait})}
+	a.h.svc.MarkClusterDown("c1")
+	time.Sleep(period + 50*time.Millisecond)
+	start := time.Now()
+	if code := askC1(a.h, a.read("/api/v1/pods", 5*time.Second)).Code; code != http.StatusServiceUnavailable || a.reached != 1 {
+		t.Fatalf("the trial: %d with the handler run %d times, want the wait's 503", code, a.reached)
+	}
+	if took := time.Since(start); took > wait+time.Second {
+		t.Fatalf("the trial took %s, want it ended at the wait of %s", took, wait)
+	}
+	a.reached = 0
+	if code := askC1(a.h, a.read("/api/v1/pods", 5*time.Second)).Code; code != http.StatusServiceUnavailable || a.reached != 0 {
+		t.Fatalf("right after the trial: %d with the handler run %d times, want a fast 503", code, a.reached)
+	}
+	time.Sleep(period + 50*time.Millisecond)
+	if code := askC1(a.h, a.read("/api/v1/pods", 5*time.Second)).Code; code != http.StatusServiceUnavailable || a.reached != 1 {
+		t.Fatalf("a period after the trial's end: %d with the handler run %d times, want one request let through", code, a.reached)
+	}
+}
+
+// Closed, requests whose calls the wait ended before their headers went out count as requests that could not reach the
+// cluster, though each screen would have waited longer: MC_BREAKER_CONSECUTIVE_FAILS of them open the breaker.
+func TestCallsEndedByTheWaitBeforeTheirHeadersOpenTheBreaker(t *testing.T) {
+	const wait = 100 * time.Millisecond
+	a := &breakerAnswers{h: handlerOn(t, silentAddress(t), k8s.ServiceOptions{BreakerFails: 3, BreakerOpen: time.Minute, ClusterHeaderWait: wait})}
+	for i := range 3 {
+		if a.h.svc.ClusterDown("c1") {
+			t.Fatalf("open after %d requests, want three", i)
+		}
+		start := time.Now()
+		askC1(a.h, a.read("/api/v1/pods", 5*time.Second))
+		if took := time.Since(start); took > wait+time.Second {
+			t.Fatalf("request %d took %s, want it ended at the wait of %s", i+1, took, wait)
+		}
+	}
+	if !a.h.svc.ClusterDown("c1") {
+		t.Error("three requests the wait ended while connecting did not open the breaker")
+	}
+}
+
+// A trial that waited on an access check another caller asked, until that check's wait for the cluster ran out, began
+// no call of its own and keeps the period booked from its start: the next request fails fast.
+func TestATrialThatWaitedOutAnothersCheckKeepsItsBooking(t *testing.T) {
+	const period, wait = 2500 * time.Millisecond, 700 * time.Millisecond
+	var checks atomic.Int32
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews") {
+			checks.Add(1)
+		}
+		_, _ = io.Copy(io.Discard, r.Body) // the server sees the client go once the body is read
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(silent.Close)
+	a := &breakerAnswers{h: handlerOn(t, silent.URL, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period, ClusterHeaderWait: wait})}
+	out := logTo(t, slog.LevelInfo)
+	a.h.svc.MarkClusterDown("c1")
+	time.Sleep(period + 50*time.Millisecond)
+
+	// two callers the breaker does not hold (a socket opened before): one check under way, one that asks after it
+	person := auth.WithPayload(context.Background(), auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}})
+	asking, stop := context.WithCancel(cluster.WithID(person, "c1"))
+	var others sync.WaitGroup
+	defer others.Wait()
+	defer stop()
+	ask := func() {
+		others.Add(1)
+		go func() {
+			defer others.Done()
+			_, _, _ = a.h.svc.GetEvents(asking, "a", "", "", 10)
+		}()
+	}
+	ask()
+	for deadline := time.Now().Add(5 * time.Second); checks.Load() != 1; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the first check never went out")
+		}
+	}
+	ask()
+	waitsForAnothersRead(t, 1)
+
+	start := time.Now()
+	code := askC1(a.h, func(w http.ResponseWriter, r *http.Request) {
+		a.reached++
+		if _, _, err := a.h.svc.GetEvents(r.Context(), "a", "", "", 10); err != nil {
+			a.h.handleError(w, err)
+		}
+	}).Code
+	if code != http.StatusServiceUnavailable || a.reached != 1 {
+		t.Fatalf("the trial: %d with the handler run %d times, want the wait's 503", code, a.reached)
+	}
+	if took := time.Since(start); took > period-300*time.Millisecond {
+		t.Fatalf("the trial took %s: its booking of %s ends too soon to tell", took, period)
+	}
+	if n := checks.Load(); n != 2 {
+		t.Fatalf("%d checks asked, want the two of the others: the trial waited on the second", n)
+	}
+	if got := trialEnds(t, out.String()); got != "INFO began" {
+		t.Errorf("the trial's log lines: %q, want one Info line that it kept its period", got)
+	}
+	a.reached = 0
+	if code := askC1(a.h, a.read("/api/v1/pods", 100*time.Millisecond)).Code; code != http.StatusServiceUnavailable || a.reached != 0 {
+		t.Fatalf("right after a trial that waited another's check out: %d with the handler run %d times, want a fast 503", code, a.reached)
+	}
+}
+
+// A trial that waited on an access check which was not sent, as the request it would go for had waited an earlier read
+// out, has its own read sent: the cluster that answers it closes the breaker.
+func TestATrialThatWaitedOnACheckNotSentTriesTheCluster(t *testing.T) {
+	const period, wait = time.Second, 1500 * time.Millisecond
+	var checks atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		check := strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews")
+		if r.URL.Path == slowAPIPath || (check && checks.Add(1) == 1) {
+			select {
+			case <-r.Context().Done():
+			case <-time.After(10 * time.Second):
+			}
+			return
+		}
+		w.Header().Set(accesstrail.HeaderAuditID, "stand-in")
+		w.Header().Set("Content-Type", "application/json")
+		if check {
+			_, _ = w.Write([]byte(`{"kind":"SelfSubjectAccessReview","apiVersion":"authorization.k8s.io/v1","status":{"allowed":false}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"kind":"EventList","apiVersion":"v1","items":[]}`))
+	}))
+	t.Cleanup(api.Close)
+	a := &breakerAnswers{h: handlerOn(t, api.URL, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period, ClusterHeaderWait: wait})}
+	events := func(w http.ResponseWriter, r *http.Request) {
+		a.reached++
+		if _, _, err := a.h.svc.GetEvents(r.Context(), "a", "", "", 10); err != nil {
+			a.h.handleError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}
+	// a request of before whose first read ran out its wait, and which asks again once told
+	waitedOut, again := make(chan struct{}), make(chan struct{})
+	var others sync.WaitGroup
+	defer others.Wait()
+	others.Add(1)
+	go func() {
+		defer others.Done()
+		askC1(a.h, func(_ http.ResponseWriter, r *http.Request) {
+			_, _, _ = a.h.svc.RawRequest(r.Context(), http.MethodGet, slowAPIPath)
+			close(waitedOut)
+			<-again
+			_, _, _ = a.h.svc.GetEvents(r.Context(), "a", "", "", 10)
+		})
+	}()
+	<-waitedOut
+	a.h.svc.MarkClusterDown("c1")
+	time.Sleep(period + 50*time.Millisecond)
+
+	// the check under way, whose caller leaves; the one after it is the held request's, and the trial waits on that
+	person := auth.WithPayload(context.Background(), auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}})
+	first, leave := context.WithCancel(cluster.WithID(person, "c1"))
+	defer leave()
+	others.Add(1)
+	go func() {
+		defer others.Done()
+		_, _, _ = a.h.svc.GetEvents(first, "a", "", "", 10)
+	}()
+	for deadline := time.Now().Add(5 * time.Second); checks.Load() != 1; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the first check never went out")
+		}
+	}
+	close(again)
+	waitsForAnothersRead(t, 1) // the held request
+	trial := make(chan int, 1)
+	go func() { trial <- askC1(a.h, events).Code }()
+	waitsForAnothersRead(t, 2) // and the trial
+	leave()
+	if code := <-trial; code != http.StatusOK || a.reached != 1 {
+		t.Fatalf("the trial: %d with the handler run %d times, want its own read answered", code, a.reached)
+	}
+	if n := checks.Load(); n != 1 {
+		t.Errorf("%d checks went out, want the first only: the trial waited on one not sent", n)
+	}
+	if a.h.svc.ClusterDown("c1") {
+		t.Error("the breaker is open after the cluster answered its trial")
+	}
+}
+
+// waitsForAnothersRead waits until n callers wait on a read another caller started (flight.Group), the innermost call of
+// their goroutines.
+func waitsForAnothersRead(t *testing.T, n int) {
+	t.Helper()
+	waiting := func() int {
+		buf := make([]byte, 1<<20)
+		for size := runtime.Stack(buf, true); ; size = runtime.Stack(buf, true) {
+			if size < len(buf) {
+				buf = buf[:size]
+				break
+			}
+			buf = make([]byte, 2*len(buf))
+		}
+		count := 0
+		for _, g := range strings.Split(string(buf), "\n\n") {
+			if _, calls, ok := strings.Cut(g, "\n"); ok && strings.HasPrefix(calls, flightCall) {
+				count++
+			}
+		}
+		return count
+	}
+	for deadline := time.Now().Add(5 * time.Second); waiting() != n; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d callers wait on another's read, want %d", waiting(), n)
+		}
+	}
+}
+
+// flightCall is how a goroutine waiting in flight.Group's DoOr begins in a stack dump.
+const flightCall = "github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight.(*Group[...]).DoOr("
+
+// lockedLog is a log destination that the service's goroutines and the test can use at once.
+type lockedLog struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// logTo sends the default logger to a lockedLog at level until t ends.
+func logTo(t *testing.T, level slog.Level) *lockedLog {
+	t.Helper()
+	out := &lockedLog{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return out
+}
+
+// trialLine is a trial's log line with no keys but time, level, msg, cluster, end and took.
+var trialLine = regexp.MustCompile(`^time=\S+ level=(INFO|DEBUG) msg="cluster breaker: trial ended" cluster=c1 end=(\w+) took=\S+$`)
+
+// trialEnds gives the level and end of each trial line in out, in order, and fails t on a trial line with other keys.
+func trialEnds(t *testing.T, out string) string {
+	t.Helper()
+	var ends []string
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "trial ended") {
+			continue
+		}
+		m := trialLine.FindStringSubmatch(line)
+		if m == nil {
+			t.Fatalf("a trial line with other keys than time, level, msg, cluster=c1, end and took: %s", line)
+		}
+		ends = append(ends, m[1]+" "+m[2])
+	}
+	return strings.Join(ends, ", ")
+}
+
+// Each trial of an open breaker writes one line saying how it ended, with its cluster and how long it took and nothing
+// of its caller; a trial that gave its try back within giveBackInfoAfter (a cached answer) writes it at Debug, and a
+// request that is no trial writes none.
+func TestEachTrialLogsHowItEnded(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		level     slog.Level
+		infoAfter time.Duration
+		want      string
+	}{
+		{"at Info", slog.LevelInfo, time.Second, "INFO answered"},
+		{"at Debug", slog.LevelDebug, time.Second, "DEBUG gave_back, INFO answered"},
+		{"a try given back after giveBackInfoAfter", slog.LevelInfo, 0, "INFO gave_back, INFO answered"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out := logTo(t, c.level)
+			prevAfter := giveBackInfoAfter
+			giveBackInfoAfter = c.infoAfter
+			t.Cleanup(func() { giveBackInfoAfter = prevAfter })
+			const period = 500 * time.Millisecond
+			a := &breakerAnswers{h: breakerHandler(t, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: period})}
+			openC1(t, a)
+			time.Sleep(period + 50*time.Millisecond)
+			askC1(a.h, a.answerFromACache)
+			askC1(a.h, a.askTheCluster)
+			askC1(a.h, a.askTheCluster)
+			if got := trialEnds(t, out.String()); got != c.want {
+				t.Fatalf("trial lines %q, want %q (the cached answer, the trial the cluster answered, then no trial):\n%s", got, c.want, out.String())
+			}
+		})
 	}
 }
 
