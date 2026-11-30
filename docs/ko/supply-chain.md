@@ -36,6 +36,7 @@
 | cosign keyless (`cosign sign --yes IMAGE@DIGEST`) | 레지스트리에 올라가는 서명과 Rekor 투명성 로그 항목 | 서명 오류 |
 
 Helm 차트(`oci://ghcr.io/<owner>/charts/kubeast`)도 `helm push`한 뒤 그 OCI digest에 같은 빌드 출처 attestation과 keyless 서명을 붙입니다.
+릴리스는 러너에 미리 깔린 Helm이 아니라 CI가 차트를 lint·테스트할 때 쓰는 Helm 버전으로 차트를 패키징하고 push합니다(`ci.yaml`과 `release.yaml`의 `azure/setup-helm`, 같은 `version:` 값).
 
 저장소가 공개이므로 GitHub attestation과 Sigstore 공개 인스턴스를 비용 없이 쓰고, 따로 보관할 키도 없습니다. 서명 신원은 릴리스 워크플로 자체입니다(`https://github.com/junginho0901/Kubeast/.github/workflows/release.yaml@refs/tags/vX.Y.Z`).
 

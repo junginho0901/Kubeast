@@ -48,7 +48,9 @@ Per image, by digest:
 
 The Helm chart (`oci://ghcr.io/<owner>/charts/kubeast`) gets the same
 build-provenance attestation and keyless signature on its OCI digest after
-`helm push`.
+`helm push`. The release packages and pushes it with the Helm version CI lints
+and tests it with (`azure/setup-helm` with the same `version:` in `ci.yaml` and
+`release.yaml`), not the Helm preinstalled on the runner.
 
 The repository is public, so GitHub's attestations and the Sigstore public
 instance cost nothing. There is no key to keep: the signing identity is the

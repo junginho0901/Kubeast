@@ -56,6 +56,12 @@ The chart gives k8s-service 512 Mi. If many people will use a large cluster at o
 | [Audit log plan](docs/audit-log-plan.md) | Audit action catalog and permission mapping |
 | [Development](docs/development.md) | Directory layout, kind dev loop, E2E, per-service development, tech stack |
 
+## Feedback and contributing
+
+- **Questions, bug reports and feature requests**: open a [GitHub issue](https://github.com/junginho0901/Kubeast/issues). The repository has no GitHub Discussions, so questions go in issues too.
+- **Security issues**: do not open a public issue. Report them privately, as [SECURITY.md](SECURITY.md) says.
+- **Changes**: send a pull request to `main`. [Contributing](CONTRIBUTING.md) says how a change gets in and what it must meet.
+
 ## License
 
 MIT License
