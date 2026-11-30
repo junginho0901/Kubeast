@@ -296,7 +296,9 @@ async def test_the_brief_is_call_zero_before_the_first_model_call(monkeypatch):
     assert [t for t, _a in ran] == ["issues", "timeline", "timeline", "timeline", "resource_graph"]
     first = sent[0]["messages"]
     call, result = first[-2], first[-1]
-    assert call["role"] == "assistant" and call["tool_calls"][0]["function"]["name"] == "incident_brief"
+    assert call["role"] == "assistant" and call["tool_calls"][0]["function"]["name"] == "issues"
+    assert json.loads(call["tool_calls"][0]["function"]["arguments"]) == ran[0][1]  # the issues read's own
+    assert "issues" in {t["function"]["name"] for t in sent[0]["tools"]}  # call 0 names an offered tool
     assert call["tool_calls"][0]["id"].startswith("kubeast_step0_")
     assert result["role"] == "tool" and result["tool_call_id"] == call["tool_calls"][0]["id"]
     doc = json.loads(result["content"])
@@ -351,7 +353,7 @@ async def test_cluster_text_reaches_the_model_only_in_the_briefs_tool_result(mon
     content = sent[0]["messages"][-1]["content"]
     if results_json:
         entry = json.loads(content)
-        assert entry["tool"] == "incident_brief" and MARK in entry["result"]["candidates"][0]["message"]
+        assert entry["tool"] == "issues" and MARK in entry["result"]["candidates"][0]["message"]
         assert "\n" not in content
     else:
         assert MARK in json.loads(content)["candidates"][0]["message"]

@@ -36,7 +36,9 @@ from typing import Any, Callable, Optional, Sequence
 
 from app.services.ai import cause_verify
 
-CALL_NAME = "incident_brief"
+# The tool call 0 is given as: its first read's, which every brief has and the turn offers. The investigator's step 0
+# names offered tools only too: a provider may hold a call in the history to the tools the request offers.
+CALL_TOOL = "issues"
 
 # How many candidates get their changes and objects. The issues answer of the mode puts the object at fault in its first
 # three entries in 15 of 16 synthetic cluster states (W4's fixtures); one candidate with its linked changes and its
@@ -70,12 +72,12 @@ MESSAGE_CHARS = 200
 WARNING_REASONS = 3
 NAMES_PER_LIST = 5
 
-HEAD = ("Read by the server as the user before the first model call (call 0); each read is a call of its own in the audit "
-        "log, and incident_brief is not a tool you can call. candidates: the issue check's root-cause candidates for this "
-        "question, most decisive first; under each, changes near its start with the fields that changed and how the changed "
-        "object relates to it (link), and its objects. time_overlap_only: changes in the same window that relate to none "
-        "of them. A candidate is a lead, not a cause: read it with the tools before you name it, and read wider where "
-        "not_read says something could not be read.")
+HEAD = ("The server's incident brief for this question, call 0: read as the user before the first model call, from issues "
+        "and the reads after it, each a call of its own in the audit log; issues called again answers in its own shape. "
+        "candidates: the issue check's root-cause candidates for this question, most decisive first; under each, changes "
+        "near its start with the fields that changed and how the changed object relates to it (link), and its objects. "
+        "time_overlap_only: changes in the same window that relate to none of them. A candidate is a lead, not a cause: "
+        "read it with the tools before you name it, and read wider where not_read says something could not be read.")
 
 # How a changed object relates to a candidate.
 LINKS = {
@@ -1043,6 +1045,10 @@ class Plan:
 
     # -- the brief
 
+    def call_args(self) -> dict:
+        """The arguments call 0 is given with: its issues read's."""
+        return dict(self.reads[0].args) if self.reads else {}
+
     def brief(self, limit: int) -> Brief:
         """The tool result (empty when there is none) and what the answer's metadata keeps of it."""
         elapsed = round(self.clock() - self.started, 2)
@@ -1203,8 +1209,8 @@ def _dump(doc: dict) -> str:
     return json.dumps(doc, ensure_ascii=False)
 
 
-# What the switch's object adds around the brief: {"tool": "incident_brief", "result": …}
-_WRAP = len(json.dumps({"tool": CALL_NAME, "result": None})) - len("null")
+# What the switch's object adds around the brief: {"tool": "issues", "result": …}
+_WRAP = len(json.dumps({"tool": CALL_TOOL, "result": None})) - len("null")
 
 
 def fit(doc: dict, limit: int) -> tuple[str, str]:

@@ -754,7 +754,7 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
         return
     cause.brief = brief.record
     if brief.text:
-        messages.extend(tool_turn.server_calls(service, [(cause_brief.CALL_NAME, {}, brief.text)]))
+        messages.extend(tool_turn.server_calls(service, [(cause_brief.CALL_TOOL, plan.call_args(), brief.text)]))
 
 
 def _answer_numbers(service) -> Optional[Numbers]:

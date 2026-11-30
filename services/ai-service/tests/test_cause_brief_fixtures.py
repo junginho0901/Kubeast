@@ -41,7 +41,7 @@ def test_every_brief_fits_its_length_with_or_without_the_json_object_and_links_n
             issues = switches if limit == 12000 else switches + "@6000"
             brief, reads = run(state, issues, question, view, limit)
             assert brief.text, (state.name, switches, view, question)
-            assert len(brief.text) + len('{"tool": "incident_brief", "result": }') <= limit
+            assert len(brief.text) + len('{"tool": "issues", "result": }') <= limit
             doc = json.loads(brief.text)
             m = fx.measure(state, doc)
             assert m["noise_linked"] == [], (state.name, switches, view, question, m)
