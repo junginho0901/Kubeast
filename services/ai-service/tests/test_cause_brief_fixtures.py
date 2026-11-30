@@ -143,6 +143,9 @@ def test_a_webhooks_backend_is_followed_to_its_namespace():
                      ("resource_graph", {"namespace": "parcels"}), ("resource_graph", {"namespace": "security"}),
                      ("resource_graph", {"namespace": "remittance"})]
     doc = json.loads(brief.text)
+    # the third candidate's namespace is past the three graphs; the symptoms' namespaces are not said
+    assert doc["not_read"] == [{"what": "the objects around the candidates of namespace rosters",
+                                "why": "the brief reads the objects of 3 namespaces at most"}]
     first = doc["candidates"][0]
     change = first["changes"][0]
     assert change["object"] == "Deployment/security/policy-guard" and change["link"] == "backend" and change["what"] == "scaled"

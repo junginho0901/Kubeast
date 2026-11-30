@@ -871,9 +871,10 @@ class Plan:
                     out.append(key[1])
         return out
 
-    def _graph_namespaces(self) -> list[str]:
-        """The candidates' namespaces in their order, a webhook's backend second, then the namespace whose changes were
-        read once more and the first symptoms': a symptom's link to a policy or a Service shows only in its graph."""
+    def _graph_namespaces(self) -> tuple[list[str], list[str]]:
+        """The namespaces whose objects the brief wants: the candidates' in their order, a webhook's backend second; and
+        those that fill what is left of NS_MAX: the namespace whose changes were read once more, then the symptoms' (a
+        symptom's link to a policy or a Service shows only in its graph), never said as not read."""
         out: list[str] = []
         pool = self.candidates[:K] + ([self._focus_candidate()] if self.focus is not None else [])
         for c in pool:
@@ -883,10 +884,11 @@ class Plan:
             if ns in out:
                 out.remove(ns)
             out.insert(min(1, len(out)), ns)
+        more: list[str] = []
         for ns in (self.follow_ns, *(c.key[1] for c in self.symptoms)):
-            if ns and ns not in out:
-                out.append(ns)
-        return out
+            if ns and ns not in out and ns not in more:
+                more.append(ns)
+        return out, more
 
     def _plan_follow(self) -> None:
         """The changes view once more in one named namespace, where it also lists NetworkPolicy and Service writes and
@@ -907,12 +909,12 @@ class Plan:
 
     def _plan_graphs(self) -> None:
         self._rank()
-        wanted = self._graph_namespaces()
+        wanted, more = self._graph_namespaces()
         if "resource_graph" not in self.offered:
-            if wanted:
+            if wanted or more:
                 self.not_read.append({"what": "the objects around the candidates", "why": "resource_graph is not offered in this answer"})
             return
-        for ns in wanted[:NS_MAX]:
+        for ns in (wanted + more)[:NS_MAX]:
             self.queue.append(("resource_graph", {"namespace": ns}, "graph", ns))
         for ns in wanted[NS_MAX:]:
             self.not_read.append({"what": f"the objects around the candidates of namespace {ns}",
@@ -920,7 +922,7 @@ class Plan:
 
     def _skip_graphs(self, why: str) -> None:
         self._rank()
-        for ns in self._graph_namespaces():
+        for ns in self._graph_namespaces()[0]:
             self.not_read.append({"what": f"the objects around the candidates of namespace {ns}", "why": why})
 
     # -- scope and ranking
