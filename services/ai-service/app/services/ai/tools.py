@@ -2103,6 +2103,14 @@ def brief_changes_view_on() -> bool:
     return timeline_changes_on() or switch.env_on("AI_CAUSE_MODE")
 
 
+def brief_more_on() -> bool:
+    """Whether a timeline call asks k8s-service for the changes view's further sources itself (`more`, k8s-service's
+    `with_more`): only a read of the chat's incident brief (brief_reads) with AI_CAUSE_MODE, so the brief sees a scale, a
+    NetworkPolicy write and a Service write in a named namespace with ai.timelineChangesMore off. The model's calls,
+    MCP's and an investigation's get them only with AI_TIMELINE_CHANGES_MORE, which k8s-service reads itself."""
+    return _BRIEF_READ.get() and switch.env_on("AI_CAUSE_MODE")
+
+
 def changes_view_on(session_id: object = None) -> bool:
     """Whether a timeline call of this session may keep the changes view: with AI_TIMELINE_CHANGES, in an alert
     investigation (its session id starts "investigation:") with ALERT_INVESTIGATION_CHANGES_FIRST, whose step 0 reads it,

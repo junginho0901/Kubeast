@@ -1,8 +1,10 @@
 """The incident brief reads the timeline's changes view with ai.causeMode itself (tools.brief_changes_view_on), as an
 alert investigation's step 0 reads it with changesFirst: with ai.timelineChanges off (the chart's default) the brief's own
 reads keep `view: changes` through dispatch (tools.brief_reads), while the model is still not offered the view, its
-prompt does not name it, and a call of the model naming it reaches tool-server without it. With the mode off nothing
-changes. Through the chat's real dispatch (tool_dispatch.execute_function_with_context), tool-server stood in."""
+prompt does not name it, and a call of the model naming it reaches tool-server without it. The brief's reads of a named
+namespace also ask for the view's further sources (`more`, tools.brief_more_on) with ai.timelineChangesMore off; the
+model's calls never ask, and none is given an answer the brief's read was given. With the mode off nothing changes.
+Through the chat's real dispatch (tool_dispatch.execute_function_with_context), tool-server stood in."""
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -34,15 +36,17 @@ def tool_chunk(cid, name, args):
     return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason="tool_calls")], usage=None)
 
 
-async def chat(monkeypatch, *, timeline_changes, cause_mode, question=QUESTION):
+async def chat(monkeypatch, *, timeline_changes, cause_mode, question=QUESTION, state=CONFIG_KEY, more="false"):
     """One chat turn whose model calls timeline with the changes view, then answers: every tool call goes through the
-    real dispatch to a tool-server stand-in that answers from the config-key state. (the tool-server calls, the model's
-    requests)."""
+    real dispatch to a tool-server stand-in that answers from the state (config-key unless given), the changes view with
+    its further sources where k8s-service would serve them: with ai.timelineChangesMore (`more`), or for a read that asks
+    for them with the mode. (the tool-server calls, the model's requests)."""
     from app.services.ai import streaming
 
     monkeypatch.setenv("AI_TIMELINE_CHANGES", timeline_changes)
     monkeypatch.setenv("AI_CAUSE_MODE", cause_mode)
-    for name in ("ALERT_INVESTIGATION_CHANGES_FIRST", "AI_TOOL_RESULTS_JSON", "AI_QUIET_CHANGES"):
+    monkeypatch.setenv("AI_TIMELINE_CHANGES_MORE", more)
+    for name in ("ALERT_INVESTIGATION_CHANGES_FIRST", "AI_TOOL_RESULTS_JSON", "AI_QUIET_CHANGES", "AI_TOOL_RESULT_DETAILS"):
         monkeypatch.delenv(name, raising=False)
     reached, sent = [], []
 
@@ -94,7 +98,8 @@ async def chat(monkeypatch, *, timeline_changes, cause_mode, question=QUESTION):
 
     async def tool_server(name, args):
         reached.append((name, dict(args)))
-        return fx.answer(CONFIG_KEY, "081", name, args)
+        served = more == "true" or (args.get("more") is True and cause_mode == "true")
+        return fx.answer(state, "081", name, args, served)
 
     # the model is offered timeline as the switches leave it (features.gate_tools, stood in above, applies them)
     offered = tools.offer_timeline_changes([t for t in ALL_TOOLS if t["function"]["name"] in OFFERED])
@@ -138,6 +143,10 @@ async def test_with_the_changes_view_off_the_brief_reads_it_and_the_model_neithe
     assert brief == [("timeline", "changes"), ("timeline", None), ("timeline", "changes")]
     assert model == ("timeline", None)  # the model's call: dispatch dropped the view
     assert reached[-1][1] == {k: v for k, v in MODEL_CALL.items() if k != "view"}
+    # only the brief's read of the named namespace asks for the further sources
+    timeline = [args for name, args in reached if name == "timeline"]
+    assert [args.get("more") for args in timeline] == [None, None, True, None]
+    assert timeline[2]["namespace"] == "ordering"
     # the model is not offered the view and its prompt does not name it
     for request in sent:
         timeline = offered_timeline(request)
@@ -157,6 +166,8 @@ async def test_with_the_changes_view_on_the_brief_and_the_model_both_keep_it(mon
     reached, sent = await chat(monkeypatch, timeline_changes="true", cause_mode="true")
     assert views(reached) == [("timeline", "changes"), ("timeline", None), ("timeline", "changes"), ("timeline", "changes")]
     assert tools.TIMELINE_CHANGES_PARAM in offered_timeline(sent[0])["function"]["parameters"]["properties"]
+    # the model's call of the view does not ask for the further sources; the brief's of the named namespace does
+    assert [args.get("more") for name, args in reached if name == "timeline"] == [None, None, True, None]
 
 
 @pytest.mark.asyncio
@@ -167,29 +178,78 @@ async def test_with_the_mode_off_no_brief_and_the_models_call_is_sent_as_before(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("timeline_changes, more", [("false", "false"), ("true", "false"), ("false", "true")])
+async def test_the_brief_links_a_networkpolicy_write_with_the_further_sources_off(monkeypatch, timeline_changes, more):
+    """egress-policy: the NetworkPolicy created over the workload is a further source, listed only in a named namespace's
+    read (the brief's follow read). With ai.timelineChangesMore off the brief asks for it and links it, as with it on."""
+    state = next(s for s in fx.states() if s.name == "egress-policy")
+    reached, sent = await chat(monkeypatch, timeline_changes=timeline_changes, cause_mode="true", state=state, more=more,
+                               question=f"Why is {state.asks_about} failing?")
+    brief_text = next(m["content"] for m in sent[0]["messages"] if m["role"] == "tool")
+    doc = json.loads(brief_text[len("[call 0]\n"):])
+    m = fx.measure(state, doc)
+    assert m["found_rank"] == 1 and m["linked"] is not None and m["linked"]["link"] == "policy", m
+    asked = [args for name, args in reached if name == "timeline" and args.get("more")]
+    assert [(a["namespace"], a["view"]) for a in asked] == [("relay", "changes")]  # the brief's follow read only
+    assert reached[-1] == ("timeline", {k: v for k, v in MODEL_CALL.items() if k != "view" or timeline_changes == "true"})
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("timeline_changes, cause_mode, in_brief, keeps", [
     ("false", "false", False, False), ("false", "false", True, False),  # the mode off: as before, in a brief's read too
     ("false", "true", False, False),  # the mode on, the model's call: dropped
-    ("false", "true", True, True),    # the mode on, the brief's read: kept
-    ("true", "false", False, True), ("true", "true", False, True),
+    ("false", "true", True, True),    # the mode on, the brief's read: kept, and asks for the further sources
+    ("true", "false", False, True), ("true", "false", True, True), ("true", "true", False, True),
+    ("true", "true", True, True),
 ])
-async def test_dispatch_keeps_the_view_for_the_briefs_reads_only(monkeypatch, timeline_changes, cause_mode, in_brief,
-                                                                  keeps):
+@pytest.mark.parametrize("more_switch", ["false", "true"])
+async def test_dispatch_keeps_the_view_and_asks_for_more_for_the_briefs_reads_only(monkeypatch, timeline_changes,
+                                                                                   cause_mode, in_brief, keeps, more_switch):
     monkeypatch.setenv("AI_TIMELINE_CHANGES", timeline_changes)
     monkeypatch.setenv("AI_CAUSE_MODE", cause_mode)
+    monkeypatch.setenv("AI_TIMELINE_CHANGES_MORE", more_switch)
     monkeypatch.delenv("ALERT_INVESTIGATION_CHANGES_FIRST", raising=False)
-    service = SimpleNamespace(user_role="admin", _is_tool_allowed=MagicMock(return_value=True),
-                              _call_tool_server=AsyncMock(return_value='{"ok": true}'), k8s_service=MagicMock())
-    ctx = SimpleNamespace(session_id="s1", state={}, cache={})
-    args = {"view": "changes", "namespace": "shop", "since_time": "4h"}
-    if in_brief:
-        with tools.brief_reads():
+    asks = in_brief and cause_mode == "true"  # whatever ai.timelineChangesMore says: k8s-service reads that itself
+    for args in ({"view": "changes", "namespace": "shop", "since_time": "4h"}, {"view": "changes", "since_time": "4h"},
+                 {"namespace": "shop", "since_time": "4h"}, {"view": "changes", "namespace": "shop", "more": True}):
+        service = SimpleNamespace(user_role="admin", _is_tool_allowed=MagicMock(return_value=True),
+                                  _call_tool_server=AsyncMock(return_value='{"ok": true}'), k8s_service=MagicMock())
+        ctx = SimpleNamespace(session_id="s1", state={}, cache={})
+        if in_brief:
+            with tools.brief_reads():
+                await execute_function_with_context(service, "timeline", dict(args), ctx)
+        else:
             await execute_function_with_context(service, "timeline", dict(args), ctx)
-    else:
-        await execute_function_with_context(service, "timeline", dict(args), ctx)
-    sent = {"namespace": "shop", "since_time": "4h"} | ({"view": "changes"} if keeps else {})
-    service._call_tool_server.assert_awaited_once_with("timeline", sent)
+        sent = {k: v for k, v in args.items() if k != "more" and (k != "view" or keeps)}
+        if asks and sent.get("view") == "changes" and sent.get("namespace"):
+            sent["more"] = True  # a named namespace's changes view only: every namespace's read has no further source
+        service._call_tool_server.assert_awaited_once_with("timeline", sent)
     assert tools.changes_view_on("s1") is (timeline_changes == "true")  # outside the brief's read: as the switch says
+    assert tools.brief_more_on() is False  # outside the brief's read: never
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timeline_changes", ["false", "true"])
+async def test_a_models_call_of_the_briefs_words_is_not_given_the_briefs_answer(monkeypatch, timeline_changes):
+    """The answers a turn keeps (tool_context.cache) are keyed by the call's words: the brief's read of the changes view,
+    made with what a model's call of the same words does not get, is kept apart from the model's calls."""
+    monkeypatch.setenv("AI_TIMELINE_CHANGES", timeline_changes)
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv("AI_TIMELINE_CHANGES_MORE", "false")
+    for name in ("ALERT_INVESTIGATION_CHANGES_FIRST", "AI_TOOL_RESULT_DETAILS"):
+        monkeypatch.delenv(name, raising=False)
+    service = SimpleNamespace(user_role="admin", _is_tool_allowed=MagicMock(return_value=True), k8s_service=MagicMock(),
+                              _call_tool_server=AsyncMock(side_effect=['{"read": "brief"}', '{"read": "model"}']))
+    ctx = SimpleNamespace(session_id="s1", state={}, cache={})
+    args = {"namespace": "shop", "view": "changes", "since_time": "2026-11-30T10:00:00Z"}
+    with tools.brief_reads():
+        assert await execute_function_with_context(service, "timeline", dict(args), ctx) == '{"read": "brief"}'
+    assert await execute_function_with_context(service, "timeline", dict(args), ctx) == '{"read": "model"}'
+    with tools.brief_reads():  # the brief's own words again: its answer
+        assert await execute_function_with_context(service, "timeline", dict(args), ctx) == '{"read": "brief"}'
+    brief, model = [c.args[1] for c in service._call_tool_server.await_args_list]
+    assert brief == args | {"more": True}
+    assert model == {k: v for k, v in args.items() if k != "view" or timeline_changes == "true"}
 
 
 def test_the_briefs_view_follows_either_switch_and_the_model_is_offered_it_only_with_its_own(monkeypatch):

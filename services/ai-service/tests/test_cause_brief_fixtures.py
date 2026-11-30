@@ -15,11 +15,13 @@ CLUSTER_QUESTION = "What is wrong in the cluster? Find the root cause."
 
 
 def run(state, switches, question, view, limit=12000, tools=TOOLS, more=True):
+    """`more`: whether the changes view has its further sources, or a function of a read's arguments that says it."""
     plan = cause_brief.Plan(question, tools, changes_view=view, now=fx.NOW, clock=lambda: 0.0)
     reads = []
     while (step := plan.next_read()) is not None:
         reads.append(step)
-        plan.took(step[0], step[1], ok=True, text=fx.answer(state, switches, step[0], step[1], more))
+        served = more(step[0], step[1]) if callable(more) else more
+        plan.took(step[0], step[1], ok=True, text=fx.answer(state, switches, step[0], step[1], served))
     brief = plan.brief(limit)
     return brief, reads
 
@@ -235,8 +237,8 @@ def test_the_table():
 
 
 # ai.timelineChanges off (the chart's default) with ai.causeMode on: the brief reads the changes view all the same
-# (tools.brief_changes_view_on), so its briefs are those of the view on; the view's further sources come with
-# ai.timelineChangesMore only, as they do for an alert investigation's step 0.
+# (tools.brief_changes_view_on), so its briefs are those of the view on; and its reads of a named namespace ask for the
+# view's further sources (tools.brief_more_on, k8s-service's with_more), so with ai.timelineChangesMore off too.
 def chart_view(monkeypatch, timeline_changes):
     from app.services.ai import tools as catalog
 
@@ -253,24 +255,74 @@ def test_with_the_changes_view_off_the_mode_gives_the_brief_of_the_view_on(monke
                 run(state, switches, question, True)[0].text, (state.name, switches, question)
 
 
+def test_with_the_further_sources_off_the_briefs_reads_ask_for_them_and_give_the_brief_of_them_on(monkeypatch):
+    view = chart_view(monkeypatch, "false")
+    asked = dispatched_more(monkeypatch, False)
+    for state, switches, view_on, question in cases():
+        if view_on:
+            assert run(state, switches, question, view, more=asked)[0].text == \
+                run(state, switches, question, view, more=True)[0].text, (state.name, switches, question)
+    # the reads that ask: the changes view of a named namespace, not every namespace's, not the events view
+    assert asked("timeline", {"namespace": "relay", "view": "changes", "since_time": "2026-11-30T11:00:00Z"}) is True
+    assert asked("timeline", {"view": "changes", "since_time": "2026-11-30T11:00:00Z"}) is False
+    assert asked("timeline", {"namespace": "relay", "event_type": "Warning"}) is False
+    monkeypatch.setenv("AI_CAUSE_MODE", "false")
+    assert asked("timeline", {"namespace": "relay", "view": "changes"}) is False
+
+
+def dispatched_more(monkeypatch, more_switch):
+    """What k8s-service serves a read of the brief: the further sources with ai.timelineChangesMore, or when the read
+    reaches tool-server asking for them through the chat's real dispatch (tool_dispatch.execute_function_with_context,
+    inside tools.brief_reads as streaming._incident_brief makes it), tool-server stood in."""
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+
+    from app.services.ai import tools as catalog
+    from app.services.ai.tool_dispatch import execute_function_with_context
+
+    def served(tool, args):
+        monkeypatch.setenv("AI_TIMELINE_CHANGES_MORE", "true" if more_switch else "false")
+        if tool != "timeline":
+            return more_switch
+        service = SimpleNamespace(user_role="admin", _is_tool_allowed=MagicMock(return_value=True),
+                                  _call_tool_server=AsyncMock(return_value='{"ok": true}'), k8s_service=MagicMock())
+
+        async def read():
+            with catalog.brief_reads():
+                await execute_function_with_context(service, tool, dict(args), SimpleNamespace(session_id="s1", state={}, cache={}))
+
+        asyncio.run(read())
+        return more_switch or service._call_tool_server.await_args.args[1].get("more") is True
+
+    return served
+
+
+# The view table's columns: ai.timelineChangesMore on; off, as the chart's default, the brief asking (tools.brief_more_on);
+# off and not asked, as the brief read before it asked.
+MORE_COLUMNS = (("more on", True), ("more off", False), ("more off, not asked", None))
+
+
 def view_table(monkeypatch) -> str:
     """The cells of the table's "off" columns, read as the chat now reads them (ai.timelineChanges off, ai.causeMode on),
-    with ai.timelineChangesMore on as the fixtures' named-namespace reads have it, and off as the chart's default."""
+    with ai.timelineChangesMore on as the fixtures' named-namespace reads have it, off as the chart's default, and off
+    with reads that do not ask for the further sources."""
     head = ["state", "decisive change"]
-    for more in ("more on", "more off"):
+    for more, _ in MORE_COLUMNS:
         for switches in ("0.8.1 defaults", "causeDiscovery"):
             for q in ("cluster", "named"):
                 head.append(f"{switches}, {q}, {more}")
     rows, totals = [], {}
     view = chart_view(monkeypatch, "false")
+    served = {name: dispatched_more(monkeypatch, switch) if switch is not None else False for name, switch in MORE_COLUMNS}
     for state in fx.states():
         if state.name == "quiet":
             continue
         line = [state.title, "`" + state.decisive[3] + "`" if state.decisive else "none a source sees"]
-        for more in (True, False):
+        for more, _ in MORE_COLUMNS:
             for switches in ("081", "causeDiscovery"):
                 for question in (CLUSTER_QUESTION, named(state)):
-                    m = fx.measure(state, json.loads(run(state, switches, question, view, more=more)[0].text))
+                    m = fx.measure(state, json.loads(run(state, switches, question, view, more=served[more])[0].text))
                     got = f"#{m['found_rank']}" if m["found_rank"] else "no"
                     t = totals.setdefault((more, switches, question == CLUSTER_QUESTION), [0, 0, 0, 0])
                     t[0] += m["found_rank"] is not None and m["found_rank"] <= cause_brief.K
@@ -283,7 +335,7 @@ def view_table(monkeypatch) -> str:
         rows.append(line)
     out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)] + ["| " + " | ".join(r) + " |" for r in rows]
     total = ["**object in the first 3 / decisive change linked**", ""]
-    for more in (True, False):
+    for more, _ in MORE_COLUMNS:
         for switches in ("081", "causeDiscovery"):
             for cluster in (True, False):
                 t = totals[(more, switches, cluster)]

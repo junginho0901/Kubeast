@@ -55,8 +55,34 @@ func TestTimelineChangesMoreIsASwitchOfItsOwn(t *testing.T) {
 	}
 	for value, want := range map[string]bool{"": false, "false": false, "0": false, "maybe": false, "true": true, "On": true, "1": true, "yes": true} {
 		t.Setenv("AI_TIMELINE_CHANGES_MORE", value)
-		if c := Load(); c.TimelineChangesMore != want || c.TimelineChangesView {
-			t.Errorf("AI_TIMELINE_CHANGES_MORE=%q: more %v, want %v; view %v, want false", value, c.TimelineChangesMore, want, c.TimelineChangesView)
+		if c := Load(); c.TimelineChangesMore != want || c.TimelineChangesView || c.TimelineChangesMoreAsked {
+			t.Errorf("AI_TIMELINE_CHANGES_MORE=%q: more %v, want %v; view %v, asked %v, want false", value, c.TimelineChangesMore, want, c.TimelineChangesView, c.TimelineChangesMoreAsked)
+		}
+	}
+}
+
+// A request may ask for the further sources only with the AI on and the cause question mode, whose incident brief asks
+// (AI_ENABLED as AIEnabled reads it, AI_CAUSE_MODE by the one switch rule); AI_TIMELINE_CHANGES_MORE does not open it.
+func TestTimelineChangesMoreAskedIsTheCauseModesBrief(t *testing.T) {
+	for _, name := range []string{"AI_TIMELINE_CHANGES", "ALERT_INVESTIGATION_ENABLED", "ALERT_INVESTIGATION_CHANGES_FIRST"} {
+		t.Setenv(name, "")
+	}
+	for _, c := range []struct {
+		ai, causeMode, more string
+		want                bool
+	}{
+		{"", "", "", false},
+		{"", "true", "", true}, // AI_ENABLED unset is on
+		{"true", "On", "", true},
+		{"false", "true", "", false},
+		{"true", "maybe", "", false},
+		{"true", "", "true", false},
+	} {
+		t.Setenv("AI_ENABLED", c.ai)
+		t.Setenv("AI_CAUSE_MODE", c.causeMode)
+		t.Setenv("AI_TIMELINE_CHANGES_MORE", c.more)
+		if got := Load().TimelineChangesMoreAsked; got != c.want {
+			t.Errorf("%+v: %v, want %v", c, got, c.want)
 		}
 	}
 }

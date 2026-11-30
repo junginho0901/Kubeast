@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -105,6 +106,59 @@ func TestTimelineChangesMore_TheSwitchAddsTheSourcesOfANamespace(t *testing.T) {
 			}
 			if code == 200 && len(lists) < 8 {
 				t.Errorf("%d lists as the person: %v", len(lists), lists)
+			}
+		})
+	}
+}
+
+// With the cause question mode (AI_ENABLED and AI_CAUSE_MODE) a request that asks for the further sources (with_more,
+// as the incident brief's reads of a named namespace do) gets them as the person who asked while ai.timelineChangesMore
+// is off; a request that does not ask (the timeline screen's, the model's) gets none and makes the lists it made before,
+// and without the mode, or without the AI, the word is not read.
+func TestTimelineChangesMore_ARequestAsksForThemWithTheCauseMode(t *testing.T) {
+	const shop = "/api/v1/namespaces/shop/timeline/changes?cluster=c"
+	for _, c := range []struct {
+		name, ai, causeMode, view, more, path string
+		code                                  int
+		sources, lists                        bool
+	}{
+		{"the mode, a request that asks", "", "true", "", "", shop + "&with_more=true", 200, true, true},
+		{"the mode, a request that does not ask", "", "true", "", "", shop, 200, false, false},
+		{"the mode, a word that is no yes", "", "true", "", "", shop + "&with_more=maybe", 200, false, false},
+		{"the mode, every namespace", "", "On", "", "", "/api/v1/timeline/changes?cluster=c&with_more=1", 200, true, false},
+		{"the mode and the switch, a request that does not ask", "true", "true", "", "true", shop, 200, true, true},
+		{"the view without the mode, a request that asks", "", "false", "true", "", shop + "&with_more=true", 200, false, false},
+		{"the mode without the AI, a request that asks", "false", "true", "true", "", shop + "&with_more=true", 200, false, false},
+		{"neither, a request that asks", "", "", "", "", shop + "&with_more=true", 404, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("AI_ENABLED", c.ai)
+			t.Setenv("AI_CAUSE_MODE", c.causeMode)
+			t.Setenv("AI_TIMELINE_CHANGES", c.view)
+			t.Setenv("AI_TIMELINE_CHANGES_MORE", c.more)
+			t.Setenv("ALERT_INVESTIGATION_ENABLED", "")
+			code, bySource, lists := changesAnswerOf(t, c.path)
+			if code != c.code {
+				t.Fatalf("status %d, want %d", code, c.code)
+			}
+			for _, source := range []string{"jobs", "networkpolicies", "services", "deployment_replicas", "statefulset_replicas"} {
+				if _, named := bySource[source]; named != c.sources {
+					t.Errorf("by_source %v, want %s named: %v", bySource, source, c.sources)
+				}
+			}
+			for _, path := range furtherLists {
+				if asked := slices.Contains(lists, path); asked != c.lists {
+					t.Errorf("%s asked as the person: %v, want %v", path, asked, c.lists)
+				}
+			}
+			if code != 200 || c.sources {
+				return
+			}
+			// not asked, or the word not read: the lists of a server without the mode, in their order
+			t.Setenv("AI_CAUSE_MODE", "")
+			t.Setenv("AI_TIMELINE_CHANGES", "true")
+			if _, before, beforeLists := changesAnswerOf(t, shop); !reflect.DeepEqual(bySource, before) || !slices.Equal(lists, beforeLists) {
+				t.Errorf("by_source %v and lists %v, want those without the mode: %v and %v", bySource, lists, before, beforeLists)
 			}
 		})
 	}
