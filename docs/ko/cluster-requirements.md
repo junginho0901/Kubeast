@@ -391,6 +391,8 @@ CRD가 없으면 Kubeast는 빈 목록과 "설치 안 됨"(`X-Kubeast-Not-Instal
 
 ## 8. Kubernetes 버전 조건
 
+이 절과 §15는 기능마다 클러스터 버전에 필요한 것을 적습니다. Kubeast가 시험하고 고치는 Kubernetes 버전은 [지원 정책](support-policy.md#kubernetes와-helm)에 있습니다.
+
 | 기능 | 조건 |
 | --- | --- |
 | 재시작 없이 적용(Pod `resize` 하위 리소스) | API 서버 1.35 이상 |
