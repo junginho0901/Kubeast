@@ -1087,7 +1087,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     let before = await metrics()
     await expect.poll(async () => own((before = await metrics()).gpus, (r: Obj[]) => [r[3], r[4], r[5], r[8]]),
       { timeout: PROM_ANSWER_KEPT_MS + 10_000, intervals: [3_000], message: 'the API: the nine GPUs in the names before 4.9.0, every series' })
-      .toEqual(written((g) => [g.util, g.used, g.free, g.temp]))
+      .toEqual(written((g) => [g.util, g.used, g.free, g.temp || null]))
     await page.goto(url('/gpu/dashboard'))
     // the card reads again every 15 s
     let shown = await realtimeShown(page)
