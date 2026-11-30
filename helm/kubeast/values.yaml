@@ -580,14 +580,16 @@ ai:
   # MCP server are offered timeline without it, the chat's instructions do
   # not name it, a call naming the view is sent without it and k8s-service's
   # changes routes answer 404 — unless alert investigations are on with
-  # features.alertInvestigation.changesFirst, whose step 0 reads them; the chat
-  # still sends its calls without the view.
+  # features.alertInvestigation.changesFirst, whose step 0 reads them, or
+  # causeMode is on, whose incident brief reads them; the model's own calls in
+  # the chat are still sent without the view.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   timelineChanges: false
   # More of that view in a named namespace: Jobs made (with their CronJob), NetworkPolicy writes, Service writes of the
   # selector or ports and replica counts set, read as the user and as metadata only: four lists more a call, five where
   # the namespace may have a StatefulSet, none without a namespace. Adds to the view wherever it is served
-  # (timelineChanges, or alert investigations' changesFirst); alone it opens nothing. Off: the view is as it was.
+  # (timelineChanges, alert investigations' changesFirst, or causeMode's incident brief); alone it opens nothing. Off: the
+  # view is as it was.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   timelineChangesMore: false
   # ConfigMap and Secret writes edited in place, which start no rollout, no new pod and no event. The changes view answers
@@ -599,8 +601,8 @@ ai:
   # StatefulSet's replica count changes over the window from kube-state-metrics, one Prometheus range query a call, so a
   # scale to 0 and back shows after its events are gone. The AI tool issues also names each Service whose selector matches
   # no ready pod (NoReadyEndpoints), from the pods it reads anyway and the Services the overview informers keep (with
-  # their selectors while this is on); without those informers the check is not run and says so, listing nothing. Adds to the view wherever it is served (timelineChanges, or alert
-  # investigations' changesFirst, whose step 0 answer then has it); the chat's line and the near_time argument come with
+  # their selectors while this is on); without those informers the check is not run and says so, listing nothing. Adds to the view wherever it is served (timelineChanges, alert
+  # investigations' changesFirst, whose step 0 answer then has it, or causeMode's incident brief); the chat's line and the near_time argument come with
   # timelineChanges only. Off: the view, the issue check, the tools and the instructions are as they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   quietChanges: false
@@ -710,8 +712,12 @@ ai:
   # result up to 12,000 characters, not 6,000, unless the model sets its own
   # tool_result_chars, and issues answers a summary, the root-cause
   # candidates, then the symptoms by workload, within that length (nothing
-  # more read). Other questions, the floating chat and the MCP server are as
-  # before. Off: everything as before.
+  # more read). In AI Chat with an API key the server reads for the question
+  # before the first model call (the incident brief), the timeline's changes
+  # view included: k8s-service serves the view's routes with this on, as with
+  # alert investigations' changesFirst, while the model is offered the view
+  # only with timelineChanges. Other questions, the floating chat and the MCP
+  # server are as before. Off: everything as before.
   # Stage: alpha, on by default (the 0.8.2 AI gate decides; this is the way back).
   causeMode: true
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of

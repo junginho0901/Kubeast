@@ -7,6 +7,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Upgrading from 0.8.1
 
 - `ai.logReadWhole` and `ai.causeMode` are new and on by default, where the AI switches of earlier releases were off: the chart reads both with `dig … true`, so an upgrade with values kept from 0.8.1 (`--reset-then-reuse-values`) turns them on as well. The ConfigMap gains `AI_LOG_READ_WHOLE` and `AI_CAUSE_MODE`, both `"true"`, so its checksum changes and the pods that read it roll once. Set either to `false` to keep 0.8.1's tools, prompts and answers; off, they are the bytes they were.
+- With `ai.causeMode` on, k8s-service serves the timeline's changes routes (`/api/v1/timeline/changes`, `/api/v1/namespaces/{namespace}/timeline/changes`) also while `ai.timelineChanges` is off, as it does for alert investigations with `changesFirst`: the chat's incident brief reads them as the person. They read metadata only and ask the same `list` permissions ([Cluster requirements](docs/cluster-requirements.md)). The model is still offered the view only with `ai.timelineChanges`. Compose sets `AI_CAUSE_MODE` for k8s-service too.
 
 ### Added
 
