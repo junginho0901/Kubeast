@@ -34,6 +34,15 @@
 /* Demo: the frame shows a grey ground while the screens load. */
 .demo-viewport { background: #0b1017; }
 .demo-state:empty { display: none; }
+/* Before interactions.js sizes the frame the window already has the size it will give it (1280×700 scaled to the width,
+   at most 1 and at least .74; on a phone the width and 640 px), so the picture of the first screen shows in its place
+   at once and stays over the frame until the demo has drawn (interactions.js, KubeastDemo in index.html). */
+.demo-viewport { height: auto; }
+.demo-canvas { width: clamp(947.2px, 100%, 1280px); aspect-ratio: 1280 / 700; overflow: hidden; }
+.demo-snapshot { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; object-position: top center; background: #0b1017; transition: opacity .25s ease; }
+.demo-snapshot.leaving { opacity: 0; pointer-events: none; }
+@media (max-width: 760px) { .demo-viewport { height: 640px; } .demo-canvas { width: 100%; height: 100%; aspect-ratio: auto; } }
+@media (prefers-reduced-motion: reduce) { .demo-snapshot { transition: none; } }
 
 /* Phone: AI Chat in the frame at the phone's width; the other screens as a recording or a short note. */
 .demo-shell[data-mode="phone"] .demo-viewport { height: 640px !important; overflow: hidden; }

@@ -113,6 +113,19 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(cards.indexOf(card)) }
     })
   })
+  // Posters: a card's picture loads when the card comes within a screen of view (data-poster), so the demo, near the
+  // top, has the network first.
+  var poster = function (video) { if (!video.getAttribute('poster')) video.poster = video.dataset.poster }
+  if ('IntersectionObserver' in window) {
+    var near = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return
+        poster(e.target.querySelector('video'))
+        near.unobserve(e.target)
+      })
+    }, { rootMargin: '100% 0px' })
+    players.forEach(function (_, thumb) { near.observe(thumb) })
+  } else cards.forEach(function (card) { poster(card.querySelector('video')) })
   if (touch && !still && 'IntersectionObserver' in window) {
     var onScreen = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
@@ -174,7 +187,7 @@
     lb.querySelector('.lb-text').innerHTML = card.querySelector('.card-body > p[lang="en"]').outerHTML + card.querySelector('.card-body > p[lang="ko"]').outerHTML
     lbSteps.innerHTML = card.querySelector('.steps').innerHTML
     lbSteps.querySelectorAll('li').forEach(function (li) { li.classList.remove('now', 'done') })
-    lbVideo.poster = card.querySelector('video').poster
+    lbVideo.poster = card.querySelector('video').dataset.poster
     lbVideo.src = card.querySelector('video').dataset.src
     lbVideo.currentTime = 0
     lbVideo.play().catch(function () {})
