@@ -167,6 +167,7 @@ export function ResourceGraphHeader({
           <button
             type="button"
             onClick={() => setIsNsDropdownOpen(!isNsDropdownOpen)}
+            aria-expanded={isNsDropdownOpen}
             title={[...selectedNamespaces].join(', ') || undefined}
             data-testid="resource-graph-namespaces"
             className="h-9 w-[220px] px-3 bg-slate-900 border border-control rounded-lg text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-400 flex items-center gap-2 justify-between"
@@ -275,6 +276,7 @@ export function ResourceGraphHeader({
         <button
           type="button"
           onClick={() => setShowFilters(!showFilters)}
+          aria-expanded={showFilters}
           className={`h-9 px-3 rounded-lg text-sm flex items-center gap-1.5 transition-colors ${
             showFilters ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 ring-1 ring-inset ring-control'
           }`}

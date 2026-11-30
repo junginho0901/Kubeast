@@ -561,9 +561,9 @@ dependencies:
       - path: e2e/scripts/oidc-keycloak.sh
         match: '^IMAGE="quay.io/keycloak/keycloak:'
       - path: docs/oidc.md
-        match: 'Verified \(2026-10-21, Keycloak [0-9]'
+        match: 'Verified \([0-9-]+, Keycloak [0-9]'
       - path: docs/ko/oidc.md
-        match: '확인함\(2026-10-21, Keycloak [0-9]'
+        match: '확인함\([0-9-]+, Keycloak [0-9]'
 
   # test2's CRDs (scripts/kind-test2-crds.sh).
   - name: gateway-api

@@ -118,6 +118,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - 노드: Ready≠True·압박 조건
   - PVC: 미바인딩
   - 기본 범위는 `features.issues.eventWindowMinutes`(60)이고, 화면에서 1h/6h/24h로 바꿀 수 있습니다.
+  - `namespace=<이름>`을 주면 그 네임스페이스의 파드·워크로드·PVC·Warning 이벤트만 읽고, 노드는 주지 않을 때처럼 읽습니다. 네임스페이스 범위 부여는 목록 밖 네임스페이스를 주면 403을 받고, 주지 않으면 목록의 네임스페이스를 하나씩 읽습니다.
   - 행을 누르면 그 객체의 드로어가 열립니다.
 - **최적화 제안** — `GET /api/v1/cluster/optimization?namespace=…&window=<시간>`은 실행 중인 파드의 컨테이너별로 다음을 표로 보여 줍니다.
   - requests/limits와 사용량: Prometheus가 있으면 최근 `window`시간의 CPU 95퍼센타일·메모리 최대, 없으면 metrics-server 순간값, 둘 다 없으면 "없음"으로 표기

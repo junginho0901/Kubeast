@@ -1020,6 +1020,32 @@ tests:
           path: data.AI_EDGE_GAP
           value: "false"
 
+  - it: keeps finding causes past the first failure off by default
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_DISCOVERY
+          value: "false"
+  - it: turns finding causes past the first failure on from ai.causeDiscovery, on its own
+    set:
+      ai.causeDiscovery: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_DISCOVERY
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_QUESTIONS
+          value: "false"
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "false"
+  - it: values without ai.causeDiscovery, as an earlier chart's --reuse-values keeps them, render it off
+    set:
+      ai.causeDiscovery: null
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_DISCOVERY
+          value: "false"
+
   - it: values without ai.redaction.numbered, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.redaction.pii: true

@@ -358,19 +358,20 @@ gatewayApi:
 # --- Modules ---
 # Kubeast's parts (docs/core-and-modules.md), each turned on and off with one value. console is the screens and services
 # this chart runs and stays on (false stops the render, templates/checks/modules.yaml). dashboards, deploy and ci are
-# off, and no template of this chart reads them.
+# off; on, each adds the gateway locations of its contract's api (files/modules/<name>.yaml), none yet, so turning them
+# on changes nothing rendered.
 modules:
   console:
     # Stage: beta, tested: the render of the defaults with it (the render snapshot) (docs/configuration.md "Stages of new values").
     enabled: true
   dashboards:
-    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
     enabled: false
   deploy:
-    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
     enabled: false
   ci:
-    # Stage: alpha, not run yet: nothing reads it (docs/configuration.md "Stages of new values").
+    # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
     enabled: false
 
 # --- AI Configuration ---
@@ -656,6 +657,25 @@ ai:
   # instruction changes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   edgeGap: false
+  # Finding a cause past the first failure. issues and anomaly_rank add Service
+  # rows: MixedBackends (its selector matches the pods of several apps; one
+  # image with one command, or one app.kubernetes.io/name or instance, is one
+  # app, so a canary is not two), TargetPortNotExposed and SelectorNotAsApplied
+  # (not the selector kubectl last applied), from one list of the Services as
+  # the user. Each row has timing (how many times, first and last, seconds
+  # after its pod's start, whether it still happens, at_start_only), out of
+  # the lists read anyway; a row keeps its severity. issues with a namespace
+  # gives each row changed_near, the spec changes around its start of its
+  # object, workload, ConfigMaps and Secrets, and the Services and
+  # NetworkPolicies that select it (the timeline's changes view over 24 hours
+  # and one NetworkPolicy list). logsearch and loki_query group their lines by
+  # shape, with the container starts from one pod read. k8s_check_service_connectivity
+  # adds the Service's path (apps, ports, hops, broken_at) from one pod read.
+  # The chat's instructions say to read these for a why question and drop the
+  # "few calls, one source" lines there; two rule cards change. Off: no read,
+  # answer, card or instruction changes.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeDiscovery: false
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
   # an API key. Claude Code makes each model call and the chat's own tools answer
   # its tool calls (same tools, approval card for writes, masking and audit).
@@ -1206,10 +1226,12 @@ features:
   # same cluster + fingerprint within dedupeHours only counts), unless the
   # hourly cap or the daily token budget (UTC day) is reached; one worker then
   # investigates it with the read-only AI tools and stores the report (Admin →
-  # Investigations), audited as ai.investigation.run — add that action to an
-  # audit sink's filter to get the summary in Slack or mail. auth-service
-  # issues the investigator a short token for that cluster (and the alert's
-  # namespace label), and the cluster sees user and group
+  # Investigations), audited as ai.investigation.run — an audit sink filtered
+  # on that action sends each run's row: a chat sink one line without the
+  # summary or a link, email, json, pagerduty, s3 and file the whole row with
+  # them (docs/ai-alerts.md). auth-service issues the investigator a short
+  # token for that cluster (and the alert's namespace label), and the cluster
+  # sees user and group
   # kubeast:investigator, which templates/impersonation-investigator.yaml binds
   # read-only (no Secrets, exec or writes) — apply that render to every
   # cluster alerts come from (scripts/render-target-rbac.sh). Needs

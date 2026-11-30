@@ -22,6 +22,8 @@ interface ModalFrameProps {
   children?: ReactNode
   testId?: string
   zIndex?: number
+  // the id of the window's message, which a screen reader says with the title as the window opens (W3C APG Dialog)
+  describedBy?: string
   // plain (default): the body grows with its content — a scrolling body would
   // clip a form's dropdown menus. scroll: the body scrolls when the window
   // reaches the screen height. fill: the body takes the remaining height and
@@ -31,7 +33,7 @@ interface ModalFrameProps {
 
 const BODY = { plain: '', scroll: 'overflow-y-auto min-h-0 flex-1', fill: 'min-h-0 flex-1 flex flex-col' } as const
 
-export function ModalFrame({ title, subtitle, icon, size = 'md', onClose, busy, footer, footerStart, children, testId, body = 'plain', zIndex }: ModalFrameProps) {
+export function ModalFrame({ title, subtitle, icon, size = 'md', onClose, busy, footer, footerStart, children, testId, body = 'plain', zIndex, describedBy }: ModalFrameProps) {
   const { t } = useTranslation()
   const titleId = useId()
   const close = busy ? undefined : onClose
@@ -41,6 +43,7 @@ export function ModalFrame({ title, subtitle, icon, size = 'md', onClose, busy, 
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={describedBy}
         data-testid={testId}
         className={`w-full ${WIDTH[size]} max-h-[calc(100vh-2rem)] flex flex-col rounded-xl border border-hairline bg-slate-800 shadow-xl`}
         onClick={(e) => e.stopPropagation()}

@@ -2807,6 +2807,7 @@
       "notReadyNodes": "{{count}} nodes not Ready",
       "notReadyNodes_one": "{{count}} node not Ready",
       "end": "{{cell}} (end)",
+      "endAgain": "(end)",
       "opened": "{{node}} opened · {{pods}}",
       "notReady": "Node not Ready",
       "cordoned": "SchedulingDisabled",

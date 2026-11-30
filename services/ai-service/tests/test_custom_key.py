@@ -1,6 +1,6 @@
 """A provider with no address of its own (custom, or a name outside the screen's providers, with a base_url) never gets
-OPENAI_API_KEY: a key variable it names must hold its key, and with none named it is called with no key. The other
-providers keep the older fallback."""
+OPENAI_API_KEY: a key variable it names must hold its key, and with none named it is called with no key. Only openai
+keeps the older fallback, at OpenAI's API only (test_openai_key_fallback.py, test_openai_key_base_url.py)."""
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -86,9 +86,11 @@ async def test_openai_api_key_named_explicitly_still_goes(install):
     assert await bearer_sent(install, row(api_key_env="OPENAI_API_KEY")) == f"Bearer {OPENAI_KEY}"
 
 
-async def test_openai_keeps_the_older_fallback(install):
-    for config in (row(provider="openai", base_url=None), row(provider="openai")):
-        assert model_config_service._build_resolved(config).api_key == OPENAI_KEY
+async def test_openai_keeps_the_older_fallback_at_openais_api_only(install):
+    assert model_config_service._build_resolved(row(provider="openai", base_url=None)).api_key == OPENAI_KEY
+    with pytest.raises(model_config_service.ModelConfigUnusable, match="not OpenAI's API"):
+        model_config_service._build_resolved(row(provider="openai"))  # the gateway's address
+    assert install == [], "nothing is sent"
 
 
 async def test_a_custom_endpoint_with_no_base_url_is_refused_for_that_first(install):

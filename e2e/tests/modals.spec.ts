@@ -114,6 +114,22 @@ test.describe('modal windows', () => {
     await expect(page.locator(DRAWER)).toHaveCount(0)
   })
 
+  test("the drawer's YAML tab, read only: Tab goes into the editor, its last stop, and round, never out of the drawer", async ({ page }) => {
+    // Monaco's hidden input after its editor (tabindex -1) was counted as a later stop, and Tab went to the chat button
+    await page.goto('/configuration/configmaps?cluster=self')
+    await page.locator('tbody tr').filter({ has: page.getByText('kube-root-ca.crt', { exact: true }) }).first().click()
+    const drawer = page.locator(DRAWER)
+    await drawer.getByRole('button', { name: 'YAML', exact: true }).click()
+    const editor = drawer.locator('.monaco-editor')
+    await expect(editor.locator('.view-lines').first()).toContainText('kube-root-ca.crt', { timeout: 30_000 })
+    await drawer.getByRole('button', { name: 'Edit', exact: true }).focus()
+    await page.keyboard.press('Tab')
+    expect(await editor.first().evaluate((e) => e.contains(document.activeElement)), 'Tab from Edit goes into the editor').toBe(true)
+    await tabStaysInside(page, 4, DRAWER)
+    await page.keyboard.press('Escape')
+    await expect(drawer).toHaveCount(0)
+  })
+
   test("Escape on a drawer's Delete window closes that window and leaves the drawer; the next one closes the drawer", async ({ page }) => {
     // Codex QA Q14: the window left the stack on its Escape, and the same key then closed the drawer under it
     await openDrawerDelete(page, '/configuration/configmaps?cluster=self', 'kube-root-ca.crt', 'ConfigMap')

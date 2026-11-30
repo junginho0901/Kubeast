@@ -2799,6 +2799,7 @@
       "warnings": "주의 {{count}}",
       "notReadyNodes": "Ready가 아닌 Node {{count}}개",
       "end": "{{cell}} (끝)",
+      "endAgain": "(끝)",
       "opened": "{{node}} 열림 · {{pods}}",
       "notReady": "Ready가 아닌 Node",
       "cordoned": "SchedulingDisabled",

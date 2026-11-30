@@ -29,7 +29,7 @@ const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-kbd-')), 'ku
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 
-type Focus = { body: boolean; inTerminal: boolean; inEditor: boolean; inWindow: boolean; label: string | null; title: string | null; text: string }
+type Focus = { body: boolean; inTerminal: boolean; inEditor: boolean; inWindow: boolean; inDrawer: boolean; label: string | null; title: string | null; text: string }
 const focused = (page: Page): Promise<Focus> => page.evaluate(() => {
   const a = document.activeElement as HTMLElement | null
   return {
@@ -37,6 +37,7 @@ const focused = (page: Page): Promise<Focus> => page.evaluate(() => {
     inTerminal: !!a?.closest('.xterm'),
     inEditor: !!a?.closest('.monaco-editor'),
     inWindow: !!a?.closest('[class*="fixed"][class*="inset-0"]'),
+    inDrawer: !!a?.closest('[data-testid="resource-drawer"]'),
     label: a?.getAttribute('aria-label') ?? null,
     title: a?.getAttribute('title') ?? null,
     text: (a?.textContent || '').trim(),
@@ -115,6 +116,13 @@ test.describe('keyboard: terminal, YAML editor and pickers', () => {
     await expect(hint).toHaveText(tr('keyboardHelp.editorTab', { key: key.label }))
     await page.keyboard.press(key.press)
     await expect(hint).toHaveText(tr('keyboardHelp.editorTabMovesFocus', { key: key.label }))
+    // the editor is the drawer's last Tab stop: Tab goes round to its first, not out to the floating chat's button
+    await page.keyboard.press('Tab')
+    const round = await focused(page)
+    expect(round.inDrawer).toBe(true)
+    expect(round.label).toBe(tr('common.close'))
+    await page.keyboard.press('Shift+Tab')
+    expect((await focused(page)).inEditor).toBe(true)
     await page.keyboard.press('Shift+Tab')
     expect((await focused(page)).text).toBe(tr('common.cancel'))
     await page.keyboard.press('Shift+Tab')

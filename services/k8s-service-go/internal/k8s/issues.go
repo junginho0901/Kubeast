@@ -9,6 +9,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Issue is one thing wrong in the cluster, for the dashboard's "Check issues"
@@ -39,6 +41,12 @@ type Issue struct {
 	// issue, and why it is listed after the rest.
 	FirstSeen  string `json:"first_seen,omitempty"`
 	Background string `json:"background,omitempty"`
+	// Timing, with IssuesOptions.Timing only (issues_timing.go): how many times, first and last, after its pod's start,
+	// whether it still happens.
+	Timing *IssueTiming `json:"timing,omitempty"`
+	// ChangedNear, with IssuesOptions.NearChanges only (issues_changes.go): the spec changes of what the row's object is
+	// related to, around when it began.
+	ChangedNear []NearChange `json:"changed_near,omitempty"`
 
 	pod podSince
 }
@@ -65,6 +73,13 @@ type IssuesOptions struct {
 	SymptomStart          time.Time
 	// ServiceEndpoints adds the Services with no ready endpoint (issues_endpoints.go).
 	ServiceEndpoints bool
+	// ServiceWiring adds the Services that send to the pods of several apps, to pods that do not declare their target
+	// port, or by a selector not as last applied (issues_wiring.go).
+	ServiceWiring bool
+	// Timing marks each issue with when and how often it happened (issues_timing.go).
+	Timing bool
+	// NearChanges gives the issues of a named namespace what changed around when they began (issues_changes.go).
+	NearChanges bool
 }
 
 // CollectIssues gathers the issues of the ctx cluster. Pods are required; a
@@ -94,14 +109,49 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 			endpoints = newEndpointCheck(services)
 		}
 	}
+	var wired *wiringCheck
+	perPod := endpoints.pod
+	if opts.ServiceWiring {
+		if services, err := s.servicesForWiring(ctx, opts.Namespace); err != nil {
+			issues = append(issues, wiringNotChecked(err))
+		} else {
+			wired = newWiringCheck(services)
+			perPod = func(p *corev1.Pod) { endpoints.pod(p); wired.pod(p) }
+		}
+	}
+	var starts *podStarts
+	if opts.Timing {
+		starts = &podStarts{}
+		before := perPod
+		perPod = func(p *corev1.Pod) { before(p); starts.pod(p) }
+	}
+	var near *nearRelations
+	nearNotChecked := ""
+	switch {
+	case opts.NearChanges && opts.Namespace == "":
+		issues = append(issues, nearNotRead("it is read in a named namespace only"))
+	case opts.NearChanges:
+		policies, err := s.policiesFor(ctx, opts.Namespace)
+		if err != nil {
+			nearNotChecked = "the NetworkPolicies could not be listed: " + response.Public(err)
+		}
+		var services []*wiredService
+		if wired != nil {
+			services = wired.byNamespace[opts.Namespace]
+		}
+		near = newNearRelations(services, policies)
+		before := perPod
+		perPod = func(p *corev1.Pod) { before(p); near.pod(p) }
+	}
 	podsCtx, podsRefused := noteRefusedNamespaces(ctx)
-	podIssues, err := s.podIssuesEach(podsCtx, opts, endpoints.pod)
+	podIssues, err := s.podIssuesEach(podsCtx, opts, perPod)
 	if err != nil {
 		return nil, err
 	}
 	partly("pods", podsRefused)
 	unreadPods, _ := podsRefused.refused()
 	issues = append(issues, endpoints.issues(unreadPods)...)
+	issues = append(issues, wired.issues(unreadPods)...)
 	collect := func(what string, fn func(context.Context) ([]map[string]interface{}, error)) []map[string]interface{} {
 		listCtx, refused := noteRefusedNamespaces(ctx)
 		items, err := fn(listCtx)
@@ -129,7 +179,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	pvcs := collect("pvcs", each(s.GetAllPVCs, s.GetPVCs))
 	var loops backOffs
 	var also []func(*corev1.Event)
-	if opts.Since {
+	if opts.Since || opts.Timing {
 		also = append(also, loops.add)
 	}
 	events := collect("events", func(ctx context.Context) ([]map[string]interface{}, error) {
@@ -146,7 +196,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	issues = append(issues, issuesFromHPAs(hpas)...)
 	issues = append(issues, issuesFromPVCs(pvcs)...)
 	var own map[string]bool
-	if opts.Since {
+	if opts.Since || opts.Timing {
 		own = issueIDs(issues)
 	}
 	issues = mergeEvents(issues, events, opts.Now, opts.Window)
@@ -155,6 +205,12 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	}
 	if opts.Onset {
 		issues = markOnset(issues, own, events, opts)
+	}
+	if opts.Timing {
+		markTiming(issues, own, events, &loops, starts, opts.Now)
+	}
+	if near != nil {
+		issues = append(issues, s.attachNearChanges(ctx, issues, near, opts.Namespace, opts.Now, nearNotChecked)...)
 	}
 	return issues, nil
 }
@@ -176,7 +232,7 @@ func (s *Service) podIssuesEach(ctx context.Context, opts IssuesOptions, each fu
 				each(&l.Items[i])
 			}
 			found := issuesFromPods(formatPodList(l.Items), opts)
-			if opts.Since {
+			if opts.Since || opts.Timing {
 				withPodSince(found, l.Items)
 			}
 			out = append(out, found...)

@@ -207,7 +207,8 @@ test.describe('a Secret editor without reveal', () => {
       await page.keyboard.press(`${uaMac ? 'Meta' : 'Control'}+A`)
       await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+V`)
       await drawer.getByRole('button', { name: /^apply$/i }).click()
-      await expect(drawer.getByText(/(Hidden values left as they were: 3|숨겨진 값은 그대로 두었습니다: 3개)/), 'and after it, how many stayed').toBeVisible({ timeout: 30_000 })
+      // the toast, since a screen reader's status line under the hints says the same words
+      await expect(drawer.getByTestId('yaml-apply-toast'), 'and after it, how many stayed').toHaveText(/(Hidden values left as they were: 3|숨겨진 값은 그대로 두었습니다: 3개)/, { timeout: 30_000 })
       expect(secret().metadata.labels?.['e2e-window']).toBe('yes')
       // the steps after this one write their own labels block under metadata
       kubectl(`-n ${NS} label secret ${SECRET} e2e-window-`)

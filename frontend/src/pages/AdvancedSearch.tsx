@@ -253,7 +253,7 @@ export default function AdvancedSearch() {
 
         {/* Namespace filter */}
         <CustomDropdown
-          className="w-48"
+          className="min-w-48 max-w-xs"
           testId="advanced-search-namespace"
           value={namespace}
           onChange={setNamespace}

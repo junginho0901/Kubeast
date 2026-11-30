@@ -93,13 +93,17 @@ test.describe('Cluster View — what a screen reader gets from the node map', ()
 
     await tabToMap(page)
     await expect(live(page)).toHaveText('e2e-speech-a · 3 pods · 0 errors · 0 warnings')
-    // the first cell: an arrow back stays and says so, the second time too
+    // the first cell: an arrow back stays and says so, the second time in other words (VoiceOver does not read the
+    // same words twice in a row), the third the whole line again
     await page.keyboard.press('ArrowLeft')
     await expect(live(page)).toHaveText('e2e-speech-a · 3 pods · 0 errors · 0 warnings (end)')
+    await page.keyboard.press('ArrowLeft')
+    await expect(live(page)).toHaveText('(end)')
     await page.keyboard.press('ArrowLeft')
     await expect.poll(() => said(page)).toEqual([
       'e2e-speech-a · 3 pods · 0 errors · 0 warnings',
       'e2e-speech-a · 3 pods · 0 errors · 0 warnings (end)',
+      '(end)',
       'e2e-speech-a · 3 pods · 0 errors · 0 warnings (end)',
     ])
     await page.keyboard.press('ArrowRight')

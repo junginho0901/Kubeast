@@ -15,7 +15,8 @@ import { nodeCordoned, nodeReadiness } from '@/utils/nodeStatus'
 // Enter on the cell the arrow keys reach, opens that node's own view; the line under the legend names that cell. The
 // canvas is an `application` (WAI-ARIA 1.2), so a screen reader in browse mode passes the arrow keys and Enter to it;
 // a visually hidden live region, polite from the first render, names the cell a keyboard move reached (a focus from
-// the keyboard, an arrow key), an arrow that could not move (that cell, "(end)") and the cell Enter opened; the line
+// the keyboard, an arrow key), an arrow that could not move (that cell, "(end)", and "(end)" alone when pressed again,
+// since VoiceOver does not read the same words twice in a row) and the cell Enter opened; the line
 // under the legend is not live, so a mouse passing over the cells is not read out, and hidden from assistive technology,
 // as it shows what that region says. The map's name counts the nodes as `kubectl get nodes` does (mapNodeCount); the
 // hint is the canvas's description, outside that region.
@@ -172,7 +173,7 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
   const marked = Object.fromEntries(entries.filter((e, i) => marks[i] || (e.status && nodeCordoned(e.status))).map((e) => [e.node, e.status]))
   const legendButton = 'inline-flex items-center gap-1.5 hover:text-ink underline-offset-2 hover:underline'
   const speech = mapSpeech(tr)
-  const say = (text: string) => setSpoken((s) => spokenAfter(s, text))
+  const say = (text: string, short?: string) => setSpoken((s) => spokenAfter(s, text, short))
   const speak = (i: number | null) => say(i === null ? '' : speech.cell(entries[i]))
 
   return (
@@ -209,7 +210,8 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
               say(speech.opened(entries[to.open]))
             } else {
               setHover(to.hover)
-              say(to.end ? speech.end(entries[to.hover]) : speech.cell(entries[to.hover]))
+              if (to.end) say(speech.end(entries[to.hover]), speech.endAgain)
+              else say(speech.cell(entries[to.hover]))
             }
           }}
           data-page-cells={pageEnd > pageStart ? `${pageStart},${pageEnd}` : undefined}

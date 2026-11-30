@@ -4,7 +4,7 @@
 // 콜백 (onForceChange / onClose / onConfirm) 으로 변경 위임. 이 컴포넌트는
 // dialog UI 와 disabled 처리만 담당.
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { ModalFrame } from '@/components/ModalFrame'
@@ -28,6 +28,8 @@ export function PodDeleteModal({ pod, force, error, isDeleting, onForceChange, o
   const { t } = useTranslation()
   // the typed name belongs to one pod: opening another starts empty
   const [typedFor, setTypedFor] = useState({ pod: '', value: '' })
+  // as the shared confirm window: it opens on Cancel and its question describes it
+  const questionId = useId()
   useAIContext(pod ? {
     source: 'PodDeleteModal',
     summary: `삭제 확인 창 — Pod ${pod.namespace}/${pod.name}`,
@@ -45,9 +47,10 @@ export function PodDeleteModal({ pod, force, error, isDeleting, onForceChange, o
       onClose={onClose}
       busy={isDeleting}
       testId="pod-delete-dialog"
+      describedBy={questionId}
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={isDeleting}>
+          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={isDeleting} data-initial-focus="">
             {t('common.cancel')}
           </button>
           <button type="button" className={modalButton.danger} onClick={onConfirm} disabled={isDeleting || (needsName && typed !== pod.name)}>
@@ -56,7 +59,7 @@ export function PodDeleteModal({ pod, force, error, isDeleting, onForceChange, o
         </>
       }
     >
-      <p className="text-sm text-slate-300 leading-relaxed break-keep">
+      <p id={questionId} className="text-sm text-slate-300 leading-relaxed break-keep">
         <Trans
           i18nKey="podDeleteModal.question"
           values={{ name: pod.name }}

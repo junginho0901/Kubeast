@@ -208,6 +208,7 @@ const NOTICES = {
     'resource-modal-refused', 'top-pods-refused', 'top-nodes-refused', // the Dashboard's windows and top cards
     'node-metrics-forbidden', 'pod-metrics-forbidden', // Monitoring's tabs
     'policy-kind-refused', // Gateway Policies' chips
+    'alert-inbox-forbidden', // Alerts' inbox read
   ],
   failed: [
     'table-load-error', 'refresh-failed',

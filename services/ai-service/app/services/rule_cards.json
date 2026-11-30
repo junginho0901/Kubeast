@@ -9,7 +9,8 @@
       {"check": "The last termination reason, the exit code and when the restarts began", "tools": ["k8s_describe_resource"]},
       {"check": "A rollout, ConfigMap or Secret change just before the first restart", "tools": ["timeline"]},
       {"check": "Liveness probe failures and back-off in the pod's events", "tools": ["k8s_get_events"]},
-      {"check": "A dependency it calls at start that refuses or times out (the error line names it)", "tools": ["k8s_check_service_connectivity", "logsearch"]}
+      {"check": "A dependency it calls at start that refuses or times out (the error line names it)", "tools": ["k8s_check_service_connectivity", "logsearch"],
+       "cause_discovery_check": "A dependency it calls at start that refuses or times out, only when that comes again after the start or still comes: once in its first minute and not again is start-up, not the cause"}
     ]
   },
   {
@@ -419,6 +420,20 @@
       {"check": "A rollout or scale just before that changed replicas, requests or limits", "tools": ["timeline"]},
       {"check": "What it led to: OOM kills, evictions and scheduling failures in the events", "tools": ["k8s_get_events", "issues"]},
       {"check": "A HorizontalPodAutoscaler at its maximum, or a LimitRange or ResourceQuota that holds it", "tools": ["k8s_describe_resource", "limit_range_violations"]}
+    ]
+  },
+  {
+    "kind": "traffic_misrouted",
+    "cause_discovery": true,
+    "title": "Traffic sent to the wrong pods, or to none",
+    "alerts": [],
+    "terms": ["MixedBackends", "TargetPortNotExposed", "SelectorNotAsApplied", "wrong pods", "wrong backend", "misrouted", "wrong service"],
+    "checks": [
+      {"check": "The Services in front of the failing requests: the apps their selectors match, ready pods and the first broken hop", "tools": ["k8s_check_service_connectivity", "issues"]},
+      {"check": "A Service's selector and ports against its pods' labels and container ports: a target port no selected pod declares", "tools": ["k8s_check_service_connectivity", "k8s_get_resource_yaml"]},
+      {"check": "Who wrote the Service's selector or ports, and when, against when the requests began to fail", "tools": ["issues", "timeline"]},
+      {"check": "internalTrafficPolicy Local or a headless Service, which send to some pods only, or to none on a node without one", "tools": ["k8s_get_resource_yaml"]},
+      {"check": "The callers' errors and when they began: answers from another app's pods, or connections refused on the port", "tools": ["logsearch", "k8s_get_pod_logs"]}
     ]
   }
 ]

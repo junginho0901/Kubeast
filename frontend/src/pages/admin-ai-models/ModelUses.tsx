@@ -80,6 +80,7 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
                   value="chart"
                   onChange={() => {}}
                   disabled
+                  wrap
                   testId={`model-use-${u.use}-select`}
                 />
               ) : (
@@ -90,6 +91,7 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
                   onChange={(value) => void pick(u, value)}
                   placeholder={u.choice?.name}
                   disabled={choose.isPending}
+                  wrap
                   testId={`model-use-${u.use}-select`}
                 />
               )}

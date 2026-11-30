@@ -12,7 +12,7 @@
 # 바뀐다 — tests/test_prompts.py 의 회귀 테스트로 보호.
 
 from app.services import cause_naming, edge_gap, switch
-from app.services.ai.tools import anomaly_rank_on, call_graph_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
+from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
 
@@ -532,6 +532,28 @@ ONSET_SECTION = """### 전부터 있던 고장과 물은 고장
 - **새로 시작된 것을 못 찾았으면** 어디까지 보았는지와 함께 그렇게 말하고, 전부터 있던 것은 가능성으로만 적으세요."""
 
 
+# Finding a cause past the first failure (AI_CAUSE_DISCOVERY, chart ai.causeDiscovery, off by default): for a question that asks
+# why, the lines that end the reading early give way as they do for the rules for why questions (CAUSE_QUESTION_LINES, which
+# keep theirs where both are on), and a section right before the naming rules, after when a failure began where that is on,
+# says what the tools then answer: where requests go, when and how often, what changed around then. It names no tool to call
+# first and no outcome.
+DISCOVERY_SECTION = """### Before naming a cause
+For a question that asks why something is broken, slow or failing, the first or loudest failure you see is a lead, not the answer: a crash, a restart or an error line is often what another object did to that workload. These rules come before the ones on how few calls to make and on reading only what `issues` names.
+- **Where the requests go**: when requests fail, time out or reach the wrong place, read the Services in front of them. A Service row of `issues` or `anomaly_rank` (MixedBackends, TargetPortNotExposed, SelectorNotAsApplied) and the `path` of `k8s_check_service_connectivity` (`broken_at`, the apps its selector matches) show traffic sent to the wrong pods, or to none, while those pods look healthy.
+- **When and how often**: read `timing` on a row and `shapes` in a log result. An error that came once or a few times within a minute of its pod's or container's start and not again (`at_start_only`, `still: "no"`) is start-up, not the cause, unless the question asks about that time; a pod whose restarts keep coming (`still: "yes"`) fails now.
+- **What changed around then**: `changed_near` on a row lists spec changes near when it began of its object, its workload, the ConfigMaps and Secrets its pods use and the Services and NetworkPolicies that select them. A change before the failure began is a candidate to check, not a cause by itself; a row without it is no proof that nothing changed when `changes_near` is in `not_read`.
+- **Before you answer**: name a cause only when a result shows the object, how it brings about the symptom and when; otherwise say what is left to check, and say which of these you could not read."""
+DISCOVERY_FOUND_RULE = ("2. **When you find a problem**: if the question does not ask why, analyse from the one source (logs, events) that shows it and call more "
+                        "tools only when that is not enough; if it asks why, do not stop at the first source that explains it: follow \"Before naming a cause\".")
+DISCOVERY_LINES = {
+    _EFFICIENT_HEADING: _EFFICIENT_HEADING + " (for a question that asks why, \"Before naming a cause\" below comes first)",
+    _LOGS_RULE: CAUSE_QUESTION_LINES[_LOGS_RULE],
+    _FEW_CALLS_RULE: CAUSE_QUESTION_LINES[_FEW_CALLS_RULE],
+    _STATE_RULE: CAUSE_STATE_RULE,
+    _FOUND_RULE: DISCOVERY_FOUND_RULE,
+}
+
+
 # ConfigMap and Secret writes edited in place (AI_QUIET_CHANGES, chart ai.quietChanges, off by default), where the changes
 # view is offered: a line after the rule for state questions (and after the one order rule where it is on), since that rule
 # reads only what issues names. What was failing before is a cause on the same terms as in ONSET_SECTION.
@@ -548,13 +570,18 @@ CONFIG_CHANGE_RULE = (
 def system_message() -> str:
     """The chat's system prompt: SYSTEM_MESSAGE, with the lines of each switch that is on (timeline's changes view and its
     further sources, anomaly_rank, resource_graph's calls, get_node_metrics with a node, the rules for why questions, when a
-    failure began, how to name causes, ConfigMap and Secret writes edited in place, where a call's time went); with every
-    one off, SYSTEM_MESSAGE as it is."""
+    failure began, how to name causes, ConfigMap and Secret writes edited in place, where a call's time went, finding a cause
+    past the first failure); with every one off, SYSTEM_MESSAGE as it is."""
     lines: dict = {}
     changes, anomaly, calls = timeline_changes_on(), anomaly_rank_on(), call_graph_on()
     state_rule = _STATE_RULE
     if cause_questions_on():
         lines.update(CAUSE_QUESTION_LINES)
+        state_rule = CAUSE_STATE_RULE
+    discovery = cause_discovery_on()
+    if discovery:
+        for line, words in DISCOVERY_LINES.items():
+            lines.setdefault(line, words)
         state_rule = CAUSE_STATE_RULE
     if changes:
         lines.update(TIMELINE_CHANGES_LINES)
@@ -565,6 +592,9 @@ def system_message() -> str:
     if fault_onset_on():
         heading = lines.get(_NAMESPACE_HEADING, _NAMESPACE_HEADING)
         lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, ONSET_SECTION + "\n\n" + _NAMESPACE_HEADING)
+    if discovery:
+        heading = lines.get(_NAMESPACE_HEADING, _NAMESPACE_HEADING)
+        lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, DISCOVERY_SECTION + "\n\n" + _NAMESPACE_HEADING)
     if cause_naming.on():
         lines.update(CAUSE_NAMING_LINES)
     if edge_gap.on():

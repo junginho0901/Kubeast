@@ -322,6 +322,7 @@
         "faultOnset": {"$ref": "#/definitions/switch"},
         "causeNaming": {"$ref": "#/definitions/switch"},
         "edgeGap": {"$ref": "#/definitions/switch"},
+        "causeDiscovery": {"$ref": "#/definitions/switch"},
         "providers": {
           "type": ["object", "null"],
           "properties": {

@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useState } from 'react'
+import { ReactNode, useCallback, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmContext, type ConfirmFn, type ConfirmOptions } from '@/services/confirm'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -26,8 +26,12 @@ export default function ConfirmProvider({ children }: { children: ReactNode }) {
   )
 }
 
-function ConfirmDialog({ options, onDone }: { options: ConfirmOptions; onDone: (ok: boolean) => void }) {
+// The window opens on Cancel, the action that changes nothing, and names its message as its description, so a screen
+// reader says the title and the message with the button it lands on (W3C APG Dialog). It opened on the title row's
+// close button, and VoiceOver said "dialog, 5 items, Close button" and neither the title nor the message.
+export function ConfirmDialog({ options, onDone }: { options: ConfirmOptions; onDone: (ok: boolean) => void }) {
   const { t } = useTranslation()
+  const messageId = useId()
   const [typed, setTyped] = useState('')
   const ready = !options.typeToConfirm || typed === options.typeToConfirm
   useAIContext({
@@ -41,9 +45,10 @@ function ConfirmDialog({ options, onDone }: { options: ConfirmOptions; onDone: (
       title={options.title}
       onClose={() => onDone(false)}
       testId="confirm-dialog"
+      describedBy={options.message ? messageId : undefined}
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={() => onDone(false)}>
+          <button type="button" className={modalButton.cancel} onClick={() => onDone(false)} data-initial-focus="">
             {t('common.cancel', { defaultValue: 'Cancel' })}
           </button>
           <button
@@ -58,7 +63,7 @@ function ConfirmDialog({ options, onDone }: { options: ConfirmOptions; onDone: (
         </>
       }
     >
-      {options.message && <p className="text-sm text-slate-300 whitespace-pre-line [overflow-wrap:anywhere]">{options.message}</p>}
+      {options.message && <p id={messageId} className="text-sm text-slate-300 whitespace-pre-line [overflow-wrap:anywhere]">{options.message}</p>}
       {options.warning && <WarningBox>{options.warning}</WarningBox>}
       {options.typeToConfirm && <TypeToConfirm expected={options.typeToConfirm} value={typed} onChange={setTyped} />}
     </ModalFrame>
