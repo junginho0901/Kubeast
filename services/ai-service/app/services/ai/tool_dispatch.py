@@ -19,8 +19,8 @@
 
 from typing import TYPE_CHECKING, Dict
 
-from app.services.ai import console_links, permissions, resolvers
-from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, call_graph_on, changes_view_on, quiet_changes_on, node_neighbors_on
+from app.services.ai import console_links, limits, permissions, resolvers
+from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
 from app.services.ai.debug_dump import log, safe_error
 
 if TYPE_CHECKING:
@@ -334,6 +334,23 @@ async def execute_function_with_context(
                     },
                     ensure_ascii=False,
                 )
+            elif log_read_whole_on():
+                # tool-server reads the whole log (AI_LOG_READ_WHOLE): it is told how much the model reads of a result, and
+                # tail_lines only when the model gave it
+                tool_args = {"namespace": namespace or None, "pod_name": pod_name, "container": chosen_container}
+                for key in ("tail_lines", "head_lines"):
+                    if function_args.get(key) is not None:
+                        tool_args[key] = resolvers._coerce_limit(service, function_args.get(key), default=50, max_value=2000)
+                for key in ("previous", "all_containers", "summary"):
+                    if _flag(function_args.get(key)):
+                        tool_args[key] = True
+                for key in ("since", "grep", "since_time", "until_time"):
+                    value = function_args.get(key)
+                    if isinstance(value, str) and value.strip():
+                        tool_args[key] = value.strip()
+                tool_args["result_chars"] = limits.tool_result_chars(service)
+                result = await service._call_tool_server(function_name, tool_args)
+                tool_context.state["last_log_pod"] = pod_name
             else:
                 tool_args = {
                     "namespace": namespace or None,
