@@ -455,6 +455,18 @@ ai:
   # toolResultDetails, whose own words stay. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation's 16_past_outage asked 70 minutes after, with it off and on (docs/configuration.md "Stages of new values").
   pastHints: false
+  # k8s_get_pod_logs reads a container's whole log line by line as kubectl
+  # prints it, from its first line (at most 64 MiB, 1,000,000 lines or 20 s;
+  # past that the newest lines are read too and the answer says what was not
+  # read), holding only what the answer needs. The answer starts with what was
+  # read, then the line shapes (numbers, IDs, addresses and quoted values as
+  # <_>), errors first, each with its count, first and last time, seconds
+  # after the container started and whether it still comes, then the newest
+  # lines; grep counts the whole log and gives the first and the last matches;
+  # head_lines, summary, since_time and until_time are offered. Off: the last
+  # 2,000 lines at most, as before.
+  # Stage: alpha (0.8.2's AI gate decides it): the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  logReadWhole: true
   # traces_get answers one line per span in call order (start, duration, self
   # time, the time a client span spent outside the server span it called,
   # service, kind, name, error) instead of the spans with their attributes, so

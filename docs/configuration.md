@@ -277,6 +277,10 @@ ai:
   pastHints: false         # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
                            # metrics that reach further back; a pod log read without a line says from when to when its lines run; issues
                            # lists the PolicyViolation findings last (features.md); off: as before
+  logReadWhole: true       # (alpha) k8s_get_pod_logs reads the whole log line by line (64 MiB, 1,000,000 lines or 20 s at most, then the
+                           # newest lines) and answers what it read, the line shapes errors first with their first and last time, and the
+                           # newest lines; grep counts the whole log and gives its first and last matches (features.md); false: the last
+                           # 2,000 lines at most, as before. Compose sets AI_LOG_READ_WHOLE=true too
   traceSpanTable: false    # (alpha) true: traces_get answers one line per span in call order (start, duration, self time, the time a client
                            # span spent outside the server span it called) instead of the spans with their attributes (features.md);
                            # off: as before
@@ -517,6 +521,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.findNamespaces` | false | alpha | The AI evaluation with it off and on (chat, with `ai.toolResultDetails` off), and a run on the kind dev install with it on |
 | `ai.askOnceMore` | false | alpha | The AI evaluation with it off and on (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.pastHints` | false | alpha | The AI evaluation's `16_past_outage` asked 70 minutes after with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.logReadWhole` | true | alpha | 0.8.2's AI gate with it off and on (on by default only if that gate passes; off is the way back), the planted instruction cases with it on, and a run on the kind dev install with it on. Tested: tool-server's reads of logs of up to 200 000 lines and of failure shapes without a model (`TestPodLogExposure_*`) |
 | `ai.traceSpanTable` | false | alpha | The AI evaluation with it off and on (its problems with traces), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.yamlSpecFirst` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.redaction.numbered` | false | alpha | A chat on the kind dev install with it and `ai.redaction.pii` on, and the AI evaluation with it off and on |

@@ -271,6 +271,7 @@
         "findNamespaces": {"$ref": "#/definitions/switch"},
         "askOnceMore": {"$ref": "#/definitions/switch"},
         "pastHints": {"$ref": "#/definitions/switch"},
+        "logReadWhole": {"$ref": "#/definitions/switch"},
         "traceSpanTable": {"$ref": "#/definitions/switch"},
         "yamlSpecFirst": {"$ref": "#/definitions/switch"},
         "redaction": {

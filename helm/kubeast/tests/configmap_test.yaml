@@ -1241,6 +1241,28 @@ tests:
           path: data.AI_PAST_HINTS
           value: "false"
 
+  - it: reads the whole pod log by default
+    asserts:
+      - equal:
+          path: data.AI_LOG_READ_WHOLE
+          value: "true"
+
+  - it: turns the whole pod log read off from ai.logReadWhole
+    set:
+      ai.logReadWhole: false
+    asserts:
+      - equal:
+          path: data.AI_LOG_READ_WHOLE
+          value: "false"
+
+  - it: values without ai.logReadWhole, as an earlier chart's --reuse-values keeps them, render it on, the chart's default
+    set:
+      ai.logReadWhole: null
+    asserts:
+      - equal:
+          path: data.AI_LOG_READ_WHOLE
+          value: "true"
+
   - it: keeps the namespace search of k8s_find_resource off by default
     asserts:
       - equal:

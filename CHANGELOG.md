@@ -4,6 +4,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- `ai.logReadWhole` (alpha, on by default, kept on only if 0.8.2's AI gate passes; false is the way back): `k8s_get_pod_logs` reads a container's whole log line by line instead of its last 2,000 lines (64 MiB, 1,000,000 lines or 20 s at most, then the newest lines again), holding only what the answer needs. Every answer starts with what was read; by default it gives the line shapes, errors first, with their count, first and last time, seconds after the container started and whether they still come, then the newest lines; `grep` counts the whole log and gives its first and last matches with line numbers; `head_lines`, `summary`, `since_time` and `until_time` are new. Compose sets it on too ([Features](docs/features.md)).
+
 ### Changed
 
 - English text on the screens is in sentence case, by the rule now in [DESIGN.md](DESIGN.md) "Typography": buttons, menu items, tabs, labels, column heads and titles take a capital only on their first word and on names ("New chat", "Add model", "Load logs", "Run now", "Next run"), while Kubernetes kinds, products, acronyms and the names of screens (the sidebar items and their page titles) keep theirs. The drawers' labels and their Korean entries changed with them, and a few labels now name the kind they point at ("ServiceAccount", "PriorityClass", "Create LimitRange"). A script or test that finds the console's elements by their English text finds them by the new text.
