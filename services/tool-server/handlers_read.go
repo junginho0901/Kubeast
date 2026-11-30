@@ -161,6 +161,11 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 	if podName == "" {
 		return "", wrapBadRequest("pod_name parameter is required")
 	}
+	if logReadWhole() { // pod_log_whole.go; the tail read below answers what it leaves
+		if answer, ok := readWholeLog(ctx, args, headers); ok {
+			return answer, nil
+		}
+	}
 
 	namespace := argString(args, "namespace", "default")
 	container := argString(args, "container", "")
