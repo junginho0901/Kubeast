@@ -1,25 +1,3 @@
 {
-  "rules": [
-    {
-      "screen": "· /cluster-view on ",
-      "why": "Cluster View's search box is wide enough for its placeholder, so the box above the node map is wider.",
-      "pr": "#1201"
-    },
-    {
-      "screen": "· /security/policyreports on default$",
-      "why": "The selected Policy Reports tab draws an opaque sky ring, which keeps 3:1 against its ground.",
-      "pr": "#1199"
-    },
-    {
-      "screen": "^light · ",
-      "why": "In light a state dot beside its word (a cluster's health, the connection, a live list's refresh) takes Tailwind's 700, which keeps 3:1 on white (WCAG 1.4.11); the other modes keep the 500.",
-      "pr": "#1199"
-    },
-    {
-      "screen": "· /admin/investigations on ",
-      "within": "[data-testid=\"investigations-table\"] tbody span.inline-block.border",
-      "why": "The Investigations list's status badge is a pill, as the other status badges are.",
-      "pr": "#1197"
-    }
-  ]
+  "rules": []
 }
