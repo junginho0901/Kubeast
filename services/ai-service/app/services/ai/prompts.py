@@ -11,7 +11,11 @@
 # 키워드 ("Kubeast", "도구 호출", "Critical Rules" 등) 가 사라지면 행동이
 # 바뀐다 — tests/test_prompts.py 의 회귀 테스트로 보호.
 
+import re
+from typing import Collection
+
 from app.services import cause_naming, edge_gap, switch
+from app.services.ai import cause_mode
 from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
@@ -615,3 +619,69 @@ def system_message() -> str:
     if not lines:
         return SYSTEM_MESSAGE
     return "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
+
+
+# A cause question with ai.causeMode on (app/services/ai/cause_mode.py): system_message() with the lines that end the
+# reading early left out or said for that question, by the start they have with every switch, cause_mode.CHAT_SECTION
+# before the rules on efficient tool use, and of the tool lists and the output form the model is not to use only what it
+# is offered.
+_ENOUGH_RULE = _line("- **이미 필요한 정보를 확보했으면")
+CAUSE_MODE_DROPPED = (
+    _ENOUGH_RULE,
+    "- 로그를 받았으면 바로 분석하세요.",  # _LOGS_RULE, and its words for why questions:
+    "- 로그를 보여 달라는 질문이면",
+    "- **도구 호출은 최소한으로**",  # _FEW_CALLS_RULE, with every switch
+    "- You MUST provide COMPLETE answers",  # _COMPLETE_RULE
+    "- Minimum response length",  # _LENGTH_RULE
+)
+CAUSE_MODE_STATE_RULE = _swapped(_STATE_RULE, "거기 나온 객체만 describe/logs로 파세요.", "거기 나온 객체에서 시작하되 거기 없는 곳도 보세요.")
+CAUSE_MODE_FOUND_RULE = "2. **문제 발견 시**: 한 소스에서 멈추지 말고 위 \"Finding the cause\"대로 여러 곳을 본 뒤 분석하세요."
+CAUSE_MODE_LINES = {
+    "### 효율적 도구 사용": cause_mode.CHAT_SECTION + "\n\n### 효율적 도구 사용",
+    "- 클러스터·네임스페이스의 상태를 묻는 질문": CAUSE_MODE_STATE_RULE,
+    "- 그래도 없으면": CAUSE_QUESTION_LINES[_SEARCH_RULE],
+    "2. **문제 발견 시**": CAUSE_MODE_FOUND_RULE,
+    "2. **When you find a problem**": CAUSE_MODE_FOUND_RULE,  # DISCOVERY_FOUND_RULE
+}
+_TOOL_LISTS = {"### 정보 수집 도구": "## 도구 사용 원칙", "# Available Tools (kubectl equivalent)": "# Example Workflow"}
+_FORMAT_BLOCK = ("## 구조화된 출력 형식", "# Critical Rules")
+_TOOL_HEAD = re.compile(r"`([a-z][a-z0-9_]*)[`(]")
+
+
+def listed_tools(line: str) -> set:
+    """The tools a line of the tool lists is about: those in backticks before its first ": " or " - "."""
+    if not line.startswith("- `"):
+        return set()
+    ends = [i for i in (line.find(": "), line.find(" - ")) if i > 0]
+    return set(_TOOL_HEAD.findall(line[:min(ends)] if ends else line))
+
+
+def cause_mode_message(offered: Collection[str]) -> str:
+    """The chat's system prompt for a cause question with ai.causeMode on: system_message() with each line of
+    CAUSE_MODE_DROPPED left out and each line starting as a key of CAUSE_MODE_LINES in its words (whichever switch wrote
+    it), the tool lists' lines about tools of the catalogue none of which is `offered` left out, and the output form the
+    model is told not to use left out."""
+    from app.services.ai.tools import module_tools
+
+    catalogue = {(t.get("function") or {}).get("name") for t in module_tools()}
+    out: list[str] = []
+    section_end = None
+    skipping = False
+    for line in system_message().split("\n"):
+        if skipping:
+            if line != _FORMAT_BLOCK[1]:
+                continue
+            skipping = False
+        elif line == _FORMAT_BLOCK[0]:
+            skipping = True
+            continue
+        if section_end is None:
+            section_end = _TOOL_LISTS.get(line)
+        elif line == section_end:
+            section_end = None
+        elif (named := listed_tools(line) & catalogue) and not named & set(offered):
+            continue
+        if line.startswith(CAUSE_MODE_DROPPED):
+            continue
+        out.append(next((words for start, words in CAUSE_MODE_LINES.items() if line.startswith(start)), line))
+    return "\n".join(out)

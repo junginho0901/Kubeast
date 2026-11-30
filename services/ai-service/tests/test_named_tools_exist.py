@@ -8,6 +8,7 @@ import pytest
 
 from app.prompts.floating_system_prompt import FLOATING_BASE_SYSTEM_PROMPT
 from app.services import rule_cards
+from app.services.ai import cause_mode
 from app.services.ai.prompts import CAUSE_QUESTION_LINES, CONFIG_CHANGE_RULE, ONSET_SECTION, SYSTEM_MESSAGE
 from app.services.ai.tools import K8S_READONLY_TOOLS, get_tools_definition
 from app.services.investigation.prompt import system_prompt
@@ -27,6 +28,9 @@ _TEXTS = {
     "an investigation's system prompt with the rules": system_prompt(cluster="c1", namespace="shop", language="en", rules=True),
     "an investigation's system prompt on when a failure began": system_prompt(cluster="c1", namespace="shop", language="en", fault_onset=True),
     "an investigation's system prompt with the call paths": system_prompt(cluster="c1", namespace="shop", language="en", call_paths=True),
+    "an investigation's system prompt in cause mode": system_prompt(cluster="c1", namespace="shop", language="en", cause_mode=True),
+    "the cause mode's section and note": cause_mode.CHAT_SECTION + "\n" + cause_mode.FIND_ONCE + "\n" + cause_mode.note_text(
+        cause_mode.AXES, {t for tools in cause_mode.SUGGEST.values() for t in tools}),
     "the tool descriptions": json.dumps(_ALL_TOOLS),
     # each card as the model reads it when every tool it names is offered, so a name no tool has is not left out
     "the rule cards": "\n".join(
