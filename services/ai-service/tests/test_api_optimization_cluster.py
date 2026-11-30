@@ -3,6 +3,7 @@ X-Cluster-Name (the same header the chat streams send), so the observations come
 from the selected cluster instead of the default one."""
 import json
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -47,6 +48,27 @@ def test_stream_builds_service_for_header_cluster(builder_calls):
     assert stream_calls[-1]["namespace"] == "web"
     assert stream_calls[-1]["audit_http"]["path"] == "/api/v1/ai/suggest-optimization/stream"
     assert stream_calls[-1]["audit_actor"] == {}  # "tok" is not a valid token: no actor, no audit row
+
+
+def test_the_stream_names_its_charset(builder_calls):
+    # ASVS 5.0 V4.1.1: a text type names its charset. Starlette adds it to a text media_type; a Content-Type
+    # header given in `headers` would replace it, so the streams in app/api.py name their type through media_type only.
+    r = TestClient(app).get("/api/v1/ai/suggest-optimization/stream?namespace=web", headers={"Authorization": "Bearer tok"})
+    assert r.headers["content-type"] == "text/event-stream; charset=utf-8"
+    source = (Path(__file__).resolve().parents[1] / "app" / "api.py").read_text(encoding="utf-8")
+    assert source.count('media_type="text/event-stream"') == 3
+    assert "content-type" not in source.lower()
+
+
+def test_each_stream_sends_one_cache_control_of_no_store(builder_calls):
+    # ASVS 5.0 V14.3.2: no-cache would let a cache store the answer. The gateway adds its own no-store only to an
+    # answer that has no Cache-Control, so a stream goes out with this one line.
+    r = TestClient(app).get("/api/v1/ai/suggest-optimization/stream?namespace=web", headers={"Authorization": "Bearer tok"})
+    assert r.headers.get_list("cache-control") == ["no-store"]
+    source = (Path(__file__).resolve().parents[1] / "app" / "api.py").read_text(encoding="utf-8")
+    values = re.findall(r'"Cache-Control":\s*"([^"]*)"', source)
+    assert len(values) == 3
+    assert all(v.split(",")[0].strip() == "no-store" for v in values), values
 
 
 def test_stream_without_header_builds_service_for_the_default_cluster(builder_calls):

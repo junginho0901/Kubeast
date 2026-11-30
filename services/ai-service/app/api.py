@@ -285,7 +285,7 @@ async def session_chat(
             media_type="text/event-stream",
             headers={
                 "X-Accel-Buffering": "no",
-                "Cache-Control": "no-cache, no-transform",
+                "Cache-Control": "no-store, no-transform",
             },
         )
     except Exception as e:
@@ -661,7 +661,7 @@ async def floating_session_chat(
             media_type="text/event-stream",
             headers={
                 "X-Accel-Buffering": "no",
-                "Cache-Control": "no-cache, no-transform",
+                "Cache-Control": "no-store, no-transform",
             },
         )
     except Exception as e:
@@ -685,7 +685,7 @@ async def suggest_optimization_stream(
             with_keepalive(ai_service.suggest_optimization_stream(namespace, audit_actor=actor, audit_http=http, lang=lang or "en")),
             media_type="text/event-stream",
             headers={
-                "Cache-Control": "no-cache",
+                "Cache-Control": "no-store",
                 "X-Accel-Buffering": "no",
             },
         )

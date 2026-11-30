@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -58,8 +59,8 @@ func refusedFollowWith(t *testing.T, srv *httptest.Server, target, reason string
 		t.Fatalf("the answer did not end: %v, began %q", err, body[:min(len(body), 120)])
 	}
 	want := "retry: 30000\nevent: " + streamcap.Event + "\ndata: " + reason + "\n\n"
-	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "text/event-stream" || string(body) != want {
-		t.Fatalf("status %d %q body %q, want the event alone", resp.StatusCode, resp.Header.Get("Content-Type"), body)
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != eventStreamType || !slices.Equal(resp.Header.Values("Cache-Control"), []string{"no-store"}) || string(body) != want {
+		t.Fatalf("status %d %q %q body %q, want the event alone, one Cache-Control no-store", resp.StatusCode, resp.Header.Get("Content-Type"), resp.Header.Values("Cache-Control"), body)
 	}
 }
 

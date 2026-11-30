@@ -263,3 +263,17 @@ A write tool's arguments stay as written only while the call needs them. The ans
   - `TOOL_SERVER_KUBECTL_PROXY=false` on tool-server sends kubectl to the cluster directly with `--as`, without the list. Nothing then reads its requests, so [Kubeast's own and the node shell's namespaces](cluster-requirements.md#who-reaches-kubeasts-own-namespace) are held by kubectl's arguments (a list of kinds such as `pods,secrets` kind by kind), and every namespace's Secrets are refused to anyone but a global admin on the cluster Kubeast runs on.
   - A proxy that was to run and did not start (the variable left as it is) leaves the kubectl tools refused with that reason until tool-server restarts, instead of sending them directly. The other tools and the screens are unaffected.
   - On both paths a call that names no namespace works in `default`: the kubeconfig kubectl reads names it in its context, as `kubectl config set-context --namespace` does, and a namespace a registered kubeconfig names is not used. Without it, kubectl in the tool-server pod would take the pod's own namespace.
+
+## Gateway response headers
+
+The gateway (`helm/kubeast/files/nginx.conf`) sends these headers on every answer: the console's page, its files and the API alike.
+
+- `Content-Security-Policy`: scripts only from the console's own files (with `'wasm-unsafe-eval'` for the session recording player), no frame of the console on another site (`frame-ancestors 'none'`), no `<base>` element (`base-uri 'none'`) and no plugin (`object-src 'none'`). If the filter on a chat answer's HTML missed something, no script would run (ASVS 5.0 V3.4.3).
+- `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`: the browser reads each answer as the type it names, and shows the console in no other site's frame.
+- `Referrer-Policy: same-origin`: a site opened from the console (a link in the YAML editor, the identity provider at sign-in) is not told the console's address. Requests to the console keep the full one. ASVS 5.0 V3.4.5 counts an internal console's host name as worth keeping.
+- `Strict-Transport-Security` (two years, subdomains too): a browser that has reached the console over HTTPS keeps to HTTPS.
+- `Cache-Control: no-store` on every answer under `/api/`: no browser or proxy keeps an API answer, Secret values among them (ASVS 5.0 V14.3.2). The console's files keep their own caching. The event streams, the one an MCP client opens among them, send `no-store` themselves.
+
+The gateway adds `Cache-Control` and `nosniff` only to an answer whose service sent none, so each goes out once. The services name each body's type: the event streams `text/event-stream; charset=utf-8`, their refusals `application/json` (ASVS 5.0 V4.1.1).
+
+These values are fixed in `nginx.conf`, not chart values: Docker Compose mounts the same file with no template, so a chart value would set the two install paths apart. An Ingress or proxy in front of the gateway that replaces or drops them changes what the browser gets; keep the same values there (the CSP also under "Session recording" above).

@@ -314,8 +314,8 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 	}
 	defer releasePlace()
 
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Content-Type", eventStreamType)
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
 	// nginx ingress 의 proxy_buffering 을 응답 단위로 끔
 	w.Header().Set("X-Accel-Buffering", "no")

@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // ErrUnknownKid is returned when the token's kid is not in the JWKS.
@@ -489,11 +491,11 @@ func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler
 		}
 
 		if tokenStr == "" {
-			http.Error(w, `{"detail":"Missing Authorization header"}`, http.StatusUnauthorized)
+			response.Error(w, http.StatusUnauthorized, "Missing Authorization header")
 			return
 		}
 		if !CSRFSafe(r, fromCookie) {
-			http.Error(w, `{"detail":"Missing X-Requested-With header"}`, http.StatusForbidden)
+			response.Error(w, http.StatusForbidden, "Missing X-Requested-With header")
 			return
 		}
 
@@ -503,11 +505,11 @@ func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler
 			return
 		}
 		if err != nil {
-			http.Error(w, `{"detail":"Invalid token"}`, http.StatusUnauthorized)
+			response.Error(w, http.StatusUnauthorized, "Invalid token")
 			return
 		}
 		if payload.Role == "Pending" && !pendingAllowed(r) {
-			http.Error(w, `{"detail":"Account pending approval"}`, http.StatusForbidden)
+			response.Error(w, http.StatusForbidden, "Account pending approval")
 			return
 		}
 

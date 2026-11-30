@@ -34,8 +34,9 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
+from starlette.datastructures import MutableHeaders
 from starlette.middleware.authentication import AuthenticationMiddleware
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.security import TokenPayload, decode_access_token
 from app.services.ai.permissions import app_permission_error, missing_permissions, namespace_scope_error, token_may_call
@@ -576,6 +577,24 @@ def build_mcp_app(server: KubeastMCPServer, verifier: Optional[KubeastTokenVerif
     )
     verifier = verifier or KubeastTokenVerifier()
     return AuthenticationMiddleware(
-        AuthContextMiddleware(RequireAuthMiddleware(inner, required_scopes=[])),
+        AuthContextMiddleware(RequireAuthMiddleware(_as_the_chat_streams(inner), required_scopes=[])),
         backend=BearerAuthBackend(verifier),
     )
+
+
+def _as_the_chat_streams(inner: ASGIApp) -> ASGIApp:
+    """The SDK's event stream (a GET that accepts one) goes out with the chat's headers (app/api.py): no-store, so nothing
+    in front keeps it, and its charset. A JSON answer sends no Cache-Control and takes the gateway's no-store."""
+
+    async def answer(scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if headers.get("content-type", "").startswith("text/event-stream"):
+                    headers["Content-Type"] = "text/event-stream; charset=utf-8"
+                    headers["Cache-Control"] = "no-store, no-transform"
+            await send(message)
+
+        await inner(scope, receive, send_with_headers)
+
+    return answer

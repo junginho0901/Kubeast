@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -333,7 +334,7 @@ func TestLogFileStreamFollowsByPolling(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "text/event-stream" {
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != eventStreamType || !slices.Equal(resp.Header.Values("Cache-Control"), []string{"no-store"}) {
 		t.Fatalf("stream: %d %s", resp.StatusCode, resp.Header)
 	}
 	events := make(chan sseEvent, 64)
@@ -424,7 +425,7 @@ func TestLogFileStreamRefusesBeforeStreaming(t *testing.T) {
 		h, store, _ := logFileHandler(t, true, c.run)
 		w := httptest.NewRecorder()
 		h.LogFileStream(w, logFileRequest("/x?container=app&path=/var/log/app/app.log", "apps", "resource.pod.logfile"))
-		if w.Code != c.status || w.Header().Get("Content-Type") == "text/event-stream" || decodeLogFileError(t, w) != c.reason {
+		if w.Code != c.status || w.Header().Get("Content-Type") == eventStreamType || decodeLogFileError(t, w) != c.reason {
 			t.Errorf("%s: %d %s %s", c.name, w.Code, w.Header(), w.Body)
 		}
 		if len(store.rows) != 1 || store.rows[0].Result != audit.ResultFailure {

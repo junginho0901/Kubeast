@@ -26,6 +26,79 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
+  - it: sends the page headers on every response, from the server block only, where no location drops them
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header X-Frame-Options DENY always;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "add_header Content-Security-Policy \"[^\"]*frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'\" always;"
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "base-uri 'self'"
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header Referrer-Policy same-origin always;'
+        template: gateway.yaml
+        documentIndex: 0
+      # a location with an add_header of its own would send none of the server's
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n {9,}add_header '
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: sends Cache-Control (no-store under /api/) and nosniff once, only where the service sent none
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'map \$uri \$api_cache_control \{\s+default "";\s+~\^/api/ no-store;\s+\}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'map \$upstream_http_cache_control \$cache_control \{\s+default "";\s+""\s+\$api_cache_control;\s+\}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'map \$upstream_http_x_content_type_options \$content_type_options \{\s+default "";\s+""\s+nosniff;\s+\}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n        add_header Cache-Control \$cache_control always;\n'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n        add_header X-Content-Type-Options \$content_type_options always;\n'
+        template: gateway.yaml
+        documentIndex: 0
+      # one line each: no second add_header of either, and none sent whatever the service sent
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header Cache-Control[\s\S]*add_header Cache-Control'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header X-Content-Type-Options[\s\S]*add_header X-Content-Type-Options'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'add_header (Cache-Control|X-Content-Type-Options) [^$]'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: gives every upstream one 3 s connect timeout, which no location sets again
     asserts:
       - matchRegex:
@@ -279,13 +352,13 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
-  - it: with gateway.servedByHeader, names the pod in X-Kubeast-Gateway on every answer, after the six headers as they were
+  - it: with gateway.servedByHeader, names the pod in X-Kubeast-Gateway on every answer, among the seven headers as they are without it
     set:
       gateway.servedByHeader: true
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: '\n        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;\n        add_header X-Content-Type-Options nosniff always;\n        add_header X-Frame-Options DENY always;\n        add_header Referrer-Policy strict-origin-when-cross-origin always;\n        add_header Permissions-Policy "camera=\(\), microphone=\(\), geolocation=\(\)" always;\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n\n'
+          pattern: '\n        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;\n        add_header X-Content-Type-Options \$content_type_options always;\n        add_header X-Frame-Options DENY always;\n        #[^\n]*\n        add_header Referrer-Policy same-origin always;\n        add_header Permissions-Policy "camera=\(\), microphone=\(\), geolocation=\(\)" always;\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n        add_header Cache-Control \$cache_control always;\n\n'
         template: gateway.yaml
         documentIndex: 0
       - notMatchRegex:
@@ -316,7 +389,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: '\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n\n'
+          pattern: '\n        add_header Content-Security-Policy "[^"\n]*" always;\n        add_header X-Kubeast-Gateway \$hostname always;\n        add_header Cache-Control \$cache_control always;\n\n'
         template: gateway.yaml
         documentIndex: 0
       - notMatchRegex:
