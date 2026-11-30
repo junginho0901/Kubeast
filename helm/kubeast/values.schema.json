@@ -324,6 +324,7 @@
         "causeNaming": {"$ref": "#/definitions/switch"},
         "edgeGap": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
+        "causeMode": {"$ref": "#/definitions/switch"},
         "providers": {
           "type": ["object", "null"],
           "properties": {
