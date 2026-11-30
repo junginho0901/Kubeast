@@ -79,7 +79,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### Upgrade
 
-Going from 0.7.9 to 0.8.0, read [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md) first, going from 0.7.8 to 0.7.9, [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md), and going from 0.7.7 to 0.7.8, [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md): what to check before, what changes, and how to go back.
+Going from 0.8.0 to 0.8.1, read [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md) first, going from 0.7.9 to 0.8.0, [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), going from 0.7.8 to 0.7.9, [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md), and going from 0.7.7 to 0.7.8, [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md): what to check before, what changes, and how to go back.
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
