@@ -2,21 +2,21 @@
 
 # 감사 로그 계획 (audit-log-plan)
 
-AGENTS.md와 CLAUDE.md가 정본으로 가리키는 문서입니다.
-기준은 코드이고, 이 문서는 코드에서 뽑아 정리했습니다(2026-09-27 재작성 — 이전 판은 저장소 밖에 있어서 참조가 끊겨 있었습니다).
+AGENTS.md와 CLAUDE.md는 감사 로그의 기준으로 이 문서를 가리킵니다.
+감사 로그의 동작 기준은 코드입니다. 이전 문서는 저장소 밖에 있어 참조할 수 없었으므로 2026-09-27에 코드를 기준으로 다시 작성했습니다.
 
 ## 1. 목적
 
-누가(actor) 어느 클러스터의 무엇을(target) 언제 어떻게(action, result) 바꿨는지, 또는 민감한 정보를 열어 봤는지 남깁니다.
-조회는 관리자 화면(`admin.audit.read`)과 CSV(`admin.audit.export`)로 하고, 기록은 애플리케이션 DB와 클러스터 로그 파이프라인 두 곳에 보존합니다.
+감사 로그에는 누가(actor) 어느 클러스터에서 무엇을(target) 언제 어떻게(action, result) 바꿨는지 기록합니다. 민감한 정보를 열어 본 경우도 기록합니다.
+관리자 화면(`admin.audit.read`)에서 기록을 조회하거나 CSV(`admin.audit.export`)로 내보낼 수 있습니다. 기록은 애플리케이션 DB와 클러스터 로그 파이프라인 두 곳에 남습니다.
 
 ## 2. 원칙
 
 | # | 원칙 | 구현 |
 |---|---|---|
 | D1 | 모든 **쓰기 핸들러**(create/update/delete/rollback/restart/scale/apply/…)와 **민감 읽기**(Secret reveal, Node shell, Pod exec, Pod logs, kubeconfig 읽기, 감사 로그 조회·내보내기)를 기록합니다. 단순 목록/조회, health, 공개 엔드포인트는 제외합니다 | 핸들러가 `audit.FromHTTPRequest(r)`로 레코드를 만들고 `auditStore.Write`로 씁니다 |
-| D2 | 성공과 실패를 모두 기록합니다. 실패는 `Result = failure`로 두고 `Error`에 사유를 적습니다 | `recordHelmAudit` 같은 헬퍼가 err 유무를 보고 채웁니다 |
-| D3 | `Before`/`After`에 비밀이 들어가지 않게 마스킹합니다 | `audit.MaskSensitive`(`pkg/redact`의 키 이름인 password, secret, token, API 키, access key, credential, DSN, connection string, 다른 낱말 뒤의 끝 낱말 `pass`와 `PGPASS`, 그리고 authorization. 낱말이 이름 어디에 있어도 세므로 `pkg/redact`가 그대로 두는 `tokenizer`·`secretName`·`first_pass` 같은 설정도 가리고, 값은 보지 않으므로 `PWD`는 무엇을 담든 가립니다). 문자열 안은 읽지 못하므로 YAML과 values 글은 행에 넣지 않고 길이(`yaml_len`)만, Helm values는 해시·최상위 키 이름·길이만 남깁니다. AI 툴 결과는 `pkg/redact` |
+| D2 | 성공과 실패를 모두 기록합니다. 실패한 시도는 `Result = failure`로 표시하고 `Error`에 사유를 기록합니다 | `recordHelmAudit` 같은 헬퍼가 err 유무에 따라 두 값을 설정합니다 |
+| D3 | `Before`/`After`에 비밀이 들어가지 않게 마스킹합니다 | `audit.MaskSensitive`는 `pkg/redact`의 키 이름(password, secret, token, API 키, access key, credential, DSN, connection string, 다른 단어 뒤에 붙은 마지막 단어 `pass`, `PGPASS`)과 authorization을 검사합니다. 단어가 이름의 어느 위치에 있든 일치하면 마스킹하므로 `pkg/redact`가 남기는 `tokenizer`·`secretName`·`first_pass`도 가립니다. 값 자체는 검사하지 않으므로 `PWD`는 내용에 관계없이 가립니다. 문자열 안의 내용은 검사할 수 없어 YAML과 values 본문은 저장하지 않고 길이(`yaml_len`)만 기록합니다. Helm values는 해시·최상위 키 이름·길이만 남깁니다. AI 도구 결과에는 `pkg/redact`를 적용합니다 |
 | D4 | **행을 받을 수 있는 DB는 민감 동작의 선행 조건**이고(fail-closed: 받지 못하는 동안은 동작 전에 거부하고, 이미 실행된 변경의 행 쓰기가 실패하면 실패 수를 세고 ERROR 로그를 남기며 응답은 그대로 둡니다), stdout 미러만 best-effort입니다. 감사 DB에 기록할 수 없으면 쓰기와 민감 읽기는 503 `audit unavailable`로 거부하고, 목록·조회는 계속 됩니다. auth-service는 내민 토큰의 버전 확인(자기 라우트 미들웨어와 내부 토큰 버전 경로)마다 2 s를 주고(`security.TokenVersionReadTimeout`) 그때까지 답하지 않은 읽기를 실패한 읽기로 칩니다. 그래서 느린 DB는 읽지 못하는 DB와 같게 다뤄집니다. 그런 읽기는 자리마다(`where`: `middleware` 또는 `internal`) WARN 로그를 남깁니다. 첫 줄은 바로 남기고, 그 뒤는 10 s에 많아야 한 줄로 묶어 지난 줄 뒤 끊긴 수(`cuts_since_last_line`)를 답니다. 줄에는 고정 값만 싣고 읽기의 오류 글은 싣지 않습니다. 이 수는 파드마다 따로 셉니다(`docs/high-availability.md`). 로그아웃 쓰기(`EndSignIn`)에는 이 한도가 없어서, 확인이 실패하는 동안에도 로그아웃은 성공할 수 있습니다. 그 읽기가 실패하는 동안 다른 서비스(`services/pkg/auth` 검증기와 ai-service)로 가는 요청은, 그 파드에서 사용자의 토큰 버전 답이 30 s보다 오래됐으면 auth-service를 최대 2 s 기다린 뒤(그 파드에서 확인이 실패한 뒤 2 s 안에 온 그 사용자의 요청은 기다리지 않습니다), 그 파드의 마지막 답이 5분이 안 됐으면 그 답으로 판정됩니다. 그 답 뒤의 로그아웃·`token_version` 올림·사용자나 API 키 삭제는 auth-service가 다시 2 s 안에 DB를 읽거나 그 답이 5분을 넘을 때까지 보이지 않습니다. 그 답이 5분보다 오래됐거나 그 파드에 그 사용자의 답이 없으면 요청은 `Retry-After`와 함께 503을 받습니다. 이 한도 전에는 검증기가 자기 HTTP 한도 10 s(ai-service는 3 s)까지 읽기를 기다렸으므로, 2~10 s(ai-service는 2~3 s) 걸린 읽기도 새 답을 줬습니다. 그 사이에 쓰인 로그아웃이 보였고, 그 파드에 답이 없던 사용자는 503 대신 늦게 답을 받았습니다. auth-service 자기 라우트는 답을 기억하지 않으므로 늦어도 2 s에 503입니다. 질의 도중 2 s에 끊긴 읽기는 pgx가 따로 연 연결로 PostgreSQL에 그 질의의 취소 요청을 보낸 뒤 끊긴 연결을 닫습니다. 이 일은 뒤에서 하고, 늦어도 끊긴 뒤 15 s에 닫습니다. 끊긴 연결은 그 일이 끝날 때까지 풀의 자리를 그대로 쥡니다(pgxpool의 destructor가 그 끝을 기다리고, 풀은 그 뒤에야 자리를 돌려줍니다). 그래서 그 전에는 그 자리에 새 연결을 열지 않고, 데이터베이스가 멈춰 파드의 읽기가 모두 끊기면 그 파드의 다른 데이터베이스 일은 그 연결들이 닫힐 때까지 자리를 기다립니다. 취소 요청이 서버에 닿지 못하면 질의는 15 s에 자리를 돌려준 뒤에도 서버에서 `statement_timeout`(30 s)까지 돌 수 있습니다. 부팅 때 DB가 없으면 기다렸다가(`AUDIT_DB_WAIT_SEC` 90초) 종료합니다 — 로그 전용 폴백은 없습니다(NIST AU-5(4) 제한 모드·Vault 감사 장치·kube-apiserver `--audit-log-mode blocking`과 같은 방향) | k8s-service: `audit.Guarded`(확인 결과를 2초 기억 — 실패한 결과(감사 행 쓰기 실패 포함)는 핑을 기다리지 않고 바로 거부하고, 결과가 2초 지난 뒤 오는 요청이 뒤에서 확인을 한 번에 하나씩 띄워 확인이 통과할 때까지 이어 갑니다. 30초 동안 어떤 요청도 다시 확인하지 않은 실패 결과는 답하기 전에 확인합니다 · 실패 카운터 · `/health` `audit` 블록) + 변경 라우트의 `audit.RequireWritable`(POST `/search` 제외) + 조건부 감사 GET 핸들러의 `auditReady`/`refuseUnaudited`. auth-service: 같은 `audit.Guarded` + 로그인한 라우트의 `RequireWritable`(토큰 갱신·본인 비밀번호 변경·클러스터 전환 신호 제외 — 로그인·로그아웃·API 키 교환은 처음부터 그 밖) + 감사 로그·권한 검토·AI 사용량·디렉터리 그룹을 읽기 전 준비 확인(2026-10-21, 관리자 쓰기만 거부). session-service: 같은 `audit.Guarded` + 대화방 이름 변경·삭제의 `RequireWritable`. ai-service: 승인된 쓰기 툴의 실행·거절과 AI 모델 설정 추가·수정·삭제 전에는 `require_audit_ready()`, 채팅 도구와 알림 조사는 실행 전에 `audit_ready()`를 부릅니다(준비가 안 되면 도구 결과는 `audit_unavailable`, 조사는 실패 처리). **쓰기 실패 뒤 시험 쓰기**: 핑(SELECT 1)만으로는 DB는 살아 있는데 감사 표만 행을 받지 못하는 경우(디스크·잠금·트리거)를 잡지 못합니다. 그래서 감사 행 쓰기가 한 번 실패하면 준비 확인이 행을 넣었다 되돌리는 시험 쓰기로 바뀌고, 쓸 수 있게 될 때까지 거부합니다(`audit.WriteProber`, Python `_write_broken`). Go는 실패한 답을 마지막 확인 뒤 30초 안에는 바로 거부하고 확인은 뒤에서 돌리며, ai-service는 요청이 확인을 기다립니다(확인은 한 번에 하나, 돌고 있는 확인이 있으면 그 확인의 남은 시간만큼 기다림 · 확인 시작부터 연결·SELECT 1·시험 쓰기를 합쳐 2초, `READY_WAIT_SEC` · 2초가 되면 요청은 거부로 답을 받고, 끊긴 확인의 정리(드라이버의 문장 취소·rollback·연결 반납)는 뒤에서 마저 돌며 그동안 오는 요청은 바로 거부 · 마감 뒤 30초가 지나도 정리 중인 확인은 놓고 새 확인을 띄움(`READY_LET_GO_SEC`, 놓은 확인은 한 번에 최대 2개, 30초는 끊은 때가 아니라 마감부터 셈 — 마감에 기다리는 요청이 없던 확인은 다음 요청이 끊으므로 정리할 시간이 그만큼 짧음) · 답도 2초 기억). 둘 다 실패한 시험 쓰기는 실패한 쓰기처럼 고장을 남기고, 쓰기나 확인은 그것이 도는 동안 실패한 쓰기·시험 쓰기가 없었을 때만 고장을 지우므로, 늦게 닿은 쓰기는 먼저 온 실패를 지우지 않습니다(Go `failSeen`, Python `_fail_seen`). 데이터베이스가 글 때문에 거절한 행(SQLSTATE 22 계열 — UTF-8이 아닌 바이트, NUL — 과 한도를 넘은 값 54000·54001. id가 바닥나면 모든 행이 받는 2200H·22003은 뺌)은 세고 로그로 남기지만 이런 실패로 보지 않습니다. 그 행 때문에 다른 요청을 거부하지 않고, 그 뒤에 온 요청은 그 행보다 뒤에 시작해 시험 쓰기를 하는 확인을 기다립니다. 그래서 표가 모든 행을 그렇게 거절하는 경우도 잡습니다(Go `refusedForItsText`, Python `refused_for_its_text`). ai-service에서는 행 하나가 저장되면 준비 확인이 2초 동안 기억해 둔 거부도 바로 끝납니다(2026-11-20). 다만 그 행의 쓰기가 시작된 뒤 다른 쓰기나 시험 쓰기가 실패했으면 끝내지 않습니다. 호출한 쪽 트랜잭션에 들어가 커밋 때 저장되는 행(`commit_row`)은 행을 넣은 때부터 셉니다. **쓰기 컨텍스트**(Go): `audit.Guarded.Write`는 호출한 쪽 컨텍스트의 값과 마감은 그대로 쓰되 취소는 따르지 않고(`context.WithoutCancel`), 호출한 쪽이 떠나면 쓰기 시작과 호출한 쪽 컨텍스트 취소 중 늦은 때부터 최대 `audit.WriteGrace`(5 s)까지 씁니다(`context.AfterFunc`). 변경이 실행된 뒤 호출한 쪽이 떠나도(브라우저를 닫았거나 브라우저가 요청을 포기한 경우) 그 행을 함께 버리지 않습니다. 호출한 쪽이 있는 동안은 예전처럼 기다리고(호출한 쪽 마감, DB의 문장 30 s·잠금 15 s 한도, 빈 연결을 기다리는 시간), 종료 단계는 자기 마감을 그대로 지킵니다. auth-service와 session-service는 요청에 30 s를 줍니다(`chimw.Timeout`). 그 뒤에 쓰는 행은 예전처럼 실패합니다. 스위치 `AUDIT_FAIL_CLOSED`(기본 true, 차트 `audit.failClosed`) |
 | D5 | 감사 1건 = DB 1행 + **stdout JSON 1줄**. 앱 DB와 독립된 사본을 클러스터 로그 파이프라인이 가져갑니다 | `audit.StdoutTee`(Go), `audit_writer._emit_stdout`(Python). 줄 형식은 §4 |
 | D6 | 액션 이름은 `<domain>.<object>.<verb>` 형식입니다. 새 액션은 코드보다 먼저 이 문서 §5-2에 추가합니다 | 도메인 = `user` `admin` `k8s` `helm` `ai` |
@@ -38,60 +38,66 @@ AGENTS.md와 CLAUDE.md가 정본으로 가리키는 문서입니다.
 
 ## 4. 저장
 
-- **DB**: `auth_audit_logs`(모든 서비스 공용, auth-service가 스키마 관리). Go는 `audit.PostgresStore`로, Python은 `audit_writer.py`로 같은 컬럼에 INSERT합니다.
-  - 행은 어떤 글이 들어 있어도 저장됩니다. PostgreSQL이 받지 않는 글은 받는 글로 바꿔 적습니다: UTF-8이 아닌 바이트와 짝이 없는 서로게이트는 U+FFFD, 0x00은 뺌(JSON에서는 U+FFFD), 색인이 있는 열(`service`, `action`, `actor_user_id`, `target_id`)은 앞 2,692바이트. 그 밖의 글은 온 그대로 저장합니다(`audit.storable`, `audit_text.py`, 함께 쓰는 사례는 `audit_text_cases.json`).
-  - 그래도 글 때문에 거절된 행은 세고 로그에 남기며(`audit: row refused for its text`, ai-service는 `audit row refused for its text`) 저장소 고장으로 세지 않습니다. 다음 준비 확인이 시험 쓰기로 표에 묻습니다.
-  - Go 서비스가 부른 쪽의 마감이 지난 뒤에 쓰기 시작한 행(auth-service와 session-service는 요청 하나에 30초를 줍니다)은 데이터베이스에 닿지 않습니다. 세고 로그에 남기며(`audit: write failed`), 글 때문에 거절된 행처럼 저장소 고장으로 세지 않습니다.
-- **stdout**: 서비스 로거(JSON)로 한 줄을 씁니다.
+- DB: 모든 서비스가 `auth_audit_logs`를 함께 쓰고 auth-service가 스키마를 관리합니다. Go는 `audit.PostgresStore`로, Python은 `audit_writer.py`로 같은 컬럼에 INSERT합니다.
+  - PostgreSQL에 기록할 수 있도록 저장 전에 텍스트를 다음과 같이 처리합니다. 나머지 텍스트는 받은 그대로 저장합니다(`audit.storable`, `audit_text.py`, 공통 사례 `audit_text_cases.json`).
+    - UTF-8이 아닌 바이트와 짝이 없는 서로게이트는 U+FFFD로 바꿉니다.
+    - 0x00은 제거합니다. JSON 안에서는 U+FFFD로 바꿉니다.
+    - 색인이 있는 열(`service`, `action`, `actor_user_id`, `target_id`)에는 앞 2,692바이트까지만 저장합니다.
+  - 이렇게 처리한 뒤에도 글 때문에 행을 저장할 수 없으면 건수를 세고 로그에 남깁니다(`audit: row refused for its text`, ai-service는 `audit row refused for its text`). 이 경우는 저장소 고장으로 세지 않습니다. 다음 준비 확인 때 테이블에 시험 쓰기를 합니다.
+  - Go 서비스에서 호출자의 마감 시간이 지난 뒤 행을 쓰기 시작하면 데이터베이스에 닿지 않습니다. auth-service와 session-service의 마감 시간은 요청당 30초입니다. 이런 행도 건수를 세고 로그에 남기지만(`audit: write failed`), 글 때문에 거절된 행처럼 저장소 고장으로 세지는 않습니다.
+- stdout: 서비스 로거(JSON)로 한 줄을 씁니다.
   - 형식: `{"time":…,"level":"INFO","msg":"audit","event":"audit","audit":{id,service,action,result,error,actor_user_id,actor_email,target_type,target_id,target_email,cluster,namespace,path,request_ip,user_agent,request_id,before,after}}`
   - 최상위 `event: "audit"`이 로그 파이프라인의 라우팅 키입니다.
   - `AUDIT_STDOUT=false`(차트 `audit.stdout`)로 끌 수 있습니다.
-  - DB 쓰기가 실패해도 줄은 남고, `store_error`가 붙습니다.
-  - 다른 변경과 한 트랜잭션으로 남아야 하는 행(승인의 끝과 함께 남는 ai-service의 `ai.tool.execute`와 exec의 `k8s.pod.exec`, `AUDIT_FAIL_CLOSED`가 켜졌을 때의 `ai.tool.interrupt`)은 그 트랜잭션이 커밋된 뒤에 줄을 씁니다(`audit_writer.commit_row`). 테이블이 거부했거나 커밋이 실패한 시도는 아무것도 바꾸지 않았으므로 줄도 남기지 않고, 실패한 커밋은 실패한 쓰기로 셉니다(2026-11-20).
-- **DB에 쓸 수 없을 때(D4)**:
+  - DB 쓰기가 실패해도 로그에는 `store_error`가 붙은 줄이 남습니다.
+  - ai-service의 `ai.tool.execute`와 exec의 `k8s.pod.exec`는 승인 종료와 같은 트랜잭션에 기록합니다. `AUDIT_FAIL_CLOSED`를 켠 경우에는 `ai.tool.interrupt`도 마찬가지입니다. stdout에는 트랜잭션을 커밋한 뒤에만 기록합니다(`audit_writer.commit_row`). 테이블이 기록을 거절하거나 커밋에 실패하면 변경도 stdout 기록도 남지 않습니다. 커밋 실패는 쓰기 실패로 집계합니다(2026-11-20).
+- DB에 쓸 수 없을 때(D4):
   - 변경과 민감 읽기는 503 `{"detail":"audit unavailable"}`을 돌려줍니다(사유는 서비스 로그의 `audit: refusing unrecorded action`).
-  - AI 읽기 도구(채팅, MCP, 알림 조사)는 실행 전에 확인하고, 그 뒤 행 쓰기가 실패하면 답을 주지 않습니다(`audit_unavailable`). 화면의 로그 읽기와 같습니다. 쓰기 도구는 이미 실행됐으므로 답을 그대로 줍니다. 서버 키를 보내는 모델 연결 시험과 공급자 모델 목록은 시작 전에 503을 돌려줍니다.
+  - 채팅, MCP, 알림 조사에서 사용하는 AI 읽기 도구는 실행 전에 감사 기록을 저장할 수 있는지 확인합니다. 이후 기록에 실패하면 화면에서 로그를 읽을 때처럼 결과를 반환하지 않습니다(`audit_unavailable`). 쓰기 도구는 이미 변경을 실행했으므로 결과를 반환합니다. 서버 키를 전송하는 모델 연결 시험과 공급자 모델 목록 조회는 시작 전에 503을 반환합니다.
   - k8s-service `/health`의 `audit` 블록에 `ready`·`write_failures`·`last_error`가 나옵니다.
-  - DB가 돌아오면 k8s-service·auth-service·session-service의 파드는 각자 그것을 알아챕니다. 마지막 확인이 실패한 지 30초가 안 된 파드는 DB가 돌아온 뒤 시작한 확인이 통과할 때까지 오는 요청을 바로 거부합니다. 그 시간은 확인 답을 두는 2초와 확인 자체(ping과 시험 쓰기, 각각 최대 2초)를 넘지 않습니다. 마지막 확인이 실패한 지 30초가 넘은 파드는 답하기 전에 확인합니다. 그래서 레플리카가 둘 이상이면 DB가 돌아온 뒤 30초쯤까지는 그동안 요청이 닿지 않은 파드에서 503이 나올 수 있고, 같은 요청을 다시 보내면 통과합니다. ai-service는 실패한 답을 최대 2초 둡니다. `/health`의 `ready`는 따로 ping한 결과라 파드가 두고 있는 답을 보여 주지 않습니다.
+  - DB 복구 여부는 k8s-service·auth-service·session-service의 각 파드가 따로 확인합니다.
+    - 마지막 확인에 실패한 지 30초 미만이면 복구 후 시작한 확인이 성공할 때까지 새 요청을 즉시 거절합니다. 대기 상한은 확인 결과를 보관하는 2초에 ping과 시험 쓰기 시간(각각 최대 2초)을 더한 시간입니다.
+    - 마지막 실패로부터 30초가 넘은 파드는 응답 전에 다시 확인합니다. 레플리카가 둘 이상이면 복구 후 약 30초까지 요청을 받지 않았던 파드가 503을 반환할 수 있습니다. 같은 요청을 다시 보내면 통과합니다.
+    - ai-service는 실패 결과를 최대 2초간 보관합니다. `/health`의 `ready`는 별도로 실행한 ping 결과이므로 파드에 보관한 결과와 다를 수 있습니다.
   - 스위치는 `AUDIT_FAIL_CLOSED`(기본 true, 차트 `audit.failClosed`), 부팅 대기는 `AUDIT_DB_WAIT_SEC`(기본 90)입니다.
-- **조회·내보내기**: 둘 다 감사 대상입니다(`admin.audit.read`, `admin.audit.export`).
-  - `GET /api/v1/auth/admin/audit-logs` — 필터·페이지(최신 순, 같은 시각은 id 순). 첫 쪽이 센 가장 큰 id를 `as_of`로 답하고, 다음 쪽이 그 값을 실어 그사이 들어온 행에 쪽이 밀리지 않습니다. `since`·`until`은 RFC 3339 시각이고, 오프셋은 그것이 가리키는 시각으로 읽습니다. 그 밖의 값은 400이고 행을 남기지 않습니다. 0x00이나 UTF-8이 아닌 바이트가 든 글 필터도 그렇습니다(그런 글이 든 행은 없습니다).
-  - `GET /api/v1/auth/admin/audit-logs/export` — 같은 필터와 `as_of`, CSV UTF-8 BOM, 최신 50,000행까지(목록 답의 `export_limit`이 그 한도, 내보내기 답의 `X-Kubeast-Total`이 맞는 전체 수)
-- **싱크(선택)**: 1차 저장소는 DB이고, 싱크는 DB 행을 **밖으로 복사**합니다.
-  - auth-service의 디스패처 하나(여러 replica 중 Postgres advisory lock을 잡은 것)가 싱크마다 커서(`audit_sink_cursors.last_id`)보다 큰 행을 읽어 배치로 보내고, 성공하면 커서를 옮깁니다.
-  - 그 잠금의 연결은 서버에 TCP keepalive(10초 조용하면, 5초마다, 3번)를 요청합니다. 보내던 replica의 노드가 사라지면 운영체제 기본값인 두 시간이 아니라 약 25초 뒤에 잠금이 풀립니다.
+- 조회·내보내기: 둘 다 감사 대상입니다(`admin.audit.read`, `admin.audit.export`).
+  - `GET /api/v1/auth/admin/audit-logs` — 필터·페이지를 지원합니다. 최신순으로, 시각이 같으면 id 순으로 정렬합니다. 첫 페이지에서 집계한 최대 id를 `as_of`로 반환합니다. 다음 페이지 요청에 이 값을 전달하면 새 행이 추가돼도 페이지 경계가 밀리지 않습니다. `since`·`until`에는 RFC 3339 시각을 사용하고 오프셋은 실제로 가리키는 시각으로 해석합니다. 다른 형식이거나 텍스트 필터에 0x00 또는 UTF-8이 아닌 바이트가 있으면 400을 반환하며 감사 로그에 기록하지 않습니다. 필터에 허용하지 않는 텍스트는 저장한 행에도 없습니다.
+  - `GET /api/v1/auth/admin/audit-logs/export` — 같은 필터와 `as_of`로 최신 50,000행까지 CSV UTF-8 BOM 형식으로 내보냅니다. 목록 응답의 `export_limit`은 내보내기 상한이고 내보내기 응답의 `X-Kubeast-Total`은 필터에 맞는 전체 행 수입니다.
+- 싱크(선택): 1차 저장소는 DB입니다. 싱크는 DB 행을 외부에 복사합니다.
+  - auth-service의 여러 replica 중 Postgres advisory lock을 잡은 디스패처 하나가 전송을 맡습니다. 싱크마다 커서(`audit_sink_cursors.last_id`)보다 큰 행을 배치로 보내고 성공하면 커서를 옮깁니다.
+  - 잠금을 유지하는 연결은 서버에 TCP keepalive를 요청합니다. 10초간 통신이 없으면 5초 간격으로 3번 확인합니다. 전송을 담당하는 replica의 노드가 사라져도 운영체제 기본값인 두 시간을 기다리지 않고 약 25초 뒤에 잠금이 풀립니다.
   - 감사를 쓰는 서비스(Go·Python)는 그대로 DB에만 INSERT합니다.
-  - 늦게 커밋된 작은 id를 놓치지 않도록 5초가 지난 행만 읽습니다.
+  - id가 작은 행이 늦게 커밋돼도 놓치지 않도록 생성된 지 5초가 지난 행만 전송 대상으로 읽습니다.
   - 종류:
     - `s3` — S3 호환(AWS·MinIO·GCS·R2), 시간 파티션 NDJSON gzip, 키 `prefix/YYYY/MM/DD/HH/<첫 id>-<끝 id>.ndjson.gz`
     - `webhook` — `json` 범용 · `slack` · `teams`(Workflows Adaptive Card) · `discord` · `telegram` · `pagerduty`(Events v2)
-    - `email` — SMTP. 메일 윗부분 요약과 채팅 webhook의 한 줄 요약은 필드의 제어 문자를 공백으로 바꿉니다. 그 아래 레코드는 행 그대로입니다.
+    - `email` — SMTP로 보냅니다. 메일 상단 요약과 채팅 webhook의 한 줄 요약에서는 필드의 제어 문자를 공백으로 바꿉니다. 요약 아래에는 원래 레코드를 표시합니다.
     - `file` — NDJSON, 크기 로테이션
   - 싱크마다 액션 필터(권한 패턴과 같은 와일드카드, 예 `k8s.*.delete`)와 결과 필터를 둘 수 있습니다.
-  - 전달은 **최소 1회**입니다(보낸 뒤 커서를 옮기기 전에 죽으면 다시 보냄). 수신 측은 레코드의 `id`로 중복을 제거하고, S3 객체 키는 id 범위라 같은 배치는 같은 키에 덮어씁니다.
-  - 싱크는 요청 경로를 막지 않습니다. 싱크가 실패하면 커서가 멈추고 재시도합니다(지수 백오프, 최대 5분).
+  - 각 레코드를 최소 1회 전달합니다. 전송은 끝났지만 커서를 옮기기 전에 디스패처가 멈추면 같은 배치를 다시 보냅니다. 수신 측에서는 레코드의 `id`로 중복을 걸러 내세요. S3 객체 키는 id 범위로 정하므로 같은 배치는 같은 키에 덮어씁니다.
+  - 싱크 전송에 실패해도 요청 처리는 계속됩니다. 커서는 이동하지 않으며 지수 백오프로 재시도합니다. 재시도 간격은 최대 5분입니다.
     - 이 상태는 메트릭 `kubeast_audit_sink_pending`·`_failures_total`·`_last_success_timestamp_seconds`와 알람 `KubeastAuditSinkStalled`로 드러납니다.
-    - 전송 결과는 감사 행으로 남기지 않습니다(감사가 감사를 낳는 루프가 되므로).
-  - 내보내는 레코드(snake_case)는 DB 행 그대로입니다(마스킹은 기록할 때 이미 끝남):
+    - 전송 자체를 기록하면 전송할 때마다 새 기록이 생기므로 감사 로그에는 전송 결과를 남기지 않습니다.
+  - 레코드(snake_case)는 기록할 때 이미 마스킹하므로 내보낼 때는 다음 DB 필드를 그대로 씁니다.
     - `id, time, service, action, result, error, actor_user_id, actor_email, target_type, target_id, target_email, cluster, namespace, path, request_ip, user_agent, request_id, before, after`
-  - 설정은 차트 `audit.sinks[]`에 합니다(비밀은 Secret 이름만). Object Lock(WORM)은 버킷 기본 보존에 맡깁니다. Kubeast는 `s3:PutObject`를 쓰고, 앵커 digest와 버킷이 다시 쓰기를 거절한 배치를 다시 읽는 데 `s3:GetObject`를 씁니다.
-- **무결성(해시 체인 · 앵커, `AUDIT_INTEGRITY_*`, 차트 `audit.integrity`)**:
+  - 차트의 `audit.sinks[]`에서 싱크를 설정합니다. 비밀값은 Secret 이름으로만 참조하세요. Object Lock(WORM)은 버킷의 기본 보존 정책을 따릅니다. Kubeast에는 쓰기용 `s3:PutObject`가 필요합니다. 앵커 digest를 다시 읽거나 버킷이 덮어쓰기를 거부한 배치를 대조할 때는 `s3:GetObject`도 필요합니다.
+- 무결성(해시 체인 · 앵커, `AUDIT_INTEGRITY_*`, 차트 `audit.integrity`):
   - 봉인: auth-service의 sealer가 `AUDIT_INTEGRITY_SEAL_SEC`(기본 10초)마다 아직 봉인되지 않은 행을 id 순으로 묶어 다음 값을 채웁니다.
     - `chain_seq`(봉인 순번)
     - `prev_hash`
     - `row_hash = sha256(prev_hash ‖ 0x1e ‖ 정규화 행)` — 정규화 식은 `internal/auditchain.CanonSQL`이고, Postgres가 만든 문자열이라 psql 한 줄로 다시 계산할 수 있습니다.
-  - 쓰기 경로는 바뀌지 않습니다(서비스들은 INSERT만 함).
+  - 쓰기 경로에서 서비스는 이전처럼 INSERT만 합니다.
   - 앵커: `AUDIT_INTEGRITY_ANCHOR_SINK`에 s3 싱크 이름을 주면 `AUDIT_INTEGRITY_ANCHOR_HOURS`(기본 24)마다 체인 머리를 다이제스트 JSON으로 만들어 씁니다.
     - 형식: `{version, created_at, from_seq, to_seq, rows, head_hash, prev_anchor{object_key, hash}, access_reviews[{id, reviewed_at, hash}], hash_algorithm}`
     - 위치: 그 싱크 버킷의 `<prefix>digests/YYYY/MM/DD/<HHMMSS>Z-<from>-<to>-<anchor_hash 앞 8자>.json`(새 행이 없어도 씀, 메타데이터 `anchor-hash` · 같은 초에 같은 구간을 두 번 써도 이름이 다름)
     - 기록: `audit_anchors`에도 남깁니다.
-    - auth-service가 여러 대여도 주기마다 앵커는 한 대만 씁니다. 앵커는 Postgres advisory lock을 잡고 하나씩 씁니다. 마지막 주기 앵커가 다른 replica의 것이고 한 주기(1분 여유)가 안 됐으면 그 replica는 이번 주기를 쓰지 않습니다. "지금 앵커"는 쓰는 중인 앵커를 기다렸다가 그 위에 씁니다.
+    - auth-service를 여러 대 실행해도 주기마다 한 대만 앵커를 기록합니다. Postgres advisory lock을 획득한 순서대로 기록하되, 다른 replica가 마지막 주기 앵커를 기록한 뒤 아직 한 주기(1분 여유)가 지나지 않았으면 이번 기록을 건너뜁니다. "지금 앵커"로 요청하면 진행 중인 쓰기가 끝날 때까지 기다렸다가 이어서 기록합니다.
   - 관리자(`admin.audit.read`)는 다음을 할 수 있습니다.
     - `GET /api/v1/auth/admin/audit/integrity`로 상태 확인
     - `POST …/integrity/verify {from_seq?, to_seq?, anchors?}`로 구간 재계산(기본 = 마지막 앵커부터, 상한 200,000행 → 413)
     - 재계산 결과: `{ok, first_bad_seq, reason: hash_mismatch|chain_break|gap|anchor_mismatch, anchors[{head_ok, object_ok, reviews_ok}]}`
   - `admin.audit.export` 권한이 있으면 `POST …/integrity/anchor`로 즉시 앵커를 만들 수 있습니다.
-  - 한계: 체인만으로는 남아 있는 행이 서로 이어지는지만 알 수 있습니다. 검증은 구간 시작부터 지금의 머리까지 걷기 때문에 다음은 잡지 못합니다.
+  - 한계: 검증은 지정한 구간의 시작부터 현재 체인의 머리까지 해시를 대조합니다. 남은 행이 서로 이어지는지는 확인할 수 있지만 다음 경우는 탐지할 수 없습니다.
     - 봉인 전 창(≤ SEAL_SEC)에 지워진 행.
     - 마지막 앵커 뒤에 봉인된 행을 체인 끝에서 잘라 낸 경우(최대 `AUDIT_INTEGRITY_ANCHOR_HOURS`, 기본 24시간). 남은 것은 더 짧지만 온전한 체인입니다. 잘라 낸 뒤에 만든 앵커도 이를 잡지 못합니다.
     - 앵커 싱크가 없는 설치(기본값)에서 DB에 쓸 수 있는 사람이 체인 전체를 다시 계산한 경우. DB 밖에 대조할 것이 없습니다.
@@ -102,16 +108,16 @@ AGENTS.md와 CLAUDE.md가 정본으로 가리키는 문서입니다.
 
 ### 5-1. 이름 규칙
 
-`<domain>.<object>.<verb>` — 소문자로 쓰고 점으로 구분합니다.
-verb는 지금 쓰고 있는 것에서 고릅니다:
+액션 이름은 `<domain>.<object>.<verb>` 형식입니다. 소문자로 쓰고 각 부분을 점으로 구분합니다.
+verb는 이미 쓰고 있는 이름 중에서 고릅니다.
 `create` `update` `delete` `read` `reveal` `exec` `shell` `drain` `cordon` `uncordon` `apply` `rollback` `upgrade`
 `uninstall` `test` `trigger` `suspend` `resume` `set` `unset` `sync` `send` `call` `approve` `reject` 등.
 
 ### 5-2. 카탈로그 초기 확정
 
-코드에서 추출했습니다(2026-09-27). 서비스별로 정리합니다.
+2026-09-27에 코드에서 추출한 액션을 서비스별로 묶었습니다.
 
-**auth-service (`auth` / `admin`)** — `cluster`는 클러스터에 대한 행(역할 부여·접근 요청·클러스터 전환 등)만 채우고, 로그인처럼 클러스터와 무관한 행은 비웁니다.
+auth-service (`auth` / `admin`): 역할 부여, 접근 요청, 클러스터 전환처럼 클러스터와 관련된 행에만 `cluster`를 채웁니다. 로그인처럼 클러스터와 무관한 행에서는 비워 둡니다.
 
 | 액션 | 뜻 |
 |---|---|
@@ -150,10 +156,10 @@ verb는 지금 쓰고 있는 것에서 고릅니다:
 | `admin.audit.verify` | 관리자(`admin.audit.read`)의 체인 검증 — `after` = `{from_seq, to_seq, rows, ok, first_bad_seq, reason, anchors, objects}`; 범위 초과(413)·오류는 `failure` |
 | `admin.audit.anchor` | 관리자(`admin.audit.export`)의 "지금 앵커" — `after`는 `audit.chain.anchor`와 같고, actor = 관리자 |
 
-**k8s-service (`k8s` / `helm`)** — 행의 공통 값:
+k8s-service (`k8s` / `helm`) — 행의 공통 값:
 
-- `cluster`: 모든 행에서 요청이 가리킨 클러스터 id입니다(`?cluster=`; 없으면 레지스트리 기본 클러스터인 self 클러스터, 그것도 없으면 가장 먼저 등록한 클러스터).
-- `request_ip`: 게이트웨이가 본 클라이언트 주소입니다(`X-Real-IP`; `X-Forwarded-For`는 읽지 않으며, 앞단 프록시는 차트 `gateway.trustedProxies`에 적음).
+- `cluster`: 요청 대상 클러스터의 id를 모든 행에 남깁니다. `?cluster=`가 없으면 레지스트리의 기본값인 self 클러스터를 사용하고, self 클러스터도 없으면 가장 먼저 등록한 클러스터를 사용합니다.
+- `request_ip`: 게이트웨이가 확인해 `X-Real-IP`로 전달한 클라이언트 주소입니다. `X-Forwarded-For`는 사용하지 않습니다. 앞단 프록시는 차트의 `gateway.trustedProxies`에 지정하세요.
 
 | 액션 | 뜻 |
 |---|---|
@@ -183,7 +189,7 @@ verb는 지금 쓰고 있는 것에서 고릅니다:
 | `helm.release.reveal` | 릴리스의 manifest·values·hooks·diff와 롤백·값 변경의 **미리 보기(dry-run) diff**를 **마스킹 없이** 읽는 경우 — `resource.secret.reveal`이 있는 사람만 해당합니다. 권한이 없으면 Secret 문서를 빼고 민감 값을 가린 뒤 돌려주며 기록하지 않습니다. 이때 diff는 양쪽 원문을 먼저 가린 뒤 만듭니다(diff 출력을 가리면 +/- 줄 머리 때문에 값이 남음). AI의 `helm_read`는 권한과 상관없이 `?masked=1`로 가린 본을 요청하며 기록하지 않습니다. `after.section` = manifest/values/hooks/diff/detail/`rollback dry-run`/`upgrade dry-run` |
 | `helm.release.upgrade` / `.rollback` / `.uninstall` / `.test` | Helm 쓰기(uninstall은 `?confirm=<release>` 필수). dry-run은 이 액션으로 남기지 않고, 그 diff를 원문으로 보면 `helm.release.reveal`로 남습니다. upgrade의 `after` = `{newRevision, values_keys, values_len}`(최상위 키 이름)입니다. values 글은 남기지 않습니다. 거절의 `error`는 그 안에 인용된 문자열 값(4자 이상)을 `***`로 바꾸고, values를 읽지 못했으면 `values must be valid YAML`만 남깁니다. values를 보낸 사람은 응답에서 전체 사유를 그대로 받습니다. `resource.secret.reveal`이 없으면, 가려진 values에서 보인 자리에 그대로 둔 가림 글자(`<REDACTED:…>`)는 그것이 가린 값을 뜻하고 그 값은 그대로 유지됩니다. `after`의 `kept_masked`가 그 자리를 남기고(`db.url`, `items[0].password`, 값은 남기지 않습니다), `error`는 그 값을 길이와 상관없이 `***`로 바꿉니다. 다른 자리의 가림 글자는 업그레이드를 400으로 거절하고, `failure` 행의 `error`가 그 자리를 말합니다. 가림 글자가 있던 자리에 다른 것을 썼거나 그 줄을 지웠으면 `changed_masked`가 그 자리를 남깁니다(같은 꼴, 값은 남기지 않습니다). 보낸 글로만 판단하고 값과 비교하지 않으므로, 쓴 값이 기존 값과 같은지는 말하지 않습니다. 둘 다 목록 항목을 보였던 자리로 말합니다. 항목은 어디로 옮겨도 같은 글로 보인 항목과 짝이 되고, 같은 글의 항목은 모두 남아 있어야 하며 아니면 같은 방식으로 거절합니다 |
 
-**ai-service (`ai`)** — `cluster`는 요청의 `X-Cluster-Name`이고, 없으면 k8s-service가 정한 기본 클러스터(`GET /api/v1/cluster/current`)입니다.
+ai-service (`ai`): `cluster`에는 요청의 `X-Cluster-Name`을 기록합니다. 이 값이 없으면 k8s-service가 정한 기본 클러스터(`GET /api/v1/cluster/current`)를 기록합니다.
 세션 관리처럼 클러스터와 무관한 행은 비웁니다.
 
 | 액션 | 뜻 |
@@ -215,9 +221,9 @@ verb는 지금 쓰고 있는 것에서 고릅니다:
 
 - 목록·조회 GET(민감 읽기 제외) · 무음 목록·미리보기 · 로그 파일 목록(`ls`).
 - k8s-service 내부 경로 `/internal/clusters/*/invalidate|validate` — 서비스 토큰 + 사용자 JWT로 부르고 게이트웨이 밖에 있습니다.
-  - 그 작업(클러스터 등록·수정)은 auth-service가 `admin.cluster.*`로 남깁니다.
+  - 클러스터 등록·수정은 auth-service가 `admin.cluster.*`로 기록합니다.
 - 조사기 토큰 발급(auth-service `/internal/investigator-token`) — 조사 자체가 `ai.investigation.run`으로 남습니다.
-- 감사 봉인 실패 — 감사가 감사를 낳는 고리가 되므로 지표와 로그로 드러냅니다(`/health` `audit` 블록).
+- 감사 봉인 실패 — 실패를 다시 감사 로그에 쓰면 기록이 반복되므로 지표와 로그로 알립니다(`/health`의 `audit` 블록).
 - 채팅 대화방 만들기·메시지 저장, 받아들인 알림 웹훅 — 이유는 §5-2의 해당 행에 있습니다.
 - 요청 형식 오류(읽을 수 없는 본문·빈 필수 값·주소 모양·FastAPI 422) — 아무것도 시도하지 않은 입력 실수입니다.
   - 정책이 거부한 값(키 직접 입력·허용 안 된 주소, kubeconfig의 허용 안 된 exec 명령·TLS 검증 끄기)과 권한 거부는 failure로 남깁니다.
@@ -225,37 +231,37 @@ verb는 지금 쓰고 있는 것에서 고릅니다:
 
 ### 5-3. 새 액션 추가 절차
 
-1. §5-2에 행을 추가하고(PR에 포함), 그다음 그 액션을 `services/pkg/audit/catalog.go`의 부분 선언(`coreActions`, `consoleActions` 또는 그 모듈의 것)에 행의 차례대로 넣습니다. 둘이 다르면 `TestAuditCatalogIsTheDocs`가 실패합니다.
+1. §5-2에 행을 추가해 PR에 포함하세요. 그다음 `services/pkg/audit/catalog.go`의 해당 부분 선언(`coreActions`, `consoleActions` 또는 그 모듈의 선언)에 액션을 표와 같은 순서로 넣으세요. 둘이 다르면 `TestAuditCatalogIsTheDocs`가 실패합니다.
 2. 핸들러에서 성공과 실패를 모두 기록하고, `Before`/`After`를 마스킹합니다.
 3. `docs/*-plan.md`를 새로 쓰는 기능이면 `## N. 감사 로그` 절에 대상 액션과 권한 매핑 표를 넣습니다.
 
 ### 4-1 세션 기록(선택)
 
 - Pod exec·노드 셸 터미널에 **찍힌 출력**(사용자가 본 화면)을 asciicast v2로 녹화합니다.
-  - 키 입력은 남기지 않습니다(비밀번호처럼 에코되지 않는 입력이 남지 않도록 — asciinema 권고와 같음).
+  - asciinema의 권고에 따라 키 입력 자체는 기록하지 않습니다. 비밀번호처럼 화면에 에코되지 않는 입력은 녹화에도 남지 않습니다.
   - 세션을 시작할 때 터미널에 "이 세션은 기록됩니다" 한 줄이 찍힙니다.
-- k8s-service가 로컬 볼륨에 쓰고, **세션 중에도 `chunkSeconds`(기본 30 s)마다 조각**을 저장소에 올립니다 — k8s-service 파드가 사라져도 잃는 것은 마지막 조각 간격만큼입니다.
+- k8s-service는 출력을 로컬 볼륨에 쓰면서 세션 중에도 `chunkSeconds`(기본 30 s)마다 저장소에 조각을 올립니다. k8s-service 파드가 사라져도 마지막 조각 간격만큼의 출력만 잃습니다.
   - 저장소:
     - `s3`(S3 호환)
     - `database`(`session_recording_parts`, 세션당 1 MiB 상한)
     - `file`(PVC)
   - 목록과 상태는 `session_recordings`에 있습니다.
-- k8s-service 쪽 사정으로 끊긴 세션은 `interrupted`가 됩니다. 정상 종료나 컨테이너 재시작 때는 남은 출력까지 올리고, 파드가 사라지면 그 전에 올린 조각만 남습니다(`last_error`에 사유).
-- 녹화를 시작하지 못하면(로컬 볼륨에 쓸 수 없음) `required: true`(기본)일 때 세션을 거부합니다.
-- 업로드 실패(조각당 30 s 제한)는 세션을 막지 않고 재시도하며, 메트릭과 알람으로 드러납니다.
+- k8s-service에서 연결이 끊기면 세션 상태는 `interrupted`가 되고 사유는 `last_error`에 남습니다. 정상 종료 또는 컨테이너 재시작 때는 남은 출력까지 업로드합니다. 파드가 사라졌다면 이미 업로드한 조각만 남습니다.
+- 로컬 볼륨에 쓸 수 없어 녹화를 시작하지 못하면 `required: true`(기본)일 때 세션을 거부합니다.
+- 조각을 올리지 못해도 세션은 계속됩니다. 업로드는 조각당 30 s로 제한하고 실패하면 재시도합니다. 실패 여부는 메트릭과 알람으로 확인할 수 있습니다.
 - 세션당 `maxBytes`(기본 64 MiB)를 넘으면 녹화만 멈추고 마커와 `truncated`를 남깁니다.
 - Kubeast는 원격 저장소의 객체를 지우지 않습니다(버킷 수명주기·Object Lock). DB 행은 `retention.auditDays`를 따릅니다.
 
 ## 6. 보존
 
-- auth-service가 매일 `RETENTION_AUDIT_DAYS`(차트 `retention.auditDays`, 기본 0 = 무기한)가 지난 DB 행만 지웁니다(관리자 화면은 조회·CSV만 제공).
-  - 싱크가 하나라도 있으면 **모든 싱크가 보낸 행까지만** 지웁니다 — 멈춘 싱크가 있으면 기간이 지나도 행이 남습니다.
-- 검토 서명(접근 권한 검토 `access_reviews`, 클러스터 위생 점검 `hygiene_reviews`, 스냅샷 포함)은 `RETENTION_REVIEW_DAYS`(차트 `retention.reviewDays`, 기본 1095일)가 지나면 같은 일일 작업이 지웁니다.
-  - 그 기록은 `admin.retention.purge`의 `after.access_reviews`·`hygiene_reviews`에 남습니다.
-- 장기 보관은 S3 싱크(+ 버킷 Object Lock 기본 보존)로 하세요. DB에는 콘솔 화면·CSV·fail-closed에 필요한 기간만 두면 됩니다(S3를 켰다면 90일 정도 권장).
-- 해시 체인이 켜져 있으면 purge는 **체인 접두만** 지웁니다.
-  - 보존 기간 안 행 중 가장 작은 `chain_seq`보다 뒤에 봉인된 옛 행(늦게 커밋된 행)은 체인이 거기 닿을 때까지 남습니다.
-  - `audit_anchors`는 지우지 않습니다(크기가 작고, 지난 구간의 증거이므로).
+- auth-service는 매일 `RETENTION_AUDIT_DAYS`(차트 `retention.auditDays`)의 보존 기간이 지난 DB 행만 삭제합니다. 기본값 0이면 무기한 보관합니다. 관리자 화면에서는 조회·CSV 내보내기만 가능합니다.
+  - 싱크가 하나라도 있으면 모든 싱크가 전송을 마친 행까지만 지웁니다. 멈춘 싱크가 있으면 보존 기간이 지나도 행이 남습니다.
+- 같은 일일 작업에서 접근 권한 검토 서명(`access_reviews`)과 클러스터 위생 점검 서명(`hygiene_reviews`)도 스냅샷과 함께 삭제합니다. 검토 기록에는 별도 보존 기간인 `RETENTION_REVIEW_DAYS`(차트 `retention.reviewDays`, 기본 1095일)를 적용합니다.
+  - 삭제 결과는 `admin.retention.purge`의 `after.access_reviews`·`hygiene_reviews`에 남습니다.
+- 장기 보관에는 S3 싱크와 버킷 Object Lock 기본 보존을 사용하세요. DB 보존 기간은 콘솔 화면·CSV·fail-closed에 필요한 기간으로 정합니다. S3를 사용하면 90일 정도를 권장합니다.
+- 해시 체인을 사용하면 purge는 체인의 앞부분부터 연속된 구간만 삭제합니다.
+  - 보존 기간 안에 있는 행 중 최소 `chain_seq`가 기준입니다. 뒤늦게 커밋되어 이 순번보다 뒤에 봉인된 행은 오래된 기록이어도 삭제 대상 구간에 들어올 때까지 보관합니다.
+  - `audit_anchors`는 크기가 작고 이전 구간의 검증 근거로 쓰이므로 삭제하지 않습니다.
 - stdout 사본은 클러스터 운영자의 로그 파이프라인 정책(수집·보존·잠금)을 따릅니다.
 
 ## 7. 확인 방법

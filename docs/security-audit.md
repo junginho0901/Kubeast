@@ -4,9 +4,9 @@
 
 ## Sign-in
 
-Password sign-in checks one factor, the password. Kubeast does not offer a second factor (one-time codes, passkeys) for it. Where a second factor is required, sign people in through your identity provider ([OIDC](oidc.md)) and set `auth.passwordLogin` to `admin-only` or `off` ([OIDC](oidc.md#2-common-steps), step 6). Kubeast does not read which factors the provider used (`acr`, `amr`): the provider's policy decides.
+Password sign-in checks only the password. Kubeast doesn't offer one-time codes or passkeys as a second factor for password sign-in. If you require a second factor, use your identity provider ([OIDC](oidc.md)) and set `auth.passwordLogin` to `admin-only` or `off` ([OIDC](oidc.md#2-common-steps), step 6). The provider's policy determines which factors to check. Kubeast doesn't read `acr` or `amr` to find out which ones the provider used.
 
-The sign-in and refresh answers carry no token in their body. The session token travels only in the `HttpOnly` cookie. Scripts and CI use an API key (below). A script that signs in with a password can instead read the token from the sign-in answer's `Set-Cookie` header: the `kubeast.token` cookie, or the cookie `AUTH_COOKIE_NAME` names on an install that sets it on auth-service.
+Sign-in and refresh responses carry the session token only in the `HttpOnly` cookie. Neither response includes it in the body. Scripts and CI use an API key. A script that signs in with a password can instead read the token from the `Set-Cookie` header of the sign-in response. The cookie is `kubeast.token` unless the install sets `AUTH_COOKIE_NAME` on auth-service.
 
 ## API keys (automation)
 
@@ -19,13 +19,15 @@ An API key is a long-lived credential that scripts and CI use instead of a human
 
 The key's value (`kbk_…`) is shown only once.
 
-The key does not call the API itself. It is exchanged for a short-lived access token. The token carries the permissions the issuer holds at that moment, cut down to the key's scope, so it cannot do more than the issuer.
+Exchange the API key for a short-lived access token before calling the API. At exchange time, Kubeast limits the token to the permissions its issuer currently holds within the key's scope.
 
-On each cluster the token keeps the role of the issuer's grant there. The ceiling lowers a built-in role, never raises it. A custom role keeps its name, with its permissions cut down to the ceiling. Only a global admin, who holds every cluster, takes the ceiling's name.
+The token uses the issuer's role on each cluster. The key's ceiling can lower a built-in role but can't raise it. A custom role keeps its name even when the ceiling limits its permissions. Only a global admin's token takes the name of the ceiling, because a global admin has access to every cluster.
 
-An access token from a key does not manage the account. Issuing or revoking a key, changing the password and cancelling an access request need a signed-in session; the token gets 403 and the attempt is recorded as a failure. It can file an access request (the MCP tool `request_access`), which an admin decides. It does not manage AI models either: that takes `admin.ai_models.*` in the global permissions, which a key's token never carries, whatever its owner's role is called.
+Use a signed-in session to issue or revoke keys, change your password or cancel an access request. A key's access token gets a 403 for those operations, and the audit log records the failure. The token can file an access request through the MCP tool `request_access`. An admin decides whether to approve it.
 
-Once the key is revoked or expires, the next exchange is refused. Tokens already obtained with that key are refused within the services' token check interval (30 seconds). Only the owner can issue a key, but an admin can revoke someone else's key from the user details.
+Managing AI models requires `admin.ai_models.*` in the global permissions. A token obtained from a key never carries those permissions, regardless of the owner's role name.
+
+Revoking a key or letting it expire prevents the next exchange. Services reject tokens already issued from that key within their token check interval (30 seconds). Only the owner can issue a key. An admin can revoke another person's key from the user details.
 
 ```bash
 TOKEN=$(curl -s -X POST https://console.example.com/api/v1/auth/token \
@@ -42,31 +44,31 @@ To turn it off, set `auth.apiKeys.enabled: false` (`API_KEYS_ENABLED` in compose
 
 ## Sign-in limits and sessions
 
-Sign-in has two limits. Single sign-on's own limits are the identity provider's.
+Kubeast limits sign-in traffic at the gateway and password attempts per account. The identity provider sets its own limits for single sign-on.
 
-- The gateway takes 10 requests a second, with a burst of 20, from each client address on the sign-in routes (`login`, `register`, `oidc/login` and the API key exchange `token` under `/api/v1/auth/`) and answers 429 past that. Each gateway pod counts on its own. Behind an Ingress or a load balancer, list their addresses in `gateway.trustedProxies`, or every client counts as the proxy's one address.
-- Five wrong passwords for one account, each within 15 minutes of the one before, lock its password sign-in for 15 minutes (auth-service's `LOGIN_MAX_FAILURES` and `LOGIN_LOCKOUT_MINUTES`; the chart has no value for them). While it is locked the right password is refused too, and tries do not make the lock longer. A locked account, a wrong password and an unknown address get the same 401, and an unknown address takes the same hashing time. The audit log records `user.login.failed` with the reason, and `user.login.locked`.
+- Each gateway pod allows 10 requests per second per client address, with a burst of 20. This applies to `login`, `register`, `oidc/login` and the API key exchange `token` under `/api/v1/auth/`. Excess requests get 429. Behind an Ingress or load balancer, set `gateway.trustedProxies` to the proxy addresses. Otherwise all clients share the proxy's limit.
+- Five wrong passwords on the same account lock password sign-in for 15 minutes if each attempt came within 15 minutes of the previous one. auth-service uses `LOGIN_MAX_FAILURES` and `LOGIN_LOCKOUT_MINUTES`. The chart has no values for these settings. During the lock, even the right password is refused. Further attempts don't extend it. Locked accounts, wrong passwords and unknown addresses all get the same 401, and unknown addresses take the same hashing time. The audit log records `user.login.failed` with the reason and records `user.login.locked` for the lock.
 - The lock ends by itself after 15 minutes. A successful sign-in clears the count, and an admin's **Unlock** in Admin → User Management or a password reset ends the lock at once.
 
 Someone who knows an account's address can keep its password sign-in locked by sending five wrong passwords every 15 minutes. They cannot tell that it is locked, and the lock does not touch the account's single sign-on, its API keys or its open sessions. Where that matters, set `auth.passwordLogin: "admin-only"` or `"off"` once single sign-on works ([SSO setup](oidc.md)).
 
-One account may be signed in from any number of browsers at once: Kubeast sets no cap, and a new sign-in leaves the others as they are. Signing out ends that sign-in only; a password change, and an admin changing the account's role or password, end all of them.
+One account can sign in from any number of browsers. A new sign-in leaves existing sessions active. Signing out ends only that session. Changing your password ends all sessions, as does an admin changing the account's role or password.
 
 ## Open connections
 
-A terminal, a followed log and a live list are authenticated when they open. The browser cannot hand them a new token afterwards, so they do not end with their token.
+A terminal, followed log or live list authenticates when it opens. The browser can't replace the token on an open connection, so token expiry alone doesn't close it.
 
-- k8s-service asks every 30 seconds whether the session behind each one still stands: the user's `token_version` is the same, the user or API key still exists, and the absolute session lifetime (`auth.sessionAbsoluteHours`) has not passed.
-- When it does not, the connection ends within that interval and says why: a terminal prints the reason and hangs up its shell, a followed log adds the reason as its last line, and a live list goes to the sign-in page unless the browser already holds a newer session.
+- Every 30 seconds k8s-service checks that the user's `token_version` still matches, that the user or API key still exists and that the session is within `auth.sessionAbsoluteHours`.
+- If the session is no longer valid, the connection closes within that interval. A terminal prints the reason and hangs up its shell. A followed log displays the reason on its last line. A live list opens the sign-in page unless the browser already has a newer session.
 - A terminal or followed log ended this way leaves a `k8s.session.end` row.
-- If the version cannot be read (the database is down), connections keep running for 5 minutes and then end without ending the sign-in: a live list connects again by itself, a terminal offers Reconnect, and a followed log says to open it again.
+- If the database is down and k8s-service can't read the version, existing connections continue for 5 minutes and then close. The user stays signed in. A live list reconnects automatically, a terminal offers Reconnect, and a followed log asks the user to reopen it.
 - New requests while the version cannot be read (a read with no answer within 2 s included, `docs/audit-log-plan.md` D4): auth-service refuses them with 503 and `Retry-After` within those 2 s. The other services take a request on the version they read in the last 5 minutes, and refuse it with 503 once that is older. A token older than the version read, or of a sign-in seen signed out, stays refused. None answers a token it could not check with 401, which the console reads as signed out; ai-service's MCP endpoint does, so an MCP client takes a database restart as an invalid token.
 - A session with no activity keeps its open connections while the above holds. The token's expiry alone ends nothing, or a followed log would stop every `auth.tokenTTLMinutes`.
-- Taking a permission from a custom role moves the `token_version` of the accounts holding it, so their open connections end within that interval; adding one or changing the description ends nothing.
+- Removing a permission from a custom role changes `token_version` for accounts with that role. Their open connections close within the check interval. Adding a permission or editing the description leaves connections open.
 
 ## Access review
 
-The access review puts "who can do what right now" on one page for periodic review, and records that the review was done. It maps to ISMS-P 2.5.6 (access rights review) and NIST 800-53 AC-2(j). Admin → Access review shows five sections as tables.
+In Admin → Access review, five tables show who currently has access and what they can do. Reviewers can record when they complete a periodic review. This maps to ISMS-P 2.5.6 (access rights review) and NIST 800-53 AC-2(j).
 
 | Section | Contents | Flags |
 |---|---|---|
@@ -87,7 +89,7 @@ The access review puts "who can do what right now" on one page for periodic revi
 
 ## Dormant account auto-lock
 
-The report above **shows** dormant accounts; this feature **closes** them without anyone looking. It addresses the ISMS-P 2.5.6 deficiency example "accounts not accessed for 6 months or more still active" and NIST 800-53 AC-2(3).
+The access review identifies dormant accounts. Enable automatic lockout to close them without a manual review. This addresses the ISMS-P 2.5.6 deficiency example "accounts not accessed for 6 months or more still active" and NIST 800-53 AC-2(3).
 
 With `auth.dormantAccounts.enabled: true`, a sweeper inside auth-service runs every `sweepHours` (24). It locks **accounts with no login and no API key exchange** for `days` (90) and revokes their sessions. An account that was never used counts from its creation date.
 
@@ -115,14 +117,14 @@ Not checked:
 
 - Signing in. A password chosen before a rule existed still signs in; the rules apply when it is next changed.
 - The password an admin's reset makes (16 random letters and digits).
-- The first admin's password, `DEFAULT_ADMIN_PASSWORD`, is not refused. The chart generates one. When one you set with `admin.password` breaks a rule above, auth-service at start and `reset-admin` log one warning that it does not meet the rules, the same line whichever rule it breaks, and go on; sign in with it and change it. At the starts after the first, auth-service logs it only while the admin account still opens with that value. Neither the value nor the rule is in the log, since a rule's words can tell part of the value.
+- Kubeast accepts the first admin's `DEFAULT_ADMIN_PASSWORD`. The chart generates one unless you supply `admin.password`. If your password breaks a rule above, auth-service at startup and `reset-admin` log a warning and continue. Sign in and change the password. After the first startup, auth-service warns only while the admin account still accepts that password. All rule failures produce the same warning, without the password or the rule, because naming the rule could reveal part of the password.
 - Whether a password is in a published set of breached passwords (ASVS V6.2.12). That needs an outside service or a large download, which Kubeast does not make.
 
 ## Audit sinks (S3 · webhook · email · file)
 
 The audit log's primary store is the DB; sinks **copy** its rows **out**.
 
-One auth-service replica keeps a cursor per sink in the DB ("how far it has sent") and sends rows in batches. A dead sink does not block requests, and sending resumes once it recovers. Delivery is at-least-once, so deduplicate by the record's `id`.
+One auth-service replica sends audit rows in batches and tracks its progress in the DB with a cursor for each sink. If a sink goes down, requests continue and delivery resumes when the sink recovers. Delivery is at-least-once, so deduplicate by the record’s `id`.
 
 Without sinks, nothing changes.
 
@@ -166,7 +168,7 @@ retention:
   - IAM permissions on the sink's prefix: `s3:PutObject` and `s3:GetObject`. The anchor's **Verify** reads the digests back with `GetObject` (`<prefix>digests/*`), and a batch that a locked bucket refuses to write again is read back (below). Without `s3:GetObject`, Verify marks each anchor's object check as failed with the access error, and such a batch keeps failing.
   - In compliance mode, not even root can delete during the period.
 - **Google Cloud Storage and Cloudflare R2** do not take S3 Object Lock. Use their own retention: a GCS bucket retention policy (Bucket Lock makes it permanent), or an R2 bucket lock rule on the prefix.
-  - Such a bucket refuses to replace an object: GCS answers 403 (`retentionPolicyNotMet`), R2 answers 409. A batch is sent again when the cursor did not move after a write that went through, and it goes to the same key. When that second write is refused, Kubeast reads the key back and counts the batch as sent if the object holds the same bytes. If it holds other bytes or cannot be read, the send stays failed and the sink stalls.
+  - Such a bucket refuses to replace an object: GCS returns 403 (`retentionPolicyNotMet`), R2 returns 409. A batch is sent again when the cursor did not move after a write that went through, and it goes to the same key. When that second write is refused, Kubeast reads the key back and counts the batch as sent if the object holds the same bytes. If it holds other bytes or cannot be read, the send stays failed and the sink stalls.
   - Leave `sse` empty. R2 refuses the `x-amz-server-side-encryption` header, and GCS encrypts stored objects without it.
   - GCS: `endpoint: https://storage.googleapis.com` and a service account's HMAC key as `accessKeyId` and `secretAccessKey`. For this endpoint only, Kubeast leaves `Accept-Encoding` out of the request signature and drops the `x-id` query parameter, which GCS needs; requests to other endpoints are unchanged. `region` can stay empty or be `auto`.
   - R2: `endpoint: https://<account id>.r2.cloudflarestorage.com`, `region: auto` (empty works too), and the S3 keys of an R2 API token.
@@ -220,30 +222,30 @@ On local kind, the dev values anchor to the `dev-s3` stand-in (`e2e/tests/audit-
 
 ## Session recording (exec · node shell)
 
-When session recording is on (`sessionRecording.enabled`, default off), the **output printed** to Pod exec and node shell terminals is recorded as asciicast v2. This is what the user saw: typed commands show through the echo, and password input that is not echoed is not kept.
+With session recording enabled (`sessionRecording.enabled`, default off), Kubeast records Pod exec and node shell terminal output in asciicast v2. The recording shows what the user saw. It includes commands echoed by the terminal and excludes password input with echo turned off.
 
 When a session opens, the terminal first prints one line, "This session is recorded" ("이 세션은 녹화됩니다" on a Korean screen). The recording keeps that line too. The audit row (`k8s.pod.exec` or `k8s.node.shell`) gets a `recording_id`.
 
-An exec through an AI tool has no recording: it is one command and its result, not a terminal. Its command, masked, is in the `k8s.pod.exec` row and in `ai.tool.execute` or `ai.mcp.call`. A terminal's own command is masked in its row the same way.
+AI exec tools run a single command and return its result. They don't open a terminal session to record. The masked command appears in `k8s.pod.exec` and in `ai.tool.execute` or `ai.mcp.call`. A terminal's audit row masks its command the same way.
 
-- **Storage**: during the session, k8s-service writes to a local volume and uploads chunks every `chunkSeconds` (default 30 seconds). If the k8s-service pod disappears, only the last chunk interval is lost. The store is one of:
-  - `s3`: recommended for production, with the same fields as the audit S3 sink. S3 keys are mounted as files, so they do not touch k8s-service's IRSA identity. For Google Cloud Storage (`endpoint: https://storage.googleapis.com`) it signs its requests as the audit S3 sink does, leaving `Accept-Encoding` out of the signature and dropping `x-id`; requests to other endpoints are unchanged.
+- During a session, k8s-service writes locally and uploads a chunk every `chunkSeconds` (default 30 seconds). If the pod disappears, it loses at most the last chunk interval. Choose one of these stores:
+  - For production, use `s3` with the same fields as the audit S3 sink. k8s-service mounts the S3 keys as files, leaving its IRSA identity unchanged. For Google Cloud Storage (`endpoint: https://storage.googleapis.com`), it signs requests the same way as the audit S3 sink. It omits `Accept-Encoding` from the signature and drops `x-id`. Other endpoints keep their existing request format.
   - `database`: 1 MiB per session, for small installs without S3.
   - `file`: a PVC.
-- **Interrupted sessions**: a session cut off for reasons on the k8s-service side stays as `interrupted`.
+- A session that ends unexpectedly on the k8s-service side keeps the status `interrupted`.
   - A graceful shutdown (rollout, drain) or a container restart uploads all the remaining output.
-  - If the pod disappears entirely, only the chunks uploaded before that remain. Another k8s-service marks its recordings `interrupted` one to one and a half minutes after that pod last said it holds them.
-  - During a rollout the new pod starts while the old one still records; it leaves those recordings to the old pod.
-  - The size in the list is the size kept (uploaded). The play button is disabled when no chunk was uploaded.
-- **When the terminal drops**: if the terminal goes away without `exit` because the browser tab was closed or the network dropped, k8s-service sends Ctrl-C and Ctrl-D to the shell to end it.
+  - If the whole pod disappears, only uploaded chunks remain. Another k8s-service marks the recordings `interrupted` one to one and a half minutes after the pod last reported owning them.
+  - During a rollout, the replacement pod leaves active recordings with the old pod, which is still recording.
+  - The list shows the size successfully uploaded. Playback is disabled if no chunks were uploaded.
+- If the browser tab closes or the network drops without an `exit`, k8s-service sends Ctrl-C and Ctrl-D to close the shell.
   - The container runtime does not clean up the processes of a disconnected exec.
   - A foreground program that ignores these keys, such as an editor, may be left running.
 - **Failures**:
   - If recording cannot start because the local volume cannot be written, the session is refused (`required: true`).
-  - If an upload to the store fails, or one chunk does not finish within 30 seconds, the session goes on. Uploads are retried, and the problem shows up as the alert `KubeastSessionRecordingUploadStalled`.
-  - Past `maxBytes` per session (default 64 MiB; 1 MiB in the `database` store), only the recording stops. The session goes on and its terminal is not told, so output after that point is not recorded. The recording ends with a marker saying so and the list shows ✂. The open and failure rows in the audit log stay as they are. `required` is about starting a recording, not this.
-- **Playback**: in Admin → Session recordings (permission `admin.sessions.read`), you can play a recording or download the `.cast` or a text copy. Exec rows in Audit Logs play too. Every time a recording is opened, `admin.session.read` is audited.
-  - That permission reaches the recordings of every cluster, also one its holder has no grant on, unlike the other admin permissions: an auditor's job crosses clusters. A recording shows whatever was printed in the terminal, Secret values included, so give it as you would access to those clusters.
+  - A failed upload or a chunk that doesn't finish uploading within 30 seconds leaves the session running. k8s-service retries uploads, and `KubeastSessionRecordingUploadStalled` reports the problem.
+  - If a session exceeds `maxBytes` (default 64 MiB, or 1 MiB with the `database` store), the session continues but the recording stops. The terminal gets no notification and subsequent output isn't recorded. A marker at the end of the recording explains the cutoff, and the list shows ✂. The open and failure audit rows stay as they are. `required` applies only when starting the recording.
+- With `admin.sessions.read`, open Admin → Session recordings to play a recording or download the `.cast` file or a text copy. You can also start playback from exec rows in Audit Logs. Opening a recording generates an `admin.session.read` entry.
+  - This permission covers recordings on every cluster, even one where the holder has no cluster grant. Its scope differs from the other admin permissions because an auditor works across clusters. Terminal output can include Secret values. Grant recording access as carefully as access to the clusters themselves.
   - The list comes a page at a time (`GET /api/v1/cluster/recordings`, `limit` and `offset`), and its `X-Kubeast-Total` header is how many recordings match the filter; the list's footer and the AI tool `session_recordings` give that count.
 - **Player and CSP**: the player (asciinema-player) runs the terminal in WebAssembly. That is why the `script-src` of the CSP the gateway sends includes `'wasm-unsafe-eval'`, not `'unsafe-eval'` (`helm/kubeast/files/nginx.conf`).
   - If an Ingress or proxy in front overwrites the CSP header, it must allow the same value for playback to work. Without it, the player stops at the ▶ button and `--:--`.
@@ -289,7 +291,7 @@ A write tool's arguments stay as written only while the call needs them. The ans
   - exec, attach, port-forward and log streams pass through it too. An upgraded connection (exec) is listed when it ends, with status 101.
   - kubectl's own discovery reads (`/api`, `/apis`, `/openapi`) go through it but are not listed.
   - `TOOL_SERVER_KUBECTL_PROXY=false` on tool-server sends kubectl to the cluster directly with `--as`, without the list. Nothing then reads its requests, so [Kubeast's own and the node shell's namespaces](cluster-requirements.md#who-reaches-kubeasts-own-namespace) are held by kubectl's arguments (a list of kinds such as `pods,secrets` kind by kind), and every namespace's Secrets are refused to anyone but a global admin on the cluster Kubeast runs on.
-  - A proxy that was to run and did not start (the variable left as it is) leaves the kubectl tools refused with that reason until tool-server restarts, instead of sending them directly. The other tools and the screens are unaffected.
+  - If the proxy is configured to run but fails to start, kubectl tools report that failure and refuse calls until tool-server restarts. They never send those calls directly. Other tools and screens continue to work.
   - On both paths a call that names no namespace works in `default`: the kubeconfig kubectl reads names it in its context, as `kubectl config set-context --namespace` does, and a namespace a registered kubeconfig names is not used. Without it, kubectl in the tool-server pod would take the pod's own namespace.
 
 ## Gateway response headers

@@ -2,14 +2,9 @@
 
 # Database: TLS, backup and restore
 
-Kubeast keeps its durable state in one PostgreSQL database (users, roles,
-registered clusters, chat sessions and messages, tool approvals, model
-configs, audit log). This page covers how the services connect to it over TLS,
-and how to back up and restore the in-cluster database the chart installs by
-default. The procedure below was rehearsed on kind: dump → uninstall + PVC
-delete → reinstall → restore → check login, row counts and registered clusters.
-That run used `pg_restore --clean --if-exists`; the commands below that empty
-the schema first were run on PostgreSQL 18 with dumps of 0.7.5 to 0.7.9.
+One PostgreSQL database holds Kubeast's users, roles, registered clusters, chat sessions and messages, tool approvals, model configs and audit log. You can use TLS for service connections to PostgreSQL. By default the chart installs PostgreSQL in the cluster, where you can back it up and restore it.
+
+In the kind rehearsal, we dumped the database, uninstalled Kubeast, deleted the PVC, reinstalled and restored the dump. We checked login, row counts and cluster registrations afterward. That run used `pg_restore --clean --if-exists`. The restore commands below empty the schema first. They were tested on PostgreSQL 18 with dumps from 0.7.5 to 0.7.9.
 
 ## What lives where
 
@@ -20,15 +15,11 @@ the schema first were run on PostgreSQL 18 with dumps of 0.7.5 to 0.7.9.
 | kubeconfigs of registered clusters | Secrets created by auth-service in the release namespace (`clusters.kubeconfig_secret_name`); in-cluster (`self`) mode has none | same — a restored database row without its Secret needs the cluster re-registered |
 | LLM API keys | Secret named by `model_configs.api_key_secret_name` | same |
 
-A database restore therefore brings back users, permissions, audit history,
-chat history and cluster registrations. The Secrets next to it must come from
-their own source of truth.
+Restoring the database recovers users, permissions, audit history, chat history and cluster registrations. Restore the corresponding Secrets separately from the source that manages them.
 
 ## TLS to the database
 
-`DATABASE_URL` is one URL read by every service. The Go services (pgx) and the
-ai-service (asyncpg, translated in `app/db_ssl.py`) both honour libpq's
-`sslmode` and `sslrootcert` in it.
+All services read `DATABASE_URL`. Set libpq's `sslmode` and `sslrootcert` in that URL. The Go services use pgx, and ai-service translates those settings for asyncpg in `app/db_ssl.py`.
 
 | values | effect |
 |---|---|
@@ -49,9 +40,9 @@ postgresql:
     key: ca.crt
 ```
 
-Kubeast signs in with the user and password in `DATABASE_URL`. RDS IAM database authentication (a short-lived token in place of the password) is not used, so give the database user a password.
+Kubeast connects using the username and password in `DATABASE_URL`. Give the database user a password even on RDS. Kubeast does not use RDS IAM database authentication with short-lived tokens.
 
-Behind PgBouncer, use session pooling or connect directly: k8s-service and auth-service each pick one replica for a job with a session advisory lock held on one connection, which transaction pooling does not keep to one server session.
+Behind PgBouncer, use session pooling or connect directly. k8s-service and auth-service each elect a replica for a job by holding a session advisory lock on one connection. Transaction pooling can move that connection between server sessions.
 
 ## Backing up the in-cluster database
 
@@ -105,16 +96,9 @@ Check that:
 - `GET /api/v1/clusters` lists the registrations;
 - the schema version table shows the same versions as before.
 
-If the dump is from an **older** Kubeast (lower `goose_db_version`), the same
-commands restore it, and auth-service applies the missing migrations at boot
-(`MIGRATIONS_MODE=startup`) or the hook Job does on the next upgrade.
+Use the same restore commands for a dump from an older Kubeast release with a lower `goose_db_version`. auth-service applies the missing migrations at startup with `MIGRATIONS_MODE=startup`. If you use the hook Job, it applies them at the next upgrade.
 
-Empty the schema first. `pg_restore --clean --if-exists` alone drops only what
-the dump holds: over a database of a newer Kubeast, a table that the dump does
-not hold and that refers to one of its tables keeps that table from being
-replaced, and pg_restore reports the errors and goes on. A dump of 0.7.7 or
-earlier restored that way over a database of 0.7.8 or later does not replace
-`auth_users`, since `ended_sign_ins` refers to it.
+Empty the schema before restoring. `pg_restore --clean --if-exists` only drops objects included in the dump. A newer database can contain another table that references one of those objects and prevents pg_restore from replacing it. pg_restore reports the error and continues. For example, restoring a dump from 0.7.7 or earlier over a database from 0.7.8 or later leaves `auth_users` in place because `ended_sign_ins` refers to it.
 
 ### From a volume snapshot
 
@@ -130,16 +114,11 @@ earlier restored that way over a database of 0.7.8 or later does not replace
        existingClaim: kubeast-postgres-restored
    ```
 
-   The chart stops rendering its own PVC and mounts yours. The data directory
-   is a complete PostgreSQL cluster, so no `pg_restore` is needed; the server
-   starts from it. Do the same login / count checks.
+    The chart stops rendering its PVC and mounts the one you supplied. PostgreSQL starts directly from the snapshot's complete data directory, so you can skip `pg_restore`. Repeat the login and row-count checks.
 
 ## Upgrading the PostgreSQL major version
 
-A PostgreSQL server does not start on a data directory from another major
-version ("database files are incompatible with server"), so changing
-`images.postgres` to a new major needs the data moved once. Move it to a new
-volume and keep the old one for a rollback (rehearsed 15 → 18):
+A PostgreSQL server cannot open a data directory from another major version. It reports "database files are incompatible with server". When changing `images.postgres` to a new major version, migrate the data once to a new volume. Keep the old volume for rollback. The rehearsal upgraded from 15 to 18.
 
 ```bash
 NS=<ns>

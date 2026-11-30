@@ -4,53 +4,53 @@
 
 ## 정책 보고서 (Policy Reports)
 
-Kyverno·Trivy Operator 같은 정책 엔진이 리소스마다 쓰는 `wgpolicyk8s.io/v1alpha2` `PolicyReport`(Namespace 리소스)·`ClusterPolicyReport`(클러스터 리소스)를 **읽기만** 해서 모아 보여 줍니다.
+Kyverno나 Trivy Operator 같은 정책 엔진은 리소스마다 `wgpolicyk8s.io/v1alpha2` 보고서를 작성합니다. Kubeast는 Namespace 리소스의 `PolicyReport`와 클러스터 리소스의 `ClusterPolicyReport`를 읽어 한곳에 보여 줍니다.
 Kubeast는 정책을 만들거나 데이터를 저장하지 않습니다.
 
-- **화면** — Security → Policy Reports:
+- 화면 — Security → Policy Reports:
   - fail·warn·error·pass·skip 합계
   - 정책별(분류·심각도·출처·Namespace 수) 탭과 Namespace별 탭
   - 결과 탭 — 결과·심각도·정책·Namespace·검색 필터가 있고, 행을 누르면 그 리소스 드로어가 열립니다.
-  - 드로어의 "Policy violations" 절은 그 리소스의 fail/warn/error 행을 보여 줍니다. 대부분의 정책이 Pod를 보기 때문에 워크로드는 자기 파드의 행도 함께 보여 줍니다.
-  - 리소스 여럿을 가리키는 결과는 그 리소스마다 드로어에 한 행으로 나옵니다.
-  - 그 밖의 모든 드로어(ConfigMap·Service·Namespace·커스텀 리소스 등)는 자기 절들 뒤에 이 절을 둡니다. 클러스터 범위 개체의 행은 ClusterPolicyReport에서 읽습니다.
+  - 드로어의 "Policy violations"에는 리소스의 fail/warn/error 항목이 표시됩니다. 대부분의 정책은 Pod를 검사하므로 워크로드 드로어에는 소속 파드의 결과도 표시합니다.
+  - 결과 하나가 여러 리소스를 가리키면 각 리소스의 드로어에 한 행씩 표시합니다.
+  - 나머지 드로어(ConfigMap·Service·Namespace·커스텀 리소스 등)에서는 기존 섹션 다음에 정책 위반 결과를 표시합니다. 클러스터 범위 객체의 결과는 ClusterPolicyReport에서 읽습니다.
   - 보고서를 읽지 못하면 그 이유를 보여 줍니다.
   - CRD가 없는 클러스터에서는 "설치되어 있지 않습니다"라고 표시하고 드로어 절은 숨깁니다.
-- **API**:
+- API:
   - `GET /api/v1/cluster/policyreports/status` — 켜짐·CRD 유무
   - `…/summary?namespace=` — 보고서의 `summary`가 아니라 결과 행을 세어 만든 정책별·Namespace별 집계
   - `…/results?namespace=&policy=&result=fail,warn&severity=&kind=&search=&limit=` — 기본 fail·warn·error, 최대 2,000행, `total`은 자르기 전 수
   - `GET /api/v1/cluster/namespaces/{ns}/policyreports/resource?kind=&name=&api_version=` — `api_version`(선택)을 주면 Kind·이름이 같은 다른 그룹 개체의 행과 그 그룹 소유자의 파드(워크로드)를 뺌
   - `GET /api/v1/cluster/policyreports/resource?kind=&name=&api_version=` — 클러스터 범위 리소스의 행(ClusterPolicyReport에서)
   - CRD가 없으면 데이터 라우트는 빈 목록과 `X-Kubeast-Not-Installed`를 돌려줍니다.
-- **신원·범위** — 보고서는 **로그인 사용자로** 읽으므로 클러스터 RBAC이 상한입니다.
+- 신원·범위 — 로그인한 사용자 신원으로 보고서를 조회하므로 클러스터 RBAC에서 허용하는 범위까지만 읽을 수 있습니다.
   - Kyverno 차트 기본값(`rbac.roles.aggregate.view: true`)이 `view`에 보고서 읽기 권한을 붙이므로 Read(`kubeast:viewer`)로도 읽을 수 있습니다.
-  - Namespace 범위로 부여받은 사용자는 전체 목록 없이 그 Namespace들의 보고서만 Namespace마다 따로 읽습니다.
+  - Namespace 범위로 권한을 받은 사용자는 전체 목록을 조회하지 않습니다. 허용된 Namespace마다 보고서를 따로 조회합니다.
   - ClusterPolicyReport는 클러스터 전체 보기에서만 보입니다. Namespace 범위로 부여받은 사용자가 클러스터 범위 개체의 드로어를 열면 그 보고서가 범위 밖이라고 알려 줍니다.
-- **부하** — 화면을 열 때만 읽고, 결과를 클러스터·Namespace·사용자별로 60초 동안 캐시합니다.
-  - 화면의 새로고침(`force_refresh=true`)은 이 캐시를 건너뛰고 다시 읽어 캐시를 바꿉니다. Kyverno는 새 객체의 보고서를 Pod·Deployment는 약 20초, ReplicaSet은 약 40초 뒤에 씁니다.
-  - 보고서 5,000개나 결과 50,000행에 이르면 읽기를 멈추고 `truncated: true`를 돌려주며, 화면은 Namespace나 정책으로 좁히라고 안내합니다.
+- 부하 — 화면을 열 때만 읽고, 결과를 클러스터·Namespace·사용자별로 60초 동안 캐시합니다.
+  - 화면에서 새로고침(`force_refresh=true`)을 누르면 캐시를 사용하지 않고 보고서를 다시 읽어 캐시를 갱신합니다. 새 객체의 보고서를 Kyverno가 작성하기까지 Pod·Deployment는 약 20초, ReplicaSet은 약 40초가 걸립니다.
+  - 보고서가 5,000개에 도달하거나 결과가 50,000행에 도달하면 조회를 중단하고 `truncated: true`를 반환합니다. 화면에서는 Namespace 또는 정책을 선택해 범위를 좁히도록 안내합니다.
   - 보고서는 500개씩 페이지로 받습니다.
-- **설정·권한**:
+- 설정·권한:
   - 권한: `resource.policyreport.read`(Read 역할의 `resource.*.read`에 포함)
-  - 스위치: 차트 `features.policyReports.enabled`(기본 켬, 끄면 404를 돌려주고 메뉴와 절을 숨김)
+  - 스위치: 차트의 `features.policyReports.enabled`는 기본으로 켜져 있습니다. 끄면 요청에 404를 반환하고 메뉴와 보고서 섹션을 숨깁니다.
   - 감사: 없음(일반 읽기)
   - dev 2번 클러스터의 Kyverno 설치와 정책은 `deploy/kind/kyverno-*.yaml`에 있습니다.
 
 ## 클러스터 위생 점검 (Cluster hygiene)
 
-클러스터에서 지금 실행 중인 것의 **설정상 위험**을 한 화면에 모으고, 월간 점검을 마쳤다는 서명을 남깁니다(ISMS-P 2.10.2 보안설정 모니터링·2.11.2 정기 점검).
-이슈 확인이 "지금 터진 문제"를 다룬다면, 이 화면은 정상 동작 중이어도 위험한 설정을 다룹니다.
+클러스터에서 실행 중인 리소스에 위험한 설정이 있는지 한 화면에서 확인하고 월간 점검을 마치면 서명을 남길 수 있습니다(ISMS-P 2.10.2 보안설정 모니터링, 2.11.2 정기 점검).
+이슈 확인에서는 이미 발생한 문제를 다룹니다. 위생 점검에서는 리소스가 정상으로 동작하는 동안에도 설정상의 위험을 확인할 수 있습니다.
 
 - 외부 스캐너는 설치하지 않습니다.
-- Cluster → Cluster Hygiene에서 클러스터를 고르면 k8s-service가 **보는 사람의 신원**(impersonation)으로 파드·Namespace·NetworkPolicy·RBAC·`kubernetes.io/tls` Secret을 읽어 그 자리에서 판정합니다(백그라운드 작업 없음).
+- Cluster → Cluster Hygiene에서 클러스터를 선택하면 k8s-service가 로그인한 사용자의 신원(impersonation)으로 파드·Namespace·NetworkPolicy·RBAC·`kubernetes.io/tls` Secret을 읽습니다. 점검은 조회 시점에 실행하며 별도의 백그라운드 작업은 없습니다.
 - 읽지 못한 목록은 숨기지 않고 "건너뛴 점검"으로 보여 줍니다.
 
 | 점검 | 근거 | 심각도 |
 |---|---|---|
 | privileged · 호스트 네임스페이스(hostNetwork/PID/IPC) | Pod Security Standards baseline · CIS 5.2.2~5.2.5 | 치명 |
 | hostPath · hostPort · baseline 밖 capability · 기타 baseline(HostProcess·프로브 host·AppArmor·SELinux·/proc·seccomp Unconfined·sysctl) | PSS baseline(v1.37 표의 허용값 그대로) · CIS 5.2.8~5.2.12 | 경고 |
-| restricted 미충족(권한 상승·non-root·seccomp·drop ALL·볼륨 종류) | PSS restricted · CIS 5.2.6/5.2.7 | 참고 |
+| restricted 미충족(프로세스가 더 높은 권한을 얻도록 허용·non-root·seccomp·drop ALL·볼륨 종류) | PSS restricted · CIS 5.2.6/5.2.7 | 참고 |
 | `:latest`·태그 없는 이미지(digest 고정은 통과) · 메모리 limit 없음 | Kubernetes Images · 보안 체크리스트 | 경고 |
 | CPU·메모리 requests 없음 | 보안 체크리스트 | 참고 |
 | PSS `enforce` 라벨 없는 Namespace · NetworkPolicy 없는 Namespace | 보안 체크리스트 · CIS 5.2.1/5.3.2 | 경고 |
@@ -61,23 +61,26 @@ Kubeast는 정책을 만들거나 데이터를 저장하지 않습니다.
 
 - 같은 워크로드의 파드는 한 줄로 묶고 파드 수를 함께 표시합니다(Deployment·StatefulSet·DaemonSet·Job).
 - 시스템 Namespace(`excludeNamespaces`, 기본 kube-system·kube-public·kube-node-lease)는 워크로드·Namespace·Role·TLS 점검에서 뺍니다.
-- **예외**: 객체(파드는 템플릿)나 그 Namespace에 `kubeast.io/hygiene-exempt: "image.latest,pss.hostpath"`(또는 `*`)와 `kubeast.io/hygiene-exempt-reason: <사유>`를 붙이면 그 항목은 "예외(사유)"로 표시되고 건수에서 따로 셉니다.
-  - 사유가 없으면 예외로 인정하지 않고, 항목에 그 사실을 적습니다.
+- 예외: 객체나 소속 Namespace에 `kubeast.io/hygiene-exempt: "image.latest,pss.hostpath"`(또는 `*`)와 `kubeast.io/hygiene-exempt-reason: <사유>`를 지정하세요. 파드에는 템플릿에 지정합니다. 해당 항목은 "예외(사유)"로 표시하며 예외 건수로 따로 집계합니다.
+  - 사유를 지정하지 않으면 예외를 적용하지 않고 점검 결과에 사유가 빠졌다고 표시합니다.
   - 차트가 만드는 `kubeast:admin` 바인딩은 이 방식으로 이미 예외 처리되어 있습니다.
-- **내보내기·서명**:
+- 내보내기·서명:
   - CSV(BOM·CRLF, 수식 문자 무력화)나 JSON으로 내려받을 수 있습니다.
-  - 클러스터별로 메모와 함께 서명하면 그 순간의 보고서가 스냅샷으로 저장됩니다(`hygiene_reviews`, `retention.reviewDays` 동안 보관).
-  - Kubeast가 도는 클러스터에서 전역 관리자가 서명한 스냅샷은 다른 사람에게 [Kubeast 자체 Namespace](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)의 TLS 인증서·Helm release 발견과 그 건수를 빼고 보입니다. 그 사람이 직접 돌린 점검과 같습니다.
+  - 클러스터별로 메모를 첨부해 서명할 수 있습니다. 서명 시점의 보고서는 `hygiene_reviews`에 스냅샷으로 저장하고 `retention.reviewDays` 동안 보관합니다.
+  - Kubeast가 실행 중인 클러스터에서 전역 관리자가 서명했더라도, 다른 사용자에게 스냅샷을 표시할 때는 [Kubeast 자체 Namespace](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)의 TLS 인증서·Helm release 점검 결과와 건수를 제외합니다. 사용자가 직접 점검했을 때와 같은 범위입니다.
   - 화면에는 마지막 서명과 다음 기한(`intervalDays`, 기본 30일)이 보입니다.
-  - 지난 서명은 최신 것부터 한 쪽씩 옵니다: `GET /api/v1/cluster/hygiene/history?cluster=<id>&limit=<1–100>&offset=<n>`.
-  - 그 답의 `X-Kubeast-Total` 헤더가 그 클러스터에 남은 서명 수이고, 탭의 목록 꼬리표와 AI 도구 `hygiene_history`가 이 수를 보여 줍니다.
+  - 서명 이력은 최신순으로 페이지를 나눠 조회합니다. `GET /api/v1/cluster/hygiene/history?cluster=<id>&limit=<1–100>&offset=<n>`을 사용하세요.
+  - 응답 헤더 `X-Kubeast-Total`은 클러스터에 보관 중인 서명의 총개수입니다. 이 값은 탭의 목록 표시와 AI 도구 `hygiene_history`에서도 확인할 수 있습니다.
   - n8n 같은 자동화는 API 키로 `GET /api/v1/cluster/hygiene?cluster=<id>&format=json`을 호출해 가져가면 됩니다.
   - 항목의 `message`는 영어 문장이고 CSV와 스냅샷에도 이 문장이 들어갑니다. 화면은 같은 내용을 `message_key`·`message_args`로 받아 화면 언어로 보여 줍니다.
-- 권한: 보고서와 이력 보기는 그 클러스터의 `resource.hygiene.scan`입니다. 그 클러스터의 Admin 부여에 들어 있고 Read·Write에는 없습니다. 보고서가 클러스터 전체를 읽으므로 네임스페이스로 한정한 부여는 거절합니다. 전역 역할의 `admin.hygiene.read`는 모든 클러스터의 보고서를 읽습니다. `admin.hygiene.export`·`admin.hygiene.signoff`도 전역이라, 내보내기와 서명은 전체 관리자와 이 키를 가진 역할의 몫입니다.
+- 권한:
+  - 클러스터의 보고서와 이력을 읽으려면 해당 클러스터의 `resource.hygiene.scan`이 필요합니다. Admin 부여에는 포함되지만 Read·Write에는 없습니다. 보고서의 범위가 클러스터 전체이므로 네임스페이스로 제한한 부여로는 조회할 수 없습니다.
+  - 전역 역할에 `admin.hygiene.read`가 있으면 모든 클러스터의 보고서를 읽을 수 있습니다.
+  - 내보내기와 서명도 전역 작업입니다. 전체 관리자나 각각 `admin.hygiene.export`·`admin.hygiene.signoff` 권한을 가진 역할이 수행할 수 있습니다.
 - 감사:
-  - 조회 `k8s.hygiene.scan` — Secret을 읽으므로 민감 조회이고, 기록할 수 없으면 503
+  - `k8s.hygiene.scan`은 Secret을 읽는 민감 조회입니다. 감사 기록을 남길 수 없으면 조회 요청에 503을 반환합니다.
   - `admin.hygiene.export` · `admin.hygiene.signoff` · `admin.hygiene.read`(스냅샷)
-- 보고서는 읽기만 하고 아무것도 고치지 않습니다 — 수정은 gitops로 하세요.
+- 점검은 설정을 읽기만 합니다. 설정을 수정하려면 gitops를 쓰세요.
 
 ```yaml
 features:
@@ -92,42 +95,42 @@ features:
 ## Argo CD 가드 (GitOps)
 
 Argo CD가 배포한 객체에는 추적 어노테이션(`argocd.argoproj.io/tracking-id`, 값 `<앱>:<group>/<Kind>:<ns>/<이름>`)이 붙습니다.
-`gitops.argocd.enabled: true`이면 콘솔이 그 표식을 읽어 드로어 머리글에 "Argo CD · <앱>" 배지를 붙입니다(`url`을 적으면 Argo CD 앱 페이지로 연결).
-콘솔에서 그 객체를 바꾸려 하면 다음처럼 동작합니다:
+`gitops.argocd.enabled: true`이면 콘솔이 추적 어노테이션을 읽고 드로어 상단에 "Argo CD · <앱>" 배지를 표시합니다. `url`을 지정하면 배지에서 Argo CD 앱 페이지를 열 수 있습니다.
+콘솔에서 해당 객체를 수정할 때의 동작은 모드에 따라 다릅니다.
 
 - `mode: warn`(기본) — 확인창에서 "다음 동기화 때 되돌아갑니다, Git에서 바꾸세요"라고 알린 뒤 진행합니다.
 - `mode: block` — k8s-service가 쓰기 요청을 409로 거부합니다(`managed by Argo CD application <앱>; change it in Git`).
   - AI 쓰기 도구(apply·delete·patch·annotate·label·scale·rollout)도 같은 이유로 거부합니다.
   - 드로어의 삭제·YAML 적용 버튼은 비활성화됩니다.
-  - 가드는 쓰기가 실제로 가는 객체를 봅니다. 경로, 또는 `resources/yaml/apply`의 JSON입니다. YAML이 이름 댄 객체도 함께 보고, 그쪽이 관리 객체여도 거부합니다.
-  - 대상을 읽지 못하면 거부합니다(`could not check whether Argo CD manages …`, 상태 코드는 실패한 읽기의 것). 쓰기를 허용해도 되는지 말할 수 없기 때문입니다. 없는 객체와 클러스터가 제공하지 않는 종류는 관리 대상이 아니므로 쓰기가 스스로 답합니다.
-  - AI 도구로 한 종류를 모두 삭제하면 지울 객체를 읽어 보고, 관리 객체가 있거나 읽을 객체가 5,000개를 넘으면 거부합니다.
-  - 그 경로의 권한이 없는 사람은 먼저 403을 받습니다. Application 이름은 보이지 않고 `k8s.gitops.refuse` 행도 남지 않습니다.
+  - 가드는 요청 경로나 `resources/yaml/apply`의 JSON에서 실제 쓰기 대상을 확인합니다. YAML에 이름을 적은 객체도 확인해 그 객체가 관리 대상이면 쓰기를 거부합니다.
+  - 대상을 읽지 못하면 쓰기도 거부합니다. 관리 여부를 확인할 수 없으므로 `could not check whether Argo CD manages …`와 함께 조회 실패 당시의 상태 코드를 반환합니다. 객체가 없거나 클러스터가 제공하지 않는 종류라면 관리 대상에서 제외하고 쓰기 요청의 응답을 그대로 반환합니다.
+  - AI 도구로 특정 종류의 객체를 모두 삭제하려면 먼저 삭제 대상 목록을 확인합니다. 목록에 관리 대상이 하나라도 있거나 확인해야 할 객체가 5,000개를 넘으면 요청을 거부합니다.
+  - 먼저 경로 권한을 확인합니다. 권한이 없으면 403을 반환하고 Application 이름을 공개하지 않으며 `k8s.gitops.refuse`도 기록하지 않습니다.
 
-어노테이션은 그 객체 자신을 가리킬 때만 인정합니다(파드 템플릿을 따라 복사된 어노테이션은 무시합니다).
-아직 라벨 방식(`app.kubernetes.io/instance` 또는 `argocd-cm`의 `application.instanceLabelKey`)을 쓰는 설치는 `instanceLabel`에 그 키를 적으면 됩니다.
+추적 어노테이션은 현재 객체를 가리킬 때만 유효합니다. 파드 템플릿에서 복사된 어노테이션은 무시합니다.
+라벨로 추적하는 설치에서는 `instanceLabel`에 추적 키를 지정하세요. `app.kubernetes.io/instance` 또는 `argocd-cm`의 `application.instanceLabelKey`가 설정한 키를 사용합니다.
 Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노드의 cordon, uncordon, drain은 Argo CD가 그 Node를 관리하면 다른 쓰기처럼 거절됩니다.
 
 ## 대시보드 빠른 작업 (이슈 · 최적화 · 스토리지)
 
-세 카드는 모두 k8s-service가 계산한 읽기 전용 결과를 보여 주며, 숫자는 AI 도구가 보는 것과 같습니다.
+세 카드에서 보는 수치는 k8s-service가 계산한 읽기 전용 결과입니다. AI 도구도 같은 수치를 봅니다.
 
-- **이슈 확인** — `GET /api/v1/cluster/issues?window=<분>`은 다음 대상의 문제를 모으고, 최근 `window`분의 Warning 이벤트를 같은 객체 행에 붙여 "왜·언제·몇 번"을 보여 줍니다.
+- 이슈 확인 — `GET /api/v1/cluster/issues?window=<분>`은 아래 리소스에서 발견한 문제를 객체별로 정리합니다. 최근 `window`분 동안의 Warning 이벤트를 같은 객체 행에 표시하므로 "왜·언제·몇 번" 발생했는지 확인할 수 있습니다.
   - 파드: Phase·Ready·CrashLoopBackOff 등 대기/종료 사유·재시작
   - 워크로드: Deployment `ProgressDeadlineExceeded`·unavailable, StatefulSet·DaemonSet 미준비, Job 실패, CronJob 마지막 실행 실패, HPA 상한 도달
   - 노드: Ready≠True·압박 조건
   - PVC: 미바인딩
   - 기본 범위는 `features.issues.eventWindowMinutes`(60)이고, 화면에서 1h/6h/24h로 바꿀 수 있습니다.
-  - `namespace=<이름>`을 주면 그 네임스페이스의 파드·워크로드·PVC·Warning 이벤트만 읽고, 노드는 주지 않을 때처럼 읽습니다. 네임스페이스 범위 부여는 목록 밖 네임스페이스를 주면 403을 받고, 주지 않으면 목록의 네임스페이스를 하나씩 읽습니다.
+  - `namespace=<이름>`을 지정하면 파드·워크로드·PVC·Warning 이벤트는 선택한 네임스페이스에서만 읽습니다. 노드의 조회 범위는 달라지지 않습니다. 네임스페이스 범위로 권한을 받은 사용자가 허용 목록 밖의 이름을 지정하면 403을 반환합니다. 이름을 생략하면 허용된 네임스페이스를 하나씩 조회합니다.
   - 행을 누르면 그 객체의 드로어가 열립니다.
-- **최적화 제안** — `GET /api/v1/cluster/optimization?namespace=…&window=<시간>`은 실행 중인 파드의 컨테이너별로 다음을 표로 보여 줍니다.
+- 최적화 제안 — `GET /api/v1/cluster/optimization?namespace=…&window=<시간>`은 실행 중인 파드의 컨테이너별로 다음을 표로 보여 줍니다.
   - requests/limits와 사용량: Prometheus가 있으면 최근 `window`시간의 CPU 95퍼센타일·메모리 최대, 없으면 metrics-server 순간값, 둘 다 없으면 "없음"으로 표기
   - 추천값: CPU = p95, 메모리 = 최대+15%, 최소 10m/100Mi(Robusta KRR의 simple 전략)
   - 플래그: `cpu_over`·`cpu_under`·`mem_over`·`mem_under`·`no_cpu_request`·`no_mem_request`·`no_mem_limit`
   - 기본 범위는 `features.optimization.windowHours`(24)입니다.
-  - "AI 설명" 버튼은 이 표를 그대로 모델에 보내, 왜 그런 수치가 나왔는지와 무엇부터 바꿀지 설명을 받습니다 — 모델은 숫자를 바꾸지 않습니다.
-- **재시작 없이 적용** — `POST /api/v1/cluster/namespaces/{ns}/optimization/resize` 본문 `{kind, name, container, cpu_request_m?, mem_request_bytes?, api_version?}`(최적화 행 그대로, `api_version` = 워크로드의 것 — 그 그룹 소유자의 파드만)
-  - 그 워크로드의 실행 중인 파드마다 컨테이너 requests를 Pod `resize` 하위 리소스로 바꿉니다.
+  - "AI 설명"을 누르면 모델이 표의 수치를 그대로 받아 계산 결과의 이유와 먼저 바꿀 항목을 설명합니다. 모델은 수치를 변경하지 않습니다.
+- 재시작 없이 적용 — `POST /api/v1/cluster/namespaces/{ns}/optimization/resize` 본문 `{kind, name, container, cpu_request_m?, mem_request_bytes?, api_version?}`(최적화 행 그대로, `api_version` = 워크로드의 것 — 그 그룹 소유자의 파드만)
+  - 실행 중인 워크로드 파드를 하나씩 찾아 Pod의 `resize` 하위 리소스로 컨테이너 requests를 변경합니다.
   - Kubernetes 1.35+ GA이고, 차트 `features.inPlaceResize.enabled`는 기본 켬입니다. 서버 버전이 낮으면 버튼을 숨기고 API는 409를 돌려줍니다.
   - QoS 클래스는 유지합니다.
     - Guaranteed면 limits도 같이 바꿉니다.
@@ -138,35 +141,35 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - 워크로드 템플릿은 바꾸지 않으므로 다음 롤아웃 때 원래 값으로 돌아갑니다.
   - 권한은 `resource.pod.edit`입니다.
   - Argo CD 가드는 워크로드를 기준으로 판단합니다.
-  - 감사는 `k8s.pod.resize`로 남깁니다(호출 하나에 행 하나, 파드별 결과 포함).
-  - Pod 드로어의 컨테이너 카드에 있는 "리소스 조정"은 같은 호출을 `kind: Pod`로 보내 그 파드 하나의 컨테이너 requests(CPU m·메모리 MiB)를 바꿉니다 — 권한·스위치·규칙은 같습니다.
-- **비용(Cost 메뉴)** — `GET /api/v1/cluster/cost?window=1h|6h|12h|24h|48h|7d|14d|30d&aggregate=namespace|controller`
+  - 호출마다 `k8s.pod.resize` 감사 기록 하나에 파드별 결과를 함께 저장합니다.
+  - Pod 드로어의 컨테이너 카드에서 "리소스 조정"을 선택하면 같은 요청을 `kind: Pod`로 보냅니다. 선택한 파드 하나에서 컨테이너 requests(CPU m·메모리 MiB)를 변경하며 권한·스위치·적용 규칙은 동일합니다.
+- 비용(Cost 메뉴) — `GET /api/v1/cluster/cost?window=1h|6h|12h|24h|48h|7d|14d|30d&aggregate=namespace|controller`
   - 대상 클러스터 안 OpenCost의 `/allocation/compute`(누적 1구간, idle 제외) 결과를 행으로 보여 줍니다.
-  - OpenCost는 이름에 `opencost`가 든 9003 Service를 `opencost`·`kubecost`·`monitoring`·`cost` 네임스페이스에서 찾아 `/healthz`로 확인하고, Prometheus와 같은 방식으로 API 서버 프록시를 거쳐 질의합니다.
+  - `opencost`·`kubecost`·`monitoring`·`cost` 네임스페이스에서 이름에 `opencost`가 들어 있고 포트가 9003인 Service를 찾습니다. `/healthz`로 OpenCost를 확인한 뒤 Prometheus와 마찬가지로 API 서버 프록시를 통해 질의합니다.
   - 열은 이름·Namespace·종류(워크로드일 때)·CPU/메모리/GPU/PV/네트워크/LB/합계 비용·코어시간·바이트시간·효율입니다.
-  - 워크로드 집계는 OpenCost에 `namespace,controller`로 물어 행마다 Namespace를 알 수 있습니다.
-  - **Namespace 범위가 부여된 사용자는 그 Namespace 행만** 받으며 합계도 그 행으로만 계산합니다(`scoped: true`).
-  - 할당은 **로그인 사용자로 impersonate해 읽으므로 대상 클러스터 RBAC이 상한**입니다.
+  - 워크로드별 비용을 집계할 때는 OpenCost에 `namespace,controller` 기준으로 요청하므로 각 행에서 Namespace를 확인할 수 있습니다.
+  - Namespace 범위로 권한을 받은 사용자는 허용된 Namespace의 행만 볼 수 있습니다. 합계도 표시된 행만으로 계산합니다(`scoped: true`).
+  - 비용 할당 조회는 로그인한 사용자를 impersonate하므로 대상 클러스터의 RBAC이 허용해야 합니다.
     - 기본 `kubeast:viewer`(Read)는 `view`+`kubeast:cluster-reader`뿐이라 `services/proxy`가 없어서 클러스터가 403으로 거부합니다(Prometheus 프록시도 같음).
     - `kubeast:operator`(Write, `edit`)부터 읽을 수 있습니다.
     - Read에게 열어 주려면 차트 값 `auth.impersonation.viewerProxyServices`에 그 클러스터의 OpenCost·Prometheus Service를 적고 Role을 렌더링해 적용하세요(그 Namespace에서 `<service>:<port>` GET만 허용).
-  - 응답은 **사용자(식별자)별**로 60초 동안 캐시합니다. 어느 Service가 OpenCost인지 찾는 작업은 개요 캐시 식별자로 하고, 결과를 10분(못 찾았으면 5분) 기억합니다.
+  - 조회 결과는 사용자 식별자별로 60초간 캐시합니다. OpenCost Service를 찾을 때는 개요 캐시 식별자를 사용합니다. 발견한 Service는 10분간 기억하고 발견하지 못한 결과는 5분간 기억합니다.
   - `GET /api/v1/cluster/cost/status`는 찾았는지와 그 주소를 알려 줍니다.
   - 권한은 `resource.cost.read`입니다(Read 역할의 `resource.*.read`에 포함).
   - 스위치는 차트 `features.cost.enabled`입니다(기본 켬, 끄면 404를 돌려주고 메뉴를 숨김).
-  - 일반 읽기라 감사하지 않습니다.
+  - 일반 조회이므로 감사 로그를 남기지 않습니다.
   - 단가는 OpenCost가 정합니다 — 클라우드에서는 가격 API를, kind·온프렘에서는 OpenCost 기본 단가(CPU 0.031611/core-h·RAM 0.004237/GB-h)를 씁니다.
   - OpenCost가 있으면 **최적화 표**는 같은 Namespace 할당에서 단가(비용 ÷ 시간)를 역산해 다음을 덧붙입니다.
     - 행마다 `cost_month_usd`(requests × 730h × 파드 수)와 `saving_month_usd`(추천값과의 차이, 음수면 0)
     - 응답에 `pricing`
   - Kubeast는 OpenCost를 직접 설치하지 않습니다(dev 2번 클러스터 매니페스트는 `deploy/kind/second-cluster.yaml`).
-- **스토리지 분석** — PVC 목록(`?usage=true`)에 다음을 붙입니다.
+- 스토리지 분석 — PVC 목록(`?usage=true`)에 다음을 붙입니다.
   - Prometheus의 `kubelet_volume_stats_*`에서 얻은 사용률·용량
   - 6시간 추세로 계산한 "n일 뒤 가득 참"
   - `features.prometheus.enabled`가 켜져 있고 Prometheus가 kubelet `/metrics`를 수집해야 합니다.
   - CSI 드라이버가 볼륨 통계를 내지 않으면(hostPath·local-path 등) N/A로 표시합니다.
   - 85%/97% 색 경계와 "4일 내 가득 참"은 kube-prometheus의 `KubePersistentVolumeFillingUp` 규칙과 같습니다.
-- **Prometheus 소스(클러스터별)** — 기본으로는 대상 클러스터 안에서 Prometheus Service를 찾아 API 서버 프록시로 질의합니다.
+- Prometheus 소스(클러스터별) — 기본으로는 대상 클러스터 안에서 Prometheus Service를 찾아 API 서버 프록시로 질의합니다.
   - 먼저 모든 Namespace에서 레이블로 찾습니다: `kubeast.io/prometheus=true` → prometheus 차트 서버 → Operator의 `prometheus-operated`.
   - 없으면 정해진 Namespace에서 이름에 `prometheus`가 든 9090 Service를 찾습니다.
   - 자동으로 찾지 못하면 Admin → Clusters → 편집의 **클러스터 안 Service**나 차트 `features.prometheus.service`에 직접 적으세요.
@@ -174,18 +177,18 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
     - 예: VictoriaMetrics 클러스터는 `monitoring/vmselect-<이름>:8481/select/0/prometheus`
     - API로는 `PATCH`의 `prometheus_service`
   - 적용 순서는 클러스터 주소 → 클러스터 Service → 차트 주소 → 차트 Service → 자동 발견입니다.
-  - 어느 Service인지 찾는 작업은 개요 캐시 식별자(`kubeast:cache`, 그룹 `kubeast:viewer`)로 하고, 결과를 클러스터마다 10분 기억합니다(못 찾았거나 찾다가 실패하면 1분).
+  - Service를 찾을 때는 개요 캐시 식별자(`kubeast:cache`, 그룹 `kubeast:viewer`)를 사용합니다. 발견한 결과는 클러스터별로 10분간 기억하고 찾지 못하거나 조회에 실패한 결과는 1분간 기억합니다.
     - `/-/healthy`가 403이어도 "있음"으로 칩니다. 그래서 누가 먼저 열었든 결과가 같습니다.
-  - 질의 자체는 로그인한 사람의 신원으로 나가므로, Read(`kubeast:viewer`)가 읽으려면 `auth.impersonation.viewerProxyServices`에 그 Prometheus Service를 적어야 합니다(적지 않으면 클러스터가 거부, [역할과 권한](features.md#역할과-권한--기본-역할이-무엇을-할-수-있고-클러스터에는-누구로-가나)의 Read 행).
+  - 실제 Prometheus 질의는 로그인한 사용자 신원으로 보냅니다. Read(`kubeast:viewer`) 사용자가 조회하려면 `auth.impersonation.viewerProxyServices`에 대상 Prometheus Service를 지정하세요. 지정하지 않으면 클러스터가 요청을 거부합니다([역할과 권한](features.md#역할과-권한--기본-역할이-무엇을-할-수-있고-클러스터에는-누구로-가나)의 Read 행).
   - Prometheus가 없으면 단일 VictoriaMetrics도 같은 방식으로 찾고, 상태 API가 저장소 종류(`flavor`)를 알려 줍니다.
     - 찾는 기준: VM operator `vmsingle`·`victoria-metrics-single` 차트 레이블, 이름이 `*vmsingle*`·`*victoria-metrics*`인 8428 Service
     - VictoriaMetrics에서 달라지는 점(규칙은 `-vmalert.proxyURL`, 대상은 `up`, 메타데이터는 v1.137+)은 [docs/ko/cluster-requirements.md](cluster-requirements.md) §3 VictoriaMetrics를 보세요.
-  - 중앙 저장소(Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API)를 쓴다면 Admin → Clusters → 편집에서 다음을 적습니다(`PATCH /api/v1/clusters/{id}`의 `prometheus_url`·`prometheus_auth`·`prometheus_cluster_label`).
-    - **주소**
-    - **인증**(bearer/basic, `cluster-prometheus-<id>` Secret에 보관)
-    - **클러스터 레이블 값**
+  - 중앙 저장소(Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API)를 사용하면 Admin → Clusters → 편집에서 아래 세 항목을 지정하세요. API로는 `PATCH /api/v1/clusters/{id}`의 `prometheus_url`·`prometheus_auth`·`prometheus_cluster_label`에 해당합니다.
+    - 주소
+    - 인증(bearer/basic, `cluster-prometheus-<id>` Secret에 보관)
+    - 클러스터 레이블 값
   - 레이블 값이 있으면 모든 PromQL의 벡터 셀렉터에 `cluster="<값>"`(이름은 `features.prometheus.clusterLabel`)을 파서로 주입해 그 클러스터 시리즈만 봅니다.
-  - 저장소를 Grafana 데이터소스로만 열어 둔 곳이라면 다음처럼 적습니다. 로그 저장소도 같은 방식입니다([docs/ko/cluster-requirements.md](cluster-requirements.md) §3·§14, dev `scripts/kind-grafana.sh`).
+  - Grafana 데이터소스를 거쳐야만 저장소에 접근할 수 있다면 아래 주소와 인증 방식을 지정하세요. 로그 저장소에도 같은 설정을 적용할 수 있습니다([docs/ko/cluster-requirements.md](cluster-requirements.md) §3·§14, dev `scripts/kind-grafana.sh`).
     - 주소: Grafana 데이터소스 프록시(`https://<Grafana>/api/datasources/proxy/uid/<데이터소스 UID>`)
     - 인증: Grafana 서비스 계정 토큰(Viewer, bearer)
   - 노드 값(대시보드의 CPU·메모리·디스크, 노드 드로어 카드·24시간 추세)은 node-exporter 이름을 읽고, 없으면 OpenTelemetry Collector `hostmetrics` 이름(`system_*`, 노드는 `k8s_node_name` 레이블)을 읽습니다.
@@ -198,39 +201,39 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - `GET /api/v1/cluster/prometheus/status?cluster=<id>`는 다음을 돌려줍니다.
     - `source`(external/proxy/none)·주소·인증 여부·레이블·`configured`(Service를 적었는지)·저장소 종류(`flavor`)·연결 상태
     - 못 찾았으면 이유(`reason`: `not_found`·`discover_off`)
-    - 편집 창의 연결 확인은 이 값으로 화면 언어에 맞는 문구를 고르고, VictoriaMetrics이면 결과 끝에 종류를 적습니다.
+    - 편집 화면에서 연결을 확인하면 응답 값에 따라 현재 화면 언어로 결과를 표시합니다. VictoriaMetrics를 사용하면 결과 끝에 저장소 종류도 표시합니다.
 
 ## 컨테이너 안 로그 파일 (Log files)
 
-로그를 stdout이 아니라 **파일로 쓰는 앱**은 `kubectl logs`에도, Kubeast의 Logs 탭·AI 로그 툴에도 아무것도 보이지 않습니다(kubelet은 stdout/stderr만 모으기 때문입니다).
-이 기능을 켜면(`features.logFiles.enabled`, 기본 off) Pod 상세의 Logs 탭과 Pod 드로어의 Logs 칸에 **컨테이너 출력 | 로그 파일** 전환이 생기고, 허용한 경로의 파일을 골라 마지막 N줄을 읽거나 실시간으로 따라갈 수 있습니다.
-AI 도구 `logfiles`는 같은 경로로 같은 파일의 목록을 보고 읽습니다. 권한·허용 경로·감사 행이 같고, 자격 증명은 다른 로그처럼 가립니다. 파일을 따라가지는 않습니다.
+kubelet은 stdout/stderr만 수집합니다. 앱이 stdout 대신 파일에 로그를 쓰면 `kubectl logs`에서도 Kubeast의 Logs 탭이나 AI 로그 툴에서도 그 로그를 볼 수 없습니다.
+`features.logFiles.enabled`(기본 off)를 켜면 Pod 상세의 Logs 탭과 Pod 드로어의 Logs 영역에 **컨테이너 출력 | 로그 파일** 전환이 표시됩니다. 허용된 경로에서 파일을 선택하면 마지막 N줄을 읽거나 새로 추가되는 줄을 실시간으로 볼 수 있습니다.
+AI 도구 `logfiles`도 허용된 같은 경로에서 파일 목록과 내용을 읽습니다. 사용자에게 적용되는 권한과 경로 제한, 감사 기록 방식이 동일합니다. AI 도구에서는 다른 로그와 마찬가지로 자격 증명을 가리며 실시간으로 파일을 구독하지는 않습니다.
 
-- **고정 명령, 셸 없음**: k8s-service가 사용자 신원의 `pods/exec`로 `ls`·`tail`만 실행합니다(인자는 배열로 넘겨 셸을 거치지 않음).
+- 실행 명령: k8s-service는 사용자 신원으로 `pods/exec`를 호출해 `ls`·`tail`만 실행합니다. 인자를 배열로 전달하므로 셸을 거치지 않습니다.
   - 목록: `ls -1p -- <디렉터리>`
   - 읽기: `tail -n N -- <파일>`
   - 실시간: `ls -lindL -- <파일>`(크기·inode) + `tail -c +<오프셋> -- <파일>`
-  - 읽을 수 있는 파일은 `paths` 패턴(절대 경로, `*`·`?`는 파일 이름에만 — 예 `/var/log/app/*.log`)에 맞는 것뿐이고, `..`·`.`·겹친 `/`가 든 경로는 거부합니다.
+  - `paths`에는 절대 경로를 지정하고 파일 이름에서만 `*`·`?`를 사용할 수 있습니다(예: `/var/log/app/*.log`). 패턴과 일치하는 파일만 읽을 수 있으며 `..`·`.`·연속된 `/`가 포함된 경로는 거부합니다.
   - 패턴이 잘못되어 있으면 k8s-service가 시작되지 않습니다.
-- **어디서**: `namespaces`를 적으면 그 네임스페이스의 파드에서만 쓸 수 있습니다(그 밖에서는 403).
-  - impersonation이 켜져 있으면 차트가 ClusterRole `kubeast:logfile-reader`(`pods/exec` create·get)를 만들고 **그 네임스페이스에만** Read·Write 그룹(`kubeast:viewer`·`kubeast:operator`)을 RoleBinding으로 묶습니다.
+- 사용 범위: `namespaces`를 지정하면 허용된 네임스페이스의 파드에서만 사용할 수 있습니다. 다른 네임스페이스에서 요청하면 403을 반환합니다.
+  - impersonation을 켜면 차트가 `pods/exec`의 create·get을 허용하는 ClusterRole `kubeast:logfile-reader`를 생성합니다. RoleBinding은 지정한 네임스페이스에만 생성해 Read·Write 그룹(`kubeast:viewer`·`kubeast:operator`)에 연결합니다.
     - Admin 그룹은 이미 cluster-admin이고, Write 그룹은 기본 `edit` 권한으로 원래 exec할 수 있습니다.
   - 다른 등록 클러스터에도 같은 렌더링 결과를 적용하세요: `helm template kubeast helm/kubeast -s templates/logfiles-rbac.yaml -f <values> | kubectl --context <클러스터> apply -f -`.
-- **권한·감사**: 권한은 `resource.pod.logfile`(Read·Write에 포함, 클러스터별)입니다.
-  - 파일 내용을 읽을 때와 실시간 연결마다 `k8s.pod.logfile.read`를 남깁니다(민감 조회 — 기록할 수 없으면 503, `after` = 컨테이너·경로·줄 수·follow).
+- 권한·감사: 권한은 `resource.pod.logfile`(Read·Write에 포함, 클러스터별)입니다.
+  - 파일 내용을 읽거나 실시간 연결을 열 때마다 `k8s.pod.logfile.read`를 기록합니다. 민감 조회이므로 기록할 수 없으면 503을 반환합니다. `after`에는 컨테이너·경로·줄 수·follow를 기록합니다.
   - 파일 목록은 이름만 보여 주므로 기록하지 않습니다.
-  - 권한은 있지만 경로·네임스페이스 밖이거나 실행이 실패한 시도도 failure 행으로 남습니다.
-- **안 되는 경우**:
+  - 권한이 있어도 허용 경로·네임스페이스를 벗어나거나 실행에 실패하면 시도를 failure로 기록합니다.
+- 안 되는 경우:
   - `tail`·`ls`가 없는 이미지(distroless)는 422 "이 컨테이너에선 볼 수 없음"
   - 컨테이너 사용자가 읽을 수 없는 파일은 422
   - 없는 파일은 404
   - 파일 내용은 마스킹하지 않으며 화면에도 그렇게 안내합니다 — 로그에 비밀값이 찍힌다면 앱 쪽에서 막아야 합니다.
-- **실시간 보기 = 2초 폴링**: 오래 도는 `tail -F` 하나를 띄우지 않습니다.
-  - 컨테이너 런타임은 exec 클라이언트가 끊겨도 그 프로세스를 멈추지 않아서, 탭을 닫을 때마다 앱 컨테이너에 `tail`이 남기 때문입니다(실측).
-  - 대신 2초마다 마지막으로 읽은 바이트 뒤만 `tail -c +<오프셋>`으로 읽고(탐색 방식이라 파일 크기와 무관), 가끔 `ls -lindL`로 크기와 inode를 확인해 잘림·교체(로그 회전)를 따라갑니다. 명령은 매번 바로 끝납니다.
+- 실시간 보기: 2초마다 파일에 추가된 내용을 읽습니다. `tail -F`를 장시간 실행하지 않습니다.
+  - 컨테이너 런타임에서는 exec 클라이언트가 연결을 끊어도 시작한 프로세스가 계속 실행됩니다. 실제로 이 방식으로는 탭을 닫을 때마다 앱 컨테이너에 `tail` 프로세스가 하나씩 남았습니다.
+  - 2초마다 `tail -c +<오프셋>`으로 마지막으로 읽은 바이트 다음부터 조회합니다. 시작 위치로 바로 이동하므로 파일 크기와 관계없습니다. 주기적으로 `ls -lindL`로 크기와 inode를 확인해 파일 잘림·교체(로그 회전)를 감지합니다. 각 명령은 실행 직후 종료합니다.
   - 20초마다 SSE 주석을 보내 프록시가 유휴 연결을 끊지 않게 합니다(nginx 60초).
-  - 연결이 끊기면(업그레이드로 서버가 다시 시작될 때, 네트워크가 끊길 때) 브라우저가 스스로 다시 붙어 받은 마지막 줄의 표시(`Last-Event-ID` = `<inode>:<오프셋>`)를 보냅니다. 스트림은 마지막 줄들을 다시 읽지 않고 그 줄 다음부터 이어 보냅니다. 그사이 파일이 교체되거나 잘렸으면 알림과 함께 파일의 마지막 줄들을 보여 줍니다.
-  - 다시 붙을 때마다 감사 행이 하나씩 생기고, 그 행의 `after.resume_from`에 어디서부터 이어 받았는지 남습니다.
+  - 업그레이드로 서버가 재시작하거나 네트워크 연결이 끊기면 브라우저가 다시 연결하면서 마지막으로 받은 줄의 위치(`Last-Event-ID` = `<inode>:<오프셋>`)를 보냅니다. 스트림은 다음 줄부터 재개합니다. 연결이 끊긴 사이에 파일이 교체되거나 잘렸으면 알림을 표시하고 현재 파일의 마지막 줄들을 보여 줍니다.
+  - 재연결마다 감사 기록을 하나씩 남깁니다. 읽기를 재개한 위치는 `after.resume_from`에서 확인할 수 있습니다.
   - 한 번에 읽는 줄은 `maxLines`(기본 2000)까지입니다.
 
 ```yaml
@@ -244,17 +247,17 @@ features:
 
 ## 로그 검색 (Loki)
 
-`pods/log`는 살아 있는 파드의 현재 로그만 돌려줍니다.
-이 기능을 켜면(`features.logSearch.enabled`, 기본 off) 로그 저장소(Loki)에서 **재시작·삭제된 파드의 로그까지** 텍스트와 기간으로 찾을 수 있습니다.
+`pods/log`로는 실행 중인 파드의 현재 로그만 조회할 수 있습니다.
+`features.logSearch.enabled`(기본 off)를 켜면 로그 저장소(Loki)에서 텍스트와 기간으로 검색할 수 있습니다. 검색 범위에는 재시작하거나 삭제한 파드의 로그도 포함됩니다.
 Loki와 수집기는 따로 설치합니다([docs/ko/cluster-requirements.md §14](cluster-requirements.md#14-로그-저장소-로그-검색)).
 
-- **화면**:
-  - Pod 드로어 Logs 칸과 Cluster View Logs 탭의 출처 전환에 "검색(기록)"이 생깁니다(그 파드·컨테이너).
-  - Deployment·StatefulSet·DaemonSet·ReplicaSet·Job·CronJob 드로어에는 "로그 검색" 섹션이 생깁니다(그 워크로드의 파드들, 펼칠 때만 검색).
+- 화면:
+  - Pod 드로어의 Logs 영역과 Cluster View의 Logs 탭에서 출처를 "검색(기록)"으로 바꾸면 선택한 파드·컨테이너의 기록을 조회할 수 있습니다.
+  - Deployment·StatefulSet·DaemonSet·ReplicaSet·Job·CronJob 드로어에서는 "로그 검색"을 펼칠 때만 소속 파드의 로그를 검색합니다.
   - 텍스트·기간(15분~최대)·정규식(`.*`)·대소문자 구분(`Aa`)으로 찾고, 일치 부분을 강조하며, "더 이전"으로 이전 줄을 더 불러옵니다.
   - 검색은 열 때 한 번과 검색 버튼을 누를 때만 실행합니다(검색마다 감사).
   - 그 클러스터에 설정이 없거나 `resource.pod.read`가 없으면 보이지 않습니다.
-- **API**: `GET /api/v1/namespaces/{ns}/logsearch`(한 Namespace) · `GET /api/v1/cluster/logsearch`(전체).
+- API: `GET /api/v1/namespaces/{ns}/logsearch`(한 Namespace) · `GET /api/v1/cluster/logsearch`(전체).
   - 조건:
     - `q`(256자까지) · `match=contains|regex` · `ignore_case`
     - `pod` 또는 `workload_kind`+`workload_name`(Deployment·StatefulSet·DaemonSet·ReplicaSet·Job·CronJob → 그 컨트롤러가 만드는 파드 이름)
@@ -262,48 +265,48 @@ Loki와 수집기는 따로 설치합니다([docs/ko/cluster-requirements.md §1
     - `since` 또는 `start`·`end`(RFC 3339)
     - `limit` · `direction`
   - 응답은 최신 줄부터 돌려줍니다(`ts`·`namespace`·`pod`·`container`·`line`). `truncated`이면 `oldest`를 `end`로 넣어 다시 요청하세요.
-- **쿼리는 서버가 만듭니다**: 사용자는 LogQL을 쓰지 않고, 값은 전부 따옴표 안 문자열로만 들어갑니다.
+- 쿼리 구성: 서버가 LogQL을 구성합니다. 사용자가 입력한 값은 모두 따옴표로 감싼 문자열로 처리합니다.
   - 클러스터 라벨 매처(`clusters`의 값)가 항상 붙으므로 여러 클러스터가 Loki 하나를 함께 써도 섞이지 않습니다.
-- **권한**: `resource.pod.read`(그 클러스터)가 있고, 사용자 신원으로 `get pods/log`를 물어 허용될 때만 검색합니다 — 결국 클러스터 RBAC이 정합니다.
-  - 그 클러스터에 Namespace 범위 부여가 있으면 전체 검색은 403이므로 Namespace를 골라야 합니다.
-  - 네임스페이스를 가리지 않는 조회는 그 클러스터에 `resource.node.shell`이 없는 사용자에게 노드 셸 네임스페이스(`nodeShell.namespace`)를 뺍니다. 노드 셸 파드의 로그는 터미널에 찍힌 내용 전부이고, 저장소가 그것을 수집했을 수 있기 때문입니다. 검색·LogQL·레이블·패턴 모두 같습니다. LogQL의 답은 질의에 그 매처가 보이고, 검색은 답의 `hiddenNamespace`와 감사 행의 `hidden_namespace`로 말합니다. 그래도 수집기에서 그 네임스페이스를 빼는 편이 낫습니다.
-- **한도**:
+- 권한: 대상 클러스터의 `resource.pod.read`가 필요합니다. 클러스터 RBAC에서 사용자 신원의 `get pods/log` 요청도 허용해야 검색할 수 있습니다.
+  - 대상 클러스터에서 권한이 Namespace 범위로 제한된 사용자는 검색할 Namespace를 선택해야 합니다. 클러스터 전체를 검색하면 403을 반환합니다.
+  - 여러 네임스페이스를 함께 조회하는 사용자가 대상 클러스터의 `resource.node.shell` 권한을 갖고 있지 않으면 노드 셸 네임스페이스(`nodeShell.namespace`)를 제외합니다. 노드 셸 파드의 로그에는 터미널 출력 전체가 들어가며 저장소에 이미 수집됐을 수 있습니다. 검색·LogQL·레이블·패턴 조회 모두 같은 제한을 받습니다. LogQL 응답의 질의에는 제외 조건을 적용한 매처가 표시됩니다. 검색에서는 응답의 `hiddenNamespace`와 감사 로그의 `hidden_namespace`에서 제외 여부를 확인할 수 있습니다. 수집기에서도 노드 셸 네임스페이스를 제외하는 편이 좋습니다.
+- 한도:
   - 기간: 기본 1시간, 최대 `maxRange`(24h)
   - 줄: `maxLines`(1,000)
   - 질의: `timeout`(15s, 넘으면 504)
   - 사용자별 분당: `perUserPerMinute`(20, k8s-service 레플리카마다)
-- **감사**: 검색마다 `k8s.pod.logs.search`를 남깁니다(민감 조회 — 기록할 수 없으면 503).
+- 감사: 검색은 민감 조회입니다. 요청마다 `k8s.pod.logs.search`를 기록하며 기록할 수 없으면 503을 반환합니다.
   - `after`에는 조건·기간·줄 수·처리 바이트가 들어가고, 줄 본문은 남기지 않습니다.
-  - 클러스터 거부(403), 한도 초과(429), 저장소 오류(502·504)도 실패 행으로 남습니다.
-- **클러스터마다 다른 Loki**: 어떤 클러스터의 로그가 다른 저장소에 있으면 Admin → Clusters → 편집의 "로그 검색"에 그 저장소의 다음 값을 적습니다.
+  - 클러스터가 요청을 거부한 경우(403), 한도를 초과한 경우(429), 저장소 오류(502·504)도 실패로 기록합니다.
+- 클러스터별 Loki: 클러스터마다 로그 저장소가 다르면 Admin → Clusters → 편집의 "로그 검색"에서 해당 저장소의 연결 정보를 지정하세요.
   - 주소
   - 인증(Bearer/Basic, 값은 `cluster-logsearch-<id>` Secret)
   - 테넌트(`X-Scope-OrgID`)
-  - 그 저장소에서 이 클러스터가 갖는 레이블 값(비우면 "그 저장소엔 이 클러스터뿐")
-  - 그러면 그 클러스터는 `url` 대신 그 저장소를 씁니다.
-  - 모든 클러스터가 자기 저장소를 적는 운영이면 `url`·`clusters`는 둘 다 비워도 됩니다.
+  - 저장소에서 클러스터를 식별하는 레이블 값. 비워 두면 "그 저장소엔 이 클러스터뿐"으로 취급합니다.
+  - 클러스터별 저장소를 지정하면 `url` 대신 지정한 저장소에 질의합니다.
+  - 모든 클러스터에 개별 저장소를 지정했다면 `url`·`clusters`를 모두 비워 두어도 됩니다.
   - 레이블 **이름**과 한도는 배포 전체 값을 그대로 씁니다. "연결 확인"(`GET /api/v1/cluster/logsearch/status`)은 어느 저장소를 쓰는지, 그 저장소가 인증·테넌트까지 맞춰 응답하는지 보여 줍니다.
   - `networkPolicy`가 켜져 있으면 그 저장소의 호스트·포트도 `egressCIDRs`에 추가하세요.
-- **LogQL 직접 입력**: `features.logSearch.logql: true`(기본 off)이면 로그 검색을 쓸 수 있는 사람 모두에게 검색 칸 옆 "LogQL" 토글이 생깁니다. 아래처럼 읽는 범위가 구조화 검색과 같으므로 따로 주는 권한은 없습니다.
+- LogQL 직접 입력: `features.logSearch.logql: true`(기본 off)를 지정하면 로그 검색 권한이 있는 모든 사용자에게 검색창 옆 "LogQL" 토글이 표시됩니다. 조회 범위가 구조화 검색과 같으므로 추가 권한은 필요하지 않습니다.
   - 서버는 질의를 파싱하지 않고 Loki 렉서와 같은 규칙으로 문자열·주석을 건너뛴 뒤 **모든 스트림 선택자에 그 클러스터(+Namespace) 매처를 더해** 보냅니다.
     - 사용자가 `k8s_cluster_name="다른값"`을 써도 AND로 묶이므로 그 클러스터 밖은 빈 결과가 됩니다.
     - 전체 Namespace를 읽을 때는 구조화 검색처럼 Namespace 매처가 `k8s_namespace_name=~".+"`이므로, Namespace 레이블이 없는 스트림(같은 Loki에 모은 노드 로그·제어부 로그 같은 것)은 읽지 않습니다.
-    - 로그 쿼리만 받고(메트릭 쿼리는 400) 길이는 4 KB까지이며, 선택자가 없거나 리터럴·주석·선택자가 닫히지 않으면 400을 돌려줍니다.
-    - 응답과 화면에는 실제로 보낸 질의(`effectiveQuery`)가 보이고, 감사는 `k8s.pod.logs.logql`로 남깁니다(쓴 질의·보낸 질의·줄 수).
+    - 길이가 4 KB 이하인 로그 쿼리만 허용합니다. 메트릭 쿼리는 400을 반환합니다. 선택자가 없거나 리터럴·주석·선택자를 닫지 않은 경우에도 400을 반환합니다.
+    - 응답의 `effectiveQuery`와 화면에는 실제 전송한 질의가 표시됩니다. 감사 로그 `k8s.pod.logs.logql`에는 입력한 질의·전송한 질의·줄 수를 기록합니다.
   - API `GET /api/v1/namespaces/{ns}/logsearch/query?q=…` · `GET /api/v1/cluster/logsearch/query?q=…`(전체 NS, 범위 부여가 없을 때만).
-  - 문(Pod 읽기 + 사용자 신원 `get pods/log` + 분당 한도)과 감사 준비 확인은 구조화 검색과 같습니다.
+  - Pod 읽기 권한과 사용자 신원의 `get pods/log` 권한, 분당 한도, 감사 준비 상태는 구조화 검색과 같은 방식으로 확인합니다.
   - 예전 권한 `admin.logsearch.query`는 없어졌습니다(DB 마이그레이션 00019가 역할에서 지움).
-- **AI의 LogQL**(`loki_query`·`loki_labels`·`loki_patterns`): 로그 검색이 켜진 클러스터에서는 **구조화 검색을 쓸 수 있는 사람의 AI**가 이 도구를 씁니다(화면 `logql` 스위치와 무관).
-  - 위와 같은 주입기가 모든 선택자에 클러스터(+Namespace) 매처를 붙이므로 구조화 검색보다 넓게 읽지 못하고, 늘어나는 것은 세기·묶기·`| json` 같은 표현력뿐입니다.
-  - 메트릭 쿼리(`count_over_time`·`rate`·`topk`)는 시리즈로 답하고, 답 아래에 그래프로도 그립니다(`chart=true`).
+- AI의 LogQL(`loki_query`·`loki_labels`·`loki_patterns`): 클러스터에서 로그 검색을 켰고 사용자가 구조화 검색을 실행할 수 있으면 AI도 이 도구를 사용할 수 있습니다. 화면의 `logql` 스위치는 이 권한에 영향을 주지 않습니다.
+  - 모든 선택자에 동일한 주입기가 클러스터(+Namespace) 매처를 추가합니다. 읽을 수 있는 범위는 구조화 검색과 같고, 세기·묶기·`| json` 같은 연산을 질의에 쓸 수 있습니다.
+  - 메트릭 쿼리(`count_over_time`·`rate`·`topk`)는 시리즈를 반환합니다. 응답 아래에는 같은 시리즈를 그래프로도 표시합니다(`chart=true`).
   - API `GET /api/v1/[cluster/namespaces/{ns}/]logsearch/logql?q=&step=` · `…/logsearch/labels[?label=]` · `…/logsearch/patterns?q=<선택자>`
-    - 문은 같습니다(Pod 읽기 + `get pods/log` + 분당 한도).
-    - 감사는 `k8s.pod.logs.logql`(`kind`)이며, 레이블 목록은 감사하지 않습니다.
-  - **양 한도**(`features.logSearch.queryMaxBytes`, 기본 0 = 끔): 바이트 수를 정하면 `loki_query`는 먼저 Loki `index/stats`에 질의의 선택자마다 그 범위의 스트림 양을 묻습니다(mcp-grafana lokiguard 방식).
-    - 한도를 넘으면 크기와 좁히는 법(짧은 범위·라벨 매처 추가)을 담아 400으로 답하고 아무것도 읽지 않습니다. 감사 행은 `estimated_bytes`가 붙은 failure입니다.
-    - 한도 안이면 답에 `estimatedBytes`가 붙습니다. 한도를 정했는데 저장소가 `index/stats`를 주지 않으면 404입니다.
-    - 끄면 색인을 묻지 않고 답과 감사 행이 예전과 같습니다.
-  - 패턴을 쓰려면 Loki에 `pattern_ingester.enabled: true`가 있어야 하고(없으면 AI가 "패턴 없음"을 받고 `loki_query`로 셉니다), Loki는 창 안에서 30줄 이상 나온 패턴만 돌려줍니다(3.7 고정값).
+    - Pod 읽기 권한과 `get pods/log` 권한, 분당 한도도 똑같이 확인합니다.
+    - 감사 액션은 `k8s.pod.logs.logql`이며 `kind`를 기록합니다. 레이블 목록 조회는 기록하지 않습니다.
+  - 조회량 한도(`features.logSearch.queryMaxBytes`, 기본 0 = 끔): 바이트 단위 한도를 지정하면 `loki_query`가 Loki의 `index/stats`에 먼저 질의합니다. 선택자별로 지정한 범위에서 읽을 스트림의 크기를 추정합니다(mcp-grafana lokiguard 방식).
+    - 예상 크기가 한도를 넘으면 로그를 읽지 않고 400을 반환합니다. 응답에는 크기와 범위를 좁히는 방법(짧은 범위·라벨 매처 추가)을 담습니다. 감사 로그에는 `estimated_bytes`와 함께 failure를 기록합니다.
+    - 예상 크기가 한도 이내이면 응답에 `estimatedBytes`를 포함합니다. 한도를 설정했지만 저장소가 `index/stats`를 제공하지 않으면 404를 반환합니다.
+    - 한도를 끄면 색인을 조회하지 않습니다. 응답과 감사 기록은 기존 방식과 같습니다.
+  - 패턴 조회를 사용하려면 Loki에서 `pattern_ingester.enabled: true`를 설정하세요. 설정이 없으면 AI는 "패턴 없음"을 받고 `loki_query`로 집계합니다. Loki는 조회 기간에 30줄 이상 나타난 패턴만 반환합니다. 이 기준은 3.7의 고정값입니다.
 
 ```yaml
 features:
@@ -322,19 +325,19 @@ features:
 
 ## 트레이스 링크
 
-Kubeast는 트레이스를 저장하지 않고, 트레이스 저장소(Jaeger·Tempo·APM)로 가는 링크를 만듭니다(`features.tracing.enabled`, 기본 off).
+`features.tracing.enabled`를 켜면 Jaeger, Tempo, APM 같은 트레이스 저장소로 가는 링크를 만듭니다. 기본값은 off이며 Kubeast에 트레이스를 저장하지는 않습니다.
 AI가 트레이스를 직접 읽는 기능은 `features.traceStore`입니다([트레이스 읽기](ai-alerts.md#트레이스-읽기-ai-tempo)).
 
-- **로그 줄 → 트레이스**: 로그 검색 결과에서 trace ID가 있는 줄 끝에 "트레이스" 링크가 붙습니다(`traceUrl`).
-  - trace ID는 먼저 줄의 라벨에서 찾습니다(`traceIdLabels`, 기본 `trace_id` 등 — Loki는 OTLP 로그의 trace ID를 구조화 메타데이터 `trace_id`로 줄과 함께 돌려줌).
+- 로그 줄 → 트레이스: 로그 검색 결과에서 trace ID가 있는 줄 끝에 "트레이스" 링크가 붙습니다(`traceUrl`).
+  - `traceIdLabels`에 지정된 줄 라벨에서 trace ID를 먼저 찾습니다(기본 `trace_id` 등). Loki는 OTLP 로그의 trace ID를 구조화 메타데이터 `trace_id`로 로그 줄과 함께 반환합니다.
   - 없으면 줄 텍스트에서 찾습니다(`traceIdPattern`, 기본 `trace_id=…`·`traceID=…`·`"traceId":"…"`).
   - 16진수 16자·32자인 ID만 씁니다.
-- **Pod → 그 서비스의 트레이스**: Pod 드로어 머리글에 "트레이스" 링크가 붙습니다(`searchUrl`).
+- Pod → 그 서비스의 트레이스: Pod 드로어 머리글에 "트레이스" 링크가 붙습니다(`searchUrl`).
   - `{{service}}`는 OpenTelemetry 순서로 정합니다: 주석 `resource.opentelemetry.io/service.name` → `app.kubernetes.io/instance` → `app.kubernetes.io/name` → 소유 워크로드 → Pod 이름.
-- **템플릿**: `{{traceId}}` `{{cluster}}`(Kubeast 클러스터 ID) `{{namespace}}` `{{pod}}` `{{container}}` `{{service}}`
-  - 채운 값은 URL 인코딩하고, 빈 자리가 있으면 링크를 만들지 않습니다.
+- 템플릿: `{{traceId}}` `{{cluster}}`(Kubeast 클러스터 ID) `{{namespace}}` `{{pod}}` `{{container}}` `{{service}}`
+  - 템플릿에 넣는 값은 URL 인코딩합니다. 채울 수 없는 항목이 있으면 링크를 생성하지 않습니다.
   - 두 URL 모두 `http(s)://`로 시작해야 링크로 표시됩니다.
-  - 링크는 새 탭(`noopener noreferrer`)으로 열리고, 서버 동작이 아니므로 감사 항목은 없습니다(로그 검색 자체는 `k8s.pod.logs.search`).
+  - 브라우저가 새 탭(`noopener noreferrer`)에서 링크를 엽니다. 이 동작은 서버를 거치지 않아 감사 로그에 남지 않습니다. 로그 검색 요청 자체는 `k8s.pod.logs.search`로 기록합니다.
 
 ```yaml
 features:
@@ -349,10 +352,10 @@ features:
 
 ## 터미널과 실시간 로그를 따로 맡는 서버
 
-`streams.enabled: true`이면 두 번째 Deployment `k8s-service-stream`이 k8s-service와 같은 이미지를 다른 역할(`SERVER_ROLE=stream`)로 돌립니다(Loki·Mimir가 한 바이너리를 `-target`으로 띄우는 것과 같은 방식).
+`streams.enabled: true`이면 두 번째 Deployment `k8s-service-stream`이 k8s-service와 같은 이미지를 다른 역할(`SERVER_ROLE=stream`)로 돌립니다. Loki와 Mimir가 바이너리 하나를 `-target`으로 실행하는 것과 같은 방식입니다.
 이 서버가 Pod exec, 노드 셸, 실시간 로그(컨테이너 출력, 로그 파일)를 맡고, k8s-service(`SERVER_ROLE=api`)가 실시간 목록을 포함한 나머지를 맡습니다.
 게이트웨이는 `files/nginx.conf`의 스트림 location 넷을 새 Service로 보내므로, 한쪽을 배포해도 다른 쪽 연결이 끊기지 않고 터미널이 많이 열려도 목록이 느려지지 않습니다.
-꺼져 있으면(기본) 예전처럼 k8s-service가 전부 맡고, 교체될 때 아래와 같은 방식으로 터미널을 차례로 끝냅니다(그 전에 `podShutdown.preStopSeconds`(5초) preStop 대기). `terminationGracePeriodSeconds`는 `podShutdown.preStopSeconds + drainSeconds + 35`(드레인 닫기 대기 5초, 노드 드레인 표시·서버 종료·녹화기 25초, 여유 5초 — 기본 100초)이고, 열린 터미널이 없으면 기다리지 않습니다.
+기본 설정에서는 k8s-service가 전부 맡습니다. 교체할 때는 `podShutdown.preStopSeconds`(5초)만큼 preStop 단계에서 기다린 뒤 아래와 같이 터미널을 차례로 닫습니다. `terminationGracePeriodSeconds`는 `podShutdown.preStopSeconds + drainSeconds + 35`(드레인 닫기 대기 5초, 노드 드레인 표시, 서버 종료와 녹화기 25초, 여유 5초 — 기본 100초)이고, 열린 터미널이 없으면 기다리지 않습니다.
 
 ```yaml
 streams:
@@ -365,22 +368,25 @@ resources:
     limits: { memory: 512Mi }
 ```
 
-- **k8s-service-stream이 교체될 때**(배포, 노드 비우기): 새 파드가 먼저 준비됩니다(`maxSurge: 1`, `maxUnavailable: 0`). 옛 파드는 `preStopSeconds`를 기다린 뒤 SIGTERM을 받으면 `/readyz`에 503으로 답하고, 실시간 로그를 바로 끝내며(브라우저가 다시 붙어 마지막으로 받은 줄 다음부터 이어 받습니다), 터미널마다 언제 닫히는지 적습니다. `drainSeconds`가 지나도 열려 있는 터미널은 그 까닭과 함께 닫히고(close code 1001, `server_shutdown`) 다시 연결 버튼이 나옵니다. `terminationGracePeriodSeconds`는 `preStopSeconds + drainSeconds + 35`(기본 105초)입니다. k8s-service(api)는 `podShutdown.preStopSeconds`를 기다리고 그 + 30입니다.
-- **같은 신원**: 두 Deployment 모두 `k8s-service` 서비스 계정을 쓰므로 IRSA 역할과 녹화 저장소 자격 증명(`sessionRecording.secret`)이 둘 다에 적용됩니다. 녹화는 stream 서버가 쓰고 k8s-service가 읽습니다. 스풀 볼륨은 stream 서버에만 붙습니다.
-- **함께 쓸 수 없는 값**: `sessionRecording.storage: file`(볼륨 하나를 파드 둘이 붙일 수 없음)과 1보다 큰 `streams.replicas`. streams를 켜든 끄든 k8s-service가 2대 이상이면 `file`을 쓸 수 없습니다(1보다 큰 `replicas.k8sService`, 또는 `maxReplicas`가 1보다 큰 `autoscaling.k8sService`).
-- **k8s-service 1대의 파일 저장소**: 배포할 때 `sessionRecording.fileVolume`을 붙인 새 파드가 뜬 뒤에 옛 파드가 멈추므로(`maxSurge: 1`, `maxUnavailable: 0`), 그동안은 파드 둘이 같은 볼륨을 붙입니다. ReadWriteOnce 볼륨은 한 번에 한 노드에만 붙습니다. 노드가 여럿이면 ReadWriteMany 볼륨을 주거나 `s3`나 `database`를 쓰세요.
-- **NetworkPolicy**: `k8s-service-stream`은 게이트웨이에서만 연결을 받고, 데이터베이스·Redis·auth-service·클러스터 API 서버·`sessionRecording.egress`로만 나갑니다.
-- **게이트웨이 앞단**: 게이트웨이 파드의 preStop 기다림(`gateway.preStopSeconds`, 없으면 `podShutdown.preStopSeconds`)은 파드 IP로 보내는 로드밸런서가 그 파드에 새 요청을 그만 보낼 때까지 이어져야 하고(파드 IP로 보내는 AWS ALB 뒤에서는 차트가 게이트웨이에 25초, 대상 그룹에 등록 해제 지연 20초를 줍니다. 0.7.8의 5초와 로드 밸런서 기본 등록 해제 지연 300초로는 게이트웨이 파드를 바꾼 18번 중 3번에서 요청이 실패했고, 파드 준비 게이트를 켜고 12번 더 바꿀 때는 실패가 없었습니다. docs/ko/high-availability.md 참고), 콘솔로 가는 Envoy Gateway 라우트는 요청 타임아웃(기본 15초)에 스트림을 끊지 않게 두세요.
-- **지표**: 스트림 서버마다(k8s-service-stream, `streams.enabled`가 꺼져 있으면 k8s-service) `kubeast_terminals_open`, `kubeast_followed_logs_open`.
+- k8s-service-stream 교체: 배포하거나 노드를 비울 때 새 파드가 먼저 준비됩니다(`maxSurge: 1`, `maxUnavailable: 0`). 기존 파드는 `preStopSeconds`만큼 기다린 뒤 SIGTERM을 받으면 다음 순서로 종료합니다.
+  - `/readyz`에 503을 반환하고 실시간 로그 스트림을 즉시 종료합니다. 브라우저는 다시 연결해 마지막으로 받은 줄 다음부터 읽습니다.
+  - 터미널마다 종료 예정 시간을 표시합니다. `drainSeconds`가 지나도 열려 있으면 이유를 알리고 닫은 뒤(close code 1001, `server_shutdown`) 다시 연결 버튼을 표시합니다.
+  - `terminationGracePeriodSeconds`는 `preStopSeconds + drainSeconds + 35`(기본 105초)입니다. k8s-service(api)는 `podShutdown.preStopSeconds`만큼 대기하고 종료 유예는 이 값 + 30입니다.
+- 실행 신원: 두 Deployment가 같은 `k8s-service` 서비스 계정으로 실행되므로 IRSA 역할과 녹화 저장소 자격 증명(`sessionRecording.secret`)도 공유합니다. stream 서버는 녹화를 쓰고 k8s-service는 녹화를 읽습니다. 스풀 볼륨은 stream 서버에만 마운트합니다.
+- 파일 저장소 제한: `sessionRecording.storage: file`을 사용할 때는 `streams.replicas`를 1보다 크게 설정할 수 없습니다. 파드 둘이 볼륨 하나를 함께 마운트할 수 없기 때문입니다. streams 활성화 여부와 관계없이 k8s-service가 2대 이상이어도 `file`을 사용할 수 없습니다. `replicas.k8sService`가 1보다 크거나 `autoscaling.k8sService`의 `maxReplicas`가 1보다 큰 경우입니다.
+- k8s-service 1대의 파일 저장소: 배포할 때 `sessionRecording.fileVolume`을 붙인 새 파드가 뜬 뒤에 옛 파드가 멈추므로(`maxSurge: 1`, `maxUnavailable: 0`), 그동안은 파드 둘이 같은 볼륨을 붙입니다. ReadWriteOnce 볼륨은 한 번에 한 노드에만 붙습니다. 노드가 여럿이면 ReadWriteMany 볼륨을 주거나 `s3`나 `database`를 쓰세요.
+- NetworkPolicy: `k8s-service-stream`은 게이트웨이에서만 연결을 받고, 데이터베이스·Redis·auth-service·클러스터 API 서버·`sessionRecording.egress`로만 나갑니다.
+- 게이트웨이 앞단: 파드 IP로 요청을 보내는 로드 밸런서가 종료 중인 파드에 새 요청을 보내지 않을 때까지 게이트웨이 파드는 preStop 단계에서 기다려야 합니다. 대기 시간은 `gateway.preStopSeconds`로 정하고, 값이 없으면 `podShutdown.preStopSeconds`를 씁니다. 파드 IP로 보내는 AWS ALB 뒤에서는 차트가 게이트웨이 대기 시간을 25초, 대상 그룹 등록 해제 지연을 20초로 설정합니다. 0.7.8의 5초와 로드 밸런서 기본 등록 해제 지연 300초를 썼을 때는 게이트웨이 파드를 바꾼 18번 중 3번에서 요청이 실패했습니다. 파드 준비 게이트를 켜고 12번 더 바꿨을 때는 실패가 없었습니다(docs/ko/high-availability.md 참고). 콘솔로 가는 Envoy Gateway 라우트에서는 요청 타임아웃(기본 15초)으로 스트림이 끊기지 않게 설정하세요.
+- 지표: 스트림 서버마다(k8s-service-stream, `streams.enabled`가 꺼져 있으면 k8s-service) `kubeast_terminals_open`, `kubeast_followed_logs_open`.
 
 ## 느린 요청이 기다린 곳 (게이트웨이 접근 로그)
 
-`gateway.accessLog.upstreamTimes`(기본 꺼짐)를 켜면 요청이 게이트웨이에서 보낸 시간과 뒤 서비스가 걸린 시간을 나눠 볼 수 있습니다. 접근 로그 줄마다 요청 시간, 서비스 연결·헤더·응답 시간, 서비스 주소, 클라이언트 포트가 더 붙습니다. 노트북 kind 클러스터에서 100명으로 한 부하 시험(2026-11-17)에서는 이 여섯 칸 때문에 줄 하나가 평균 49바이트(최대 53) 길어져, 163바이트에서 212바이트로 약 30 % 늘었습니다.
+`gateway.accessLog.upstreamTimes`(기본 꺼짐)를 켜면 게이트웨이에서 걸린 시간과 뒤쪽 서비스에서 걸린 시간을 구분할 수 있습니다. 각 접근 로그에 전체 요청 시간, 서비스 연결 시간, 헤더 수신 시간, 응답 시간, 서비스 주소, 클라이언트 포트를 기록합니다. 2026-11-17 노트북 kind 클러스터에서 100명으로 측정했을 때 이 여섯 필드를 추가한 로그는 한 줄당 평균 49바이트(최대 53) 늘었습니다. 평균 길이는 163바이트에서 212바이트로 약 30 % 증가했습니다.
 
 ## 신뢰할 CA 추가 (사설 CA·TLS 가로채는 프록시)
 
-Kubeast 서비스는 밖으로 나가는 TLS 연결(Loki·외부 Prometheus·OIDC 발급자·Google API·감사 싱크·LLM 엔드포인트)에서 이미지에 든 공인 CA만 신뢰합니다.
-사설 CA(AWS Private CA·사내 루트·자체 서명)로 서명한 엔드포인트를 쓰거나 TLS를 가로채는 사내 프록시 뒤에 있다면 `customCAs`에 그 CA를 적으세요 — 공인 CA는 그대로 두고 덧붙입니다.
+Kubeast 서비스가 Loki, 외부 Prometheus, OIDC 발급자, Google API, 감사 싱크, LLM 엔드포인트에 TLS로 연결할 때는 이미지에 들어 있는 공인 CA만 신뢰합니다.
+AWS Private CA, 사내 루트, 자체 서명 등 사설 CA로 서명한 엔드포인트를 쓰거나 TLS를 가로채는 사내 프록시 뒤에 있다면 `customCAs`에 해당 CA를 적으세요. 기존 공인 CA에 이 CA를 추가합니다.
 
 ```yaml
 customCAs:
@@ -388,15 +394,15 @@ customCAs:
   - configMap: proxy-ca
 ```
 
-- **어디에**: 밖으로 TLS를 여는 서비스 6개(auth·k8s·session·tool-server·model-config-controller·ai-service)에 `/etc/kubeast/ca`로 마운트합니다.
+- 어디에: 밖으로 TLS를 여는 서비스 6개(auth·k8s·session·tool-server·model-config-controller·ai-service)에 `/etc/kubeast/ca`로 마운트합니다.
   - Go 서비스는 `SSL_CERT_DIR`을 씁니다(기본 번들 파일도 그대로 읽힘).
-  - ai-service는 `CUSTOM_CA_DIR`을 씁니다 — httpx는 `SSL_CERT_*`를 주면 자기 번들을 바꿔 버리므로 코드가 certifi 위에 CA를 더합니다.
-  - 모델별 CA(Admin → AI Models)는 그 모델에 한해 그 위에 더해지고, 모델 연결 시험과 모델 목록도 같은 CA로 검증합니다.
-- **언제 읽나**: 서비스가 시작할 때 읽습니다. CA를 바꿨다면 서비스를 재시작하세요.
-  - 적은 Secret이나 ConfigMap이 없으면 새 파드는 볼륨을 기다리며 뜨지 않고, 이전 파드가 계속 응답합니다.
-- **인증서 조건**: CA 인증서는 CA 속성(`basicConstraints CA:TRUE`, `keyUsage keyCertSign`)을, 서버 인증서는 키 식별자 확장을 갖춰야 합니다.
+  - ai-service는 `CUSTOM_CA_DIR`을 읽습니다. httpx는 `SSL_CERT_*`를 지정하면 자체 번들을 교체하므로 ai-service가 certifi의 기존 번들에 CA를 추가합니다.
+  - Admin → AI Models에서 지정한 CA는 해당 모델에만 추가로 적용합니다. 모델 연결을 시험하거나 모델 목록을 조회할 때도 같은 CA로 인증서를 검증합니다.
+- 언제 읽나: 서비스가 시작할 때 읽습니다. CA를 바꿨다면 서비스를 재시작하세요.
+  - 지정한 Secret이나 ConfigMap이 없으면 새 파드는 볼륨을 마운트할 때까지 시작하지 못합니다. 이때는 기존 파드가 계속 요청을 처리합니다.
+- 인증서 조건: CA 인증서는 CA 속성(`basicConstraints CA:TRUE`, `keyUsage keyCertSign`)을, 서버 인증서는 키 식별자 확장을 갖춰야 합니다.
   - Python 3.13+는 엄격하게 검증하므로(`VERIFY_X509_STRICT`) 이 조건을 갖추지 않은 직접 만든 인증서는 ai-service에서만 거부됩니다.
-- **docker-compose**: 이 값은 차트에만 있습니다. compose 설치에서 사설 CA가 필요한 곳은 대개 LLM 엔드포인트이므로, AI 모델 설정의 "CA 인증서 (PEM)" 칸(모델별)에 적으세요.
+- docker-compose: 이 설정은 차트에서만 적용합니다. compose 설치에서 사설 CA가 필요한 대상은 대부분 LLM 엔드포인트입니다. 모델별 AI 설정의 "CA 인증서 (PEM)" 항목에 인증서를 입력하세요.
 
-개발용(kind): `scripts/kind-private-ca.sh up` — 일회용 CA로 서명한 HTTPS 앞단을 2번 클러스터에 두고(로그 검색 Loki 경로·고정 모델 목록) Kubeast가 그 CA를 신뢰하게 합니다.
+개발용(kind): `scripts/kind-private-ca.sh up` — 일회용 CA로 서명한 HTTPS 앞단을 2번 클러스터에 두고(로그 검색 Loki 경로와 고정 모델 목록) Kubeast가 그 CA를 신뢰하게 합니다.
 `scripts/kind-logsearch.sh up` 다음에 실행하고, `down`으로 되돌립니다.
