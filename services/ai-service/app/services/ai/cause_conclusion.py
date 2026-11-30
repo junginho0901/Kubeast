@@ -162,7 +162,7 @@ class Conclusion:
 
         self.asked = True
         if turn is not None and draft is not None:
-            self.draft_checks = [found.check for found in turn.check(draft)]
+            self.draft_checks = turn.checks_of(draft)  # with the chat's hypotheses, as the note reads a draft
         service = self.choice.service
         self.sent = request(messages, closing)
         kwargs = dict(model=service.model, messages=self.sent, temperature=TEMPERATURE,

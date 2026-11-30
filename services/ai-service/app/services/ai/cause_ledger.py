@@ -4,8 +4,9 @@ The chat's prompt for a cause question (cause_mode.CHAT_SECTION, CHAT_RULES here
 hypotheses and to end its answer with one fenced block tagged hypotheses: the entries of the investigator's ledger
 (investigation/ledger.py: id, statement, resource, state cause|symptom|ruled_out|blocked, the calls for and against it, why
 it is blocked) under "hypotheses", and "main", the id of the one hypothesis that is the cause, or not_determined, or
-no_fault. Each tool result the model reads starts with its call number ([call 3], investigation/numbers.py): the call's place
-among the answer's calls (cause_mode.Turn.calls).
+no_fault. Each tool result the model reads starts with its call number ([call 3], investigation/numbers.py): the model's
+calls from 1 (cause_verify.Call.number), and the incident brief (cause_brief), when one was given, as call 0, which a
+hypothesis may name too: one call, answered when one of its reads answered.
 
 Before the answer is kept, code holds the block to the answer's calls (read): each hypothesis closed by the investigator
 ledger's rules (ledger.check: cause and symptom need a call that answered under "for", ruled_out one under "against",
@@ -36,6 +37,7 @@ from typing import Any, Optional, Sequence
 from app.services.ai import cause_verify
 from app.services.investigation import ledger as inv_ledger
 from app.services.investigation import rca
+from app.services.investigation import result as inv_result
 
 TAG = "hypotheses"
 MIN, MAX = 2, 4  # the hypotheses the prompt asks for; a cause or not_determined needs MIN
@@ -123,12 +125,48 @@ def _blocks(text: str) -> tuple[list[tuple[int, int]], Optional[str], str]:
     return spans, raw, status
 
 
-def _tool_log(calls: Sequence[cause_verify.Call]) -> list[dict[str, Any]]:
-    return [{"tool": c.tool, **({} if c.ok else {"error": "failed"})} for c in calls]
+def _entry(tool: str, ok: bool) -> dict[str, Any]:
+    return {"tool": tool, **({} if ok else {"error": "failed"})}
+
+
+def _tool_log(calls: Sequence[cause_verify.Call]) -> tuple[list[dict[str, Any]], int]:
+    """The calls as ledger.check reads them (place n - 1 holds call n) and how far the block's numbers move for that: the
+    model's calls by their numbers, and with the incident brief's reads (number 0) the brief first, as one call answered
+    when one of its reads answered, every number then one up. Without a brief, the calls as they come, nothing moved."""
+    own = sorted((c for c in calls if c.number), key=lambda c: c.number)
+    log = [_entry(c.tool, c.ok) for c in own]
+    brief = [c for c in calls if not c.number]
+    if not brief:
+        return log, 0
+    return [_entry(brief[0].tool, any(c.ok for c in brief))] + log, 1
+
+
+def _moved(block: dict, by: int) -> dict:
+    """The block with each number under "for" and "against" moved up `by` (what is not a number stays as given)."""
+    hyps = []
+    for h in block.get("hypotheses") or []:
+        if isinstance(h, dict):
+            h = dict(h)
+            for side in ("for", "against"):
+                if isinstance(h.get(side), list):
+                    h[side] = [n + by if (n := inv_result.number(v)) is not None else v for v in h[side]]
+        hyps.append(h)
+    return {**block, "hypotheses": hyps}
+
+
+def _moved_back(hyps: list[dict[str, Any]], by: int) -> list[dict[str, Any]]:
+    """ledger.check's entries with their numbers back as the model gave them (the calls and the numbers that name none)."""
+    for h in hyps:
+        for side in ("for", "against"):
+            h[side] = [{**c, "call": c["call"] - by} for c in h[side]]
+        for p in h.get("problems") or []:
+            if p.get("reason") == "bad_calls":
+                p["calls"] = [str(int(v) - by) if v.isdecimal() else v for v in p.get("calls") or []]
+    return hyps
 
 
 def read(text: Optional[str], calls: Sequence[cause_verify.Call]) -> Read:
-    """The answer's last hypotheses block held to the answer's calls (numbered from 1)."""
+    """The answer's last hypotheses block held to the answer's calls (the model's numbered from 1, the brief's 0)."""
     text = text or ""
     spans, raw, status = _blocks(text)
     if not spans:
@@ -150,7 +188,8 @@ def read(text: Optional[str], calls: Sequence[cause_verify.Call]) -> Read:
     if not isinstance(block, dict) or not isinstance(block.get("hypotheses"), list):
         out.status = "invalid"
         return out
-    hyps = inv_ledger.check(block, _tool_log(calls))
+    log, by = _tool_log(calls)
+    hyps = _moved_back(inv_ledger.check(_moved(block, by), log), by) if by else inv_ledger.check(block, log)
     out.hypotheses = hyps
     causes = [h for h in hyps if h["state"] == "cause"]
     given = block.get("main")
@@ -278,7 +317,9 @@ def _one_line(text: Any) -> str:
 
 def ruled_out(got: Read, calls: Sequence[cause_verify.Call], *, korean: bool) -> str:
     """The ruled-out hypotheses, one line each with the calls against it that answered; "" with none."""
-    tools = {c.number: c.tool for c in calls}
+    tools: dict = {}
+    for c in calls:
+        tools.setdefault(c.number, c.tool)  # call 0, the brief: its first read's tool, the name the model reads it under
     lines = []
     for i, h in enumerate(got.hypotheses, 1):
         if h["state"] != "ruled_out":

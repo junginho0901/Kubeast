@@ -519,13 +519,20 @@ class Turn:
         """Whether a note may still come: the axes' or the checks', MAX_NOTES in all."""
         return self.notes < MAX_NOTES and not (self.noted and self.checked)
 
+    def _ledger_calls(self) -> list:
+        """The calls a hypothesis may name: the model's, and call 0 only when the incident brief was given (its reads
+        stand for the one tool result the model read under that number)."""
+        if self.brief is not None and self.brief.get("given"):
+            return self.calls
+        return [c for c in self.calls if c.number]
+
     def _read_ledger(self, answer: Optional[str]) -> Optional[cause_ledger.Read]:
         """The answer's hypotheses read against its calls; None without the ledger or when reading them fails, which
         never ends the answer."""
         if not self.ledger:
             return None
         try:
-            return cause_ledger.read(answer, self.calls)
+            return cause_ledger.read(answer, self._ledger_calls())
         except Exception as e:  # noqa: BLE001 - a fault of the reading leaves the answer as it is
             from app.services.ai.debug_dump import log, safe_error
 
@@ -581,6 +588,11 @@ class Turn:
         if self.ledger:
             self.kept_ledger = cause_ledger.record(got if got is not None else cause_ledger.Read())
 
+    def checks_of(self, answer: Optional[str]) -> list:
+        """The checks `answer` fails, read as a draft is before the note (with its hypotheses, cause_ledger): what the
+        cause conclusion's record keeps of the reading model's answer (cause_conclusion.Conclusion.draft_checks)."""
+        return [f.check for f in self.check(answer, self._read_ledger(answer))]
+
     def visible(self, text: str) -> int:
         """How much of the text being written may be shown now (cause_ledger.visible): all of it without the ledger."""
         return cause_ledger.visible(text) if self.ledger else len(text)
@@ -590,7 +602,7 @@ class Turn:
         if not self.ledger or not text:
             return text or ""
         try:
-            return cause_ledger.shown(text, self.calls, korean=self.korean, final=final)
+            return cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final)
         except Exception as e:  # noqa: BLE001 - the text without its block, no ruled-out part
             from app.services.ai.debug_dump import log, safe_error
 
@@ -607,9 +619,14 @@ class Turn:
                 out[i] = (kind, self.shown(str(value), final=answered and i == last))
         return out
 
-    def tagged(self, text: Any) -> Any:
-        """A tool result as the model reads it with the ledger: the number of the call just counted first."""
-        return numbers.tag(len(self.calls), text) if self.ledger and isinstance(text, str) else text
+    def tagged(self, text: Any, number: Optional[int] = None) -> Any:
+        """A tool result as the model reads it with the ledger: the number of the call just counted first (Call.number,
+        which the incident brief's reads leave as they were), or `number` (0, the brief's)."""
+        if not self.ledger or not isinstance(text, str):
+            return text
+        if number is None:
+            number = self.calls[-1].number if self.calls else 0
+        return numbers.tag(number, text)
 
     def record(self) -> dict:
         """What the answer keeps: the axes read, tried (failed, not read), left unread, and whether the note was given."""

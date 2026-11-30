@@ -729,8 +729,9 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
     Its reads go through _call_tool as the model's calls do (the user's identity, the permission tables, an ai.tool.call
     row of iteration 0, a tool block on screen, no repeat guard: the model reads the brief, not those answers), each
     within the brief's time; the axes and the checks count them as call 0. The brief goes after the question as one
-    tool result (tool_turn.server_calls); one that cannot be built leaves the messages as they were. Yields the reads'
-    SSE events and sets cause.brief, which the answer's usage keeps."""
+    tool result (tool_turn.server_calls), which starts with its number, [call 0], as the model's results start with
+    theirs for its hypotheses (cause_ledger), within the length less that number; one that cannot be built leaves the
+    messages as they were. Yields the reads' SSE events and sets cause.brief, which the answer's usage keeps."""
     from app.services.ai import cause_brief
     from app.services.ai.tools import changes_view_on
 
@@ -751,14 +752,15 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
             ok = cause_mode.answered(entry.get("result"))
             cause.brief_read(name, args, ok=ok, text=llm_text)
             plan.took(name, args, ok=ok, text=entry.get("result"))
-        brief = plan.brief(limits.tool_result_chars(service))
+        brief = plan.brief(limits.tool_result_chars(service) - len(cause.tagged("", number=0)))
     except Exception as e:  # noqa: BLE001 - the answer goes on without a brief
         log.warning("the incident brief could not be put together: %s", safe_error(e))
         cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
         return
     cause.brief = brief.record
     if brief.text:
-        messages.extend(tool_turn.server_calls(service, [(cause_brief.CALL_TOOL, plan.call_args(), brief.text)]))
+        messages.extend(tool_turn.server_calls(service, [(cause_brief.CALL_TOOL, plan.call_args(),
+                                                          cause.tagged(brief.text, number=0))]))
 
 
 def _answer_numbers(service) -> Optional[Numbers]:
