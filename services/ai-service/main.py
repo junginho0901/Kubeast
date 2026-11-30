@@ -113,6 +113,9 @@ app = FastAPI(
     version="1.0.0",
     description="OpenAI 통합 및 AI 분석 서비스",
     lifespan=lifespan,
+    openapi_url=None,
+    docs_url=None,
+    redoc_url=None,
 )
 
 # CORS 설정

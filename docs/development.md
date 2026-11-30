@@ -179,6 +179,8 @@ go run ./cmd/server
 go test ./...
 ```
 
+The services run in debug only with `DEBUG=true`; unset, empty or `false` is off, as the chart and `install-docker.sh` set it. In debug auth-service, session-service and k8s-service log at debug level, and auth-service starts on the built-in admin password placeholder (`DEFAULT_ADMIN_PASSWORD` unset or that value) and, without `COOKIE_SECURE`, sets its cookies without `Secure`, for plain HTTP on localhost; k8s-service starts without `INTERNAL_API_TOKEN`. `.env.example` sets `DEBUG=true`.
+
 ### Python AI service
 
 ```bash
@@ -187,6 +189,8 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8001
 pytest
 ```
+
+ai-service serves no API pages (`/docs`, `/redoc`, `/openapi.json`).
 
 ### Default models
 

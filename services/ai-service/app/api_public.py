@@ -133,14 +133,12 @@ async def _test_google(
     model: str,
     verify: Union[bool, ssl.SSLContext] = True,
 ) -> dict:
-    """Test Google Gemini generateContent API directly."""
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={api_key}"
-    )
+    """Test Google Gemini generateContent API directly. The key goes in the x-goog-api-key header, out of the URL."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     async with httpx.AsyncClient(verify=verify, timeout=15.0) as client:
         resp = await client.post(
             url,
+            headers={"x-goog-api-key": api_key},
             json={
                 "contents": [{"parts": [{"text": "ping"}]}],
                 "generationConfig": {"maxOutputTokens": 5},
