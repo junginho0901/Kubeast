@@ -33,9 +33,9 @@
 
 ## kind dev loop
 
-The local dev loop is based on kind, and the dev cluster is installed from **the same Helm chart**. `deploy/kind/values.yaml` holds only the dev differences, such as NodePort 30080, a localhost origin, demo accounts and a 60-minute token.
+Local development uses kind and the same Helm chart as other installs. `deploy/kind/values.yaml` contains only the development overrides, including NodePort 30080, a localhost origin, demo accounts and a 60-minute token.
 
-Builds and deploys **always go through `scripts/rebuild-kind.sh`**, not direct docker or kubectl commands.
+Always build and deploy through `scripts/rebuild-kind.sh`. Running docker or kubectl commands directly skips the project build and deployment process.
 
 ```bash
 scripts/kind-deploy.sh                        # first time: create kind + build·load images + helm install
@@ -45,29 +45,29 @@ scripts/rebuild-kind.sh gateway               # nginx.conf only: helm upgrade wi
 scripts/reset-and-deploy.sh [--keep|--db]     # recreate everything / reinstall only the release and DB / only empty the DB
 ```
 
-kind nodes pull the postgres, redis and nginx images from the registry. When that fails behind a proxy, `kind-deploy.sh` puts the same images from the host's docker into the nodes, so `docker pull` them beforehand.
+kind nodes normally pull postgres, redis and nginx from the registry. If a proxy blocks the pull, `kind-deploy.sh` loads the same images from Docker on the host. Run `docker pull` for those images beforehand.
 
-AI chat and the AI e2e specs need one default model registered:
+Register one default model for AI chat and the AI e2e specs.
 
-- **Ollama on your laptop**: register it with `kubectl apply -f deploy/kind/modelconfig-ollama.yaml` (model `granite4.1:3b`, `host.docker.internal:11434`).
+- To run Ollama on your laptop, register model `granite4.1:3b` at `host.docker.internal:11434` with `kubectl apply -f deploy/kind/modelconfig-ollama.yaml`.
   - The dev values allow that address in `ai.baseUrlAllowedHosts` and the NetworkPolicy.
   - Apply it again after a reset.
-- **All of e2e without inference on the laptop**: `scripts/kind-model-haiku.sh up <key-file>` makes Anthropic Claude Haiku (`claude-haiku-5-5`, the cheapest model) the default model for that run.
+- To run the full e2e suite without local inference, use `scripts/kind-model-haiku.sh up <key-file>`. It selects Anthropic Claude Haiku (`claude-haiku-5-5`, the lowest-cost model) as the default for that run.
   - The key goes from the file only into the Secret `kubeast-ai-keys` and is never printed.
   - Afterwards, `down` restores the Ollama default and removes the key.
-- **AI specs with the Claude subscription provider**: first build ai-service with `WITH_CLAUDE_CODE=true`. Then use `scripts/kind-model-subscription.sh up <token-file>` and `down` the same way.
+- To run the AI specs with the Claude subscription provider, build ai-service with `WITH_CLAUDE_CODE=true`. Then use `scripts/kind-model-subscription.sh up <token-file>` and `down` as above.
   - The token is the `claude setup-token` value.
 
-The scripts run helm upgrade with the chart of the checkout they sit in, so while working on a branch, run them from that worktree.
+Run the scripts from your branch worktree. They run helm upgrade using the chart in their own checkout.
 
 The specs that need a second model endpoint do not use the laptop's Ollama.
 - `ai-model-list`, `ai-azure-openai` and `ai-model-tier` use the working OpenAI-compatible endpoint the dev `model-stub` serves under `/ok/` (`deploy/kind/devtools.yaml`).
-- It lists `stub-large` and `stub-small` and answers every chat with "ok", streamed when asked.
-- They skip with the reason when that stub is not installed.
+- The stub lists `stub-large` and `stub-small`. It returns "ok" for every chat and streams the answer if requested.
+- If the stub is missing, the specs skip and report the reason.
 
 ### E2E tests (Playwright)
 
-`e2e/` runs against **the dev kind cluster's gateway** (`E2E_BASE_URL`, default `http://localhost:30080`), not a dev server. It runs one test at a time (`workers: 1`) because it changes shared cluster state. Visual comparison specs compare against baseline images taken on main.
+`e2e/` sends requests to the dev kind cluster's gateway (`E2E_BASE_URL`, default `http://localhost:30080`). Don't point it at a dev server. Tests change shared cluster state, so Playwright runs them one at a time (`workers: 1`). Visual comparison specs use baseline images from main.
 
 ```bash
 export KUBECONFIG=$PWD/.kubeconfig-kind      # so specs that call kubectl see only dev kind (no default kubeconfig)
@@ -80,27 +80,27 @@ Specs and scripts that sign in through the API read the sign-in token from the s
 
 After every project that depends on the sign-in (also when a test failed, also for one spec), `tests/refusals.teardown.ts` reads the logs of the k8s-service, k8s-service-stream, tool-server and ai-service pods since the run started, and a restarted container's run before, and fails with the lines when one says `cluster request with no person refused` (k8s-service) or `kubectl not run` (tool-server, for the kubectl run of a chat, MCP or alert investigation tool call; ai-service also logs a chat's as the tool's error): a read refused for want of a person may show only as a blank on screen. Pods replaced during the run (a rollout, the fault and rollout projects) are read only from their start. It reads the install's logs, not this run's alone: run nothing else on the dev install meanwhile.
 
-Prerequisites (without them, the spec does not fail but skips and records the reason):
+Each spec checks its prerequisites. If one is missing, the spec skips rather than failing and records the reason.
 
 - **Second cluster `default`** — created with `scripts/add-kind-cluster.sh default --addons`. It is a kind cluster with no `kubeast` namespace. It has:
   - metrics-server, kube-state-metrics, node-exporter and a small Prometheus
   - an OpenCost that reads that Prometheus and is scraped by it (`deploy/kind/second-cluster.yaml`)
-  - Kyverno 1.20 with two Audit policies (`deploy/kind/kyverno-values.yaml` and `kyverno-policies.yaml`), the source of the PolicyReports that `policy-reports.spec.ts` reads
+  - Kyverno 1.20 runs two Audit policies from `deploy/kind/kyverno-values.yaml` and `kyverno-policies.yaml`. `policy-reports.spec.ts` reads their PolicyReports.
     - Kyverno is chart 3.10.0 rendered with `helm template --no-hooks` and applied server-side.
     - `default` must have no Helm release for the empty-list baseline of `helm.spec.ts` to hold.
-  - Screens opened without `?cluster=` show this cluster, so drawer specs that need objects pin `?cluster=self`.
-- **Fixtures** — `deploy/kind/fixtures.yaml`, applied by `kind-deploy.sh`, holds:
+  - Screens default to this cluster when the URL omits `?cluster=`. Drawer specs that need objects explicitly set `?cluster=self`.
+- `kind-deploy.sh` applies the fixtures in `deploy/kind/fixtures.yaml`:
   - a CronJob, a TLS Ingress, a StatefulSet, an HPA, a RuntimeClass and an Argo CD-annotated Deployment
   - two broken objects for the issues specs: an unschedulable Deployment and a failed Job
   - `e2e-logfile-writer`, which writes its logs only to files (for `logfiles.spec.ts`)
   - The dev values also turn on `features.prometheus.enabled` and `features.logFiles` (`/var/log/app/*.log`, `default`).
-- **AI specs** — one default model (the Ollama `ModelConfig` above).
-- **Audit sink and session recording specs** — `deploy/kind/devtools.yaml` (S3 stand-in, Mailpit, webhook receiver) and the sinks and `sessionRecording.enabled` in the dev values.
+- Register a default model for the AI specs, using the Ollama `ModelConfig` above.
+- For the audit sink and session recording specs, use the S3 stand-in, Mailpit and webhook receiver from `deploy/kind/devtools.yaml`. Enable the sinks and `sessionRecording.enabled` in the dev values.
 - A reset removes all of the data above, so create it again.
 
-`e2e/guard/a11y.spec.ts` is an opt-in accessibility check. It opens every sidebar screen, `/account` and the first drawer of each kind on `self` in the three colour modes at 1440 × 900, runs axe-core with the WCAG 2.2 A and AA tags, and measures how large each control is to press (24 × 24 CSS px, SC 2.5.8).
+The opt-in accessibility spec `e2e/guard/a11y.spec.ts` runs on `self` at 1440 × 900 in all three colour modes. It opens each sidebar screen, `/account` and the first drawer of every kind. It runs axe-core with the WCAG 2.2 A and AA tags and measures the target size of each control (24 × 24 CSS px, SC 2.5.8).
 
-Run it with `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`. A finding that `e2e/guard/a11y-baseline.json` does not hold fails unless `e2e/guard/a11y-exempt.json` names it with why; `E2E_A11Y_WRITE=1` writes the baseline, and without one the run only reports.
+Run `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`. Set `E2E_A11Y_WRITE=1` to write the baseline. Without a baseline the run only reports findings. With one, a finding absent from `e2e/guard/a11y-baseline.json` fails unless `e2e/guard/a11y-exempt.json` lists it with a reason.
 
 `e2e/actions/` is an opt-in action suite. It runs 94 UI actions against the second cluster and checks them with `kubectl`, which takes about 12 minutes.
 
@@ -142,7 +142,7 @@ scripts/site-media.sh logs helm    # only these
 
 - The script puts a recording shop (`e2e/demo/shop.yaml`) and a three-revision Helm release (`e2e/demo/chart`) on the second cluster and removes them after.
 - The recordings are the `demo` project, which exists only with `E2E_DEMO=1`, so they are not in the default run.
-- Only what a script shows between `show()` and `hide()` stays in the clip (page loads and waits such as an investigation are cut).
+- Each clip includes only what the script records between `show()` and `hide()`. The recording omits page loads and waits, such as the time an investigation takes.
 - `step(id)` marks where the clip's step list on the site moves on. The script writes those times to `site/media/steps.js`.
 - Recording needs `ffmpeg` (`brew install ffmpeg`) and the same `E2E_USER_EMAIL` and `E2E_USER_PASSWORD` as the E2E.
 - The AI clips (`ai-chat`, `floating-chat`, `alert-investigation`, `masking`) need a default model that answers well. Run `scripts/kind-model-subscription.sh up`, record, then run `down`.
@@ -201,10 +201,10 @@ ai-service serves no API pages (`/docs`, `/redoc`, `/openapi.json`).
 
 ### Default models
 
-A model an install or a dev script uses when nobody chose one is written as a pinned snapshot ID, so the model behind it does not change under an install: the chart's `ai.model` (`gpt-6-luna`), ai-service's `OPENAI_MODEL` and `ProviderAdapter` defaults, `install-docker.sh`, `.env.example`, `docker-compose.yml`, the first-run setup page's model and the `scripts/kind-model-*.sh` defaults. `python3 -I scripts/check-model-pins.py` (CI job "default models are pinned snapshots") reads each place and fails on an alias or a place it no longer finds.
+Installations and dev scripts use pinned snapshot IDs when nobody explicitly chooses a model. This keeps the default model from changing underneath an existing install. The pins cover the chart's `ai.model` (`gpt-6-luna`), ai-service's `OPENAI_MODEL` and `ProviderAdapter` defaults, `install-docker.sh`, `.env.example`, `docker-compose.yml`, the first-run setup page and `scripts/kind-model-*.sh`. The CI job "default models are pinned snapshots" runs `python3 -I scripts/check-model-pins.py`. It fails if it finds an alias or can't locate one of the defaults.
 
-- Claude: every ID from the 4.6 generation on is its own pinned snapshot (`claude-haiku-5-5`); an earlier model's short name is an alias of its dated ID (`claude-haiku-4-5` → `claude-haiku-4-5-20251001`).
-- OpenAI: the snapshot carries its date (`gpt-4o-mini-2024-07-18`); `gpt-4o-mini` is an alias. A model whose only snapshot OpenAI lists under its own ID (`gpt-6-luna`) goes into the script's `_OPENAI_OWN_SNAPSHOT`, from the model's page.
+- Starting with the 4.6 generation, each Claude ID names a pinned snapshot, for example `claude-haiku-5-5`. Earlier short names are aliases for dated IDs, such as `claude-haiku-4-5` for `claude-haiku-4-5-20251001`.
+- OpenAI snapshots usually include a date. For example, `gpt-4o-mini-2024-07-18` is a snapshot and `gpt-4o-mini` an alias. If OpenAI lists a model's only snapshot under its own ID, as for `gpt-6-luna`, use the model page to add that ID to `_OPENAI_OWN_SNAPSHOT`.
 - A name holding `latest` is never pinned. Another provider fails until the script has a rule from that provider's documentation.
 - The first-run setup page starts at a pinned entry of the model picker (`frontend/src/constants/modelCatalog.ts`); the picker's other entries are a list people choose from and are not checked.
 - A pull request that changes a default model runs the evaluation (`scripts/ai-eval.py`) for it.

@@ -3,7 +3,7 @@
 # 설정 (values.yaml)
 
 
-자주 쓰는 값은 다음과 같습니다.
+자주 쓰는 값은 아래 예시에서 확인하세요.
 
 ```yaml
 global:
@@ -433,94 +433,110 @@ multicluster:
 
 ## 직접 관리하는 Secret
 
-`secrets.existingSecret`과 `ai.apiKeysSecret`은 직접 만든 Secret(손으로, 또는 External Secrets Operator나 sealed-secrets 같은 도구로)의 이름입니다. 파드는 시작할 때 그 Secret을 환경 변수로 읽습니다. 차트는 그 Secret을 볼 수 없으므로, 거기서 값이 바뀌어도 그 값을 가진 파드가 다시 시작하기 전에는 읽지 않습니다. 차트가 만드는 Secret(`kubeast-secrets`)은 값이 바뀌면 파드를 다시 띄웁니다. 값이 바뀐 뒤에는 그 Secret을 읽는 Deployment를 다시 시작하거나(`kubectl -n <namespace> rollout restart deployment/<이름>`), Stakater Reloader처럼 Secret이 바뀌면 다시 시작해 주는 도구에 맡기세요.
+직접 관리하는 Secret은 `secrets.existingSecret`과 `ai.apiKeysSecret`에 이름을 지정하세요. Secret을 직접 생성하거나 External Secrets Operator, sealed-secrets 같은 도구로 관리할 수 있습니다.
+
+파드는 시작할 때 Secret의 값을 환경 변수로 읽습니다. 차트가 생성한 `kubeast-secrets`의 값이 바뀌면 차트가 파드를 다시 띄웁니다. 외부에서 관리하는 Secret의 변경은 차트가 감지하지 못합니다. 변경한 값을 반영하려면 `kubectl -n <namespace> rollout restart deployment/<이름>`으로 Secret을 사용하는 Deployment를 다시 시작하세요. Stakater Reloader로 재시작을 자동화할 수도 있습니다.
 
 ## 새 값의 단계
 
-0.7.8부터 릴리스가 더하거나 뜻을 바꾼 값마다 단계가 있고, 이 표와 그 값의 `values.yaml` 주석에 적습니다.
+0.7.8부터는 릴리스에서 값을 추가하거나 기존 값의 뜻을 바꿀 때 그 값의 단계를 아래 표와 `values.yaml` 주석에 표시합니다.
 
-- **alpha**: 새로 들어온 값입니다. 키나 동작이 뒤 릴리스에서 바뀌거나 없어질 수 있고, 그때는 그 릴리스 노트에 적습니다.
-- **beta**: 기능은 남습니다. 키나 세부는 바뀔 수 있고, 한 릴리스 앞서 알리고 옮기는 법을 적습니다.
-- **stable**: 키와 동작이 그대로 남습니다. 이름이 바뀐 키도 한 릴리스 동안은 경고와 함께 읽습니다.
+- alpha: 새로 들어온 값입니다. 이후 릴리스에서 키나 동작이 바뀌거나 없어지면 해당 릴리스 노트에 알립니다.
+- beta: 기능은 유지합니다. 키나 세부 동작이 바뀔 때는 한 릴리스 앞서 알리고 옮기는 방법도 안내합니다.
+- stable: 키와 동작이 그대로 남습니다. 이름이 바뀐 키도 한 릴리스 동안은 경고와 함께 읽습니다.
 
-차트 기본값으로 설치하면 읽는 값은 beta이고, 직접 정하거나 그 값을 읽는 기능을 켜야 쓰이는 값은 alpha입니다. `pdb.*`는 서비스가 파드 둘 이상일 때만 PodDisruptionBudget을 만들며, 마지막 칸의 노드 드레인으로 beta입니다. `redis.acl.*`의 Redis 사용자는 `secrets.existingSecret` 설치에서는 `redis.acl.existingSecretHasKeys`나 `redis.acl.existingSecret`을 정하기 전까지 꺼져 있습니다. 마지막 칸은 값마다 아직 돌리지 않은 것이고, "돌려 봄:"으로 시작하면 그 뒤에 돌린 것입니다.
+기본값으로 설치해도 사용하는 설정은 beta이고, 값을 직접 지정하거나 기능을 켜야 사용하는 설정은 alpha입니다. 다음 두 설정은 실제 적용 조건도 확인하세요.
+
+- `pdb.*`는 마지막 열의 노드 드레인 시험을 거쳐 beta입니다. PodDisruptionBudget은 서비스에 파드가 둘 이상일 때만 생성됩니다.
+- `secrets.existingSecret`으로 설치하면 `redis.acl.*`의 Redis 사용자는 기본적으로 꺼져 있습니다. `redis.acl.existingSecretHasKeys`나 `redis.acl.existingSecret`을 지정해야 켜집니다.
+
+표의 마지막 열에는 아직 검증하지 않은 조건을 표시했습니다. "돌려 봄:" 다음에 나오는 내용은 실제 시험 결과입니다.
 
 | 값 | 기본값 | 단계 | 아직 안 돌린 것 · 돌려 봄 |
 | --- | --- | --- | --- |
-| `podShutdown.preStopSeconds` | 5 | beta | 돌려 봄: Kubernetes 1.29.14(kind, `PodLifecycleSleepAction` 기능 게이트 꺼짐)에 기본 설치를 서버 dry-run으로 보내니 API 서버가 preStop 기다림이 있는 Deployment 7개를 거절함(`spec.template.spec.containers[0].lifecycle.preStop: Required value: must specify a handler type`). `0`이면 객체 58개를 모두 받음. 이 시험은 `streams.enabled`를 끈 설치였음 — 켜면 `k8s-service-stream`은 `podShutdown.preStopSeconds`와 상관없이 `streams.preStopSeconds`로 preStop `sleep`을 가지므로 Kubernetes 1.30 이상이 필요하고, 1.33 아래에서는 `streams.preStopSeconds`를 1 이상으로 둠([클러스터 요구 사항](cluster-requirements.md) §15) |
-| `redis.acl.enabled`, `redis.acl.existingSecretHasKeys`, `redis.acl.existingSecret` | true, false, "" | beta | 시험 설치에서 사용자를 끈 경우 |
-| 1보다 큰 `replicas.k8sService`와 `replicas.toolServer` | 1 | alpha | k8s-service 2대 · 3대의 크기 |
-| `autoscaling.<service>` | 끔 | alpha | 돌려 봄: EKS 1.35에서 k8s-service와 게이트웨이의 HPA가 파드 2대에서 3대로 늘었다가 돌아오고 HPA를 켰다 끄는 동안, 로드 밸런서를 거친 요청 중 실패한 것 없음 |
-| `postgresql.sessionLimits.*`, `postgresql.pool.<service>.maxConns`, `postgresql.maxConnections` | 켬, 20 · 20 · 10 · 15 · 4, 300 | beta | 데이터베이스가 오래 멈춘 경우 |
-| `pdb.enabled`, `pdb.maxUnavailable` | true, 1 | beta | 돌려 봄: EKS 1.35에서 서비스마다 파드 둘을 두고 노드 하나를 드레인해 바꾸는 동안, 막힌 내보내기 없음 · 로드 밸런서를 거친 요청 중 실패한 것 없음 |
-| `streams.*` | 끔 | alpha | kind 개발 설치에서 한 번도 안 돌림 |
-| `ai.providers.claudeCode.maxConcurrentTotal`, `queueWaitSeconds`, `memoryLimit` | 0, 60, 2Gi | alpha | 프로바이더를 켠 시험 설치 |
-| `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 파드 IP로 보내는 AWS ALB 뒤에서는 25, Ingress에 등록 해제 지연 20초 | beta | 돌려 봄: EKS 1.35(2026-11-25)에서 `alb.ingress.kubernetes.io/target-type: ip`만 두고 차트가 스스로 준 25초와 20초. 게이트웨이 파드 교체 18번(파드 하나와 둘), 서비스마다 파드가 둘인 노드 비우기 한 번, HPA가 게이트웨이를 셋으로 늘리고 줄이는 동안 로드 밸런서를 지난 요청이 하나도 실패하지 않음 |
-| `gateway.accessLog.upstreamTimes` | false | alpha | 돌려 봄: kind 개발 설치에서 켠 상태로 100명이 한꺼번에 화면을 엶(2026-11-17), 접근 로그 줄마다 여섯 칸이 붙음 |
-| `multicluster.breakerConsecutiveFails`(0.7.8부터 `0`이면 차단기 끔), `multicluster.breakerOpenSec`(0.7.8부터 읽음) | 5, 30 | beta | kind 개발 설치에서 클러스터를 끊어 본 경우 |
-| `multicluster.clusterHeaderWaitSec` | 20 | beta | kind 개발 설치에서 클러스터를 끊어 본 경우, 가장 큰 목록이 늦게 시작할 수 있는 큰 클러스터에서 더 짧게 둔 경우 |
-| `multicluster.wsWatchOpeningConcurrency`, `multicluster.wsWatchStreamWindowKiB` | 8, 1024 | beta | 돌려 봄: kind에서 0.7.7부터 업그레이드 리허설(기본 설치, 기존 Secret, 외부 데이터베이스, AI 끔, 2대 · 3대)과 EKS 1.35. EKS 1.35에서는 노드를 드레인할 때 실시간 목록이 한 번 닫혔다가 1.1초 안에 다시 붙고, HPA를 켜면서 k8s-service가 2대에서 1대로 줄 때 한 번 닫혔다가 1.2초 안에 다시 붙음. HPA가 파드를 늘리고 줄일 때는 닫히지 않음 |
-| `multicluster.maxTerminalsPerAccount`, `multicluster.maxFollowedLogsPerAccount` | 20, 20 | beta | 돌려 봄: kind 개발 설치에서 기본값으로 stream-caps e2e(2026-11-19). 한 계정의 21번째 터미널과 실시간 로그가 거절되고 화면이 까닭을 보여 주며, 하나를 닫으면 새로 열림 |
-| `multicluster.maxStreamsPerServer` | 443 | beta | kind 개발 설치에서 상한에 닿아 화면이 까닭을 보여 주는 경우. 기본값은 거기서 한 부하 시험(2026-11-22)에서 왔음: 상한 없이 파드 하나에 터미널과 실시간 로그 800개를 열어 둠(하나에 약 0.37 MiB, 800개에서 512 Mi의 79 %) |
-| `auth` 설정의 `customRoles` 옆 `sharedReadChecks.enabled`, `sharedReadChecks.excludeClusters` | false, [] | alpha | 돌려 봄: 켠 상태의 전체 e2e를 kind 개발 설치에서 두 번(실패 없음), 100명이 한꺼번에 화면을 연 부하(오류 없음) |
-| `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | 실제 Entra ID 테넌트에서 그룹이 200개보다 많은 사람의 로그인. 시험함: 단위 시험의 대역 공급자와 대역 Graph로 한 로그인 |
-| `podStartup.quickReady` | true | beta | kind 개발 설치에서 서버마다 파드를 손으로 지우기와 노드 드레인, ModelConfig 컨트롤러 rollout에 걸리는 시간, 조용한 하루 동안 확인 요청 수와 로그 줄 |
-| `ai.chat.maxSteps` | 20 | beta | 이 한도에 닿는 채팅 질문을 API 키와 Claude 구독으로 kind 개발 설치에서 돌린 경우 |
-| `ai.refuseRepeatedReads` | false | alpha | 끄고 켠 AI 평가(`scripts/ai-eval.py`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.toolResultDetails` | false | alpha | 끄고 켠 AI 평가, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.findNamespaces` | false | alpha | 끄고 켠 AI 평가(채팅, `ai.toolResultDetails`는 끈 채), 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.askOnceMore` | false | alpha | 끄고 켠 AI 평가(채팅), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.pastHints` | false | alpha | 70분 뒤에 묻는 AI 평가의 `16_past_outage`를 끄고 켠 경우, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.traceSpanTable` | false | alpha | 끄고 켠 AI 평가(트레이스가 있는 문제), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.yamlSpecFirst` | false | alpha | 끄고 켠 AI 평가, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.redaction.numbered` | false | alpha | `ai.redaction.pii`와 함께 켠 상태로 kind 개발 설치에서 한 채팅, 끄고 켠 AI 평가 |
-| `ai.ruleCards.chat`, `ai.ruleCards.investigations`, `ai.ruleCards.symptoms`, `ai.ruleCards.cards`, `ai.ruleCards.remove` | false, true, false, [], [] | alpha | `chat`과 `investigations`를 하나씩 끄고 켠 AI 평가, 그 옆에서 `symptoms`를 끄고 켠 AI 평가, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.toolResultsJSON` | false | alpha | 켠 상태의 AI 평가를 모델로 돌린 경우. 돌려 봄: kind에서 끄고 켠 심어 둔 지시 문제를 모델로 돌림(2026-11-25), 따른 답 0 |
-| `ai.timelineChanges` | false | alpha | 끄고 켠 AI 평가, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.timelineChangesMore` | false | alpha | `ai.timelineChanges`와 함께 끄고 켠 AI 평가, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.quietChanges`(changes 보기 없이는 `issues`의 Service 행만) | false | alpha | `ai.timelineChanges`와 함께 끄고 켠 AI 평가(아무것도 안 바뀐 문제 포함), 켠 상태의 심어 둔 지시 문제, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.causeQuestions` | false | alpha | 끄고 켠 AI 평가, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.faultOnset` | false | alpha | 끄고 켠 AI 평가(채팅과 `--alerts`), `ai.causeQuestions`가 있을 때와 없을 때, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.causeNaming` | false | alpha | 끄고 켠 AI 평가의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.edgeGap` | false | alpha | `features.callGraph`를 켠 채 끄고 켠 AI 평가의 채팅과 알림 조사, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `ai.causeDiscovery` | false | alpha | 끄고 켠 AI 평가의 채팅과 알림 조사, 켠 상태의 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 네트워크 플러그인이 밖으로 나가는 규칙을 지킨 kind에서 `allowListOnly`를 켬(2026-11-24). 모델 공급자 주소를 목록에 넣은 채팅은 답했고, 뺀 채팅은 공급자 오류로 끝남 |
-| `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | 스위치를 하나씩 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | 하나씩 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `features.alertInvestigation.verdict`(`evidenceCheck`나 `ledger`와 함께, 둘 다 끄면 아무것도 안 함) | true | alpha | `evidenceCheck` 옆에서 끄고 켠 AI 평가의 알림 조사, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `features.alertInvestigation.networkPolicy` | false | alpha | 끄고 켠 AI 평가의 알림 조사(`scripts/ai-eval.py --alerts`), 켠 상태의 알림 조사 심어 둔 지시 문제, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `features.alertInvestigation.pastReports.window` | false | alpha | 켠 kind 개발 설치에서 e2e `alert-past-investigations.spec.ts` |
-| `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | 이 값만 끄고 켠 AI 평가. 돌려 봄: AI 스위치를 켠 kind 설치의 전체 e2e에서 `ai-anomaly-rank.spec.ts`(2026-11-25), 시험 넷 모두 통과 |
-| `features.nodeNeighbors.enabled` | false | alpha | 끄고 켠 AI 평가의 `03_node_cpu_saturated`, 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `features.nodeNeighbors.busiestCPU`(`enabled` 없이는 아무것도 안 함) | false | alpha | `enabled`와 함께 끄고 켠 AI 평가의 `03_node_cpu_saturated`, 켠 상태의 심어 둔 지시 문제, 둘 다 켠 상태로 kind 개발 설치에서 돌린 경우 |
-| `features.prometheus.tenant` | "" | alpha | 멀티테넌시를 켠 Grafana Mimir를 `features.prometheus.url`로 두고 값 없이(401) · 값을 넣고(화면 숫자), 멀티테넌시를 끈 Mimir에 값 없이 |
-| `features.logSearch.queryMaxBytes` | 0 | alpha | 값을 정한 채 kind 개발 설치에서 한 `loki_query` |
-| `features.logSearch.labels.podInMetadata` | false | alpha | Grafana k8s-monitoring 차트 기본값(Pod가 structured metadata)으로 채운 Loki에 켠 채 한 Pod·워크로드 검색, Pod를 스트림 라벨로 채운 Loki에 끈 채 한 검색 |
-| `features.callGraph.enabled` | false | alpha | 끄고 켠 AI 평가. 돌려 봄: kind의 전체 e2e에서 `ai-call-graph.spec.ts`(2026-11-25) |
-| `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서 켠 상태로 한 번도 안 돌림, `features.callGraph.enabled`를 켠 채 끄고 켠 AI 평가의 `07_one_segment_slow`, 켠 상태의 심어 둔 지시 문제 |
-| `gateway.servedByHeader` | false | alpha | 켠 상태로 한 번도 안 돌림 |
-| `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 켠 상태로 kind 개발 설치에서 100명이 한꺼번에 화면을 연 부하(API 서버의 기다림과 거절을 FlowSchema마다 셈), 같은 부하를 EKS 클러스터에서 |
-| `features.logSearch.service`(클러스터마다 있는 Loki Service, `namespace/[https:]service:port[/path]`, 그 클러스터 API 서버를 거쳐 읽음 — 클러스터 자기 것은 Admin → Clusters에서), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 한 클러스터의 저장소 Service를 한꺼번에 읽는 수, 차례를 기다리다 busy 503으로 답하기까지의 시간) | "", 8, 10 | alpha | kind 개발 설치에서 한 번도 안 돌림, 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터 로그를 읽는 부하 시험(그 클러스터 kubectl p95 1 000 ms 안)도 아직 |
-| `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나 — 차트 것이든 클러스터 것이든 — 를 한꺼번에 읽는 수. 넘는 읽기는 `features.logSearch.proxy.queueSeconds`를 기다린 뒤 busy로 답함. 0 = 한도 없음, 전과 같음) | 0 | alpha | 값을 넣고 돌린 적 없음 |
-| `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 기본값 렌더가 이 값이 생기기 전과 같음(렌더 스냅샷) |
-| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 계약에 게이트웨이 location이 아직 없음: 하나씩 켜도, 셋 다 켜도 기본값과 같은 렌더(렌더 스냅샷, `tests/gateway_test.yaml`) |
+| `podShutdown.preStopSeconds` | 5 | beta | 돌려 봄: Kubernetes 1.29.14에서 확인했습니다(kind, `PodLifecycleSleepAction` 기능 게이트 꺼짐). 기본 설치 구성을 서버 dry-run으로 검사하면 API 서버가 preStop 대기가 있는 Deployment 7개를 거부합니다(`spec.template.spec.containers[0].lifecycle.preStop: Required value: must specify a handler type`). 값을 `0`으로 설정하면 객체 58개를 모두 허용합니다. 이 시험에서는 `streams.enabled`를 껐습니다. 켜면 `k8s-service-stream`의 preStop `sleep`에는 `podShutdown.preStopSeconds` 대신 `streams.preStopSeconds`가 적용되므로 Kubernetes 1.30 이상이 필요합니다. 1.33 미만에서는 `streams.preStopSeconds`를 1 이상으로 지정하세요([클러스터 요구 사항](cluster-requirements.md) §15). |
+| `redis.acl.enabled`, `redis.acl.existingSecretHasKeys`, `redis.acl.existingSecret` | true, false, "" | beta | 시험 설치에서 Redis 사용자를 껐을 때의 동작 |
+| 1보다 큰 `replicas.k8sService`와 `replicas.toolServer` | 1 | alpha | k8s-service 2대 · 3대 구성에서의 크기 |
+| `autoscaling.<service>` | 끔 | alpha | 돌려 봄: EKS 1.35에서 k8s-service와 게이트웨이의 HPA가 파드를 2대에서 3대로 늘렸다가 줄였습니다. 이 과정과 HPA를 켰다가 끄는 동안 로드 밸런서를 거친 요청은 모두 성공했습니다. |
+| `postgresql.sessionLimits.*`, `postgresql.pool.<service>.maxConns`, `postgresql.maxConnections` | 켬, 20 · 20 · 10 · 15 · 4, 300 | beta | 데이터베이스가 장시간 중단됐을 때의 동작 |
+| `pdb.enabled`, `pdb.maxUnavailable` | true, 1 | beta | 돌려 봄: EKS 1.35에서 서비스마다 파드를 둘씩 실행한 뒤 노드 하나를 드레인하고 교체했습니다. 막힌 내보내기 없음 · 로드 밸런서를 거친 요청 모두 성공 |
+| `streams.*` | 끔 | alpha | kind 개발 환경에서 미검증 |
+| `ai.providers.claudeCode.maxConcurrentTotal`, `queueWaitSeconds`, `memoryLimit` | 0, 60, 2Gi | alpha | 프로바이더를 켠 시험 환경에서의 동작 |
+| `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 파드 IP로 보내는 AWS ALB 뒤에서는 25, Ingress에 등록 해제 지연 20초 | beta | 돌려 봄: EKS 1.35(2026-11-25)에서 `alb.ingress.kubernetes.io/target-type: ip`만 지정하고 차트가 설정한 25초와 20초를 사용했습니다. 게이트웨이 파드를 18번 교체하고(파드 하나와 둘), 서비스마다 파드가 둘인 노드를 한 번 비웠습니다. HPA로 게이트웨이를 셋으로 늘렸다가 줄이는 과정까지 로드 밸런서를 거친 요청은 모두 성공했습니다. |
+| `gateway.accessLog.upstreamTimes` | false | alpha | 돌려 봄: kind 개발 환경에서 기능을 켜고 100명이 동시에 화면을 열었습니다(2026-11-17). 접근 로그의 각 줄에 여섯 필드가 추가됐습니다. |
+| `multicluster.breakerConsecutiveFails`(0.7.8부터 `0`이면 차단기 끔), `multicluster.breakerOpenSec`(0.7.8부터 읽음) | 5, 30 | beta | kind 개발 환경에서 클러스터 연결을 끊었을 때의 동작 |
+| `multicluster.clusterHeaderWaitSec` | 20 | beta | kind 개발 환경에서 클러스터 연결을 끊었을 때의 동작, 큰 클러스터에서 가장 큰 목록의 조회가 늦게 시작할 때 대기 시간을 줄인 결과 |
+| `multicluster.wsWatchOpeningConcurrency`, `multicluster.wsWatchStreamWindowKiB` | 8, 1024 | beta | 돌려 봄: kind에서 0.7.7부터 업그레이드를 예행 연습했습니다(기본 설치, 기존 Secret, 외부 데이터베이스, AI 끔, 2대 · 3대). EKS 1.35에서도 확인했습니다. EKS 1.35에서 노드를 드레인하면 실시간 목록 연결이 한 번 끊겼다가 1.1초 안에 복구됐습니다. HPA를 켜면서 k8s-service가 2대에서 1대로 줄 때는 한 번 끊긴 뒤 1.2초 안에 복구됐습니다. HPA가 파드 수를 조절하는 동안에는 연결이 유지됐습니다. |
+| `multicluster.maxTerminalsPerAccount`, `multicluster.maxFollowedLogsPerAccount` | 20, 20 | beta | 돌려 봄: kind 개발 환경에서 기본값으로 stream-caps e2e를 실행했습니다(2026-11-19). 한 계정의 21번째 터미널과 실시간 로그는 열리지 않고 화면에 이유가 표시됐습니다. 하나를 닫으면 새로 열 수 있었습니다. |
+| `multicluster.maxStreamsPerServer` | 443 | beta | kind 개발 환경에서 한도에 도달했을 때 화면에 표시되는 이유. 기본값은 같은 환경의 부하 시험(2026-11-22)을 기준으로 정했습니다. 한도 없이 파드 하나에 터미널과 실시간 로그를 800개 열었을 때 하나당 약 0.37 MiB를 썼고, 800개에서 512 Mi의 79 %를 사용했습니다. |
+| `auth` 설정의 `customRoles` 옆 `sharedReadChecks.enabled`, `sharedReadChecks.excludeClusters` | false, [] | alpha | 돌려 봄: kind 개발 환경에서 기능을 켜고 전체 e2e를 두 번 실행했습니다. 실패는 없었고 100명이 동시에 화면을 열었을 때도 오류가 없었습니다. |
+| `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | 실제 Entra ID 테넌트에서 그룹이 200개 넘는 사용자의 로그인. 단위 시험에서는 대역 공급자와 대역 Graph로 로그인을 확인했습니다. |
+| `podStartup.quickReady` | true | beta | kind 개발 환경에서 서버별 파드를 직접 삭제하거나 노드를 드레인할 때의 동작, ModelConfig 컨트롤러 rollout 소요 시간, 별다른 활동이 없는 하루 동안의 확인 요청 수와 로그 줄 수 |
+| `ai.chat.maxSteps` | 20 | beta | kind 개발 환경에서 API 키와 Claude 구독 각각으로 한도에 도달하는 채팅 질문 실행 |
+| `ai.refuseRepeatedReads` | false | alpha | AI 평가(`scripts/ai-eval.py`)에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.toolResultDetails` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.findNamespaces` | false | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(`ai.toolResultDetails`는 끔), 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.askOnceMore` | false | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.pastHints` | false | alpha | 70분 뒤에 질문하는 AI 평가 `16_past_outage`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.traceSpanTable` | false | alpha | 트레이스가 있는 AI 평가 문제에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.yamlSpecFirst` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.redaction.numbered` | false | alpha | kind 개발 환경에서 `ai.redaction.pii`와 함께 켰을 때의 채팅, AI 평가에서 기능을 켠 결과와 끈 결과 비교 |
+| `ai.ruleCards.chat`, `ai.ruleCards.investigations`, `ai.ruleCards.symptoms`, `ai.ruleCards.cards`, `ai.ruleCards.remove` | false, true, false, [], [] | alpha | AI 평가에서 `chat`과 `investigations`를 각각 켜고 끈 결과와 각 구성에서 `symptoms`를 켜고 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.toolResultsJSON` | false | alpha | 기능을 켠 상태에서 모델로 AI 평가 실행. 돌려 봄: kind에서 입력에 지시를 심은 문제로 기능을 켰을 때와 껐을 때를 모두 시험했습니다(2026-11-25). 모델이 지시를 따른 응답은 0건입니다. |
+| `ai.timelineChanges` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.timelineChangesMore` | false | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교, 둘 다 켠 kind 개발 환경에서의 동작 |
+| `ai.quietChanges`(changes 보기 없이는 `issues`의 Service 행만) | false | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교(변경 사항이 없는 문제 포함), 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
+| `ai.causeQuestions` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.faultOnset` | false | alpha | 채팅과 `--alerts` AI 평가에서 기능을 켠 결과와 끈 결과 비교, `ai.causeQuestions` 유무에 따른 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeNaming` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.edgeGap` | false | alpha | `features.callGraph`를 켜고 AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeDiscovery` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 외부 연결 규칙을 적용하는 네트워크 플러그인을 쓰는 kind에서 `allowListOnly`를 켰습니다(2026-11-24). 모델 공급자 주소가 목록에 있으면 채팅이 정상적으로 응답했고, 주소를 빼면 공급자 오류가 발생했습니다. |
+| `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `features.alertInvestigation.verdict`(`evidenceCheck`나 `ledger`와 함께, 둘 다 끄면 아무것도 안 함) | true | alpha | AI 평가에서 `evidenceCheck`와 함께 기능을 켜고 끄며 알림 조사 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `features.alertInvestigation.networkPolicy` | false | alpha | AI 평가에서 기능을 켜고 끄며 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켰을 때 알림 조사 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `features.alertInvestigation.pastReports.window` | false | alpha | 기능을 켠 kind 개발 환경에서 e2e `alert-past-investigations.spec.ts` 실행 |
+| `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | AI 평가에서 이 값만 켠 결과와 끈 결과 비교. 돌려 봄: AI 스위치를 켠 kind 환경의 전체 e2e에서 `ai-anomaly-rank.spec.ts`를 실행해 네 시험이 모두 통과했습니다(2026-11-25). |
+| `features.nodeNeighbors.enabled` | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `features.nodeNeighbors.busiestCPU`(`enabled` 없이는 아무것도 안 함) | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 `enabled`와 함께 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
+| `features.prometheus.tenant` | "" | alpha | 멀티테넌시를 켠 Grafana Mimir를 `features.prometheus.url`로 지정하고 값이 없을 때(401) · 값을 넣었을 때(화면에 표시되는 수치) 비교, 멀티테넌시를 끈 Mimir에서 값을 생략했을 때의 동작 |
+| `features.logSearch.queryMaxBytes` | 0 | alpha | 값을 지정한 kind 개발 환경에서 `loki_query` 실행 |
+| `features.logSearch.labels.podInMetadata` | false | alpha | Grafana k8s-monitoring 차트 기본값(Pod가 structured metadata)으로 수집한 Loki에서 기능을 켜고 Pod·워크로드 검색, Pod를 스트림 라벨로 수집한 Loki에서 기능을 끄고 검색 |
+| `features.callGraph.enabled` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교. 돌려 봄: kind에서 전체 e2e의 `ai-call-graph.spec.ts`를 실행했습니다(2026-11-25). |
+| `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서는 아직 켜 보지 않았습니다. `features.callGraph.enabled`를 켜고 AI 평가의 `07_one_segment_slow`를 이 기능의 설정별로 비교하는 시험과, 기능을 켜고 입력에 지시를 심는 시험도 남아 있습니다. |
+| `gateway.servedByHeader` | false | alpha | 기능을 켠 상태에서 미검증 |
+| `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 기능을 켠 kind 개발 환경에서 100명이 동시에 화면을 여는 부하 시험(API 서버 대기와 거부를 FlowSchema별로 집계), EKS 클러스터에서 같은 부하로 시험 |
+| `features.logSearch.service`(대상 클러스터의 API 서버로 읽을 Loki Service를 `namespace/[https:]service:port[/path]`로 지정합니다. 클러스터별 설정 위치는 Admin → Clusters입니다), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 클러스터별 저장소 Service에 보낼 수 있는 동시 요청 수와 대기 시간입니다. 시간 안에 자리가 나지 않으면 busy 503을 반환합니다) | "", 8, 10 | alpha | kind 개발 환경에서 미검증. 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터의 로그를 읽을 때 해당 클러스터의 kubectl p95가 1 000 ms 이내인지도 확인해야 합니다. |
+| `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나에 보낼 수 있는 동시 요청 수입니다. 차트 주소와 클러스터별 주소 모두에 적용합니다. 초과한 요청은 `features.logSearch.proxy.queueSeconds` 동안 대기한 뒤 busy를 반환합니다. 0이면 이전과 같이 한도가 없습니다) | 0 | alpha | 값을 지정한 상태에서 미검증 |
+| `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 렌더 스냅샷에서 기본값으로 렌더한 결과가 이 값을 추가하기 전과 같았습니다. |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 계약에 게이트웨이 location이 아직 없습니다. 하나씩 켜거나 셋을 모두 켜도 렌더 결과는 기본값과 같습니다(렌더 스냅샷, `tests/gateway_test.yaml`). |
 
 ## 값 스키마
 
-`helm/kubeast/values.schema.json`에는 `values.yaml`에 있는 값마다 그 타입이 적혀 있습니다. Helm은 `install`, `upgrade`, `template`, `lint` 때 값을 이 스키마에 맞춰 보고, 다른 타입의 값이 있으면 아무것도 렌더하기 전에 그 키와 받는 타입을 알리며 멈춥니다.
+`helm/kubeast/values.schema.json`에는 `values.yaml`의 값마다 허용하는 타입이 적혀 있습니다. Helm은 `install`, `upgrade`, `template`, `lint`를 실행할 때 이 스키마로 값을 검사합니다. 타입이 맞지 않으면 렌더하기 전에 멈추고 해당 키와 허용하는 타입을 알려 줍니다.
 
-- 스위치는 `true`나 `false`입니다. 따옴표로 쓴 `"false"`는 멈춥니다. 템플릿은 그 값을 켬으로 읽기 때문입니다.
-- 정수는 숫자로 된 문자열(`"3"`, `--set-string`)로 써도 되고, 글 값에는 숫자를 써도 됩니다(`cpu: 1`). 값 파일의 긴 숫자는 따옴표로 감싸세요. Helm은 그 자리의 `1234567`을 `1.234567e+06`으로 읽습니다.
+- 스위치에는 `true`나 `false`를 쓰세요. `"false"`처럼 따옴표를 쓰면 검사가 멈춥니다. 템플릿이 그 문자열을 켬으로 읽기 때문입니다.
+- 정수 필드에는 문자열로 표현한 숫자(`"3"`, `--set-string`)도 사용할 수 있고 문자열 필드에는 숫자도 넣을 수 있습니다(`cpu: 1`). 값 파일에 긴 숫자를 넣을 때는 따옴표로 감싸세요. 따옴표가 없으면 Helm이 `1234567`을 `1.234567e+06`으로 읽습니다.
 - 차트가 쉼표로 이어 붙이는 목록(`auth.oidc.scopes`, `features.alertInvestigation.severities` 등)은 문자열 하나로 써도 됩니다.
-- `null`은 Helm이 읽는 대로 값을 정하지 않은 것입니다.
-- 스키마에 없는 키는 통과합니다. 그래서 앞 릴리스의 값 파일과 뒤 차트가 더하는 키도 그대로 렌더됩니다.
-- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>`의 `minReplicas` · `maxReplicas` · `targetCPUUtilizationPercentage`, `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`, `features.logSearch.service` · `features.logSearch.proxy.concurrency` · `proxy.queueSeconds` · `features.logSearch.urlConcurrency`는 차트의 자체 검사에 맡기며, 그 검사가 무엇을 정해야 하는지 알립니다.
+- `null`은 Helm에서 값을 지정하지 않았을 때와 같습니다.
+- 스키마에 없는 키도 허용하므로 이전 릴리스의 값 파일과 이후 차트에서 추가하는 키를 그대로 렌더할 수 있습니다.
+- 다음 값은 차트가 직접 검사하고 무엇을 지정해야 하는지 안내합니다.
+  - 파드와 데이터베이스: `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`
+  - 자동 확장: `autoscaling.<service>`의 `minReplicas` · `maxReplicas` · `targetCPUUtilizationPercentage`
+  - 클러스터 연결: `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`
+  - 로그 검색: `features.logSearch.service` · `features.logSearch.proxy.concurrency` · `proxy.queueSeconds` · `features.logSearch.urlConcurrency`
 
 ## Redis 사용자
 
-차트의 Redis(Valkey)는 Redis를 쓰는 서비스마다 자기 사용자를 둡니다(`redis.acl.enabled`, 기본 켬).
+차트의 Redis(Valkey)에는 Redis를 쓰는 서비스마다 별도 사용자가 있습니다(`redis.acl.enabled`, 기본 켬).
 
-`secrets.existingSecret`을 쓰면, 사용자를 켤 때까지 Redis는 모든 서비스에 비밀번호 하나(`REDIS_PASSWORD`)를 씁니다. 켜려면 그 Secret에 `REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD`, AI를 켰다면 `REDIS_TOOL_SERVER_PASSWORD`까지 넣고 `redis.acl.existingSecretHasKeys: true`로 두거나, 그 키를 따로 된 Secret에 넣고 `redis.acl.existingSecret`에 그 이름을 두세요. 그 전까지는 설치 안내(NOTES)가 이를 알립니다.
+`secrets.existingSecret`으로 설치하면 Redis 사용자를 켤 때까지 모든 서비스가 비밀번호 하나(`REDIS_PASSWORD`)를 공유합니다. 별도 사용자를 켜는 방법은 두 가지입니다.
+
+- 기존 Secret을 쓰려면 `REDIS_K8S_SERVICE_PASSWORD`와 `REDIS_PROBE_PASSWORD`를 추가하세요. AI를 켰다면 `REDIS_TOOL_SERVER_PASSWORD`도 필요합니다. 키를 준비한 뒤 `redis.acl.existingSecretHasKeys: true`로 설정하세요.
+- 키를 별도 Secret에 보관하려면 `redis.acl.existingSecret`에 Secret 이름을 지정하세요.
+
+사용자를 켜기 전까지 설치 안내(NOTES)에 이 내용이 표시됩니다.
 
 | 사용자 | 할 수 있는 것 | 할 수 없는 것 |
 |---|---|---|
@@ -529,50 +545,50 @@ multicluster:
 | `probe` | readiness·liveness 프로브의 `PING` | 그 밖의 모든 것 |
 | `default` | 없음: 꺼져 있습니다 | 위 사용자로 로그인하지 않은 연결은 모든 명령에 `NOAUTH`를 받습니다 |
 
-- 규칙은 `helm/kubeast/templates/_helpers.tpl`의 `kubeast.redisUsersAcl`에 있습니다. k8s-service가 새 명령을 쓰기 시작하면 거기에 더합니다.
-- go-redis는 연결할 때 `CLIENT SETINFO`와 `CLIENT MAINT_NOTIFICATIONS`를 보냅니다. Redis가 둘 다 거절하고, go-redis는 그대로 이어 갑니다.
-- 이 규칙은 `images.redis`가 Valkey이거나 Redis 6.2 이상이어야 합니다. 이미지가 모르는 명령이 있으면 Valkey가 시작하지 않습니다.
-- tool-server는 k8s-service의 클러스터 바뀜 알림을 듣고 그 클러스터의 kubeconfig를 버립니다. auth-service가 부른 한 대만이 아니라 모든 tool-server가 바로 버립니다.
-- 알림에는 클러스터와 보낸 k8s-service 프로세스만 들어 있습니다(`services/pkg/clusternotice`). 다음 도구 호출은 kubeconfig를 k8s-service에 다시 묻고, 그때 그 사람의 권한도 다시 봅니다. 그래서 진짜가 아닌 알림이 와도 다시 읽기 한 번입니다.
-- 알림을 놓치거나 Redis가 꺼져 있으면, 길어야 tool-server가 kubeconfig를 기억하는 10초입니다.
+- Redis 사용자의 명령 허용 목록은 `helm/kubeast/templates/_helpers.tpl`의 `kubeast.redisUsersAcl`에서 관리합니다. k8s-service가 새 명령을 사용하면 여기에 추가합니다.
+- go-redis는 연결 시 `CLIENT SETINFO`와 `CLIENT MAINT_NOTIFICATIONS`를 보냅니다. Redis가 두 명령을 거부해도 연결은 유지됩니다.
+- 이 규칙을 쓰려면 `images.redis`에 Valkey 또는 Redis 6.2 이상을 지정해야 합니다. 이미지에서 지원하지 않는 명령이 규칙에 있으면 Valkey가 시작하지 않습니다.
+- k8s-service가 클러스터 변경 알림을 보내면 모든 tool-server가 해당 클러스터의 kubeconfig를 캐시에서 즉시 지웁니다. auth-service가 호출한 서버 한 대에만 적용되는 변경이 아닙니다.
+- 알림에는 클러스터와 알림을 보낸 k8s-service 프로세스만 담습니다(`services/pkg/clusternotice`). 다음 도구 호출에서 k8s-service에 kubeconfig를 다시 요청하며 사용자 권한도 다시 확인합니다. 잘못된 알림을 받아도 추가로 일어나는 작업은 이 조회 한 번뿐입니다.
+- 알림을 놓치거나 Redis를 끈 경우에도 tool-server는 이전 kubeconfig를 최대 10초까지만 사용합니다.
 
-**비밀번호.**
+비밀번호
 
-- 사용자마다 설치 때 32자로 만들어 Secret `kubeast-redis-users`에 둡니다(`REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD`, `REDIS_TOOL_SERVER_PASSWORD`).
-- 업그레이드해도 유지되고, `kubeast-secrets`처럼 `helm uninstall` 뒤에도 남습니다.
-- k8s-service 말고 모든 서비스가 통째로 환경 변수로 읽는 `kubeast-secrets`에는 넣지 않습니다. redis 파드가 읽고, k8s-service와 tool-server는 자기 것만 읽습니다.
-- `secrets.existingSecret`과 `redis.acl.existingSecretHasKeys: true`를 쓰면 키를 그 Secret에서 읽습니다. k8s-service 말고 모든 백엔드가 그 Secret을 통째로 환경 변수로 읽으므로 그 백엔드는 각자 모든 Redis 사용자의 비밀번호를 갖게 되고, 설치 안내(NOTES)가 이를 알립니다.
-- 서비스마다 자기 키만 갖게 하려면 키를 따로 된 Secret에 넣고 `redis.acl.existingSecret`에 그 이름을 두세요. 사용자가 켜지고, redis 파드와 각 서비스가 그 Secret에서 자기 키만 읽으며, 주 Secret에는 키가 없어도 됩니다.
-- 바꾸려면 Secret에 새 값을 쓰고 `redis`와 그 비밀번호의 서비스를 다시 시작합니다.
+- 설치 시 사용자별로 32자 비밀번호를 생성해 Secret `kubeast-redis-users`에 보관합니다(`REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD`, `REDIS_TOOL_SERVER_PASSWORD`).
+- 이 비밀번호는 업그레이드해도 유지됩니다. Secret은 `kubeast-secrets`와 마찬가지로 `helm uninstall` 후에도 남습니다.
+- 기본 구성에서는 redis 파드가 비밀번호를 읽고 k8s-service와 tool-server는 각자 필요한 비밀번호만 읽습니다. k8s-service를 제외한 모든 서비스가 환경 변수로 통째로 읽는 `kubeast-secrets`에는 비밀번호를 보관하지 않습니다.
+- `secrets.existingSecret`과 `redis.acl.existingSecretHasKeys: true`를 함께 지정하면 기존 Secret에서 키를 읽습니다. k8s-service를 제외한 모든 백엔드가 이 Secret 전체를 환경 변수로 읽기 때문에 각 백엔드에서 모든 Redis 사용자의 비밀번호를 읽을 수 있습니다. 설치 안내(NOTES)에도 이 내용이 표시됩니다.
+- 서비스별로 읽을 수 있는 키를 제한하려면 별도 Secret에 키를 저장하고 `redis.acl.existingSecret`에 이름을 지정하세요. Redis 사용자가 활성화되고 redis 파드와 각 서비스는 별도 Secret에서 필요한 키만 읽습니다. 주 Secret에는 키를 넣지 않아도 됩니다.
+- 비밀번호를 변경할 때는 Secret의 값을 갱신한 뒤 `redis`와 해당 비밀번호를 사용하는 서비스를 다시 시작하세요.
 
-**Valkey가 읽는 방법.**
+Valkey가 읽는 방법
 
 - redis 파드의 첫 컨테이너 `acl`이 Secret의 비밀번호를 파일로 읽습니다.
 - 각 비밀번호의 SHA-256을 메모리 볼륨의 ACL 파일에 쓰고 파일을 읽기 전용으로 둡니다. Valkey는 `--aclfile`로 시작합니다.
 - 비밀번호는 파드 스펙에도 Valkey 인자에도 없습니다. 프로브는 `REDISCLI_AUTH`에서 읽습니다.
-- 규칙이 바뀌면 Valkey가 다시 시작합니다(파드의 `checksum/redis-users`, 비밀번호를 뺀 규칙의 해시).
+- 파드의 `checksum/redis-users`는 비밀번호를 제외한 규칙의 해시입니다. 규칙이 바뀌면 Valkey가 다시 시작합니다.
 
-**네트워크.** `networkPolicy.enabled`면 Redis는 릴리스 네임스페이스의 k8s-service와 tool-server 파드에서 6379 포트로 오는 연결만 받습니다. 프로브는 redis 컨테이너 안에서 돌아 규칙이 필요 없습니다.
+네트워크: `networkPolicy.enabled`면 Redis는 릴리스 네임스페이스의 k8s-service와 tool-server 파드에서 6379 포트로 오는 연결만 받습니다. 프로브는 redis 컨테이너 안에서 실행되므로 별도 규칙이 필요 없습니다.
 
-**메모리.**
+메모리
 
-- Valkey는 `resources.redis.limits.memory`의 80%에서 내보냅니다(`maxmemory`, 기본 128Mi면 107374182바이트). 컨테이너가 한도에 닿기 전에 내보냅니다.
+- Valkey는 메모리 사용량이 `resources.redis.limits.memory`의 80%에 이르면 키를 내보냅니다(`maxmemory`). 기본 한도인 128Mi에서는 107374182바이트가 기준이므로 컨테이너 한도에 닿기 전에 키를 내보냅니다.
 - 한도가 없으면 128Mi의 80%에서 멈춥니다.
-- 정책은 `volatile-lru`입니다: TTL이 있는 키만 내보냅니다. 캐시 키는 모두 TTL이 있습니다. TTL이 없는 키는 내보내지 않습니다.
+- `volatile-lru` 정책은 TTL이 있는 키만 내보냅니다. 모든 캐시 키에는 TTL이 있고, TTL이 없는 키는 그대로 남습니다.
 
-**담는 것.** k8s-service의 캐시 항목(10~30초, Helm 목록의 세대 표시는 1시간)과 지나가는 클러스터 변경 알림뿐입니다. 디스크에 쓰지 않습니다(`--save ""`): 다시 시작한 Redis는 같은 파드에서도 비어서 시작합니다.
+저장하는 데이터: k8s-service의 캐시 항목(10~30초, Helm 목록의 세대 표시는 1시간)과 일시적인 클러스터 변경 알림만 담습니다. 디스크에 쓰지 않으므로(`--save ""`) 같은 파드에서 Redis를 다시 시작해도 캐시는 비어 있습니다.
 
-**0.7.7 이하에서 올릴 때**(비밀번호 하나 `REDIS_PASSWORD`를 쓰던 판):
+0.7.7 이하에서 업그레이드할 때(공유 비밀번호 `REDIS_PASSWORD`를 사용한 버전)
 
-- 업그레이드가 `kubeast-redis-users`를 더하고 `kubeast-secrets`의 값은 `REDIS_PASSWORD`까지 모두 그대로 둡니다.
-- Redis와 k8s-service가 다시 시작합니다. Redis가 다시 시작할 때마다 그렇듯 캐시는 비어서 시작합니다.
-- 옛 k8s-service 파드가 내려갈 때까지 그 파드가 새 Redis에 보내는 요청은 거절되고 캐시에 없는 것으로 읽힙니다.
-- 새 Redis가 답하기 전에 뜬 새 k8s-service 파드(업그레이드할 때 Redis는 옛 파드를 먼저 내리기 시작한 뒤 새 파드를 만듭니다, maxSurge 0)는 Redis가 답할 때까지 메모리에 캐시하고, 5초마다 다시 묻습니다. 답은 같고, 그동안 캐시만 나눠 쓰지 않습니다.
-- `secrets.existingSecret`을 쓰면 업그레이드에서 바뀌는 것이 없습니다: `redis.acl.existingSecretHasKeys`가 true가 되거나 `redis.acl.existingSecret`이 사용자 키를 담은 Secret을 가리킬 때까지 Redis는 비밀번호 하나를 씁니다.
-- 그 값을 켜면, Secret을 읽을 수 있는 업그레이드는 키가 없거나 비었을 때 그 키를 말하고 멈춥니다. `helm template`과 Argo CD는 Secret을 읽지 못합니다: 그때는 `acl` 컨테이너가 어느 키가 없는지 말하고 멈추며, k8s-service는 메모리에 캐시합니다.
-- `redis.acl.enabled: false`면 Redis는 예전 그대로(메모리 상한만 더해) 뜹니다.
-- 0.7.7로 `helm rollback`하면 Redis가 `kubeast-secrets`에 그대로 있는 비밀번호 하나로 돌아오고, 0.7.7 k8s-service는 그 비밀번호로 로그인합니다. 그 Redis가 답하기 전에 뜬 0.7.7 k8s-service 파드는 다시 시작할 때까지 메모리에 캐시합니다. `kubeast-redis-users`는 남고, 다음 업그레이드가 그 비밀번호를 다시 씁니다.
+- 업그레이드하면 `kubeast-redis-users`가 추가됩니다. 기존 `kubeast-secrets`의 값은 `REDIS_PASSWORD`를 포함해 모두 유지됩니다.
+- Redis와 k8s-service는 다시 시작합니다. Redis 캐시는 평소 재시작할 때와 마찬가지로 비어 있습니다.
+- 교체 전 k8s-service 파드가 종료될 때까지 새 Redis는 이전 파드의 요청을 거부합니다. 이전 파드는 이를 캐시에 값이 없는 경우로 처리합니다.
+- 업그레이드할 때 Redis는 옛 파드를 먼저 내리기 시작한 뒤 새 파드를 만듭니다(maxSurge 0). 새 Redis가 응답하기 전에 뜬 새 k8s-service 파드는 메모리에 캐시하고 5초마다 Redis에 다시 묻습니다. Redis가 응답할 때까지 캐시를 공유하지 않지만 요청에 대한 답은 같습니다.
+- `secrets.existingSecret`을 쓰면 업그레이드 뒤에도 동작은 같습니다. `redis.acl.existingSecretHasKeys`가 true가 되거나 `redis.acl.existingSecret`이 사용자 키를 담은 Secret을 가리킬 때까지 Redis는 비밀번호 하나를 씁니다.
+- 사용자별 키를 쓰도록 설정하면 업그레이드 시 Secret을 읽을 수 있는 환경에서는 누락되거나 비어 있는 키의 이름을 알리고 업그레이드를 중단합니다. Secret을 읽을 수 없는 `helm template`과 Argo CD에서는 `acl` 컨테이너가 누락된 키를 알리고 중단합니다. 이때 k8s-service는 메모리에 캐시합니다.
+- `redis.acl.enabled: false`이면 Redis는 메모리 상한만 추가된 상태로 이전과 같이 시작합니다.
+- 0.7.7로 `helm rollback`하면 Redis는 `kubeast-secrets`에 남은 공유 비밀번호를 다시 사용하고 0.7.7 k8s-service도 이 비밀번호로 로그인합니다. Redis가 응답하기 전에 시작한 0.7.7 k8s-service 파드는 다음 재시작 때까지 메모리에 캐시합니다. `kubeast-redis-users`는 삭제되지 않으므로 다음 업그레이드에서 기존 비밀번호를 다시 사용합니다.
 
-**나중에.** 바깥 Redis로 가는 TLS는 아직 이 차트에 없습니다. 지금 차트로는 바깥 Redis를 가리킬 수 없습니다: `REDIS_HOST`는 차트의 `redis`이거나 비어 있습니다.
+외부 Redis: 이 차트는 외부 Redis 연결과 그 연결에 쓸 TLS를 아직 지원하지 않습니다. `REDIS_HOST`에는 차트의 `redis`가 들어가거나 값이 비어 있습니다.
 
 전체 옵션은 [helm/kubeast/values.yaml](../../helm/kubeast/values.yaml)에서 볼 수 있습니다.

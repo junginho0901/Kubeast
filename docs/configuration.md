@@ -448,35 +448,35 @@ multicluster:
 
 ## Secrets you keep yourself
 
-`secrets.existingSecret` and `ai.apiKeysSecret` name Secrets you make, by hand or with a tool such as External Secrets Operator or sealed-secrets. The pods read them as their environment when they start. The chart cannot see those Secrets, so a value that changes there is not read until the pods that hold it restart; the chart's own Secret (`kubeast-secrets`) rolls its pods when one of its values changes. After such a change, restart the Deployments that read the Secret (`kubectl -n <namespace> rollout restart deployment/<name>`), or have a tool that restarts them on a Secret change, such as Stakater Reloader, do it.
+Use `secrets.existingSecret` and `ai.apiKeysSecret` for Secrets you create yourself or manage with External Secrets Operator or sealed-secrets. Pods load the values into their environment at startup. Because the chart can't see an externally managed Secret, changing a value there has no effect on running pods. Restart the Deployments that read it with `kubectl -n <namespace> rollout restart deployment/<name>`, or use a tool such as Stakater Reloader to restart them on change. For the chart's own Secret (`kubeast-secrets`), the chart rolls the pods when a value changes.
 
 ## Stages of new values
 
-Each value a release adds from 0.7.8 on, or whose meaning it changes, has a stage, written here and in its `values.yaml` comment:
+Starting with 0.7.8, each release assigns a stage to every new value and every value whose meaning changes. The stages appear here and in the `values.yaml` comments.
 
-- **alpha**: new. Its key or behaviour may change or go in a later release, which that release's notes say.
-- **beta**: the feature stays. A key or a detail may change, with a release's notice and how to move.
-- **stable**: the key and the behaviour stay. A renamed key is still read, with a warning, for one release.
+- An alpha key or its behaviour may change or disappear in a later release. The release notes will say what changed.
+- A beta feature stays. If a key or a detail changes, the release notes give notice and explain how to migrate.
+- A stable key and its behaviour stay compatible. If the key is renamed, the chart accepts the old name for one release and issues a warning.
 
-A value that an install with the chart's defaults reads is beta; a value used only once you set it, or turn on the feature that reads it, is alpha. `pdb.*` makes no PodDisruptionBudget until a service runs two pods, and is beta from the node drain in its last column; the Redis users of `redis.acl.*` stay off in an install with `secrets.existingSecret` until `redis.acl.existingSecretHasKeys` or `redis.acl.existingSecret` is set. The last column says what has not been run with each value yet, or, after "Tested:", what has been run since.
+Values used by a default install are beta. Values used only when you set them or enable the corresponding feature are alpha. `pdb.*` is beta based on the node drain recorded in the last column. It creates no PodDisruptionBudget until a service runs two pods. With `secrets.existingSecret`, the `redis.acl.*` users stay off until you set `redis.acl.existingSecretHasKeys` or `redis.acl.existingSecret`. The last column lists outstanding checks for each value. Entries after "Tested:" describe checks that have since run.
 
 | Value | Default | Stage | Not run yet, or Tested |
 | --- | --- | --- | --- |
-| `podShutdown.preStopSeconds` | 5 | beta | Tested: a server-side dry run of the default install on Kubernetes 1.29.14 (kind, the `PodLifecycleSleepAction` feature gate off), where the API server refused the seven Deployments with a preStop wait (`spec.template.spec.containers[0].lifecycle.preStop: Required value: must specify a handler type`) and took all 58 objects with `0`. That run had `streams.enabled` off: with it on, `k8s-service-stream` has a preStop `sleep` of `streams.preStopSeconds` whatever `podShutdown.preStopSeconds` is, so streams need Kubernetes 1.30 or later and, below 1.33, a `streams.preStopSeconds` of 1 or more ([cluster requirements](cluster-requirements.md) §15) |
+| `podShutdown.preStopSeconds` | 5 | beta | Tested on kind with a server-side dry run of the default install on Kubernetes 1.29.14 and `PodLifecycleSleepAction` off. The API server rejected the seven Deployments with a preStop wait (`spec.template.spec.containers[0].lifecycle.preStop: Required value: must specify a handler type`). With `0`, it accepted all 58 objects. The test ran with `streams.enabled` off. With streams enabled, `k8s-service-stream` uses a preStop `sleep` of `streams.preStopSeconds` regardless of `podShutdown.preStopSeconds`. Streams therefore require Kubernetes 1.30 or later and, before 1.33, `streams.preStopSeconds` of at least 1 ([cluster requirements](cluster-requirements.md) §15). |
 | `redis.acl.enabled`, `redis.acl.existingSecretHasKeys`, `redis.acl.existingSecret` | true, false, "" | beta | The users turned off in a test install |
 | `replicas.k8sService` and `replicas.toolServer` above 1 | 1 | alpha | The sizes for 2 and 3 k8s-service pods |
-| `autoscaling.<service>` | off | alpha | Tested: on EKS 1.35, HPAs on k8s-service and the gateway went from 2 to 3 pods and back, and were turned on and off, with no request through the load balancer failing |
+| `autoscaling.<service>` | off | alpha | Tested on EKS 1.35. Both the k8s-service and gateway HPAs scaled from 2 to 3 pods and back. Enabling and disabling them also completed without a failed request through the load balancer. |
 | `postgresql.sessionLimits.*`, `postgresql.pool.<service>.maxConns`, `postgresql.maxConnections` | on, 20 · 20 · 10 · 15 · 4, 300 | beta | A long database outage |
-| `pdb.enabled`, `pdb.maxUnavailable` | true, 1 | beta | Tested: on EKS 1.35, with two pods of each service, a node drained and replaced with no eviction held back and no request through the load balancer failing |
+| `pdb.enabled`, `pdb.maxUnavailable` | true, 1 | beta | Tested on EKS 1.35 with two pods of each service. Draining and replacing a node blocked no evictions and caused no request through the load balancer to fail. |
 | `streams.*` | off | alpha | Any run on the kind dev install |
 | `ai.providers.claudeCode.maxConcurrentTotal`, `queueWaitSeconds`, `memoryLimit` | 0, 60, 2Gi | alpha | A test install with the provider on |
-| `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 25 behind an AWS ALB that sends to pod IPs, with a 20 s deregistration delay on the Ingress | beta | Tested: the chart's own 25 s and 20 s on EKS 1.35 (2026-11-25), with nothing but `alb.ingress.kubernetes.io/target-type: ip`: no request through the load balancer failed in 18 gateway pod replacements, with one gateway pod and with two, in a drain of a node with two pods of each service, nor while an HPA took the gateway to three pods and back |
-| `gateway.accessLog.upstreamTimes` | false | alpha | Tested: 100 people opening the screens at once on the kind dev install with it on (2026-11-17), every access log line carrying the six fields |
+| `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 25 behind an AWS ALB that sends to pod IPs, with a 20 s deregistration delay on the Ingress | beta | Tested on EKS 1.35 (2026-11-25) with the chart's 25 s and 20 s defaults and only `alb.ingress.kubernetes.io/target-type: ip` set. No request through the load balancer failed during 18 gateway pod replacements with one or two gateway pods, a node drain with two pods of each service, or HPA scaling to three gateway pods and back. |
+| `gateway.accessLog.upstreamTimes` | false | alpha | Tested on kind with the setting enabled (2026-11-17). When 100 people opened the screens simultaneously, every access log line contained all six fields. |
 | `multicluster.breakerConsecutiveFails` (`0` turns the breaker off from 0.7.8), `multicluster.breakerOpenSec` (read from 0.7.8) | 5, 30 | beta | A cluster cut off on the kind dev install |
 | `multicluster.clusterHeaderWaitSec` | 20 | beta | A cluster cut off on the kind dev install, and a shorter wait on a large cluster, whose biggest lists may take longer to start |
-| `multicluster.wsWatchOpeningConcurrency`, `multicluster.wsWatchStreamWindowKiB` | 8, 1024 | beta | Tested: upgrade rehearsals from 0.7.7 on kind (the default install, an existing Secret, an external database, AI off, 2 and 3 replicas) and on EKS 1.35, where a live list closed once and was back within 1.1 s when a node was drained, closed once and was back within 1.2 s when turning HPAs on took k8s-service from two pods to one, and did not close while the HPAs added and removed pods |
-| `multicluster.maxTerminalsPerAccount`, `multicluster.maxFollowedLogsPerAccount` | 20, 20 | beta | Tested: the stream-caps e2e on the kind dev install with the defaults (2026-11-19): the 21st terminal and followed log of one account refused, the screen saying why, and a new one opened once one closed |
-| `multicluster.maxStreamsPerServer` | 443 | beta | The cap reached on the kind dev install, with the screen saying why. The default comes from a load run there (2026-11-22) that held 800 terminals and followed logs open on one pod with no cap (about 0.37 MiB each, 79 % of 512 Mi at 800) |
+| `multicluster.wsWatchOpeningConcurrency`, `multicluster.wsWatchStreamWindowKiB` | 8, 1024 | beta | Tested upgrades from 0.7.7 on kind using the default install, an existing Secret, an external database, AI off and 2 and 3 replicas. On EKS 1.35 a live list closed once during a node drain and resumed within 1.1 s. It closed once when enabling HPAs reduced k8s-service from two pods to one and resumed within 1.2 s. It stayed open as the HPAs added and removed pods. |
+| `multicluster.maxTerminalsPerAccount`, `multicluster.maxFollowedLogsPerAccount` | 20, 20 | beta | Tested with the stream-caps e2e on the kind dev install using the defaults (2026-11-19). The screen explained why the account's 21st terminal and followed log were refused. Closing one allowed another to open. |
+| `multicluster.maxStreamsPerServer` | 443 | beta | Still to test on the kind dev install: reach the cap and check the reason on screen. A load run on 2026-11-22 kept 800 terminals and followed logs open on one uncapped pod. Each used about 0.37 MiB, reaching 79 % of 512 Mi at 800. That measurement set the default. |
 | `sharedReadChecks.enabled`, `sharedReadChecks.excludeClusters`, in the `auth` settings beside `customRoles` | false, [] | alpha | Tested: the whole e2e with it on, twice on the kind dev install with no failure, and 100 people opening the screens at once with no error |
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | A sign-in of a person in more than 200 groups against a real Entra ID tenant. Tested: sign-ins through a stand-in provider and Graph in the unit tests |
 | `podStartup.quickReady` | true | beta | A pod of each server deleted by hand and a node drain on the kind dev install, how long the ModelConfig controller's rollout takes, and the probes' requests and log lines over a quiet day |
@@ -522,20 +522,20 @@ A value that an install with the chart's defaults reads is beta; a value used on
 
 ## Values schema
 
-`helm/kubeast/values.schema.json` holds the type of each value `values.yaml` has. Helm checks the values against it on `install`, `upgrade`, `template` and `lint`, and a value of another type stops there before anything is rendered, naming the key and the type it takes.
+Helm validates `values.yaml` against the types in `helm/kubeast/values.schema.json` during `install`, `upgrade`, `template` and `lint`. If a value has the wrong type, Helm stops before rendering and reports the key and expected type.
 
-- A switch is `true` or `false`. A quoted `"false"` stops: a template reads it as on.
-- A whole number may also be a string of digits (`"3"`, `--set-string`), and a text value may be a number (`cpu: 1`). Quote a long number in a values file: Helm reads `1234567` there as `1.234567e+06`.
+- Use `true` or `false` for a switch. The chart rejects a quoted `"false"` because a template would treat the string as on.
+- Integer values also accept a string of digits, such as `"3"` with `--set-string`. Text values accept numbers such as `cpu: 1`. Quote long numbers in values files because Helm reads `1234567` as `1.234567e+06`.
 - A list the chart joins with commas (`auth.oidc.scopes`, `features.alertInvestigation.severities` and the like) may be one string.
 - `null` leaves a value unset, as Helm reads it.
-- A key the schema does not name passes, so a values file of an earlier release and the keys a later chart adds still render.
+- Helm accepts keys missing from the schema. This lets it render values from older releases and keys added by a later chart.
 - `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>` `minReplicas`, `maxReplicas` and `targetCPUUtilizationPercentage`, and `multicluster.maxTerminalsPerAccount`, `maxFollowedLogsPerAccount`, `maxStreamsPerServer` and `clusterHeaderWaitSec`, and `features.logSearch.service`, `features.logSearch.proxy.concurrency`, `proxy.queueSeconds` and `features.logSearch.urlConcurrency` are left to the chart's own check, which says what to set.
 
 ## Redis users
 
 The chart's Redis (Valkey) gives each service that uses it a user of its own (`redis.acl.enabled`, on by default).
 
-With `secrets.existingSecret`, Redis keeps one password (`REDIS_PASSWORD`) for every service until you turn the users on: put `REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD` and, with the AI on, `REDIS_TOOL_SERVER_PASSWORD` in that Secret, then set `redis.acl.existingSecretHasKeys: true`, or put them in a Secret of their own and set `redis.acl.existingSecret` to it. Until then the install notes say so.
+With `secrets.existingSecret`, all services initially share `REDIS_PASSWORD`. The install notes report this until you enable separate users. Add `REDIS_K8S_SERVICE_PASSWORD` and `REDIS_PROBE_PASSWORD` to that Secret, plus `REDIS_TOOL_SERVER_PASSWORD` if AI is enabled. Then set `redis.acl.existingSecretHasKeys: true`. You can also store the passwords in a separate Secret and point `redis.acl.existingSecret` to it.
 
 | User | Can | Cannot |
 |---|---|---|
@@ -545,29 +545,29 @@ With `secrets.existingSecret`, Redis keeps one password (`REDIS_PASSWORD`) for e
 | `default` | Nothing: it is off | A connection that has not signed in as a user above gets `NOAUTH` for every command |
 
 - The rules are `kubeast.redisUsersAcl` in `helm/kubeast/templates/_helpers.tpl`. A command k8s-service starts to use goes there.
-- go-redis sends `CLIENT SETINFO` and `CLIENT MAINT_NOTIFICATIONS` when it connects. Redis refuses both, and go-redis goes on.
+- When go-redis connects, it sends `CLIENT SETINFO` and `CLIENT MAINT_NOTIFICATIONS`. Redis rejects both commands, but go-redis continues.
 - The rules need Valkey, or Redis 6.2 or later, in `images.redis`. A command the image does not know stops Valkey at start.
-- tool-server listens to k8s-service's cluster change notices and drops that cluster's kubeconfigs, so every tool-server replica drops them at once, not only the one auth-service calls.
-- A notice names the cluster and the k8s-service process that sent it, nothing else (`services/pkg/clusternotice`). The next tool call reads the kubeconfig from k8s-service again, which checks the person's access again, so a notice that is not genuine costs one read.
+- Every tool-server replica listens for cluster change notices from k8s-service. When a notice arrives, all replicas drop that cluster's kubeconfigs at once, including the replica auth-service called.
+- Each notice contains only the cluster and the k8s-service process that sent it (`services/pkg/clusternotice`). On the next tool call, tool-server fetches the kubeconfig again and k8s-service rechecks the user's access. A false notice therefore costs one extra read.
 - A notice lost, or Redis down, costs at most the 10 s tool-server keeps a kubeconfig.
 
 **Passwords.**
 
-- Each user's password is generated at install, 32 characters, in the Secret `kubeast-redis-users` (`REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD`, `REDIS_TOOL_SERVER_PASSWORD`).
-- It is kept across upgrades and stays after `helm uninstall`, like `kubeast-secrets`.
-- It is not in `kubeast-secrets`, which every service but k8s-service reads whole as its environment. The redis pod reads them, and k8s-service and tool-server each read their own.
-- With `secrets.existingSecret` and `redis.acl.existingSecretHasKeys: true`, the keys are read from that Secret. Every backend but k8s-service reads that Secret whole as its environment, so each of them then holds every Redis user's password, and the install notes say so.
-- To give each service its own key only, put the keys in a Secret of their own and set `redis.acl.existingSecret` to it. The users are on, the redis pod and each service read their key from it, and the main Secret need not hold them.
-- To change one, write the new value into the Secret, then restart `redis` and the service it belongs to.
+- At install, the chart generates a 32-character password for each user. It stores `REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD` and `REDIS_TOOL_SERVER_PASSWORD` in `kubeast-redis-users`.
+- Like `kubeast-secrets`, this Secret survives upgrades and `helm uninstall`.
+- The redis pod reads the passwords. k8s-service and tool-server each read only their own. Keeping these passwords separate from `kubeast-secrets` matters because every service except k8s-service loads that entire Secret into its environment.
+- When you set both `secrets.existingSecret` and `redis.acl.existingSecretHasKeys: true`, Redis credentials come from the existing Secret. Every backend except k8s-service loads it in full, giving each of those backends every Redis user's password. The install notes flag this.
+- To give each service access only to its own key, store the keys in a separate Secret and point `redis.acl.existingSecret` to it. This enables the users. The redis pod and the services read their respective keys there, and the main Secret doesn't need to contain them.
+- To rotate a password, update the Secret, then restart `redis` and the service that uses the password.
 
 **How Valkey reads them.**
 
 - The redis pod's first container, `acl`, reads the passwords from the Secret as files.
-- It writes their SHA-256 into the ACL file, on a volume in memory, and makes the file read-only. Valkey starts with `--aclfile`.
+- The container writes the SHA-256 hashes to an ACL file on an in-memory volume, then makes the file read-only. Valkey loads it with `--aclfile`.
 - No password is in the pod spec or in Valkey's arguments. The probes read theirs from `REDISCLI_AUTH`.
-- A change to the rules restarts Valkey (`checksum/redis-users` on the pod, a hash of the rules without the passwords).
+- Changes to the rules restart Valkey. The pod annotation `checksum/redis-users` hashes the rules and excludes passwords.
 
-**Network.** With `networkPolicy.enabled`, Redis takes connections only from k8s-service and tool-server pods in the release namespace, on port 6379. The probes run inside the redis container and need no rule.
+With `networkPolicy.enabled`, Redis accepts connections on port 6379 only from k8s-service and tool-server pods in the release namespace. The probes run inside the redis container, so they need no network rule.
 
 **Memory.**
 
@@ -575,19 +575,19 @@ With `secrets.existingSecret`, Redis keeps one password (`REDIS_PASSWORD`) for e
 - Without a limit it stops at 80% of 128Mi.
 - The policy is `volatile-lru`: only keys with a TTL are evicted. The cache's keys all have one. A key without one is never evicted.
 
-**What it holds.** k8s-service's cache entries (10 s to 30 s; the Helm list's generation mark an hour) and the cluster change notices it passes on. Nothing is written to disk (`--save ""`): a Redis started again, also in the same pod, starts empty.
+Redis caches k8s-service entries for 10 s to 30 s and the Helm list generation mark for an hour. It also relays cluster change notifications. Persistence is off (`--save ""`), so Redis starts empty after a restart, even in the same pod.
 
 **Upgrading from 0.7.7 or earlier**, which had one password (`REDIS_PASSWORD`):
 
 - The upgrade adds `kubeast-redis-users` and keeps every value of `kubeast-secrets`, `REDIS_PASSWORD` included.
 - Redis and k8s-service restart. The cache starts empty, as on any restart of Redis.
-- Until the old k8s-service pod has gone, its requests to the new Redis are refused and read as cache misses.
-- A new k8s-service pod that comes up before the new Redis answers (on an upgrade the old Redis pod starts stopping before the new one is made, maxSurge 0) keeps its cache in memory until Redis answers; it asks again every 5 s. It answers the same; only the cache is not shared meanwhile.
-- With `secrets.existingSecret`, nothing changes on upgrade: Redis keeps the one password until `redis.acl.existingSecretHasKeys` is true or `redis.acl.existingSecret` names a Secret of the users' keys.
-- With that set, an upgrade that can read the Secret stops when a key is missing or empty, and names it. `helm template` and Argo CD cannot read it: there the `acl` container stops and says which key is missing, and k8s-service keeps its cache in memory.
+- Until the old k8s-service pod stops, the new Redis refuses its requests. k8s-service treats those refusals as cache misses.
+- During an upgrade the old Redis pod starts shutting down before the new one is created (maxSurge 0). A new k8s-service pod that starts before Redis responds uses its in-memory cache and retries every 5 s. Responses are the same, but the cache isn't shared until Redis responds.
+- An upgrade with `secrets.existingSecret` keeps the shared Redis password unless `redis.acl.existingSecretHasKeys` is true or `redis.acl.existingSecret` names a Secret containing the users' keys.
+- With this setting, an upgrade checks the Secret if it can read it. A missing or empty key stops the upgrade, which reports the key name. `helm template` and Argo CD can't read the Secret. In that case the `acl` container stops and identifies the missing key, and k8s-service continues caching in memory.
 - `redis.acl.enabled: false` renders Redis as before, with the memory cap.
-- `helm rollback` to 0.7.7 brings back its Redis with the one password, which `kubeast-secrets` still holds, and its k8s-service signs in with it. A 0.7.7 k8s-service pod that comes up before that Redis answers keeps its cache in memory until it restarts. `kubeast-redis-users` stays, and the next upgrade uses its passwords again.
+- A `helm rollback` to 0.7.7 restores Redis with the shared password still stored in `kubeast-secrets`. k8s-service uses it to sign in. If a 0.7.7 k8s-service pod starts before Redis responds, it keeps its cache in memory until the pod restarts. The rollback preserves `kubeast-redis-users`, so the next upgrade reuses its passwords.
 
-**Later.** TLS to an external Redis is not in this chart yet. The chart cannot point at an external Redis today: `REDIS_HOST` is the chart's `redis`, or empty.
+The chart doesn't yet support external Redis or TLS to an external instance. `REDIS_HOST` is either empty or points to the chart's `redis`.
 
 See [helm/kubeast/values.yaml](../helm/kubeast/values.yaml) for all options.

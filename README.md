@@ -2,24 +2,24 @@
 
 **English** | [한국어](README.ko.md)
 
-A multi-cluster Kubernetes operations platform with a built-in AI assistant. In the web UI you can view and manage resources across multiple clusters (Workloads, Network, Storage, RBAC, GPU, Helm, etc.), and use LLM-based chat to view, diagnose and change resources.
+Kubeast gives you one web UI for managing Kubernetes resources across clusters. You can work with Workloads, Network, Storage, RBAC, GPU and Helm there, or use the built-in LLM chat assistant to inspect, diagnose and change resources.
 
 <p align="center"><a href="https://junginho0901.github.io/Kubeast/"><img src="docs/images/floating-chat.gif" alt="Asking the floating AI assistant why the pod on screen keeps crashing"></a></p>
 
-Project site (feature clips): https://junginho0901.github.io/Kubeast/
+Watch clips of the features on the project site at https://junginho0901.github.io/Kubeast/
 
-Key features:
+With Kubeast you can:
 
-- AI assistant with multiple LLMs (OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama) that operates clusters through tool calling
-- When an alert from Alertmanager or Grafana arrives, the AI investigates it with read tools and leaves a report
-- Multi-cluster management, RBAC per user and per cluster, and temporary access requests with approval
-- Helm release management (rollback, upgrade, uninstall, test)
-- GPU and DRA monitoring, Prometheus metrics, log search (Loki), topology visualization, Node Shell
-- Audit log (hash chain) for every write and sensitive operation, and terminal session recording
-- Passwords, keys and tokens in what the AI's tools read are masked before they reach the model
-- MCP server for external AI agents
-- One-line install from public container images on ghcr.io, for Kubernetes or Docker
-- Korean and English support
+- Operate clusters through the AI assistant's tool calls with OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama and other LLMs
+- Read the investigation report the AI saves after it checks an Alertmanager or Grafana alert with read tools
+- Manage multiple clusters, set RBAC per user and cluster, and approve temporary access requests
+- Roll back, upgrade, uninstall and test Helm releases
+- Monitor GPU and DRA, read Prometheus metrics, search logs in Loki, view topology and open a Node Shell
+- Record terminal sessions and track every write and sensitive operation in a hash-chained audit log
+- Use model tools with passwords, keys and tokens masked from the results before they reach the model
+- Connect external AI agents through the MCP server
+- Install on Kubernetes or Docker in one line using the public images on ghcr.io
+- Use the console in Korean or English
 
 ## Quick start
 
@@ -28,9 +28,9 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
   --namespace kubeast --create-namespace
 ```
 
-The install script, Docker Compose, uninstalling, finding the admin password, connecting a cluster and turning on AI are covered in [Installation and first setup](docs/getting-started.md).
+[Installation and first setup](docs/getting-started.md) covers the install script, Docker Compose and uninstall. It also shows how to find the admin password, connect a cluster and enable AI.
 
-The chart gives k8s-service 512 Mi. If many people will use a large cluster at once (hundreds of accounts, tens of thousands of pods), set `resources.k8sService.limits.memory` to `1Gi`: how it was measured and what it held are in [Many different people on a large cluster](docs/architecture.md#many-different-people-on-a-large-cluster).
+The chart gives k8s-service 512 Mi. If hundreds of accounts will use a cluster with tens of thousands of pods at the same time, set `resources.k8sService.limits.memory` to `1Gi`. For the load test and the capacity it measured, see [Many different people on a large cluster](docs/architecture.md#many-different-people-on-a-large-cluster).
 
 ## Documentation
 
@@ -62,9 +62,9 @@ The chart gives k8s-service 512 Mi. If many people will use a large cluster at o
 
 ## Feedback and contributing
 
-- **Questions, bug reports and feature requests**: open a [GitHub issue](https://github.com/junginho0901/Kubeast/issues). The repository has no GitHub Discussions, so questions go in issues too.
-- **Security issues**: do not open a public issue. Report them privately, as [SECURITY.md](SECURITY.md) says.
-- **Changes**: send a pull request to `main`. [Contributing](CONTRIBUTING.md) says how a change gets in and what it must meet.
+- Open a [GitHub issue](https://github.com/junginho0901/Kubeast/issues) for questions, bug reports and feature requests. The repository has no GitHub Discussions.
+- Report security issues privately using the instructions in [SECURITY.md](SECURITY.md). Do not open a public issue.
+- Submit changes in a pull request to `main`. See [Contributing](CONTRIBUTING.md) for the requirements and merge process.
 
 ## License
 

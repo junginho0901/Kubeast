@@ -3,21 +3,21 @@
 # SSO (OIDC) setup
 
 Kubeast can sign people in with one OpenID Connect provider (Keycloak, Google, Entra ID, Okta, etc.).
-This document covers creating a client at the provider, setting the chart values, choosing the first admin, and connecting groups to roles.
-The authoritative description of the values is `auth.oidc` in [`helm/kubeast/values.yaml`](../helm/kubeast/values.yaml).
+To set up SSO, create a client with your provider, configure the chart, choose the first admin and map groups to roles.
+For the chart values, see `auth.oidc` in [`helm/kubeast/values.yaml`](../helm/kubeast/values.yaml).
 
 ## 1. How it works
 
-- Authorization code flow with PKCE (S256). The state, nonce and PKCE verifier are kept in a signed cookie.
-- The ID token's signature, issuer, audience (`clientId`), expiry and nonce are checked with the keys from discovery (`<issuerUrl>/.well-known/openid-configuration`).
-- An RSA key under 2048 bits in the provider's key set is not used (from 0.8.1): auth-service logs it (`OIDC: an RSA key of the provider under 2048 bits is not used …`, with its `kid` and size), and an ID token it signed is refused with `oidc_token`.
-- If `email_verified` is `false`, the sign-in is refused. If `allowedDomains` is set, only mail addresses in those domains are accepted.
-- The account is created at the first sign-in (no password). If an account with the same email already exists, the person signs in to that account.
-- An admin's password reset is refused for an account the provider made (400): a reset gives it no password. The same holds for a self sign-up the provider took over (§5), and not for the chart's `admin` account (below).
-- An account the provider made does not sign in with a password, also one an admin's reset gave it in an earlier version: the answer is a wrong password's `Invalid credentials` (401) and the audit row says `single_sign_on_account`. The chart's `admin` account (`admin.email`) signs in with its password whatever made it, so it stays the way in while the provider is down (`auth.passwordLogin: admin-only` included). It is the account stored under that address as written: an account whose address differs from it only in letter case, such as one the provider made from its lowercased claim, is another account.
-- A name that is not an address (`claims.email` set to a username claim) does not reach an account made with a password, such as the chart's `admin`: the sign-in is refused with `oidc_account_conflict`. Accounts the provider made, and addresses in any claim, sign in as before.
-- If `claims.email` is a claim people can change themselves at the provider, set `allowedDomains`. An address is taken as the provider's word, whichever claim holds it, and that list is what limits which addresses count.
-- Both success and failure are recorded in the audit log: `user.login.success`, or `user.login.failed` with a reason code (§6).
+- Kubeast uses the authorization code flow with PKCE (S256) and stores the state, nonce and PKCE verifier in a signed cookie.
+- Kubeast verifies the ID token's signature using the keys from discovery (`<issuerUrl>/.well-known/openid-configuration`). It also checks the issuer, audience (`clientId`), expiry and nonce.
+- Since 0.8.1, auth-service ignores provider RSA keys shorter than 2048 bits. It logs `OIDC: an RSA key of the provider under 2048 bits is not used …` with the key's `kid` and size. If that key signed the ID token, sign-in fails with `oidc_token`.
+- Kubeast rejects sign-in if `email_verified` is `false`. If you set `allowedDomains`, it accepts only addresses in those domains.
+- At first sign-in, Kubeast creates an account without a password. If an account already has that email, the person signs in to the existing account.
+- A password reset by an admin returns 400 for an account created by the provider. The account doesn't gain a password. This also applies to a self sign-up taken over by the provider (§5). The chart's `admin` account is an exception, as described below.
+- A provider-created account can't sign in with a password, even one assigned by an admin reset in an earlier version. The user gets `Invalid credentials` (401), the same response as for a wrong password. The audit row records `single_sign_on_account`. The chart's `admin` account (`admin.email`) can use its password regardless of how the account was created. This keeps access available during a provider outage, including with `auth.passwordLogin: admin-only`. The address must match the stored address exactly. A provider account whose address differs only in case, for example because the provider lowercased its claim, is a different account.
+- If `claims.email` points to a username claim and its value isn't an address, it can't identify a password-created account such as the chart's `admin`. Kubeast rejects that sign-in with `oidc_account_conflict`. Provider-created accounts and addresses supplied in any claim still sign in as before.
+- Set `allowedDomains` if users can edit the provider claim mapped to `claims.email`. Kubeast trusts an address in any claim. The domain list limits which addresses it accepts.
+- The audit log records `user.login.success` on success and `user.login.failed` with a reason code on failure (§6).
 
 ## 2. Common steps
 
@@ -80,13 +80,13 @@ auth:
     syncRoles: true
 ```
 
-- When several groups match, the broader one wins: account level Admin > custom > Member > Pending, per cluster Admin > Write > Read.
-- With `syncRoles: true` and **a group claim in the token**, roles are synced again at every sign-in. Remove a group at the provider, and the permission goes too at the next sign-in (`defaultRole` when no group maps).
-- **Without a group claim** (Google), permissions an admin gave on screen are not overwritten.
-- Namespace-scoped permissions are given through custom roles (`namespaces` in `auth.impersonation.customRoles`).
+- If several groups match, resolve account and cluster roles separately. Account levels take precedence in the order Admin, custom, Member, Pending. For a cluster, the order is Admin, Write, Read.
+- With `syncRoles: true` and a group claim in the token, Kubeast syncs roles on every sign-in. If you remove a group at the provider, its permission disappears at the next sign-in. Kubeast uses `defaultRole` if no groups match.
+- If the token has no group claim, as with Google, sign-in preserves the permissions an admin granted in the console.
+- To scope permissions by namespace, use custom roles with `namespaces` in `auth.impersonation.customRoles`.
 - The waiting-for-approval screen shows one of two messages:
   - On installs that sync roles from groups at every sign-in, it says "Ask an administrator to add you to a group there, then sign out and sign in again."
-    These are installs with `syncRoles` and a provider that sends a group claim, or Google with `googleGroups` on (`roles_from_groups` in `GET /api/v1/auth/oidc/config`).
+    This message applies when `syncRoles` is enabled and the provider sends a group claim, or when Google uses `googleGroups`. Check `roles_from_groups` in `GET /api/v1/auth/oidc/config`.
   - Otherwise it says "Once an administrator assigns your role, sign out and sign in again."
 
 ## 4. By provider
@@ -126,19 +126,19 @@ auth:
 - A token holds up to 200 groups. For a person in more, Entra ID leaves the groups out and sends `_claim_names` and `_claim_sources` in their place (groups overage). Kubeast then refuses the sign-in with `oidc_groups_overage` (§6), whatever `syncRoles` says: without the groups, a first sign-in would get `defaultRole` and a stored account would keep the role and cluster grants its groups gave it before. With `auth.oidc.entraGroups.enabled` (off by default) Kubeast reads them from Microsoft Graph instead (below). Otherwise, where people are in many groups, use one of these:
   - Send only the groups assigned to the application: in the groups claim, choose **Groups assigned to the application** (`groupMembershipClaims: ApplicationGroup` in the manifest), and assign the groups you map to the enterprise application. Nested groups are not counted.
   - Use app roles instead of groups: define app roles on the app registration, assign them to users or groups, and set `auth.oidc.claims.groups: roles`. `roleMapping` and `clusterGroupMapping` then take the app roles' values.
-- **Groups from Microsoft Graph** (`auth.oidc.entraGroups`): for a sign-in whose ID token names the groups in `_claim_names`, auth-service asks Microsoft Graph for the person's groups with the access token of that sign-in (`POST https://graph.microsoft.com/v1.0/me/getMemberGroups`) and goes on with the groups `roleMapping`, `clusterGroupMapping` and `clusterGroupPrefix` use. A token that carries its groups asks Graph nothing.
+- With `auth.oidc.entraGroups`, auth-service requests groups from Microsoft Graph when the ID token refers to them in `_claim_names`. It calls `POST https://graph.microsoft.com/v1.0/me/getMemberGroups` with the access token from that sign-in and uses the returned groups for `roleMapping`, `clusterGroupMapping` and `clusterGroupPrefix`. If the token contains its groups, auth-service skips the Graph request.
   - The access token needs Microsoft Graph's delegated `User.Read`: add it to the scopes (`auth.oidc.scopes: [openid, email, profile, User.Read]`).
   - `securityGroupsOnly: true` (the default) asks for security groups only, as the groups claim's **Security groups** does; `false` asks for every group the person is in.
   - `graphUrl` is Microsoft Graph's address, another one for a national cloud. auth-service follows no redirect from it, so the token goes there only.
   - When Graph does not give the groups (an error, or no answer within 5 seconds), the sign-in is refused with `oidc_groups_overage`, as with the read off. The login rows say how the read went in `after.groups_lookup` (`microsoft graph ok: <read>, <mapped>`, or `failed:` and the reason).
-- An account without a mailbox has no `email` claim, so its sign-in is refused with `oidc_no_email`. To sign such accounts in, set `auth.oidc.claims.email: preferred_username` (the user principal name, `name@<tenant domain>`) and list your tenant's domains in `allowedDomains`. The claim is then read for every sign-in, so a person whose mail address and user principal name differ signs in to another account than before. Microsoft says this claim can change: a person renamed in Entra ID becomes a new account in Kubeast.
+- Accounts without a mailbox lack the `email` claim and get `oidc_no_email` at sign-in. To accept them, set `auth.oidc.claims.email: preferred_username` and list your tenant's domains in `allowedDomains`. This uses the user principal name (`name@<tenant domain>`) on every sign-in. If it differs from someone's mail address, that person signs in to a different account. Microsoft permits changes to this claim, so renaming a user in Entra ID creates a new account in Kubeast.
 
 ### Okta
 
 - OIDC Web Application, Sign-in redirect URI = the callback above. `issuerUrl` is the authorization server you use (`https://<org>.okta.com/oauth2/default`, etc.).
 - For groups, add a groups claim on the authorization server, include it in the **ID Token** and set it to **Always**. Without **Always** the claim goes only into tokens that ask for it, and people sign in with no groups (`defaultRole`).
 - With the org authorization server (`issuerUrl: https://<org>.okta.com`), or with a claim tied to the `groups` scope, add `groups` to `auth.oidc.scopes`.
-- Keep the claim's filter narrow, such as **Starts with** `kubeast-`. A token holds up to 100 groups; past that, Okta refuses the sign-in and it comes back with `oidc_denied`.
+- Use a narrow claim filter, such as **Starts with** `kubeast-`. A token can carry up to 100 groups. Above that limit, Okta refuses sign-in and Kubeast reports `oidc_denied`.
 
 ## 5. Kubernetes side
 

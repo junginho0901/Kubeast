@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kubeast — Kubernetes console with an AI that reads your clusters</title>
+<title>Kubeast: Kubernetes console with AI that reads your clusters</title>
 <meta name="description" content="Open-source web console for many Kubernetes clusters, with an AI assistant that reads the cluster under your own permissions.">
 <meta property="og:title" content="Kubeast">
 <meta property="og:description" content="Open-source web console for many Kubernetes clusters, with an AI assistant that reads the cluster under your own permissions.">
@@ -56,8 +56,8 @@
         <span lang="en">The Kubernetes<span class="tm">®</span> console with an AI that <em>reads your clusters</em></span>
         <span lang="ko"><em>클러스터를 읽는 AI</em>,<br>Kubernetes<span class="tm">®</span><br>콘솔 안에.</span>
       </h1>
-      <p class="lead" lang="en">One web console for many clusters. Browse and edit resources, follow logs, open a shell, roll back a Helm<span class="tm">®</span> release — and ask an assistant that answers from the cluster with your own permissions.</p>
-      <p class="lead" lang="ko">여러 클러스터를, 하나의 웹 콘솔에서. 리소스 확인과 수정, 실시간 로그, 셸, Helm<span class="tm">®</span> 롤백까지. 궁금한 건 AI에게 물어보세요. 내 권한 그대로 클러스터를 읽고 답합니다.</p>
+      <p class="lead" lang="en">One web console for many clusters. Browse and edit resources, follow logs, open a shell, roll back a Helm<span class="tm">®</span> release, or ask the assistant to check the cluster using your permissions.</p>
+      <p class="lead" lang="ko">한 웹 콘솔로 여러 클러스터를 봅니다. 리소스 조회와 수정, 실시간 로그, 셸, Helm<span class="tm">®</span> 롤백까지 지원합니다. AI는 내 권한으로 클러스터를 조회해 답을 줍니다.</p>
       <div class="actions">
         <a class="btn btn-primary" href="#install"><span lang="en">Get started</span><span lang="ko">시작하기</span><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M11.3 4.3a1 1 0 011.4 0l5 5a1 1 0 010 1.4l-5 5a1 1 0 01-1.4-1.4L14.6 11H3a1 1 0 110-2h11.6l-3.3-3.3a1 1 0 010-1.4z"/></svg></a>
         <a class="btn btn-ghost" href="#features"><span lang="en">See it work</span><span lang="ko">영상으로 보기</span></a>
@@ -82,27 +82,27 @@
 <section class="depth-section" id="inside" aria-labelledby="inside-title">
   <div class="section-head"><h2 id="inside-title"><span lang="ko">클러스터를 읽는 AI</span><span lang="en">AI for your cluster</span></h2><p><span lang="ko">보고 있는 리소스를 조사하거나,<br>AI가 무엇을 확인했는지 따라갑니다.</span><span lang="en">Investigate the resource on screen,<br>or follow the evidence behind an AI answer.</span></p></div>
   <div class="depth-layout"><div class="workflow-copy"><div class="depth-choices" role="group" aria-label="Product capabilities">
-    <button class="depth-choice" type="button" data-depth="context" aria-pressed="true"><b><span lang="ko">Pod 조사</span><span lang="en">Pod investigation</span></b><span lang="ko">클러스터·필터·상세 서랍의 맥락을 이어 갑니다.</span><span lang="en">Keep the cluster, filters and drawer in context.</span></button>
-    <button class="depth-choice" type="button" data-depth="evidence" aria-pressed="false"><b><span lang="ko">로그·트레이스</span><span lang="en">Logs & traces</span></b><span lang="ko">사용한 도구와 실행 주체, 확인한 근거를 봅니다.</span><span lang="en">See the tools, the identity and the evidence.</span></button>
+    <button class="depth-choice" type="button" data-depth="context" aria-pressed="true"><b><span lang="ko">Pod 조사</span><span lang="en">Pod investigation</span></b><span lang="ko">클러스터·필터·상세 서랍의 맥락을 이어 갑니다.</span><span lang="en">Keep your cluster, filters and drawer in view.</span></button>
+    <button class="depth-choice" type="button" data-depth="evidence" aria-pressed="false"><b><span lang="ko">로그·트레이스</span><span lang="en">Logs & traces</span></b><span lang="ko">누가 어떤 도구로 무엇을 확인했는지 봅니다.</span><span lang="en">See tools, who ran them and the evidence.</span></button>
     <button class="depth-choice" type="button" data-depth="change" aria-pressed="false"><b><span lang="ko">비용 분석</span><span lang="en">Cost analysis</span></b><span lang="ko">OpenCost 비용과 요청 대비 사용량을 함께 봅니다.</span><span lang="en">Compare OpenCost costs with requests and usage.</span></button>
     <button class="depth-choice" type="button" data-depth="choice" aria-pressed="false"><b><span lang="ko">Helm 검토</span><span lang="en">Helm review</span></b><span lang="ko">릴리스 이력과 리비전 차이를 읽습니다.</span><span lang="en">Read release history and revision differences.</span></button>
-    <button class="depth-choice" type="button" data-depth="alerts" aria-pressed="false"><b><span lang="ko">알림 조사</span><span lang="en">Alert investigation</span></b><span lang="ko">발생한 알림에서 근거와 다음 확인 사항으로 이어갑니다.</span><span lang="en">Follow an alert to its evidence and next steps.</span></button>
-    <button class="depth-choice" type="button" data-depth="audit" aria-pressed="false"><b><span lang="ko">감사 추적</span><span lang="en">Audit trail</span></b><span lang="ko">누가 무엇을 했는지 대상과 결과를 함께 확인합니다.</span><span lang="en">Follow who did what, to which target and with what result.</span></button>
+    <button class="depth-choice" type="button" data-depth="alerts" aria-pressed="false"><b><span lang="ko">알림 조사</span><span lang="en">Alert investigation</span></b><span lang="ko">알림을 열어 근거와 다음에 확인할 일을 봅니다.</span><span lang="en">Follow an alert to its evidence and next steps.</span></button>
+    <button class="depth-choice" type="button" data-depth="audit" aria-pressed="false"><b><span lang="ko">감사 추적</span><span lang="en">Audit trail</span></b><span lang="ko">누가 무엇을 했는지 대상과 결과를 함께 확인합니다.</span><span lang="en">See who acted, on what and with what result.</span></button>
   </div><div id="depth-copy" class="copy-stack workflow-description" aria-live="polite"></div></div><div class="depth-detail copy-stack" id="depth-detail"></div></div>
 </section>
 
 
 <section class="explain-section" id="how" aria-label="Kubeast features">
   <div class="explain-grid">
-    <article class="explain-panel permission-panel"><h3><span lang="ko">사용자 권한을 따르는 AI</span><span lang="en">Permission-scoped AI</span></h3><p><span lang="ko">같은 요청도 역할에 따라 결과가 다릅니다. AI는 질문한 사람의 권한으로 클러스터를 읽고, 변경은 어느 역할이든 승인 카드를 거칩니다.</span><span lang="en">The same request ends differently for each role. The AI reads the cluster as the person asking, and every change it makes waits on an approval card.</span></p>
+    <article class="explain-panel permission-panel"><h3><span lang="ko">사용자 권한을 따르는 AI</span><span lang="en">Permission-scoped AI</span></h3><p><span lang="ko">같은 요청도 역할에 따라 결과가 다릅니다. AI는 질문한 사람의 권한으로 클러스터를 읽고, 변경은 어느 역할이든 승인 카드를 거칩니다.</span><span lang="en">The same request can give different results by role. The AI reads as the person asking and waits for approval on a card before each change.</span></p>
       <div class="permission-switch" role="group" aria-label="Roles"><button type="button" data-permission="read" aria-pressed="true">Read</button><button type="button" data-permission="write" aria-pressed="false">Write</button><button type="button" data-permission="admin" aria-pressed="false">Admin</button></div>
       <div class="permission-diagram role-matrix" aria-hidden="true"><div class="diagram-person"><b><span lang="ko">사용자</span><span lang="en">User</span></b><small id="permission-person-role">Read</small></div><span class="diagram-wire"></span><div class="permission-gate"><span>RBAC</span><b id="permission-label">Read</b></div><span class="diagram-wire"></span><div class="permission-targets" id="permission-targets"></div></div>
       <ul class="sr-only" id="permission-list"></ul>
-      <p class="permission-approval"><span lang="ko">AI의 변경은 역할과 관계없이 승인 카드에서 승인해야 실행되고, 승인할 때 권한을 다시 확인합니다.</span><span lang="en">Whatever the role, an AI change runs only once you approve its card, and your access is checked again at that moment.</span></p>
+      <p class="permission-approval"><span lang="ko">어느 역할이든 카드에서 승인해야 AI가 변경을 실행합니다. 승인할 때 권한을 다시 확인합니다.</span><span lang="en">For all roles, Kubeast rechecks your access when you approve the card, before the AI makes the change.</span></p>
       <p class="permission-proof"><small><span lang="ko">조회한 답의 도구 결과 아래 표시</span><span lang="en">Shown under a read tool’s result</span></small><code id="permission-proof"></code></p>
       <div class="diagram-caption copy-stack" id="permission-caption" aria-live="polite"></div>
     </article>
-    <article class="explain-panel investigation-panel"><div class="investigation-copy"><h3><span lang="ko">질문에서 확인까지</span><span lang="en">From a question to a verified result</span></h3><p><span lang="ko">상황을 묻고, 근거를 살펴보고, 다음 작업을 정합니다. 변경이 필요하면 내용을 확인하고 승인합니다. 결과도 같은 대화에서 이어집니다.</span><span lang="en">Ask a question, follow the evidence and review the next step. Approve a change when you are ready, then check the result in the same conversation.</span></p><button type="button" class="round-action" id="trace-next"><span lang="ko">다음 단계</span><span lang="en">Next step</span></button><button type="button" class="quiet-button" id="trace-reset"><span lang="ko">처음부터</span><span lang="en">Start over</span></button></div>
+    <article class="explain-panel investigation-panel"><div class="investigation-copy"><h3><span lang="ko">질문에서 확인까지</span><span lang="en">From a question to a verified result</span></h3><p><span lang="ko">상황을 물으면 근거를 보고 다음 작업을 정할 수 있습니다. 변경할 내용을 확인하고 승인하면 같은 대화에서 결과를 볼 수 있습니다.</span><span lang="en">Ask a question and follow the evidence. Review the proposed next step, approve the change when ready and check the result in the same chat.</span></p><button type="button" class="round-action" id="trace-next"><span lang="ko">다음 단계</span><span lang="en">Next step</span></button><button type="button" class="quiet-button" id="trace-reset"><span lang="ko">처음부터</span><span lang="en">Start over</span></button></div>
       <div class="trace-diagram"><div class="trace-stages">
         <button type="button" data-trace="0" aria-pressed="true"><span class="stage-symbol">?</span><b>Ask</b><small>you + context</small></button>
         <button type="button" data-trace="1" aria-pressed="false"><span class="stage-symbol">⌕</span><b>Investigate</b><small>AI + tools</small></button>
@@ -120,18 +120,18 @@
      metrics.md and supply-chain.md. Each entry of integrations.js says in `tested` whether it was run against the real
      product; the page does not show it. -->
 <section class="integrations-section" id="integrations" aria-labelledby="integrations-title" data-docs-tag="v0.8.1">
-  <div class="section-head"><h2 id="integrations-title"><span lang="ko">함께 쓰는 도구</span><span lang="en">Integrations</span></h2><p><span lang="ko">Kubeast와 함께 쓰는 도구입니다. <br>분류를 고르고, 로고를 눌러 Kubeast가 그 도구로 하는 일을 확인하세요.</span><span lang="en">The tools Kubeast works with. <br>Pick a category, then select a logo to see what Kubeast does with it.</span></p></div>
+  <div class="section-head"><h2 id="integrations-title"><span lang="ko">함께 쓰는 도구</span><span lang="en">Integrations</span></h2><p><span lang="ko">Kubeast와 함께 쓰는 도구입니다. <br>분류를 고른 뒤 로고를 눌러 Kubeast에서 어떻게 쓰는지 확인하세요.</span><span lang="en">The tools Kubeast works with. <br>Pick a category, then select a logo to see what Kubeast does with it.</span></p></div>
   <div class="int-box">
     <div class="int-tabs" role="group" aria-label="Categories · 분류"></div>
     <div class="int-wall" id="int-wall"></div>
     <div class="int-detail" id="int-detail" aria-live="polite" hidden></div>
     <div class="int-lines"></div>
-    <noscript><p><span lang="en">The list of integrations needs JavaScript; the docs name every one.</span><span lang="ko">도구 목록은 JavaScript가 있어야 보입니다. 문서에 모두 나와 있습니다.</span></p></noscript>
+    <noscript><p><span lang="en">Enable JavaScript to see the list, or read it in the docs.</span><span lang="ko">도구 목록은 JavaScript가 있어야 보입니다. 문서에 모두 나와 있습니다.</span></p></noscript>
   </div>
 </section>
 
 <section class="arch-section" id="architecture" aria-labelledby="architecture-title">
-  <div class="section-head"><h2 id="architecture-title"><span lang="ko">Kubeast의 구성</span><span lang="en">How Kubeast works</span></h2><p><span lang="ko">요청이 들어오고 나가는 길과 데이터 저장. <br>구성 요소를 눌러 역할을 살펴보세요.</span><span lang="en">Know where requests come in, where they go and what is stored. <br>Select a component to explore its role.</span></p></div>
+  <div class="section-head"><h2 id="architecture-title"><span lang="ko">Kubeast의 구성</span><span lang="en">How Kubeast works</span></h2><p><span lang="ko">요청 경로와 데이터 저장 위치를 봅니다. <br>구성 요소를 눌러 역할을 살펴보세요.</span><span lang="en">Know where requests come in, where they go and what is stored. <br>Select a component to explore its role.</span></p></div>
   <div class="arch-layout"><div class="arch-diagram" role="group" aria-label="Kubeast architecture">
     <div class="arch-entry"><p class="arch-cap"><span lang="ko">들어오는 요청</span><span lang="en">Comes in from</span></p>
       <button type="button" class="arch-box" data-arch="frontend" aria-pressed="true"><b>Kubeast console</b><small><span lang="ko">브라우저</span><span lang="en">Browser</span>&nbsp;· React&nbsp;· TypeScript</small></button>
@@ -151,14 +151,14 @@
       <button type="button" class="arch-box" data-arch="secrets" aria-pressed="false"><b>Kubernetes Secret</b><small><span lang="ko">클러스터 kubeconfig&nbsp;· API&nbsp;키</span><span lang="en">Cluster kubeconfigs&nbsp;· API&nbsp;keys</span></small></button>
       <button type="button" class="arch-box" data-arch="cache" aria-pressed="false"><b>Valkey</b><small><span lang="ko">캐시&nbsp;· 끄면 메모리</span><span lang="en">Cache&nbsp;· or in&nbsp;memory</span></small></button></div>
   </div><div class="arch-notes copy-stack" id="arch-notes" aria-live="polite"></div></div>
-  <div class="capability-strip"><article><h3><span lang="ko">여러 클러스터, 같은 작업 흐름</span><span lang="en">One workflow across clusters</span></h3><p><span lang="ko">클러스터별 권한과 Namespace 범위를 지키며 리소스를 살펴봅니다. 로그, 터미널, Helm 릴리스도 선택한 클러스터에서 이어 갑니다.</span><span lang="en">Browse within each cluster’s permissions and namespace scope. Continue into logs, terminals and Helm releases on the selected cluster.</span></p></article><article><h3><span lang="ko">비용·정책·관측을 함께</span><span lang="en">Cost, policy and observability</span></h3><p><span lang="ko">OpenCost 비용, Kyverno 정책 보고서, Prometheus 지표를 리소스와 함께 봅니다. Loki 로그를 연결하고, Tempo 트레이스는 AI가 읽으며, 로그 줄에서 Jaeger로 가는 링크도 붙일 수 있습니다.</span><span lang="en">Read OpenCost allocations, Kyverno reports and Prometheus metrics alongside resources. Connect Loki logs, let the AI read Tempo traces, and link log lines to Jaeger.</span></p><small><span lang="ko">해당 도구의 설치와 클러스터 연결 설정이 필요합니다.</span><span lang="en">Requires the corresponding tools and cluster connections.</span></small></article><article><h3><span lang="ko">특수한 리소스까지</span><span lang="en">Beyond everyday workloads</span></h3><p><span lang="ko">GPU와 DRA 자원, Gateway API, 네트워크 흐름도 같은 콘솔에서 살펴봅니다. 기본 워크로드와 별도의 도구 사이를 오가는 수고를 줄입니다.</span><span lang="en">Explore GPU and DRA resources, Gateway API and network flows in the same console as everyday workloads.</span></p><small><span lang="ko">GPU 드라이버·해당 CRD·흐름 제공자 등 기능별 조건이 있습니다.</span><span lang="en">Requires the relevant GPU drivers, CRDs or flow providers.</span></small></article></div>
+  <div class="capability-strip"><article><h3><span lang="ko">여러 클러스터, 같은 작업 흐름</span><span lang="en">One workflow across clusters</span></h3><p><span lang="ko">클러스터별 권한과 Namespace 범위를 지키며 리소스를 살펴봅니다. 로그, 터미널, Helm 릴리스도 선택한 클러스터에서 이어 갑니다.</span><span lang="en">Browse within each cluster’s permissions and namespace scope. Continue into logs, terminals and Helm releases on the selected cluster.</span></p></article><article><h3><span lang="ko">비용·정책·관측을 함께</span><span lang="en">Cost, policy and observability</span></h3><p><span lang="ko">리소스를 보면서 OpenCost 비용, Kyverno 정책 보고서, Prometheus 지표를 확인하세요. Loki 로그를 연결하고 로그 줄에 Jaeger 링크를 붙일 수 있습니다. AI는 Tempo 트레이스를 읽습니다.</span><span lang="en">Read OpenCost allocations, Kyverno reports and Prometheus metrics alongside resources. Connect Loki logs, let the AI read Tempo traces, and link log lines to Jaeger.</span></p><small><span lang="ko">해당 도구의 설치와 클러스터 연결 설정이 필요합니다.</span><span lang="en">Requires the corresponding tools and cluster connections.</span></small></article><article><h3><span lang="ko">특수한 리소스까지</span><span lang="en">Beyond everyday workloads</span></h3><p><span lang="ko">같은 콘솔에서 기본 워크로드부터 GPU와 DRA 자원, Gateway API, 네트워크 흐름까지 확인해 별도 도구를 오갈 일이 줄어듭니다.</span><span lang="en">Explore GPU and DRA resources, Gateway API and network flows in the same console as everyday workloads.</span></p><small><span lang="ko">GPU 드라이버·해당 CRD·흐름 제공자 등 기능별 조건이 있습니다.</span><span lang="en">Requires the relevant GPU drivers, CRDs or flow providers.</span></small></article></div>
 </section>
 
 <section class="features" id="features">
     <div class="section-head">
       <h2><span lang="en">Watch it work</span><span lang="ko">직접 확인해 보세요.</span></h2>
       <p lang="en">No mockups. Every clip was recorded live on a test cluster. <span class="for-pointer">Hover to preview. Click to see it up close.</span><span class="for-touch">Scroll to play. Tap to see it up close.</span></p>
-      <p lang="ko">꾸민 화면 없이, 테스트 클러스터에서 그대로 담았습니다. <span class="for-pointer">마우스를 올려 미리 보고, 클릭해 크게 보세요.</span><span class="for-touch">스크롤하면 재생되고, 탭하면 크게 펼쳐집니다.</span></p>
+      <p lang="ko">테스트 클러스터의 실제 화면을 녹화했습니다. <span class="for-pointer">마우스를 올려 미리 보고, 클릭해 크게 보세요.</span><span class="for-touch">스크롤하면 재생되고, 탭하면 크게 펼쳐집니다.</span></p>
     </div>
 
     <div class="grid" id="clips">
@@ -167,7 +167,7 @@
         <div class="card-body">
           <h3><span lang="en">Ask the cluster</span><span lang="ko">클러스터에게 물어보세요</span></h3>
           <p lang="en">The assistant reads the cluster with tools and answers with causes and fixes. It sees only what you can see.</p>
-          <p lang="ko">AI가 클러스터를 직접 살펴보고 원인과 해결책을 알려 줍니다. 볼 수 있는 범위는 딱 내 권한만큼.</p>
+          <p lang="ko">AI가 내 권한으로 클러스터를 직접 조사해 원인과 해결책을 알려 줍니다.</p>
           <ol class="steps">
             <li data-step="ask"><span lang="en">Ask in plain words</span><span lang="ko">평소 말투 그대로 질문하면</span></li>
             <li data-step="tools"><span lang="en">It reads the cluster with tools</span><span lang="ko">AI가 클러스터를 직접 확인하고</span></li>
@@ -180,12 +180,12 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/floating-chat.jpg" data-src="media/floating-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Ask about what you see</span><span lang="ko">보고 있는 화면 그대로 물어보세요</span></h3>
-          <p lang="en">An assistant waits in the corner of every screen. It reads what the page shows — the list, the drawer, the dialog — and answers about it.</p>
-          <p lang="ko">모든 화면 오른쪽 아래에 AI가 있습니다. 지금 보고 있는 목록과 상세 패널을 읽고, 바로 그 내용에 대해 답합니다.</p>
+          <p lang="en">Ask the assistant in the corner of any screen about the list, drawer or dialog you have open. It reads what you see.</p>
+          <p lang="ko">어느 화면에서든 오른쪽 아래 AI에 질문하세요. 현재 목록과 상세 패널을 읽고 설명해 줍니다.</p>
           <ol class="steps">
             <li data-step="screen"><span lang="en">Open the pod that keeps failing</span><span lang="ko">계속 실패하는 파드를 열고</span></li>
-            <li data-step="ask"><span lang="en">Ask right there</span><span lang="ko">그 자리에서 물으면</span></li>
-            <li data-step="answer"><span lang="en">It answers from what is on screen</span><span lang="ko">화면에 보이는 내용으로 답합니다</span></li>
+            <li data-step="ask"><span lang="en">Ask right there</span><span lang="ko">바로 물으면</span></li>
+            <li data-step="answer"><span lang="en">It answers from what is on screen</span><span lang="ko">화면을 읽고 설명합니다</span></li>
           </ol>
         </div>
       </article>
@@ -193,9 +193,9 @@
       <article class="card" data-clip="alert-investigation">
         <div class="thumb"><video muted playsinline preload="none" poster="media/alert-investigation.jpg" data-src="media/alert-investigation.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
-          <h3><span lang="en">Alerts, looked into first</span><span lang="ko">알림이 오면, AI가 먼저 조사합니다</span></h3>
+          <h3><span lang="en">Investigate alerts first</span><span lang="ko">알림이 오면, AI가 먼저 조사합니다</span></h3>
           <p lang="en">Turn on alert investigation, and an alert from Alertmanager or Grafana<span class="tm">®</span> gets a read-only investigation under its own identity, with a report of what was checked.</p>
-          <p lang="ko">알림 조사를 켜 두면, Alertmanager나 Grafana<span class="tm">®</span>에서 온 알림을 AI가 읽기 전용 권한으로 먼저 조사하고 확인한 내용을 보고서로 남깁니다.</p>
+          <p lang="ko">알림 조사를 켜면 Alertmanager나 Grafana<span class="tm">®</span>에서 보낸 알림을 AI가 읽기 전용 권한으로 먼저 조사해 보고서로 남깁니다.</p>
           <ol class="steps">
             <li data-step="inbox"><span lang="en">The alert lands in the inbox</span><span lang="ko">받은편지함에 도착한 알림</span></li>
             <li data-step="alert"><span lang="en">Open it: labels, handling, status</span><span lang="ko">라벨, 처리 상태, 조사 진행까지 한눈에</span></li>
@@ -208,8 +208,8 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/dashboard.jpg" data-src="media/dashboard.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Many clusters, one screen</span><span lang="ko">여러 클러스터를, 한 화면에서</span></h3>
-          <p lang="en">Each cluster's state and what needs attention, one click to the next cluster. Access is per user and cluster; others do not appear.</p>
-          <p lang="ko">클러스터마다 상태와 챙겨야 할 문제를 확인하고, 클릭 한 번으로 다른 클러스터로 넘어가세요. 권한은 사람마다, 클러스터마다 따로. 권한이 없는 클러스터는 아예 보이지 않습니다.</p>
+          <p lang="en">Check each cluster for issues and switch clusters in one click. You see only the clusters your account can access.</p>
+          <p lang="ko">클러스터 상태와 문제를 확인하고 클릭 한 번으로 다른 클러스터로 넘어가세요. 권한은 사용자와 클러스터별로 정하며 권한이 있는 클러스터만 보입니다.</p>
           <ol class="steps">
             <li data-step="cards"><span lang="en">The cluster at a glance</span><span lang="ko">클러스터 현황을 한눈에</span></li>
             <li data-step="issues"><span lang="en">Check issues: what needs attention</span><span lang="ko">Check issues로 문제 찾기</span></li>
@@ -222,8 +222,8 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/helm.jpg" data-src="media/helm.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Helm releases</span><span lang="ko">Helm 릴리스</span></h3>
-          <p lang="en">History, values and manifests; every rollback, upgrade and uninstall previews a dry run first.</p>
-          <p lang="ko">이력과 values, 매니페스트를 한눈에. 롤백, 업그레이드, 삭제 전에는 dry-run으로 결과를 먼저 보여 줍니다.</p>
+          <p lang="en">View history, values and manifests. Preview a rollback, upgrade or uninstall as a dry run.</p>
+          <p lang="ko">이력과 values, 매니페스트를 보고 롤백, 업그레이드, 삭제 전에는 dry-run으로 결과를 확인하세요.</p>
           <ol class="steps">
             <li data-step="history"><span lang="en">Release history</span><span lang="ko">릴리스 이력</span></li>
             <li data-step="diff"><span lang="en">Revision 1 against now</span><span lang="ko">리비전 1과 현재 비교</span></li>
@@ -236,8 +236,8 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/access-audit.jpg" data-src="media/access-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Temporary access, full audit</span><span lang="ko">필요할 때만 권한을. 기록은 빠짐없이</span></h3>
-          <p lang="en">With access requests on, ask for a higher role on a cluster for a set time (up to 8 hours by default). An admin other than you approves, and the role goes back by itself. Every step is audited.</p>
-          <p lang="ko">접근 요청을 켜 두면, 클러스터의 더 높은 역할을 정한 시간만(기본 최대 8시간) 요청합니다. 요청자가 아닌 관리자가 승인하고, 시간이 지나면 이전 역할로 돌아갑니다. 모든 과정은 감사 로그에 남습니다.</p>
+          <p lang="en">With access requests on, request a higher cluster role for up to 8 hours by default. Another admin approves it. Your original role returns when the grant expires. Every step is audited.</p>
+          <p lang="ko">접근 요청을 켜면 기간을 정해 더 높은 클러스터 역할을 요청할 수 있습니다(기본 최대 8시간). 요청자와 다른 관리자가 승인하며 기간이 끝나면 이전 역할로 돌아갑니다. 전 과정은 감사 로그에 남습니다.</p>
           <ol class="steps">
             <li data-step="request"><span lang="en">A Read user asks for Write</span><span lang="ko">Read 사용자가 Write 권한을 요청</span></li>
             <li data-step="approve"><span lang="en">An admin approves</span><span lang="ko">관리자가 승인</span></li>
@@ -251,8 +251,8 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/resource-drawer.jpg" data-src="media/resource-drawer.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Every resource in a drawer</span><span lang="ko">모든 리소스를, 패널 하나에</span></h3>
-          <p lang="en">Status, usage and events in one place, and the YAML edited in place.</p>
-          <p lang="ko">상태와 사용량, 이벤트를 한곳에서 확인하고 YAML도 그 자리에서 바로 고치세요.</p>
+          <p lang="en">Check status, usage and events, and edit YAML in the same drawer.</p>
+          <p lang="ko">한 패널에서 상태와 사용량, 이벤트를 확인하고 YAML을 바로 수정하세요.</p>
           <ol class="steps">
             <li data-step="find"><span lang="en">Find the Deployment</span><span lang="ko">Deployment 찾기</span></li>
             <li data-step="drawer"><span lang="en">Status, usage, events</span><span lang="ko">상태, 사용량, 이벤트 확인</span></li>
@@ -279,8 +279,8 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/terminal.jpg" data-src="media/terminal.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">A terminal in the browser</span><span lang="ko">브라우저 속 터미널</span></h3>
-          <p lang="en">A shell in a pod without a kubeconfig on your laptop, for roles that may exec (Admin by default). With session recording on, each session can be replayed.</p>
-          <p lang="ko">노트북에 kubeconfig가 없어도 파드 셸이 열립니다(기본은 Admin 권한). 세션 녹화를 켜 두면 셸 세션을 다시 볼 수 있습니다.</p>
+          <p lang="en">Open a pod shell without a local kubeconfig if your role allows exec (Admin by default). Enable session recording to replay each session.</p>
+          <p lang="ko">노트북에 kubeconfig가 없어도 파드 셸을 엽니다. 기본 권한은 Admin이며 녹화를 켜면 셸 세션을 다시 볼 수 있습니다.</p>
           <ol class="steps">
             <li data-step="exec"><span lang="en">Open a shell from the pod</span><span lang="ko">파드에서 셸 열기</span></li>
             <li data-step="commands"><span lang="en">Run commands</span><span lang="ko">명령 실행</span></li>
@@ -293,8 +293,8 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/changes.jpg" data-src="media/changes.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">What changed, what connects</span><span lang="ko">무엇이 바뀌었고, 어떻게 이어져 있는지</span></h3>
-          <p lang="en">Change History lines up events and rollouts; Resource Graph draws how objects connect and, with Cilium Hubble, who actually talks to whom.</p>
-          <p lang="ko">Change History는 이벤트와 롤아웃을 시간순으로 정리하고, Resource Graph는 리소스가 어떻게 연결되는지, Cilium Hubble이 있으면 실제로 누가 누구와 통신하는지 그려 줍니다.</p>
+          <p lang="en">Change History shows events alongside rollouts. Resource Graph shows object relationships and, with Cilium Hubble, who talks to whom.</p>
+          <p lang="ko">Change History에서 이벤트와 롤아웃을 시간순으로 보세요. Resource Graph는 리소스의 연결 관계를 보여 줍니다. Cilium Hubble이 있으면 실제 통신 상대도 표시합니다.</p>
           <ol class="steps">
             <li data-step="timeline"><span lang="en">Events and rollouts of a namespace</span><span lang="ko">Namespace의 이벤트와 롤아웃</span></li>
             <li data-step="graph"><span lang="en">How its objects connect</span><span lang="ko">리소스 연결 관계</span></li>
@@ -309,7 +309,7 @@
         <div class="card-body">
           <h3><span lang="en">Secrets stay out of the AI</span><span lang="ko">비밀번호는 AI에게도 비밀로</span></h3>
           <p lang="en">Passwords, keys, tokens and credentials in URLs are masked before anything reaches the model. Secret values never leave.</p>
-          <p lang="ko">비밀번호, 키, 토큰, 주소 속 계정 정보는 모델에 닿기 전에 가려집니다. Secret 값은 아예 나가지 않습니다.</p>
+          <p lang="ko">모델에 보내기 전에 비밀번호, 키, 토큰과 주소 속 계정 정보를 가립니다. Secret 값은 보내지 않습니다.</p>
           <ol class="steps">
             <li data-step="ask"><span lang="en">Ask for a config with credentials</span><span lang="ko">비밀번호가 든 설정을 물어도</span></li>
             <li data-step="masked"><span lang="en">The values arrive masked</span><span lang="ko">값은 가려진 채로 전달되고</span></li>
@@ -322,8 +322,8 @@
         <div class="thumb"><video muted playsinline preload="none" poster="media/security-audit.jpg" data-src="media/security-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Security you can prove</span><span lang="ko">증명할 수 있는 보안</span></h3>
-          <p lang="en">Check the audit log's hash chain for changed or deleted rows, against an S3 copy if you anchor one. Review who holds what access, and find risky settings in the workloads.</p>
-          <p lang="ko">감사 기록의 해시 체인으로 바뀌거나 지워진 행을 찾고, S3 앵커를 두면 데이터베이스 밖 사본과도 대조합니다. 누가 어떤 권한을 가졌는지 검토하고, 위험한 설정을 찾아냅니다.</p>
+          <p lang="en">Check the audit log's hash chain for edits or deletions. Compare it with an S3 anchor if you keep one. Review access grants and check workloads for risky settings.</p>
+          <p lang="ko">감사 로그의 해시 체인으로 수정되거나 삭제된 기록을 찾습니다. S3 앵커가 있으면 데이터베이스 밖 사본과 대조합니다. 사용자별 권한을 검토하고 위험한 설정도 찾아냅니다.</p>
           <ol class="steps">
             <li data-step="verify"><span lang="en">Verify the audit chain</span><span lang="ko">감사 로그 해시 체인 검증</span></li>
             <li data-step="review"><span lang="en">Who can do what, right now</span><span lang="ko">지금 누가 무엇을 할 수 있는지</span></li>
@@ -340,7 +340,7 @@
       <h2><span lang="en">Also in the box</span><span lang="ko">이 밖에도</span></h2>
     </div>
     <div class="tiles">
-      <div class="tile"><b>MCP</b><span lang="en">Turn it on, and Claude Code or Cursor use the chat's read tools with an API key, under its owner's permissions</span><span lang="ko">켜 두면 Claude Code·Cursor가 API 키로, 키 주인의 권한 안에서 같은 읽기 도구를 씁니다</span></div>
+      <div class="tile"><b>MCP</b><span lang="en">Turn it on, and Claude Code or Cursor use the chat's read tools with an API key, under its owner's permissions</span><span lang="ko">켜면 Claude Code와 Cursor도 API 키 소유자의 권한으로 같은 읽기 도구를 씁니다</span></div>
       <div class="tile"><b>SSO</b><span lang="en">Keycloak, Google, Entra ID, Okta over OIDC</span><span lang="ko">Keycloak, Google, Entra ID, Okta 계정으로 로그인</span></div>
       <div class="tile"><b>GPU &amp; DRA</b><span lang="en">GPU nodes, usage and DRA resources</span><span lang="ko">GPU 노드와 사용률, DRA 리소스까지</span></div>
       <div class="tile"><b>Policy Reports</b><span lang="en">Kyverno and Trivy Operator results</span><span lang="ko">Kyverno와 Trivy Operator 결과를 한곳에서</span></div>
@@ -390,15 +390,15 @@
     </details>
     <details>
       <summary><span lang="en">What can the AI change?</span><span lang="ko">AI는 무엇까지 바꿀 수 있나요?</span></summary>
-      <div class="answer"><p lang="en">In the chat, only what the person asking may change, and only after they approve that exact action on its card. Alert investigations only read. MCP write tools, off by default, run without a card for keys with a Write ceiling, within the key owner's permissions. Every tool call is in the audit log.</p><p lang="ko">채팅에서는 질문한 사람이 바꿀 수 있는 것만, 그 작업을 승인 카드에서 직접 승인한 뒤에만 바꿉니다. 알림 조사는 읽기만 합니다. MCP 쓰기 도구(기본 꺼짐)는 Write 상한 키에 한해 카드 없이, 키 주인의 권한 안에서 실행됩니다. 모든 도구 호출은 감사 로그에 남습니다.</p></div>
+      <div class="answer"><p lang="en">In the chat, only what the person asking may change, and only after they approve that exact action on its card. Alert investigations only read. MCP write tools, off by default, run without a card for keys with a Write ceiling, within the key owner's permissions. Every tool call is in the audit log.</p><p lang="ko">채팅에서는 요청자가 권한이 있고 카드에서 직접 승인한 변경만 실행합니다. 알림 조사는 읽기 전용입니다. MCP 쓰기 도구(기본 꺼짐)는 Write 상한 키로만 카드 없이 키 소유자의 권한으로 실행합니다. 모든 도구 호출은 감사 로그에 남습니다.</p></div>
     </details>
     <details>
       <summary><span lang="en">Do passwords or keys reach the AI provider?</span><span lang="ko">AI에게 비밀번호나 키가 넘어가나요?</span></summary>
-      <div class="answer"><p lang="en">Kubeast masks them first. What the tools read is masked before it is sent: values under names like password, token or api_key, credentials in URLs, bearer tokens, cloud and model keys, and every value of a Secret. Masking finds values by their name and shape, so a password in free text with neither can go through. Each tool call's audit row counts what was masked. Emails and phone numbers can be masked too (<code>ai.redaction.pii</code>).</p><p lang="ko">보내기 전에 가립니다. 도구가 읽은 내용 중 password·token·api_key 같은 이름의 값, 주소 속 계정 정보, Bearer 토큰, 클라우드·모델 키, 그리고 Secret의 모든 값이 대상입니다. 이름과 형태로 찾기 때문에, 둘 다 없는 평문 속 비밀번호는 걸러지지 않을 수 있습니다. 무엇을 가렸는지는 도구 호출마다 감사 로그에 남습니다. 이메일·전화번호도 가릴 수 있습니다(<code>ai.redaction.pii</code>).</p></div>
+      <div class="answer"><p lang="en">Kubeast masks them first. What the tools read is masked before it is sent: values under names like password, token or api_key, credentials in URLs, bearer tokens, cloud and model keys, and every value of a Secret. Masking finds values by their name and shape, so a password in free text with neither can go through. Each tool call's audit row counts what was masked. Emails and phone numbers can be masked too (<code>ai.redaction.pii</code>).</p><p lang="ko">모델에 보내기 전에 가립니다. 도구가 읽은 값 중 password, token, api_key 같은 이름의 값과 주소 속 계정 정보, Bearer 토큰, 클라우드 키와 모델 키, Secret의 모든 값이 대상입니다. 이름과 형태로 찾으므로 두 단서가 없는 평문 비밀번호는 놓칠 수 있습니다. 무엇을 가렸는지 호출마다 감사 로그에 남기며 이메일과 전화번호도 가릴 수 있습니다(<code>ai.redaction.pii</code>).</p></div>
     </details>
     <details>
       <summary><span lang="en">How does it reach my clusters?</span><span lang="ko">클러스터는 어떻게 연결하나요?</span></summary>
-      <div class="answer"><p lang="en">On first sign-in, the setup page connects the cluster Kubeast runs in (In-cluster); others are added with a kubeconfig, EKS through IAM. Requests go to each cluster as the signed-in user, so the cluster's own RBAC still decides: each cluster needs the RBAC bindings the chart renders for this. Kubeast runs no agent on the clusters it manages.</p><p lang="ko">처음 로그인하면 설정 화면에서 Kubeast가 설치된 클러스터를 연결하고(In-cluster), 다른 클러스터는 kubeconfig로 추가합니다(EKS는 IAM). 모든 요청은 로그인한 사용자 이름으로 전달되므로 권한 판단은 클러스터의 RBAC가 그대로 맡습니다. 이를 위해 각 클러스터에 차트가 만들어 주는 RBAC 바인딩을 적용합니다. 관리하는 클러스터에 에이전트는 설치하지 않습니다.</p></div>
+      <div class="answer"><p lang="en">On first sign-in, select In-cluster to connect the cluster running Kubeast. Add other clusters with a kubeconfig. EKS uses IAM. Requests use the signed-in user's identity, so each cluster enforces its own RBAC and needs the bindings the chart renders. Kubeast runs no agent on managed clusters.</p><p lang="ko">처음 로그인하면 설정 화면에서 Kubeast가 설치된 클러스터를 연결합니다(In-cluster). 다른 클러스터는 kubeconfig로 추가하고 EKS는 IAM을 씁니다. 각 클러스터에 차트가 만든 RBAC 바인딩을 적용하세요. 모든 요청은 로그인한 사용자 이름으로 전달되며 클러스터 RBAC가 권한을 판단합니다. 관리 대상에는 에이전트를 설치하지 않습니다.</p></div>
     </details>
     <details>
       <summary><span lang="en">Where is the data kept?</span><span lang="ko">데이터는 어디에 저장되나요?</span></summary>
@@ -410,7 +410,7 @@
     </details>
     <details>
       <summary><span lang="en">Is it free?</span><span lang="ko">무료인가요?</span></summary>
-      <div class="answer"><p lang="en">Yes, MIT licensed. Images are public on ghcr.io and signed with cosign.</p><p lang="ko">네. MIT 라이선스로 누구나 무료로 쓸 수 있습니다. 이미지는 ghcr.io에 공개되어 있고, cosign으로 서명되어 있습니다.</p></div>
+      <div class="answer"><p lang="en">Yes, MIT licensed. Images are public on ghcr.io and signed with cosign.</p><p lang="ko">네. MIT 라이선스로 누구나 무료로 쓸 수 있습니다. 이미지는 cosign으로 서명해 ghcr.io에 공개합니다.</p></div>
     </details>
   </section>
 </main>
