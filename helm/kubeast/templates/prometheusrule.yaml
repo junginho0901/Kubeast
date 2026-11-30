@@ -25,8 +25,8 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: "Kubeast {{ "{{ $labels.service }}" }} cannot store audit rows"
-            description: "Writes, Secret reveals, exec and AI write tools are refused with 503 while the audit database is unreachable."
+            summary: "Kubeast {{ "{{ $labels.service }}" }} gets no answer from the audit database"
+            description: "A pod of it got no answer within 500 ms, each time it was read for 2 minutes. Writes, Secret reveals, exec and AI write tools are refused with 503 while the service's own check gets no answer either."
         - alert: KubeastHighErrorRate
           expr: |
             sum by (service) (rate(kubeast_http_requests_total{code=~"5.."}[5m]))

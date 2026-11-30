@@ -273,10 +273,10 @@ type ClusterSetupRequest struct {
 
 // --- Response DTOs ---
 
+// LoginResponse is the sign-in and refresh answer. The session token is only in
+// the HttpOnly cookie, so no script on the page can read it from the body.
 type LoginResponse struct {
-	AccessToken string       `json:"access_token"`
-	TokenType   string       `json:"token_type"`
-	User        UserResponse `json:"user"`
+	User UserResponse `json:"user"`
 }
 
 type ClusterSetupStatus struct {

@@ -139,7 +139,7 @@ describe('when the person signed in changes', () => {
 
   it('signing in does the same, for a session that ended without a sign-out', async () => {
     const tab = await signedInTab()
-    vi.spyOn(tab.client, 'post').mockResolvedValue({ data: { access_token: 'token', token_type: 'bearer', user: { id: 'u-2' } } })
+    vi.spyOn(tab.client, 'post').mockResolvedValue({ data: { user: { id: 'u-2' } } })
     await tab.authApi.login({ email: 'second@example.com', password: 'pw' })
     await expectNothingCarriedOver(tab)
   })

@@ -1622,3 +1622,125 @@ func TestGuardedATableWhoseIdsRanOutIsDownAtOnce(t *testing.T) {
 		settle(t, g)
 	}
 }
+
+// pastDeadline is a request's context whose time has run out, its caller there or gone.
+func pastDeadline(t *testing.T, left bool) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	if left {
+		cancel()
+	} else {
+		t.Cleanup(cancel)
+	}
+	return ctx
+}
+
+// A write begun past its caller's deadline does not reach the store: its row is
+// counted and refuses no one, and the next Ready waits for a check that probes
+// a write, which the table takes.
+func TestGuardedAWriteBegunPastItsCallersDeadlineRefusesNobody(t *testing.T) {
+	pg, pool := startFakePG(t)
+	store := NewPostgresStore(pool, ServiceAuth)
+	g := Guard(store, store, true)
+	g.ttl = time.Minute
+	ctx := context.Background()
+	if err := g.Ready(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for n, left := range []bool{false, true} {
+		if _, err := g.Write(pastDeadline(t, left), Record{Action: "admin.user.create"}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("err = %v, want the caller's deadline", err)
+		}
+		for i := 0; i < 2; i++ { // the second within ttl of the probe: no check
+			if err := g.Ready(ctx); err != nil || brokenOf(t, g) {
+				t.Fatalf("write %d, Ready %d: %v, broken %v", n, i, err, brokenOf(t, g))
+			}
+			if rows, probes := pg.count(); rows != 0 || probes != n+1 {
+				t.Fatalf("write %d, Ready %d: rows %d probes %d, want none and %d", n, i, rows, probes, n+1)
+			}
+		}
+	}
+	if st := g.Status(ctx); st.WriteFailures != 2 || !strings.Contains(st.LastError, "deadline") {
+		t.Fatalf("status = %+v, want both rows counted", st)
+	}
+}
+
+// The same write while the table takes no row: the probe it asks for is refused,
+// and from then on Ready refuses at once.
+func TestGuardedATableThatTakesNoRowIsSeenAfterAWriteBegunPastItsCallersDeadline(t *testing.T) {
+	pg, pool := startFakePG(t)
+	store := NewPostgresStore(pool, ServiceAuth)
+	g := Guard(store, store, true)
+	g.ttl, g.hold = time.Minute, time.Minute
+	ctx := context.Background()
+	if err := g.Ready(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pg.refuseEveryRow("53100")
+	_, _ = g.Write(pastDeadline(t, false), Record{Action: "admin.user.create"})
+	for i := 0; i < 2; i++ {
+		if err := g.Ready(ctx); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "53100") {
+			t.Fatalf("Ready %d: %v, want the probe's refusal", i, err)
+		}
+	}
+}
+
+// A write begun in time that its caller's deadline ends may have met a slow
+// store: it is a failed answer, refused at once, as are one begun after its
+// caller left that its grace ends and one begun past the deadline that the
+// store answered.
+func TestGuardedAWriteItsCallersDeadlineEndsIsAFailedAnswer(t *testing.T) {
+	inTime := func(t *testing.T) context.Context {
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		t.Cleanup(cancel)
+		return ctx
+	}
+	left := func(*testing.T) context.Context {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		return ctx
+	}
+	past := func(t *testing.T) context.Context { return pastDeadline(t, false) }
+	for name, w := range map[string]struct {
+		ctx   func(*testing.T) context.Context
+		store Store
+		want  string
+	}{
+		"begun in time":                    {inTime, &ctxStore{block: true}, "audit insert: context deadline exceeded"},
+		"begun after its caller left":      {left, &ctxStore{block: true}, errWriteGraceOver.Error()},
+		"begun past it, the store answers": {past, &fakeStore{err: errors.New("disk full")}, "disk full"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &heldProber{release: make(chan struct{}), probing: make(chan struct{}, 1)}
+			g := Guard(w.store, p, true)
+			g.ttl, g.hold, g.checkWait, g.writeGrace = time.Minute, time.Minute, time.Minute, 50*time.Millisecond
+			if _, err := g.Write(w.ctx(t), Record{Action: "k8s.node.drain"}); err == nil {
+				t.Fatal("stored")
+			}
+			ready := make(chan error, 1)
+			go func() { ready <- g.Ready(context.Background()) }()
+			if err := readyOf(t, ready); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), w.want) {
+				t.Fatalf("%v, want a refusal at once for %q", err, w.want)
+			}
+			close(p.release)
+			settle(t, g)
+		})
+	}
+}
+
+// Without a probe to ask, a write begun past its caller's deadline leaves the
+// next Ready answered as it was.
+func TestGuardedWithoutAProberAWriteBegunPastItsCallersDeadlineChangesNoAnswer(t *testing.T) {
+	ctx := context.Background()
+	p := &fakePinger{}
+	g := Guard(&ctxStore{}, p, true)
+	for i := 0; i < 2; i++ {
+		_, _ = g.Write(pastDeadline(t, false), Record{Action: "admin.user.create"})
+		if err := g.Ready(ctx); err != nil || p.count() != 1 {
+			t.Fatalf("after a write past its caller's deadline: %v pings %d", err, p.count())
+		}
+	}
+	if n := g.Status(ctx).WriteFailures; n != 2 {
+		t.Fatalf("write failures = %d, want 2", n)
+	}
+}

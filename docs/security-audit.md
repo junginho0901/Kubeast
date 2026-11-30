@@ -2,6 +2,12 @@
 
 # Security and audit
 
+## Sign-in
+
+Password sign-in checks one factor, the password. Kubeast does not offer a second factor (one-time codes, passkeys) for it. Where a second factor is required, sign people in through your identity provider ([OIDC](oidc.md)) and set `auth.passwordLogin` to `admin-only` or `off` ([OIDC](oidc.md#2-common-steps), step 6). Kubeast does not read which factors the provider used (`acr`, `amr`): the provider's policy decides.
+
+The sign-in and refresh answers carry no token in their body. The session token travels only in the `HttpOnly` cookie. Scripts and CI use an API key (below). A script that signs in with a password can instead read the token from the sign-in answer's `Set-Cookie` header: the `kubeast.token` cookie, or the cookie `AUTH_COOKIE_NAME` names on an install that sets it on auth-service.
+
 ## API keys (automation)
 
 An API key is a long-lived credential that scripts and CI use instead of a human sign-in. To issue one, open Settings → API keys and set:
@@ -101,7 +107,7 @@ A password is checked when it is chosen: at sign-up (`auth.allowRegistration`), 
 - The account's address, or the part before its `@`.
 - A password on the list of common passwords, in any case: the 10,000 most common of 8 to 11 characters and the 10,000 most common of 12 or more, from SecLists' Pwdb top-million list (MIT). Its source, commit and how it is made are in `services/auth-service-go/internal/security/wordlists/README.md`. Six more values are refused when they are the whole password: `123456789`, `1234567890`, `admin123`, `administrator`, `welcome1`, `kubernetes`.
 - A password holding one of these anywhere, in any case: `password`, `passw0rd`, `qwerty`, `12345678`, `letmein`, `iloveyou`, `changeme`.
-- A password holding a word of this product, in any case, with separators between its letters or with a stand-in for a letter (`0` o, `1` and `!` i, `3` e, `4` and `@` a, `5` and `$` s, `7` t): `kubeast`, `auth-service`, `ai-service`, `k8s-service`, `session-service`, `tool-server`. So `Kube-4st` and `t00l $erver` are refused. `ai-service` is refused only with no letter right before it, so `thai-service-9` is taken.
+- A password holding a word of this product, in any case, with separators between its letters or with a stand-in for a letter (`0` o, `1` and `!` i, `3` e, `4` and `@` a, `5` and `$` s, `7` t): `kubeast`, `auth-service`, `ai-service`, `k8s-service`, `session-service`, `tool-server`. So `Kube-4st` and `t00l $erver` are refused. `ai-service` is refused only with no letter a to z right before it, so `thai-service-9` is taken.
 
 The refusal names the rule in English (`password is too common`, `password must not contain "kubeast"`), and the admin's windows put it after "the password does not meet the policy". A refused password leaves one failure row with `error` = `password_rule` and neither the password, its length nor the rule's words: `user.create` with `reason: password` for an admin's creation, `user.register` at sign-up and `user.password.change` on one's own change.
 
