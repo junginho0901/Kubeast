@@ -1063,16 +1063,26 @@ async def session_chat_stream(
                 tool_calls_log.append(entry)
                 if cause is not None:
                     cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=turn_no, text=llm_text)
+                    llm_text = cause.tagged(llm_text)  # its call number first, as the hypotheses name it
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
                 return events, tool_results.for_model(name, llm_text, limits.tool_result_chars(service))
 
             cc_prompt_chars = usage_acct.prompt_chars(messages, tools)
+            # ai.causeMode: the hypotheses block is held from its fence on, its ruled-out part shown in its place
+            screen = cause_mode.Screen(cause) if cause is not None else None
             try:
                 async for event in service.client.claude_code.turn(messages=messages, tools=tools, run_tool=_cc_tool, out=cc_turn):
-                    yield event
+                    if screen is None:
+                        yield event
+                    else:
+                        for shown_event in screen.event(event):
+                            yield shown_event
+                if screen is not None and (rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
+                    yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
             except Exception as cc_error:
                 log.error("Claude Code turn failed: %s", safe_error(cc_error))
-                await _keep_failed_answer(db, service, session_id, cc_turn.parts, tool_calls_log, turn_usage)
+                failed_parts = cause.shown_parts(cc_turn.parts, answered=False) if cause is not None else cc_turn.parts
+                await _keep_failed_answer(db, service, session_id, failed_parts, tool_calls_log, turn_usage)
                 yield f"data: {json.dumps(model_error(service, cc_error), ensure_ascii=False)}\n\n"
                 await _audit_chat_complete(
                     service, session_id, audit_actor, audit_http,
@@ -1091,7 +1101,8 @@ async def session_chat_stream(
             turn_tool_calls = cc_turn.tool_calls
             turn_finish_reason = cc_turn.finish_reason
             assistant_content = cc_turn.text
-            parts = list(cc_turn.parts)
+            parts = (list(cc_turn.parts) if cause is None
+                     else cause.shown_parts(cc_turn.parts, answered=cc_turn.finish_reason != "max_turns"))
             if cc_turn.finish_reason == "max_turns":
                 # Stopped at its limit with no answer: the loop's last step below, without tools, writes it.
                 delegated, max_steps, limit_setting = False, iteration + 1, chat_steps.CLAUDE_CODE_SETTING
@@ -1177,8 +1188,11 @@ async def session_chat_stream(
                     if piece:
                         stream_content += piece
                         if not cause_hold and not (hold_calls and openai_compatible.may_be_call(stream_content)):
-                            yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
-                            shown = len(stream_content)
+                            # ai.causeMode: not the hypotheses block, held from its fence on (cause_mode.Turn.visible)
+                            upto = len(stream_content) if cause is None else cause.visible(stream_content)
+                            if upto > shown:
+                                yield f"data: {json.dumps({'content': stream_content[shown:upto]}, ensure_ascii=False)}\n\n"
+                                shown = upto
 
                     # tool_calls delta 누적
                     if delta.tool_calls:
@@ -1221,8 +1235,16 @@ async def session_chat_stream(
                         raise openai_compatible.ToolCallAsText()
                     if cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip():
                         cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
-                    if cause_note is None:
+                    if cause_note is None and cause is None:
                         yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
+                    elif cause_note is None:
+                        # ai.causeMode: text before tool calls without its hypotheses block; the answer's up to its
+                        # block, the rest once the answer has ended (below)
+                        rest = (cause.shown(stream_content, final=False)[shown:] if collected_tool_calls and not final
+                                else stream_content[shown:cause.visible(stream_content)])
+                        if rest:
+                            yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
+                            shown += len(rest)
 
             except Exception as api_error:
                 if read_so_far and not getattr(api_error, "started", True):
@@ -1231,7 +1253,8 @@ async def session_chat_stream(
                     not_started = chat_steps.NOT_STARTED
                     break
                 log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
-                await _keep_failed_answer(db, service, session_id, parts + [("text", stream_content)], tool_calls_log, turn_usage)
+                written = stream_content if cause is None else cause.shown(stream_content, final=False)
+                await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
                 yield f"data: {json.dumps(model_error(service, api_error), ensure_ascii=False)}\n\n"
                 await _audit_chat_complete(
                     service, session_id, audit_actor, audit_http,
@@ -1272,8 +1295,9 @@ async def session_chat_stream(
                 }
                 messages.append(assistant_msg)
                 turn_tool_calls += len(tc_list)
-                if stream_content.strip():
-                    parts.append(("text", stream_content))  # what it wrote before these calls stays in front of them
+                before_calls = stream_content if cause is None else cause.shown(stream_content, final=False)
+                if before_calls.strip():
+                    parts.append(("text", before_calls))  # what it wrote before these calls stays in front of them
 
                 for tc_dict in tc_list:
                     function_name = tc_dict["function"]["name"]
@@ -1301,6 +1325,7 @@ async def session_chat_stream(
                     if cause is not None:
                         cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration,
                                      text=tool_message_content)
+                        tool_message_content = cause.tagged(tool_message_content)  # its call number first (cause_ledger)
                     parts.append(("tool", call_id))
 
                     messages.append({
@@ -1355,7 +1380,11 @@ async def session_chat_stream(
                                 if piece:
                                     continuation_text += piece
                                     assistant_content += piece
-                                    yield f"data: {json.dumps({'content': piece}, ensure_ascii=False)}\n\n"
+                                    if cause is None:
+                                        yield f"data: {json.dumps({'content': piece}, ensure_ascii=False)}\n\n"
+                                    elif (upto := cause.visible(assistant_content)) > shown:
+                                        yield f"data: {json.dumps({'content': assistant_content[shown:upto]}, ensure_ascii=False)}\n\n"
+                                        shown = upto
                             if chunk.choices and getattr(chunk.choices[0], "finish_reason", None):
                                 cont_finish_reason = chunk.choices[0].finish_reason
 
@@ -1365,13 +1394,16 @@ async def session_chat_stream(
                         if cont_finish_reason != "length":
                             break
 
+                if cause is not None and (rest := cause.shown(assistant_content)[shown:]):
+                    # ai.causeMode: the answer has ended: the ruled-out hypotheses in its block's place (cause_ledger)
+                    yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
                 if ask_again and not asked_again and assistant_content.strip():
                     asked_again = True
                     again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
                                                  steps_left=max_steps - iteration)
                     if again is not None:  # no tool was called: the loop goes on once, told so
                         asked_more = True
-                        parts.append(("text", assistant_content))
+                        parts.append(("text", assistant_content if cause is None else cause.shown(assistant_content)))
                         yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
                         messages.append({"role": "user", "content": again})
                         assistant_content = ""
@@ -1379,7 +1411,10 @@ async def session_chat_stream(
                 break
         
         if cause is not None:
-            cause.keep(assistant_content)  # ai.causeMode: the checks the answer the loop ended with still fails
+            cause.keep(assistant_content)  # ai.causeMode: the checks the answer the loop ended with still fails, its hypotheses
+            written, assistant_content = assistant_content, cause.shown(assistant_content)
+            if written != assistant_content and messages and messages[-1].get("content") == written:
+                messages[-1] = {**messages[-1], "content": assistant_content}  # as causeNaming's second look reads it
         # The last step wrote nothing either
         if final and not assistant_content.strip():
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)

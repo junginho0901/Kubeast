@@ -1,8 +1,9 @@
 """What the model is told holds none of the words of tests/fixtures/prompt_deny_words.txt: the chat's system prompt with
 every prompt switch off and on, the prompt of a cause question with ai.causeMode, an alert investigation's prompt with
-and without the mode, the mode's notes (the axes', the checks', both), the tool descriptions, the incident brief's own
-words, and the sources that write the mode's words, its checks' lines, the brief and tool-server's answer of a search
-that found nothing. A word is found in any case where no letter or digit is next to it."""
+and without the mode, the mode's notes (the axes', the checks', both, the hypotheses' lines), the tool descriptions, the
+incident brief's own words, and the sources that write the mode's words, its checks' and its hypotheses' lines, the brief
+and tool-server's answer of a search that found nothing. A word is found in any case where no letter or digit is next to
+it."""
 import json
 import re
 from pathlib import Path
@@ -20,6 +21,7 @@ SOURCES = (
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_brief.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_mode.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_verify.py",
+    SERVICES / "ai-service" / "app" / "services" / "ai" / "cause_ledger.py",
     SERVICES / "ai-service" / "app" / "services" / "ai" / "prompts.py",
     SERVICES / "ai-service" / "app" / "services" / "investigation" / "prompt.py",
     SERVICES / "tool-server" / "handlers_find.go",
@@ -37,6 +39,37 @@ def deny_words() -> list[str]:
 def found(text: str, words) -> list[str]:
     lowered = text.lower()
     return [w for w in words if re.search(r"(?<![0-9a-z])" + re.escape(w) + r"(?![0-9a-z])", lowered)]
+
+
+def _hypotheses_reads() -> list:
+    """Blocks of hypotheses that fail each way, read (cause_ledger.read)."""
+    from app.services.ai import cause_ledger, cause_verify
+
+    cs = [cause_verify.Call(1, "issues", {}, True, "{}"), cause_verify.Call(2, "timeline", {}, False, "")]
+    entries = [{"id": "h1", "state": "cause", "resource": "Deployment/ns-1/app-1", "for": [7, "x"]},
+               {"id": "h2", "state": "cause", "resource": "Service/ns-1/app-1", "for": []},
+               {"id": "h3", "state": "ruled_out", "against": [2]}, {"id": "h4", "state": "blocked"},
+               {"id": "h5", "state": "likely"}]
+    blocks = ["x", "```hypotheses\n", "```hypotheses\n{}\n```"]
+    for main, chosen in (("h1", entries), ("h3", entries[2:3]), ("zz", []), ("not_determined", entries[:1]),
+                         ("not_determined", [])):
+        blocks.append("```hypotheses\n" + json.dumps({"main": main, "hypotheses": chosen}) + "\n```")
+    return [cause_ledger.read(b, cs) for b in blocks]
+
+
+def hypotheses_lines() -> list[str]:
+    """Every line the hypotheses add to the checks' note (cause_ledger.note_lines), for blocks that fail each way."""
+    from app.services.ai import cause_ledger
+
+    return [line for got in _hypotheses_reads() for line in cause_ledger.note_lines(got)]
+
+
+def test_the_hypotheses_lines_read_here_are_of_every_kind():
+    from app.services.ai import cause_ledger
+
+    kinds = {k for got in _hypotheses_reads() for k in cause_ledger.kinds(got)}
+    reasons = {f"hypothesis_{r}" for r in ("open", "no_evidence", "no_reason", "bad_calls")}
+    assert kinds == set(cause_ledger.PROBLEMS) | reasons
 
 
 def texts(monkeypatch) -> dict[str, str]:
@@ -58,6 +91,7 @@ def texts(monkeypatch) -> dict[str, str]:
         # the checks' note alone and with the axes' (its lines are written in cause_verify.py, a source below)
         out[f"the checks' note, report {report}"] = cause_mode.note_text([], all_names, report=report, checks="- x")
         out[f"both notes, report {report}"] = cause_mode.note_text(cause_mode.AXES, all_names, report=report, checks="- x")
+    out["the hypotheses' lines"] = "\n".join(hypotheses_lines())
     out["the tool descriptions"] = json.dumps(catalog.module_tools(), ensure_ascii=False)
     # the incident brief's own words: its header, the links, what it says it could not read (written in cause_brief.py)
     out["the incident brief's words"] = json.dumps({"head": cause_brief.HEAD, "links": cause_brief.LINKS}, ensure_ascii=False)

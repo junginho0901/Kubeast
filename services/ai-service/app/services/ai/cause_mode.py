@@ -18,13 +18,16 @@ investigated in AI Chat as every alert investigation is:
 - in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
   made as the model's calls are, put together as one tool result, call 0; the axes count its reads and the checks read
   them as call 0 (Turn.brief_read);
-- the answer keeps which axes were read, tried and left (Turn.record) and which checks the note named and which the answer
-  the loop ended with still fails (Turn.record_checks): the chat's message in its usage (`cause_axes`, `cause_checks`,
-  and `cause_brief`), an investigation in its result.
+- in AI Chat the model weighs 2 to 4 hypotheses and ends its answer with them as a block, each tool result carrying its
+  call number (ai/cause_ledger.py); before the answer is kept code holds the block to the calls, and what is not closed
+  goes in the checks' lines of the same note; the block is not shown or saved, the hypotheses ruled out are in its place;
+- the answer keeps which axes were read, tried and left (Turn.record), which checks the note named and which the answer
+  the loop ended with still fails (Turn.record_checks), and in AI Chat its hypotheses (Turn.record_ledger): the chat's
+  message in its usage (`cause_axes`, `cause_checks`, `cause_ledger`, and `cause_brief`), an investigation in its result.
 
 Off, or for any other question, the chat and the investigations are as before to the byte. The floating chat and the MCP
-server keep their paths, and a Claude subscription's own loop is not told the axes or the checks (its calls are counted and
-its answer checked).
+server keep their paths, and a Claude subscription's own loop is not told the axes, the checks or the hypotheses not closed
+(its calls are counted, its answer checked and its hypotheses read and shown).
 """
 from __future__ import annotations
 
@@ -35,7 +38,8 @@ from datetime import datetime
 from typing import Any, Collection, Iterable, Optional, Sequence
 
 from app.services import switch
-from app.services.ai import cause_verify
+from app.services.ai import cause_ledger, cause_verify
+from app.services.investigation import numbers
 
 
 def on() -> bool:
@@ -126,11 +130,11 @@ RULES = (
     "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
     "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
 )
-# The chat's section, before its rules on efficient tool use (prompts.cause_mode_message).
+# The chat's section, before its rules on efficient tool use (prompts.cause_mode_message), with its hypotheses' lines.
 CHAT_SECTION = (
     "### Finding the cause\n"
     "This question asks why something fails or is slow, or what is wrong. Reads change nothing: read widely before you "
-    "answer. These rules come before any rule below about few calls or one source.\n" + RULES.rstrip("\n")
+    "answer. These rules come before any rule below about few calls or one source.\n" + RULES + cause_ledger.CHAT_RULES
 )
 # An investigation's, in place of its line on a few targeted calls (investigation/prompt.py).
 INVESTIGATION_RULES = "- Reads change nothing: read widely before you conclude.\n" + RULES
@@ -457,7 +461,8 @@ def answered(result: Any) -> bool:
 class Turn:
     """One answer in the mode: the tools offered, the axes they can read (relevant), what the calls read and returned, and
     the notes given. `start`: the symptom's start (an alert's), for the checks; `naming_after`: ai.causeNaming asks about
-    the rca block after the answer (cause_verify.check)."""
+    the rca block after the answer (cause_verify.check); `ledger`: the answer ends with its hypotheses (AI Chat,
+    cause_ledger), whose ruled-out part is in Korean with `korean`."""
     offered: frozenset
     report: bool = False
     tools: list = field(default_factory=list)
@@ -468,11 +473,15 @@ class Turn:
     start: Optional[datetime] = None
     naming_after: bool = False
     calls: list = field(default_factory=list)  # cause_verify.Call of each call, numbered from 1 as the rca block numbers them
-    checked: bool = False  # the checks' note was given
+    checked: bool = False  # the checks' note was given (with the hypotheses' lines)
     notes: int = 0
     noted_checks: list = field(default_factory=list)
     kept_checks: list = field(default_factory=list)
     brief: Optional[dict] = None  # the incident brief's record (cause_brief.Plan.brief), the chat's only
+    ledger: bool = False
+    korean: bool = False
+    noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
+    kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -510,12 +519,33 @@ class Turn:
         """Whether a note may still come: the axes' or the checks', MAX_NOTES in all."""
         return self.notes < MAX_NOTES and not (self.noted and self.checked)
 
-    def check(self, answer: Optional[str]) -> list:
-        """The checks `answer` fails against this answer's calls (cause_verify.Found); none when the checks themselves
-        fail, which never ends the answer."""
+    def _read_ledger(self, answer: Optional[str]) -> Optional[cause_ledger.Read]:
+        """The answer's hypotheses read against its calls; None without the ledger or when reading them fails, which
+        never ends the answer."""
+        if not self.ledger:
+            return None
         try:
-            return cause_verify.check(answer or "", self.calls, start=self.start, naming_after=self.naming_after,
-                                      offered=self.offered)
+            return cause_ledger.read(answer, self.calls)
+        except Exception as e:  # noqa: BLE001 - a fault of the reading leaves the answer as it is
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's hypotheses could not be read: %s", safe_error(e))
+            return None
+
+    def check(self, answer: Optional[str], got: Optional[cause_ledger.Read] = None) -> list:
+        """The checks `answer` fails against this answer's calls (cause_verify.Found); none when the checks themselves
+        fail, which never ends the answer. With the ledger they read the answer without its hypotheses block, its main
+        hypothesis as the cause where no rca block names one, and what the block says of its objects as said."""
+        try:
+            text, said, main = answer or "", "", None
+            if got is not None:
+                text, said = got.bare, got.said()
+                h = next((h for h in got.hypotheses if h["id"] == got.main and h["state"] == "cause"), None)
+                if h is not None:
+                    main = {"resource": h["resource"], "evidence": [c["call"] for c in h["for"]]}
+            more = {} if got is None else {"also_said": said, "ledger_main": main}
+            return cause_verify.check(text, self.calls, start=self.start, naming_after=self.naming_after,
+                                      offered=self.offered, **more)
         except Exception as e:  # noqa: BLE001 - a fault of the checks leaves the answer as it is
             from app.services.ai.debug_dump import log, safe_error
 
@@ -524,23 +554,62 @@ class Turn:
 
     def note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
         """The note to give before the answer `draft`, or None: the axes no call read, once, and the checks the draft
-        fails, once, in one note when both come at once, MAX_NOTES in all. None when fewer than two model calls are left
-        (one to read, one to answer), the last round's calls all failed, or there is nothing to say."""
+        fails with its hypotheses not closed, once, in one note when both come at once, MAX_NOTES in all. None when fewer
+        than two model calls are left (one to read, one to answer), the last round's calls all failed, or there is
+        nothing to say."""
         if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
             return None
         unread = [] if self.noted else self.unread()
-        found = [] if self.checked or draft is None else self.check(draft)
-        if not unread and not found:
+        got = None if self.checked or draft is None else self._read_ledger(draft)
+        found = [] if self.checked or draft is None else self.check(draft, got)
+        open_lines = cause_ledger.note_lines(got) if got is not None else []
+        if not unread and not found and not open_lines:
             return None
         self.notes += 1
         self.noted = self.noted or bool(unread)
-        if found:
+        if found or open_lines:
             self.checked, self.noted_checks = True, [f.check for f in found]
-        return note_text(unread, self.offered, report=self.report, checks="\n".join(f.line for f in found))
+            self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
+        return note_text(unread, self.offered, report=self.report,
+                         checks="\n".join([f.line for f in found] + open_lines))
 
     def keep(self, answer: Optional[str]) -> None:
-        """The answer the loop ended with: the checks it still fails are kept for the record (no note)."""
-        self.kept_checks = [f.check for f in self.check(answer)]
+        """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
+        note)."""
+        got = self._read_ledger(answer)
+        self.kept_checks = [f.check for f in self.check(answer, got)]
+        if self.ledger:
+            self.kept_ledger = cause_ledger.record(got if got is not None else cause_ledger.Read())
+
+    def visible(self, text: str) -> int:
+        """How much of the text being written may be shown now (cause_ledger.visible): all of it without the ledger."""
+        return cause_ledger.visible(text) if self.ledger else len(text)
+
+    def shown(self, text: Optional[str], *, final: bool = True) -> str:
+        """The text as the chat shows and saves it (cause_ledger.shown): as it is without the ledger."""
+        if not self.ledger or not text:
+            return text or ""
+        try:
+            return cause_ledger.shown(text, self.calls, korean=self.korean, final=final)
+        except Exception as e:  # noqa: BLE001 - the text without its block, no ruled-out part
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's ruled-out part could not be made: %s", safe_error(e))
+            return text[:cause_ledger.visible(text)]
+
+    def shown_parts(self, parts: Sequence[tuple], *, answered: bool) -> list:
+        """A turn's parts (("text", str) / ("tool", id)) as the chat saves them: each text shown, the last one as the
+        answer when `answered` and nothing follows it."""
+        out = list(parts)
+        last = len(out) - 1
+        for i, (kind, value) in enumerate(out):
+            if kind == "text":
+                out[i] = (kind, self.shown(str(value), final=answered and i == last))
+        return out
+
+    def tagged(self, text: Any) -> Any:
+        """A tool result as the model reads it with the ledger: the number of the call just counted first."""
+        return numbers.tag(len(self.calls), text) if self.ledger and isinstance(text, str) else text
 
     def record(self) -> dict:
         """What the answer keeps: the axes read, tried (failed, not read), left unread, and whether the note was given."""
@@ -552,20 +621,73 @@ class Turn:
         and how many notes were given in all (the axes' too)."""
         return {"noted": list(self.noted_checks), "kept": list(self.kept_checks), "notes": self.notes}
 
+    def record_ledger(self) -> dict:
+        """What the answer keeps of its hypotheses (cause_ledger.record of the answer the loop ended with) and what of
+        them the note named (`noted`, cause_ledger.kinds)."""
+        kept = self.kept_ledger if self.kept_ledger is not None else cause_ledger.record(cause_ledger.Read())
+        return {**kept, "noted": list(self.noted_ledger)}
+
+
+class Screen:
+    """A Claude subscription's answer as the chat shows it while Claude Code writes it: the text since the last tool call
+    goes out up to a hypotheses fence (Turn.visible); at an event that is not text (a tool call) the rest of that text goes
+    out without its block, and at the end (`end`) the answer's rest as Turn.shown makes it."""
+
+    def __init__(self, turn: Turn):
+        self.turn, self.text, self.at = turn, "", 0
+
+    @staticmethod
+    def _sse(text: str) -> str:
+        return f"data: {json.dumps({'content': text}, ensure_ascii=False)}\n\n"
+
+    @staticmethod
+    def _text_of(event: Any) -> Optional[str]:
+        """The text of an event that carries only text, else None."""
+        if not isinstance(event, str) or not event.startswith("data: "):
+            return None
+        try:
+            payload = json.loads(event[len("data: "):])
+        except (TypeError, ValueError):
+            return None
+        if isinstance(payload, dict) and list(payload) == ["content"] and isinstance(payload["content"], str):
+            return payload["content"]
+        return None
+
+    def event(self, event: Any) -> list:
+        """The events to send for one event of the turn."""
+        piece = self._text_of(event)
+        if piece is None:
+            rest = self.end(final=False)
+            return ([self._sse(rest)] if rest else []) + [event]
+        self.text += piece
+        upto = self.turn.visible(self.text)
+        if upto <= self.at:
+            return []
+        out, self.at = self.text[self.at:upto], upto
+        return [self._sse(out)]
+
+    def end(self, *, final: bool) -> str:
+        """What is left to show of the text since the last tool call: the answer's (`final`) with its ruled-out part."""
+        rest = self.turn.shown(self.text, final=final)[self.at:]
+        self.text, self.at = "", 0
+        return rest
+
 
 def chat_turn(message: Optional[str], tools: Sequence[dict]) -> Optional[Turn]:
     """The mode for one AI Chat answer (the API-key loop and a Claude subscription's), or None: off, no tool offered or not
-    a cause question. Its tools and prompt take the place of the turn's."""
+    a cause question. Its tools and prompt take the place of the turn's; its answer keeps its hypotheses (cause_ledger)."""
     if not on() or not tools or not is_cause_question(message):
         return None
     from app.services.ai import prompts
+    from app.services.ai.language import detect_response_language
 
     from app.services import cause_naming
 
     picked = pick_tools(tools)
     offered = frozenset(tool_name(t) for t in picked)
     # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
-    return Turn(offered=offered, tools=picked, prompt=prompts.cause_mode_message(offered), naming_after=cause_naming.on())
+    return Turn(offered=offered, tools=picked, prompt=prompts.cause_mode_message(offered), naming_after=cause_naming.on(),
+                ledger=True, korean=detect_response_language(message) == "Korean")
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False) -> Turn:
@@ -577,11 +699,14 @@ def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = Non
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn]) -> Optional[dict]:
-    """The chat message's usage with the turn's axes (`cause_axes`), checks (`cause_checks`) and, when one was tried, the
-    incident brief (`cause_brief`: given, its size, its candidates, what it could not read); as it was without the mode."""
+    """The chat message's usage with the turn's axes (`cause_axes`), checks (`cause_checks`), with the ledger its
+    hypotheses (`cause_ledger`) and, when one was tried, the incident brief (`cause_brief`: given, its size, its
+    candidates, what it could not read); as it was without the mode."""
     if turn is None:
         return usage
     out = {**(usage or {}), "cause_axes": turn.record(), "cause_checks": turn.record_checks()}
+    if turn.ledger:
+        out["cause_ledger"] = turn.record_ledger()
     if turn.brief is not None:
         out["cause_brief"] = turn.brief
     return out
