@@ -100,20 +100,22 @@
   new MutationObserver(renderAll).observe(root,{attributes:true,attributeFilter:['lang']});
 
   // The demo: eight screens of the released console (demo/, built by site-demo/build.sh) on sample data answered in the
-  // page, never by a server. It starts loading when its section comes near, after the first screen and the recordings.
+  // page, never by a server. It starts loading as the page opens: the script in the page's head gives the frame its
+  // address (KubeastDemo) as soon as the parser has made it, and this takes it over from there.
   // On a phone the frame holds AI Chat only; the other screens show their recording or a short note.
   (()=>{
-    const shell=document.getElementById('demo-shell'),frame=document.getElementById('product-demo'),viewport=document.getElementById('demo-viewport'),canvas=viewport.querySelector('.demo-canvas'),poster=document.getElementById('demo-poster'),video=poster.querySelector('video'),posterText=poster.querySelector('.demo-poster-text'),caption=poster.querySelector('figcaption p'),line=document.getElementById('demo-state');
+    const demo=window.KubeastDemo,shell=document.getElementById('demo-shell'),frame=document.getElementById('product-demo'),viewport=document.getElementById('demo-viewport'),canvas=viewport.querySelector('.demo-canvas'),poster=document.getElementById('demo-poster'),video=poster.querySelector('video'),posterText=poster.querySelector('.demo-poster-text'),caption=poster.querySelector('figcaption p'),line=document.getElementById('demo-state');
     const narrow=matchMedia('(max-width: 760px)'),still=matchMedia('(prefers-reduced-motion: reduce)');
     const routes={overview:'/overview',cluster:'/cluster-view',pods:'/workloads/pods',monitoring:'/monitoring',cost:'/cost',helm:'/helm/releases',audit:'/admin/audit',chat:'/ai-chat'};
     const clips={overview:'dashboard',pods:'resource-drawer',helm:'helm',audit:'access-audit'};
     const notes={cluster:['Cluster View','Node마다 놓인 Pod를 지도와 카드로 보고, Pod를 열어 이어지는 로그를 봅니다.','Every node’s Pods on a map and as cards; open a Pod to follow its log.'],monitoring:['Monitoring','Node와 Pod의 CPU·메모리 사용량을 표로 보고 Namespace로 좁힙니다.','Node and Pod CPU and memory usage in tables, narrowed by namespace.'],cost:['Cost','OpenCost 비용을 Namespace·워크로드별로, 고른 기간에 맞춰 비교합니다.','OpenCost allocations by namespace and workload, over the window you choose.']};
-    let route='chat',mode='',loaded=false,started=false,chosen=false;
+    let route='chat',mode='',loaded=false,started=!!frame.getAttribute('src'),chosen=false;
     const shown=()=>mode==='phone'?'chat':route;
-    const hash=()=>'#'+routes[shown()]+'?'+new URLSearchParams({cluster:'default',lang:root.lang}).toString();
-    function address(){const [path,query='']=(frame.dataset.src||'demo/').split('?');const params=new URLSearchParams(query);if(mode==='phone')params.set('phone','1');const q=params.toString();return path+(q?'?'+q:'')+hash();}
+    const hash=()=>demo.hash(routes[shown()]);
+    const address=()=>demo.address(frame,mode==='phone',routes[shown()]);
     function open(){started=true;loaded=false;frame.style.visibility='hidden';frame.src=address();}
-    function go(){if(!started)return open();if(!loaded)return open();try{if(frame.contentWindow.location.hash!==hash())frame.contentWindow.location.hash=hash();}catch(e){open();}}
+    // A frame still loading is opened again only for another address, so the head's start is not loaded twice.
+    function go(){if(!started)return open();if(!loaded){if(frame.getAttribute('src')!==address())open();return;}try{if(frame.contentWindow.location.hash!==hash())frame.contentWindow.location.hash=hash();}catch(e){open();}}
     // The page's language in the frame's own address: what is open there (a drawer, a release's page) stays.
     function speak(){if(!started||!loaded)return go();try{const at=frame.contentWindow.location,[path,query='']=at.hash.slice(1).split('?'),params=new URLSearchParams(query);if(params.get('lang')===root.lang)return;params.set('lang',root.lang);at.hash='#'+path+'?'+params.toString();}catch(e){open();}}
     function stopVideo(){video.pause();}
@@ -147,11 +149,13 @@
       try{const page=frame.contentDocument,link=page.createElement('link');link.rel='stylesheet';link.href=sheet.href;link.onload=link.onerror=done;page.head.appendChild(link);}catch(e){done();}
     }
     frame.addEventListener('load',()=>{loaded=true;fitScreens();});
+    // The frame the head started may have loaded before this script ran.
+    try{if(started&&frame.contentWindow.location.href!=='about:blank'&&frame.contentDocument.readyState==='complete'){loaded=true;fitScreens();}}catch(e){}
     document.querySelectorAll('[data-demo-route]').forEach(button=>button.addEventListener('click',()=>{route=button.dataset.demoRoute;chosen=true;show();}));
     new ResizeObserver(fit).observe(viewport);
     narrow.addEventListener('change',setMode);
     setMode();
-    new IntersectionObserver((items,observer)=>{if(items.some(item=>item.isIntersecting)){observer.disconnect();show();}},{rootMargin:'400px 0px'}).observe(shell);
+    show();
     new MutationObserver(()=>{if(!poster.hidden)showRecording(route);line.textContent=hint();if(started)speak();}).observe(root,{attributes:true,attributeFilter:['lang']});
   })();
   const lightbox=document.getElementById('lightbox');

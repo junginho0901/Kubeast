@@ -16,20 +16,43 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#050b1a">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- Before the style sheets: an inline script after them waits until they have loaded. -->
+<script>
+  (function () {
+    var root = document.documentElement
+    var lang = new URLSearchParams(location.search).get('lang')
+    if (lang !== 'ko' && lang !== 'en') {
+      try { lang = localStorage.getItem('kubeast-site-lang') } catch (e) { lang = null }
+    }
+    root.lang = lang === 'ko' ? 'ko' : 'en'
+    // The demo's address (interactions.js builds it here too): the frame's data-src, ?phone=1 for the narrow layout, and
+    // the screen and the language in the hash. The frame gets it as soon as the parser has made it, on its first screen
+    // (interactions.js routes.chat), so the demo loads beside the page's own files.
+    var demo = window.KubeastDemo = {
+      phone: function () { return matchMedia('(max-width: 760px)').matches },
+      hash: function (path) { return '#' + path + '?' + new URLSearchParams({ cluster: 'default', lang: root.lang }).toString() },
+      address: function (frame, phone, path) {
+        var at = (frame.dataset.src || 'demo/').split('?'), params = new URLSearchParams(at[1] || '')
+        if (phone) params.set('phone', '1')
+        var query = params.toString()
+        return at[0] + (query ? '?' + query : '') + demo.hash(path)
+      },
+    }
+    new MutationObserver(function (records, observer) {
+      var frame = document.getElementById('product-demo')
+      if (!frame) return
+      observer.disconnect()
+      frame.style.visibility = 'hidden'
+      // Chrome ignores a src set here while the page is being parsed, so it is set in a task of its own.
+      setTimeout(function () { if (!frame.getAttribute('src')) frame.src = demo.address(frame, demo.phone(), '/ai-chat') })
+    }).observe(root, { childList: true, subtree: true })
+  })()
+</script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="concept.css">
 <link rel="stylesheet" href="refinement.css">
 <link rel="stylesheet" href="panels.css">
 <link rel="stylesheet" href="integrations.css">
-<script>
-  (function () {
-    var lang = new URLSearchParams(location.search).get('lang')
-    if (lang !== 'ko' && lang !== 'en') {
-      try { lang = localStorage.getItem('kubeast-site-lang') } catch (e) { lang = null }
-    }
-    document.documentElement.lang = lang === 'ko' ? 'ko' : 'en'
-  })()
-</script>
 </head>
 <body>
 <a class="skip-link" href="#try"><span lang="ko">체험 영역으로 이동</span><span lang="en">Skip to the interactive demo</span></a>
