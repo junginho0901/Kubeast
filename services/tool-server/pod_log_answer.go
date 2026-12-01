@@ -328,6 +328,9 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 			}
 		}
 	}
+	if line := r.spreadLine(); line != "" && len(a.needles) == 0 && a.aroundLine == 0 && a.head == 0 {
+		t.must(line)
+	}
 }
 
 // bunched: the lines read are stamped within wholeLogBunched, too close for their times to order them.
