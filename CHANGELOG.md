@@ -15,6 +15,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - A request ai-service's shutdown cuts before its answer, 20 s after SIGTERM, is answered 503 with the reason ("ai-service stopped before it answered this request; reload the page to see what it did") and one line in the pod's log, where uvicorn answered 500 "Internal Server Error" and logged a traceback. An approval whose run was under way showed that 500 on its card; the approval itself still ends failed as interrupted. The request metrics count it as 503 ([High availability](docs/high-availability.md)).
+- With an external database (`postgresql.enabled: false`) and `networkPolicy.enabled`, ai-service's NetworkPolicy also names the database port on the private ranges its 443 rule leaves out and on each `networkPolicy.allowExternalEgressCIDRs` block. On EKS with VPC CNI network policy, which was seen to read an address against the longest block that holds it, ai-service alone reached no PostgreSQL Service of another namespace and answered 503 `audit unavailable`. With the chart's PostgreSQL the policy is as before ([Cluster requirements](docs/cluster-requirements.md)).
 - A terminal's Reconnect (a pod's Exec, a node shell) that reaches the k8s-service being replaced, which refuses a new terminal while it leaves, opens once more by itself 1.5 s later, where the drawer stayed disconnected until Reconnect was pressed again. A first open and a terminal that opened are as before ([High availability](docs/high-availability.md)).
 
 ## [0.8.2] - 2026-12-02
