@@ -67,6 +67,10 @@ type Config struct {
 	// /cluster/features.
 	AIEnabled bool
 
+	// Files in a chat question (chart ai.attachments, AI_ATTACHMENTS_*): nil when off, which leaves /cluster/features'
+	// ai as it was; on, its limits there, which the chat screens read.
+	AIAttachments *AIAttachments
+
 	// Alert → AI investigation (chart features.alertInvestigation): reported in
 	// /cluster/features so the screens show Admin → Investigations. ai-service
 	// runs it; it needs AI on.
@@ -262,6 +266,8 @@ func Load() Config {
 		ModulesOn: pkgconfig.LookupEnvList("MODULES_ON", ""),
 
 		AIEnabled: pkgconfig.GetEnvBool("AI_ENABLED", true),
+
+		AIAttachments: aiAttachmentsFromEnv(),
 
 		AlertInvestigationEnabled: pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false),
 		// ALERT_INVESTIGATION_ENABLED, a 0.7.8 switch, as AlertInvestigationEnabled reads it, and AI_ENABLED as AIEnabled
