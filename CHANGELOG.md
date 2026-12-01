@@ -26,6 +26,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `ai.logReadWhole`, the line of a container's runs says how a run that ended ended: the kubelet's exit code, reason and message, the message masked and then cut to 160 characters ([Features](docs/features.md)).
 - With `ai.logReadWhole`, `k8s_get_pod_logs` says it reads the kubelet's newest log file, which is all kubectl gives, and an answer whose first line came more than 5 minutes after its run started says earlier lines may have been rotated out ([Features](docs/features.md)).
 - With `ai.logReadWhole`, an error or a warning shape of more than one line says in its brackets how many different values each of its first 4 `<_>` took, up to `10+`: a count, never a value ([Features](docs/features.md)).
+- With `ai.causeMode`, the rules on reading logs say that a conclusion of no error from part of a log (`since`, `since_time`, `until_time`, `grep`, `head_lines`, `around_line`) names the part read ([Features](docs/features.md), [AI alerts](docs/ai-alerts.md)).
 
 ### Changed
 

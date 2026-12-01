@@ -14,6 +14,14 @@ def test_the_log_rules_follow_the_rules_of_the_mode():
     assert all(line.startswith("- ") and line.endswith("\n") for line in LINES)
 
 
+def test_a_conclusion_of_no_error_from_part_of_a_log_says_the_part(monkeypatch):
+    (line,) = [line for line in cause_mode.LOG_RULES if "only part of a log" in line]
+    assert all(arg in line for arg in ("since", "since_time", "until_time", "grep", "head_lines", "around_line"))
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv("AI_LOG_READ_WHOLE", "false")
+    assert prompts.cause_mode_message({"k8s_get_pod_logs", "issues"}).count(line) == 1
+
+
 def test_the_summary_rules_come_with_the_whole_log_read_only(monkeypatch):
     monkeypatch.setenv("AI_CAUSE_MODE", "true")
     monkeypatch.setenv("AI_LOG_READ_WHOLE", "false")
