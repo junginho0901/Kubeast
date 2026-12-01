@@ -213,3 +213,21 @@ def test_the_run_now_alone_of_a_container_that_ran_before_asks_for_the_run_befor
     assert "previous_not_read" not in checks(CAUSE, both, offered=READERS)
     errors = calls(DESCRIBE, (*LOGS, RAN_BEFORE + "E ×3 L41→L43 08:00:40→08:00:42 +42s still: ERROR x\n"))
     assert "previous_not_read" not in checks(CAUSE, errors, offered=READERS)  # the run now shows what fails
+
+
+def test_a_describe_of_pods_none_of_which_runs_is_no_sign_they_ran():
+    describe = ("k8s_describe_resource", {"resource_type": "deployment", "name": "app-1", "namespace": "ns-1"},
+                "Name: app-1\nReplicas: 1 desired | 1 updated | 1 total | 0 available | 1 unavailable\n"
+                "Pods Status: 0 Running / 1 Waiting / 0 Succeeded / 0 Failed\n"
+                "Events:\n  Warning  Failed  kubelet  Error: ImagePullBackOff")
+    assert "logs_not_read" not in checks(CAUSE, calls(describe), offered=READERS)
+    running = (describe[0], describe[1], describe[2].replace("0 Running / 1 Waiting", "1 Running / 0 Waiting"))
+    assert "logs_not_read" in checks(CAUSE, calls(running), offered=READERS)
+
+
+@pytest.mark.parametrize("said, numbers", [
+    ("as call 5 shows", {5}), ("calls 3 and 7", {3, 7}), ("call #4", {4}), ("calls #2, #6", {2, 6}), ("[call 9]", {9}),
+    ("\ud638\ucd9c 8", {8}), ("\ud638\ucd9c #8", {8}), ("12\ubc88 \ud638\ucd9c", {12}), ("no number here", set()),
+])
+def test_the_calls_an_answer_names(said, numbers):
+    assert cause_verify._calls_said(said) == numbers

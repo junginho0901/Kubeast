@@ -129,7 +129,7 @@ _LIST_KEY = re.compile(r'"(issues|changes|findings|items|shapes)"\s*:\s*\[')
 # containers that never started (an image, their config, scheduling, a volume, the sandbox).
 _RAN = re.compile(r"CrashLoopBackOff|Back-off restarting|OOMKilled|\bRestarted\b|(?:Liveness|Readiness|Startup) probe failed|"
                   r"\bUnhealthy\b|\bNotReady\b|Last State:\s+Terminated|Exit Code:\s+[1-9]|Restart Count:\s+[1-9]|"
-                  r'"restarts"\s*:\s*[1-9]|\bRunning\b')
+                  r'"restarts"\s*:\s*[1-9]|\b[1-9]\d* Running\b|\b(?:State|Status):\s+Running\b|"phase"\s*:\s*"Running"')
 _NOT_STARTED = re.compile(r"ImagePullBackOff|ErrImagePull|InvalidImageName|CreateContainerConfigError|CreateContainerError|"
                           r"RunContainerError|ContainerCreating|PodInitializing|FailedScheduling|Unschedulable|FailedMount|"
                           r"FailedAttachVolume|FailedCreatePodSandBox|\bPending\b")
@@ -139,8 +139,10 @@ _RAN_BEFORE = re.compile(r"^# Container \S+ started \S+; it ran before, and that
 # A whole-log read whose newest lines are every line read, and the arguments that read a part of a log.
 _NEWEST = re.compile(r"^# The newest (\d+) of the (\d+) lines read", re.M)
 _NARROWING = ("around_line", "grep", "head_lines", "since", "since_time", "until_time")
-# A call the answer's text names: "call 5", "calls 3 and 5", "[call 5]", or the Korean word for a call and its number.
-_CALL_SAID = re.compile(r"\bcalls?\s+((?:\d+(?:\s*(?:,|and|&)\s*)?)+)|\ud638\ucd9c\s*(\d+)", re.I)
+# A call the answer's text names: "call 5", "calls 3 and 5", "[call 5]", "call #5", or the Korean word for a call before
+# or after its number.
+_CALL_SAID = re.compile(r"\bcalls?\s+#?((?:\d+(?:\s*(?:,|and|&)\s*#?)?)+)|\ud638\ucd9c\s*#?(\d+)|(\d+)\s*\ubc88\s*\ud638\ucd9c",
+                        re.I)
 
 # The report's statement of the cause.
 _HEADING = re.compile(r"^[ \t]{0,3}(?:#{1,6}[ \t]+([^\n]*[^ \t#\n]|[^\n])[ \t#]*|(?:\*\*|__)([^*_\n]{1,80}?)(?:\*\*|__)[ \t]*(?::[ \t]*)?)$",
@@ -852,7 +854,7 @@ def _calls_said(text: str) -> set[int]:
     """The call numbers a text names (_CALL_SAID)."""
     out: set[int] = set()
     for m in _CALL_SAID.finditer(text or ""):
-        out.update(int(n) for n in re.findall(r"\d+", m.group(1) or m.group(2) or ""))
+        out.update(int(n) for n in re.findall(r"\d+", m.group(1) or m.group(2) or m.group(3) or ""))
     return out
 
 
