@@ -17,7 +17,7 @@ from app.services.investigation import answers
 SWITCH = "AI_LOG_READ_WHOLE"
 CATALOGUE = [*tools.CLUSTER_METRICS_TOOLS, *tools.K8S_READONLY_TOOLS]
 ANSWERS = json.loads((pathlib.Path(__file__).parent / "fixtures" / "whole_log_answers.json").read_text())
-NEW_PARAMS = {"head_lines", "summary", "since_time", "until_time"}
+NEW_PARAMS = {"head_lines", "summary", "since_time", "until_time", "around_line", "around"}
 
 
 def _pod_logs(offered):
@@ -61,7 +61,8 @@ def test_on_the_pod_log_tool_alone_says_what_it_reads_and_takes_the_new_paramete
     was, now = before["k8s_get_pod_logs"], after["k8s_get_pod_logs"]
     assert was["description"].count(tools.POD_LOGS_TAIL) == 1 and was["description"].count(tools.POD_LOGS_GREP_TAIL) == 1
     assert now["description"].startswith(tools.POD_LOGS_WHOLE)
-    for words in ("whole log", "first and the last matching lines", "summary=true", "head_lines", "since_time", "previous=true", "not_found"):
+    for words in ("whole log", "first and the last matching lines", "summary=true", "head_lines", "since_time", "previous=true", "not_found",
+                  "around_line", "first→last line number"):
         assert words in now["description"]
     assert "2000 lines" not in now["description"] and "the last tail_lines lines" not in now["description"]
     assert set(now["parameters"]["properties"]) == set(was["parameters"]["properties"]) | NEW_PARAMS
@@ -124,6 +125,23 @@ async def test_on_the_call_names_what_the_model_gave_and_how_much_it_reads(monke
         "namespace": "shop", "pod_name": "web-1", "container": "app", "tail_lines": 2000, "head_lines": 7, "previous": True, "summary": True,
         "since": "10m", "grep": "refused|timeout", "since_time": "2026-11-30T06:00:00Z", "until_time": "2026-11-30T07:00:00Z",
         "result_chars": 20000})
+
+
+@pytest.mark.asyncio
+async def test_on_around_line_and_around_go_as_whole_numbers_within_their_bounds(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    for given, sent in (({"around_line": "1501"}, {"around_line": 1501}),
+                        ({"around_line": "L1501", "around": "0"}, {"around_line": 1501, "around": 0}),  # the line alone
+                        ({"around_line": 42.0, "around": 500}, {"around_line": 42, "around": 100}),
+                        ({"around_line": 7, "around": -1}, {"around_line": 7}),
+                        ({"around_line": 0, "around": 3}, {}), ({"around_line": -5}, {}), ({"around_line": "abc"}, {}),
+                        ({"around_line": True}, {}), ({"around_line": 1.5}, {}),
+                        ({"around": 3}, {})):  # around alone reads nothing apart
+        service = _service()
+        args = {"pod_name": "web-1", "namespace": "shop", "container": "app", **given}
+        await execute_function_with_context(service, "k8s_get_pod_logs", args, _ctx())
+        service._call_tool_server.assert_awaited_once_with(
+            "k8s_get_pod_logs", {"namespace": "shop", "pod_name": "web-1", "container": "app", **sent, "result_chars": 6000})
 
 
 @pytest.mark.parametrize("name", ["lines", "summary", "search"])

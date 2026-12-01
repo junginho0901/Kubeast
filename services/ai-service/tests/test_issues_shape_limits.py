@@ -72,9 +72,10 @@ def _tool_result(sent):
 async def test_a_cause_question_in_the_chat_reads_a_result_to_the_cause_length(monkeypatch):
     shown, _saved, sent = await chat(monkeypatch, "app-1이 왜 계속 죽어?", [
         [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"})],
+        [_tool_chunk("c2", "k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "default"})],  # the symptom's own log
         [text_chunk("DNS answers nothing.\n" + hypotheses(
             "h1", {"id": "h1", "state": "cause", "resource": "Deployment/kube-system/coredns", "for": [1]},
-            {"id": "h2", "state": "symptom", "resource": "Deployment/app-1", "for": [1]}))],
+            {"id": "h2", "state": "symptom", "resource": "Deployment/app-1", "for": [2]}))],
     ], {"k8s_get_pod_logs": "line\n" * 4000}, offered=("k8s_get_pod_logs",))
     assert shown == "DNS answers nothing."
     # a log is cut keeping its end, under the log cut's mark, after its call number (cause_ledger)

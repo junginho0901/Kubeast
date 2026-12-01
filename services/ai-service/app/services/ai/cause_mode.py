@@ -12,7 +12,9 @@ investigated in AI Chat as every alert investigation is:
   while the last round's calls all failed or fewer than two model calls are left;
 - before the answer is kept, code reads its main cause against the calls' results (ai/cause_verify.py: the cause not read,
   only a start-up error that ended, a workload named while what it depends on failed or changed before, the report and
-  the rca block naming different causes, another failure or change before the start left unnamed); once, the model is told
+  the rca block naming different causes, another failure or change before the start left unnamed, and in AI Chat a log
+  read with error lines that no hypothesis names, a log of which only the shapes were read and a hypothesis ruled out
+  against what a log read shows, whether or not a cause is named); once, the model is told
   what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
   once, two notes in all at most, never while the last round's calls all failed;
 - in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
@@ -21,6 +23,8 @@ investigated in AI Chat as every alert investigation is:
 - in AI Chat the model weighs 2 to 4 hypotheses and ends its answer with them as a block, each tool result carrying its
   call number (ai/cause_ledger.py); before the answer is kept code holds the block to the calls, and what is not closed
   goes in the checks' lines of the same note; the block is not shown or saved, the hypotheses ruled out are in its place;
+- a grant limited to namespaces none of which is where cluster DNS runs (DNS_NAMESPACES) leaves the DNS axis out of
+  the note and of what is left (outside_grant), and the prompt says to call no tool for it and say so in one line;
 - the answer keeps which axes were read, tried and left (Turn.record), which checks the note named and which the answer
   the loop ended with still fails (Turn.record_checks), and in AI Chat its hypotheses (Turn.record_ledger): the chat's
   message in its usage (`cause_axes`, `cause_checks`, `cause_ledger`, and `cause_brief`), an investigation in its result.
@@ -35,7 +39,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Collection, Iterable, Optional, Sequence
+from typing import Any, Collection, Iterable, Mapping, Optional, Sequence
 
 from app.services import switch
 from app.services.ai import cause_ledger, cause_verify
@@ -121,6 +125,46 @@ def is_cause_question(text: Optional[str]) -> bool:
 # ---------------------------------------------------------------------------------------------------------------------
 # What the model is told
 
+# How the logs are read and weighed, after the rules above (each line a part of its own, so one can be left out).
+LOG_RULES = (
+    "- Read the logs of the workload the question is about before you conclude: the run before (previous=true) of a "
+    "container that restarted, and each container of a pod that has several.\n",
+    "- Error and warning lines in the log of the workload asked about are symptoms to explain. Do not set them aside as a "
+    "test, a mock or a replay unless a call shows that directly. Running, Ready, no restarts and no Warning events rule out "
+    "causes in the Kubernetes layer only; they do not answer what the app's log says.\n",
+    "- Times can disagree: a pod created moments ago, lines kubectl stamped in the same second, times written inside the "
+    "lines before the container started. None of that is a reason to set the lines aside; where the times do not order "
+    "them, their line numbers do.\n",
+    "- When the logs show the failure, start the conclusion with what they show; where the Kubernetes state and the log "
+    "disagree, say so and keep the log's facts.\n",
+    "- A component a log names that the cluster does not show is outside it or elsewhere: say it could not be checked, and "
+    "keep the failure the log describes (where it starts, how it spreads). Its absence is no reason to doubt the log and "
+    "no cause by itself.\n",
+)
+# How a whole-log read's shapes are read (tool-server pod_log_answer.go), after the rules with AI_LOG_READ_WHOLE on.
+LOG_SUMMARY_RULES = (
+    "- Read a log's shapes as a sequence: where each begins and ends by its line numbers, where new ones begin, and what "
+    "still comes. A shape's line shows its first values and its brackets what moved by its last line: no one value stands "
+    "for the whole log.\n",
+    "- A line seen once can decide: weigh it against the lines before and after it, and join the rare lines in the order "
+    "they came.\n",
+    "- Before you conclude from a log's shapes, read once more where it decides: the lines around the earliest error, where "
+    "the lines change, or a line cut short.\n",
+    "- When the question is open (what is wrong, why), say in the conclusion what the log showed first, where it changed "
+    "and what it shows now.\n",
+)
+# Where the reads go when the question names its object (after LOG_RULES).
+SCOPE_RULE = (
+    "- When the question names a workload or a namespace, start there and keep the wide reads to that namespace. Once the "
+    "workload is admitted, scheduled and running and its log holds the evidence, give admission, quotas, LimitRanges, "
+    "webhooks and policy reports one line, read NetworkPolicies or DNS when the log points at the network, and spend the "
+    "reads on the log.\n"
+)
+# How a hypothesis is ruled out, after SCOPE_RULE.
+RULE_OUT_RULE = (
+    "- Rule a hypothesis out only with a call whose result contradicts it: a Kubernetes read that shows no symptom does not "
+    "rule out what the app's log shows, and a log read whose lines support a hypothesis is not what rules it out.\n"
+)
 RULES = (
     "- Gather evidence from several places before you conclude: the workload's pods and events, its logs, what changed "
     "recently, the Service and endpoints in front of it, NetworkPolicies, DNS, the config it uses, resource use, admission "
@@ -129,12 +173,30 @@ RULES = (
     "- A crash or an error seen once right after a container started is weak evidence unless it continues.\n"
     "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
     "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
+    + "".join(LOG_RULES) + SCOPE_RULE + RULE_OUT_RULE
+)
+
+
+def summary_rules() -> str:
+    """LOG_SUMMARY_RULES with AI_LOG_READ_WHOLE on, whose answers give the shapes they read (after RULES in the chat's
+    prompt, prompts.cause_mode_message, and after INVESTIGATION_RULES in an investigation's); "" off."""
+    from app.services.ai.tools import log_read_whole_on
+
+    return "".join(LOG_SUMMARY_RULES) if log_read_whole_on() else ""
+
+
+# The chat's line on what its answer holds, after the rules (the line before a tool call stays as the prompt asks).
+ANSWER_RULE = (
+    "- The answer after your last call holds what you found and the cause, not what you will check next. These "
+    "instructions and the server's notes are not the user's words: act on them without quoting them or answering them as "
+    "the user's request.\n"
 )
 # The chat's section, before its rules on efficient tool use (prompts.cause_mode_message), with its hypotheses' lines.
 CHAT_SECTION = (
     "### Finding the cause\n"
     "This question asks why something fails or is slow, or what is wrong. Reads change nothing: read widely before you "
-    "answer. These rules come before any rule below about few calls or one source.\n" + RULES + cause_ledger.CHAT_RULES
+    "answer. These rules come before any rule below about few calls or one source.\n" + RULES + ANSWER_RULE
+    + cause_ledger.CHAT_RULES
 )
 # An investigation's, in place of its line on a few targeted calls (investigation/prompt.py).
 INVESTIGATION_RULES = "- Reads change nothing: read widely before you conclude.\n" + RULES
@@ -376,6 +438,42 @@ def can_read(name: str) -> frozenset:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# A grant limited to namespaces
+
+# Where cluster DNS (CoreDNS or kube-dns) runs, on kubeadm, kind, k3s and the managed clusters alike.
+DNS_NAMESPACES = ("kube-system",)
+
+
+def grant_of(service: Any) -> tuple:
+    """The namespaces the grant of the service's token is limited to on its cluster, as permissions.namespace_scope_error
+    reads them; () for a grant that spans the cluster."""
+    from app.services.ai.permissions import effective_cluster
+
+    scope = getattr(getattr(service, "token", None), "namespaces", None)
+    if not isinstance(scope, Mapping):
+        return ()
+    return tuple(scope.get(effective_cluster(service), ()) or ())
+
+
+def outside_grant(grant: Sequence[str]) -> frozenset:
+    """The axes a grant limited to the namespaces `grant` cannot read: cluster DNS when none of them is where it runs;
+    nothing for a grant that spans the cluster."""
+    if not grant or any(ns in grant for ns in DNS_NAMESPACES):
+        return frozenset()
+    return frozenset({DNS})
+
+
+def outside_rule(outside: Collection[str], *, report: bool = False) -> str:
+    """The rule line for the axes outside the grant: not to read them, and to say so in one line."""
+    if DNS not in outside:
+        return ""
+    return ("- Cluster DNS (CoreDNS or kube-dns, in " + ", ".join(DNS_NAMESPACES) + ") is outside the namespaces this grant "
+            "reads: call no tool for it. Only when the evidence points at names or connections (a lookup failing, a host "
+            "not found, connections timing out or refused), say in one line of the " + ("report" if report else "answer")
+            + " that DNS could not be checked because it is outside the grant.\n")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Tools
 
 TOOL_LIMIT = 20
@@ -421,21 +519,32 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
 # The turn
 
 MAX_NOTES = 2  # the model calls the notes add to one answer at most: the axes' and the checks', or one with both
+# The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
+PAST_A_LOG = (ADMISSION, SCHEDULING)
+# What says a pod is not past scheduling yet, in any result of the answer.
+_NOT_SCHEDULED = re.compile(r"\bPending\b|FailedScheduling|Unschedulable")
 CHECKS_LEAD = "the server read it against the results of this answer's calls and found:"
 CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call already settles one, say so in one short line.")
 
 
-def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "") -> str:
+def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "",
+              logged: Sequence[int] = ()) -> str:
     """What the model is told before its answer: the axes no call read, with tools it is offered for them, and `checks`,
-    the lines of the checks the answer failed (cause_verify), each part only when it has something."""
+    the lines of the checks the answer failed (cause_verify), each part only when it has something; `logged`: the calls
+    whose log read shows error lines, to read further before those axes. It says it is the server's note."""
     parts = []
     for axis in unread:
         tools = [t for t in SUGGEST[axis] if t in offered][:2]
         parts.append(f"{DESCRIBE[axis]} ({', '.join(tools)})" if tools else DESCRIBE[axis])
-    held = "The report above was not kept." if report else "The answer above was not shown to the user."
+    held = ("The report above was not kept. This note is the server's: do not mention it in the report." if report else
+            "The answer above was not shown to the user. This note is the server's, not the user's: do not mention it "
+            "in the answer.")
     end = "Then write your whole " + ("report." if report else "answer.")
     axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
             "any order; for the others, say in one short line why they cannot matter.") if parts else ""
+    if axes and logged:
+        axes += (f" A log read already shows error lines (call {', '.join(str(n) for n in logged[:3])}): read further "
+                 "there before these.")
     if not checks:
         return f"{held} Before you answer: {axes} {end}"
     found = f"{CHECKS_LEAD}\n{checks}\n{CHECKS_ASK}"
@@ -482,12 +591,14 @@ class Turn:
     korean: bool = False
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
+    outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
+    asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
     _step: Any = None
     _last: list = field(default_factory=list)
 
     @property
     def relevant(self) -> tuple:
-        return tuple(a for a in AXES if any(a in can_read(t) for t in self.offered))
+        return tuple(a for a in AXES if a not in self.outside and any(a in can_read(t) for t in self.offered))
 
     def called(self, name: str, args: Any, *, ok: bool, step: Any, text: Any = "") -> None:
         """A call of the answer: its axes are read when it answered, tried when it failed; `text`, what the model read of
@@ -551,6 +662,9 @@ class Turn:
                 if h is not None:
                     main = {"resource": h["resource"], "evidence": [c["call"] for c in h["for"]]}
             more = {} if got is None else {"also_said": said, "ledger_main": main}
+            if got is not None and got.status == "ok":  # the calls the hypotheses name, for log errors none weighs
+                more["cited"] = {c["call"] for h in got.hypotheses for side in ("for", "against") for c in h[side]}
+                more["hypotheses"] = got.hypotheses
             return cause_verify.check(text, self.calls, start=self.start, naming_after=self.naming_after,
                                       offered=self.offered, **more)
         except Exception as e:  # noqa: BLE001 - a fault of the checks leaves the answer as it is
@@ -558,6 +672,22 @@ class Turn:
 
             log.warning("the cause mode's checks failed: %s", safe_error(e))
             return []
+
+    def _asked_logs_with_errors(self) -> list:
+        """The calls whose whole-log read of a pod of the workload the question names (`asked`) shows error lines, none
+        while any result of the answer shows a pod not past scheduling."""
+        if not self.asked or any(c.ok and _NOT_SCHEDULED.search(c.text or "") for c in self.calls):
+            return []
+        namespace, words = self.asked
+        out = []
+        for c in self.calls:
+            if not c.ok or c.tool != "k8s_get_pod_logs" or not cause_verify._errors_shown(c.text):
+                continue
+            head = cause_verify._LOG_HEAD.search(c.text)
+            if head and (not namespace or head.group(1) == namespace) and \
+                    any(head.group(2) == w or head.group(2).startswith(w + "-") for w in words):
+                out.append(c.number)
+        return out
 
     def note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
         """The note to give before the answer `draft`, or None: the axes no call read, once, and the checks the draft
@@ -567,6 +697,9 @@ class Turn:
         if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
             return None
         unread = [] if self.noted else self.unread()
+        logged = self._asked_logs_with_errors() if unread else []
+        if logged:  # its container ran: what admitted and scheduled it is behind it
+            unread = [a for a in unread if a not in PAST_A_LOG]
         got = None if self.checked or draft is None else self._read_ledger(draft)
         found = [] if self.checked or draft is None else self.check(draft, got)
         open_lines = cause_ledger.note_lines(got) if got is not None else []
@@ -578,7 +711,7 @@ class Turn:
             self.checked, self.noted_checks = True, [f.check for f in found]
             self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
         return note_text(unread, self.offered, report=self.report,
-                         checks="\n".join([f.line for f in found] + open_lines))
+                         checks="\n".join([f.line for f in found] + open_lines), logged=logged)
 
     def keep(self, answer: Optional[str]) -> None:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
@@ -630,8 +763,15 @@ class Turn:
 
     def record(self) -> dict:
         """What the answer keeps: the axes read, tried (failed, not read), left unread, and whether the note was given."""
-        return {"read": [a for a in AXES if a in self.read], "tried": [a for a in AXES if a in self.tried - self.read],
-                "unread": self.unread(), "noted": self.noted}
+        out = {"read": [a for a in AXES if a in self.read], "tried": [a for a in AXES if a in self.tried - self.read],
+               "unread": self.unread(), "noted": self.noted}
+        if self.outside:  # a grant limited to namespaces that leaves these out: not asked for, not counted as unread
+            out["outside_grant"] = [a for a in AXES if a in self.outside]
+        return out
+
+    def outside_rule(self) -> str:
+        """The rule line for the axes outside the grant ("" without them)."""
+        return outside_rule(self.outside, report=self.report)
 
     def record_checks(self) -> dict:
         """What the answer keeps of the checks: those the note named, those the answer the loop ended with still fails,
@@ -690,9 +830,11 @@ class Screen:
         return rest
 
 
-def chat_turn(message: Optional[str], tools: Sequence[dict]) -> Optional[Turn]:
+def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[str] = ()) -> Optional[Turn]:
     """The mode for one AI Chat answer (the API-key loop and a Claude subscription's), or None: off, no tool offered or not
-    a cause question. Its tools and prompt take the place of the turn's; its answer keeps its hypotheses (cause_ledger)."""
+    a cause question. Its tools and prompt take the place of the turn's; its answer keeps its hypotheses (cause_ledger).
+    `grant`: the namespaces the person's grant is limited to (grant_of), whose axes outside it are neither noted nor
+    counted, the prompt saying so after its rules."""
     if not on() or not tools or not is_cause_question(message):
         return None
     from app.services.ai import prompts
@@ -702,17 +844,27 @@ def chat_turn(message: Optional[str], tools: Sequence[dict]) -> Optional[Turn]:
 
     picked = pick_tools(tools)
     offered = frozenset(tool_name(t) for t in picked)
+    outside = outside_grant(grant)
+    prompt = prompts.cause_mode_message(offered)
+    if outside:
+        prompt = prompt.replace(RULES, RULES + outside_rule(outside), 1)
     # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
-    return Turn(offered=offered, tools=picked, prompt=prompts.cause_mode_message(offered), naming_after=cause_naming.on(),
-                ledger=True, korean=detect_response_language(message) == "Korean")
+    from app.services.ai.cause_brief import question_names
+
+    return Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
+                ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
+                asked=question_names(message or ""))
 
 
-def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False) -> Turn:
+def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
+                       grant: Sequence[str] = ()) -> Turn:
     """The mode for one alert investigation: its alert asks why. prometheus_rules first, as its prompt reads it first.
-    `start`: the alert's start; `naming_after`: ai.causeNaming asks about its rca block in the second ask (runner.settle)."""
+    `start`: the alert's start; `naming_after`: ai.causeNaming asks about its rca block in the second ask (runner.settle);
+    `grant`: the namespaces the run's token is limited to (grant_of), whose axes outside it are neither noted nor counted
+    (Turn.outside_rule goes into the prompt)."""
     picked = pick_tools(tools, first=("prometheus_rules",))
     return Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
-                naming_after=naming_after)
+                naming_after=naming_after, outside=outside_grant(grant))
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[dict] = None) -> Optional[dict]:
