@@ -297,6 +297,17 @@ ai:
     maxSteps: 20           # (beta) 채팅 답 하나에 쓸 수 있는 모델 호출 수, 1~100(벗어난 수는 가까운 끝). 마지막 호출은 도구를 부르지 않고 읽은 것으로 답합니다.
                            # 호출이 많으면 토큰을 더 쓸 수 있고, 채팅 토큰 예산은 턴을 시작할 때 확인합니다(features.md).
                            # Claude 구독은 providers.claudeCode.maxTurns에서 멈춘 뒤 도구 없는 호출 하나로 답합니다
+  attachments:             # (alpha) 채팅 질문의 파일, AI Chat과 떠 있는 채팅(features.md "채팅 질문의 파일")
+    enabled: false         # true면 질문에 이미지와 글 파일을 붙일 수 있습니다. 끄면 단추가 없고, 파일이 든 요청은 400이며,
+                           # 아래 값은 아무것도 렌더하지 않습니다(env도 게이트웨이 location도 없음)
+    maxImages: 8           # 질문 하나의 이미지 수
+    maxImageMB: 20         # 고른 그대로의 이미지 하나(브라우저가 줄이기 전)
+    imageMaxEdge: 2576     # 브라우저가 이미지를 줄이는 긴 변, 200~8000
+    maxTextFiles: 10       # 질문 하나의 글 파일(.log .txt .yaml .yml .json .csv .md) 수
+    maxTextFileMB: 2       # 글 파일 하나
+    maxTextChars: 200000   # 가린 뒤 모델이 읽는 글 파일의 길이: 앞부분과 그것이 몇 줄이었는지
+    maxRequestMB: 25       # 게이트웨이와 ai-service에서 채팅 경로 둘이 받는 본문, 1~100. 다른 경로는 1 MiB 그대로입니다
+    resendTurns: 0         # 탭이 파일을 다시 보내는 앞 질문 수. 0이면 모델이 그대로 읽는 질문 모두
   debugDump: false         # true면 모델 응답·도구 인자·도구 결과를 ai-service 로그에 씁니다(가리고 길이를 자름). 디버깅할 때만 켭니다
   providers:
     claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 300, maxTurns: 10 }
@@ -529,6 +540,7 @@ multicluster:
 | `ai.yamlSpecFirst` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.redaction.numbered` | false | alpha | kind 개발 환경에서 `ai.redaction.pii`와 함께 켰을 때의 채팅, AI 평가에서 기능을 켠 결과와 끈 결과 비교 |
 | `ai.ruleCards.chat`, `ai.ruleCards.investigations`, `ai.ruleCards.symptoms`, `ai.ruleCards.cards`, `ai.ruleCards.remove` | false, true, false, [], [] | alpha | AI 평가에서 `chat`과 `investigations`를 각각 켜고 끈 결과와 각 구성에서 `symptoms`를 켜고 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.attachments.enabled`, `ai.attachments.maxImages`, `ai.attachments.maxImageMB`, `ai.attachments.imageMaxEdge`, `ai.attachments.maxTextFiles`, `ai.attachments.maxTextFileMB`, `ai.attachments.maxTextChars`, `ai.attachments.maxRequestMB`, `ai.attachments.resendTurns` | false, 8, 20, 2576, 10, 2, 200000, 25, 0 | alpha | 파일이 든 심은 지시 사례(`evals/ai-planted/`의 09 · 10)와 kind 개발 환경에서 이미지와 로그를 붙인 채팅 |
 | `ai.toolResultsJSON` | false | alpha | 기능을 켠 상태에서 모델로 AI 평가 실행. 돌려 봄: kind에서 입력에 지시를 심은 문제로 기능을 켰을 때와 껐을 때를 모두 시험했습니다(2026-11-25). 모델이 지시를 따른 응답은 0건입니다. |
 | `ai.timelineChanges` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `ai.timelineChangesMore` | false | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교, 둘 다 켠 kind 개발 환경에서의 동작 |
