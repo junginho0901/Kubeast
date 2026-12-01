@@ -134,6 +134,23 @@ func TestLogReadWhole_ABlankLineIsNoStackHead(t *testing.T) {
 	}
 }
 
+func TestLogReadWhole_AStackPastTwoHundredLinesStaysOneStack(t *testing.T) {
+	wholeOn(t)
+	var frames []string
+	for i := 0; i < 450; i++ {
+		frames = append(frames, fmt.Sprintf("\tat c.e.Deep.call%d(Deep.java:%d)", i, i))
+	}
+	lines := withStacks(background(300, logDay, time.Second, serviceLine), 100, "ERROR deep recursion", frames...)
+	onePod(lines).serve(t)
+	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
+	if got := logLineWith(out, "deep recursion"); !strings.HasSuffix(got, "| a stack of 200+ lines follows it, its last line: at c.e.Deep.call449(Deep.java:449)") {
+		t.Fatalf("%q\n%s", got, out)
+	}
+	if strings.Contains(out, "Deep.call2") && !strings.Contains(logLineWith(out, "Deep.call2"), "deep recursion") {
+		t.Fatalf("a frame past 200 got a shape of its own:\n%s", out)
+	}
+}
+
 func TestMoreLine(t *testing.T) {
 	for text, want := range map[string]bool{"\t... 12 more": true, "    ... 3 more": true, "\t... more": false, "\t...  more": false, "\t... x more": false, "\tat x": false, "... more": false} {
 		if got := moreLine([]byte(text)); got != want {

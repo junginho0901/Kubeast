@@ -4,9 +4,9 @@
 // kubectl puts a time in front of every line, so here the text's own start tells). It is a line read, kept among the
 // newest lines and those around the earliest error, but it gets no shape of its own: the shape of the line it continues
 // counts how many stack lines one of its lines had at most and holds the last of the first such stack, which its shape
-// line ends with. So the frames of one trace do not take the places of the rare shapes. Past wholeLogStackMax stack lines
-// in a row, or after a line that itself starts with a space, a line is taken as a line of its own, and so is one that
-// writes its own level (a level padded to its width starts " INFO").
+// line ends with, past wholeLogStackMax as "200+". So the frames of one trace do not take the places of the rare shapes.
+// After a line that itself starts with a space a line is taken as a line of its own, and so is one that writes its own
+// level (a level padded to its width starts " INFO").
 
 package main
 
@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	// wholeLogStackMax stack lines in a row go to one line; the next is a line of its own.
+	// wholeLogStackMax stack lines in a row are counted; past it a stack says "200+" and its lines still go to it.
 	wholeLogStackMax = 200
 	// wholeLogStackChars of a stack's last line are shown.
 	wholeLogStackChars = 200
@@ -57,7 +57,7 @@ func moreLine(text []byte) bool {
 // to its width (log4j's %5p, logback's %5level) starts " INFO" or " WARN".
 func (r *wholeLogRead) folded(container string, text []byte, shape string, out logLineOut) bool {
 	h := r.heads[container]
-	if h == nil || h.lines >= wholeLogStackMax || !stackLine(text) || reOwnLevel.MatchString(shape) {
+	if h == nil || !stackLine(text) || reOwnLevel.MatchString(shape) {
 		return false
 	}
 	h.lines++
@@ -66,7 +66,7 @@ func (r *wholeLogRead) folded(container string, text []byte, shape string, out l
 		s.stacks++
 		h.first = s.stacks == 1
 	}
-	s.stackMax = max(s.stackMax, h.lines)
+	s.stackMax = max(s.stackMax, min(h.lines, wholeLogStackMax+1)) // past wholeLogStackMax it says "200+"
 	if h.first && !moreLine(text) {
 		s.stackLast = out
 	}
@@ -95,9 +95,13 @@ func (r *wholeLogRead) stackText(s *wholeLogShape) string {
 	if s.stacks == 0 {
 		return ""
 	}
-	text := fmt.Sprintf(" | a stack of %d lines follows it", s.stackMax)
+	most := fmt.Sprint(s.stackMax)
+	if s.stackMax > wholeLogStackMax {
+		most = fmt.Sprintf("%d+", wholeLogStackMax)
+	}
+	text := fmt.Sprintf(" | a stack of %s lines follows it", most)
 	if s.stacks > 1 {
-		text = fmt.Sprintf(" | stacks of up to %d lines follow %d of its lines", s.stackMax, s.stacks)
+		text = fmt.Sprintf(" | stacks of up to %s lines follow %d of its lines", most, s.stacks)
 	}
 	if s.stackLast.text == "" {
 		return text
