@@ -1090,7 +1090,14 @@ tests:
           path: data.AI_CAUSE_DISCOVERY
           value: "false"
 
-  - it: turns the cause question mode on by default, alone
+  - it: keeps the cause question mode off by default
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_MODE
+          value: "false"
+  - it: turns the cause question mode on from ai.causeMode, alone
+    set:
+      ai.causeMode: true
     asserts:
       - equal:
           path: data.AI_CAUSE_MODE
@@ -1101,20 +1108,13 @@ tests:
       - equal:
           path: data.AI_CAUSE_DISCOVERY
           value: "false"
-  - it: turns the cause question mode off from ai.causeMode
-    set:
-      ai.causeMode: false
-    asserts:
-      - equal:
-          path: data.AI_CAUSE_MODE
-          value: "false"
-  - it: values without ai.causeMode, as an earlier chart's --reuse-values keeps them, render this chart's default, on
+  - it: values without ai.causeMode, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.causeMode: null
     asserts:
       - equal:
           path: data.AI_CAUSE_MODE
-          value: "true"
+          value: "false"
 
   - it: values without ai.redaction.numbered, as an earlier chart's --reuse-values keeps them, render it off
     set:
@@ -1267,27 +1267,27 @@ tests:
           path: data.AI_PAST_HINTS
           value: "false"
 
-  - it: reads the whole pod log by default
-    asserts:
-      - equal:
-          path: data.AI_LOG_READ_WHOLE
-          value: "true"
-
-  - it: turns the whole pod log read off from ai.logReadWhole
-    set:
-      ai.logReadWhole: false
+  - it: keeps the whole pod log read off by default
     asserts:
       - equal:
           path: data.AI_LOG_READ_WHOLE
           value: "false"
 
-  - it: values without ai.logReadWhole, as an earlier chart's --reuse-values keeps them, render it on, the chart's default
+  - it: turns the whole pod log read on from ai.logReadWhole
+    set:
+      ai.logReadWhole: true
+    asserts:
+      - equal:
+          path: data.AI_LOG_READ_WHOLE
+          value: "true"
+
+  - it: values without ai.logReadWhole, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.logReadWhole: null
     asserts:
       - equal:
           path: data.AI_LOG_READ_WHOLE
-          value: "true"
+          value: "false"
 
   - it: keeps the namespace search of k8s_find_resource off by default
     asserts:
