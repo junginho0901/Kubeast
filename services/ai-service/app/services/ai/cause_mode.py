@@ -468,8 +468,9 @@ def outside_rule(outside: Collection[str], *, report: bool = False) -> str:
     if DNS not in outside:
         return ""
     return ("- Cluster DNS (CoreDNS or kube-dns, in " + ", ".join(DNS_NAMESPACES) + ") is outside the namespaces this grant "
-            "reads: call no tool for it, and say in one line of the " + ("report" if report else "answer") + " that DNS "
-            "could not be checked because it is outside the grant.\n")
+            "reads: call no tool for it. Only when the evidence points at names or connections (a lookup failing, a host "
+            "not found, connections timing out or refused), say in one line of the " + ("report" if report else "answer")
+            + " that DNS could not be checked because it is outside the grant.\n")
 
 
 # ---------------------------------------------------------------------------------------------------------------------

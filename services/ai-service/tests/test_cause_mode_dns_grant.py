@@ -32,6 +32,7 @@ def test_a_limited_grant_leaves_dns_out_of_the_note_and_says_so_in_the_prompt(mo
     assert cause_mode.DNS not in turn.relevant and cause_mode.DNS not in turn.unread()
     rule = cause_mode.outside_rule(turn.outside)
     assert rule.startswith("- Cluster DNS (CoreDNS or kube-dns, in kube-system) is outside the namespaces this grant reads")
+    assert "Only when the evidence points at names or connections" in rule  # the line in the answer, not in every one
     assert turn.prompt.count(rule) == 1 and turn.prompt.index(rule) == turn.prompt.index(cause_mode.RULES) + len(cause_mode.RULES)
     turn.called("k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "shop"}, ok=True, step=1, text="ok")
     note = turn.note_before_answer(steps_left=5)
