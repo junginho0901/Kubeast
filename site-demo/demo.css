@@ -12,6 +12,10 @@ body { font-family: InterVariable, system-ui, sans-serif; }
 .tour-nav small { margin-left: auto; color: #94a3b8; }
 .tour-nav ~ .tour-chat { height: calc(100vh - 62px); }
 .tour-loading { padding: 40px; color: #cbd5e1; font-size: 14px; }
+.tour-error { box-sizing: border-box; min-height: 100vh; padding: 40px; color: #cbd5e1; font-size: 14px; background: var(--color-slate-950); }
+.tour-error p { margin: 0 0 8px; }
+.tour-error .tour-error-reason { color: #94a3b8; font-size: 13px; overflow-wrap: anywhere; }
+.tour-error a { display: inline-block; margin-top: 8px; padding: 8px 12px; border-radius: 8px; color: #d3e6f2; background: #202935; }
 
 /* Phone: the released AI Chat keeps a 16rem conversation list beside the chat; the narrow frame shows the chat only. */
 .tour-phone .tour-chat .flex.h-screen > .w-64 { display: none; }

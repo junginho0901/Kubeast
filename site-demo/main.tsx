@@ -1,17 +1,20 @@
 // The project site's demo: eight screens of the released console (v0.8.2, imported unchanged from its source) on
 // sample data answered in the page. ./sample/install goes first so no console module runs before the stand-ins.
 import './sample/install'
-import React, { lazy, Suspense, useEffect } from 'react'
+import React, { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { FileCode, Info } from 'lucide-react'
+import type { DrawerTab } from '@/modules/contract'
 import { clearCreated } from '@/services/createdNoticeStore'
 import { queryDefaults } from '@/services/queryDefaults'
 import { ClusterProvider } from '@/contexts/ClusterProvider'
 import { PageContextProvider } from '@/components/PageContextProvider'
 import ConfirmProvider from '@/components/ConfirmProvider'
 import { ResourceDetailProvider } from '@/components/ResourceDetailProvider'
+import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceDetailDrawer from '@/components/ResourceDetailDrawer'
 import RequireAuth from '@/components/RequireAuth'
 import ClusterGate from '@/components/ClusterGate'
@@ -32,6 +35,41 @@ const AIChat = lazy(() => import('@/pages/AIChat'))
 
 const client = new QueryClient({ defaultOptions: { queries: queryDefaults } })
 const samplePod = '/workloads/pods?cluster=default&detail=Pod/commerce/checkout-api-7b9bc96fc8-8vn4z'
+
+// The resource drawer's tabs, as v0.8.2's module registry gives them to it (LazyResourceDetailDrawer in the console's
+// Layout passes drawerTabs(), the console module's Info and YAML in frontend/src/modules/console/contract.ts). The demo
+// does not import the registry: its contract names every page of the console, which the demo's build would then carry.
+const drawerTabs: DrawerTab[] = [
+  { id: 'info', label: 'common.info', defaultLabel: 'Info', icon: Info, order: 10 },
+  { id: 'yaml', defaultLabel: 'YAML', icon: FileCode, order: 20 },
+]
+// As LazyResourceDetailDrawer does, the drawer is there only while an object is open, so each object opens on Info.
+function Drawer() {
+  const { target } = useResourceDetail()
+  return target ? <ResourceDetailDrawer tabs={drawerTabs} /> : null
+}
+
+// A screen or the drawer that throws while drawing shows this line and a way back instead of an empty frame. Another
+// address (a screen of the site's bar, the line's link, or the drawer's object) draws again.
+class ScreenBoundary extends React.Component<{ at: string; children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  componentDidUpdate(before: { at: string }) {
+    if (this.state.error && before.at !== this.props.at) this.setState({ error: null })
+  }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="tour-error" role="alert">
+        <p>This screen stopped on an error and is not shown.</p>
+        <p className="tour-error-reason">{this.state.error.message || String(this.state.error)}</p>
+        <Link to="/overview?cluster=default">Back to Overview</Link>
+      </div>
+    )
+  }
+}
 
 // Live logs in the Pod window. v0.8.2's Pod window reads a Pod's logs once per Load or Refresh (the console's followed
 // log is Cluster View's, which streams them); in the demo the lines written since are put into that read every 0.5–2 s
@@ -108,7 +146,7 @@ function Tour() {
   }, [location.search])
   return (
     <ResourceDetailProvider>
-      <ResourceDetailDrawer />
+      <Drawer />
       {window.parent === window && (
         <nav className="tour-nav" aria-label="Demo features">
           <Link to="/overview?cluster=default">Overview</Link>
@@ -139,6 +177,15 @@ function Tour() {
   )
 }
 
+function GuardedTour() {
+  const { pathname, search } = useLocation()
+  return (
+    <ScreenBoundary at={pathname + search}>
+      <Tour />
+    </ScreenBoundary>
+  )
+}
+
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={client}>
@@ -148,7 +195,7 @@ createRoot(document.getElementById('root')!).render(
             <ClusterProvider>
               <RequireAuth>
                 <ClusterGate fallback={<div className="tour-loading">Loading…</div>}>
-                  <Tour />
+                  <GuardedTour />
                 </ClusterGate>
               </RequireAuth>
             </ClusterProvider>
