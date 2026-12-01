@@ -1,7 +1,8 @@
 """ai.causeMode: the checks of an answer before it is kept (cause_mode.Turn.note_before_answer).
 
-The answer's main cause is the rca block's first cause, or without a block the object the text states as the cause (under
-a heading or after a label that names the cause, else in the first sentence that does). The code reads it against the
+The answer's main cause is the rca block's first cause, or without a block the object of the chat's main hypothesis
+(cause_ledger) or the object the text states as the cause (under a heading or after a label that names the cause, else in
+the first sentence that does). The code reads it against the
 results of the same answer's calls, with no read of its own, and finds:
 
 - cause_not_read: no call read the object. No call names it, one of its pods or the workload of a pod in its arguments,
@@ -807,23 +808,29 @@ def _unaddressed(cause: Ref, calls: Sequence[Call], answer: str, at: Optional[da
 
 
 def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = None, naming_after: bool = False,
-          offered: Iterable[str] = ()) -> list[Found]:
+          offered: Iterable[str] = (), also_said: str = "", ledger_main: Optional[dict] = None) -> list[Found]:
     """The checks of one answer against the calls of the same answer, in the order of CHECKS; [] when the answer names no
     cause. `start`: the symptom's start (an alert's) in UTC without a zone. `naming_after`: ai.causeNaming asks about the
     rca block after this answer, so the victim check leaves out the changes of what the cause reads, which it asks about.
-    `offered`: the tools of the turn, which a line may suggest."""
+    `offered`: the tools of the turn, which a line may suggest. `also_said`: what the answer says outside its text (the
+    chat's hypotheses, cause_ledger), which the victim and unaddressed checks count as said, as they do an rca block's.
+    `ledger_main`: the chat's main hypothesis as {"resource", "evidence"}, its main cause where the text has no rca block."""
     text = answer or ""
+    said = f"{text}\n{also_said}" if also_said else text
     report, block, status = rca.split(text)
     if status != "ok":
         block = None
     st = stated(report, known_names(calls))
     main = _main_of(block)
-    cause = parse_ref(main["resource"]) if main is not None else (st.main if block is None else None)
+    given = main
+    if block is None and isinstance(ledger_main, dict) and parse_ref(ledger_main.get("resource")).name:
+        given = ledger_main
+    cause = parse_ref(given["resource"]) if given is not None else (st.main if block is None else None)
     if cause is None or not cause.name:
         return []
     reads = reads_of(cause, calls)
-    evidence = [n for n in _list(main.get("evidence")) if isinstance(n, int) and not isinstance(n, bool)] if main else []
-    began = _time(main.get("started_at")) if main is not None else None
+    evidence = [n for n in _list(given.get("evidence")) if isinstance(n, int) and not isinstance(n, bool)] if given else []
+    began = _time(given.get("started_at")) if given is not None else None
     if began is None:  # when the issue check's rows say the cause began
         starts = [t for c in calls if c.ok and c.tool in _ROW_TOOLS for d in c.objects()
                   if (r := _ref_of(d, c.ns())) is not None and _same(r, cause) and (t := _row_start(d)) is not None]
@@ -831,8 +838,8 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     at = start or began
     label = f"the alert's start at {_stamp(start)}" if start else (f"{cause.said()} began failing at {_stamp(began)}"
                                                                      if began else "")
-    victim = _victim(cause, calls, reads, text, block, st, at, naming_after and block is not None)
+    victim = _victim(cause, calls, reads, said, block, st, at, naming_after and block is not None)
     found = [_not_read(cause, calls, reads, offered), _start_up_only(cause, calls, reads, evidence), victim,
              _differ(cause, st, report) if main is not None else None,
-             _unaddressed(cause, calls, text, at, label, victim.objects if victim is not None else ())]
+             _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())]
     return [f for f in found if f is not None]

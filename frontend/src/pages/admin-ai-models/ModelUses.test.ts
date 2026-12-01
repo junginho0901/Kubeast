@@ -315,3 +315,56 @@ describe('a use the chart decides', () => {
     expect(asked[0].title).toBe('모델 바꾸기')
   })
 })
+
+describe('the cause conclusion', () => {
+  const NOTE = "With a model here, it writes the answer to a cause question in AI Chat and the report of an alert investigation, in one call, from what the chat's or the investigation's model read."
+  const READER = state({ use: 'cause_conclusion', answers: null, by: 'gathering' })
+
+  it('is a field beside the others, which says what it writes and that the model that read answers without a choice', async () => {
+    uses = [...USES, READER]
+    await open()
+    expect([...shown.dropdowns.keys()].at(-1)).toBe('model-use-cause_conclusion-select')
+    expect([field('cause_conclusion').label, field('cause_conclusion').value]).toEqual(['Cause conclusion', ''])
+    expect(field('cause_conclusion').options.map((o) => [o.value, o.label])).toEqual([['', 'The model that read'], ['1', 'chat'], ['2', 'strong']])
+    expect(textOf('model-use-cause_conclusion')).toBe(`${NOTE}Answers now: the model that read, the chat's or the investigation's`)
+  })
+
+  it('names the choice, a disabled one, the reason one does not run and an install that runs it not', async () => {
+    uses = [...USES, state({ use: 'cause_conclusion', choice: { id: 2, name: 'strong', enabled: true }, answers: { id: 2, name: 'strong' }, by: 'choice' })]
+    await open()
+    expect(textOf('model-use-cause_conclusion')).toBe(`${NOTE}Answers now: strong`)
+    await act(async () => { root?.unmount() })
+    uses = [...USES, { ...READER, choice: { id: 4, name: 'old', enabled: false }, on: false }]
+    await open()
+    expect(textOf('model-use-cause_conclusion')).toBe(`${NOTE}"old" is disabled, so it does not answer.Answers now: the model that read, the chat's or the investigation'sOff on this install`)
+    await act(async () => { root?.unmount() })
+    const reason = 'a Claude subscription cannot write the cause conclusion: Claude Code reads no tool result it did not call itself'
+    uses = [...USES, state({ use: 'cause_conclusion', choice: { id: 5, name: 'sub', enabled: true }, answers: { id: 5, name: 'sub' }, by: 'choice', problem: reason })]
+    await open()
+    expect(textOf('model-use-cause_conclusion')).toBe(`${NOTE}Does not run now: ${reason}`)
+  })
+
+  it('is chosen and taken away as the others are, saying what writes after', async () => {
+    uses = [...USES, READER]
+    await open()
+    uses = [...USES, { ...READER, choice: { id: 2, name: 'strong', enabled: true }, answers: { id: 2, name: 'strong' }, by: 'choice' }]
+    await choose('cause_conclusion', '2')
+    expect(asked[0].message).toBe('Use "strong" for Cause conclusion? What it reads then goes to that model, at that model\'s price.')
+    expect(put.mock.calls).toEqual([['cause_conclusion', 2]])
+    expect([field('cause_conclusion').value, textOf('model-use-cause_conclusion')]).toEqual(['2', `${NOTE}Answers now: strong`])
+    put.mockClear()
+    uses = [...USES, READER]
+    await choose('cause_conclusion', '')
+    expect(asked.at(-1)?.message).toBe('Take away the choice for Cause conclusion? After that it runs on: The model that read.')
+    expect(put.mock.calls).toEqual([['cause_conclusion', null]])
+  })
+
+  it('reads in Korean', async () => {
+    shown.catalog = ko
+    shown.english = false
+    uses = [...USES, READER]
+    await open()
+    expect([field('cause_conclusion').label, field('cause_conclusion').options[0].label]).toEqual(['원인 결론', '읽은 모델 그대로'])
+    expect(textOf('model-use-cause_conclusion')).toBe(`${ko.admin.aiModels.perUse.conclusion}지금 답하는 모델: 읽은 모델(채팅이나 조사의 모델)`)
+  })
+})

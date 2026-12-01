@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -67,5 +68,50 @@ func TestTimelineChangesMore_WithThemTheNotesSayWhatWasReadAndLeftOut(t *testing
 	}
 	if note, _ := m["not_read_note"].(string); !strings.Contains(note, "could not be read") {
 		t.Errorf("not_read_note = %q", note)
+	}
+}
+
+// The incident brief's read of the changes view asks k8s-service for the further sources (more, which ai-service sends
+// in the brief's reads with ai.causeMode only, tools.brief_more_on): with AI_CAUSE_MODE on tool-server sends with_more;
+// without it, without more and in the events view the request has the words it had.
+func TestTimelineChangesMore_TheBriefsReadAsksForThemWithTheCauseMode(t *testing.T) {
+	for _, c := range []struct {
+		name, causeMode string
+		a               args
+		want            string
+	}{
+		{"the mode, the brief's read", "true", args{"namespace": "shop", "view": "changes", "more": true}, "true"},
+		{"the mode, a read without more", "true", args{"namespace": "shop", "view": "changes"}, ""},
+		{"the mode, more false", "On", args{"namespace": "shop", "view": "changes", "more": false}, ""},
+		{"no mode", "", args{"namespace": "shop", "view": "changes", "more": true}, ""},
+		{"the mode, the events view", "true", args{"namespace": "shop", "view": "events", "more": true}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("AI_CAUSE_MODE", c.causeMode)
+			seen := fakeK8sService(t, func(*http.Request) (int, string) {
+				return 200, `{"changes":[],"summary":` + offNothing + `,"events":[]}`
+			})
+			if _, err := handleTimeline(ctxFor("c1"), c.a, bearer()); err != nil {
+				t.Fatal(err)
+			}
+			q := (*seen)[0].URL.Query()
+			if got := q.Get("with_more"); got != c.want {
+				t.Errorf("with_more = %q, want %q (%s)", got, c.want, (*seen)[0].URL)
+			}
+			words := []string{"cluster", "limit", "since", "until"}
+			if c.a["view"] == "events" {
+				words = []string{"cluster", "hours", "limit"}
+			}
+			if c.want != "" {
+				words = append(words, "with_more")
+			}
+			got := make([]string, 0, len(q))
+			for k := range q {
+				got = append(got, k)
+			}
+			if slices.Sort(got); !slices.Equal(got, words) {
+				t.Errorf("request words %v, want %v", got, words)
+			}
+		})
 	}
 }

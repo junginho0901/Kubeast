@@ -38,7 +38,7 @@ async def _config_to_choose(db, use: str, config_id: int):
     chart = inv_settings.load().model
     if use == model_uses.INVESTIGATION and chart:
         raise HTTPException(status_code=409, detail=f'features.alertInvestigation.model names "{chart}" in the chart, which decides for alert investigations')
-    problem = await model_uses.problem_of(config)
+    problem = model_uses.refused_for(use, config) or await model_uses.problem_of(config)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
     return config

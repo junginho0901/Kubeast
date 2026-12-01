@@ -272,6 +272,40 @@ async def resolve_use_model_config(use: str) -> Optional[ResolvedModelConfig]:
     return resolved
 
 
+@dataclass(frozen=True)
+class UseChoice:
+    """The config chosen for a use as stored (resolve_use_choice): its name, and `resolved`, or None with `problem`."""
+    name: str
+    resolved: Optional[ResolvedModelConfig] = None
+    problem: str = ""  # "disabled", or why it cannot run as resolve_use_model_config would raise it
+
+
+DISABLED = "disabled"
+# use → (its stored choice, None without a row; when it was read)
+_cached_use_choices: Dict[str, Tuple[Optional[UseChoice], float]] = {}
+
+
+async def resolve_use_choice(use: str) -> Optional[UseChoice]:
+    """The config an administrator chose for this use as stored, a disabled one too, cached like the active one: None
+    without a choice. A choice that cannot run keeps its name and says why, for a use that keeps its caller's own answer
+    and says so (model_uses.CAUSE_CONCLUSION) — never another config in its place."""
+    cached = _cached_use_choices.get(use)
+    if cached is not None and (time.monotonic() - cached[1]) < _CACHE_TTL:
+        return cached[0]
+    config = (await (await get_db_service()).get_model_uses()).get(use)
+    if config is None:
+        choice = None
+    elif not config.enabled:
+        choice = UseChoice(config.name, problem=DISABLED)
+    else:
+        try:
+            choice = UseChoice(config.name, _build_resolved(config, named(config)))
+        except ValueError as e:  # no key in ai-service, a refused address or provider field
+            choice = UseChoice(config.name, problem=str(getattr(e, "detail", e)))
+    _cached_use_choices[use] = (choice, time.monotonic())
+    return choice
+
+
 def invalidate_model_config_cache() -> None:
     """
     Call this after any ModelConfig CRUD operation to force the next
@@ -282,15 +316,18 @@ def invalidate_model_config_cache() -> None:
     _cached_at = 0.0
     _cached_economy, _cached_economy_found, _cached_economy_at = None, False, 0.0
     _cached_uses.clear()
+    _cached_use_choices.clear()
 
 
 async def usage(db) -> Dict[int, list]:
     """What the server runs on each config now, by the rules it picks them with: the chat on the active config;
     the floating assistant and chat summaries on the economy config when it can be used, else the active one;
     alert investigations, while they are on, on the config ALERT_INVESTIGATION_MODEL names, else the one chosen for
-    them, else the active one. "Investigate now" and the Optimization screen are named only on a config chosen for them
-    (app/services/model_uses.py): without a choice they run with the webhook's investigations and with the chat."""
+    them, else the active one. "Investigate now", the Optimization screen and, while ai.causeMode is on, the cause
+    conclusion are named only on a config chosen for them (app/services/model_uses.py): without a choice they run with the
+    webhook's investigations, with the chat and with the model that read."""
     from app.services import model_uses
+    from app.services.ai import cause_mode
     from app.services.investigation import settings as inv_settings
     from app.services.investigation import store as inv_store
 
@@ -321,4 +358,6 @@ async def usage(db) -> Dict[int, list]:
         if inv.manual:
             add(choices.get(model_uses.INVESTIGATE_NOW), "investigate_now")
     add(choices.get(model_uses.OPTIMIZATION), "optimization")
+    if cause_mode.on() and not model_uses.refused_for(model_uses.CAUSE_CONCLUSION, choices.get(model_uses.CAUSE_CONCLUSION)):
+        add(choices.get(model_uses.CAUSE_CONCLUSION), "cause_conclusion")
     return out

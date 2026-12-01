@@ -10,7 +10,7 @@ import pytest
 
 from app.services.ai import limits
 from app.services.ai.tool_dispatch import execute_function_with_context
-from tests.test_cause_mode import _tool_chunk, chat
+from tests.test_cause_mode import _tool_chunk, chat, hypotheses
 from tests.test_chat_turn_edges import text_chunk
 
 
@@ -72,12 +72,15 @@ def _tool_result(sent):
 async def test_a_cause_question_in_the_chat_reads_a_result_to_the_cause_length(monkeypatch):
     shown, _saved, sent = await chat(monkeypatch, "app-1이 왜 계속 죽어?", [
         [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"})],
-        [text_chunk("DNS answers nothing.")],
+        [text_chunk("DNS answers nothing.\n" + hypotheses(
+            "h1", {"id": "h1", "state": "cause", "resource": "Deployment/kube-system/coredns", "for": [1]},
+            {"id": "h2", "state": "symptom", "resource": "Deployment/app-1", "for": [1]}))],
     ], {"k8s_get_pod_logs": "line\n" * 4000}, offered=("k8s_get_pod_logs",))
     assert shown == "DNS answers nothing."
-    # a log is cut keeping its end, under the log cut's mark
+    # a log is cut keeping its end, under the log cut's mark, after its call number (cause_ledger)
     result = _tool_result(sent)
-    assert result.startswith("... (earlier lines truncated for LLM) ...") and 11000 < len(result) <= 12000 + 50
+    assert result.startswith("[call 1]\n... (earlier lines truncated for LLM) ...")
+    assert 11000 < len(result) - len("[call 1]\n") <= 12000 + 50
 
 
 @pytest.mark.asyncio

@@ -233,6 +233,7 @@ ai:
                            # enabled and disable say
   timelineChanges: false   # (alpha) offer the AI tool timeline's changes view (what changed in a window, no value read) and the chat's instruction to read it first
   timelineChangesMore: false # (alpha) that view also lists, in a named namespace, Jobs made, NetworkPolicy and Service writes and replica counts
+                             # (causeMode's incident brief asks for them in its reads either way)
                            # set (metadata only, four or five more lists a call); alone it opens nothing; off: as before
   quietChanges: false      # (alpha) that view also answers each ConfigMap and Secret write's keys (names only) and earlier writers and the
                            # workloads whose running pods use the object, nearest a time the model gives first, from the lists it reads
@@ -270,7 +271,11 @@ ai:
                            # its usage (cause_axes), an investigation in its result. k8s_find_resource's answer of nothing found says
                            # the search ended, not the work. Its tool results are read up to 12,000 characters unless the model sets
                            # its own, and issues answers a summary, root-cause candidates, then symptoms by workload, within that
-                           # (features.md, ai-alerts.md); off: as before. Compose sets AI_CAUSE_MODE=true too
+                           # (features.md, ai-alerts.md). The chat's incident brief reads the timeline's changes view, whose
+                           # routes k8s-service then serves: they answer when and what changed, never a value, as the person
+                           # who asked. The model gets the view only with timelineChanges; the brief's reads of a named namespace
+                           # also ask for timelineChangesMore's lists. Off: as before.
+                           # Compose sets AI_CAUSE_MODE=true too, for ai-service, tool-server and k8s-service
   refuseRepeatedReads: false # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
   toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty

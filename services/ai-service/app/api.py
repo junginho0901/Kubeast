@@ -181,6 +181,22 @@ async def _use_service(use: str):
     return cached[1]
 
 
+async def _cause_conclusion():
+    """The config chosen for the cause conclusion (app/services/ai/cause_conclusion.py), on a client shared as the uses'
+    are; None without a choice. Read only when an answer is in the cause question mode."""
+    from app.services import model_uses
+    from app.services.ai import cause_conclusion
+
+    def shared(resolved):
+        config_hash = _config_hash(resolved)
+        cached = _cached_use_services.get(model_uses.CAUSE_CONCLUSION)
+        if cached is None or cached[0] != config_hash:
+            cached = _cached_use_services[model_uses.CAUSE_CONCLUSION] = (config_hash, _new_ai_service(resolved))
+        return cached[1]
+
+    return await cause_conclusion.choice(shared)
+
+
 async def _build_ai_service(authorization: str, cluster_name: Optional[str] = None, tier: str = "default", use: Optional[str] = None):
     """
     Return an AIService that reuses the LLM client if the active model
@@ -240,6 +256,7 @@ async def _build_ai_service(authorization: str, cluster_name: Optional[str] = No
     service.tier = "economy" if use_economy else "default"
     summary = _cached_economy_service or service
     service.summary_client, service.summary_model = summary.client, summary.model
+    service.cause_conclusion = _cause_conclusion  # read by a chat answer of the cause question mode only
     service.update_authorization(authorization, cluster_name=cluster_name)
     return service
 
