@@ -296,6 +296,21 @@ async def test_a_model_that_cannot_read_images_says_what_to_do(on, monkeypatch):
     assert plain == {"error": "x", "error_key": "modelCall"}
 
 
+def test_the_request_size_counts_an_image_as_its_json_does_without_writing_it_again(on):
+    from app.services.ai import usage
+
+    turn = attachments.check_request([image(), image("w.webp", WEBP, "image/webp"), text()], None, "openai")
+    messages = [{"role": "system", "content": "s"},
+                {"role": "user", "content": attachments.content_with("why?", turn.files, turn, 1000)},
+                {"role": "assistant", "content": "a"}]
+    tools = [{"type": "function", "function": {"name": "t"}}]
+    whole = len(json.dumps(messages, ensure_ascii=False)) + len(json.dumps(tools, ensure_ascii=False))
+    assert usage.prompt_chars(messages, tools) == whole
+    plain = [{"role": "user", "content": "why?"}]
+    assert usage.prompt_chars(plain, tools) == len(json.dumps(plain)) + len(json.dumps(tools))
+    assert messages[1]["content"][0]["image_url"]["url"].startswith("data:image/png;base64,")  # the caller's list stays
+
+
 # --- the providers' forms ------------------------------------------------------------------------------------------------
 
 

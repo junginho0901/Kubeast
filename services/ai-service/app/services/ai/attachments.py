@@ -99,8 +99,10 @@ class File:
     kind: str  # "image" | "text"
     name: str
     media_type: str
-    raw: bytes
-    sha: str  # sha256 of raw, hex
+    size: int  # bytes of the file
+    sha: str  # sha256 of the file, hex
+    # an image: its base64 as the request gave it, which the model gets (the decoded bytes are not kept)
+    b64: str = ""
     text: str = ""
     lines: int = 0
 
@@ -110,11 +112,11 @@ class File:
 
     def marker(self) -> str:
         if self.kind == "image":
-            return f"[image attached: {self.name} · {size_text(len(self.raw))} · sha256:{self.sha12}]"
+            return f"[image attached: {self.name} · {size_text(self.size)} · sha256:{self.sha12}]"
         return f"[file attached: {self.name} · {self.lines} lines · sha256:{self.sha12}]"
 
     def audit(self) -> dict:
-        return {"kind": self.kind, "name": self.name, "bytes": len(self.raw), "sha256": self.sha12}
+        return {"kind": self.kind, "name": self.name, "bytes": self.size, "sha256": self.sha12}
 
 
 @dataclass
@@ -180,7 +182,8 @@ def read(items: Any, lim: Limits, *, earlier: bool = False) -> list:
         kind = item.get("kind")
         name = clean_name(item.get("name"), kind)
         media_type = str(item.get("media_type") or "").strip().lower()
-        raw = _decode(item.get("data"))
+        data = item.get("data")
+        raw = _decode(data)
         if kind == "image":
             images += 1
             if media_type not in IMAGE_TYPES:
@@ -192,7 +195,8 @@ def read(items: Any, lim: Limits, *, earlier: bool = False) -> list:
             if len(raw) > lim.max_image_bytes:
                 raise Refused(413, f"{name}: an image may be {lim.max_image_bytes // MIB} MB at most",
                               "attachmentImageTooLarge", {"name": name, "mb": lim.max_image_bytes // MIB})
-            files.append(File("image", name, media_type, raw, hashlib.sha256(raw).hexdigest()))
+            # the request's own base64 goes on to the model: a second encoding of a 25 MB body costs as much again
+            files.append(File("image", name, media_type, len(raw), hashlib.sha256(raw).hexdigest(), b64=data.strip()))
         elif kind == "text":
             texts += 1
             if not name.lower().endswith(TEXT_EXTENSIONS):
@@ -209,7 +213,7 @@ def read(items: Any, lim: Limits, *, earlier: bool = False) -> list:
                 raise Refused(400, f"{name}: the file is not UTF-8 text", "attachmentNotUtf8", {"name": name})
             text = text.removeprefix("﻿")
             lines = text.count("\n") + (0 if not text or text.endswith("\n") else 1)
-            files.append(File("text", name, "text/plain", raw, hashlib.sha256(raw).hexdigest(), text=text, lines=lines))
+            files.append(File("text", name, "text/plain", len(raw), hashlib.sha256(raw).hexdigest(), text=text, lines=lines))
         else:
             raise Refused(400, "an attachment's kind is image or text", "attachmentBadData")
     if not earlier:
@@ -260,8 +264,7 @@ def content_with(question: str, files: list, turn: Turn, max_chars: int) -> list
     parts: list = []
     for f in files:
         if f.kind == "image":
-            data = base64.b64encode(f.raw).decode("ascii")
-            parts.append({"type": "image_url", "image_url": {"url": f"data:{f.media_type};base64,{data}"}})
+            parts.append({"type": "image_url", "image_url": {"url": f"data:{f.media_type};base64,{f.b64}"}})
     for f in files:
         if f.kind == "text":
             parts.append({"type": "text", "text": file_block(f, turn.redacted.get(f.sha, f.text), max_chars)})
