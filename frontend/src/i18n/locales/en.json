@@ -4468,7 +4468,8 @@
         "summary": "History summaries",
         "investigation": "Alert investigations",
         "investigate_now": "Investigate now",
-        "optimization": "Optimization explanation"
+        "optimization": "Optimization explanation",
+        "cause_conclusion": "Cause conclusion"
       },
       "perUse": {
         "title": "Which model answers",
@@ -4477,13 +4478,16 @@
         "asBefore": {
           "investigation": "Active model",
           "investigate_now": "Same as alert investigations",
-          "optimization": "Active model"
+          "optimization": "Active model",
+          "cause_conclusion": "The model that read"
         },
+        "conclusion": "With a model here, it writes the answer to a cause question in AI Chat and the report of an alert investigation, in one call, from what the chat's or the investigation's model read.",
         "fromChart": "Set in the chart: {{name}}",
         "kept": "\"{{name}}\" is chosen here and applies once the chart names no model.",
         "takeAway": "Take away",
         "answers": "Answers now: {{name}}",
         "answersChart": "Answers now: the model of the chart's ai.* values",
+        "answersReader": "Answers now: the model that read, the chat's or the investigation's",
         "choiceDisabled": "\"{{name}}\" is disabled, so it does not answer.",
         "problem": "Does not run now: {{reason}}",
         "off": "Off on this install",

@@ -2978,7 +2978,8 @@
         "summary": "이력 요약",
         "investigation": "알림 조사",
         "investigate_now": "지금 조사",
-        "optimization": "Optimization 설명"
+        "optimization": "Optimization 설명",
+        "cause_conclusion": "원인 결론"
       },
       "perUse": {
         "title": "어느 모델이 답하는지",
@@ -2987,13 +2988,16 @@
         "asBefore": {
           "investigation": "활성 모델",
           "investigate_now": "알림 조사와 같은 모델",
-          "optimization": "활성 모델"
+          "optimization": "활성 모델",
+          "cause_conclusion": "읽은 모델 그대로"
         },
+        "conclusion": "여기서 모델을 고르면 AI Chat의 원인 질문 답과 알림 조사 보고서를 그 모델이 씁니다. 채팅이나 조사의 모델이 읽은 것으로 한 번에 씁니다.",
         "fromChart": "차트에서 정함: {{name}}",
         "kept": "여기서 고른 \"{{name}}\" 모델은 차트가 모델을 정하지 않으면 적용됩니다.",
         "takeAway": "없애기",
         "answers": "지금 답하는 모델: {{name}}",
         "answersChart": "지금 답하는 모델: 차트의 ai.* 값",
+        "answersReader": "지금 답하는 모델: 읽은 모델(채팅이나 조사의 모델)",
         "choiceDisabled": "\"{{name}}\" 모델은 꺼져 있어 답하지 않습니다.",
         "problem": "지금은 실행되지 않습니다: {{reason}}",
         "off": "이 설치에서는 꺼짐",

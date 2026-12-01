@@ -1655,7 +1655,7 @@ AI chats kept 180 days:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -4667,7 +4667,7 @@ AI off:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -7581,7 +7581,7 @@ Secrets of your own:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -10798,7 +10798,7 @@ ci module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -14129,7 +14129,7 @@ dashboards module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -17460,7 +17460,7 @@ defaults:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -20791,7 +20791,7 @@ deploy module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -24337,7 +24337,7 @@ streams on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:
@@ -27743,7 +27743,7 @@ two pods of each service:
         spec:
           automountServiceAccountToken: false
           containers:
-            - image: nginxinc/nginx-unprivileged:1.31-alpine
+            - image: nginx/nginx-unprivileged:1.31.10-alpine3.24
               lifecycle:
                 preStop:
                   sleep:

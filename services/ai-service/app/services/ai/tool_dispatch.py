@@ -20,7 +20,7 @@
 from typing import TYPE_CHECKING, Dict
 
 from app.services.ai import console_links, limits, permissions, resolvers
-from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
+from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
 from app.services.ai.debug_dump import log, safe_error
 
 if TYPE_CHECKING:
@@ -180,6 +180,11 @@ async def execute_function_with_context(
         result_chars = limits.tool_result_chars(service) if function_name == "issues" and limits.in_cause_call(service) else None
         if result_chars is not None:
             cache_key = f"{cache_key}|result_chars={result_chars}"
+        # ai.causeMode: the incident brief reads the changes view with what a model's call of the same words does not get
+        # (the view with ai.timelineChanges off, the further sources with ai.timelineChangesMore off), so its answer is
+        # kept apart from the model's calls.
+        if function_name == "timeline" and function_args.get("view") == "changes" and brief_more_on():
+            cache_key = f"{cache_key}|brief"
         # Named by the newest approved write too, so what a turn that does not know of it keeps or saves is not given after it.
         if after := getattr(tool_context, "after", 0):
             cache_key = f"{after}|{cache_key}"
@@ -452,6 +457,8 @@ async def execute_function_with_context(
                 tool_args["include"] = ["calls"]
             if function_name == "timeline" and not changes_view_on(getattr(tool_context, "session_id", None)):
                 tool_args.pop("view", None)  # the changes view is reachable only with its switch (or step 0's)
+            if function_name == "timeline" and tool_args.get("view") == "changes" and tool_args.get("namespace") and brief_more_on():
+                tool_args["more"] = True  # the brief's read of a named namespace asks for the further sources
             if function_name == "timeline" and not (quiet_changes_on() and tool_args.get("view") == "changes"):
                 tool_args.pop(CONFIG_CHANGES_PARAM, None)  # near_time reaches tool-server only with its switch, beside the view
             if function_name == "resource_graph" and not call_graph_on():

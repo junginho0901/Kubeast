@@ -82,6 +82,40 @@ def add_usage(totals: dict[str, Any], usage: Any, *, prompt_chars: int = 0) -> d
     return totals
 
 
+_SUMMED = ("prompt_tokens", "completion_tokens", "total_tokens", "cached_tokens", "cache_creation_tokens", "prompt_chars",
+           "model_calls")
+
+
+def since(totals: dict[str, Any], part: dict[str, Any]) -> dict[str, Any]:
+    """What a turn's `totals` hold beyond `part` (a copy taken earlier, or the share of some of its calls): the share of
+    the other calls, `seen` when one of them reported tokens."""
+    out: dict[str, Any] = {k: int(totals.get(k, 0) or 0) - int(part.get(k, 0) or 0) for k in _SUMMED}
+    out["seen"] = bool(totals.get("seen")) and any(out[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+    return out
+
+
+def add_share(totals: dict[str, Any], share: dict[str, Any]) -> dict[str, Any]:
+    """Adds a share of calls (`since`) to totals of the same form."""
+    for k in _SUMMED:
+        totals[k] = int(totals.get(k, 0) or 0) + int(share.get(k, 0) or 0)
+    totals["seen"] = bool(totals.get("seen")) or bool(share.get("seen"))
+    return totals
+
+
+def share_of(usage: dict[str, Any], *, provider: Optional[str], model: Optional[str]) -> dict[str, Any]:
+    """One model's share of a turn as a row names it: the tokens null when none of its calls reported any."""
+    seen = bool(usage.get("seen"))
+    return {
+        "provider": provider,
+        "model": model,
+        "prompt_tokens": int(usage.get("prompt_tokens", 0)) if seen else None,
+        "completion_tokens": int(usage.get("completion_tokens", 0)) if seen else None,
+        "total_tokens": int(usage.get("total_tokens", 0)) if seen else None,
+        "cached_tokens": int(usage.get("cached_tokens", 0)) if seen else None,
+        "model_calls": int(usage.get("model_calls", 0)),
+    }
+
+
 def usage_event(usage: Any, *, prompt_chars: int = 0) -> dict[str, Any]:
     """One model call's usage as the SSE `usage` event carries it."""
     return {
@@ -122,6 +156,7 @@ def chat_complete_payload(
     message_length: int = 0,
     phase: str = "chat",
     rule_cards: Optional[list] = None,
+    cause_conclusion: Optional[dict] = None,
 ) -> dict[str, Any]:
     """The `after` payload of ai.chat.complete. Token fields are null when the
     provider sent no usage (an OpenAI-compatible endpoint that ignores
@@ -129,7 +164,10 @@ def chat_complete_payload(
     prompt_chars and model_calls are ours and always present.
     `phase` is `chat` for a chat turn and `optimization` for the Optimization
     page's AI explanation, which has no session. `rule_cards`: the kinds of the
-    rule cards the turn was given (ai.ruleCards.chat), added only when that is on."""
+    rule cards the turn was given (ai.ruleCards.chat), added only when that is on.
+    `cause_conclusion`: with a config chosen for it, who wrote the answer and why,
+    and each model's share of the tokens, which the sums above hold together
+    (app/services/ai/cause_conclusion.py)."""
     seen = bool(usage.get("seen"))
     payload = {
         "phase": phase,
@@ -152,4 +190,6 @@ def chat_complete_payload(
     }
     if rule_cards is not None:
         payload["rule_cards"] = list(rule_cards)
+    if cause_conclusion is not None:
+        payload["cause_conclusion"] = cause_conclusion
     return payload

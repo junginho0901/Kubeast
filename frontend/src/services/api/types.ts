@@ -17,7 +17,7 @@ export interface ModelConfigCreate {
 }
 
 /** The uses an administrator may choose a model for; the others follow the active and the economy model. */
-export type ChosenUse = 'investigation' | 'investigate_now' | 'optimization'
+export type ChosenUse = 'investigation' | 'investigate_now' | 'optimization' | 'cause_conclusion'
 export type ModelUse = 'chat' | 'floating' | 'summary' | ChosenUse
 
 /** GET /ai/model-configs/uses: what answers a use now and why (ai-service app/services/model_uses.py). */
@@ -26,9 +26,10 @@ export interface ModelUseState {
   /** this install runs it */
   on: boolean
   choice: { id: number; name: string; enabled: boolean } | null
-  /** null: the chart's ai.* values, or no model (problem says so) */
+  /** null: the chart's ai.* values, or no model (problem says so), or with `by` gathering the model that read */
   answers: { id: number; name: string } | null
-  by: 'choice' | 'chart' | 'investigation' | 'chat'
+  /** gathering: the cause conclusion without a choice, written by the model that read (the chat's or the investigation's) */
+  by: 'choice' | 'chart' | 'investigation' | 'chat' | 'gathering'
   /** why it would not run, '' when it would */
   problem: string
   /** features.alertInvestigation.model, which decides for the alert investigations while it is set */

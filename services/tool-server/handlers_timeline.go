@@ -314,6 +314,9 @@ func handleTimelineChanges(ctx context.Context, args map[string]interface{}, hea
 		"until": {until.UTC().Format(time.RFC3339)},
 		"limit": {strconv.Itoa(limit)},
 	}
+	if argBool(args, "more") && causeMode() {
+		q.Set("with_more", "true") // the incident brief's read asks for the further sources (tools.brief_more_on)
+	}
 	path := "/timeline/changes"
 	if namespace != "" {
 		path = "/namespaces/" + url.PathEscape(namespace) + "/timeline/changes"

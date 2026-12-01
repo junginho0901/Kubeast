@@ -509,15 +509,17 @@ func TestResourceGraphCallsWindow(t *testing.T) {
 // otherwise, and in any other tool's call, a view other than summary or results is refused with the words of before.
 func TestViewWordsFollowTheChangesViewSwitches(t *testing.T) {
 	for _, c := range []struct {
-		chat, investigations, stepZero string
-		passes                         bool
+		chat, investigations, stepZero, causeMode string
+		passes                                    bool
 	}{
-		{"", "", "", false}, {"true", "", "", true}, {"", "", "true", false}, {"", "true", "true", true}, {"", " TRUE ", "on", true},
-		{"", "1", "true", false}, {"", "yes", "true", false}, // ALERT_INVESTIGATION_ENABLED as ai-service reads it
+		{"", "", "", "", false}, {"true", "", "", "", true}, {"", "", "true", "", false}, {"", "true", "true", "", true}, {"", " TRUE ", "on", "", true},
+		{"", "1", "true", "", false}, {"", "yes", "true", "", false}, // ALERT_INVESTIGATION_ENABLED as ai-service reads it
+		{"", "", "", "true", true}, {"", "", "", "On", true}, {"false", "", "", "false", false}, // the incident brief's
 	} {
 		t.Setenv("AI_TIMELINE_CHANGES", c.chat)
 		t.Setenv("ALERT_INVESTIGATION_ENABLED", c.investigations)
 		t.Setenv("ALERT_INVESTIGATION_CHANGES_FIRST", c.stepZero)
+		t.Setenv("AI_CAUSE_MODE", c.causeMode)
 		for _, tool := range []string{"timeline", "policy_reports"} {
 			for _, view := range []string{"events", "changes"} {
 				err := validateCallArgs(tool, map[string]interface{}{"view": view, "namespace": "shop"})

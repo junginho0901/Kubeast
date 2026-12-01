@@ -11,7 +11,7 @@ import pytest
 
 from app.services.ai import cause_mode, cause_verify
 from app.services.ai.tool_turn import run_tool_turn
-from tests.test_cause_mode import ALL_TOOLS, _call, _completion, _tool_chunk, chat
+from tests.test_cause_mode import ALL_TOOLS, _call, _completion, _tool_chunk, chat, hypotheses
 from tests.test_chat_turn_edges import parsed, text_chunk
 
 START = datetime(2026, 11, 30, 12, 0, 0)  # an alert's start, UTC without a zone
@@ -525,7 +525,9 @@ async def test_the_chat_does_not_show_a_draft_the_checks_fail_and_gives_one_note
 async def test_the_chat_keeps_an_answer_the_checks_pass(monkeypatch):
     shown, saved, sent = await chat(monkeypatch, "Why is app-2 down?", [
         [_tool_chunk("c1", "issues", {"namespace": "ns-1"})],
-        [text_chunk("Nothing in the list says why yet.")],
+        [text_chunk("Nothing in the list says why yet.\n" + hypotheses(  # closed, not determined
+            "not_determined", {"id": "h1", "state": "symptom", "resource": "Deployment/ns-1/app-2", "for": [1]},
+            {"id": "h2", "state": "blocked", "resource": "Deployment/ns-1/app-2", "blocked": "no read of it is offered"}))],
     ], {"issues": ISSUES_APP2}, offered=("issues",))
     assert shown == "Nothing in the list says why yet." and len(sent) == 2
     (kept,) = [m for m in saved if m["role"] == "assistant"]

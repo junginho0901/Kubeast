@@ -16,6 +16,11 @@ from tests.test_chat_turn_edges import parsed, stream, text_chunk
 ALL_TOOLS = catalog.module_tools()
 NAMES = {t["function"]["name"] for t in ALL_TOOLS}
 
+
+def hypotheses(main, *entries) -> str:
+    """An answer's hypotheses block (cause_ledger): "main" and each entry (id, state, resource, for, against, blocked)."""
+    return "```hypotheses\n" + json.dumps({"main": main, "hypotheses": list(entries)}) + "\n```"
+
 CAUSE_QUESTIONS = [
     # English
     "Why does app-1 in ns-1 keep restarting?",
@@ -398,7 +403,9 @@ async def test_the_chat_gives_one_note_and_the_first_answer_is_not_shown(monkeyp
 async def test_the_chat_with_every_axis_read_gives_no_note(monkeypatch):
     shown, saved, sent = await chat(monkeypatch, "app-1이 왜 계속 죽어?", [
         [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"})],
-        [text_chunk("DNS answers nothing.")],
+        [text_chunk("DNS answers nothing.\n\n" + hypotheses(  # closed, nothing ruled out: no hypotheses' line
+            "h1", {"id": "h1", "state": "cause", "resource": "Deployment/kube-system/coredns", "for": [1]},
+            {"id": "h2", "state": "symptom", "resource": "Deployment/app-1", "for": [1]}))],
     ], {"k8s_get_pod_logs": "no upstream"}, offered=("k8s_get_pod_logs",))
     assert shown == "DNS answers nothing." and _notes(sent) == [] and len(sent) == 2
     (answer,) = [m for m in saved if m["role"] == "assistant"]

@@ -66,13 +66,19 @@ type Config struct {
 	AlertInvestigationEnabled bool
 
 	// The timeline's changes view (GET …/timeline/changes): served with chart ai.timelineChanges (AI_TIMELINE_CHANGES),
-	// or with alert investigations on and their step 0 reading it (ALERT_INVESTIGATION_ENABLED and
-	// ALERT_INVESTIGATION_CHANGES_FIRST); otherwise the routes answer 404, as before the view.
+	// with alert investigations on and their step 0 reading it (ALERT_INVESTIGATION_ENABLED and
+	// ALERT_INVESTIGATION_CHANGES_FIRST), or with the AI on and the cause question mode's incident brief reading it
+	// (AI_ENABLED and AI_CAUSE_MODE, chart ai.causeMode); otherwise the routes answer 404, as before the view.
 	TimelineChangesView bool
 
 	// The changes view's further sources (chart ai.timelineChangesMore, off by default): Jobs made, NetworkPolicy and
 	// Service writes and replica counts set, in a namespace. Alone it opens no route.
 	TimelineChangesMore bool
+
+	// The further sources for a changes view request that asks for them (with_more), with the AI on and the cause question
+	// mode (AI_ENABLED and AI_CAUSE_MODE), whose incident brief asks in its reads of a named namespace; a request that
+	// does not ask gets them with TimelineChangesMore only. Alone it opens no route.
+	TimelineChangesMoreAsked bool
 
 	// Changes that start no rollout, no new pod and no event (chart ai.quietChanges, off by default): the changes view's
 	// ConfigMap and Secret writes with the running pods that use them, from the lists the view reads anyway. Alone it opens
@@ -249,11 +255,14 @@ func Load() Config {
 		AIEnabled: pkgconfig.GetEnvBool("AI_ENABLED", true),
 
 		AlertInvestigationEnabled: pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false),
-		// ALERT_INVESTIGATION_ENABLED, a 0.7.8 switch, as AlertInvestigationEnabled reads it; the v0.7.9 ones by SwitchOn
+		// ALERT_INVESTIGATION_ENABLED, a 0.7.8 switch, as AlertInvestigationEnabled reads it, and AI_ENABLED as AIEnabled
+		// does; the v0.7.9 and later ones by SwitchOn
 		TimelineChangesView: pkgconfig.EnvSwitch("AI_TIMELINE_CHANGES") ||
-			(pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false) && pkgconfig.EnvSwitch("ALERT_INVESTIGATION_CHANGES_FIRST")),
-		TimelineChangesMore: pkgconfig.EnvSwitch("AI_TIMELINE_CHANGES_MORE"),
-		QuietChanges:        pkgconfig.EnvSwitch("AI_QUIET_CHANGES"),
+			(pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false) && pkgconfig.EnvSwitch("ALERT_INVESTIGATION_CHANGES_FIRST")) ||
+			(pkgconfig.GetEnvBool("AI_ENABLED", true) && pkgconfig.EnvSwitch("AI_CAUSE_MODE")),
+		TimelineChangesMore:      pkgconfig.EnvSwitch("AI_TIMELINE_CHANGES_MORE"),
+		TimelineChangesMoreAsked: pkgconfig.GetEnvBool("AI_ENABLED", true) && pkgconfig.EnvSwitch("AI_CAUSE_MODE"),
+		QuietChanges:             pkgconfig.EnvSwitch("AI_QUIET_CHANGES"),
 
 		AnomalyRankEnabled:         pkgconfig.EnvSwitch("ANOMALY_RANK_ENABLED"),
 		AnomalyRankMaxQueries:      pkgconfig.GetEnvInt("ANOMALY_RANK_MAX_QUERIES", 12),

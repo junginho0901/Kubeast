@@ -411,9 +411,13 @@ async def test_describe_says_what_answers_each_use_and_why(db, monkeypatch):
     strong = await add(db, "strong")
     uses = by_use(await model_uses.describe(db))
     assert list(uses) == list(model_uses.USES)
-    assert [(u["on"], u["choice"], u["answers"]["name"], u["by"], u["problem"]) for u in uses.values()] == [
+    assert [(u["on"], u["choice"], u["answers"]["name"], u["by"], u["problem"]) for u in list(uses.values())[:3]] == [
         (False, None, "chat", "chat", ""), (False, None, "chat", "investigation", ""), (True, None, "chat", "chat", "")]
-    assert [u["daily_token_budget"] for u in uses.values()] == [200_000, 0, None]
+    # the cause conclusion without a choice: the model that read writes, no one config, nothing to check
+    conclusion = uses["cause_conclusion"]
+    assert (conclusion["on"], conclusion["choice"], conclusion["answers"], conclusion["by"], conclusion["problem"]) == (
+        False, None, None, "gathering", "")
+    assert [u["daily_token_budget"] for u in uses.values()] == [200_000, 0, None, None]
 
     monkeypatch.setenv("ALERT_INVESTIGATION_ENABLED", "true")
     await db.set_model_use(model_uses.INVESTIGATION, strong.id)
@@ -501,7 +505,8 @@ def call(db, monkeypatch):
 @pytest.mark.parametrize("permissions, claims", [
     ({}, {}), ({"c": ["*"]}, {}), ({"*": ["admin.audit.read"]}, {}), ({"c": ["resource.*.read"]}, {"akid": "k"}),
 ], ids=["none", "Admin on one cluster", "another global permission", "an API key"])
-@pytest.mark.parametrize("method, path, body", [("GET", ROUTE, None), ("PUT", f"{ROUTE}/optimization", {"config_id": None})])
+@pytest.mark.parametrize("method, path, body", [("GET", ROUTE, None), ("PUT", f"{ROUTE}/optimization", {"config_id": None}),
+                                                ("PUT", f"{ROUTE}/cause_conclusion", {"config_id": None})])
 async def test_only_who_manages_the_models_reads_or_chooses(call, db, rows, method, path, body, permissions, claims):
     assert (await call(method, path, permissions, body, **claims)).status_code == 403
     assert rows == [] and await db.get_model_uses() == {}
@@ -511,6 +516,43 @@ def test_the_routes_need_a_sign_in():
     client = TestClient(app)
     assert client.get(ROUTE).status_code == 401
     assert client.put(f"{ROUTE}/optimization", json={"config_id": None}).status_code == 401
+    assert client.put(f"{ROUTE}/cause_conclusion", json={"config_id": None}).status_code == 401
+
+
+async def test_the_cause_conclusion_is_chosen_as_the_others_are(call, db, rows, monkeypatch):
+    """The same route, permission and row; the screen says what writes it, and a card names it while the mode is on."""
+    chat = await add(db, "chat", is_default=True)
+    strong = await add(db, "strong")
+    res = await call("PUT", f"{ROUTE}/cause_conclusion", body={"config_id": strong.id})
+    assert res.status_code == 200, res.text
+    use = by_use(res.json()["uses"])["cause_conclusion"]
+    assert (use["choice"]["name"], use["answers"]["name"], use["by"], use["problem"]) == ("strong", "strong", "choice", "")
+    assert (rows[-1]["action"], rows[-1]["result"], rows[-1]["after"]["use"], rows[-1]["after"]["to"]) == (
+        "ai.model_config.use", "success", "cause_conclusion", "strong")
+    monkeypatch.setenv("AI_CAUSE_MODE", "false")
+    assert by_use(await model_uses.describe(db))["cause_conclusion"]["on"] is False
+    assert await mcs.usage(db) == {chat.id: ["chat", "floating", "summary"]}
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    assert by_use(await model_uses.describe(db))["cause_conclusion"]["on"] is True
+    assert await mcs.usage(db) == {chat.id: ["chat", "floating", "summary"], strong.id: ["cause_conclusion"]}
+    # disabled: the screen says so and the model that read writes again
+    await db.update_model_config(strong.id, {"enabled": False})
+    use = by_use(await model_uses.describe(db))["cause_conclusion"]
+    assert (use["choice"]["enabled"], use["answers"], use["by"]) == (False, None, "gathering")
+    assert (await call("PUT", f"{ROUTE}/cause_conclusion", body={"config_id": None})).status_code == 200
+    assert await db.get_model_uses() == {}
+
+
+async def test_a_claude_subscription_cannot_be_chosen_to_write_the_conclusion(call, db, rows, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-test")
+    sub = await add(db, "sub", provider="claude-code", model="claude-sonnet-5-5", api_key_env="CLAUDE_CODE_OAUTH_TOKEN")
+    res = await call("PUT", f"{ROUTE}/cause_conclusion", body={"config_id": sub.id})
+    assert (res.status_code, res.json()["detail"]) == (400, model_uses.SUBSCRIPTION_CONCLUSION)
+    assert (rows[-1]["result"], rows[-1]["error"]) == ("failure", model_uses.SUBSCRIPTION_CONCLUSION)
+    assert await db.get_model_uses() == {}
+    # one stored before (another version, a provider changed since) says so on the screen
+    await db.set_model_use(model_uses.CAUSE_CONCLUSION, sub.id)
+    assert by_use(await model_uses.describe(db))["cause_conclusion"]["problem"] == model_uses.SUBSCRIPTION_CONCLUSION
 
 
 async def test_choosing_and_taking_a_choice_away_is_recorded_with_what_it_was(call, db, rows):
@@ -548,7 +590,7 @@ async def test_a_refused_choice_is_a_failure_row_and_changes_nothing(call, db, r
     no_key = await add(db, "nokey", provider="anthropic", api_key_env="KUBEAST_AI_KEY_STRONG")
     monkeypatch.setenv("ALERT_INVESTIGATION_MODEL", "chat")
     cases = [
-        ("chat", chat.id, 404, "use must be one of investigation, investigate_now, optimization"),
+        ("chat", chat.id, 404, "use must be one of investigation, investigate_now, optimization, cause_conclusion"),
         ("optimization", 999, 404, "Model config not found"),
         ("optimization", off.id, 400, 'model config "off" is disabled'),
         ("optimization", no_key.id, 400, 'API key is missing for model config "nokey" (provider=anthropic)'),

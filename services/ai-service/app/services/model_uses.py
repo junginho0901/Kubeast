@@ -8,10 +8,14 @@ are the config's own (is_default, tier). Here are the uses that run on another u
 - investigate_now: the ones a person asks for — the same config as the webhook's. A choice here is its own, whatever the
   chart names.
 - optimization: the Optimization screen's explanation — the active config.
+- cause_conclusion: the answer of a cause question in AI Chat and the report of an alert investigation with ai.causeMode
+  (app/services/ai/cause_conclusion.py) — the model that read for it. With a choice, that model still reads and the
+  chosen one writes the answer, in one call, from the same messages.
 
 A use with no choice runs as it did before there was one, and so does a use whose chosen config is disabled; deleting a
 config takes its choices with it. An enabled config that cannot run (no key in ai-service, a refused address) is not
-replaced by another one: the use stops with the reason, since the choice also says where its data goes."""
+replaced by another one: the use stops with the reason, since the choice also says where its data goes. The cause
+conclusion keeps the answer of the model that read instead and says why (it has one to keep)."""
 
 from __future__ import annotations
 
@@ -27,10 +31,24 @@ from app.services.investigation.settings import InvestigationSettings
 INVESTIGATION = "investigation"
 INVESTIGATE_NOW = "investigate_now"
 OPTIMIZATION = "optimization"
-USES = (INVESTIGATION, INVESTIGATE_NOW, OPTIMIZATION)
+CAUSE_CONCLUSION = "cause_conclusion"
+USES = (INVESTIGATION, INVESTIGATE_NOW, OPTIMIZATION, CAUSE_CONCLUSION)
 
 # InvestigationSettings.model_from of a run whose model was chosen here
 CHOSEN_IN = "Admin → AI Models"
+# A Claude subscription's model runs inside Claude Code, whose plain completion keeps no tool result of the conversation
+# (claude_code.split_messages): it would write the conclusion without what was read.
+SUBSCRIPTION_CONCLUSION = ("a Claude subscription cannot write the cause conclusion: Claude Code reads no tool result it "
+                           "did not call itself")
+
+
+def refused_for(use: str, config: Optional[ModelConfig]) -> str:
+    """Why this config cannot be chosen for this use whatever its key and address, or ""."""
+    from app.services.model_config_policy import SUBSCRIPTION_PROVIDER, provider_id
+
+    if use == CAUSE_CONCLUSION and config is not None and provider_id(config.provider or "") == SUBSCRIPTION_PROVIDER:
+        return SUBSCRIPTION_CONCLUSION
+    return ""
 
 
 async def chosen(db) -> Dict[str, ModelConfig]:
@@ -82,8 +100,11 @@ async def problem_of(config: Optional[ModelConfig]) -> str:
 async def describe(db) -> list[dict[str, Any]]:
     """Each use as Admin → AI Models shows it: `choice`, the config chosen (a disabled one too); `answers`, the config it
     runs on now (null: the chart's ai.* values, or none), and `by`, what decided that (choice, chart, investigation: the
-    webhook's, chat: the active config); `on`, whether this install runs it; `problem`, why it would not run; and the
-    daily token budget of an investigation's kind (0: none), which counts tokens whichever model answers."""
+    webhook's, chat: the active config, gathering: the model that read for the answer, which is no one config); `on`,
+    whether this install runs it; `problem`, why it would not run; and the daily token budget of an investigation's kind
+    (0: none), which counts tokens whichever model answers."""
+    from app.services.ai import cause_mode
+
     stored = await db.get_model_uses()
     choices = {use: config for use, config in stored.items() if config.enabled and use in USES}
     active = await db.get_active_model_config()
@@ -100,8 +121,9 @@ async def describe(db) -> list[dict[str, Any]]:
 
     problems: dict[Any, str] = {}  # each config is looked at once, however many uses run on it
 
-    async def use(name: str, on: bool, answers: Optional[ModelConfig], by: str, *, problem: str = "", budget: Optional[int] = None) -> dict[str, Any]:
-        if not problem:
+    async def use(name: str, on: bool, answers: Optional[ModelConfig], by: str, *, problem: str = "", budget: Optional[int] = None,
+                  checked: bool = True) -> dict[str, Any]:
+        if not problem and checked:
             key = getattr(answers, "id", None)
             if key not in problems:
                 problems[key] = await problem_of(answers)
@@ -119,9 +141,13 @@ async def describe(db) -> list[dict[str, Any]]:
         }
 
     asked, optimization = choices.get(INVESTIGATE_NOW), choices.get(OPTIMIZATION)
+    conclusion = choices.get(CAUSE_CONCLUSION)
     return [
         await use(INVESTIGATION, inv.enabled and inv.automatic, webhook, webhook_by, problem=missing, budget=inv.daily_token_budget),
         await use(INVESTIGATE_NOW, inv.enabled and inv.manual, asked or webhook, "choice" if asked else "investigation",
                   problem="" if asked else missing, budget=inv.manual_daily_token_budget),
         await use(OPTIMIZATION, True, optimization or active, "choice" if optimization else "chat"),
+        # without a choice the model that read writes the answer too: the chat's or the investigation's, no one config
+        await use(CAUSE_CONCLUSION, cause_mode.on(), conclusion, "choice" if conclusion else "gathering",
+                  problem=refused_for(CAUSE_CONCLUSION, conclusion), checked=conclusion is not None),
     ]
