@@ -141,7 +141,7 @@ LOG_RULES = (
     "keep the failure the log describes (where it starts, how it spreads). Its absence is no reason to doubt the log and "
     "no cause by itself.\n",
 )
-# How a whole-log read's shapes are read (tool-server pod_log_answer.go), after LOG_RULES.
+# How a whole-log read's shapes are read (tool-server pod_log_answer.go), after the rules with AI_LOG_READ_WHOLE on.
 LOG_SUMMARY_RULES = (
     "- Read a log's shapes as a sequence: where each begins and ends by its line numbers, where new ones begin, and what "
     "still comes. A shape's line shows its first values and its brackets what moved by its last line: no one value stands "
@@ -153,7 +153,7 @@ LOG_SUMMARY_RULES = (
     "- When the question is open (what is wrong, why), say in the conclusion what the log showed first, where it changed "
     "and what it shows now.\n",
 )
-# Where the reads go when the question names its object (after LOG_SUMMARY_RULES).
+# Where the reads go when the question names its object (after LOG_RULES).
 SCOPE_RULE = (
     "- When the question names a workload or a namespace, start there and keep the wide reads to that namespace. Once the "
     "workload is admitted, scheduled and running and its log holds the evidence, give admission, quotas, LimitRanges, "
@@ -173,8 +173,18 @@ RULES = (
     "- A crash or an error seen once right after a container started is weak evidence unless it continues.\n"
     "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
     "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
-    + "".join(LOG_RULES) + "".join(LOG_SUMMARY_RULES) + SCOPE_RULE + RULE_OUT_RULE
+    + "".join(LOG_RULES) + SCOPE_RULE + RULE_OUT_RULE
 )
+
+
+def summary_rules() -> str:
+    """LOG_SUMMARY_RULES with AI_LOG_READ_WHOLE on, whose answers give the shapes they read (after RULES in the chat's
+    prompt, prompts.cause_mode_message, and after INVESTIGATION_RULES in an investigation's); "" off."""
+    from app.services.ai.tools import log_read_whole_on
+
+    return "".join(LOG_SUMMARY_RULES) if log_read_whole_on() else ""
+
+
 # The chat's line on what its answer holds, after the rules (the line before a tool call stays as the prompt asks).
 ANSWER_RULE = (
     "- The answer after your last call holds what you found and the cause, not what you will check next. These "
