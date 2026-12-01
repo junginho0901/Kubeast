@@ -64,17 +64,17 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
 
   return (
     <>
-      <InfoSection title="EndpointSlice Info">
+      <InfoSection title="EndpointSlice info">
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="Address Type" value={addressType} />
+          <InfoRow label="Address type" value={addressType} />
           <InfoRow label="Service" value={serviceName} />
-          <InfoRow label="Managed By" value={managedBy} />
-          <InfoRow label="Endpoints (Ready / Total)" value={`${ready} / ${total}`} />
-          <InfoRow label="Not Ready Endpoints" value={String(notReady)} />
+          <InfoRow label="Managed by" value={managedBy} />
+          <InfoRow label="Endpoints (ready / total)" value={`${ready} / ${total}`} />
+          <InfoRow label="Not ready Endpoints" value={String(notReady)} />
           <InfoRow label="Created" value={meta.creationTimestamp ? `${fmtTs(meta.creationTimestamp as string)} (${fmtRel(meta.creationTimestamp as string)})` : '-'} />
         </div>
       </InfoSection>
@@ -88,7 +88,7 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
                   <Th className="text-left py-1">Name</Th>
                   <Th className="text-left py-1">Port</Th>
                   <Th className="text-left py-1">Protocol</Th>
-                  <Th className="text-left py-1">App Protocol</Th>
+                  <Th className="text-left py-1">App protocol</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
@@ -166,7 +166,7 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
                 <thead className="text-slate-400">
                   <tr>
                     <Th className="text-left py-1">Name</Th>
-                    <Th className="text-left py-1">Address Type</Th>
+                    <Th className="text-left py-1">Address type</Th>
                     <Th className="text-left py-1">Ready / Total</Th>
                   </tr>
                 </thead>

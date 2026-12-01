@@ -109,24 +109,24 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
 
   return (
     <>
-      <InfoSection title="StorageClass Info">
+      <InfoSection title="StorageClass info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           <InfoRow label="Provisioner" value={String(describe?.provisioner ?? rawJson?.provisioner ?? '-')} />
-          <InfoRow label="Default Class" value={isDefault === undefined ? '—' : isDefault ? 'Yes' : 'No'} />
-          <InfoRow label="Reclaim Policy" value={String(describe?.reclaim_policy ?? rawJson?.reclaimPolicy ?? '-')} />
-          <InfoRow label="Volume Binding Mode" value={String(describe?.volume_binding_mode ?? rawJson?.volumeBindingMode ?? '-')} />
-          <InfoRow label="Allow Expansion" value={(describe?.allow_volume_expansion ?? rawJson?.allowVolumeExpansion) ? 'Yes' : 'No'} />
+          <InfoRow label="Default class" value={isDefault === undefined ? '—' : isDefault ? 'Yes' : 'No'} />
+          <InfoRow label="Reclaim policy" value={String(describe?.reclaim_policy ?? rawJson?.reclaimPolicy ?? '-')} />
+          <InfoRow label="Volume binding mode" value={String(describe?.volume_binding_mode ?? rawJson?.volumeBindingMode ?? '-')} />
+          <InfoRow label="Allow expansion" value={(describe?.allow_volume_expansion ?? rawJson?.allowVolumeExpansion) ? 'Yes' : 'No'} />
           <InfoRow label="Bound PVs / Total PVs" value={pvRatio} />
           <InfoRow label="Bound PVCs / Total PVCs" value={pvcRatio} />
           {successRate !== null && (
             <InfoRow
-              label="Provisioning Success Rate"
+              label="Provisioning success rate"
               value={<span className={`badge ${successCls}`}>{successRate}%</span>}
             />
           )}
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{String(describe.uid)}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs break-all">{String(describe.resource_version)}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs break-all">{String(describe.resource_version)}</span>} />}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
@@ -140,7 +140,7 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
         </InfoSection>
       )}
       {mountOptions.length > 0 && (
-        <InfoSection title="Mount Options">
+        <InfoSection title="Mount options">
           <div className="flex flex-wrap gap-2">
             {mountOptions.map((opt, idx) => (
               <span key={`${opt}-${idx}`} data-detail-tag="" className="text-xs max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-1">{String(opt)}</span>
@@ -149,7 +149,7 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
         </InfoSection>
       )}
       {allowedTopologies.length > 0 && (
-        <InfoSection title="Allowed Topologies">
+        <InfoSection title="Allowed topologies">
           <div className="space-y-1 text-xs text-slate-200">
             {allowedTopologies.map((line) => (
               <div key={line} className="font-mono text-xs wrap-break-word">{line}</div>

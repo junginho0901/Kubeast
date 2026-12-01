@@ -195,7 +195,7 @@ export default function ResourceSlices() {
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('resourceSlicesPage.title', 'Resource Slices')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('resourceSlicesPage.title', 'ResourceSlices')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('resourceSlicesPage.subtitle', 'View DRA ResourceSlice resources advertised by nodes.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -231,7 +231,7 @@ export default function ResourceSlices() {
           <p className="text-lg text-ink font-semibold mt-1">{summary.total}</p>
         </div>
         <div data-list-summary-card="" className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceSlicesPage.stats.totalDevices', 'Total Devices')}</p>
+          <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceSlicesPage.stats.totalDevices', 'Total devices')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{summary.totalDevices}</p>
         </div>
       </div>

@@ -93,7 +93,7 @@ describe('pseudo text', () => {
   it('marks a drawer section title once when it falls back to its label', async () => {
     const i18n = await pseudoI18n({ en, ko })
     const t = i18n.getFixedT('en')
-    expect(translateDetailSection(t, 'Used By Pods ({{n}})', { n: 4 })).toBe('⟦Ûšéð Ɓý Þöðš (4) one t⟧')
+    expect(translateDetailSection(t, 'Used by Pods ({{n}})', { n: 4 })).toBe('⟦Ûšéð ƀý Þöðš (4) one t⟧')
     const tKo = i18n.getFixedT('ko')
     const ko1 = translateDetailSection(tKo, 'Selector')
     expect([ko1.startsWith(PSEUDO_START), ko1.indexOf(PSEUDO_START, 1), ko1.endsWith(PSEUDO_END)]).toEqual([true, -1, true])

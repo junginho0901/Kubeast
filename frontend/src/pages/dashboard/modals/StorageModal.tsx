@@ -146,7 +146,7 @@ export function StorageModal({
               <span
                 key={`pvc-${status}`}
                 className={`badge ${status === 'Bound' ? 'badge-success' : status === 'Pending' ? 'badge-warning' : status === 'Lost' ? 'badge-error' : 'badge-info'}`}
-                title={tr('dashboard.storage.pvcStatusTitle', 'PVC Status')}
+                title={tr('dashboard.storage.pvcStatusTitle', 'PVC status')}
               >
                 {tr('dashboard.storage.pvcStatusCount', 'PVC {{status}} {{count}}', { status, count })}
               </span>
@@ -155,7 +155,7 @@ export function StorageModal({
               <span
                 key={`pv-${status}`}
                 className={`badge ${status === 'Bound' ? 'badge-success' : status === 'Available' ? 'badge-info' : status === 'Released' ? 'badge-warning' : status === 'Failed' ? 'badge-error' : 'badge-info'}`}
-                title={tr('dashboard.storage.pvStatusTitle', 'PV Status')}
+                title={tr('dashboard.storage.pvStatusTitle', 'PV status')}
               >
                 {tr('dashboard.storage.pvStatusCount', 'PV {{status}} {{count}}', { status, count })}
               </span>
@@ -388,7 +388,7 @@ export function StorageModal({
                 <div className="space-y-3">
                   <div className="p-4 rounded-lg border border-slate-700 bg-slate-900/20">
                     <p className="text-sm text-slate-200 font-medium">
-                      {tr('dashboard.storage.topologyTitle', 'Storage Topology')}
+                      {tr('dashboard.storage.topologyTitle', 'Storage topology')}
                     </p>
                     <p className="text-xs text-slate-400 mt-1">
                       {tr('dashboard.storage.topologySummary', 'Nodes: {{nodes}} · Edges: {{edges}}', {

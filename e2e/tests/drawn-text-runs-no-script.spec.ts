@@ -448,7 +448,7 @@ test.describe.serial('Drawn text runs no script: a pod\'s logs and events', () =
     await page.goto(`/workloads/pods?cluster=${CLUSTER}&namespace=default&detail=Pod/default/${pod}`)
     const drawer = page.locator(DRAWER).last()
     await expect(drawer).toContainText(message, { timeout: 20_000 })
-    await drawer.getByRole('button', { name: /^(Load Logs|로그 불러오기)$/ }).click()
+    await drawer.getByRole('button', { name: /^(Load logs|로그 불러오기)$/ }).click()
     for (const line of PLANTED) await expect(drawer).toContainText(line, { timeout: 15_000 })
     await settle(page)
     expect(await madeFrom(drawer)).toEqual(NOTHING_MADE)

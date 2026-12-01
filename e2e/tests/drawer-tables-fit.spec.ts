@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 // A drawer's tables fit the drawer: at 1440×900 no table in the Pod, PodDisruptionBudget, Deployment, Service,
 // PersistentVolumeClaim, PersistentVolume, StorageClass and Node drawers is wider than its box, and no header word is
-// wider than its column — the Conditions table once cut "Last Transition" at the drawer's edge, and the Node's pods
+// wider than its column — the Conditions table once cut "Last transition" at the drawer's edge, and the Node's pods
 // hid their IP and Age behind a scroll the trackpad's scrollbar does not show. Objects in e2e-drawer-fit on `self`,
 // made here and removed after.
 
@@ -112,13 +112,13 @@ test.describe('Drawer tables fit the drawer', () => {
     // each drawer, with a header of the table it is opened for: read once that table is on screen
     // (a Deployment lists its ReplicaSets; the pod table is the ReplicaSet's)
     const drawers: [string, string][] = [
-      [`Pod/${NS}/fit-mount`, 'Last Transition'],
-      [`PodDisruptionBudget/${NS}/fit-pdb`, 'Observed Generation'],
+      [`Pod/${NS}/fit-mount`, 'Last transition'],
+      [`PodDisruptionBudget/${NS}/fit-pdb`, 'Observed generation'],
       [`Deployment/${NS}/fit-web`, 'Available'],
       [`ReplicaSet/${NS}/${rs}`, 'Restarts'],
       [`Service/${NS}/fit-web`, 'AppProtocol'],
-      [`PersistentVolumeClaim/${NS}/fit-claim`, 'Mounted As'],
-      [`PersistentVolume/${pv}`, 'Mounted As'],
+      [`PersistentVolumeClaim/${NS}/fit-claim`, 'Mounted as'],
+      [`PersistentVolume/${pv}`, 'Mounted as'],
       ['StorageClass/standard', 'Requested'],
       [`Node/${NODE}`, 'IP'],
     ]

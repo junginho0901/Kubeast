@@ -384,24 +384,24 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       </InfoSection>
 
       {/* Basic Info */}
-      <InfoSection title="Basic Info">
+      <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Phase" value={<StatusBadge status={phase} />} />
           <InfoRow label="Reason" value={String(podDescribe?.status_reason || '-')} />
           <InfoRow label="Message" value={String(podDescribe?.status_message || '-')} />
-          <InfoRow label="Last State" value={podLastStateText(lastStates, { exitCode: (n) => dl('exit code {{n}}', { n }), time: fmtTs })} />
+          <InfoRow label="Last state" value={podLastStateText(lastStates, { exitCode: (n) => dl('exit code {{n}}', { n }), time: fmtTs })} />
           <InfoRow label="Node" value={node && node !== '-' ? <ResourceLink kind="Node" name={node} /> : '-'} />
           <InfoRow label="Pod IP" value={podIP} />
           {podIPs.length > 0 && <InfoRow label="Pod IPs" value={podIPs.join(', ')} />}
           <InfoRow label="Host IP" value={hostIP} />
           {hostIPs.length > 0 && <InfoRow label="Host IPs" value={hostIPs.join(', ')} />}
-          <InfoRow label="Service Account" value={serviceAccount && serviceAccount !== '-' ? <ResourceLink kind="ServiceAccount" name={serviceAccount} namespace={namespace} /> : '-'} />
+          <InfoRow label="ServiceAccount" value={serviceAccount && serviceAccount !== '-' ? <ResourceLink kind="ServiceAccount" name={serviceAccount} namespace={namespace} /> : '-'} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
-          {startTime && <InfoRow label="Start Time" value={`${fmtTs(startTime)} (${fmtRel(startTime)})`} />}
+          {startTime && <InfoRow label="Start time" value={`${fmtTs(startTime)} (${fmtRel(startTime)})`} />}
           <InfoRow label="Restarts" value={String(restartCount)} />
-          {qosClass && <InfoRow label="QoS Class" value={qosClass} />}
+          {qosClass && <InfoRow label="QoS class" value={qosClass} />}
           {priority != null && <InfoRow label="Priority" value={String(priority)} />}
-          {priorityClass && <InfoRow label="Priority Class" value={<ResourceLink kind="PriorityClass" name={priorityClass} />} />}
+          {priorityClass && <InfoRow label="PriorityClass" value={<ResourceLink kind="PriorityClass" name={priorityClass} />} />}
           {nominatedNode && <InfoRow label="Nominated Node" value={nominatedNode} />}
           {podDescribe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{podDescribe.uid}</span>} />}
         </div>
@@ -410,10 +410,10 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       {/* Spec Details */}
       <InfoSection title="Spec">
         <div className="space-y-2">
-          <InfoRow label="Restart Policy" value={restartPolicy || '-'} />
-          {runtimeClassName && <InfoRow label="Runtime Class" value={runtimeClassName} />}
-          {preemptionPolicy && <InfoRow label="Preemption Policy" value={preemptionPolicy} />}
-          <InfoRow label="Host Network" value={dl(hostNetwork ? 'Enabled' : 'Disabled')} />
+          <InfoRow label="Restart policy" value={restartPolicy || '-'} />
+          {runtimeClassName && <InfoRow label="RuntimeClass" value={runtimeClassName} />}
+          {preemptionPolicy && <InfoRow label="Preemption policy" value={preemptionPolicy} />}
+          <InfoRow label="Host network" value={dl(hostNetwork ? 'Enabled' : 'Disabled')} />
           <InfoRow label="Host PID" value={dl(hostPID ? 'Enabled' : 'Disabled')} />
           <InfoRow label="Host IPC" value={dl(hostIPC ? 'Enabled' : 'Disabled')} />
           {(() => {
@@ -429,7 +429,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             if (pullSecrets.length === 0) return null
             return (
               <InfoRow
-                label="Image Pull Secrets"
+                label="Image pull Secrets"
                 value={
                   <div className="flex flex-wrap gap-2">
                     {pullSecrets.map((n: string) => (
@@ -448,17 +448,17 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         const sc = spec.securityContext as any
         if (!sc) return null
         const rows: Array<[string, string]> = []
-        if (sc.runAsUser != null) rows.push([tr('pod.secCtx.runAsUser', 'Run As User'), String(sc.runAsUser)])
-        if (sc.runAsGroup != null) rows.push([tr('pod.secCtx.runAsGroup', 'Run As Group'), String(sc.runAsGroup)])
-        if (sc.fsGroup != null) rows.push([tr('pod.secCtx.fsGroup', 'FS Group'), String(sc.fsGroup)])
-        if (sc.runAsNonRoot != null) rows.push([tr('pod.secCtx.runAsNonRoot', 'Run As Non-Root'), String(sc.runAsNonRoot)])
-        if (sc.fsGroupChangePolicy) rows.push([tr('pod.secCtx.fsGroupChangePolicy', 'FS Group Change Policy'), sc.fsGroupChangePolicy])
-        if (sc.seccompProfile?.type) rows.push([tr('pod.secCtx.seccompProfile', 'Seccomp Profile'), sc.seccompProfile.type])
+        if (sc.runAsUser != null) rows.push([tr('pod.secCtx.runAsUser', 'Run as user'), String(sc.runAsUser)])
+        if (sc.runAsGroup != null) rows.push([tr('pod.secCtx.runAsGroup', 'Run as group'), String(sc.runAsGroup)])
+        if (sc.fsGroup != null) rows.push([tr('pod.secCtx.fsGroup', 'FS group'), String(sc.fsGroup)])
+        if (sc.runAsNonRoot != null) rows.push([tr('pod.secCtx.runAsNonRoot', 'Run as non-root'), String(sc.runAsNonRoot)])
+        if (sc.fsGroupChangePolicy) rows.push([tr('pod.secCtx.fsGroupChangePolicy', 'FS group change policy'), sc.fsGroupChangePolicy])
+        if (sc.seccompProfile?.type) rows.push([tr('pod.secCtx.seccompProfile', 'Seccomp profile'), sc.seccompProfile.type])
         if (Array.isArray(sc.supplementalGroups) && sc.supplementalGroups.length > 0)
-          rows.push([tr('pod.secCtx.supplementalGroups', 'Supplemental Groups'), sc.supplementalGroups.join(', ')])
+          rows.push([tr('pod.secCtx.supplementalGroups', 'Supplemental groups'), sc.supplementalGroups.join(', ')])
         if (rows.length === 0) return null
         return (
-          <InfoSection title={tr('pod.securityContext', 'Security Context')}>
+          <InfoSection title={tr('pod.securityContext', 'Security context')}>
             <div className="space-y-2">
               {rows.map(([label, val]) => (
                 <InfoRow key={label} label={label} value={val} />
@@ -469,13 +469,13 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       })()}
 
       {nodeSelector && Object.keys(nodeSelector).length > 0 && (
-        <InfoSection title="Node Selector">
+        <InfoSection title="Node selector">
           <KeyValueTags data={nodeSelector} />
         </InfoSection>
       )}
 
       {/* Prometheus Real-time Container Metrics */}
-      <PrometheusSection available={promPodMetrics.available} failure={promPodMetrics.failure} title="Real-time Resource Usage">
+      <PrometheusSection available={promPodMetrics.available} failure={promPodMetrics.failure} title="Real-time resource usage">
         <div className="space-y-3">
           {containers.map((c: any) => {
             const cpuMillis = getContainerCpuMillis(c.name)
@@ -621,7 +621,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           const prefTerms = na.preferredDuringSchedulingIgnoredDuringExecution
           if (reqTerms || prefTerms) {
             sections.push({
-              title: tr('pod.affinity.nodeAffinity', 'Node Affinity'),
+              title: tr('pod.affinity.nodeAffinity', 'Node affinity'),
               content: (
                 <div className="space-y-2">
                   {reqTerms && (
@@ -671,8 +671,8 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             ),
           })
         }
-        renderPodAffinitySection(affinity.podAffinity, tr('pod.affinity.podAffinity', 'Pod Affinity'))
-        renderPodAffinitySection(affinity.podAntiAffinity, tr('pod.affinity.podAntiAffinity', 'Pod Anti-Affinity'))
+        renderPodAffinitySection(affinity.podAffinity, tr('pod.affinity.podAffinity', 'Pod affinity'))
+        renderPodAffinitySection(affinity.podAntiAffinity, tr('pod.affinity.podAntiAffinity', 'Pod anti-affinity'))
         if (sections.length === 0) return null
         return (
           <InfoSection title={tr('pod.affinityTitle', 'Affinity')}>
@@ -693,15 +693,15 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         const constraints = spec.topologySpreadConstraints as any[]
         if (!Array.isArray(constraints) || constraints.length === 0) return null
         return (
-          <InfoSection title={tr('pod.topologySpreadConstraints', 'Topology Spread Constraints')}>
+          <InfoSection title={tr('pod.topologySpreadConstraints', 'Topology spread constraints')}>
             <div className="overflow-x-auto">
               <table className="w-full text-xs table-fixed min-w-[600px]">
                 <thead className="text-slate-400">
                   <tr>
-                    <th className="text-left py-1 w-[15%]">{tr('pod.tsc.maxSkew', 'Max Skew')}</th>
-                    <th className="text-left py-1 w-[25%]">{tr('pod.tsc.topologyKey', 'Topology Key')}</th>
-                    <th className="text-left py-1 w-[25%]">{tr('pod.tsc.whenUnsatisfiable', 'When Unsatisfiable')}</th>
-                    <th className="text-left py-1 w-[35%]">{tr('pod.tsc.labelSelector', 'Label Selector')}</th>
+                    <th className="text-left py-1 w-[15%]">{tr('pod.tsc.maxSkew', 'Max skew')}</th>
+                    <th className="text-left py-1 w-[25%]">{tr('pod.tsc.topologyKey', 'Topology key')}</th>
+                    <th className="text-left py-1 w-[25%]">{tr('pod.tsc.whenUnsatisfiable', 'When unsatisfiable')}</th>
+                    <th className="text-left py-1 w-[35%]">{tr('pod.tsc.labelSelector', 'Label selector')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
@@ -727,7 +727,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
 
       {/* Init Containers */}
       {initContainers.length > 0 && (
-        <InfoSection title="Init Containers">
+        <InfoSection title="Init containers">
           <div className="space-y-2">
             {initContainers.map((c: any, i: number) => (
               <ContainerCard
@@ -810,7 +810,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           <div className="space-y-2">
             {ownerRefs.length > 0 && (
               <InfoRow
-                label="Owner References"
+                label="Owner references"
                 value={
                   <div className="text-xs text-slate-200 space-y-1">
                     {ownerRefs.map((ref: any, idx: number) => (
@@ -904,7 +904,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
               className="btn-row"
             >
               {logsFetching ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-              {dl(showLogs ? 'Refresh' : 'Load Logs')}
+              {dl(showLogs ? 'Refresh' : 'Load logs')}
             </button>
           </div>
           {showLogs && (
@@ -995,7 +995,7 @@ function PodImagePullHistory({ events }: { events: any[] }) {
   }
 
   return (
-    <InfoSection title="Image Pull History ({{n}}, last 1h)" titleValues={{ n: filtered.length }}>
+    <InfoSection title="Image pull history ({{n}}, last 1h)" titleValues={{ n: filtered.length }}>
       <div className="overflow-x-auto">
         <table className="w-full text-xs table-fixed min-w-[560px]">
           <thead className="text-slate-400">

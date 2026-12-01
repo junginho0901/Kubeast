@@ -48,7 +48,7 @@ function table(rows: VPAInfo[], showNamespaceColumn = false) {
 describe('VPA list', () => {
   it('Min Replicas and OOM Seconds after Provided, the VPA\'s value or "-"', () => {
     const { heads, cells } = table([vpa('a', { min_replicas: 2, evict_after_oom_seconds: 300 }), vpa('b', { min_replicas: null }), vpa('c')])
-    expect(heads).toEqual(['Name', 'Reference', 'Mode', 'CPU', 'Memory', 'Provided', 'Min Replicas', 'OOM Seconds', 'Age'])
+    expect(heads).toEqual(['Name', 'Reference', 'Mode', 'CPU', 'Memory', 'Provided', 'Min replicas', 'OOM seconds', 'Age'])
     expect(cells.map((r) => r.slice(5, 8))).toEqual([['True', '2', '300'], ['True', '-', '-'], ['True', '-', '-']])
   })
 

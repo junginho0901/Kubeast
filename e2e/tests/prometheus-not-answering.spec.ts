@@ -7,8 +7,8 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 
 // A cluster's Prometheus that is set but does not answer: cluster `default` is pointed at its own Prometheus Service on a
-// port nothing serves, so each query is the server's 502 with its reason. The dashboard's Cluster Resource Utilization
-// and a Pod drawer's Real-time Resource Usage say "Prometheus did not answer: <that reason>" where they used to leave
+// port nothing serves, so each query is the server's 502 with its reason. The dashboard's Cluster resource utilization
+// and a Pod drawer's Real-time resource usage say "Prometheus did not answer: <that reason>" where they used to leave
 // the section out, as for a cluster with no Prometheus; the Resource Graph keeps its Structure/Traffic switch and says
 // the status's reason where the metrics sources were. The setting is put back and the card and the sources return.
 // GPU Nodes' real-time panel and GPU Pods' metric columns say the same, while their lists keep their own empty row.
@@ -79,13 +79,13 @@ test.describe('a Prometheus that is set but does not answer', () => {
 
     await page.goto(`/?cluster=${CLUSTER}`)
     const card = page.getByTestId('prometheus-not-answering')
-    await expect(card).toContainText('Cluster Resource Utilization', { timeout: 30_000 })
+    await expect(card).toContainText('Cluster resource utilization', { timeout: 30_000 })
     await expect(card).toContainText(`Prometheus did not answer: ${reason}`)
     await expect(page.getByTestId('cluster-metric-cpu'), 'no metric slots without an answer').toHaveCount(0)
 
     await page.goto(`/workloads/pods?cluster=${CLUSTER}&detail=Pod/kube-system/${pod}`)
     const section = page.getByTestId('prometheus-not-answering')
-    await expect(section).toContainText('Real-time Resource Usage', { timeout: 30_000 })
+    await expect(section).toContainText('Real-time resource usage', { timeout: 30_000 })
     await expect(section).toContainText(`Prometheus did not answer: ${reason}`)
 
     // the Resource Graph reads the status, which answers 200 with available false and its message
@@ -137,7 +137,7 @@ test.describe('a Prometheus that is set but does not answer', () => {
     await page.getByRole('button', { name: 'Metrics' }).click()
     const panel = page.getByTestId('gpu-realtime-not-answering')
     await expect(panel.locator('p')).toHaveText(`Prometheus did not answer: ${reason}`, { timeout: 30_000 })
-    await expect(panel.locator('h2')).toHaveText('Real-time GPU Utilization')
+    await expect(panel.locator('h2')).toHaveText('Real-time GPU utilization')
     await expect(page.getByRole('cell', { name: 'No items.', exact: true }), 'GPU Nodes: the empty list').toHaveAttribute('colspan', '8')
     await expect(page.getByTestId('table-load-error'), 'GPU Nodes: no list failure').toHaveCount(0)
 
@@ -150,7 +150,7 @@ test.describe('a Prometheus that is set but does not answer', () => {
     moved = false
     expect((await status(request)).endpoint, 'the setting is back').toBe(PROMETHEUS)
     await page.goto(`/gpu/pods?cluster=${CLUSTER}`)
-    await expect(page.getByRole('columnheader', { name: 'GPU Utilization', exact: true }), 'the metric columns are back').toHaveText('GPU Utilization', { timeout: 60_000 })
+    await expect(page.getByRole('columnheader', { name: 'GPU utilization', exact: true }), 'the metric columns are back').toHaveText('GPU utilization', { timeout: 60_000 })
     await expect(page.getByTestId('gpu-pods-metrics-not-answering')).toHaveCount(0)
     await expect(page.getByRole('cell', { name: 'No items.', exact: true })).toHaveAttribute('colspan', '9')
   })

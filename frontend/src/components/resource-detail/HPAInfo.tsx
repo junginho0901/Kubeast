@@ -77,27 +77,27 @@ export default function HPAInfo({ name, namespace }: Props) {
           <InfoRow label="UID" value={desc.uid || '-'} />
           <InfoRow label="Created" value={fmtRel(desc.created_at)} />
           {desc.last_scale_time && (
-            <InfoRow label="Last Scale Time" value={fmtRel(desc.last_scale_time)} />
+            <InfoRow label="Last scale time" value={fmtRel(desc.last_scale_time)} />
           )}
         </div>
       </InfoSection>
 
       {/* Scale Target */}
-      <InfoSection title="Scale Target Reference">
+      <InfoSection title="Scale target reference">
         <div className="space-y-2">
           <InfoRow label="Kind" value={scaleTargetRef.kind || '-'} />
           <InfoRow label="Name" value={scaleTargetRef.name ? <ResourceLink kind={scaleTargetRef.kind || 'Deployment'} name={scaleTargetRef.name} namespace={namespace} apiVersion={scaleTargetRef.api_version} /> : '-'} />
-          <InfoRow label="API Version" value={scaleTargetRef.api_version || '-'} />
+          <InfoRow label="API version" value={scaleTargetRef.api_version || '-'} />
         </div>
       </InfoSection>
 
       {/* Replicas */}
       <InfoSection title="Replicas">
         <InfoGrid>
-          <InfoRow label="Min Replicas" value={minReplicas} />
-          <InfoRow label="Max Replicas" value={maxReplicas} />
-          <InfoRow label="Current Replicas" value={currentReplicas} />
-          <InfoRow label="Desired Replicas" value={desiredReplicas} />
+          <InfoRow label="Min replicas" value={minReplicas} />
+          <InfoRow label="Max replicas" value={maxReplicas} />
+          <InfoRow label="Current replicas" value={currentReplicas} />
+          <InfoRow label="Desired replicas" value={desiredReplicas} />
         </InfoGrid>
       </InfoSection>
 
@@ -144,13 +144,13 @@ export default function HPAInfo({ name, namespace }: Props) {
           <div className="space-y-3">
             {behavior.scale_up && (
               <div>
-                <p className="text-xs text-slate-400 mb-1"><Tx>Scale Up</Tx></p>
+                <p className="text-xs text-slate-400 mb-1"><Tx>Scale up</Tx></p>
                 <div className="space-y-1">
                   {behavior.scale_up.stabilization_window_seconds != null && (
-                    <InfoRow label="Stabilization Window" value={`${behavior.scale_up.stabilization_window_seconds}s`} />
+                    <InfoRow label="Stabilization window" value={`${behavior.scale_up.stabilization_window_seconds}s`} />
                   )}
                   {behavior.scale_up.select_policy && (
-                    <InfoRow label="Select Policy" value={behavior.scale_up.select_policy} />
+                    <InfoRow label="Select policy" value={behavior.scale_up.select_policy} />
                   )}
                   {Array.isArray(behavior.scale_up.policies) && behavior.scale_up.policies.map((p: any, i: number) => (
                     <InfoRow key={i} label={dl('Policy {{n}}', { n: i + 1 })} value={`${p.type}: ${p.value} / ${p.period_seconds}s`} />
@@ -160,13 +160,13 @@ export default function HPAInfo({ name, namespace }: Props) {
             )}
             {behavior.scale_down && (
               <div>
-                <p className="text-xs text-slate-400 mb-1"><Tx>Scale Down</Tx></p>
+                <p className="text-xs text-slate-400 mb-1"><Tx>Scale down</Tx></p>
                 <div className="space-y-1">
                   {behavior.scale_down.stabilization_window_seconds != null && (
-                    <InfoRow label="Stabilization Window" value={`${behavior.scale_down.stabilization_window_seconds}s`} />
+                    <InfoRow label="Stabilization window" value={`${behavior.scale_down.stabilization_window_seconds}s`} />
                   )}
                   {behavior.scale_down.select_policy && (
-                    <InfoRow label="Select Policy" value={behavior.scale_down.select_policy} />
+                    <InfoRow label="Select policy" value={behavior.scale_down.select_policy} />
                   )}
                   {Array.isArray(behavior.scale_down.policies) && behavior.scale_down.policies.map((p: any, i: number) => (
                     <InfoRow key={i} label={dl('Policy {{n}}', { n: i + 1 })} value={`${p.type}: ${p.value} / ${p.period_seconds}s`} />
@@ -228,7 +228,7 @@ function HPAScalingHistory({ name, namespace }: { name: string; namespace: strin
   if (!Number.isFinite(maxReplicas)) maxReplicas = 0
 
   return (
-    <PrometheusSection available={available} failure={available ? null : prometheusNotAnswering(error)} title="Scaling History (24h)">
+    <PrometheusSection available={available} failure={available ? null : prometheusNotAnswering(error)} title="Scaling history (24h)">
       {series.length === 0 ? (
         <div className="text-xs text-slate-500">
           <Tx>Requires kube-state-metrics with HPA series scraped.</Tx></div>

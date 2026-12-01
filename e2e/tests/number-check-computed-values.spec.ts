@@ -448,7 +448,7 @@ test.describe('values a screen worked out for itself', () => {
     try {
       await page.goto(`/workloads/cronjobs?cluster=self&namespace=${NS}&detail=${encodeURIComponent(`CronJob/${NS}/yearly`)}`)
       const drawer = page.locator(DRAWER).last()
-      await expect(drawer).toContainText(/Concurrency Policy\s*Forbid/, { timeout: 20_000 })
+      await expect(drawer).toContainText(/Concurrency policy\s*Forbid/, { timeout: 20_000 })
       const object = JSON.parse(kubectl(`get cronjob yearly -n ${NS} -o json`))
       const want = {
         schedule: object.spec.schedule,
@@ -475,10 +475,10 @@ test.describe('values a screen worked out for itself', () => {
         nextInSeoul: '01-01T00:00',
       })
       const { summary } = (await ask()).overlays.find((o) => o.source === 'WorkloadInfo')!
-      expect(summary, 'the layer\'s head').toContain('Schedule 0 0 1 1 *, Suspend No, Concurrency Policy Forbid, Active Jobs 0, Next Run ')
+      expect(summary, 'the layer\'s head').toContain('Schedule 0 0 1 1 *, Suspend No, Concurrency policy Forbid, Active Jobs 0, Next run ')
       expect(summary, 'the layer\'s head').not.toContain('replicas')
       // the same words on screen
-      for (const [label, value] of [['Schedule', want.schedule], ['Concurrency Policy', want.concurrency_policy], ['Starting Deadline', want.starting_deadline], ['Time Zone', want.time_zone], ['Active Jobs', want.active_jobs]]) {
+      for (const [label, value] of [['Schedule', want.schedule], ['Concurrency policy', want.concurrency_policy], ['Starting deadline', want.starting_deadline], ['Time zone', want.time_zone], ['Active Jobs', want.active_jobs]]) {
         await expect(drawer, label).toContainText(new RegExp(`${label}\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
       }
     } finally {

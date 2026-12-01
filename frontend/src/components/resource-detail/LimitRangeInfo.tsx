@@ -86,7 +86,7 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
       <div className="flex flex-wrap gap-2">
-        <SummaryBadge label="Limit Types" value={limits.length} color="default" />
+        <SummaryBadge label="Limit types" value={limits.length} color="default" />
         {uniqueTypes.map(t => (
           <SummaryBadge key={t} label={t} value={dl('active')} color={typeColors[t] || 'default'} />
         ))}
@@ -122,7 +122,7 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
                         <Th className="text-left py-1 w-[20%]">Min</Th>
                         <Th className="text-left py-1 w-[20%]">Max</Th>
                         <Th className="text-left py-1 w-[20%]">Default</Th>
-                        <Th className="text-left py-1 w-[20%]">Default Request</Th>
+                        <Th className="text-left py-1 w-[20%]">Default request</Th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800">

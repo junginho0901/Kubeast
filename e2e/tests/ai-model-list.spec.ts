@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { hasStandIn, STAND_IN, STAND_IN_ADDRESS, STAND_IN_SKIP } from './model-address-standin'
 
-// Admin → AI Models → Add Model: the model dropdown lists what the provider itself lists (an Ollama address answering
+// Admin → AI Models → Add model: the model dropdown lists what the provider itself lists (an Ollama address answering
 // the OpenAI-compatible /models, through ai-service — the dev model-stub's /ok/ endpoint, deploy/kind/devtools.yaml, so
 // no local model server is needed), and falls back to the built-in list with a note when the provider's list cannot be
 // read (Anthropic without ANTHROPIC_API_KEY in the dev install; with the key — scripts/kind-model-haiku.sh up —
@@ -23,7 +23,7 @@ test.describe('AI model list from the provider', () => {
       status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'audit unavailable' }),
     }))
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     const source = page.getByTestId('model-list-source')
     await expect(source).toHaveText(/(Built-in list|기본 목록).*audit unavailable/, { timeout: 15_000 })
     await expect(source).not.toContainText('status code')
@@ -35,7 +35,7 @@ test.describe('AI model list from the provider', () => {
   test('a CA that is not a certificate is named on the list line and on Test', async ({ page }) => {
     const NOT_PEM = 'CA certificate: not a certificate in PEM form (-----BEGIN CERTIFICATE----- … -----END CERTIFICATE-----)'
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     await page.getByTestId('provider-select').click()
     await page.getByTestId('provider-option-ollama').click()
     await page.getByPlaceholder(/localhost:11434|api\.example\.com/).fill(STUB)
@@ -53,7 +53,7 @@ test.describe('AI model list from the provider', () => {
   test('the form says which address was refused when connecting, on the list and on Test', async ({ page }) => {
     test.skip(!hasStandIn(), STAND_IN_SKIP)
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     await page.getByTestId('provider-select').click()
     await page.getByTestId('provider-option-ollama').click()
     await page.getByPlaceholder(/localhost:11434|api\.example\.com/).fill(STAND_IN)
@@ -80,7 +80,7 @@ test.describe('AI model list from the provider', () => {
     expect(listed.models.map((m: { name: string }) => m.name), `list: ${listed.error ?? ''}`).toEqual(['stub-large', 'stub-small'])
 
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     await page.getByTestId('provider-select').click()
     await page.getByTestId('provider-option-ollama').click()
     await page.getByPlaceholder(/localhost:11434|api\.example\.com/).fill(STUB)

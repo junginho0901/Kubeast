@@ -62,6 +62,7 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	}
 	r := action.NewRollback(cfg)
 	r.Version = revision
+	r.MaxHistory = s.maxHistory
 	// Wait is deliberately left false: we return as soon as Helm has
 	// committed the new revision and let the client poll the History
 	// tab for rollout progress, same as kubectl rollout.
@@ -316,6 +317,7 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	// defaults in a way that makes "remove this override" impossible.
 	up.ReuseValues = false
 	up.ResetValues = true
+	up.MaxHistory = s.maxHistory
 	// Wait=false for the same reason as rollback/uninstall: the UI
 	// refreshes history/status, not the HTTP request.
 

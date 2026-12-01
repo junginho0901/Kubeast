@@ -214,7 +214,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('limitRanges.title', 'Limit Ranges')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('limitRanges.title', 'LimitRanges')}</h1>
           <p className="mt-2 text-slate-400">
             {tr('limitRanges.subtitle', 'Manage limit ranges across namespaces.')}
           </p>
@@ -227,7 +227,7 @@ spec:
               className="btn btn-primary flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
-              {tr('limitRanges.create', 'Create Limit Range')}
+              {tr('limitRanges.create', 'Create LimitRange')}
             </button>
           )}
           <button
@@ -259,11 +259,11 @@ spec:
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('limitRanges.stats.containerLimits', 'Container Limits')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('limitRanges.stats.containerLimits', 'Container limits')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.containerLimits}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('limitRanges.stats.podLimits', 'Pod Limits')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('limitRanges.stats.podLimits', 'Pod limits')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.podLimits}</p>
         </div>
       </div>
@@ -304,7 +304,7 @@ spec:
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
-          title={tr('limitRanges.createTitle', 'Create Limit Range from YAML')}
+          title={tr('limitRanges.createTitle', 'Create LimitRange from YAML')}
           initialYaml={createLimitRangeYamlTemplate}
           onClose={() => setCreateDialogOpen(false)}
           onCreated={() => {

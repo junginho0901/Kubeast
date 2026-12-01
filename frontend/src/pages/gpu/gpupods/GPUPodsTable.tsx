@@ -134,10 +134,10 @@ export function GPUPodsTable({
               {metricsAvailable && (
                 <>
                   <th className="text-left py-3 px-4 w-[140px]">
-                    {tr('gpuPods.table.gpuUtil', 'GPU Util')}
+                    {tr('gpuPods.table.gpuUtil', 'GPU util')}
                   </th>
                   <th className="text-left py-3 px-4 w-[140px]">
-                    {tr('gpuPods.table.memUtil', 'Mem Util')}
+                    {tr('gpuPods.table.memUtil', 'Mem util')}
                   </th>
                 </>
               )}

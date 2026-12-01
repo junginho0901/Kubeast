@@ -52,6 +52,9 @@ type Config struct {
 	// and their bindings, so policies change only through Git.
 	AdmissionPoliciesReadOnly bool
 
+	// Revisions Kubeast's own Helm upgrade and rollback leave of a release (chart features.helmReleases.maxHistory); 0 = all.
+	HelmMaxHistory int
+
 	// AI (chart ai.enabled): off = no ai-service, tool-server or ModelConfig
 	// controller in the release; the screens hide the AI entry points from
 	// /cluster/features.
@@ -240,6 +243,8 @@ func Load() Config {
 		InPlaceResizeEnabled: pkgconfig.GetEnvBool("IN_PLACE_RESIZE_ENABLED", true),
 
 		AdmissionPoliciesReadOnly: pkgconfig.GetEnvBool("ADMISSION_POLICIES_READ_ONLY", false),
+
+		HelmMaxHistory: pkgconfig.GetEnvInt("HELM_MAX_HISTORY", 10),
 
 		AIEnabled: pkgconfig.GetEnvBool("AI_ENABLED", true),
 

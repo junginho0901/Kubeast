@@ -51,8 +51,8 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
           }}
           disabled={isStreaming}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 hit-area-40"
-          aria-label={t('aiChat.newChat', { defaultValue: 'New Chat' })}
-          title={t('aiChat.newChat', { defaultValue: 'New Chat' })}
+          aria-label={t('aiChat.newChat', { defaultValue: 'New chat' })}
+          title={t('aiChat.newChat', { defaultValue: 'New chat' })}
         >
           <Plus className="h-4 w-4" />
         </button>

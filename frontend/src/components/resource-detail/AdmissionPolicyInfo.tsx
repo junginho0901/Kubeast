@@ -60,7 +60,7 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
       <div className="flex flex-wrap gap-2">
         <SummaryBadge label={validating ? 'Validations' : 'Mutations'} value={ruleCount} color={ruleCount > 0 ? 'green' : 'default'} />
         <SummaryBadge label="Bindings" value={bindings.length} color={bindings.length > 0 ? 'green' : 'amber'} />
-        <SummaryBadge label="Failure Policy" value={desc.failure_policy || 'Fail'} color={desc.failure_policy === 'Ignore' ? 'amber' : 'default'} />
+        <SummaryBadge label="Failure policy" value={desc.failure_policy || 'Fail'} color={desc.failure_policy === 'Ignore' ? 'amber' : 'default'} />
       </div>
 
       <InfoSection title="Summary">
@@ -68,25 +68,25 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
           <InfoRow label="Name" value={name} />
           <InfoRow label="UID" value={desc.uid || '-'} />
           <InfoRow label="Created" value={fmtRel(desc.created_at)} />
-          <InfoRow label="Resource Version" value={desc.resource_version || '-'} />
-          <InfoRow label="Failure Policy" value={desc.failure_policy || 'Fail'} />
-          <InfoRow label="Param Kind" value={desc.param_kind || '-'} />
-          {!validating && <InfoRow label="Reinvocation Policy" value={desc.reinvocation_policy || 'Never'} />}
-          <InfoRow label="Match Policy" value={match.matchPolicy || 'Equivalent'} />
+          <InfoRow label="Resource version" value={desc.resource_version || '-'} />
+          <InfoRow label="Failure policy" value={desc.failure_policy || 'Fail'} />
+          <InfoRow label="Param kind" value={desc.param_kind || '-'} />
+          {!validating && <InfoRow label="Reinvocation policy" value={desc.reinvocation_policy || 'Never'} />}
+          <InfoRow label="Match policy" value={match.matchPolicy || 'Equivalent'} />
         </div>
       </InfoSection>
 
-      <InfoSection title="Match Constraints">
+      <InfoSection title="Match constraints">
         <div className="space-y-2">
-          <SelectorRow label="Namespace Selector" selector={match.namespaceSelector} />
-          <SelectorRow label="Object Selector" selector={match.objectSelector} />
-          <RulesTable label="Resource Rules" rules={rules} />
-          {exclude.length > 0 && <RulesTable label="Exclude Resource Rules" rules={exclude} />}
+          <SelectorRow label="Namespace selector" selector={match.namespaceSelector} />
+          <SelectorRow label="Object selector" selector={match.objectSelector} />
+          <RulesTable label="Resource rules" rules={rules} />
+          {exclude.length > 0 && <RulesTable label="Exclude resource rules" rules={exclude} />}
         </div>
       </InfoSection>
 
       {matchConditions.length > 0 && (
-        <InfoSection title="Match Conditions">
+        <InfoSection title="Match conditions">
           <ExpressionList items={matchConditions.map((c) => ({ name: c?.name, expression: c?.expression }))} />
         </InfoSection>
       )}
@@ -105,7 +105,7 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
                 <div key={i} data-detail-card="" className="border-b border-hairline py-2 space-y-1" data-testid="admission-policy-validation">
                   <p className="font-mono text-xs text-slate-200 break-all">{v?.expression || '-'}</p>
                   {v?.message && <p className="text-xs text-slate-300"><Tx>Message</Tx>: {v.message}</p>}
-                  {v?.messageExpression && <p className="text-xs text-slate-300"><Tx>Message Expression</Tx>: <span className="font-mono break-all">{v.messageExpression}</span></p>}
+                  {v?.messageExpression && <p className="text-xs text-slate-300"><Tx>Message expression</Tx>: <span className="font-mono break-all">{v.messageExpression}</span></p>}
                   {v?.reason && <p className="text-xs text-slate-400"><Tx>Reason</Tx>: {v.reason}</p>}
                 </div>
               ))}
@@ -118,7 +118,7 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
             <div className="space-y-2">
               {mutations.map((m, i) => (
                 <div key={i} data-detail-card="" className="border-b border-hairline py-2 space-y-1" data-testid="admission-policy-mutation">
-                  <p className="text-xs text-slate-400"><Tx>Patch Type</Tx>: {m?.patchType || '-'}</p>
+                  <p className="text-xs text-slate-400"><Tx>Patch type</Tx>: {m?.patchType || '-'}</p>
                   <p className="font-mono text-xs text-slate-200 break-all">{m?.applyConfiguration?.expression || m?.jsonPatch?.expression || '-'}</p>
                 </div>
               ))}
@@ -128,13 +128,13 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
       )}
 
       {auditAnnotations.length > 0 && (
-        <InfoSection title="Audit Annotations">
+        <InfoSection title="Audit annotations">
           <ExpressionList items={auditAnnotations.map((a) => ({ name: a?.key, expression: a?.valueExpression }))} />
         </InfoSection>
       )}
 
       {(warnings.length > 0 || conditions.length > 0) && (
-        <InfoSection title="Type Checking">
+        <InfoSection title="Type checking">
           <div className="space-y-2">
             {warnings.map((w, i) => (
               <div key={i} data-detail-card="" className="rounded-sm border border-amber-700/60 bg-amber-900/20 px-2 py-1.5">
@@ -175,10 +175,10 @@ function BindingsTable({ bindings, validating }: { bindings: any[]; validating: 
         <thead>
           <tr className="bg-slate-800/60 text-slate-400">
             <Th className="text-left px-2 py-1.5">Name</Th>
-            {validating && <Th className="text-left px-2 py-1.5">Validation Actions</Th>}
-            <Th className="text-left px-2 py-1.5">Param Ref</Th>
-            <Th className="text-left px-2 py-1.5">Namespace Selector</Th>
-            <Th className="text-left px-2 py-1.5">Resource Rules</Th>
+            {validating && <Th className="text-left px-2 py-1.5">Validation actions</Th>}
+            <Th className="text-left px-2 py-1.5">Param ref</Th>
+            <Th className="text-left px-2 py-1.5">Namespace selector</Th>
+            <Th className="text-left px-2 py-1.5">Resource rules</Th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-700">
@@ -256,11 +256,11 @@ function RulesTable({ label, rules }: { label: string; rules: any[] }) {
         <table className="w-full text-xs border border-slate-700 rounded-sm">
           <thead>
             <tr className="bg-slate-800/60 text-slate-400">
-              <Th className="text-left px-2 py-1.5">API Groups</Th>
-              <Th className="text-left px-2 py-1.5">API Versions</Th>
+              <Th className="text-left px-2 py-1.5">API groups</Th>
+              <Th className="text-left px-2 py-1.5">API versions</Th>
               <Th className="text-left px-2 py-1.5">Operations</Th>
               <Th className="text-left px-2 py-1.5">Resources</Th>
-              <Th className="text-left px-2 py-1.5">Resource Names</Th>
+              <Th className="text-left px-2 py-1.5">Resource names</Th>
               <Th className="text-left px-2 py-1.5">Scope</Th>
             </tr>
           </thead>

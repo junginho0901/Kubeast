@@ -120,7 +120,7 @@ export default function Pods() {
       return [
         [tr('pods.stats.total', 'Total'), n(podStats.total), 'border-slate-700/70', 'text-slate-400'],
         [tr('pods.stats.ready', 'Ready'), n(podStats.ready), 'border-slate-700/70', 'text-emerald-300'],
-        [tr('pods.stats.notReady', 'Not Ready'), n(podStats.notReady), 'border-slate-700/70', 'text-amber-300'],
+        [tr('pods.stats.notReady', 'Not ready'), n(podStats.notReady), 'border-slate-700/70', 'text-amber-300'],
         [tr('pods.stats.pending', 'Pending'), n(podStats.pending), 'border-slate-700/70', 'text-yellow-300'],
         [tr('pods.stats.terminating', 'Terminating'), n(podStats.terminating), 'border-slate-700/70', 'text-amber-300'],
         [tr('pods.stats.error', 'Error'), n(podStats.error), 'border-slate-700/70', 'text-summary-text-error'],

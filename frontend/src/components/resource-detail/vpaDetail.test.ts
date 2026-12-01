@@ -88,25 +88,25 @@ const section = (html: string, title: string) => {
 
 describe('VPAInfo', () => {
   it('Update Policy: the mode, MinReplicas, OOMSeconds, the startup boost, the eviction requirements and recommenders', () => {
-    expect(section(drawer({ ...DESCRIBE, eviction_requirements: [{ resources: ['cpu'], changeRequirement: 'TargetHigherThanRequests' }], recommenders: [{ name: 'custom' }] }), 'Update Policy'))
-      .toBe('Update Policy Update Mode InPlace Min Replicas 2 Evict After OOM Seconds 300 Startup Boost cpu (type: Factor, factor: 2, durationSeconds: 10) Eviction Requirements cpu: TargetHigherThanRequests Recommenders custom')
+    expect(section(drawer({ ...DESCRIBE, eviction_requirements: [{ resources: ['cpu'], changeRequirement: 'TargetHigherThanRequests' }], recommenders: [{ name: 'custom' }] }), 'Update policy'))
+      .toBe('Update policy Update mode InPlace Min replicas 2 Evict after OOM seconds 300 Startup boost cpu (type: Factor, factor: 2, durationSeconds: 10) Eviction requirements cpu: TargetHigherThanRequests Recommenders custom')
   })
 
   it('Summary: the generation the status last saw', () => {
-    expect(section(drawer({ ...DESCRIBE, observed_generation: 7 }), 'Summary')).toContain('Observed Generation 7')
-    expect(section(drawer({ ...DESCRIBE, observed_generation: 0 }), 'Summary')).toContain('Observed Generation 0')
-    expect(section(drawer(DESCRIBE), 'Summary')).toContain('Observed Generation -')
+    expect(section(drawer({ ...DESCRIBE, observed_generation: 7 }), 'Summary')).toContain('Observed generation 7')
+    expect(section(drawer({ ...DESCRIBE, observed_generation: 0 }), 'Summary')).toContain('Observed generation 0')
+    expect(section(drawer(DESCRIBE), 'Summary')).toContain('Observed generation -')
   })
 
   it('Container Policies: the policies\' table, then their OOM, memory aggregation and startup boost', () => {
-    const part = section(drawer(DESCRIBE), 'Container Policies')
-    expect(part).toContain('Container OOM Bump Up Ratio OOM Min Bump Up Memory Aggregation Interval Seconds Memory Aggregation Interval Count Startup Boost app 1.5 100Mi 3600 8 - sidecar - - - - -')
+    const part = section(drawer(DESCRIBE), 'Container policies')
+    expect(part).toContain('Container OOM bump up ratio OOM min bump up Memory aggregation interval seconds Memory aggregation interval count Startup boost app 1.5 100Mi 3600 8 - sidecar - - - - -')
   })
 
   it('a VPA without them (or an older CRD): "-" in Update Policy and no second table', () => {
     const old = { ...DESCRIBE, update_mode: 'Auto', min_replicas: null, evict_after_oom_seconds: null, startup_boost: null, container_policies: [{ container_name: 'app', mode: 'Auto' }] }
     const html = drawer(old)
-    expect(section(html, 'Update Policy')).toBe('Update Policy Update Mode Auto Min Replicas - Evict After OOM Seconds - Startup Boost - Eviction Requirements - Recommenders -')
-    expect(section(html, 'Container Policies')).not.toContain('OOM Bump Up Ratio')
+    expect(section(html, 'Update policy')).toBe('Update policy Update mode Auto Min replicas - Evict after OOM seconds - Startup boost - Eviction requirements - Recommenders -')
+    expect(section(html, 'Container policies')).not.toContain('OOM bump up ratio')
   })
 })

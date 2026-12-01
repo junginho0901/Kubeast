@@ -83,7 +83,7 @@ export default function PriorityClassInfo({ name }: Props) {
       {/* Summary Badges */}
       <div className="flex flex-wrap gap-2">
         <SummaryBadge label="Value" value={value} color={value > 0 ? 'green' : 'default'} />
-        <SummaryText label="Global Default" value={globalDefault ? 'Yes' : 'No'} />
+        <SummaryText label="Global default" value={globalDefault ? 'Yes' : 'No'} />
         <SummaryBadge label="Preemption" value={preemption} color={preemption === 'PreemptLowerPriority' ? 'green' : 'default'} />
       </div>
 
@@ -97,16 +97,16 @@ export default function PriorityClassInfo({ name }: Props) {
       </InfoSection>
 
       {/* Priority Settings */}
-      <InfoSection title="Priority Settings">
+      <InfoSection title="Priority settings">
         <InfoGrid>
           <InfoRow label="Value" value={String(value)} />
-          <InfoRow label="Global Default" value={globalDefault ? 'Yes' : 'No'} />
-          <InfoRow label="Preemption Policy" value={preemption} />
+          <InfoRow label="Global default" value={globalDefault ? 'Yes' : 'No'} />
+          <InfoRow label="Preemption policy" value={preemption} />
         </InfoGrid>
       </InfoSection>
 
       {collidingGlobalDefaults.length > 0 && (
-        <InfoSection title="Global Default Conflict">
+        <InfoSection title="Global default conflict">
           <div data-detail-card="" className="rounded-lg border border-amber-700/50 bg-amber-900/20 p-2 space-y-1.5">
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200">
               <span>⚠ <Tx text="Multiple globalDefault PriorityClasses ({{n}}) — only one is honored" values={{ n: collidingGlobalDefaults.length + 1 }} /></span>
@@ -122,7 +122,7 @@ export default function PriorityClassInfo({ name }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title="Used By Pods ({{n}})" titleValues={{ n: usingTotal }}>
+      <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingTotal }}>
         {usingTotal === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No pod in the cluster uses this PriorityClass.</Tx></p>
         ) : (

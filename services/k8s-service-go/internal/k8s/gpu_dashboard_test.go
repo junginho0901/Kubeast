@@ -384,6 +384,48 @@ func TestGPUDashboard_MIGNoneIsOff(t *testing.T) {
 	}
 }
 
+// The GPU Operator's GPU Feature Discovery labels a T4 with the strategy single and mig.capable false: a GPU it says is
+// not MIG-capable uses no MIG device whatever the strategy, and without that label the strategy decides as before. The
+// node row keeps the strategy as labelled.
+func TestGPUDashboard_MIGIsOffOnAGPUThatIsNotMIGCapable(t *testing.T) {
+	for _, c := range []struct {
+		title   string
+		labels  map[string]string
+		enabled bool
+	}{
+		{"single, not MIG-capable", map[string]string{"nvidia.com/mig.strategy": "single", "nvidia.com/mig.capable": "false"}, false},
+		{"mixed, not MIG-capable", map[string]string{"nvidia.com/mig.strategy": "mixed", "nvidia.com/mig.capable": "false"}, false},
+		{"single, MIG-capable", map[string]string{"nvidia.com/mig.strategy": "single", "nvidia.com/mig.capable": "true"}, true},
+		{"single, no mig.capable label", map[string]string{"nvidia.com/mig.strategy": "single"}, true},
+		{"none, MIG-capable", map[string]string{"nvidia.com/mig.strategy": "none", "nvidia.com/mig.capable": "true"}, false},
+	} {
+		t.Run(c.title, func(t *testing.T) {
+			api := &listAPI{objects: map[string]any{"/api/v1/nodes": corev1.NodeList{Items: []corev1.Node{
+				gpuNodeObj("t4", corev1.ConditionTrue, false, c.labels, gpuList("nvidia.com/gpu", "4")),
+			}}}}
+			res, err := api.serve(t).GetGPUDashboard(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res["mig_enabled"] != c.enabled {
+				t.Errorf("mig_enabled = %v, want %v", res["mig_enabled"], c.enabled)
+			}
+			if got := gpuRow(t, res["gpu_nodes"].([]map[string]interface{}), "t4")["mig_strategy"]; got != c.labels["nvidia.com/mig.strategy"] {
+				t.Errorf("mig_strategy = %v, want the label %q", got, c.labels["nvidia.com/mig.strategy"])
+			}
+		})
+	}
+	// one MIG-capable node of two is enough
+	api := &listAPI{objects: map[string]any{"/api/v1/nodes": corev1.NodeList{Items: []corev1.Node{
+		gpuNodeObj("t4", corev1.ConditionTrue, false, map[string]string{"nvidia.com/mig.strategy": "single", "nvidia.com/mig.capable": "false"}, gpuList("nvidia.com/gpu", "1")),
+		gpuNodeObj("a100", corev1.ConditionTrue, false, map[string]string{"nvidia.com/mig.strategy": "single", "nvidia.com/mig.capable": "true"}, gpuList("nvidia.com/gpu", "1")),
+	}}}}
+	res, err := api.serve(t).GetGPUDashboard(context.Background())
+	if err != nil || res["mig_enabled"] != true {
+		t.Fatalf("a T4 and an A100: mig %v %v", res["mig_enabled"], err)
+	}
+}
+
 // The DCGM labels read as the exporter writes them now and before: hostname (Hostname until 4.6.0), UUID or uuid,
 // and the GPU's pod as exported_pod where the scrape renamed it, else pod.
 func TestGPUMetrics_ReadsTheExportersLabels(t *testing.T) {

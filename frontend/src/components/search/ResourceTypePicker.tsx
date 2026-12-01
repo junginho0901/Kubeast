@@ -94,7 +94,7 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
         className="btn btn-secondary h-10 flex items-center gap-2 text-sm"
       >
         <Search className="w-4 h-4 text-slate-400" />
-        {t('advancedSearch.selectResources', 'Select Resources')}
+        {t('advancedSearch.selectResources', 'Select resources')}
         {selected.size > 0 && (
           <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-primary-500/20 text-primary-400">
             {selected.size}
@@ -121,10 +121,10 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
               </div>
               <div className="flex gap-2 mt-2">
                 <button onClick={selectAll} className="btn-row flex-1">
-                  {t('advancedSearch.selectAll', 'Select All')}
+                  {t('advancedSearch.selectAll', 'Select all')}
                 </button>
                 <button onClick={clearAll} className="btn-row flex-1">
-                  {t('advancedSearch.clearAll', 'Clear All')}
+                  {t('advancedSearch.clearAll', 'Clear all')}
                 </button>
               </div>
             </div>

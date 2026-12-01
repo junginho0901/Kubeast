@@ -92,7 +92,7 @@ export default function Setup() {
           }`}
         >
           <Bot className="h-3.5 w-3.5" />
-          {tr('setup.wizard.ai', 'AI Model')}
+          {tr('setup.wizard.ai', 'AI model')}
         </div>
       </div>
 

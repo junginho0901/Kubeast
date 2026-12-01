@@ -50,7 +50,7 @@ interface ChatPanelProps {
 /**
  * 플로팅 AI 채팅 패널.
  *
- * - 첫 마운트 시 세션 자동 생성 (title="New Chat", 첫 질문 전송 후 AIService 가 제목 자동 갱신 + [플로팅] prefix)
+ * - 첫 마운트 시 세션 자동 생성 (title="New chat", 첫 질문 전송 후 AIService 가 제목 자동 갱신 + [플로팅] prefix)
  * - 질문 전송: `getSnapshot()` 으로 현재 화면 스냅샷 수집 후 JSON body 로 ai-service 에 전달
  * - 응답 스트리밍: `floatingChatStreamManager` 구독, 실시간 타자기 효과
  * - 스트리밍 완료 시 세션 상세(메시지 히스토리) 리프레시
@@ -82,7 +82,7 @@ export function ChatPanel({
   // 세션은 첫 질문 전송 시점에 생성 (D22 — AIChat 과 같은 세션 DB 공유).
   // mount 시점에 자동 생성하면 패널 열고 닫을 때마다 빈 세션이 누적된다.
   const createSessionMutation = useMutation({
-    mutationFn: () => api.createSession('New Chat'),
+    mutationFn: () => api.createSession('New chat'),
   })
 
   // 메시지 히스토리

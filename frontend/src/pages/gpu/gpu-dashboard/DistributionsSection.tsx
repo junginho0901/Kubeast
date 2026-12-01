@@ -24,7 +24,7 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
         <div className="flex items-center gap-2 mb-4">
           <Monitor className="h-4 w-4 text-slate-400" />
           <h2 className="text-lg font-semibold text-ink">
-            {tr('gpuDashboardPage.modelDist.title', 'GPU Models')}
+            {tr('gpuDashboardPage.modelDist.title', 'GPU models')}
           </h2>
         </div>
         {modelDistribution.length > 0 ? (
@@ -57,7 +57,7 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
           <div className="flex flex-wrap items-center gap-2">
             <Box className="h-4 w-4 text-slate-400" />
             <h2 className="text-lg font-semibold text-ink">
-              {tr('gpuDashboardPage.podStatus.title', 'Pod Status')}
+              {tr('gpuDashboardPage.podStatus.title', 'Pod status')}
             </h2>
             <span className="rounded-full bg-slate-700 px-2 py-0.5 text-xs text-slate-300" data-testid="gpu-pod-status-total">
               {data.gpu_pods.length}

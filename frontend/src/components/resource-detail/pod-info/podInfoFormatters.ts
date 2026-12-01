@@ -85,13 +85,13 @@ export function formatContainerSecurityContext(sc: any): Array<[string, string]>
   const get = (camel: string, snake: string) => sc[camel] ?? sc[snake]
   const rows: Array<[string, string]> = []
   if (sc.privileged != null) rows.push(['Privileged', String(sc.privileged)])
-  if (get('runAsUser', 'run_as_user') != null) rows.push(['Run As User', String(get('runAsUser', 'run_as_user'))])
-  if (get('runAsGroup', 'run_as_group') != null) rows.push(['Run As Group', String(get('runAsGroup', 'run_as_group'))])
-  if (get('runAsNonRoot', 'run_as_non_root') != null) rows.push(['Run As Non-Root', String(get('runAsNonRoot', 'run_as_non_root'))])
+  if (get('runAsUser', 'run_as_user') != null) rows.push(['Run as user', String(get('runAsUser', 'run_as_user'))])
+  if (get('runAsGroup', 'run_as_group') != null) rows.push(['Run as group', String(get('runAsGroup', 'run_as_group'))])
+  if (get('runAsNonRoot', 'run_as_non_root') != null) rows.push(['Run as non-root', String(get('runAsNonRoot', 'run_as_non_root'))])
   if (get('readOnlyRootFilesystem', 'read_only_root_filesystem') != null)
-    rows.push(['Read-Only Root FS', String(get('readOnlyRootFilesystem', 'read_only_root_filesystem'))])
+    rows.push(['Read-only root FS', String(get('readOnlyRootFilesystem', 'read_only_root_filesystem'))])
   if (get('allowPrivilegeEscalation', 'allow_privilege_escalation') != null)
-    rows.push(['Allow Privilege Escalation', String(get('allowPrivilegeEscalation', 'allow_privilege_escalation'))])
+    rows.push(['Allow privilege escalation', String(get('allowPrivilegeEscalation', 'allow_privilege_escalation'))])
   if (sc.capabilities) {
     if (Array.isArray(sc.capabilities.add) && sc.capabilities.add.length > 0)
       rows.push(['Capabilities (add)', sc.capabilities.add.join(', ')])

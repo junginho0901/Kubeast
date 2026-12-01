@@ -71,16 +71,16 @@ export default function ResourceSliceInfo({ name, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="Slice Info">
+      <InfoSection title="Slice info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading ResourceSlice details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
           <InfoRow label="Name" value={describe?.name || name} />
-          <InfoRow label="Node Name" value={describe?.node_name || '-'} />
+          <InfoRow label="Node name" value={describe?.node_name || '-'} />
           <InfoRow label="All Nodes" value={describe ? (describe.all_nodes ? 'Yes' : 'No') : '-'} />
-          {describe?.node_selector && <InfoRow label="Node Selector" value={JSON.stringify(describe.node_selector)} />}
-          <InfoRow label="Driver Name" value={describe?.driver_name || '-'} />
+          {describe?.node_selector && <InfoRow label="Node selector" value={JSON.stringify(describe.node_selector)} />}
+          <InfoRow label="Driver name" value={describe?.driver_name || '-'} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
@@ -90,7 +90,7 @@ export default function ResourceSliceInfo({ name, rawJson }: Props) {
           <div className="space-y-2">
             <InfoRow label="Name" value={text(poolName)} />
             {poolGeneration != null && <InfoRow label="Generation" value={String(poolGeneration)} />}
-            {poolSliceCount != null && <InfoRow label="Slice Count" value={String(poolSliceCount)} />}
+            {poolSliceCount != null && <InfoRow label="Slice count" value={String(poolSliceCount)} />}
           </div>
         </InfoSection>
       )}
@@ -134,7 +134,7 @@ export default function ResourceSliceInfo({ name, rawJson }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title="Device Allocations ({{n}})" titleValues={{ n: describe?.allocations ? allocations.length : '-' }}>
+      <InfoSection title="Device allocations ({{n}})" titleValues={{ n: describe?.allocations ? allocations.length : '-' }}>
         {describe?.allocations_error ? (
           <p className="text-xs text-red-400">{describe.allocations_error}</p>
         ) : describeError && !describe ? (

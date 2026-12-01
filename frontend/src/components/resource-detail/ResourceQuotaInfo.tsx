@@ -70,7 +70,7 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
       </InfoSection>
 
       {/* Resource Usage */}
-      <InfoSection title="Resource Usage">
+      <InfoSection title="Resource usage">
         {resourceKeys.length === 0 ? (
           <NoneText />
         ) : (
@@ -122,11 +122,11 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
 
       {/* Scope Selector */}
       {scopeSelector.length > 0 && (
-        <InfoSection title="Scope Selector">
+        <InfoSection title="Scope selector">
           <div className="space-y-2">
             {scopeSelector.map((expr: any, idx: number) => (
               <div key={idx} data-detail-card="" className="text-xs text-slate-200 border-t border-hairline py-2">
-                <InfoRow label="Scope Name" value={expr.scope_name || expr.scopeName || '-'} />
+                <InfoRow label="Scope name" value={expr.scope_name || expr.scopeName || '-'} />
                 <InfoRow label="Operator" value={expr.operator || '-'} />
                 {(expr.values || []).length > 0 && (
                   <InfoRow label="Values" value={(expr.values as string[]).join(', ')} />

@@ -86,16 +86,16 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
 
   return (
     <>
-      <InfoSection title="{{kind}} Info" titleValues={{ kind }}>
+      <InfoSection title="{{kind}} info" titleValues={{ kind }}>
         <div className="space-y-2">
           <InfoRow label="Kind" value={kind} />
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          {view && <InfoRow label="Ready Addresses" value={String(readyCount)} />}
-          {view && <InfoRow label="Not Ready Addresses" value={String(notReadyCount)} />}
+          {view && <InfoRow label="Ready addresses" value={String(readyCount)} />}
+          {view && <InfoRow label="Not ready addresses" value={String(notReadyCount)} />}
           {(readyCount + notReadyCount) > 0 && (
             <InfoRow
-              label="Ready Ratio"
+              label="Ready ratio"
               value={
                 <span className={`badge ${notReadyCount === 0 ? 'badge-success' : (readyCount === 0 ? 'badge-error' : 'badge-warning')}`}>
                   {Math.round((readyCount / (readyCount + notReadyCount)) * 100)}% ({readyCount}/{readyCount + notReadyCount})
@@ -104,7 +104,7 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
             />
           )}
           {view?.generation != null && <InfoRow label="Generation" value={String(view.generation)} />}
-          {view?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs break-all">{view.resource_version}</span>} />}
+          {view?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs break-all">{view.resource_version}</span>} />}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
         {isLoading && <p className="text-xs text-slate-400 mt-2"><Tx>Loading details...</Tx></p>}
@@ -138,13 +138,13 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
       )}
 
       {view && (view.ready_targets.length > 0 || view.ready_addresses.length > 0) && (
-        <InfoSection title="Ready Targets">
+        <InfoSection title="Ready targets">
           <Targets targets={view.ready_targets} fallbackIps={view.ready_addresses} tone="ready" />
         </InfoSection>
       )}
 
       {view && (view.not_ready_targets.length > 0 || view.not_ready_addresses.length > 0) && (
-        <InfoSection title="Not Ready Targets">
+        <InfoSection title="Not ready targets">
           <Targets targets={view.not_ready_targets} fallbackIps={view.not_ready_addresses} tone="notReady" />
         </InfoSection>
       )}
@@ -156,7 +156,7 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
             {subsets.map((s, i) => (
               <div key={i} data-detail-card="" className="border-b border-hairline py-2 break-words space-y-0.5 text-slate-200" data-testid="endpoints-subset">
                 <SubsetAddresses label="Addresses" addresses={s.addresses} testId="endpoints-subset-addresses" />
-                <SubsetAddresses label="Not Ready Addresses" addresses={s.not_ready_addresses} testId="endpoints-subset-not-ready-addresses" />
+                <SubsetAddresses label="Not ready addresses" addresses={s.not_ready_addresses} testId="endpoints-subset-not-ready-addresses" />
                 <div><span className="text-slate-400"><Tx>Ports</Tx>:</span> {s.ports.length ? formatPorts(s.ports) : <Tx>None</Tx>}</div>
               </div>
             ))}

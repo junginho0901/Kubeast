@@ -36,7 +36,7 @@ export default function BackendTLSPolicies() {
       yamlBodyTemplate={yamlBody}
       i18nPrefix="backendTLSPoliciesPage"
       strings={{
-        title: tr('backendTLSPoliciesPage.title', 'Backend TLS Policies'),
+        title: tr('backendTLSPoliciesPage.title', 'BackendTLSPolicies'),
         subtitle: tr('backendTLSPoliciesPage.subtitle', 'Inspect and manage Gateway API BackendTLSPolicy resources across namespaces.'),
         createButton: tr('backendTLSPoliciesPage.create', 'Create BackendTLSPolicy'),
         refreshTitle: tr('backendTLSPoliciesPage.refreshTitle', 'Force refresh'),
@@ -44,14 +44,14 @@ export default function BackendTLSPolicies() {
         allNamespaces: tr('backendTLSPoliciesPage.allNamespaces', 'All namespaces'),
         statsTotal: tr('backendTLSPoliciesPage.stats.total', 'Total'),
         statsAccepted: tr('backendTLSPoliciesPage.stats.accepted', 'Accepted'),
-        statsWithTargets: tr('backendTLSPoliciesPage.stats.withTargets', 'With Targets'),
+        statsWithTargets: tr('backendTLSPoliciesPage.stats.withTargets', 'With targets'),
         matchCount: (count: number) => tr('backendTLSPoliciesPage.matchCount', '{{count}} BackendTLSPolic{{suffix}} match.', {
           count,
           suffix: count === 1 ? 'y' : 'ies',
         }),
         tableNamespace: tr('backendTLSPoliciesPage.table.namespace', 'Namespace'),
         tableName: tr('backendTLSPoliciesPage.table.name', 'Name'),
-        tableTargetRef: tr('backendTLSPoliciesPage.table.targetRef', 'Target Ref'),
+        tableTargetRef: tr('backendTLSPoliciesPage.table.targetRef', 'Target ref'),
         tableStatus: tr('backendTLSPoliciesPage.table.status', 'Status'),
         tableAge: tr('backendTLSPoliciesPage.table.age', 'Age'),
         createDialogTitle: tr('backendTLSPoliciesPage.createTitle', 'Create BackendTLSPolicy from YAML'),

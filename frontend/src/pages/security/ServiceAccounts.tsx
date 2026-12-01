@@ -112,7 +112,7 @@ export default function ServiceAccounts() {
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
       [tr('serviceAccountsPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('serviceAccountsPage.stats.withPullSecrets', 'With Image Pull Secrets'), cards.withPullSecrets, 'border-slate-700 bg-slate-900/50', 'text-slate-300'],
+      [tr('serviceAccountsPage.stats.withPullSecrets', 'With image pull Secrets'), cards.withPullSecrets, 'border-slate-700 bg-slate-900/50', 'text-slate-300'],
     ],
     [cards.total, cards.withPullSecrets, tr],
   )
@@ -219,7 +219,7 @@ metadata:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('serviceAccountsPage.title', 'Service Accounts')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('serviceAccountsPage.title', 'ServiceAccounts')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('serviceAccountsPage.subtitle', 'Manage ServiceAccounts across namespaces.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

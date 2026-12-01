@@ -250,7 +250,7 @@ spec: {storageClassName: ${NS}-claim, accessModes: [ReadWriteOnce], resources: {
 
     const phases = (args: string) => countBy(kubectl(`get ${args} -o jsonpath='{range .items[*]}{.status.phase}{"\\n"}{end}'`).split('\n').filter(Boolean))
     const badges = (page_: typeof page, kind: 'PV' | 'PVC') =>
-      page_.locator(`span.badge[title="${kind} Status"], span.badge[title="${kind} 상태"]`).allTextContents()
+      page_.locator(`span.badge[title="${kind} status"], span.badge[title="${kind} 상태"]`).allTextContents()
         .then((texts) => Object.fromEntries(texts.map((t) => t.trim().split(/\s+/)).map(([, status, n]) => [status, Number(n)])))
     await expect(async () => {
       const wantPV = phases('pv')

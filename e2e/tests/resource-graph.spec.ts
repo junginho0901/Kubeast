@@ -85,14 +85,14 @@ test.describe('resource graph', () => {
     expect(errors).toEqual([])
   })
 
-  // The zoom buttons sat under the legend in the bottom-left corner, Fit View and Toggle Interactivity
+  // The zoom buttons sat under the legend in the bottom-left corner, Fit view and Toggle interactivity
   // also with the legend folded: each must be the top element at its centre, the legend open or folded.
   test('the zoom buttons are clear of the legend, open or folded, and Fit View takes a click', async ({ page }) => {
     await openGraph(page)
     const controls = page.locator('.react-flow__controls')
     const legendToggle = page.getByRole('button', { name: /^(Legend|범례)/ })
     const legend = legendToggle.locator('..')
-    const fitView = controls.getByRole('button', { name: 'Fit View', exact: true })
+    const fitView = controls.getByRole('button', { name: 'Fit view', exact: true })
     for (const size of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(size)
       for (const open of ['true', 'false']) {
@@ -101,7 +101,7 @@ test.describe('resource graph', () => {
         const where = `${size.width}×${size.height}, legend ${open === 'true' ? 'open' : 'folded'}`
         const [c, l] = [await box(controls), await box(legend)]
         expect(overlap(c, l), `${where}: controls ${JSON.stringify(c)}, legend ${JSON.stringify(l)}`).toBe(0)
-        for (const name of ['Zoom In', 'Zoom Out', 'Fit View', 'Toggle Interactivity']) {
+        for (const name of ['Zoom in', 'Zoom out', 'Fit view', 'Toggle interactivity']) {
           const onTop = await controls.getByRole('button', { name, exact: true }).evaluate((el) => {
             const r = el.getBoundingClientRect()
             const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
@@ -112,10 +112,10 @@ test.describe('resource graph', () => {
         await fitView.click({ trial: true, timeout: 20_000 })
       }
     }
-    // the click reaches Fit View: zoomed in, the graph moves back
+    // the click reaches Fit view: zoomed in, the graph moves back
     const transform = () => page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform)
     const before = await transform()
-    await controls.getByRole('button', { name: 'Zoom In', exact: true }).click()
+    await controls.getByRole('button', { name: 'Zoom in', exact: true }).click()
     await expect.poll(transform, { timeout: 20_000 }).not.toBe(before)
     const zoomed = await transform()
     await fitView.click()

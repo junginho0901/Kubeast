@@ -213,11 +213,11 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
       <div className="grid grid-cols-2 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('admissionPolicies.stats.total', 'Total Policies')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('admissionPolicies.stats.total', 'Total policies')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1" data-testid="admission-policies-total">{cards.total}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('admissionPolicies.stats.bindings', 'Total Bindings')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('admissionPolicies.stats.bindings', 'Total bindings')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.bindings}</p>
         </div>
       </div>

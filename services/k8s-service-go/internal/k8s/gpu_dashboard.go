@@ -170,6 +170,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 	gpuNodes := make([]map[string]interface{}, 0)
 	totalCapacity := 0
 	totalAllocatable := 0
+	migEnabled := false
 	var gfd gfdSharing
 
 	for _, node := range nodeList.Items {
@@ -224,6 +225,10 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		if v, ok := labels["nvidia.com/mig.strategy"]; ok {
 			gpuNode["mig_strategy"] = v
 		}
+		// GPU Feature Discovery's strategies are none, single and mixed; none (its default) and a GPU it labels not MIG-capable use no MIG device
+		if v := labels["nvidia.com/mig.strategy"]; v != "" && v != "none" && labels["nvidia.com/mig.capable"] != "false" {
+			migEnabled = true
+		}
 		if capByVendor["NVIDIA"] > 0 {
 			gfd.add(labels)
 		}
@@ -231,16 +236,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		gpuNodes = append(gpuNodes, gpuNode)
 	}
 
-	// MIG / Time-Slicing detection
-	migEnabled := false
 	timeSlicingEnabled := false
-	for _, gn := range gpuNodes {
-		// GPU Feature Discovery's strategies are none, single and mixed; none (its default) uses no MIG device
-		if v, _ := gn["mig_strategy"].(string); v != "" && v != "none" {
-			migEnabled = true
-			break
-		}
-	}
 	// time-slicing is on when a config was found or GPU Feature Discovery says a node's GPUs are time-sliced
 	if !podsOnly && timeSlicingConfig == nil {
 		if ns, names := timeSlicingNext(devicePlugins["NVIDIA"], gfd); len(names) > 0 {

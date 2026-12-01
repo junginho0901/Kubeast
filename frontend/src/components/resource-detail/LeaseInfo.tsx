@@ -66,7 +66,7 @@ export default function LeaseInfo({ name, namespace }: Props) {
       <div className="flex flex-wrap gap-2">
         <SummaryBadge label="Holder" value={dl(holder)} color={holder === 'Active' ? 'green' : holder === 'Expired' ? 'amber' : 'default'} />
         {leaseDuration != null && (
-          <SummaryBadge label="Lease Time" value={`${leaseDuration}s`} color="default" />
+          <SummaryBadge label="Lease time" value={`${leaseDuration}s`} color="default" />
         )}
         {leaseTransitions != null && (
           <SummaryBadge label="Transitions" value={String(leaseTransitions)} color={leaseTransitions > 0 ? 'amber' : 'default'} />
@@ -84,17 +84,17 @@ export default function LeaseInfo({ name, namespace }: Props) {
       </InfoSection>
 
       {/* Lease Spec */}
-      <InfoSection title="Lease Spec">
+      <InfoSection title="Lease spec">
         <InfoGrid>
-          <InfoRow label="Holder Identity" value={holderIdentity} />
-          <InfoRow label="Lease Duration" value={leaseDuration != null ? `${leaseDuration}s` : '-'} />
-          <InfoRow label="Lease Transitions" value={leaseTransitions != null ? String(leaseTransitions) : '-'} />
-          <InfoRow label="Renew Time" value={renewTime ? fmtRel(renewTime) : '-'} />
-          <InfoRow label="Acquire Time" value={acquireTime ? fmtRel(acquireTime) : '-'} />
-          {ageSeconds != null && <InfoRow label="Lease Age" value={fmtDur(ageSeconds)} />}
+          <InfoRow label="Holder identity" value={holderIdentity} />
+          <InfoRow label="Lease duration" value={leaseDuration != null ? `${leaseDuration}s` : '-'} />
+          <InfoRow label="Lease transitions" value={leaseTransitions != null ? String(leaseTransitions) : '-'} />
+          <InfoRow label="Renew time" value={renewTime ? fmtRel(renewTime) : '-'} />
+          <InfoRow label="Acquire time" value={acquireTime ? fmtRel(acquireTime) : '-'} />
+          {ageSeconds != null && <InfoRow label="Lease age" value={fmtDur(ageSeconds)} />}
           {expiresInSeconds != null && (
             <InfoRow
-              label="Expires In"
+              label="Expires in"
               value={
                 <span className={`badge ${expiresInSeconds < 0 ? 'badge-error' : (expiresInSeconds < 10 ? 'badge-warning' : 'badge-success')}`}>
                   {fmtDur(expiresInSeconds)}

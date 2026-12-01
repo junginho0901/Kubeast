@@ -81,15 +81,15 @@ export default function ReferenceGrantInfo({ name, namespace, rawJson }: Props) 
 
   return (
     <>
-      <InfoSection title="ReferenceGrant Info">
+      <InfoSection title="ReferenceGrant info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading ReferenceGrant details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="From Rules" value={from.length} />
-          <InfoRow label="To Rules" value={to.length} />
+          <InfoRow label="From rules" value={from.length} />
+          <InfoRow label="To rules" value={to.length} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
@@ -149,7 +149,7 @@ export default function ReferenceGrantInfo({ name, namespace, rawJson }: Props) 
       </InfoSection>
 
       {(dupFrom.length > 0 || dupTo.length > 0) && (
-        <InfoSection title="Rule Conflict Warnings ({{n}})" titleValues={{ n: dupFrom.length + dupTo.length }}>
+        <InfoSection title="Rule conflict warnings ({{n}})" titleValues={{ n: dupFrom.length + dupTo.length }}>
           <p className="text-xs text-amber-300 mb-2">
             <Tx>Duplicate from/to entries — admission silently unions them, so duplicates may indicate spec mistakes.</Tx></p>
           <div className="space-y-1 text-xs text-slate-200 break-words">
@@ -170,8 +170,8 @@ export default function ReferenceGrantInfo({ name, namespace, rawJson }: Props) 
       <InfoSection title="Lifecycle">
         <div className="space-y-2">
           <InfoRow label="UID" value={text(describe?.uid)} />
-          <InfoRow label="Resource Version" value={text(describe?.resource_version)} />
-          <InfoRow label="API Version" value={describe?.api_version || text(rawJson?.apiVersion)} />
+          <InfoRow label="Resource version" value={text(describe?.resource_version)} />
+          <InfoRow label="API version" value={describe?.api_version || text(rawJson?.apiVersion)} />
           <InfoRow label="Finalizers" value={finalizers.join(', ') || '-'} />
         </div>
       </InfoSection>

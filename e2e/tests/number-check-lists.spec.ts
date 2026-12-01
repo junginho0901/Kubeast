@@ -180,7 +180,7 @@ const SCREENS: Screen[] = [
       return {
         Total: list.length,
         Ready: running.filter((p) => other.includes(p) && allReady(p)).length,
-        'Not Ready': running.filter((p) => other.includes(p) && !allReady(p)).length,
+        'Not ready': running.filter((p) => other.includes(p) && !allReady(p)).length,
         Pending: other.filter((p) => p.status.phase === 'Pending').length,
         Terminating: terminating.length,
         Error: list.filter(error).length,
@@ -246,7 +246,7 @@ const SCREENS: Screen[] = [
   },
   {
     path: '/workloads/cronjobs', api: `/apis/batch/v1/namespaces/${NS}/cronjobs`, plural: 'cronjobs',
-    skip: { 'Next Run': 'a time computed from the schedule; dates-pages.spec.ts compares it', Age: AGE },
+    skip: { 'Next run': 'a time computed from the schedule; dates-pages.spec.ts compares it', Age: AGE },
     cards: (list) => ({
       Total: list.length,
       Active: list.filter((c) => (c.status.active ?? []).length > 0).length,
@@ -297,17 +297,17 @@ const SCREENS: Screen[] = [
     path: '/network/endpoints', api: `/api/v1/namespaces/${NS}/endpoints`, plural: 'endpoints',
     extra: {
       Ready: (o) => String((o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.addresses ?? []).length, 0)),
-      'Not Ready': (o) => String((o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.notReadyAddresses ?? []).length, 0)),
+      'Not ready': (o) => String((o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.notReadyAddresses ?? []).length, 0)),
     },
-    skip: { Addresses: 'the address list; Ready and Not Ready count it', Ports: 'the port list', Age: AGE },
+    skip: { Addresses: 'the address list; Ready and Not ready count it', Ports: 'the port list', Age: AGE },
     cards: (list) => {
       const ready = (o: Obj) => (o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.addresses ?? []).length, 0)
       const notReady = (o: Obj) => (o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.notReadyAddresses ?? []).length, 0)
       return {
         Total: list.length,
-        'With Ready': list.filter((o) => ready(o) > 0).length,
+        'With ready': list.filter((o) => ready(o) > 0).length,
         'With NotReady': list.filter((o) => notReady(o) > 0).length,
-        'Total Addresses': list.reduce((s, o) => s + ready(o) + notReady(o), 0),
+        'Total addresses': list.reduce((s, o) => s + ready(o) + notReady(o), 0),
       }
     },
   },
@@ -319,7 +319,7 @@ const SCREENS: Screen[] = [
       Ports: (o) => (o.ports ?? []).map((p: Obj) => `${p.name || '-'}:${p.port ?? '-'}${p.protocol ? `/${p.protocol}` : ''}${p.appProtocol ? ` (${p.appProtocol})` : ''}`).join(', ') || '-',
       Total: (o) => String((o.endpoints ?? []).length),
       Ready: (o) => String((o.endpoints ?? []).filter((e: Obj) => e.conditions?.ready !== false).length),
-      'Not Ready': (o) => String((o.endpoints ?? []).filter((e: Obj) => e.conditions?.ready === false).length),
+      'Not ready': (o) => String((o.endpoints ?? []).filter((e: Obj) => e.conditions?.ready === false).length),
     },
     skip: { Age: AGE },
     cards: (list) => {
@@ -327,8 +327,8 @@ const SCREENS: Screen[] = [
       const notReady = (o: Obj) => (o.endpoints ?? []).filter((e: Obj) => e.conditions?.ready === false).length
       return {
         Total: list.length,
-        'With Ready': list.filter((o) => ready(o) > 0).length,
-        'With Not Ready': list.filter((o) => notReady(o) > 0).length,
+        'With ready': list.filter((o) => ready(o) > 0).length,
+        'With not ready': list.filter((o) => notReady(o) > 0).length,
         'Total Endpoints': list.reduce((s, o) => s + (o.endpoints ?? []).length, 0),
       }
     },
@@ -339,26 +339,26 @@ const SCREENS: Screen[] = [
     skip: { Age: AGE },
     cards: (list) => ({
       Total: list.length,
-      'With Class': list.filter((i) => !!i.spec.ingressClassName).length,
+      'With class': list.filter((i) => !!i.spec.ingressClassName).length,
       'With TLS': list.filter((i) => (i.spec.tls ?? []).length > 0).length,
-      'With Address': list.filter((i) => (i.status.loadBalancer?.ingress ?? []).length > 0).length,
+      'With address': list.filter((i) => (i.status.loadBalancer?.ingress ?? []).length > 0).length,
     }),
   },
   {
     path: '/network/networkpolicies', api: `/apis/networking.k8s.io/v1/namespaces/${NS}/networkpolicies`, plural: 'networkpolicies',
     extra: {
-      'Ingress Rules': (o) => String((o.spec.ingress ?? []).length),
-      'Egress Rules': (o) => String((o.spec.egress ?? []).length),
+      'Ingress rules': (o) => String((o.spec.ingress ?? []).length),
+      'Egress rules': (o) => String((o.spec.egress ?? []).length),
     },
-    skip: { Types: 'policy types as text', 'Default Deny': 'checked by the cards', Age: AGE },
+    skip: { Types: 'policy types as text', 'Default deny': 'checked by the cards', Age: AGE },
     cards: (list) => {
       const types = (p: Obj): string[] => p.spec.policyTypes ?? ['Ingress']
       const all = (p: Obj) => Object.keys(p.spec.podSelector?.matchLabels ?? {}).length === 0 && (p.spec.podSelector?.matchExpressions ?? []).length === 0
       return {
         Total: list.length,
-        'Default Deny Ingress': list.filter((p) => types(p).includes('Ingress') && (p.spec.ingress ?? []).length === 0).length,
-        'Default Deny Egress': list.filter((p) => types(p).includes('Egress') && (p.spec.egress ?? []).length === 0).length,
-        'Selects All Pods': list.filter(all).length,
+        'Default deny Ingress': list.filter((p) => types(p).includes('Ingress') && (p.spec.ingress ?? []).length === 0).length,
+        'Default deny Egress': list.filter((p) => types(p).includes('Egress') && (p.spec.egress ?? []).length === 0).length,
+        'Selects all Pods': list.filter(all).length,
       }
     },
   },
@@ -378,7 +378,7 @@ const SCREENS: Screen[] = [
     skip: { Age: AGE },
     cards: (list) => ({
       Total: list.length,
-      'Total Data Keys': list.reduce((s, c) => s + Object.keys(c.data ?? {}).length + Object.keys(c.binaryData ?? {}).length, 0),
+      'Total data keys': list.reduce((s, c) => s + Object.keys(c.data ?? {}).length + Object.keys(c.binaryData ?? {}).length, 0),
     }),
   },
   {
@@ -390,19 +390,19 @@ const SCREENS: Screen[] = [
     path: '/security/serviceaccounts', api: `/api/v1/namespaces/${NS}/serviceaccounts`, plural: 'serviceaccounts',
     extra: { Secrets: (o) => String((o.secrets ?? []).length) },
     skip: { Age: AGE },
-    cards: (list) => ({ Total: list.length, 'With Image Pull Secrets': list.filter((s) => (s.imagePullSecrets ?? []).length > 0).length }),
+    cards: (list) => ({ Total: list.length, 'With image pull Secrets': list.filter((s) => (s.imagePullSecrets ?? []).length > 0).length }),
   },
   {
     path: '/security/roles', api: `/apis/rbac.authorization.k8s.io/v1/namespaces/${NS}/roles`, plural: 'roles',
     extra: { Rules: (o) => String((o.rules ?? []).length) },
     skip: { Age: AGE },
-    cards: (list) => ({ Total: list.length, 'Total Rules': list.reduce((s, r) => s + (r.rules ?? []).length, 0) }),
+    cards: (list) => ({ Total: list.length, 'Total rules': list.reduce((s, r) => s + (r.rules ?? []).length, 0) }),
   },
   {
     path: '/security/rolebindings', api: `/apis/rbac.authorization.k8s.io/v1/namespaces/${NS}/rolebindings`, plural: 'rolebindings',
     extra: { Subjects: (o) => String((o.subjects ?? []).length) },
-    skip: { 'Role Ref': 'kubectl prints Role as Kind/name; the name is compared through the row', Age: AGE },
-    cards: (list) => ({ Total: list.length, 'Total Subjects': list.reduce((s, r) => s + (r.subjects ?? []).length, 0) }),
+    skip: { 'Role ref': 'kubectl prints Role as Kind/name; the name is compared through the row', Age: AGE },
+    cards: (list) => ({ Total: list.length, 'Total subjects': list.reduce((s, r) => s + (r.subjects ?? []).length, 0) }),
   },
   {
     path: '/cluster/resourcequotas', api: `/api/v1/namespaces/${NS}/resourcequotas`, plural: 'resourcequotas',
@@ -412,8 +412,8 @@ const SCREENS: Screen[] = [
       const keys = (q: Obj) => Object.keys(q.status?.hard ?? q.spec.hard ?? {})
       return {
         Total: list.length,
-        'With CPU Quota': list.filter((q) => keys(q).some((k) => k === 'cpu' || k === 'requests.cpu' || k === 'limits.cpu')).length,
-        'With Memory Quota': list.filter((q) => keys(q).some((k) => k === 'memory' || k === 'requests.memory' || k === 'limits.memory')).length,
+        'With CPU quota': list.filter((q) => keys(q).some((k) => k === 'cpu' || k === 'requests.cpu' || k === 'limits.cpu')).length,
+        'With memory quota': list.filter((q) => keys(q).some((k) => k === 'memory' || k === 'requests.memory' || k === 'limits.memory')).length,
       }
     },
   },
@@ -422,8 +422,8 @@ const SCREENS: Screen[] = [
     skip: { Types: 'limit types as text', Age: AGE },
     cards: (list) => ({
       Total: list.length,
-      'Container Limits': list.filter((l) => (l.spec.limits ?? []).some((x: Obj) => x.type === 'Container')).length,
-      'Pod Limits': list.filter((l) => (l.spec.limits ?? []).some((x: Obj) => x.type === 'Pod')).length,
+      'Container limits': list.filter((l) => (l.spec.limits ?? []).some((x: Obj) => x.type === 'Container')).length,
+      'Pod limits': list.filter((l) => (l.spec.limits ?? []).some((x: Obj) => x.type === 'Pod')).length,
     }),
   },
 ]
@@ -457,13 +457,13 @@ const policyScreen = (plural: string, bindings: string): Omit<Screen, 'path'> =>
   skip: { Age: AGE },
   cards: (list) => {
     const count = bindingsOf(bindings)
-    return { 'Total Policies': list.length, 'Total Bindings': list.reduce((s, p) => s + count(p), 0) }
+    return { 'Total policies': list.length, 'Total bindings': list.reduce((s, p) => s + count(p), 0) }
   },
 })
 const webhookScreen = (plural: string): Omit<Screen, 'path'> => ({
   api: `/apis/admissionregistration.k8s.io/v1/${plural}`, plural, clusterScoped: true,
   skip: { Age: AGE },
-  cards: (list) => ({ 'Total Configurations': list.length, 'Total Webhooks': list.reduce((s, c) => s + (c.webhooks ?? []).length, 0) }),
+  cards: (list) => ({ 'Total configurations': list.length, 'Total webhooks': list.reduce((s, c) => s + (c.webhooks ?? []).length, 0) }),
 })
 
 const SCREENS_CLUSTER: Screen[] = [
@@ -515,7 +515,7 @@ const SCREENS_CLUSTER: Screen[] = [
   },
   {
     path: '/storage?tab=volumeattachments', api: '/apis/storage.k8s.io/v1/volumeattachments', plural: 'volumeattachments', clusterScoped: true,
-    alias: { 'Persistent Volume': 'PV' },
+    alias: { 'PersistentVolume': 'PV' },
     // the column is a state badge: an error first, then attached or not
     shape: { Attached: (v, o) => (vaError(o) ? 'Error' : v === 'true' ? 'Attached' : 'Detached') },
     extra: { Error: (o) => vaError(o) || '-' },
@@ -542,8 +542,8 @@ const SCREENS_CLUSTER: Screen[] = [
     cards: (list) => ({
       Total: list.length,
       Default: list.filter((o) => o.metadata.annotations?.['ingressclass.kubernetes.io/is-default-class'] === 'true').length,
-      'With Parameters': list.filter((o) => o.spec.parameters).length,
-      'With Annotations': list.filter((o) => Object.keys(o.metadata.annotations ?? {}).length > 0).length,
+      'With parameters': list.filter((o) => o.spec.parameters).length,
+      'With annotations': list.filter((o) => Object.keys(o.metadata.annotations ?? {}).length > 0).length,
     }),
   },
   {
@@ -551,27 +551,27 @@ const SCREENS_CLUSTER: Screen[] = [
     skip: { Age: AGE },
     cards: (list) => ({
       Total: list.length,
-      'Global Default': list.filter((o) => o.globalDefault === true).length,
+      'Global default': list.filter((o) => o.globalDefault === true).length,
       Preempting: list.filter((o) => (o.preemptionPolicy ?? 'PreemptLowerPriority') === 'PreemptLowerPriority').length,
     }),
   },
   {
     path: '/cluster/runtimeclasses', api: '/apis/node.k8s.io/v1/runtimeclasses', plural: 'runtimeclasses', clusterScoped: true,
     skip: { Age: AGE },
-    cards: (list) => ({ Total: list.length, 'Unique Handlers': new Set(list.map((o) => o.handler)).size }),
+    cards: (list) => ({ Total: list.length, 'Unique handlers': new Set(list.map((o) => o.handler)).size }),
   },
   {
     path: '/security/clusterroles', api: '/apis/rbac.authorization.k8s.io/v1/clusterroles', plural: 'clusterroles', clusterScoped: true,
     extra: { Rules: (o) => String((o.rules ?? []).length) },
     skip: { Age: AGE },
-    cards: (list) => ({ Total: list.length, 'Total Rules': list.reduce((s, r) => s + (r.rules ?? []).length, 0) }),
+    cards: (list) => ({ Total: list.length, 'Total rules': list.reduce((s, r) => s + (r.rules ?? []).length, 0) }),
   },
   {
     path: '/security/clusterrolebindings', api: '/apis/rbac.authorization.k8s.io/v1/clusterrolebindings', plural: 'clusterrolebindings', clusterScoped: true,
-    alias: { 'Role Ref': 'Role' },
+    alias: { 'Role ref': 'Role' },
     extra: { Subjects: (o) => String((o.subjects ?? []).length) },
     skip: { Age: AGE },
-    cards: (list) => ({ Total: list.length, 'Total Subjects': list.reduce((s, r) => s + (r.subjects ?? []).length, 0) }),
+    cards: (list) => ({ Total: list.length, 'Total subjects': list.reduce((s, r) => s + (r.subjects ?? []).length, 0) }),
   },
   {
     path: '/cluster/leases', api: '/apis/coordination.k8s.io/v1/leases', plural: 'leases', allNamespaces: true,
@@ -579,8 +579,8 @@ const SCREENS_CLUSTER: Screen[] = [
     skip: { Age: AGE },
     cards: (list) => ({
       Total: list.length,
-      'With Holder': list.filter((o) => o.spec.holderIdentity).length,
-      'Without Holder': list.filter((o) => !o.spec.holderIdentity).length,
+      'With holder': list.filter((o) => o.spec.holderIdentity).length,
+      'Without holder': list.filter((o) => !o.spec.holderIdentity).length,
     }),
   },
   { path: '/cluster/mutatingwebhookconfigurations', ...webhookScreen('mutatingwebhookconfigurations') },
@@ -611,9 +611,9 @@ const routeScreen = (plural: string): Omit<Screen, 'path'> => ({
   // kubectl prints the hostnames as JSON; Kubeast lists them, and a route with none matches every host
   shape: { Hostnames: (v) => (v ? (JSON.parse(v) as string[]).join(', ') : '*') },
   extra: {
-    'Parent Refs': (o) => String((o.spec.parentRefs ?? []).length),
+    'Parent refs': (o) => String((o.spec.parentRefs ?? []).length),
     Rules: (o) => String((o.spec.rules ?? []).length),
-    'Backend Refs': (o) => String((o.spec.rules ?? []).reduce((s: number, r: Obj) => s + (r.backendRefs ?? []).length, 0)),
+    'Backend refs': (o) => String((o.spec.rules ?? []).reduce((s: number, r: Obj) => s + (r.backendRefs ?? []).length, 0)),
     Status: (o) => summary(routeConds(o), 'Accepted', 'ResolvedRefs'),
   },
   skip: { Age: AGE },
@@ -621,7 +621,7 @@ const routeScreen = (plural: string): Omit<Screen, 'path'> => ({
     Total: list.length,
     Accepted: list.filter((o) => routeHolds(o, 'Accepted')).length,
     ResolvedRefs: list.filter((o) => routeHolds(o, 'ResolvedRefs')).length,
-    'With Hostnames': list.filter((o) => (o.spec.hostnames ?? []).length > 0).length,
+    'With hostnames': list.filter((o) => (o.spec.hostnames ?? []).length > 0).length,
   }),
 })
 const gatewayScreens = (served: Record<string, string>): Screen[] => [
@@ -630,7 +630,7 @@ const gatewayScreens = (served: Record<string, string>): Screen[] => [
     extra: {
       Conditions: (o) => summary(o.status?.conditions, 'Accepted'),
       // Kind.group/name (ns: …), as Kubeast writes a reference
-      'Parameters Ref': (o) => {
+      'Parameters ref': (o) => {
         const p = o.spec.parametersRef
         return p ? `${p.kind || '-'}${p.group ? `.${p.group}` : ''}${p.name ? `/${p.name}` : ''}${p.namespace ? ` (ns: ${p.namespace})` : ''}` : '-'
       },
@@ -639,17 +639,17 @@ const gatewayScreens = (served: Record<string, string>): Screen[] => [
     cards: (list) => ({
       Total: list.length,
       Accepted: list.filter((o) => cond(o, 'Accepted') === 'True').length,
-      'With Parameters': list.filter((o) => o.spec.parametersRef).length,
-      'With Annotations': list.filter((o) => Object.keys(o.metadata.annotations ?? {}).length > 0).length,
+      'With parameters': list.filter((o) => o.spec.parametersRef).length,
+      'With annotations': list.filter((o) => Object.keys(o.metadata.annotations ?? {}).length > 0).length,
     }),
   },
   {
     path: '/gateway/gateways', api: `/apis/${GW}/v1/namespaces/${NS}/gateways`, plural: 'gateways', cluster: 'test2',
-    alias: { 'Class Name': 'Class' },
+    alias: { 'Class name': 'Class' },
     extra: {
       Conditions: (o) => summary(o.status?.conditions, 'Programmed', 'Accepted'),
       Listeners: (o) => String((o.spec.listeners ?? []).length),
-      'Attached Routes': (o) => String((o.status?.listeners ?? []).reduce((s: number, l: Obj) => s + (l.attachedRoutes ?? 0), 0)),
+      'Attached routes': (o) => String((o.status?.listeners ?? []).reduce((s: number, l: Obj) => s + (l.attachedRoutes ?? 0), 0)),
       Addresses: (o) => String((o.status?.addresses ?? []).length),
     },
     skip: { Age: AGE },
@@ -657,7 +657,7 @@ const gatewayScreens = (served: Record<string, string>): Screen[] => [
       Total: list.length,
       Programmed: list.filter((o) => cond(o, 'Programmed') === 'True').length,
       Accepted: list.filter((o) => cond(o, 'Accepted') === 'True').length,
-      'With Address': list.filter((o) => (o.status?.addresses ?? []).length > 0).length,
+      'With address': list.filter((o) => (o.status?.addresses ?? []).length > 0).length,
     }),
   },
   { path: '/gateway/httproutes', ...routeScreen('httproutes') },
@@ -671,20 +671,20 @@ const gatewayScreens = (served: Record<string, string>): Screen[] => [
     skip: { Age: AGE },
     cards: (list) => ({
       Total: list.length,
-      'With From': list.filter((o) => (o.spec.from ?? []).length > 0).length,
-      'With To': list.filter((o) => (o.spec.to ?? []).length > 0).length,
-      'With Labels': list.filter((o) => Object.keys(o.metadata.labels ?? {}).length > 0).length,
+      'With from': list.filter((o) => (o.spec.from ?? []).length > 0).length,
+      'With to': list.filter((o) => (o.spec.to ?? []).length > 0).length,
+      'With labels': list.filter((o) => Object.keys(o.metadata.labels ?? {}).length > 0).length,
     }),
   },
   {
     path: '/gateway/backendtlspolicies', api: `/apis/${GW}/${served.backendtlspolicies}/namespaces/${NS}/backendtlspolicies`, plural: 'backendtlspolicies', cluster: 'test2',
     extra: {
-      'Target Ref': (o) => (o.spec.targetRefs ?? []).map((r: Obj) => `${r.kind || 'Service'}/${r.name || '-'}`).join(', ') || '-',
+      'Target ref': (o) => (o.spec.targetRefs ?? []).map((r: Obj) => `${r.kind || 'Service'}/${r.name || '-'}`).join(', ') || '-',
       // the Accepted condition (its reason when it does not hold), else the first condition's type
       Status: (o) => {
         const conds = policyConds(o)
         const accepted = conds.find((c) => c.type === 'Accepted')
-        if (accepted) return accepted.status === 'True' ? 'Accepted' : accepted.reason || 'Not Accepted'
+        if (accepted) return accepted.status === 'True' ? 'Accepted' : accepted.reason || 'Not accepted'
         return conds[0]?.type || '-'
       },
     },
@@ -692,13 +692,13 @@ const gatewayScreens = (served: Record<string, string>): Screen[] => [
     cards: (list) => ({
       Total: list.length,
       Accepted: list.filter((o) => policyConds(o).some((c) => c.type === 'Accepted' && c.status === 'True')).length,
-      'With Targets': list.filter((o) => (o.spec.targetRefs ?? []).length > 0).length,
+      'With targets': list.filter((o) => (o.spec.targetRefs ?? []).length > 0).length,
     }),
   },
 ]
 // live updates that empty a value, which a row merged with the update kept (and three kinds had no live updates)
 const GATEWAY_LIVE: { path: string; name: string; column: string; want: string; change: string }[] = [
-  { path: '/gateway/gatewayclasses', name: 'num-gc-ready', column: 'Parameters Ref', want: '-', change: `patch gatewayclass num-gc-ready --type=json -p=${arg([{ op: 'remove', path: '/spec/parametersRef' }])}` },
+  { path: '/gateway/gatewayclasses', name: 'num-gc-ready', column: 'Parameters ref', want: '-', change: `patch gatewayclass num-gc-ready --type=json -p=${arg([{ op: 'remove', path: '/spec/parametersRef' }])}` },
   { path: '/gateway/gateways', name: 'num-gw-a', column: 'Conditions', want: 'Unknown', change: `patch gateway num-gw-a -n ${NS} --subresource=status --type=merge -p=${arg({ status: { conditions: [] } })}` },
   { path: '/gateway/httproutes', name: 'num-http-a', column: 'Hostnames', want: '*', change: `patch httproute num-http-a -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/spec/hostnames' }])}` },
   { path: '/gateway/grpcroutes', name: 'num-grpc-a', column: 'Hostnames', want: '*', change: `patch grpcroute num-grpc-a -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/spec/hostnames' }])}` },
@@ -716,7 +716,7 @@ const VPA_SCREEN: Screen = {
   alias: { Memory: 'Mem' },
   extra: { Reference: (o) => (o.spec.targetRef ? `${o.spec.targetRef.kind}/${o.spec.targetRef.name}` : '-') },
   skip: { Age: AGE },
-  cards: (list) => ({ Total: list.length, Provided: list.filter(vpaProvided).length, 'Not Provided': list.filter((o) => !vpaProvided(o)).length }),
+  cards: (list) => ({ Total: list.length, Provided: list.filter(vpaProvided).length, 'Not provided': list.filter((o) => !vpaProvided(o)).length }),
 }
 const registeredOn = async (page: Page, id: string) => {
   const body = await (await page.request.get('/api/v1/clusters')).json()
@@ -748,7 +748,7 @@ const CR_SCREEN: Screen = {
   // the API server prints a date column as its age ("5m1s"), which grows while it is read
   spans: { Seen: (o) => !!o.status?.lastSeen },
   skip: { Age: AGE },
-  cards: (list) => ({ 'Total Instances': list.length, 'Unique Kinds': 1, Namespaces: new Set(list.map((o) => o.metadata.namespace)).size }),
+  cards: (list) => ({ 'Total instances': list.length, 'Unique kinds': 1, Namespaces: new Set(list.map((o) => o.metadata.namespace)).size }),
 }
 // every custom resource instance of a cluster, each CRD's as kubectl lists them
 function allCustomResources(cluster: string) {
@@ -1137,7 +1137,7 @@ test.describe('number check — list screens', () => {
       const vpaWide = `num-vpa-wide-${Date.now().toString(36)}`
       if (wide) t2.kubectl('apply --server-side --field-manager=e2e-numbers -f -', JSON.stringify(vpa17(NS, vpaWide)))
       else test.info().annotations.push({ type: 'skip', description: `MinReplicas and OOMSeconds: ${VPA17_MISSING}` })
-      const screen: Screen = wide ? VPA_SCREEN : { ...VPA_SCREEN, allColumns: false, skip: { ...VPA_SCREEN.skip, 'Min Replicas': VPA17_MISSING, 'OOM Seconds': VPA17_MISSING } }
+      const screen: Screen = wide ? VPA_SCREEN : { ...VPA_SCREEN, allColumns: false, skip: { ...VPA_SCREEN.skip, 'Min replicas': VPA17_MISSING, 'OOM seconds': VPA17_MISSING } }
       await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
       const held = await page.context().newPage()
       await held.routeWebSocket(/wsMultiplexer/, () => {})
@@ -1148,12 +1148,12 @@ test.describe('number check — list screens', () => {
       if (wide) {
         await test.step(`${VPA_SCREEN.path} · a live update that removes ${vpaWide}'s minReplicas`, async () => {
           await page.goto(screenUrl(VPA_SCREEN))
-          await expect.poll(() => cellOf(page, vpaWide, 'Min Replicas'), { timeout: 20_000 }).toBe('2')
+          await expect.poll(() => cellOf(page, vpaWide, 'Min replicas'), { timeout: 20_000 }).toBe('2')
           t2.kubectl(`patch verticalpodautoscaler ${vpaWide} -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/spec/updatePolicy/minReplicas' }])}`)
           try {
-            await expect.poll(() => cellOf(page, vpaWide, 'Min Replicas'), { timeout: 20_000 }).toBe('-')
+            await expect.poll(() => cellOf(page, vpaWide, 'Min replicas'), { timeout: 20_000 }).toBe('-')
           } catch {
-            expect.soft(await cellOf(page, vpaWide, 'Min Replicas'), `${vpaWide} · Min Replicas after the live update`).toBe('-')
+            expect.soft(await cellOf(page, vpaWide, 'Min replicas'), `${vpaWide} · Min replicas after the live update`).toBe('-')
           }
           await compareScreen(page, screen, 'live, after minReplicas went', false)
         })
@@ -1210,8 +1210,8 @@ test.describe('number check — list screens', () => {
           expect.soft(await shown(), 'every instance with its Kind and group').toEqual(want.map((w) => w.key).sort())
         }
         const { cards } = await readScreen(page)
-        expect.soft(cards['Total Instances'], 'card Total Instances').toBe(want.length)
-        expect.soft(cards['Unique Kinds'], 'card Unique Kinds — one per CRD').toBe(new Set(want.map((w) => w.crd)).size)
+        expect.soft(cards['Total instances'], 'card Total instances').toBe(want.length)
+        expect.soft(cards['Unique kinds'], 'card Unique kinds — one per CRD').toBe(new Set(want.map((w) => w.crd)).size)
         expect.soft(cards.Namespaces, 'card Namespaces').toBe(new Set(want.filter((w) => w.namespace).map((w) => w.namespace)).size)
       })
       await test.step(`${CR_SCREEN.path} · Widget (numbers.kubeast.io)`, () => compareScreen(page, CR_SCREEN, 'one CRD'))
@@ -1686,15 +1686,15 @@ test.describe('number check — list screens', () => {
         }))
         kubectl(statusPatch([{ op: 'add', path: '/status/lastScheduleTime', value: ago(10) }]))
         await watching(s, CRON)
-        await follows(s, CRON, [], { 'Last Schedule': '10d', 'title:Next Run': expect.stringContaining('Asia/Seoul') })
+        await follows(s, CRON, [], { 'Last schedule': '10d', 'title:Next run': expect.stringContaining('Asia/Seoul') })
         await follows(s, CRON, [
           specPatch([{ op: 'replace', path: '/spec/timeZone', value: 'Etc/UTC' }]),
           statusPatch([{ op: 'replace', path: '/status/lastScheduleTime', value: ago(3) }]),
-        ], { 'Last Schedule': '3d', 'title:Next Run': expect.stringContaining('Etc/UTC') })
+        ], { 'Last schedule': '3d', 'title:Next run': expect.stringContaining('Etc/UTC') })
         await follows(s, CRON, [
           specPatch([{ op: 'remove', path: '/spec/timeZone' }]),
           statusPatch([{ op: 'remove', path: '/status/lastScheduleTime' }]),
-        ], { 'Last Schedule': '-', 'title:Next Run': expect.not.stringMatching(/Asia\/Seoul|Etc\/UTC/) })
+        ], { 'Last schedule': '-', 'title:Next run': expect.not.stringMatching(/Asia\/Seoul|Etc\/UTC/) })
       })
 
       await test.step('a VolumeAttachment reads its state from each update, and no error stays after it clears', async () => {
@@ -1741,10 +1741,10 @@ test.describe('number check — list screens', () => {
           subsets: [{ addresses: [{ ip: '192.0.2.20' }], notReadyAddresses: [{ ip: '192.0.2.21' }], ports: [port] }],
         }))
         await watching(s, EP)
-        await follows(s, EP, [], { Addresses: '192.0.2.20 | not-ready: 192.0.2.21', Ports: 'http:80/TCP', Ready: '1', 'Not Ready': '1' })
+        await follows(s, EP, [], { Addresses: '192.0.2.20 | not-ready: 192.0.2.21', Ports: 'http:80/TCP', Ready: '1', 'Not ready': '1' })
         await follows(s, EP, [subsets([{ addresses: [{ ip: '192.0.2.20' }, { ip: '192.0.2.21' }], ports: [port] }])],
-          { Addresses: '192.0.2.20, 192.0.2.21', Ports: 'http:80/TCP', Ready: '2', 'Not Ready': '0' })
-        await follows(s, EP, [subsets(null)], { Addresses: '-', Ports: '-', Ready: '0', 'Not Ready': '0' })
+          { Addresses: '192.0.2.20, 192.0.2.21', Ports: 'http:80/TCP', Ready: '2', 'Not ready': '0' })
+        await follows(s, EP, [subsets(null)], { Addresses: '-', Ports: '-', Ready: '0', 'Not ready': '0' })
       })
 
       await test.step('an IngressClass follows its parameters and its row goes when it is deleted', async () => {
@@ -1774,7 +1774,7 @@ test.describe('number check — list screens', () => {
         const opened = async (p: Page) => {
           await p.locator('main tbody tr').getByRole('cell', { name: NP, exact: true }).click()
           const drawer = p.locator(DRAWER).last()
-          await expect(drawer).toContainText('NetworkPolicy Info', { timeout: 20_000 })
+          await expect(drawer).toContainText('NetworkPolicy info', { timeout: 20_000 })
           const read = {
             peers: await p.getByTestId('netpol-rule-peers').allInnerTexts(),
             ports: await p.getByTestId('netpol-rule-ports').allInnerTexts(),
@@ -1809,7 +1809,7 @@ test.describe('number check — list screens', () => {
           },
         }))
         await watching(s, NP)
-        await follows(s, NP, [], { 'Pod Selector': 'app=num-live', Types: 'Ingress, Egress', 'Ingress Rules': '1', 'Egress Rules': '1', 'Default Deny': '-' })
+        await follows(s, NP, [], { 'Pod selector': 'app=num-live', Types: 'Ingress, Egress', 'Ingress rules': '1', 'Egress rules': '1', 'Default deny': '-' })
         // held has only the list API's row, page the row a live update left; each says what the object has
         for (const [way, p] of [['from the list API', held], ['from a live update', page]] as const) {
           const { peers, ports, text } = await opened(p)
@@ -1821,13 +1821,13 @@ test.describe('number check — list screens', () => {
         // a drawer left open follows the object, from the list and from a link on another page
         const egressTo = (app: string) => `patch networkpolicy ${NP} -n ${NS} --type=json -p=${arg([{ op: 'replace', path: '/spec/egress/0/to/0/podSelector/matchLabels/app', value: app }])}`
         await page.locator('main tbody tr').getByRole('cell', { name: NP, exact: true }).click()
-        await expect(page.locator(DRAWER).last()).toContainText('NetworkPolicy Info', { timeout: 20_000 })
+        await expect(page.locator(DRAWER).last()).toContainText('NetworkPolicy info', { timeout: 20_000 })
         kubectl(egressTo('db-next'))
         await expect.poll(() => page.getByTestId('netpol-rule-peers').allInnerTexts(), { timeout: 20_000, message: `${NP} open drawer after a change` })
           .toEqual([rules.peers[0], 'To: pods app=db-next in namespaces team=db'])
         await page.keyboard.press('Escape')
         await page.goto(`/workloads/pods?cluster=self&namespace=${NS}&detail=NetworkPolicy/${NS}/${NP}`)
-        await expect(page.locator(DRAWER).last()).toContainText('NetworkPolicy Info', { timeout: 20_000 })
+        await expect(page.locator(DRAWER).last()).toContainText('NetworkPolicy info', { timeout: 20_000 })
         await expect.poll(() => page.getByTestId('netpol-rule-peers').allInnerTexts(), { timeout: 20_000, message: `${NP} drawer by link` })
           .toEqual([rules.peers[0], 'To: pods app=db-next in namespaces team=db'])
         kubectl(egressTo('db'))
@@ -1835,7 +1835,7 @@ test.describe('number check — list screens', () => {
           .toEqual(rules.peers)
         await watching(s, NP)
         await follows(s, NP, [`patch networkpolicy ${NP} -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/spec/ingress' }, { op: 'remove', path: '/spec/egress' }])}`],
-          { 'Pod Selector': 'app=num-live', Types: 'Ingress, Egress', 'Ingress Rules': '0', 'Egress Rules': '0', 'Default Deny': 'Ingress + Egress' })
+          { 'Pod selector': 'app=num-live', Types: 'Ingress, Egress', 'Ingress rules': '0', 'Egress rules': '0', 'Default deny': 'Ingress + Egress' })
         const { peers, text } = await opened(page)
         expect.soft(peers, `${NP} drawer after its rules went`).toEqual([])
         expect.soft(text, `${NP} drawer after its rules went: its label`).toContain('team:live')
@@ -1924,15 +1924,15 @@ test.describe('number check — list screens', () => {
         await follows(s, SA, [], { Secrets: '1' })
         await follows(s, SA, [`patch serviceaccount ${SA} -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/secrets' }, { op: 'remove', path: '/imagePullSecrets' }, { op: 'remove', path: '/metadata/labels' }])}`], { Secrets: '0' })
 
-        // the Secret drawer's "Used By ServiceAccounts" takes a ServiceAccount's live rows
+        // the Secret drawer's "Used by ServiceAccounts" takes a ServiceAccount's live rows
         await page.goto(`${screenUrl(screenOf('/configuration/secrets'))}&detail=Secret/${NS}/${SECRET}`)
         const drawer = page.locator(DRAWER).last()
-        await expect(drawer).toContainText('Used By ServiceAccounts (0)', { timeout: 20_000 })
+        await expect(drawer).toContainText('Used by ServiceAccounts (0)', { timeout: 20_000 })
         kubectl(`patch serviceaccount ${SA} -n ${NS} --type=merge -p=${arg({ imagePullSecrets: [{ name: SECRET }] })}`)
-        await expect(drawer).toContainText('Used By ServiceAccounts (1)', { timeout: 20_000 })
+        await expect(drawer).toContainText('Used by ServiceAccounts (1)', { timeout: 20_000 })
         await expect(drawer).toContainText(SA)
         kubectl(`patch serviceaccount ${SA} -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/imagePullSecrets' }])}`)
-        await expect(drawer).toContainText('Used By ServiceAccounts (0)', { timeout: 20_000 })
+        await expect(drawer).toContainText('Used by ServiceAccounts (0)', { timeout: 20_000 })
         await page.keyboard.press('Escape')
       })
 
@@ -1950,7 +1950,7 @@ test.describe('number check — list screens', () => {
 
       await test.step('a PersistentVolume freed of its claim shows none, every other cell kept', async () => {
         const s = screenOf('/storage?tab=pvs')
-        const kept = { StorageClass: 'num-live', Capacity: '1Gi', 'Access Modes': 'ReadWriteOnce', 'Reclaim Policy': 'Retain', 'Volume Mode': 'Filesystem', Source: 'HostPath' }
+        const kept = { StorageClass: 'num-live', Capacity: '1Gi', 'Access modes': 'ReadWriteOnce', 'Reclaim policy': 'Retain', 'Volume mode': 'Filesystem', Source: 'HostPath' }
         // a claim uid no claim has: the volume controller reads it as a claim that went away, and leaves a Retain volume Released
         kubectl('apply -f -', JSON.stringify({
           apiVersion: 'v1',
@@ -1990,8 +1990,8 @@ test.describe('number check — list screens', () => {
           },
         }))
         await watching(s, DS)
-        await follows(s, DS, [], { 'Node Selector': 'kubeast.io/e2e=nowhere', Status: 'Idle' })
-        await follows(s, DS, [`patch daemonset ${DS} -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/spec/template/spec/nodeSelector' }])}`], { 'Node Selector': '-', Status: 'Idle' })
+        await follows(s, DS, [], { 'Node selector': 'kubeast.io/e2e=nowhere', Status: 'Idle' })
+        await follows(s, DS, [`patch daemonset ${DS} -n ${NS} --type=json -p=${arg([{ op: 'remove', path: '/spec/template/spec/nodeSelector' }])}`], { 'Node selector': '-', Status: 'Idle' })
       })
 
       await test.step('a Job frame is the list row, its owner gone with the object', async () => {
@@ -2140,17 +2140,17 @@ test.describe('number check — list screens', () => {
       {
         kind: 'clusterrolebinding', path: '/security/clusterrolebindings', list: 'clusterrolebindings',
         object: { apiVersion: RBAC, kind: 'ClusterRoleBinding', metadata: { name: 'num-live-crb' }, roleRef, subjects },
-        cells: { 'Role Ref': 'ClusterRole/view', Subjects: '2' }, change: jsonPatch([{ op: 'remove', path: '/subjects' }]), changed: { 'Role Ref': 'ClusterRole/view', Subjects: '0' },
+        cells: { 'Role ref': 'ClusterRole/view', Subjects: '2' }, change: jsonPatch([{ op: 'remove', path: '/subjects' }]), changed: { 'Role ref': 'ClusterRole/view', Subjects: '0' },
       },
       {
         kind: 'rolebinding', path: '/security/rolebindings', list: `namespaces/${NS}/rolebindings`, another: true,
         object: { apiVersion: RBAC, kind: 'RoleBinding', metadata: namedInNs('num-live-rb'), roleRef, subjects },
-        cells: { 'Role Ref': 'ClusterRole/view', Subjects: '2' }, change: jsonPatch([{ op: 'remove', path: '/subjects' }]), changed: { 'Role Ref': 'ClusterRole/view', Subjects: '0' },
+        cells: { 'Role ref': 'ClusterRole/view', Subjects: '2' }, change: jsonPatch([{ op: 'remove', path: '/subjects' }]), changed: { 'Role ref': 'ClusterRole/view', Subjects: '0' },
       },
       {
         kind: 'priorityclass', path: '/cluster/priorityclasses', list: 'priorityclasses', another: true,
         object: { apiVersion: 'scheduling.k8s.io/v1', kind: 'PriorityClass', metadata: { name: 'num-live-pc' }, value: 17, preemptionPolicy: 'Never', description: 'num-live' },
-        cells: { Value: '17', 'Preemption Policy': 'Never' }, change: mergePatch({ description: 'num-live changed' }), changed: { Value: '17', 'Preemption Policy': 'Never' },
+        cells: { Value: '17', 'Preemption policy': 'Never' }, change: mergePatch({ description: 'num-live changed' }), changed: { Value: '17', 'Preemption policy': 'Never' },
       },
       {
         kind: 'runtimeclass', path: '/cluster/runtimeclasses', list: 'runtimeclasses', another: true,
@@ -2187,9 +2187,9 @@ test.describe('number check — list screens', () => {
       {
         kind: 'poddisruptionbudget', path: '/workloads/pdbs', list: `namespaces/${NS}/pdbs`, another: true,
         object: { apiVersion: 'policy/v1', kind: 'PodDisruptionBudget', metadata: namedInNs('num-live-pdb'), spec: { minAvailable: 1, selector: { matchLabels: { app: 'num-live-nothing' } } } },
-        cells: { 'Min Available': '1', 'Max Unavailable': '-' },
+        cells: { 'Min available': '1', 'Max unavailable': '-' },
         change: jsonPatch([{ op: 'remove', path: '/spec/minAvailable' }, { op: 'add', path: '/spec/maxUnavailable', value: '50%' }]),
-        changed: { 'Min Available': '-', 'Max Unavailable': '50%' },
+        changed: { 'Min available': '-', 'Max unavailable': '50%' },
       },
       {
         kind: 'customresourcedefinition', path: '/custom-resources/groups', list: 'crds',
@@ -2366,18 +2366,18 @@ test.describe('number check — list screens', () => {
       await test.step('a ClusterRole drawer lists its bindings as they come and go', async () => {
         const role = { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: 'num-follow-cr' }
         await page.goto(`/security/clusterroles?cluster=self&detail=ClusterRole/num-follow-cr`)
-        await expect(drawer).toContainText('Referenced By ClusterRoleBindings (0)', { timeout: 20_000 })
-        await expect(drawer).toContainText('Referenced By RoleBindings (0)', { timeout: 20_000 })
+        await expect(drawer).toContainText('Referenced by ClusterRoleBindings (0)', { timeout: 20_000 })
+        await expect(drawer).toContainText('Referenced by RoleBindings (0)', { timeout: 20_000 })
         kubectl('apply -f -', binding('ClusterRoleBinding', 'num-follow-ref-crb', role))
         kubectl('apply -f -', binding('RoleBinding', 'num-follow-ref-rb', role, NS))
-        await expect(drawer, 'the ClusterRoleBinding that came').toContainText('Referenced By ClusterRoleBindings (1)', { timeout: 20_000 })
-        await expect(drawer, 'the RoleBinding that came').toContainText('Referenced By RoleBindings (1)', { timeout: 20_000 })
+        await expect(drawer, 'the ClusterRoleBinding that came').toContainText('Referenced by ClusterRoleBindings (1)', { timeout: 20_000 })
+        await expect(drawer, 'the RoleBinding that came').toContainText('Referenced by RoleBindings (1)', { timeout: 20_000 })
         await expect(drawer).toContainText('num-follow-ref-crb')
         await expect(drawer).toContainText('num-follow-ref-rb')
         kubectl('delete clusterrolebinding num-follow-ref-crb --wait=false')
         kubectl(`delete rolebinding num-follow-ref-rb -n ${NS} --wait=false`)
-        await expect(drawer, 'the ClusterRoleBinding that went').toContainText('Referenced By ClusterRoleBindings (0)', { timeout: 20_000 })
-        await expect(drawer, 'the RoleBinding that went').toContainText('Referenced By RoleBindings (0)', { timeout: 20_000 })
+        await expect(drawer, 'the ClusterRoleBinding that went').toContainText('Referenced by ClusterRoleBindings (0)', { timeout: 20_000 })
+        await expect(drawer, 'the RoleBinding that went').toContainText('Referenced by RoleBindings (0)', { timeout: 20_000 })
       })
 
       await test.step("a ServiceAccount drawer's permissions follow the bindings that name it", async () => {
@@ -2409,18 +2409,18 @@ test.describe('number check — list screens', () => {
     const rowShows = async (p: Page = page) => {
       const { heads, rows } = await readScreen(p)
       const r = rows.find((cells) => cells[heads.findIndex((h) => /^name$/i.test(h))] === 'num-hand') ?? []
-      return Object.fromEntries(['Endpoints', 'Total', 'Ready', 'Not Ready'].map((h) => [h, r[heads.indexOf(h)]]))
+      return Object.fromEntries(['Endpoints', 'Total', 'Ready', 'Not ready'].map((h) => [h, r[heads.indexOf(h)]]))
     }
     const rowWants = (o: Obj) => {
       const addresses = (o.endpoints ?? []).flatMap((e: Obj) => e.addresses)
       const total = (o.endpoints ?? []).length
-      return { Endpoints: addresses.length ? addresses.join(', ') : '-', Total: String(total), Ready: String(ready(o)), 'Not Ready': String(total - ready(o)) }
+      return { Endpoints: addresses.length ? addresses.join(', ') : '-', Total: String(total), Ready: String(ready(o)), 'Not ready': String(total - ready(o)) }
     }
     // what the drawer says of the slice, whitespace aside: its info rows, each endpoint, each port, labels, annotations
     const drawerWants = (o: Obj): string[] => [
-      `AddressType${o.addressType}`,
-      `ManagedBy${o.metadata.labels?.['endpointslice.kubernetes.io/managed-by'] ?? '-'}`,
-      `Endpoints(Ready/Total)${ready(o)}/${(o.endpoints ?? []).length}`,
+      `Addresstype${o.addressType}`,
+      `Managedby${o.metadata.labels?.['endpointslice.kubernetes.io/managed-by'] ?? '-'}`,
+      `Endpoints(ready/total)${ready(o)}/${(o.endpoints ?? []).length}`,
       ...(o.endpoints ?? []).flatMap((e: Obj) => [
         `Addresses:${e.addresses.join(',')}`,
         ...(e.hostname ? [`Hostname:${e.hostname}`] : []),
@@ -2439,7 +2439,7 @@ test.describe('number check — list screens', () => {
     }
     const drawerText = async (p: Page = page) => {
       const drawer = p.locator(DRAWER).last()
-      await expect(drawer).toContainText('EndpointSlice Info', { timeout: 20_000 })
+      await expect(drawer).toContainText('EndpointSlice info', { timeout: 20_000 })
       await expect(drawer).toContainText('num-hand')
       return squash(await drawer.innerText())
     }
@@ -2694,9 +2694,9 @@ test.describe('number check — list screens', () => {
   // The External IP cell is what kubectl prints; the drawer's rows are the spec's external IPs and the load balancer's addresses.
   test('a Service drawer opened from its row reads the object, not the External IP cell', async ({ page }) => {
     const services: [string, string, RegExp][] = [
-      ['num-lb-pending', '<pending>', /External IPs\s*-\s*LoadBalancer\s*-\s*Session Affinity/],
-      ['num-extname', 'db.numbers.example', /External IPs\s*-\s*LoadBalancer\s*-\s*Session Affinity/],
-      ['num-lb-both', '192.0.2.31,192.0.2.40,lb.numbers.example,192.0.2.30', /External IPs\s*192\.0\.2\.30\s*LoadBalancer\s*192\.0\.2\.40, lb\.numbers\.example, 192\.0\.2\.31\s*Session Affinity/],
+      ['num-lb-pending', '<pending>', /External IPs\s*-\s*LoadBalancer\s*-\s*Session affinity/],
+      ['num-extname', 'db.numbers.example', /External IPs\s*-\s*LoadBalancer\s*-\s*Session affinity/],
+      ['num-lb-both', '192.0.2.31,192.0.2.40,lb.numbers.example,192.0.2.30', /External IPs\s*192\.0\.2\.30\s*LoadBalancer\s*192\.0\.2\.40, lb\.numbers\.example, 192\.0\.2\.31\s*Session affinity/],
     ]
     for (const [name, cell, rows] of services) {
       await test.step(name, async () => {
@@ -2718,7 +2718,7 @@ test.describe('number check — list screens', () => {
       const row = page.locator('main tbody tr').filter({ has: page.getByRole('cell', { name, exact: true }) })
       await expect(row).toContainText('192.0.2.50', { timeout: 20_000 })
       await row.click()
-      await expect(page.locator(DRAWER).last()).toContainText(/LoadBalancer\s*192\.0\.2\.50 \(one\.numbers\.example\)\s*Session Affinity/, { timeout: 20_000 })
+      await expect(page.locator(DRAWER).last()).toContainText(/LoadBalancer\s*192\.0\.2\.50 \(one\.numbers\.example\)\s*Session affinity/, { timeout: 20_000 })
     } finally {
       kubectl(`delete service ${name} -n ${NS} --ignore-not-found`)
     }

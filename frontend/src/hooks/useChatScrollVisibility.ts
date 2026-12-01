@@ -47,9 +47,8 @@ export function watchChatScroll(doc: Document, win: Window, button: () => HTMLBu
   }
   const elementOf = (target: EventTarget | null) => target && 'nodeType' in target && target.nodeType === 1 ? target as Element : null
   const beforeScroll = (event: Event) => {
-    // Wheel, scrollbar dragging and keyboard scrolling see the position before it changes, including new inner lists.
-    for (let el = elementOf(event.target); el; el = el.parentElement) if (reading(el)) remember(el)
-    remember(viewport())
+    // Chromium scrolls before passive wheel listeners run, so only a scroller not met yet is read here; its scroll events keep it after.
+    for (let el = elementOf(event.target); el; el = el.parentElement) if (reading(el) && !positions.has(el)) remember(el)
   }
   const onScroll = (event: Event) => {
     const el = event.target === doc ? viewport() : elementOf(event.target)
@@ -81,6 +80,7 @@ export function watchChatScroll(doc: Document, win: Window, button: () => HTMLBu
   const onResize = () => { reveal(); seed() }
   seed()
   doc.addEventListener('scroll', onScroll, { capture: true, passive: true })
+  doc.addEventListener('pointerover', beforeScroll, { capture: true, passive: true })
   doc.addEventListener('wheel', beforeScroll, { capture: true, passive: true })
   doc.addEventListener('pointerdown', beforeScroll, { capture: true, passive: true })
   doc.addEventListener('keydown', beforeScroll, true)
@@ -91,6 +91,7 @@ export function watchChatScroll(doc: Document, win: Window, button: () => HTMLBu
   return () => {
     win.clearTimeout(timer)
     doc.removeEventListener('scroll', onScroll, { capture: true })
+    doc.removeEventListener('pointerover', beforeScroll, { capture: true })
     doc.removeEventListener('wheel', beforeScroll, { capture: true })
     doc.removeEventListener('pointerdown', beforeScroll, { capture: true })
     doc.removeEventListener('keydown', beforeScroll, { capture: true })

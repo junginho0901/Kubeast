@@ -200,7 +200,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('resourceClaimTemplatesPage.title', 'Resource Claim Templates')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('resourceClaimTemplatesPage.title', 'ResourceClaimTemplates')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('resourceClaimTemplatesPage.subtitle', 'Manage DRA ResourceClaimTemplate resources.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -482,7 +482,7 @@ export default function AdminRoles() {
             <div className="grid grid-cols-2 gap-4 mb-5">
               <div>
                 <label htmlFor={nameId} className="block text-xs font-semibold text-slate-400 mb-1">
-                  {tr('adminRoles.form.name', 'Role Name')}
+                  {tr('adminRoles.form.name', 'Role name')}
                 </label>
                 <input
                   id={nameId}

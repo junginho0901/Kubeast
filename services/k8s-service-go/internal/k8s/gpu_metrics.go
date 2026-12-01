@@ -110,7 +110,10 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 			case "fb_free":
 				g.MemoryFreeMB = &value
 			case "mem_temp":
-				g.MemoryTemp = &value
+				// dcgm-exporter 4.8.4 writes 0 for a GPU that reports no memory temperature (a T4), where 4.9.0 writes no series
+				if value != 0 {
+					g.MemoryTemp = &value
+				}
 			}
 		}
 	}

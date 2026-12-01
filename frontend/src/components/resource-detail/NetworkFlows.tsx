@@ -14,7 +14,7 @@ import { InfoSection, NoneText } from './DetailCommon'
 import NetworkPolicyCheckModal, { type NetpolCheckInitial } from './NetworkPolicyCheckModal'
 import { checkInitial, endLabel, isSelf, policyRefs, type FlowSelf } from './netflowText'
 
-// "Recent Flows": the connections the cluster's Hubble Relay saw to and from this pod or workload, folded
+// "Recent flows": the connections the cluster's Hubble Relay saw to and from this pod or workload, folded
 // per connection. A sensitive read (audited), so it loads when asked. A dropped connection opens the
 // NetworkPolicy check for it, which names the rule.
 
@@ -75,7 +75,7 @@ export default function NetworkFlows({ kind, namespace, name }: { kind: string; 
   const errorText = (flows.error as any)?.response?.data?.detail ?? (flows.error as Error | null)?.message
   return (
     <InfoSection
-      title="Recent Flows"
+      title="Recent flows"
       actions={asked ? (
         <div className="flex flex-wrap items-center gap-2">
           <CustomDropdown

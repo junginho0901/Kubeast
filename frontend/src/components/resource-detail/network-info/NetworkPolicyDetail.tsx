@@ -99,24 +99,24 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
 
   return (
     <>
-      <InfoSection title="NetworkPolicy Info">
+      <InfoSection title="NetworkPolicy info">
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         {(isDefaultDenyIngress || isDefaultDenyEgress) && (
           <div className="flex flex-wrap gap-2 mb-3">
-            {isDefaultDenyIngress && <span className="badge badge-warning"><Tx>Default Deny Ingress</Tx></span>}
-            {isDefaultDenyEgress && <span className="badge badge-warning"><Tx>Default Deny Egress</Tx></span>}
+            {isDefaultDenyIngress && <span className="badge badge-warning"><Tx>Default deny Ingress</Tx></span>}
+            {isDefaultDenyEgress && <span className="badge badge-warning"><Tx>Default deny Egress</Tx></span>}
           </div>
         )}
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="Policy Types" value={policyTypes.join(', ') || '-'} />
+          <InfoRow label="Policy types" value={policyTypes.join(', ') || '-'} />
           <InfoRow label="Created" value={meta.creationTimestamp ? `${fmtTs(meta.creationTimestamp as string)} (${fmtRel(meta.creationTimestamp as string)})` : '-'} />
         </div>
       </InfoSection>
 
-      <InfoSection title="Pod Selector">
+      <InfoSection title="Pod selector">
         {podSelector && Object.keys(podSelector).length > 0 && <KeyValueTags data={podSelector} />}
         {((spec.podSelector as any)?.matchExpressions?.length ?? 0) > 0 && (
           <p className="mt-1 text-xs font-mono text-slate-200" data-testid="netpol-pod-selector-expressions">{selectorText({ matchExpressions: (spec.podSelector as any).matchExpressions })}</p>
@@ -125,7 +125,7 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
       </InfoSection>
 
       {ingress.length > 0 && (
-        <InfoSection title="Ingress Rules">
+        <InfoSection title="Ingress rules">
           <div className="space-y-2 text-xs">
             {ingress.map((rule: any, i: number) => (
               <div key={i} data-detail-card="" className="border-b border-hairline py-2 break-words">
@@ -138,7 +138,7 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
       )}
 
       {egress.length > 0 && (
-        <InfoSection title="Egress Rules">
+        <InfoSection title="Egress rules">
           <div className="space-y-2 text-xs">
             {egress.map((rule: any, i: number) => {
               const peers: any[] = rule.to || []

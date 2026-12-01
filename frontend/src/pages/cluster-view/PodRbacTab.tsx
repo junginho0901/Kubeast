@@ -504,7 +504,7 @@ export function PodRbacTab({ pod, tr }: Props) {
           <RbacBindingSection
             testId="pod-rbac-cluster-role-bindings"
             keyPrefix="crb"
-            title={tr('clusterView.rbac.clusterRoleBindingsTitle', 'ClusterRoleBindings (Cluster)')}
+            title={tr('clusterView.rbac.clusterRoleBindingsTitle', 'ClusterRoleBindings (cluster)')}
             broadTitle={tr('clusterView.rbac.broadClusterRoleBindingTitle', 'Broad ClusterRoleBinding {{count}} (system:authenticated)', {
               count: clusterRoleBindings.broad.length,
             })}

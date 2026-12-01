@@ -89,7 +89,7 @@ const drawn = (describe: Record<string, unknown>) => {
 }
 
 describe("a Service's Publish Not Ready", () => {
-  const row = (describe: Record<string, unknown>) => /Publish Not Ready<\/[^>]+>\s*<[^>]+>([^<]*)</.exec(drawn(describe))?.[1] ?? 'no row'
+  const row = (describe: Record<string, unknown>) => /Publish not ready<\/[^>]+>\s*<[^>]+>([^<]*)</.exec(drawn(describe))?.[1] ?? 'no row'
 
   it('reads Yes or No, false as No and not as a missing value', () => {
     expect(row({ publish_not_ready_addresses: true })).toBe('Yes')

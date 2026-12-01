@@ -60,6 +60,15 @@ describe('a drawer tag’s whole value', () => {
     expect(tip['aria-hidden'], 'a screen reader reads the tag’s own whole text once').toBe('true')
   })
 
+  it('draws the separator between key and value as muted text a screen reader leaves out', () => {
+    const parts = (tags(draw())[0].children as unknown[]).filter(Boolean) as { type: string; props: Props }[]
+    expect(textsOf(parts[1].props.children)).toEqual([':'])
+    const classes = String(parts[1].props.className).split(/\s+/)
+    expect(classes, 'muted text holds 4.5:1 on the tag in every colour mode (token-pairs.json)').toContain('text-slate-400')
+    expect(classes).not.toContain('text-slate-500')
+    expect(parts[1].props['aria-hidden'], 'a screen reader reads the key and the value').toBe('true')
+  })
+
   it('shows on keyboard focus and goes on blur', () => {
     ;(tags(draw())[0].onFocus as () => void)()
     expect(shownTips()).toEqual(['app.kubernetes.io/name: web'])

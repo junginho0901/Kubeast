@@ -78,7 +78,7 @@ export default function ResourceClaimInfo({ name, namespace, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="Claim Info">
+      <InfoSection title="Claim info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading ResourceClaim details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
@@ -124,14 +124,14 @@ export default function ResourceClaimInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {reservedForList.length > 0 && (
-        <InfoSection title="Reserved For">
+        <InfoSection title="Reserved for">
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[400px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-1 w-[35%]">Name</Th>
                   <Th className="text-left py-1 w-[25%]">Resource</Th>
-                  <Th className="text-left py-1 w-[40%]">API Group</Th>
+                  <Th className="text-left py-1 w-[40%]">API group</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">

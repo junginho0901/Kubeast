@@ -269,6 +269,11 @@ data:
   HYGIENE_TLS_CRITICAL_DAYS: {{ .Values.features.hygiene.tlsCriticalDays | quote }}
   IN_PLACE_RESIZE_ENABLED: {{ .Values.features.inPlaceResize.enabled | quote }}
   ADMISSION_POLICIES_READ_ONLY: {{ .Values.features.admissionPolicies.readOnly | quote }}
+{{- $helmMaxHistory := dig "helmReleases" "maxHistory" 10 .Values.features }}
+{{- if not (and (include "kubeast.wholeNumber" $helmMaxHistory) (ge (int $helmMaxHistory) 0)) }}
+  {{- fail (printf "features.helmReleases.maxHistory must be a whole number, 0 (every revision kept) or more (got %v)" $helmMaxHistory) }}
+{{- end }}
+  HELM_MAX_HISTORY: {{ $helmMaxHistory | int | quote }}
 {{- with .Values.features.logFiles }}
   LOG_FILES_ENABLED: {{ .enabled | quote }}
 {{- if .enabled }}

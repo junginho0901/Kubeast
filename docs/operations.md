@@ -390,9 +390,9 @@ curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer
 
 - `off` takes `all`, `groups` (`nodes`, `clusterScoped`, `namespaced`), `kinds` (the resources of the `clusterScoped` and `namespaced` groups, as `features.sharedWatch.excludeKinds` takes them, for example `storageclasses` or `pods`; a kind is turned off in every namespace) and `clusters` (registered cluster ids). It only narrows what the chart turns on; `{"off": {}}` turns back on what the chart turns on.
 - `reason` is required. Each change is a `k8s.livelist.share_switch` row with the list it replaced, and each list moved is a `k8s.livelist.share_handover` row.
-- Every k8s-service of the API role reads the list within about 6 s, at once where Redis carries the notice. A list on the shared watch goes back to a watch as its person from the last event it had: the page shows no change and reads its list again only where it was owed a reading. Lists turned on again join the shared watch when they are opened again.
+- Each API-role k8s-service reads the list within about 6 s, or immediately if Redis delivers the notification. When sharing stops, each open list resumes watching as its user from its last event. The page looks the same and rereads the list only if a read was due. After sharing is enabled again, lists join the shared watch the next time they open.
 - To check that every replica took it: `kubeast_ws_shared_switch_version` is the same on every pod and `kubeast_ws_shared_subscribers` reads 0 there.
-- With the sharing off in the chart the route answers 404.
+- With the sharing off in the chart the route returns 404.
 
 ## Where a slow request waited (gateway access log)
 

@@ -209,6 +209,36 @@ test.describe('floating chat screen data', () => {
     expect(await rightEdge(toggle)).toBeGreaterThan(1240)
     expect(await onTop(toggle)).toBe(true)
   })
+
+  test('reading the drawer down with the wheel hides the chat button until the wheel rests; reading up leaves it shown', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/workloads/pods?cluster=self')
+    await firstPod(page).click()
+    const drawer = page.locator('[data-testid="resource-drawer"]')
+    const body = drawer.locator(':scope > div.overflow-y-auto')
+    await expect.poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight), { timeout: 20_000, message: 'the drawer has more to read than it shows' }).toBeGreaterThan(400)
+    const toggle = page.getByTestId('floating-chat-toggle')
+    await expect.poll(() => rightEdge(toggle), 'the button moves left of the drawer').toBeLessThanOrEqual((await drawer.boundingBox())!.x)
+    await toggle.evaluate((button) => {
+      const seen: { at: number; hidden: boolean }[] = []
+      Object.assign(window, { chatButtonSeen: seen })
+      new MutationObserver(() => seen.push({ at: performance.now(), hidden: button.classList.contains('pointer-events-none') }))
+        .observe(button, { attributes: true, attributeFilter: ['class'] })
+    })
+    const seen = () => page.evaluate(() => (window as unknown as { chatButtonSeen: { at: number; hidden: boolean }[] }).chatButtonSeen)
+    const box = (await drawer.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, 400)
+    await page.mouse.wheel(0, 300)
+    await expect.poll(async () => (await seen()).map((s) => s.hidden), 'hidden going down, shown again once the wheel rests').toEqual([true, false])
+    const [hid, shown] = await seen()
+    expect(shown.at - hid.at, 'shown again 0.5 s after the last movement').toBeGreaterThanOrEqual(450)
+    expect(await body.evaluate((el) => el.scrollTop)).toBe(300)
+
+    await page.mouse.wheel(0, -100)
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(200)
+    await page.waitForTimeout(700)
+    expect((await seen()).map((s) => s.hidden), 'reading up leaves it shown').toEqual([true, false])
+  })
 })
 
 const top = (ctx: PageContext) => ctx.overlays[ctx.overlays.length - 1]

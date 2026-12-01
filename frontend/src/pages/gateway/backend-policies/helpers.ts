@@ -22,7 +22,7 @@ export function formatConditionStatus(item: BackendPolicyLike): string {
   const conds = Array.isArray(item.conditions) ? item.conditions : []
   if (conds.length === 0) return '-'
   const accepted = conds.find((c) => c.type === 'Accepted')
-  if (accepted) return accepted.status === 'True' ? 'Accepted' : accepted.reason || 'Not Accepted'
+  if (accepted) return accepted.status === 'True' ? 'Accepted' : accepted.reason || 'Not accepted'
   return conds[0]?.type || '-'
 }
 

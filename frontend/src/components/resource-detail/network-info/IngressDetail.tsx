@@ -45,28 +45,28 @@ export default function IngressDetail({ name, namespace, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="Ingress Info">
+      <InfoSection title="Ingress info">
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          {spec.ingressClassName && <InfoRow label="Ingress Class" value={<ResourceLink kind="IngressClass" name={String(spec.ingressClassName)} />} />}
+          {spec.ingressClassName && <InfoRow label="IngressClass" value={<ResourceLink kind="IngressClass" name={String(spec.ingressClassName)} />} />}
           {defaultBackend && (
-            <InfoRow label="Default Backend" value={
+            <InfoRow label="Default backend" value={
               defaultBackend.service ? `${defaultBackend.service.name}:${defaultBackend.service.port?.number || defaultBackend.service.port?.name || ''}` : '-'
             } />
           )}
           {lbAddresses.length > 0 && <InfoRow label="Addresses" value={lbAddresses.join(', ')} />}
-          <InfoRow label="Class Source" value={classSource} />
-          <InfoRow label="Class Controller" value={classController} />
-          <InfoRow label="Class Default" value={classIsDefault} />
+          <InfoRow label="Class source" value={classSource} />
+          <InfoRow label="Class controller" value={classController} />
+          <InfoRow label="Class default" value={classIsDefault} />
           <InfoRow label="Created" value={meta.creationTimestamp ? `${fmtTs(meta.creationTimestamp as string)} (${fmtRel(meta.creationTimestamp as string)})` : '-'} />
         </div>
       </InfoSection>
 
       {lbPortStatuses.length > 0 && (
-        <InfoSection title="Load Balancer Ports">
+        <InfoSection title="Load balancer ports">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-slate-400">
@@ -187,7 +187,7 @@ function IngressLatencyMetrics({ name, namespace }: { name: string; namespace?: 
   const unit = useMs ? 'ms' : 's'
 
   return (
-    <PrometheusSection available={metrics.available} failure={metrics.failure} title="Response Time">
+    <PrometheusSection available={metrics.available} failure={metrics.failure} title="Response time">
       {!hasAny ? (
         <div className="text-xs text-slate-500">
           <Tx>Requires nginx-ingress-controller with metrics scraped.</Tx></div>

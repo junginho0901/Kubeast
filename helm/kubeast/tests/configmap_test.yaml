@@ -505,6 +505,50 @@ tests:
           path: data.ADMISSION_POLICIES_READ_ONLY
           value: "true"
 
+  - it: leaves 10 revisions of a release after Kubeast's own Helm upgrade or rollback by default
+    asserts:
+      - equal:
+          path: data.HELM_MAX_HISTORY
+          value: "10"
+
+  - it: renders the revisions' default when the values hold none (--reuse-values)
+    set:
+      features.helmReleases: null
+    asserts:
+      - equal:
+          path: data.HELM_MAX_HISTORY
+          value: "10"
+
+  - it: hands features.helmReleases.maxHistory to k8s-service, 0 as 0 (every revision kept), not as the default
+    set:
+      features.helmReleases.maxHistory: 0
+    asserts:
+      - equal:
+          path: data.HELM_MAX_HISTORY
+          value: "0"
+
+  - it: takes features.helmReleases.maxHistory 3
+    set:
+      features.helmReleases.maxHistory: 3
+    asserts:
+      - equal:
+          path: data.HELM_MAX_HISTORY
+          value: "3"
+
+  - it: refuses revisions below 0 instead of keeping every one without a word
+    set:
+      features.helmReleases.maxHistory: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.helmReleases.maxHistory must be a whole number, 0 \\(every revision kept\\) or more \\(got -1\\)"
+
+  - it: refuses revisions that are not a whole number
+    set:
+      features.helmReleases.maxHistory: 2.5
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.helmReleases.maxHistory must be a whole number, 0 \\(every revision kept\\) or more \\(got 2.5\\)"
+
   - it: turns the cluster hygiene report on by default with a 30-day interval and the system namespaces excluded
     asserts:
       - equal:

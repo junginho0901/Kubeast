@@ -21,7 +21,7 @@ const DRAWER = '[data-testid="resource-drawer"]'
 const FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.netstore-fixture.yaml'), 'utf8')
 // the sections of other features, with number checks of their own (metrics, policy reports, the network views, log
 // search): left out of what is read and of what is expected
-const OTHER_FEATURES = ['Real-time Resource Usage', 'Policy violations', 'Network Policies', 'Recent Flows', 'Network Drops', 'Top Talkers', 'Log search']
+const OTHER_FEATURES = ['Real-time resource usage', 'Policy violations', 'NetworkPolicies', 'Recent flows', 'Network drops', 'Top talkers', 'Log search']
 
 const kc = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-netstore-drawers-')), 'kubeconfig')
@@ -202,7 +202,7 @@ function closing(o: Obj, events: Obj[]): Record<string, Section> {
   const rows = events.map((e) => ({ e, ...seen(e) })).sort((a, b) => Date.parse(b.last) - Date.parse(a.last))
     .map(({ e, last, count }) => [dash(e.type), dash(e.reason), dash(e.message), at(last), String(count)])
   const { page, pagers } = paged(rows)
-  out.Events = rows.length ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last Seen', 'Count'], rows: page }], pagers }) : section()
+  out.Events = rows.length ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: page }], pagers }) : section()
   return out
 }
 // pods as kubectl get pods prints them (the API server's Table): STATUS, READY, RESTARTS without "(… ago)"
@@ -253,25 +253,25 @@ const KINDS: Kind[] = [
       const target = (a: Obj) => card({ notes: [a.ip, a.targetRef?.name ? `${a.targetRef.kind || 'Target'}:${a.targetRef.name}` : 'targetRef: -', ...(a.nodeName ? [`node=${a.nodeName}`] : [])] })
       const ips = (list: Obj[] | undefined) => (list ?? []).map((a) => a.ip).join(', ') || 'None'
       const sections: Record<string, Section> = {
-        'Endpoints Info': section({
+        'Endpoints info': section({
           rows: rowsOf({
-            Kind: 'Endpoints', Name: o.metadata.name, Namespace: NS, 'Ready Addresses': String(ready.length), 'Not Ready Addresses': String(notReady.length),
-            'Ready Ratio': total ? `${Math.round((ready.length / total) * 100)}% (${ready.length}/${total})` : undefined,
-            'Resource Version': o.metadata.resourceVersion, Created: at(o.metadata.creationTimestamp),
+            Kind: 'Endpoints', Name: o.metadata.name, Namespace: NS, 'Ready addresses': String(ready.length), 'Not ready addresses': String(notReady.length),
+            'Ready ratio': total ? `${Math.round((ready.length / total) * 100)}% (${ready.length}/${total})` : undefined,
+            'Resource version': o.metadata.resourceVersion, Created: at(o.metadata.creationTimestamp),
           }),
         }),
       }
       if (ports.length) sections.Ports = section({ tables: [{ head: ['Name', 'Port', 'Protocol'], rows: ports.map((p) => [p.name || '-', String(p.port), p.protocol || 'TCP']) }] })
       // ten to a page (number-check-hidden-rows reads every page)
-      if (ready.length) sections['Ready Targets'] = section({ cards: paged(ready).page.map(target), pagers: paged(ready).pagers })
-      if (notReady.length) sections['Not Ready Targets'] = section({ cards: paged(notReady).page.map(target), pagers: paged(notReady).pagers })
+      if (ready.length) sections['Ready targets'] = section({ cards: paged(ready).page.map(target), pagers: paged(ready).pagers })
+      if (notReady.length) sections['Not ready targets'] = section({ cards: paged(notReady).page.map(target), pagers: paged(notReady).pagers })
       // each subset as kubectl describe lists it (a port without a name "-", as the list's Ports column writes it)
       if (subsets.length) {
         // each subset's addresses ten to a page, a pager for each list past one (number-check-hidden-rows reads every page)
         sections.Subsets = section({
           cards: subsets.map((s) => card({
             lines: {
-              Addresses: ips(paged(s.addresses ?? []).page), 'Not Ready Addresses': ips(paged(s.notReadyAddresses ?? []).page),
+              Addresses: ips(paged(s.addresses ?? []).page), 'Not ready addresses': ips(paged(s.notReadyAddresses ?? []).page),
               Ports: (s.ports ?? []).map((p: Obj) => `${p.name || '-'}:${p.port}/${p.protocol}`).join(', ') || 'None',
             },
           })),
@@ -292,15 +292,15 @@ const KINDS: Kind[] = [
       const { page, pagers } = paged(users)
       return {
         badges: {},
-        counts: { 'Used By Ingresses': users.length },
+        counts: { 'Used by Ingresses': users.length },
         sections: {
-          'IngressClass Info': section({
+          'IngressClass info': section({
             rows: rowsOf({
               Name: name, Controller: o.spec.controller, Default: yesNo(o.metadata.annotations?.['ingressclass.kubernetes.io/is-default-class'] === 'true'),
               Parameters: params, Created: at(o.metadata.creationTimestamp),
             }),
           }),
-          'Used By Ingresses': users.length
+          'Used by Ingresses': users.length
             ? section({ tables: [{ head: ['Namespace', 'Ingress', 'Age'], rows: page.map((i) => [i.metadata.namespace, i.metadata.name, at(i.metadata.creationTimestamp)]) }], pagers })
             : section({ notes: ['No Ingress in the cluster uses this IngressClass.'] }),
           ...((o.metadata.finalizers ?? []).length ? { Finalizers: section({ chips: o.metadata.finalizers }) } : {}),
@@ -336,16 +336,16 @@ const KINDS: Kind[] = [
         counts: countOf('Pods', pods.length),
         sections: {
           Replicas: section({ rows: rowsOf({ Desired: n(o.spec.replicas), Current: n(st.replicas), Ready: n(st.readyReplicas), Available: n(st.availableReplicas) }) }),
-          'Basic Info': section({
+          'Basic info': section({
             rows: rowsOf({
               Kind: 'ReplicaSet', Name: o.metadata.name, Namespace: NS, Created: at(o.metadata.creationTimestamp), UID: o.metadata.uid,
-              'Resource Version': o.metadata.resourceVersion, Generation: String(o.metadata.generation),
+              'Resource version': o.metadata.resourceVersion, Generation: String(o.metadata.generation),
             }),
           }),
-          'Workload Settings': section({
+          'Workload settings': section({
             rows: rowsOf({
               Owner: owner, Revision: o.metadata.annotations?.['deployment.kubernetes.io/revision'],
-              'Min Ready Seconds': o.spec.minReadySeconds ? String(o.spec.minReadySeconds) : undefined, 'Fully Labeled Replicas': n(st.fullyLabeledReplicas),
+              'Min ready seconds': o.spec.minReadySeconds ? String(o.spec.minReadySeconds) : undefined, 'Fully labeled replicas': n(st.fullyLabeledReplicas),
             }),
           }),
           ...(pods.length ? {
@@ -363,7 +363,7 @@ const KINDS: Kind[] = [
           Selector: section({ tags: tagsOf(o.spec.selector.matchLabels) }),
           Containers: section({ cards: o.spec.template.spec.containers.map(container) }),
           ...((st.conditions ?? []).length ? {
-            Conditions: section({ tables: [{ head: ['Type', 'Status', 'Reason', 'Message', 'Last Transition'], rows: st.conditions.map((c: Obj) => [c.type, c.status, dash(c.reason), dash(c.message), at(c.lastTransitionTime)]) }] }),
+            Conditions: section({ tables: [{ head: ['Type', 'Status', 'Reason', 'Message', 'Last transition'], rows: st.conditions.map((c: Obj) => [c.type, c.status, dash(c.reason), dash(c.message), at(c.lastTransitionTime)]) }] }),
           } : {}),
           ...closing(o, events),
         },
@@ -383,32 +383,32 @@ const KINDS: Kind[] = [
       const terms: Obj[] = s.nodeAffinity?.required?.nodeSelectorTerms ?? []
       const affinity = terms.map((t, i) => `Term ${i}: ${[...(t.matchExpressions ?? []), ...(t.matchFields ?? [])].map((r: Obj) => `${r.key} ${String(r.operator).toLowerCase()}${r.values?.length ? ` [${r.values.join(', ')}]` : ''}`).join(', ')}`).join(' ')
       const out: Record<string, Section> = {
-        'PersistentVolume Info': section({
+        'PersistentVolume info': section({
           rows: rowsOf({
-            Name: o.metadata.name, Status: o.status.phase, Capacity: s.capacity.storage, 'Access Modes': s.accessModes.join(', '),
-            'Reclaim Policy': s.persistentVolumeReclaimPolicy, 'Storage Class': dash(s.storageClassName), 'Volume Mode': s.volumeMode ?? 'Filesystem',
+            Name: o.metadata.name, Status: o.status.phase, Capacity: s.capacity.storage, 'Access modes': s.accessModes.join(', '),
+            'Reclaim policy': s.persistentVolumeReclaimPolicy, 'StorageClass': dash(s.storageClassName), 'Volume mode': s.volumeMode ?? 'Filesystem',
             Claim: ref ? ref.name : '-', Source: source ? `${source}${driver ? ` (${driver})` : ''}` : '-',
-            'Volume Handle': dash(s.csi?.volumeHandle), 'Node Affinity': affinity || '-', UID: o.metadata.uid, 'Resource Version': o.metadata.resourceVersion,
-            Created: at(o.metadata.creationTimestamp), 'Last Phase Transition': o.status.lastPhaseTransitionTime ? at(o.status.lastPhaseTransitionTime) : undefined,
-            'Failure Reason': o.status.reason || undefined, 'Failure Message': o.status.message || undefined,
+            'Volume handle': dash(s.csi?.volumeHandle), 'Node affinity': affinity || '-', UID: o.metadata.uid, 'Resource version': o.metadata.resourceVersion,
+            Created: at(o.metadata.creationTimestamp), 'Last phase transition': o.status.lastPhaseTransitionTime ? at(o.status.lastPhaseTransitionTime) : undefined,
+            'Failure reason': o.status.reason || undefined, 'Failure message': o.status.message || undefined,
           }),
         }),
       }
-      if (Object.keys(s.csi?.volumeAttributes ?? {}).length) out['Volume Attributes'] = section({ tags: tagsOf(s.csi.volumeAttributes) })
+      if (Object.keys(s.csi?.volumeAttributes ?? {}).length) out['Volume attributes'] = section({ tags: tagsOf(s.csi.volumeAttributes) })
       if (claim) {
         out['Bound PersistentVolumeClaim'] = section({
           rows: rowsOf({
             Name: `${claim.metadata.namespace}/${claim.metadata.name}`, Status: claim.status.phase, Requested: claim.spec.resources.requests.storage,
-            Capacity: dash(claim.status.capacity?.storage), 'Storage Class': dash(claim.spec.storageClassName), 'Volume Mode': claim.spec.volumeMode ?? '-',
-            'Access Modes': claimModes(claim),
+            Capacity: dash(claim.status.capacity?.storage), 'StorageClass': dash(claim.spec.storageClassName), 'Volume mode': claim.spec.volumeMode ?? '-',
+            'Access modes': claimModes(claim),
           }),
         })
       }
       if (users.length) {
         const { page, pagers } = paged(users)
-        out['Used By Pods'] = section({
+        out['Used by Pods'] = section({
           tables: [{
-            head: ['Pod', 'Status', 'Ready', 'Restarts', 'Node', 'Mounted As', 'Age'],
+            head: ['Pod', 'Status', 'Ready', 'Restarts', 'Node', 'Mounted as', 'Age'],
             rows: page.map(({ pod, mounts }) => {
               const c = podCells(podTable, pod.metadata.name)
               return [pod.metadata.name, c.status, c.ready, c.restarts, dash(pod.spec.nodeName), mounts.join(', ') || '-', at(pod.metadata.creationTimestamp)]
@@ -418,7 +418,7 @@ const KINDS: Kind[] = [
         })
       }
       if ((o.metadata.finalizers ?? []).length) out.Finalizers = section({ notes: o.metadata.finalizers })
-      return { badges: {}, counts: countOf('Used By Pods', users.length), sections: { ...out, ...closing(o, events) } }
+      return { badges: {}, counts: countOf('Used by Pods', users.length), sections: { ...out, ...closing(o, events) } }
     },
   },
   {
@@ -432,22 +432,22 @@ const KINDS: Kind[] = [
       const pvPage = paged(pvs)
       const pvcPage = paged(pvcs)
       const out: Record<string, Section> = {
-        'StorageClass Info': section({
+        'StorageClass info': section({
           rows: rowsOf({
             Name: name, Provisioner: o.provisioner,
-            'Default Class': yesNo(ann['storageclass.kubernetes.io/is-default-class'] === 'true' || ann['storageclass.beta.kubernetes.io/is-default-class'] === 'true'),
-            'Reclaim Policy': o.reclaimPolicy, 'Volume Binding Mode': o.volumeBindingMode, 'Allow Expansion': yesNo(o.allowVolumeExpansion),
+            'Default class': yesNo(ann['storageclass.kubernetes.io/is-default-class'] === 'true' || ann['storageclass.beta.kubernetes.io/is-default-class'] === 'true'),
+            'Reclaim policy': o.reclaimPolicy, 'Volume binding mode': o.volumeBindingMode, 'Allow expansion': yesNo(o.allowVolumeExpansion),
             'Bound PVs / Total PVs': pvs.length ? `${bound(pvs)}/${pvs.length}` : '-', 'Bound PVCs / Total PVCs': pvcs.length ? `${bound(pvcs)}/${pvcs.length}` : '-',
-            'Provisioning Success Rate': pvs.length ? `${Math.round((bound(pvs) / pvs.length) * 100)}%` : undefined,
-            UID: o.metadata.uid, 'Resource Version': o.metadata.resourceVersion, Created: at(o.metadata.creationTimestamp),
+            'Provisioning success rate': pvs.length ? `${Math.round((bound(pvs) / pvs.length) * 100)}%` : undefined,
+            UID: o.metadata.uid, 'Resource version': o.metadata.resourceVersion, Created: at(o.metadata.creationTimestamp),
           }),
         }),
       }
       if (Object.keys(o.parameters ?? {}).length) out.Parameters = section({ tags: tagsOf(o.parameters) })
-      if ((o.mountOptions ?? []).length) out['Mount Options'] = section({ tags: [...o.mountOptions].sort() })
+      if ((o.mountOptions ?? []).length) out['Mount options'] = section({ tags: [...o.mountOptions].sort() })
       // kubectl describe's AllowedTopologies, a term a line
       if ((o.allowedTopologies ?? []).length) {
-        out['Allowed Topologies'] = section({
+        out['Allowed topologies'] = section({
           notes: o.allowedTopologies.map((t: Obj, i: number) => `Term ${i}: ${(t.matchLabelExpressions ?? []).map((e: Obj) => `${e.key} in${e.values?.length ? ` [${e.values.join(', ')}]` : ''}`).join(', ') || '-'}`),
         })
       }
@@ -488,38 +488,38 @@ const KINDS: Kind[] = [
       // Status as the list's column says it (an attach or detach error first), kubectl's ATTACHED beside it
       const status = st.attachError?.message || st.detachError?.message ? 'Error' : st.attached ? 'Attached' : 'Detached'
       const out: Record<string, Section> = {
-        'VolumeAttachment Info': section({
+        'VolumeAttachment info': section({
           rows: rowsOf({
             Name: o.metadata.name, Status: status, Attached: yesNo(st.attached), Attacher: o.spec.attacher, Node: o.spec.nodeName,
-            PersistentVolume: dash(pvName), UID: o.metadata.uid, 'Resource Version': o.metadata.resourceVersion, Created: at(o.metadata.creationTimestamp),
+            PersistentVolume: dash(pvName), UID: o.metadata.uid, 'Resource version': o.metadata.resourceVersion, Created: at(o.metadata.creationTimestamp),
           }),
         }),
       }
-      const errors = [['Attach Error', st.attachError], ['Detach Error', st.detachError]].filter(([, e]) => e?.message)
-      if (errors.length) out['Attach/Detach Errors'] = section({ cards: errors.map(([label, e]) => card({ notes: [label, e.message, at(e.time)] })) })
-      if (Object.keys(st.attachmentMetadata ?? {}).length) out['Attachment Metadata'] = section({ tags: tagsOf(st.attachmentMetadata) })
+      const errors = [['Attach error', st.attachError], ['Detach error', st.detachError]].filter(([, e]) => e?.message)
+      if (errors.length) out['Attach/Detach errors'] = section({ cards: errors.map(([label, e]) => card({ notes: [label, e.message, at(e.time)] })) })
+      if (Object.keys(st.attachmentMetadata ?? {}).length) out['Attachment metadata'] = section({ tags: tagsOf(st.attachmentMetadata) })
       if (pv) {
         const { source, driver } = pvSource(pv)
-        out['Bound PersistentVolume Summary'] = section({
+        out['Bound PersistentVolume summary'] = section({
           rows: rowsOf({
-            Name: pv.metadata.name, Status: pv.status.phase, Capacity: dash(pv.spec.capacity?.storage), 'Access Modes': pv.spec.accessModes.join(', '),
-            'Storage Class': dash(pv.spec.storageClassName), 'Reclaim Policy': pv.spec.persistentVolumeReclaimPolicy, 'Volume Mode': dash(pv.spec.volumeMode),
-            Source: dash(source), Driver: dash(driver), 'Volume Handle': dash(pv.spec.csi?.volumeHandle),
+            Name: pv.metadata.name, Status: pv.status.phase, Capacity: dash(pv.spec.capacity?.storage), 'Access modes': pv.spec.accessModes.join(', '),
+            'StorageClass': dash(pv.spec.storageClassName), 'Reclaim policy': pv.spec.persistentVolumeReclaimPolicy, 'Volume mode': dash(pv.spec.volumeMode),
+            Source: dash(source), Driver: dash(driver), 'Volume handle': dash(pv.spec.csi?.volumeHandle),
           }),
         })
       }
       if (claim) {
         const { page, pagers } = paged(users)
-        out['Bound Chain — PV → PVC → Pods'] = section({
+        out['Bound chain — PV → PVC → Pods'] = section({
           rows: rowsOf({ PVC: `${claim.metadata.namespace}/${claim.metadata.name}` }),
           ...(users.length
             ? { tables: [{ head: ['Pod', 'Status', 'Node'], rows: page.map(({ pod }) => [pod.metadata.name, podCells(podTable, pod.metadata.name).status, dash(pod.spec.nodeName)]) }], pagers }
             : { notes: ['No pod currently mounts this PVC.'] }),
         })
       }
-      if (o.spec.source.inlineVolumeSpec) out['Inline Volume Spec'] = section({ json: [o.spec.source.inlineVolumeSpec] })
+      if (o.spec.source.inlineVolumeSpec) out['Inline volume spec'] = section({ json: [o.spec.source.inlineVolumeSpec] })
       if ((o.metadata.finalizers ?? []).length) out.Finalizers = section({ notes: o.metadata.finalizers })
-      return { badges: {}, counts: claim ? { 'Bound Chain — PV → PVC → Pods': users.length } as Record<string, number> : {}, sections: { ...out, ...closing(o, events) } }
+      return { badges: {}, counts: claim ? { 'Bound chain — PV → PVC → Pods': users.length } as Record<string, number> : {}, sections: { ...out, ...closing(o, events) } }
     },
   },
 ]

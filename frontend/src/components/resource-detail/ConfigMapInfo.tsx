@@ -86,16 +86,16 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
   return (
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-      <InfoSection title="Basic Info">
+      <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Kind" value="ConfigMap" />
           <InfoRow label="Name" value={name} />
           <InfoRow label="Namespace" value={namespace} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
-          <InfoRow label="Data Keys" value={String(describe?.data_count ?? dataKeys.length)} />
-          {binaryKeys.length > 0 && <InfoRow label="Binary Keys" value={String(describe?.binary_count ?? binaryKeys.length)} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          <InfoRow label="Data keys" value={String(describe?.data_count ?? dataKeys.length)} />
+          {binaryKeys.length > 0 && <InfoRow label="Binary keys" value={String(describe?.binary_count ?? binaryKeys.length)} />}
           {(describe as any)?.immutable !== undefined && <InfoRow label="Immutable" value={(describe as any).immutable ? 'Yes' : 'No'} />}
         </div>
       </InfoSection>
@@ -159,7 +159,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
       </InfoSection>
 
       {binaryKeys.length > 0 && (
-        <InfoSection title="Binary Data Keys ({{n}})" titleValues={{ n: binaryKeys.length }}>
+        <InfoSection title="Binary data keys ({{n}})" titleValues={{ n: binaryKeys.length }}>
           <div className="flex flex-wrap gap-1">
             {binaryKeys.map((key: string) => (
               <span key={key} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-300 font-mono">
@@ -171,7 +171,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {podsEnabled && (
-        <InfoSection title="Used By Pods ({{n}})" titleValues={{ n: usingPods.total }}>
+        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingPods.total }}>
           {usingPods.note}
           {usingPods.loading ? (
             <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>

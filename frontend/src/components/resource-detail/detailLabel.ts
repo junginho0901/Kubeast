@@ -4,7 +4,7 @@
 // ones (Name, Created, Status, …); Kubernetes kinds and field names (UID,
 // Selector, Finalizers, …) have no plain entry and fall through to the English label.
 //
-// A label may carry {{placeholders}} ("Used By Pods ({{n}})") filled from
+// A label may carry {{placeholders}} ("Used by Pods ({{n}})") filled from
 // `values`, so a count does not make every title a different key. Avoid the
 // option names i18next reserves (count, context, ns, lng).
 export const DETAIL_NS = 'detail'

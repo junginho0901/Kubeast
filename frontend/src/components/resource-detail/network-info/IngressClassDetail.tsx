@@ -54,7 +54,7 @@ export default function IngressClassDetail({ name, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="IngressClass Info">
+      <InfoSection title="IngressClass info">
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
@@ -66,9 +66,9 @@ export default function IngressClassDetail({ name, rawJson }: Props) {
         </div>
       </InfoSection>
 
-      <InfoSection title={usedByError && !Array.isArray(usedByIngresses) ? 'Used By Ingresses' : 'Used By Ingresses ({{n}})'} titleValues={{ n: usedList.length }}>
+      <InfoSection title={usedByError && !Array.isArray(usedByIngresses) ? 'Used by Ingresses' : 'Used by Ingresses ({{n}})'} titleValues={{ n: usedList.length }}>
         {usedByError && !Array.isArray(usedByIngresses) ? (
-          <ListReadFailure error={usedByError} list="Used By Ingresses" />
+          <ListReadFailure error={usedByError} list="Used by Ingresses" />
         ) : usedList.length === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No Ingress in the cluster uses this IngressClass.</Tx></p>
         ) : (

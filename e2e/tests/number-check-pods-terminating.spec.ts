@@ -79,7 +79,7 @@ const printed = (ns: string) => {
 const statuses = (ns: string) => Object.fromEntries(Object.entries(printed(ns)).map(([name, p]) => [name, p.status]))
 
 const CARDS: Record<string, RegExp> = {
-  Total: /^(Total|전체)$/, Ready: /^(Ready|준비됨)$/, 'Not Ready': /^(Not Ready|준비 안 됨)$/, Pending: /^(Pending|대기)$/, Terminating: /^Terminating$/,
+  Total: /^(Total|전체)$/, Ready: /^(Ready|준비됨)$/, 'Not ready': /^(Not ready|준비 안 됨)$/, Pending: /^(Pending|대기)$/, Terminating: /^Terminating$/,
   Error: /^(Error|오류)$/, Restarted: /^(Restarted|재시작 이력)$/, Completed: /^(Completed|완료)$/,
 }
 const card = async (page: Page, label: RegExp) =>
@@ -92,7 +92,7 @@ const screenCards = async (page: Page) => {
 // the card each pod is in, from what kubectl prints and the object's phase
 const wantCards = (ns: string) => {
   const lines = printed(ns)
-  const out: Record<string, number> = { Total: 0, Ready: 0, 'Not Ready': 0, Pending: 0, Terminating: 0, Error: 0, Restarted: 0, Completed: 0 }
+  const out: Record<string, number> = { Total: 0, Ready: 0, 'Not ready': 0, Pending: 0, Terminating: 0, Error: 0, Restarted: 0, Completed: 0 }
   for (const p of clusterPods(ns)) {
     const { ready, status } = lines[p.metadata.name]
     const [have, all] = ready.split('/').map(Number)
@@ -102,11 +102,11 @@ const wantCards = (ns: string) => {
     else if (p.status.phase === 'Pending') out.Pending++
     else if (p.status.phase === 'Succeeded') out.Completed++
     else if (p.status.phase === 'Running' && !p.metadata.deletionTimestamp && all > 0 && have === all) out.Ready++
-    else out['Not Ready']++
+    else out['Not ready']++
   }
   return out
 }
-const cardSum = (c: Record<string, number>) => c.Ready + c['Not Ready'] + c.Pending + c.Terminating + c.Error + c.Completed
+const cardSum = (c: Record<string, number>) => c.Ready + c['Not ready'] + c.Pending + c.Terminating + c.Error + c.Completed
 
 const screenRows = (page: Page) => page.locator('table tbody tr.cursor-pointer').evaluateAll((trs) => Object.fromEntries(trs.map((tr) => {
   const cells = [...(tr as HTMLTableRowElement).cells].map((td) => td.innerText.trim())
@@ -154,7 +154,7 @@ test.describe('Pods being deleted', () => {
     })
     await expect.poll(() => screenCards(page), { timeout: 20_000 }).toEqual(wantCards(NS))
     const cards = await screenCards(page)
-    expect(cards).toEqual({ Total: 9, Ready: 1, 'Not Ready': 1, Pending: 1, Terminating: 3, Error: 2, Restarted: 0, Completed: 1 })
+    expect(cards).toEqual({ Total: 9, Ready: 1, 'Not ready': 1, Pending: 1, Terminating: 3, Error: 2, Restarted: 0, Completed: 1 })
     expect(cardSum(cards)).toBe(cards.Total)
     // a pod being deleted is drawn as a warning, the colour Cluster View gives it
     await expect(page.locator('table tbody tr.cursor-pointer').filter({ hasText: 'term-ready' }).locator('td').nth(2).locator('.badge')).toHaveClass(/badge-warning/)
@@ -162,7 +162,7 @@ test.describe('Pods being deleted', () => {
 
     // one more deleted while the page is open: within a poll it leaves Ready for Terminating
     k(`-n ${NS} delete pod stay-ready --wait=false`)
-    await expect.poll(() => screenCards(page), { timeout: 20_000 }).toEqual({ Total: 9, Ready: 0, 'Not Ready': 1, Pending: 1, Terminating: 4, Error: 2, Restarted: 0, Completed: 1 })
+    await expect.poll(() => screenCards(page), { timeout: 20_000 }).toEqual({ Total: 9, Ready: 0, 'Not ready': 1, Pending: 1, Terminating: 4, Error: 2, Restarted: 0, Completed: 1 })
     await expect.poll(() => screenRows(page), { timeout: 20_000 }).toEqual(printed(NS))
   })
 
@@ -202,7 +202,7 @@ test.describe('Pods being deleted', () => {
     await expect.poll(() => screenCards(page), { timeout: 20_000 }).toEqual(wantCards(NS))
     const want = wantCards(NS)
     await expect.poll(ask, { timeout: 20_000 }).toMatchObject({
-      total: want.Total, ready: want.Ready, not_ready: want['Not Ready'], pending: want.Pending, terminating: want.Terminating, error: want.Error, completed: want.Completed,
+      total: want.Total, ready: want.Ready, not_ready: want['Not ready'], pending: want.Pending, terminating: want.Terminating, error: want.Error, completed: want.Completed,
     })
   })
 

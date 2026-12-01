@@ -47,7 +47,7 @@ test.describe('Phase 5.8 — detail modal polish 24 additions', () => {
     const pod = kubectl(`-n default get pod -l app=e2e-logfile-writer -o jsonpath='{.items[0].metadata.name}'`)
     test.skip(!pod, 'e2e-logfile-writer pod missing (fixtures.yaml)')
     const drawer = await openDrawer(page, '/workloads/pods', pod)
-    await expect(drawer.locator('text=/^Basic Info$/').first()).toBeVisible()
+    await expect(drawer.locator('text=/^Basic info$/').first()).toBeVisible()
     // its emptyDir volume "logs" is listed
     await expect(drawer).toContainText('logs')
   })
@@ -71,7 +71,7 @@ test.describe('Phase 5.8 — detail modal polish 24 additions', () => {
 
   test('MEDIUM ConfigMap Immutable row (kube-root-ca.crt)', async ({ page }) => {
     const drawer = await openDrawer(page, '/configuration/configmaps', 'kube-root-ca.crt')
-    await expect(drawer.locator('text=/^Basic Info$/').first()).toBeVisible()
+    await expect(drawer.locator('text=/^Basic info$/').first()).toBeVisible()
     // its one data key
     await expect(drawer).toContainText('ca.crt')
   })
@@ -103,7 +103,7 @@ test.describe('Phase 5.8 — detail modal polish 24 additions', () => {
   test('MEDIUM Service Topology Aware Routing 표시 (있으면)', async ({ page }) => {
     const clusterIP = kubectl(`-n default get svc kubernetes -o jsonpath='{.spec.clusterIP}'`)
     const drawer = await openDrawer(page, '/network/services', 'kubernetes')
-    await expect(drawer.locator('text=/^Service Info$/').first()).toBeVisible()
+    await expect(drawer.locator('text=/^Service info$/').first()).toBeVisible()
     await expect(drawer).toContainText(clusterIP)
   })
 
@@ -114,7 +114,7 @@ test.describe('Phase 5.8 — detail modal polish 24 additions', () => {
     const drawer = await openDrawer(page, '/cluster/namespaces', 'kube-system')
     // the sum is over the pods not finished, as a ResourceQuota counts them; the phase badges count every pod
     const summed = phases.filter((p) => p !== 'Succeeded' && p !== 'Failed').length
-    await expect(drawer.locator('text=/Resource Summary/').first()).toHaveText(new RegExp(`\\b${summed} pods`), { timeout: 15000 })
+    await expect(drawer.locator('text=/Resource summary/').first()).toHaveText(new RegExp(`\\b${summed} pods`), { timeout: 15000 })
     await expect(drawer).toContainText(`Running: ${running}`)
   })
 
@@ -122,7 +122,7 @@ test.describe('Phase 5.8 — detail modal polish 24 additions', () => {
     const template = kubectl(`-n default get statefulset e2e-fixture -o jsonpath='{.spec.volumeClaimTemplates[0].metadata.name}'`)
     test.skip(!template, 'e2e-fixture StatefulSet missing (fixtures.yaml)')
     const drawer = await openDrawer(page, '/workloads/statefulsets', 'e2e-fixture')
-    await expect(drawer).toContainText(/Volume Claim Templates|volumeClaimTemplates/i)
+    await expect(drawer).toContainText(/Volume claim templates|volumeClaimTemplates/i)
     await expect(drawer).toContainText(template)
   })
 
@@ -141,8 +141,8 @@ test.describe('Phase 5.8 — detail modal polish 24 additions', () => {
     test.skip(!policy, 'e2e-fixture CronJob missing (fixtures.yaml)')
     const drawer = await openDrawer(page, '/workloads/cronjobs', 'e2e-fixture')
     await expect(drawer.locator('text=/^Schedule$/').first()).toBeVisible()
-    await expect(drawer.locator('text=/^Concurrency Policy$/').first()).toBeVisible()
-    await expect(drawer.locator('text=/^Starting Deadline$/').first()).toBeVisible()
+    await expect(drawer.locator('text=/^Concurrency policy$/').first()).toBeVisible()
+    await expect(drawer.locator('text=/^Starting deadline$/').first()).toBeVisible()
     await expect(drawer).toContainText('0 3 * * *')
     await expect(drawer).toContainText(policy)
   })

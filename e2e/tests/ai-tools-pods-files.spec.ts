@@ -11,7 +11,7 @@ import { sessionToken } from './session-token'
 // - pod_rbac: GET /namespaces/{ns}/pods/{name}/rbac, the service account and the bindings kubectl made.
 // - logfiles: the Log files tab's routes on the e2e-logfile-writer fixture, its audit row, its refusals, the masking.
 // - storage_summary: the Storage window's /pvcs?usage=true, /pvs and /topology/storage.
-// - network_policy_effective: a drawer's Network Policies section.
+// - network_policy_effective: a drawer's NetworkPolicies section.
 // - limit_range_violations: a LimitRange window's Violating Pods, on a pod made before the LimitRange.
 // - alerts_inbox: the Alerts inbox and one alert's window, its two links as the rule's expression, with marks set through
 //   the screen's route and left unchanged.

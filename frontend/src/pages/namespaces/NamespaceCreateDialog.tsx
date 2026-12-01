@@ -46,7 +46,7 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
   return (
     <ModalFrame
       size="sm"
-      title={tr('namespaces.create.title', 'Create New Namespace')}
+      title={tr('namespaces.create.title', 'Create new Namespace')}
       onClose={onClose}
       busy={isCreating}
       testId="namespace-create-dialog"

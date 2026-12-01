@@ -144,7 +144,7 @@ test.describe('data display matches the cluster', () => {
     await page.locator('tbody tr').filter({ hasText: node }).first().click()
     await expect(page.getByText(`Runtime: ${runtime}`)).toBeVisible({ timeout: 15_000 })
     if (podCIDR) await expect(page.getByText(podCIDR, { exact: true }).first()).toBeVisible()
-    await expect(page.getByText(/Kube Proxy/)).toHaveCount(0)
+    await expect(page.getByText(/Kube proxy/)).toHaveCount(0)
     const storage = page.locator('tr').filter({ hasText: 'ephemeral-storage' }).first()
     await expect(storage.locator('td').nth(1)).toHaveText(/^\d+(\.\d)?(Ki|Mi|Gi|Ti)$/)
   })
@@ -163,7 +163,7 @@ test.describe('data display matches the cluster', () => {
 
   test('Advanced Search offers extension resources under their API group (#36)', async ({ page }) => {
     await page.goto(`/cluster/search?cluster=${CLUSTER}`)
-    const picker = page.getByRole('button', { name: /Select Resources/ })
+    const picker = page.getByRole('button', { name: /Select resources/ })
     await picker.click()
     await page.getByPlaceholder('Filter resources...').fill('autoscaling')
     await expect(page.getByText('HorizontalPodAutoscaler', { exact: true })).toBeVisible()

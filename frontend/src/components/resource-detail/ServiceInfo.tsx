@@ -228,7 +228,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
   return (
     <>
       {/* Prometheus Backend Pod Metrics */}
-      <PrometheusSection available={backendSection.available} failure={backendSection.failure} title="Backend Pod Resource Usage">
+      <PrometheusSection available={backendSection.available} failure={backendSection.failure} title="Backend Pod resource usage">
         {podsPastQuery && serverSums.data?.past_queries ? (
           <p className="text-xs text-slate-400" data-testid="service-backend-pods-past-query">
             <Tx text="Not shown: the {{n}} pods behind this Service would take {{queries}} Prometheus queries." values={{ n: serverSums.data.pods, queries: serverSums.data.queries }} />
@@ -239,7 +239,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
               <MetricCard label="Total CPU" value={getSvcMetric('cpu')!} unit="m" thresholds={{ warn: 500, danger: 1000 }} />
             )}
             {getSvcMetric('memory') !== null && (
-              <MetricCard label="Total Memory" value={getSvcMetric('memory')! / (1024 * 1024)} unit=" MiB" thresholds={{ warn: 1024, danger: 2048 }} />
+              <MetricCard label="Total memory" value={getSvcMetric('memory')! / (1024 * 1024)} unit=" MiB" thresholds={{ warn: 1024, danger: 2048 }} />
             )}
             {getSvcMetric('pod_count') !== null && (
               <MetricCard label="Backing Pods" value={getSvcMetric('pod_count')!} unit="" whole thresholds={null} />
@@ -248,7 +248,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
         )}
       </PrometheusSection>
 
-      <InfoSection title="Service Info">
+      <InfoSection title="Service info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading service details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
@@ -260,14 +260,14 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Cluster IPs" value={(describe?.cluster_ips || []).join(', ') || '-'} />
           <InfoRow label="External IPs" value={externalIps.join(', ') || '-'} />
           <InfoRow label="LoadBalancer" value={formatIngress(lbIngress)} />
-          <InfoRow label="Session Affinity" value={describe?.session_affinity || String(spec?.sessionAffinity ?? 'None')} />
-          <InfoRow label="Session Timeout" value={describe?.session_affinity_timeout_seconds ?? '-'} />
-          <InfoRow label="Internal Traffic Policy" value={describe?.internal_traffic_policy || '-'} />
-          <InfoRow label="External Traffic Policy" value={describe?.external_traffic_policy || '-'} />
-          <InfoRow label="IP Families" value={(describe?.ip_families || []).join(', ') || '-'} />
-          <InfoRow label="IP Family Policy" value={describe?.ip_family_policy || '-'} />
-          <InfoRow label="External Name" value={describe?.external_name || '-'} />
-          <InfoRow label="Publish Not Ready" value={describe?.publish_not_ready_addresses == null ? '-' : describe.publish_not_ready_addresses ? 'Yes' : 'No'} />
+          <InfoRow label="Session affinity" value={describe?.session_affinity || String(spec?.sessionAffinity ?? 'None')} />
+          <InfoRow label="Session timeout" value={describe?.session_affinity_timeout_seconds ?? '-'} />
+          <InfoRow label="Internal traffic policy" value={describe?.internal_traffic_policy || '-'} />
+          <InfoRow label="External traffic policy" value={describe?.external_traffic_policy || '-'} />
+          <InfoRow label="IP families" value={(describe?.ip_families || []).join(', ') || '-'} />
+          <InfoRow label="IP family policy" value={describe?.ip_family_policy || '-'} />
+          <InfoRow label="External name" value={describe?.external_name || '-'} />
+          <InfoRow label="Publish not ready" value={describe?.publish_not_ready_addresses == null ? '-' : describe.publish_not_ready_addresses ? 'Yes' : 'No'} />
           {(() => {
             // topology-aware-routing — annotation 또는 spec.topologyKeys 로 어느 zone 우선
             // 라우팅인지 결정. EndpointSlice hints.forZones 와 짝.
@@ -276,7 +276,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
             const keys = (spec as any)?.topologyKeys
             const display = hint || (Array.isArray(keys) && keys.length > 0 ? `topologyKeys: ${keys.join(', ')}` : null)
             if (!display) return null
-            return <InfoRow label="Topology Aware Routing" value={display} />
+            return <InfoRow label="Topology aware routing" value={display} />
           })()}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
@@ -316,35 +316,35 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
         </div>
       </InfoSection>
 
-      <InfoSection title="Endpoint Status">
+      <InfoSection title="Endpoint status">
         {/* the endpoints come from the describe answer only: not read is not 0 Ready and no addresses */}
         {describeError && !describe ? (
           <p className="text-xs text-notice-text-muted" data-testid="service-endpoints-unread">—</p>
         ) : describe?.endpoints_error ? (
-          <ListReadFailure error={describe.endpoints_error} testId="service-endpoints-failed" list="Endpoint Status" />
+          <ListReadFailure error={describe.endpoints_error} testId="service-endpoints-failed" list="Endpoint status" />
         ) : (
           <>
             <div className="flex flex-wrap gap-2 mb-3">
               <SummaryBadge label="Ready" value={endpointSummary?.ready_count ?? 0} color="green" />
-              <SummaryBadge label="Not Ready" value={endpointSummary?.not_ready_count ?? 0} color="amber" />
+              <SummaryBadge label="Not ready" value={endpointSummary?.not_ready_count ?? 0} color="amber" />
               <SummaryBadge label="Slices" value={endpointSlices.length} color="default" />
             </div>
             <div className="space-y-3">
-              <AddressList label="Ready Addresses" addresses={endpointSummary?.ready_addresses ?? []} testId="service-ready-addresses" />
-              <AddressList label="Not Ready Addresses" addresses={endpointSummary?.not_ready_addresses ?? []} testId="service-not-ready-addresses" />
+              <AddressList label="Ready addresses" addresses={endpointSummary?.ready_addresses ?? []} testId="service-ready-addresses" />
+              <AddressList label="Not ready addresses" addresses={endpointSummary?.not_ready_addresses ?? []} testId="service-not-ready-addresses" />
             </div>
           </>
         )}
       </InfoSection>
 
       {endpointSlices.length > 0 && (
-        <InfoSection title="Endpoint Slices">
+        <InfoSection title="EndpointSlices">
           <div className="overflow-x-auto" data-testid="service-endpoint-slices">
             <table className="w-full text-xs table-fixed min-w-[640px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-2 w-[28%]">Name</Th>
-                  <Th className="text-left py-2 w-[18%]">Address Type</Th>
+                  <Th className="text-left py-2 w-[18%]">Address type</Th>
                   <Th className="text-left py-2 w-[14%]">Ready</Th>
                   <Th className="text-left py-2 w-[14%]">Total</Th>
                   <Th className="text-left py-2 w-[26%]">Ports</Th>
@@ -424,10 +424,10 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
       <InfoSection title="Lifecycle">
         <div className="space-y-2">
           <InfoRow label="UID" value={describe?.uid || '-'} />
-          <InfoRow label="Resource Version" value={describe?.resource_version || '-'} />
+          <InfoRow label="Resource version" value={describe?.resource_version || '-'} />
           <InfoRow label="Finalizers" value={(describe?.finalizers || []).join(', ') || '-'} />
           <InfoRow
-            label="Owner References"
+            label="Owner references"
             value={
               (describe?.owner_references || [])
                 .map((ref) => `${ref.kind || '-'}:${ref.name || '-'}${ref.controller ? ' (controller)' : ''}`)

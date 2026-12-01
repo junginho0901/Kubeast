@@ -1,4 +1,4 @@
-// The pods behind a Service and the PromQL matcher that names them, for the drawer's "Backend Pod Resource Usage".
+// The pods behind a Service and the PromQL matcher that names them, for the drawer's "Backend Pod resource usage".
 
 import { escapeRegex, promString } from '@/utils/promString'
 

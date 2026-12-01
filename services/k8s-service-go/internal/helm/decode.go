@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 
+	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/release"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -39,12 +40,36 @@ func DecodeReleaseSecret(secret *corev1.Secret) (*ReleaseSummary, error) {
 	if !ok {
 		return nil, fmt.Errorf("secret %s/%s has no 'release' key", secret.Namespace, secret.Name)
 	}
-	rel, err := decodeReleaseData(raw)
+	s, err := decodeSummary(raw)
 	if err != nil {
 		return nil, fmt.Errorf("decode release %s/%s: %w", secret.Namespace, secret.Name, err)
 	}
-	s := toSummary(rel)
 	return &s, nil
+}
+
+// decodeSummary builds only the fields toSummary reads; the chart's files, values, hooks and manifest are read past.
+func decodeSummary(data []byte) (ReleaseSummary, error) {
+	raw, err := releaseJSON(data)
+	if err != nil {
+		return ReleaseSummary{}, err
+	}
+	var r struct {
+		Name      string        `json:"name"`
+		Namespace string        `json:"namespace"`
+		Version   int           `json:"version"`
+		Info      *release.Info `json:"info"`
+		Chart     *struct {
+			Metadata *chart.Metadata `json:"metadata"`
+		} `json:"chart"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return ReleaseSummary{}, fmt.Errorf("json unmarshal: %w", err)
+	}
+	rel := release.Release{Name: r.Name, Namespace: r.Namespace, Version: r.Version, Info: r.Info}
+	if r.Chart != nil {
+		rel.Chart = &chart.Chart{Metadata: r.Chart.Metadata}
+	}
+	return toSummary(&rel), nil
 }
 
 // decodeReleaseData performs the base64 → (gzip?) → JSON decode pipeline.

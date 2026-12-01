@@ -98,7 +98,7 @@ export function CreateUserModal({
 
         <CustomDropdown
           label={tr('adminUsers.form.team', 'Team')}
-          placeholder={tr('adminUsers.form.selectTeam', 'Select Team')}
+          placeholder={tr('adminUsers.form.selectTeam', 'Select team')}
           options={teamOptions.map((o) => ({ value: o.name, label: o.name }))}
           value={newUser.team}
           onChange={(v) => onChangeNewUser((p) => ({ ...p, team: v }))}

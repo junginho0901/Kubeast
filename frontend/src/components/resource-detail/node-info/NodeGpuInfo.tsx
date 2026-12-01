@@ -14,7 +14,7 @@ export default function NodeGpuInfo({ nodeDescribe, tr }: NodeGpuInfoProps) {
   if (gpuLabels.length === 0) return null
 
   return (
-    <InfoSection title={tr('nodes.detail.gpu', 'GPU Info')}>
+    <InfoSection title={tr('nodes.detail.gpu', 'GPU info')}>
       <div className="space-y-2">
         {gpuLabels.map(([label, value]) => (
           <InfoRow key={label} label={label} value={value} />

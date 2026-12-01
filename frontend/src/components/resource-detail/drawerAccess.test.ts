@@ -177,7 +177,7 @@ describe('a drawer the caller may not read says so, whichever view read it', () 
   const views: [string, () => ReactElement, unknown[], string][] = [
     ['Node', () => createElement(NodeInfo, { name: 'n1' }), ['cluster', 'nodes', 'describe', 'n1'], 'Could not read the details: HTTP 500'],
     ['Namespace', () => createElement(NamespaceInfo, { name: 'ns-b' }), ['namespace-describe', 'ns-b'], 'Could not read the details: HTTP 500'],
-    ['custom resource', () => createElement(CustomResourceInstanceInfo, { name: 'gc', namespace: 'ns-b', rawJson: crRaw }), crKey, 'Basic Info'],
+    ['custom resource', () => createElement(CustomResourceInstanceInfo, { name: 'gc', namespace: 'ns-b', rawJson: crRaw }), crKey, 'Basic info'],
   ]
   for (const [what, view, key, other] of views) {
     it(`${what}: refused (403) → the notice, not "${other}"`, () => {
@@ -196,7 +196,7 @@ describe('a drawer the caller may not read says so, whichever view read it', () 
   it('custom resource: gone (404) → the "does not exist" notice, not empty sections', () => {
     const html = render(createElement(CustomResourceInstanceInfo, { name: 'gc', namespace: 'ns-b', rawJson: crRaw }), [[crKey, failed(404)]])
     expect(html.includes(NOTICE) ? (html.includes(en.common.objectNotFound) ? 'not found' : 'another notice') : 'no notice').toBe('not found')
-    expect(html).not.toContain('Basic Info')
+    expect(html).not.toContain('Basic info')
     expect(layers.filter((l) => l.source === 'DetailUnreadable').map((l) => l.data?.unreadable)).toEqual(['not_found'])
   })
 

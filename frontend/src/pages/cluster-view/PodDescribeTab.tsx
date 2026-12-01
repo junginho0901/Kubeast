@@ -89,7 +89,7 @@ export function PodDescribeTab({ data, emptyValue, tr }: Props) {
                   }`}>
                     {container.ready
                       ? tr('clusterView.describe.containerReady', 'Ready')
-                      : tr('clusterView.describe.containerNotReady', 'Not Ready')}
+                      : tr('clusterView.describe.containerNotReady', 'Not ready')}
                   </span>
                 </div>
                 <div className="space-y-2 text-sm">
@@ -114,7 +114,7 @@ export function PodDescribeTab({ data, emptyValue, tr }: Props) {
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400">{tr('clusterView.describe.containerRestarts', 'Restart Count')}: </span>
+                    <span className="text-slate-400">{tr('clusterView.describe.containerRestarts', 'Restart count')}: </span>
                     <span className="text-ink">{container.restart_count ?? 0}</span>
                   </div>
                 </div>
@@ -143,7 +143,7 @@ export function PodDescribeTab({ data, emptyValue, tr }: Props) {
                     {tr('clusterView.describe.conditionsStatus', 'Status')}
                   </th>
                   <th className="px-4 py-2 text-left text-sm font-medium text-slate-300">
-                    {tr('clusterView.describe.conditionsLastTransition', 'Last Transition')}
+                    {tr('clusterView.describe.conditionsLastTransition', 'Last transition')}
                   </th>
                 </tr>
               </thead>

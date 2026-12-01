@@ -203,7 +203,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('hpas.title', 'Horizontal Pod Autoscalers')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('hpas.title', 'HorizontalPodAutoscalers')}</h1>
           <p className="mt-2 text-slate-400">
             {tr('hpas.subtitle', 'Manage horizontal pod autoscaling policies across namespaces.')}
           </p>

@@ -272,7 +272,7 @@ spec:
           <p className="text-lg text-ink font-semibold mt-1">{cards.total}</p>
         </div>
         <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('ingressesPage.stats.withClass', 'With Class')}</p>
+          <p className="text-xs leading-4 break-words text-slate-400">{tr('ingressesPage.stats.withClass', 'With class')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{cards.withClass}</p>
         </div>
         <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
@@ -280,7 +280,7 @@ spec:
           <p className="text-lg text-ink font-semibold mt-1">{cards.withTls}</p>
         </div>
         <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('ingressesPage.stats.withAddress', 'With Address')}</p>
+          <p className="text-xs leading-4 break-words text-slate-400">{tr('ingressesPage.stats.withAddress', 'With address')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{cards.withAddress}</p>
         </div>
       </div>

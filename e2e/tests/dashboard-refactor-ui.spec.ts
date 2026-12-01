@@ -58,7 +58,7 @@ test.describe('Dashboard refactor — UI verification', () => {
     const errors = await gotoDashboard(page)
 
     // Prom 미가용 시 card 자체가 mount 안 됨 → skip
-    const promCard = page.locator('h2').filter({ hasText: /Cluster Resource Utilization/i }).first()
+    const promCard = page.locator('h2').filter({ hasText: /Cluster resource utilization/i }).first()
     const hasProm = (await promCard.count()) > 0
     if (!hasProm) {
       test.skip(true, 'Prometheus 미가용 — card mount 안 됨')

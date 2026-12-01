@@ -76,7 +76,7 @@ func newHelmValuesRigOf(t *testing.T, ch *chart.Chart, config map[string]any, ma
 		t.Fatal(err)
 	}
 	store := &memAudit{}
-	return &helmValuesRig{t: t, api: api, h: &Handler{svc: svc, helmSvc: helm.NewService(svc, nil), auditStore: store}, store: store, perms: perms}
+	return &helmValuesRig{t: t, api: api, h: &Handler{svc: svc, helmSvc: helm.NewService(svc, nil, 10), auditStore: store}, store: store, perms: perms}
 }
 
 func helmValuesChart() *chart.Chart {

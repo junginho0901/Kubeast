@@ -84,7 +84,7 @@ describe('the Pod drawer', () => {
   it('moves a Running pod\'s last crash from the Status tile to its own row', () => {
     const html = render({ phase: 'Running', status: 'Running', ready: '1/1', containers: [{ ...crashed('app', 'OOMKilled'), ready: true }] })
     expect(tile(html)).toBe('Running')
-    expect(row(html, 'Last State')).toBe(`OOMKilled (exit code 137, ${fmtTs('2026-11-06T10:00:00Z')})`)
+    expect(row(html, 'Last state')).toBe(`OOMKilled (exit code 137, ${fmtTs('2026-11-06T10:00:00Z')})`)
     expect(row(html, 'Reason')).toBe('-')
     expect(row(html, 'Message')).toBe('-')
   })
@@ -94,7 +94,7 @@ describe('the Pod drawer', () => {
     expect(tile(html)).toBe('ContainerStatusUnknown')
     expect(row(html, 'Reason')).toBe('Evicted')
     expect(row(html, 'Message')).toBe('The node was low on memory.')
-    expect(row(html, 'Last State')).toBe('-')
+    expect(row(html, 'Last state')).toBe('-')
   })
 
   it('tells the floating chat the same words', () => {

@@ -62,7 +62,7 @@ test.describe('Phase 5 — detail modal sections', () => {
       const total = pods(NAME).filter((p) => p.spec.priorityClassName === NAME).length
       expect(total).toBe(12)
       await openDrawer(page, '/cluster/priorityclasses', NAME)
-      await expectCount(page, 'Used By Pods', total)
+      await expectCount(page, 'Used by Pods', total)
       await expect(page.locator(`text=/1-10 \\/ ${total}/`).first()).toBeVisible()
       await page.locator(DRAWER).last().locator('button:has-text("Next")').first().click()
       await expect(page.locator(`text=/11-\\d+ \\/ ${total}/`).first()).toContainText(`11-${total} / ${total}`)
@@ -76,14 +76,14 @@ test.describe('Phase 5 — detail modal sections', () => {
     const expected = pods('kubeast').filter((p) => (p.spec.volumes ?? []).some((v: any) =>
       (v.projected?.sources ?? []).some((s: any) => s.configMap?.name === 'kube-root-ca.crt'))).length
     await openDrawer(page, '/configuration/configmaps', 'kube-root-ca.crt', 'kubeast')
-    await expectCount(page, 'Used By Pods', expected)
+    await expectCount(page, 'Used by Pods', expected)
   })
 
   test('5.4 — ServiceAccount Effective Permissions (k8s-service)', async ({ page }) => {
     const verbs = kubectl(`get clusterrole kubeast-impersonator -o jsonpath='{.rules[*].verbs[*]}'`)
     test.skip(!verbs, 'kubeast-impersonator ClusterRole missing on self')
     const drawer = await openDrawer(page, '/security/serviceaccounts', 'k8s-service', 'kubeast')
-    await expect(drawer.locator('text=/Effective Permissions/').first()).toBeVisible({ timeout: 15000 })
+    await expect(drawer.locator('text=/Effective permissions/').first()).toBeVisible({ timeout: 15000 })
     await expect(drawer).toContainText(verbs.split(' ')[0])
   })
 
@@ -91,7 +91,7 @@ test.describe('Phase 5 — detail modal sections', () => {
     const all = JSON.parse(kubectl('get pods -A -o json')).items as Pod[]
     const expected = all.filter((p) => p.spec.runtimeClassName === 'e2e-fixture').length
     await openDrawer(page, '/cluster/runtimeclasses', 'e2e-fixture')
-    await expectCount(page, 'Used By Pods', expected)
+    await expectCount(page, 'Used by Pods', expected)
   })
 
   test('5.5 #2 — Namespace Resource Summary (kubeast) is what a ResourceQuota counts used', async ({ page }) => {
@@ -134,7 +134,7 @@ test.describe('Phase 5 — detail modal sections', () => {
     const cpu = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(2)} cores` : `${Math.round(m)}m`)
     const mem = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GiB` : `${(b / 1024 ** 2).toFixed(0)} MiB`)
     const drawer = await openDrawer(page, '/cluster/namespaces', 'kubeast')
-    await expect(drawer.locator('text=/Resource Summary/').first()).toHaveText(new RegExp(`\\b${list.length} pods`), { timeout: 30000 })
+    await expect(drawer.locator('text=/Resource summary/').first()).toHaveText(new RegExp(`\\b${list.length} pods`), { timeout: 30000 })
     const row = (name: string) => drawer.locator('tr').filter({ has: page.getByRole('cell', { name, exact: true }) }).first()
     await expect(row('CPU')).toHaveText(new RegExp(`CPU\\s*${cpu(cpuReq)}\\s*${cpu(cpuLim)}`))
     await expect(row('Memory')).toHaveText(new RegExp(`Memory\\s*${mem(memReq)}\\s*${mem(memLim)}`))
@@ -162,7 +162,7 @@ test.describe('Phase 5 — detail modal sections', () => {
     const expected = pods('kubeast').filter((p) => JSON.stringify(p.spec).includes('"kubeast-secrets"')).length
     test.skip(expected === 0, 'no pod reads kubeast-secrets on self')
     await openDrawer(page, '/configuration/secrets', 'kubeast-secrets', 'kubeast')
-    await expectCount(page, 'Used By Pods', expected)
+    await expectCount(page, 'Used by Pods', expected)
   })
 
   test('5.7 — PriorityClass system-cluster-critical Used By Pods (>0)', async ({ page }) => {
@@ -170,7 +170,7 @@ test.describe('Phase 5 — detail modal sections', () => {
     const expected = all.filter((p) => p.spec.priorityClassName === 'system-cluster-critical').length
     test.skip(expected === 0, 'no system-cluster-critical pod on self')
     await openDrawer(page, '/cluster/priorityclasses', 'system-cluster-critical')
-    await expectCount(page, 'Used By Pods', expected)
+    await expectCount(page, 'Used by Pods', expected)
   })
 })
 

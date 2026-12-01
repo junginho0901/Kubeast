@@ -297,7 +297,7 @@ describe('an open drawer follows its object', () => {
 })
 
 // A Node drawer follows the node list, whose rows carry each condition's type, status and reason; the describe answer
-// says each with its message and times, which "Since Ready Changed" and the Conditions section show.
+// says each with its message and times, which "Since Ready changed" and the Conditions section show.
 describe('a Node drawer and the node list row it follows', () => {
   beforeEach(() => {
     vi.useFakeTimers()

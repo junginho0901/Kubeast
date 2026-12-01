@@ -12,7 +12,7 @@ const shown = (props: Parameters<typeof MetricCard>[0]) =>
 
 describe('MetricCard', () => {
   it('reads a count as a whole number', () => {
-    expect(shown({ label: 'Total Restarts', value: 0, unit: '', whole: true })).toBe('0')
+    expect(shown({ label: 'Total restarts', value: 0, unit: '', whole: true })).toBe('0')
     expect(shown({ label: 'Pods', value: 3, unit: '', whole: true })).toBe('3')
   })
 
@@ -22,7 +22,7 @@ describe('MetricCard', () => {
   })
 
   it('rounds a percent', () => {
-    expect(shown({ label: 'CPU Usage', value: 41.6 })).toBe('42%')
+    expect(shown({ label: 'CPU usage', value: 41.6 })).toBe('42%')
   })
 
   it('colours a value past its thresholds, and a count that is no state not at all', () => {
@@ -30,7 +30,7 @@ describe('MetricCard', () => {
       /^<div class="[^"]*\b(text-red-400|text-amber-400|text-ink)"/.exec(renderToStaticMarkup(createElement(MetricCard, props)))?.[1]
     expect(colour({ label: 'Total CPU', value: 1200, unit: 'm', thresholds: { warn: 500, danger: 1000 } })).toBe('text-red-400')
     expect(colour({ label: 'Total CPU', value: 600, unit: 'm', thresholds: { warn: 500, danger: 1000 } })).toBe('text-amber-400')
-    expect(colour({ label: 'CPU Usage', value: 85 })).toBe('text-red-400')
+    expect(colour({ label: 'CPU usage', value: 85 })).toBe('text-red-400')
     expect(colour({ label: 'Backing Pods', value: 250, unit: '', whole: true, thresholds: null })).toBe('text-ink')
   })
 

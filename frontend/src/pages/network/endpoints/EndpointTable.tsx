@@ -118,7 +118,7 @@ export function EndpointTable({
                 <SortButton>{tr('endpointsPage.table.ready', 'Ready')}{renderSortIcon('ready')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('notReady')}>
-                <SortButton>{tr('endpointsPage.table.notReady', 'Not Ready')}{renderSortIcon('notReady')}</SortButton>
+                <SortButton>{tr('endpointsPage.table.notReady', 'Not ready')}{renderSortIcon('notReady')}</SortButton>
               </th>
               <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('endpointsPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>

@@ -351,10 +351,10 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
       const models = new Map<string, number>()
       for (const n of c.nodes) for (const v of n.vendors) models.set(v.model ?? 'Unknown', (models.get(v.model ?? 'Unknown') ?? 0) + v.capacity)
       return {
-        cards: { 'Total Capacity': String(cap), Allocatable: String(alloc), 'In Use': String(c.used), 'Allocation Rate': `${pct(c.used, alloc)}%` },
+        cards: { 'Total capacity': String(cap), Allocatable: String(alloc), 'In use': String(c.used), 'Allocation rate': `${pct(c.used, alloc)}%` },
         vendors: vendorTotals(c).filter((v) => v.capacity > 0).map((v) => `${v.vendor} ${v.capacity}`).join(' · '),
         note: c.waiting > 0 ? `+${c.waiting} requested by pods waiting for a node` : null,
-        readiness: `${ready} Ready${c.nodes.length - ready > 0 ? ` / ${c.nodes.length - ready} Not Ready` : ''}`,
+        readiness: `${ready} Ready${c.nodes.length - ready > 0 ? ` / ${c.nodes.length - ready} Not ready` : ''}`,
         nodes: Object.fromEntries([...c.nodes].sort((a, b) => a.name.localeCompare(b.name)).map((n) => [n.name, {
           value: `${n.used}/${n.allocatable}(${pct(n.used, n.allocatable)}%)`, status: n.status,
           // the company before its model, not again when the model's label starts with the company's name
@@ -369,19 +369,19 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
     // named twice ("NVIDIA-A100…", "AMD_Instinct…"), one that does not is ("Intel Max_1550")
     const seen = await got() as Obj
     expect({ vendors: seen.vendors, readiness: seen.readiness, models: [NODE, AMD_NODE, INTEL_NODE].map((n) => seen.nodes[n]?.models) }, 'the companies and the nodes kubectl lists')
-      .toEqual({ vendors: 'NVIDIA 12 · AMD 4 · Intel 2', readiness: '1 Ready / 2 Not Ready', models: ['NVIDIA-A100-SXM4-80GB • 81920 MiB', 'AMD_Instinct_MI300X • 192G', 'Intel Max_1550'] })
+      .toEqual({ vendors: 'NVIDIA 12 · AMD 4 · Intel 2', readiness: '1 Ready / 2 Not ready', models: ['NVIDIA-A100-SXM4-80GB • 81920 MiB', 'AMD_Instinct_MI300X • 192G', 'Intel Max_1550'] })
   })
 
   test('GPU Dashboard: each company gets its device plugin badge, found or not', async ({ page }) => {
     test.setTimeout(180_000)
     await prepare(page)
     // the badges and their details by their words, as main's page shows them too
-    const badges = () => page.getByText(/Device Plugin (Healthy|Unhealthy|Not Found)$/).allInnerTexts()
+    const badges = () => page.getByText(/Device plugin (healthy|unhealthy|not found)$/).allInnerTexts()
     const details = () => page.getByText(/Plugin: \d+\/\d+ ready$/i).allInnerTexts()
     // a reload drops the page: read the badges once the dashboard has drawn them again
     const reloaded = async () => {
       await page.reload()
-      await page.getByText(/Device Plugin (Healthy|Unhealthy|Not Found)$/).first().waitFor({ timeout: 15_000 })
+      await page.getByText(/Device plugin (healthy|unhealthy|not found)$/).first().waitFor({ timeout: 15_000 })
     }
     const ds = JSON.stringify({
       apiVersion: 'apps/v1', kind: 'DaemonSet', metadata: { name: AMD_PLUGIN.name, namespace: AMD_PLUGIN.namespace },
@@ -399,7 +399,7 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
       test.skip(kubectl(`-n ${AMD_PLUGIN.namespace} get ds ${AMD_PLUGIN.name} --ignore-not-found -o name`) !== '', `${AMD_PLUGIN.namespace}/${AMD_PLUGIN.name} is there already`)
       await page.goto(url('/gpu/dashboard'))
       await expect.poll(badges, { timeout: 30_000, message: 'no plugin of any company' })
-        .toEqual(['NVIDIA Device Plugin Not Found', 'AMD Device Plugin Not Found', 'Intel Device Plugin Not Found'])
+        .toEqual(['NVIDIA Device plugin not found', 'AMD Device plugin not found', 'Intel Device plugin not found'])
       expect(await details()).toEqual([])
       await expect(page.getByTestId('gpu-plugin-note')).toHaveText(/^NVIDIA, AMD, Intel device plugin: not under the names Kubeast looks for\./)
 
@@ -409,7 +409,7 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
       await waitFor('the AMD plugin pod scheduled, not ready', () => { const s = dsStatus(); return s.desiredNumberScheduled === 1 && s.numberReady === 0 }, 60_000)
       await expect(async () => {
         await reloaded()
-        expect(await badges()).toEqual(['NVIDIA Device Plugin Not Found', 'AMD Device Plugin Unhealthy', 'Intel Device Plugin Not Found'])
+        expect(await badges()).toEqual(['NVIDIA Device plugin not found', 'AMD Device plugin unhealthy', 'Intel Device plugin not found'])
         expect(await details()).toEqual([`AMD Plugin: ${dsStatus().numberReady}/${dsStatus().desiredNumberScheduled} Ready`])
       }).toPass({ timeout: 60_000 })
 
@@ -418,7 +418,7 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
       await waitFor('the plugin pod ready', () => dsStatus().numberReady === 1, 60_000)
       await expect(async () => {
         await reloaded()
-        expect(await badges()).toEqual(['NVIDIA Device Plugin Not Found', 'AMD Device Plugin Healthy', 'Intel Device Plugin Not Found'])
+        expect(await badges()).toEqual(['NVIDIA Device plugin not found', 'AMD Device plugin healthy', 'Intel Device plugin not found'])
         expect(await details()).toEqual(['AMD Plugin: 1/1 Ready'])
         await expect(page.getByTestId('gpu-plugin-note')).toHaveText(/^NVIDIA, Intel device plugin: not under the names Kubeast looks for\./)
       }).toPass({ timeout: 60_000 })
@@ -439,7 +439,7 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
     await page.goto(url('/gpu/nodes'))
     const names = async () => (await readPage(page)).rows.map((r) => r.Name)
     await expect.poll(async () => (await names()).sort(), { timeout: 30_000 }).toEqual([NODE, AMD_NODE, INTEL_NODE].sort())
-    const header = page.locator('main table thead th').filter({ hasText: 'GPU Memory' })
+    const header = page.locator('main table thead th').filter({ hasText: 'GPU memory' })
     await header.click()
     await expect.poll(names, { message: 'going up: the node with no memory, then by size' }).toEqual([INTEL_NODE, NODE, AMD_NODE])
     await header.click()
@@ -453,13 +453,13 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
     const joined = (vals: (string | undefined)[]) => vals.filter(Boolean).join(', ') || '-'
     await sameAsCluster('GPU Nodes cards and rows', async () => {
       const { rows, cards } = await readPage(page)
-      return { cards, rows: rows.map((r) => [r.Name, r.Vendor, r['GPU Model'], r['GPU Memory'], r.Capacity, r.Allocatable, r.Status, r['MIG Strategy']]).sort() }
+      return { cards, rows: rows.map((r) => [r.Name, r.Vendor, r['GPU model'], r['GPU memory'], r.Capacity, r.Allocatable, r.Status, r['MIG strategy']]).sort() }
     }, async () => {
       const c = await cluster()
       const ready = c.nodes.filter((n) => readinessOf(n.status) === 'Ready').length
       return {
-        cards: { 'Total Nodes': String(c.nodes.length), Ready: String(ready), 'Not Ready': String(c.nodes.length - ready),
-          'GPU Capacity': String(c.nodes.reduce((s, n) => s + n.capacity, 0)), Allocatable: String(c.nodes.reduce((s, n) => s + n.allocatable, 0)), 'In Use': String(c.used) },
+        cards: { 'Total Nodes': String(c.nodes.length), Ready: String(ready), 'Not ready': String(c.nodes.length - ready),
+          'GPU capacity': String(c.nodes.reduce((s, n) => s + n.capacity, 0)), Allocatable: String(c.nodes.reduce((s, n) => s + n.allocatable, 0)), 'In use': String(c.used) },
         rows: c.nodes.map((n) => [n.name, names(n.vendors), joined(n.vendors.map((v) => v.model)), joined(n.vendors.map((v) => v.memory)),
           String(n.capacity), String(n.allocatable), n.status, n.labels['nvidia.com/mig.strategy'] ?? '-']).sort(),
       }
@@ -479,7 +479,7 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
     const readModels = () => page.locator('[data-testid="gpu-nodes-model"]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-model'),
       ...[...e.querySelectorAll('span')].map((s) => (s as HTMLElement).innerText.trim())]).sort())
     await expect.poll(readModels, { timeout: 20_000, message: 'model cards' }).toEqual([...models].map(([m, e]) => [m, m, `${e.n} node${e.n === 1 ? '' : 's'}`,
-      'Capacity', String(e.cap), 'Allocatable', String(e.alloc), 'In Use', `${e.used} (${pct(e.used, e.alloc)}%)`]).sort())
+      'Capacity', String(e.cap), 'Allocatable', String(e.alloc), 'In use', `${e.used} (${pct(e.used, e.alloc)}%)`]).sort())
   })
 
   // ── GPU Pods ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -501,7 +501,7 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
           'Total Pods': String(c.pods.length), Running: String(c.pods.filter((p) => p.phase === 'Running' && !namesError(p.status)).length),
           Pending: String(c.pods.filter((p) => p.phase === 'Pending' && !namesError(p.status)).length),
           Failed: String(c.pods.filter((p) => p.phase === 'Failed' || namesError(p.status)).length),
-          'GPUs Requested': String(c.used + c.waiting), Namespaces: String(new Set(c.pods.map((p) => p.namespace)).size),
+          'GPUs requested': String(c.used + c.waiting), Namespaces: String(new Set(c.pods.map((p) => p.namespace)).size),
         },
         rows: c.pods.map((p) => [p.namespace, p.name, p.node || '-', String(p.gpus), p.vendors.map(([v]) => v).join(', '), p.status]).sort(),
       }
@@ -527,25 +527,25 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
       const l = n.metadata.labels
       const count = (r: Record<string, string>) => String(sum(gpusOf(r)))
       if (name === AMD_NODE) {
-        return [['GPU Vendor', 'AMD'], ['GPU Product', l['amd.com/gpu.product-name']], ['GPU Memory', l['amd.com/gpu.vram']],
-          ['GPU Count (Capacity)', count(n.status.capacity)], ['GPU Count (Allocatable)', count(n.status.allocatable)],
-          ['Driver Version', l['amd.com/gpu.driver-version']], ['GPU Family', l['amd.com/gpu.family']]]
+        return [['GPU vendor', 'AMD'], ['GPU product', l['amd.com/gpu.product-name']], ['GPU memory', l['amd.com/gpu.vram']],
+          ['GPU count (capacity)', count(n.status.capacity)], ['GPU count (allocatable)', count(n.status.allocatable)],
+          ['Driver version', l['amd.com/gpu.driver-version']], ['GPU family', l['amd.com/gpu.family']]]
       }
-      return [['GPU Vendor', 'Intel'], ['GPU Product', l['gpu.intel.com/product']],
-        ['GPU Count (Capacity)', count(n.status.capacity)], ['GPU Count (Allocatable)', count(n.status.allocatable)], ['GPU Family', l['gpu.intel.com/family']]]
+      return [['GPU vendor', 'Intel'], ['GPU product', l['gpu.intel.com/product']],
+        ['GPU count (capacity)', count(n.status.capacity)], ['GPU count (allocatable)', count(n.status.allocatable)], ['GPU family', l['gpu.intel.com/family']]]
     }
     expect([rows(AMD_NODE)[3], rows(INTEL_NODE)[2]], 'GPUs of the nodes kubectl lists (Intel\'s millicores and the rest left out)')
-      .toEqual([['GPU Count (Capacity)', '4'], ['GPU Count (Capacity)', '2']])
+      .toEqual([['GPU count (capacity)', '4'], ['GPU count (capacity)', '2']])
     for (const name of [AMD_NODE, INTEL_NODE]) {
       await page.goto(url('/gpu/nodes', `&detail=${encodeURIComponent(`Node/${name}`)}`))
       await page.locator(DRAWER).last().waitFor({ timeout: 20_000 })
       await expect.poll(() => page.locator(DRAWER).last().evaluate((root) => {
         for (const p of root.querySelectorAll('[data-detail-section] > div:first-child > p')) {
-          if ((p as HTMLElement).innerText.trim() !== 'GPU Info') continue
+          if ((p as HTMLElement).innerText.trim() !== 'GPU info') continue
           return [...p.parentElement!.parentElement!.querySelectorAll('div.grid')].map((g) => [...g.children].map((s) => (s as HTMLElement).innerText.trim()))
         }
         return null
-      }), { timeout: 20_000, message: `GPU Info of ${name}` }).toEqual(rows(name))
+      }), { timeout: 20_000, message: `GPU info of ${name}` }).toEqual(rows(name))
     }
   })
 

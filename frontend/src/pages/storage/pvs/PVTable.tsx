@@ -112,16 +112,16 @@ export function PVTable({
                 <SortButton>{tr('pvs.table.capacity', 'Capacity')}{renderSortIcon('capacity')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('accessModes')}>
-                <SortButton>{tr('pvs.table.accessModes', 'Access Modes')}{renderSortIcon('accessModes')}</SortButton>
+                <SortButton>{tr('pvs.table.accessModes', 'Access modes')}{renderSortIcon('accessModes')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('reclaimPolicy')}>
-                <SortButton>{tr('pvs.table.reclaimPolicy', 'Reclaim Policy')}{renderSortIcon('reclaimPolicy')}</SortButton>
+                <SortButton>{tr('pvs.table.reclaimPolicy', 'Reclaim policy')}{renderSortIcon('reclaimPolicy')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('claim')}>
                 <SortButton>{tr('pvs.table.claim', 'Claim')}{renderSortIcon('claim')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('volumeMode')}>
-                <SortButton>{tr('pvs.table.volumeMode', 'Volume Mode')}{renderSortIcon('volumeMode')}</SortButton>
+                <SortButton>{tr('pvs.table.volumeMode', 'Volume mode')}{renderSortIcon('volumeMode')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[190px] cursor-pointer" {...sortHead('source')}>
                 <SortButton>{tr('pvs.table.source', 'Source')}{renderSortIcon('source')}</SortButton>

@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test'
 
 // A drawer whose own read (describe) failed says so where its fields would be, with the server's reason, instead of a
 // fixed sentence ("Failed to load describe data", "Some detailed fields are unavailable"), "No data" or a value it
-// never read: a Role's Rules Count is "—", not 0. Every describe read is answered 503 in the browser with a reason of
+// never read: a Role's Rules count is "—", not 0. Every describe read is answered 503 in the browser with a reason of
 // its own, so nothing on the cluster changes; the objects are ones a kind dev cluster always has on `self`, but for an
 // IngressClass and a PodTemplate (a kind with no drawer of its own), which the dev cluster has none of: one of each is
 // made for the run (a controller no one runs, a template no controller uses) and removed.
@@ -56,7 +56,7 @@ test.afterAll(() => {
   execSync(`kubectl --kubeconfig ${kubeconfig} -n default delete podtemplate ${POD_TEMPLATE} --ignore-not-found`, { stdio: 'pipe' })
 })
 
-// A CRD drawer whose objects could not be listed says so instead of leaving its Custom Resources section out. The CRD is
+// A CRD drawer whose objects could not be listed says so instead of leaving its Custom resources section out. The CRD is
 // Kubeast's own ModelConfig, which the dev install serves on `self`.
 test("a CRD drawer whose custom resources could not be listed says why", async ({ page }) => {
   await page.route((u) => u.pathname === '/api/v1/cluster/custom-resources/ai.kubeast.io/v1alpha1/modelconfigs', (route) =>
@@ -95,7 +95,7 @@ test.describe("a drawer whose own read failed says why", () => {
       await expect(line).toHaveAttribute('role', 'alert')
       if (d.notShown) await expect(drawer.getByText(d.notShown, { exact: true }), 'the fixed sentence is gone').toHaveCount(0)
       if (d.what === 'Role' || d.what === 'ClusterRole') {
-        const count = drawer.getByText('Rules Count', { exact: true }).locator('xpath=..')
+        const count = drawer.getByText('Rules count', { exact: true }).locator('xpath=..')
         await expect(count, 'rules not read are not 0 rules').toContainText('—')
         await expect(count).not.toContainText(/\b0\b/)
       }
@@ -156,13 +156,13 @@ test('a drawer whose read again failed says so and keeps what it read', async ({
   await page.goto(`/?cluster=self&detail=${encodeURIComponent('Lease/kube-system/kube-controller-manager')}`)
   const drawer = page.locator(DRAWER).last()
   await expect(drawer.getByText('kube-controller-manager', { exact: false }).first()).toBeVisible({ timeout: 30_000 })
-  const holder = await drawer.getByText('Holder Identity', { exact: true }).locator('xpath=..').innerText()
+  const holder = await drawer.getByText('Holder identity', { exact: true }).locator('xpath=..').innerText()
   const failing = (u: URL) => u.pathname.startsWith('/api/v1/cluster/') && u.pathname.endsWith('/describe')
   await page.route(failing, (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 503, json: { detail: REASON } }) : route.fallback()))
   const stale = drawer.getByTestId('describe-stale')
   await expect(stale).toContainText(`Could not read the details again: ${REASON}`, { timeout: 30_000 })
   await expect(stale).toContainText(/What shows was read at \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\./)
-  expect(await drawer.getByText('Holder Identity', { exact: true }).locator('xpath=..').innerText(), 'the last answer stays').toBe(holder)
+  expect(await drawer.getByText('Holder identity', { exact: true }).locator('xpath=..').innerText(), 'the last answer stays').toBe(holder)
   await page.unroute(failing)
   await expect(stale).toHaveCount(0, { timeout: 30_000 })
 })

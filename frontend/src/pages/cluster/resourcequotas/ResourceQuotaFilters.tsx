@@ -53,7 +53,7 @@ export function ResourceQuotaFilters({
         >
           <span className="truncate">
             {selectedNamespace === 'all'
-              ? tr('resourceQuotas.allNamespaces', 'All Namespaces')
+              ? tr('resourceQuotas.allNamespaces', 'All namespaces')
               : selectedNamespace}
           </span>
           <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
@@ -67,7 +67,7 @@ export function ResourceQuotaFilters({
               }`}
               onClick={() => { onNamespaceChange('all'); setIsOpen(false) }}
             >
-              {tr('resourceQuotas.allNamespaces', 'All Namespaces')}
+              {tr('resourceQuotas.allNamespaces', 'All namespaces')}
             </button>
             {(namespaces || []).map((ns: any) => (
               <button

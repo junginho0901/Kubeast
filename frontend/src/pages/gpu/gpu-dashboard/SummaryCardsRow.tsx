@@ -37,7 +37,7 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
   const vendors = (data.vendors ?? []).filter((v) => v.capacity > 0)
   const summaryCards = [
     {
-      label: tr('gpuDashboardPage.summary.capacity', 'Total Capacity'),
+      label: tr('gpuDashboardPage.summary.capacity', 'Total capacity'),
       value: data.total_gpu_capacity,
       icon: Monitor,
       border: 'border-slate-700',
@@ -66,7 +66,7 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
         : undefined,
     },
     {
-      label: tr('gpuDashboardPage.summary.allocationRate', 'Allocation Rate'),
+      label: tr('gpuDashboardPage.summary.allocationRate', 'Allocation rate'),
       value: `${allocationRate}%`,
       icon: Gauge,
       border: allocationRate > 80 ? 'border-amber-500/30' : 'border-slate-700',
@@ -77,9 +77,9 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
   ]
 
   const pluginLabel = {
-    healthy: tr('gpuDashboardPage.status.pluginHealthy', 'Device Plugin Healthy'),
-    unhealthy: tr('gpuDashboardPage.status.pluginUnhealthy', 'Device Plugin Unhealthy'),
-    missing: tr('gpuDashboardPage.status.pluginNotFound', 'Device Plugin Not Found'),
+    healthy: tr('gpuDashboardPage.status.pluginHealthy', 'Device plugin healthy'),
+    unhealthy: tr('gpuDashboardPage.status.pluginUnhealthy', 'Device plugin unhealthy'),
+    missing: tr('gpuDashboardPage.status.pluginNotFound', 'Device plugin not found'),
   }
   // the company before the badge's words when the badges are of more than one
   const named = (b: DevicePluginBadge, text: string) => (b.vendor ? `${b.vendor} ${text}` : text)
@@ -135,8 +135,8 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
           enabled={data.mig_enabled}
           label={
             data.mig_enabled
-              ? tr('gpuDashboardPage.status.migEnabled', 'MIG Enabled')
-              : tr('gpuDashboardPage.status.migDisabled', 'MIG Disabled')
+              ? tr('gpuDashboardPage.status.migEnabled', 'MIG enabled')
+              : tr('gpuDashboardPage.status.migDisabled', 'MIG disabled')
           }
         />
         <StatusBadge
@@ -144,8 +144,8 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
           enabled={data.time_slicing_enabled}
           label={
             data.time_slicing_enabled
-              ? tr('gpuDashboardPage.status.timeSlicingEnabled', 'Time-Slicing Enabled')
-              : tr('gpuDashboardPage.status.timeSlicingDisabled', 'Time-Slicing Disabled')
+              ? tr('gpuDashboardPage.status.timeSlicingEnabled', 'Time-slicing enabled')
+              : tr('gpuDashboardPage.status.timeSlicingDisabled', 'Time-slicing disabled')
           }
         />
         {devicePlugins.filter((b) => b.plugin?.found).map((b) => (
