@@ -122,6 +122,24 @@ EOF`)
       .toEqual([['success', 1, 2]])
   })
 
+  test('Scale of a Deployment an HPA targets names the HPA in the window; Cancel sends nothing', async ({ page }) => {
+    const hpa = `${DEPLOY}-hpa`
+    kubectl(`-n ${NS} autoscale deployment ${DEPLOY} --name=${hpa} --min=2 --max=2 --cpu-percent=80`)
+    try {
+      const writes: string[] = []
+      page.on('request', (r) => { if (r.method() === 'PATCH' && r.url().includes('/scale')) writes.push(r.url()) })
+      const drawer = await openDrawer(page, 'deployments', DEPLOY)
+      await drawer.getByTestId('workload-action-scale').click()
+      const dialog = page.getByTestId('workload-action-dialog')
+      await expect(dialog.getByTestId('workload-action-hpa')).toContainText(hpa, { timeout: 15000 })
+      await dialog.getByTestId('workload-action-cancel').click()
+      await expect(dialog).toHaveCount(0)
+      expect(writes).toEqual([])
+    } finally {
+      kubectl(`-n ${NS} delete hpa ${hpa} --ignore-not-found`)
+    }
+  })
+
   test('Set image changes the container\'s image, with the image before and after in its row', async ({ page, request }) => {
     const since = Date.now()
     const drawer = await openDrawer(page, 'deployments', DEPLOY)

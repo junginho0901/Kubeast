@@ -10,7 +10,7 @@ import { failureText } from '@/utils/failureText'
 import { drawerResourceType } from '../crDetail'
 import { detectArgoApp } from '../gitops'
 import { WorkloadActionBody } from './WorkloadActionBody'
-import { specReplicas, templateContainers, workloadActionReady, type WorkloadAction } from './workloadActions'
+import { scalingHpa, specReplicas, templateContainers, workloadActionReady, type WorkloadAction } from './workloadActions'
 
 export interface WorkloadActionTarget {
   kind: string
@@ -43,6 +43,16 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
     gcTime: 0,
     retry: false,
   })
+  // a scale of a workload an HPA scales is set back by it: the window says so; a list it cannot read says nothing
+  const { data: hpas } = useQuery({
+    queryKey: ['workload-action-hpas', namespace],
+    queryFn: () => api.getHPAs(namespace),
+    enabled: action === 'scale',
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  })
+  const hpaName = action === 'scale' ? scalingHpa(hpas, kind, name) : null
   const argo = detectArgoApp(object, kind, argoCfg)
   const blocked = !!argo && argoCfg?.mode === 'block'
 
@@ -87,11 +97,11 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
     data: {
       action, kind, namespace, name,
       argo_application: argo?.app, argo_blocked: blocked || undefined,
-      replicas_now: action === 'scale' ? specReplicas(object) : undefined, replicas_new: action === 'scale' ? replicas : undefined,
+      replicas_now: action === 'scale' ? specReplicas(object) : undefined, replicas_new: action === 'scale' ? replicas : undefined, hpa: hpaName ?? undefined,
       container: action === 'image' ? container : undefined, image_now: action === 'image' ? currentImage : undefined, image_new: action === 'image' ? image : undefined,
       read_error: readError ? failureText(readError) : undefined, error: errorText,
     },
-  }, [action, kind, namespace, name, argo?.app, blocked, object, replicas, container, currentImage, image, readError, errorText])
+  }, [action, kind, namespace, name, argo?.app, blocked, object, replicas, hpaName, container, currentImage, image, readError, errorText])
 
   const title = {
     restart: tr('workloadActions.restart.title', 'Restart {{kind}}', { kind }),
@@ -134,6 +144,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
         readError={readError}
         argoApp={argo?.app ?? null}
         blocked={blocked}
+        hpaName={hpaName}
         replicas={replicas}
         onReplicas={setReplicas}
         container={container}

@@ -17,6 +17,8 @@ export interface WorkloadActionBodyProps {
   // the Argo CD Application that manages it, and whether the guard refuses writes to it
   argoApp: string | null
   blocked: boolean
+  // the HPA that scales the workload, which may set a scale back
+  hpaName?: string | null
   replicas: string
   onReplicas: (text: string) => void
   container: string
@@ -78,6 +80,11 @@ export function WorkloadActionBody(p: WorkloadActionBodyProps) {
         )
       ) : p.action === 'scale' ? (
         <div className="space-y-1">
+          {p.hpaName && (
+            <p className="mb-2 text-sm text-amber-300 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg [overflow-wrap:anywhere]" data-testid="workload-action-hpa">
+              {tr('workloadActions.scale.hpa', 'HPA {{hpa}} scales this {{kind}} and may soon set its replicas back.', { hpa: p.hpaName, kind: p.kind })}
+            </p>
+          )}
           <p className="text-xs text-slate-400" data-testid="workload-action-replicas-now">
             {tr('workloadActions.scale.now', 'Replicas now: {{replicas}}', { replicas: currentReplicas ?? '-' })}
           </p>

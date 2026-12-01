@@ -16,7 +16,7 @@ import { DaemonSetTable } from '@/pages/workloads/daemonsets/DaemonSetTable'
 import type { DaemonSetInfo, DeploymentInfo } from '@/services/api'
 import { WorkloadActionBody, type WorkloadActionBodyProps } from './WorkloadActionBody'
 import { WorkloadMenuItems } from './WorkloadRowMenu'
-import { imageProblem, parseReplicas, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
+import { imageProblem, parseReplicas, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
 
 // The buttons of a Deployment, StatefulSet or DaemonSet: which a kind has, who sees them (the permission the AI asks for
 // the same change), and what the confirm window says before anything is sent.
@@ -133,6 +133,22 @@ describe('the confirm window', () => {
     const bad = body({ action: 'scale', replicas: '-1' })
     expect(bad.ready).toBe(false)
     expect(bad.html).toContain('Enter a whole number from 0 to 2147483647.')
+  })
+
+  it('scale of a workload an HPA scales says the HPA may set the replicas back, and still sends', () => {
+    const hpas = [
+      { name: 'other', target_ref_kind: 'Deployment', target_ref_name: 'api' },
+      { name: 'same-name-other-kind', target_ref_kind: 'StatefulSet', target_ref_name: 'web' },
+      { name: 'web-hpa', target_ref_kind: 'Deployment', target_ref_name: 'web' },
+    ]
+    expect(scalingHpa(hpas, 'Deployment', 'web')).toBe('web-hpa')
+    expect(scalingHpa(hpas.slice(0, 2), 'Deployment', 'web'), 'another kind of that name').toBeNull()
+    expect(scalingHpa(undefined, 'Deployment', 'web'), 'not read').toBeNull()
+    const warned = body({ action: 'scale', hpaName: 'web-hpa', replicas: '5' })
+    expect(warned.html).toContain('HPA web-hpa scales this Deployment and may soon set its replicas back.')
+    expect(warned.ready).toBe(true)
+    expect(body({ action: 'scale', replicas: '5' }).html).not.toContain('data-testid="workload-action-hpa"')
+    expect(body({ action: 'restart', hpaName: 'web-hpa' }).html, 'restart does not set replicas').not.toContain('data-testid="workload-action-hpa"')
   })
 
   it('set image lists the containers with the init ones marked, shows the image now and sends a different, valid one', () => {

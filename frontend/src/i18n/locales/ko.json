@@ -4020,6 +4020,7 @@
       "now": "지금 레플리카: {{replicas}}",
       "field": "레플리카",
       "invalid": "0부터 {{max}}까지의 정수를 넣으세요.",
+      "hpa": "HPA {{hpa}} — 이 {{kind}}의 레플리카를 HPA가 맞추므로 곧 레플리카를 되돌릴 수 있습니다.",
       "done": "{{kind}} {{name}}: 레플리카 {{from}} → {{to}}."
     },
     "image": {

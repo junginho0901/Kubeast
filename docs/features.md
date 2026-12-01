@@ -512,6 +512,7 @@ A Deployment, a StatefulSet and a DaemonSet have **Restart**, **Scale** and **Se
 
 - **Restart** sets the pod template's `kubectl.kubernetes.io/restartedAt` to now, as `kubectl rollout restart` does, and the pods are replaced as the update strategy rolls them. A paused Deployment is refused with 409, as kubectl refuses it.
 - **Scale** sets the replicas through the scale subresource, as `kubectl scale` does: a whole number from 0.
+  - When a HorizontalPodAutoscaler of the namespace targets the workload, the window names it and says it may soon set the replicas back. The window reads the namespace's HPAs as the person; one it cannot read says nothing.
 - **Set image** changes the image of one container or init container, picked by name, as `kubectl set image` does. The image it already has sends nothing.
 - Each opens a window that reads the workload as it is now and says what changes before anything is sent.
 - Argo CD: for a workload an Application manages, the window says the next sync reverts the change (`gitops.argocd.mode: warn`). In `block` mode the drawer shows no buttons, the window from a row says the console cannot make the change and sends nothing, and the server refuses it with 409 as it refuses every write there.

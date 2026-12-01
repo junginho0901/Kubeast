@@ -565,6 +565,7 @@ Deployment·StatefulSet·DaemonSet의 목록 행 메뉴(⋯)와 드로어 머리
 
 - **재시작**은 `kubectl rollout restart`처럼 pod template의 `kubectl.kubernetes.io/restartedAt`을 지금 시각으로 씁니다. Pod는 업데이트 전략에 따라 새로 바뀝니다. 멈춘(paused) Deployment는 kubectl처럼 409로 거절합니다.
 - **스케일**은 `kubectl scale`처럼 scale 하위 자원으로 레플리카 수를 정합니다. 0부터의 정수를 받습니다.
+  - 그 Namespace의 HorizontalPodAutoscaler가 이 워크로드를 대상으로 하면, 창이 그 이름을 보이고 곧 레플리카를 되돌릴 수 있다고 알려 줍니다. 창은 그 Namespace의 HPA를 그 사람으로 읽습니다. 읽지 못하면 아무것도 알리지 않습니다.
 - **이미지 바꾸기**는 `kubectl set image`처럼 이름으로 고른 컨테이너나 init 컨테이너 하나의 이미지를 바꿉니다. 이미 그 이미지면 아무것도 보내지 않습니다.
 - 셋 다 창을 엽니다. 창은 워크로드를 지금 상태로 다시 읽고, 보내기 전에 무엇이 바뀌는지 알려 줍니다.
 - Argo CD: Application이 관리하는 워크로드면 창이 다음 동기화 때 되돌아간다고 알려 줍니다(`gitops.argocd.mode: warn`). `block` 모드에서는 드로어에 단추가 없고, 행에서 연 창은 콘솔에서 바꿀 수 없다고 알리고 아무것도 보내지 않습니다. 서버도 그곳의 다른 쓰기처럼 409로 거절합니다.

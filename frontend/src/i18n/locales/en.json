@@ -3866,6 +3866,7 @@
       "now": "Replicas now: {{replicas}}",
       "field": "Replicas",
       "invalid": "Enter a whole number from 0 to {{max}}.",
+      "hpa": "HPA {{hpa}} scales this {{kind}} and may soon set its replicas back.",
       "done": "{{kind}} {{name}}: replicas {{from}} → {{to}}."
     },
     "image": {

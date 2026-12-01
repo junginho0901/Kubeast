@@ -61,6 +61,11 @@ export function parseReplicas(text: string): number | null {
   return n <= MAX_REPLICAS ? n : null
 }
 
+/** The HorizontalPodAutoscaler whose scale target is the workload, which sets its replicas again after a scale. */
+export function scalingHpa(hpas: readonly { name: string; target_ref_kind?: string; target_ref_name?: string }[] | undefined, kind: string, name: string): string | null {
+  return hpas?.find((h) => h.target_ref_kind === kind && h.target_ref_name === name)?.name ?? null
+}
+
 /** What the confirm window holds when its button is pressed. */
 export interface WorkloadActionState {
   action: WorkloadAction
