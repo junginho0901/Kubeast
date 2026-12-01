@@ -63,8 +63,8 @@ def test_the_chat_turn_notes_a_no_fault_answer_whose_log_shows_errors():
         {"id": "h2", "state": "ruled_out", "resource": "Pod/ns-1/app-1-7d9f-x", "against": [1]})
     note = turn.note_before_answer(steps_left=5, draft=draft)
     assert note is not None and "- Log errors not weighed: k8s_get_pod_logs (call 2) of Pod ns-1/app-1-7d9f-x" in note
-    assert turn.noted_checks == ["log_errors_unweighed", "log_read_once"]
-    weighed = draft.replace('"against": [1]}', '"against": [1, 2]}', 1)
+    assert turn.noted_checks == ["log_errors_unweighed", "log_read_once", "ruled_out_against_log"]
+    weighed = draft.replace('"against": [1]}', '"against": [1, 2]}')
     turn2 = cause_mode.Turn(offered=turn.offered, ledger=True, calls=list(turn.calls))
     assert turn2.checks_of(weighed) == ["log_read_once"]  # weighed, and still read as its shapes alone
 
@@ -117,3 +117,55 @@ def test_log_read_once_runs_in_the_chat_with_the_log_tool_only():
     cs = calls((*LOGS, LOG_STILL))
     assert "log_read_once" not in checks(CAUSE, cs, offered=READERS)  # an investigation
     assert "log_read_once" not in checks(CAUSE, cs, offered=("logsearch",), cited={1})
+
+
+# --- ruled_out_against_log -------------------------------------------------------------------------------------------
+
+EVENTS = ("k8s_get_events", {"namespace": "ns-1", "kind": "Pod", "name": "app-1-7d9f-x"}, "No events.")
+
+
+def hyp(id_, state, resource, pro=(), con=()):
+    return {"id": id_, "state": state, "resource": resource, "for": [{"call": n} for n in pro],
+            "against": [{"call": n} for n in con]}
+
+
+def test_a_hypothesis_ruled_out_by_state_alone_while_its_log_shows_errors_is_noted():
+    cs = calls(DESCRIBE, EVENTS, (*LOGS, LOG_STILL))
+    hs = [hyp("h1", "cause", "ConfigMap/ns-1/app-1-config", pro=(1,)),
+          hyp("h2", "ruled_out", "Deployment/ns-1/app-1", con=(1, 2))]
+    (found,) = [f for f in cause_verify.check(CAUSE, cs, hypotheses=hs) if f.check == "ruled_out_against_log"]
+    assert found.line == (
+        "- Ruled out against the log: h2 (Deployment/ns-1/app-1) is ruled out with reads of Kubernetes state alone "
+        "(k8s_describe_resource (call 1), k8s_get_events (call 2)) while k8s_get_pod_logs (call 3) shows error lines of its "
+        "pods. Rule a hypothesis out only with a call whose result contradicts it; a Kubernetes read that shows no symptom "
+        "does not rule out what the app's log shows.")
+    assert found.objects == [("deployment", "ns-1", "app-1")]
+
+
+def test_a_hypothesis_ruled_out_with_its_supporting_log_under_for_is_noted():
+    cs = calls(DESCRIBE, (*LOGS, LOG_STILL))
+    hs = [hyp("h1", "ruled_out", "Service/ns-1/db", pro=(2,), con=(1,))]
+    (found,) = [f for f in cause_verify.check("Nothing is wrong.", cs, hypotheses=hs) if f.check == "ruled_out_against_log"]
+    assert "h1 (Service/ns-1/db) is ruled out while k8s_get_pod_logs (call 2), a log read with error lines, is under its" in found.line
+
+
+@pytest.mark.parametrize("hs", [
+    [hyp("h2", "ruled_out", "Deployment/ns-1/app-1", con=(1, 3))],  # the log is among the calls against it
+    [hyp("h2", "ruled_out", "Deployment/ns-1/other", con=(1, 2))],  # another workload's pods
+    [hyp("h2", "symptom", "Deployment/ns-1/app-1", pro=(3,))],      # not ruled out
+])
+def test_a_ruling_out_the_log_does_not_speak_against_is_not_noted(hs):
+    cs = calls(DESCRIBE, EVENTS, (*LOGS, LOG_STILL))
+    assert "ruled_out_against_log" not in checks(CAUSE, cs, hypotheses=hs)
+    quiet = calls(DESCRIBE, EVENTS, (*LOGS, LOG_ONCE))  # a start-up error that ended shows no error that goes on
+    assert "ruled_out_against_log" not in checks(CAUSE, quiet, hypotheses=[hyp("h2", "ruled_out", "Deployment/ns-1/app-1", con=(1, 2))])
+
+
+def test_the_chat_turn_gives_the_hypotheses_to_the_check():
+    turn = cause_mode.Turn(offered=frozenset({"k8s_describe_resource", "k8s_get_events"}), ledger=True)
+    for spec in (DESCRIBE, EVENTS, (*LOGS, LOG_STILL)):
+        turn.called(*spec[:2], ok=True, step=1, text=spec[2])
+    draft = "app-1 is fine.\n\n" + hypotheses(
+        "h1", {"id": "h1", "state": "cause", "resource": "ConfigMap/ns-1/app-1-config", "for": [1]},
+        {"id": "h2", "state": "ruled_out", "resource": "Deployment/ns-1/app-1", "against": [1, 2]})
+    assert "ruled_out_against_log" in turn.checks_of(draft)

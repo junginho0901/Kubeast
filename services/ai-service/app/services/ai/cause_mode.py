@@ -13,8 +13,8 @@ investigated in AI Chat as every alert investigation is:
 - before the answer is kept, code reads its main cause against the calls' results (ai/cause_verify.py: the cause not read,
   only a start-up error that ended, a workload named while what it depends on failed or changed before, the report and
   the rca block naming different causes, another failure or change before the start left unnamed, and in AI Chat a log
-  read with error lines that no hypothesis names and a log of which only the shapes were read, whether or not a cause
-  is named); once, the model is told
+  read with error lines that no hypothesis names, a log of which only the shapes were read and a hypothesis ruled out
+  against what a log read shows, whether or not a cause is named); once, the model is told
   what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
   once, two notes in all at most, never while the last round's calls all failed;
 - in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
@@ -156,6 +156,11 @@ SCOPE_RULE = (
     "webhooks and policy reports one line, read NetworkPolicies or DNS when the log points at the network, and spend the "
     "reads on the log.\n"
 )
+# How a hypothesis is ruled out, after SCOPE_RULE.
+RULE_OUT_RULE = (
+    "- Rule a hypothesis out only with a call whose result contradicts it: a Kubernetes read that shows no symptom does not "
+    "rule out what the app's log shows, and a log read whose lines support a hypothesis is not what rules it out.\n"
+)
 RULES = (
     "- Gather evidence from several places before you conclude: the workload's pods and events, its logs, what changed "
     "recently, the Service and endpoints in front of it, NetworkPolicies, DNS, the config it uses, resource use, admission "
@@ -164,7 +169,7 @@ RULES = (
     "- A crash or an error seen once right after a container started is weak evidence unless it continues.\n"
     "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
     "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
-    + "".join(LOG_RULES) + "".join(LOG_SUMMARY_RULES) + SCOPE_RULE
+    + "".join(LOG_RULES) + "".join(LOG_SUMMARY_RULES) + SCOPE_RULE + RULE_OUT_RULE
 )
 # The chat's line on what its answer holds, after the rules (the line before a tool call stays as the prompt asks).
 ANSWER_RULE = (
@@ -605,6 +610,7 @@ class Turn:
             more = {} if got is None else {"also_said": said, "ledger_main": main}
             if got is not None and got.status == "ok":  # the calls the hypotheses name, for log errors none weighs
                 more["cited"] = {c["call"] for h in got.hypotheses for side in ("for", "against") for c in h[side]}
+                more["hypotheses"] = got.hypotheses
             return cause_verify.check(text, self.calls, start=self.start, naming_after=self.naming_after,
                                       offered=self.offered, **more)
         except Exception as e:  # noqa: BLE001 - a fault of the checks leaves the answer as it is

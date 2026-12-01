@@ -24,7 +24,10 @@ results of the same answer's calls, with no read of its own, and finds:
   hypothesis nor the answer's text names that call;
 - log_read_once (the same): the model read a pod's log only as a whole-log read's shapes, which show an error or a
   warning, while its newest lines did not show the whole log, and no call read further in it (around_line, grep,
-  head_lines or a time range).
+  head_lines or a time range);
+- ruled_out_against_log (AI Chat, with the hypotheses read): a hypothesis ruled out while a log read of the model's own
+  that shows error lines is under its "for", or ruled out with reads of Kubernetes state alone while such a log read is
+  of its workload's pods.
 
 What a check finds is one line of the note, naming its evidence: the tool and call, the object and the time. The note goes
 to the model as the server's own words, so it holds kinds, Kubernetes names, times, call numbers and tool names only, never
@@ -42,7 +45,7 @@ from app.services import cause_object
 from app.services.investigation import rca
 
 CHECKS = ("cause_not_read", "start_up_only", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed",
-          "log_read_once")
+          "log_read_once", "ruled_out_against_log")
 
 NEAR_BEFORE = timedelta(hours=2)  # how long before the start a change or a failure is a candidate (cause_object.BEFORE)
 SLACK = timedelta(seconds=60)     # how long after the start a time still counts as at it
@@ -90,6 +93,9 @@ _CONTAINER_LOG_TOOLS = _LOG_TOOLS - {"nodes_log"}
 LOG_READERS = ("k8s_get_pod_logs", "logsearch", "loki_query")
 _ROW_TOOLS = frozenset(("issues", "anomaly_rank"))
 _CONNECTIVITY = "k8s_check_service_connectivity"
+# The tools whose answers are Kubernetes state, which show no app's own lines.
+_STATE_TOOLS = _LIST_TOOLS | _ROW_TOOLS | {"limit_range_violations", "policy_reports"}
+_SAFE_ID = re.compile(r"[A-Za-z0-9_.-]{1,16}")
 
 _TOKEN = r"[a-z0-9](?:[-a-z0-9.]{0,251}[a-z0-9])?"
 _NAME = re.compile(_TOKEN)
@@ -889,9 +895,55 @@ def _log_read_once(calls: Sequence[Call]) -> Optional[Found]:
                  [("pod", *pod.split("/", 1)) for _c, pod in shown[:MAX_NAMED]])
 
 
+def _ruled_out_against_log(calls: Sequence[Call], hypotheses: Sequence[dict]) -> Optional[Found]:
+    """Hypotheses ruled out against what the model's own log reads show: one of them, with error lines, under "for", or
+    reads of Kubernetes state alone under "against" while one of them is of the hypothesis's workload's pods."""
+    by_number = {c.number: c for c in calls}
+    errors = {c.number for c in calls if c.ok and c.number >= 1 and c.tool in _CONTAINER_LOG_TOOLS and _errors_shown(c.text)}
+    lines, objects = [], []
+    for i, h in enumerate(hypotheses, 1):
+        if not isinstance(h, dict) or h.get("state") != "ruled_out":
+            continue
+        name = h["id"] if _SAFE_ID.fullmatch(str(h.get("id") or "")) else f"#{i}"
+        ref = parse_ref(h.get("resource"))
+        label = f"{name} ({ref.said()})" if ref.name else name
+        pro = [n for n in _numbers(h.get("for")) if n in errors]
+        con = [n for n in _numbers(h.get("against")) if n in by_number]
+        if pro:
+            lines.append(f"{label} is ruled out while {by_number[pro[0]].said()}, a log read with error lines, is under "
+                         "its \"for\"")
+        elif con and ref.kind in WORKLOADS and all(by_number[n].tool in _STATE_TOOLS for n in con):
+            logs = [n for n in sorted(errors) if any(_part(p, ref) for p in _pods_of(by_number[n]))
+                    and not (ref.namespace and by_number[n].ns() and by_number[n].ns() != ref.namespace)]
+            if not logs:
+                continue
+            lines.append(f"{label} is ruled out with reads of Kubernetes state alone ("
+                         f"{', '.join(by_number[n].said() for n in con[:MAX_NAMED])}) while {by_number[logs[0]].said()} "
+                         "shows error lines of its pods")
+        else:
+            continue
+        if ref.name:
+            objects.append(ref.key())
+    if not lines:
+        return None
+    return Found("ruled_out_against_log", "- Ruled out against the log: " + "; ".join(lines[:MAX_NAMED]) + ". Rule a "
+                 "hypothesis out only with a call whose result contradicts it; a Kubernetes read that shows no symptom does "
+                 "not rule out what the app's log shows.", objects[:MAX_NAMED])
+
+
+def _numbers(value: Any) -> list[int]:
+    """The call numbers of a hypothesis's "for" or "against" as the ledger reads them ({"call": n}) or as written."""
+    out = []
+    for v in value if isinstance(value, list) else []:
+        n = v.get("call") if isinstance(v, dict) else v
+        if isinstance(n, int) and not isinstance(n, bool):
+            out.append(n)
+    return out
+
+
 def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = None, naming_after: bool = False,
           offered: Iterable[str] = (), also_said: str = "", ledger_main: Optional[dict] = None,
-          cited: Optional[Collection[int]] = None) -> list[Found]:
+          cited: Optional[Collection[int]] = None, hypotheses: Sequence[dict] = ()) -> list[Found]:
     """The checks of one answer against the calls of the same answer, in the order of CHECKS; of a cause's only
     log_errors_unweighed when the answer names no cause. `start`: the symptom's start (an alert's) in UTC without a zone.
     `naming_after`: ai.causeNaming asks about the rca block after this answer, so the victim check leaves out the changes
@@ -900,7 +952,7 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     hypotheses, cause_ledger), which the victim and unaddressed checks count as said, as they do an rca block's.
     `ledger_main`: the chat's main hypothesis as {"resource", "evidence"}, its main cause where the text has no rca block.
     `cited`: the calls the chat's hypotheses name, read with the answer's own "call N" for log_errors_unweighed (None:
-    not run, as in an investigation)."""
+    not run, as in an investigation). `hypotheses`: the chat's, as the ledger read them, for ruled_out_against_log."""
     offered = tuple(offered)
     text = answer or ""
     logs = []
@@ -908,6 +960,8 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
         logs.append(_log_errors_unweighed(calls, set(cited) | _calls_said(text)))
     if cited is not None and "k8s_get_pod_logs" in offered:
         logs.append(_log_read_once(calls))
+    if hypotheses:
+        logs.append(_ruled_out_against_log(calls, hypotheses))
     said = f"{text}\n{also_said}" if also_said else text
     report, block, status = rca.split(text)
     if status != "ok":
