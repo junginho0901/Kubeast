@@ -33,6 +33,7 @@ class FloatingAIService:
         cluster_name: Optional[str] = None,
         audit_actor: Optional[dict] = None,
         audit_http: Optional[dict] = None,
+        **files,
     ) -> AsyncGenerator[str, None]:
         system_prompt = build_floating_system_prompt()
         # The chat masks the snapshot once it has read the history for the model call: with the answer's table, past
@@ -50,5 +51,6 @@ class FloatingAIService:
             title_prefix=FLOATING_TITLE_PREFIX,
             audit_actor=audit_actor,
             audit_http=audit_http,
+            **files,  # attachments, only when the question has files (api._attachments_of)
         ):
             yield event

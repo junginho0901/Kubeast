@@ -17,6 +17,7 @@ from typing import Callable, Optional, TYPE_CHECKING
 
 from app.services import cause_naming
 from app.services.ai import access as access_mod
+from app.services.ai import attachments as attachments_mod
 from app.services.ai import budget as budget_mod
 from app.services.ai import cause_check
 from app.services.ai import cause_conclusion
@@ -783,8 +784,13 @@ async def session_chat_stream(
     title_prefix: Optional[str] = None,
     audit_actor: Optional[dict] = None,
     audit_http: Optional[dict] = None,
+    attachments: Optional["attachments_mod.Turn"] = None,
 ):
     """세션 기반 AI 챗봇 (스트리밍 + 세션 관리 + Tool Context).
+
+    attachments (chart ai.attachments.*, given only when the question has files): the question is saved with one line
+    per file and sent back as a ``question`` event, the files go on the messages the model reads, the text files masked,
+    with one system line that they are material, and ai.chat.send's after names them (app/services/ai/attachments.py).
 
     확장점 4개(모두 선택적, 기본 None 은 기존 동작):
     - system_prompt_override: 시스템 프롬프트를 대체 (ex. 플로팅 어시스턴트)
@@ -863,8 +869,12 @@ async def session_chat_stream(
         if (answer_numbers := _answer_numbers(service)) is not None and asker and asker == getattr(session, 'user_id', None):
             answer_numbers.keep_values()
 
-        # 사용자 메시지 저장
-        await db.add_message(session_id, "user", message)
+        # 사용자 메시지 저장 — with files, the question and one line per file, never a file (ai/attachments.py)
+        saved_question = attachments_mod.saved_question(message, attachments.files) if attachments else message
+        await db.add_message(session_id, "user", saved_question)
+        if attachments and attachments.files:
+            # the page keeps the question as saved: a stopped answer is saved after it only while it is the newest
+            yield f"data: {json.dumps({'question': saved_question}, ensure_ascii=False)}\n\n"
 
         # audit: ai.chat.send (본문 저장 안 함 — 메시지는 messages 테이블에 별도 보관)
         if audit_actor:
@@ -878,6 +888,7 @@ async def session_chat_stream(
                 after={
                     'session_id': session_id,
                     'message_length': len(message or ''),
+                    **(attachments_mod.audit_meta(attachments) if attachments else {}),
                 },
                 request_ip=(audit_http or {}).get('ip'),
                 user_agent=(audit_http or {}).get('user_agent'),
@@ -1019,6 +1030,14 @@ async def session_chat_stream(
         # summary, the question, the page), so a new value never takes a number an earlier answer gave another one.
         if (numbers := getattr(getattr(service, "tool_server", None), "numbers", None)) is not None:
             numbers.start_after(highest_numbers([m.get("content") for m in messages] + [message]))
+
+        if attachments:
+            # The files on the messages the model reads, the text files masked with this answer's numbers, off the event
+            # loop (CPU work on what the person sent); then the line that they are material, not instructions.
+            await asyncio.to_thread(
+                attachments_mod.redact_files, attachments, lambda text: redact_text(text, None, numbers)[0])
+            attachments_mod.place(messages, attachments, saved_question, attachments_mod.limits())
+            messages.append({"role": "system", "content": attachments_mod.SYSTEM_NOTE})
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"
@@ -1274,7 +1293,10 @@ async def session_chat_stream(
                 log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
                 written = stream_content if cause is None else cause.shown(stream_content, final=False)
                 await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
-                yield f"data: {json.dumps(model_error(service, api_error), ensure_ascii=False)}\n\n"
+                failed = model_error(service, api_error)
+                if attachments and attachments.images_sent(messages):
+                    failed = attachments_mod.image_error(failed, api_error)
+                yield f"data: {json.dumps(failed, ensure_ascii=False)}\n\n"
                 await _audit_chat_complete(
                     service, session_id, audit_actor, audit_http,
                     turn_usage=turn_usage, tool_calls=turn_tool_calls, iterations=iteration,
