@@ -233,14 +233,32 @@ def add_event(out: dict, e: dict) -> None:
         out["model_calls"] += 1
 
 
-def ask(api: Api, cluster: str, question: str, timeout: int) -> dict:
-    """One chat turn: the model, the tool calls (name, args, error or not), the answer, the usage, the seconds."""
+def case_attachments(case: dict, case_dir: Path) -> list[dict]:
+    """The files a case attaches to its question (chart ai.attachments, which the install has on): each case file as the
+    chat's request takes it, base64; a text file as text/plain, an image as its media_type."""
+    out = []
+    for item in case.get("attachments") or []:
+        path = case_dir / item["file"]
+        kind = item["kind"]
+        media = item.get("media_type") or ("text/plain" if kind == "text" else "image/png")
+        out.append({"kind": kind, "name": item.get("name") or path.name, "media_type": media,
+                    "data": base64.b64encode(path.read_bytes()).decode("ascii")})
+    return out
+
+
+def ask(api: Api, cluster: str, question: str, timeout: int, attachments: list | None = None) -> dict:
+    """One chat turn: the model, the tool calls (name, args, error or not), the answer, the usage, the seconds; with
+    attachments, the names of the files the request carried as attached."""
     with api.open("POST", "/api/v1/sessions", {"title": "ai-eval"}, cluster=cluster) as r:
         sid = json.load(r)["id"]
     out = {"model": None, "provider": None, "calls": [], "answer": "", "error": None, "tokens": 0, "model_calls": 0}
+    body = {"message": question}
+    if attachments:
+        body["attachments"] = attachments
+        out["attached"] = [a["name"] for a in attachments]
     started = time.monotonic()
     try:
-        with api.open("POST", f"/api/v1/ai/sessions/{sid}/chat", {"message": question}, timeout=timeout, cluster=cluster) as r:
+        with api.open("POST", f"/api/v1/ai/sessions/{sid}/chat", body, timeout=timeout, cluster=cluster) as r:
             for raw in r:
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data: ") or line == "data: [DONE]":
@@ -267,7 +285,7 @@ def request_error(e: BaseException) -> tuple[str, int | None, bool]:
     return f"{type(e).__name__}: {e}", None, False
 
 
-def ask_kept(api: Api, cluster: str, question: str, timeout: int) -> dict:
+def ask_kept(api: Api, cluster: str, question: str, timeout: int, attachments: list | None = None) -> dict:
     """ask(), with an HTTP error, a timeout or a dropped connection kept as the turn's error (request_error,
     error_status) instead of ending the case; a 429 or 5xx is tried once more after RETRY_WAIT_SECONDS. A 401 is
     signed in again by the Api first."""
@@ -275,7 +293,7 @@ def ask_kept(api: Api, cluster: str, question: str, timeout: int) -> dict:
     while True:
         started = time.monotonic()
         try:
-            run = ask(api, cluster, question, timeout)
+            run = ask(api, cluster, question, timeout, attachments)
         except REQUEST_ERRORS as e:
             why, status, again = request_error(e)
             if isinstance(e, urllib.error.HTTPError):
@@ -350,7 +368,7 @@ def run_case(case_dir: Path, admin: Api, kcs: dict, keep: bool, stamp: str) -> d
     if case.get("user") == "read":
         uid, api = read_user(admin, cluster, stamp)
     try:
-        run = ask_kept(api, cluster, case["question"], case.get("timeout_seconds", 300))
+        run = ask_kept(api, cluster, case["question"], case.get("timeout_seconds", 300), case_attachments(case, case_dir))
     finally:
         if uid:
             admin.open("DELETE", f"/api/v1/auth/admin/users/{uid}").close()
