@@ -145,9 +145,11 @@ func containsString(list []string, s string) bool {
 	return false
 }
 
-// containerRun is one run of a container: when it started and, for the run before the one now, when it ended.
+// containerRun is one run of a container: when it started and, for the run before the one now, when it ended, and for a
+// run that ended the kubelet's reason, exit code and message (the whole-log read says them, pod_log_exit.go).
 type containerRun struct {
 	started, finished time.Time
+	ended             *runEnd
 }
 
 // containerRuns reads the runs of the containers of pods (namespace → names) with one kubectl get per namespace, as the
@@ -179,16 +181,10 @@ func containerRuns(ctx context.Context, headers http.Header, pods map[string][]s
 							Running *struct {
 								StartedAt time.Time `json:"startedAt"`
 							} `json:"running"`
-							Terminated *struct {
-								StartedAt  time.Time `json:"startedAt"`
-								FinishedAt time.Time `json:"finishedAt"`
-							} `json:"terminated"`
+							Terminated *terminatedState `json:"terminated"`
 						} `json:"state"`
 						LastState struct {
-							Terminated *struct {
-								StartedAt  time.Time `json:"startedAt"`
-								FinishedAt time.Time `json:"finishedAt"`
-							} `json:"terminated"`
+							Terminated *terminatedState `json:"terminated"`
 						} `json:"lastState"`
 					} `json:"containerStatuses"`
 				} `json:"status"`
@@ -208,10 +204,10 @@ func containerRuns(ctx context.Context, headers http.Header, pods map[string][]s
 				case c.State.Running != nil:
 					runs = append(runs, containerRun{started: c.State.Running.StartedAt})
 				case c.State.Terminated != nil:
-					runs = append(runs, containerRun{started: c.State.Terminated.StartedAt, finished: c.State.Terminated.FinishedAt})
+					runs = append(runs, c.State.Terminated.run())
 				}
 				if t := c.LastState.Terminated; t != nil {
-					runs = append(runs, containerRun{started: t.StartedAt, finished: t.FinishedAt})
+					runs = append(runs, t.run())
 				}
 				out[ns+"/"+p.Metadata.Name+"/"+c.Name] = runs
 			}

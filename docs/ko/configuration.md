@@ -191,7 +191,7 @@ resources:               # 컨테이너별 requests / memory limit(전체 목록
   aiService:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 1Gi }
-  k8sServiceStream:      # streams.enabled일 때만. 아직 재지 않아 k8sService 값으로 시작
+  k8sServiceStream:      # streams.enabled일 때만. 아직 재지 않아 0.8.1의 k8sService 값으로 시작
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
 

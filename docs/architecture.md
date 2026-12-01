@@ -175,10 +175,10 @@ One k8s-service ran at the chart's 512 Mi limit. The Go collector limit at the t
 
 Sizing:
 
-- The chart's 512 Mi for k8s-service held every v0.7.6 run above, on 50 000 pods. Keep it unless many people use a large cluster at once.
+- 512 Mi, the chart's limit for k8s-service until v0.8.1, held every v0.7.6 run above, on 50 000 pods. In v0.8.2's run of 500 people on the laptop kind cluster k8s-service peaked at 502 to 506 MiB of it without a restart (v0.8.1: 479 to 497 MiB), so from v0.8.2 the chart gives it 768 Mi. Keep that unless many people use a large cluster at once.
 - For hundreds of concurrent accounts on a cluster with tens of thousands of pods, set `resources.k8sService.limits.memory` to `1Gi`. The collector limit follows the pod limit. The 100 concurrent users in the test above came within 21 MiB of the collector limit. Before these changes, on 2026-11-07, the same load used 611 MiB in k8s-service with a 1 Gi limit.
 - More memory helps k8s-service stay up when many users read a large namespace. It didn't improve response times in the 1 Gi run on 2026-11-07, which still had 60 s responses.
-- k8s-service sets the Go collector limit to 85 % of the pod memory limit, or 435 MiB for a 512 Mi pod. Other Go services use 90 %. The lower limit leaves room for kernel socket memory, which counts toward the pod limit but falls outside the Go collector limit. Setting `GOMEMLIMIT` in the environment overrides the collector limit.
+- k8s-service sets the Go collector limit to 85 % of the pod memory limit, or 435 MiB for a 512 Mi pod and 653 MiB for the chart's 768 Mi. Other Go services use 90 %. The lower limit leaves room for kernel socket memory, which counts toward the pod limit but falls outside the Go collector limit. Setting `GOMEMLIMIT` in the environment overrides the collector limit.
 
   On 2026-11-21 we tested 90 % with the send buffer cap and write limits described below. When 500 people opened their screens simultaneously on the laptop kind cluster, the pod reached 509.9 MiB of 512 Mi. The process accounted for 451.4 MiB, mostly garbage retained up to the collector limit. The live heap after a collection reached at most about 230 MiB. The kernel and sockets accounted for 14.5 MiB. Another 43.9 MiB, unclassified in the cgroup statistics, disappeared 20 ms later.
 

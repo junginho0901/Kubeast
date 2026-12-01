@@ -30,7 +30,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
 
 [Installation and first setup](docs/getting-started.md) covers the install script, Docker Compose and uninstall. It also shows how to find the admin password, connect a cluster and enable AI.
 
-The chart gives k8s-service 512 Mi. If hundreds of accounts will use a cluster with tens of thousands of pods at the same time, set `resources.k8sService.limits.memory` to `1Gi`. For the load test and the capacity it measured, see [Many different people on a large cluster](docs/architecture.md#many-different-people-on-a-large-cluster).
+The chart gives k8s-service 768 Mi. If hundreds of accounts will use a cluster with tens of thousands of pods at the same time, set `resources.k8sService.limits.memory` to `1Gi`. For the load test and the capacity it measured, see [Many different people on a large cluster](docs/architecture.md#many-different-people-on-a-large-cluster).
 
 ## Documentation
 

@@ -28,8 +28,9 @@ import (
 // logReadWhole is AI_LOG_READ_WHOLE by the one switch rule (config.SwitchOn), read at each answer.
 func logReadWhole() bool { return config.EnvSwitch("AI_LOG_READ_WHOLE") }
 
-// The read's budget. A kubelet keeps a container's log in files of 10 MiB by default, so a whole log is mostly far below
-// it; one past it is read from its start up to it, and its newest lines again.
+// The read's budget. A kubelet keeps a container's log in files of 10 MiB by default and kubectl gives the newest of them
+// (pod_log_rotated.go), so a whole log is mostly far below it; one past it is read from its start up to it, and its
+// newest lines again.
 var (
 	wholeLogMaxBytes int64 = 64 << 20
 	wholeLogMaxLines       = 1_000_000
@@ -225,6 +226,13 @@ type wholeLogShape struct {
 	example     logLineOut // its first line
 	lastN       int        // its last line's place
 	lastLine    logLineOut // its last line, masked as a held line is before any of it is cut (shapeValues)
+	stacks      int        // its lines followed by stack lines (pod_log_stack.go)
+	stackMax    int        // the most stack lines one of them had
+	stackLast   logLineOut // the last stack line of the first of them
+
+	values *slotValues // how many values its <_> took, of an error or a warning shape (pod_log_values.go)
+
+	spread *lineSpread // its lines by their place, of one of the first error shapes (pod_log_spread.go)
 }
 
 // lineSpread counts lines by their place in the log, in 64 parts of equal width that double as the log grows.
@@ -298,6 +306,9 @@ type wholeLogRead struct {
 	afterErr   int           // lines after it still to hold
 	near       []logLineOut  // the lines around around_line
 
+	heads   map[string]*stackHead // each container's line its stack lines go to (pod_log_stack.go)
+	stacked int                   // the lines read as stack lines
+
 	matches       int
 	matchFirst    logLineOut
 	matchLast     logLineOut
@@ -310,6 +321,9 @@ type wholeLogRead struct {
 	runs          map[string][]containerRun
 	runsFailed    string
 	readContainer string
+	exitMasks     []redact.Stats // what was masked in the termination messages said (pod_log_exit.go)
+	valueShapes   int            // shapes whose values are counted (pod_log_values.go)
+	spreadShapes  int            // shapes whose lines are counted by their place (pod_log_spread.go)
 }
 
 func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
@@ -480,6 +494,10 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 	out := r.lineOut(n, at, container, text, false)
 	shape := podLineShape(text[:min(len(text), wholeLogShapeBytes)], true)
 	key := container + "\x00" + shape
+	if r.folded(container, raw, shape, out) {
+		r.after(n, key, text, out, nil, fromEnd)
+		return true
+	}
 	s := r.shapes[key]
 	if s == nil {
 		level := levelOf(shape)
@@ -487,6 +505,8 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 			s = &wholeLogShape{container: container, level: level, first: at, last: at, example: r.lineOut(n, at, container, text, true)}
 			r.shapes[key] = s
 			r.order = append(r.order, s)
+			r.valuesOf(s)
+			r.spreadOf(s)
 		} else {
 			r.ungrouped++
 			r.leveled(level, n, at, out, fromEnd)
@@ -502,7 +522,18 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		}
 		s.lastN, s.lastLine = n, out
 		r.leveled(s.level, n, at, out, fromEnd)
+		r.counted(s, text)
+		if s.spread != nil && !fromEnd {
+			s.spread.add(n)
+		}
 	}
+	r.headed(container, raw, s)
+	r.after(n, key, text, out, s, fromEnd)
+	return true
+}
+
+// after holds a line read, of the shape s or of none, where the answer may show it.
+func (r *wholeLogRead) after(n int, key, text string, out logLineOut, s *wholeLogShape, fromEnd bool) {
 	if !fromEnd {
 		r.nearby(n, out)
 	}
@@ -514,7 +545,6 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		r.head = append(r.head, out)
 	}
 	r.tail.push(out)
-	return true
 }
 
 func (r *wholeLogRead) errorLine(at time.Time) {
@@ -717,13 +747,16 @@ func readWholeLog(ctx context.Context, args map[string]interface{}, headers http
 	if r.lines > 0 {
 		r.readRuns(ctx, headers)
 	}
-	return r.answer(ctx), true
+	answer = r.answer(ctx)
+	r.exitMasksWritten(ctx)
+	return answer, true
 }
 
 // readEnd reads the newest lines of a log whose read a budget stopped.
 func (r *wholeLogRead) readEnd(ctx context.Context) {
 	endCtx, cancel := context.WithTimeout(ctx, wholeLogEndWait)
 	defer cancel()
+	r.heads = nil // the newest lines start apart from the line the first read ended on
 	if _, err := runKubectlLines(endCtx, r.ask.kubectlArgs(max(wholeLogEndLines, cap(r.tail.items))), func(text []byte, size int) bool {
 		return r.take(text, size, time.Now(), true)
 	}); err != nil {
