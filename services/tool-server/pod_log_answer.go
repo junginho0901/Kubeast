@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"sort"
@@ -101,17 +102,37 @@ func shownRare(l logLineOut) string {
 // logNumber is a number in a line, for the values a shape's lines differ in.
 var logNumber = regexp.MustCompile(`\d+(?:\.\d+)?`)
 
-// shapeValues is the numbers the first and the last line of a shape differ in, first→last, wholeLogValuesMax at most,
-// read from both lines masked as the answer masks them (personal data too), "" when they have no number to tell apart.
-func shapeValues(s *wholeLogShape) string {
-	if s.count < 2 || s.lastText == "" {
+// logWordEnd is a word or number a cut can split, at the end of the part read.
+var logWordEnd = regexp.MustCompile(`[\p{L}\p{N}_.]+$`)
+
+// valuePart is the first n characters of a masked line, without a word or a number the cut split.
+func valuePart(text string, n int) string {
+	if runes(text) <= n {
+		return text
+	}
+	return logWordEnd.ReplaceAllString(cutRunes(text, n), "")
+}
+
+// shapeValues is the numbers the first and the last line of a shape differ in, first→last, wholeLogValuesMax at most:
+// each line masked whole as a held line is (creds), then as the answer masks it (personal data too), then each cut to
+// wholeLogValueChars without a word or number the cut splits, so a number is never read across a cut. One shape's
+// lines hold their numbers in the same order, so the numbers of two cut lines pair up to the fewer of them; two
+// uncut lines with different counts say nothing. "" when they have no number to tell apart.
+func (r *wholeLogRead) shapeValues(s *wholeLogShape) string {
+	if s.count < 2 || s.lastN == 0 || s.lastN == s.example.n {
 		return ""
 	}
+	s.lastLine.mask(r.creds)
 	first, _ := redact.Text(s.example.text, redactOpts)
-	last, _ := redact.Text(s.lastText, redactOpts)
-	a, b := logNumber.FindAllString(first, -1), logNumber.FindAllString(last, -1)
+	last, _ := redact.Text(s.lastLine.text, redactOpts)
+	cut := runes(first) > wholeLogValueChars || runes(last) > wholeLogValueChars || s.example.end != "" || s.lastLine.end != ""
+	a := logNumber.FindAllString(valuePart(first, wholeLogValueChars), -1)
+	b := logNumber.FindAllString(valuePart(last, wholeLogValueChars), -1)
 	if len(a) != len(b) {
-		return ""
+		if !cut {
+			return ""
+		}
+		a, b = a[:min(len(a), len(b))], b[:min(len(a), len(b))]
 	}
 	var pairs []string
 	for i := range a {
@@ -172,7 +193,7 @@ func (r *wholeLogRead) shapeLine(s *wholeLogShape) string {
 	} else {
 		line += " ended"
 	}
-	if values := shapeValues(s); values != "" {
+	if values := r.shapeValues(s); values != "" {
 		line += " [" + values + "]"
 	}
 	line += ": "
@@ -286,8 +307,8 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 		t.must(line)
 	} else if r.bunched() {
 		when := "in the same second, " + r.first.Format(time.RFC3339)
-		if span := r.last.Sub(r.first).Truncate(time.Second); span > 0 {
-			when = "within " + shortSpan(span) + " from " + r.first.Format(time.RFC3339)
+		if span := r.last.Sub(r.first); span > 0 {
+			when = "within " + shortSpan(time.Duration(math.Ceil(span.Seconds()))*time.Second) + " from " + r.first.Format(time.RFC3339)
 		}
 		t.must("# Every line read is stamped " + when + ": their line numbers give their order.")
 		for _, spread := range []struct {
@@ -411,6 +432,12 @@ func (r *wholeLogRead) shapesPart(ctx context.Context, t *wholeLogText, shapes [
 	shownShapes, linesShown := 0, 0
 	for _, s := range ranked(shapes) {
 		line := prefix + r.shapeLine(s)
+		rare := s.level == levelOther && s.count <= wholeLogRare
+		// a rare line that does not fit, or would take the last third of the room the busier shapes after it need, is
+		// passed over; any other ends the list
+		if rare && t.used+runes(line)+1 > limit-room/3 {
+			continue
+		}
 		if t.used+runes(line)+1 > limit {
 			break
 		}

@@ -73,8 +73,8 @@ const (
 	wholeLogRareChars = 600
 	wholeLogRareHead  = 200
 	wholeLogEndChars  = 400
-	// wholeLogValueChars of a shape's last line are held for the numbers that differ from its first line's, of which
-	// wholeLogValuesMax are said.
+	// wholeLogValueChars of a shape's first and last line, both masked whole first, are read for the numbers they
+	// differ in, of which wholeLogValuesMax are said.
 	wholeLogValueChars = 512
 	wholeLogValuesMax  = 3
 	// around_line reads wholeLogAroundDefault lines before and after the line it names, at most wholeLogAroundMax.
@@ -224,7 +224,7 @@ type wholeLogShape struct {
 	first, last time.Time
 	example     logLineOut // its first line
 	lastN       int        // its last line's place
-	lastText    string     // the start of its last line, as written, for its numbers (shapeValues)
+	lastLine    logLineOut // its last line, masked as a held line is before any of it is cut (shapeValues)
 }
 
 // lineSpread counts lines by their place in the log, in 64 parts of equal width that double as the log grows.
@@ -347,8 +347,8 @@ func (l *logLineOut) mask(creds redact.Options) {
 	}
 	masked, stats := redact.Text(l.text, creds)
 	l.text, l.masked = cutRunes(masked, wholeLogHeldChars), true
-	if len(l.text) < len(masked) {
-		l.end = lastRunes(masked, wholeLogEndChars)
+	if len(l.text) < len(masked) { // held apart from the whole line, which is let go
+		l.text, l.end = strings.Clone(l.text), strings.Clone(lastRunes(masked, wholeLogEndChars))
 	}
 	if stats.Count > 0 {
 		l.masks = &stats
@@ -500,7 +500,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		if at.After(s.last) {
 			s.last = at
 		}
-		s.lastN, s.lastText = n, cutRunes(text, wholeLogValueChars)
+		s.lastN, s.lastLine = n, out
 		r.leveled(s.level, n, at, out, fromEnd)
 	}
 	if !fromEnd {

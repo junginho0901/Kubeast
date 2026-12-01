@@ -130,7 +130,7 @@ func TestLogReadWhole_ALogWhoseTimesSpreadSaysNothingOfThem(t *testing.T) {
 	burst[60].text = "ERROR boot: listener failed"
 	onePod(burst).serve(t)
 	out = callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app"})
-	if !strings.Contains(out, "\n# Every line read is stamped within 4s from 2026-11-30T06:00:00Z: their line numbers give their order.\n") ||
+	if !strings.Contains(out, "\n# Every line read is stamped within 5s from 2026-11-30T06:00:00Z: their line numbers give their order.\n") ||
 		!strings.Contains(out, "\n# Error lines (1) in each tenth of the lines L1 to L100: 0 0 0 0 0 0 1 0 0 0\n") {
 		t.Fatalf("a log written within seconds:\n%s", out)
 	}
@@ -192,5 +192,43 @@ func TestLineSpread_CountsEachLineInItsTenth(t *testing.T) {
 		if sum != total || s.total != total {
 			t.Fatalf("%d lines: %v add up to %d", total, parts, sum)
 		}
+	}
+}
+
+func TestShapeValues_EachLineIsMaskedWholeBeforeTheCutAndBothAreCutAlike(t *testing.T) {
+	r := newWholeLogRead(wholeLogAskOf(args{}, logDay))
+	values := func(first, last string) string {
+		s := &wholeLogShape{count: 2, example: r.lineOut(1, logDay, "", first, true), lastN: 2, lastLine: r.lineOut(2, logDay, "", last, false)}
+		return r.shapeValues(s)
+	}
+	pad := strings.Repeat("a", 495)
+	// an access key that the cut at wholeLogValueChars would split, read whole it is masked: none of its digits is said
+	got := values("INFO job=7 "+pad+" key=AKIA1111222233334444 took=10ms", "INFO job=9 "+pad+" key=AKIA5555666677778888 took=30ms")
+	if got != "7→9" {
+		t.Fatalf("want only the job's numbers, got %q", got)
+	}
+	// a line longer than wholeLogValueChars still says what moved before the cut, and nothing the cut split
+	long := strings.Repeat("b", 600)
+	if got := values("WARN queue depth=12 lag=3 "+long+" end=1", "WARN queue depth=480 lag=95 "+long+" end=2"); got != "12→480, 3→95" {
+		t.Fatalf("a long line: %q", got)
+	}
+	if got := values("INFO n=1 "+strings.Repeat("c", 500)+" id=123456", "INFO n=2 "+strings.Repeat("c", 500)+" id=987654"); got != "1→2" {
+		t.Fatalf("a number the cut splits is not read: %q", got)
+	}
+}
+
+func TestLogReadWhole_LongRareLinesLeaveRoomForTheBusyShapes(t *testing.T) {
+	wholeOn(t)
+	lines := background(3000, logDay, time.Second, serviceLine)
+	for i := 0; i < 30; i++ {
+		lines[100+i*50].text = fmt.Sprintf("INFO audit %c: ", 'a'+rune(i%26)) + strings.Repeat(fmt.Sprintf("%c", 'k'+rune(i%10)), 700) + " done"
+	}
+	onePod(lines).serve(t)
+	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
+	if logLineWith(out, "cache hit") == "" || logLineWith(out, "picked job") == "" || logLineWith(out, "INFO audit a: ") == "" {
+		t.Fatalf("rare lines first, and the busy shapes still listed:\n%s", out)
+	}
+	if n := utf8.RuneCountInString(out); n > wholeLogChars {
+		t.Fatalf("%d characters, past %d", n, wholeLogChars)
 	}
 }
