@@ -122,6 +122,18 @@ func TestLogReadWhole_ALevelPaddedToItsWidthIsNoStackLine(t *testing.T) {
 	}
 }
 
+func TestLogReadWhole_ABlankLineIsNoStackHead(t *testing.T) {
+	wholeOn(t)
+	lines := background(300, logDay, time.Second, serviceLine)
+	lines = withStacks(lines, 100, "", "  indented after a blank line", "  and another")
+	onePod(lines).serve(t)
+	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
+	if strings.Contains(out, "| a stack") || !strings.HasPrefix(logLineWith(out, "indented after a blank line"), "- ×1 L102 ") ||
+		!strings.HasPrefix(logLineWith(out, "and another"), "- ×1 L103 ") {
+		t.Fatalf("the lines after a blank line are lines of their own:\n%s", out)
+	}
+}
+
 func TestMoreLine(t *testing.T) {
 	for text, want := range map[string]bool{"\t... 12 more": true, "    ... 3 more": true, "\t... more": false, "\t...  more": false, "\t... x more": false, "\tat x": false, "... more": false} {
 		if got := moreLine([]byte(text)); got != want {

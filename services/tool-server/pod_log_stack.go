@@ -74,9 +74,9 @@ func (r *wholeLogRead) folded(container string, text []byte, shape string, out l
 }
 
 // headed makes a line of its own, of the shape s, the head its container's next stack lines go to; a line that starts
-// with a space, or one without a shape, is no head.
+// with a space, a blank line or one without a shape is no head.
 func (r *wholeLogRead) headed(container string, text []byte, s *wholeLogShape) {
-	if s == nil || len(text) > 0 && (text[0] == ' ' || text[0] == '\t') {
+	if s == nil || len(bytes.TrimSpace(text)) == 0 || text[0] == ' ' || text[0] == '\t' {
 		delete(r.heads, container)
 		return
 	}
