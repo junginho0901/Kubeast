@@ -95,6 +95,9 @@ type Off struct {
 	Groups   []string `json:"groups"`
 	Kinds    []string `json:"kinds"`
 	Clusters []string `json:"clusters"`
+	// ListReads turns off the list reads read once for everyone (Limits.ListReads) alone, the watches still shared. A
+	// list stored before it reads false; a server before it reads the list without it.
+	ListReads bool `json:"listReads,omitempty"`
 }
 
 // errNotAGroup and errNotAKind refuse an off list naming what no group holds: a reader keeps the switch it had.
@@ -167,10 +170,10 @@ func (s *Snapshot) SharesKind(cluster, group, kind string) bool {
 }
 
 // SharesListReads says whether the list screens' reads of kind (a resource of Kinds) on cluster may be read once for
-// everyone asking: the chart's listReads is on and the kind's live lists may share a watch (SharesKind), so every
-// switch that turns a kind's watch back to each person turns its reads back too.
+// everyone asking: the chart's listReads is on, the off list does not turn them off, and the kind's live lists may
+// share a watch (SharesKind), so every switch that turns a kind's watch back to each person turns its reads back too.
 func (s *Snapshot) SharesListReads(cluster, kind string) bool {
-	if s == nil || !s.limits.ListReads {
+	if s == nil || !s.limits.ListReads || s.off.ListReads {
 		return false
 	}
 	return s.SharesKind(cluster, Kinds[kind], kind)

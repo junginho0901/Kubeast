@@ -492,7 +492,7 @@ features:
                              # kinds, the DRA kinds, VPAs) read as the person as before; pods, events and namespaces have reads of their
                              # own. A read kubeast:cache is refused, or that fails, leaves each person to read as themselves. Whatever
                              # turns a kind's watch back to each person (excludeKinds, excludeClusters, the off list) turns its reads
-                             # back too
+                             # back too, and the off list's listReads turns them off alone while the servers run (operations.md)
 
 # Multi-cluster load/failure isolation tuning
 multicluster:

@@ -33,7 +33,7 @@ type sharedSwitchRequest struct {
 }
 
 // PutSharedWatchOff turns shared live lists off, or on again within what the chart turns on, while the servers run:
-// PUT /api/v1/sharedwatch/off {"off": {"all", "groups", "kinds", "clusters"}, "reason"}. Only a global admin, with a reason; the
+// PUT /api/v1/sharedwatch/off {"off": {"all", "groups", "kinds", "clusters", "listReads"}, "reason"}. Only a global admin, with a reason; the
 // answer is the new version and the off list. Every replica applies it within six seconds, at once where Redis carries
 // the notice. With the sharing off the route answers 404.
 func (h *Handler) PutSharedWatchOff(w http.ResponseWriter, r *http.Request) {

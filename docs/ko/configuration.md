@@ -472,7 +472,8 @@ features:
                              # 종류 목록, 기록되는 AI 도구 호출, dynamic client로 읽는 종류(Gateway API 종류, DRA 종류, VPA)는 전처럼
                              # 그 사람으로 읽습니다. pods · events · namespaces는 따로 나눠 읽는 길이 있습니다. kubeast:cache가 거절되거나
                              # 실패한 읽기는 사람마다 자기 신원으로 다시 읽습니다. 종류의 watch를 사람마다로 되돌리는 것(excludeKinds,
-                             # excludeClusters, 끄기 목록)은 그 읽기도 되돌립니다
+                             # excludeClusters, 끄기 목록)은 그 읽기도 되돌리고, 끄기 목록의 listReads는 서버가 도는 중 이 읽기만 끕니다
+                             # (operations.md)
 
 # 멀티클러스터 부하/장애 격리 튜닝
 multicluster:

@@ -585,6 +585,7 @@ func TestASharedListLeavesWhoAsksForMoreIsLimitedOrIsSwitchedOffToReadAsThemselv
 		{"every namespace, a grant of namespaces", "shop", "/api/v1/deployments/all", on},
 		{"a kind of no namespace, a grant of namespaces", "shop", "/api/v1/clusterroles", on},
 		{"the kind turned off", "", "/api/v1/namespaces/shop/deployments", listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{Kinds: []string{"deployments"}}, 2)})},
+		{"the list reads turned off", "", "/api/v1/namespaces/shop/deployments", listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{ListReads: true}, 2)})},
 		{"its group turned off", "", "/api/v1/storageclasses", listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{Groups: []string{sharedwatch.GroupClusterScoped}}, 2)})},
 		{"the cluster turned off", "", "/api/v1/namespaces/shop/services", listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{Clusters: []string{"alpha"}}, 2)})},
 		{"the switch not read yet", "", "/api/v1/namespaces/shop/services", listRouter(t, api, listSwitch{sharedwatch.Unread(listReadsOn)})},

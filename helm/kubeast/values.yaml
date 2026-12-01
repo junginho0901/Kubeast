@@ -1800,7 +1800,8 @@ features:
   # (or of a kind of no namespace) by a grant limited to namespaces, and the
   # kinds read through the dynamic client (Gateway API, DRA, VPA) read as the
   # person as before. Whatever turns a kind's watch back to each person turns
-  # its reads back too.
+  # its reads back too, and the off list's listReads turns them off alone
+  # while the servers run (docs/operations.md).
   # Stage: alpha, not run yet: any run with it on beyond the unit tests.
   sharedWatch:
     enabled: false
