@@ -151,6 +151,20 @@ func TestLogReadWhole_AStackPastTwoHundredLinesStaysOneStack(t *testing.T) {
 	}
 }
 
+func TestLogReadWhole_AnErrorUnderALineThatIsNoneIsNoStackLine(t *testing.T) {
+	wholeOn(t)
+	lines := withStacks(background(300, logDay, time.Second, serviceLine), 100, "INFO starting nightly batch",
+		"  connection refused by db-0:5432", "  retrying in 5s")
+	onePod(lines).serve(t)
+	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
+	if got := logLineWith(out, "connection refused"); !strings.HasPrefix(got, "E ×1 L102 ") {
+		t.Fatalf("the error under an INFO line keeps its own shape: %q\n%s", got, out)
+	}
+	if got := logLineWith(out, "nightly batch"); strings.Contains(got, "| a stack") {
+		t.Fatalf("%q", got)
+	}
+}
+
 func TestMoreLine(t *testing.T) {
 	for text, want := range map[string]bool{"\t... 12 more": true, "    ... 3 more": true, "\t... more": false, "\t...  more": false, "\t... x more": false, "\tat x": false, "... more": false} {
 		if got := moreLine([]byte(text)); got != want {

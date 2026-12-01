@@ -60,6 +60,9 @@ func (r *wholeLogRead) folded(container string, text []byte, shape string, out l
 	if h == nil || !stackLine(text) || reOwnLevel.MatchString(shape) {
 		return false
 	}
+	if h.shape.level == levelOther && levelOf(shape) == levelError {
+		return false // an error under a line that is none is an error of its own
+	}
 	h.lines++
 	s := h.shape
 	if h.lines == 1 {
