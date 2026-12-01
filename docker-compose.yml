@@ -114,9 +114,9 @@ services:
       - MCP_ENABLED=${MCP_ENABLED:-false}
       - MCP_WRITE_TOOLS=${MCP_WRITE_TOOLS:-false}
       # k8s_get_pod_logs reads the whole log (chart ai.logReadWhole); the same value as tool-server's
-      - AI_LOG_READ_WHOLE=${AI_LOG_READ_WHOLE:-true}
+      - AI_LOG_READ_WHOLE=${AI_LOG_READ_WHOLE:-false}
       # the cause question mode (chart ai.causeMode); the same value as tool-server's
-      - AI_CAUSE_MODE=${AI_CAUSE_MODE:-true}
+      - AI_CAUSE_MODE=${AI_CAUSE_MODE:-false}
     networks:
       - msa-network
     depends_on:
@@ -160,7 +160,7 @@ services:
       - SHARED_WATCH_EXCLUDE_CLUSTERS=${SHARED_WATCH_EXCLUDE_CLUSTERS:-}
       # the cause question mode (chart ai.causeMode): its incident brief reads the timeline's changes view; the same
       # value as ai-service's and tool-server's
-      - AI_CAUSE_MODE=${AI_CAUSE_MODE:-true}
+      - AI_CAUSE_MODE=${AI_CAUSE_MODE:-false}
     volumes:
       - kubeconfig_data:/kubeconfig:ro
     networks:
@@ -211,8 +211,8 @@ services:
       - AUTH_TOKEN_VERSION_URL=http://auth-service:8004/api/v1/auth/internal/token-version
       - JWT_ISSUER=${JWT_ISSUER:-kubeast-auth}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-kubeast}
-      - AI_LOG_READ_WHOLE=${AI_LOG_READ_WHOLE:-true}
-      - AI_CAUSE_MODE=${AI_CAUSE_MODE:-true}
+      - AI_LOG_READ_WHOLE=${AI_LOG_READ_WHOLE:-false}
+      - AI_CAUSE_MODE=${AI_CAUSE_MODE:-false}
     volumes:
       - kubeconfig_data:/kubeconfig:ro
     networks:
