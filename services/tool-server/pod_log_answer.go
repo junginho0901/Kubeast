@@ -1,7 +1,7 @@
 // The answer of a whole-log read (pod_log_whole.go), within the characters the model reads of a result: first what was
 // read, then what decides the most — the matches of a search, or the line shapes, errors first — and then lines.
-// The shapes read as a sequence: errors and warnings in the order they first came, then the rare ones in the log's
-// order, each with its first and last line's number and the numbers its first and last line differ in, a rare one's
+// The shapes read as a sequence: errors, then warnings, each in the order they first came, then the rare ones in the
+// log's order, each with its first and last line's number and the numbers its first and last line differ in, a rare one's
 // line shown to its end; the earliest error comes with the lines around it; a log stamped within seconds says so and
 // counts its error and warning lines by their place; around_line gives the lines around one line alone.
 

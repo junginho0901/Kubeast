@@ -27,7 +27,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `ai.logReadWhole`, an error or a warning shape of more than one line says in its brackets how many different values each of its first 4 `<_>` took, up to `10+`: a count, never a value ([Features](docs/features.md)).
 - With `ai.causeMode`, the rules on reading logs say that a conclusion of no error from part of a log (`since`, `since_time`, `until_time`, `grep`, `head_lines`, `around_line`) names the part read ([Features](docs/features.md), [AI alerts](docs/ai-alerts.md)).
 - With `ai.logReadWhole`, the answer's head gives the lines of the first 3 error shapes of more than one line in each tenth of the lines read ([Features](docs/features.md)).
-- With `ai.logReadWhole`, `k8s_get_pod_logs`' description gives the shapes' order as its answer does: errors and warnings in the order they first came, then the rare ones, then the most lines.
+- With `ai.logReadWhole`, `k8s_get_pod_logs`' description gives the shapes' order as its answer does: errors, then warnings, each in the order they first came, then the rare ones, then the most lines.
 
 ### Changed
 
