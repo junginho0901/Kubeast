@@ -80,8 +80,24 @@ func TestWithEveryV079SwitchOffTheRoundsAnswersAreV078s(t *testing.T) {
 		}
 		return 404, `{"detail":"not served by the stand-in"}`
 	})
-	kubeletLogs(t, []string{"2026-11-15T03:58:01Z ERROR java.lang.OutOfMemoryError: Java heap space",
-		"2026-11-15T03:58:02Z WARN paging ann@example.com at 010-1234-5678", "2026-11-15T03:58:03Z INFO shutting down"})
+	logs := []string{"2026-11-15T03:58:01Z ERROR java.lang.OutOfMemoryError: Java heap space",
+		"2026-11-15T03:58:02Z WARN paging ann@example.com at 010-1234-5678", "2026-11-15T03:58:03Z INFO shutting down"}
+	kubeletLogs(t, logs)
+	// the whole log read's runner prints the same lines, so with AI_LOG_READ_WHOLE set k8s_get_pod_logs would answer the
+	// whole read's text: the switch's place in v079ToolServerSwitches is what keeps the round's answer the tail read's
+	servedLines := kubectlLinesExec
+	kubectlLinesExec = func(ctx context.Context, _ []string, line func([]byte, int) bool) ([]byte, error) {
+		for _, l := range logs {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if !line([]byte(l), len(l)+1) {
+				break
+			}
+		}
+		return nil, nil
+	}
+	t.Cleanup(func() { kubectlLinesExec = servedLines })
 	for _, c := range []struct {
 		tool    string
 		handler func(context.Context, map[string]interface{}, http.Header) (string, error)
