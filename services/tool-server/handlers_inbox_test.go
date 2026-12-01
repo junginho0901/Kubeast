@@ -57,7 +57,7 @@ func holderOf(perms ...string) auth.TokenPayload {
 // The fields auth-service answers; the two marked fake stand for what must never leave.
 const clusterRowAlpha = `{"id":"alpha","display_name":"Alpha","mode":"external","api_server_url":"https://alpha.example:6443","is_self_cluster":false,
  "prometheus_url":"https://prom.example","prometheus_cluster_label":"alpha","prometheus_auth":true,"prometheus_service":"mon/prom:9090",
- "log_search_url":"https://loki.example","log_search_tenant":"t1","log_search_cluster_label":"alpha","log_search_auth":false,
+ "prometheus_tenant":"team-a","log_search_url":"https://loki.example","log_search_tenant":"t1","log_search_cluster_label":"alpha","log_search_auth":false,
  "log_search_service":"loki/https:loki-gateway:443",
  "health_status":"unreachable","last_healthcheck_at":"2026-11-06T10:00:00Z","created_by":"ops@example.com","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-11-06T10:00:00Z",
  "kubeconfig":"fake-kubeconfig-value","kubeconfig_secret":"fake-secret-ref"}`
@@ -123,7 +123,7 @@ func TestClustersList_AHolderOfTheClusterListGetsTheAdminScreensRows(t *testing.
 	}
 	for field, value := range map[string]interface{}{
 		"api_server_url": "https://alpha.example:6443", "created_by": "ops@example.com", "prometheus_url": "https://prom.example",
-		"prometheus_cluster_label": "alpha", "prometheus_auth": true, "prometheus_service": "mon/prom:9090",
+		"prometheus_cluster_label": "alpha", "prometheus_auth": true, "prometheus_service": "mon/prom:9090", "prometheus_tenant": "team-a",
 		"log_search_url": "https://loki.example", "log_search_tenant": "t1", "log_search_cluster_label": "alpha", "log_search_auth": false,
 		"log_search_service": "loki/https:loki-gateway:443",
 	} {

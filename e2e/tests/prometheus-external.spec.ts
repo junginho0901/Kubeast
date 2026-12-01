@@ -67,7 +67,26 @@ test.describe('external Prometheus source', () => {
 
   test.afterAll(async ({ request }) => {
     if (!admin) return
-    await patch(request, admin, { prometheus_url: '', prometheus_cluster_label: '', prometheus_auth: { type: 'none' } })
+    await patch(request, admin, { prometheus_url: '', prometheus_cluster_label: '', prometheus_tenant: '', prometheus_auth: { type: 'none' } })
+  })
+
+  // A Grafana Mimir's tenant (X-Scope-OrgID) is kept on the cluster beside its URL. A Prometheus reads no such header,
+  // so the store answers as it did; that the header goes out is held by k8s-service's tests.
+  test('a tenant is kept on the cluster, a bad one is refused and an empty one clears it', async ({ request }) => {
+    const bad = await patch(request, admin, { prometheus_tenant: 'team a' })
+    expect(bad.status(), await bad.text()).toBe(400)
+    expect(await bad.text()).toContain('prometheus_tenant')
+    const res = await patch(request, admin, { prometheus_url: plainURL, prometheus_cluster_label: 'kubeast-b', prometheus_tenant: 'team-a', prometheus_auth: { type: 'none' } })
+    expect(res.status(), await res.text()).toBe(200)
+    expect((await res.json()).prometheus_tenant).toBe('team-a')
+    const listed = ((await (await request.get('/api/v1/clusters', { headers: bearer(admin) })).json()).items ?? []) as { id: string; prometheus_tenant?: string }[]
+    expect(listed.find((c) => c.id === SELF)?.prometheus_tenant).toBe('team-a')
+    const answered = await query(request, admin, SELF, 'up')
+    expect(answered.available, JSON.stringify(answered)).toBe(true)
+    expect(answered.results.length).toBeGreaterThan(0)
+    const cleared = await patch(request, admin, { prometheus_tenant: '' })
+    expect(cleared.status(), await cleared.text()).toBe(200)
+    expect((await cleared.json()).prometheus_tenant).toBeUndefined()
   })
 
   test('a plain external store with a cluster label answers for that cluster only', async ({ request }) => {

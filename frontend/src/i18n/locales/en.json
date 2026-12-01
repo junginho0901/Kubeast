@@ -4354,6 +4354,8 @@
         "urlPlaceholder": "https://metrics.example.com/prometheus",
         "label": "Cluster label value",
         "labelHint": "The {{name}} label the store puts on this cluster's series — every query gets {{name}}=\"value\". Leave empty when the store holds only this cluster.",
+        "tenant": "Tenant (X-Scope-OrgID)",
+        "tenantHint": "For a Grafana Mimir with multi-tenancy on, sent with the URL above; tenants joined by | are read together when its tenant federation is on. Leave empty otherwise.",
         "auth": "Authentication",
         "authKeep": "Set — kept unless changed",
         "authNone": "None",

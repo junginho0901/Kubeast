@@ -85,6 +85,17 @@ func validateLogSearchTenant(raw string) error {
 	return nil
 }
 
+// validatePrometheusTenant checks a Grafana Mimir tenant ID, or several joined by "|", which Mimir reads together when
+// its tenant federation is on (as features.prometheus.tenant takes them): each one as a Loki tenant ID is.
+func validatePrometheusTenant(raw string) error {
+	for _, t := range strings.Split(strings.TrimSpace(raw), "|") {
+		if t == "." || t == ".." || !lokiTenant.MatchString(t) {
+			return errors.New("prometheus_tenant: at most 150 characters of letters, digits and ! - _ . * ' ( ), not . or .., or several of them joined by |")
+		}
+	}
+	return nil
+}
+
 // prometheusAuthHeader turns the request into the Authorization header value
 // to store ("" for none).
 func prometheusAuthHeader(a model.PrometheusAuthRequest) (string, error) {

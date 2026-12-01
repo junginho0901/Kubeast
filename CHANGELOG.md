@@ -4,8 +4,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Upgrading from 0.8.2
+
+- Migration 00037 adds the column `clusters.prometheus_tenant` and changes no other table; auth-service, session-service, k8s-service and ai-service wait for schema 37. A release before it reads the other columns by name and leaves the new one alone.
+
 ### Added
 
+- A cluster's own Prometheus URL can name a Grafana Mimir tenant: Admin → Clusters → Edit "Tenant (X-Scope-OrgID)", `prometheus_tenant` of `PATCH /api/v1/clusters/{id}` (one tenant ID, or several joined by `|` for Mimir's tenant federation). k8s-service sends it as `X-Scope-OrgID` with every request to that URL, where it sent none and a Mimir with multi-tenancy on, its default, refused them; `features.prometheus.tenant` stays the deployment-wide store's alone. Empty sends none, as before. The AI's cluster list shows it to the holders of `admin.clusters.list` as the screen does, and `admin.cluster.update` keeps it in its `after` ([Operations](docs/operations.md), [Input rules](docs/input-rules.md)).
 - The audit row of a Helm upgrade or rollback made in Kubeast names in `after.deletedRevisions` the revisions Helm deleted to keep the newest `features.helmReleases.maxHistory`, a failed one too when they were deleted before it failed. A row that deleted none is as before ([Audit log plan](docs/audit-log-plan.md)).
 
 ### Changed

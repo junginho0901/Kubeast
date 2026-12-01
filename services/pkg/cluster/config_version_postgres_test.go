@@ -79,6 +79,16 @@ func TestPostgres_ConfigVersionChangesWithWhatAConnectionIsBuiltFrom(t *testing.
 			_, err := r.UpdateMeta(ctx, id, MetaPatch{LogSearchTenant: &tenant})
 			return err
 		}},
+		{"prometheus tenant", func() error {
+			tenant := "mimir-a"
+			_, err := r.UpdateMeta(ctx, id, MetaPatch{PrometheusTenant: &tenant})
+			return err
+		}},
+		{"prometheus tenant cleared", func() error {
+			cleared := ""
+			_, err := r.UpdateMeta(ctx, id, MetaPatch{PrometheusTenant: &cleared})
+			return err
+		}},
 		{"kubeconfig replaced, no uid", func() error { return r.ReplaceKubeconfig(ctx, id, "", SecretWrites{}) }},
 		{"kubeconfig replaced with uid", func() error { return r.ReplaceKubeconfig(ctx, id, "uid-1", SecretWrites{}) }},
 	}

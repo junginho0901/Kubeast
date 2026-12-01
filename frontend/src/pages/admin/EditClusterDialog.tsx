@@ -44,6 +44,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const [promService, setPromService] = useState(cluster.prometheus_service ?? '')
   const [promUrl, setPromUrl] = useState(cluster.prometheus_url ?? '')
   const [promLabel, setPromLabel] = useState(cluster.prometheus_cluster_label ?? '')
+  const [promTenant, setPromTenant] = useState(cluster.prometheus_tenant ?? '')
   const [authType, setAuthType] = useState<AuthType>(cluster.prometheus_auth ? 'keep' : 'none')
   const [token, setToken] = useState('')
   const [username, setUsername] = useState('')
@@ -83,6 +84,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     promService.trim() !== (cluster.prometheus_service ?? '') ||
     promUrl.trim() !== (cluster.prometheus_url ?? '') ||
     promLabel.trim() !== (cluster.prometheus_cluster_label ?? '') ||
+    promTenant.trim() !== (cluster.prometheus_tenant ?? '') ||
     authChanged ||
     lsUrl.trim() !== (cluster.log_search_url ?? '') ||
     lsService.trim() !== (cluster.log_search_service ?? '') ||
@@ -102,6 +104,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (promService.trim() !== (cluster.prometheus_service ?? '')) patch.prometheus_service = promService.trim()
       if (promUrl.trim() !== (cluster.prometheus_url ?? '')) patch.prometheus_url = promUrl.trim()
       if (promLabel.trim() !== (cluster.prometheus_cluster_label ?? '')) patch.prometheus_cluster_label = promLabel.trim()
+      if (promTenant.trim() !== (cluster.prometheus_tenant ?? '')) patch.prometheus_tenant = promTenant.trim()
       if (authType === 'none' && cluster.prometheus_auth) patch.prometheus_auth = { type: 'none' }
       if (authType === 'bearer') patch.prometheus_auth = { type: 'bearer', token: token.trim() }
       if (authType === 'basic') patch.prometheus_auth = { type: 'basic', username, password }
@@ -272,6 +275,9 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
           <p className="mt-1 text-[11px] text-slate-500">
             {tr('cluster.edit.prometheus.labelHint', 'The {{name}} label the store puts on this cluster\'s series — every query gets {{name}}="value". Leave empty when the store holds only this cluster.', { name: status?.label_name ?? 'cluster' })}
           </p>
+          <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.tenant', 'Tenant (X-Scope-OrgID)')}</label>
+          <input data-testid="edit-prometheus-tenant" value={promTenant} onChange={(e) => setPromTenant(e.target.value)} className={inputClass} />
+          <p className="mt-1 text-[11px] text-slate-500">{tr('cluster.edit.prometheus.tenantHint', 'For a Grafana Mimir with multi-tenancy on, sent with the URL above; tenants joined by | are read together when its tenant federation is on. Leave empty otherwise.')}</p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.auth', 'Authentication')}</label>
           <select
             data-testid="edit-prometheus-auth"
