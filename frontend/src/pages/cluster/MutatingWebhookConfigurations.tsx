@@ -204,7 +204,7 @@ webhooks:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('mutatingWebhooks.title', 'Mutating Webhook Configurations')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('mutatingWebhooks.title', 'MutatingWebhookConfigurations')}</h1>
           <p className="mt-2 text-slate-400">
             {tr('mutatingWebhooks.subtitle', 'Manage mutating admission webhook configurations in the cluster.')}
           </p>
@@ -250,11 +250,11 @@ webhooks:
 
       <div className="grid grid-cols-2 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('mutatingWebhooks.stats.total', 'Total Configurations')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('mutatingWebhooks.stats.total', 'Total configurations')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('mutatingWebhooks.stats.totalWebhooks', 'Total Webhooks')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('mutatingWebhooks.stats.totalWebhooks', 'Total webhooks')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.totalWebhooks}</p>
         </div>
       </div>
@@ -331,7 +331,7 @@ webhooks:
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
-          title={tr('mutatingWebhooks.createTitle', 'Create Mutating Webhook Configuration from YAML')}
+          title={tr('mutatingWebhooks.createTitle', 'Create MutatingWebhookConfiguration from YAML')}
           initialYaml={createYamlTemplate}
           onClose={() => setCreateDialogOpen(false)}
           onCreated={() => {

@@ -446,7 +446,7 @@ const pages: Record<string, Page> = {
       secrets: row.secrets,
       secrets_list: row.secrets_list ?? [],
       image_pull_secrets: row.image_pull_secrets ?? [],
-      // what the "With Image Pull Secrets" card counts
+      // what the "With image pull Secrets" card counts
       with_pull_secrets: (row.image_pull_secrets?.length ?? 0) > 0,
       labels: row.labels || {},
       annotations: row.annotations || {},

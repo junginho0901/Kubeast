@@ -115,6 +115,25 @@ describe('the chat button while reading', () => {
     stop()
   })
 
+  it('reads the direction from the last scroll event when the browser has moved the page or a list before its wheel event', () => {
+    const p = page(), stop = p.start()
+    p.viewport.scrollTop = 40
+    p.fire('wheel', p.viewport)
+    p.fire('scroll', p.doc)
+    expect(p.change.mock.calls).toEqual([[true]])
+    vi.advanceTimersByTime(500)
+    p.fire('pointerover', p.inner)
+    p.inner.scrollTop = 220
+    p.fire('wheel', p.inner)
+    p.fire('scroll', p.inner)
+    expect(p.change.mock.calls).toEqual([[true], [false], [true]])
+    p.inner.scrollTop = 200
+    p.fire('wheel', p.inner)
+    p.fire('scroll', p.inner)
+    expect(p.change.mock.calls).toEqual([[true], [false], [true], [false]])
+    stop()
+  })
+
   it('does not treat an unknown programmatic jump or a touch in the corner as a mouse', () => {
     const p = page(), stop = p.start()
     p.scroll(600, p.inner)

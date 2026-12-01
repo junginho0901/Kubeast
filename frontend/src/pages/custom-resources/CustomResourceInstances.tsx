@@ -135,8 +135,8 @@ export default function CustomResourceInstances() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('crInstancesPage.stats.total', 'Total Instances'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('crInstancesPage.stats.kinds', 'Unique Kinds'), cards.kinds, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('crInstancesPage.stats.total', 'Total instances'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('crInstancesPage.stats.kinds', 'Unique kinds'), cards.kinds, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
       [tr('crInstancesPage.stats.namespaces', 'Namespaces'), cards.namespaces, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
     ],
     [cards.total, cards.kinds, cards.namespaces, tr],

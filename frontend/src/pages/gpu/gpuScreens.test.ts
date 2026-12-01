@@ -121,15 +121,15 @@ describe('a GPU that reports only some of its series', () => {
     const m = nodesCard([gpu('a', null, null)])
     expect(text(m, 'gpu-nodes-core')).toBe('-')
     expect(text(m, 'gpu-nodes-mem')).toBe('-')
-    expect(text(m, 'gpu-nodes-avg-core')).toBe('Avg Core: -')
-    expect(text(m, 'gpu-nodes-avg-mem')).toBe('Avg Mem: -')
+    expect(text(m, 'gpu-nodes-avg-core')).toBe('Avg core: -')
+    expect(text(m, 'gpu-nodes-avg-mem')).toBe('Avg mem: -')
     expect(m).not.toContain('NaN')
   })
 
   it('GPU Nodes averages the GPUs that have a number', () => {
     const m = nodesCard([gpu('a', 80, 40), gpu('b', null, null), gpu('c', 40, 20)])
-    expect(text(m, 'gpu-nodes-avg-core')).toBe('Avg Core: 60%')
-    expect(text(m, 'gpu-nodes-avg-mem')).toBe('Avg Mem: 30%')
+    expect(text(m, 'gpu-nodes-avg-core')).toBe('Avg core: 60%')
+    expect(text(m, 'gpu-nodes-avg-mem')).toBe('Avg mem: 30%')
   })
 
   it('the dashboard card says what its average leaves out, and only then', () => {
@@ -178,7 +178,7 @@ describe('GPU metrics from a Prometheus that did not answer', () => {
 
   it("GPU Nodes' real-time panel says why in its place, also with no GPU to show", () => {
     const m = html(createElement(I18nextProvider, { i18n }, createElement(GPUNodesRealtimeMetrics, { gpusByHost: new Map(), metricsFailure: failure })))
-    expect(m).toBe(`<div class="card shrink-0" data-testid="gpu-realtime-not-answering"><h2 class="text-sm font-semibold text-ink mb-2">Real-time GPU Utilization</h2><p class="text-xs text-slate-400">Prometheus did not answer: ${reason}</p></div>`)
+    expect(m).toBe(`<div class="card shrink-0" data-testid="gpu-realtime-not-answering"><h2 class="text-sm font-semibold text-ink mb-2">Real-time GPU utilization</h2><p class="text-xs text-slate-400">Prometheus did not answer: ${reason}</p></div>`)
   })
 
   it('GPU Pods with no pods: the metric columns say why and the empty row is the empty list', () => {
@@ -249,7 +249,7 @@ describe('a device plugin not found', () => {
 
   it('the badges keep their words', () => {
     const m = row([{ vendor: 'AMD', found: false }])
-    expect(m).toContain('Device Plugin Not Found')
+    expect(m).toContain('Device plugin not found')
   })
 
   it('the floating chat is told the same', () => {

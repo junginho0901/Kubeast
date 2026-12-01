@@ -293,7 +293,7 @@ export default function Login() {
                 {mode === 'register' && (
                   <CustomDropdown
                     label={tr('login.form.team', 'Team')}
-                    placeholder={tr('login.form.selectTeam', 'Select Team')}
+                    placeholder={tr('login.form.selectTeam', 'Select team')}
                     options={teamOptions.map((o) => ({ value: o.name, label: o.name }))}
                     value={team}
                     onChange={setTeam}

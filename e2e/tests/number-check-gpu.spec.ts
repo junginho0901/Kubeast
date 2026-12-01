@@ -38,8 +38,8 @@ const DRA_CLASS = 'gpu.example.com' // the DRA example driver's (scripts/kind-gp
 const DRAWER = '[data-testid="resource-drawer"]'
 // the badges and the counts next to a section title, found by what main's page shows too, so a reverse check on its
 // build fails on the value and not on a test id it never had
-const pluginBadge = (page: Page) => page.getByText(/^Device Plugin /).first()
-const migBadge = (page: Page) => page.getByText(/^MIG (Enabled|Disabled)$/).first()
+const pluginBadge = (page: Page) => page.getByText(/^Device plugin /).first()
+const migBadge = (page: Page) => page.getByText(/^MIG (enabled|disabled)$/).first()
 const besideTitle = (page: Page, title: string) => page.locator('h2', { hasText: new RegExp(`^${title}$`) }).locator('xpath=following-sibling::span[1]')
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -425,9 +425,9 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     const statuses = new Map<string, number>()
     for (const p of c.pods) statuses.set(p.status, (statuses.get(p.status) ?? 0) + 1)
     const want = {
-      cards: { 'Total Capacity': String(cap), Allocatable: String(alloc), 'In Use': String(c.used), 'Allocation Rate': `${pct(c.used, alloc)}%` },
+      cards: { 'Total capacity': String(cap), Allocatable: String(alloc), 'In use': String(c.used), 'Allocation rate': `${pct(c.used, alloc)}%` },
       note: c.waiting > 0 ? `+${c.waiting} requested by pods waiting for a node` : null,
-      readiness: `${ready} Ready${c.nodes.length - ready > 0 ? ` / ${c.nodes.length - ready} Not Ready` : ''}`,
+      readiness: `${ready} Ready${c.nodes.length - ready > 0 ? ` / ${c.nodes.length - ready} Not ready` : ''}`,
       nodes: Object.fromEntries(c.nodes.map((n) => [n.name, { value: `${n.used}/${n.allocatable}(${pct(n.used, n.allocatable)}%)`, status: n.status }])),
       models: [...models].map(([m, n]) => [m, `${n} GPU (${pct(n, cap)}%)`]).sort(),
       podTotal: String(c.pods.length),
@@ -469,8 +469,8 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     // the fixture's own numbers, so a cluster that lost them fails here and not by agreeing on nothing
     const c = await cluster()
     expect({ used: c.used, waiting: c.waiting, onNode: c.nodes.find((n) => n.name === NODE)?.used }, 'describe node and the waiting pod').toEqual({ used: 9, waiting: 1, onNode: 9 })
-    await expect(migBadge(page)).toHaveText('MIG Enabled')
-    await expect(page.getByTestId('gpu-badge-timeslicing')).toHaveText('Time-Slicing Disabled')
+    await expect(migBadge(page)).toHaveText('MIG enabled')
+    await expect(page.getByTestId('gpu-badge-timeslicing')).toHaveText('Time-slicing disabled')
 
     // a pod gone: Refresh reads the cluster again
     kubectl(`delete pod gpu-one -n ${NS} --wait=true`)
@@ -503,7 +503,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     try {
       test.skip(kubectl(`-n ${PLUGIN.namespace} get ds ${PLUGIN.name} --ignore-not-found -o name`) !== '', `${PLUGIN.namespace}/${PLUGIN.name} is there already`)
       await page.goto(url('/gpu/dashboard'))
-      await expect(badge, 'no DaemonSet of the names Kubeast looks for').toHaveText('Device Plugin Not Found', { timeout: 30_000 })
+      await expect(badge, 'no DaemonSet of the names Kubeast looks for').toHaveText('Device plugin not found', { timeout: 30_000 })
       await expect(page.getByTestId('gpu-plugin-detail')).toHaveCount(0)
       await expect(page.getByTestId('gpu-plugin-note')).toHaveText(/^NVIDIA device plugin: not under the names Kubeast looks for\./)
 
@@ -516,7 +516,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       await waitFor('the plugin pod scheduled, not ready', () => { const s = dsStatus(); return s.desiredNumberScheduled === 1 && s.numberReady === 0 }, 60_000)
       await expect(async () => {
         await page.reload()
-        await expect(badge).toHaveText('Device Plugin Unhealthy', { timeout: 5_000 })
+        await expect(badge).toHaveText('Device plugin unhealthy', { timeout: 5_000 })
         await expect(page.getByTestId('gpu-plugin-note')).toHaveCount(0)
         await expect(page.getByTestId('gpu-plugin-detail')).toHaveText(new RegExp(`^Plugin: ${dsStatus().numberReady}/${dsStatus().desiredNumberScheduled} ready$`, 'i'), { timeout: 5_000 })
       }).toPass({ timeout: 60_000 })
@@ -527,7 +527,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       await waitFor('the plugin pod ready', () => dsStatus().numberReady === 1, 60_000)
       await expect(async () => {
         await page.reload()
-        await expect(badge).toHaveText('Device Plugin Healthy', { timeout: 5_000 })
+        await expect(badge).toHaveText('Device plugin healthy', { timeout: 5_000 })
         await expect(page.getByTestId('gpu-plugin-detail')).toHaveText(/^Plugin: 1\/1 ready$/i, { timeout: 5_000 })
       }).toPass({ timeout: 60_000 })
     } finally {
@@ -545,14 +545,14 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       expect((await statusCells('/api/v1/nodes'))[NODE], 'kubectl get nodes').toBe('Ready,SchedulingDisabled')
       await expect(async () => {
         await page.goto(url('/gpu/dashboard'))
-        await expect(migBadge(page)).toHaveText('MIG Disabled', { timeout: 5_000 })
+        await expect(migBadge(page)).toHaveText('MIG disabled', { timeout: 5_000 })
         expect(await dashboardDiff(page)).toEqual([])
       }).toPass({ timeout: 60_000 })
       await page.goto(url('/gpu/nodes'))
       await expect.poll(async () => {
         const { rows, cards } = await readPage(page)
         const row = rows.find((r) => r.Name === NODE)
-        return { status: row?.Status, mig: row?.['MIG Strategy'], ready: cards.Ready, notReady: cards['Not Ready'] }
+        return { status: row?.Status, mig: row?.['MIG strategy'], ready: cards.Ready, notReady: cards['Not ready'] }
       }, { timeout: 30_000 }).toEqual({ status: 'Ready,SchedulingDisabled', mig: 'none', ready: '1', notReady: '0' })
     } finally {
       kubectl(`uncordon ${NODE}`)
@@ -573,14 +573,14 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       const c = await cluster()
       const ready = c.nodes.filter((n) => readinessOf(n.status) === 'Ready').length
       return {
-        cards: { 'Total Nodes': String(c.nodes.length), Ready: String(ready), 'Not Ready': String(c.nodes.length - ready),
-          'GPU Capacity': String(c.nodes.reduce((s, n) => s + n.capacity, 0)), Allocatable: String(c.nodes.reduce((s, n) => s + n.allocatable, 0)), 'In Use': String(c.used) },
+        cards: { 'Total Nodes': String(c.nodes.length), Ready: String(ready), 'Not ready': String(c.nodes.length - ready),
+          'GPU capacity': String(c.nodes.reduce((s, n) => s + n.capacity, 0)), Allocatable: String(c.nodes.reduce((s, n) => s + n.allocatable, 0)), 'In use': String(c.used) },
         rows: c.nodes.map((n) => [n.name, label(n, 'gpu.product'), memory(n), String(n.capacity), String(n.allocatable), n.status, label(n, 'mig.strategy')]).sort(),
       }
     }
     const got = async () => {
       const { rows, cards } = await readPage(page)
-      return { cards, rows: rows.map((r) => [r.Name, r['GPU Model'], r['GPU Memory'], r.Capacity, r.Allocatable, r.Status, r['MIG Strategy']]).sort() }
+      return { cards, rows: rows.map((r) => [r.Name, r['GPU model'], r['GPU memory'], r.Capacity, r.Allocatable, r.Status, r['MIG strategy']]).sort() }
     }
     // the same moment: polled until both say the same, then the last reading compared so a failure shows both
     let last: { got: unknown; want: unknown } = { got: null, want: null }
@@ -603,7 +603,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     const readModels = () => page.locator('[data-testid="gpu-nodes-model"]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-model'),
       ...[...e.querySelectorAll('span')].map((s) => (s as HTMLElement).innerText.trim())]))
     await expect.poll(readModels, { timeout: 20_000, message: 'model cards' }).toEqual([...models].map(([m, e]) => [m, m, `${e.n} node${e.n === 1 ? '' : 's'}`,
-      'Capacity', String(e.cap), 'Allocatable', String(e.alloc), 'In Use', `${e.used} (${pct(e.used, e.alloc)}%)`]))
+      'Capacity', String(e.cap), 'Allocatable', String(e.alloc), 'In use', `${e.used} (${pct(e.used, e.alloc)}%)`]))
 
     const perGpu = Object.fromEntries(promQuery('DCGM_FI_DEV_GPU_UTIL').map((s) => [s.metric.UUID, Number(s.value[1])]))
     const memPct = Object.fromEntries(promQuery('DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE) * 100').map((s) => [s.metric.UUID, Number(s.value[1])]))
@@ -619,7 +619,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     }] as const))))
     await expect.poll(readHosts, { timeout: 45_000, message: 'real-time GPUs by host' }).toEqual(Object.fromEntries(hosts.map((h) => [h, {
       gpus: Object.fromEntries(Object.entries(perGpu).map(([u, v]) => [u, [`${Math.round(v)}%`, `${Math.round(memPct[u])}%`]])),
-      avg: [`Avg Core: ${avgCore[h]}%`, `Avg Mem: ${avgMem[h]}%`],
+      avg: [`Avg core: ${avgCore[h]}%`, `Avg mem: ${avgMem[h]}%`],
     }])))
   })
 
@@ -654,14 +654,14 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
           'Total Pods': String(c.pods.length), Running: String(podCards(c.pods).running),
           Pending: String(podCards(c.pods).pending),
           Failed: String(podCards(c.pods).failed),
-          'GPUs Requested': String(c.used + c.waiting), Namespaces: String(new Set(c.pods.map((p) => p.namespace)).size),
+          'GPUs requested': String(c.used + c.waiting), Namespaces: String(new Set(c.pods.map((p) => p.namespace)).size),
         },
         rows: c.pods.map((p) => [p.namespace, p.name, p.node || '-', String(p.gpus), p.status, util[p.key] ?? '-', mem[p.key] ?? '-']).sort(),
       }
     }
     const got = async () => {
       const { rows, cards } = await readPage(page)
-      return { cards, rows: rows.map((r) => [r.Namespace, r.Name, r.Node, r.GPUs, r.Status, r['GPU Utilization'], r['Memory Utilization']]).sort() }
+      return { cards, rows: rows.map((r) => [r.Namespace, r.Name, r.Node, r.GPUs, r.Status, r['GPU utilization'], r['Memory utilization']]).sort() }
     }
     let last: { got: unknown; want: unknown } = { got: null, want: null }
     await expect.poll(async () => {
@@ -678,7 +678,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     // more than the five statuses and four nodes the charts used to cut to
     expect({ statuses: [...statuses.keys()].sort(), nodes: byNode.size }, 'the fixture\'s statuses and nodes')
       .toEqual({ statuses: ['Completed', 'Error', 'Init:0/1', 'Init:Error', 'Pending', 'Running'], nodes: 5 })
-    // GPU Usage by Node is a page of nodes at a time: every page's
+    // GPU usage by Node is a page of nodes at a time: every page's
     const charts = async () => ({
       nodes: (await readEveryPage(page, 'gpu-pods-node-usage-pager', () => page.locator('[data-testid="gpu-pods-node-usage"]').evaluateAll((els) =>
         els.map((r) => [r.getAttribute('data-node'), (r as HTMLElement).innerText.replace(/\s+/g, '')])))).sort(),
@@ -726,7 +726,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
 
   // ── real-time metrics on the dashboard ───────────────────────────────────────────────────────────────────────────
 
-  // what the GPU Dashboard's Real-time GPU Metrics card shows
+  // what the GPU Dashboard's Real-time GPU metrics card shows
   const realtimeShown = async (page: Page) => ({
     ...(await page.evaluate(() => {
       const text = (sel: string) => (document.querySelector(sel) as HTMLElement | null)?.innerText.trim() ?? null
@@ -796,27 +796,27 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     const l = n.metadata.labels
     const want: [string, string][] = [
       // the node's GPUs are NVIDIA's (AMD's and Intel's: number-check-gpu-vendors.spec.ts)
-      ['GPU Vendor', gpusIn(n.status.capacity) > 0 ? 'NVIDIA' : '-'],
-      ['GPU Product', l['nvidia.com/gpu.product']],
-      ['GPU Memory', `${l['nvidia.com/gpu.memory']} MiB`],
-      ['GPU Count (Capacity)', String(gpusIn(n.status.capacity))],
-      ['GPU Count (Allocatable)', String(gpusIn(n.status.allocatable))],
-      ['MIG Strategy', l['nvidia.com/mig.strategy']],
-      ['CUDA Version', l['nvidia.com/cuda.runtime-version.full']],
-      ['Driver Version', l['nvidia.com/cuda.driver-version.full']],
-      ['GPU Family', l['nvidia.com/gpu.family']],
-      ['GPU Compute Capability', `${l['nvidia.com/gpu.compute.major']}.${l['nvidia.com/gpu.compute.minor']}`],
+      ['GPU vendor', gpusIn(n.status.capacity) > 0 ? 'NVIDIA' : '-'],
+      ['GPU product', l['nvidia.com/gpu.product']],
+      ['GPU memory', `${l['nvidia.com/gpu.memory']} MiB`],
+      ['GPU count (capacity)', String(gpusIn(n.status.capacity))],
+      ['GPU count (allocatable)', String(gpusIn(n.status.allocatable))],
+      ['MIG strategy', l['nvidia.com/mig.strategy']],
+      ['CUDA version', l['nvidia.com/cuda.runtime-version.full']],
+      ['Driver version', l['nvidia.com/cuda.driver-version.full']],
+      ['GPU family', l['nvidia.com/gpu.family']],
+      ['GPU compute capability', `${l['nvidia.com/gpu.compute.major']}.${l['nvidia.com/gpu.compute.minor']}`],
     ]
-    expect(want.slice(5, 8), 'the labels kind-gpu.sh writes').toEqual([['MIG Strategy', 'mixed'], ['CUDA Version', '13.0'], ['Driver Version', '580.95.05']])
+    expect(want.slice(5, 8), 'the labels kind-gpu.sh writes').toEqual([['MIG strategy', 'mixed'], ['CUDA version', '13.0'], ['Driver version', '580.95.05']])
     await page.goto(url('/gpu/nodes', `&detail=${encodeURIComponent(`Node/${NODE}`)}`))
     await page.locator(DRAWER).last().waitFor({ timeout: 20_000 })
     await expect.poll(() => page.locator(DRAWER).last().evaluate((root) => {
       for (const p of root.querySelectorAll('[data-detail-section] > div > p:first-child')) {
-        if ((p as HTMLElement).innerText.trim() !== 'GPU Info') continue
+        if ((p as HTMLElement).innerText.trim() !== 'GPU info') continue
         return [...p.parentElement!.parentElement!.querySelectorAll('div.grid')].map((g) => [...g.children].map((s) => (s as HTMLElement).innerText.trim()))
       }
       return null
-    }), { timeout: 20_000, message: 'GPU Info' }).toEqual(want)
+    }), { timeout: 20_000, message: 'GPU info' }).toEqual(want)
   })
 
   // ── the floating chat and the answers stood in ────────────────────────────────────────────────────────────────────
@@ -859,7 +859,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     const alloc = c.nodes.reduce((s, n) => s + n.allocatable, 0)
 
     await page.goto(url('/gpu/dashboard'))
-    await expect(besideTitle(page, 'GPU Allocation by Node')).toHaveText('2 Ready / 3 Not Ready', { timeout: 30_000 })
+    await expect(besideTitle(page, 'GPU allocation by Node')).toHaveText('2 Ready / 3 Not ready', { timeout: 30_000 })
     await expect.poll(async () => {
       const data = await ask()
       return { gpu: data?.cluster_gpu, notReady: (data?.interpretations ?? []).find((s: string) => s.includes('NotReady GPU')) }
@@ -869,7 +869,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     })
 
     await page.goto(url('/gpu/nodes'))
-    await expect.poll(async () => (await readPage(page)).cards, { timeout: 30_000 }).toMatchObject({ 'Total Nodes': '5', Ready: '2', 'Not Ready': '3' })
+    await expect.poll(async () => (await readPage(page)).cards, { timeout: 30_000 }).toMatchObject({ 'Total Nodes': '5', Ready: '2', 'Not ready': '3' })
     await expect.poll(async () => (await ask())?.stats, { timeout: 30_000 }).toMatchObject({ total: 5, ready: 2, not_ready: 3, total_used: c.used })
 
     // GPU Pods with more statuses and nodes than the charts used to show: the chat is told every one (compared by name)
@@ -1087,7 +1087,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     let before = await metrics()
     await expect.poll(async () => own((before = await metrics()).gpus, (r: Obj[]) => [r[3], r[4], r[5], r[8]]),
       { timeout: PROM_ANSWER_KEPT_MS + 10_000, intervals: [3_000], message: 'the API: the nine GPUs in the names before 4.9.0, every series' })
-      .toEqual(written((g) => [g.util, g.used, g.free, g.temp]))
+      .toEqual(written((g) => [g.util, g.used, g.free, g.temp || null]))
     await page.goto(url('/gpu/dashboard'))
     // the card reads again every 15 s
     let shown = await realtimeShown(page)
@@ -1138,9 +1138,9 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
     await page.goto(url('/gpu/dashboard'))
     // the pods asking for GPUs are shown, not the page that says the cluster has none (once the page has drawn one)
     const none = page.getByText('No GPU resources detected in this cluster.')
-    await none.or(page.locator('h2', { hasText: /^Pod Status$/ })).first().waitFor({ timeout: 15_000 })
+    await none.or(page.locator('h2', { hasText: /^Pod status$/ })).first().waitFor({ timeout: 15_000 })
     await expect(none).toHaveCount(0)
-    await expect(besideTitle(page, 'Pod Status')).toHaveText(String(c.pods.length), { timeout: 30_000 })
+    await expect(besideTitle(page, 'Pod status')).toHaveText(String(c.pods.length), { timeout: 30_000 })
 
     await page.unroute(/\/api\/v1\/cluster\/gpu\/dashboard(\?|$)/)
     await standIn(page, (real) => ({ ...real, total_gpu_capacity: 0, total_gpu_allocatable: 0, total_gpu_used: 0, total_gpu_waiting: 0, gpu_nodes: [], gpu_pods: [] }))
@@ -1197,7 +1197,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       }
       await user.goto(url('/gpu/nodes'))
       await expect(user.getByTestId('table-forbidden'), 'GPU Nodes: the table says why').toHaveText(/permission/i, { timeout: 30_000 })
-      await expect.poll(async () => (await readPage(user)).cards, { message: 'GPU Nodes: cards' }).toEqual(Object.fromEntries(['Total Nodes', 'Ready', 'Not Ready', 'GPU Capacity', 'Allocatable', 'In Use'].map((l) => [l, '-'])))
+      await expect.poll(async () => (await readPage(user)).cards, { message: 'GPU Nodes: cards' }).toEqual(Object.fromEntries(['Total Nodes', 'Ready', 'Not ready', 'GPU capacity', 'Allocatable', 'In use'].map((l) => [l, '-'])))
       // GPU Pods needs no node: the pods of its namespace that ask for GPUs, as kubectl has them, and no refusal
       const mine = (await cluster()).pods.filter((p) => p.namespace === NS)
       const refused: string[] = []

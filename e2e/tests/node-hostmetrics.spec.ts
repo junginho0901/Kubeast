@@ -102,8 +102,8 @@ test.describe('node values from OpenTelemetry hostmetrics', () => {
   test('the node drawer and the dashboard fill from hostmetrics', async ({ request, page }) => {
     await page.goto(`/cluster/nodes?cluster=${SELF}`)
     await page.getByRole('cell', { name: node, exact: true }).first().click({ timeout: 30_000 })
-    const section = page.getByRole('heading', { name: /Real-time Metrics|실시간/i }).locator('xpath=../..')
-    await expect(section).toContainText(/CPU Usage/, { timeout: 30_000 })
+    const section = page.getByRole('heading', { name: /Real-time metrics|실시간/i }).locator('xpath=../..')
+    await expect(section).toContainText(/CPU usage/, { timeout: 30_000 })
     const card = (label: string) => section.getByText(label, { exact: true }).locator('xpath=..')
     const shown = async (label: string) => parseFloat(((await card(label).textContent()) ?? '').replace(label, ''))
     // The card and a fresh query of the same figure agree (the page refetches every 30 s).
@@ -111,16 +111,16 @@ test.describe('node values from OpenTelemetry hostmetrics', () => {
     await expect
       .poll(async () => {
         const api = await value(request, admin, SELF, `100 * sum(system_memory_usage_bytes{state="used",${sel}}) / sum(system_memory_limit_bytes{${sel}})`)
-        return Math.abs((await shown('Memory Usage')) - (api as number))
+        return Math.abs((await shown('Memory usage')) - (api as number))
       }, { timeout: 60_000, intervals: [5_000] })
       .toBeLessThan(2)
-    expect(await shown('CPU Usage')).toBeGreaterThanOrEqual(0)
+    expect(await shown('CPU usage')).toBeGreaterThanOrEqual(0)
     expect(await shown('Load (1m)')).toBeGreaterThanOrEqual(0)
     await expect(section).toContainText(/Network I\/O[\s\S]*Receive[\s\S]*MB\/s/)
     await expect(section).toContainText(/24h CPU%/)
 
     await page.goto(`/?cluster=${SELF}`)
-    const dash = page.locator('div.card').filter({ has: page.getByRole('heading', { name: /Cluster Resource Utilization|클러스터 리소스/ }) })
+    const dash = page.locator('div.card').filter({ has: page.getByRole('heading', { name: /Cluster resource utilization|클러스터 리소스/ }) })
     await expect(dash).toContainText(/CPU[\s\S]*\d+(\.\d+)?%/, { timeout: 30_000 })
     await expect(dash).toContainText(/Memory[\s\S]*\d+(\.\d+)?%/)
   })

@@ -39,7 +39,7 @@ export function GPUPodsCharts({
         <div className="card">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-ink">
-              {tr('gpuPods.nodeUsage', 'GPU Usage by Node')}
+              {tr('gpuPods.nodeUsage', 'GPU usage by Node')}
             </h2>
             <Box className="w-4 h-4 text-slate-400" />
           </div>
@@ -68,7 +68,7 @@ export function GPUPodsCharts({
         <div className="card">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-ink">
-              {tr('gpuPods.statusDistribution', 'Status Distribution')}
+              {tr('gpuPods.statusDistribution', 'Status distribution')}
             </h2>
           </div>
           <div className="space-y-3">

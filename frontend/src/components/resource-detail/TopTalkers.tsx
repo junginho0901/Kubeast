@@ -13,7 +13,7 @@ import { InfoSection, NoneText } from './DetailCommon'
 import { formatValue, peerLabel, sides, zones, type TalkerSelf } from './topTalkersText'
 import { usePagination } from './usePagination'
 
-// "Top Talkers": the top contributors of the cluster's Amazon CloudWatch Network Flow Monitor monitor with this
+// "Top talkers": the top contributors of the cluster's Amazon CloudWatch Network Flow Monitor monitor with this
 // pod or workload at either end, in the EKS console flow table's three views (within the cluster, to AWS
 // services, to outside AWS). Kubeast reads them from AWS with its own identity and the read is audited, so it
 // loads when asked.
@@ -101,7 +101,7 @@ export default function TopTalkers({ kind, namespace, name }: { kind: string; na
     })[c] ?? c
   return (
     <InfoSection
-      title="Top Talkers"
+      title="Top talkers"
       actions={asked ? (
         <div className="flex flex-wrap items-center gap-2">
           <CustomDropdown

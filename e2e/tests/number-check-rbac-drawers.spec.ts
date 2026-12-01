@@ -66,7 +66,7 @@ async function readDrawer(page: Page): Promise<View> {
       return out
     }
     const view: View = { badges: {}, counts: {}, sections: {} }
-    // the summary badges and the yes/no text beside them (Global Default)
+    // the summary badges and the yes/no text beside them (Global default)
     for (const b of root.querySelectorAll('[data-summary-badge], span[data-summary-text]')) {
       const bm = has(b, 'py-0.5') ? /^([^:]+): (.*)$/.exec(txt(b)) : null
       if (bm) view.badges[bm[1]] = bm[2]
@@ -155,11 +155,11 @@ const card = (lines: Record<string, string>, tables: TableView[] = []): Card => 
 // a list longer than its page shows the first page and the pager's range and buttons (usePagination)
 const pagerMarks = (total: number, size: number) => (total > size ? [`1-${size} / ${total}`, 'Prev', 'Next'] : [])
 // a RuntimeClass's section of the nodes its scheduling.nodeSelector matches (the title before its "(n)")
-const NODES_MATCHING = 'Nodes Matching scheduling.nodeSelector'
+const NODES_MATCHING = 'Nodes matching scheduling.nodeSelector'
 // newest first, as kubectl's printEvent dates them, ten to a page
 const eventsSection = (events: Obj[]) => (events.length
   ? section({
-    tables: [{ head: ['Type', 'Reason', 'Message', 'Last Seen', 'Count'], rows: events.slice(0, 10).map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }],
+    tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.slice(0, 10).map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }],
     marks: pagerMarks(events.length, 10),
   })
   : section({ marks: ['None'] }))
@@ -196,25 +196,25 @@ function webhookSection(wh: Obj, mutating: boolean): Section {
   const cc = wh.clientConfig ?? {}
   const svc = cc.service
   const client: Record<string, string> = cc.url
-    ? { 'Client Config (URL)': cc.url }
-    : svc ? { 'Client Config (Service)': `${svc.namespace ?? ''}/${svc.name ?? '-'}${svc.path ? ` path: ${svc.path}` : ''}${svc.port ? ` port: ${svc.port}` : ''}` } : { 'Client Config': '-' }
+    ? { 'Client config (URL)': cc.url }
+    : svc ? { 'Client config (Service)': `${svc.namespace ?? ''}/${svc.name ?? '-'}${svc.path ? ` path: ${svc.path}` : ''}${svc.port ? ` port: ${svc.port}` : ''}` } : { 'Client config': '-' }
   const rules: Obj[] = wh.rules ?? []
   const conditions: Obj[] = wh.matchConditions ?? []
   return section({
     rows: rowsOf({
       Name: dash(wh.name),
-      'Admission Review Versions': (wh.admissionReviewVersions ?? []).join(', ') || '-',
+      'Admission review versions': (wh.admissionReviewVersions ?? []).join(', ') || '-',
       ...client,
-      'Failure Policy': dash(wh.failurePolicy), 'Match Policy': dash(wh.matchPolicy), 'Side Effects': dash(wh.sideEffects),
-      'Timeout Seconds': wh.timeoutSeconds ? String(wh.timeoutSeconds) : '-',
-      ...(mutating && wh.reinvocationPolicy ? { 'Reinvocation Policy': wh.reinvocationPolicy } : {}),
-      'Namespace Selector': selectorTerms(wh.namespaceSelector).join(' ') || '-',
-      'Object Selector': selectorTerms(wh.objectSelector).join(' ') || '-',
+      'Failure policy': dash(wh.failurePolicy), 'Match policy': dash(wh.matchPolicy), 'Side effects': dash(wh.sideEffects),
+      'Timeout seconds': wh.timeoutSeconds ? String(wh.timeoutSeconds) : '-',
+      ...(mutating && wh.reinvocationPolicy ? { 'Reinvocation policy': wh.reinvocationPolicy } : {}),
+      'Namespace selector': selectorTerms(wh.namespaceSelector).join(' ') || '-',
+      'Object selector': selectorTerms(wh.objectSelector).join(' ') || '-',
       ...(rules.length ? {} : { Rules: '-' }),
     }),
-    notes: [...(rules.length ? ['Rules'] : []), ...(conditions.length ? ['Match Conditions'] : [])],
+    notes: [...(rules.length ? ['Rules'] : []), ...(conditions.length ? ['Match conditions'] : [])],
     tables: rules.length ? [{
-      head: ['API Groups', 'API Versions', 'Operations', 'Resources', 'Scope'],
+      head: ['API groups', 'API versions', 'Operations', 'Resources', 'Scope'],
       rows: rules.map((r) => [(r.apiGroups ?? []).map((g: string) => g || '""').join(', '), (r.apiVersions ?? []).join(', '), (r.operations ?? []).join(', '), (r.resources ?? []).join(', '), r.scope || '*']),
     }] : [],
     cards: conditions.map((c) => card({ '#': `${dash(c.name)} ${dash(c.expression)}` })),
@@ -239,10 +239,10 @@ function webhookWant(c: Ctx, mutating: boolean): View {
     badges: { Webhooks: String(webhooks.length), Type: mutating ? 'Mutating' : 'Validating' },
     counts: {},
     sections: {
-      Summary: section({ rows: rowsOf({ Name: o.metadata.name, UID: o.metadata.uid, Created: at(o.metadata.creationTimestamp), 'Resource Version': o.metadata.resourceVersion }) }),
+      Summary: section({ rows: rowsOf({ Name: o.metadata.name, UID: o.metadata.uid, Created: at(o.metadata.creationTimestamp), 'Resource version': o.metadata.resourceVersion }) }),
       ...Object.fromEntries(webhooks.map((wh) => [`Webhook: ${wh.name}`, webhookSection(wh, mutating)])),
       ...(webhooks.length ? {} : { Webhooks: section({ marks: ['-'] }) }),
-      ...(affected.length ? { [`Affected Resources (${affected.length} kinds, ${ops.length} ops)`]: section({ notes: ['Resource Types (apiGroup/resource)', 'Operations'], chips: [...affected.slice(0, 50), ...ops], marks: pagerMarks(affected.length, 50) }) } : {}),
+      ...(affected.length ? { [`Affected resources (${affected.length} kinds, ${ops.length} ops)`]: section({ notes: ['Resource types (apiGroup/resource)', 'Operations'], chips: [...affected.slice(0, 50), ...ops], marks: pagerMarks(affected.length, 50) }) } : {}),
       Events: eventsSection(c.events),
       Labels: tagSection(o.metadata.labels),
       Annotations: tagSection(o.metadata.annotations),
@@ -252,7 +252,7 @@ function webhookWant(c: Ctx, mutating: boolean): View {
 
 // [admission policy drawer]
 const policyRules = (rules: Obj[]): TableView => ({
-  head: ['API Groups', 'API Versions', 'Operations', 'Resources', 'Resource Names', 'Scope'],
+  head: ['API groups', 'API versions', 'Operations', 'Resources', 'Resource names', 'Scope'],
   rows: rules.map((r) => [(r.apiGroups ?? []).map((g: string) => g || '""').join(', '), (r.apiVersions ?? []).join(', '), (r.operations ?? []).join(', '), (r.resources ?? []).join(', '), (r.resourceNames ?? []).join(', ') || '-', r.scope || '*']),
 })
 const ruleText = (r: Obj) => `${(r.apiGroups ?? []).map((g: string) => g || '""').join(',')}/${(r.apiVersions ?? []).join(',')} ${(r.resources ?? []).join(',')} [${(r.operations ?? []).join(',')}]`
@@ -276,42 +276,42 @@ function policyWant(c: Ctx, validating: boolean): View {
   const fp = spec.failurePolicy ?? 'Fail'
   const count = validating ? validations.length : mutations.length
   return {
-    badges: { [validating ? 'Validations' : 'Mutations']: String(count), Bindings: String(c.bindings.length), 'Failure Policy': fp },
+    badges: { [validating ? 'Validations' : 'Mutations']: String(count), Bindings: String(c.bindings.length), 'Failure policy': fp },
     counts: {},
     sections: {
       Summary: section({
         rows: rowsOf({
-          Name: o.metadata.name, UID: o.metadata.uid, Created: at(o.metadata.creationTimestamp), 'Resource Version': o.metadata.resourceVersion,
-          'Failure Policy': fp, 'Param Kind': spec.paramKind ? `${spec.paramKind.apiVersion}/${spec.paramKind.kind}` : '-',
-          ...(validating ? {} : { 'Reinvocation Policy': spec.reinvocationPolicy || 'Never' }),
-          'Match Policy': match.matchPolicy || 'Equivalent',
+          Name: o.metadata.name, UID: o.metadata.uid, Created: at(o.metadata.creationTimestamp), 'Resource version': o.metadata.resourceVersion,
+          'Failure policy': fp, 'Param kind': spec.paramKind ? `${spec.paramKind.apiVersion}/${spec.paramKind.kind}` : '-',
+          ...(validating ? {} : { 'Reinvocation policy': spec.reinvocationPolicy || 'Never' }),
+          'Match policy': match.matchPolicy || 'Equivalent',
         }),
       }),
-      'Match Constraints': section({
+      'Match constraints': section({
         rows: rowsOf({
-          'Namespace Selector': selectorTerms(match.namespaceSelector).join(', ') || '-',
-          'Object Selector': selectorTerms(match.objectSelector).join(', ') || '-',
-          ...(rules.length ? {} : { 'Resource Rules': '-' }),
+          'Namespace selector': selectorTerms(match.namespaceSelector).join(', ') || '-',
+          'Object selector': selectorTerms(match.objectSelector).join(', ') || '-',
+          ...(rules.length ? {} : { 'Resource rules': '-' }),
         }),
-        notes: [...(rules.length ? ['Resource Rules'] : []), ...(exclude.length ? ['Exclude Resource Rules'] : [])],
+        notes: [...(rules.length ? ['Resource rules'] : []), ...(exclude.length ? ['Exclude resource rules'] : [])],
         tables: [...(rules.length ? [policyRules(rules)] : []), ...(exclude.length ? [policyRules(exclude)] : [])],
       }),
-      ...((spec.matchConditions ?? []).length ? { 'Match Conditions': section({ cards: expressions(spec.matchConditions) }) } : {}),
+      ...((spec.matchConditions ?? []).length ? { 'Match conditions': section({ cards: expressions(spec.matchConditions) }) } : {}),
       ...((spec.variables ?? []).length ? { Variables: section({ cards: expressions(spec.variables) }) } : {}),
       ...(validating
         ? {
           Validations: validations.length
-            ? section({ cards: validations.map((v) => card({ '#': [dash(v.expression), v.message && `Message: ${v.message}`, v.messageExpression && `Message Expression: ${v.messageExpression}`, v.reason && `Reason: ${v.reason}`].filter(Boolean).join(' ') })) })
+            ? section({ cards: validations.map((v) => card({ '#': [dash(v.expression), v.message && `Message: ${v.message}`, v.messageExpression && `Message expression: ${v.messageExpression}`, v.reason && `Reason: ${v.reason}`].filter(Boolean).join(' ') })) })
             : section({ marks: ['-'] }),
         }
         : {
           Mutations: mutations.length
-            ? section({ cards: mutations.map((m) => card({ '#': `Patch Type: ${dash(m.patchType)} ${dash(m.applyConfiguration?.expression ?? m.jsonPatch?.expression)}` })) })
+            ? section({ cards: mutations.map((m) => card({ '#': `Patch type: ${dash(m.patchType)} ${dash(m.applyConfiguration?.expression ?? m.jsonPatch?.expression)}` })) })
             : section({ marks: ['-'] }),
         }),
-      ...((spec.auditAnnotations ?? []).length ? { 'Audit Annotations': section({ cards: expressions(spec.auditAnnotations.map((a: Obj) => ({ name: a.key, expression: a.valueExpression }))) }) } : {}),
+      ...((spec.auditAnnotations ?? []).length ? { 'Audit annotations': section({ cards: expressions(spec.auditAnnotations.map((a: Obj) => ({ name: a.key, expression: a.valueExpression }))) }) } : {}),
       ...(warnings.length || conditions.length ? {
-        'Type Checking': section({
+        'Type checking': section({
           cards: warnings.map((w) => card({ '#': `${dash(w.fieldRef)} ${dash(w.warning)}` })),
           rows: Object.fromEntries(conditions.map((x) => [dash(x.type), [`${dash(x.status)}${x.reason ? ` · ${x.reason}` : ''}${x.message ? ` · ${x.message}` : ''}`]])),
         }),
@@ -321,7 +321,7 @@ function policyWant(c: Ctx, validating: boolean): View {
         ? section({
           marks: pagerMarks(c.bindings.length, 10),
           tables: [{
-            head: ['Name', ...(validating ? ['Validation Actions'] : []), 'Param Ref', 'Namespace Selector', 'Resource Rules'],
+            head: ['Name', ...(validating ? ['Validation actions'] : []), 'Param ref', 'Namespace selector', 'Resource rules'],
             rows: c.bindings.slice(0, 10).map((b) => {
               const mr = b.spec?.matchResources ?? {}
               const brules: Obj[] = mr.resourceRules ?? []
@@ -351,20 +351,20 @@ function leaseWant(c: Ctx): View {
   return {
     badges: {
       Holder: holder,
-      ...(duration != null ? { 'Lease Time': `${duration}s` } : {}),
+      ...(duration != null ? { 'Lease time': `${duration}s` } : {}),
       ...(spec.leaseTransitions != null ? { Transitions: String(spec.leaseTransitions) } : {}),
     },
     counts: {},
     sections: {
       Summary: section({ rows: rowsOf({ Name: o.metadata.name, Namespace: o.metadata.namespace, UID: o.metadata.uid, Created: at(o.metadata.creationTimestamp) }) }),
-      'Lease Spec': section({
+      'Lease spec': section({
         rows: rowsOf({
-          'Holder Identity': dash(spec.holderIdentity),
-          'Lease Duration': duration != null ? `${duration}s` : '-',
-          'Lease Transitions': spec.leaseTransitions != null ? String(spec.leaseTransitions) : '-',
-          'Renew Time': at(spec.renewTime), 'Acquire Time': at(spec.acquireTime),
-          ...(spec.acquireTime ? { 'Lease Age': at(spec.acquireTime) } : {}),
-          ...(until ? { 'Expires In': `${expiresAt < Date.now() ? '<' : '>'}${until}` } : {}),
+          'Holder identity': dash(spec.holderIdentity),
+          'Lease duration': duration != null ? `${duration}s` : '-',
+          'Lease transitions': spec.leaseTransitions != null ? String(spec.leaseTransitions) : '-',
+          'Renew time': at(spec.renewTime), 'Acquire time': at(spec.acquireTime),
+          ...(spec.acquireTime ? { 'Lease age': at(spec.acquireTime) } : {}),
+          ...(until ? { 'Expires in': `${expiresAt < Date.now() ? '<' : '>'}${until}` } : {}),
         }),
       }),
       Events: eventsSection(c.events),
@@ -385,14 +385,14 @@ const KINDS: Kind[] = [
       const labelTerms = (s: Obj) => Object.entries(s.matchLabels ?? {}).map(([k, v]) => `${k}=${v}`)
       return {
         badges: {},
-        counts: { 'Referenced By ClusterRoleBindings': c.bindings.length, 'Referenced By RoleBindings': c.roleBindings.length },
+        counts: { 'Referenced by ClusterRoleBindings': c.bindings.length, 'Referenced by RoleBindings': c.roleBindings.length },
         sections: {
-          'Basic Info': section({ rows: rowsOf({ Kind: 'ClusterRole', Name: o.metadata.name, Created: at(o.metadata.creationTimestamp), UID: o.metadata.uid, 'Resource Version': o.metadata.resourceVersion, 'Rules Count': String(rules.length) }) }),
+          'Basic info': section({ rows: rowsOf({ Kind: 'ClusterRole', Name: o.metadata.name, Created: at(o.metadata.creationTimestamp), UID: o.metadata.uid, 'Resource version': o.metadata.resourceVersion, 'Rules count': String(rules.length) }) }),
           ...(selectors.length ? {
-            'Aggregation Rule': section({
+            'Aggregation rule': section({
               cards: selectors.map((s) => card({
-                'Match Labels': labelTerms(s).join(' ') || '-',
-                ...((s.matchExpressions ?? []).length ? { 'Match Expressions': s.matchExpressions.map(exprText).join(' ') } : {}),
+                'Match labels': labelTerms(s).join(' ') || '-',
+                ...((s.matchExpressions ?? []).length ? { 'Match expressions': s.matchExpressions.map(exprText).join(' ') } : {}),
               })),
               chips: selectors.flatMap((s) => [...labelTerms(s), ...(s.matchExpressions ?? []).map(exprText)]),
             }),
@@ -400,20 +400,20 @@ const KINDS: Kind[] = [
           ...(rules.length ? {
             Rules: section({
               cards: rules.map((r) => card({
-                'API Groups': (r.apiGroups ?? []).length ? r.apiGroups.map((g: string) => g || '""').join(', ') : '-',
+                'API groups': (r.apiGroups ?? []).length ? r.apiGroups.map((g: string) => g || '""').join(', ') : '-',
                 Resources: (r.resources ?? []).join(', ') || '-',
                 Verbs: (r.verbs ?? []).join(' '),
-                ...((r.resourceNames ?? []).length ? { 'Resource Names': r.resourceNames.join(', ') } : {}),
-                ...((r.nonResourceURLs ?? []).length ? { 'Non-Resource URLs': r.nonResourceURLs.join(', ') } : {}),
+                ...((r.resourceNames ?? []).length ? { 'Resource names': r.resourceNames.join(', ') } : {}),
+                ...((r.nonResourceURLs ?? []).length ? { 'Non-resource URLs': r.nonResourceURLs.join(', ') } : {}),
               })),
               chips: rules.flatMap((r) => r.verbs ?? []),
             }),
           } : {}),
-          'Referenced By ClusterRoleBindings': c.bindings.length
+          'Referenced by ClusterRoleBindings': c.bindings.length
             ? section({ tables: [{ head: ['ClusterRoleBinding', 'Subjects'], rows: c.bindings.slice(0, 10).map((b) => [b.metadata.name, subjectsText(b)]) }], marks: pagerMarks(c.bindings.length, 10) })
             : section({ notes: ['No ClusterRoleBinding references this ClusterRole.'] }),
           // `kubectl get rolebindings -A` whose ROLE is ClusterRole/<name> (RBAC: a RoleBinding can reference a ClusterRole)
-          'Referenced By RoleBindings': c.roleBindings.length
+          'Referenced by RoleBindings': c.roleBindings.length
             ? section({ tables: [{ head: ['Namespace', 'RoleBinding', 'Subjects'], rows: c.roleBindings.slice(0, 10).map((b) => [b.metadata.namespace, b.metadata.name, subjectsText(b)]) }], marks: pagerMarks(c.roleBindings.length, 10) })
             : section({ notes: ['No RoleBinding references this ClusterRole.'] }),
           ...tagSectionsIfAny(o),
@@ -432,20 +432,20 @@ const KINDS: Kind[] = [
       for (const s of subjects) kinds[s.kind || 'Unknown'] = (kinds[s.kind || 'Unknown'] ?? 0) + 1
       return {
         badges: {},
-        counts: { ...(subjects.length ? { Subjects: subjects.length } : {}), ...(sa.length ? { 'Bound Pods via ServiceAccount Subjects': c.pods.length } : {}) },
+        counts: { ...(subjects.length ? { Subjects: subjects.length } : {}), ...(sa.length ? { 'Bound Pods via ServiceAccount subjects': c.pods.length } : {}) },
         sections: {
-          'Basic Info': section({ rows: rowsOf({ Kind: 'ClusterRoleBinding', Name: o.metadata.name, Created: at(o.metadata.creationTimestamp), UID: o.metadata.uid, 'Resource Version': o.metadata.resourceVersion }) }),
-          'Role Reference': section({ rows: rowsOf({ Kind: dash(o.roleRef.kind), Name: dash(o.roleRef.name), 'API Group': dash(o.roleRef.apiGroup) }) }),
+          'Basic info': section({ rows: rowsOf({ Kind: 'ClusterRoleBinding', Name: o.metadata.name, Created: at(o.metadata.creationTimestamp), UID: o.metadata.uid, 'Resource version': o.metadata.resourceVersion }) }),
+          'Role reference': section({ rows: rowsOf({ Kind: dash(o.roleRef.kind), Name: dash(o.roleRef.name), 'API group': dash(o.roleRef.apiGroup) }) }),
           // the kinds counted over every subject, the subjects ten to a page (number-check-hidden-rows reads every page)
           Subjects: subjects.length
             ? section({
               chips: Object.entries(kinds).map(([k, n]) => `${k}: ${n}`),
-              cards: subjects.slice(0, 10).map((s) => card({ Kind: dash(s.kind), Name: dash(s.name), ...(s.namespace ? { Namespace: s.namespace } : {}), ...(s.apiGroup ? { 'API Group': s.apiGroup } : {}) })),
+              cards: subjects.slice(0, 10).map((s) => card({ Kind: dash(s.kind), Name: dash(s.name), ...(s.namespace ? { Namespace: s.namespace } : {}), ...(s.apiGroup ? { 'API group': s.apiGroup } : {}) })),
               marks: pagerMarks(subjects.length, 10),
             })
             : section({ notes: ['No subjects defined.'] }),
           ...(sa.length ? {
-            'Bound Pods via ServiceAccount Subjects': c.pods.length
+            'Bound Pods via ServiceAccount subjects': c.pods.length
               ? section({ tables: podTable(['Namespace', 'Pod', 'SA', 'Status'], c.pods, (p) => [p.metadata.namespace, p.metadata.name, p.spec.serviceAccountName, kubectlStatus(p)]) })
               : section({ notes: ['No pod uses any of the bound ServiceAccounts.'] }),
           } : {}),
@@ -463,12 +463,12 @@ const KINDS: Kind[] = [
       const yesNo = o.globalDefault ? 'Yes' : 'No'
       return {
         // the policy as the API writes it, as kubectl describe prints it (unset: the API default)
-        badges: { Value: String(o.value), 'Global Default': yesNo, Preemption: preemption },
-        counts: { 'Used By Pods': c.pods.length },
+        badges: { Value: String(o.value), 'Global default': yesNo, Preemption: preemption },
+        counts: { 'Used by Pods': c.pods.length },
         sections: {
           Summary: section({ rows: rowsOf({ Name: o.metadata.name, UID: o.metadata.uid, Created: at(o.metadata.creationTimestamp) }) }),
-          'Priority Settings': section({ rows: rowsOf({ Value: String(o.value), 'Global Default': yesNo, 'Preemption Policy': preemption }) }),
-          'Used By Pods': c.pods.length
+          'Priority settings': section({ rows: rowsOf({ Value: String(o.value), 'Global default': yesNo, 'Preemption policy': preemption }) }),
+          'Used by Pods': c.pods.length
             ? section({ tables: podTable(['Namespace', 'Pod', 'Status', 'Node', 'Age'], c.pods, (p) => [p.metadata.namespace, p.metadata.name, kubectlStatus(p), dash(p.spec.nodeName), at(p.metadata.creationTimestamp)]) })
             : section({ notes: ['No pod in the cluster uses this PriorityClass.'] }),
           Description: section({ marks: [dash(o.description)] }),
@@ -493,14 +493,14 @@ const KINDS: Kind[] = [
       return {
         badges: { Handler: dash(o.handler), Overhead: Object.keys(overhead).length ? 'Configured' : '-', Scheduling: hasScheduling ? 'Configured' : '-' },
         // the nodes whose labels match scheduling.nodeSelector (taints and cordon are not part of it)
-        counts: { ...(Object.keys(nodeSelector).length ? { [NODES_MATCHING]: matching.length } : {}), 'Used By Pods': c.pods.length },
+        counts: { ...(Object.keys(nodeSelector).length ? { [NODES_MATCHING]: matching.length } : {}), 'Used by Pods': c.pods.length },
         sections: {
           Summary: section({ rows: rowsOf({ Name: o.metadata.name, UID: o.metadata.uid, Created: at(o.metadata.creationTimestamp) }) }),
-          'Runtime Settings': section({ rows: rowsOf({ Handler: dash(o.handler) }) }),
+          'Runtime settings': section({ rows: rowsOf({ Handler: dash(o.handler) }) }),
           ...(Object.keys(overhead).length ? { Overhead: section({ rows: rowsOf(Object.fromEntries(Object.entries(overhead).sort(([a], [b]) => (a < b ? -1 : 1)))) }) } : {}),
           ...(hasScheduling ? {
             Scheduling: section({
-              notes: [...(Object.keys(nodeSelector).length ? ['Node Selector'] : []), ...(tolerations.length ? ['Tolerations'] : [])],
+              notes: [...(Object.keys(nodeSelector).length ? ['Node selector'] : []), ...(tolerations.length ? ['Tolerations'] : [])],
               tags: tagsOf(nodeSelector),
               marks: tolerations.map((t) => `${t.key ?? ''}${t.operator === 'Equal' ? `=${t.value ?? ''}` : ''} : ${t.effect || '*'}${t.tolerationSeconds != null ? ` (${t.tolerationSeconds}s)` : ''}`),
             }),
@@ -508,7 +508,7 @@ const KINDS: Kind[] = [
           ...(Object.keys(nodeSelector).length ? {
             [NODES_MATCHING]: matching.length ? section({ marks: [...matching.slice(0, 20).map((n) => n.metadata.name), ...pagerMarks(matching.length, 20)] }) : section({ notes: ['No Node matches scheduling.nodeSelector.'] }),
           } : {}),
-          'Used By Pods': c.pods.length
+          'Used by Pods': c.pods.length
             ? section({ tables: podTable(['Namespace', 'Pod', 'Status', 'Node'], c.pods, (p) => [p.metadata.namespace, p.metadata.name, kubectlStatus(p), dash(p.spec.nodeName)]) })
             : section({ notes: ['No pod in the cluster uses this RuntimeClass.'] }),
           Events: eventsSection(c.events),

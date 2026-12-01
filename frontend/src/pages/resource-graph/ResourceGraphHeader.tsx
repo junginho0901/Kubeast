@@ -341,7 +341,7 @@ export function ResourceGraphHeader({
 
           {/* Edge types */}
           <div>
-            <div className="text-xs font-medium text-slate-400 mb-2">{t('resourceGraph.legend', 'Edge Types')}</div>
+            <div className="text-xs font-medium text-slate-400 mb-2">{t('resourceGraph.legend', 'Edge types')}</div>
             <div className="flex flex-wrap gap-1.5">
               {ALL_EDGE_TYPES.map(type => {
                 const style = edgeStyles[type]

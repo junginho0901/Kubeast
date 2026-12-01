@@ -57,19 +57,19 @@ export default function BackendTLSPolicyInfo({ name, namespace, rawJson }: Props
 
   return (
     <>
-      <InfoSection title="BackendTLSPolicy Info">
+      <InfoSection title="BackendTLSPolicy info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="Target Refs" value={targetRefs.length} />
+          <InfoRow label="Target refs" value={targetRefs.length} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
 
-      <InfoSection title="Target Refs">
+      <InfoSection title="Target refs">
         {targetRefs.length === 0 ? (
           <p className="text-xs text-slate-400"><NoneText className="" /></p>
         ) : (
@@ -99,13 +99,13 @@ export default function BackendTLSPolicyInfo({ name, namespace, rawJson }: Props
       </InfoSection>
 
       {validation && (
-        <InfoSection title="TLS Validation">
+        <InfoSection title="TLS validation">
           <div className="space-y-2">
             <InfoRow label="Hostname" value={text(validation.hostname)} />
-            <InfoRow label="Well-Known CA Certificates" value={text(validation.well_known_ca_certificates || validation.wellKnownCACertificates)} />
+            <InfoRow label="Well-known CA certificates" value={text(validation.well_known_ca_certificates || validation.wellKnownCACertificates)} />
             {Array.isArray(validation.ca_certificate_refs || validation.caCertificateRefs) && (
               <>
-                <p className="text-xs text-slate-400 mt-2 font-medium"><Tx>CA Certificate Refs</Tx></p>
+                <p className="text-xs text-slate-400 mt-2 font-medium"><Tx>CA certificate refs</Tx></p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs table-fixed min-w-[300px]">
                     <thead className="text-slate-400">

@@ -810,7 +810,7 @@ for (const [key, p, route, kind, name, doc] of [
 }
 
 // ---------- ai-service model configs (admin) ----------
-// The model form is an inline panel ("New Model"), not a modal.
+// The model form is an inline panel ("New model"), not a modal.
 def('model-config-create', 'ai-service:POST:/api/v1/ai/model-configs', 'admin/ai-models', async (page) => {
   await clickButton(page, /new model|add|create|추가|생성/i)
   await page.getByPlaceholder(/my-gpt4/i).waitFor({ state: 'visible', timeout: 10000 })

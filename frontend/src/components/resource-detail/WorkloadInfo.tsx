@@ -125,7 +125,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
         getWorkloadMetric={getWorkloadMetric}
       />
 
-      <InfoSection title="Basic Info" actions={isRollbackKind && mayRollback && !writesBlocked ? (
+      <InfoSection title="Basic info" actions={isRollbackKind && mayRollback && !writesBlocked ? (
         <button
           onClick={() => { rollbackMut.reset(); setRollbackDialogOpen(true) }}
           className="btn-row"
@@ -139,9 +139,9 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
           {namespace && <InfoRow label="Namespace" value={namespace} />}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
           {describe?.generation != null && <InfoRow label="Generation" value={String(describe.generation)} />}
-          {describe?.observed_generation != null && <InfoRow label="Observed Generation" value={String(describe.observed_generation)} />}
+          {describe?.observed_generation != null && <InfoRow label="Observed generation" value={String(describe.observed_generation)} />}
         </div>
       </InfoSection>
 
@@ -196,7 +196,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
       )}
 
       {selectorExpressions.length > 0 && (
-        <InfoSection title="Selector Expressions">
+        <InfoSection title="Selector expressions">
           <div className="space-y-1 text-xs text-slate-200">
             {selectorExpressions.map((expr: any, idx: number) => (
               <div key={`${expr.key || 'expr'}-${idx}`}>
@@ -208,16 +208,16 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
       )}
 
       {(serviceAccountName || priorityClassName) && (
-        <InfoSection title="Pod Template">
+        <InfoSection title="Pod template">
           <div className="space-y-2">
-            {serviceAccountName && <InfoRow label="Service Account" value={<ResourceLink kind="ServiceAccount" name={serviceAccountName} namespace={namespace} />} />}
-            {priorityClassName && <InfoRow label="Priority Class" value={priorityClassName} />}
+            {serviceAccountName && <InfoRow label="ServiceAccount" value={<ResourceLink kind="ServiceAccount" name={serviceAccountName} namespace={namespace} />} />}
+            {priorityClassName && <InfoRow label="PriorityClass" value={priorityClassName} />}
           </div>
         </InfoSection>
       )}
 
       {Object.keys(nodeSelector).length > 0 && (
-        <InfoSection title="Node Selector">
+        <InfoSection title="Node selector">
           <KeyValueTags data={nodeSelector} />
         </InfoSection>
       )}
@@ -226,14 +226,14 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
 
       {/* STS volumeClaimTemplates: verified — shows name / storage class / access modes / size */}
       {isStatefulSet && volumeClaimTemplates.length > 0 && (
-        <InfoSection title="Volume Claim Templates">
+        <InfoSection title="Volume claim templates">
           <div className="space-y-2 text-xs text-slate-200">
             {volumeClaimTemplates.map((vct: any, idx: number) => (
               <div key={`${vct.name || 'vct'}-${idx}`} data-detail-card="" className="border-b border-hairline py-2 space-y-1 break-words">
                 <div className="font-medium text-ink">{vct.name || '-'}</div>
                 <div>StorageClass: {vct.storage_class_name || vct.spec?.storageClassName || '-'}</div>
                 <div>
-                  Access Modes: {(() => {
+                  Access modes: {(() => {
                     const modes = vct.access_modes || vct.spec?.accessModes
                     return Array.isArray(modes) ? modes.join(', ') : '-'
                   })()}
@@ -263,16 +263,16 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
       )}
 
       {podSecurityContext && Object.keys(podSecurityContext).length > 0 && (
-        <InfoSection title="Pod Security Context">
+        <InfoSection title="Pod security context">
           <div className="space-y-2">
-            {podSecurityContext.runAsUser != null && <InfoRow label="Run As User" value={String(podSecurityContext.runAsUser)} />}
-            {podSecurityContext.runAsGroup != null && <InfoRow label="Run As Group" value={String(podSecurityContext.runAsGroup)} />}
-            {podSecurityContext.fsGroup != null && <InfoRow label="FS Group" value={String(podSecurityContext.fsGroup)} />}
-            {podSecurityContext.runAsNonRoot != null && <InfoRow label="Run As Non-Root" value={boolText(podSecurityContext.runAsNonRoot)} />}
-            {podSecurityContext.fsGroupChangePolicy != null && <InfoRow label="FS Group Change Policy" value={String(podSecurityContext.fsGroupChangePolicy)} />}
-            {podSecurityContext.seccompProfile?.type != null && <InfoRow label="Seccomp Profile" value={String(podSecurityContext.seccompProfile.type)} />}
+            {podSecurityContext.runAsUser != null && <InfoRow label="Run as user" value={String(podSecurityContext.runAsUser)} />}
+            {podSecurityContext.runAsGroup != null && <InfoRow label="Run as group" value={String(podSecurityContext.runAsGroup)} />}
+            {podSecurityContext.fsGroup != null && <InfoRow label="FS group" value={String(podSecurityContext.fsGroup)} />}
+            {podSecurityContext.runAsNonRoot != null && <InfoRow label="Run as non-root" value={boolText(podSecurityContext.runAsNonRoot)} />}
+            {podSecurityContext.fsGroupChangePolicy != null && <InfoRow label="FS group change policy" value={String(podSecurityContext.fsGroupChangePolicy)} />}
+            {podSecurityContext.seccompProfile?.type != null && <InfoRow label="Seccomp profile" value={String(podSecurityContext.seccompProfile.type)} />}
             {Array.isArray(podSecurityContext.supplementalGroups) && podSecurityContext.supplementalGroups.length > 0 && (
-              <InfoRow label="Supplemental Groups" value={podSecurityContext.supplementalGroups.join(', ')} />
+              <InfoRow label="Supplemental groups" value={podSecurityContext.supplementalGroups.join(', ')} />
             )}
           </div>
         </InfoSection>

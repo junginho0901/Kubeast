@@ -107,7 +107,7 @@ export default function ConfigMaps() {
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
       [tr('configMapsPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('configMapsPage.stats.totalKeys', 'Total Data Keys'), cards.totalKeys, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('configMapsPage.stats.totalKeys', 'Total data keys'), cards.totalKeys, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
     ],
     [cards.total, cards.totalKeys, tr],
   )

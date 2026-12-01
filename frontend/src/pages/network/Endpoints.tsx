@@ -101,9 +101,9 @@ export default function Endpoints() {
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
       [tr('endpointsPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('endpointsPage.stats.withReady', 'With Ready'), cards.withReady, 'border-slate-700 bg-slate-900/50', 'text-emerald-300'],
+      [tr('endpointsPage.stats.withReady', 'With ready'), cards.withReady, 'border-slate-700 bg-slate-900/50', 'text-emerald-300'],
       [tr('endpointsPage.stats.withNotReady', 'With NotReady'), cards.withNotReady, 'border-slate-700 bg-slate-900/50', 'text-amber-300'],
-      [tr('endpointsPage.stats.totalAddresses', 'Total Addresses'), cards.totalAddresses, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('endpointsPage.stats.totalAddresses', 'Total addresses'), cards.totalAddresses, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
     ],
     [cards.total, cards.totalAddresses, cards.withNotReady, cards.withReady, tr],
   )

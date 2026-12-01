@@ -91,18 +91,18 @@ export default function VPAInfo({ name, namespace }: Props) {
           <InfoRow label="Namespace" value={namespace} />
           <InfoRow label="UID" value={desc.uid || '-'} />
           <InfoRow label="Created" value={fmtTs(desc.created_at) === '-' ? '-' : `${fmtTs(desc.created_at)} (${fmtRel(desc.created_at)})`} />
-          <InfoRow label="Observed Generation" value={vpaValue(desc.observed_generation)} />
+          <InfoRow label="Observed generation" value={vpaValue(desc.observed_generation)} />
         </div>
       </InfoSection>
 
       {/* Target Reference */}
-      <InfoSection title="Target Reference">
+      <InfoSection title="Target reference">
         <div className="space-y-2">
           <InfoRow label="Kind" value={desc.target_ref_kind || '-'} />
           <InfoRow label="Name" value={desc.target_ref_name ? <ResourceLink kind={desc.target_ref_kind || 'Deployment'} name={desc.target_ref_name} namespace={namespace} apiVersion={desc.target_ref_api_version} /> : '-'} />
           {targetStatus && (
             <InfoRow
-              label="Target Status"
+              label="Target status"
               value={
                 <span className="font-mono">
                   <Tx
@@ -115,37 +115,37 @@ export default function VPAInfo({ name, namespace }: Props) {
           )}
           {/* the target's read failed: its status is not known, not left out */}
           {!targetStatus && targetError && (
-            <InfoRow label="Target Status" value={<DescribeFailure error={targetError} about={targetKind && targetName ? { kind: targetKind, name: targetName, namespace } : undefined} />} />
+            <InfoRow label="Target status" value={<DescribeFailure error={targetError} about={targetKind && targetName ? { kind: targetKind, name: targetName, namespace } : undefined} />} />
           )}
         </div>
       </InfoSection>
 
       {/* Update Policy */}
-      <InfoSection title="Update Policy">
+      <InfoSection title="Update policy">
         <div className="space-y-2">
-          <InfoRow label="Update Mode" value={desc.update_mode || '-'} />
+          <InfoRow label="Update mode" value={desc.update_mode || '-'} />
           {/* the CRD's wide columns MinReplicas and OOMSeconds, and the pod's startupBoost (VPA 1.7) */}
-          <InfoRow label="Min Replicas" value={vpaValue(desc.min_replicas)} />
-          <InfoRow label="Evict After OOM Seconds" value={vpaValue(desc.evict_after_oom_seconds)} />
-          <InfoRow label="Startup Boost" value={vpaStartupBoostText(desc.startup_boost)} />
-          <InfoRow label="Eviction Requirements" value={vpaEvictionText(desc.eviction_requirements)} />
+          <InfoRow label="Min replicas" value={vpaValue(desc.min_replicas)} />
+          <InfoRow label="Evict after OOM seconds" value={vpaValue(desc.evict_after_oom_seconds)} />
+          <InfoRow label="Startup boost" value={vpaStartupBoostText(desc.startup_boost)} />
+          <InfoRow label="Eviction requirements" value={vpaEvictionText(desc.eviction_requirements)} />
           <InfoRow label="Recommenders" value={vpaRecommendersText(desc.recommenders)} />
         </div>
       </InfoSection>
 
       {/* Container Policies */}
       {containerPolicies.length > 0 && (
-        <InfoSection title="Container Policies">
+        <InfoSection title="Container policies">
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[640px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-2 w-[17%]">Container</Th>
                   <Th className="text-left py-2 w-[11%]">Mode</Th>
-                  <Th className="text-left py-2 w-[17%]">Controlled Resources</Th>
-                  <Th className="text-left py-2 w-[17%]">Controlled Values</Th>
-                  <Th className="text-left py-2 w-[19%]">Min Allowed</Th>
-                  <Th className="text-left py-2 w-[19%]">Max Allowed</Th>
+                  <Th className="text-left py-2 w-[17%]">Controlled resources</Th>
+                  <Th className="text-left py-2 w-[17%]">Controlled values</Th>
+                  <Th className="text-left py-2 w-[19%]">Min allowed</Th>
+                  <Th className="text-left py-2 w-[19%]">Max allowed</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
@@ -197,10 +197,10 @@ export default function VPAInfo({ name, namespace }: Props) {
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-2 w-[18%]">Container</Th>
-                  <Th className="text-left py-2 w-[18%]">Lower Bound</Th>
+                  <Th className="text-left py-2 w-[18%]">Lower bound</Th>
                   <Th className="text-left py-2 w-[18%]">Target</Th>
-                  <Th className="text-left py-2 w-[18%]">Upper Bound</Th>
-                  <Th className="text-left py-2 w-[28%]">Uncapped Target</Th>
+                  <Th className="text-left py-2 w-[18%]">Upper bound</Th>
+                  <Th className="text-left py-2 w-[28%]">Uncapped target</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">

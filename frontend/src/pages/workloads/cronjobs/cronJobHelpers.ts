@@ -82,10 +82,10 @@ export function cronJobLayerHeadline(info: CronJobDrawerInfo): string {
   return [
     `Schedule ${info.schedule}`,
     `Suspend ${info.suspend}`,
-    `Concurrency Policy ${info.concurrency_policy}`,
+    `Concurrency policy ${info.concurrency_policy}`,
     `Active Jobs ${info.active_jobs}`,
-    ...(info.next_run ? [`Next Run ${info.next_run}`] : []),
-    ...(info.last_schedule ? [`Last Schedule ${info.last_schedule}`] : []),
+    ...(info.next_run ? [`Next run ${info.next_run}`] : []),
+    ...(info.last_schedule ? [`Last schedule ${info.last_schedule}`] : []),
   ].join(', ')
 }
 

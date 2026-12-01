@@ -504,7 +504,7 @@ function RolloutRow({
         </div>
         {rollout.change_cause && (
           <p className="break-words text-xs text-slate-400 mt-0.5">
-            {t('timeline.changeCause', 'Change Cause')}: {rollout.change_cause}
+            {t('timeline.changeCause', 'Change cause')}: {rollout.change_cause}
           </p>
         )}
       </div>

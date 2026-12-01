@@ -108,7 +108,7 @@ export function VolumeAttachmentTable({
                 <SortButton>{tr('volumeattachments.table.attacher', 'Attacher')}{renderSortIcon('attacher')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('pv')}>
-                <SortButton>{tr('volumeattachments.table.persistentVolume', 'Persistent Volume')}{renderSortIcon('pv')}</SortButton>
+                <SortButton>{tr('volumeattachments.table.persistentVolume', 'PersistentVolume')}{renderSortIcon('pv')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('node')}>
                 <SortButton>{tr('volumeattachments.table.node', 'Node')}{renderSortIcon('node')}</SortButton>

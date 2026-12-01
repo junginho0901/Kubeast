@@ -96,7 +96,7 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
 
   return (
     <>
-      <InfoSection title="Gateway Info">
+      <InfoSection title="Gateway info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading gateway details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
@@ -108,9 +108,9 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="Gateway Class" value={className && className !== '-' ? <ResourceLink kind="GatewayClass" name={className} /> : '-'} />
+          <InfoRow label="GatewayClass" value={className && className !== '-' ? <ResourceLink kind="GatewayClass" name={className} /> : '-'} />
           <InfoRow label="Listeners" value={listenersCount} />
-          <InfoRow label="Attached Routes" value={attachedRoutes} />
+          <InfoRow label="Attached routes" value={attachedRoutes} />
           <InfoRow label="Addresses" value={addressesCount} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
@@ -166,8 +166,8 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
                     <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Hostname:</Tx></span> {text(listener?.hostname)}</div>
                     <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Protocol:</Tx></span> {text(listener?.protocol)}</div>
                     <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Port:</Tx></span> {text(listener?.port)}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Attached Routes:</Tx></span> {text(s?.attachedRoutes)}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Supported Kinds:</Tx></span> {supportedKindsText || '-'}</div>
+                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Attached routes:</Tx></span> {text(s?.attachedRoutes)}</div>
+                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Supported kinds:</Tx></span> {supportedKindsText || '-'}</div>
                   </div>
                   {listenerConditions.length > 0 && (
                     <div className="mt-3">
@@ -181,7 +181,7 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
         )}
       </InfoSection>
 
-      <InfoSection title="Attached Routes Summary">
+      <InfoSection title="Attached routes summary">
         {statusListeners.length === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No listener status data available to determine attached routes.</Tx></p>
         ) : (
@@ -201,8 +201,8 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
                 <div key={`route-summary-${idx}`} data-detail-card="" className="border-b border-hairline py-2">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                     <div className="text-slate-200"><span className="text-slate-400"><Tx>Listener:</Tx></span> {listenerName}</div>
-                    <div className="text-slate-200"><span className="text-slate-400"><Tx>Attached Routes:</Tx></span> {routeCount}</div>
-                    <div className="text-slate-200"><span className="text-slate-400"><Tx>Accepted Kinds:</Tx></span> {kindsText || '-'}</div>
+                    <div className="text-slate-200"><span className="text-slate-400"><Tx>Attached routes:</Tx></span> {routeCount}</div>
+                    <div className="text-slate-200"><span className="text-slate-400"><Tx>Accepted kinds:</Tx></span> {kindsText || '-'}</div>
                   </div>
                 </div>
               )
@@ -226,8 +226,8 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
       <InfoSection title="Lifecycle">
         <div className="space-y-2">
           <InfoRow label="UID" value={text(describe?.uid)} />
-          <InfoRow label="Resource Version" value={text(describe?.resource_version)} />
-          <InfoRow label="API Version" value={describe?.api_version || text(rawJson?.apiVersion)} />
+          <InfoRow label="Resource version" value={text(describe?.resource_version)} />
+          <InfoRow label="API version" value={describe?.api_version || text(rawJson?.apiVersion)} />
           <InfoRow label="Finalizers" value={finalizers.join(', ') || '-'} />
         </div>
       </InfoSection>

@@ -19,7 +19,7 @@ async function dropIfCreated(page: Page, res: APIResponse) {
 test.describe('Azure OpenAI (v1 API)', () => {
   test('the form asks for the v1 endpoint and a deployment name', async ({ page }) => {
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     await page.getByTestId('provider-select').click()
     await page.getByTestId('provider-option-azure').click()
     await expect(page.getByPlaceholder(V1_FORM)).toBeVisible()
@@ -29,7 +29,7 @@ test.describe('Azure OpenAI (v1 API)', () => {
     await expect(page.getByTestId('model-select')).toHaveCount(0)
     await expect(page.getByTestId('model-input')).toHaveAttribute('placeholder', 'my-gpt-deployment')
     await expect(page.getByTestId('model-hint')).toHaveText(/deployment name|배포 이름/)
-    await expect(page.getByText('API Version')).toHaveCount(0)
+    await expect(page.getByText('API version')).toHaveCount(0)
     // a key variable the server takes (AZURE_API_KEY was refused on save)
     await expect(page.locator('input[value="KUBEAST_AI_KEY_AZURE"]')).toHaveCount(1)
   })

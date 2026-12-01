@@ -24,7 +24,7 @@ test.describe('Claude subscription provider', () => {
     })).json()
 
     await page.goto('/admin/ai-models')
-    await page.getByRole('button', { name: 'Add Model' }).first().click()
+    await page.getByRole('button', { name: 'Add model' }).first().click()
     const notice = page.getByTestId('claude-subscription-notice')
     await expect(notice).toHaveCount(0)
     await page.getByTestId('provider-select').click()

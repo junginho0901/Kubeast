@@ -41,48 +41,48 @@ export default function WorkloadStrategySection({
         <InfoSection title="Strategy">
           <div className="space-y-2">
             <InfoRow label="Type" value={strategyType} />
-            {strategyRolling?.max_unavailable != null && <InfoRow label="Max Unavailable" value={String(strategyRolling.max_unavailable)} />}
-            {strategyRolling?.maxUnavailable != null && <InfoRow label="Max Unavailable" value={String(strategyRolling.maxUnavailable)} />}
-            {strategyRolling?.max_surge != null && <InfoRow label="Max Surge" value={String(strategyRolling.max_surge)} />}
-            {strategyRolling?.maxSurge != null && <InfoRow label="Max Surge" value={String(strategyRolling.maxSurge)} />}
+            {strategyRolling?.max_unavailable != null && <InfoRow label="Max unavailable" value={String(strategyRolling.max_unavailable)} />}
+            {strategyRolling?.maxUnavailable != null && <InfoRow label="Max unavailable" value={String(strategyRolling.maxUnavailable)} />}
+            {strategyRolling?.max_surge != null && <InfoRow label="Max surge" value={String(strategyRolling.max_surge)} />}
+            {strategyRolling?.maxSurge != null && <InfoRow label="Max surge" value={String(strategyRolling.maxSurge)} />}
             {strategyRolling?.partition != null && <InfoRow label="Partition" value={String(strategyRolling.partition)} />}
           </div>
         </InfoSection>
       )}
 
       {showWorkloadSettings && (
-        <InfoSection title="Workload Settings">
+        <InfoSection title="Workload settings">
           <div className="space-y-2">
             {showDeploymentSettings && (
               <>
                 {row('Revision', settings.revision)}
                 {row('Paused', settings.paused)}
-                {row('Min Ready Seconds', settings.min_ready_seconds)}
-                {row('Progress Deadline', settings.progress_deadline)}
-                {row('Revision History Limit', settings.revision_history_limit)}
+                {row('Min ready seconds', settings.min_ready_seconds)}
+                {row('Progress deadline', settings.progress_deadline)}
+                {row('Revision history limit', settings.revision_history_limit)}
               </>
             )}
             {showStatefulSetSettings && (
               <>
                 {settings.service_name && (
                   <InfoRow
-                    label="Service Name"
+                    label="Service name"
                     value={<ResourceLink kind="Service" name={settings.service_name} namespace={namespace} />}
                   />
                 )}
-                {row('Pod Management Policy', settings.pod_management_policy)}
-                {row('Min Ready Seconds', settings.min_ready_seconds)}
-                {row('Revision History Limit', settings.revision_history_limit)}
-                {row('Current Revision', settings.current_revision)}
-                {row('Update Revision', settings.update_revision)}
-                {row('Collision Count', settings.collision_count)}
+                {row('Pod management policy', settings.pod_management_policy)}
+                {row('Min ready seconds', settings.min_ready_seconds)}
+                {row('Revision history limit', settings.revision_history_limit)}
+                {row('Current revision', settings.current_revision)}
+                {row('Update revision', settings.update_revision)}
+                {row('Collision count', settings.collision_count)}
               </>
             )}
             {showDaemonSetSettings && (
               <>
-                {row('Min Ready Seconds', settings.min_ready_seconds)}
-                {row('Revision History Limit', settings.revision_history_limit)}
-                {row('Collision Count', settings.collision_count)}
+                {row('Min ready seconds', settings.min_ready_seconds)}
+                {row('Revision history limit', settings.revision_history_limit)}
+                {row('Collision count', settings.collision_count)}
                 {row('Misscheduled Pods', settings.misscheduled_pods)}
                 {row('Unavailable Pods', settings.unavailable_pods)}
               </>
@@ -91,8 +91,8 @@ export default function WorkloadStrategySection({
               <>
                 {row('Owner', settings.owner)}
                 {row('Revision', settings.revision)}
-                {row('Min Ready Seconds', settings.min_ready_seconds)}
-                {row('Fully Labeled Replicas', settings.fully_labeled_replicas)}
+                {row('Min ready seconds', settings.min_ready_seconds)}
+                {row('Fully labeled replicas', settings.fully_labeled_replicas)}
               </>
             )}
           </div>

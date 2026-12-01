@@ -1,7 +1,7 @@
 import type { NetdropPeer, NetdropResult } from '@/services/api/types'
 import type { NetpolCheckInitial, OtherKind } from './NetworkPolicyCheckModal'
 
-// Words and decisions for the drawer's "Network Drops" (NetworkDrops).
+// Words and decisions for the drawer's "Network drops" (NetworkDrops).
 
 export interface DropRow extends NetdropPeer {
   direction: 'incoming' | 'outgoing'

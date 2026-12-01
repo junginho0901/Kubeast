@@ -198,7 +198,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
     const zoom = page.locator('.react-flow__controls')
     const [p, z] = [await panel.boundingBox(), await zoom.boundingBox()]
     expect(!!p && !!z && z.x + z.width <= p.x, `zoom buttons ${JSON.stringify(z)} left of the traffic panel ${JSON.stringify(p)}`).toBe(true)
-    await zoom.getByRole('button', { name: 'Fit View', exact: true }).click({ trial: true, timeout: 20_000 })
+    await zoom.getByRole('button', { name: 'Fit view', exact: true }).click({ trial: true, timeout: 20_000 })
     await panel.getByTestId('traffic-panel-why').click()
     const modal = page.getByTestId('netpol-check-modal')
     await expect(modal.getByTestId('netpol-check-overall')).toHaveText('Denied', { timeout: 20_000 })

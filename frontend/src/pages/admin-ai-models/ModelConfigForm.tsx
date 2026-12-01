@@ -69,12 +69,12 @@ export default function ModelConfigForm({ form, inModal }: Props) {
           {editingId ? (
             <>
               <Pencil className="h-3.5 w-3.5 text-slate-400" />
-              {tr('admin.aiModels.edit', 'Edit Model')}
+              {tr('admin.aiModels.edit', 'Edit model')}
             </>
           ) : (
             <>
               <Plus className="h-3.5 w-3.5 text-slate-400" />
-              {tr('admin.aiModels.new', 'New Model')}
+              {tr('admin.aiModels.new', 'New model')}
             </>
           )}
         </h2>
@@ -355,7 +355,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             className="rounded-sm border-slate-600"
           />
           <CircleDot className="h-3.5 w-3.5 text-emerald-400" />
-          {tr('admin.aiModels.setActive', 'Set as Active')}
+          {tr('admin.aiModels.setActive', 'Set as active')}
         </label>
       </div>
 

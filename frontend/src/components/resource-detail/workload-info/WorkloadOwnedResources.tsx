@@ -116,7 +116,7 @@ export default function WorkloadOwnedResources({
                   <th className="text-left py-2 w-[7%]">{tr('pods.table.ready', 'Ready')}</th>
                   <th className="text-left py-2 w-[9%]">{tr('pods.table.restarts', 'Restarts')}</th>
                   <th className="text-left py-2 w-[24%]">{tr('pods.table.node', 'Node')}</th>
-                  {pvcsEnabled && <Th className="text-left py-2 w-[20%]">PVC Status</Th>}
+                  {pvcsEnabled && <Th className="text-left py-2 w-[20%]">PVC status</Th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">

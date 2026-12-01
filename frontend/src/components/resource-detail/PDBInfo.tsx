@@ -90,9 +90,9 @@ export default function PDBInfo({ name, namespace }: Props) {
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
       <div className="flex flex-wrap gap-2">
-        <SummaryBadge label="Current Healthy" value={currentHealthy} color={isHealthy ? 'green' : 'red'} />
-        <SummaryBadge label="Desired Healthy" value={desiredHealthy} color="default" />
-        <SummaryBadge label="Disruptions Allowed" value={disruptionsAllowed} color={disruptionsAllowed > 0 ? 'green' : 'amber'} />
+        <SummaryBadge label="Current healthy" value={currentHealthy} color={isHealthy ? 'green' : 'red'} />
+        <SummaryBadge label="Desired healthy" value={desiredHealthy} color="default" />
+        <SummaryBadge label="Disruptions allowed" value={disruptionsAllowed} color={disruptionsAllowed > 0 ? 'green' : 'amber'} />
         <SummaryBadge label="Expected Pods" value={expectedPods} color="default" />
       </div>
 
@@ -107,12 +107,12 @@ export default function PDBInfo({ name, namespace }: Props) {
       </InfoSection>
 
       {/* Disruption Budget */}
-      <InfoSection title="Disruption Budget">
+      <InfoSection title="Disruption budget">
         <InfoGrid>
-          <InfoRow label="Min Available" value={minAvailable} />
-          <InfoRow label="Max Unavailable" value={maxUnavailable} />
+          <InfoRow label="Min available" value={minAvailable} />
+          <InfoRow label="Max unavailable" value={maxUnavailable} />
           {unhealthyPodEvictionPolicy && (
-            <InfoRow label="Unhealthy Pod Eviction Policy" value={unhealthyPodEvictionPolicy} />
+            <InfoRow label="Unhealthy Pod eviction policy" value={unhealthyPodEvictionPolicy} />
           )}
         </InfoGrid>
       </InfoSection>
@@ -120,9 +120,9 @@ export default function PDBInfo({ name, namespace }: Props) {
       {/* Status */}
       <InfoSection title="Status">
         <InfoGrid>
-          <InfoRow label="Current Healthy" value={currentHealthy} />
-          <InfoRow label="Desired Healthy" value={desiredHealthy} />
-          <InfoRow label="Disruptions Allowed" value={disruptionsAllowed} />
+          <InfoRow label="Current healthy" value={currentHealthy} />
+          <InfoRow label="Desired healthy" value={desiredHealthy} />
+          <InfoRow label="Disruptions allowed" value={disruptionsAllowed} />
           <InfoRow label="Expected Pods" value={expectedPods} />
         </InfoGrid>
       </InfoSection>
@@ -138,7 +138,7 @@ export default function PDBInfo({ name, namespace }: Props) {
 
       {/* Match Expressions */}
       {matchExpressions.length > 0 && (
-        <InfoSection title="Match Expressions">
+        <InfoSection title="Match expressions">
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[400px]">
               <thead className="text-slate-400">

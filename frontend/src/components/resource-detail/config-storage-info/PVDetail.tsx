@@ -139,15 +139,15 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
 
   return (
     <>
-      <InfoSection title="PersistentVolume Info">
+      <InfoSection title="PersistentVolume info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           <InfoRow label="Status" value={<StatusBadge status={statusPhase} />} />
           <InfoRow label="Capacity" value={capacity} />
-          <InfoRow label="Access Modes" value={accessModes.join(', ') || '-'} />
-          <InfoRow label="Reclaim Policy" value={reclaimPolicy} />
-          <InfoRow label="Storage Class" value={storageClass && storageClass !== '-' ? <ResourceLink kind="StorageClass" name={storageClass} /> : '-'} />
-          <InfoRow label="Volume Mode" value={volumeMode} />
+          <InfoRow label="Access modes" value={accessModes.join(', ') || '-'} />
+          <InfoRow label="Reclaim policy" value={reclaimPolicy} />
+          <InfoRow label="StorageClass" value={storageClass && storageClass !== '-' ? <ResourceLink kind="StorageClass" name={storageClass} /> : '-'} />
+          <InfoRow label="Volume mode" value={volumeMode} />
           <InfoRow
             label="Claim"
             value={claimRef?.name ? (
@@ -155,29 +155,29 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
             ) : claimText}
           />
           <InfoRow label="Source" value={sourceText} />
-          <InfoRow label="Volume Handle" value={volumeHandle && volumeHandle !== '-' ? <span className="font-mono break-all text-xs">{volumeHandle}</span> : '-'} />
+          <InfoRow label="Volume handle" value={volumeHandle && volumeHandle !== '-' ? <span className="font-mono break-all text-xs">{volumeHandle}</span> : '-'} />
           <InfoRow
-            label="Node Affinity"
+            label="Node affinity"
             value={nodeAffinityLines(nodeAffinity)?.map((line) => <div key={line} className="font-mono text-xs">{line}</div>) ?? nodeAffinity}
           />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{String(describe.uid)}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs break-all">{String(describe.resource_version)}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs break-all">{String(describe.resource_version)}</span>} />}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {lastPhaseTransitionTime && (
             <InfoRow
-              label="Last Phase Transition"
+              label="Last phase transition"
               value={`${fmtTs(lastPhaseTransitionTime)} (${fmtRel(lastPhaseTransitionTime)})`}
             />
           )}
-          {describe?.reason && <InfoRow label="Failure Reason" value={String(describe.reason)} />}
-          {describe?.message && <InfoRow label="Failure Message" value={<span className="text-red-300 wrap-break-word">{String(describe.message)}</span>} />}
+          {describe?.reason && <InfoRow label="Failure reason" value={String(describe.reason)} />}
+          {describe?.message && <InfoRow label="Failure message" value={<span className="text-red-300 wrap-break-word">{String(describe.message)}</span>} />}
         </div>
       </InfoSection>
       {isLoading && <p className="text-xs text-slate-400"><Tx>Loading details...</Tx></p>}
       <DescribeFailure error={describe ? null : describeError} showingRow />
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {csiVolumeAttributes && Object.keys(csiVolumeAttributes).length > 0 && (
-        <InfoSection title="Volume Attributes">
+        <InfoSection title="Volume attributes">
           <KeyValueTags data={csiVolumeAttributes} />
         </InfoSection>
       )}
@@ -203,14 +203,14 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
             <InfoRow label="Status" value={<StatusBadge status={String(boundClaim.status ?? '-')} />} />
             <InfoRow label="Requested" value={String(boundClaim.requested ?? '-')} />
             <InfoRow label="Capacity" value={String(boundClaim.capacity ?? '-')} />
-            <InfoRow label="Storage Class" value={String(boundClaim.storage_class ?? '-')} />
-            <InfoRow label="Volume Mode" value={String(boundClaim.volume_mode ?? '-')} />
-            <InfoRow label="Access Modes" value={Array.isArray(boundClaim.access_modes) ? boundClaim.access_modes.join(', ') || '-' : '-'} />
+            <InfoRow label="StorageClass" value={String(boundClaim.storage_class ?? '-')} />
+            <InfoRow label="Volume mode" value={String(boundClaim.volume_mode ?? '-')} />
+            <InfoRow label="Access modes" value={Array.isArray(boundClaim.access_modes) ? boundClaim.access_modes.join(', ') || '-' : '-'} />
           </div>
         </InfoSection>
       )}
       {usedByPods.length > 0 && (
-        <InfoSection title="Used By Pods ({{n}})" titleValues={{ n: usedByPods.length }}>
+        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usedByPods.length }}>
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[640px]">
               <thead className="text-slate-400">
@@ -220,7 +220,7 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
                   <Th className="text-left py-2 w-[8%]">Ready</Th>
                   <Th className="text-left py-2 w-[10%]">Restarts</Th>
                   <Th className="text-left py-2 w-[18%]">Node</Th>
-                  <Th className="text-left py-2 w-[18%]">Mounted As</Th>
+                  <Th className="text-left py-2 w-[18%]">Mounted as</Th>
                   <Th className="text-left py-2 w-[10%]">Age</Th>
                 </tr>
               </thead>

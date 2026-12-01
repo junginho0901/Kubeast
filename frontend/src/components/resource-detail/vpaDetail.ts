@@ -40,7 +40,7 @@ export function vpaRecommendersText(recommenders: unknown): string {
 
 // A container policy's OOM, memory aggregation and startup boost fields: one row per policy, or none when no policy
 // sets any of them (the table is not drawn, as the policies' own table without policies).
-export const VPA_POLICY_EXTRA_HEAD = ['Container', 'OOM Bump Up Ratio', 'OOM Min Bump Up', 'Memory Aggregation Interval Seconds', 'Memory Aggregation Interval Count', 'Startup Boost']
+export const VPA_POLICY_EXTRA_HEAD = ['Container', 'OOM bump up ratio', 'OOM min bump up', 'Memory aggregation interval seconds', 'Memory aggregation interval count', 'Startup boost']
 const EXTRA_KEYS = ['oom_bump_up_ratio', 'oom_min_bump_up', 'memory_aggregation_interval_seconds', 'memory_aggregation_interval_count', 'startup_boost']
 
 export function vpaPolicyExtraRows(policies: Record<string, unknown>[]): string[][] {

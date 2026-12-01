@@ -13,7 +13,7 @@ export default function ComingSoon({ title, description }: ComingSoonProps) {
   return (
     <div className="min-h-[calc(100vh-4rem)]">
       <div className="card mx-auto max-w-3xl">
-        <div className="text-xs text-slate-400">{t('comingSoon.badge', 'Coming Soon')}</div>
+        <div className="text-xs text-slate-400">{t('comingSoon.badge', 'Coming soon')}</div>
         <h1 className="mt-3 text-[28px] leading-9 font-medium text-ink [overflow-wrap:anywhere]">{title}</h1>
         <p className="mt-4 text-slate-300">
           {description || t('comingSoon.description', 'This section is being prepared. The sidebar structure is ready and features will be filled in next.')}

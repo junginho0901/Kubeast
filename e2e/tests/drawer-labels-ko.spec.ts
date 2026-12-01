@@ -14,8 +14,8 @@ test.describe('drawer labels in Korean', () => {
   })
 
   test('role drawer: Korean descriptive labels, English field names', async ({ page }) => {
-    // Roles: every cluster has kube-system roles, and the drawer's Basic Info
-    // lists Name / Namespace / Created next to UID / Resource Version.
+    // Roles: every cluster has kube-system roles, and the drawer's Basic info
+    // lists Name / Namespace / Created next to UID / Resource version.
     await page.goto('/security/roles?cluster=self')
     const firstRow = page.locator(ROW).first()
     await expect(firstRow).toBeVisible({ timeout: 20000 })
@@ -31,7 +31,7 @@ test.describe('drawer labels in Korean', () => {
     await expect(drawer.getByText('생성 시각', { exact: true }).first()).toBeVisible()
     // Kubernetes field names → still English
     await expect(drawer.getByText('UID', { exact: true }).first()).toBeVisible()
-    await expect(drawer.getByText('Resource Version', { exact: true }).first()).toBeVisible()
+    await expect(drawer.getByText('Resource version', { exact: true }).first()).toBeVisible()
     await expect(drawer.getByText('Created', { exact: true })).toHaveCount(0)
   })
 

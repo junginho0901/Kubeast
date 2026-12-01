@@ -31,7 +31,7 @@ test.describe('Dashboard', () => {
         page.locator('.card').filter({ hasText: /^Pod (status|상태)/i }),
         page.locator('.card').filter({ hasText: /top.*pod|top.*파드/i }),
         page.locator('.card').filter({ hasText: /top.*node|top.*노드/i }),
-        page.locator('.card').filter({ hasText: /Cluster Resource Utilization|클러스터 리소스/i }),
+        page.locator('.card').filter({ hasText: /Cluster resource utilization|클러스터 리소스/i }),
       ],
     })
   })

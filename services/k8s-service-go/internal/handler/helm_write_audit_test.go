@@ -134,7 +134,7 @@ func upgradeValues(t *testing.T, schema, values string) (*httptest.ResponseRecor
 		t.Fatal(err)
 	}
 	store := &memAudit{}
-	h := &Handler{svc: svc, helmSvc: helm.NewService(svc, nil), auditStore: store}
+	h := &Handler{svc: svc, helmSvc: helm.NewService(svc, nil, 10), auditStore: store}
 
 	body, err := json.Marshal(helm.UpgradeValuesRequest{Values: values})
 	if err != nil {

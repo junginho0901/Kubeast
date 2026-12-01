@@ -10,10 +10,10 @@ export function DeviceRequestsTable({ requests }: { requests: unknown }) {
         <thead className="text-slate-400">
           <tr>
             <Th className="text-left py-1 w-[20%]">Name</Th>
-            <Th className="text-left py-1 w-[20%]">Device Class</Th>
+            <Th className="text-left py-1 w-[20%]">DeviceClass</Th>
             <Th className="text-left py-1 w-[30%]">Selectors</Th>
             <Th className="text-left py-1 w-[10%]">Count</Th>
-            <Th className="text-left py-1 w-[20%]">Allocation Mode</Th>
+            <Th className="text-left py-1 w-[20%]">Allocation mode</Th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800">

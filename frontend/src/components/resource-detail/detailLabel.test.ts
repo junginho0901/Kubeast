@@ -6,7 +6,7 @@ import { translateDetailLabel, translateDetailSection, type TranslateFn } from '
 const catalog = (ko as { detail: Record<string, string> }).detail
 
 // Kubernetes kinds and field names stay English: no Korean entry may exist for them.
-const ENGLISH_ONLY = ['UID', 'Resource Version', 'Generation', 'Finalizers', 'API Version', 'Selector', 'Owner References', 'ConfigMap', 'QoS Class', 'Taints', 'Tolerations', 'topologyKey:', 'Max Skew', 'Access Modes:']
+const ENGLISH_ONLY = ['UID', 'Resource version', 'Generation', 'Finalizers', 'API version', 'Selector', 'Owner references', 'ConfigMap', 'QoS class', 'Taints', 'Tolerations', 'topologyKey:', 'Max skew', 'Access modes:']
 
 const placeholders = (s: string) => [...s.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort()
 
@@ -46,8 +46,8 @@ describe('labels through i18next (the app registers the catalog as the detail na
   })
 
   it('fills placeholders in the Korean entry and in the English fallback', () => {
-    expect(translateDetailLabel(t('ko'), 'Used By Pods ({{n}})', { n: 3 })).toBe(catalog['Used By Pods ({{n}})'].replace('{{n}}', '3'))
-    expect(translateDetailLabel(t('en'), 'Used By Pods ({{n}})', { n: 3 })).toBe('Used By Pods (3)')
+    expect(translateDetailLabel(t('ko'), 'Used by Pods ({{n}})', { n: 3 })).toBe(catalog['Used by Pods ({{n}})'].replace('{{n}}', '3'))
+    expect(translateDetailLabel(t('en'), 'Used by Pods ({{n}})', { n: 3 })).toBe('Used by Pods (3)')
     expect(translateDetailLabel(t('ko'), 'Not In Catalog ({{n}}{{more}})', { n: 12, more: '+' })).toBe('Not In Catalog (12+)')
   })
 

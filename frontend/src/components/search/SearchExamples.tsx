@@ -14,7 +14,7 @@ export default function SearchExamples({ onSelect }: Props) {
       <div className="flex items-center gap-2 text-slate-400">
         <Lightbulb className="w-5 h-5" />
         <span className="text-sm font-medium">
-          {t('advancedSearch.examplesTitle', 'Example Queries')}
+          {t('advancedSearch.examplesTitle', 'Example queries')}
         </span>
       </div>
       <div className="flex flex-wrap gap-2 justify-center max-w-2xl">

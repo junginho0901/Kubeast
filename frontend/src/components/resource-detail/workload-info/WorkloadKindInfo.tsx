@@ -43,7 +43,7 @@ export default function WorkloadKindInfo({
   return (
     <>
       {job && (
-        <InfoSection title="Job Info">
+        <InfoSection title="Job info">
           <div className="space-y-2">
             <InfoRow label="Completions" value={job.completions} />
             <InfoRow label="Parallelism" value={job.parallelism} />
@@ -51,22 +51,22 @@ export default function WorkloadKindInfo({
             <InfoRow label="Succeeded" value={job.succeeded} />
             <InfoRow label="Failed" value={job.failed} />
             {job.status && <InfoRow label="Status" value={job.status} />}
-            {job.start_time && <InfoRow label="Start Time" value={`${fmtTs(job.start_time)} (${fmtRel(job.start_time)})`} />}
-            {job.completion_time && <InfoRow label="Completion Time" value={`${fmtTs(job.completion_time)} (${fmtRel(job.completion_time)})`} />}
+            {job.start_time && <InfoRow label="Start time" value={`${fmtTs(job.start_time)} (${fmtRel(job.start_time)})`} />}
+            {job.completion_time && <InfoRow label="Completion time" value={`${fmtTs(job.completion_time)} (${fmtRel(job.completion_time)})`} />}
             {job.duration && <InfoRow label="Duration" value={job.duration} />}
-            {job.backoff_limit && <InfoRow label="Backoff Limit" value={job.backoff_limit} />}
-            {job.active_deadline && <InfoRow label="Active Deadline" value={job.active_deadline} />}
-            {job.ttl_after_finished && <InfoRow label="TTL After Finished" value={job.ttl_after_finished} />}
-            {job.completion_mode && <InfoRow label="Completion Mode" value={job.completion_mode} />}
+            {job.backoff_limit && <InfoRow label="Backoff limit" value={job.backoff_limit} />}
+            {job.active_deadline && <InfoRow label="Active deadline" value={job.active_deadline} />}
+            {job.ttl_after_finished && <InfoRow label="TTL after finished" value={job.ttl_after_finished} />}
+            {job.completion_mode && <InfoRow label="Completion mode" value={job.completion_mode} />}
             {job.suspend && <InfoRow label="Suspend" value={job.suspend} />}
-            {job.manual_selector && <InfoRow label="Manual Selector" value={job.manual_selector} />}
+            {job.manual_selector && <InfoRow label="Manual selector" value={job.manual_selector} />}
           </div>
         </InfoSection>
       )}
 
       {cronJob && (
         <InfoSection
-          title="CronJob Info"
+          title="CronJob info"
           actions={(canSuspend || canTrigger) ? (
             <div className="flex flex-wrap gap-2">
               {canSuspend && (
@@ -85,7 +85,7 @@ export default function WorkloadKindInfo({
                   className="btn-row"
                 >
                   <Zap className="w-3 h-3" />
-                  {tr('cronjob.runNow', 'Run Now')}
+                  {tr('cronjob.runNow', 'Run now')}
                 </button>
               )}
             </div>
@@ -95,23 +95,23 @@ export default function WorkloadKindInfo({
             <ActionFailure error={suspendMut.error} action="change" testId="cronjob-suspend-error" />
             <InfoRow label="Schedule" value={cronJob.schedule} />
             <InfoRow label="Suspend" value={cronJob.suspend} />
-            <InfoRow label="Concurrency Policy" value={cronJob.concurrency_policy} />
-            {cronJob.starting_deadline && <InfoRow label="Starting Deadline" value={cronJob.starting_deadline} />}
-            {cronJob.successful_jobs_history && <InfoRow label="Successful Jobs History" value={cronJob.successful_jobs_history} />}
-            {cronJob.failed_jobs_history && <InfoRow label="Failed Jobs History" value={cronJob.failed_jobs_history} />}
+            <InfoRow label="Concurrency policy" value={cronJob.concurrency_policy} />
+            {cronJob.starting_deadline && <InfoRow label="Starting deadline" value={cronJob.starting_deadline} />}
+            {cronJob.successful_jobs_history && <InfoRow label="Successful Jobs history" value={cronJob.successful_jobs_history} />}
+            {cronJob.failed_jobs_history && <InfoRow label="Failed Jobs history" value={cronJob.failed_jobs_history} />}
             <InfoRow
-              label="Time Zone"
+              label="Time zone"
               value={cronJob.time_zone ?? tr('cronjobs.controllerZone', "the controller's time zone (not set; computed in this browser's zone)")}
             />
             <InfoRow
-              label="Next Run"
+              label="Next run"
               value={cronJob.next_run
                 ? <span title={nextRunTitle(cronJobNextRunFields(describe, spec, status), tr)}>{`${fmtTs(cronJob.next_run)} (${humanDuration((new Date(cronJob.next_run).getTime() - Date.now()) / 1000)})`}</span>
                 : '-'}
             />
             <InfoRow label="Active Jobs" value={cronJob.active_jobs} />
-            {cronJob.last_schedule && <InfoRow label="Last Schedule" value={fmtTs(cronJob.last_schedule)} />}
-            {cronJob.last_successful && <InfoRow label="Last Successful" value={fmtTs(cronJob.last_successful)} />}
+            {cronJob.last_schedule && <InfoRow label="Last schedule" value={fmtTs(cronJob.last_schedule)} />}
+            {cronJob.last_successful && <InfoRow label="Last successful" value={fmtTs(cronJob.last_successful)} />}
           </div>
 
           {Array.isArray(ownedJobs) && ownedJobs.length > 0 && (() => {
@@ -122,7 +122,7 @@ export default function WorkloadKindInfo({
             if (sorted.length === 0) return null
             return (
               <div className="mt-3">
-                <p className="text-xs font-medium text-slate-300 mb-1"><Tx text="Recent Runs (last {{n}})" values={{ n: sorted.length }} /></p>
+                <p className="text-xs font-medium text-slate-300 mb-1"><Tx text="Recent runs (last {{n}})" values={{ n: sorted.length }} /></p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead className="text-slate-400">

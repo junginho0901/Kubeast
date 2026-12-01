@@ -111,7 +111,7 @@
     - `pod_rbac` — 파드의 서비스 계정, 해당 계정에 적용되는 바인딩, 각 역할이 허용하는 작업을 확인합니다. 파드 RBAC API와 파드 창 RBAC 탭의 응답과 같습니다. 클러스터가 호출자에게 거절한 항목은 비우지 않고 이름을 표시합니다.
     - `logfiles` — 컨테이너 안의 로그 파일을 확인합니다. 로그 파일 탭처럼 목록을 보거나 읽습니다(고정 `tail`, 마지막 N줄, 따라가기 없음. [컨테이너 안 로그 파일](operations.md#컨테이너-안-로그-파일-log-files) 참고).
     - `storage_summary` — Storage 창의 PVC(사용량 포함)·PV 상태별 개수와 PVC→PV 연결을 확인합니다.
-    - `network_policy_effective` — 파드나 워크로드를 선택하는 NetworkPolicy와 방향별 허용 규칙을 확인합니다. 드로어의 Network Policies 항목과 같습니다.
+    - `network_policy_effective` — 파드나 워크로드를 선택하는 NetworkPolicy와 방향별 허용 규칙을 확인합니다. 드로어의 NetworkPolicies 항목과 같습니다.
     - `limit_range_violations` — LimitRange 범위를 벗어난 컨테이너를 확인합니다. 해당 창의 Violating Pods와 같습니다.
     - `logsearch` — 로그 저장소를 검색합니다. 사라진 파드도 포함합니다.
     - `loki_query` — LogQL을 사용합니다. 로그 줄이나 `count_over_time`·`rate` 같은 메트릭 쿼리로 시간대별 에러 수 시리즈를 받고 그래프로 표시합니다. `features.logSearch.queryMaxBytes`를 지정하면 먼저 로그 저장소 색인에 해당 질의가 읽을 양을 묻고, 한도를 넘으면 범위를 좁히는 방법과 함께 거절합니다.
@@ -309,7 +309,7 @@
     - v0.7.6으로 올리면 권한은 있지만 위 와일드카드가 없는 커스텀 역할에 `resource.objects.read`가 추가됩니다(마이그레이션 22). 기존에 읽을 수 있던 항목은 그대로 읽고 로그·Helm·Cost는 새로 열리지 않습니다. `admin.*` 키만 있는 역할은 클러스터에 부여된 경우에만 추가됩니다. 이 키는 클러스터가 아니라 페이지를 열기 때문입니다. 추가된 역할을 클러스터에서 받은 사람은 한 번 다시 로그인해야 합니다. 기존 토큰에는 이 권한이 없기 때문입니다.
   - `menu.*`는 사이드바 그룹별 메뉴 표시만 제어합니다. 역할 창에도 이 범위가 표시됩니다. 메뉴가 숨겨져도 주소로 화면을 열거나 AI로 읽을 수 있으며, 실제 접근은 앞서 설명한 읽기 권한과 클러스터가 허용하는 범위로 제한됩니다. 기본 역할은 모두 `menu.*`를 가지므로 메뉴 그룹을 숨길 수 있는 대상은 커스텀 역할뿐입니다.
     - Core(대시보드·Cluster View·Monitoring·Alerts·Cost·AI Chat·Resource Graph·Change History·Advanced Search)는 `menu.dashboard`입니다. Alerts·Cost·AI Chat은 해당 기능을 켰을 때만 나타납니다.
-    - Cluster와 Custom Resources에는 `menu.cluster`가 필요합니다.
+    - Cluster와 Custom resources에는 `menu.cluster`가 필요합니다.
     - Workloads·Storage·Network·Gateway·GPU·Security·Configuration·Helm에는 각각 같은 이름의 키가 필요합니다.
     - Admin은 각 관리 화면의 권한이 있는 사람에게 표시됩니다(`frontend/src/utils/adminAccess.ts`: User Management `admin.users.read`, Audit Logs `admin.audit.read`, Role Management `admin.roles.create/update/delete` 중 하나 …). 따라서 관리 권한 일부만 가진 커스텀 역할은 해당 화면만 보고 엽니다. 관리 권한은 화면만 열고 클러스터는 열지 않습니다. 모든 클러스터에 접근하는 권한은 `*`뿐입니다. 권한이 없는 클러스터에서 전역 관리 키로 열리는 것은 해당 화면이 읽는 내용뿐입니다. `admin.hygiene.*`는 Cluster Hygiene, `admin.clusters.create`·`.update`는 클러스터 편집 창의 저장소 상태와 `/cluster/features`를 엽니다. 세션 녹화는 클러스터를 넘는 예외입니다([자세히](security-audit.md#세션-기록-exec--노드-셸)).
 - **대시보드 개수**(네임스페이스·파드·노드 …)는 클러스터별 informer 캐시(`kubeast:cache` 신원)에서 셉니다.
@@ -330,8 +330,8 @@
   - 파드는 500개씩 받아 짧은 줄로 저장하므로 파드가 많은 네임스페이스도 통째로 저장하지 않습니다.
   - 키보드 포커스가 있는 상자에서 Enter를 누르면 클릭과 같은 동작을 합니다. 상자의 상세 창을 열고, 묶음이면 파드 목록을 엽니다. Space는 이전처럼 선택만 합니다. 상세 창이나 목록을 닫으면 포커스가 상자로 돌아갑니다.
 - **그 밖의 파드 목록**도 같은 서버 페이지에서 표시할 항목만 받습니다. RuntimeClass·PriorityClass·ClusterRoleBinding 상세 창은 해당 리소스를 사용하는 파드를 10개씩 받습니다. Dashboard의 Pods 창은 그림에서 고른 phase와 검색 조건을 서버가 거른 파드를 50개씩 받습니다. Monitoring Pods는 사용량과 함께 파드마다 limit을 받습니다. Cluster Hygiene는 파드를 500개씩 받는 대로 점검하고 결과만 남깁니다. 네트워크 흐름에는 모든 파드의 워크로드 이름을 붙입니다(전에는 네임스페이스당 5,000개까지).
-- **파드 상세 창**의 Status 항목에는 Pods 목록·kubectl과 같은 글자를 표시합니다. Reason·Message에는 파드 자체의 값(`Evicted`와 그 까닭)을, Last State에는 컨테이너별로 직전 종료 이유와 종료 코드·시각을 표시합니다. 모든 상세 창의 파드 표도 phase가 아닌 같은 Status를 표시합니다.
-- **노드 상세 창**의 Allocated Resources는 사용자 권한으로 파드를 읽어 계산하며 `kubectl describe node`의 값과 같습니다. 네임스페이스로 한정된 부여는 그 네임스페이스만 세며 그렇다고 알려 주고, 파드를 읽지 못하면 0이 아니라 까닭을 보여 줍니다. "Ready 변경 후"는 Ready 조건이 마지막으로 바뀐 뒤의 시간입니다. API에는 가동 시간 값이 없습니다.
+- **파드 상세 창**의 Status 항목에는 Pods 목록·kubectl과 같은 글자를 표시합니다. Reason·Message에는 파드 자체의 값(`Evicted`와 그 까닭)을, Last state에는 컨테이너별로 직전 종료 이유와 종료 코드·시각을 표시합니다. 모든 상세 창의 파드 표도 phase가 아닌 같은 Status를 표시합니다.
+- **노드 상세 창**의 Allocated resources는 사용자 권한으로 파드를 읽어 계산하며 `kubectl describe node`의 값과 같습니다. 네임스페이스로 한정된 부여는 그 네임스페이스만 세며 그렇다고 알려 주고, 파드를 읽지 못하면 0이 아니라 까닭을 보여 줍니다. "Ready 변경 후"는 Ready 조건이 마지막으로 바뀐 뒤의 시간입니다. API에는 가동 시간 값이 없습니다.
 - **초기화 중인 파드**는 Pods 목록·다른 파드 목록·상세 창에서 kubectl과 같은 STATUS·READY·RESTARTS로 표시합니다. `Init:Error`·`Init:CrashLoopBackOff`·`Init:1/2`와 init 컨테이너의 재시작 수를 표시하며, `PodInitializing`·0으로 표시하지 않습니다. 네이티브 사이드카(`restartPolicy: Always`인 init 컨테이너)도 kubectl처럼 READY에 셉니다.
 - **목록 화면은 네임스페이스를 주소(`?namespace=`)에 저장합니다.** 링크를 열거나 새로고침해도 같은 네임스페이스가 열리며, All namespaces를 선택하면 주소에서 빠집니다.
 - **Resource Graph에서 네임스페이스를 여러 개 선택하면** 클러스터 전체가 아니라 선택한 네임스페이스별로 받습니다. 따라서 네임스페이스 권한만 있는 계정도 볼 수 있으며, 일부 네임스페이스에서만 거부된 종류는 해당 네임스페이스와 함께 알립니다. **Issues** 필터는 노랑·빨강으로 그려진 항목(아직 `Progressing`인 Deployment 포함)을 남기며, 떠 있는 채팅도 같은 항목을 문제로 셉니다.

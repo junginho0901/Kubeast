@@ -633,7 +633,7 @@ export function AuditRow({ entry, rowRef, expanded, onToggle, resultBadge, fmtTi
           <td colSpan={8} className="px-4 py-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div>
-                <div className="text-slate-400 mb-1">{tr('adminAudit.detail.httpContext', 'HTTP Context')}</div>
+                <div className="text-slate-400 mb-1">{tr('adminAudit.detail.httpContext', 'HTTP context')}</div>
                 <dl className="grid grid-cols-[100px_1fr] gap-y-1 text-slate-300">
                   <dt className="text-slate-500">IP</dt>
                   <dd>{entry.RequestIP || '-'}</dd>

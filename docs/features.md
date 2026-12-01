@@ -113,7 +113,7 @@
     - `pod_rbac` returns the pod's service account, its bindings and the permissions each role grants, just like the pod's RBAC API and the RBAC tab. If the cluster denies the caller access, the result names what it could not read rather than leaving it blank.
     - `logfiles`: log files inside a container, as the Log files tab lists and reads them (fixed `tail`, the last N lines, no following; see [Log files inside containers](operations.md#log-files-inside-containers))
     - `storage_summary`: the Storage window's PVCs with their usage and PVs by status, and the claim-to-volume topology
-    - `network_policy_effective`: the NetworkPolicies that select a pod or workload, per direction, as a drawer's Network Policies section shows them
+    - `network_policy_effective`: the NetworkPolicies that select a pod or workload, per direction, as a drawer's NetworkPolicies section shows them
     - `limit_range_violations`: the containers outside a LimitRange's bounds, as its window's Violating Pods lists them
     - `logsearch`: log store search, also for pods that are gone
     - `loki_query`: LogQL lines, or metric queries such as `count_over_time` and `rate` for a series of error counts over time, also as a graph. With `features.logSearch.queryMaxBytes` set, the log store's index is asked first how much the query would read, and a query past it is refused with how to narrow it
@@ -297,7 +297,7 @@
     - Upgrading to v0.7.6 gives every custom role with a permission and no such wildcard `resource.objects.read` (migration 22), so it reads what it read and gains no logs, Helm or Cost. A role of `admin.*` keys alone gets it only when it is granted on a cluster: its keys open pages, not clusters. Holders of a role that got it on a cluster sign in once, because a token issued before does not hold the key.
   - The role window explains that `menu.*` controls menu visibility only. The group's screens stay open by address and the AI still reads them, as far as the read permissions above and the cluster let them. There is one key per sidebar group:
     - Core is `menu.dashboard`. It holds Dashboard, Cluster View, Monitoring, Alerts, Cost, AI Chat, Resource Graph, Change History and Advanced Search. Alerts, Cost and AI Chat appear when those features are on.
-    - Cluster and Custom Resources are `menu.cluster`.
+    - Cluster and Custom resources are `menu.cluster`.
     - Workloads, Storage, Network, Gateway, GPU, Security, Configuration and Helm each use the key of the same name.
     - Admin shows each admin page to whoever holds that page's permission (`frontend/src/utils/adminAccess.ts`: User Management `admin.users.read`, Audit Logs `admin.audit.read`, Role Management any of `admin.roles.create/update/delete` …), so a custom role with some admin permissions sees and opens those pages only. Admin permissions open pages, not clusters: only `*` reaches every cluster. On a cluster with no grant, a global admin key opens just what its page reads there: Cluster Hygiene for `admin.hygiene.*`, the store status in the cluster edit dialog for `admin.clusters.create` or `.update`, and `/cluster/features`. Session recordings are the exception that spans clusters ([details](security-audit.md#session-recording-exec--node-shell)).
   - The built-in roles have `menu.*`, so groups go missing only in custom roles.
@@ -319,8 +319,8 @@
   - The pods are read 500 at a time and kept as short rows, so a namespace of many pods is not held whole.
   - A box with the keyboard focus opens on Enter what a click on it opens: its drawer, or a group's pod list. Space only selects it, as before. Closing that drawer or list puts the focus back on the box.
 - **The other pod lists** take only what they show from the same server page: the RuntimeClass, PriorityClass and ClusterRoleBinding drawers list the pods that use them ten at a time, the Dashboard's Pods window takes 50 at a time with the chart's phase and the search worked out on the server, and Monitoring Pods gets each pod's limits with its usage. Cluster Hygiene checks pods 500 at a time as they come and keeps only the findings; the network flows name the workloads of every pod (there was a limit of 5,000 a namespace).
-- **A pod's drawer** has its Status tile as the Pods list and kubectl say it; Reason and Message are the pod's own (`Evicted` and why) and Last State is why each container ended before, with its exit code and time. Every drawer's pod table shows the same Status, not the phase.
-- The node drawer's Allocated Resources match `kubectl describe node` for the pods the signed-in user can list. A namespace-limited grant counts only its permitted namespaces, and the drawer identifies that scope. If it can't read the pods, it shows the reason instead of zeros. "Since Ready Changed" measures time since the last Ready condition change. The API exposes that timestamp but has no uptime field.
+- **A pod's drawer** has its Status tile as the Pods list and kubectl say it; Reason and Message are the pod's own (`Evicted` and why) and Last state is why each container ended before, with its exit code and time. Every drawer's pod table shows the same Status, not the phase.
+- The node drawer's Allocated resources match `kubectl describe node` for the pods the signed-in user can list. A namespace-limited grant counts only its permitted namespaces, and the drawer identifies that scope. If it can't read the pods, it shows the reason instead of zeros. "Since Ready changed" measures time since the last Ready condition change. The API exposes that timestamp but has no uptime field.
 - **A pod that is initializing** shows kubectl's STATUS, READY and RESTARTS in the Pods list, the other pod lists and its drawer: `Init:Error`, `Init:CrashLoopBackOff`, `Init:1/2` and the init containers' restarts (not `PodInitializing` and 0), and a native sidecar (an init container with `restartPolicy: Always`) counts in READY as kubectl counts it.
 - **List pages keep the namespace in the address** (`?namespace=`): a link or a reload opens the same namespace, and choosing All namespaces drops it.
 - **The Resource Graph with several namespaces chosen** lists each of them, not the whole cluster: a namespace-scoped account sees them, and a kind refused in only some of them is named with those namespaces. Its **Issues** filter keeps what is drawn yellow or red, a Deployment still `Progressing` included, and the floating chat counts the same ones as problems.
@@ -427,7 +427,7 @@
 
 ### NetworkPolicy view and check
 
-The Pod and workload drawers have a "Network Policies" section.
+The Pod and workload drawers have a "NetworkPolicies" section.
 
 - Review the policies that select the pods for ingress or egress and see what each rule allows.
 - "Check a connection" asks whether NetworkPolicy allows one connection with another pod, workload, Service or IP address.
@@ -445,7 +445,7 @@ The Pod and workload drawers have a "Network Policies" section.
 
 ### Recent flows (Hubble)
 
-With `features.networkFlows` on for a cluster, the Pod and workload drawers also have a "Recent Flows" section.
+With `features.networkFlows` on for a cluster, the Pod and workload drawers also have a "Recent flows" section.
 
 - For each connection Hubble Relay observed to or from the pod or workload, the drawer shows its verdict, direction, peer, port, count and last observation. It also shows the drop reason or the policies that decided the verdict.
 - Choose "Show flows" to read the last 5 minutes, 15 minutes or hour. You can filter for drops only. The drawer waits for you to request the data because each read creates a `k8s.networkflows.query` audit entry.
@@ -460,7 +460,7 @@ With `features.networkFlows` on for a cluster, the Pod and workload drawers also
 
 ### Network drops (Hubble metrics)
 
-Where the cluster's Prometheus has the Hubble drop metric, the Pod and workload drawers have a "Network Drops" section.
+Where the cluster's Prometheus has the Hubble drop metric, the Pod and workload drawers have a "Network drops" section.
 
 - Select the last 15 minutes, hour, 6 hours or day. The drawer shows Hubble's incoming and outgoing drop totals for the pod or workload, plus the peer and reason for each drop.
 - The unit is a dropped packet. One refused connection can count several times if it retries.
@@ -474,7 +474,7 @@ Where the cluster's Prometheus has the Hubble drop metric, the Pod and workload 
 
 ### Top talkers (Network Flow Monitor)
 
-With `features.networkFlowMonitor` on for an EKS cluster, the Pod and workload drawers have a "Top Talkers" section, like the EKS console's flow table.
+With `features.networkFlowMonitor` on for an EKS cluster, the Pod and workload drawers have a "Top talkers" section, like the EKS console's flow table.
 
 - It lists the peers the pod or workload exchanged the most data with over the last 15 minutes, hour or 2 hours, from the cluster's Amazon CloudWatch Network Flow Monitor monitor: peer, port, value, zones and category.
   - Views: within the cluster (same zone and across zones), AWS services (Amazon S3, DynamoDB), outside AWS (the internet or on-premises).

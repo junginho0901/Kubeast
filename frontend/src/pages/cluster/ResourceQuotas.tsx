@@ -204,7 +204,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('resourceQuotas.title', 'Resource Quotas')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('resourceQuotas.title', 'ResourceQuotas')}</h1>
           <p className="mt-2 text-slate-400">
             {tr('resourceQuotas.subtitle', 'Manage resource quotas across namespaces.')}
           </p>
@@ -217,7 +217,7 @@ spec:
               className="btn btn-primary flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
-              {tr('resourceQuotas.create', 'Create Resource Quota')}
+              {tr('resourceQuotas.create', 'Create ResourceQuota')}
             </button>
           )}
           <button
@@ -249,11 +249,11 @@ spec:
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('resourceQuotas.stats.withCpu', 'With CPU Quotas')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('resourceQuotas.stats.withCpu', 'With CPU quotas')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.withCpu}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('resourceQuotas.stats.withMemory', 'With Memory Quotas')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('resourceQuotas.stats.withMemory', 'With memory quotas')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.withMemory}</p>
         </div>
       </div>
@@ -294,7 +294,7 @@ spec:
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
-          title={tr('resourceQuotas.createTitle', 'Create Resource Quota from YAML')}
+          title={tr('resourceQuotas.createTitle', 'Create ResourceQuota from YAML')}
           initialYaml={createResourceQuotaYamlTemplate}
           onClose={() => setCreateDialogOpen(false)}
           onCreated={() => {

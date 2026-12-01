@@ -381,17 +381,23 @@ resources:
 
 ## 공유 실시간 목록: 서버가 도는 중 끄기
 
-`features.sharedWatch.enabled`와 `nodes`를 켜면(alpha, 기본 꺼짐) 클러스터의 Nodes 화면 실시간 목록이 사람마다 watch 대신 공유 노드 watch 하나를 읽고, `clusterScoped`까지 켜면 클러스터의 다른 종류(Namespace, PersistentVolume, StorageClass, ClusterRole …) 실시간 목록도 종류마다 공유 watch 하나를 읽고, `namespaced`까지 켜면 네임스페이스 종류(Deployment, Pod, ConfigMap …) 실시간 목록도 자기 네임스페이스에서(모든 네임스페이스 목록은 클러스터 전체에서) 종류마다 공유 watch 하나를 읽습니다. 재시작 없이 끄려면(재시작은 모든 소켓을 한꺼번에 다시 붙게 합니다) 전역 관리자가 보냅니다:
+`features.sharedWatch.enabled`와 `nodes`를 켜면(alpha, 기본 꺼짐) 클러스터의 Nodes 화면은 사용자마다 watch를 열지 않고 노드 watch 하나를 공유합니다. `clusterScoped`까지 켜면 Namespace, PersistentVolume, StorageClass, ClusterRole 등 클러스터 범위의 실시간 목록도 종류별로 watch 하나를 공유합니다. `namespaced`까지 켜면 Deployment, Pod, ConfigMap 등은 네임스페이스 안에서 종류별로 watch를 공유합니다. 모든 네임스페이스의 목록을 볼 때는 클러스터 전체에서 종류별로 하나를 공유합니다.
+
+서버를 재시작하면 모든 소켓이 한꺼번에 다시 연결됩니다. 재시작 없이 공유를 끄려면 전역 관리자 신원으로 다음 요청을 보내세요.
 
 ```bash
 curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer <전역 관리자의 토큰>" -H "Content-Type: application/json" \
   -d '{"off": {"all": true}, "reason": "무엇이 잘못됐고 어디서 다루는지"}'
 ```
 
-- `off`는 `all`, `groups`(`nodes`, `clusterScoped`, `namespaced`), `kinds`(`clusterScoped` · `namespaced` 무리의 자원 이름 — `features.sharedWatch.excludeKinds`와 같은 이름, 예 `storageclasses`, `pods`. 종류를 끄면 모든 네임스페이스에서 꺼짐), `clusters`(등록 클러스터 ID)를 받습니다. 차트가 켠 것을 좁히기만 하며, `{"off": {}}`는 차트가 켠 대로 되돌립니다.
-- `reason`은 필수입니다. 바꿀 때마다 바꾸기 전 목록과 함께 `k8s.livelist.share_switch` 행이, 옮겨 간 목록마다 `k8s.livelist.share_handover` 행이 남습니다.
-- API 역할 k8s-service마다 약 6초 안에, Redis가 알림을 나르면 바로 읽습니다. 공유 watch에 있던 목록은 마지막으로 받은 이벤트부터 그 사람으로 하는 watch로 돌아가며, 화면은 바뀌는 것이 없고 다시 읽을 빚이 있던 목록만 목록을 다시 읽습니다. 다시 켠 목록은 다시 열 때 공유 watch에 붙습니다.
-- 모든 대가 받았는지: 파드마다 `kubeast_ws_shared_switch_version`이 같고 `kubeast_ws_shared_subscribers`가 0입니다.
+- `off`는 차트에서 켠 공유 범위를 좁히는 설정입니다. `{"off": {}}`를 보내면 차트의 설정으로 복원합니다. 비활성화할 범위에 따라 다음 항목을 지정할 수 있습니다.
+  - `all`: 모든 공유 목록
+  - `groups`: `nodes`, `clusterScoped`, `namespaced` 그룹
+  - `kinds`: `clusterScoped` · `namespaced` 그룹의 리소스 이름. `features.sharedWatch.excludeKinds`와 같은 이름을 사용합니다(예: `storageclasses`, `pods`). 종류를 끄면 모든 네임스페이스에 적용됩니다.
+  - `clusters`: 등록한 클러스터의 ID
+- `reason`은 반드시 지정해야 합니다. 설정을 바꿀 때마다 이전 목록과 함께 `k8s.livelist.share_switch`를 기록합니다. 감시 방식을 전환한 목록마다 `k8s.livelist.share_handover`도 남깁니다.
+- API 역할의 각 k8s-service는 약 6초 안에 변경을 읽습니다. Redis 알림을 받으면 즉시 읽습니다. 공유 watch를 쓰던 목록은 사용자가 마지막으로 받은 이벤트부터 사용자 신원의 watch로 이어집니다. 화면 표시에는 변화가 없고 갱신이 필요했던 목록만 다시 읽습니다. 공유를 다시 켜면 다음에 목록을 열 때 공유 watch에 연결합니다.
+- 확인: 모든 파드의 `kubeast_ws_shared_switch_version` 값이 같고 `kubeast_ws_shared_subscribers`가 0인지 확인하세요.
 - 차트에서 공유를 끄면 이 경로는 404입니다.
 
 ## 느린 요청이 기다린 곳 (게이트웨이 접근 로그)

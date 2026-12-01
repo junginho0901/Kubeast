@@ -124,7 +124,7 @@ export function PVCTable({
                 <SortButton>{tr('pvcs.table.capacity', 'Capacity')}{renderSortIcon('capacity')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('accessModes')}>
-                <SortButton>{tr('pvcs.table.accessModes', 'Access Modes')}{renderSortIcon('accessModes')}</SortButton>
+                <SortButton>{tr('pvcs.table.accessModes', 'Access modes')}{renderSortIcon('accessModes')}</SortButton>
               </th>
               <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('pvcs.table.age', 'Age')}{renderSortIcon('age')}</SortButton>

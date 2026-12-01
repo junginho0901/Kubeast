@@ -109,7 +109,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
 
   return (
     <>
-      <InfoSection title="VolumeAttachment Info">
+      <InfoSection title="VolumeAttachment info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           <InfoRow label="Status" value={<StatusBadge status={state.status} label={t(`volumeattachments.status.${state.status}`, state.status)} />} />
@@ -140,7 +140,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
             ) : '-'}
           />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{String(describe.uid)}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs break-all">{String(describe.resource_version)}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs break-all">{String(describe.resource_version)}</span>} />}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
@@ -149,18 +149,18 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
 
       {(attachErrorMessage || detachErrorMessage) && (
-        <InfoSection title="Attach/Detach Errors">
+        <InfoSection title="Attach/Detach errors">
           <div className="space-y-2">
             {attachErrorMessage && (
               <div data-detail-card="" className="rounded-lg border border-red-800/60 bg-red-950/20 p-3 text-xs">
-                <p className="text-red-300 font-medium"><Tx>Attach Error</Tx></p>
+                <p className="text-red-300 font-medium"><Tx>Attach error</Tx></p>
                 <p className="mt-1 text-slate-200 whitespace-pre-wrap wrap-break-word">{attachErrorMessage}</p>
                 {attachErrorTime && <p className="mt-1 text-slate-400">{fmtTs(attachErrorTime)} ({fmtRel(attachErrorTime)})</p>}
               </div>
             )}
             {detachErrorMessage && (
               <div data-detail-card="" className="rounded-lg border border-red-800/60 bg-red-950/20 p-3 text-xs">
-                <p className="text-red-300 font-medium"><Tx>Detach Error</Tx></p>
+                <p className="text-red-300 font-medium"><Tx>Detach error</Tx></p>
                 <p className="mt-1 text-slate-200 whitespace-pre-wrap wrap-break-word">{detachErrorMessage}</p>
                 {detachErrorTime && <p className="mt-1 text-slate-400">{fmtTs(detachErrorTime)} ({fmtRel(detachErrorTime)})</p>}
               </div>
@@ -170,13 +170,13 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
       )}
 
       {Object.keys(attachmentMetadata).length > 0 && (
-        <InfoSection title="Attachment Metadata">
+        <InfoSection title="Attachment metadata">
           <KeyValueTags data={attachmentMetadata} />
         </InfoSection>
       )}
 
       {pvSummary?.name && (
-        <InfoSection title="Bound PersistentVolume Summary">
+        <InfoSection title="Bound PersistentVolume summary">
           <div className="space-y-2">
             <InfoRow
               label="Name"
@@ -192,19 +192,19 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
             />
             <InfoRow label="Status" value={<StatusBadge status={String(pvSummary.status ?? '-')} />} />
             <InfoRow label="Capacity" value={String(pvSummary.capacity ?? '-')} />
-            <InfoRow label="Access Modes" value={Array.isArray(pvSummary.access_modes) ? pvSummary.access_modes.join(', ') || '-' : '-'} />
-            <InfoRow label="Storage Class" value={String(pvSummary.storage_class ?? '-')} />
-            <InfoRow label="Reclaim Policy" value={String(pvSummary.reclaim_policy ?? '-')} />
-            <InfoRow label="Volume Mode" value={String(pvSummary.volume_mode ?? '-')} />
+            <InfoRow label="Access modes" value={Array.isArray(pvSummary.access_modes) ? pvSummary.access_modes.join(', ') || '-' : '-'} />
+            <InfoRow label="StorageClass" value={String(pvSummary.storage_class ?? '-')} />
+            <InfoRow label="Reclaim policy" value={String(pvSummary.reclaim_policy ?? '-')} />
+            <InfoRow label="Volume mode" value={String(pvSummary.volume_mode ?? '-')} />
             <InfoRow label="Source" value={String(pvSummary.source ?? '-')} />
             <InfoRow label="Driver" value={String(pvSummary.driver ?? '-')} />
-            <InfoRow label="Volume Handle" value={pvSummary.volume_handle ? <span className="font-mono break-all text-xs">{String(pvSummary.volume_handle)}</span> : '-'} />
+            <InfoRow label="Volume handle" value={pvSummary.volume_handle ? <span className="font-mono break-all text-xs">{String(pvSummary.volume_handle)}</span> : '-'} />
           </div>
         </InfoSection>
       )}
 
       {boundClaim?.name && (
-        <InfoSection title="Bound Chain — PV → PVC → Pods ({{n}})" titleValues={{ n: chainPods.length }}>
+        <InfoSection title="Bound chain — PV → PVC → Pods ({{n}})" titleValues={{ n: chainPods.length }}>
           <div className="space-y-2 text-xs">
             <InfoRow
               label="PVC"
@@ -248,7 +248,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
       )}
 
       {inlineVolumeSpec && (
-        <InfoSection title="Inline Volume Spec">
+        <InfoSection title="Inline volume spec">
           <pre className="text-xs text-slate-300 bg-slate-800 rounded-lg p-3 max-h-[220px] overflow-auto whitespace-pre-wrap wrap-break-word">
             {typeof inlineVolumeSpec === 'string' ? inlineVolumeSpec : JSON.stringify(inlineVolumeSpec, null, 2)}
           </pre>

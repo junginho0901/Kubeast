@@ -115,9 +115,9 @@ export function CronJobTable({
                 <SortButton>{tr('cronjobs.table.active', 'Active')}{renderSortIcon('active')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('lastSchedule')}>
-                <SortButton>{tr('cronjobs.table.lastSchedule', 'Last Schedule')}{renderSortIcon('lastSchedule')}</SortButton>
+                <SortButton>{tr('cronjobs.table.lastSchedule', 'Last schedule')}{renderSortIcon('lastSchedule')}</SortButton>
               </th>
-              <th className="text-left py-3 px-4 w-[180px]">{tr('cronjobs.table.nextRun', 'Next Run')}</th>
+              <th className="text-left py-3 px-4 w-[180px]">{tr('cronjobs.table.nextRun', 'Next run')}</th>
               <th className="col-optional text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('containers')}>
                 <SortButton>{tr('cronjobs.table.containers', 'Containers')}{renderSortIcon('containers')}</SortButton>
               </th>

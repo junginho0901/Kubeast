@@ -9,12 +9,12 @@ export default function SecretDetail({ name, namespace, rawJson }: { name: strin
 
   return (
     <>
-      <InfoSection title="Secret Info">
+      <InfoSection title="Secret info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
           <InfoRow label="Type" value={secretType} />
-          <InfoRow label="Data Keys" value={String(Object.keys(data).length)} />
+          <InfoRow label="Data keys" value={String(Object.keys(data).length)} />
           <InfoRow label="Created" value={meta.creationTimestamp ? `${fmtTs(meta.creationTimestamp as string)} (${fmtRel(meta.creationTimestamp as string)})` : '-'} />
         </div>
       </InfoSection>

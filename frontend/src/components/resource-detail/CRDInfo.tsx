@@ -107,7 +107,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
   return (
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-      <InfoSection title={tr('crdInfo.basicInfo', 'Basic Info')}>
+      <InfoSection title={tr('crdInfo.basicInfo', 'Basic info')}>
         <div className="space-y-2">
           <InfoRow label="Kind" value="CustomResourceDefinition" />
           <InfoRow label="Name" value={name} />
@@ -121,12 +121,12 @@ export default function CRDInfo({ name, rawJson }: Props) {
               </span>
             ) : '-'
           } />
-          <InfoRow label={tr('crdInfo.resourceKind', 'Resource Kind')} value={describe?.kind || '-'} />
+          <InfoRow label={tr('crdInfo.resourceKind', 'Resource kind')} value={describe?.kind || '-'} />
           <InfoRow label={tr('crdInfo.plural', 'Plural')} value={describe?.plural || '-'} />
           <InfoRow label={tr('crdInfo.singular', 'Singular')} value={describe?.singular || '-'} />
-          <InfoRow label={tr('crdInfo.listKind', 'List Kind')} value={describe?.list_kind || '-'} />
+          <InfoRow label={tr('crdInfo.listKind', 'List kind')} value={describe?.list_kind || '-'} />
           {shortNames.length > 0 && (
-            <InfoRow label={tr('crdInfo.shortNames', 'Short Names')} value={
+            <InfoRow label={tr('crdInfo.shortNames', 'Short names')} value={
               <div className="inline-flex flex-wrap gap-1">
                 {shortNames.map((n: string) => (
                   <span key={n} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono">{n}</span>
@@ -154,19 +154,19 @@ export default function CRDInfo({ name, rawJson }: Props) {
           )}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
         </div>
       </InfoSection>
 
       {acceptedDiffers && (
-        <InfoSection title={tr('crdInfo.acceptedNames', 'Accepted Names')}>
+        <InfoSection title={tr('crdInfo.acceptedNames', 'Accepted names')}>
           <div className="space-y-2">
-            <InfoRow label={tr('crdInfo.resourceKind', 'Resource Kind')} value={accepted.kind || '-'} />
+            <InfoRow label={tr('crdInfo.resourceKind', 'Resource kind')} value={accepted.kind || '-'} />
             <InfoRow label={tr('crdInfo.plural', 'Plural')} value={accepted.plural || '-'} />
             {accepted.singular && <InfoRow label={tr('crdInfo.singular', 'Singular')} value={accepted.singular} />}
-            {accepted.listKind && <InfoRow label={tr('crdInfo.listKind', 'List Kind')} value={accepted.listKind} />}
+            {accepted.listKind && <InfoRow label={tr('crdInfo.listKind', 'List kind')} value={accepted.listKind} />}
             {Array.isArray(accepted.shortNames) && accepted.shortNames.length > 0 && (
-              <InfoRow label={tr('crdInfo.shortNames', 'Short Names')} value={accepted.shortNames.join(', ')} />
+              <InfoRow label={tr('crdInfo.shortNames', 'Short names')} value={accepted.shortNames.join(', ')} />
             )}
             {Array.isArray(accepted.categories) && accepted.categories.length > 0 && (
               <InfoRow label={tr('crdInfo.categories', 'Categories')} value={accepted.categories.join(', ')} />
@@ -190,20 +190,20 @@ export default function CRDInfo({ name, rawJson }: Props) {
                     <span className="inline-flex px-2 py-0.5 rounded-sm text-xs font-medium bg-primary-900/40 text-primary-300"><Tx>Served</Tx></span>
                   )}
                   {!ver.served && (
-                    <span className="inline-flex px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-800 text-slate-400"><Tx>Not Served</Tx></span>
+                    <span className="inline-flex px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-800 text-slate-400"><Tx>Not served</Tx></span>
                   )}
                 </div>
                 {/* describe.versions[].additionalPrinterColumns 는 backend 가 spec 의 원형을 그대로 forward 함 — verified */}
                 {Array.isArray(ver.additionalPrinterColumns) && ver.additionalPrinterColumns.length > 0 && (
                   <div className="mt-2">
-                    <p className="text-xs text-slate-500 mb-1"><Tx>Additional Printer Columns</Tx></p>
+                    <p className="text-xs text-slate-500 mb-1"><Tx>Additional printer columns</Tx></p>
                     <div className="overflow-x-auto">
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="text-slate-500">
                             <Th className="text-left py-1 pr-3">Name</Th>
                             <Th className="text-left py-1 pr-3">Type</Th>
-                            <Th className="text-left py-1">JSON Path</Th>
+                            <Th className="text-left py-1">JSON path</Th>
                           </tr>
                         </thead>
                         <tbody>
@@ -227,7 +227,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
 
       {/* Stored Versions */}
       {storedVersions.length > 0 && (
-        <InfoSection title={tr('crdInfo.storedVersions', 'Stored Versions')}>
+        <InfoSection title={tr('crdInfo.storedVersions', 'Stored versions')}>
           <div className="inline-flex flex-wrap gap-1">
             {storedVersions.map((v: string) => (
               <span key={v} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono">{v}</span>
@@ -245,14 +245,14 @@ export default function CRDInfo({ name, rawJson }: Props) {
 
       {/* CR Instances sub-list — one that could not be read says so instead of leaving the section out */}
       {!Array.isArray(crInstances) && !!instancesError && (
-        <InfoSection title="Custom Resources">
+        <InfoSection title="Custom resources">
           <p role="alert" data-testid="crd-instances-read-failed" className="text-xs text-red-400 break-words">
             {t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(instancesError) })}
           </p>
         </InfoSection>
       )}
       {Array.isArray(crInstances) && (
-        <InfoSection title="Custom Resources ({{n}})" titleValues={{ n: crInstances.length }}>
+        <InfoSection title="Custom resources ({{n}})" titleValues={{ n: crInstances.length }}>
           {!followsInstances && (
             <p className="mb-2 text-xs text-slate-400">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
           )}

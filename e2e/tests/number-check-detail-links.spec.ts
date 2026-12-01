@@ -14,7 +14,7 @@ import { waitUntilListed } from './number-check.cr-shared'
 // groups with the same name. Each object is opened from Policy Reports, the dashboard's Issues and Optimization windows,
 // Cluster Hygiene, the Alerts inbox (a kube-state-metrics custom resource state alert posted to the webhook), its pod's
 // owner link, the HPA's scale target link and Advanced Search (the Gizmos with no namespace), and the drawer — the
-// address (detail, detailApi), its Basic Info and its spec's color — is held to the object kubectl reads.
+// address (detail, detailApi), its Basic info and its spec's color — is held to the object kubectl reads.
 
 const RUN = Date.now().toString(36)
 const NS = `e2e-dlinks-${RUN}`
@@ -31,7 +31,7 @@ const CRDS = GROUPS.flatMap((g) => [`widgets.${g}`, `gizmos.${g}`])
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const say = (key: string, fallback: string): string => key.split('.').reduce((o: any, k) => o?.[k], EN) ?? fallback
-const BASIC = say('crInstanceInfo.basicInfo', 'Basic Info')
+const BASIC = say('crInstanceInfo.basicInfo', 'Basic info')
 const SPEC = say('crInstanceInfo.spec', 'Spec')
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,7 +61,7 @@ const crd = (g: Group, kind: string, plural: string, scope: 'Namespaced' | 'Clus
   },
 })
 
-// A drawer as the steps read it: the address and, of a custom resource's drawer, its Basic Info rows and spec color
+// A drawer as the steps read it: the address and, of a custom resource's drawer, its Basic info rows and spec color
 type View = { detail: string | null; detailApi: string | null; basic: Record<string, string>; color: string | null }
 
 async function readView(page: Page): Promise<View> {
@@ -86,7 +86,7 @@ async function readView(page: Page): Promise<View> {
   return {
     detail: url.searchParams.get('detail'),
     detailApi: url.searchParams.get('detailApi'),
-    basic: Object.fromEntries(['Kind', 'Name', 'Namespace', 'API Version', 'CRD'].filter((k) => k in basic).map((k) => [k, basic[k]])),
+    basic: Object.fromEntries(['Kind', 'Name', 'Namespace', 'API version', 'CRD'].filter((k) => k in basic).map((k) => [k, basic[k]])),
     color: sections[SPEC]?.color ?? null,
   }
 }
@@ -99,7 +99,7 @@ function wantOf(o: Obj, plural: string): View {
   return {
     detail: [o.kind, ns, o.metadata.name].filter(Boolean).join('/'),
     detailApi: o.apiVersion,
-    basic: { Kind: o.kind, Name: o.metadata.name, ...(ns ? { Namespace: ns } : {}), 'API Version': o.apiVersion, CRD: `${plural}.${group}` },
+    basic: { Kind: o.kind, Name: o.metadata.name, ...(ns ? { Namespace: ns } : {}), 'API version': o.apiVersion, CRD: `${plural}.${group}` },
     color: o.spec.color,
   }
 }
@@ -165,7 +165,7 @@ async function compareRows(page: Page, what: string, open: (p: Page) => Promise<
       await expect.poll(shown, { timeout: 20_000 }).toBe(true).catch(() => undefined)
       seen.push(await readView(page))
     }
-    const byApi = (a: View | null, b: View | null) => String(a?.basic['API Version'] ?? '').localeCompare(String(b?.basic['API Version'] ?? '')) || String(a?.detailApi).localeCompare(String(b?.detailApi))
+    const byApi = (a: View | null, b: View | null) => String(a?.basic['API version'] ?? '').localeCompare(String(b?.basic['API version'] ?? '')) || String(a?.detailApi).localeCompare(String(b?.detailApi))
     expect.soft([...seen].sort(byApi), what).toEqual([...want].sort(byApi))
   })
 }

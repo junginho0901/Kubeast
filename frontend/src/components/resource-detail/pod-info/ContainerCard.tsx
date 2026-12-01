@@ -155,7 +155,7 @@ export default function ContainerCard({
           const envFrom = normalizeEnvFrom(c)
           if (envFrom.length === 0) return null
           return (
-            <ContainerKvRow label="Env From">
+            <ContainerKvRow label="Env from">
               <div className="flex flex-col gap-1">
                 {envFrom.map((ef, idx) => (
                   <div key={`envfrom-${kp}-${idx}`} className="flex items-center gap-2 flex-wrap">
@@ -185,17 +185,17 @@ export default function ContainerCard({
           </ContainerKvRow>
         )}
         {formatProbe(c.livenessProbe) && (
-          <ContainerKvRow label="Liveness Probe">
+          <ContainerKvRow label="Liveness probe">
             <span className="font-mono wrap-break-word">{formatProbe(c.livenessProbe)}</span>
           </ContainerKvRow>
         )}
         {formatProbe(c.readinessProbe) && (
-          <ContainerKvRow label="Readiness Probe">
+          <ContainerKvRow label="Readiness probe">
             <span className="font-mono wrap-break-word">{formatProbe(c.readinessProbe)}</span>
           </ContainerKvRow>
         )}
         {formatProbe(c.startupProbe) && (
-          <ContainerKvRow label="Startup Probe">
+          <ContainerKvRow label="Startup probe">
             <span className="font-mono wrap-break-word">{formatProbe(c.startupProbe)}</span>
           </ContainerKvRow>
         )}

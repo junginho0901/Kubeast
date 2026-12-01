@@ -193,7 +193,7 @@ handler: runc
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('runtimeClasses.title', 'Runtime Classes')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('runtimeClasses.title', 'RuntimeClasses')}</h1>
           <p className="mt-2 text-slate-400">
             {tr('runtimeClasses.subtitle', 'Manage container runtime configurations for the cluster.')}
           </p>
@@ -206,7 +206,7 @@ handler: runc
               className="btn btn-primary flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
-              {tr('runtimeClasses.create', 'Create Runtime Class')}
+              {tr('runtimeClasses.create', 'Create RuntimeClass')}
             </button>
           )}
           <button
@@ -243,7 +243,7 @@ handler: runc
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('runtimeClasses.stats.uniqueHandlers', 'Unique Handlers')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('runtimeClasses.stats.uniqueHandlers', 'Unique handlers')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.uniqueHandlers}</p>
         </div>
       </div>
@@ -320,7 +320,7 @@ handler: runc
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
-          title={tr('runtimeClasses.createTitle', 'Create Runtime Class from YAML')}
+          title={tr('runtimeClasses.createTitle', 'Create RuntimeClass from YAML')}
           initialYaml={createRCYamlTemplate}
           onClose={() => setCreateDialogOpen(false)}
           onCreated={() => {

@@ -258,7 +258,7 @@ export default function AdvancedSearch() {
           value={namespace}
           onChange={setNamespace}
           options={[
-            { value: '', label: t('advancedSearch.allNamespaces', 'All Namespaces') },
+            { value: '', label: t('advancedSearch.allNamespaces', 'All namespaces') },
             ...(namespaces ?? []).map(ns => ({ value: ns.name, label: ns.name })),
           ]}
         />

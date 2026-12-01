@@ -141,7 +141,7 @@ func New(svc *k8s.Service, cfg config.Config, auditStore audit.Writer) *Handler 
 		svc:        svc,
 		cfg:        cfg,
 		auditStore: auditStore,
-		helmSvc:    helm.NewService(svc, svc.Cache()),
+		helmSvc:    helm.NewService(svc, svc.Cache(), cfg.HelmMaxHistory),
 		streamCaps: streamcap.NewWithServerCap(cfg.MaxTerminalsPerAccount, cfg.MaxFollowedLogsPerAccount, cfg.MaxStreamsPerServer),
 	}
 }

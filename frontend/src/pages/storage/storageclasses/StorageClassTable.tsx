@@ -108,13 +108,13 @@ export function StorageClassTable({
                 <SortButton>{tr('storageclasses.table.default', 'Default')}{renderSortIcon('default')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('reclaimPolicy')}>
-                <SortButton>{tr('storageclasses.table.reclaimPolicy', 'Reclaim Policy')}{renderSortIcon('reclaimPolicy')}</SortButton>
+                <SortButton>{tr('storageclasses.table.reclaimPolicy', 'Reclaim policy')}{renderSortIcon('reclaimPolicy')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[190px] cursor-pointer" {...sortHead('bindingMode')}>
-                <SortButton>{tr('storageclasses.table.volumeBindingMode', 'Volume Binding Mode')}{renderSortIcon('bindingMode')}</SortButton>
+                <SortButton>{tr('storageclasses.table.volumeBindingMode', 'Volume binding mode')}{renderSortIcon('bindingMode')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('allowExpansion')}>
-                <SortButton>{tr('storageclasses.table.allowVolumeExpansion', 'Allow Volume Expansion')}{renderSortIcon('allowExpansion')}</SortButton>
+                <SortButton>{tr('storageclasses.table.allowVolumeExpansion', 'Allow volume expansion')}{renderSortIcon('allowExpansion')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[120px]">{tr('storageclasses.table.parameters', 'Parameters')}</th>
               <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>

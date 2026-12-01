@@ -113,7 +113,7 @@ export function EndpointSliceTable({
                 <SortButton>{tr('endpointSlicesPage.table.service', 'Service')}{renderSortIcon('service')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('addressType')}>
-                <SortButton>{tr('endpointSlicesPage.table.addressType', 'Address Type')}{renderSortIcon('addressType')}</SortButton>
+                <SortButton>{tr('endpointSlicesPage.table.addressType', 'Address type')}{renderSortIcon('addressType')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[260px] cursor-pointer" {...sortHead('ports')}>
                 <SortButton>{tr('endpointSlicesPage.table.ports', 'Ports')}{renderSortIcon('ports')}</SortButton>
@@ -128,7 +128,7 @@ export function EndpointSliceTable({
                 <SortButton>{tr('endpointSlicesPage.table.ready', 'Ready')}{renderSortIcon('ready')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('notReady')}>
-                <SortButton>{tr('endpointSlicesPage.table.notReady', 'Not Ready')}{renderSortIcon('notReady')}</SortButton>
+                <SortButton>{tr('endpointSlicesPage.table.notReady', 'Not ready')}{renderSortIcon('notReady')}</SortButton>
               </th>
               <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('endpointSlicesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>

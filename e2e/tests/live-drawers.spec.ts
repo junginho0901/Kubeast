@@ -10,7 +10,7 @@ import { sessionToken } from './session-token'
 
 // What an open window and a list keep up with by themselves, on cluster `self` in a namespace of this run's, and what that
 // costs the server: an Ingress drawer follows its object on the read it already makes, a workload's Events move on their
-// own frames, a pod's RBAC tab and a CRD's instances read again only when something changed, a Node's Allocated Resources
+// own frames, a pod's RBAC tab and a CRD's instances read again only when something changed, a Node's Allocated resources
 // follow its pods, a Namespace drawer follows its object from any page, a new row goes where the next read puts it, and a
 // grant limited to namespaces follows a kind of the cluster its RBAC lets it list, with one watch. It does not skip. The
 // objects and the user are removed after.
@@ -124,14 +124,14 @@ test.describe('what keeps up by itself', () => {
       await page.locator('main tbody tr').filter({ hasText: 'classed' }).first().click()
       const drawer = page.locator(DRAWER).last()
       const value = (label: string) => drawer.locator('span.shrink-0', { hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::span[1]')
-      await expect(value('Class Controller')).toHaveText(kubectl(`get ingressclass ${CLASS} -o 'jsonpath={.spec.controller}'`), { timeout: 20_000 })
-      await expect(value('Class Source')).toHaveText('spec')
-      await expect(value('Class Default')).toHaveText('No')
+      await expect(value('Class controller')).toHaveText(kubectl(`get ingressclass ${CLASS} -o 'jsonpath={.spec.controller}'`), { timeout: 20_000 })
+      await expect(value('Class source')).toHaveText('spec')
+      await expect(value('Class default')).toHaveText('No')
 
       // the class by annotation now, which names no IngressClass the answer reads
       kubectl('apply -f -', classed({}, { 'kubernetes.io/ingress.class': 'other' }))
-      await expect(value('Class Source')).toHaveText('annotation', { timeout: 30_000 })
-      await expect(value('Class Controller')).toHaveText('-')
+      await expect(value('Class source')).toHaveText('annotation', { timeout: 30_000 })
+      await expect(value('Class controller')).toHaveText('-')
     } finally {
       kubectl(`-n ${NS} delete ingress classed --ignore-not-found`)
       kubectl(`delete ingressclass ${CLASS} --ignore-not-found`)
@@ -309,7 +309,7 @@ test.describe('what keeps up by itself', () => {
     const describes = requests(page, new RegExp(`/nodes/${node}/describe`))
     await page.goto(`/cluster/nodes?cluster=self&detail=${encodeURIComponent(`Node/${node}`)}`)
     const drawer = page.locator(DRAWER).last()
-    const since = drawer.getByText('Since Ready Changed', { exact: true }).locator('xpath=following-sibling::p[1]')
+    const since = drawer.getByText('Since Ready changed', { exact: true }).locator('xpath=following-sibling::p[1]')
     await expect(since).not.toHaveText(/^\s*-?\s*$/, { timeout: 30_000 })
     const shown = (await since.innerText()).trim()
     // every frame from here on: what the cell says while the change comes in and is read again
@@ -390,11 +390,11 @@ test.describe('what keeps up by itself', () => {
     test.setTimeout(120_000)
     await page.goto(`/?cluster=self&detail=${encodeURIComponent(`CustomResourceDefinition/${CRD}`)}`)
     const drawer = page.locator(DRAWER).last()
-    await expect(drawer.getByText('Custom Resources (1)')).toHaveCount(1, { timeout: 20_000 })
+    await expect(drawer.getByText('Custom resources (1)')).toHaveCount(1, { timeout: 20_000 })
     kubectl('apply -f -', widget('second'))
-    await expect(drawer.getByText('Custom Resources (2)')).toHaveCount(1, { timeout: 25_000 })
+    await expect(drawer.getByText('Custom resources (2)')).toHaveCount(1, { timeout: 25_000 })
     kubectl(`-n ${NS} delete livewidget second`)
-    await expect(drawer.getByText('Custom Resources (1)')).toHaveCount(1, { timeout: 25_000 })
+    await expect(drawer.getByText('Custom resources (1)')).toHaveCount(1, { timeout: 25_000 })
     kubectl('apply -f -', widget('second'))
 
     const everyKind = requests(page, /\/custom-resources\/all/)

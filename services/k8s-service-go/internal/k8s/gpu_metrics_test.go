@@ -186,6 +186,39 @@ func TestGPUMetrics_ASeriesAGPUDoesNotReportIsNullNotZero(t *testing.T) {
 	}
 }
 
+// dcgm-exporter 4.8.4 writes a memory temperature of 0 for a GPU that reports none (a T4) and 4.9.0 writes no series:
+// both read as not reported (null), under either name, and a real temperature stays. The 0 of another series stays 0.
+func TestGPUMetrics_AMemoryTemperatureOf0IsNotReported(t *testing.T) {
+	for _, name := range []string{"DCGM_FI_DEV_MEMORY_TEMP", "DCGM_FI_DEV_MEMORY_TEMP_CELSIUS"} {
+		t.Run(name, func(t *testing.T) {
+			s := gpuSeriesService(t, map[string]map[string]float64{
+				"DCGM_FI_DEV_GPU_UTIL": {"GPU-t4-484": 0, "GPU-a100": 35, "GPU-t4-490": 0},
+				"DCGM_FI_DEV_FB_USED":  {"GPU-t4-484": 0, "GPU-a100": 1000, "GPU-t4-490": 0},
+				"DCGM_FI_DEV_FB_FREE":  {"GPU-t4-484": 15095, "GPU-a100": 3000, "GPU-t4-490": 15095},
+				name:                   {"GPU-t4-484": 0, "GPU-a100": 45},
+			})
+			got, err := s.GetGPUMetrics(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows := map[string]map[string]interface{}{}
+			for _, g := range got["gpus"].([]map[string]interface{}) {
+				rows[g["uuid"].(string)] = g
+			}
+			if len(rows) != 3 {
+				t.Fatalf("GPUs %v", rows)
+			}
+			for uuid, want := range map[string]map[string]interface{}{
+				"GPU-t4-484": {"memory_temp": nil, "gpu_util": 0.0, "memory_used_mb": 0.0, "memory_util_percent": 0.0},
+				"GPU-a100":   {"memory_temp": 45.0, "gpu_util": 35.0},
+				"GPU-t4-490": {"memory_temp": nil, "gpu_util": 0.0, "memory_used_mb": 0.0},
+			} {
+				wantNumbers(t, uuid, rows[uuid], want)
+			}
+		})
+	}
+}
+
 // With no GPU to average, the averages and totals are not 0 either.
 func TestGPUMetrics_NothingToAverageIsNullNotZero(t *testing.T) {
 	onlyUtil := map[string]map[string]float64{"DCGM_FI_DEV_GPU_UTIL": {"GPU-a": 70}}
@@ -324,7 +357,11 @@ func TestGPUMetrics_TheNamesBeforeAndSinceDCGMExporter490GiveTheSameNumbers(t *t
 		}
 		for i, g := range gpus {
 			got := []interface{}{rows[i]["uuid"], rows[i]["gpu_util"], rows[i]["memory_used_mb"], rows[i]["memory_free_mb"], rows[i]["memory_temp"]}
-			if exact := []interface{}{g.uuid, g.util, g.used, g.free, g.temp}; !reflect.DeepEqual(got, exact) {
+			var temp interface{} = g.temp
+			if g.temp == 0 {
+				temp = nil // a memory temperature of 0 is not reported
+			}
+			if exact := []interface{}{g.uuid, g.util, g.used, g.free, temp}; !reflect.DeepEqual(got, exact) {
 				t.Errorf("%s: %v, want %v", g.uuid, got, exact)
 			}
 		}

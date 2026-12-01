@@ -121,16 +121,16 @@ export function nodeGpuRows(labels: Record<string, string>, capacity: Record<str
   }
   const major = labels['nvidia.com/gpu.compute.major']
   const rows: [string, string | undefined][] = [
-    ['GPU Vendor', vendors.join(', ')],
-    ['GPU Product', each((l) => l.model)],
-    ['GPU Memory', each((l) => l.memory)],
-    ['GPU Count (Capacity)', count(capacity)],
-    ['GPU Count (Allocatable)', count(allocatable)],
-    ['MIG Strategy', labels['nvidia.com/mig.strategy']],
-    ['CUDA Version', cudaVersion(labels)],
-    ['Driver Version', each((l) => l.driver)],
-    ['GPU Family', each((l) => l.family)],
-    ['GPU Compute Capability', major ? `${major}.${labels['nvidia.com/gpu.compute.minor'] || '0'}` : undefined],
+    ['GPU vendor', vendors.join(', ')],
+    ['GPU product', each((l) => l.model)],
+    ['GPU memory', each((l) => l.memory)],
+    ['GPU count (capacity)', count(capacity)],
+    ['GPU count (allocatable)', count(allocatable)],
+    ['MIG strategy', labels['nvidia.com/mig.strategy']],
+    ['CUDA version', cudaVersion(labels)],
+    ['Driver version', each((l) => l.driver)],
+    ['GPU family', each((l) => l.family)],
+    ['GPU compute capability', major ? `${major}.${labels['nvidia.com/gpu.compute.minor'] || '0'}` : undefined],
   ]
   return rows.filter((r): r is [string, string] => !!r[1])
 }

@@ -70,29 +70,29 @@ export default function RoleBindingInfo({ name, namespace, rawJson }: Props) {
   return (
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-      <InfoSection title="Basic Info">
+      <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Kind" value="RoleBinding" />
           <InfoRow label="Name" value={name} />
           <InfoRow label="Namespace" value={namespace} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
         </div>
       </InfoSection>
 
-      <InfoSection title="Role Reference">
+      <InfoSection title="Role reference">
         <div className="space-y-2">
           <InfoRow label="Kind" value={describe?.role_ref_kind ?? '-'} />
           <InfoRow label="Name" value={describe?.role_ref_name ? <ResourceLink kind={describe?.role_ref_kind ?? 'Role'} name={describe.role_ref_name} namespace={describe?.role_ref_kind === 'ClusterRole' ? undefined : namespace} /> : '-'} />
-          <InfoRow label="API Group" value={describe?.role_ref_api_group ?? 'rbac.authorization.k8s.io'} />
+          <InfoRow label="API group" value={describe?.role_ref_api_group ?? 'rbac.authorization.k8s.io'} />
         </div>
       </InfoSection>
 
       <BindingSubjects subjects={subjects} namespace={namespace} />
 
       {saSubjectNames.length > 0 && (
-        <InfoSection title="Bound Pods via ServiceAccount Subjects ({{n}})" titleValues={{ n: boundPods.total }}>
+        <InfoSection title="Bound Pods via ServiceAccount subjects ({{n}})" titleValues={{ n: boundPods.total }}>
           {boundPods.note}
           {boundPods.loading ? (
             <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>

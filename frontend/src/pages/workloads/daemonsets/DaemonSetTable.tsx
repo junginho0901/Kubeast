@@ -137,7 +137,7 @@ export function DaemonSetTable({
                   {tr('daemonsets.table.status', 'Status')}{renderSortIcon('status')}
                 </SortButton>
               </th>
-              <th className="text-left py-3 px-4 w-[200px]">{tr('daemonsets.table.nodeSelector', 'Node Selector')}</th>
+              <th className="text-left py-3 px-4 w-[200px]">{tr('daemonsets.table.nodeSelector', 'Node selector')}</th>
               <th className="col-optional text-left py-3 px-4 w-[230px] cursor-pointer" {...sortHead('images')}>
                 <SortButton>
                   {tr('daemonsets.table.images', 'Images')}{renderSortIcon('images')}

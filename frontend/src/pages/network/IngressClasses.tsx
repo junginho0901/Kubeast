@@ -185,7 +185,7 @@ spec:
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('ingressClassesPage.title', 'Ingress Classes')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('ingressClassesPage.title', 'IngressClasses')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('ingressClassesPage.subtitle', 'Inspect and manage cluster-scoped IngressClass resources.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -230,11 +230,11 @@ spec:
           <p className="text-lg text-ink font-semibold mt-1">{cards.defaults}</p>
         </div>
         <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('ingressClassesPage.stats.withParameters', 'With Parameters')}</p>
+          <p className="text-xs leading-4 break-words text-slate-400">{tr('ingressClassesPage.stats.withParameters', 'With parameters')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{cards.withParameters}</p>
         </div>
         <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-300">{tr('ingressClassesPage.stats.withAnnotations', 'With Annotations')}</p>
+          <p className="text-xs leading-4 break-words text-slate-300">{tr('ingressClassesPage.stats.withAnnotations', 'With annotations')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{cards.withAnnotations}</p>
         </div>
       </div>

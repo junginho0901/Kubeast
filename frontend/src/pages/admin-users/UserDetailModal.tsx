@@ -137,7 +137,7 @@ export function UserDetailModal({
               </label>
               {detailEditing ? (
                 <CustomDropdown
-                  placeholder={tr('adminUsers.form.selectTeam', 'Select Team')}
+                  placeholder={tr('adminUsers.form.selectTeam', 'Select team')}
                   options={teamOptions.map((o) => ({ value: o.name, label: o.name }))}
                   value={detailDraft.team}
                   onChange={(v) => setDetailDraft((p) => ({ ...p, team: v }))}

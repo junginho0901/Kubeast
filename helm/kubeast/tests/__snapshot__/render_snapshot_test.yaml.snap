@@ -124,6 +124,7 @@ AI chats kept 180 days:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -223,7 +224,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: d0bf4c3ce6f3bbcc749a2d0f5ab9d02ad194e68ddbf847ac823118a50422da60
+            checksum/config: 451f519c36bf5c0358430f622315522cfbf73631b04ef0e1b2e1ab855050fc59
           labels:
             app: auth-service
         spec:
@@ -330,7 +331,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: d0bf4c3ce6f3bbcc749a2d0f5ab9d02ad194e68ddbf847ac823118a50422da60
+            checksum/config: 451f519c36bf5c0358430f622315522cfbf73631b04ef0e1b2e1ab855050fc59
           labels:
             app: ai-service
         spec:
@@ -433,7 +434,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: d0bf4c3ce6f3bbcc749a2d0f5ab9d02ad194e68ddbf847ac823118a50422da60
+            checksum/config: 451f519c36bf5c0358430f622315522cfbf73631b04ef0e1b2e1ab855050fc59
           labels:
             app: k8s-service
         spec:
@@ -627,7 +628,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: d0bf4c3ce6f3bbcc749a2d0f5ab9d02ad194e68ddbf847ac823118a50422da60
+            checksum/config: 451f519c36bf5c0358430f622315522cfbf73631b04ef0e1b2e1ab855050fc59
           labels:
             app: session-service
         spec:
@@ -820,7 +821,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: d0bf4c3ce6f3bbcc749a2d0f5ab9d02ad194e68ddbf847ac823118a50422da60
+            checksum/config: 451f519c36bf5c0358430f622315522cfbf73631b04ef0e1b2e1ab855050fc59
           labels:
             app: tool-server
         spec:
@@ -942,7 +943,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: d0bf4c3ce6f3bbcc749a2d0f5ab9d02ad194e68ddbf847ac823118a50422da60
+            checksum/config: 451f519c36bf5c0358430f622315522cfbf73631b04ef0e1b2e1ab855050fc59
           labels:
             app: model-config-controller-go
         spec:
@@ -3452,6 +3453,7 @@ AI off:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -3551,7 +3553,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 03d35b296bf21a3d661787909ca5f586b48c926662b3d55cf776010a8aee2373
+            checksum/config: d49a4843a8a9b2bc53dabc70afab17721543e25aad5261e3422f13100b98262e
           labels:
             app: auth-service
         spec:
@@ -3658,7 +3660,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 03d35b296bf21a3d661787909ca5f586b48c926662b3d55cf776010a8aee2373
+            checksum/config: d49a4843a8a9b2bc53dabc70afab17721543e25aad5261e3422f13100b98262e
           labels:
             app: k8s-service
         spec:
@@ -3852,7 +3854,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 03d35b296bf21a3d661787909ca5f586b48c926662b3d55cf776010a8aee2373
+            checksum/config: d49a4843a8a9b2bc53dabc70afab17721543e25aad5261e3422f13100b98262e
           labels:
             app: session-service
         spec:
@@ -6054,6 +6056,7 @@ Secrets of your own:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -6153,7 +6156,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 16f1f8d2e87fa07ae0a4154bb24f578f4a42b3329d6b213c3ae1e7af0be5d365
+            checksum/config: 080b66c52e94aaced31b392fe30addedbae3e454417acfd415b180dc6ce16996
           labels:
             app: auth-service
         spec:
@@ -6260,7 +6263,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 16f1f8d2e87fa07ae0a4154bb24f578f4a42b3329d6b213c3ae1e7af0be5d365
+            checksum/config: 080b66c52e94aaced31b392fe30addedbae3e454417acfd415b180dc6ce16996
           labels:
             app: ai-service
         spec:
@@ -6363,7 +6366,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 16f1f8d2e87fa07ae0a4154bb24f578f4a42b3329d6b213c3ae1e7af0be5d365
+            checksum/config: 080b66c52e94aaced31b392fe30addedbae3e454417acfd415b180dc6ce16996
           labels:
             app: k8s-service
         spec:
@@ -6555,7 +6558,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 16f1f8d2e87fa07ae0a4154bb24f578f4a42b3329d6b213c3ae1e7af0be5d365
+            checksum/config: 080b66c52e94aaced31b392fe30addedbae3e454417acfd415b180dc6ce16996
           labels:
             app: session-service
         spec:
@@ -6748,7 +6751,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 16f1f8d2e87fa07ae0a4154bb24f578f4a42b3329d6b213c3ae1e7af0be5d365
+            checksum/config: 080b66c52e94aaced31b392fe30addedbae3e454417acfd415b180dc6ce16996
           labels:
             app: tool-server
         spec:
@@ -6862,7 +6865,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 16f1f8d2e87fa07ae0a4154bb24f578f4a42b3329d6b213c3ae1e7af0be5d365
+            checksum/config: 080b66c52e94aaced31b392fe30addedbae3e454417acfd415b180dc6ce16996
           labels:
             app: model-config-controller-go
         spec:
@@ -9258,6 +9261,7 @@ ci module on:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -9357,7 +9361,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: auth-service
         spec:
@@ -9464,7 +9468,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: ai-service
         spec:
@@ -9567,7 +9571,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: k8s-service
         spec:
@@ -9761,7 +9765,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: session-service
         spec:
@@ -9954,7 +9958,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: tool-server
         spec:
@@ -10076,7 +10080,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: model-config-controller-go
         spec:
@@ -12586,6 +12590,7 @@ dashboards module on:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -12685,7 +12690,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: auth-service
         spec:
@@ -12792,7 +12797,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: ai-service
         spec:
@@ -12895,7 +12900,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: k8s-service
         spec:
@@ -13089,7 +13094,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: session-service
         spec:
@@ -13282,7 +13287,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: tool-server
         spec:
@@ -13404,7 +13409,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: model-config-controller-go
         spec:
@@ -15914,6 +15919,7 @@ defaults:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -16013,7 +16019,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: auth-service
         spec:
@@ -16120,7 +16126,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: ai-service
         spec:
@@ -16223,7 +16229,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: k8s-service
         spec:
@@ -16417,7 +16423,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: session-service
         spec:
@@ -16610,7 +16616,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: tool-server
         spec:
@@ -16732,7 +16738,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: model-config-controller-go
         spec:
@@ -19242,6 +19248,7 @@ deploy module on:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -19341,7 +19348,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: auth-service
         spec:
@@ -19448,7 +19455,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: ai-service
         spec:
@@ -19551,7 +19558,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: k8s-service
         spec:
@@ -19745,7 +19752,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: session-service
         spec:
@@ -19938,7 +19945,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: tool-server
         spec:
@@ -20060,7 +20067,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: model-config-controller-go
         spec:
@@ -22570,6 +22577,7 @@ streams on:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -22669,7 +22677,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: fa3ce27639d449eb1bff4f9cc0b634f393f0e23327cdfc44f9cfd6d66c40644c
+            checksum/config: 1245a790868b842ed788fbd18934ce2b147fb63aafc123bba94c0a596862cea0
           labels:
             app: auth-service
         spec:
@@ -22776,7 +22784,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: fa3ce27639d449eb1bff4f9cc0b634f393f0e23327cdfc44f9cfd6d66c40644c
+            checksum/config: 1245a790868b842ed788fbd18934ce2b147fb63aafc123bba94c0a596862cea0
           labels:
             app: ai-service
         spec:
@@ -22879,7 +22887,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: fa3ce27639d449eb1bff4f9cc0b634f393f0e23327cdfc44f9cfd6d66c40644c
+            checksum/config: 1245a790868b842ed788fbd18934ce2b147fb63aafc123bba94c0a596862cea0
           labels:
             app: k8s-service
         spec:
@@ -23073,7 +23081,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: fa3ce27639d449eb1bff4f9cc0b634f393f0e23327cdfc44f9cfd6d66c40644c
+            checksum/config: 1245a790868b842ed788fbd18934ce2b147fb63aafc123bba94c0a596862cea0
           labels:
             app: k8s-service-stream
         spec:
@@ -23269,7 +23277,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: fa3ce27639d449eb1bff4f9cc0b634f393f0e23327cdfc44f9cfd6d66c40644c
+            checksum/config: 1245a790868b842ed788fbd18934ce2b147fb63aafc123bba94c0a596862cea0
           labels:
             app: session-service
         spec:
@@ -23462,7 +23470,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: fa3ce27639d449eb1bff4f9cc0b634f393f0e23327cdfc44f9cfd6d66c40644c
+            checksum/config: 1245a790868b842ed788fbd18934ce2b147fb63aafc123bba94c0a596862cea0
           labels:
             app: tool-server
         spec:
@@ -23584,7 +23592,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: fa3ce27639d449eb1bff4f9cc0b634f393f0e23327cdfc44f9cfd6d66c40644c
+            checksum/config: 1245a790868b842ed788fbd18934ce2b147fb63aafc123bba94c0a596862cea0
           labels:
             app: model-config-controller-go
         spec:
@@ -26188,6 +26196,7 @@ two pods of each service:
       GITOPS_ARGOCD_MODE: warn
       GITOPS_ARGOCD_TRACKING_ANNOTATION: argocd.argoproj.io/tracking-id
       GITOPS_ARGOCD_URL: ""
+      HELM_MAX_HISTORY: "10"
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
@@ -26287,7 +26296,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: auth-service
         spec:
@@ -26394,7 +26403,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: ai-service
         spec:
@@ -26497,7 +26506,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: k8s-service
         spec:
@@ -26691,7 +26700,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: session-service
         spec:
@@ -26884,7 +26893,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: tool-server
         spec:
@@ -27006,7 +27015,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 89aa18f1206153e69b069ff3a5b7f396ef88881948adb964fb5145581b9c240b
+            checksum/config: 88f73ee47106b6a17651602e7f412847b8786016a734e073eb22bb3d0fb314b2
           labels:
             app: model-config-controller-go
         spec:

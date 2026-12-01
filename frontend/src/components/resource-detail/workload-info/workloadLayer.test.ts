@@ -67,7 +67,7 @@ describe('what the CronJob window shows and tells the floating chat', () => {
   it('heads the layer with its schedule, not replicas it does not have', () => {
     const { summary } = layer('CronJob', CRONJOB)
     expect(summary).not.toContain('replicas')
-    expect(summary).toBe('CronJob w (ns) — Schedule 0 3 * * *, Suspend No, Concurrency Policy Forbid, Active Jobs 1, Next Run 2026-11-07T18:00:00.000Z, Last Schedule 2026-11-06T18:00:00Z')
+    expect(summary).toBe('CronJob w (ns) — Schedule 0 3 * * *, Suspend No, Concurrency policy Forbid, Active Jobs 1, Next run 2026-11-07T18:00:00.000Z, Last schedule 2026-11-06T18:00:00Z')
   })
 
   it('tells the rows the window shows, by the name of the row', () => {
@@ -88,7 +88,7 @@ describe('what the CronJob window shows and tells the floating chat', () => {
     expect(got.data).toMatchObject({ suspend: 'Yes' })
     expect(got.data?.next_run).toBeUndefined()
     expect(got.summary).toContain('Suspend Yes')
-    expect(got.summary).not.toContain('Next Run')
+    expect(got.summary).not.toContain('Next run')
   })
 
   // the issues' LastRunNotSucceeded (issues.go issuesFromJobs): the last run has not succeeded and none is active
@@ -116,17 +116,17 @@ describe('what the CronJob window shows and tells the floating chat', () => {
       suspendMut: { isPending: false, mutate: () => {} }, setTriggerDialogOpen: () => {},
     }))
     for (const [label, value] of [
-      ['Schedule', info.schedule], ['Suspend', info.suspend], ['Concurrency Policy', info.concurrency_policy], ['Starting Deadline', info.starting_deadline],
-      ['Successful Jobs History', info.successful_jobs_history], ['Failed Jobs History', info.failed_jobs_history], ['Time Zone', info.time_zone], ['Active Jobs', info.active_jobs],
+      ['Schedule', info.schedule], ['Suspend', info.suspend], ['Concurrency policy', info.concurrency_policy], ['Starting deadline', info.starting_deadline],
+      ['Successful Jobs history', info.successful_jobs_history], ['Failed Jobs history', info.failed_jobs_history], ['Time zone', info.time_zone], ['Active Jobs', info.active_jobs],
     ]) {
       expect(html, String(label)).toContain(`>${label}<`)
       expect(html, String(label)).toContain(`>${value}<`)
     }
     // the window's time and the told one are one moment
-    expect(html).toContain('Next Run')
+    expect(html).toContain('Next run')
     expect(html).toContain(new Date(info.next_run!).getFullYear().toString())
-    expect(html).toContain('Last Schedule')
-    expect(html).toContain('Last Successful')
+    expect(html).toContain('Last schedule')
+    expect(html).toContain('Last successful')
   })
 })
 
@@ -342,17 +342,17 @@ describe('the settings a window shows and the floating chat is told', () => {
     }))
     const cells = (html: string) => html.split(/<[^>]+>/).map((t) => t.trim()).filter(Boolean)
     expect(cells(draw(DEPLOYMENT, { showDeploymentSettings: true }))).toEqual([
-      'Workload Settings', 'Revision', '7', 'Paused', 'Yes', 'Min Ready Seconds', '5', 'Progress Deadline', '600s', 'Revision History Limit', '10',
+      'Workload settings', 'Revision', '7', 'Paused', 'Yes', 'Min ready seconds', '5', 'Progress deadline', '600s', 'Revision history limit', '10',
     ])
     expect(cells(draw(STATEFUL_SET, { showStatefulSetSettings: true }))).toEqual([
-      'Workload Settings', 'Service Name', 'db-headless', 'Pod Management Policy', 'OrderedReady', 'Min Ready Seconds', '3', 'Revision History Limit', '10',
-      'Current Revision', 'db-1', 'Update Revision', 'db-2', 'Collision Count', '0',
+      'Workload settings', 'Service name', 'db-headless', 'Pod management policy', 'OrderedReady', 'Min ready seconds', '3', 'Revision history limit', '10',
+      'Current revision', 'db-1', 'Update revision', 'db-2', 'Collision count', '0',
     ])
     expect(cells(draw(DAEMON_SET, { showDaemonSetSettings: true }, { misscheduled: 1, unavailable: 1 }))).toEqual([
-      'Workload Settings', 'Min Ready Seconds', '2', 'Revision History Limit', '10', 'Collision Count', '0', 'Misscheduled Pods', '1', 'Unavailable Pods', '1',
+      'Workload settings', 'Min ready seconds', '2', 'Revision history limit', '10', 'Collision count', '0', 'Misscheduled Pods', '1', 'Unavailable Pods', '1',
     ])
     expect(cells(draw(REPLICA_SET, { showReplicaSetSettings: true }))).toEqual([
-      'Workload Settings', 'Owner', 'web', 'Revision', '3', 'Min Ready Seconds', '4', 'Fully Labeled Replicas', '2',
+      'Workload settings', 'Owner', 'web', 'Revision', '3', 'Min ready seconds', '4', 'Fully labeled replicas', '2',
     ])
   })
 })

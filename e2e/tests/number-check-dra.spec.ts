@@ -155,7 +155,7 @@ const SCREENS: Screen[] = [
   {
     path: '/gpu/resourceslices', plural: 'resourceslices',
     extra: { Devices: (o) => len(o.spec?.devices) },
-    cards: (rows, objs) => ({ Total: String(rows.length), 'Total Devices': String(objs.reduce((n, o) => n + Number(len(o.spec?.devices)), 0)) }),
+    cards: (rows, objs) => ({ Total: String(rows.length), 'Total devices': String(objs.reduce((n, o) => n + Number(len(o.spec?.devices)), 0)) }),
   },
 ]
 const screen = (p: string) => SCREENS.find((s) => s.path === p)!
@@ -300,7 +300,7 @@ const requestRows = (requests: Obj[] = []) => requests.flatMap((r) => {
   const row = (name: string, x: Obj) => [name, str(x.deviceClassName), (x.selectors ?? []).map((s: Obj) => s.cel?.expression).join('; ') || '-', str(x.count), str(x.allocationMode)]
   return r.firstAvailable?.length ? r.firstAvailable.map((s: Obj) => row(`${r.name}/${s.name}`, s)) : [row(r.name, r.exactly ?? r)]
 })
-const REQUESTS = ['Name', 'Device Class', 'Selectors', 'Count', 'Allocation Mode']
+const REQUESTS = ['Name', 'DeviceClass', 'Selectors', 'Count', 'Allocation mode']
 const usesClass = (c: Obj, cls: string) => (c.spec?.devices?.requests ?? [])
   .filter((r: Obj) => r.exactly?.deviceClassName === cls || r.deviceClassName === cls || (r.firstAvailable ?? []).some((s: Obj) => s.deviceClassName === cls))
   .map((r: Obj) => r.name)
@@ -310,13 +310,13 @@ const classWant = (s: Snap, name: string): Record<string, WantSection> => {
   const users = s.claims.filter((c) => usesClass(c, name).length > 0)
   const config = (o.spec?.config ?? []).map((c: Obj) => c.opaque).filter(Boolean)
   return {
-    'DeviceClass Info': { rows: [['Name', name], ['Extended Resource Name', str(o.spec?.extendedResourceName)]] },
+    'DeviceClass info': { rows: [['Name', name], ['Extended resource name', str(o.spec?.extendedResourceName)]] },
     ...(o.spec?.selectors?.length ? { Selectors: { table: { head: ['Expression'], rows: o.spec.selectors.map((x: Obj) => [x.cel.expression]) } } } : {}),
     ...(config.length ? { Config: {
       rows: config.map((c: Obj) => ['Driver', c.driver] as [string, string]),
       chips: Object.fromEntries(config.flatMap((c: Obj) => Object.entries(c.parameters ?? {}).map(([k, v]) => [k, v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v)]))),
     } } : {}),
-    'Used By ResourceClaims': {
+    'Used by ResourceClaims': {
       count: String(users.length),
       ...(users.length ? { table: { head: ['Namespace', 'ResourceClaim', 'Requests', 'State'], rows: users.map((c) => [c.metadata.namespace, c.metadata.name, usesClass(c, name).join(', '), s.claimState[keyOf(c.metadata)]]) } } : {}),
     },
@@ -331,10 +331,10 @@ const sliceWant = (s: Snap, name: string): Record<string, WantSection> => {
     .filter((r: Obj) => r.driver === o.spec.driver && r.pool === o.spec.pool.name && names.has(r.device))
     .map((r: Obj) => [`${c.metadata.namespace}/${c.metadata.name}`, r.device, r.driver, r.request]))
   return {
-    'Slice Info': { rows: [['Name', name], ['Node Name', str(o.spec.nodeName)], ['All Nodes', o.spec.allNodes ? 'Yes' : 'No'], ['Driver Name', o.spec.driver]] },
-    Pool: { rows: [['Name', o.spec.pool.name], ['Generation', String(o.spec.pool.generation)], ['Slice Count', String(o.spec.pool.resourceSliceCount)]] },
+    'Slice info': { rows: [['Name', name], ['Node name', str(o.spec.nodeName)], ['All Nodes', o.spec.allNodes ? 'Yes' : 'No'], ['Driver name', o.spec.driver]] },
+    Pool: { rows: [['Name', o.spec.pool.name], ['Generation', String(o.spec.pool.generation)], ['Slice count', String(o.spec.pool.resourceSliceCount)]] },
     ...(devices.length ? { Devices: { table: { head: ['Name', 'Attributes', 'Capacity'], rows: devices.map((d) => [d.name, typed(d.attributes) || '-', typed(d.capacity) || '-']) } } } : {}),
-    'Device Allocations': { count: String(held.length), ...(held.length ? { table: { head: ['ResourceClaim', 'Device', 'Driver', 'Request'], rows: held } } : {}) },
+    'Device allocations': { count: String(held.length), ...(held.length ? { table: { head: ['ResourceClaim', 'Device', 'Driver', 'Request'], rows: held } } : {}) },
   }
 }
 
@@ -346,10 +346,10 @@ const claimWant = (s: Snap, name: string): Record<string, WantSection> => {
   const results: Obj[] = o.status?.allocation?.devices?.results ?? []
   const reserved: Obj[] = o.status?.reservedFor ?? []
   return {
-    'Claim Info': { rows: [['Name', name], ['Namespace', NS], ['State', s.claimState[`${NS}/${name}`]]] },
+    'Claim info': { rows: [['Name', name], ['Namespace', NS], ['State', s.claimState[`${NS}/${name}`]]] },
     Devices: { table: { head: REQUESTS, rows: requestRows(o.spec.devices?.requests) } },
     ...(results.length ? { Allocation: { table: { head: ['Request', 'Driver', 'Pool', 'Device'], rows: results.map((r) => [r.request, r.driver, r.pool, r.device]) } } } : {}),
-    ...(reserved.length ? { 'Reserved For': { table: { head: ['Name', 'Resource', 'API Group'], rows: reserved.map((r) => [r.name, r.resource, str(r.apiGroup)]) } } } : {}),
+    ...(reserved.length ? { 'Reserved for': { table: { head: ['Name', 'Resource', 'API group'], rows: reserved.map((r) => [r.name, r.resource, str(r.apiGroup)]) } } } : {}),
     'Using Pods': {
       count: String(using.length),
       ...(using.length ? { table: { head: ['Pod', 'Status', 'Node'], rows: using.map((p) => [p.metadata.name, s.podStatus[`${NS}/${p.metadata.name}`], str(p.spec.nodeName)]) } } : {}),
@@ -363,9 +363,9 @@ const templateWant = (s: Snap, name: string): Record<string, WantSection> => {
   const made = s.pods.flatMap((p) => (p.spec.resourceClaims ?? []).filter((c: Obj) => c.resourceClaimTemplateName === name)
     .flatMap((c: Obj) => (p.status?.resourceClaimStatuses ?? []).filter((x: Obj) => x.name === c.name && x.resourceClaimName).map((x: Obj) => [x.resourceClaimName, p.metadata.name])))
   return {
-    'Template Info': { rows: [['Name', name], ['Namespace', NS]] },
+    'Template info': { rows: [['Name', name], ['Namespace', NS]] },
     'Related ResourceClaims': { count: String(made.length), ...(made.length ? { table: { head: ['ResourceClaim', 'Pod'], rows: made } } : {}) },
-    'Claim Spec - Requests': { table: { head: REQUESTS, rows: requestRows(o.spec.spec.devices?.requests) } },
+    'Claim spec - requests': { table: { head: REQUESTS, rows: requestRows(o.spec.spec.devices?.requests) } },
   }
 }
 
@@ -593,7 +593,7 @@ test.describe('number check — DRA screens', () => {
       await user.locator('input[type="password"]').first().fill(password)
       await user.locator('button[type="submit"]').first().click()
       await user.waitForFunction(() => !document.querySelector('input[autocomplete="email"]'), { timeout: 20_000 })
-      for (const [p, cards] of [['/gpu/deviceclasses', { Total: '-' }], ['/gpu/resourceslices', { Total: '-', 'Total Devices': '-' }]] as const) {
+      for (const [p, cards] of [['/gpu/deviceclasses', { Total: '-' }], ['/gpu/resourceslices', { Total: '-', 'Total devices': '-' }]] as const) {
         await user.goto(url(p))
         await expect(user.getByTestId('table-forbidden'), `${p}: the table says why`).toHaveText(/permission/i, { timeout: 20_000 })
         await expect.poll(async () => (await readScreen(user)).cards, { message: `${p}: cards` }).toEqual(cards)

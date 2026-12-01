@@ -196,14 +196,14 @@ describe('GPU screen numbers', () => {
   it('gives the Node drawer each company\'s GPU rows', () => {
     const amd = { 'amd.com/gpu.product-name': 'AMD_Instinct_MI300X', 'amd.com/gpu.vram': '192G', 'amd.com/gpu.driver-version': '6.12.12', 'amd.com/gpu.family': 'AI' }
     expect(nodeGpuRows(amd, { 'amd.com/gpu': '8', cpu: '64' }, { 'amd.com/gpu': '7' })).toEqual([
-      ['GPU Vendor', 'AMD'], ['GPU Product', 'AMD_Instinct_MI300X'], ['GPU Memory', '192G'], ['GPU Count (Capacity)', '8'],
-      ['GPU Count (Allocatable)', '7'], ['Driver Version', '6.12.12'], ['GPU Family', 'AI'],
+      ['GPU vendor', 'AMD'], ['GPU product', 'AMD_Instinct_MI300X'], ['GPU memory', '192G'], ['GPU count (capacity)', '8'],
+      ['GPU count (allocatable)', '7'], ['Driver version', '6.12.12'], ['GPU family', 'AI'],
     ])
     const mixed = { 'nvidia.com/gpu.product': 'NVIDIA-L4', 'nvidia.com/gpu.memory': '23034', 'nvidia.com/cuda.driver-version.full': '580.95.05', 'gpu.intel.com/product': 'Arc_Pro_B60', 'gpu.intel.com/family': 'B_Series' }
     const res = { 'nvidia.com/gpu': '1', 'gpu.intel.com/xe': '1', 'gpu.intel.com/millicores': '1000' }
     expect(nodeGpuRows(mixed, res, res)).toEqual([
-      ['GPU Vendor', 'NVIDIA, Intel'], ['GPU Product', 'NVIDIA-L4, Arc_Pro_B60'], ['GPU Memory', '23034 MiB'], ['GPU Count (Capacity)', '2'],
-      ['GPU Count (Allocatable)', '2'], ['Driver Version', '580.95.05'], ['GPU Family', 'B_Series'],
+      ['GPU vendor', 'NVIDIA, Intel'], ['GPU product', 'NVIDIA-L4, Arc_Pro_B60'], ['GPU memory', '23034 MiB'], ['GPU count (capacity)', '2'],
+      ['GPU count (allocatable)', '2'], ['Driver version', '580.95.05'], ['GPU family', 'B_Series'],
     ])
     expect(nodeGpuRows({}, { cpu: '4' }, { cpu: '4' })).toEqual([])
   })

@@ -40,7 +40,7 @@ describe("a model card's actions", () => {
   it('are the shared row buttons with their names, the delete one in its red', () => {
     const html = card({})
     expect(buttons(html)).toEqual([
-      { cls: 'btn-row gap-1 px-2 py-1 text-[11px] font-medium', title: 'Set as Active' },
+      { cls: 'btn-row gap-1 px-2 py-1 text-[11px] font-medium', title: 'Set as active' },
       { cls: 'btn-row p-[5px]', title: 'Edit' },
       { cls: 'btn-row-danger p-[5px]', title: 'Delete' },
     ])

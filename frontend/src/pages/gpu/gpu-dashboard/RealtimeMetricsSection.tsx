@@ -34,7 +34,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
   if (!metricsAvailable && metricsFailure) {
     return (
       <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 p-5" data-testid="gpu-realtime-not-answering">
-        <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuDashboardPage.realtime.title', 'Real-time GPU Metrics')}</h2>
+        <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}</h2>
         <p className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) })}</p>
       </div>
     )
@@ -56,7 +56,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
         <div className="flex flex-wrap items-center gap-2">
           <Activity className="h-4 w-4 text-slate-400" />
           <h2 className="text-lg font-semibold text-ink">
-            {tr('gpuDashboardPage.realtime.title', 'Real-time GPU Metrics')}
+            {tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}
           </h2>
           <span className="text-xs text-emerald-400">
             {tr('gpuDashboardPage.realtime.live', 'Live')}
@@ -70,7 +70,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
       {/* Avg metrics summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <div className="min-w-0 px-3 py-2.5">
-          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgUtil', 'Avg GPU Utilization')}</div>
+          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgUtil', 'Avg GPU utilization')}</div>
           <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-avg-util" title={utilTitle}>{gpuPercentText(util)}</div>
           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
             <div
@@ -80,7 +80,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
           </div>
         </div>
         <div className="min-w-0 px-3 py-2.5">
-          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgMemUtil', 'Avg Memory Utilization')}</div>
+          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgMemUtil', 'Avg memory utilization')}</div>
           <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-avg-mem">{gpuPercentText(memory)}</div>
           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
             <div
@@ -90,7 +90,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
           </div>
         </div>
         <div className="min-w-0 px-3 py-2.5">
-          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.memUsed', 'Memory Used')}</div>
+          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.memUsed', 'Memory used')}</div>
           <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-mem-used">
             {memoryTotalMb > 0 ? `${(memoryUsedMb / 1024).toFixed(1)} GiB` : '-'}
           </div>

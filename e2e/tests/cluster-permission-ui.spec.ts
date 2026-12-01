@@ -348,7 +348,7 @@ test.describe('buttons and drawers follow the cluster\'s answer', () => {
     await page.goto(`/account?cluster=${CLUSTER}&detail=${encodeURIComponent(`Widget/${NS_A}/cpui-gone-widget`)}&detailApi=${encodeURIComponent('gone.cpui.kubeast.io/v1')}`)
     const gone = page.locator(DRAWER).last()
     await expect(gone.getByTestId('detail-unreadable')).toHaveText(tr('common.objectNotFound'), { timeout: 20_000 })
-    expect.soft((await texts()).filter((t) => t.includes('Basic Info')), 'the drawer on its way to "does not exist"').toEqual([])
+    expect.soft((await texts()).filter((t) => t.includes('Basic info')), 'the drawer on its way to "does not exist"').toEqual([])
     expect.soft(reads, 'a 404 is an answer: the object is read once').toEqual([404])
 
     // an object that is there, in the same view: its values or Loading, never its fields with nothing in them
@@ -357,7 +357,7 @@ test.describe('buttons and drawers follow the cluster\'s answer', () => {
     await page.goto(`/account?cluster=${CLUSTER}&detail=${encodeURIComponent(`ControllerRevision/${NS_A}/${name}`)}`)
     await expect(page.locator(DRAWER).last().getByText('apps/v1', { exact: true })).toBeVisible({ timeout: 20_000 })
     const passed = await texts()
-    expect.soft(passed.filter((t) => t.includes('Basic Info') && !t.includes('apps/v1')), 'the drawer before the object arrived').toEqual([])
+    expect.soft(passed.filter((t) => t.includes('Basic info') && !t.includes('apps/v1')), 'the drawer before the object arrived').toEqual([])
   })
 })
 

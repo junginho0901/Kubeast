@@ -165,7 +165,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
   return (
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-      <InfoSection title={tr('secretInfo.basicInfo', 'Basic Info')}>
+      <InfoSection title={tr('secretInfo.basicInfo', 'Basic info')}>
         <div className="space-y-2">
           <InfoRow label="Kind" value="Secret" />
           <InfoRow label="Name" value={name} />
@@ -177,16 +177,16 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
           } />
           <InfoRow label={tr('secretInfo.created', 'Created')} value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
           {immutable !== undefined && (
             <InfoRow label={tr('secretInfo.immutable', 'Immutable')} value={immutable ? 'Yes' : 'No'} />
           )}
-          <InfoRow label={tr('secretInfo.dataKeys', 'Data Keys')} value={String(describe?.data_count ?? dataKeys.length)} />
+          <InfoRow label={tr('secretInfo.dataKeys', 'Data keys')} value={String(describe?.data_count ?? dataKeys.length)} />
         </div>
       </InfoSection>
 
       {tlsInfo && (
-        <InfoSection title={tr('secretInfo.tlsCertInfo', 'TLS Certificate Info')}>
+        <InfoSection title={tr('secretInfo.tlsCertInfo', 'TLS certificate info')}>
           <div className="space-y-2">
             <InfoRow label={tr('secretInfo.type', 'Type')} value={
               <span data-detail-chip="" className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-700/50 bg-emerald-900/30 px-2 py-0.5 text-xs font-mono text-emerald-300">
@@ -220,7 +220,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {dockerInfo && dockerInfo.registries.length > 0 && (
-        <InfoSection title={tr('secretInfo.dockerConfigInfo', 'Docker Registry Info')}>
+        <InfoSection title={tr('secretInfo.dockerConfigInfo', 'Docker registry info')}>
           <div className="space-y-2">
             <InfoRow label={tr('secretInfo.type', 'Type')} value={
               <span data-detail-chip="" className="inline-flex items-center gap-1.5 rounded-sm border border-slate-600 bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-300">
@@ -292,7 +292,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
       </InfoSection>
 
       {ownerRefs.length > 0 && (
-        <InfoSection title={tr('secretInfo.ownerReferences', 'Owner References')}>
+        <InfoSection title={tr('secretInfo.ownerReferences', 'Owner references')}>
           <div className="space-y-1">
             {ownerRefs.map((ref) => (
               <div key={ref.uid} className="flex flex-wrap items-center gap-2 text-xs">
@@ -305,7 +305,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {enabled && (
-        <InfoSection title="Used By Pods ({{n}})" titleValues={{ n: usingPods.total }}>
+        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingPods.total }}>
           {usingPods.note}
           {usingPods.loading ? (
             <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
@@ -346,7 +346,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {enabled && (
-        <InfoSection title="Used By ServiceAccounts ({{n}})" titleValues={{ n: usingSAs.length }}>
+        <InfoSection title="Used by ServiceAccounts ({{n}})" titleValues={{ n: usingSAs.length }}>
           {usingSAs.length === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No ServiceAccount in this namespace references this Secret.</Tx></p>
           ) : (

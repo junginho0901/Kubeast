@@ -208,7 +208,7 @@ description: "Sample priority class"
     <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('priorityClasses.title', 'Priority Classes')}</h1>
+          <h1 className="text-3xl font-semibold text-ink">{tr('priorityClasses.title', 'PriorityClasses')}</h1>
           <p className="mt-2 text-slate-400">
             {tr('priorityClasses.subtitle', 'Manage pod scheduling priority across the cluster.')}
           </p>
@@ -221,7 +221,7 @@ description: "Sample priority class"
               className="btn btn-primary flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
-              {tr('priorityClasses.create', 'Create Priority Class')}
+              {tr('priorityClasses.create', 'Create PriorityClass')}
             </button>
           )}
           <button
@@ -258,7 +258,7 @@ description: "Sample priority class"
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
         </div>
         <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('priorityClasses.stats.globalDefault', 'Global Default')}</p>
+          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('priorityClasses.stats.globalDefault', 'Global default')}</p>
           <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.globalDefault}</p>
         </div>
         <div className="px-4 py-2.5">
@@ -293,12 +293,12 @@ description: "Sample priority class"
                 </th>
                 <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('globalDefault')}>
                   <SortButton>
-                    {tr('priorityClasses.table.globalDefault', 'Global Default')}{renderSortIcon('globalDefault')}
+                    {tr('priorityClasses.table.globalDefault', 'Global default')}{renderSortIcon('globalDefault')}
                   </SortButton>
                 </th>
                 <th className="col-optional text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('preemptionPolicy')}>
                   <SortButton>
-                    {tr('priorityClasses.table.preemptionPolicy', 'Preemption Policy')}{renderSortIcon('preemptionPolicy')}
+                    {tr('priorityClasses.table.preemptionPolicy', 'Preemption policy')}{renderSortIcon('preemptionPolicy')}
                   </SortButton>
                 </th>
                 <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
@@ -351,7 +351,7 @@ description: "Sample priority class"
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
-          title={tr('priorityClasses.createTitle', 'Create Priority Class from YAML')}
+          title={tr('priorityClasses.createTitle', 'Create PriorityClass from YAML')}
           initialYaml={createPCYamlTemplate}
           onClose={() => setCreateDialogOpen(false)}
           onCreated={() => {

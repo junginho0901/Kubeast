@@ -71,7 +71,7 @@ export default function ResourceClaimTemplateInfo({ name, namespace, rawJson }: 
 
   return (
     <>
-      <InfoSection title="Template Info">
+      <InfoSection title="Template info">
         {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading ResourceClaimTemplate details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
@@ -117,19 +117,19 @@ export default function ResourceClaimTemplateInfo({ name, namespace, rawJson }: 
       </InfoSection>
 
       {requests.length > 0 && (
-        <InfoSection title="Claim Spec - Requests">
+        <InfoSection title="Claim spec - requests">
           <DeviceRequestsTable requests={requests} />
         </InfoSection>
       )}
 
       {constraints.length > 0 && (
-        <InfoSection title="Claim Spec - Constraints">
+        <InfoSection title="Claim spec - constraints">
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[300px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-1 w-[30%]">Requests</Th>
-                  <Th className="text-left py-1 w-[70%]">Match Attribute</Th>
+                  <Th className="text-left py-1 w-[70%]">Match attribute</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
@@ -150,7 +150,7 @@ export default function ResourceClaimTemplateInfo({ name, namespace, rawJson }: 
       )}
 
       {configArr.length > 0 && (
-        <InfoSection title="Claim Spec - Config">
+        <InfoSection title="Claim spec - config">
           <div className="space-y-3">
             {configArr.map((cfg, idx) => {
               const opaque = cfg.opaque as Record<string, unknown> | undefined
@@ -178,7 +178,7 @@ export default function ResourceClaimTemplateInfo({ name, namespace, rawJson }: 
       )}
 
       {requests.length === 0 && constraints.length === 0 && configArr.length === 0 && (
-        <InfoSection title="Claim Spec">
+        <InfoSection title="Claim spec">
           {claimSpec ? (
             <pre className="text-xs text-slate-300 bg-slate-800 rounded-lg p-2 overflow-auto max-h-64">
               {JSON.stringify(claimSpec, null, 2)}

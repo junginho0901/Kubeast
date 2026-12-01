@@ -67,7 +67,7 @@ export default function WorkloadDialogs({
       {triggerDialogOpen && (
         <ModalOverlay onClose={() => { if (!triggerMut.isPending) setTriggerDialogOpen(false) }}>
           <div className="bg-slate-800 border border-hairline rounded-xl shadow-xl p-5 w-full max-w-md" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-ink mb-3">{tr('cronjob.runNow', 'Run Now')}</h3>
+            <h3 className="text-lg font-semibold text-ink mb-3">{tr('cronjob.runNow', 'Run now')}</h3>
             <p className="text-sm text-slate-300 mb-6">
               {tr('cronjob.runNowConfirm', 'Are you sure you want to trigger a manual job from this CronJob?')}
             </p>
@@ -81,7 +81,7 @@ export default function WorkloadDialogs({
                 onClick={() => triggerMut.mutate()}
                 disabled={triggerMut.isPending}
                 className="btn btn-primary disabled:opacity-50"
-              >{triggerMut.isPending ? '...' : tr('cronjob.runNow', 'Run Now')}</button>
+              >{triggerMut.isPending ? '...' : tr('cronjob.runNow', 'Run now')}</button>
             </div>
           </div>
         </ModalOverlay>

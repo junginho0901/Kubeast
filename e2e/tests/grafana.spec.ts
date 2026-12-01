@@ -112,7 +112,7 @@ test.describe('Grafana in front of the stores', () => {
     // The dashboard's Pods slot is the pods on nodes and not finished as kube-state-metrics counts them, each once, of
     // the nodes' allocatable pods, read through Grafana.
     await page.goto(`/?cluster=${CLUSTER}`)
-    const card = page.locator('div.card').filter({ has: page.getByRole('heading', { name: /Cluster Resource Utilization|클러스터 리소스/ }) })
+    const card = page.locator('div.card').filter({ has: page.getByRole('heading', { name: /Cluster resource utilization|클러스터 리소스/ }) })
     await expect(card).toContainText(/CPU/, { timeout: 30_000 })
     await expect
       .poll(async () => {
@@ -127,9 +127,9 @@ test.describe('Grafana in front of the stores', () => {
     const node = kubectlSecond(`get nodes -o jsonpath='{.items[0].metadata.name}'`)
     await page.goto(`/cluster/nodes?cluster=${CLUSTER}`)
     await page.getByRole('cell', { name: node, exact: true }).first().click({ timeout: 30_000 })
-    const section = page.getByRole('heading', { name: /Real-time Metrics|실시간/i }).locator('xpath=../..')
-    await expect(section).toContainText(/CPU Usage[\s\S]*\d+(\.\d+)?\s*%/, { timeout: 30_000 })
-    await expect(section).toContainText(/Memory Usage[\s\S]*\d+(\.\d+)?\s*%/)
+    const section = page.getByRole('heading', { name: /Real-time metrics|실시간/i }).locator('xpath=../..')
+    await expect(section).toContainText(/CPU usage[\s\S]*\d+(\.\d+)?\s*%/, { timeout: 30_000 })
+    await expect(section).toContainText(/Memory usage[\s\S]*\d+(\.\d+)?\s*%/)
   })
 
   test('a wrong token shows as 401 in the status and reads nothing', async ({ request }) => {

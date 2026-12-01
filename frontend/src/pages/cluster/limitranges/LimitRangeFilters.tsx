@@ -53,7 +53,7 @@ export function LimitRangeFilters({
         >
           <span className="truncate">
             {selectedNamespace === 'all'
-              ? tr('limitRanges.allNamespaces', 'All Namespaces')
+              ? tr('limitRanges.allNamespaces', 'All namespaces')
               : selectedNamespace}
           </span>
           <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
@@ -67,7 +67,7 @@ export function LimitRangeFilters({
               }`}
               onClick={() => { onNamespaceChange('all'); setIsOpen(false) }}
             >
-              {tr('limitRanges.allNamespaces', 'All Namespaces')}
+              {tr('limitRanges.allNamespaces', 'All namespaces')}
             </button>
             {(namespaces || []).map((ns: any) => (
               <button

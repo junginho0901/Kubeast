@@ -72,7 +72,7 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
           <InfoRow label="Name" value={name} />
           <InfoRow label="UID" value={desc.uid || '-'} />
           <InfoRow label="Created" value={fmtRel(desc.created_at)} />
-          <InfoRow label="Resource Version" value={desc.resource_version || '-'} />
+          <InfoRow label="Resource version" value={desc.resource_version || '-'} />
         </div>
       </InfoSection>
 
@@ -82,7 +82,7 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
           <div className="space-y-2">
             <InfoRow label="Name" value={wh.name || '-'} />
             <InfoRow
-              label="Admission Review Versions"
+              label="Admission review versions"
               value={
                 Array.isArray(wh.admission_review_versions)
                   ? wh.admission_review_versions.join(', ')
@@ -90,19 +90,19 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
               }
             />
             <WebhookClientConfigRow clientConfig={wh.client_config} />
-            <InfoRow label="Failure Policy" value={wh.failure_policy || '-'} />
-            <InfoRow label="Match Policy" value={wh.match_policy || '-'} />
-            <InfoRow label="Side Effects" value={wh.side_effects || '-'} />
-            <InfoRow label="Timeout Seconds" value={wh.timeout_seconds ? String(wh.timeout_seconds) : '-'} />
+            <InfoRow label="Failure policy" value={wh.failure_policy || '-'} />
+            <InfoRow label="Match policy" value={wh.match_policy || '-'} />
+            <InfoRow label="Side effects" value={wh.side_effects || '-'} />
+            <InfoRow label="Timeout seconds" value={wh.timeout_seconds ? String(wh.timeout_seconds) : '-'} />
             {isMutating && wh.reinvocation_policy && (
-              <InfoRow label="Reinvocation Policy" value={wh.reinvocation_policy} />
+              <InfoRow label="Reinvocation policy" value={wh.reinvocation_policy} />
             )}
-            <SelectorRow label="Namespace Selector" selector={wh.namespace_selector} />
-            <SelectorRow label="Object Selector" selector={wh.object_selector} />
+            <SelectorRow label="Namespace selector" selector={wh.namespace_selector} />
+            <SelectorRow label="Object selector" selector={wh.object_selector} />
             <WebhookRulesTable rules={wh.rules} />
             {Array.isArray(wh.match_conditions) && wh.match_conditions.length > 0 && (
               <div>
-                <p className="text-xs text-slate-400 mt-2 mb-1"><Tx>Match Conditions</Tx></p>
+                <p className="text-xs text-slate-400 mt-2 mb-1"><Tx>Match conditions</Tx></p>
                 <div className="space-y-1">
                   {wh.match_conditions.map((mc: any, mi: number) => (
                     <div key={mi} data-detail-card="" className="border-b border-hairline py-2">
@@ -124,10 +124,10 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
       )}
 
       {affectedList.length > 0 && (
-        <InfoSection title="Affected Resources ({{kinds}} kinds, {{ops}} ops)" titleValues={{ kinds: affectedList.length, ops: operationsList.length }}>
+        <InfoSection title="Affected resources ({{kinds}} kinds, {{ops}} ops)" titleValues={{ kinds: affectedList.length, ops: operationsList.length }}>
           <div className="space-y-2">
             <div>
-              <p className="text-xs text-slate-400 mb-1"><Tx>Resource Types (apiGroup/resource)</Tx></p>
+              <p className="text-xs text-slate-400 mb-1"><Tx>Resource types (apiGroup/resource)</Tx></p>
               <div className="flex flex-wrap gap-1.5">
                 {pagedAffected.map((s) => (
                   <span key={s} data-detail-chip="" className="max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 font-mono text-xs text-slate-200">{s}</span>
@@ -164,17 +164,17 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
 
 function WebhookClientConfigRow({ clientConfig }: { clientConfig?: any }) {
   if (!clientConfig) {
-    return <InfoRow label="Client Config" value="-" />
+    return <InfoRow label="Client config" value="-" />
   }
 
   if (clientConfig.url) {
-    return <InfoRow label="Client Config (URL)" value={clientConfig.url} />
+    return <InfoRow label="Client config (URL)" value={clientConfig.url} />
   }
 
   if (clientConfig.service) {
     const svc = clientConfig.service
     return (
-      <InfoRow label="Client Config (Service)" value={
+      <InfoRow label="Client config (Service)" value={
         <span>
           {svc.namespace || ''}/
           {svc.name ? <ResourceLink kind="Service" name={svc.name} namespace={svc.namespace} /> : '-'}
@@ -185,7 +185,7 @@ function WebhookClientConfigRow({ clientConfig }: { clientConfig?: any }) {
     )
   }
 
-  return <InfoRow label="Client Config" value="-" />
+  return <InfoRow label="Client config" value="-" />
 }
 
 function SelectorRow({ label, selector }: { label: string; selector?: any }) {
@@ -240,8 +240,8 @@ function WebhookRulesTable({ rules }: { rules?: WebhookRule[] }) {
         <table className="w-full min-w-[560px] text-xs">
           <thead>
             <tr className="text-slate-400">
-              <Th className="text-left px-2 py-1.5">API Groups</Th>
-              <Th className="text-left px-2 py-1.5">API Versions</Th>
+              <Th className="text-left px-2 py-1.5">API groups</Th>
+              <Th className="text-left px-2 py-1.5">API versions</Th>
               <Th className="text-left px-2 py-1.5">Operations</Th>
               <Th className="text-left px-2 py-1.5">Resources</Th>
               <Th className="text-left px-2 py-1.5">Scope</Th>

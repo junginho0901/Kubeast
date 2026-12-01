@@ -187,7 +187,7 @@ export default function NamespaceInfo({ name }: Props) {
       </div>
 
       {/* Basic Info */}
-      <InfoSection title={tr('namespaces.detail.basicInfo', 'Basic Information')}>
+      <InfoSection title={tr('namespaces.detail.basicInfo', 'Basic information')}>
         <div className="space-y-2">
           <InfoRow label="Name" value={nsDescribe.name} />
           <InfoRow label="Status" value={nsDescribe.status || '-'} />
@@ -196,8 +196,8 @@ export default function NamespaceInfo({ name }: Props) {
             value={nsDescribe.created_at ? `${fmtTs(nsDescribe.created_at)} (${fmtRel(nsDescribe.created_at)})` : '-'}
           />
           {nsDescribe.uid && <InfoRow label="UID" value={<span className="font-mono text-xs">{nsDescribe.uid}</span>} />}
-          {nsDescribe.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{nsDescribe.resource_version}</span>} />}
-          {nsDescribe.deletion_timestamp && <InfoRow label="Deletion Timestamp" value={`${fmtTs(nsDescribe.deletion_timestamp)} (${fmtRel(nsDescribe.deletion_timestamp)})`} />}
+          {nsDescribe.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{nsDescribe.resource_version}</span>} />}
+          {nsDescribe.deletion_timestamp && <InfoRow label="Deletion timestamp" value={`${fmtTs(nsDescribe.deletion_timestamp)} (${fmtRel(nsDescribe.deletion_timestamp)})`} />}
         </div>
       </InfoSection>
 
@@ -215,7 +215,7 @@ export default function NamespaceInfo({ name }: Props) {
             )}
             {Array.isArray(nsDescribe.owner_references) && nsDescribe.owner_references.length > 0 && (
               <InfoRow
-                label="Owner References"
+                label="Owner references"
                 value={
                   <div className="text-xs text-slate-200 space-y-1">
                     {nsDescribe.owner_references.map((ref: any, idx: number) => (
@@ -241,7 +241,7 @@ export default function NamespaceInfo({ name }: Props) {
       </InfoSection>
 
       {resourceSummary && resourceSummary.podCount > 0 && (
-        <InfoSection title="Resource Summary (sum across {{n}} pods)" titleValues={{ n: resourceSummary.summedPods }}>
+        <InfoSection title="Resource summary (sum across {{n}} pods)" titleValues={{ n: resourceSummary.summedPods }}>
           {/* Phase 별 Pod count 배지 — Running 초록, Pending/Failed 등 amber/red */}
           <div className="flex flex-wrap gap-1.5 mb-2">
             {Object.entries(resourceSummary.phaseCounts).map(([phase, count]) => {
@@ -276,14 +276,14 @@ export default function NamespaceInfo({ name }: Props) {
       )}
 
       {/* Prometheus Real-time Namespace Metrics */}
-      <PrometheusSection available={promNsMetrics.available} failure={promNsMetrics.failure} title="Real-time Resource Usage">
+      <PrometheusSection available={promNsMetrics.available} failure={promNsMetrics.failure} title="Real-time resource usage">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {getNsMetricValue('cpu') !== null && (
-            <MetricCard label="CPU Usage" value={getNsMetricValue('cpu')!} unit="m" thresholds={{ warn: 2000, danger: 4000 }} />
+            <MetricCard label="CPU usage" value={getNsMetricValue('cpu')!} unit="m" thresholds={{ warn: 2000, danger: 4000 }} />
           )}
           {getNsMetricValue('memory') !== null && (
             <MetricCard
-              label="Memory Usage"
+              label="Memory usage"
               value={getNsMetricValue('memory')! / (1024 * 1024 * 1024)}
               unit=" GiB"
               thresholds={{ warn: 8, danger: 16 }}
@@ -293,13 +293,13 @@ export default function NamespaceInfo({ name }: Props) {
             <MetricCard label="Pods" value={getNsMetricValue('pod_count')!} unit="" whole thresholds={null} />
           )}
           {getNsMetricValue('restart_total') !== null && (
-            <MetricCard label="Total Restarts" value={getNsMetricValue('restart_total')!} unit="" whole thresholds={{ warn: 10, danger: 50 }} />
+            <MetricCard label="Total restarts" value={getNsMetricValue('restart_total')!} unit="" whole thresholds={{ warn: 10, danger: 50 }} />
           )}
         </div>
       </PrometheusSection>
 
       {/* Resource Quotas */}
-      <InfoSection title={tr('namespaces.detail.resourceQuotas', 'Resource Quotas')}>
+      <InfoSection title={tr('namespaces.detail.resourceQuotas', 'ResourceQuotas')}>
         {Array.isArray(resourceQuotas) && resourceQuotas.length > 0 ? (
           <div className="space-y-3">
             {resourceQuotas.map(rq => (
@@ -322,11 +322,11 @@ export default function NamespaceInfo({ name }: Props) {
               </div>
             ))}
           </div>
-        ) : quotasError ? <ListReadFailure error={quotasError} list="Resource Quotas" /> : <NoneText />}
+        ) : quotasError ? <ListReadFailure error={quotasError} list="ResourceQuotas" /> : <NoneText />}
       </InfoSection>
 
       {/* Limit Ranges */}
-      <InfoSection title={tr('namespaces.detail.limitRanges', 'Limit Ranges')}>
+      <InfoSection title={tr('namespaces.detail.limitRanges', 'LimitRanges')}>
         {Array.isArray(limitRanges) && limitRanges.length > 0 ? (
           <div className="space-y-3">
             {limitRanges.map((lr: any) => (
@@ -336,7 +336,7 @@ export default function NamespaceInfo({ name }: Props) {
                   <div key={li} className="overflow-x-auto mb-2">
                     <p className="text-xs text-slate-400 mb-1"><Tx>Type</Tx>: {lim.type || '-'}</p>
                     <table className="w-full text-xs table-fixed min-w-[480px]">
-                      <thead className="text-slate-400"><tr><Th className="text-left py-1 w-[20%]">Resource</Th><Th className="text-left py-1 w-[20%]">Min</Th><Th className="text-left py-1 w-[20%]">Max</Th><Th className="text-left py-1 w-[20%]">Default</Th><Th className="text-left py-1 w-[20%]">Default Req</Th></tr></thead>
+                      <thead className="text-slate-400"><tr><Th className="text-left py-1 w-[20%]">Resource</Th><Th className="text-left py-1 w-[20%]">Min</Th><Th className="text-left py-1 w-[20%]">Max</Th><Th className="text-left py-1 w-[20%]">Default</Th><Th className="text-left py-1 w-[20%]">Default req</Th></tr></thead>
                       <tbody className="divide-y divide-slate-800">
                         {Object.keys({ ...lim.min, ...lim.max, ...lim.default, ...lim.default_request }).map(res => (
                           <tr key={res} className="text-slate-200">
@@ -354,7 +354,7 @@ export default function NamespaceInfo({ name }: Props) {
               </div>
             ))}
           </div>
-        ) : limitRangesError ? <ListReadFailure error={limitRangesError} list="Limit Ranges" /> : <NoneText />}
+        ) : limitRangesError ? <ListReadFailure error={limitRangesError} list="LimitRanges" /> : <NoneText />}
       </InfoSection>
 
       {/* Pods */}

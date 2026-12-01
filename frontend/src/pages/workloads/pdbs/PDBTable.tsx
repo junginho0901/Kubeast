@@ -107,17 +107,17 @@ export function PDBTable({
               </th>
               <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('minAvailable')}>
                 <SortButton>
-                  {tr('pdbs.table.minAvailable', 'Min Available')}{renderSortIcon('minAvailable')}
+                  {tr('pdbs.table.minAvailable', 'Min available')}{renderSortIcon('minAvailable')}
                 </SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('maxUnavailable')}>
                 <SortButton>
-                  {tr('pdbs.table.maxUnavailable', 'Max Unavailable')}{renderSortIcon('maxUnavailable')}
+                  {tr('pdbs.table.maxUnavailable', 'Max unavailable')}{renderSortIcon('maxUnavailable')}
                 </SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('allowedDisruptions')}>
                 <SortButton>
-                  {tr('pdbs.table.allowedDisruptions', 'Allowed Disruptions')}{renderSortIcon('allowedDisruptions')}
+                  {tr('pdbs.table.allowedDisruptions', 'Allowed disruptions')}{renderSortIcon('allowedDisruptions')}
                 </SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('currentHealthy')}>

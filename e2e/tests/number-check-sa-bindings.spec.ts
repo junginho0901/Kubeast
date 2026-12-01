@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
 
-// A ServiceAccount drawer's Effective Permissions on self count what the API server applies to it, the subjects a pod's RBAC
+// A ServiceAccount drawer's Effective permissions on self count what the API server applies to it, the subjects a pod's RBAC
 // tab matches: the ServiceAccount itself, its user name, the group of every ServiceAccount and of its namespace. Compared with
 // kubectl's bindings and with what `kubectl auth can-i` as that ServiceAccount allows through each.
 
@@ -95,7 +95,7 @@ function readSection(page: Page, clickNext = false) {
     const txt = (el: Element) => (el as HTMLElement).innerText.replace(/\s+/g, ' ').trim()
     const sec = [...root.querySelectorAll('[data-detail-section]')].find((s) => {
       const t = s.firstElementChild?.firstElementChild
-      return !!t && t.tagName === 'P' && txt(t).startsWith('Effective Permissions')
+      return !!t && t.tagName === 'P' && txt(t).startsWith('Effective permissions')
     })
     if (!sec) return null
     const pager = [...sec.querySelectorAll('span')].find((s) => /^\d+-\d+ \/ \d+$/.test(txt(s)))
@@ -117,7 +117,7 @@ function readSection(page: Page, clickNext = false) {
 
 // Every card, page by page, once the title has its count (the rules load after the bindings).
 async function readCards(page: Page) {
-  await expect.poll(async () => (await readSection(page))?.title, { timeout: 30_000 }).toMatch(/^Effective Permissions \(\d+ bindings?\)$/)
+  await expect.poll(async () => (await readSection(page))?.title, { timeout: 30_000 }).toMatch(/^Effective permissions \(\d+ bindings?\)$/)
   const rulesShown = () => expect.poll(async () => (await readSection(page))?.rulesLoading, { timeout: 30_000 }).toBe(false)
   await rulesShown()
   let read = (await readSection(page))!
@@ -182,7 +182,7 @@ test.describe('number check — a ServiceAccount drawer counts what applies to i
     await page.goto(`/?cluster=${CLUSTER}&detail=${encodeURIComponent(`ServiceAccount/${NS}/${SA}`)}`)
     await page.locator(DRAWER).last().waitFor({ timeout: 20_000 })
     const { title, cards } = await readCards(page)
-    expect(title).toBe(`Effective Permissions (${want.length} bindings)`)
+    expect(title).toBe(`Effective permissions (${want.length} bindings)`)
     expect(cards.map((c) => c.head).sort()).toEqual(want.map((b) => `via ${b.metadata.name} → ${b.roleRef.name}`).sort())
     for (const b of BINDINGS.filter((x) => x.applies)) {
       const card = cards.find((c) => c.head === `via ${b.name} → ${b.name}`)

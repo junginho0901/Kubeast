@@ -92,21 +92,21 @@ export default function WorkloadReplicasSection({
         </InfoGrid>
       </InfoSection>
 
-      <PrometheusSection available={promWorkloadMetrics.available} failure={promWorkloadMetrics.failure} title="Real-time Resource Usage">
+      <PrometheusSection available={promWorkloadMetrics.available} failure={promWorkloadMetrics.failure} title="Real-time resource usage">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
           {getWorkloadMetric('cpu') !== null && (
             <MetricCard label="Total CPU" value={getWorkloadMetric('cpu')!} unit="m" thresholds={{ warn: 1000, danger: 2000 }} />
           )}
           {getWorkloadMetric('memory') !== null && (
             <MetricCard
-              label="Total Memory"
+              label="Total memory"
               value={getWorkloadMetric('memory')! / (1024 * 1024)}
               unit=" MiB"
               thresholds={{ warn: 2048, danger: 4096 }}
             />
           )}
           {getWorkloadMetric('restarts') !== null && (
-            <MetricCard label="Total Restarts" value={getWorkloadMetric('restarts')!} unit="" whole thresholds={{ warn: 5, danger: 20 }} />
+            <MetricCard label="Total restarts" value={getWorkloadMetric('restarts')!} unit="" whole thresholds={{ warn: 5, danger: 20 }} />
           )}
         </div>
         {promWorkloadMetrics.data['cpu_per_pod']?.results && promWorkloadMetrics.data['cpu_per_pod'].results.length > 0 && (

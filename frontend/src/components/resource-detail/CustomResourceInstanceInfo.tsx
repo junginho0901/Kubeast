@@ -204,22 +204,22 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
       {/* any other failure: the reason; what shows is the row, and the spec, status and conditions it does not hold stay out */}
       <DescribeFailure error={describe ? null : error} showingRow />
       <DescribeStale error={error} readAt={dataUpdatedAt} />
-      <InfoSection title={tr('crInstanceInfo.basicInfo', 'Basic Info')}>
+      <InfoSection title={tr('crInstanceInfo.basicInfo', 'Basic info')}>
         <div className="space-y-2">
           <InfoRow label="Kind" value={describe?.kind || rawJson?.kind as string || '-'} />
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="API Version" value={describe?.api_version || `${group}/${version}`} />
+          <InfoRow label="API version" value={describe?.api_version || `${group}/${version}`} />
           <InfoRow label="CRD" value={crdName || '-'} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
         </div>
       </InfoSection>
 
       {/* Additional Printer Columns (the API server's Table of the CRD's columns) */}
       {printerCells.length > 0 && (
-        <InfoSection title={tr('crInstanceInfo.printerColumns', 'Additional Info')}>
+        <InfoSection title={tr('crInstanceInfo.printerColumns', 'Additional info')}>
           <div className="space-y-2">
             {printerCells.map((cell) => (
               <InfoRow
@@ -257,7 +257,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
 
       {/* The fields beside spec and status (a PolicyReport's results, scope, summary), as kubectl describe lists them */}
       {topFields.length > 0 && (
-        <InfoSection title={tr('crInstanceInfo.otherFields', 'Other Fields')}>
+        <InfoSection title={tr('crInstanceInfo.otherFields', 'Other fields')}>
           <div className="space-y-2">
             {topFields.map(([key, value]) => (
               <InfoRow key={key} label={key} value={renderValue(value)} />
@@ -275,7 +275,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
 
       {/* Owner References */}
       {ownerRefs.length > 0 && (
-        <InfoSection title={tr('crInstanceInfo.ownerReferences', 'Owner References')}>
+        <InfoSection title={tr('crInstanceInfo.ownerReferences', 'Owner references')}>
           <div className="space-y-2">
             {ownerRefs.map((ref: any, idx: number) => (
               <div key={idx} data-detail-card="" className="border-b border-hairline py-3 break-words text-xs text-slate-300 space-y-1">
@@ -300,7 +300,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
 
       {/* Managed Fields (server-side apply) */}
       {Array.isArray(describe?.managed_fields) && describe.managed_fields.length > 0 && (
-        <InfoSection title="Managed Fields ({{n}})" titleValues={{ n: describe.managed_fields.length }}>
+        <InfoSection title="Managed fields ({{n}})" titleValues={{ n: describe.managed_fields.length }}>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-slate-400">
@@ -330,7 +330,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
       <EventsSection title={tr('crInstanceInfo.events', 'Events')} events={describe?.events} error={describe?.events_error} loading={isLoading} />
 
       {plural && (
-        <InfoSection title="Peer Instances ({{n}})" titleValues={{ n: peerInstances.length }}>
+        <InfoSection title="Peer instances ({{n}})" titleValues={{ n: peerInstances.length }}>
           {Array.isArray(allInstances) && !followsPeers && (
             <p className="mb-2 text-xs text-slate-400">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
           )}

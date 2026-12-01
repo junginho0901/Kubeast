@@ -10,7 +10,7 @@ import { checkFor, endText, lineState, lineText, openableEnd, type LineCheck } f
 
 // The window a traffic line opens on the right: its ends, what was counted, the ports, the drop reasons and the
 // policies that denied it, and (recent flows) its latest connections — with the NetworkPolicy check for a
-// dropped line and the ends' drawers, whose "Recent Flows" read more. Escape closes it and gives the focus back to the
+// dropped line and the ends' drawers, whose "Recent flows" read more. Escape closes it and gives the focus back to the
 // line (`opener`), unless the check window or an end's drawer is open over it: that one takes the key. Its X gives the
 // focus back to the line too, and the page puts the focus on its title (`titleRef`) when Enter on a line opened it.
 

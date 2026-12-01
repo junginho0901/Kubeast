@@ -108,7 +108,7 @@ export function GatewayTable({
                 <SortButton>{tr('gatewaysPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('class')}>
-                <SortButton>{tr('gatewaysPage.table.class', 'Class Name')}{renderSortIcon('class')}</SortButton>
+                <SortButton>{tr('gatewaysPage.table.class', 'Class name')}{renderSortIcon('class')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('status')}>
                 <SortButton>{tr('gatewaysPage.table.status', 'Conditions')}{renderSortIcon('status')}</SortButton>
@@ -117,7 +117,7 @@ export function GatewayTable({
                 <SortButton>{tr('gatewaysPage.table.listeners', 'Listeners')}{renderSortIcon('listeners')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('routes')}>
-                <SortButton>{tr('gatewaysPage.table.attachedRoutes', 'Attached Routes')}{renderSortIcon('routes')}</SortButton>
+                <SortButton>{tr('gatewaysPage.table.attachedRoutes', 'Attached routes')}{renderSortIcon('routes')}</SortButton>
               </th>
               <th className="col-optional text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('addresses')}>
                 <SortButton>{tr('gatewaysPage.table.addresses', 'Addresses')}{renderSortIcon('addresses')}</SortButton>

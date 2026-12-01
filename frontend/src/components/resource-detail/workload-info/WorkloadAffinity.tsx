@@ -16,7 +16,7 @@ export default function WorkloadAffinity({ affinity, topologySpreadConstraints }
           <div className="space-y-3">
             {affinity!.nodeAffinity && (
               <div className="space-y-1">
-                <div className="text-xs font-medium text-slate-300"><Tx>Node Affinity</Tx></div>
+                <div className="text-xs font-medium text-slate-300"><Tx>Node affinity</Tx></div>
                 {affinity!.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution?.nodeSelectorTerms && (
                   <div className="space-y-1">
                     <div className="text-xs text-slate-500"><Tx>Required</Tx></div>
@@ -55,7 +55,7 @@ export default function WorkloadAffinity({ affinity, topologySpreadConstraints }
             )}
             {affinity!.podAffinity && (
               <div className="space-y-1">
-                <div className="text-xs font-medium text-slate-300"><Tx>Pod Affinity</Tx></div>
+                <div className="text-xs font-medium text-slate-300"><Tx>Pod affinity</Tx></div>
                 {Array.isArray(affinity!.podAffinity.requiredDuringSchedulingIgnoredDuringExecution) && affinity!.podAffinity.requiredDuringSchedulingIgnoredDuringExecution.length > 0 && (
                   <div className="space-y-1">
                     <div className="text-xs text-slate-500"><Tx>Required</Tx></div>
@@ -82,7 +82,7 @@ export default function WorkloadAffinity({ affinity, topologySpreadConstraints }
             )}
             {affinity!.podAntiAffinity && (
               <div className="space-y-1">
-                <div className="text-xs font-medium text-slate-300"><Tx>Pod Anti-Affinity</Tx></div>
+                <div className="text-xs font-medium text-slate-300"><Tx>Pod anti-affinity</Tx></div>
                 {Array.isArray(affinity!.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution) && affinity!.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution.length > 0 && (
                   <div className="space-y-1">
                     <div className="text-xs text-slate-500"><Tx>Required</Tx></div>
@@ -112,15 +112,15 @@ export default function WorkloadAffinity({ affinity, topologySpreadConstraints }
       )}
 
       {topologySpreadConstraints.length > 0 && (
-        <InfoSection title="Topology Spread Constraints">
+        <InfoSection title="Topology spread constraints">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-xs text-left">
               <thead>
                 <tr className="text-xs text-slate-500 border-b border-slate-800">
-                  <Th className="py-1.5 pr-3">Max Skew</Th>
-                  <Th className="py-1.5 pr-3">Topology Key</Th>
-                  <Th className="py-1.5 pr-3">When Unsatisfiable</Th>
-                  <Th className="py-1.5">Label Selector</Th>
+                  <Th className="py-1.5 pr-3">Max skew</Th>
+                  <Th className="py-1.5 pr-3">Topology key</Th>
+                  <Th className="py-1.5 pr-3">When unsatisfiable</Th>
+                  <Th className="py-1.5">Label selector</Th>
                 </tr>
               </thead>
               <tbody className="text-slate-200">

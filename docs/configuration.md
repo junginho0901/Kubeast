@@ -422,6 +422,12 @@ features:
                              # metrics and Hubble (cluster-requirements.md); off: include calls reads nothing and the AI is not offered it
     clientLatency: false     # (alpha) true, with enabled: each call also has the p90 its caller measured, beside its callee's, one query
                              # more a read (cluster-requirements.md §20); off: that query is not made and the answer is as without it
+  helmReleases:
+    maxHistory: 10           # (beta) the revisions of a release left after Kubeast's own upgrade (its Values tab) or rollback (its History
+                             # tab), the oldest deleted as helm upgrade --history-max deletes them; 0: no limit, every revision kept. Only
+                             # the releases Kubeast upgrades or rolls back: one upgraded with helm or a GitOps tool keeps that tool's limit
+                             # Deleting the oldest revisions takes delete on the release's Secrets; a role that can upgrade but not delete
+                             # them fails the upgrade once the release is past the limit (0 deletes none)
   sharedWatch:
     enabled: false           # (alpha) with nodes: the Nodes page's live list of a cluster reads the overview's one node watch
     nodes: false             # (kubeast:cache) instead of a watch per person; each person gets its events only while the cluster answers,
@@ -538,6 +544,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off |
 | `features.callGraph.enabled` | false | alpha | The AI evaluation with it off and on. Tested: the e2e `ai-call-graph.spec.ts` in whole e2e runs on kind (2026-11-25) |
 | `features.callGraph.clientLatency` | false | alpha | Any run with it on against a Prometheus that holds the client histogram, the AI evaluation's `07_one_segment_slow` with it off and on beside `features.callGraph.enabled`, and the planted instruction cases with it on |
+| `features.helmReleases.maxHistory` | 10 | beta | An upgrade and a rollback through the screens of a release past 10 revisions on the kind dev install |
 | `features.sharedWatch.enabled`, `features.sharedWatch.nodes`, `features.sharedWatch.excludeClusters` | false, false, [] | alpha | Any run with it on beyond k8s-service's unit tests: the permission check e2e with accounts of different grants, a crowd opening the Nodes page at once, and a binding removed while a list is open |
 | `features.sharedWatch.clusterScoped`, `features.sharedWatch.excludeKinds` | false, [] | alpha | Any run with it on beyond k8s-service's unit tests: a crowd opening the lists of the cluster's kinds at once (persistent volumes, storage classes, CRDs, cluster roles, namespaces), the permission check e2e on storage classes and persistent volumes, and a binding of a cluster role removed while a list is open |
 | `features.sharedWatch.namespaced` | false | alpha | Any run with it on beyond k8s-service's unit tests: a crowd opening the lists of the namespaced kinds at once (deployments of every namespace and of one, claims, ConfigMaps, a namespace's pods) with accounts limited to namespaces among them, the permission check e2e on deployments in three namespaces, a RoleBinding removed in one namespace while the lists of two are open, and 700 people with a k8s-service restart |
@@ -557,7 +564,7 @@ Helm validates `values.yaml` against the types in `helm/kubeast/values.schema.js
 - A list the chart joins with commas (`auth.oidc.scopes`, `features.alertInvestigation.severities` and the like) may be one string.
 - `null` leaves a value unset, as Helm reads it.
 - Helm accepts keys missing from the schema. This lets it render values from older releases and keys added by a later chart.
-- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>` `minReplicas`, `maxReplicas` and `targetCPUUtilizationPercentage`, and `multicluster.maxTerminalsPerAccount`, `maxFollowedLogsPerAccount`, `maxStreamsPerServer` and `clusterHeaderWaitSec`, and `features.logSearch.service`, `features.logSearch.proxy.concurrency`, `proxy.queueSeconds` and `features.logSearch.urlConcurrency` are left to the chart's own check, which says what to set.
+- `pdb.maxUnavailable`, `podShutdown.preStopSeconds`, `postgresql.maxConnections`, `postgresql.pool.<service>.maxConns`, `autoscaling.<service>` `minReplicas`, `maxReplicas` and `targetCPUUtilizationPercentage`, and `multicluster.maxTerminalsPerAccount`, `maxFollowedLogsPerAccount`, `maxStreamsPerServer` and `clusterHeaderWaitSec`, and `features.logSearch.service`, `features.logSearch.proxy.concurrency`, `proxy.queueSeconds` and `features.logSearch.urlConcurrency`, and `features.helmReleases.maxHistory` are left to the chart's own check, which says what to set.
 
 ## Redis users
 

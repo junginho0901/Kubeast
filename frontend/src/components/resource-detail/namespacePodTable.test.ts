@@ -60,22 +60,22 @@ type Drawer = {
 const drawers: Drawer[] = [
   {
     kind: 'ConfigMap', component: ConfigMapInfo, props: { name: 'cm', namespace: 'ns' }, filter: { config_map: 'cm' },
-    wholeKey: ['cm-used-by-pods', 'ns', 'cm'], title: 'Used By Pods', using: { config_map_refs: ['cm'] },
+    wholeKey: ['cm-used-by-pods', 'ns', 'cm'], title: 'Used by Pods', using: { config_map_refs: ['cm'] },
     prime: (qc) => qc.setQueryData(['configmap-describe', 'ns', 'cm'], { data_keys: [] }),
   },
   {
     kind: 'Secret', component: SecretInfo, props: { name: 'sec', namespace: 'ns' }, filter: { secret: 'sec' },
-    wholeKey: ['secret-used-by-pods', 'ns', 'sec'], title: 'Used By Pods', using: { secret_refs: ['sec'] },
+    wholeKey: ['secret-used-by-pods', 'ns', 'sec'], title: 'Used by Pods', using: { secret_refs: ['sec'] },
     prime: (qc) => qc.setQueryData(['secret-describe', 'ns', 'sec'], { data_keys: [] }),
   },
   {
     kind: 'ServiceAccount', component: ServiceAccountInfo, props: { name: 'web', namespace: 'ns' }, filter: { service_account: 'ns/web' },
-    wholeKey: ['sa-using-pods', 'ns', 'web'], title: 'Pods Using This ServiceAccount', using: { service_account_name: 'web' },
+    wholeKey: ['sa-using-pods', 'ns', 'web'], title: 'Pods using this ServiceAccount', using: { service_account_name: 'web' },
     prime: (qc) => qc.setQueryData(['serviceaccount-describe', 'ns', 'web'], {}),
   },
   {
     kind: 'RoleBinding', component: RoleBindingInfo, props: { name: 'rb', namespace: 'ns' }, filter: { service_account: 'ns/web,ns/worker' },
-    wholeKey: ['rolebinding-bound-pods', 'ns', 'rb'], title: 'Bound Pods via ServiceAccount Subjects', follows: false, using: { service_account_name: 'worker' },
+    wholeKey: ['rolebinding-bound-pods', 'ns', 'rb'], title: 'Bound Pods via ServiceAccount subjects', follows: false, using: { service_account_name: 'worker' },
     prime: (qc) => qc.setQueryData(['rolebinding-describe', 'ns', 'rb'], {
       subjects: [{ kind: 'ServiceAccount', name: 'web' }, { kind: 'ServiceAccount', name: 'worker', namespace: 'ns' }, { kind: 'User', name: 'someone' }],
     }),

@@ -74,15 +74,15 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {!describe && <DescribeFailure error={describeError} showingRow />}
-      <InfoSection title="Basic Info">
+      <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Kind" value="Role" />
           <InfoRow label="Name" value={name} />
           <InfoRow label="Namespace" value={namespace} />
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
-          {describe?.resource_version && <InfoRow label="Resource Version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
-          <InfoRow label="Rules Count" value={describe ? String(describe.rules_count ?? rules.length) : '—'} />
+          {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
+          <InfoRow label="Rules count" value={describe ? String(describe.rules_count ?? rules.length) : '—'} />
         </div>
       </InfoSection>
 
@@ -98,7 +98,7 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
                 <div key={idx} data-detail-card="" className="border-b border-hairline py-3 space-y-2">
                   <div className="text-xs text-slate-300 space-y-1.5 break-words">
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>API Groups:</Tx></span>
+                      <span className="text-xs text-slate-500 mr-2"><Tx>API groups:</Tx></span>
                       <span className="font-mono">{ruleApiGroupsText(rule.apiGroups)}</span>
                     </div>
                     <div>
@@ -117,7 +117,7 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
                     </div>
                     {resourceNames.length > 0 && (
                       <div>
-                        <span className="text-xs text-slate-500 mr-2"><Tx>Resource Names:</Tx></span>
+                        <span className="text-xs text-slate-500 mr-2"><Tx>Resource names:</Tx></span>
                         <span className="font-mono">{resourceNames.join(', ')}</span>
                       </div>
                     )}
@@ -130,14 +130,14 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {ruleConflicts.length > 0 && (
-        <InfoSection title="Rule Conflict Warnings ({{n}})" titleValues={{ n: ruleConflicts.length }}>
+        <InfoSection title="Rule conflict warnings ({{n}})" titleValues={{ n: ruleConflicts.length }}>
           <p className="text-xs text-amber-300 mb-2">
             <Tx>Same (apiGroup, resource) is covered by multiple rules — verbs are unioned at evaluation time but the duplication may be unintentional.</Tx></p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-slate-400">
                 <tr>
-                  <Th className="text-left py-1">API Group</Th>
+                  <Th className="text-left py-1">API group</Th>
                   <Th className="text-left py-1">Resource</Th>
                   <Th className="text-left py-1">Rules</Th>
                 </tr>
@@ -156,7 +156,7 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title={rbError ? 'Referenced By RoleBindings' : 'Referenced By RoleBindings ({{n}})'} titleValues={{ n: referencedBy.length }}>
+      <InfoSection title={rbError ? 'Referenced by RoleBindings' : 'Referenced by RoleBindings ({{n}})'} titleValues={{ n: referencedBy.length }}>
         {rbError ? (
           <p role="alert" data-testid="referenced-by-read-failed" className="text-xs text-amber-300 break-words"><Tx text={unreadableText(rbError.forbidden)} values={{ kind: 'RoleBindings', role: 'Role', reason: rbError.message }} /></p>
         ) : referencedBy.length === 0 ? (

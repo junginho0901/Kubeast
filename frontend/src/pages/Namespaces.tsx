@@ -97,7 +97,7 @@ export default function Namespaces() {
       [tr('namespaces.stats.total', 'Total'), cards.total, 'border-slate-700/70', 'text-slate-400'],
       [tr('namespaces.stats.active', 'Active'), cards.active, 'border-slate-700/70', 'text-emerald-300'],
       [tr('namespaces.stats.terminating', 'Terminating'), cards.terminating, 'border-slate-700/70', 'text-amber-300'],
-      // no "With Labels": every Namespace carries kubernetes.io/metadata.name, so it always equalled Total
+      // no "With labels": every Namespace carries kubernetes.io/metadata.name, so it always equalled Total
     ],
     [cards.active, cards.terminating, cards.total, tr],
   )

@@ -112,13 +112,13 @@ export function GRPCRouteTable({
                 <SortButton>{tr('grpcRoutesPage.table.hostnames', 'Hostnames')}{renderSortIcon('hostnames')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('parents')}>
-                <SortButton>{tr('grpcRoutesPage.table.parentRefs', 'Parent Refs')}{renderSortIcon('parents')}</SortButton>
+                <SortButton>{tr('grpcRoutesPage.table.parentRefs', 'Parent refs')}{renderSortIcon('parents')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('rules')}>
                 <SortButton>{tr('grpcRoutesPage.table.rules', 'Rules')}{renderSortIcon('rules')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('backends')}>
-                <SortButton>{tr('grpcRoutesPage.table.backendRefs', 'Backend Refs')}{renderSortIcon('backends')}</SortButton>
+                <SortButton>{tr('grpcRoutesPage.table.backendRefs', 'Backend refs')}{renderSortIcon('backends')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('status')}>
                 <SortButton>{tr('grpcRoutesPage.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
