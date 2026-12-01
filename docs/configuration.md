@@ -262,6 +262,15 @@ ai:
                            # logsearch and loki_query group lines by shape, k8s_check_service_connectivity adds the Service's path and
                            # broken_at (one pod read each), and the chat reads them for a why question; two rule cards change
                            # (features.md); off: as before
+  causeMode: true          # (alpha) a question of AI Chat that asks why something fails or is slow, its root cause or what is wrong, or
+                           # for the problems of a cluster or namespace, and every alert investigation: no "few calls, one source, stop
+                           # searching" lines, a short rule to gather evidence from several places, at most 20 read tools, the places
+                           # each call read counted by code and, once before the answer, the places no call read named to the model
+                           # (one model call more at least; that answer appears when it is finished). The saved answer keeps them in
+                           # its usage (cause_axes), an investigation in its result. k8s_find_resource's answer of nothing found says
+                           # the search ended, not the work. Its tool results are read up to 12,000 characters unless the model sets
+                           # its own, and issues answers a summary, root-cause candidates, then symptoms by workload, within that
+                           # (features.md, ai-alerts.md); off: as before. Compose sets AI_CAUSE_MODE=true too
   refuseRepeatedReads: false # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
   toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty
@@ -277,6 +286,10 @@ ai:
   pastHints: false         # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
                            # metrics that reach further back; a pod log read without a line says from when to when its lines run; issues
                            # lists the PolicyViolation findings last (features.md); off: as before
+  logReadWhole: true       # (alpha) k8s_get_pod_logs reads the whole log line by line (64 MiB, 1,000,000 lines or 20 s at most, then the
+                           # newest lines) and answers what it read, the line shapes errors first with their first and last time, and the
+                           # newest lines; grep counts the whole log and gives its first and last matches (features.md); false: the last
+                           # 2,000 lines at most, as before. Compose sets AI_LOG_READ_WHOLE=true too
   traceSpanTable: false    # (alpha) true: traces_get answers one line per span in call order (start, duration, self time, the time a client
                            # span spent outside the server span it called) instead of the spans with their attributes (features.md);
                            # off: as before
@@ -517,6 +530,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.findNamespaces` | false | alpha | The AI evaluation with it off and on (chat, with `ai.toolResultDetails` off), and a run on the kind dev install with it on |
 | `ai.askOnceMore` | false | alpha | The AI evaluation with it off and on (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.pastHints` | false | alpha | The AI evaluation's `16_past_outage` asked 70 minutes after with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.logReadWhole` | true | alpha | 0.8.2's AI gate with it off and on (on by default only if that gate passes; off is the way back), the planted instruction cases with it on, and a run on the kind dev install with it on. Tested: tool-server's reads of logs of up to 200 000 lines and of failure shapes without a model (`TestPodLogExposure_*`) |
 | `ai.traceSpanTable` | false | alpha | The AI evaluation with it off and on (its problems with traces), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.yamlSpecFirst` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.redaction.numbered` | false | alpha | A chat on the kind dev install with it and `ai.redaction.pii` on, and the AI evaluation with it off and on |
@@ -530,6 +544,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeDiscovery` | false | alpha | The AI evaluation with it off and on, chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeMode` | true | alpha | The 0.8.2 AI gate with it off and on (chat and alert investigations, the same model three times or more), the planted instruction cases with it on, and a run on the kind dev install with it on. Tested: its off path to the byte, its questions and its one note with stand-in model answers in the unit tests, and the `issues` shape on eight made-up cluster states (the object at fault in the first three entries in 15 of 16 against 6 before) |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | Tested: `allowListOnly` on kind, whose network plugin enforced the egress rules (2026-11-24): the chat answered with the model provider's addresses listed and ended with the provider's error without them |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | The alert investigations of the AI evaluation (`scripts/ai-eval.py --alerts`) with each switch off and on, and a run on the kind dev install with them on |
 | `features.alertInvestigation.ledger`, `evidenceCheck` (on, either adds one model call to `maxSteps` when it asks again) | true, true | alpha | The alert investigations of the AI evaluation with each off and on, and a run on the kind dev install with them on |

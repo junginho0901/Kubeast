@@ -1,0 +1,5 @@
+# Words that must not be in what the model is told (tests/test_prompt_deny_words.py): one word or name per line,
+# matched in any case where no letter or digit is next to it. Lines starting with # and empty lines are skipped.
+# The entries below are placeholders that name nothing; the list is filled by whoever holds the names to keep out.
+placeholder-deny-word-one
+placeholder-deny-word-two

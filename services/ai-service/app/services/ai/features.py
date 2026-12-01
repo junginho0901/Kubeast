@@ -15,7 +15,7 @@ import time
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from app.services.ai import screen_permissions
-from app.services.ai.tools import CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
+from app.services.ai.tools import CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
 from app.services.investigation import settings as investigation_settings
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
 
@@ -234,8 +234,8 @@ def _names(tools: List[Dict]) -> List[str]:
 async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     """The chat's tool list for the service's active cluster and token, timeline's changes view and the words of
     AI_QUIET_CHANGES, AI_TOOL_RESULT_DETAILS, AI_TRACE_SPAN_TABLE, AI_YAML_SPEC_FIRST, AI_FAULT_ONSET,
-    CALL_GRAPH_CLIENT_LATENCY, AI_EDGE_GAP and AI_CAUSE_DISCOVERY only with their switches."""
-    tools = offer_cause_discovery(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(tools))))))
+    CALL_GRAPH_CLIENT_LATENCY, AI_EDGE_GAP, AI_CAUSE_DISCOVERY and AI_LOG_READ_WHOLE only with their switches."""
+    tools = offer_log_read_whole(offer_cause_discovery(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(tools)))))))
     names = _names(tools)
     if not any(gated(n) or n in PARAM_GATES for n in names):
         return tools

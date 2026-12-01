@@ -49,6 +49,7 @@ import httpx
 from app.database import get_db_service, utcnow
 from app.services import cause_object, model_uses, rule_cards
 from app.services.ai import access as access_mod
+from app.services.ai import cause_mode
 from app.services.ai import limits
 from app.services.ai import tool_calls
 from app.services.ai import tool_replay
@@ -307,6 +308,13 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     progress.update(provider=service.provider or "", model=service.model or "")
     from app.services.ai import features as feature_gate
     tools = await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service)
+    # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, the axes the run's calls read and the checks of the report
+    # against them (app/services/ai/cause_mode.py)
+    cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg)) \
+        if cfg.cause_mode and tools else None
+    limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
+    if cause is not None:
+        tools = cause.tools
     context = ToolContext(session_id=f"investigation:{row.id}")
     # ai.ruleCards.investigations: at most two cards the alert's name and labels pick, after step 0 in the first message.
     card_settings = rule_cards.load()
@@ -428,6 +436,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
             result = json.dumps({"status": "audit_unavailable"})
             outcome = tool_calls.REFUSED
         tool_calls.counted(name, outcome)
+        if cause is not None:
+            cause.called(name, args, ok=ran and not entry.get("error"), step=step, text=result)
         if repeats is not None and ran and not entry.get("error"):
             repeats.note(name, args, step=step, call=number)
         if read is not None:
@@ -516,7 +526,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                       node_neighbors=cfg.node_neighbors and not row.namespace,
                                       # the token holds what its screen asks only with the switch (auth-service)
                                       network_policies=cfg.network_policy and inv_prompt.NETWORK_POLICY_TOOL in
-                                      {(t.get("function") or {}).get("name") for t in tools})
+                                      {(t.get("function") or {}).get("name") for t in tools},
+                                      **({"cause_mode": True} if cause is not None else {}))
     if rca.on(cfg):
         tail = rca.instruction(evidence=cfg.evidence_check, hypotheses=cfg.ledger, verdict=verdict_on, naming=cfg.cause_naming,
                                edges=cfg.edge_gap)
@@ -533,10 +544,13 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     # With the block the answer is longer: every call may answer at rca.ANSWER_TOKENS (the model's own limit first).
     longer = {"answer_tokens": rca.ANSWER_TOKENS} if rca.on(cfg) else {}
     turn = await run_tool_turn(service, messages, tools, run_tool, max_steps=cfg.max_steps, final_message=final_message,
-                               remaining=remaining, lane="investigation", usage=progress["usage"], **longer)
+                               remaining=remaining, lane="investigation", usage=progress["usage"], **longer,
+                               **({"cause": cause} if cause is not None else {}))
     usage = turn.usage
     if not turn.answer:
         raise InvestigationError("the model returned no report")
+    if cause is not None:
+        cause.keep(turn.answer)  # ai.causeMode: the checks the report the loop ended with still fails
     answer, steps, extra = turn.answer, turn.steps, {}
     if rca.on(cfg):
         answer, extra["result"], asked = await settle(service, messages, answer, tool_log=tool_log, reads=reads,
@@ -544,6 +558,9 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                                       usage=usage, progress=progress, finish_reason=turn.finish_reason,
                                                       tool_results=turn.results, tools=tools, facts=facts)
         steps += asked
+        if cause is not None and isinstance(extra["result"], dict):
+            extra["result"]["cause_axes"] = cause.record()  # ai.causeMode: the axes read, tried and left
+            extra["result"]["cause_checks"] = cause.record_checks()  # and the checks the notes named and the report fails
     return {
         "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
         + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else ""),

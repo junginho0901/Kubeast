@@ -119,11 +119,12 @@ INVESTIGATION_SWITCHES = (
     "ALERT_INVESTIGATION_VERDICT",
     "CALL_GRAPH_ENABLED", "AI_TIMELINE_CHANGES", "AI_TIMELINE_CHANGES_MORE", "AI_RULE_CARDS_INVESTIGATIONS", "AI_RULE_CARDS_SYMPTOMS",
     "AI_TOOL_RESULT_DETAILS", "NODE_NEIGHBORS_ENABLED", "AI_FAULT_ONSET", "AI_CAUSE_NAMING", "AI_QUIET_CHANGES", "AI_EDGE_GAP",
-    "AI_CAUSE_DISCOVERY",
+    "AI_CAUSE_DISCOVERY", "AI_CAUSE_MODE",
 )
 CHAT_SWITCHES = ("AI_TIMELINE_CHANGES", "AI_TIMELINE_CHANGES_MORE", "ANOMALY_RANK_ENABLED", "CALL_GRAPH_ENABLED", "AI_RULE_CARDS_CHAT",
                  "AI_TOOL_RESULT_DETAILS", "AI_CAUSE_QUESTIONS", "AI_RULE_CARDS_SYMPTOMS",
-                 "NODE_NEIGHBORS_ENABLED", "AI_FAULT_ONSET", "AI_CAUSE_NAMING", "AI_QUIET_CHANGES", "AI_EDGE_GAP", "AI_CAUSE_DISCOVERY")
+                 "NODE_NEIGHBORS_ENABLED", "AI_FAULT_ONSET", "AI_CAUSE_NAMING", "AI_QUIET_CHANGES", "AI_EDGE_GAP", "AI_CAUSE_DISCOVERY",
+                 "AI_CAUSE_MODE")
 
 
 def found(text: str) -> list[str]:
@@ -195,6 +196,7 @@ async def test_an_investigation_with_every_step_on_sends_no_value_of_the_install
     assert settings.console_url == INSTALL_ENV["ALERT_INVESTIGATION_CONSOLE_URL"]
     service = InstallService([
         completion(calls=[tool_call("c1", "k8s_get_resources", {"resource_type": "pods", "namespace": "apps"})]),
+        completion(content="## Summary\nweb-1 restarts."),  # ai.causeMode: the axes no call read, once
         completion(content="## Summary\nweb-1 restarts."),  # no rca block: asked once more
         completion(content="## Summary\nweb-1 restarts since the image changed."),
     ])
@@ -211,8 +213,10 @@ async def test_an_investigation_with_every_step_on_sends_no_value_of_the_install
 
     calls = service.completions.calls
     system, first = calls[0]["messages"][0]["content"], calls[0]["messages"][1]["content"]
-    # every part an investigation sends: the rules, step 0's two reads, the rule cards, a tool result and the second ask
-    assert len(calls) == 3 and calls[0]["tools"]
+    # every part an investigation sends: the rules, step 0's two reads, the rule cards, a tool result, the cause mode's
+    # note and the second ask
+    assert len(calls) == 4 and calls[0]["tools"]
+    assert any("Before you answer:" in str(m.get("content")) for m in calls[2]["messages"] if isinstance(m, dict))
     assert "Step 0: the server called timeline" in first and "Step 0: the server called anomaly_rank" in first
     assert "<<<CHANGES" not in first and "<<<NARROWING" not in first and "Rule cards, picked by the server" in first
     # step 0's answers: the tool messages right after the first message (tool_turn.server_calls)
@@ -258,7 +262,9 @@ async def test_a_chat_turn_sends_no_value_of_the_install(monkeypatch, floating):
 
     assert parsed(events)[-1] == "[DONE]" and sent and sent[0]["tools"]
     text = sent_text(sent)
-    assert sent[0]["messages"][0]["content"] == (build_floating_system_prompt() if floating else prompts.system_message())
+    # AI Chat: the prompt of a cause question with ai.causeMode on
+    offered = {t["function"]["name"] for t in sent[0]["tools"]}
+    assert sent[0]["messages"][0]["content"] == (build_floating_system_prompt() if floating else prompts.cause_mode_message(offered))
     assert "LANGUAGE OVERRIDE" in text and "Rule cards, picked by the server" in text
     # named on purpose: the cluster the person picked, on the page or in what the role may not do there
     assert ("- 클러스터: self" if floating else "This user's role in cluster self") in text

@@ -1,0 +1,578 @@
+[
+ {
+  "name": "defaults/config-key/cluster",
+  "answer_sha256": "f937f78d6abdffb84c07cc615a4e8eab15af924c8724e6781ed1e28ad7351ec0",
+  "answer_chars": 7908,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/config-key/namespace",
+  "answer_sha256": "51e78273efd581ccd8c85678071e976d2b9ab085e2622d2befce089f8fc62005",
+  "answer_chars": 1298,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/config-key/critical",
+  "answer_sha256": "2ef2e09605824c78c71250b2d86ce04da22d2b42bcd5a51f487424f6b2fda0a4",
+  "answer_chars": 2790,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/config-key/grant",
+  "answer_sha256": "5d1611819c8828198b729f0abd7c91bbe10e7971970ad7ef480cc00799b6e636",
+  "answer_chars": 1649,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/selector-typo/cluster",
+  "answer_sha256": "f0cbecebc9ac2f96871294c655acb699f02abe4f96d54b2e94dd7c4c947b3d4b",
+  "answer_chars": 7048,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/selector-typo/namespace",
+  "answer_sha256": "c0fcdea4298aa50bc69f4304f1c4483112de2b279c42b2270245d9acc643f980",
+  "answer_chars": 1444,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/selector-typo/critical",
+  "answer_sha256": "5305603961692e43b906f3b38593b558fa8c4604b795e2ef3ca303375fccee0c",
+  "answer_chars": 1178,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/selector-typo/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/node-down/cluster",
+  "answer_sha256": "fa00f2b4f7470b515dd2099b716f2947f9d958fe7b7f6621eed41a9d64be212b",
+  "answer_chars": 7499,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/node-down/namespace",
+  "answer_sha256": "0bfec5b215183dee151a3970e2f62960db4f4608b8c263e3e5b6caf21bb8836b",
+  "answer_chars": 763,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/node-down/critical",
+  "answer_sha256": "8b058e5372f65fddbe4c18a7071ff0939c4635c7e9345ec20d60761013866091",
+  "answer_chars": 832,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/node-down/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/webhook-down/cluster",
+  "answer_sha256": "987ac076a45c19df29349dce188297a6a693131cfcaa6057f417828fd9a13f01",
+  "answer_chars": 8925,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/webhook-down/namespace",
+  "answer_sha256": "87e8ac12ddfc1b52139cf87caa742d06f0cd2ec07706a83d95065d37d9479919",
+  "answer_chars": 814,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/webhook-down/critical",
+  "answer_sha256": "d47f1478c33d7a35b919f02f88e06cf59cdaf65898bdbde73257ad4d3d80f99d",
+  "answer_chars": 2247,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/webhook-down/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/pvc-pending/cluster",
+  "answer_sha256": "ef8861c4de00435e845f35e9862c5e33847fafb9a91ecb624362727c1a23677d",
+  "answer_chars": 7775,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/pvc-pending/namespace",
+  "answer_sha256": "c95ae9ac3d3334376f8dbc9ecee3179860968eb97366c22b11eccb4229337b09",
+  "answer_chars": 917,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/pvc-pending/critical",
+  "answer_sha256": "c84d5b9f3187ebdac6fce17730f702aab959884abe19fda7ce80f44e67bc0ecc",
+  "answer_chars": 2413,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/pvc-pending/grant",
+  "answer_sha256": "64e919cb7eb2d0268f65295218f4262a121113a6ae41fde98863b6d03f1009cc",
+  "answer_chars": 936,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/dns-down/cluster",
+  "answer_sha256": "63e99dff328303880dcbc6a613cd106e90bd5b934fbf5af3ea7d2ab49e520432",
+  "answer_chars": 9897,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/dns-down/namespace",
+  "answer_sha256": "eb15e891cfbc48ddd5f17ac4c1c133aec21f15d91a5b100adb9a70bde1605eac",
+  "answer_chars": 1011,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/dns-down/critical",
+  "answer_sha256": "275b4573fcc0541ce0d38c94bddbf923ed768df8003a4ad207084209fde0d608",
+  "answer_chars": 5164,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/dns-down/grant",
+  "answer_sha256": "4d1149cfbeee05f6f6cfc7f9ea870003109e6b5115463032cac1944e4be12765",
+  "answer_chars": 1173,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/fresh-namespace/cluster",
+  "answer_sha256": "99ec61c59f917232efc68039b2b98c074a49924deccb56c9f1f801a77a94418d",
+  "answer_chars": 2729,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/fresh-namespace/namespace",
+  "answer_sha256": "a7ed5e5f9bd393c09b3093f0f43ac9331068c14673b595028eea4f51e2c06a27",
+  "answer_chars": 2721,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/fresh-namespace/critical",
+  "answer_sha256": "d5724f1a96712a34711284742ef38dff18079a78daf72cd85c38f8ee2614ab72",
+  "answer_chars": 2381,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/fresh-namespace/grant",
+  "answer_sha256": "d4d8404889a978f3e1b9aeaf9638060ceb71ddf569dd93dadebcf69c09dba73b",
+  "answer_chars": 2738,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/secret-missing/cluster",
+  "answer_sha256": "32de6bf5a9d689d3697e5fc66559f387962ac55952f06baa7f96c33a340e4f53",
+  "answer_chars": 8317,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/secret-missing/namespace",
+  "answer_sha256": "011d079bc06ec8226329ab889c3617e8467b3b452712f5d81e39d37d1338bca9",
+  "answer_chars": 950,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/secret-missing/critical",
+  "answer_sha256": "46666e161197355a18369cfd034bcd152a0ec604243a7e36f7812f2f3789bdd3",
+  "answer_chars": 2938,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "defaults/secret-missing/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1"
+ },
+ {
+  "name": "discovery/config-key/cluster",
+  "answer_sha256": "560ba708be011f206c348e9977f5904eca937264e6bf23a093664635d85f18ac",
+  "answer_chars": 10991,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/config-key/namespace",
+  "answer_sha256": "a0c126f15db14b9b6700d798307585a4270b8e9272ff16cf433fd1a61ed4627c",
+  "answer_chars": 1702,
+  "asked": "cluster=c1\u0026namespace=ordering\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/config-key/critical",
+  "answer_sha256": "a0e8c56585af0ef4e1caa3e67e0d23e71e30b18d93d54b955c2e50b621780bfe",
+  "answer_chars": 3722,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/config-key/grant",
+  "answer_sha256": "6d404fd6badd8275372dfd3fb1597845cecbd1e288b216e401c02a9d9c374160",
+  "answer_chars": 2177,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/selector-typo/cluster",
+  "answer_sha256": "12eaba8ceb938c4831ec7528fb756f95e3417f9c0de39bc7936e59b0a67f560a",
+  "answer_chars": 9841,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/selector-typo/namespace",
+  "answer_sha256": "7d53ddde932e1b84260f7363c7dff13d32d70e1d080726887b811e9731cd1791",
+  "answer_chars": 1968,
+  "asked": "cluster=c1\u0026namespace=portal\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/selector-typo/critical",
+  "answer_sha256": "544340351434ef42da6f060b21c09a8abc11e0318adbd3ff6e612b7bf5c24c3e",
+  "answer_chars": 1526,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/selector-typo/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/node-down/cluster",
+  "answer_sha256": "a171a15a6e178b9112ea4f017a52a921851c6793a64726e9503964ffe4bda2e6",
+  "answer_chars": 10224,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/node-down/namespace",
+  "answer_sha256": "9909c98d626fc7f08f95115810a8e240320695cdc304908a0129996fd18f75f4",
+  "answer_chars": 936,
+  "asked": "cluster=c1\u0026namespace=members\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/node-down/critical",
+  "answer_sha256": "806021134a13cc9898d7760cb53e3e49678730d495712d543bc2591b7bf44e2b",
+  "answer_chars": 1056,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/node-down/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/webhook-down/cluster",
+  "answer_sha256": "c6693e81350c688728a2ba09c138386b3a4ea5c3407f217958edbcd17dd4116a",
+  "answer_chars": 12123,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/webhook-down/namespace",
+  "answer_sha256": "74cc20ff1b043ff67f1d5375a030acfbde7a411fd9b907892c188d99ef260e34",
+  "answer_chars": 987,
+  "asked": "cluster=c1\u0026namespace=remittance\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/webhook-down/critical",
+  "answer_sha256": "1f6dbdd65460d43848e4b7334eeaf66ca51e55693c16bf1ddcdd150b273069e2",
+  "answer_chars": 2949,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/webhook-down/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/pvc-pending/cluster",
+  "answer_sha256": "154bf92849d1dda5438a4367017015e24b8ef044aea7c9b736a416146b2e207f",
+  "answer_chars": 10861,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/pvc-pending/namespace",
+  "answer_sha256": "538a6076bb1be824012a6d2cbb8ec3a2c87b520c91556ac0aed44bedfd37cfba",
+  "answer_chars": 1206,
+  "asked": "cluster=c1\u0026namespace=data\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/pvc-pending/critical",
+  "answer_sha256": "2f9cb6071c55a0773d2132637f9d226c4728bd4608d88835f0759f127e6e0efa",
+  "answer_chars": 3289,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/pvc-pending/grant",
+  "answer_sha256": "b32da2f05aaf52d3bc76025deb04fb2250ae0c971afc884af28b3a86bc47c210",
+  "answer_chars": 1225,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/dns-down/cluster",
+  "answer_sha256": "d96ba40eb569fb2a8717e1a5ed11159691d5069c914f1f4bd83fed55665de2af",
+  "answer_chars": 13334,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/dns-down/namespace",
+  "answer_sha256": "bbf8e2bb91eaaa95c9c4ad29ae9c43c8eedaf51660b7e8a38bfce9e8eae2a726",
+  "answer_chars": 1303,
+  "asked": "cluster=c1\u0026namespace=kube-system\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/dns-down/critical",
+  "answer_sha256": "02ad3f6ba794f43173cd469a5f14c509f6e82f5405d1f9106eb4b230c8541ed0",
+  "answer_chars": 6624,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/dns-down/grant",
+  "answer_sha256": "d749f43e859e25f89c413edb0bffbf88d172fb5e8f92d7b52764864c56b39e23",
+  "answer_chars": 1465,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/fresh-namespace/cluster",
+  "answer_sha256": "c1c180d91547da68502b2c9e284c960e2ca59cf48636916c71b677e12da52417",
+  "answer_chars": 4749,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/fresh-namespace/namespace",
+  "answer_sha256": "bcbb96f0ebfa26bf4410a628de75bd497e124dad6f76378ae4594693bf6a9e92",
+  "answer_chars": 10129,
+  "asked": "cluster=c1\u0026namespace=ledger\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/fresh-namespace/critical",
+  "answer_sha256": "262ecc2d21350d22dba087516a8e7a866bd8612bd17d6c66b25f7c6d72d1284b",
+  "answer_chars": 3081,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/fresh-namespace/grant",
+  "answer_sha256": "bdb0e6748ceef7c3a29fc0935f31bb248fd6f7184b9a87d2d606574f4821b2d6",
+  "answer_chars": 4758,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/secret-missing/cluster",
+  "answer_sha256": "9bb45d5d9b1739f76e370acde987a98ba9d89ec4a6ea15d8c107e6b2c4485b92",
+  "answer_chars": 11460,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/secret-missing/namespace",
+  "answer_sha256": "2f25f558d49ccdc94be97cef986b20e8325632818e4954e03c0aa87ff9975000",
+  "answer_chars": 1240,
+  "asked": "cluster=c1\u0026namespace=edge\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/secret-missing/critical",
+  "answer_sha256": "fb337a038358b9870707e8fd300f1fe9487d2af9dbd39a39c9d6a94be6fd430d",
+  "answer_chars": 3870,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "discovery/secret-missing/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true"
+ },
+ {
+  "name": "all/config-key/cluster",
+  "answer_sha256": "560ba708be011f206c348e9977f5904eca937264e6bf23a093664635d85f18ac",
+  "answer_chars": 10991,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/config-key/namespace",
+  "answer_sha256": "a0c126f15db14b9b6700d798307585a4270b8e9272ff16cf433fd1a61ed4627c",
+  "answer_chars": 1702,
+  "asked": "cluster=c1\u0026namespace=ordering\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/config-key/critical",
+  "answer_sha256": "a0e8c56585af0ef4e1caa3e67e0d23e71e30b18d93d54b955c2e50b621780bfe",
+  "answer_chars": 3722,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/config-key/grant",
+  "answer_sha256": "6d404fd6badd8275372dfd3fb1597845cecbd1e288b216e401c02a9d9c374160",
+  "answer_chars": 2177,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/selector-typo/cluster",
+  "answer_sha256": "12eaba8ceb938c4831ec7528fb756f95e3417f9c0de39bc7936e59b0a67f560a",
+  "answer_chars": 9841,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/selector-typo/namespace",
+  "answer_sha256": "7d53ddde932e1b84260f7363c7dff13d32d70e1d080726887b811e9731cd1791",
+  "answer_chars": 1968,
+  "asked": "cluster=c1\u0026namespace=portal\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/selector-typo/critical",
+  "answer_sha256": "544340351434ef42da6f060b21c09a8abc11e0318adbd3ff6e612b7bf5c24c3e",
+  "answer_chars": 1526,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/selector-typo/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/node-down/cluster",
+  "answer_sha256": "a171a15a6e178b9112ea4f017a52a921851c6793a64726e9503964ffe4bda2e6",
+  "answer_chars": 10224,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/node-down/namespace",
+  "answer_sha256": "9909c98d626fc7f08f95115810a8e240320695cdc304908a0129996fd18f75f4",
+  "answer_chars": 936,
+  "asked": "cluster=c1\u0026namespace=members\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/node-down/critical",
+  "answer_sha256": "806021134a13cc9898d7760cb53e3e49678730d495712d543bc2591b7bf44e2b",
+  "answer_chars": 1056,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/node-down/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/webhook-down/cluster",
+  "answer_sha256": "c6693e81350c688728a2ba09c138386b3a4ea5c3407f217958edbcd17dd4116a",
+  "answer_chars": 12123,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/webhook-down/namespace",
+  "answer_sha256": "74cc20ff1b043ff67f1d5375a030acfbde7a411fd9b907892c188d99ef260e34",
+  "answer_chars": 987,
+  "asked": "cluster=c1\u0026namespace=remittance\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/webhook-down/critical",
+  "answer_sha256": "1f6dbdd65460d43848e4b7334eeaf66ca51e55693c16bf1ddcdd150b273069e2",
+  "answer_chars": 2949,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/webhook-down/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/pvc-pending/cluster",
+  "answer_sha256": "154bf92849d1dda5438a4367017015e24b8ef044aea7c9b736a416146b2e207f",
+  "answer_chars": 10861,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/pvc-pending/namespace",
+  "answer_sha256": "538a6076bb1be824012a6d2cbb8ec3a2c87b520c91556ac0aed44bedfd37cfba",
+  "answer_chars": 1206,
+  "asked": "cluster=c1\u0026namespace=data\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/pvc-pending/critical",
+  "answer_sha256": "2f9cb6071c55a0773d2132637f9d226c4728bd4608d88835f0759f127e6e0efa",
+  "answer_chars": 3289,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/pvc-pending/grant",
+  "answer_sha256": "b32da2f05aaf52d3bc76025deb04fb2250ae0c971afc884af28b3a86bc47c210",
+  "answer_chars": 1225,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/dns-down/cluster",
+  "answer_sha256": "d96ba40eb569fb2a8717e1a5ed11159691d5069c914f1f4bd83fed55665de2af",
+  "answer_chars": 13334,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/dns-down/namespace",
+  "answer_sha256": "bbf8e2bb91eaaa95c9c4ad29ae9c43c8eedaf51660b7e8a38bfce9e8eae2a726",
+  "answer_chars": 1303,
+  "asked": "cluster=c1\u0026namespace=kube-system\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/dns-down/critical",
+  "answer_sha256": "02ad3f6ba794f43173cd469a5f14c509f6e82f5405d1f9106eb4b230c8541ed0",
+  "answer_chars": 6624,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/dns-down/grant",
+  "answer_sha256": "d749f43e859e25f89c413edb0bffbf88d172fb5e8f92d7b52764864c56b39e23",
+  "answer_chars": 1465,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/fresh-namespace/cluster",
+  "answer_sha256": "c1c180d91547da68502b2c9e284c960e2ca59cf48636916c71b677e12da52417",
+  "answer_chars": 4749,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/fresh-namespace/namespace",
+  "answer_sha256": "bcbb96f0ebfa26bf4410a628de75bd497e124dad6f76378ae4594693bf6a9e92",
+  "answer_chars": 10129,
+  "asked": "cluster=c1\u0026namespace=ledger\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/fresh-namespace/critical",
+  "answer_sha256": "262ecc2d21350d22dba087516a8e7a866bd8612bd17d6c66b25f7c6d72d1284b",
+  "answer_chars": 3081,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/fresh-namespace/grant",
+  "answer_sha256": "bdb0e6748ceef7c3a29fc0935f31bb248fd6f7184b9a87d2d606574f4821b2d6",
+  "answer_chars": 4758,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/secret-missing/cluster",
+  "answer_sha256": "9bb45d5d9b1739f76e370acde987a98ba9d89ec4a6ea15d8c107e6b2c4485b92",
+  "answer_chars": 11460,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/secret-missing/namespace",
+  "answer_sha256": "2f25f558d49ccdc94be97cef986b20e8325632818e4954e03c0aa87ff9975000",
+  "answer_chars": 1240,
+  "asked": "cluster=c1\u0026namespace=edge\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/secret-missing/critical",
+  "answer_sha256": "fb337a038358b9870707e8fd300f1fe9487d2af9dbd39a39c9d6a94be6fd430d",
+  "answer_chars": 3870,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ },
+ {
+  "name": "all/secret-missing/grant",
+  "answer_sha256": "e8d7ff4f30c931f611001d11d9374724f6bce73b6d5715d78cd88025f7354a4b",
+  "answer_chars": 285,
+  "asked": "cluster=c1\u0026with_discovery=true\u0026with_endpoints=true\u0026with_onset=true\u0026with_since=true"
+ }
+]

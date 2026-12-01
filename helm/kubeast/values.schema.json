@@ -271,6 +271,7 @@
         "findNamespaces": {"$ref": "#/definitions/switch"},
         "askOnceMore": {"$ref": "#/definitions/switch"},
         "pastHints": {"$ref": "#/definitions/switch"},
+        "logReadWhole": {"$ref": "#/definitions/switch"},
         "traceSpanTable": {"$ref": "#/definitions/switch"},
         "yamlSpecFirst": {"$ref": "#/definitions/switch"},
         "redaction": {
@@ -323,6 +324,7 @@
         "causeNaming": {"$ref": "#/definitions/switch"},
         "edgeGap": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
+        "causeMode": {"$ref": "#/definitions/switch"},
         "providers": {
           "type": ["object", "null"],
           "properties": {

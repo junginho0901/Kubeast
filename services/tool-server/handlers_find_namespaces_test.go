@@ -11,7 +11,7 @@ import (
 func findAlone(t *testing.T, findNS, details string, a args, respond func([]string) (string, error)) (string, [][]string) {
 	t.Helper()
 	t.Setenv("AI_FIND_NAMESPACES", findNS)
-	return findWith(t, details, context.Background(), a, respond)
+	return findWith(t, details, context.Background(), a, respond) // AI_CAUSE_MODE unset
 }
 
 // With AI_FIND_NAMESPACES on and AI_TOOL_RESULT_DETAILS off, a search that matched nothing looks among the namespaces'

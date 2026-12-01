@@ -255,6 +255,19 @@ def _refs(read: _Read) -> list[tuple[str, str]]:
     return [(k, n) for k, n in out if _is_name(n)]
 
 
+def refs_of(tool: str, args: Any, text: str) -> list[tuple[str, str]]:
+    """The (Kind, name) one read shows a workload or pod reads (_refs), for ai.causeMode's checks (ai/cause_verify.py)."""
+    return _refs(_read(0, str(tool or ""), args if isinstance(args, dict) else {}, text or ""))
+
+
+def read_is_of(tool: str, args: Any, text: str, cause: str) -> bool:
+    """Whether one read is of the workload `cause` ("Kind/namespace/name"), a part of it or, for a Pod or a ReplicaSet, the
+    workload it is part of (_of)."""
+    kind, namespace, name = resource(cause)
+    read = _read(0, str(tool or ""), args if isinstance(args, dict) else {}, text or "")
+    return bool(name) and read.kind in WORKLOADS and _of(read, kind, namespace, name)
+
+
 # --- what changed ----------------------------------------------------------------------------------------------------
 
 _REF_PATHS = ((re.compile(r"(?:configMapRef|configMapKeyRef)\.name$"), "ConfigMap"),

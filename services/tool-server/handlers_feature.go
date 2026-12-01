@@ -407,6 +407,10 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err
 	}
+	shapeTo := issuesShapeChars(args)
+	if shapeTo > 0 {
+		q.Set("with_shape", "true")
+	}
 	status, body, err := k8sServiceGet(ctx, headers, "/issues", q)
 	if err != nil {
 		return "", err
@@ -422,6 +426,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 		WindowMinutes int                      `json:"window_minutes"`
 		GeneratedAt   string                   `json:"generated_at"`
 		Issues        []map[string]interface{} `json:"issues"`
+		Created       map[string]string        `json:"namespaces_created"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("issues: unreadable reply: %w", err)
@@ -466,6 +471,9 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	listedLast := ""
 	if pastHints() {
 		kept, listedLast = policyViolationsLast(kept, len(notRead) == 0 && severity == "")
+	}
+	if shapeTo > 0 {
+		return shapedIssuesAnswer(reply.WindowMinutes, reply.GeneratedAt, namespace, scope, kept, notRead, listedLast, reply.Created, shapeTo)
 	}
 	total := len(kept)
 	truncated := false

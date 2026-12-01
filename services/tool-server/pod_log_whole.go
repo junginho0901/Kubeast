@@ -1,0 +1,647 @@
+// k8s_get_pod_logs with AI_LOG_READ_WHOLE (chart ai.logReadWhole, on by default): the whole log of a container is read
+// line by line as kubectl prints it, with times, and only what the answer needs is held — the line shapes with their
+// counts and times, the matches of a search at both ends, the first or the newest lines — so a log of any length takes
+// about the same memory. The read stops at a budget of bytes, lines and time; then the newest lines are read again and
+// the answer says which part of the log was not read. Every answer starts with what was read. Off, or for a read with
+// nothing to say of a log's lines (a failure, an empty log, the kubelet's words in place of one), the answer is the
+// tail read's (handleGetPodLogs).
+
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"os/exec"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/redact"
+)
+
+// logReadWhole is AI_LOG_READ_WHOLE by the one switch rule (config.SwitchOn), read at each answer.
+func logReadWhole() bool { return config.EnvSwitch("AI_LOG_READ_WHOLE") }
+
+// The read's budget. A kubelet keeps a container's log in files of 10 MiB by default, so a whole log is mostly far below
+// it; one past it is read from its start up to it, and its newest lines again.
+var (
+	wholeLogMaxBytes int64 = 64 << 20
+	wholeLogMaxLines       = 1_000_000
+	wholeLogWait           = 20 * time.Second
+	wholeLogEndWait        = 5 * time.Second
+)
+
+const (
+	// wholeLogChars is the answer's length when the call does not say what the model reads of a result: 6,000
+	// characters by default, less room for the console links in front of it.
+	wholeLogChars    = 5600
+	wholeLogCharsMin = 1000
+	wholeLogCharsMax = 60000
+	// wholeLogLineKeep is how much of one line is read; the rest of a longer line is counted.
+	wholeLogLineKeep = 64 << 10
+	// wholeLogHeldChars is how much of a masked line is held for the answer: one more than it shows of a line with
+	// personal data, so it knows a longer one. A line held before it is masked is at most wholeLogRawChars long.
+	wholeLogHeldChars = wholeLogPersonalChars + 1
+	wholeLogRawChars  = 4 << 10
+	// wholeLogMinLine is the fewest characters a line takes in the answer, its number and time.
+	wholeLogMinLine = 20
+	// wholeLogShapeBytes of a line are read for its shape, which keeps logShapeChars.
+	wholeLogShapeBytes = 2048
+	// wholeLogShapesMax shapes are held; past them, an error's or a warning's shape is held up to wholeLogShapesMore more.
+	wholeLogShapesMax  = 5000
+	wholeLogShapesMore = 1000
+	// wholeLogLineChars of a line are shown, wholeLogPersonalChars of one that holds personal data, which is not cut.
+	wholeLogLineChars     = 240
+	wholeLogPersonalChars = 1000
+	wholeLogMatchesHeld   = 200
+	wholeLogTailDefault   = 50
+	wholeLogTailMax       = 2000
+	// wholeLogEndLines are read again of a log whose read a budget stopped.
+	wholeLogEndLines = 200
+	// wholeLogEndBase numbers the lines of that second read, whose place in the log is known from its end only.
+	wholeLogEndBase = 1 << 40
+)
+
+// wholeLogAsk is what a call asks of a log.
+type wholeLogAsk struct {
+	pod, namespace, container string
+	previous, allContainers   bool
+	since                     string
+	sinceTime, untilTime      time.Time
+	sinceLeftOut              bool // since was given beside since_time, which was read
+	grep                      string
+	needles                   []string
+	head, tail                int
+	summary                   bool
+	chars                     int
+	now                       time.Time
+}
+
+func wholeLogAskOf(args map[string]interface{}, now time.Time) wholeLogAsk {
+	a := wholeLogAsk{
+		pod:           argString(args, "pod_name", ""),
+		namespace:     argString(args, "namespace", "default"),
+		container:     argString(args, "container", ""),
+		previous:      argBool(args, "previous"),
+		allContainers: argBool(args, "all_containers"),
+		since:         argString(args, "since", ""),
+		grep:          strings.TrimSpace(argString(args, "grep", "")),
+		summary:       argBool(args, "summary"),
+		now:           now,
+	}
+	if v := argString(args, "since_time", ""); v != "" {
+		if t, err := parseFromTime(v, now); err == nil {
+			a.sinceTime = t.UTC()
+			a.sinceLeftOut = a.since != ""
+			a.since = ""
+		}
+	}
+	if v := argString(args, "until_time", ""); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			a.untilTime = t.UTC()
+		}
+	}
+	for _, part := range strings.Split(a.grep, "|") {
+		if part = strings.ToLower(strings.TrimSpace(part)); part != "" {
+			a.needles = append(a.needles, part)
+		}
+	}
+	a.head = min(max(argInt(args, "head_lines", 0), 0), wholeLogTailMax)
+	a.tail = argInt(args, "tail_lines", wholeLogTailDefault)
+	if a.tail <= 0 {
+		a.tail = wholeLogTailDefault
+	}
+	a.tail = min(a.tail, wholeLogTailMax)
+	a.chars = wholeLogChars
+	if limit := argInt(args, "result_chars", 0); limit > 0 {
+		a.chars = min(max(limit-max(300, limit/16), wholeLogCharsMin), wholeLogCharsMax)
+	}
+	return a
+}
+
+// windowed: the call read a part of the log by time.
+func (a wholeLogAsk) windowed() bool {
+	return a.since != "" || !a.sinceTime.IsZero() || !a.untilTime.IsZero()
+}
+
+// kubectlArgs is the read with times, from the window's start; until_time is the reader's.
+func (a wholeLogAsk) kubectlArgs(tail int) []string {
+	args := []string{"logs", a.pod, "-n", a.namespace}
+	if a.allContainers {
+		args = append(args, "--all-containers=true", "--prefix", "--ignore-errors")
+	} else if a.container != "" {
+		args = append(args, "-c", a.container)
+	}
+	if a.previous {
+		args = append(args, "--previous")
+	}
+	switch {
+	case !a.sinceTime.IsZero():
+		args = append(args, "--since-time="+a.sinceTime.Format(time.RFC3339))
+	case a.since != "":
+		args = append(args, "--since="+a.since)
+	}
+	if tail > 0 {
+		args = append(args, "--tail", fmt.Sprintf("%d", tail))
+	}
+	return append(args, "--timestamps")
+}
+
+// logLineOut is one line held for the answer.
+type logLineOut struct {
+	n         int // its place among the lines read, from 1; past wholeLogEndBase, of the newest lines read again
+	at        time.Time
+	container string
+	text      string // as written, or with masked its credentials masked and at most wholeLogHeldChars
+	masked    bool
+	masks     *redact.Stats
+}
+
+// logRing holds the last lines put in it.
+type logRing struct {
+	items []logLineOut
+	next  int
+	full  bool
+}
+
+func newLogRing(n int) *logRing { return &logRing{items: make([]logLineOut, 0, n)} }
+
+func (r *logRing) push(l logLineOut) {
+	if cap(r.items) == 0 {
+		return
+	}
+	if len(r.items) < cap(r.items) {
+		r.items = append(r.items, l)
+		return
+	}
+	r.items[r.next] = l
+	r.next = (r.next + 1) % len(r.items)
+	r.full = true
+}
+
+// inOrder is what the ring holds, oldest first.
+func (r *logRing) inOrder() []logLineOut {
+	if !r.full {
+		return r.items
+	}
+	return append(slices.Clone(r.items[r.next:]), r.items[:r.next]...)
+}
+
+// wholeLogShape is the lines of one shape.
+type wholeLogShape struct {
+	container   string
+	level       int
+	count       int
+	first, last time.Time
+	example     logLineOut // its first line
+}
+
+// wholeLogRead is a read of a log and what it holds for the answer.
+type wholeLogRead struct {
+	ask   wholeLogAsk
+	creds redact.Options
+
+	lines        int
+	bytes        int64
+	first, last  time.Time
+	lastOf       map[string]time.Time // the newest line read of each container
+	stopped      string               // the budget that stopped the read, "" when it read to the end
+	untilReached bool
+	afterUntil   int
+	unstamped    int
+	notes        []string
+	failed       string // kubectl's failure after lines were read
+	said         string // kubectl's own line of the container it picked
+	defaulted    string
+	endLines     int // the newest lines read again after a stop
+	endFrom      time.Time
+	endFailed    string
+
+	shapes    map[string]*wholeLogShape
+	order     []*wholeLogShape
+	ungrouped int
+	errLines  int
+	errAt     map[int64]int // error lines per minute
+
+	matches       int
+	matchFirst    logLineOut
+	matchLast     logLineOut
+	firstMatches  []logLineOut
+	lastMatches   *logRing
+	matchShapes   map[string]*wholeLogShape
+	matchOrder    []*wholeLogShape
+	head          []logLineOut
+	tail          *logRing
+	runs          map[string][]containerRun
+	runsFailed    string
+	readContainer string
+}
+
+func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
+	creds := redactOpts
+	creds.PII = false // numbered over the whole answer, after this
+	// no more lines are held than the answer can show, at least wholeLogMinLine characters each
+	fit := ask.chars/wholeLogMinLine + 1
+	ask.head = min(ask.head, fit)
+	tail := 0
+	if ask.head == 0 && !ask.summary && len(ask.needles) == 0 {
+		tail = min(max(ask.tail, 1), fit)
+	}
+	return &wholeLogRead{
+		ask: ask, creds: creds, lastOf: map[string]time.Time{}, shapes: map[string]*wholeLogShape{}, errAt: map[int64]int{},
+		lastMatches: newLogRing(min(wholeLogMatchesHeld, fit)), matchShapes: map[string]*wholeLogShape{}, tail: newLogRing(tail),
+	}
+}
+
+// lineOut is a line held for the answer. Its credentials are masked over the whole line before any of it is cut: at
+// once for one past wholeLogRawChars, and for a shorter one, which is held as it is, only if the answer shows it
+// (masking every line of a log would take most of the read's time).
+func (r *wholeLogRead) lineOut(n int, at time.Time, container, text string, now bool) logLineOut {
+	l := logLineOut{n: n, at: at, container: container, text: text}
+	if now || len(text) > wholeLogRawChars {
+		l.mask(r.creds)
+	}
+	return l
+}
+
+// mask masks the line's credentials, once, and holds the start of it.
+func (l *logLineOut) mask(creds redact.Options) {
+	if l.masked {
+		return
+	}
+	masked, stats := redact.Text(l.text, creds)
+	l.text, l.masked = cutRunes(masked, wholeLogHeldChars), true
+	if stats.Count > 0 {
+		l.masks = &stats
+	}
+}
+
+// cutRunes is s cut to at most n characters, at a character's start.
+func cutRunes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	i := 0
+	for count := 0; i < len(s) && count < n; count++ {
+		_, size := utf8.DecodeRuneInString(s[i:])
+		i += size
+	}
+	return s[:i]
+}
+
+// splitLogLine reads a line kubectl printed with --timestamps (and --prefix): the container, the time and the text.
+func splitLogLine(line []byte, prefixed bool) (container string, at time.Time, text []byte, ok bool) {
+	if prefixed && bytes.HasPrefix(line, []byte("[pod/")) {
+		if end := bytes.Index(line, []byte("] ")); end > 0 {
+			ref := line[len("[pod/"):end]
+			if slash := bytes.LastIndexByte(ref, '/'); slash >= 0 {
+				container = string(ref[slash+1:])
+			}
+			line = line[end+2:]
+		}
+	}
+	sp := bytes.IndexByte(line, ' ')
+	stamp := line
+	if sp >= 0 {
+		stamp, text = line[:sp], line[sp+1:]
+	}
+	if len(stamp) < 20 || stamp[4] != '-' || stamp[10] != 'T' {
+		return container, time.Time{}, line, false
+	}
+	t, err := time.Parse(time.RFC3339Nano, string(stamp))
+	if err != nil {
+		return container, time.Time{}, line, false
+	}
+	return container, t.UTC(), text, true
+}
+
+func (r *wholeLogRead) wanted(text string) bool {
+	if len(r.ask.needles) == 0 {
+		return false
+	}
+	lower := strings.ToLower(text)
+	for _, needle := range r.ask.needles {
+		if strings.Contains(lower, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+// take is one line kubectl printed; false stops the read.
+func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool) bool {
+	container, at, raw, stamped := splitLogLine(line, r.ask.allContainers)
+	if !stamped {
+		r.unstamped++
+		if len(r.notes) < 3 {
+			masked, _ := redact.Text(string(raw), r.creds)
+			note := cutRunes(strings.TrimSpace(masked), 200)
+			if container != "" {
+				note = container + ": " + note
+			}
+			r.notes = append(r.notes, note)
+		}
+		return true
+	}
+	if !r.ask.untilTime.IsZero() && at.After(r.ask.untilTime) {
+		if !r.ask.allContainers && !fromEnd {
+			r.untilReached = true
+			return false
+		}
+		r.afterUntil++
+		return true
+	}
+	if fromEnd {
+		if !at.After(r.lastOf[container]) {
+			return true // read in the first part
+		}
+		r.endLines++
+		if r.endFrom.IsZero() {
+			r.endFrom = at
+		}
+	} else {
+		switch {
+		case r.lines >= wholeLogMaxLines:
+			r.stopped = fmt.Sprintf("%d lines", wholeLogMaxLines)
+		case r.bytes+int64(size) > wholeLogMaxBytes:
+			r.stopped = sizeText(wholeLogMaxBytes)
+		case r.lines > 0 && r.lines%256 == 0 && time.Since(start) > wholeLogWait:
+			r.stopped = fmt.Sprintf("%s of reading", wholeLogWait)
+		}
+		if r.stopped != "" {
+			return false
+		}
+		r.lines++
+		r.bytes += int64(size)
+	}
+	n := r.lines
+	if fromEnd {
+		n = wholeLogEndBase + r.endLines
+	}
+	if r.first.IsZero() || at.Before(r.first) {
+		r.first = at
+	}
+	if at.After(r.last) {
+		r.last = at
+	}
+	if at.After(r.lastOf[container]) && !fromEnd {
+		r.lastOf[container] = at
+	}
+	text := string(raw)
+	out := r.lineOut(n, at, container, text, false)
+	shape := podLineShape(text[:min(len(text), wholeLogShapeBytes)], true)
+	key := container + "\x00" + shape
+	s := r.shapes[key]
+	if s == nil {
+		level := levelOf(shape)
+		if len(r.shapes) < wholeLogShapesMax || level != levelOther && len(r.shapes) < wholeLogShapesMax+wholeLogShapesMore {
+			s = &wholeLogShape{container: container, level: level, first: at, last: at, example: r.lineOut(n, at, container, text, true)}
+			r.shapes[key] = s
+			r.order = append(r.order, s)
+		} else {
+			r.ungrouped++
+			if level == levelError {
+				r.errorLine(at)
+			}
+		}
+	}
+	if s != nil {
+		s.count++
+		if at.Before(s.first) {
+			s.first = at
+		}
+		if at.After(s.last) {
+			s.last = at
+		}
+		if s.level == levelError {
+			r.errorLine(at)
+		}
+	}
+	if r.wanted(text) {
+		r.matched(key, out, s)
+	}
+	if r.ask.head > 0 && len(r.head) < r.ask.head && !fromEnd {
+		out.mask(r.creds)
+		r.head = append(r.head, out)
+	}
+	r.tail.push(out)
+	return true
+}
+
+func (r *wholeLogRead) errorLine(at time.Time) {
+	r.errLines++
+	r.errAt[at.Unix()/60]++
+}
+
+func (r *wholeLogRead) matched(key string, out logLineOut, of *wholeLogShape) {
+	r.matches++
+	if r.matches == 1 {
+		r.matchFirst = out
+	}
+	r.matchLast = out
+	r.lastMatches.push(out)
+	if len(r.firstMatches) < wholeLogMatchesHeld {
+		out.mask(r.creds)
+		r.firstMatches = append(r.firstMatches, out)
+	}
+	m := r.matchShapes[key]
+	if m == nil && len(r.matchShapes) < wholeLogShapesMax {
+		level := levelOther
+		if of != nil {
+			level = of.level
+		}
+		out.mask(r.creds)
+		m = &wholeLogShape{container: out.container, level: level, first: out.at, last: out.at, example: out}
+		r.matchShapes[key] = m
+		r.matchOrder = append(r.matchOrder, m)
+	}
+	if m != nil {
+		m.count++
+		if out.at.Before(m.first) {
+			m.first = out.at
+		}
+		if out.at.After(m.last) {
+			m.last = out.at
+		}
+	}
+}
+
+// kubectlLinesExec runs kubectl and hands each line it prints on stdout to line with its size in bytes (the first
+// wholeLogLineKeep of a longer one), until line says to stop; it gives back what kubectl wrote on stderr. Tests replace it.
+var kubectlLinesExec = func(ctx context.Context, argv []string, line func(text []byte, size int) bool) ([]byte, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	cmd := exec.CommandContext(ctx, "kubectl", argv...)
+	errs := newEndBuffer(64 << 10)
+	cmd.Stderr = errs
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	stopped := eachLogLine(out, line)
+	if stopped {
+		stop()
+	}
+	err = cmd.Wait()
+	if stopped {
+		return errs.bytes(), nil
+	}
+	return errs.bytes(), err
+}
+
+// eachLogLine reads r a line at a time; true when line stopped it.
+func eachLogLine(r io.Reader, line func(text []byte, size int) bool) bool {
+	br := bufio.NewReaderSize(r, wholeLogLineKeep)
+	var long []byte
+	size := 0
+	for {
+		chunk, err := br.ReadSlice('\n')
+		size += len(chunk)
+		if err == bufio.ErrBufferFull {
+			if room := wholeLogLineKeep - len(long); room > 0 {
+				long = append(long, chunk[:min(len(chunk), room)]...)
+			}
+			continue
+		}
+		text := chunk
+		if long != nil {
+			if room := wholeLogLineKeep - len(long); room > 0 {
+				long = append(long, chunk[:min(len(chunk), room)]...)
+			}
+			text = long
+		}
+		if size > 0 {
+			text = bytes.TrimSuffix(bytes.TrimSuffix(text, []byte("\n")), []byte("\r"))
+			if !line(text, size) {
+				return true
+			}
+		}
+		if err != nil {
+			return false
+		}
+		long, size = nil, 0
+	}
+}
+
+// runKubectlLines is runKubectl for a read whose lines are taken as they come.
+func runKubectlLines(ctx context.Context, args []string, line func(text []byte, size int) bool) (string, error) {
+	argv, done, err := kubectlCommand(ctx, args)
+	if err != nil {
+		return "", err
+	}
+	defer done()
+	release, err := kubectlSlots.Take(ctx)
+	if err != nil {
+		return "", fmt.Errorf("%d kubectl runs were under way until this call's time ran out: %w", kubectlSlots.Cap(), err)
+	}
+	defer release()
+	stderr, err := kubectlLinesExec(ctx, argv, line)
+	if err != nil {
+		text := strings.TrimSpace(capOutput(stderr))
+		if text == "" {
+			text = err.Error()
+		}
+		return string(stderr), fmt.Errorf("kubectl failed: %s", text)
+	}
+	return string(stderr), nil
+}
+
+// wholeLogNow is the time a read says it was made at; tests set it.
+var wholeLogNow = time.Now
+
+// readWholeLog answers a pod log call by reading the whole log. ok is false where the tail read answers instead: a read
+// that failed before a line, or that holds no line of a log and was not narrowed by time.
+func readWholeLog(ctx context.Context, args map[string]interface{}, headers http.Header) (answer string, ok bool) {
+	r := newWholeLogRead(wholeLogAskOf(args, wholeLogNow().UTC()))
+	start := time.Now()
+	readCtx, cancel := context.WithTimeout(ctx, wholeLogWait+2*time.Second)
+	stderr, err := runKubectlLines(readCtx, r.ask.kubectlArgs(0), func(text []byte, size int) bool {
+		return r.take(text, size, start, false)
+	})
+	cancel()
+	if err != nil && ctx.Err() == nil && readCtx.Err() != nil && r.stopped == "" && r.lines > 0 {
+		r.stopped, err = fmt.Sprintf("%s of reading", wholeLogWait), nil
+	}
+	if ctx.Err() != nil {
+		return "", false
+	}
+	if m := reDefaulted.FindStringSubmatch(stderr); m != nil && m[0] != "" {
+		r.said, r.defaulted = strings.TrimSpace(m[0]), m[1]
+	}
+	if err != nil {
+		if r.lines == 0 {
+			return "", false
+		}
+		masked, _ := redact.Text(strings.TrimPrefix(err.Error(), "kubectl failed: "), r.creds)
+		r.failed = cutRunes(strings.TrimSpace(masked), 300)
+	}
+	if r.lines == 0 && !r.ask.windowed() {
+		return "", false
+	}
+	if r.stopped != "" && r.ask.untilTime.IsZero() {
+		r.readEnd(ctx)
+	}
+	if r.lines > 0 {
+		r.readRuns(ctx, headers)
+	}
+	return r.answer(ctx), true
+}
+
+// readEnd reads the newest lines of a log whose read a budget stopped.
+func (r *wholeLogRead) readEnd(ctx context.Context) {
+	endCtx, cancel := context.WithTimeout(ctx, wholeLogEndWait)
+	defer cancel()
+	if _, err := runKubectlLines(endCtx, r.ask.kubectlArgs(max(wholeLogEndLines, cap(r.tail.items))), func(text []byte, size int) bool {
+		return r.take(text, size, time.Now(), true)
+	}); err != nil {
+		r.endFailed = "the newest lines could not be read"
+	}
+}
+
+// readRuns reads when the pod's containers started, as the caller.
+func (r *wholeLogRead) readRuns(ctx context.Context, headers http.Header) {
+	r.runs, r.runsFailed = containerRuns(ctx, headers, map[string][]string{r.ask.namespace: {r.ask.pod}})
+	switch {
+	case r.ask.container != "":
+		r.readContainer = r.ask.container
+	case r.defaulted != "":
+		r.readContainer = r.defaulted
+	case !r.ask.allContainers:
+		prefix := r.ask.namespace + "/" + r.ask.pod + "/"
+		var only []string
+		for key := range r.runs {
+			if strings.HasPrefix(key, prefix) {
+				only = append(only, strings.TrimPrefix(key, prefix))
+			}
+		}
+		if len(only) == 1 {
+			r.readContainer = only[0]
+		}
+	}
+}
+
+func (r *wholeLogRead) runsOf(container string) []containerRun {
+	if container == "" {
+		container = r.readContainer
+	}
+	return r.runs[r.ask.namespace+"/"+r.ask.pod+"/"+container]
+}
+
+func sizeText(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.1f KiB", float64(n)/(1<<10))
+	}
+	return fmt.Sprintf("%d bytes", n)
+}

@@ -1090,6 +1090,32 @@ tests:
           path: data.AI_CAUSE_DISCOVERY
           value: "false"
 
+  - it: turns the cause question mode on by default, alone
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_MODE
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_QUESTIONS
+          value: "false"
+      - equal:
+          path: data.AI_CAUSE_DISCOVERY
+          value: "false"
+  - it: turns the cause question mode off from ai.causeMode
+    set:
+      ai.causeMode: false
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_MODE
+          value: "false"
+  - it: values without ai.causeMode, as an earlier chart's --reuse-values keeps them, render this chart's default, on
+    set:
+      ai.causeMode: null
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_MODE
+          value: "true"
+
   - it: values without ai.redaction.numbered, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.redaction.pii: true
@@ -1240,6 +1266,28 @@ tests:
       - equal:
           path: data.AI_PAST_HINTS
           value: "false"
+
+  - it: reads the whole pod log by default
+    asserts:
+      - equal:
+          path: data.AI_LOG_READ_WHOLE
+          value: "true"
+
+  - it: turns the whole pod log read off from ai.logReadWhole
+    set:
+      ai.logReadWhole: false
+    asserts:
+      - equal:
+          path: data.AI_LOG_READ_WHOLE
+          value: "false"
+
+  - it: values without ai.logReadWhole, as an earlier chart's --reuse-values keeps them, render it on, the chart's default
+    set:
+      ai.logReadWhole: null
+    asserts:
+      - equal:
+          path: data.AI_LOG_READ_WHOLE
+          value: "true"
 
   - it: keeps the namespace search of k8s_find_resource off by default
     asserts:

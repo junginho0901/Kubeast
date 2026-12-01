@@ -70,11 +70,30 @@ def _cut_yaml_above_its_line(content: str, max_chars: int) -> Optional[str]:
     return content[:max_chars - len(line) - 1] + _CUT_MARK + "\n" + line
 
 
+# How tool-server's answer of a whole-log read starts with AI_LOG_READ_WHOLE (tool-server pod_log_answer.go): what was read
+# comes first, then the shapes or the matches, then lines, so its cut keeps the start.
+WHOLE_LOG_HEAD = "# Pod log of "
+
+
+def _cut_whole_log_answer(content: str, max_chars: int) -> Optional[str]:
+    """A whole-log read's answer cut to the model's length at a line's end, keeping its start, or None of another answer."""
+    first, _, rest = content.partition("\n")
+    if not (first.startswith(WHOLE_LOG_HEAD) or first.startswith("# grep ") and rest.startswith(WHOLE_LOG_HEAD)):
+        return None
+    kept = content[:max(max_chars - len(_CUT_MARK), 0)]
+    newline = kept.rfind("\n")
+    return (kept[:newline] if newline > 0 else kept) + _CUT_MARK
+
+
 def _truncate_tool_result_for_llm(content: Optional[str], max_chars: int = LLM_RESULT_CHARS, tool: Optional[str] = None) -> str:
     """Tool 결과를 LLM 입력용으로 축약 (max_chars = 모델의 tool_result_chars, 없으면 6000)"""
     if not isinstance(content, str):
         content = "" if content is None else str(content)
     if len(content) > max_chars:
+        if tool == "k8s_get_pod_logs" and switch.env_on("AI_LOG_READ_WHOLE"):
+            cut = _cut_whole_log_answer(content, max_chars)
+            if cut is not None:
+                return cut
         if tool in _LOG_TOOLS:
             cut = _cut_log_answer(content, max_chars, _LOG_TOOLS[tool])
             if cut is not None:

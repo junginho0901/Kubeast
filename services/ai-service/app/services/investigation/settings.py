@@ -84,6 +84,11 @@ class InvestigationSettings:
     # features.alertInvestigation.pastReports.window (investigation/past.py): the alert's window lists the same alert's
     # earlier investigations; nothing of them reaches a model.
     past_window: bool = False
+    # ai.causeMode (app/services/ai/cause_mode.py): the alert's question is why, so the prompt drops "a few targeted calls" for
+    # the mode's rules, at most 20 tools are offered, the axes each call reads are counted and, once before the report, the
+    # model is told the ones no call read, and once what the checks of the report against the calls found
+    # (ai/cause_verify.py); the result keeps them (cause_axes, cause_checks).
+    cause_mode: bool = False
 
 
 def _on(name: str) -> bool:
@@ -135,4 +140,5 @@ def load() -> InvestigationSettings:
         cause_naming=switch.env_on("AI_CAUSE_NAMING"),
         edge_gap=switch.env_on("AI_EDGE_GAP"),
         past_window=switch.env_on("ALERT_INVESTIGATION_PAST_WINDOW"),
+        cause_mode=switch.env_on("AI_CAUSE_MODE"),
     )

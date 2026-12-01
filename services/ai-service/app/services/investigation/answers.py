@@ -182,4 +182,7 @@ def empty(tool: str, raw: Any) -> bool:
     except RecursionError:
         return False
     counts = [data[key] for key in _COUNTS if isinstance(data.get(key), (int, float)) and not isinstance(data.get(key), bool)]
+    summary = data.get("summary")
+    if tool == "issues" and isinstance(summary, dict) and isinstance(summary.get("rows"), int) and not isinstance(summary["rows"], bool):
+        counts.append(summary["rows"])  # ai.causeMode's answer counts its rows there (tool-server issues_shape.go)
     return not held and (found or 0 in counts) and not any(counts)
