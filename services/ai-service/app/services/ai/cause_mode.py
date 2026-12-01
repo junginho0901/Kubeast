@@ -12,7 +12,8 @@ investigated in AI Chat as every alert investigation is:
   while the last round's calls all failed or fewer than two model calls are left;
 - before the answer is kept, code reads its main cause against the calls' results (ai/cause_verify.py: the cause not read,
   only a start-up error that ended, a workload named while what it depends on failed or changed before, the report and
-  the rca block naming different causes, another failure or change before the start left unnamed); once, the model is told
+  the rca block naming different causes, another failure or change before the start left unnamed, and in AI Chat a log
+  read with error lines that no hypothesis names, whether or not a cause is named); once, the model is told
   what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
   once, two notes in all at most, never while the last round's calls all failed;
 - in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
@@ -568,6 +569,8 @@ class Turn:
                 if h is not None:
                     main = {"resource": h["resource"], "evidence": [c["call"] for c in h["for"]]}
             more = {} if got is None else {"also_said": said, "ledger_main": main}
+            if got is not None and got.status == "ok":  # the calls the hypotheses name, for log errors none weighs
+                more["cited"] = {c["call"] for h in got.hypotheses for side in ("for", "against") for c in h[side]}
             return cause_verify.check(text, self.calls, start=self.start, naming_after=self.naming_after,
                                       offered=self.offered, **more)
         except Exception as e:  # noqa: BLE001 - a fault of the checks leaves the answer as it is

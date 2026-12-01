@@ -18,7 +18,10 @@ results of the same answer's calls, with no read of its own, and finds:
 - report_block_differ: the rca block's main cause is not what the report states as the cause, or the report never names it;
 - unaddressed: another object the results show failing or changed at or before the start (the alert's, else when the
   cause began) that the answer does not name; not one created with more than BURST others (one install), nor a failure
-  marked as a start-up's.
+  marked as a start-up's;
+- log_errors_unweighed (AI Chat, with the hypotheses block read; whether or not the answer names a cause): a log read of
+  the model's own shows error lines (a whole-log read's E shapes, not only a start-up's that ended), and neither a
+  hypothesis nor the answer's text names that call.
 
 What a check finds is one line of the note, naming its evidence: the tool and call, the object and the time. The note goes
 to the model as the server's own words, so it holds kinds, Kubernetes names, times, call numbers and tool names only, never
@@ -30,12 +33,12 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Iterable, Optional, Sequence
+from typing import Any, Collection, Iterable, Optional, Sequence
 
 from app.services import cause_object
 from app.services.investigation import rca
 
-CHECKS = ("cause_not_read", "start_up_only", "victim", "report_block_differ", "unaddressed")
+CHECKS = ("cause_not_read", "start_up_only", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed")
 
 NEAR_BEFORE = timedelta(hours=2)  # how long before the start a change or a failure is a candidate (cause_object.BEFORE)
 SLACK = timedelta(seconds=60)     # how long after the start a time still counts as at it
@@ -78,6 +81,9 @@ _NAME_KEYS = {"name": "", "resource_name": "", "pod_name": "pod", "pod": "pod", 
 _LIST_TOOLS = frozenset(("k8s_get_resources", "k8s_describe_resource", "k8s_get_resource_yaml", "k8s_jq_query",
                          "k8s_tabular_query", "k8s_get_events"))
 _LOG_TOOLS = frozenset(("k8s_get_pod_logs", "logsearch", "loki_query", "loki_patterns", "logfiles", "nodes_log"))
+# The tools that read what a workload's containers wrote (not a node's journal), and those a line may name, in order.
+_CONTAINER_LOG_TOOLS = _LOG_TOOLS - {"nodes_log"}
+LOG_READERS = ("k8s_get_pod_logs", "logsearch", "loki_query")
 _ROW_TOOLS = frozenset(("issues", "anomaly_rank"))
 _CONNECTIVITY = "k8s_check_service_connectivity"
 
@@ -100,6 +106,8 @@ _ONGOING = re.compile(r"\b(?:CrashLoopBackOff|ImagePullBackOff|ErrImagePull|Crea
 _ERRORISH = re.compile(r"error|exception|fail|refused|timeout|timed out|fatal|panic|denied|unavailable|cannot|can't|"
                        r"could not|unable", re.I)
 _LIST_KEY = re.compile(r'"(issues|changes|findings|items|shapes)"\s*:\s*\[')
+# A call the answer's text names: "call 5", "calls 3 and 5", "[call 5]", or the Korean word for a call and its number.
+_CALL_SAID = re.compile(r"\bcalls?\s+((?:\d+(?:\s*(?:,|and|&)\s*)?)+)|\ud638\ucd9c\s*(\d+)", re.I)
 
 # The report's statement of the cause.
 _HEADING = re.compile(r"^[ \t]{0,3}(?:#{1,6}[ \t]+([^\n]*[^ \t#\n]|[^\n])[ \t#]*|(?:\*\*|__)([^*_\n]{1,80}?)(?:\*\*|__)[ \t]*(?::[ \t]*)?)$",
@@ -807,15 +815,56 @@ def _unaddressed(cause: Ref, calls: Sequence[Call], answer: str, at: Optional[da
                  [key for key, _ in nearest[:MAX_NAMED]])
 
 
+def _calls_said(text: str) -> set[int]:
+    """The call numbers a text names (_CALL_SAID)."""
+    out: set[int] = set()
+    for m in _CALL_SAID.finditer(text or ""):
+        out.update(int(n) for n in re.findall(r"\d+", m.group(1) or m.group(2) or ""))
+    return out
+
+
+def _errors_shown(text: str) -> bool:
+    """Whether a whole-log read shows an error line that is not only a start-up's that ended."""
+    return any(m.group(1) == "E" and not (m.group(4) and m.group(5) == "ended") for m in _SHAPE.finditer(text or ""))
+
+
+def _log_errors_unweighed(calls: Sequence[Call], cited: Collection[int]) -> Optional[Found]:
+    """The model's own log reads that show error lines while neither a hypothesis nor the answer names the call."""
+    shown = []
+    for call in calls:
+        if not call.ok or call.number < 1 or call.tool not in _CONTAINER_LOG_TOOLS or call.number in cited:
+            continue
+        if not _errors_shown(call.text):
+            continue
+        head = _LOG_HEAD.search(call.text)
+        shown.append((f"{call.said()} of Pod {head.group(1)}/{head.group(2)}" if head else call.said(),
+                      ("pod", head.group(1), head.group(2)) if head else ("", "", "")))
+    if not shown:
+        return None
+    more = f" and {len(shown) - MAX_NAMED} more" if len(shown) > MAX_NAMED else ""
+    return Found("log_errors_unweighed", "- Log errors not weighed: " + "; ".join(s for s, _ in shown[:MAX_NAMED]) + more
+                 + " shows error lines, and no hypothesis names that call. Error lines in the log of the workload asked "
+                 "about are symptoms to explain: say what they show and use them for or against a hypothesis, or say in "
+                 "one line why they are not related.", [o for _, o in shown[:MAX_NAMED] if o[2]])
+
+
 def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = None, naming_after: bool = False,
-          offered: Iterable[str] = (), also_said: str = "", ledger_main: Optional[dict] = None) -> list[Found]:
-    """The checks of one answer against the calls of the same answer, in the order of CHECKS; [] when the answer names no
-    cause. `start`: the symptom's start (an alert's) in UTC without a zone. `naming_after`: ai.causeNaming asks about the
-    rca block after this answer, so the victim check leaves out the changes of what the cause reads, which it asks about.
-    `offered`: the tools of the turn, which a line may suggest. `also_said`: what the answer says outside its text (the
-    chat's hypotheses, cause_ledger), which the victim and unaddressed checks count as said, as they do an rca block's.
-    `ledger_main`: the chat's main hypothesis as {"resource", "evidence"}, its main cause where the text has no rca block."""
+          offered: Iterable[str] = (), also_said: str = "", ledger_main: Optional[dict] = None,
+          cited: Optional[Collection[int]] = None) -> list[Found]:
+    """The checks of one answer against the calls of the same answer, in the order of CHECKS; of a cause's only
+    log_errors_unweighed when the answer names no cause. `start`: the symptom's start (an alert's) in UTC without a zone.
+    `naming_after`: ai.causeNaming asks about the rca block after this answer, so the victim check leaves out the changes
+    of what the cause reads, which it asks about. `offered`: the tools of the turn, which a line may suggest; the log
+    checks run only with a log tool among them. `also_said`: what the answer says outside its text (the chat's
+    hypotheses, cause_ledger), which the victim and unaddressed checks count as said, as they do an rca block's.
+    `ledger_main`: the chat's main hypothesis as {"resource", "evidence"}, its main cause where the text has no rca block.
+    `cited`: the calls the chat's hypotheses name, read with the answer's own "call N" for log_errors_unweighed (None:
+    not run, as in an investigation)."""
+    offered = tuple(offered)
     text = answer or ""
+    logs = []
+    if cited is not None and any(t in offered for t in LOG_READERS):
+        logs.append(_log_errors_unweighed(calls, set(cited) | _calls_said(text)))
     said = f"{text}\n{also_said}" if also_said else text
     report, block, status = rca.split(text)
     if status != "ok":
@@ -827,7 +876,7 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
         given = ledger_main
     cause = parse_ref(given["resource"]) if given is not None else (st.main if block is None else None)
     if cause is None or not cause.name:
-        return []
+        return [f for f in logs if f is not None]
     reads = reads_of(cause, calls)
     evidence = [n for n in _list(given.get("evidence")) if isinstance(n, int) and not isinstance(n, bool)] if given else []
     began = _time(given.get("started_at")) if given is not None else None
@@ -841,5 +890,5 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     victim = _victim(cause, calls, reads, said, block, st, at, naming_after and block is not None)
     found = [_not_read(cause, calls, reads, offered), _start_up_only(cause, calls, reads, evidence), victim,
              _differ(cause, st, report) if main is not None else None,
-             _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())]
+             _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())] + logs
     return [f for f in found if f is not None]
