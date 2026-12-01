@@ -519,7 +519,9 @@
     "clusterChecking": "Checking connection...",
     "clusterConnected": "Cluster connected",
     "clusterDisconnected": "Cluster disconnected",
-    "noAccessibleCluster": "No accessible cluster"
+    "noAccessibleCluster": "No accessible cluster",
+    "screenFailed": "This screen stopped on an error and is not shown.",
+    "detailsFailed": "These details stopped on an error and are not shown."
   },
   "pods": {
     "title": "Pods",

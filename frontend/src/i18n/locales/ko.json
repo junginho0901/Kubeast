@@ -517,7 +517,9 @@
     "clusterChecking": "연결 확인 중...",
     "clusterConnected": "클러스터 연결됨",
     "clusterDisconnected": "클러스터 연결 안 됨",
-    "noAccessibleCluster": "접근 가능한 클러스터 없음"
+    "noAccessibleCluster": "접근 가능한 클러스터 없음",
+    "screenFailed": "이 화면을 그리다가 오류가 나서 보이지 않습니다.",
+    "detailsFailed": "이 상세 정보를 그리다가 오류가 나서 보이지 않습니다."
   },
   "pods": {
     "title": "Pods",
