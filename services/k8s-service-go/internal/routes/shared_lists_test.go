@@ -447,6 +447,79 @@ func TestAPersonTheClusterRefusesIsNeverAnsweredFromTheSharedList(t *testing.T) 
 	}
 }
 
+// Crowds on two namespaces' lists, every namespace's list and two queries of one list at the same moment are each
+// answered by a read of their own: no answer reaches a list of another place or another query.
+func TestASharedListNeverAnswersAnotherPlaceOrQuery(t *testing.T) {
+	api := newListAPI()
+	api.delay = 60 * time.Millisecond
+	srv := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
+	paths := map[string][]string{
+		"/api/v1/namespaces/shop/configmaps?force_refresh=false":  {"shop"},
+		"/api/v1/namespaces/tools/configmaps?force_refresh=false": {"tools"},
+		"/api/v1/configmaps/all?force_refresh=false":              {"shop", "tools"},
+		"/api/v1/namespaces/shop/configmaps?force_refresh=true":   {"shop"},
+	}
+	type got struct {
+		path string
+		a    answer
+	}
+	answers := make(chan got, 64)
+	var wg sync.WaitGroup
+	for path := range paths {
+		for _, u := range people(6) {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				answers <- got{path, listAsk(t, srv, u, "", path)}
+			}()
+		}
+	}
+	wg.Wait()
+	close(answers)
+	bodies := map[string]map[string]bool{}
+	for g := range answers {
+		if g.a.status != http.StatusOK {
+			t.Errorf("%s: %d %.200s", g.path, g.a.status, g.a.body)
+			continue
+		}
+		var rows []map[string]any
+		if err := json.Unmarshal([]byte(g.a.body), &rows); err != nil {
+			t.Fatalf("%s: %v", g.path, err)
+		}
+		seen := map[string]bool{}
+		for _, row := range rows {
+			seen[fmt.Sprint(row["namespace"])] = true
+		}
+		var namespaces []string
+		for ns := range seen {
+			namespaces = append(namespaces, ns)
+		}
+		sort.Strings(namespaces)
+		if !slices.Equal(namespaces, paths[g.path]) {
+			t.Errorf("%s: rows of %v, want %v", g.path, namespaces, paths[g.path])
+		}
+		if bodies[g.path] == nil {
+			bodies[g.path] = map[string]bool{}
+		}
+		bodies[g.path][g.a.body] = true
+	}
+	for path, b := range bodies {
+		if len(b) != 1 {
+			t.Errorf("%s: %d different answers at one moment", path, len(b))
+		}
+	}
+	// the two queries of one list are two reads as kubeast:cache, not one
+	shop := 0
+	for _, l := range api.listsOf(cacheUser) {
+		if l == "/api/v1/namespaces/shop/configmaps" {
+			shop++
+		}
+	}
+	if shop < 2 {
+		t.Errorf("%d reads of shop's ConfigMaps as kubeast:cache for two queries at once: %v", shop, api.allLists())
+	}
+}
+
 // A read started before a person asked does not answer them: the person who came while one read as kubeast:cache was
 // under way, after the objects changed, gets the next read, which lists them as they are now.
 func TestASharedListReadStartedBeforeAPersonAskedDoesNotAnswerThem(t *testing.T) {
