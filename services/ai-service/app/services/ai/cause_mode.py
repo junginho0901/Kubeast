@@ -520,6 +520,8 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
 MAX_NOTES = 2  # the model calls the notes add to one answer at most: the axes' and the checks', or one with both
 # The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
 PAST_A_LOG = (ADMISSION, SCHEDULING)
+# What says a pod is not past scheduling yet, in any result of the answer.
+_NOT_SCHEDULED = re.compile(r"\bPending\b|FailedScheduling|Unschedulable")
 CHECKS_LEAD = "the server read it against the results of this answer's calls and found:"
 CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call already settles one, say so in one short line.")
 
@@ -589,6 +591,7 @@ class Turn:
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
+    asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -669,6 +672,22 @@ class Turn:
             log.warning("the cause mode's checks failed: %s", safe_error(e))
             return []
 
+    def _asked_logs_with_errors(self) -> list:
+        """The calls whose whole-log read of a pod of the workload the question names (`asked`) shows error lines, none
+        while any result of the answer shows a pod not past scheduling."""
+        if not self.asked or any(c.ok and _NOT_SCHEDULED.search(c.text or "") for c in self.calls):
+            return []
+        namespace, words = self.asked
+        out = []
+        for c in self.calls:
+            if not c.ok or c.tool != "k8s_get_pod_logs" or not cause_verify._errors_shown(c.text):
+                continue
+            head = cause_verify._LOG_HEAD.search(c.text)
+            if head and (not namespace or head.group(1) == namespace) and \
+                    any(head.group(2) == w or head.group(2).startswith(w + "-") for w in words):
+                out.append(c.number)
+        return out
+
     def note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
         """The note to give before the answer `draft`, or None: the axes no call read, once, and the checks the draft
         fails with its hypotheses not closed, once, in one note when both come at once, MAX_NOTES in all. None when fewer
@@ -677,7 +696,7 @@ class Turn:
         if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
             return None
         unread = [] if self.noted else self.unread()
-        logged = [c.number for c in self.calls if c.ok and c.tool == "k8s_get_pod_logs" and cause_verify._errors_shown(c.text)]
+        logged = self._asked_logs_with_errors() if unread else []
         if logged:  # its container ran: what admitted and scheduled it is behind it
             unread = [a for a in unread if a not in PAST_A_LOG]
         got = None if self.checked or draft is None else self._read_ledger(draft)
@@ -829,8 +848,11 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     if outside:
         prompt = prompt.replace(RULES, RULES + outside_rule(outside), 1)
     # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
+    from app.services.ai.cause_brief import question_names
+
     return Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
-                ledger=True, korean=detect_response_language(message) == "Korean", outside=outside)
+                ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
+                asked=question_names(message or ""))
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,

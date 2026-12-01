@@ -56,11 +56,13 @@ def test_the_scope_rule_goes_to_both_and_the_answer_rule_to_the_chat_alone(monke
     assert cause_mode.SCOPE_RULE not in prompts.system_message() and cause_mode.ANSWER_RULE not in prompts.system_message()
 
 
-def _logs_turn(text):
+def _logs_turn(text, asked=("ns-1", ["app-1"]), more=()):
     from app.services.ai import cause_mode as mode
 
-    turn = mode.Turn(offered=frozenset({"k8s_get_pod_logs", "k8s_get_resources", "timeline"}))
+    turn = mode.Turn(offered=frozenset({"k8s_get_pod_logs", "k8s_get_resources", "timeline"}), asked=asked)
     turn.called("k8s_get_pod_logs", {"pod_name": "app-1-7d9f-x", "namespace": "ns-1"}, ok=True, step=1, text=text)
+    for name, args, result in more:
+        turn.called(name, args, ok=True, step=1, text=result)
     return turn
 
 
@@ -77,6 +79,20 @@ def test_a_log_read_with_errors_leaves_admission_and_scheduling_out_of_the_note(
     quiet = _logs_turn(W1_HEAD + "- ×9 L1 06:00:00→06:00:09 +2s still: INFO ok\n").note_before_answer(steps_left=5)
     assert "admission webhooks, quotas and LimitRanges" in quiet and "scheduling and nodes" in quiet
     assert "already shows error lines" not in quiet
+
+
+@pytest.mark.parametrize("asked, more", [
+    (("ns-1", ["app-2"]), ()),  # the log of a pod of another workload than the one asked about
+    ((), ()),                   # no question's words (an investigation)
+    (("ns-1", ["app-1"]), [("k8s_get_resources", {"resource_type": "pods", "namespace": "ns-1"},
+                            "NAME          READY   STATUS    RESTARTS\napp-1-9x-q   0/1     Pending   0")]),
+    (("ns-1", ["app-1"]), [("k8s_get_events", {"namespace": "ns-1"}, "Warning FailedScheduling 0/3 nodes are available")]),
+])
+def test_admission_and_scheduling_stay_unless_the_asked_workload_runs_and_its_log_shows_errors(asked, more):
+    from tests.test_cause_verify import LOG_STILL
+
+    note = _logs_turn(LOG_STILL, asked=asked, more=more).note_before_answer(steps_left=5)
+    assert "admission webhooks, quotas and LimitRanges" in note and "already shows error lines" not in note
 
 
 def test_the_note_says_it_is_the_servers():
