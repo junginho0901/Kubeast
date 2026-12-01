@@ -1,9 +1,13 @@
-import { useState, type FormEvent, type RefObject } from 'react'
+import { Suspense, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Send, Square } from 'lucide-react'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
+import type { AttachmentLimits } from '@/services/api/types'
+import { LazyAttachButton, LazyAttachmentTray, type AttachmentState } from '@/components/ChatAttachments/state'
 
 interface InputAreaProps {
+  /** chart ai.attachments on: the question's files (a button, paste and drop, chips above the input) */
+  attachments?: { limits: AttachmentLimits; state: AttachmentState }
   /** the textarea, which the panel focuses when it opens */
   inputRef: RefObject<HTMLTextAreaElement | null>
   /** false (or a promise of it): the question was not sent, so it goes back in the box */
@@ -18,9 +22,10 @@ interface InputAreaProps {
 /**
  * 질문 입력 영역. 엔터로 전송, Shift+Enter 줄바꿈, 스트리밍 중엔 중지 버튼 표시.
  */
-export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabled, onNewChat }: InputAreaProps) {
+export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabled, onNewChat, attachments }: InputAreaProps) {
   const { t } = useTranslation()
   const [value, setValue] = useState('')
+  const box = useRef<HTMLDivElement>(null)
   useAutoGrowTextarea(ref, value, 128)
 
   const handleSubmit = (e?: FormEvent) => {
@@ -36,10 +41,10 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
 
   const keys = useChatTextareaKeys(ref, setValue, () => handleSubmit())
 
-  return (
+  const form = (
     <form
       onSubmit={handleSubmit}
-      className="flex items-end gap-2 border-t border-slate-700 bg-slate-900/60 px-3 py-2"
+      className={attachments ? 'flex items-end gap-2 px-3 py-2' : 'flex items-end gap-2 border-t border-slate-700 bg-slate-900/60 px-3 py-2'}
     >
       {onNewChat && (
         <button
@@ -56,6 +61,11 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
         >
           <Plus className="h-4 w-4" />
         </button>
+      )}
+      {attachments && (
+        <Suspense fallback={null}>
+          <LazyAttachButton limits={attachments.limits} state={attachments.state} disabled={isStreaming || disabled} inputRef={ref} />
+        </Suspense>
       )}
       <textarea
         ref={ref}
@@ -93,5 +103,15 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
         </button>
       )}
     </form>
+  )
+
+  if (!attachments) return form
+  return (
+    <div ref={box} className="border-t border-slate-700 bg-slate-900/60">
+      <Suspense fallback={null}>
+        <LazyAttachmentTray limits={attachments.limits} state={attachments.state} disabled={isStreaming || disabled} inputRef={ref} target={box} />
+      </Suspense>
+      {form}
+    </div>
   )
 }

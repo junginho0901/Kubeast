@@ -10,6 +10,8 @@ import { ChatHeader } from './ChatHeader'
 import { useAIChat } from './AIChatContext'
 import { ActionFailure } from '@/components/ActionFailure'
 import type { CopyResult } from './hooks/useMessageActions'
+import type { AttachmentLimits } from '@/services/api/types'
+import type { AttachmentState } from '@/components/ChatAttachments/state'
 
 // AIChat 우측 패널 — Header / (Welcome | MessagesList) / MessageInput.
 // 메시지 0개 + selectedSession 없거나 임시 일 때 welcome 화면, 아니면 messages 리스트.
@@ -26,6 +28,8 @@ interface Props {
   onStop: () => void
   // why the stopped answer was not saved (it stays on screen, but not in the conversation)
   stopSaveFailure?: unknown
+  // chart ai.attachments on: the question's files
+  attachments?: { limits: AttachmentLimits; state: AttachmentState }
   t: TFunction
 }
 
@@ -38,6 +42,7 @@ export function ChatMain({
   onSend,
   onStop,
   stopSaveFailure = null,
+  attachments,
   t,
 }: Props) {
   const { messages, input, setInput, selectedSessionId } = useAIChat()
@@ -78,6 +83,7 @@ export function ChatMain({
         placeholder={t('aiChat.inputPlaceholder')}
         sendLabel={t('aiChat.send')}
         stopLabel={t('aiChat.stop')}
+        attachments={attachments}
       />
     </div>
   )

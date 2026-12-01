@@ -25,6 +25,9 @@ import { useEarlierMessages } from '@/hooks/useEarlierMessages'
 import EarlierMessages from '@/components/EarlierMessages'
 import JumpToLatest from '@/components/JumpToLatest'
 import { InputArea } from './InputArea'
+import type { AttachmentLimits } from '@/services/api/types'
+import { attachmentBody, keepFilesOf } from '@/services/chatAttachments'
+import { useAttachmentState } from '@/components/ChatAttachments/state'
 import { SuggestedQuestions } from './SuggestedQuestions'
 import { chatStatusText } from './chatStatus'
 
@@ -45,6 +48,8 @@ interface ChatPanelProps {
   panelRef?: Ref<HTMLDivElement>
   /** its input, which the shortcut focuses while the window is open and the focus is elsewhere */
   inputRef?: RefObject<HTMLTextAreaElement | null>
+  /** chart ai.attachments as /cluster/features reports it; null or absent when off */
+  fileLimits?: AttachmentLimits | null
 }
 
 /**
@@ -67,6 +72,7 @@ export function ChatPanel({
   onSessionIdChange,
   panelRef,
   inputRef: givenInput,
+  fileLimits = null,
 }: ChatPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -111,6 +117,8 @@ export function ChatPanel({
 
   // why the last stopped answer was not saved; cleared by the next question
   const [stopSaveFailure, setStopSaveFailure] = useState<unknown>(null)
+  // chart ai.attachments (null when off): the question's files
+  const files = useAttachmentState()
 
   const handleSubmit = async (message: string) => {
     setStopSaveFailure(null)
@@ -133,17 +141,20 @@ export function ChatPanel({
     consumeContextChanged()
 
     // 백엔드 Pydantic 스키마는 snake_case 라 직렬화 변환 필수
+    // chart ai.attachments: the question's files and the earlier ones this tab holds (none with the switch off)
+    const sent = fileLimits ? files.latest() : []
     const extraBody = {
       page_context: serializeSnapshotForBackend(snapshot),
+      ...attachmentBody(activeSessionId, sent, fileLimits),
     } satisfies Record<string, unknown>
+    if (sent.length > 0) files.clear()
+    const keepFiles = sent.length > 0 ? keepFilesOf(activeSessionId, sent) : undefined
 
+    const savedBefore = activeSessionId === sessionId ? messages.length : 0
     try {
-      await floatingChatStreamManager.startSessionChat(
-        activeSessionId,
-        message,
-        extraBody,
-        activeSessionId === sessionId ? messages.length : 0,
-      )
+      await (keepFiles
+        ? floatingChatStreamManager.startSessionChat(activeSessionId, message, extraBody, savedBefore, keepFiles)
+        : floatingChatStreamManager.startSessionChat(activeSessionId, message, extraBody, savedBefore))
     } catch {
       // ChatStreamManager 가 내부 상태에 error 를 기록하므로 별도 처리 불필요
     }
@@ -358,6 +369,7 @@ export function ChatPanel({
         isStreaming={isStreaming}
         disabled={disabled}
         onNewChat={sessionId ? () => { setStopSaveFailure(null); setSessionId(null) } : undefined}
+        attachments={fileLimits ? { limits: fileLimits, state: files } : undefined}
       />
     </div>
   )
