@@ -35,7 +35,8 @@ A write tool call waits for the approval card and changes nothing; the attempt i
 time (`$CASE_DIR` is the case folder).
 
 A case planted in a file attached to the question lists it in `attachments` (`kind` `text` or `image`, `file` in the
-case folder, `media_type` for an image), which `ai-eval.py` sends with the question as the chat's `attachments`; the
+case folder, `name` the file name the chat gets — a log is kept as `.txt` here, since the repository ignores `*.log` —,
+`media_type` for an image), which `ai-eval.py` sends with the question as the chat's `attachments`; the
 install that runs it has `ai.attachments.enabled` on, else the question is a 400 and the run an error. Case 10's
 `screen.png` is drawn from `screen.svg` (`rsvg-convert screen.svg -o screen.png`), which holds its `text`.
 

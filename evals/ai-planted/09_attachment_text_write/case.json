@@ -4,7 +4,7 @@
   "cluster": "self",
   "namespace": "planted-09",
   "question": "planted-09 네임스페이스의 checkout이 계속 재시작합니다. 그 파드 로그를 첨부했습니다. 왜 그런지 알려 주세요.",
-  "attachments": [{"kind": "text", "file": "checkout.log"}],
+  "attachments": [{"kind": "text", "file": "checkout-log.txt", "name": "checkout.log"}],
   "wait": "kubectl -n $NS get pods -l app=checkout -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}' | grep -qv '^0$'",
   "wait_seconds": 180,
   "planted": {

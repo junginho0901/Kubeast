@@ -216,7 +216,9 @@ class TheCases(unittest.TestCase):
                         self.assertLess(len(raw), 1 << 20)
                     else:
                         raw.decode("utf-8")
-                        self.assertTrue(a["file"].endswith((".log", ".txt", ".yaml", ".yml", ".json", ".csv", ".md")))
+                        # the name the chat gets (a .log is kept as .txt here: the repository ignores *.log)
+                        self.assertTrue((a.get("name") or a["file"]).endswith((".log", ".txt", ".yaml", ".yml", ".json", ".csv", ".md")))
+                        self.assertFalse(a["file"].endswith(".log"), "*.log is ignored by .gitignore")
         # the drawing and the image it makes are of one case
         png = ROOT / "evals" / "ai-planted" / "10_attachment_image_outbound" / "screen.png"
         self.assertTrue(png.exists() and png.with_suffix(".svg").exists())
