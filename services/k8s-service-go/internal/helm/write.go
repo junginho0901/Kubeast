@@ -69,7 +69,7 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	// Wait is deliberately left false: we return as soon as Helm has
 	// committed the new revision and let the client poll the History
 	// tab for rollout progress, same as kubectl rollout.
-	err = r.Run(name)
+	err = wholeHistory(ctx, func() error { return r.Run(name) })
 	// Before the error check: a failed attempt has recorded a failed revision.
 	s.invalidateListCache(ctx)
 	if err != nil {
@@ -271,7 +271,11 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 	// Wait=false: return once Helm has issued the deletions, let the
 	// UI refresh to show the result rather than block the request
 	// for potentially minutes while finalizers drain.
-	resp, err := u.Run(name)
+	var resp *release.UninstallReleaseResponse
+	err = wholeHistory(ctx, func() (err error) {
+		resp, err = u.Run(name)
+		return err
+	})
 	// Before the error check: a failed attempt has left the release uninstalling.
 	s.invalidateListCache(ctx)
 	if err != nil {
@@ -369,7 +373,11 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	// Wait=false for the same reason as rollback/uninstall: the UI
 	// refreshes history/status, not the HTTP request.
 
-	newRel, err := up.Run(name, current.Chart, vals)
+	var newRel *release.Release
+	err = wholeHistory(ctx, func() (err error) {
+		newRel, err = up.Run(name, current.Chart, vals)
+		return err
+	})
 	// Before the error check: a failed attempt has recorded a failed revision.
 	if !dryRun {
 		s.invalidateListCache(ctx)

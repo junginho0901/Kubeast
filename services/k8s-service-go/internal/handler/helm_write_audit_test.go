@@ -202,6 +202,15 @@ func TestHelmUpgradeRowNamesTheRevisionsHelmDeleted(t *testing.T) {
 	}
 }
 
+// A Helm action that waited past its time for a place among those that hold every revision is a 503 with the reason.
+func TestHelmBusyIsA503WithItsReason(t *testing.T) {
+	w := httptest.NewRecorder()
+	(&Handler{}).handleHelmError(w, fmt.Errorf("upgrade: %w", helm.ErrBusy))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "try again in a moment") {
+		t.Errorf("status %d, body %s", w.Code, w.Body.String())
+	}
+}
+
 func sortedStrings(s []string) []string {
 	out := append([]string(nil), s...)
 	sort.Strings(out)
