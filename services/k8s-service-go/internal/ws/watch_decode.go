@@ -22,7 +22,8 @@ import (
 // screens at once hold 640 KiB more each. The watches here go through a client of the same REST config whose decoder
 // skips, in the bytes, what the row of the event's kind does not read (watchShapes), and builds the same maps of the
 // rest with the same JSON decoder, so the row is the row of the whole object (TestRowsOfTheDecodedPartAreTheRowsOfTheWholeObject).
-// A kind without a shape, a Status and anything the decoder does not follow go to client-go's decoder as before.
+// A kind without a shape, a Status and anything the decoder does not follow go to client-go's decoder as before. Its
+// stream is framed and its events taken apart without the copies client-go's make (watch_frames.go).
 
 // shape is what a row reads of a JSON value. nil reads it whole. Otherwise it reads the fields named in fields of an
 // object, or of each object of a list, each by its own shape (a field set to skip is left out), and with others every
@@ -103,6 +104,11 @@ func newRowWatchClient(cfg *rest.Config, shapeOf watchShapeOf, window int) (dyna
 	for _, info := range c.NegotiatedSerializer.SupportedMediaTypes() {
 		if info.MediaType == runtime.ContentTypeJSON {
 			info.Serializer = rowSerializer{Serializer: info.Serializer, shapeOf: shapeOf}
+			if info.StreamSerializer != nil {
+				stream := *info.StreamSerializer
+				stream.Serializer, stream.Framer = eventEnvelope{stream.Serializer}, rowFramer{stream.Framer}
+				info.StreamSerializer = &stream
+			}
 			infos = append(infos, info)
 		}
 	}
