@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// ScreenBoundary (Layout's route outlet and detail drawer) keeps an error a child throws while drawing to its own place:
-// the catalog's line and the error's message there, Retry (and Close for the drawer), the sibling beside it drawn as
-// before; the same address keeps the line, another one draws the child again, and with no error the child is drawn
-// alone. The tree runs in react-dom with a few DOM parts, as ModelUses.test.ts does.
+// ScreenBoundary (Layout's route outlet, detail drawer and floating chat) keeps an error a child throws while drawing to
+// its own place: the catalog's line and the error's message there, Retry (and Close for the drawer and the chat), the
+// sibling beside it drawn as before; the same address keeps the line, another one draws the child again, and with no
+// error the child is drawn alone. The tree runs in react-dom with a few DOM parts, as ModelUses.test.ts does.
 
 vi.hoisted(() => {
   class FakeNode {
@@ -82,7 +82,7 @@ import ScreenBoundary from './ScreenBoundary'
 catalogs.en = en
 catalogs.ko = ko
 
-type Place = 'screen' | 'drawer'
+type Place = 'screen' | 'drawer' | 'chat'
 let root: Root | null = null
 let container: { textContent: string } | null = null
 const caught: unknown[] = []
@@ -136,6 +136,16 @@ describe('ScreenBoundary', () => {
     expect(text).toContain(en.common.retry)
     expect(text).toContain(en.common.close)
     expect(text.startsWith('the sidebar')).toBe(true)
+  })
+
+  it("the floating chat's place says its own line, offers Close and leaves the screen beside it", async () => {
+    const text = await draw('/workloads/pods', true, 'chat')
+    expect(text).toContain(en.floatingChat.failed)
+    expect(text).toContain("Cannot read properties of undefined (reading 'map')")
+    expect(text).toContain(en.common.retry)
+    expect(text).toContain(en.common.close)
+    expect(text.startsWith('the sidebar')).toBe(true)
+    expect(caught).toHaveLength(1)
   })
 
   it('keeps the line at the same address and draws the child again at another', async () => {

@@ -297,13 +297,17 @@ export default function Layout() {
   return (
     <ResourceDetailProvider>
     <div className="min-h-screen bg-slate-900">
-      {/* a drawer or a screen that throws while drawing shows the error in its own place (ScreenBoundary) */}
+      {/* a drawer, the floating chat or a screen that throws while drawing shows the error in its own place (ScreenBoundary) */}
       {clusterSettled && (
         <ScreenBoundary place="drawer" at={location.pathname + location.search}>
           <ResourceDetailDrawer />
         </ScreenBoundary>
       )}
-      {aiOn && <FloatingAIChat />}
+      {aiOn && (
+        <ScreenBoundary place="chat" at={location.pathname + location.search}>
+          <FloatingAIChat />
+        </ScreenBoundary>
+      )}
       <div className="fixed inset-y-0 left-0 w-64 bg-slate-800 border-r border-hairline">
         <div className="flex flex-col h-full">
           <div className="flex items-center gap-3 px-6 border-b border-hairline h-[100px]">

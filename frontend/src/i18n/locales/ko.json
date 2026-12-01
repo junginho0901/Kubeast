@@ -4688,6 +4688,7 @@
   },
   "floatingChat": {
     "title": "AI Chat",
+    "failed": "AI Chat을 그리다가 오류가 나서 보이지 않습니다.",
     "openAriaLabel": "AI Chat 열기",
     "openTitle": "AI Chat 열기 ({{shortcut}})",
     "closeAriaLabel": "닫기",

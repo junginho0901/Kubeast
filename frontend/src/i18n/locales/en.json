@@ -4277,6 +4277,7 @@
   },
   "floatingChat": {
     "title": "AI Chat",
+    "failed": "AI Chat stopped on an error and is not shown.",
     "openAriaLabel": "Open AI Chat",
     "openTitle": "Open AI Chat ({{shortcut}})",
     "closeAriaLabel": "Close",
