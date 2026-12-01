@@ -291,6 +291,7 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 		t.must(fmt.Sprintf("# %d lines after until_time were not counted.", r.afterUntil))
 	}
 	r.runsLine(t)
+	r.rotatedLine(t)
 	if r.said != "" {
 		t.must("# kubectl: " + strings.ReplaceAll(r.said, "\n", "; "))
 	}

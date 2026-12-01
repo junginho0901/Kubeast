@@ -28,8 +28,9 @@ import (
 // logReadWhole is AI_LOG_READ_WHOLE by the one switch rule (config.SwitchOn), read at each answer.
 func logReadWhole() bool { return config.EnvSwitch("AI_LOG_READ_WHOLE") }
 
-// The read's budget. A kubelet keeps a container's log in files of 10 MiB by default, so a whole log is mostly far below
-// it; one past it is read from its start up to it, and its newest lines again.
+// The read's budget. A kubelet keeps a container's log in files of 10 MiB by default and kubectl gives the newest of them
+// (pod_log_rotated.go), so a whole log is mostly far below it; one past it is read from its start up to it, and its
+// newest lines again.
 var (
 	wholeLogMaxBytes int64 = 64 << 20
 	wholeLogMaxLines       = 1_000_000
