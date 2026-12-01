@@ -40,6 +40,19 @@ describe('module registry', () => {
     expect(enabledModules([...MODULES, offModule]).map((m) => m.name)).toEqual(['console'])
   })
 
+  it('turns on a module the chart turns on, as /cluster/features names it, and console whatever it names', () => {
+    const named = (on: string[]) => enabledModules([...MODULES, offModule], on).map((m) => m.name)
+    expect(named(['console', 'dashboards'])).toEqual(['console', 'dashboards'])
+    expect(named(['dashboards'])).toEqual(['console', 'dashboards'])
+    expect(named(['console'])).toEqual(['console'])
+    expect(named(['deploy', 'ci'])).toEqual(['console'])
+    expect(named([])).toEqual(['console'])
+    const on = enabledModules([...MODULES, offModule], ['console', 'dashboards'])
+    expect(menuGroups(all(true), on).flatMap((g) => g.items.map((i) => i.href))).toContain('/dashboards')
+    expect(moduleRoutes(on).map((r) => r.path)).toContain('dashboards')
+    expect(moduleRedirects(on).map((r) => r.path)).toContain('old-dashboards')
+  })
+
   it('gives no menu of a module that is not on', () => {
     const hrefs = menuGroups(all(true), enabledModules([...MODULES, offModule])).flatMap((g) => g.items.map((i) => i.href))
     expect(hrefs).not.toContain('/dashboards')
@@ -159,6 +172,7 @@ describe('module registry', () => {
   it('gives the drawer the tabs of the modules on by their order, console\'s Info and YAML', () => {
     const off = { ...offModule, drawerTabs: [{ id: 'dashboard', defaultLabel: 'Dashboard', icon: () => null, order: 15 }] }
     expect(drawerTabs(enabledModules([...MODULES, off])).map((t) => t.id)).toEqual(['info', 'yaml'])
+    expect(drawerTabs(enabledModules([...MODULES, off], ['dashboards'])).map((t) => t.id)).toEqual(['info', 'dashboard', 'yaml'])
     expect(drawerTabs([...MODULES, { ...off, alwaysOn: true }]).map((t) => t.id)).toEqual(['info', 'dashboard', 'yaml'])
     const tabs = MODULES.flatMap((m) => m.drawerTabs ?? [])
     expect(new Set(tabs.map((t) => t.id)).size).toBe(tabs.length)

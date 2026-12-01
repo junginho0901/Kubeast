@@ -9294,6 +9294,7 @@ ci module on:
       MCP_WRITE_TOOLS: "false"
       METRICS_ENABLED: "true"
       MIGRATIONS_MODE: startup
+      MODULES_ON: ci
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
@@ -12625,6 +12626,7 @@ dashboards module on:
       MCP_WRITE_TOOLS: "false"
       METRICS_ENABLED: "true"
       MIGRATIONS_MODE: startup
+      MODULES_ON: dashboards
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
@@ -19287,6 +19289,7 @@ deploy module on:
       MCP_WRITE_TOOLS: "false"
       METRICS_ENABLED: "true"
       MIGRATIONS_MODE: startup
+      MODULES_ON: deploy
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"

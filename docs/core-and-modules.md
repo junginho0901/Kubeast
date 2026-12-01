@@ -26,11 +26,11 @@ A screen can call another module's API through the gateway. A module's server ne
 
 ## Not there yet
 
-The chart has a `modules.<name>.enabled` switch for each of the four modules. Setting `console` to false stops rendering. The other three modules (`dashboards`, `deploy` and `ci`) are off, and the chart renders nothing for them.
+The chart has a `modules.<name>.enabled` switch for each of the four modules. Setting `console` to false stops rendering. The other three modules (`dashboards`, `deploy` and `ci`) are off. Turned on, a module is named in the ConfigMap's `MODULES_ON`, which k8s-service reports in `/api/v1/cluster/features` as `modules.enabled`, and the chart renders nothing else for it.
 
 For an enabled module, the chart takes each gateway prefix, Service and port from the `api` section of `helm/kubeast/files/modules/<name>.yaml`. No module fills that section yet. For now, `helm/kubeast/files/nginx.conf` defines the console locations. docker-compose mounts the same file. tool-server doesn't accept registrations yet.
 
-The screen registry in `frontend/src/modules/registry.ts` contains only the console contract, `frontend/src/modules/console/contract.ts`. It enables console without reading `modules.*`. The sidebar uses the contract's menu order, `frontend/src/App.tsx` serves its routes and old addresses, and the drawer shows its tabs. `frontend/src/utils/features.ts` reads feature switches from `/cluster/features`.
+The screen registry in `frontend/src/modules/registry.ts` contains only the console contract, `frontend/src/modules/console/contract.ts`. It enables console always and another module while `modules.enabled` names it (`frontend/src/modules/useModulesOn.ts`). Until that answer arrives, an address of such a module shows the loading line, and the browser fetches the module's pages only while it is on (`frontend/src/modules/ModuleOn.tsx`). The sidebar uses the contract's menu order, `frontend/src/App.tsx` serves its routes and old addresses, and the drawer shows its tabs. `frontend/src/utils/features.ts` reads feature switches from `/cluster/features`.
 
 The core and console declare permission categories and their positions in `permissionDeclarations` in `services/auth-service-go/internal/handler/role.go`. auth-service builds its catalog from those declarations. The two parts also declare audit actions in `actionDeclarations` in `services/pkg/audit/catalog.go`. Those declarations must match `docs/audit-log-plan.md` §5-2, which takes precedence. `deploy/images.txt` is the single list of released images.
 

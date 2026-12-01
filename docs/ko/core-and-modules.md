@@ -26,11 +26,11 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 
 ## 아직 없는 것
 
-차트의 `modules.<이름>.enabled` 설정은 네 모듈에 모두 있습니다. `console`은 필수라서 false로 지정하면 렌더링이 중단됩니다. `dashboards`, `deploy`, `ci`는 비활성 상태에서 리소스를 렌더링하지 않습니다.
+차트의 `modules.<이름>.enabled` 설정은 네 모듈에 모두 있습니다. `console`은 필수라서 false로 지정하면 렌더링이 중단됩니다. `dashboards`, `deploy`, `ci`는 꺼져 있습니다. 모듈을 켜면 ConfigMap의 `MODULES_ON`에 그 이름이 들어가고, k8s-service는 이를 `/api/v1/cluster/features`의 `modules.enabled`로 알립니다. 그 밖에 차트가 이 모듈들을 위해 렌더링하는 리소스는 없습니다.
 
 활성 모듈의 게이트웨이 location은 차트 계약 파일 `helm/kubeast/files/modules/<이름>.yaml`로 구성합니다. `api`에는 경로 접두사와 대상 Service, 포트를 지정합니다. 아직 이 항목을 정의한 모듈은 없습니다. console은 docker-compose와 동일하게 `helm/kubeast/files/nginx.conf`에 정의된 location을 사용합니다. tool-server의 도구 등록 기능은 아직 구현되지 않았습니다.
 
-현재 화면 레지스트리(`frontend/src/modules/registry.ts`)에 등록된 계약은 console의 `frontend/src/modules/console/contract.ts` 하나입니다. 화면은 `modules.*`를 읽지 않고 console만 활성화합니다. 사이드바의 메뉴 순서와 서랍 탭은 계약을 따르며 `frontend/src/App.tsx`도 이 계약에 정의된 라우트와 이전 주소를 처리합니다. 개별 기능 스위치는 `/cluster/features`에서 읽습니다(`frontend/src/utils/features.ts`).
+현재 화면 레지스트리(`frontend/src/modules/registry.ts`)에 등록된 계약은 console의 `frontend/src/modules/console/contract.ts` 하나입니다. 화면은 console을 늘 활성화하고, 다른 모듈은 `modules.enabled`에 이름이 있을 때만 활성화합니다(`frontend/src/modules/useModulesOn.ts`). 그 응답이 오기 전에는 해당 모듈의 주소에 로딩 표시가 나오며, 모듈이 켜져 있을 때만 브라우저가 그 모듈의 페이지를 받습니다(`frontend/src/modules/ModuleOn.tsx`). 사이드바의 메뉴 순서와 서랍 탭은 계약을 따르며 `frontend/src/App.tsx`도 이 계약에 정의된 라우트와 이전 주소를 처리합니다. 개별 기능 스위치는 `/cluster/features`에서 읽습니다(`frontend/src/utils/features.ts`).
 
 코어와 console은 `services/auth-service-go/internal/handler/role.go`의 `permissionDeclarations`에 권한 분류와 각 분류의 위치를 선언합니다. auth-service는 이 선언을 읽어 권한 목록을 구성합니다. 감사 액션은 `docs/audit-log-plan.md` §5-2의 카탈로그를 먼저 작성한 다음 코어와 console이 `services/pkg/audit/catalog.go`의 `actionDeclarations`에 맞춰 선언합니다.
 

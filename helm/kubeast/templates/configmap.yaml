@@ -196,6 +196,19 @@ data:
   RETENTION_REVIEW_DAYS: {{ .Values.retention.reviewDays | quote }}
   RETENTION_INVESTIGATION_DAYS: {{ .Values.retention.investigationDays | int64 | quote }}
   TOOL_SERVER_USE_INCLUSTER: "false"
+  {{- /* The modules turned on besides console, those with a contract in files/modules (modules.<name>.enabled, the
+       test kubeast.moduleLocations makes), which k8s-service names in /api/v1/cluster/features for the screens'
+       registry: written only while one is, so an install with them off has the ConfigMap it had */}}
+  {{- $modulesOn := list }}
+  {{- range $path, $_ := .Files.Glob "files/modules/*.yaml" }}
+  {{- $name := base $path | trimSuffix ".yaml" }}
+  {{- if eq (toString (dig $name "enabled" false ($.Values.modules | default dict))) "true" }}
+  {{- $modulesOn = append $modulesOn $name }}
+  {{- end }}
+  {{- end }}
+  {{- with $modulesOn }}
+  MODULES_ON: {{ join "," . | quote }}
+  {{- end }}
   # Feature flags — wired to frontend via /api/v1/cluster/features.
   PROMETHEUS_ENABLED: {{ .Values.features.prometheus.enabled | quote }}
   CLUSTER_STORE_ALLOWED_HOSTS: {{ join "," (dig "clusterStoreAllowedHosts" (list) .Values.features) | quote }}

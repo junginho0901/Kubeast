@@ -358,8 +358,9 @@ gatewayApi:
 # --- Modules ---
 # Kubeast's parts (docs/core-and-modules.md), each turned on and off with one value. console is the screens and services
 # this chart runs and stays on (false stops the render, templates/checks/modules.yaml). dashboards, deploy and ci are
-# off; on, each adds the gateway locations of its contract's api (files/modules/<name>.yaml), none yet, so turning them
-# on changes nothing rendered.
+# off; on, each is named to the screens (MODULES_ON in the ConfigMap, which /api/v1/cluster/features reports) and adds
+# the gateway locations of its contract's api (files/modules/<name>.yaml), none yet; the screens hold no contract of
+# theirs yet either, so turning them on changes nothing the console shows.
 modules:
   console:
     # Stage: beta, tested: the render of the defaults with it (the render snapshot) (docs/configuration.md "Stages of new values").

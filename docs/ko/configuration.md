@@ -198,9 +198,9 @@ resources:               # 컨테이너별 requests / memory limit(전체 목록
 # Kubeast의 부분(core-and-modules.md)마다 스위치 하나. console은 이 차트가 돌리는 것이라 늘 켜 둡니다. false면 렌더가 멈춥니다.
 modules:
   console: { enabled: true }
-  dashboards: { enabled: false }   # (alpha) 계약에 게이트웨이 location이 아직 없어 켜도 렌더가 같습니다
-  deploy: { enabled: false }       # (alpha) 계약에 게이트웨이 location이 아직 없어 켜도 렌더가 같습니다
-  ci: { enabled: false }           # (alpha) 계약에 게이트웨이 location이 아직 없어 켜도 렌더가 같습니다
+  dashboards: { enabled: false }   # (alpha) 켜면 화면에 알립니다(MODULES_ON). 게이트웨이 location과 화면은 아직 없습니다
+  deploy: { enabled: false }       # (alpha) 켜면 화면에 알립니다(MODULES_ON). 게이트웨이 location과 화면은 아직 없습니다
+  ci: { enabled: false }           # (alpha) 켜면 화면에 알립니다(MODULES_ON). 게이트웨이 location과 화면은 아직 없습니다
 
 # AI 키 — ai-service 환경변수로만 주입하고 DB에는 저장하지 않습니다.
 # 모델 설정(UI/CRD)은 변수 이름(api_key_env)만 가리킵니다.
@@ -562,7 +562,7 @@ multicluster:
 | `features.logSearch.service`(대상 클러스터의 API 서버로 읽을 Loki Service를 `namespace/[https:]service:port[/path]`로 지정합니다. 클러스터별 설정 위치는 Admin → Clusters입니다), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 클러스터별 저장소 Service에 보낼 수 있는 동시 요청 수와 대기 시간입니다. 시간 안에 자리가 나지 않으면 busy 503을 반환합니다) | "", 8, 10 | alpha | kind 개발 환경에서 미검증. 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터의 로그를 읽을 때 해당 클러스터의 kubectl p95가 1 000 ms 이내인지도 확인해야 합니다. |
 | `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나에 보낼 수 있는 동시 요청 수입니다. 차트 주소와 클러스터별 주소 모두에 적용합니다. 초과한 요청은 `features.logSearch.proxy.queueSeconds` 동안 대기한 뒤 busy를 반환합니다. 0이면 이전과 같이 한도가 없습니다) | 0 | alpha | 값을 지정한 상태에서 미검증 |
 | `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 렌더 스냅샷에서 기본값으로 렌더한 결과가 이 값을 추가하기 전과 같았습니다. |
-| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 계약에 게이트웨이 location이 아직 없습니다. 하나씩 켜거나 셋을 모두 켜도 렌더 결과는 기본값과 같습니다(렌더 스냅샷, `tests/gateway_test.yaml`). |
+| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 계약에 게이트웨이 location이 아직 없습니다. 하나씩 켜면 ConfigMap에 그 모듈을 적은 `MODULES_ON`과 그 ConfigMap의 checksum만 기본값 렌더와 다르고(렌더 스냅샷), 셋을 모두 켜도 게이트웨이 location은 생기지 않습니다(`tests/gateway_test.yaml`). 이때 `/api/v1/cluster/features`의 `modules.enabled`에 그 모듈이 나옵니다. 화면에는 아직 이 모듈들의 계약이 없어 콘솔에 보이는 것은 같습니다. |
 
 ## 값 스키마
 

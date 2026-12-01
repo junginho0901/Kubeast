@@ -21,6 +21,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `ai.logReadWhole`, the line of a container's runs masks and cuts a run's reason too, to 40 characters, and cuts its message to 160 characters or a twentieth of a shorter answer's length, 40 at least, where it cut the message alone to 160 ([Features](docs/features.md)).
 - The PostgreSQL lock that picks one k8s-service pod to write the clusters' health status is in `services/pkg/pglock`, where it was in k8s-service's `internal/`, so a module's server can take turns the same way. The lock, its key and its connection are as they were.
 - The AI chat's charts take their line colours from the colour tokens `--color-series-1` to `--color-series-10`, set to the colours the charts had, in the same order and in every colour mode, so they look as they did. The same stylesheet adds `--color-state-ok`, `--color-state-warn`, `--color-state-crit`, `--color-state-info` and `--color-neutral` ([DESIGN.md](DESIGN.md) "Colors").
+- `GET /api/v1/cluster/features` names the modules turned on in `modules.enabled`: `console`, then each of `modules.dashboards`, `modules.deploy` and `modules.ci` that is on, from the ConfigMap's `MODULES_ON`, which the chart writes only while one of them is on. The screens open a module's menus, addresses and drawer tabs by it. Only console has screens, so the console shows what it showed ([Core and modules](docs/core-and-modules.md)).
 
 ### Fixed
 

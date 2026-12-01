@@ -28,7 +28,8 @@ import ClusterGate from './ClusterGate'
 import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor, costEnabled, policyReportsEnabled } from '@/utils/features'
 import { resolveRouteMeta } from '@/utils/aiContext/routeMatcher'
 import { ADMIN_PAGE_PERMISSIONS, isGlobalAdmin, readsHygiene } from '@/utils/adminAccess'
-import { menuGroups } from '@/modules/registry'
+import { MODULES, enabledModules, menuGroups } from '@/modules/registry'
+import { useModulesOn } from '@/modules/useModulesOn'
 
 type NavItem = {
   name: string
@@ -205,6 +206,7 @@ export default function Layout() {
   const hygieneOn = canReadHygiene && !!hygieneConfig?.enabled
 
   // The sidebar: the menus of the modules on (modules/registry), each entry whose switch is on.
+  const modulesOn = useModulesOn().names
   const navGroups: NavGroup[] = useMemo(() => menuGroups({
     ai: aiOn,
     alerts: alertsOn,
@@ -214,7 +216,7 @@ export default function Layout() {
     hygiene: hygieneOn,
     accessRequests: accessRequestsOn,
     accessReview: accessReviewOn,
-  }).map((group) => ({
+  }, enabledModules(MODULES, modulesOn)).map((group) => ({
     id: group.id,
     label: t(group.label),
     tag: group.beta ? t('common.beta') : undefined,
@@ -232,7 +234,7 @@ export default function Layout() {
       ownKey: item.ownKey,
       permissions: group.adminOnly ? ADMIN_PAGE_PERMISSIONS[item.href] : undefined,
     })),
-  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn])
+  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn])
 
   // What a group lists for this user: its menu key opens it, an entry with a key of its own shows without that.
   const groupItems = useCallback((group: NavGroup) => {
