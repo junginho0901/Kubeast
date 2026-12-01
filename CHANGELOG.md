@@ -35,6 +35,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A terminal's Reconnect (a pod's Exec, a node shell) that reaches the k8s-service being replaced, which refuses a new terminal while it leaves, opens once more by itself 1.5 s later, where the drawer stayed disconnected until Reconnect was pressed again. A first open and a terminal that opened are as before ([High availability](docs/high-availability.md)).
 - With `ai.logReadWhole`, a line that writes its own level is the line the stack lines after it go to, also when it starts with a space, as a level padded to its width (log4j's `%5p`, logback's `%5level`) does: the lines of such a multi-line message each took a shape of their own ([Features](docs/features.md)).
 - Revisions and rollback read the workload's kind from the request's path, so in a namespace named `deployments` (or of an object so named) a StatefulSet's or a DaemonSet's went to the Deployment of the same name, and in one named `daemonsets` a StatefulSet's to the DaemonSet. The kind is read from the matched route.
+- With `ai.causeMode`, an answer that names a call by a number of more than 4,300 digits keeps its checks: such a number names no call, where Python's `int()` refused it and the checks of that answer were left out.
 
 ## [0.8.2] - 2026-12-02
 
