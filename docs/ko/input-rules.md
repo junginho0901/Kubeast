@@ -88,6 +88,7 @@ kubeconfig 거절 조건
 | 파드 목록의 `group_top` | 0부터 1000까지 | `services/k8s-service-go/internal/handler/pods.go:60-63`, `internal/k8s/pods_page.go:86` |
 | 적용 · 만들기 YAML | YAML을 쿠버네티스 오브젝트로 읽습니다. 요청자는 대상 클러스터에서 각 오브젝트 종류에 맞는 편집 · 만들기 권한이 필요합니다. 오브젝트 자체는 API 서버가 검사합니다 | `services/k8s-service-go/internal/handler/resources.go:169-188`, `:228` |
 | 컨테이너 안 로그 파일 | 제어 문자나 `.`, `..` 조각이 없는 정규화된 절대 경로여야 하며 `features.logFiles.paths`의 패턴 중 하나와 일치해야 합니다. `*`는 `/`를 넘지 않습니다. 패턴도 절대 · 정규화된 경로여야 하며, `*` · `?`는 파일 이름에만, `[` · `]` · `\`는 없어야 합니다 | `services/k8s-service-go/internal/logfiles/paths.go:39-57`, `:80-90`, `internal/handler/logfiles.go:184` |
+| 공유 실시간 목록의 끔 목록(`PUT /api/v1/sharedwatch/off`) | 전체 관리자만(403). `reason`은 꼭 있어야 하고 앞뒤 공백을 뺀 뒤 500자까지(`sharedSwitchReasonMax`). `off.groups`에는 `nodes`, `clusterScoped`, `namespaced`만, `off.kinds`에는 공유 묶음의 종류만 적을 수 있고 아니면 400. 본문은 64 KiB까지 | `services/k8s-service-go/internal/handler/shared_watch.go:48-70`, `internal/sharedwatch/switch.go:107-118` |
 
 ## 6. AI (ai-service, session-service, tool-server)
 

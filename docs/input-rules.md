@@ -73,6 +73,7 @@ The gateway and the chart's services validate incoming requests. The services ar
 | `group_top` of the pod list | From 0 to 1000 | `services/k8s-service-go/internal/handler/pods.go:60-63`, `internal/k8s/pods_page.go:86` |
 | YAML to apply or create | Read as Kubernetes objects; each needs the edit or create permission of its kind in that cluster, and the API server checks the object | `services/k8s-service-go/internal/handler/resources.go:169-188`, `:228` |
 | A log file in a container | Absolute, already clean (no `.` or `..` segment), no control character, and matching a pattern of `features.logFiles.paths`; `*` never crosses a `/`. The patterns themselves are absolute and clean, with `*` and `?` in the file name only and no `[`, `]` or `\` | `services/k8s-service-go/internal/logfiles/paths.go:39-57`, `:80-90`, `internal/handler/logfiles.go:184` |
+| Shared live lists' off list (`PUT /api/v1/sharedwatch/off`) | A global admin only (403); `reason` required, at most 500 characters after trimming (`sharedSwitchReasonMax`); `off.groups` only `nodes`, `clusterScoped` and `namespaced`, and `off.kinds` only the kinds of the shared groups, or 400; a body of at most 64 KiB | `services/k8s-service-go/internal/handler/shared_watch.go:48-70`, `internal/sharedwatch/switch.go:107-118` |
 
 ## 6. AI (ai-service, session-service, tool-server)
 

@@ -8,6 +8,7 @@ Each release writes one page covering only what that release changes. The pages 
 | v0.7.9 | What the AI reads from the cluster, new AI tools, password sign-in of SSO accounts | [v0.7.9](v0.7.9.md) |
 | v0.8.0 | The screens (the restyle and the keyboard), log search across Namespaces and places shared between clusters, answers built once for many and approved AI writes at shutdown, what the AI reads and says, which model answers, an alert's earlier investigations, sign-in groups, model providers and audit sinks, FlowSchemas | [v0.8.0](v0.8.0.md) |
 | v0.8.1 | Section 4 only: the ASVS statuses this release changed; sections 1 to 3 are those of v0.8.0 | [v0.8.1](v0.8.1.md) |
+| v0.8.2 | Shared live lists and their off list, what the AI reads for a cause question (the whole pod log, the incident brief, the changes routes), which model writes a cause answer, Helm revisions and list reads, the images the chart runs | [v0.8.2](v0.8.2.md) |
 
 Beside the release pages, the [ASVS 5.0 self-check](asvs-5.0.md) checks the whole of Kubeast against the OWASP ASVS 5.0.0: every level 1 requirement and the level 2 areas it names. It is read again against each release's tree.
 
