@@ -144,7 +144,7 @@ func (b *beforeRun) take(r *wholeLogRead, line []byte) {
 		}
 	}
 	b.head = nil
-	if stackHeads(raw) {
+	if stackHeads(raw, shape) {
 		b.head = &stackHead{shape: s, level: level}
 	}
 }

@@ -5,8 +5,9 @@
 // newest lines and those around the earliest error, but it gets no shape of its own: the shape of the line it continues
 // counts how many stack lines one of its lines had at most and holds the last of the first such stack, which its shape
 // line ends with, past wholeLogStackMax as "200+". So the frames of one trace do not take the places of the rare shapes.
-// After a line that itself starts with a space a line is taken as a line of its own, and so is one that writes its own
-// level (a level padded to its width starts " INFO").
+// After a line that itself starts with a space and writes no level a line is taken as a line of its own. A line that
+// writes its own level is a line of its own whatever it starts with, and the line the stack lines after it continue (a
+// level padded to its width starts " INFO").
 
 package main
 
@@ -41,9 +42,13 @@ func stackFolds(level int, text []byte, shape string) bool {
 	return level != levelOther || levelOf(shape) != levelError
 }
 
-// stackHeads: text is a line the next stack lines go to — not blank, and not starting with a space or a tab.
-func stackHeads(text []byte) bool {
-	return len(bytes.TrimSpace(text)) > 0 && text[0] != ' ' && text[0] != '\t'
+// stackHeads: text, of the shape shape, is a line the next stack lines go to — not blank, and not starting with a space or
+// a tab unless it writes its own level, as one padded to its width does (" WARN"): it is a record of its own already.
+func stackHeads(text []byte, shape string) bool {
+	if len(bytes.TrimSpace(text)) == 0 {
+		return false
+	}
+	return text[0] != ' ' && text[0] != '\t' || reOwnLevel.MatchString(shape)
 }
 
 // fold counts text, a stack line held as out, as one of h's.
@@ -106,10 +111,10 @@ func (r *wholeLogRead) everyLine(read int) (string, int) {
 	return fmt.Sprintf("Every line but %d stack lines, counted with the line they follow", r.stacked), read - r.stacked
 }
 
-// headed makes a line of its own, of the shape s, the head its container's next stack lines go to; a line that starts
-// with a space, a blank line or one without a shape is no head.
-func (r *wholeLogRead) headed(container string, text []byte, s *wholeLogShape) {
-	if s == nil || !stackHeads(text) {
+// headed makes a line of its own, of the shape s (shape as written), the head its container's next stack lines go to; a
+// line that starts with a space and writes no level, a blank line or one without a shape is no head.
+func (r *wholeLogRead) headed(container string, text []byte, shape string, s *wholeLogShape) {
+	if s == nil || !stackHeads(text, shape) {
 		delete(r.heads, container)
 		return
 	}

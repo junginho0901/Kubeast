@@ -537,7 +537,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 			s.spread.add(n)
 		}
 	}
-	r.headed(container, raw, s)
+	r.headed(container, raw, shape, s)
 	r.after(n, key, text, out, s, fromEnd)
 	return true
 }
