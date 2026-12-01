@@ -66,13 +66,42 @@ func plainList(q url.Values) bool {
 	return true
 }
 
+// answerStatus is w keeping the status the handler answered with.
+type answerStatus struct {
+	http.ResponseWriter
+	code int
+}
+
+func (a *answerStatus) WriteHeader(code int) {
+	if a.code == 0 {
+		a.code = code
+	}
+	a.ResponseWriter.WriteHeader(code)
+}
+
+func (a *answerStatus) Write(b []byte) (int, error) {
+	if a.code == 0 {
+		a.code = http.StatusOK
+	}
+	return a.ResponseWriter.Write(b)
+}
+
+func (a *answerStatus) Flush() {
+	if f, ok := a.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (a *answerStatus) Unwrap() http.ResponseWriter { return a.ResponseWriter }
+
 // SharedList answers a list screen's read of share's kind with one read of it as kubeast:cache for everyone asking the
 // same list of the same cluster at the same moment who may list it: with features.sharedWatch.listReads on and the
 // kind's live lists sharing a watch now, a plain list (no parameter but cluster and force_refresh), and the person let in by
 // k8s.SharedListAccess (asked as themselves, a grant reaching the whole cluster for a list of every namespace or of a
 // kind of no namespace). A read started before a person asked does not answer them (flight.Group), a person with no
 // read to wait for reads as themselves, and a read that did not answer 200 leaves everyone who waited to read as
-// themselves. The answer is the handler's own bytes, which hold nothing of who asked: only handlers whose rows are the
+// themselves; a 403 to such a person's own read drops the answer kept that let them in (k8s.ForgetSharedListAccess), so
+// their next read asks the cluster again instead of joining a shared read on it. The answer is the handler's own bytes, which hold nothing of who asked: only handlers whose rows are the
 // objects alone and that read the cluster through the clientset are wrapped (internal/routes sharedListRoutes). With
 // listReads off nothing here runs.
 func (h *Handler) SharedList(share ListShare, next http.HandlerFunc) http.HandlerFunc {
@@ -93,17 +122,26 @@ func (h *Handler) SharedList(share ListShare, next http.HandlerFunc) http.Handle
 			next(w, r)
 			return
 		}
-		if why := h.svc.SharedListAccess(r.Context(), share.Group, share.Kind, chi.URLParam(r, "namespace")); why != "" {
+		namespace := chi.URLParam(r, "namespace")
+		if why := h.svc.SharedListAccess(r.Context(), share.Group, share.Kind, namespace); why != "" {
 			countListRead(listPersonPath, why)
 			next(w, r)
 			return
+		}
+		// the person's own read of the list let in: a 403 is the cluster's no, which the kept answer then no longer is
+		readAsPerson := func() {
+			status := &answerStatus{ResponseWriter: w}
+			next(status, r)
+			if status.code == http.StatusForbidden {
+				h.svc.ForgetSharedListAccess(r.Context(), share.Group, share.Kind, namespace)
+			}
 		}
 		own := r.Clone(withOwnRoute(r.Context()))
 		own.Body = http.NoBody
 		answer, joined, err := h.sharedLists.DoOr(own.Context(), string(id)+"|"+r.URL.Path+"?"+query.Encode(),
 			func() (*sharedAnswer, error) {
 				countListRead(listPersonPath, listAlone)
-				next(w, r)
+				readAsPerson()
 				return nil, nil
 			},
 			func(ctx context.Context) (*sharedAnswer, error) {
@@ -120,7 +158,7 @@ func (h *Handler) SharedList(share ListShare, next http.HandlerFunc) http.Handle
 			// the person left while waiting
 		case err != nil:
 			countListRead(listPersonPath, listFailed)
-			next(w, r)
+			readAsPerson()
 		case answer != nil:
 			result := listRan
 			if joined {

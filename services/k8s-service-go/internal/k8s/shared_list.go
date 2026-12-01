@@ -78,6 +78,16 @@ func (s *Service) SharedListAccess(ctx context.Context, group, resource, namespa
 	return ""
 }
 
+// ForgetSharedListAccess drops the answer kept for the person in ctx to whether they may list resource (of API group
+// group) in namespace on the cluster in ctx, after the cluster refused their own read of it: the answer SharedListAccess
+// and the shared live lists' joins (SharedReadAnswer, its list question) read, under one key (strictAnswerKey). The
+// next of either asks the cluster again, so a person whose grant was taken away is not answered from a shared read on
+// the answer kept from before. The live lists already on a hub keep their own end and are asked again by its sweep.
+func (s *Service) ForgetSharedListAccess(ctx context.Context, group, resource, namespace string) {
+	_, key := s.strictAnswerKey(ctx, authorizationv1.ResourceAttributes{Verb: "list", Group: group, Resource: resource, Namespace: namespace})
+	s.accessAnswers.forget(key)
+}
+
 // SharedListReader is the one place a request's reads change identity: the context it gives names no person, and the
 // reads of the cluster made with it go out through the cluster's kubeast:cache client (clientsetCtx) — one read whose
 // answer everyone SharedListAccess let in is given. Only the shared list reads call it

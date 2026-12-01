@@ -447,6 +447,68 @@ func TestAPersonTheClusterRefusesIsNeverAnsweredFromTheSharedList(t *testing.T) 
 	}
 }
 
+// A person whose grant was taken away, and whose own read the cluster then refused, is not answered from a shared list
+// when they next read it with others within the minute the answer that let them in is kept: the 403 dropped it, so they
+// are asked again, refused, and read as themselves.
+func TestAPersonRefusedOnTheirOwnReadIsNotAnsweredFromASharedListAfter(t *testing.T) {
+	const gina, first, second = "gina@example.com", "first@example.com", "second@example.com"
+	var revoked atomic.Bool
+	api := newListAPI()
+	api.allow = func(user string, _ authorizationv1.ResourceAttributes) bool { return user != gina || !revoked.Load() }
+	api.deny = func(user, _ string) bool { return user == gina && revoked.Load() }
+	srv := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
+	const path = "/api/v1/namespaces/shop/deployments?force_refresh=false"
+	if a := listAsk(t, srv, gina, "", path); a.status != http.StatusOK {
+		t.Fatalf("gina before the grant was taken: %d %.200s", a.status, a.body)
+	}
+	revoked.Store(true)
+	if a := listAsk(t, srv, gina, "", path); a.status != http.StatusForbidden {
+		t.Fatalf("gina alone after the grant was taken: %d %.200s, want the cluster's 403", a.status, a.body)
+	}
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for !ok() {
+			if time.Now().After(deadline) {
+				t.Fatalf("waited 5 s for %s", what)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		time.Sleep(50 * time.Millisecond) // past the review, into the wait for the read
+	}
+	alone := api.holdLists(first)
+	got := make(chan answer, 2)
+	go func() { got <- listAsk(t, srv, first, "", path) }()
+	waitFor("the first person's own read", func() bool { return len(api.listsOf(first)) == 1 })
+	go func() { got <- listAsk(t, srv, second, "", path) }()
+	waitFor("the second person's question", func() bool { return api.reviewed(second) })
+	ginas := make(chan answer, 1)
+	go func() { ginas <- listAsk(t, srv, gina, "", path) }()
+	var g answer
+	select {
+	case g = <-ginas:
+	case <-time.After(300 * time.Millisecond): // waiting with the second person for the one read
+	}
+	close(alone)
+	if g.status == 0 {
+		g = <-ginas
+	}
+	for range 2 {
+		if a := <-got; a.status != http.StatusOK || !strings.Contains(a.body, "obj-v1-0") {
+			t.Errorf("a person who may list it: %d %.200s", a.status, a.body)
+		}
+	}
+	if g.status != http.StatusForbidden || strings.Contains(g.body, "obj-v1") {
+		t.Errorf("gina with the others after her own 403: %d %.300s, want the cluster's 403 and no rows", g.status, g.body)
+	}
+	if n := len(api.listsOf(gina)); n != 3 {
+		t.Errorf("gina read %d times as herself, want 3: %v", n, api.allLists())
+	}
+	if n := len(api.listsOf(cacheUser)); n != 1 {
+		t.Errorf("%d reads as kubeast:cache, want 1: %v", n, api.allLists())
+	}
+}
+
 // Crowds on two namespaces' lists, every namespace's list and two queries of one list at the same moment are each
 // answered by a read of their own: no answer reaches a list of another place or another query.
 func TestASharedListNeverAnswersAnotherPlaceOrQuery(t *testing.T) {
