@@ -1,11 +1,16 @@
 // The answer of a whole-log read (pod_log_whole.go), within the characters the model reads of a result: first what was
 // read, then what decides the most — the matches of a search, or the line shapes, errors first — and then lines.
+// The shapes read as a sequence: errors and warnings in the order they first came, then the rare ones in the log's
+// order, each with its first and last line's number and the numbers its first and last line differ in, a rare one's
+// line shown to its end; the earliest error comes with the lines around it; a log stamped within seconds says so and
+// counts its error and warning lines by their place; around_line gives the lines around one line alone.
 
 package main
 
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -72,6 +77,51 @@ func shown(l logLineOut, limit int) string {
 	return cutRunes(text, limit-1) + "…"
 }
 
+// shownRare is a rare shape's line: up to wholeLogRareChars whole, and of a longer one its start and its end, where the
+// end of a message often says why; a line with personal data is shown as shown shows it.
+func shownRare(l logLineOut) string {
+	text := strings.TrimRight(l.text, " \t")
+	if l.end == "" && runes(text) <= wholeLogRareChars {
+		return text
+	}
+	if redactOpts.PII {
+		if _, personal := redact.Text(text+" "+l.end, redactOpts); personal.Count > 0 {
+			return shown(l, wholeLogRareChars)
+		}
+	}
+	end := strings.TrimRight(l.end, " \t")
+	if end == "" {
+		end = lastRunes(text, wholeLogRareChars-wholeLogRareHead-3)
+	} else {
+		end = lastRunes(end, wholeLogRareChars-wholeLogRareHead-3)
+	}
+	return cutRunes(text, wholeLogRareHead) + " … " + end
+}
+
+// logNumber is a number in a line, for the values a shape's lines differ in.
+var logNumber = regexp.MustCompile(`\d+(?:\.\d+)?`)
+
+// shapeValues is the numbers the first and the last line of a shape differ in, first→last, wholeLogValuesMax at most,
+// read from both lines masked as the answer masks them (personal data too), "" when they have no number to tell apart.
+func shapeValues(s *wholeLogShape) string {
+	if s.count < 2 || s.lastText == "" {
+		return ""
+	}
+	first, _ := redact.Text(s.example.text, redactOpts)
+	last, _ := redact.Text(s.lastText, redactOpts)
+	a, b := logNumber.FindAllString(first, -1), logNumber.FindAllString(last, -1)
+	if len(a) != len(b) {
+		return ""
+	}
+	var pairs []string
+	for i := range a {
+		if a[i] != b[i] && len(pairs) < wholeLogValuesMax {
+			pairs = append(pairs, a[i]+"→"+b[i])
+		}
+	}
+	return strings.Join(pairs, ", ")
+}
+
 // written counts what was masked in the lines the answer shows (the call's audit row says it).
 func written(ctx context.Context, lines ...logLineOut) {
 	for _, l := range lines {
@@ -102,7 +152,11 @@ func levelLetter(level int) string {
 // shapeLine is one shape: level, count, first line, first and last time, the seconds after its container started,
 // whether it still comes, and its first line.
 func (r *wholeLogRead) shapeLine(s *wholeLogShape) string {
-	line := fmt.Sprintf("%s ×%d %s %s", levelLetter(s.level), s.count, r.place(s.example.n), r.clock(s.first))
+	place := r.place(s.example.n)
+	if s.count > 1 && s.lastN != 0 && s.lastN != s.example.n {
+		place += "→" + r.place(s.lastN)
+	}
+	line := fmt.Sprintf("%s ×%d %s %s", levelLetter(s.level), s.count, place, r.clock(s.first))
 	if s.count > 1 && !s.last.Equal(s.first) {
 		line += "→" + r.clock(s.last)
 	}
@@ -114,26 +168,46 @@ func (r *wholeLogRead) shapeLine(s *wholeLogShape) string {
 		}
 	}
 	if still {
-		line += " still: "
+		line += " still"
 	} else {
-		line += " ended: "
+		line += " ended"
 	}
+	if values := shapeValues(s); values != "" {
+		line += " [" + values + "]"
+	}
+	line += ": "
 	if r.ask.allContainers && s.container != "" {
 		line += "[" + s.container + "] "
+	}
+	if s.count <= wholeLogRare {
+		return line + shownRare(s.example)
 	}
 	return line + shown(s.example, wholeLogLineChars)
 }
 
-// ranked is shapes errors first, then warnings, then the rest, each the most lines first, then the earliest.
+// ranked is shapes errors first, then warnings, each in the order they first came; then the rare ones (wholeLogRare
+// lines at most) in the order they first came; then the rest, the most lines first, then the earliest.
 func ranked(shapes []*wholeLogShape) []*wholeLogShape {
 	out := slices.Clone(shapes)
+	group := func(s *wholeLogShape) int {
+		if s.level != levelOther {
+			return s.level
+		}
+		if s.count <= wholeLogRare {
+			return levelOther
+		}
+		return levelOther + 1
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if a.level != b.level {
-			return a.level < b.level
+		if ga, gb := group(a), group(b); ga != gb {
+			return ga < gb
 		}
-		if a.count != b.count {
+		if group(a) == levelOther+1 && a.count != b.count {
 			return a.count > b.count
+		}
+		if a.example.n != b.example.n {
+			return a.example.n < b.example.n
 		}
 		return a.first.Before(b.first)
 	})
@@ -210,7 +284,35 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 	}
 	if line := r.errorsLine(); line != "" {
 		t.must(line)
+	} else if r.bunched() {
+		when := "in the same second, " + r.first.Format(time.RFC3339)
+		if span := r.last.Sub(r.first).Truncate(time.Second); span > 0 {
+			when = "within " + shortSpan(span) + " from " + r.first.Format(time.RFC3339)
+		}
+		t.must("# Every line read is stamped " + when + ": the times do not order these lines; their numbers do.")
+		for _, spread := range []struct {
+			what  string
+			lines *lineSpread
+		}{{"Error", &r.errSpread}, {"Warning", &r.warnSpread}} {
+			if spread.lines.total > 0 {
+				t.must(fmt.Sprintf("# %s lines (%d) in each tenth of the lines L1 to L%d: %s", spread.what, spread.lines.total, r.lines,
+					tenthsText(spread.lines.tenths(r.lines))))
+			}
+		}
 	}
+}
+
+// bunched: the lines read are stamped within wholeLogBunched, too close for their times to order them.
+func (r *wholeLogRead) bunched() bool {
+	return r.lines >= wholeLogMinLine && r.last.Sub(r.first) < wholeLogBunched
+}
+
+func tenthsText(parts [10]int) string {
+	words := make([]string, len(parts))
+	for i, n := range parts {
+		words[i] = fmt.Sprint(n)
+	}
+	return strings.Join(words, " ")
 }
 
 // lastRead is the newest line of the first read, before the newest lines read again.
@@ -302,9 +404,10 @@ func (r *wholeLogRead) shapesPart(ctx context.Context, t *wholeLogText, shapes [
 	if comment {
 		prefix = "# "
 	}
-	t.must(fmt.Sprintf("# %s — %d shapes of %d lines (numbers, IDs, addresses, hex and quoted values as <_>), errors (E) first, then warnings (W), "+
-		"then by count. Each: level ×count, its first line's number, first→last time, +s after its container started, still (a line in the last "+
-		"%s read) or ended, start-up (only in the container's first 2m), then its first line.", title, len(shapes), lines, shortSpan(wholeLogStill)))
+	t.must(fmt.Sprintf("# %s — %d shapes of %d lines (numbers, IDs, addresses, hex and quoted values as <_>): errors (E), then warnings (W), "+
+		"in the order they first came; then lines seen at most %d times, in order; then by count. Each: level ×count, first→last line number, "+
+		"first→last time, +s after its container started, still (a line in the last %s read) or ended, start-up (only in the container's first "+
+		"2m), [numbers that differ, first line→last], its first line.", title, len(shapes), lines, wholeLogRare, shortSpan(wholeLogStill)))
 	shownShapes, linesShown := 0, 0
 	for _, s := range ranked(shapes) {
 		line := prefix + r.shapeLine(s)
@@ -412,6 +515,8 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 	}
 	read := r.lines + r.endLines
 	switch {
+	case r.ask.aroundLine > 0:
+		r.aroundPart(ctx, t)
 	case r.ask.summary:
 		r.shapesPart(ctx, t, r.order, read, "Every line", t.left(), false)
 	case r.ask.head > 0:
@@ -422,12 +527,41 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 		tail := r.tail.inOrder()
 		tail = tail[max(len(tail)-r.ask.tail, 0):]
 		texts := r.texts(tail)
+		var near []logLineOut
+		if len(r.nearError) > 0 && (len(tail) == 0 || r.errorAt < tail[0].n) {
+			near = r.nearError
+		}
+		nearTexts := r.texts(near)
 		need := sumRunes(texts) + partTitle
+		if len(near) > 0 {
+			need += sumRunes(nearTexts) + partTitle
+		}
 		r.shapesPart(ctx, t, r.order, read, "Every line", t.left()-min(need, t.left()*55/100), false)
+		if len(near) > 0 && sumRunes(nearTexts)+partTitle <= t.left()/2 {
+			r.writeLines(ctx, t, fmt.Sprintf("# The earliest error line, L%d, with the %%d lines around it (%%s to %%s):", r.errorAt), near, nearTexts)
+		}
 		j := fromEnd(texts, t.left()-partTitle, 0)
 		r.writeLines(ctx, t, fmt.Sprintf("# The newest %%d of the %d lines read (%%s to %%s):", read), tail[len(tail)-j:], texts[len(texts)-j:])
 	}
 	return t.String()
+}
+
+// aroundPart is the lines around around_line, each shown up to wholeLogRareChars as a rare shape's line is.
+func (r *wholeLogRead) aroundPart(ctx context.Context, t *wholeLogText) {
+	if len(r.near) == 0 {
+		t.must(fmt.Sprintf("# L%d is past the %d lines read: around_line takes a line number of this read.", r.ask.aroundLine, r.lines))
+		return
+	}
+	texts := make([]string, len(r.near))
+	for i, l := range r.near {
+		line := r.place(l.n) + " " + r.clock(l.at) + " "
+		if r.ask.allContainers && l.container != "" {
+			line += "[" + l.container + "] "
+		}
+		texts[i] = line + shownRare(l)
+	}
+	k := fromStart(texts, t.left()-partTitle)
+	r.writeLines(ctx, t, fmt.Sprintf("# The %%d lines around L%d (%%s to %%s):", r.ask.aroundLine), r.near[:k], texts[:k])
 }
 
 // grepAnswer: the search's count first (an investigation reads a search without a match by that line), what was read,
