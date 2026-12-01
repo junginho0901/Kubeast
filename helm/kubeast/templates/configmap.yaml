@@ -166,6 +166,18 @@ data:
   AI_CHAT_SUMMARY_MAX_CHARS: {{ .Values.ai.chat.summary.maxChars | quote }}
   AI_CHAT_BUDGET_SESSION_TOKENS: {{ .Values.ai.chat.budget.sessionTokens | quote }}
   AI_CHAT_BUDGET_USER_DAILY_TOKENS: {{ .Values.ai.chat.budget.userDailyTokens | quote }}
+  {{- /* ai.attachments (kubeast.attachments): rendered only when on, so an install with it off renders as before */}}
+  {{- with include "kubeast.attachments" . | fromYaml }}
+  AI_ATTACHMENTS_ENABLED: "true"
+  AI_ATTACHMENTS_MAX_IMAGES: {{ .maxImages | quote }}
+  AI_ATTACHMENTS_MAX_IMAGE_MB: {{ .maxImageMB | quote }}
+  AI_ATTACHMENTS_IMAGE_MAX_EDGE: {{ .imageMaxEdge | quote }}
+  AI_ATTACHMENTS_MAX_TEXT_FILES: {{ .maxTextFiles | quote }}
+  AI_ATTACHMENTS_MAX_TEXT_FILE_MB: {{ .maxTextFileMB | quote }}
+  AI_ATTACHMENTS_MAX_TEXT_CHARS: {{ .maxTextChars | quote }}
+  AI_ATTACHMENTS_MAX_REQUEST_MB: {{ .maxRequestMB | quote }}
+  AI_ATTACHMENTS_RESEND_TURNS: {{ .resendTurns | quote }}
+  {{- end }}
   AI_RULE_CARDS_CHAT: {{ .Values.ai.ruleCards.chat | quote }}
   AI_RULE_CARDS_INVESTIGATIONS: {{ .Values.ai.ruleCards.investigations | quote }}
   AI_RULE_CARDS_SYMPTOMS: {{ dig "symptoms" false .Values.ai.ruleCards | quote }}

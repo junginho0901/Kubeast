@@ -655,6 +655,42 @@ renders a contract with an api.
 {{- end -}}
 
 {{/*
+ai.attachments with ai.enabled and ai.attachments.enabled on: its values as YAML, each read with dig so values an earlier
+chart's --reuse-values lacks render as this chart's defaults; empty otherwise, so nothing of it renders. The ConfigMap's
+AI_ATTACHMENTS_* and the gateway's chat location (kubeast.gatewayNginxConf) read it.
+*/}}
+{{- define "kubeast.attachments" -}}
+{{- $a := dig "attachments" (dict) .Values.ai -}}
+{{- if and .Values.ai.enabled (eq (toString (dig "enabled" false $a)) "true") -}}
+{{- $v := dict
+  "maxImages" (dig "maxImages" 8 $a | int64)
+  "maxImageMB" (dig "maxImageMB" 20 $a | int64)
+  "imageMaxEdge" (dig "imageMaxEdge" 2576 $a | int64)
+  "maxTextFiles" (dig "maxTextFiles" 10 $a | int64)
+  "maxTextFileMB" (dig "maxTextFileMB" 2 $a | int64)
+  "maxTextChars" (dig "maxTextChars" 200000 $a | int64)
+  "maxRequestMB" (dig "maxRequestMB" 25 $a | int64)
+  "resendTurns" (dig "resendTurns" 0 $a | int64) -}}
+{{- if or (lt $v.maxRequestMB 1) (gt $v.maxRequestMB 100) -}}
+{{- fail "ai.attachments.maxRequestMB is from 1 to 100" -}}
+{{- end -}}
+{{- if or (lt $v.maxImageMB 1) (lt $v.maxTextFileMB 1) -}}
+{{- fail "ai.attachments.maxImageMB and maxTextFileMB are 1 or more" -}}
+{{- end -}}
+{{- if or (lt $v.imageMaxEdge 200) (gt $v.imageMaxEdge 8000) -}}
+{{- fail "ai.attachments.imageMaxEdge is from 200 to 8000" -}}
+{{- end -}}
+{{- if lt $v.maxTextChars 1000 -}}
+{{- fail "ai.attachments.maxTextChars is 1000 or more" -}}
+{{- end -}}
+{{- if and (eq $v.maxImages 0) (eq $v.maxTextFiles 0) -}}
+{{- fail "ai.attachments.maxImages and maxTextFiles are both 0: set enabled false instead" -}}
+{{- end -}}
+{{- toYaml $v -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 The gateway's nginx.conf: files/nginx.conf as written, or with streams.enabled the terminals' and followed logs'
 locations (the ones holding exec/ws, logs/stream, logfiles/stream and debug-shell/ws, each with its 3600 s timeouts)
 sent to k8s-service-stream, plus a location for a node shell as API clients open it. The upstream is in
@@ -683,6 +719,41 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 
 ` -}}
 {{- $conf = replace "        location /api/v1/nodes {\n" (print $nodeShell "        location /api/v1/nodes {\n") $conf -}}
+{{- end -}}
+{{- with include "kubeast.attachments" . | fromYaml -}}
+{{- /* ai.attachments: the two chat routes take bodies up to maxRequestMB; /api/v1/ai keeps 1m (a regex location wins
+       over that prefix one). The rest is the /api/v1/ai location's. */}}
+{{- $chat := printf `        # The two chat routes with ai.attachments on: bodies up to ai.attachments.maxRequestMB.
+        location @body-too-large-chat {
+            default_type application/json;
+            return 413 '{"detail":"The request body is larger than %d MiB, the most this address takes"}';
+        }
+        location ~ ^/api/v1/ai/sessions/[^/]+/(chat|floating-chat)$ {
+            error_page 502 503 504 = @ai-unavailable;
+            client_max_body_size %dm;
+            error_page 413 @body-too-large-chat;
+            proxy_intercept_errors off;
+            proxy_pass http://ai-service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+            proxy_cache_bypass $http_upgrade;
+            proxy_buffering off;
+            proxy_cache off;
+            chunked_transfer_encoding on;
+            tcp_nodelay on;
+            gzip off;
+            proxy_read_timeout 600s;
+        }
+` (int64 .maxRequestMB) (int64 .maxRequestMB) -}}
+{{- if not (contains "        location /api/v1/ai {\n" $conf) -}}
+{{- fail "ai.attachments: files/nginx.conf has no \"location /api/v1/ai {\" line to put the chat routes' location before" -}}
+{{- end -}}
+{{- $conf = replace "        location /api/v1/ai {\n" (print $chat "        location /api/v1/ai {\n") $conf -}}
 {{- end -}}
 {{- $moduleLocations := include "kubeast.moduleLocations" . -}}
 {{- if $moduleLocations -}}
