@@ -105,7 +105,7 @@ func TestLogReadWhole_LinesStampedInOneSecondAreOrderedByTheirNumbers(t *testing
 	onePod(lines).serve(t)
 	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app"})
 	for _, want := range []string{
-		"\n# Every line read is stamped in the same second, 2026-11-30T06:00:00Z: the times do not order these lines; their numbers do.\n",
+		"\n# Every line read is stamped in the same second, 2026-11-30T06:00:00Z: their line numbers give their order.\n",
 		"\n# Error lines (25) in each tenth of the lines L1 to L1000: 0 0 0 0 0 0 0 0 0 25\n",
 		"\n# Warning lines (10) in each tenth of the lines L1 to L1000: 10 0 0 0 0 0 0 0 0 0\n",
 	} {
@@ -125,6 +125,14 @@ func TestLogReadWhole_ALogWhoseTimesSpreadSaysNothingOfThem(t *testing.T) {
 	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app"})
 	if strings.Contains(out, "stamped") || strings.Contains(out, "each tenth of the lines") {
 		t.Fatalf("no line on the times of a log read over minutes:\n%s", out)
+	}
+	burst := background(100, logDay, 50*time.Millisecond, serviceLine)
+	burst[60].text = "ERROR boot: listener failed"
+	onePod(burst).serve(t)
+	out = callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app"})
+	if !strings.Contains(out, "\n# Every line read is stamped within 4s from 2026-11-30T06:00:00Z: their line numbers give their order.\n") ||
+		!strings.Contains(out, "\n# Error lines (1) in each tenth of the lines L1 to L100: 0 0 0 0 0 0 1 0 0 0\n") {
+		t.Fatalf("a log written within seconds:\n%s", out)
 	}
 }
 

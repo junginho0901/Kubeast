@@ -289,7 +289,7 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 		if span := r.last.Sub(r.first).Truncate(time.Second); span > 0 {
 			when = "within " + shortSpan(span) + " from " + r.first.Format(time.RFC3339)
 		}
-		t.must("# Every line read is stamped " + when + ": the times do not order these lines; their numbers do.")
+		t.must("# Every line read is stamped " + when + ": their line numbers give their order.")
 		for _, spread := range []struct {
 			what  string
 			lines *lineSpread
