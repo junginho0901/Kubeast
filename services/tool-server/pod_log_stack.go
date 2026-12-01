@@ -73,7 +73,17 @@ func (r *wholeLogRead) folded(container string, text []byte, shape string, out l
 	if h.first && !moreLine(text) {
 		s.stackLast = out
 	}
+	r.stacked++
 	return true
+}
+
+// everyLine is the title and the line count of the shapes of every line read: the stack lines are in no shape's count,
+// so they are said apart.
+func (r *wholeLogRead) everyLine(read int) (string, int) {
+	if r.stacked == 0 {
+		return "Every line", read
+	}
+	return fmt.Sprintf("Every line but %d stack lines, counted with the line they follow", r.stacked), read - r.stacked
 }
 
 // headed makes a line of its own, of the shape s, the head its container's next stack lines go to; a line that starts

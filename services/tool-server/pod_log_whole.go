@@ -306,7 +306,8 @@ type wholeLogRead struct {
 	afterErr   int           // lines after it still to hold
 	near       []logLineOut  // the lines around around_line
 
-	heads map[string]*stackHead // each container's line its stack lines go to (pod_log_stack.go)
+	heads   map[string]*stackHead // each container's line its stack lines go to (pod_log_stack.go)
+	stacked int                   // the lines read as stack lines
 
 	matches       int
 	matchFirst    logLineOut

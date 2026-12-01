@@ -558,7 +558,8 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 	case r.ask.aroundLine > 0:
 		r.aroundPart(ctx, t)
 	case r.ask.summary:
-		r.shapesPart(ctx, t, r.order, read, "Every line", t.left(), false)
+		title, lines := r.everyLine(read)
+		r.shapesPart(ctx, t, r.order, lines, title, t.left(), false)
 	case r.ask.head > 0:
 		texts := r.texts(r.head)
 		k := fromStart(texts, t.left()-partTitle)
@@ -576,7 +577,8 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 		if len(near) > 0 {
 			need += sumRunes(nearTexts) + partTitle
 		}
-		r.shapesPart(ctx, t, r.order, read, "Every line", t.left()-min(need, t.left()*55/100), false)
+		title, lines := r.everyLine(read)
+		r.shapesPart(ctx, t, r.order, lines, title, t.left()-min(need, t.left()*55/100), false)
 		if len(near) > 0 && sumRunes(nearTexts)+partTitle <= t.left()/2 {
 			r.writeLines(ctx, t, fmt.Sprintf("# The earliest error line, L%d, with the %%d lines around it (%%s to %%s):", r.errorAt), near, nearTexts)
 		}

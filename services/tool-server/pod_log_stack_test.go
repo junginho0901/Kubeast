@@ -58,6 +58,9 @@ func TestLogReadWhole_StackLinesGoToTheLineTheyFollow(t *testing.T) {
 	if !strings.Contains(out, "read whole, 3026 lines") {
 		t.Fatalf("stack lines are lines read:\n%s", out)
 	}
+	if !strings.Contains(out, "\n# Every line but 23 stack lines, counted with the line they follow — ") || !strings.Contains(out, " shapes of 3003 lines (") {
+		t.Fatalf("the shapes' lines leave the stack lines out and say so:\n%s", out)
+	}
 }
 
 func TestLogReadWhole_StackLinesStayLinesReadAndSeveralStacksAreCounted(t *testing.T) {
