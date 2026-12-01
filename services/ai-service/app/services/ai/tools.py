@@ -2350,7 +2350,9 @@ POD_LOGS_FLOW = (
     "Errors and warnings come in the order they first came, then the shapes of at most 3 lines in the log's order; each shape "
     "gives its first→last line number and, in brackets, the numbers its first and last line differ in (a shape's line shows its "
     "first values). The earliest error comes with the lines around it, and a log stamped within seconds is counted by line "
-    "number. around_line reads the lines around one line number of an answer (around on each side), whole to their end. "
+    "number. around_line reads the lines around one line number of an answer (around on each side), each up to 600 "
+    "characters, a longer one as its start and its end. Line numbers are those of a read with the same previous, container, "
+    "all_containers, since and since_time. "
 )
 # What k8s_get_pod_logs reads and answers with AI_LOG_READ_WHOLE on (tool-server pod_log_whole.go), in place of its
 # description's first sentences, and its parameters then.

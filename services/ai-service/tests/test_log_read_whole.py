@@ -131,7 +131,11 @@ async def test_on_the_call_names_what_the_model_gave_and_how_much_it_reads(monke
 async def test_on_around_line_and_around_go_as_whole_numbers_within_their_bounds(monkeypatch):
     monkeypatch.setenv(SWITCH, "true")
     for given, sent in (({"around_line": "1501"}, {"around_line": 1501}),
-                        ({"around_line": 42, "around": 500}, {"around_line": 42, "around": 100}),
+                        ({"around_line": "L1501", "around": "0"}, {"around_line": 1501, "around": 0}),  # the line alone
+                        ({"around_line": 42.0, "around": 500}, {"around_line": 42, "around": 100}),
+                        ({"around_line": 7, "around": -1}, {"around_line": 7}),
+                        ({"around_line": 0, "around": 3}, {}), ({"around_line": -5}, {}), ({"around_line": "abc"}, {}),
+                        ({"around_line": True}, {}), ({"around_line": 1.5}, {}),
                         ({"around": 3}, {})):  # around alone reads nothing apart
         service = _service()
         args = {"pod_name": "web-1", "namespace": "shop", "container": "app", **given}

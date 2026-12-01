@@ -17,7 +17,7 @@
 # 함수를 거친다. if-elif chain 의 function_name 은 tools.py 의 K8S_READONLY_TOOLS
 # / K8S_WRITE_TOOLS 의 name 과 매칭되어야 한다 (mismatch = silent failure).
 
-from typing import TYPE_CHECKING, Dict
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from app.services.ai import console_links, limits, permissions, resolvers
 from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
@@ -26,6 +26,20 @@ from app.services.ai.debug_dump import log, safe_error
 if TYPE_CHECKING:
     from app.services.ai_service import AIService, ToolContext
 
+
+def _whole_number(value: Any, strip: str = "") -> Optional[int]:
+    """A whole number the model gave as a number or as text (after the letters `strip` in front of it), else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        text = value.strip().lstrip(strip).strip()
+        if text.isdigit():
+            return int(text)
+    return None
 
 def _flag(value) -> bool:
     """A boolean tool argument as the model may send it (True, "true", 1)."""
@@ -351,12 +365,12 @@ async def execute_function_with_context(
                 for key in ("tail_lines", "head_lines"):
                     if function_args.get(key) is not None:
                         tool_args[key] = resolvers._coerce_limit(service, function_args.get(key), default=50, max_value=2000)
-                if function_args.get("around_line") is not None:  # the lines around one line number (pod_log_answer.go)
-                    tool_args["around_line"] = resolvers._coerce_limit(service, function_args.get("around_line"), default=1,
-                                                                       max_value=1_000_000)
-                    if function_args.get("around") is not None:
-                        tool_args["around"] = resolvers._coerce_limit(service, function_args.get("around"), default=10,
-                                                                      max_value=100)
+                # the lines around one line number (pod_log_answer.go): L123 or 123, sent only as a whole number from 1,
+                # with around from 0 (the line alone) to 100 when it is one
+                if (line := _whole_number(function_args.get("around_line"), strip="Ll")) is not None and line >= 1:
+                    tool_args["around_line"] = min(line, 1_000_000)
+                    if (around := _whole_number(function_args.get("around"))) is not None and around >= 0:
+                        tool_args["around"] = min(around, 100)
                 for key in ("previous", "all_containers", "summary"):
                     if _flag(function_args.get(key)):
                         tool_args[key] = True
