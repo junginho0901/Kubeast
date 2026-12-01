@@ -2,6 +2,12 @@
 
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
+## [Unreleased]
+
+### Added
+
+- The audit row of a Helm upgrade or rollback made in Kubeast names in `after.deletedRevisions` the revisions Helm deleted to keep the newest `features.helmReleases.maxHistory`, a failed one too when they were deleted before it failed. A row that deleted none is as before ([Audit log plan](docs/audit-log-plan.md)).
+
 ## [0.8.2] - 2026-12-02
 
 Live lists can now share one watch per kind and namespace. Each person's access is checked with the cluster. The switch, `features.sharedWatch`, is off by default. The Deployment, ConfigMap, PersistentVolumeClaim and pod list GETs now decode only the fields their rows use. The CRD list does the same. Kubeast keeps 10 revisions when it upgrades or rolls back a Helm release. Both new AI switches are off by default. Enable `ai.logReadWhole` to read a pod's whole log and see line shapes in the order they appeared. Enable `ai.causeMode` to use cause question mode for questions about a cause and for every alert investigation. Kubeast checks the answer against the tool calls. In this mode, chat reads an incident brief with the user's permissions before the first model call and checks the hypotheses against the calls. You can choose a model to write the cause conclusion while the conversation's model gathers evidence. English screen text now uses sentence case. The gateway and console image serve with NGINX 1.31.10 on Alpine 3.24. With default values, the chart renders the same resources as 0.8.1 with these changes. The gateway has a new image and a location for the shared lists' off list. The k8s-service memory limit rises to 768Mi from 512Mi. The ConfigMap gains three lines, the two AI switches are off, and the six new k8s-service `SHARED_WATCH_*` variables are off or empty. Migration 00036 adds one table. You can keep your current values. See Upgrading below for the checks to run first.
