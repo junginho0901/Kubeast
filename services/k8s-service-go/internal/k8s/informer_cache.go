@@ -55,6 +55,9 @@ type clusterInformers struct {
 
 	pods                                                cache.Indexer
 	namespaces, services, deployments, pvcs, pvs, nodes cache.Store
+	// nodeInformer is the node informer, which the shared node lists follow (FollowNodes), and namespaceInformer the
+	// namespace informer, which the shared namespace lists follow (FollowNamespaces)
+	nodeInformer, namespaceInformer cache.SharedIndexInformer
 
 	// podRev counts changes to what a pod row shows; epoch tells this set's
 	// count from the one before it (podRevision).
@@ -90,6 +93,13 @@ func newClusterInformers(client kubernetes.Interface, idle time.Duration, onStop
 	}))
 	ci := &clusterInformers{factory: f, stop: make(chan struct{}), synced: make(chan struct{}), epoch: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	ci.touch()
+	if sharedNodeFeed {
+		// made first, so the factory's node informer is this one (InformerFor keeps one per type)
+		f.InformerFor(&corev1.Node{}, listedNodeInformer)
+	}
+	if sharedNamespaceFeed {
+		f.InformerFor(&corev1.Namespace{}, listedNamespaceInformer)
+	}
 
 	infs := []cache.SharedIndexInformer{
 		f.Core().V1().Pods().Informer(),
@@ -107,6 +117,7 @@ func newClusterInformers(client kubernetes.Interface, idle time.Duration, onStop
 	ci.pods, ci.namespaces, ci.services, ci.deployments, ci.pvcs, ci.pvs, ci.nodes =
 		infs[0].GetIndexer(), infs[1].GetStore(), infs[2].GetStore(), infs[3].GetStore(),
 		infs[4].GetStore(), infs[5].GetStore(), infs[6].GetStore()
+	ci.nodeInformer, ci.namespaceInformer = infs[6], infs[1]
 	bump := func() { ci.podRev.Add(1) }
 	podEvents, err := infs[0].AddEventHandler(cache.ResourceEventHandlerFuncs{
 		AddFunc:    func(interface{}) { bump() },
@@ -241,6 +252,46 @@ func (ci *clusterInformers) waitSynced(ctx context.Context, d time.Duration) boo
 		return false
 	case <-ctx.Done():
 		return false
+	}
+}
+
+// waitNodesSynced is waitSynced for the node informer alone, all the shared node lists follow: its store is full long
+// before the pods of a big cluster are (a restart, a cluster just registered).
+func (ci *clusterInformers) waitNodesSynced(ctx context.Context, d time.Duration) bool {
+	return ci.waitInformerSynced(ctx, ci.nodeInformer, d)
+}
+
+// waitNamespacesSynced is waitNodesSynced for the namespace informer, all the shared namespace lists follow.
+func (ci *clusterInformers) waitNamespacesSynced(ctx context.Context, d time.Duration) bool {
+	return ci.waitInformerSynced(ctx, ci.namespaceInformer, d)
+}
+
+// waitInformerSynced is waitSynced for inf alone, one of the set's informers.
+func (ci *clusterInformers) waitInformerSynced(ctx context.Context, inf cache.SharedIndexInformer, d time.Duration) bool {
+	ci.touch()
+	ci.waiting.Add(1)
+	defer ci.touch()
+	defer ci.waiting.Add(-1)
+	t := time.NewTimer(d)
+	defer t.Stop()
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if ci.isStopped() {
+			return false
+		}
+		if inf.HasSynced() {
+			return true
+		}
+		select {
+		case <-ci.stop:
+			return false
+		case <-t.C:
+			return false
+		case <-ctx.Done():
+			return false
+		case <-tick.C:
+		}
 	}
 }
 
@@ -473,10 +524,13 @@ func (rs nodeListRows) list() *nodeList {
 
 // stripNode keeps what overview, nodeAllocatables and formatNodeSummary read;
 // the condition times and messages go, so a status heartbeat changes only the
-// resourceVersion (sameNodeView).
+// resourceVersion (sameNodeView). A node read through a whole list keeps listedMark.
 func stripNode(o *corev1.Node) *corev1.Node {
 	meta := keyMeta(o.ObjectMeta)
 	meta.Labels, meta.CreationTimestamp = o.Labels, o.CreationTimestamp
+	if o.Annotations[listedMark] != "" {
+		meta.Annotations = map[string]string{listedMark: "true"}
+	}
 	conds := make([]corev1.NodeCondition, len(o.Status.Conditions))
 	for i, c := range o.Status.Conditions {
 		conds[i] = corev1.NodeCondition{Type: c.Type, Status: c.Status, Reason: c.Reason}
@@ -507,9 +561,7 @@ func stripForOverview(obj interface{}) (interface{}, error) {
 	case *corev1.Node:
 		return stripNode(o), nil
 	case *corev1.Namespace:
-		meta := keyMeta(o.ObjectMeta)
-		meta.Labels, meta.CreationTimestamp = o.Labels, o.CreationTimestamp
-		return &corev1.Namespace{ObjectMeta: meta, Status: corev1.NamespaceStatus{Phase: o.Status.Phase}}, nil
+		return stripNamespace(o), nil
 	case *corev1.Service:
 		return stripService(o), nil // with its selector for the issue check with ai.quietChanges (issues_endpoints.go)
 	case *appsv1.Deployment:
@@ -520,6 +572,17 @@ func stripForOverview(obj interface{}) (interface{}, error) {
 		return &corev1.PersistentVolume{ObjectMeta: keyMeta(o.ObjectMeta)}, nil
 	}
 	return obj, nil // cache.DeletedFinalStateUnknown and anything else
+}
+
+// stripNamespace keeps what the namespace list and its live row read: the name, labels, age and phase. A namespace read
+// through a whole list keeps listedMark.
+func stripNamespace(o *corev1.Namespace) *corev1.Namespace {
+	meta := keyMeta(o.ObjectMeta)
+	meta.Labels, meta.CreationTimestamp = o.Labels, o.CreationTimestamp
+	if o.Annotations[listedMark] != "" {
+		meta.Annotations = map[string]string{listedMark: "true"}
+	}
+	return &corev1.Namespace{ObjectMeta: meta, Status: corev1.NamespaceStatus{Phase: o.Status.Phase}}
 }
 
 func keyMeta(m metav1.ObjectMeta) metav1.ObjectMeta {

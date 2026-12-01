@@ -12,24 +12,33 @@ import (
 	deployrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/deployment"
 )
 
-// GetDeployments lists deployments in a namespace.
+// GetDeployments lists deployments in a namespace, each the row deployrow.Info builds, read one at a time as JSON
+// (listJSON, deployrow.RowOfJSON).
 func (s *Service) GetDeployments(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
-	depList, err := s.clientsetCtx(ctx).AppsV1().Deployments(namespace).List(ctx, metav1.ListOptions{})
+	rows, err := s.deploymentRows(ctx, namespace)
 	if err != nil {
 		return nil, fmt.Errorf("list deployments: %w", err)
 	}
-	return formatDeploymentList(depList.Items), nil
+	return rows, nil
 }
 
-// GetAllDeployments lists deployments across all namespaces.
+// GetAllDeployments lists deployments across all namespaces, as GetDeployments reads them.
 func (s *Service) GetAllDeployments(ctx context.Context) ([]map[string]interface{}, error) {
 	return s.listAcrossNamespaces(ctx, func(ns string) ([]map[string]interface{}, error) {
-		depList, err := s.clientsetCtx(ctx).AppsV1().Deployments(ns).List(ctx, metav1.ListOptions{})
+		rows, err := s.deploymentRows(ctx, ns)
 		if err != nil {
 			return nil, fmt.Errorf("list all deployments: %w", err)
 		}
-		return formatDeploymentList(depList.Items), nil
+		return rows, nil
 	})
+}
+
+func (s *Service) deploymentRows(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
+	cs := s.clientsetCtx(ctx)
+	if cs == nil {
+		return nil, errNotLoaded
+	}
+	return listRows(ctx, cs.AppsV1().RESTClient(), namespace, "deployments", deployrow.RowOfJSON)
 }
 
 // DescribeDeployment returns detailed info about a deployment.
@@ -145,13 +154,4 @@ func (s *Service) DescribeDeployment(ctx context.Context, namespace, name string
 // DeleteDeployment deletes a deployment.
 func (s *Service) DeleteDeployment(ctx context.Context, namespace, name string) error {
 	return s.clientsetCtx(ctx).AppsV1().Deployments(namespace).Delete(ctx, name, metav1.DeleteOptions{})
-}
-
-// formatDeploymentList formats a list of deployments.
-func formatDeploymentList(deps []appsv1.Deployment) []map[string]interface{} {
-	result := make([]map[string]interface{}, 0, len(deps))
-	for i := range deps {
-		result = append(result, deployrow.Info(&deps[i]))
-	}
-	return result
 }

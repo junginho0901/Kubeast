@@ -604,6 +604,7 @@ var routesNamingNoObject = map[string]bool{
 	"POST /api/v1/helm/releases/{namespace}/{name}/test":     true,
 	"PUT /api/v1/helm/releases/{namespace}/{name}/values":    true,
 	"DELETE /api/v1/helm/releases/{namespace}/{name}":        true,
+	"PUT /api/v1/sharedwatch/off":                            true,
 }
 
 // Every write route on the router, whichever a new one turns out to be. Asked by someone without the permission, the

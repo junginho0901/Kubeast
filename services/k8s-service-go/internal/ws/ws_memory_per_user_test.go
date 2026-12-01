@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	appsv1 "k8s.io/api/apps/v1"
@@ -42,7 +43,8 @@ import (
 // run in a second process (TestWSMemoryPeer), so only the multiplexer's side is counted here. Run with
 // WS_MEMORY_PER_USER=1; WS_MEMORY_USERS sets the crowd (300), WS_MEMORY_OUT a folder for the summary and the heap and
 // goroutine profiles taken while the crowd is connected, WS_MEMORY_ONLY a comma-separated list of scenarios, and
-// WS_MEMORY_WHOLE_DECODE=1 decodes the events with client-go's decoder, as before watch_decode.go.
+// WS_MEMORY_WHOLE_DECODE=1 decodes the events with client-go's decoder, as before watch_decode.go, and
+// WS_MEMORY_SHARED=1 shares the node lists.
 func TestWSMemoryPerUser(t *testing.T) {
 	if os.Getenv("WS_MEMORY_PER_USER") != "1" {
 		t.Skip("set WS_MEMORY_PER_USER=1 to measure")
@@ -71,14 +73,24 @@ func TestWSMemoryPerUser(t *testing.T) {
 	if !gate {
 		m.heap = func() (uint64, uint64) { return 0, 0 }
 	}
+	// WS_MEMORY_SHARED=1 shares the node lists (features.sharedWatch nodes): each joins a hub on a feed that sends
+	// nothing, its person allowed for an hour, and gets the join's RESYNC instead of a list's objects.
+	shared := os.Getenv("WS_MEMORY_SHARED") == "1"
+	if shared {
+		sw := sharedwatch.NewSync(&offSource{}, sharedwatch.Limits{Enabled: true, Nodes: true}, nil)
+		sw.Read(context.Background())
+		m.Shared = &Shared{Feeds: &fakeFeeds{}, Checks: &fakeChecks{allowed: true, until: time.Now().Add(time.Hour)}, Switch: sw}
+		memSharedNodes = true
+		t.Cleanup(func() { memSharedNodes = false })
+	}
 	wsURL := memMuxServer(t, m)
 
 	// One of each watch first: the HTTP/2 connection, the TLS session and the decoders' types are there before counting.
 	peer.crowd(t, m, wsURL, [][]memWatch{memWatches(memPodsOnNode(0), memNodes(), memDeployments(""))}, nil)
 
 	var summary strings.Builder
-	fmt.Fprintf(&summary, "%s, %s %s/%s, GOGC default, GOMEMLIMIT %q, the watches' HTTP/2 stream buffer %d, %s decoder, memory gate %v\n", time.Now().Format(time.RFC3339),
-		runtime.Version(), runtime.GOOS, runtime.GOARCH, os.Getenv("GOMEMLIMIT"), defaultWatchStreamWindow, decoder, gate)
+	fmt.Fprintf(&summary, "%s, %s %s/%s, GOGC default, GOMEMLIMIT %q, the watches' HTTP/2 stream buffer %d, %s decoder, memory gate %v, shared node lists %v\n", time.Now().Format(time.RFC3339),
+		runtime.Version(), runtime.GOOS, runtime.GOARCH, os.Getenv("GOMEMLIMIT"), defaultWatchStreamWindow, decoder, gate, shared)
 	fmt.Fprintf(&summary, "one event on the wire: pod %d bytes, node %d bytes, deployment %d bytes\n", len(watchPodJSON(0)), len(memNodeJSON(0)), len(memDeploymentJSON(0)))
 	fmt.Fprintf(&summary, "%-12s %6s %6s %9s %9s %9s %8s %9s %9s %9s %9s %7s %7s %6s\n", "scenario", "people", "watch", "live/p", "stack/p", "gor/p", "inuse/p", "rss/p", "peak/p", "left/p", "alloc/p", "open", "refused", "waits")
 	for _, sc := range []struct {
@@ -204,7 +216,16 @@ func memPodsOnNode(node int) memWatch {
 	return memWatchOf("/api/v1/pods", "watch=1&fieldSelector="+url.QueryEscape(fmt.Sprintf("spec.nodeName=kwok-node-%04d", node)))
 }
 
-func memNodes() memWatch { return memWatchOf("/api/v1/nodes", "watch=1") }
+// memSharedNodes: the node lists join a hub, which sends a RESYNC and no objects as one opens (WS_MEMORY_SHARED).
+var memSharedNodes bool
+
+func memNodes() memWatch {
+	w := memWatchOf("/api/v1/nodes", "watch=1")
+	if memSharedNodes {
+		w.Frames = 0
+	}
+	return w
+}
 
 func memDeployments(namespace string) memWatch {
 	if namespace == "" {

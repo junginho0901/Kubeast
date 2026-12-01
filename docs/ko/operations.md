@@ -379,6 +379,21 @@ resources:
 - 게이트웨이 앞단: 파드 IP로 요청을 보내는 로드 밸런서가 종료 중인 파드에 새 요청을 보내지 않을 때까지 게이트웨이 파드는 preStop 단계에서 기다려야 합니다. 대기 시간은 `gateway.preStopSeconds`로 정하고, 값이 없으면 `podShutdown.preStopSeconds`를 씁니다. 파드 IP로 보내는 AWS ALB 뒤에서는 차트가 게이트웨이 대기 시간을 25초, 대상 그룹 등록 해제 지연을 20초로 설정합니다. 0.7.8의 5초와 로드 밸런서 기본 등록 해제 지연 300초를 썼을 때는 게이트웨이 파드를 바꾼 18번 중 3번에서 요청이 실패했습니다. 파드 준비 게이트를 켜고 12번 더 바꿨을 때는 실패가 없었습니다(docs/ko/high-availability.md 참고). 콘솔로 가는 Envoy Gateway 라우트에서는 요청 타임아웃(기본 15초)으로 스트림이 끊기지 않게 설정하세요.
 - 지표: 스트림 서버마다(k8s-service-stream, `streams.enabled`가 꺼져 있으면 k8s-service) `kubeast_terminals_open`, `kubeast_followed_logs_open`.
 
+## 공유 실시간 목록: 서버가 도는 중 끄기
+
+`features.sharedWatch.enabled`와 `nodes`를 켜면(alpha, 기본 꺼짐) 클러스터의 Nodes 화면 실시간 목록이 사람마다 watch 대신 공유 노드 watch 하나를 읽고, `clusterScoped`까지 켜면 클러스터의 다른 종류(Namespace, PersistentVolume, StorageClass, ClusterRole …) 실시간 목록도 종류마다 공유 watch 하나를 읽고, `namespaced`까지 켜면 네임스페이스 종류(Deployment, Pod, ConfigMap …) 실시간 목록도 자기 네임스페이스에서(모든 네임스페이스 목록은 클러스터 전체에서) 종류마다 공유 watch 하나를 읽습니다. 재시작 없이 끄려면(재시작은 모든 소켓을 한꺼번에 다시 붙게 합니다) 전역 관리자가 보냅니다:
+
+```bash
+curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer <전역 관리자의 토큰>" -H "Content-Type: application/json" \
+  -d '{"off": {"all": true}, "reason": "무엇이 잘못됐고 어디서 다루는지"}'
+```
+
+- `off`는 `all`, `groups`(`nodes`, `clusterScoped`, `namespaced`), `kinds`(`clusterScoped` · `namespaced` 무리의 자원 이름 — `features.sharedWatch.excludeKinds`와 같은 이름, 예 `storageclasses`, `pods`. 종류를 끄면 모든 네임스페이스에서 꺼짐), `clusters`(등록 클러스터 ID)를 받습니다. 차트가 켠 것을 좁히기만 하며, `{"off": {}}`는 차트가 켠 대로 되돌립니다.
+- `reason`은 필수입니다. 바꿀 때마다 바꾸기 전 목록과 함께 `k8s.livelist.share_switch` 행이, 옮겨 간 목록마다 `k8s.livelist.share_handover` 행이 남습니다.
+- API 역할 k8s-service마다 약 6초 안에, Redis가 알림을 나르면 바로 읽습니다. 공유 watch에 있던 목록은 마지막으로 받은 이벤트부터 그 사람으로 하는 watch로 돌아가며, 화면은 바뀌는 것이 없고 다시 읽을 빚이 있던 목록만 목록을 다시 읽습니다. 다시 켠 목록은 다시 열 때 공유 watch에 붙습니다.
+- 모든 대가 받았는지: 파드마다 `kubeast_ws_shared_switch_version`이 같고 `kubeast_ws_shared_subscribers`가 0입니다.
+- 차트에서 공유를 끄면 이 경로는 404입니다.
+
 ## 느린 요청이 기다린 곳 (게이트웨이 접근 로그)
 
 `gateway.accessLog.upstreamTimes`(기본 꺼짐)를 켜면 게이트웨이에서 걸린 시간과 뒤쪽 서비스에서 걸린 시간을 구분할 수 있습니다. 각 접근 로그에 전체 요청 시간, 서비스 연결 시간, 헤더 수신 시간, 응답 시간, 서비스 주소, 클라이언트 포트를 기록합니다. 2026-11-17 노트북 kind 클러스터에서 100명으로 측정했을 때 이 여섯 필드를 추가한 로그는 한 줄당 평균 49바이트(최대 53) 늘었습니다. 평균 길이는 163바이트에서 212바이트로 약 30 % 증가했습니다.

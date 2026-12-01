@@ -3,14 +3,31 @@ package ws
 import "k8s.io/apimachinery/pkg/runtime/schema"
 
 // watchShapes is what objectToInfo reads of each kind the W2 load test's screens kept open in numbers (pods of a node or
-// a namespace, the node list, deployments), the rest of an object being skipped in the bytes (watch_decode.go). Every
-// shape keeps metadata.resourceVersion, which a watch resumes from. A field a row starts to read has to be added here:
-// TestRowsOfTheDecodedPartAreTheRowsOfTheWholeObject compares the rows over random objects.
+// a namespace, the node list, deployments), of a ConfigMap, whose values (up to 1 MiB) no row reads, and of a
+// CustomResourceDefinition, whose schema (often tens of KiB) no row reads, the rest of an object being skipped in the
+// bytes (watch_decode.go). Every shape keeps metadata.resourceVersion, which a watch resumes from. A field a row starts
+// to read has to be added here: TestRowsOfTheDecodedPartAreTheRowsOfTheWholeObject and
+// TestCRDRowsOfTheDecodedPartAreTheRowsOfTheWholeObject compare the rows over random objects.
 var watchShapes = map[schema.GroupKind]*shape{
-	{Group: "", Kind: "Pod"}:            podShape,
-	{Group: "", Kind: "Node"}:           nodeShape,
-	{Group: "apps", Kind: "Deployment"}: deploymentShape,
+	{Group: "", Kind: "Pod"}:                                          podShape,
+	{Group: "", Kind: "Node"}:                                         nodeShape,
+	{Group: "apps", Kind: "Deployment"}:                               deploymentShape,
+	{Group: "", Kind: "ConfigMap"}:                                    configMapShape,
+	{Group: "apiextensions.k8s.io", Kind: "CustomResourceDefinition"}: crdShape,
 }
+
+// crdShape is what crdrow.Info reads of a CustomResourceDefinition, as crdrow.Rows reads the CRD list: no schema,
+// printer column, conversion, field manager or status.
+var crdShape = fields(map[string]*shape{
+	"apiVersion": nil,
+	"kind":       nil,
+	"metadata":   fields(map[string]*shape{"name": nil, "resourceVersion": nil, "creationTimestamp": nil, "labels": nil, "annotations": nil}),
+	"spec": fields(map[string]*shape{
+		"group": nil, "scope": nil,
+		"names":    fields(map[string]*shape{"kind": nil}),
+		"versions": fields(map[string]*shape{"name": nil, "served": nil, "storage": nil}),
+	}),
+})
 
 // podShape is what podrow.FromObject reads (TestFromObjectReadsWhatInfoReads holds it to podrow.Info): no annotation, field
 // manager or environment value, nor probes, tolerations or affinity.
@@ -77,4 +94,12 @@ var deploymentShape = &shape{others: true, fields: map[string]*shape{
 	"spec": {others: true, fields: map[string]*shape{
 		"template": fields(map[string]*shape{"spec": fields(map[string]*shape{"containers": fields(map[string]*shape{"name": nil, "image": nil})})}),
 	}},
+}}
+
+// configMapShape is what slimKeysOnly leaves of a ConfigMap for configmapToInfo: no field manager or annotation (the
+// one kubectl apply writes holds every value again), and of data and binaryData the keys.
+var configMapShape = &shape{others: true, fields: map[string]*shape{
+	"metadata":   {others: true, fields: map[string]*shape{"managedFields": skip, "annotations": skip}},
+	"data":       keysOnly,
+	"binaryData": keysOnly,
 }}

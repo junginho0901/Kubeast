@@ -357,3 +357,4 @@ POST /api/v1/nodes/{name}/yaml/apply cluster-object
 POST /api/v1/resources/yaml/apply resource-apply
 POST /api/v1/resources/yaml/create resource-create
 PUT /api/v1/helm/releases/{namespace}/{name}/values path
+PUT /api/v1/sharedwatch/off whole-cluster

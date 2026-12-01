@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
@@ -255,6 +256,33 @@ type Multiplexer struct {
 
 	// rowClients are the clients the watches go through, which decode what the rows read (watchClient).
 	rowClients rowClientCache
+
+	// Shared, when set, lets the live lists of a cluster's nodes, other kinds and namespaced kinds share one watch per
+	// kind (and namespace) (shared_nodes.go, shared_kinds.go, shared_namespaced.go); nil = each list watches as its
+	// person. sharedOff turns it off for good after a hub panicked; sharedNow is the hubs' clock (nil = time.Now);
+	// sharedSpread: see sharedResyncSpread. hubs are the hubs by cluster, kind and namespace, and noFeed until when a kind
+	// of a cluster (in a namespace) gets none, under hubMu, as are the replica's
+	// one sweep of them (sweeping, hubKick), the checks waiting to be asked and the goroutines asking them (askQueue,
+	// askers) and its queue of audit rows.
+	Shared       *Shared
+	sharedOff    atomic.Bool
+	sharedNow    func() time.Time
+	sharedSpread time.Duration
+	sharedCount  *sharedMetrics // nil = sharedCounted
+	hubMu        sync.Mutex
+	hubs         map[hubKey]*sharedHub
+	noFeed       map[hubKey]time.Time
+	sweeping     bool
+	hubKick      chan struct{}
+	askQueue     []sharedAsk
+	askers       int
+	rowQueue     *sharedRowQueue
+	// sharedMoveWait is the wait of a list looking for its hub again (nil = moveWait's).
+	sharedMoveWait func() time.Duration
+	// sharedKindHolds and sharedRefusal stand in for kindConditionHolds and the guarded namespaces' rule in tests; nil =
+	// those.
+	sharedKindHolds func(resource string) bool
+	sharedRefusal   func(rules protectedns.Namespaces, p auth.TokenPayload, clusterID, namespace string, act protectedns.Act) error
 }
 
 // SubscriptionCount is the number of live subscriptions across all connections and the watches HoldWatches holds (metrics).
@@ -366,6 +394,12 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	if maxPerConn <= 0 {
 		maxPerConn = defaultMaxSubscriptionsPerConn
+	}
+
+	// The audit rows of this socket's shared lists name its address and actor.
+	var shareBase audit.Record
+	if m.Shared != nil {
+		shareBase = ShareBase(audit.FromHTTPRequest(r), payload.UserID, payload.Email)
 	}
 
 	ctx, cancel := context.WithCancel(r.Context())
@@ -516,7 +550,13 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 			m.mu.Unlock()
 
 			go func() {
-				defer m.forgetSubscription(key, sub, connSubs)
+				// A list a hub follows keeps its place until its socket closes or the hub hands it to a watch of its own.
+				shared := false
+				defer func() {
+					if !shared {
+						m.forgetSubscription(key, sub, connSubs)
+					}
+				}()
 				// The check runs before runWatch and its recover.
 				defer func() {
 					if r := recover(); r != nil {
@@ -528,7 +568,22 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 					send(ctx, sendCh, req.errorFrame(refusal, reasonScope))
 					return
 				}
-				m.runWatch(subCtx, req, sendCh)
+				own := req
+				own.Resync = false
+				handover := func(from watchProgress) {
+					go func() {
+						defer m.forgetSubscription(key, sub, connSubs)
+						m.runWatchFrom(subCtx, own, sendCh, from)
+					}()
+				}
+				switch m.joinShared(subCtx, clusterID, req, sendCh, shareBase, handover) {
+				case joinedHub:
+					shared = true
+				case joinNoFeed:
+					shared = m.ownUntilHub(subCtx, clusterID, req, own, sendCh, shareBase, handover)
+				default:
+					m.runWatch(subCtx, req, sendCh)
+				}
 			}()
 
 		case "CLOSE":
@@ -842,14 +897,20 @@ type watchProgress struct {
 // object would end the service for everyone. It ends one try: the client is told, the wait keeps the same panic from
 // spinning, and the watch goes on from its version, past that object, with the list read again.
 func (m *Multiplexer) runWatch(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage) {
-	var progress watchProgress
+	m.runWatchFrom(ctx, req, sendCh, watchProgress{})
+}
+
+// runWatchFrom is runWatch going on from progress: a list a hub let go goes on from the version the hub last told it.
+// It returns where the watch got to, for a list that moves onto a hub (ownUntilHub).
+func (m *Multiplexer) runWatchFrom(ctx context.Context, req RequestMessage, sendCh chan<- *ResponseMessage, progress watchProgress) watchProgress {
 	for m.watchPanicked(ctx, req, sendCh, &progress) {
 		message := "this list could not be followed for a moment; it goes on by itself"
 		if !send(ctx, sendCh, req.errorFrame(message, reasonFailed)) || !pause(ctx, m.panicWait()) {
-			return
+			return progress
 		}
 		progress.resync = true
 	}
+	return progress
 }
 
 // watchPanicked runs one try of req's watch and reports whether a panic ended it.

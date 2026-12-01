@@ -1,0 +1,37 @@
+{{- /*
+features.sharedWatch: a live list reads a shared watch only while the cluster answers, asked as its person, that they may
+list and watch what it shows. Those questions take a review rate of their own (multicluster.reviewQPS), or they would
+wait behind the screens' own requests, and only an install that sends its requests as the person can ask them, so
+turning the node lists on without both stops the render here. The groups turn on in their order (the cluster's other
+kinds after the nodes, the namespaced kinds after the cluster's other kinds), and excludeKinds names only kinds of the
+clusterScoped and namespaced groups, $kinds (k8s-service's sharedwatch.Kinds, which a test holds this list to); a Secret
+is never shared.
+*/}}
+{{- $shared := dig "sharedWatch" (dict) .Values.features }}
+{{- $kinds := list "backendtlspolicies" "clusterrolebindings" "clusterroles" "configmaps" "cronjobs" "customresourcedefinitions" "daemonsets" "deployments" "deviceclasses" "endpoints" "endpointslices" "events" "gatewayclasses" "gateways" "grpcroutes" "horizontalpodautoscalers" "httproutes" "ingressclasses" "ingresses" "jobs" "leases" "limitranges" "mutatingwebhookconfigurations" "namespaces" "networkpolicies" "persistentvolumeclaims" "persistentvolumes" "poddisruptionbudgets" "pods" "priorityclasses" "referencegrants" "replicasets" "resourceclaims" "resourceclaimtemplates" "resourcequotas" "resourceslices" "rolebindings" "roles" "runtimeclasses" "serviceaccounts" "services" "statefulsets" "storageclasses" "validatingwebhookconfigurations" "verticalpodautoscalers" "volumeattachments" }}
+{{- if and (dig "clusterScoped" false $shared) (not (dig "nodes" false $shared)) }}
+{{- fail "features.sharedWatch.clusterScoped turns on after features.sharedWatch.nodes: set nodes too, or leave clusterScoped off" }}
+{{- end }}
+{{- if and (dig "namespaced" false $shared) (not (dig "clusterScoped" false $shared)) }}
+{{- fail "features.sharedWatch.namespaced turns on after features.sharedWatch.clusterScoped: set clusterScoped (and nodes) too, or leave namespaced off" }}
+{{- end }}
+{{- $exclude := dig "excludeKinds" (list) $shared | default (list) }}
+{{- if not (kindIs "slice" $exclude) }}
+{{- fail "features.sharedWatch.excludeKinds is a list of kinds, for example [storageclasses]" }}
+{{- end }}
+{{- range $exclude }}
+{{- if eq (toString .) "secrets" }}
+{{- fail "features.sharedWatch.excludeKinds: secrets are never shared, so they are not a kind to exclude; remove the name" }}
+{{- end }}
+{{- if not (has (toString .) $kinds) }}
+{{- fail (printf "features.sharedWatch.excludeKinds: %s is not a kind of the clusterScoped or namespaced group (%s)" (toString .) (join ", " $kinds)) }}
+{{- end }}
+{{- end }}
+{{- if and (dig "enabled" false $shared) (dig "nodes" false $shared) }}
+{{- if not (gt (int (default 0 .Values.multicluster.reviewQPS)) 0) }}
+{{- fail "features.sharedWatch.nodes asks each person whether they may read the node list on a review rate of its own: set multicluster.reviewQPS above 0" }}
+{{- end }}
+{{- if not (dig "impersonation" "enabled" false .Values.auth) }}
+{{- fail "features.sharedWatch.nodes asks each person as themselves, which needs auth.impersonation.enabled" }}
+{{- end }}
+{{- end }}
