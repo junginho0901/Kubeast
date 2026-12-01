@@ -388,11 +388,13 @@ func (r *wholeLogRead) runsLine(t *wholeLogText) {
 	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 	switch {
 	case r.ask.previous && !before.started.IsZero():
-		t.must(fmt.Sprintf("# Container %s: the run before started %s and ended %s; the run now started %s.", name, at(before.started), at(before.finished), at(now.started)))
+		t.must(fmt.Sprintf("# Container %s: the run before started %s and ended %s; the run now started %s.", name, at(before.started), at(before.finished), at(now.started)) +
+			r.endText(before, "The run before"))
 	case before.started.IsZero():
-		t.must(fmt.Sprintf("# Container %s started %s.", name, at(now.started)))
+		t.must(fmt.Sprintf("# Container %s started %s.", name, at(now.started)) + r.endText(now, "It"))
 	default:
-		t.must(fmt.Sprintf("# Container %s started %s; it ran before, and that run ended %s (previous=true reads it).", name, at(now.started), at(before.finished)))
+		t.must(fmt.Sprintf("# Container %s started %s; it ran before, and that run ended %s (previous=true reads it).", name, at(now.started), at(before.finished)) +
+			r.endText(before, "That run"))
 	}
 }
 

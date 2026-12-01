@@ -36,7 +36,8 @@ type aLoggedPod struct {
 	started        time.Time // the run now
 	beforeStarted  time.Time
 	beforeEnded    time.Time
-	missing        bool // the pod is not there
+	beforeEnd      map[string]interface{} // the run before's reason, exitCode and message, as the API gives them
+	missing        bool                   // the pod is not there
 }
 
 func (p *aLoggedPod) printed(v []string) (lines []string, stderr string, err error) {
@@ -99,14 +100,18 @@ func (p *aLoggedPod) printed(v []string) (lines []string, stderr string, err err
 
 func (p *aLoggedPod) podsJSON() string {
 	type state struct {
-		Running    map[string]string `json:"running,omitempty"`
-		Terminated map[string]string `json:"terminated,omitempty"`
+		Running    map[string]string      `json:"running,omitempty"`
+		Terminated map[string]interface{} `json:"terminated,omitempty"`
 	}
 	var statuses []map[string]interface{}
 	for _, c := range p.containers {
 		st := map[string]interface{}{"name": c, "state": state{Running: map[string]string{"startedAt": p.started.Format(time.RFC3339)}}}
 		if !p.beforeStarted.IsZero() {
-			st["lastState"] = state{Terminated: map[string]string{"startedAt": p.beforeStarted.Format(time.RFC3339), "finishedAt": p.beforeEnded.Format(time.RFC3339)}}
+			ended := map[string]interface{}{"startedAt": p.beforeStarted.Format(time.RFC3339), "finishedAt": p.beforeEnded.Format(time.RFC3339)}
+			for k, v := range p.beforeEnd {
+				ended[k] = v
+			}
+			st["lastState"] = state{Terminated: ended}
 		}
 		statuses = append(statuses, st)
 	}

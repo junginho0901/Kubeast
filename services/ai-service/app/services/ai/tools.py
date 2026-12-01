@@ -2362,6 +2362,7 @@ POD_LOGS_WHOLE = (
     "Pod 로그를 조회합니다 (kubectl logs). Reads the whole log of one container from its first line (at most 64 MiB, 1,000,000 "
     "lines or 20 s; past that the newest lines are read too, and the answer says what was not read). The answer starts with what "
     "was read: lines, size, the time span and when the container started"
+    " and how its run before ended"
     ". "
     "For a container that restarted, a read of the run now then gives the run before's last error and warning shapes and lines. "
     "By default it then gives the line shapes of the whole "

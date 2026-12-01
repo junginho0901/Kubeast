@@ -315,6 +315,7 @@ type wholeLogRead struct {
 	runs          map[string][]containerRun
 	runsFailed    string
 	readContainer string
+	exitMasks     []redact.Stats // what was masked in the termination messages said (pod_log_exit.go)
 	before        *beforeRun
 }
 
@@ -736,7 +737,9 @@ func readWholeLog(ctx context.Context, args map[string]interface{}, headers http
 	if r.wantsBefore() {
 		r.readBefore(ctx)
 	}
-	return r.answer(ctx), true
+	answer = r.answer(ctx)
+	r.exitMasksWritten(ctx)
+	return answer, true
 }
 
 // readEnd reads the newest lines of a log whose read a budget stopped.
