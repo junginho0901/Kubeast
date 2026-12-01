@@ -193,7 +193,13 @@ func (r *wholeLogRead) shapeLine(s *wholeLogShape) string {
 	} else {
 		line += " ended"
 	}
-	if values := r.shapeValues(s); values != "" {
+	values := r.shapeValues(s)
+	if kinds := valuesText(s); kinds != "" && values != "" {
+		values += "; " + kinds
+	} else if kinds != "" {
+		values = kinds
+	}
+	if values != "" {
 		line += " [" + values + "]"
 	}
 	line += ": "
@@ -431,7 +437,8 @@ func (r *wholeLogRead) shapesPart(ctx context.Context, t *wholeLogText, shapes [
 	t.must(fmt.Sprintf("# %s — %d shapes of %d lines (numbers, IDs, addresses, hex and quoted values as <_>): errors (E), then warnings (W), "+
 		"in the order they first came; then lines seen at most %d times, in order; then by count. Each: level ×count, first→last line number, "+
 		"first→last time, +s after its container started, still (a line in the last %s read) or ended, start-up (only in the container's first "+
-		"2m), [numbers that differ, first line→last], its first line.", title, len(shapes), lines, wholeLogRare, shortSpan(wholeLogStill)))
+		"2m), [numbers that differ, first line→last; of an error or a warning, how many different values each <_> took], its first line.",
+		title, len(shapes), lines, wholeLogRare, shortSpan(wholeLogStill)))
 	shownShapes, linesShown := 0, 0
 	for _, s := range ranked(shapes) {
 		line := prefix + r.shapeLine(s)

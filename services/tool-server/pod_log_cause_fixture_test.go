@@ -46,10 +46,10 @@ func TestLogReadWhole_CauseAnswersFixture(t *testing.T) {
 	got["restarted, run before given"] = callLogs(t, args{"pod_name": "app-1-7d9f-x", "namespace": "ns-1", "container": "app"})
 	for name, want := range map[string]string{
 		"start-up error":                 "\nE ×1 L6 06:00:05 +7s start-up ended: ",
-		"start-up error, one still":      "\nE ×20 L3401→L3591 06:56:40→06:59:50 +3402s still [505→506]: ",
+		"start-up error, one still":      "\nE ×20 L3401→L3591 06:56:40→06:59:50 +3402s still [505→506; values per <_>: 1, 7]: ",
 		"search without a match":         "\n# E ×1 L6 06:00:05 +7s start-up ended: ",
+		"start-up error, one still, end": "\nE ×20 end-199→end-9 06:56:40→06:59:50 +3402s still [505→506; values per <_>: 1, 7]: ",
 		"restarted, run before given":    "\n# The run before (previous=true), its 31 lines read again: 1 error and warning shapes, ",
-		"start-up error, one still, end": "\nE ×20 end-199→end-9 06:56:40→06:59:50 +3402s still [505→506]: ",
 	} {
 		if !strings.Contains(got[name], want) {
 			t.Fatalf("%s: no line %q in the answer:\n%s", name, want, got[name])

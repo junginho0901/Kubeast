@@ -81,8 +81,10 @@ def test_the_shape_lines_are_read_with_their_last_line_and_numbers_or_without():
     old = "E ×20 L3401 06:56:40→06:59:50 +3402s still: ERROR store: i/o timeout\n"
     new = "E ×20 L3401→L3591 06:56:40→06:59:50 +3402s still [505→506]: ERROR store: i/o timeout\n"
     end = "# E ×1 end-9 06:00:05 +7s start-up ended: ERROR config\nW ×2 end-12→end-3 06:00:05→06:00:09 +7s ended [1→2]: WARN x\n"
+    counted = "E ×20 L3401→L3591 06:56:40→06:59:50 +3402s still [505→506; values per <_>: 1, 7]: ERROR store: i/o timeout\n"
     for text, want in ((old, [("E", "06:56:40→06:59:50", "3402", None, "still")]),
                        (new, [("E", "06:56:40→06:59:50", "3402", None, "still")]),
+                       (counted, [("E", "06:56:40→06:59:50", "3402", None, "still")]),
                        (end, [("E", "06:00:05", "7", " start-up", "ended"), ("W", "06:00:05→06:00:09", "7", None, "ended")])):
         assert [m.groups() for m in cause_verify._SHAPE.finditer(text)] == want
 

@@ -229,6 +229,8 @@ type wholeLogShape struct {
 	stacks      int        // its lines followed by stack lines (pod_log_stack.go)
 	stackMax    int        // the most stack lines one of them had
 	stackLast   logLineOut // the last stack line of the first of them
+
+	values *slotValues // how many values its <_> took, of an error or a warning shape (pod_log_values.go)
 }
 
 // lineSpread counts lines by their place in the log, in 64 parts of equal width that double as the log grows.
@@ -318,6 +320,7 @@ type wholeLogRead struct {
 	readContainer string
 	exitMasks     []redact.Stats // what was masked in the termination messages said (pod_log_exit.go)
 	before        *beforeRun
+	valueShapes   int // shapes whose values are counted (pod_log_values.go)
 }
 
 func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
@@ -499,6 +502,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 			s = &wholeLogShape{container: container, level: level, first: at, last: at, example: r.lineOut(n, at, container, text, true)}
 			r.shapes[key] = s
 			r.order = append(r.order, s)
+			r.valuesOf(s)
 		} else {
 			r.ungrouped++
 			r.leveled(level, n, at, out, fromEnd)
@@ -514,6 +518,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		}
 		s.lastN, s.lastLine = n, out
 		r.leveled(s.level, n, at, out, fromEnd)
+		r.counted(s, text)
 	}
 	r.headed(container, raw, s)
 	r.after(n, key, text, out, s, fromEnd)

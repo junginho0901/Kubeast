@@ -387,9 +387,9 @@ func TestLogReadWhole_ShapesSayWhenTheyCameAndWhetherTheyStillCome(t *testing.T)
 	pod.serve(t)
 	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
 	for text, want := range map[string]string{
-		"redis":      "E ×20 L3401→L3591 06:56:40→06:59:50 +3400s still [505→506]: ERROR redis: dial tcp 10.0.5.20:6379: i/o timeout after 505ms",
+		"redis":      "E ×20 L3401→L3591 06:56:40→06:59:50 +3400s still [505→506; values per <_>: 1, 7]: ERROR redis: dial tcp 10.0.5.20:6379: i/o timeout after 505ms",
 		"card":       "E ×1 L1801 06:30:00 +1800s ended: ERROR checkout",
-		"kafka":      "W ×30 L2→L31 06:00:01→06:00:30 +1s start-up ended [1→0]: WARN kafka: leader not available for partition 1, retrying",
+		"kafka":      "W ×30 L2→L31 06:00:01→06:00:30 +1s start-up ended [1→0; values per <_>: 6]: WARN kafka: leader not available for partition 1, retrying",
 		"Error line": "# Error lines (21) in each tenth of 06:00:00 to 06:59:59: 0 0 0 0 0 1 0 0 0 20",
 	} {
 		if !strings.Contains(logLineWith(out, text), want) {
