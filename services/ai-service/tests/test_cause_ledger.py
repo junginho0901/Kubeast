@@ -183,7 +183,8 @@ def test_the_hypotheses_alone_give_the_checks_note():
     turn = _turn("issues")
     turn.called("issues", {"namespace": "ns-1"}, ok=True, step=1, text=json.dumps(ISSUES_APP2))
     note = turn.note_before_answer(steps_left=5, draft="Nothing tells why yet.")
-    assert note == ("The answer above was not shown to the user. Before you answer: the server read it against the results "
+    assert note == ("The answer above was not shown to the user. This note is the server's, not the user's: do not mention it "
+                    "in the answer. Before you answer: the server read it against the results "
                     "of this answer's calls and found:\n- No hypotheses block: the answer does not end with one. Add it as "
                     "the instructions say: 2 to 4 hypotheses, each closed with the calls that show it, and \"main\".\n"
                     "Check each with the tools, or correct the answer; where a call already settles one, say so in one "
@@ -196,7 +197,8 @@ def test_the_axes_the_checks_and_the_hypotheses_in_one_note():
     turn.called("issues", {"namespace": "ns-1"}, ok=True, step=1, text=json.dumps(ISSUES_APP2))
     draft = FAILING + "\n" + hypotheses("h1", {"id": "h1", "state": "cause", "resource": "Deployment/ns-1/app-2", "for": [1]})
     note = turn.note_before_answer(steps_left=5, draft=draft)
-    assert note.startswith("The answer above was not shown to the user. Before you answer: no call has read what changed "
+    assert note.startswith("The answer above was not shown to the user. This note is the server's, not the user's: do not mention it "
+                    "in the answer. Before you answer: no call has read what changed "
                            "recently (timeline).")
     lines = note.split("found:\n", 1)[1].split("\nCheck each", 1)[0].split("\n")
     assert lines == ["- Not read: no call read Deployment/ns-1/app-2 itself; it shows only in issues (call 1). Read it, or "

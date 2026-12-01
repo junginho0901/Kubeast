@@ -29,3 +29,46 @@ def test_off_no_prompt_holds_them(monkeypatch, value):
     report = inv_prompt.system_prompt(cluster="c", namespace="ns", language="en")
     for line in LINES:
         assert line not in plain and line not in report
+
+
+def test_the_scope_rule_goes_to_both_and_the_answer_rule_to_the_chat_alone(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    chat = prompts.cause_mode_message({"k8s_get_pod_logs", "issues"})
+    report = inv_prompt.system_prompt(cluster="c", namespace="ns", language="en", cause_mode=True)
+    assert chat.count(cause_mode.SCOPE_RULE) == 1 and report.count(cause_mode.SCOPE_RULE) == 1
+    assert chat.count(cause_mode.ANSWER_RULE) == 1 and cause_mode.ANSWER_RULE not in report
+    monkeypatch.setenv("AI_CAUSE_MODE", "false")
+    assert cause_mode.SCOPE_RULE not in prompts.system_message() and cause_mode.ANSWER_RULE not in prompts.system_message()
+
+
+def _logs_turn(text):
+    from app.services.ai import cause_mode as mode
+
+    turn = mode.Turn(offered=frozenset({"k8s_get_pod_logs", "k8s_get_resources", "timeline"}))
+    turn.called("k8s_get_pod_logs", {"pod_name": "app-1-7d9f-x", "namespace": "ns-1"}, ok=True, step=1, text=text)
+    return turn
+
+
+def test_a_log_read_with_errors_leaves_admission_and_scheduling_out_of_the_note():
+    from tests.test_cause_verify import LOG_STILL, W1_HEAD
+
+    note = _logs_turn(LOG_STILL).note_before_answer(steps_left=5)
+    assert "what changed recently (timeline)" in note and "admission" not in note and "scheduling and nodes" not in note
+    assert "A log read already shows error lines (call 1): read further there before these." in note
+    turn = _logs_turn(LOG_STILL)
+    turn.note_before_answer(steps_left=5)
+    assert {"admission", "scheduling"} <= set(turn.record()["unread"])  # the record keeps what no call read
+
+    quiet = _logs_turn(W1_HEAD + "- ×9 L1 06:00:00→06:00:09 +2s still: INFO ok\n").note_before_answer(steps_left=5)
+    assert "admission webhooks, quotas and LimitRanges" in quiet and "scheduling and nodes" in quiet
+    assert "already shows error lines" not in quiet
+
+
+def test_the_note_says_it_is_the_servers():
+    from app.services.ai import cause_mode as mode
+
+    assert mode.note_text(["logs"], {"k8s_get_pod_logs"}).startswith(
+        "The answer above was not shown to the user. This note is the server's, not the user's: do not mention it in the "
+        "answer. Before you answer: no call has read logs (k8s_get_pod_logs).")
+    assert mode.note_text(["logs"], {"k8s_get_pod_logs"}, report=True).startswith(
+        "The report above was not kept. This note is the server's: do not mention it in the report. Before you answer:")

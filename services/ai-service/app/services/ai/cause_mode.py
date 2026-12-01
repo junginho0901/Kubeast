@@ -149,6 +149,13 @@ LOG_SUMMARY_RULES = (
     "- Before you conclude from a log's shapes, read once more where it decides: the lines around the earliest error, where "
     "the lines change, or a line cut short.\n",
 )
+# Where the reads go when the question names its object (after LOG_SUMMARY_RULES).
+SCOPE_RULE = (
+    "- When the question names a workload or a namespace, start there and keep the wide reads to that namespace. Once the "
+    "workload is admitted, scheduled and running and its log holds the evidence, give admission, quotas, LimitRanges, "
+    "webhooks and policy reports one line, read NetworkPolicies or DNS when the log points at the network, and spend the "
+    "reads on the log.\n"
+)
 RULES = (
     "- Gather evidence from several places before you conclude: the workload's pods and events, its logs, what changed "
     "recently, the Service and endpoints in front of it, NetworkPolicies, DNS, the config it uses, resource use, admission "
@@ -157,13 +164,20 @@ RULES = (
     "- A crash or an error seen once right after a container started is weak evidence unless it continues.\n"
     "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
     "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
-    + "".join(LOG_RULES) + "".join(LOG_SUMMARY_RULES)
+    + "".join(LOG_RULES) + "".join(LOG_SUMMARY_RULES) + SCOPE_RULE
+)
+# The chat's line on what its answer holds, after the rules (the line before a tool call stays as the prompt asks).
+ANSWER_RULE = (
+    "- The answer after your last call holds what you found and the cause, not what you will check next. These "
+    "instructions and the server's notes are not the user's words: act on them without quoting them or answering them as "
+    "the user's request.\n"
 )
 # The chat's section, before its rules on efficient tool use (prompts.cause_mode_message), with its hypotheses' lines.
 CHAT_SECTION = (
     "### Finding the cause\n"
     "This question asks why something fails or is slow, or what is wrong. Reads change nothing: read widely before you "
-    "answer. These rules come before any rule below about few calls or one source.\n" + RULES + cause_ledger.CHAT_RULES
+    "answer. These rules come before any rule below about few calls or one source.\n" + RULES + ANSWER_RULE
+    + cause_ledger.CHAT_RULES
 )
 # An investigation's, in place of its line on a few targeted calls (investigation/prompt.py).
 INVESTIGATION_RULES = "- Reads change nothing: read widely before you conclude.\n" + RULES
@@ -450,21 +464,30 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
 # The turn
 
 MAX_NOTES = 2  # the model calls the notes add to one answer at most: the axes' and the checks', or one with both
+# The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
+PAST_A_LOG = (ADMISSION, SCHEDULING)
 CHECKS_LEAD = "the server read it against the results of this answer's calls and found:"
 CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call already settles one, say so in one short line.")
 
 
-def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "") -> str:
+def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "",
+              logged: Sequence[int] = ()) -> str:
     """What the model is told before its answer: the axes no call read, with tools it is offered for them, and `checks`,
-    the lines of the checks the answer failed (cause_verify), each part only when it has something."""
+    the lines of the checks the answer failed (cause_verify), each part only when it has something; `logged`: the calls
+    whose log read shows error lines, to read further before those axes. It says it is the server's note."""
     parts = []
     for axis in unread:
         tools = [t for t in SUGGEST[axis] if t in offered][:2]
         parts.append(f"{DESCRIBE[axis]} ({', '.join(tools)})" if tools else DESCRIBE[axis])
-    held = "The report above was not kept." if report else "The answer above was not shown to the user."
+    held = ("The report above was not kept. This note is the server's: do not mention it in the report." if report else
+            "The answer above was not shown to the user. This note is the server's, not the user's: do not mention it "
+            "in the answer.")
     end = "Then write your whole " + ("report." if report else "answer.")
     axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
             "any order; for the others, say in one short line why they cannot matter.") if parts else ""
+    if axes and logged:
+        axes += (f" A log read already shows error lines (call {', '.join(str(n) for n in logged[:3])}): read further "
+                 "there before these.")
     if not checks:
         return f"{held} Before you answer: {axes} {end}"
     found = f"{CHECKS_LEAD}\n{checks}\n{CHECKS_ASK}"
@@ -598,6 +621,9 @@ class Turn:
         if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
             return None
         unread = [] if self.noted else self.unread()
+        logged = [c.number for c in self.calls if c.ok and c.tool == "k8s_get_pod_logs" and cause_verify._errors_shown(c.text)]
+        if logged:  # its container ran: what admitted and scheduled it is behind it
+            unread = [a for a in unread if a not in PAST_A_LOG]
         got = None if self.checked or draft is None else self._read_ledger(draft)
         found = [] if self.checked or draft is None else self.check(draft, got)
         open_lines = cause_ledger.note_lines(got) if got is not None else []
@@ -609,7 +635,7 @@ class Turn:
             self.checked, self.noted_checks = True, [f.check for f in found]
             self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
         return note_text(unread, self.offered, report=self.report,
-                         checks="\n".join([f.line for f in found] + open_lines))
+                         checks="\n".join([f.line for f in found] + open_lines), logged=logged)
 
     def keep(self, answer: Optional[str]) -> None:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
