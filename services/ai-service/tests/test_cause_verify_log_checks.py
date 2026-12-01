@@ -3,9 +3,11 @@ not, with a cause named and without one; through the chat's turn (cause_mode.Tur
 runs (test_cause_mode_off.py)."""
 import json
 
+import pytest
+
 from app.services.ai import cause_mode, cause_verify
 from tests.test_cause_mode import hypotheses
-from tests.test_cause_verify import LOG_ONCE, LOG_STILL, answer, block, calls
+from tests.test_cause_verify import LOG_ONCE, LOG_STILL, W1_HEAD, answer, block, calls
 
 LOGS = ("k8s_get_pod_logs", {"pod_name": "app-1-7d9f-x", "namespace": "ns-1"})
 DESCRIBE = ("k8s_describe_resource", {"resource_type": "deployment", "name": "app-1", "namespace": "ns-1"},
@@ -48,7 +50,7 @@ def test_without_the_hypotheses_or_a_log_tool_it_does_not_run():
 def test_an_answer_that_names_no_cause_is_held_to_the_log_errors_too():
     cs = calls((*LOGS, LOG_STILL))
     text = "Nothing is wrong: app-1 is Running and Ready."
-    assert checks(text, cs, offered=READERS, cited=set()) == ["log_errors_unweighed"]
+    assert checks(text, cs, offered=READERS, cited=set()) == ["log_errors_unweighed", "log_read_once"]
     assert checks(text, cs, offered=READERS) == []  # as before without the hypotheses
 
 
@@ -61,16 +63,16 @@ def test_the_chat_turn_notes_a_no_fault_answer_whose_log_shows_errors():
         {"id": "h2", "state": "ruled_out", "resource": "Pod/ns-1/app-1-7d9f-x", "against": [1]})
     note = turn.note_before_answer(steps_left=5, draft=draft)
     assert note is not None and "- Log errors not weighed: k8s_get_pod_logs (call 2) of Pod ns-1/app-1-7d9f-x" in note
-    assert turn.noted_checks == ["log_errors_unweighed"]
+    assert turn.noted_checks == ["log_errors_unweighed", "log_read_once"]
     weighed = draft.replace('"against": [1]}', '"against": [1, 2]}', 1)
     turn2 = cause_mode.Turn(offered=turn.offered, ledger=True, calls=list(turn.calls))
-    assert turn2.checks_of(weighed) == []
+    assert turn2.checks_of(weighed) == ["log_read_once"]  # weighed, and still read as its shapes alone
 
 
 def test_the_note_holds_no_text_the_cluster_wrote():
     cs = calls((*LOGS, LOG_STILL))
-    (found,) = cause_verify.check("Nothing is wrong.", cs, offered=READERS, cited=set())
-    assert "upstream" not in found.line and "timeout" not in found.line and json.dumps(found.line)
+    for found in cause_verify.check("Nothing is wrong.", cs, offered=READERS, cited=set()):
+        assert "upstream" not in found.line and "timeout" not in found.line and json.dumps(found.line)
 
 
 def test_the_shape_lines_are_read_with_their_last_line_and_numbers_or_without():
@@ -81,3 +83,37 @@ def test_the_shape_lines_are_read_with_their_last_line_and_numbers_or_without():
                        (new, [("E", "06:56:40→06:59:50", "3402", None, "still")]),
                        (end, [("E", "06:00:05", "7", " start-up", "ended"), ("W", "06:00:05→06:00:09", "7", None, "ended")])):
         assert [m.groups() for m in cause_verify._SHAPE.finditer(text)] == want
+
+
+# --- log_read_once ---------------------------------------------------------------------------------------------------
+
+NEWEST_ALL = ("\n# The newest 3 of the 3 lines read (L1 to L3):\nL1 06:00:00 a\nL2 06:00:01 b\nL3 06:00:02 c\n")
+
+
+def test_a_log_read_only_as_its_shapes_is_noted_once_per_pod():
+    cs = calls(DESCRIBE, (*LOGS, LOG_STILL), (*LOGS, LOG_STILL))
+    (once,) = [f for f in cause_verify.check(CAUSE, cs, offered=READERS, cited={1, 2, 3}) if f.check == "log_read_once"]
+    assert once.line == ("- Log read once only: k8s_get_pod_logs (call 2) gave the shapes of Pod ns-1/app-1-7d9f-x's log, and "
+                         "no call read further in it. Read once more where it decides (around_line at the earliest error, "
+                         "where the lines change, or a line cut short), or say in one line why the shapes settle it.")
+    assert once.objects == [("pod", "ns-1", "app-1-7d9f-x")]
+
+
+@pytest.mark.parametrize("further", [{"around_line": 151}, {"grep": "timeout"}, {"head_lines": 20},
+                                     {"since_time": "2026-11-30T07:00:00Z"}, {"since": "30m"}])
+def test_a_read_of_a_part_of_the_log_is_reading_further(further):
+    cs = calls((*LOGS, LOG_STILL), ("k8s_get_pod_logs", {**LOGS[1], **further}, "# Pod log of ns-1/app-1-7d9f-x"))
+    assert "log_read_once" not in checks(CAUSE, cs, offered=READERS, cited={1, 2})
+
+
+def test_shapes_of_info_lines_alone_a_start_up_error_that_ended_or_every_line_shown_are_not_noted():
+    info = W1_HEAD + "- ×49999 L1 06:00:00→08:46:39 +2s still: INFO GET /api/v1/items 200 0ms\n"
+    start_up = W1_HEAD + "E ×1 L151 06:00:30 +32s start-up ended: ERROR config: a setting could not be read\n"
+    for text in (info, start_up, LOG_STILL + NEWEST_ALL):
+        assert "log_read_once" not in checks(CAUSE, calls((*LOGS, text)), offered=READERS, cited={1})
+
+
+def test_log_read_once_runs_in_the_chat_with_the_log_tool_only():
+    cs = calls((*LOGS, LOG_STILL))
+    assert "log_read_once" not in checks(CAUSE, cs, offered=READERS)  # an investigation
+    assert "log_read_once" not in checks(CAUSE, cs, offered=("logsearch",), cited={1})

@@ -2345,6 +2345,13 @@ def offer_result_shapes(tools: List[Dict]) -> List[Dict]:
 
 LOG_READ_WHOLE = "AI_LOG_READ_WHOLE"
 
+# What tool-server's whole-log answer says of the order of its lines (pod_log_answer.go), and around_line.
+POD_LOGS_FLOW = (
+    "Errors and warnings come in the order they first came, then the shapes of at most 3 lines in the log's order; each shape "
+    "gives its first→last line number and, in brackets, the numbers its first and last line differ in (a shape's line shows its "
+    "first values). The earliest error comes with the lines around it, and a log stamped within seconds is counted by line "
+    "number. around_line reads the lines around one line number of an answer (around on each side), whole to their end. "
+)
 # What k8s_get_pod_logs reads and answers with AI_LOG_READ_WHOLE on (tool-server pod_log_whole.go), in place of its
 # description's first sentences, and its parameters then.
 POD_LOGS_TAIL = "Pod 로그를 조회합니다 (kubectl logs). Returns the last tail_lines lines of one container. "
@@ -2358,6 +2365,7 @@ POD_LOGS_WHOLE = (
     "only the shapes, more of them; head_lines gives the first lines instead of the newest; since (5m, 2h) or since_time and "
     "until_time read one time range. grep searches the whole log and answers how many lines match, the first and the last match's "
     "time, the matches by shape, and the first and the last matching lines with their line numbers. "
+    + POD_LOGS_FLOW
 )
 POD_LOGS_GREP_TAIL = ", and grep keeps only lines containing a text (case-insensitive) while scanning up to 2000 lines. "
 POD_LOGS_WHOLE_PARAMS = {
@@ -2367,6 +2375,8 @@ POD_LOGS_WHOLE_PARAMS = {
     "since_time": {"type": "string", "description": "Read from this time: RFC3339, or 30m, 6h, 2d back from now (in place of since)"},
     "until_time": {"type": "string", "description": "Read up to this time (RFC3339)"},
     "grep": {"type": "string", "description": "Search the whole log for lines containing this text (case-insensitive, not a regex; a|b matches either)"},
+    "around_line": {"type": "integer", "description": "Read the lines around this line number of an earlier answer (L123: 123), alone"},
+    "around": {"type": "integer", "description": "With around_line: the lines before and after it (default 10, at most 100)"},
 }
 
 

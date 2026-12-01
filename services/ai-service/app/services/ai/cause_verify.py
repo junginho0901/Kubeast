@@ -21,7 +21,10 @@ results of the same answer's calls, with no read of its own, and finds:
   marked as a start-up's;
 - log_errors_unweighed (AI Chat, with the hypotheses block read; whether or not the answer names a cause): a log read of
   the model's own shows error lines (a whole-log read's E shapes, not only a start-up's that ended), and neither a
-  hypothesis nor the answer's text names that call.
+  hypothesis nor the answer's text names that call;
+- log_read_once (the same): the model read a pod's log only as a whole-log read's shapes, which show an error or a
+  warning, while its newest lines did not show the whole log, and no call read further in it (around_line, grep,
+  head_lines or a time range).
 
 What a check finds is one line of the note, naming its evidence: the tool and call, the object and the time. The note goes
 to the model as the server's own words, so it holds kinds, Kubernetes names, times, call numbers and tool names only, never
@@ -38,7 +41,8 @@ from typing import Any, Collection, Iterable, Optional, Sequence
 from app.services import cause_object
 from app.services.investigation import rca
 
-CHECKS = ("cause_not_read", "start_up_only", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed")
+CHECKS = ("cause_not_read", "start_up_only", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed",
+          "log_read_once")
 
 NEAR_BEFORE = timedelta(hours=2)  # how long before the start a change or a failure is a candidate (cause_object.BEFORE)
 SLACK = timedelta(seconds=60)     # how long after the start a time still counts as at it
@@ -109,6 +113,9 @@ _ONGOING = re.compile(r"\b(?:CrashLoopBackOff|ImagePullBackOff|ErrImagePull|Crea
 _ERRORISH = re.compile(r"error|exception|fail|refused|timeout|timed out|fatal|panic|denied|unavailable|cannot|can't|"
                        r"could not|unable", re.I)
 _LIST_KEY = re.compile(r'"(issues|changes|findings|items|shapes)"\s*:\s*\[')
+# A whole-log read whose newest lines are every line read, and the arguments that read a part of a log.
+_NEWEST = re.compile(r"^# The newest (\d+) of the (\d+) lines read", re.M)
+_NARROWING = ("around_line", "grep", "head_lines", "since", "since_time", "until_time")
 # A call the answer's text names: "call 5", "calls 3 and 5", "[call 5]", or the Korean word for a call and its number.
 _CALL_SAID = re.compile(r"\bcalls?\s+((?:\d+(?:\s*(?:,|and|&)\s*)?)+)|\ud638\ucd9c\s*(\d+)", re.I)
 
@@ -851,6 +858,37 @@ def _log_errors_unweighed(calls: Sequence[Call], cited: Collection[int]) -> Opti
                  "one line why they are not related.", [o for _, o in shown[:MAX_NAMED] if o[2]])
 
 
+def _log_read_once(calls: Sequence[Call]) -> Optional[Found]:
+    """The pods whose log the model read only as a whole-log read's shapes, which show an error or a warning, with no
+    call reading a part of it."""
+    by_pod: dict[str, list[Call]] = {}
+    for call in calls:
+        if call.tool != "k8s_get_pod_logs" or call.number < 1:
+            continue
+        head = _LOG_HEAD.search(call.text) if call.ok else None
+        pod = call.args.get("pod_name")
+        key = f"{head.group(1)}/{head.group(2)}" if head else (f"{call.ns()}/{pod}" if _is_name(pod) else "")
+        if key:
+            by_pod.setdefault(key, []).append(call)
+    shown = []
+    for pod, reads in by_pod.items():
+        if any(c.args.get(k) not in (None, "", False, 0) for c in reads for k in _NARROWING):
+            continue
+        for c in reads:
+            whole = _NEWEST.search(c.text) if c.ok else None
+            noted = any(not (m.group(4) and m.group(5) == "ended") for m in _SHAPE.finditer(c.text)) if c.ok else False
+            if noted and _LOG_HEAD.search(c.text) and not (whole and whole.group(1) == whole.group(2)):
+                shown.append((c, pod))
+                break
+    if not shown:
+        return None
+    named = "; ".join(f"{c.said()} gave the shapes of Pod {pod}'s log" for c, pod in shown[:MAX_NAMED])
+    return Found("log_read_once", f"- Log read once only: {named}, and no call read further in it. Read once more where it "
+                                  "decides (around_line at the earliest error, where the lines change, or a line cut "
+                                  "short), or say in one line why the shapes settle it.",
+                 [("pod", *pod.split("/", 1)) for _c, pod in shown[:MAX_NAMED]])
+
+
 def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = None, naming_after: bool = False,
           offered: Iterable[str] = (), also_said: str = "", ledger_main: Optional[dict] = None,
           cited: Optional[Collection[int]] = None) -> list[Found]:
@@ -868,6 +906,8 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     logs = []
     if cited is not None and any(t in offered for t in LOG_READERS):
         logs.append(_log_errors_unweighed(calls, set(cited) | _calls_said(text)))
+    if cited is not None and "k8s_get_pod_logs" in offered:
+        logs.append(_log_read_once(calls))
     said = f"{text}\n{also_said}" if also_said else text
     report, block, status = rca.split(text)
     if status != "ok":

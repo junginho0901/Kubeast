@@ -13,7 +13,8 @@ investigated in AI Chat as every alert investigation is:
 - before the answer is kept, code reads its main cause against the calls' results (ai/cause_verify.py: the cause not read,
   only a start-up error that ended, a workload named while what it depends on failed or changed before, the report and
   the rca block naming different causes, another failure or change before the start left unnamed, and in AI Chat a log
-  read with error lines that no hypothesis names, whether or not a cause is named); once, the model is told
+  read with error lines that no hypothesis names and a log of which only the shapes were read, whether or not a cause
+  is named); once, the model is told
   what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
   once, two notes in all at most, never while the last round's calls all failed;
 - in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
@@ -138,6 +139,16 @@ LOG_RULES = (
     "keep the failure the log describes (where it starts, how it spreads). Its absence is no reason to doubt the log and "
     "no cause by itself.\n",
 )
+# How a whole-log read's shapes are read (tool-server pod_log_answer.go), after LOG_RULES.
+LOG_SUMMARY_RULES = (
+    "- Read a log's shapes as a sequence: where each begins and ends by its line numbers, where new ones begin, and what "
+    "still comes. A shape's line shows its first values and its brackets what moved by its last line: no one value stands "
+    "for the whole log.\n",
+    "- A line seen once can decide: weigh it against the lines before and after it, and join the rare lines in the order "
+    "they came.\n",
+    "- Before you conclude from a log's shapes, read once more where it decides: the lines around the earliest error, where "
+    "the lines change, or a line cut short.\n",
+)
 RULES = (
     "- Gather evidence from several places before you conclude: the workload's pods and events, its logs, what changed "
     "recently, the Service and endpoints in front of it, NetworkPolicies, DNS, the config it uses, resource use, admission "
@@ -146,7 +157,7 @@ RULES = (
     "- A crash or an error seen once right after a container started is weak evidence unless it continues.\n"
     "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
     "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
-    + "".join(LOG_RULES)
+    + "".join(LOG_RULES) + "".join(LOG_SUMMARY_RULES)
 )
 # The chat's section, before its rules on efficient tool use (prompts.cause_mode_message), with its hypotheses' lines.
 CHAT_SECTION = (

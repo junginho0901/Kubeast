@@ -351,6 +351,12 @@ async def execute_function_with_context(
                 for key in ("tail_lines", "head_lines"):
                     if function_args.get(key) is not None:
                         tool_args[key] = resolvers._coerce_limit(service, function_args.get(key), default=50, max_value=2000)
+                if function_args.get("around_line") is not None:  # the lines around one line number (pod_log_answer.go)
+                    tool_args["around_line"] = resolvers._coerce_limit(service, function_args.get("around_line"), default=1,
+                                                                       max_value=1_000_000)
+                    if function_args.get("around") is not None:
+                        tool_args["around"] = resolvers._coerce_limit(service, function_args.get("around"), default=10,
+                                                                      max_value=100)
                 for key in ("previous", "all_containers", "summary"):
                     if _flag(function_args.get(key)):
                         tool_args[key] = True
