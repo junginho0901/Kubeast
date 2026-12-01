@@ -95,10 +95,13 @@ _WORD_AFTER = re.compile(r"^[`'\"*\s]{0,3}([A-Za-z]+|[가-힣][가-힣 ]{0,8})")
 _WORD_BEFORE = re.compile(r"([A-Za-z]+)[`'\"*\s]{1,3}$")
 
 # A pod log answer's head and the line of one shape of its lines (tool-server pod_log_answer.go shapeLine): its first
-# line is L<n>, or end-<n> among the newest lines read again after a read stopped at its budget, and a search without a
-# match lists the shapes as comment lines (whole_log_cause_answers.json, test_cause_verify_log_answers.py).
+# line is L<n>, or end-<n> among the newest lines read again after a read stopped at its budget, then →its last line's
+# where it has more than one, and after still or ended the numbers its first and last line differ in, in brackets; a
+# search without a match lists the shapes as comment lines (whole_log_cause_answers.json,
+# test_cause_verify_log_answers.py).
 _LOG_HEAD = re.compile(r"^# Pod log of (" + _TOKEN + r")/(" + _TOKEN + r")", re.M)
-_SHAPE = re.compile(r"^(?:# )?([EW]) ×\d+ (?:L|end-)\d+ (\S+)(?: \+(-?\d+)s)?( start-up)? (still|ended):", re.M)
+_SHAPE = re.compile(r"^(?:# )?([EW]) ×\d+ (?:L|end-)\d+(?:→(?:L|end-)\d+)? (\S+)(?: \+(-?\d+)s)?( start-up)? (still|ended)"
+                    r"(?: \[[^\]\n]*\])?:", re.M)
 _CLOCK = re.compile(r"\d{2}:\d{2}:\d{2}|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z?")
 # States that say a container fails now, as kubectl and the kubelet write them.
 _ONGOING = re.compile(r"\b(?:CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError|"
