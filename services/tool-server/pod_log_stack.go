@@ -5,7 +5,8 @@
 // newest lines and those around the earliest error, but it gets no shape of its own: the shape of the line it continues
 // counts how many stack lines one of its lines had at most and holds the last of the first such stack, which its shape
 // line ends with. So the frames of one trace do not take the places of the rare shapes. Past wholeLogStackMax stack lines
-// in a row, or after a line that itself starts with a space, a line is taken as a line of its own.
+// in a row, or after a line that itself starts with a space, a line is taken as a line of its own, and so is one that
+// writes its own level (a level padded to its width starts " INFO").
 
 package main
 
@@ -52,9 +53,11 @@ func moreLine(text []byte) bool {
 }
 
 // folded: text is a stack line of the line its container's head is, counted there; false when it is a line of its own.
-func (r *wholeLogRead) folded(container string, text []byte, out logLineOut) bool {
+// A line that writes its own level (shape is its shape) is a record of its own whatever it starts with: a level padded
+// to its width (log4j's %5p, logback's %5level) starts " INFO" or " WARN".
+func (r *wholeLogRead) folded(container string, text []byte, shape string, out logLineOut) bool {
 	h := r.heads[container]
-	if h == nil || h.lines >= wholeLogStackMax || !stackLine(text) {
+	if h == nil || h.lines >= wholeLogStackMax || !stackLine(text) || reOwnLevel.MatchString(shape) {
 		return false
 	}
 	h.lines++

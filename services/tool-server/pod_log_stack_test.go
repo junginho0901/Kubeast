@@ -87,6 +87,41 @@ func TestLogReadWhole_ALogWhoseLinesAllStartWithASpaceIsNotFolded(t *testing.T) 
 	}
 }
 
+// A level padded to its width (log4j's %5p, logback's %5level) starts " INFO" and " WARN": those lines are records of their
+// own after an ERROR or a DEBUG line, and only the frames after them fold.
+func TestLogReadWhole_ALevelPaddedToItsWidthIsNoStackLine(t *testing.T) {
+	wholeOn(t)
+	var lines []fixLine
+	for i := 0; i < 400; i++ {
+		at := logDay.Add(time.Duration(i) * time.Second)
+		switch i % 4 {
+		case 0:
+			lines = append(lines, fixLine{at: at, text: fmt.Sprintf("DEBUG [main] c.e.Worker - picked job %d", i)})
+		case 1:
+			lines = append(lines, fixLine{at: at, text: fmt.Sprintf(" INFO [main] c.e.Api - GET /orders/%d 200", i)})
+		case 2:
+			lines = append(lines, fixLine{at: at, text: fmt.Sprintf(" WARN [main] c.e.Pool - slow borrow %dms", i)})
+		default:
+			lines = append(lines, fixLine{at: at, text: fmt.Sprintf("ERROR [main] c.e.Api - order %d failed", i)},
+				fixLine{at: at, text: "\tat c.e.Api.handle(Api.java:42)"}, fixLine{at: at, text: "\tat c.e.Server.run(Server.java:7)"})
+		}
+	}
+	onePod(lines).serve(t)
+	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
+	for text, want := range map[string]string{
+		"c.e.Api - GET": "- ×100 ",
+		"slow borrow":   "W ×100 ",
+		"picked job":    "- ×100 ",
+	} {
+		if got := logLineWith(out, text); !strings.HasPrefix(got, want) || strings.Contains(got, "| a stack") || strings.Contains(got, "| stacks") {
+			t.Fatalf("%s: want %q first, got %q\n%s", text, want, got, out)
+		}
+	}
+	if got := logLineWith(out, "failed"); !strings.HasPrefix(got, "E ×100 ") || !strings.HasSuffix(got, "| stacks of up to 2 lines follow 100 of its lines, the first one's last line: at c.e.Server.run(Server.java:7)") {
+		t.Fatalf("the frames after the ERROR lines still fold: %q\n%s", got, out)
+	}
+}
+
 func TestMoreLine(t *testing.T) {
 	for text, want := range map[string]bool{"\t... 12 more": true, "    ... 3 more": true, "\t... more": false, "\t...  more": false, "\t... x more": false, "\tat x": false, "... more": false} {
 		if got := moreLine([]byte(text)); got != want {

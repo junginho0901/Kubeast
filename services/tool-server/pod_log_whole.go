@@ -493,7 +493,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 	out := r.lineOut(n, at, container, text, false)
 	shape := podLineShape(text[:min(len(text), wholeLogShapeBytes)], true)
 	key := container + "\x00" + shape
-	if r.folded(container, raw, out) {
+	if r.folded(container, raw, shape, out) {
 		r.after(n, key, text, out, nil, fromEnd)
 		return true
 	}
