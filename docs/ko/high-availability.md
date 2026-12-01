@@ -44,7 +44,7 @@ Kubeast는 기본으로 서비스마다 파드를 1개씩 띄웁니다.
 | --- | --- | --- |
 | auth-service | 20, 더하기 1 | `postgresql.pool.authService.maxConns`와, 정리가 도는 동안 풀 밖에서 연결을 따로 하나 쥐는 보존 기간 정리 잠금(`internal/retention`) |
 | session-service | 20, `retention.chatDays`를 정하면 더하기 1 | `postgresql.pool.sessionService.maxConns`와, 정리가 도는 동안 풀 밖에서 연결을 따로 하나 쥐는 채팅 보존 기간 정리 잠금(`internal/retention`) |
-| k8s-service | 10, 더하기 1 | `postgresql.pool.k8sService.maxConns`와, 풀 밖에서 연결을 따로 하나 쥐는 상태 확인 잠금(`internal/pglock`). k8s-service-stream은 풀만 |
+| k8s-service | 10, 더하기 1 | `postgresql.pool.k8sService.maxConns`와, 풀 밖에서 연결을 따로 하나 쥐는 상태 확인 잠금(`services/pkg/pglock`). k8s-service-stream은 풀만 |
 | ai-service | 15 | `postgresql.pool.aiService.maxConns` |
 | ModelConfig controller | 4 | `postgresql.pool.modelConfigController.maxConns`. 1대 |
 | 마이그레이션 | 도는 동안 4 | 마이그레이션 풀(`dbsession.MigrationPoolMaxConns`) |

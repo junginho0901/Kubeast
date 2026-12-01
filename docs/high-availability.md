@@ -45,7 +45,7 @@ The chart also rejects `sessionRecording.storage: file` with multiple k8s-servic
 | --- | --- | --- |
 | auth-service | 20, plus 1 | `postgresql.pool.authService.maxConns`, and the retention lock (`internal/retention`), which holds a connection of its own outside the pool while a purge runs |
 | session-service | 20, plus 1 with `retention.chatDays` set | `postgresql.pool.sessionService.maxConns`, and the chat retention lock (`internal/retention`), which holds a connection of its own outside the pool while a purge runs |
-| k8s-service | 10, plus 1 | `postgresql.pool.k8sService.maxConns`, and the health status lock (`internal/pglock`), which holds a connection of its own outside the pool; k8s-service-stream has the pool only |
+| k8s-service | 10, plus 1 | `postgresql.pool.k8sService.maxConns`, and the health status lock (`services/pkg/pglock`), which holds a connection of its own outside the pool; k8s-service-stream has the pool only |
 | ai-service | 15 | `postgresql.pool.aiService.maxConns` |
 | ModelConfig controller | 4 | `postgresql.pool.modelConfigController.maxConns`; one pod |
 | migrations | 4, while they run | the migration pool (`dbsession.MigrationPoolMaxConns`) |

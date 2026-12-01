@@ -743,7 +743,7 @@ The most database connections the pods can hold at once: for each service its po
 times its pods while a rollout runs — replicas.<key>, or autoscaling.<key>.maxReplicas while its HPA is on, plus one
 (every Deployment's maxSurge 1, kubeast.rollingUpdate) — then the migration pool
 (4, dbsession.MigrationPoolMaxConns) and 10 kept for psql and PostgreSQL's 3 superuser slots. Each k8s-service and
-auth-service pod adds one: k8s-service's health status lock (internal/pglock) and auth-service's retention lock
+auth-service pod adds one: k8s-service's health status lock (services/pkg/pglock) and auth-service's retention lock
 (internal/retention, while a purge runs) hold a connection of their own outside the pool, and so does each
 session-service pod's chat retention lock (its internal/retention) with retention.chatDays set, the only case it
 runs (read with dig, so values without retention render). ai-service and the
