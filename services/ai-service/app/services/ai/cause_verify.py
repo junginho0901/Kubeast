@@ -101,11 +101,12 @@ _ERRORISH = re.compile(r"error|exception|fail|refused|timeout|timed out|fatal|pa
 _LIST_KEY = re.compile(r'"(issues|changes|findings|items|shapes)"\s*:\s*\[')
 
 # The report's statement of the cause.
-_HEADING = re.compile(r"^[ \t]{0,3}(?:#{1,6}[ \t]+(.+?)[ \t#]*|(?:\*\*|__)([^*_\n]{1,80}?)(?:\*\*|__)[ \t]*:?[ \t]*)$", re.M)
+_HEADING = re.compile(r"^[ \t]{0,3}(?:#{1,6}[ \t]+([^\n]*[^ \t#\n]|[^\n])[ \t#]*|(?:\*\*|__)([^*_\n]{1,80}?)(?:\*\*|__)[ \t]*(?::[ \t]*)?)$",
+                      re.M)
 _CAUSE_WORD = re.compile(r"root[ -]?causes?|\bcauses?\b|원인", re.I)
 _NOT_THE_CAUSE = re.compile(r"possible|candidate|other|ruled|hypothes|alternative|가능|후보|배제|가설|다른", re.I)
-_LABEL = re.compile(r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*|__)?[ \t]*((?:the |main |likely |probable )?root[ -]?cause|"
-                    r"(?:the |main |likely |probable )?cause|근본[ \t]?원인|주[ \t]?원인|원인)[ \t]*(?:\*\*|__)?[ \t]*[:：]"
+_LABEL = re.compile(r"^[ \t]*(?:[-*][ \t]+)?(?:(?:\*\*|__)[ \t]*)?((?:the |main |likely |probable )?root[ -]?cause|"
+                    r"(?:the |main |likely |probable )?cause|근본[ \t]?원인|주[ \t]?원인|원인)[ \t]*(?:(?:\*\*|__)[ \t]*)?[:：]"
                     r"[ \t]*(?:\*\*|__)?(.*)$", re.I | re.M)
 _SENTENCES = re.compile(r"(?<=[.!?。])\s+|\n+")
 _SENTENCE_CAUSE = re.compile(r"root[ -]?cause|caused by|the cause (?:is|was)|원인은|원인이|때문", re.I)

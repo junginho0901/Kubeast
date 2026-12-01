@@ -64,7 +64,7 @@ _EN_CAUSE = re.compile(
     r"\b(?:is|are)\b[^.?!\n]{0,40}\bhealthy\b|\bunhealthy\b|\bhealth (?:check|of)\b")
 # A question that also asks for a change goes as before: this mode offers read tools only.
 _EN_CHANGE = re.compile(
-    r"(?:^|[.!?;\n]\s*|\b(?:please|pls|can you|could you|would you|and|then|also|now)\s+)"
+    r"(?:^|[.!?;\n][^\S\n]*|\b(?:please|pls|can you|could you|would you|and|then|also|now)\s+)"
     r"(?:restart|delete|remove|scale|roll ?back|rollout|apply|patch|cordon|uncordon|drain|suspend|trigger|annotate|label|"
     r"fix|edit|exec)\b")
 
@@ -85,8 +85,8 @@ _KO_CHANGE = re.compile(
     r"(?:고쳐|지워|늘려|줄여|올려|내려|바꿔)\s?(?:줘|주세요|봐)")
 
 # A sentence ends at . ! ? before a space or the end (not inside deployment.apps or v1.2), or at a line break.
-_SENTENCES = re.compile(r"[.!?。？]+(?=\s|$)|\n+")
-_BARE_WHY = re.compile(r"\s*(?:but |so )?(?:why|왜|왜요|왜지|왜죠|왜 그래|왜 그런가요|왜 그럴까)\s*")
+_SENTENCES = re.compile(r"(?<![.!?。？])[.!?。？]+(?=\s|$)|\n+")
+_BARE_WHY = re.compile(r"(?:but |so )?(?:why|왜|왜요|왜지|왜죠|왜 그래|왜 그런가요|왜 그럴까)")
 
 
 def _why_with_fault(sentence: str) -> bool:
@@ -106,7 +106,7 @@ def is_cause_question(text: Optional[str]) -> bool:
     if _EN_CAUSE.search(lowered) or _KO_CAUSE.search(lowered):
         return True
     sentences = [s for s in _SENTENCES.split(lowered) if s.strip()]
-    if any(_BARE_WHY.fullmatch(s) for s in sentences):  # "it keeps crashing. why?": the why asks about the message
+    if any(_BARE_WHY.fullmatch(s.strip()) for s in sentences):  # "it keeps crashing. why?": the why asks about the message
         return _why_with_fault(lowered)
     return any(_why_with_fault(s) for s in sentences)
 
