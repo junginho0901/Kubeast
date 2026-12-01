@@ -484,6 +484,8 @@ AI chats kept 180 days:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -3712,6 +3714,8 @@ AI off:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -6420,6 +6424,8 @@ Secrets of your own:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -9628,6 +9634,8 @@ ci module on:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -12960,6 +12968,8 @@ dashboards module on:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -16291,6 +16301,8 @@ defaults:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -19623,6 +19635,8 @@ deploy module on:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -22954,6 +22968,8 @@ streams on:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -23150,6 +23166,8 @@ streams on:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -26575,6 +26593,8 @@ two pods of each service:
                   value: ""
                 - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_LIST_READS
+                  value: "false"
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
