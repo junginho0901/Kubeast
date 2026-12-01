@@ -32,8 +32,8 @@ export function chartsOf(toolCalls: unknown[] | undefined): ChatChartData[] {
   return charts.filter((c, i) => !charts.slice(i + 1).some((later) => later.title === c.title))
 }
 
-// Series colours: distinct on the dark chat bubbles, in this order.
-export const SERIES_COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f87171', '#f472b6', '#22d3ee', '#a3e635', '#fb923c', '#c084fc']
+// Series colours: distinct on the dark chat bubbles, in this order. The tokens of index.css, whose values these were.
+export const SERIES_COLORS = Array.from({ length: 10 }, (_, i) => `var(--color-series-${i + 1})`)
 
 export function extent(series: ChatChartSeries[]): { t0: number; t1: number; v0: number; v1: number } {
   let t0 = Infinity, t1 = -Infinity, v0 = Infinity, v1 = -Infinity
