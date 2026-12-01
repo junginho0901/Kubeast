@@ -18,6 +18,7 @@ const shell = [
   'src/modules/useModulesOn.ts',
   'src/modules/ModuleOn.tsx',
   'src/modules/ModuleOn.test.ts',
+  'src/modules/contractFiles.test.ts',
 ]
 const shared = [
   'src/components/**',
