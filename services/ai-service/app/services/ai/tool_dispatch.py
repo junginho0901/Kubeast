@@ -19,8 +19,8 @@
 
 from typing import TYPE_CHECKING, Dict
 
-from app.services.ai import console_links, permissions, resolvers
-from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, call_graph_on, changes_view_on, quiet_changes_on, node_neighbors_on
+from app.services.ai import console_links, limits, permissions, resolvers
+from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
 from app.services.ai.debug_dump import log, safe_error
 
 if TYPE_CHECKING:
@@ -175,6 +175,11 @@ async def execute_function_with_context(
         # A session can be called for another cluster: an answer serves only the cluster it came from.
         cluster = permissions.effective_cluster(service)
         cache_key = f"{cluster}|{function_name}_{json.dumps(function_args, sort_keys=True)}"
+        # ai.causeMode: issues in a request that looks for a cause is told how much of it the model reads, and answers in
+        # the cause mode's shape within it (tool-server issues_shape.go) — an answer made for another length is not given.
+        result_chars = limits.tool_result_chars(service) if function_name == "issues" and limits.in_cause_call(service) else None
+        if result_chars is not None:
+            cache_key = f"{cache_key}|result_chars={result_chars}"
         # Named by the newest approved write too, so what a turn that does not know of it keeps or saves is not given after it.
         if after := getattr(tool_context, "after", 0):
             cache_key = f"{after}|{cache_key}"
@@ -334,6 +339,23 @@ async def execute_function_with_context(
                     },
                     ensure_ascii=False,
                 )
+            elif log_read_whole_on():
+                # tool-server reads the whole log (AI_LOG_READ_WHOLE): it is told how much the model reads of a result, and
+                # tail_lines only when the model gave it
+                tool_args = {"namespace": namespace or None, "pod_name": pod_name, "container": chosen_container}
+                for key in ("tail_lines", "head_lines"):
+                    if function_args.get(key) is not None:
+                        tool_args[key] = resolvers._coerce_limit(service, function_args.get(key), default=50, max_value=2000)
+                for key in ("previous", "all_containers", "summary"):
+                    if _flag(function_args.get(key)):
+                        tool_args[key] = True
+                for key in ("since", "grep", "since_time", "until_time"):
+                    value = function_args.get(key)
+                    if isinstance(value, str) and value.strip():
+                        tool_args[key] = value.strip()
+                tool_args["result_chars"] = limits.tool_result_chars(service)
+                result = await service._call_tool_server(function_name, tool_args)
+                tool_context.state["last_log_pod"] = pod_name
             else:
                 tool_args = {
                     "namespace": namespace or None,
@@ -438,6 +460,8 @@ async def execute_function_with_context(
             labels = function_args.get("alert_labels")
             if function_name in ("alerts_list", "alert_investigate") and isinstance(labels, dict):
                 tool_args["alert_labels"] = {str(k): str(v) for k, v in list(labels.items())[:10] if isinstance(v, (str, int, float))}
+            if result_chars is not None:
+                tool_args["result_chars"] = result_chars
             result = await service._call_tool_server(function_name, tool_args)
 
         elif function_name == "k8s_get_available_api_resources":

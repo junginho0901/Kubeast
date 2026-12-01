@@ -1,0 +1,52 @@
+{
+  "note": "Logs of failure shapes for k8s_get_pod_logs' first default call (TestPodLogExposure): a working service's lines with the decisive line or lines placed in them. Written for this test from general log-reading needs, not from any benchmark's problems. {n} in a text is a number that differs between its lines; background is one of service, json, java.",
+  "fixtures": [
+    {
+      "name": "early: a setting read wrong at start",
+      "lines": 50000, "step_ms": 200, "background": "service",
+      "decisive": {"text": "ERROR config: env PAYMENT_URL is empty, falling back to http://localhost:8080", "at": [150]}
+    },
+    {
+      "name": "middle: one refused call in 200 000 lines",
+      "lines": 200000, "step_ms": 20, "background": "service",
+      "decisive": {"text": "ERROR payment: dial tcp 10.0.3.14:8443: connect: connection refused (order 81723)", "at": [100000]}
+    },
+    {
+      "name": "late: 300 lines before the end",
+      "lines": 80000, "step_ms": 50, "background": "service",
+      "decisive": {"text": "ERROR inventory: deadline exceeded calling stock-service after 5000ms", "at": [79700]}
+    },
+    {
+      "name": "start-up burst, then gone",
+      "lines": 30000, "step_ms": 100, "background": "service",
+      "decisive": {"text": "ERROR migrate: relation \"orders_v2\" does not exist (attempt {n})", "from": 5, "to": 45, "every": 1}
+    },
+    {
+      "name": "still happening since 70 %",
+      "lines": 60000, "step_ms": 100, "background": "service",
+      "decisive": {"text": "ERROR redis: dial tcp 10.0.5.20:6379: i/o timeout after {n}ms", "from": 42000, "to": 60000, "every": 25}
+    },
+    {
+      "name": "a noisy warning hides a rare error",
+      "lines": 100000, "step_ms": 50, "background": "service",
+      "noise": {"text": "WARN pool: connection to db-{n} slow, took {n}ms", "every": 2},
+      "decisive": {"text": "ERROR checkout: card processor returned 502 for order {n}", "at": [31000, 62000, 88000]}
+    },
+    {
+      "name": "a noisy error hides a rare one",
+      "lines": 100000, "step_ms": 50, "background": "service",
+      "noise": {"text": "ERROR metrics: push to pushgateway failed: 503 after {n}ms", "every": 3},
+      "decisive": {"text": "ERROR orders: duplicate key value violates unique constraint \"orders_pkey\" (id {n})", "at": [64000]}
+    },
+    {
+      "name": "a stack trace in the middle",
+      "lines": 60000, "step_ms": 100, "background": "java",
+      "decisive": {"text": "java.lang.OutOfMemoryError: Java heap space", "at": [30000], "after": ["\tat com.shop.cart.CartService.load(CartService.java:{n})", "\tat com.shop.cart.CartController.get(CartController.java:{n})", "\tat java.base/java.lang.Thread.run(Thread.java:{n})"]}
+    },
+    {
+      "name": "JSON lines: an expired certificate",
+      "lines": 40000, "step_ms": 150, "background": "json",
+      "decisive": {"text": "{\"level\":\"error\",\"msg\":\"tls: failed to verify certificate: x509: certificate has expired or is not yet valid\",\"peer\":\"10.0.7.3:443\"}", "at": [8000]}
+    }
+  ]
+}

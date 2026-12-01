@@ -19,6 +19,7 @@ from app.services import cause_naming
 from app.services.ai import access as access_mod
 from app.services.ai import budget as budget_mod
 from app.services.ai import cause_check
+from app.services.ai import cause_mode
 from app.services.ai import charts
 from app.services.ai import chat_steps
 from app.services.ai import formatters
@@ -943,6 +944,12 @@ async def session_chat_stream(
             from app.services.ai.permissions import unavailable_note
             if note := unavailable_note(service):
                 messages.append({"role": "system", "content": note})
+        # ai.causeMode: a cause question in AI Chat gets its tools and prompt, and the axes its calls read are counted.
+        cause = cause_mode.chat_turn(message, tools) if system_prompt_override is None else None
+        limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
+        if cause is not None:
+            tools = cause.tools
+            messages[0] = {"role": "system", "content": cause.prompt}
         # ai.ruleCards.chat: the checks of a failure the question names, with the tools this turn offers (this turn only).
         from app.services import rule_cards
         card_note, card_kinds = rule_cards.chat_cards(message, tools)
@@ -1000,6 +1007,8 @@ async def session_chat_stream(
                     repeats=repeats,
                 )
                 tool_calls_log.append(entry)
+                if cause is not None:
+                    cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=turn_no, text=llm_text)
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
                 return events, tool_results.for_model(name, llm_text, limits.tool_result_chars(service))
 
@@ -1046,6 +1055,11 @@ async def session_chat_stream(
             log.debug("[DEBUG] Messages count: %d, Tools count: %d", len(messages), len(tools))
 
             stream_content = ""
+            # ai.causeMode: while a note may still come, a call's text waits until the call has answered — an answer
+            # a note is given for is not shown (cause_mode.Turn.note_before_answer)
+            cause_hold = (cause is not None and cause.may_note() and not final and bool(tools)
+                          and max_steps - iteration >= 2)
+            cause_note = None
             try:
                 _fc_kwargs = dict(
                     model=service.model,
@@ -1108,7 +1122,7 @@ async def session_chat_stream(
                     piece = openai_compatible.text(delta.content)
                     if piece:
                         stream_content += piece
-                        if not (hold_calls and openai_compatible.may_be_call(stream_content)):
+                        if not cause_hold and not (hold_calls and openai_compatible.may_be_call(stream_content)):
                             yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
                             shown = len(stream_content)
 
@@ -1148,10 +1162,13 @@ async def session_chat_stream(
 
                 if shown < len(stream_content):
                     # held back: one call written as text runs no tool and ends the turn, any other text is shown
-                    if not collected_tool_calls and openai_compatible.call_in_text(stream_content, _fc_kwargs.get("tools")):
+                    if hold_calls and not collected_tool_calls and openai_compatible.call_in_text(stream_content, _fc_kwargs.get("tools")):
                         stream_content = ""
                         raise openai_compatible.ToolCallAsText()
-                    yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
+                    if cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip():
+                        cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
+                    if cause_note is None:
+                        yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
 
             except Exception as api_error:
                 if read_so_far and not getattr(api_error, "started", True):
@@ -1171,6 +1188,13 @@ async def session_chat_stream(
                 turn_completed = True
                 yield "data: [DONE]\n\n"
                 return
+
+            if cause_note is not None:
+                # ai.causeMode: the answer was not shown; the model reads which axes no call read and what the checks
+                # found, and goes on
+                messages.append({"role": "assistant", "content": stream_content})
+                messages.append({"role": "user", "content": cause_note})
+                continue
 
             # --- tool call이 있으면 실행 후 다음 iteration (the last step's are not run) ---
             if collected_tool_calls and not final:
@@ -1220,6 +1244,9 @@ async def session_chat_stream(
                     for event in events:
                         yield event
                     tool_calls_log.append(log_entry)
+                    if cause is not None:
+                        cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration,
+                                     text=tool_message_content)
                     parts.append(("tool", call_id))
 
                     messages.append({
@@ -1297,6 +1324,8 @@ async def session_chat_stream(
                         continue
                 break
         
+        if cause is not None:
+            cause.keep(assistant_content)  # ai.causeMode: the checks the answer the loop ended with still fails
         # The last step wrote nothing either
         if final and not assistant_content.strip():
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
@@ -1328,7 +1357,8 @@ async def session_chat_stream(
         # Assistant 메시지 저장 (tool call 정보 포함 - 전체 결과)
         saved_answer = await db.add_message(
             session_id, "assistant", full_message, tool_calls=tool_calls_log or None,
-            usage=usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)),
+            # ai.causeMode: the axes the answer's calls read, tried and left (cause_axes)
+            usage=cause_mode.with_axes(usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)), cause),
         )
         answer_saved = True
         # The saved answer and the next turn's history keep the placeholders; the screen of the person who asked puts

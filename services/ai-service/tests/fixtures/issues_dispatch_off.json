@@ -1,0 +1,61 @@
+{
+ "calls": [
+  {
+   "args": {},
+   "cache_keys": [
+    "default|issues_{}"
+   ],
+   "name": "issues",
+   "sent": {}
+  },
+  {
+   "args": {
+    "namespace": "shop"
+   },
+   "cache_keys": [
+    "default|issues_{\"namespace\": \"shop\"}"
+   ],
+   "name": "issues",
+   "sent": {
+    "namespace": "shop"
+   }
+  },
+  {
+   "args": {
+    "namespace": "shop",
+    "severity": "critical",
+    "symptom_start": "10m",
+    "window_minutes": 30
+   },
+   "cache_keys": [
+    "default|issues_{\"namespace\": \"shop\", \"severity\": \"critical\", \"symptom_start\": \"10m\", \"window_minutes\": 30}"
+   ],
+   "name": "issues",
+   "sent": {
+    "namespace": "shop",
+    "severity": "critical",
+    "symptom_start": "10m",
+    "window_minutes": 30
+   }
+  },
+  {
+   "args": {
+    "namespace": " shop ",
+    "result_chars": 99999,
+    "severity": ""
+   },
+   "cache_keys": [
+    "default|issues_{\"namespace\": \" shop \", \"result_chars\": 99999, \"severity\": \"\"}"
+   ],
+   "name": "issues",
+   "sent": {
+    "namespace": "shop"
+   }
+  }
+ ],
+ "cuts": {
+  "{\"tool_result_chars\": \"12000\"}": 6028,
+  "{\"tool_result_chars\": 9000}": 9028,
+  "{}": 6028
+ }
+}

@@ -2308,6 +2308,57 @@ def offer_result_shapes(tools: List[Dict]) -> List[Dict]:
     return out
 
 
+LOG_READ_WHOLE = "AI_LOG_READ_WHOLE"
+
+# What k8s_get_pod_logs reads and answers with AI_LOG_READ_WHOLE on (tool-server pod_log_whole.go), in place of its
+# description's first sentences, and its parameters then.
+POD_LOGS_TAIL = "Pod 로그를 조회합니다 (kubectl logs). Returns the last tail_lines lines of one container. "
+POD_LOGS_WHOLE = (
+    "Pod 로그를 조회합니다 (kubectl logs). Reads the whole log of one container from its first line (at most 64 MiB, 1,000,000 "
+    "lines or 20 s; past that the newest lines are read too, and the answer says what was not read). The answer starts with what "
+    "was read: lines, size, the time span and when the container started. By default it then gives the line shapes of the whole "
+    "log — numbers, IDs, addresses and quoted values as <_>, errors first, then warnings, then the most lines — each with its count, "
+    "the number of its first line, its first and last time, the seconds after the container started, still (seen in the last 5m read) "
+    "or ended, start-up (only in the container's first 2m) and its first line, then the newest tail_lines lines. summary=true gives "
+    "only the shapes, more of them; head_lines gives the first lines instead of the newest; since (5m, 2h) or since_time and "
+    "until_time read one time range. grep searches the whole log and answers how many lines match, the first and the last match's "
+    "time, the matches by shape, and the first and the last matching lines with their line numbers. "
+)
+POD_LOGS_GREP_TAIL = ", and grep keeps only lines containing a text (case-insensitive) while scanning up to 2000 lines. "
+POD_LOGS_WHOLE_PARAMS = {
+    "tail_lines": {"type": "integer", "description": "The newest N lines after the shapes (default 50; as many as fit)"},
+    "head_lines": {"type": "integer", "description": "The first N lines of what is read, instead of the newest"},
+    "summary": {"type": "boolean", "description": "Only the line shapes of the whole log, more of them, and no lines"},
+    "since_time": {"type": "string", "description": "Read from this time: RFC3339, or 30m, 6h, 2d back from now (in place of since)"},
+    "until_time": {"type": "string", "description": "Read up to this time (RFC3339)"},
+    "grep": {"type": "string", "description": "Search the whole log for lines containing this text (case-insensitive, not a regex; a|b matches either)"},
+}
+
+
+def log_read_whole_on() -> bool:
+    """AI_LOG_READ_WHOLE (chart ai.logReadWhole, on by default; in the ConfigMap every service reads), read with the one
+    switch rule (app/services/switch.py)."""
+    return switch.env_on(LOG_READ_WHOLE)
+
+
+def offer_log_read_whole(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_LOG_READ_WHOLE on, k8s_get_pod_logs says that it reads the whole log and
+    what its answer holds, and takes head_lines, summary, since_time and until_time; off, the tools as they are."""
+    if not log_read_whole_on():
+        return tools
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        if fn.get("name") != "k8s_get_pod_logs":
+            out.append(t)
+            continue
+        description = fn["description"].replace(POD_LOGS_TAIL, POD_LOGS_WHOLE).replace(POD_LOGS_GREP_TAIL, ". ")
+        parameters = dict(fn.get("parameters") or {})
+        parameters["properties"] = {**(parameters.get("properties") or {}), **POD_LOGS_WHOLE_PARAMS}
+        out.append({**t, "function": {**fn, "description": description, "parameters": parameters}})
+    return out
+
+
 def without_params(tool: Dict, params: tuple, words: str) -> Dict:
     """tool without these parameters and the words of its description about them."""
     fn = dict(tool.get("function") or {})

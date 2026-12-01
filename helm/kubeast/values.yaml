@@ -455,6 +455,18 @@ ai:
   # toolResultDetails, whose own words stay. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation's 16_past_outage asked 70 minutes after, with it off and on (docs/configuration.md "Stages of new values").
   pastHints: false
+  # k8s_get_pod_logs reads a container's whole log line by line as kubectl
+  # prints it, from its first line (at most 64 MiB, 1,000,000 lines or 20 s;
+  # past that the newest lines are read too and the answer says what was not
+  # read), holding only what the answer needs. The answer starts with what was
+  # read, then the line shapes (numbers, IDs, addresses and quoted values as
+  # <_>), errors first, each with its count, first and last time, seconds
+  # after the container started and whether it still comes, then the newest
+  # lines; grep counts the whole log and gives the first and the last matches;
+  # head_lines, summary, since_time and until_time are offered. Off: the last
+  # 2,000 lines at most, as before.
+  # Stage: alpha (0.8.2's AI gate decides it): the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  logReadWhole: true
   # traces_get answers one line per span in call order (start, duration, self
   # time, the time a client span spent outside the server span it called,
   # service, kind, name, error) instead of the spans with their attributes, so
@@ -676,6 +688,32 @@ ai:
   # answer, card or instruction changes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeDiscovery: false
+  # The cause question mode. A question in AI Chat that asks why something
+  # fails or is slow, what the root cause is or what is wrong, or asks for the
+  # problems of a cluster or namespace (English or Korean, and not one that
+  # also asks for a change), and every alert investigation: the instructions
+  # leave out "one to three calls are enough", "only the objects issues
+  # names", "answer from one source" and "stop searching" for a short rule to
+  # gather evidence from several places, the chat's tool lists name only the
+  # tools offered, at most 20 read tools are offered (a fixed order among the
+  # ones the role and the cluster's features allow), and code counts the
+  # places each call read (workload state, logs, changes, the Service,
+  # NetworkPolicies, DNS, config, resource use, admission, scheduling).
+  # Before the answer, once,
+  # the model is told the places its offered tools could read and no call read,
+  # to check the ones that matter or say why not: the answer it had written is
+  # not shown, so on that turn the answer appears when it is finished. One model
+  # call more at least, and the reads it then makes. The saved answer keeps the
+  # places read in its usage (cause_axes), an investigation in its result.
+  # k8s_find_resource's answer of nothing found says the search ended, not the
+  # work, for every question. Such a question and an investigation read a tool
+  # result up to 12,000 characters, not 6,000, unless the model sets its own
+  # tool_result_chars, and issues answers a summary, the root-cause
+  # candidates, then the symptoms by workload, within that length (nothing
+  # more read). Other questions, the floating chat and the MCP server are as
+  # before. Off: everything as before.
+  # Stage: alpha, on by default (the 0.8.2 AI gate decides; this is the way back).
+  causeMode: true
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
   # an API key. Claude Code makes each model call and the chat's own tools answer
   # its tool calls (same tools, approval card for writes, masking and audit).

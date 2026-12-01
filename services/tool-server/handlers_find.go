@@ -22,6 +22,13 @@ import (
 // more, the rest of the answer as it is without AI_TOOL_RESULT_DETAILS.
 func findNamespaces() bool { return config.EnvSwitch("AI_FIND_NAMESPACES") }
 
+// causeMode is AI_CAUSE_MODE (chart ai.causeMode, on in the chart) by the one switch rule, read at each answer: a search
+// that matched nothing answers findNothingHint, as with AI_TOOL_RESULT_DETAILS, and not findStopHint — the end of the
+// search for that name, not of the work it was part of, for every question (the hint keeps asking when the object itself
+// was asked for); the rest of the answer is as it is without AI_TOOL_RESULT_DETAILS. ai-service's cause mode
+// (app/services/ai/cause_mode.py) gives the tool's description the same words.
+func causeMode() bool { return config.EnvSwitch("AI_CAUSE_MODE") }
+
 var findDefaultKinds = []string{"pods", "deployments", "statefulsets", "daemonsets", "services", "ingresses", "configmaps", "jobs", "cronjobs"}
 
 const (
@@ -180,9 +187,9 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 	none := len(matches) == 0
 	hint := findStopHint
 	details := resultDetails()
-	if details && namespace != "" {
+	if notStop := details || causeMode(); notStop && namespace != "" {
 		hint = findNothingHint + fmt.Sprintf(findOneNamespaceHint, namespace)
-	} else if details {
+	} else if notStop {
 		hint = findNothingHint
 	}
 	// A namespace is found by its name: with the details beside the default kinds, and for kinds given when they matched

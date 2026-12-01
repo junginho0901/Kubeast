@@ -1,0 +1,403 @@
+[
+  {
+    "name": "the newest 50",
+    "args": {
+      "container": "app",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 50
+    },
+    "answer": "INFO GET /api/v1/orders/100250 200 56ms password=hunter250\nINFO GET /api/v1/orders/100251 200 57ms password=hunter251\nINFO GET /api/v1/orders/100252 200 58ms password=hunter252\nINFO GET /api/v1/orders/100253 200 59ms password=hunter253\nINFO GET /api/v1/orders/100254 200 60ms password=hunter254\nINFO GET /api/v1/orders/100255 200 61ms password=hunter255\nINFO GET /api/v1/orders/100256 200 62ms password=hunter256\nINFO GET /api/v1/orders/100257 200 63ms password=hunter257\nINFO GET /api/v1/orders/100258 200 64ms password=hunter258\nERROR payment: dial tcp 10.0.3.9:8443: connection refused\nINFO GET /api/v1/orders/100260 200 66ms password=hunter260\nINFO GET /api/v1/orders/100261 200 67ms password=hunter261\nINFO GET /api/v1/orders/100262 200 68ms password=hunter262\nINFO GET /api/v1/orders/100263 200 69ms password=hunter263\nINFO GET /api/v1/orders/100264 200 70ms password=hunter264\nINFO GET /api/v1/orders/100265 200 71ms password=hunter265\nINFO GET /api/v1/orders/100266 200 72ms password=hunter266\nINFO GET /api/v1/orders/100267 200 73ms password=hunter267\nINFO GET /api/v1/orders/100268 200 74ms password=hunter268\nINFO GET /api/v1/orders/100269 200 75ms password=hunter269\nINFO GET /api/v1/orders/100270 200 76ms password=hunter270\nINFO GET /api/v1/orders/100271 200 77ms password=hunter271\nINFO GET /api/v1/orders/100272 200 78ms password=hunter272\nINFO GET /api/v1/orders/100273 200 79ms password=hunter273\nINFO GET /api/v1/orders/100274 200 80ms password=hunter274\nINFO GET /api/v1/orders/100275 200 81ms password=hunter275\nINFO GET /api/v1/orders/100276 200 82ms password=hunter276\nINFO GET /api/v1/orders/100277 200 83ms password=hunter277\nINFO GET /api/v1/orders/100278 200 84ms password=hunter278\nINFO GET /api/v1/orders/100279 200 85ms password=hunter279\nINFO GET /api/v1/orders/100280 200 86ms password=hunter280\nINFO GET /api/v1/orders/100281 200 87ms password=hunter281\nINFO GET /api/v1/orders/100282 200 88ms password=hunter282\nINFO GET /api/v1/orders/100283 200 89ms password=hunter283\nINFO GET /api/v1/orders/100284 200 90ms password=hunter284\nINFO GET /api/v1/orders/100285 200 91ms password=hunter285\nINFO GET /api/v1/orders/100286 200 92ms password=hunter286\nINFO GET /api/v1/orders/100287 200 93ms password=hunter287\nINFO GET /api/v1/orders/100288 200 94ms password=hunter288\nINFO GET /api/v1/orders/100289 200 95ms password=hunter289\nINFO GET /api/v1/orders/100290 200 96ms password=hunter290\nINFO GET /api/v1/orders/100291 200 0ms password=hunter291\nINFO GET /api/v1/orders/100292 200 1ms password=hunter292\nINFO GET /api/v1/orders/100293 200 2ms password=hunter293\nINFO GET /api/v1/orders/100294 200 3ms password=hunter294\nINFO GET /api/v1/orders/100295 200 4ms password=hunter295\nERROR payment: dial tcp 10.0.3.46:8443: connection refused\nINFO GET /api/v1/orders/100297 200 6ms password=hunter297\nINFO GET /api/v1/orders/100298 200 7ms password=hunter298\nINFO GET /api/v1/orders/100299 200 8ms password=hunter299\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "no tail_lines (MCP)",
+    "args": {
+      "container": "app",
+      "namespace": "shop",
+      "pod_name": "web-1"
+    },
+    "answer": "INFO GET /api/v1/orders/100250 200 56ms password=hunter250\nINFO GET /api/v1/orders/100251 200 57ms password=hunter251\nINFO GET /api/v1/orders/100252 200 58ms password=hunter252\nINFO GET /api/v1/orders/100253 200 59ms password=hunter253\nINFO GET /api/v1/orders/100254 200 60ms password=hunter254\nINFO GET /api/v1/orders/100255 200 61ms password=hunter255\nINFO GET /api/v1/orders/100256 200 62ms password=hunter256\nINFO GET /api/v1/orders/100257 200 63ms password=hunter257\nINFO GET /api/v1/orders/100258 200 64ms password=hunter258\nERROR payment: dial tcp 10.0.3.9:8443: connection refused\nINFO GET /api/v1/orders/100260 200 66ms password=hunter260\nINFO GET /api/v1/orders/100261 200 67ms password=hunter261\nINFO GET /api/v1/orders/100262 200 68ms password=hunter262\nINFO GET /api/v1/orders/100263 200 69ms password=hunter263\nINFO GET /api/v1/orders/100264 200 70ms password=hunter264\nINFO GET /api/v1/orders/100265 200 71ms password=hunter265\nINFO GET /api/v1/orders/100266 200 72ms password=hunter266\nINFO GET /api/v1/orders/100267 200 73ms password=hunter267\nINFO GET /api/v1/orders/100268 200 74ms password=hunter268\nINFO GET /api/v1/orders/100269 200 75ms password=hunter269\nINFO GET /api/v1/orders/100270 200 76ms password=hunter270\nINFO GET /api/v1/orders/100271 200 77ms password=hunter271\nINFO GET /api/v1/orders/100272 200 78ms password=hunter272\nINFO GET /api/v1/orders/100273 200 79ms password=hunter273\nINFO GET /api/v1/orders/100274 200 80ms password=hunter274\nINFO GET /api/v1/orders/100275 200 81ms password=hunter275\nINFO GET /api/v1/orders/100276 200 82ms password=hunter276\nINFO GET /api/v1/orders/100277 200 83ms password=hunter277\nINFO GET /api/v1/orders/100278 200 84ms password=hunter278\nINFO GET /api/v1/orders/100279 200 85ms password=hunter279\nINFO GET /api/v1/orders/100280 200 86ms password=hunter280\nINFO GET /api/v1/orders/100281 200 87ms password=hunter281\nINFO GET /api/v1/orders/100282 200 88ms password=hunter282\nINFO GET /api/v1/orders/100283 200 89ms password=hunter283\nINFO GET /api/v1/orders/100284 200 90ms password=hunter284\nINFO GET /api/v1/orders/100285 200 91ms password=hunter285\nINFO GET /api/v1/orders/100286 200 92ms password=hunter286\nINFO GET /api/v1/orders/100287 200 93ms password=hunter287\nINFO GET /api/v1/orders/100288 200 94ms password=hunter288\nINFO GET /api/v1/orders/100289 200 95ms password=hunter289\nINFO GET /api/v1/orders/100290 200 96ms password=hunter290\nINFO GET /api/v1/orders/100291 200 0ms password=hunter291\nINFO GET /api/v1/orders/100292 200 1ms password=hunter292\nINFO GET /api/v1/orders/100293 200 2ms password=hunter293\nINFO GET /api/v1/orders/100294 200 3ms password=hunter294\nINFO GET /api/v1/orders/100295 200 4ms password=hunter295\nERROR payment: dial tcp 10.0.3.46:8443: connection refused\nINFO GET /api/v1/orders/100297 200 6ms password=hunter297\nINFO GET /api/v1/orders/100298 200 7ms password=hunter298\nINFO GET /api/v1/orders/100299 200 8ms password=hunter299\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "tail_lines 5",
+    "args": {
+      "container": "app",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 5
+    },
+    "answer": "INFO GET /api/v1/orders/100295 200 4ms password=hunter295\nERROR payment: dial tcp 10.0.3.46:8443: connection refused\nINFO GET /api/v1/orders/100297 200 6ms password=hunter297\nINFO GET /api/v1/orders/100298 200 7ms password=hunter298\nINFO GET /api/v1/orders/100299 200 8ms password=hunter299\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "5"
+      ]
+    ]
+  },
+  {
+    "name": "a search",
+    "args": {
+      "container": "app",
+      "grep": "refused",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 50
+    },
+    "answer": "# grep \"refused\": 9 of 300 lines matched\nERROR payment: dial tcp 10.0.3.0:8443: connection refused\nERROR payment: dial tcp 10.0.3.37:8443: connection refused\nERROR payment: dial tcp 10.0.3.74:8443: connection refused\nERROR payment: dial tcp 10.0.3.111:8443: connection refused\nERROR payment: dial tcp 10.0.3.148:8443: connection refused\nERROR payment: dial tcp 10.0.3.185:8443: connection refused\nERROR payment: dial tcp 10.0.3.222:8443: connection refused\nERROR payment: dial tcp 10.0.3.9:8443: connection refused\nERROR payment: dial tcp 10.0.3.46:8443: connection refused",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "2000"
+      ]
+    ]
+  },
+  {
+    "name": "a search of two texts",
+    "args": {
+      "container": "app",
+      "grep": "refused|timeout",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 50
+    },
+    "answer": "# grep \"refused|timeout\": 0 of 300 lines matched",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "2000"
+      ]
+    ]
+  },
+  {
+    "name": "a search without a match",
+    "args": {
+      "container": "app",
+      "grep": "no-such-text",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 50
+    },
+    "env": {
+      "AI_PAST_HINTS": "true",
+      "AI_TOOL_RESULT_DETAILS": "true"
+    },
+    "answer": "# grep \"no-such-text\": 0 of 300 lines matched\n# grep is a plain substring of the newest 2000 lines: the same thing in other words, or an older line, is not matched; previous=true reads the run before a restart, all_containers=true the pod's other containers, a log store's tools (where offered) older lines and pods that are gone.\n# The lines searched run from 2026-11-30T06:00:00Z to 2026-11-30T06:00:00Z, from the first line this log holds; a log store's tools (loki_query, logsearch, where offered) may have older ones.",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "2000"
+      ],
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--timestamps",
+        "--limit-bytes",
+        "36"
+      ],
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--timestamps",
+        "--limit-bytes",
+        "36",
+        "--tail",
+        "2000"
+      ],
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--timestamps",
+        "--limit-bytes",
+        "36",
+        "--tail",
+        "1"
+      ]
+    ]
+  },
+  {
+    "name": "previous",
+    "args": {
+      "container": "app",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "previous": true,
+      "tail_lines": 50
+    },
+    "answer": "FATAL run before 70\nFATAL run before 71\nFATAL run before 72\nFATAL run before 73\nFATAL run before 74\nFATAL run before 75\nFATAL run before 76\nFATAL run before 77\nFATAL run before 78\nFATAL run before 79\nFATAL run before 80\nFATAL run before 81\nFATAL run before 82\nFATAL run before 83\nFATAL run before 84\nFATAL run before 85\nFATAL run before 86\nFATAL run before 87\nFATAL run before 88\nFATAL run before 89\nFATAL run before 90\nFATAL run before 91\nFATAL run before 92\nFATAL run before 93\nFATAL run before 94\nFATAL run before 95\nFATAL run before 96\nFATAL run before 97\nFATAL run before 98\nFATAL run before 99\nFATAL run before 100\nFATAL run before 101\nFATAL run before 102\nFATAL run before 103\nFATAL run before 104\nFATAL run before 105\nFATAL run before 106\nFATAL run before 107\nFATAL run before 108\nFATAL run before 109\nFATAL run before 110\nFATAL run before 111\nFATAL run before 112\nFATAL run before 113\nFATAL run before 114\nFATAL run before 115\nFATAL run before 116\nFATAL run before 117\nFATAL run before 118\nFATAL run before 119\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--previous",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "no previous",
+    "args": {
+      "container": "proxy",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "previous": true,
+      "tail_lines": 50
+    },
+    "answer": "",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "proxy",
+        "--previous",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "since",
+    "args": {
+      "container": "app",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "since": "10m",
+      "tail_lines": 50
+    },
+    "answer": "INFO GET /api/v1/orders/100250 200 56ms password=hunter250\nINFO GET /api/v1/orders/100251 200 57ms password=hunter251\nINFO GET /api/v1/orders/100252 200 58ms password=hunter252\nINFO GET /api/v1/orders/100253 200 59ms password=hunter253\nINFO GET /api/v1/orders/100254 200 60ms password=hunter254\nINFO GET /api/v1/orders/100255 200 61ms password=hunter255\nINFO GET /api/v1/orders/100256 200 62ms password=hunter256\nINFO GET /api/v1/orders/100257 200 63ms password=hunter257\nINFO GET /api/v1/orders/100258 200 64ms password=hunter258\nERROR payment: dial tcp 10.0.3.9:8443: connection refused\nINFO GET /api/v1/orders/100260 200 66ms password=hunter260\nINFO GET /api/v1/orders/100261 200 67ms password=hunter261\nINFO GET /api/v1/orders/100262 200 68ms password=hunter262\nINFO GET /api/v1/orders/100263 200 69ms password=hunter263\nINFO GET /api/v1/orders/100264 200 70ms password=hunter264\nINFO GET /api/v1/orders/100265 200 71ms password=hunter265\nINFO GET /api/v1/orders/100266 200 72ms password=hunter266\nINFO GET /api/v1/orders/100267 200 73ms password=hunter267\nINFO GET /api/v1/orders/100268 200 74ms password=hunter268\nINFO GET /api/v1/orders/100269 200 75ms password=hunter269\nINFO GET /api/v1/orders/100270 200 76ms password=hunter270\nINFO GET /api/v1/orders/100271 200 77ms password=hunter271\nINFO GET /api/v1/orders/100272 200 78ms password=hunter272\nINFO GET /api/v1/orders/100273 200 79ms password=hunter273\nINFO GET /api/v1/orders/100274 200 80ms password=hunter274\nINFO GET /api/v1/orders/100275 200 81ms password=hunter275\nINFO GET /api/v1/orders/100276 200 82ms password=hunter276\nINFO GET /api/v1/orders/100277 200 83ms password=hunter277\nINFO GET /api/v1/orders/100278 200 84ms password=hunter278\nINFO GET /api/v1/orders/100279 200 85ms password=hunter279\nINFO GET /api/v1/orders/100280 200 86ms password=hunter280\nINFO GET /api/v1/orders/100281 200 87ms password=hunter281\nINFO GET /api/v1/orders/100282 200 88ms password=hunter282\nINFO GET /api/v1/orders/100283 200 89ms password=hunter283\nINFO GET /api/v1/orders/100284 200 90ms password=hunter284\nINFO GET /api/v1/orders/100285 200 91ms password=hunter285\nINFO GET /api/v1/orders/100286 200 92ms password=hunter286\nINFO GET /api/v1/orders/100287 200 93ms password=hunter287\nINFO GET /api/v1/orders/100288 200 94ms password=hunter288\nINFO GET /api/v1/orders/100289 200 95ms password=hunter289\nINFO GET /api/v1/orders/100290 200 96ms password=hunter290\nINFO GET /api/v1/orders/100291 200 0ms password=hunter291\nINFO GET /api/v1/orders/100292 200 1ms password=hunter292\nINFO GET /api/v1/orders/100293 200 2ms password=hunter293\nINFO GET /api/v1/orders/100294 200 3ms password=hunter294\nINFO GET /api/v1/orders/100295 200 4ms password=hunter295\nERROR payment: dial tcp 10.0.3.46:8443: connection refused\nINFO GET /api/v1/orders/100297 200 6ms password=hunter297\nINFO GET /api/v1/orders/100298 200 7ms password=hunter298\nINFO GET /api/v1/orders/100299 200 8ms password=hunter299\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--since=10m",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "every container",
+    "args": {
+      "all_containers": true,
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 50
+    },
+    "answer": "[pod/web-1/app] INFO GET /api/v1/orders/100250 200 56ms password=hunter250\n[pod/web-1/app] INFO GET /api/v1/orders/100251 200 57ms password=hunter251\n[pod/web-1/app] INFO GET /api/v1/orders/100252 200 58ms password=hunter252\n[pod/web-1/app] INFO GET /api/v1/orders/100253 200 59ms password=hunter253\n[pod/web-1/app] INFO GET /api/v1/orders/100254 200 60ms password=hunter254\n[pod/web-1/app] INFO GET /api/v1/orders/100255 200 61ms password=hunter255\n[pod/web-1/app] INFO GET /api/v1/orders/100256 200 62ms password=hunter256\n[pod/web-1/app] INFO GET /api/v1/orders/100257 200 63ms password=hunter257\n[pod/web-1/app] INFO GET /api/v1/orders/100258 200 64ms password=hunter258\n[pod/web-1/app] ERROR payment: dial tcp 10.0.3.9:8443: connection refused\n[pod/web-1/app] INFO GET /api/v1/orders/100260 200 66ms password=hunter260\n[pod/web-1/app] INFO GET /api/v1/orders/100261 200 67ms password=hunter261\n[pod/web-1/app] INFO GET /api/v1/orders/100262 200 68ms password=hunter262\n[pod/web-1/app] INFO GET /api/v1/orders/100263 200 69ms password=hunter263\n[pod/web-1/app] INFO GET /api/v1/orders/100264 200 70ms password=hunter264\n[pod/web-1/app] INFO GET /api/v1/orders/100265 200 71ms password=hunter265\n[pod/web-1/app] INFO GET /api/v1/orders/100266 200 72ms password=hunter266\n[pod/web-1/app] INFO GET /api/v1/orders/100267 200 73ms password=hunter267\n[pod/web-1/app] INFO GET /api/v1/orders/100268 200 74ms password=hunter268\n[pod/web-1/app] INFO GET /api/v1/orders/100269 200 75ms password=hunter269\n[pod/web-1/app] INFO GET /api/v1/orders/100270 200 76ms password=hunter270\n[pod/web-1/app] INFO GET /api/v1/orders/100271 200 77ms password=hunter271\n[pod/web-1/app] INFO GET /api/v1/orders/100272 200 78ms password=hunter272\n[pod/web-1/app] INFO GET /api/v1/orders/100273 200 79ms password=hunter273\n[pod/web-1/app] INFO GET /api/v1/orders/100274 200 80ms password=hunter274\n[pod/web-1/app] INFO GET /api/v1/orders/100275 200 81ms password=hunter275\n[pod/web-1/app] INFO GET /api/v1/orders/100276 200 82ms password=hunter276\n[pod/web-1/app] INFO GET /api/v1/orders/100277 200 83ms password=hunter277\n[pod/web-1/app] INFO GET /api/v1/orders/100278 200 84ms password=hunter278\n[pod/web-1/app] INFO GET /api/v1/orders/100279 200 85ms password=hunter279\n[pod/web-1/app] INFO GET /api/v1/orders/100280 200 86ms password=hunter280\n[pod/web-1/app] INFO GET /api/v1/orders/100281 200 87ms password=hunter281\n[pod/web-1/app] INFO GET /api/v1/orders/100282 200 88ms password=hunter282\n[pod/web-1/app] INFO GET /api/v1/orders/100283 200 89ms password=hunter283\n[pod/web-1/app] INFO GET /api/v1/orders/100284 200 90ms password=hunter284\n[pod/web-1/app] INFO GET /api/v1/orders/100285 200 91ms password=hunter285\n[pod/web-1/app] INFO GET /api/v1/orders/100286 200 92ms password=hunter286\n[pod/web-1/app] INFO GET /api/v1/orders/100287 200 93ms password=hunter287\n[pod/web-1/app] INFO GET /api/v1/orders/100288 200 94ms password=hunter288\n[pod/web-1/app] INFO GET /api/v1/orders/100289 200 95ms password=hunter289\n[pod/web-1/app] INFO GET /api/v1/orders/100290 200 96ms password=hunter290\n[pod/web-1/app] INFO GET /api/v1/orders/100291 200 0ms password=hunter291\n[pod/web-1/app] INFO GET /api/v1/orders/100292 200 1ms password=hunter292\n[pod/web-1/app] INFO GET /api/v1/orders/100293 200 2ms password=hunter293\n[pod/web-1/app] INFO GET /api/v1/orders/100294 200 3ms password=hunter294\n[pod/web-1/app] INFO GET /api/v1/orders/100295 200 4ms password=hunter295\n[pod/web-1/app] ERROR payment: dial tcp 10.0.3.46:8443: connection refused\n[pod/web-1/app] INFO GET /api/v1/orders/100297 200 6ms password=hunter297\n[pod/web-1/app] INFO GET /api/v1/orders/100298 200 7ms password=hunter298\n[pod/web-1/app] INFO GET /api/v1/orders/100299 200 8ms password=hunter299\n[pod/web-1/proxy] proxy 0 ok\n[pod/web-1/proxy] proxy 1 ok\n[pod/web-1/proxy] proxy 2 ok\n[pod/web-1/proxy] proxy 3 ok\n[pod/web-1/proxy] proxy 4 ok\n[pod/web-1/proxy] proxy 5 ok\n[pod/web-1/proxy] proxy 6 ok\n[pod/web-1/proxy] proxy 7 ok\n[pod/web-1/proxy] proxy 8 ok\n[pod/web-1/proxy] proxy 9 ok\n[pod/web-1/proxy] proxy 10 ok\n[pod/web-1/proxy] proxy 11 ok\n[pod/web-1/proxy] proxy 12 ok\n[pod/web-1/proxy] proxy 13 ok\n[pod/web-1/proxy] proxy 14 ok\n[pod/web-1/proxy] proxy 15 ok\n[pod/web-1/proxy] proxy 16 ok\n[pod/web-1/proxy] proxy 17 ok\n[pod/web-1/proxy] proxy 18 ok\n[pod/web-1/proxy] proxy 19 ok\n[pod/web-1/proxy] proxy 20 ok\n[pod/web-1/proxy] proxy 21 ok\n[pod/web-1/proxy] proxy 22 ok\n[pod/web-1/proxy] proxy 23 ok\n[pod/web-1/proxy] proxy 24 ok\n[pod/web-1/proxy] proxy 25 ok\n[pod/web-1/proxy] proxy 26 ok\n[pod/web-1/proxy] proxy 27 ok\n[pod/web-1/proxy] proxy 28 ok\n[pod/web-1/proxy] proxy 29 ok\n[pod/web-1/proxy] proxy 30 ok\n[pod/web-1/proxy] proxy 31 ok\n[pod/web-1/proxy] proxy 32 ok\n[pod/web-1/proxy] proxy 33 ok\n[pod/web-1/proxy] proxy 34 ok\n[pod/web-1/proxy] proxy 35 ok\n[pod/web-1/proxy] proxy 36 ok\n[pod/web-1/proxy] proxy 37 ok\n[pod/web-1/proxy] proxy 38 ok\n[pod/web-1/proxy] proxy 39 ok\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "--all-containers=true",
+        "--prefix",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "kubectl picks the container",
+    "args": {
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 50
+    },
+    "answer": "Defaulted container \"app\" out of: app, proxy, init\nINFO GET /api/v1/orders/100250 200 56ms password=hunter250\nINFO GET /api/v1/orders/100251 200 57ms password=hunter251\nINFO GET /api/v1/orders/100252 200 58ms password=hunter252\nINFO GET /api/v1/orders/100253 200 59ms password=hunter253\nINFO GET /api/v1/orders/100254 200 60ms password=hunter254\nINFO GET /api/v1/orders/100255 200 61ms password=hunter255\nINFO GET /api/v1/orders/100256 200 62ms password=hunter256\nINFO GET /api/v1/orders/100257 200 63ms password=hunter257\nINFO GET /api/v1/orders/100258 200 64ms password=hunter258\nERROR payment: dial tcp 10.0.3.9:8443: connection refused\nINFO GET /api/v1/orders/100260 200 66ms password=hunter260\nINFO GET /api/v1/orders/100261 200 67ms password=hunter261\nINFO GET /api/v1/orders/100262 200 68ms password=hunter262\nINFO GET /api/v1/orders/100263 200 69ms password=hunter263\nINFO GET /api/v1/orders/100264 200 70ms password=hunter264\nINFO GET /api/v1/orders/100265 200 71ms password=hunter265\nINFO GET /api/v1/orders/100266 200 72ms password=hunter266\nINFO GET /api/v1/orders/100267 200 73ms password=hunter267\nINFO GET /api/v1/orders/100268 200 74ms password=hunter268\nINFO GET /api/v1/orders/100269 200 75ms password=hunter269\nINFO GET /api/v1/orders/100270 200 76ms password=hunter270\nINFO GET /api/v1/orders/100271 200 77ms password=hunter271\nINFO GET /api/v1/orders/100272 200 78ms password=hunter272\nINFO GET /api/v1/orders/100273 200 79ms password=hunter273\nINFO GET /api/v1/orders/100274 200 80ms password=hunter274\nINFO GET /api/v1/orders/100275 200 81ms password=hunter275\nINFO GET /api/v1/orders/100276 200 82ms password=hunter276\nINFO GET /api/v1/orders/100277 200 83ms password=hunter277\nINFO GET /api/v1/orders/100278 200 84ms password=hunter278\nINFO GET /api/v1/orders/100279 200 85ms password=hunter279\nINFO GET /api/v1/orders/100280 200 86ms password=hunter280\nINFO GET /api/v1/orders/100281 200 87ms password=hunter281\nINFO GET /api/v1/orders/100282 200 88ms password=hunter282\nINFO GET /api/v1/orders/100283 200 89ms password=hunter283\nINFO GET /api/v1/orders/100284 200 90ms password=hunter284\nINFO GET /api/v1/orders/100285 200 91ms password=hunter285\nINFO GET /api/v1/orders/100286 200 92ms password=hunter286\nINFO GET /api/v1/orders/100287 200 93ms password=hunter287\nINFO GET /api/v1/orders/100288 200 94ms password=hunter288\nINFO GET /api/v1/orders/100289 200 95ms password=hunter289\nINFO GET /api/v1/orders/100290 200 96ms password=hunter290\nINFO GET /api/v1/orders/100291 200 0ms password=hunter291\nINFO GET /api/v1/orders/100292 200 1ms password=hunter292\nINFO GET /api/v1/orders/100293 200 2ms password=hunter293\nINFO GET /api/v1/orders/100294 200 3ms password=hunter294\nINFO GET /api/v1/orders/100295 200 4ms password=hunter295\nERROR payment: dial tcp 10.0.3.46:8443: connection refused\nINFO GET /api/v1/orders/100297 200 6ms password=hunter297\nINFO GET /api/v1/orders/100298 200 7ms password=hunter298\nINFO GET /api/v1/orders/100299 200 8ms password=hunter299\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "a log past the output cap",
+    "args": {
+      "container": "app",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 2000
+    },
+    "cap": 4096,
+    "answer": "… [older lines cut by tool-server: this read is larger than 4096 bytes and the newest lines follow; narrow it with since, tail_lines, grep or container]\nINFO GET /api/v1/orders/100231 200 37ms password=hunter231\nINFO GET /api/v1/orders/100232 200 38ms password=hunter232\nINFO GET /api/v1/orders/100233 200 39ms password=hunter233\nINFO GET /api/v1/orders/100234 200 40ms password=hunter234\nINFO GET /api/v1/orders/100235 200 41ms password=hunter235\nINFO GET /api/v1/orders/100236 200 42ms password=hunter236\nINFO GET /api/v1/orders/100237 200 43ms password=hunter237\nINFO GET /api/v1/orders/100238 200 44ms password=hunter238\nINFO GET /api/v1/orders/100239 200 45ms password=hunter239\nINFO GET /api/v1/orders/100240 200 46ms password=hunter240\nINFO GET /api/v1/orders/100241 200 47ms password=hunter241\nINFO GET /api/v1/orders/100242 200 48ms password=hunter242\nINFO GET /api/v1/orders/100243 200 49ms password=hunter243\nINFO GET /api/v1/orders/100244 200 50ms password=hunter244\nINFO GET /api/v1/orders/100245 200 51ms password=hunter245\nINFO GET /api/v1/orders/100246 200 52ms password=hunter246\nINFO GET /api/v1/orders/100247 200 53ms password=hunter247\nINFO GET /api/v1/orders/100248 200 54ms password=hunter248\nINFO GET /api/v1/orders/100249 200 55ms password=hunter249\nINFO GET /api/v1/orders/100250 200 56ms password=hunter250\nINFO GET /api/v1/orders/100251 200 57ms password=hunter251\nINFO GET /api/v1/orders/100252 200 58ms password=hunter252\nINFO GET /api/v1/orders/100253 200 59ms password=hunter253\nINFO GET /api/v1/orders/100254 200 60ms password=hunter254\nINFO GET /api/v1/orders/100255 200 61ms password=hunter255\nINFO GET /api/v1/orders/100256 200 62ms password=hunter256\nINFO GET /api/v1/orders/100257 200 63ms password=hunter257\nINFO GET /api/v1/orders/100258 200 64ms password=hunter258\nERROR payment: dial tcp 10.0.3.9:8443: connection refused\nINFO GET /api/v1/orders/100260 200 66ms password=hunter260\nINFO GET /api/v1/orders/100261 200 67ms password=hunter261\nINFO GET /api/v1/orders/100262 200 68ms password=hunter262\nINFO GET /api/v1/orders/100263 200 69ms password=hunter263\nINFO GET /api/v1/orders/100264 200 70ms password=hunter264\nINFO GET /api/v1/orders/100265 200 71ms password=hunter265\nINFO GET /api/v1/orders/100266 200 72ms password=hunter266\nINFO GET /api/v1/orders/100267 200 73ms password=hunter267\nINFO GET /api/v1/orders/100268 200 74ms password=hunter268\nINFO GET /api/v1/orders/100269 200 75ms password=hunter269\nINFO GET /api/v1/orders/100270 200 76ms password=hunter270\nINFO GET /api/v1/orders/100271 200 77ms password=hunter271\nINFO GET /api/v1/orders/100272 200 78ms password=hunter272\nINFO GET /api/v1/orders/100273 200 79ms password=hunter273\nINFO GET /api/v1/orders/100274 200 80ms password=hunter274\nINFO GET /api/v1/orders/100275 200 81ms password=hunter275\nINFO GET /api/v1/orders/100276 200 82ms password=hunter276\nINFO GET /api/v1/orders/100277 200 83ms password=hunter277\nINFO GET /api/v1/orders/100278 200 84ms password=hunter278\nINFO GET /api/v1/orders/100279 200 85ms password=hunter279\nINFO GET /api/v1/orders/100280 200 86ms password=hunter280\nINFO GET /api/v1/orders/100281 200 87ms password=hunter281\nINFO GET /api/v1/orders/100282 200 88ms password=hunter282\nINFO GET /api/v1/orders/100283 200 89ms password=hunter283\nINFO GET /api/v1/orders/100284 200 90ms password=hunter284\nINFO GET /api/v1/orders/100285 200 91ms password=hunter285\nINFO GET /api/v1/orders/100286 200 92ms password=hunter286\nINFO GET /api/v1/orders/100287 200 93ms password=hunter287\nINFO GET /api/v1/orders/100288 200 94ms password=hunter288\nINFO GET /api/v1/orders/100289 200 95ms password=hunter289\nINFO GET /api/v1/orders/100290 200 96ms password=hunter290\nINFO GET /api/v1/orders/100291 200 0ms password=hunter291\nINFO GET /api/v1/orders/100292 200 1ms password=hunter292\nINFO GET /api/v1/orders/100293 200 2ms password=hunter293\nINFO GET /api/v1/orders/100294 200 3ms password=hunter294\nINFO GET /api/v1/orders/100295 200 4ms password=hunter295\nERROR payment: dial tcp 10.0.3.46:8443: connection refused\nINFO GET /api/v1/orders/100297 200 6ms password=hunter297\nINFO GET /api/v1/orders/100298 200 7ms password=hunter298\nINFO GET /api/v1/orders/100299 200 8ms password=hunter299\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "2000"
+      ]
+    ]
+  },
+  {
+    "name": "an empty log",
+    "args": {
+      "container": "init",
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "tail_lines": 50
+    },
+    "env": {
+      "AI_PAST_HINTS": "true",
+      "AI_TOOL_RESULT_DETAILS": "true"
+    },
+    "answer": "# No line was read: the newest 50 lines were asked for. An empty log does not say that nothing failed: previous=true reads the run before a restart, all_containers=true the pod's other containers, a log store's tools (where offered) older lines and pods that are gone.\n# This log holds no line.\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "init",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "the new arguments",
+    "args": {
+      "container": "app",
+      "head_lines": 5,
+      "namespace": "shop",
+      "pod_name": "web-1",
+      "result_chars": 20000,
+      "since_time": "2026-11-30T06:00:00Z",
+      "summary": true,
+      "tail_lines": 50,
+      "until_time": "2026-11-30T07:00:00Z"
+    },
+    "answer": "INFO GET /api/v1/orders/100250 200 56ms password=hunter250\nINFO GET /api/v1/orders/100251 200 57ms password=hunter251\nINFO GET /api/v1/orders/100252 200 58ms password=hunter252\nINFO GET /api/v1/orders/100253 200 59ms password=hunter253\nINFO GET /api/v1/orders/100254 200 60ms password=hunter254\nINFO GET /api/v1/orders/100255 200 61ms password=hunter255\nINFO GET /api/v1/orders/100256 200 62ms password=hunter256\nINFO GET /api/v1/orders/100257 200 63ms password=hunter257\nINFO GET /api/v1/orders/100258 200 64ms password=hunter258\nERROR payment: dial tcp 10.0.3.9:8443: connection refused\nINFO GET /api/v1/orders/100260 200 66ms password=hunter260\nINFO GET /api/v1/orders/100261 200 67ms password=hunter261\nINFO GET /api/v1/orders/100262 200 68ms password=hunter262\nINFO GET /api/v1/orders/100263 200 69ms password=hunter263\nINFO GET /api/v1/orders/100264 200 70ms password=hunter264\nINFO GET /api/v1/orders/100265 200 71ms password=hunter265\nINFO GET /api/v1/orders/100266 200 72ms password=hunter266\nINFO GET /api/v1/orders/100267 200 73ms password=hunter267\nINFO GET /api/v1/orders/100268 200 74ms password=hunter268\nINFO GET /api/v1/orders/100269 200 75ms password=hunter269\nINFO GET /api/v1/orders/100270 200 76ms password=hunter270\nINFO GET /api/v1/orders/100271 200 77ms password=hunter271\nINFO GET /api/v1/orders/100272 200 78ms password=hunter272\nINFO GET /api/v1/orders/100273 200 79ms password=hunter273\nINFO GET /api/v1/orders/100274 200 80ms password=hunter274\nINFO GET /api/v1/orders/100275 200 81ms password=hunter275\nINFO GET /api/v1/orders/100276 200 82ms password=hunter276\nINFO GET /api/v1/orders/100277 200 83ms password=hunter277\nINFO GET /api/v1/orders/100278 200 84ms password=hunter278\nINFO GET /api/v1/orders/100279 200 85ms password=hunter279\nINFO GET /api/v1/orders/100280 200 86ms password=hunter280\nINFO GET /api/v1/orders/100281 200 87ms password=hunter281\nINFO GET /api/v1/orders/100282 200 88ms password=hunter282\nINFO GET /api/v1/orders/100283 200 89ms password=hunter283\nINFO GET /api/v1/orders/100284 200 90ms password=hunter284\nINFO GET /api/v1/orders/100285 200 91ms password=hunter285\nINFO GET /api/v1/orders/100286 200 92ms password=hunter286\nINFO GET /api/v1/orders/100287 200 93ms password=hunter287\nINFO GET /api/v1/orders/100288 200 94ms password=hunter288\nINFO GET /api/v1/orders/100289 200 95ms password=hunter289\nINFO GET /api/v1/orders/100290 200 96ms password=hunter290\nINFO GET /api/v1/orders/100291 200 0ms password=hunter291\nINFO GET /api/v1/orders/100292 200 1ms password=hunter292\nINFO GET /api/v1/orders/100293 200 2ms password=hunter293\nINFO GET /api/v1/orders/100294 200 3ms password=hunter294\nINFO GET /api/v1/orders/100295 200 4ms password=hunter295\nERROR payment: dial tcp 10.0.3.46:8443: connection refused\nINFO GET /api/v1/orders/100297 200 6ms password=hunter297\nINFO GET /api/v1/orders/100298 200 7ms password=hunter298\nINFO GET /api/v1/orders/100299 200 8ms password=hunter299\n",
+    "runs": [
+      [
+        "logs",
+        "web-1",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "50"
+      ]
+    ]
+  },
+  {
+    "name": "a missing pod",
+    "args": {
+      "container": "app",
+      "namespace": "shop",
+      "pod_name": "web-9",
+      "tail_lines": 50
+    },
+    "answer": "{\"hint\":\"No object with that exact name. Pod names carry a ReplicaSet hash suffix, so use the owner (Deployment/StatefulSet) name, a label selector, or k8s_find_resource with a name fragment.\",\"kind\":\"pods\",\"name\":\"web-9\",\"namespace\":\"shop\",\"namespace_exists\":false,\"searched\":\"all namespaces\",\"similar\":[],\"status\":\"not_found\"}",
+    "runs": [
+      [
+        "logs",
+        "web-9",
+        "-n",
+        "shop",
+        "-c",
+        "app",
+        "--tail",
+        "50"
+      ],
+      [
+        "get",
+        "namespace",
+        "shop",
+        "-o",
+        "name"
+      ],
+      [
+        "get",
+        "pods",
+        "--all-namespaces",
+        "-o",
+        "custom-columns=NS:.metadata.namespace,NAME:.metadata.name",
+        "--no-headers"
+      ]
+    ]
+  }
+]

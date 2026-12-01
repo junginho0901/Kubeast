@@ -125,7 +125,14 @@ func findInCluster(namespaces ...string) func([]string) (string, error) {
 
 func findWith(t *testing.T, details string, ctx context.Context, a args, respond func([]string) (string, error)) (string, [][]string) {
 	t.Helper()
+	return findAsMode(t, details, "", ctx, a, respond)
+}
+
+// findAsMode is findWith with AI_CAUSE_MODE set as given (handlers_find_cause_mode_test.go).
+func findAsMode(t *testing.T, details, causeMode string, ctx context.Context, a args, respond func([]string) (string, error)) (string, [][]string) {
+	t.Helper()
 	t.Setenv("AI_TOOL_RESULT_DETAILS", details)
+	t.Setenv("AI_CAUSE_MODE", causeMode)
 	calls := fakeKubectl(t, respond)
 	out, err := handleFindResource(ctx, a, nil)
 	if err != nil {

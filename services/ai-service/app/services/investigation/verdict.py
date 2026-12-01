@@ -453,11 +453,17 @@ class Facts:
     def _issues(self, number: int, tool: str, args: dict, data: dict) -> None:
         """The issue check: normal when it lists no object in its scope, whatever the severity, and read every list of it.
         The lists it could not read — not_read, and the Collector rows of an answer that is not narrowed — are not looked
-        at, whatever else it lists. A grant limited to namespaces, whose answer names them, reads no nodes."""
-        listed = data.get("issues")
-        if not isinstance(listed, list) or not isinstance(data.get("total"), int):
+        at, whatever else it lists. A grant limited to namespaces, whose answer names them, reads no nodes. The answer of
+        ai.causeMode (tool-server issues_shape.go) has its rows in the entries of candidates, symptoms and other, their
+        count and its namespace in summary, its unread lists in not_read only, and summary.left_out when it left some out."""
+        listed, total, cut, scope = data.get("issues"), data.get("total"), data.get("truncated"), data.get("namespace")
+        summary = data.get("summary")
+        if listed is None and isinstance(summary, dict):
+            listed = [e for key in ("candidates", "symptoms", "other") for e in _items(data.get(key))]
+            total, cut, scope = summary.get("rows"), summary.get("left_out"), summary.get("namespace")
+        if not isinstance(listed, list) or not isinstance(total, int):
             return
-        limited = [_text(n) for n in _items(data.get("namespace")) if isinstance(n, str)]
+        limited = [_text(n) for n in _items(scope) if isinstance(n, str)]
         namespace = _text(args.get("namespace")) or ", ".join(limited)
         place = {"namespace": namespace} if namespace else {}
         collectors = [row for row in listed if isinstance(row, dict) and row.get("kind") == "Collector"]
@@ -469,11 +475,11 @@ class Facts:
             self.missed.add(number)
             self.not_run.append({"check": f"issues/{name}" if name else "issues", "reason": "not_run", "detail": why, "call": number,
                                  "tool": tool, **place})
-        if len(listed) > len(collectors) or data["total"] > len(listed):
+        if len(listed) > len(collectors) or total > len(listed):
             self._ran(namespace, "issues", number, tool, found=True, whole=not missed)
             return
         self.no_issue.add(number)
-        if not missed and not args.get("severity") and not data.get("truncated"):
+        if not missed and not args.get("severity") and not cut:
             self._ran(namespace, "issues", number, tool)
             self.normal.append({"check": "issues", "call": number, "tool": tool, **place})
 

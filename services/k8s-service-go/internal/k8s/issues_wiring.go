@@ -41,6 +41,8 @@ type wiredService struct {
 	ports             []wiring.ServicePort
 	pods, appliedPods []wiring.Pod
 	more              int
+	// notReadyToo: it publishes not-ready addresses, so every pod it selects is an endpoint (IssuesShape reads it).
+	notReadyToo bool
 }
 
 // wiringCheck holds the Services read, by namespace.
@@ -81,7 +83,7 @@ func wiredServiceOf(svc *corev1.Service) *wiredService {
 	if len(svc.Spec.Selector) == 0 || svc.Spec.Type == corev1.ServiceTypeExternalName {
 		return nil
 	}
-	w := &wiredService{namespace: svc.Namespace, name: svc.Name, selector: svc.Spec.Selector}
+	w := &wiredService{namespace: svc.Namespace, name: svc.Name, selector: svc.Spec.Selector, notReadyToo: svc.Spec.PublishNotReadyAddresses}
 	for _, p := range svc.Spec.Ports {
 		sp := wiring.ServicePort{Name: p.Name, Port: p.Port}
 		switch {

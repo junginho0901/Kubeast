@@ -250,6 +250,14 @@ ai:
                            # issues에 행마다 그 무렵 바뀐 것(24시간 changes 보기, NetworkPolicy 목록 한 번), logsearch와 loki_query에
                            # 같은 모양 줄 묶음, k8s_check_service_connectivity에 Service의 경로와 broken_at(각각 파드 읽기 한 번), 채팅은
                            # 원인 질문에서 이것들을 읽습니다. 규칙 카드 둘이 바뀜(features.md). 끄면 전과 같습니다
+  causeMode: true          # (alpha) AI Chat에서 왜 안 되는지·왜 느린지·근본 원인·무엇이 잘못됐는지를 묻거나 클러스터·네임스페이스의
+                           # 문제를 찾아 달라는 질문과 모든 알림 조사: "호출은 적게, 한 소스로, 검색을 멈추고" 줄을 빼고 여러 곳에서
+                           # 근거를 모으라는 짧은 규칙, 읽기 도구 20개 이하, 호출마다 읽은 곳을 코드가 셈, 답 전에 한 번 어느 호출도 읽지
+                           # 않은 곳을 모델에 알림(모델 호출 하나 이상 더, 그 답은 다 쓴 뒤에 나옴). 저장된 답은 usage(cause_axes)에,
+                           # 조사는 result에 남깁니다. k8s_find_resource의 못 찾음 답은 일이 아니라 그 검색이 끝났다고 말합니다.
+                           # 도구 결과는 모델이 따로 정하지 않았으면 12,000자까지 읽고, issues는 그 안에 요약·근원 후보·워크로드별
+                           # 증상 차례로 답합니다(features.md, ai-alerts.md). 끄면 전과 같습니다. Compose도
+                           # AI_CAUSE_MODE=true를 정합니다
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
   toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
@@ -264,6 +272,10 @@ ai:
   pastHints: false         # (alpha) true면 이벤트가 하나도 없거나 PolicyViolation 이벤트만 있는 답이 더 앞을 읽을 로그 질의와 지표를
                            # 알려 주고, 줄이 하나도 없는 Pod 로그 답이 그 로그의 줄이 언제부터 언제까지인지 말하며, issues가
                            # PolicyViolation을 맨 뒤에 둡니다(features.md). 끄면 전과 같습니다
+  logReadWhole: true       # (alpha) k8s_get_pod_logs가 로그 전체를 한 줄씩 읽고(많아야 64 MiB, 1,000,000줄, 20초, 넘으면 최신 줄을 더 읽음)
+                           # 읽은 범위, 오류 먼저 줄 모양마다 처음과 마지막 시각, 최신 줄을 답합니다. grep은 로그 전체에서 세고 처음과
+                           # 마지막 맞은 줄을 줍니다(features.md). false면 전처럼 많아야 마지막 2,000줄입니다. Compose도
+                           # AI_LOG_READ_WHOLE=true를 정합니다
   traceSpanTable: false    # (alpha) true면 traces_get이 스팬과 속성 대신 스팬마다 한 줄(시작, 걸린 시간, 자기 시간, 클라이언트 스팬이
                            # 부른 서버 스팬 밖에서 쓴 시간)을 호출 순서로 답합니다(features.md). 끄면 전과 같습니다
   yamlSpecFirst: false     # (alpha) true면 k8s_get_resource_yaml이 spec을 먼저, 그다음 managedFields와 last-applied 주석을 뺀 metadata,
@@ -508,6 +520,7 @@ multicluster:
 | `ai.findNamespaces` | false | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(`ai.toolResultDetails`는 끔), 기능을 켠 kind 개발 환경에서의 동작 |
 | `ai.askOnceMore` | false | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.pastHints` | false | alpha | 70분 뒤에 질문하는 AI 평가 `16_past_outage`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.logReadWhole` | true | alpha | 0.8.2 AI 관문에서 기능을 켠 결과와 끈 결과 비교(관문을 통과해야 기본으로 켜며, 끄면 이전 동작으로 돌아갑니다), 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작. 돌려 봄: tool-server가 200 000줄까지의 로그와 고장 모양 로그를 모델 없이 읽었습니다(`TestPodLogExposure_*`). |
 | `ai.traceSpanTable` | false | alpha | 트레이스가 있는 AI 평가 문제에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.yamlSpecFirst` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.redaction.numbered` | false | alpha | kind 개발 환경에서 `ai.redaction.pii`와 함께 켰을 때의 채팅, AI 평가에서 기능을 켠 결과와 끈 결과 비교 |
@@ -521,6 +534,7 @@ multicluster:
 | `ai.causeNaming` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.edgeGap` | false | alpha | `features.callGraph`를 켜고 AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeDiscovery` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeMode` | true | alpha | 0.8.2 AI 관문에서 기능을 켠 결과와 끈 결과 비교(채팅과 알림 조사, 같은 모델로 세 번 이상), 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작. 돌려 봄: 끈 경로가 바이트 단위까지 같고, 받는 질문과 한 번의 알림은 단위 시험의 대역 모델 답으로 확인했습니다. 가상의 클러스터 상태 여덟 가지에서 `issues` 형식을 확인했습니다(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 이전에는 6). |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 외부 연결 규칙을 적용하는 네트워크 플러그인을 쓰는 kind에서 `allowListOnly`를 켰습니다(2026-11-24). 모델 공급자 주소가 목록에 있으면 채팅이 정상적으로 응답했고, 주소를 빼면 공급자 오류가 발생했습니다. |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사 비교, 기능을 켠 kind 개발 환경에서의 동작 |
