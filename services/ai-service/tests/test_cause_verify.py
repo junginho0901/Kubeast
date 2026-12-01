@@ -438,7 +438,8 @@ def test_the_checks_alone_give_one_note():
     turn = _turn("issues")
     turn.called("issues", {"namespace": "ns-1"}, ok=True, step=1, text=json.dumps(ISSUES_APP2))
     note = turn.note_before_answer(steps_left=5, draft=FAILING)
-    assert note == ("The answer above was not shown to the user. Before you answer: the server read it against the results "
+    assert note == ("The answer above was not shown to the user. This note is the server's, not the user's: do not mention it "
+                    "in the answer. Before you answer: the server read it against the results "
                     "of this answer's calls and found:\n- Not read: no call read Deployment/ns-1/app-2 itself; it shows only "
                     "in issues (call 1). Read it, or name as the cause what a call showed at fault.\nCheck each with the "
                     "tools, or correct the answer; where a call already settles one, say so in one short line. Then write "
@@ -450,7 +451,8 @@ def test_the_axes_and_the_checks_at_once_give_one_note():
     turn = _turn("issues", "timeline", report=True)
     turn.called("issues", {"namespace": "ns-1"}, ok=True, step=1, text=json.dumps(ISSUES_APP2))
     note = turn.note_before_answer(steps_left=5, draft=FAILING)
-    assert note.startswith("The report above was not kept. Before you answer: no call has read what changed recently "
+    assert note.startswith("The report above was not kept. This note is the server's: do not mention it in the report. "
+                           "Before you answer: no call has read what changed recently "
                            "(timeline). Check with the tools the ones that can matter for this question, in any order; for "
                            "the others, say in one short line why they cannot matter. Also, the server read it against the "
                            "results of this answer's calls and found:\n- Not read: ")
@@ -647,7 +649,8 @@ async def test_the_investigator_asks_once_about_a_report_the_checks_fail():
     ], {"issues": ISSUES_APP2})
     assert turn.answer == FAILING and turn.steps == 3
     notes = [m["content"] for m in sent[-1] if m["role"] == "user" and "Before you answer:" in m["content"]]
-    assert len(notes) == 1 and notes[0].startswith("The report above was not kept. Before you answer: the server read it")
+    assert len(notes) == 1 and notes[0].startswith("The report above was not kept. This note is the server's: do not mention it in the report. "
+                           "Before you answer: the server read it")
     cause.keep(turn.answer)
     assert cause.record_checks() == {"noted": ["cause_not_read"], "kept": ["cause_not_read"], "notes": 1}
 
@@ -690,7 +693,8 @@ async def test_an_investigation_keeps_the_checks_in_its_result(monkeypatch):
     install_loop(monkeypatch, service, [])
     out = await runner.investigate(cfg(max_steps=6, cause_mode=True, ledger=True), row())
     checks = out["result"]["cause_checks"]
-    assert checks["noted"] == ["cause_not_read"] and checks["kept"] == ["cause_not_read"] and checks["notes"] >= 1
+    # the cause no call read, nor its log
+    assert checks["noted"] == checks["kept"] == ["cause_not_read", "logs_not_read"] and checks["notes"] >= 1
     notes = [m for c in service.completions.calls for m in c["messages"] if m["role"] == "user" and "- Not read:" in m["content"]]
     assert notes
 

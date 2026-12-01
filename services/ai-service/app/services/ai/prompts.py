@@ -684,4 +684,7 @@ def cause_mode_message(offered: Collection[str]) -> str:
         if line.startswith(CAUSE_MODE_DROPPED):
             continue
         out.append(next((words for start, words in CAUSE_MODE_LINES.items() if line.startswith(start)), line))
-    return "\n".join(out)
+    text = "\n".join(out)
+    if summary := cause_mode.summary_rules():  # with AI_LOG_READ_WHOLE, how its answers' shapes are read
+        text = text.replace(cause_mode.RULES, cause_mode.RULES + summary, 1)
+    return text

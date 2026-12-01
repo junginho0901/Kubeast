@@ -241,7 +241,8 @@ async def test_with_the_brief_the_axes_the_checks_and_the_hypotheses_give_two_no
     assert "- Not read: no result of this answer's calls names Deployment/payments/ledger-writer." in second
     assert "- No hypotheses block: the answer does not end with one." in second
     usage = kept(saved)["usage"]
-    assert usage["cause_checks"] == {"noted": ["cause_not_read"], "kept": ["cause_not_read"], "notes": cause_mode.MAX_NOTES}
+    assert usage["cause_checks"] == {"noted": ["cause_not_read", "logs_not_read"], "kept": ["cause_not_read", "logs_not_read"],
+                                     "notes": cause_mode.MAX_NOTES}
     assert usage["cause_ledger"]["status"] == "missing" and usage["cause_ledger"]["noted"] == ["missing"]
     assert usage["cause_axes"]["noted"] is True and {"workload_state", "changes"} <= set(usage["cause_axes"]["read"])
     assert shown(events).endswith(UNREAD_CAUSE)

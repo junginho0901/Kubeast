@@ -1,6 +1,7 @@
-"""The patterns of cause_mode.is_cause_question and of cause_verify's report section read a long text in time linear in
-its length: each answers as the pattern it replaced did (the earlier ones are written out here) on random texts of the
-characters and words they read, and 200,000 characters built to make the earlier ones slow are read in under a second."""
+"""The patterns of cause_mode.is_cause_question and of cause_verify's report section and call numbers read a long text in
+time linear in its length: each answers as the pattern it replaced did (the earlier ones are written out here) on random
+texts of the characters and words they read, and 200,000 characters built to make the earlier ones slow are read in
+under a second."""
 import random
 import re
 import time
@@ -20,6 +21,8 @@ OLD_HEADING = re.compile(r"^[ \t]{0,3}(?:#{1,6}[ \t]+(.+?)[ \t#]*|(?:\*\*|__)([^
 OLD_LABEL = re.compile(r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*|__)?[ \t]*((?:the |main |likely |probable )?root[ -]?cause|"
                        r"(?:the |main |likely |probable )?cause|근본[ \t]?원인|주[ \t]?원인|원인)[ \t]*(?:\*\*|__)?[ \t]*[:：]"
                        r"[ \t]*(?:\*\*|__)?(.*)$", re.I | re.M)
+OLD_CALL_SAID = re.compile(r"\bcalls?\s+#?((?:\d+(?:\s*(?:,|and|&)\s*#?)?)+)|\ud638\ucd9c\s*#?(\d+)|(\d+)\s*\ubc88\s*\ud638\ucd9c",
+                           re.I)
 
 QUESTION_PARTS = [".", "..", "!", "?", ";", "。", "？", "\n", "\n\n", " ", "  ", "\t", "\r", "\x0b", "\u00a0", "\u3000",
                   "restart", "delete", "fix", "roll back", "please", "and", "then", "now", "can you", "why", "but ", "so ",
@@ -27,6 +30,8 @@ QUESTION_PARTS = [".", "..", "!", "?", ";", "。", "？", "\n", "\n\n", " ", "  
 REPORT_PARTS = ["#", "##", "######", "#######", " ", "  ", "\t", "    ", "**", "__", "*", "_", ":", "：", "-", "- ", "\n",
                 "\n\n", "root cause", "Root Cause", "root-cause", "cause", "Cause", "the ", "main ", "likely ", "원인",
                 "근본 원인", "주원인", "possible", "Summary", "app-1", "x", "\x00"]
+CALL_PARTS = ["call", "calls", "Call", "CALLS", " ", "  ", "\t", "\n", "#", "1", "23", "0", "007", ",", " and ", "&", "and",
+              "\ud638\ucd9c", "\ubc88", "[", "]", "x", "."]
 
 
 def texts(parts, n=4000, longest=24, seed=0):
@@ -80,6 +85,11 @@ def test_the_report_patterns_match_where_and_what_the_earlier_ones_did(new, old)
         assert (a and (a.span(), a.groups())) == (b and (b.span(), b.groups())), repr(text)
 
 
+def test_the_call_numbers_are_what_the_earlier_pattern_read():
+    for text in texts(CALL_PARTS, seed=5) + texts(CALL_PARTS, n=1000, longest=80, seed=6):
+        assert matches(cause_verify._CALL_SAID, text) == matches(OLD_CALL_SAID, text), repr(text)
+
+
 LONG = 200_000
 
 
@@ -97,4 +107,13 @@ def test_a_long_question_is_read_in_under_a_second(text):
 def test_a_long_report_is_read_in_under_a_second(text):
     start = time.perf_counter()
     cause_verify._section(text)
+    assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize("text", ["0" * LONG, "1 " * (LONG // 2), "calls " + "1, " * (LONG // 3),
+                                  "0" * LONG + "\ubc88"],
+                         ids=["digits", "digit space", "calls", "digits and the korean word"])
+def test_a_long_answer_is_read_for_its_call_numbers_in_under_a_second(text):
+    start = time.perf_counter()
+    cause_verify._calls_said(text)
     assert time.perf_counter() - start < 1.0

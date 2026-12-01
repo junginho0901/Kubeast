@@ -1003,7 +1003,8 @@ async def session_chat_stream(
             if note := unavailable_note(service):
                 messages.append({"role": "system", "content": note})
         # ai.causeMode: a cause question in AI Chat gets its tools and prompt, and the axes its calls read are counted.
-        cause = cause_mode.chat_turn(message, tools) if system_prompt_override is None else None
+        cause = (cause_mode.chat_turn(message, tools, grant=cause_mode.grant_of(service))
+                 if system_prompt_override is None else None)
         limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
         if cause is not None:
             tools = cause.tools

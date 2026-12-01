@@ -66,6 +66,24 @@ const (
 	wholeLogEndLines = 200
 	// wholeLogEndBase numbers the lines of that second read, whose place in the log is known from its end only.
 	wholeLogEndBase = 1 << 40
+	// wholeLogRare: a shape of at most this many lines is a rare one, listed in the log's order and shown up to
+	// wholeLogRareChars, its start and its end where it is longer (wholeLogRareHead of the start); wholeLogEndChars of
+	// the end of a long line are held for that.
+	wholeLogRare      = 3
+	wholeLogRareChars = 600
+	wholeLogRareHead  = 200
+	wholeLogEndChars  = 400
+	// wholeLogValueChars of a shape's first and last line, both masked whole first, are read for the numbers they
+	// differ in, of which wholeLogValuesMax are said.
+	wholeLogValueChars = 512
+	wholeLogValuesMax  = 3
+	// around_line reads wholeLogAroundDefault lines before and after the line it names, at most wholeLogAroundMax.
+	wholeLogAroundDefault = 10
+	wholeLogAroundMax     = 100
+	// wholeLogNearError lines before and after the earliest error line are held for the answer.
+	wholeLogNearError = 2
+	// wholeLogBunched: lines read within this span are stamped too close together for their times to order them.
+	wholeLogBunched = 10 * time.Second
 )
 
 // wholeLogAsk is what a call asks of a log.
@@ -78,6 +96,7 @@ type wholeLogAsk struct {
 	grep                      string
 	needles                   []string
 	head, tail                int
+	aroundLine, around        int // around_line: the line whose neighbours are read, and how many on each side
 	summary                   bool
 	chars                     int
 	now                       time.Time
@@ -113,6 +132,9 @@ func wholeLogAskOf(args map[string]interface{}, now time.Time) wholeLogAsk {
 		}
 	}
 	a.head = min(max(argInt(args, "head_lines", 0), 0), wholeLogTailMax)
+	if a.aroundLine = max(argInt(args, "around_line", 0), 0); a.aroundLine > 0 {
+		a.around = min(max(argInt(args, "around", wholeLogAroundDefault), 0), wholeLogAroundMax)
+	}
 	a.tail = argInt(args, "tail_lines", wholeLogTailDefault)
 	if a.tail <= 0 {
 		a.tail = wholeLogTailDefault
@@ -159,6 +181,7 @@ type logLineOut struct {
 	at        time.Time
 	container string
 	text      string // as written, or with masked its credentials masked and at most wholeLogHeldChars
+	end       string // of a masked line longer than that, its last wholeLogEndChars
 	masked    bool
 	masks     *redact.Stats
 }
@@ -200,6 +223,45 @@ type wholeLogShape struct {
 	count       int
 	first, last time.Time
 	example     logLineOut // its first line
+	lastN       int        // its last line's place
+	lastLine    logLineOut // its last line, masked as a held line is before any of it is cut (shapeValues)
+}
+
+// lineSpread counts lines by their place in the log, in 64 parts of equal width that double as the log grows.
+type lineSpread struct {
+	parts [64]int
+	width int
+	total int
+}
+
+func (s *lineSpread) add(n int) {
+	if s.width == 0 {
+		s.width = 1
+	}
+	for n > len(s.parts)*s.width {
+		for i := 0; i < len(s.parts)/2; i++ {
+			s.parts[i] = s.parts[2*i] + s.parts[2*i+1]
+		}
+		clear(s.parts[len(s.parts)/2:])
+		s.width *= 2
+	}
+	s.parts[(n-1)/s.width]++
+	s.total++
+}
+
+// tenths is the count in each tenth of lines 1 to lines, each part counted in the tenth that holds its middle.
+func (s *lineSpread) tenths(lines int) [10]int {
+	var out [10]int
+	if lines <= 0 || s.width == 0 {
+		return out
+	}
+	for i, n := range s.parts {
+		if n > 0 {
+			middle := i*s.width + (s.width+1)/2
+			out[min(max((middle-1)*10/lines, 0), 9)] += n
+		}
+	}
+	return out
 }
 
 // wholeLogRead is a read of a log and what it holds for the answer.
@@ -223,11 +285,18 @@ type wholeLogRead struct {
 	endFrom      time.Time
 	endFailed    string
 
-	shapes    map[string]*wholeLogShape
-	order     []*wholeLogShape
-	ungrouped int
-	errLines  int
-	errAt     map[int64]int // error lines per minute
+	shapes     map[string]*wholeLogShape
+	order      []*wholeLogShape
+	ungrouped  int
+	errLines   int
+	errAt      map[int64]int // error lines per minute
+	errSpread  lineSpread    // error lines by their place
+	warnSpread lineSpread    // warning lines by their place
+	recent     *logRing      // the last lines before the one being read
+	nearError  []logLineOut  // the earliest error line with the lines around it
+	errorAt    int           // that line's place, 0 before one
+	afterErr   int           // lines after it still to hold
+	near       []logLineOut  // the lines around around_line
 
 	matches       int
 	matchFirst    logLineOut
@@ -250,12 +319,13 @@ func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
 	fit := ask.chars/wholeLogMinLine + 1
 	ask.head = min(ask.head, fit)
 	tail := 0
-	if ask.head == 0 && !ask.summary && len(ask.needles) == 0 {
+	if ask.head == 0 && !ask.summary && len(ask.needles) == 0 && ask.aroundLine == 0 {
 		tail = min(max(ask.tail, 1), fit)
 	}
 	return &wholeLogRead{
 		ask: ask, creds: creds, lastOf: map[string]time.Time{}, shapes: map[string]*wholeLogShape{}, errAt: map[int64]int{},
 		lastMatches: newLogRing(min(wholeLogMatchesHeld, fit)), matchShapes: map[string]*wholeLogShape{}, tail: newLogRing(tail),
+		recent: newLogRing(wholeLogNearError),
 	}
 }
 
@@ -277,6 +347,9 @@ func (l *logLineOut) mask(creds redact.Options) {
 	}
 	masked, stats := redact.Text(l.text, creds)
 	l.text, l.masked = cutRunes(masked, wholeLogHeldChars), true
+	if len(l.text) < len(masked) { // held apart from the whole line, which is let go
+		l.text, l.end = strings.Clone(l.text), strings.Clone(lastRunes(masked, wholeLogEndChars))
+	}
 	if stats.Count > 0 {
 		l.masks = &stats
 	}
@@ -293,6 +366,16 @@ func cutRunes(s string, n int) string {
 		i += size
 	}
 	return s[:i]
+}
+
+// lastRunes is the last n characters of s.
+func lastRunes(s string, n int) string {
+	i := len(s)
+	for count := 0; i > 0 && count < n; count++ {
+		_, size := utf8.DecodeLastRuneInString(s[:i])
+		i -= size
+	}
+	return s[i:]
 }
 
 // splitLogLine reads a line kubectl printed with --timestamps (and --prefix): the container, the time and the text.
@@ -406,9 +489,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 			r.order = append(r.order, s)
 		} else {
 			r.ungrouped++
-			if level == levelError {
-				r.errorLine(at)
-			}
+			r.leveled(level, n, at, out, fromEnd)
 		}
 	}
 	if s != nil {
@@ -419,9 +500,11 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		if at.After(s.last) {
 			s.last = at
 		}
-		if s.level == levelError {
-			r.errorLine(at)
-		}
+		s.lastN, s.lastLine = n, out
+		r.leveled(s.level, n, at, out, fromEnd)
+	}
+	if !fromEnd {
+		r.nearby(n, out)
 	}
 	if r.wanted(text) {
 		r.matched(key, out, s)
@@ -437,6 +520,47 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 func (r *wholeLogRead) errorLine(at time.Time) {
 	r.errLines++
 	r.errAt[at.Unix()/60]++
+}
+
+// leveled counts an error or a warning line by its time and place, and holds the earliest error line with the lines
+// before it.
+func (r *wholeLogRead) leveled(level, n int, at time.Time, out logLineOut, fromEnd bool) {
+	switch level {
+	case levelError:
+		r.errorLine(at)
+		if fromEnd {
+			return
+		}
+		r.errSpread.add(n)
+		if r.errorAt == 0 {
+			r.errorAt, r.afterErr = n, wholeLogNearError+1 // nearby holds it and the lines after it
+			for _, l := range r.recent.inOrder() {
+				l.mask(r.creds)
+				r.nearError = append(r.nearError, l)
+			}
+		}
+	case levelWarn:
+		if !fromEnd {
+			r.warnSpread.add(n)
+		}
+	}
+}
+
+// nearby holds a line read in order where the answer may show it: after the earliest error, around around_line, and
+// as one of the last lines before the next.
+func (r *wholeLogRead) nearby(n int, out logLineOut) {
+	if r.afterErr > 0 {
+		r.afterErr--
+		out.mask(r.creds)
+		r.nearError = append(r.nearError, out)
+	}
+	if a := r.ask; a.aroundLine > 0 && n >= a.aroundLine-a.around && n <= a.aroundLine+a.around {
+		out.mask(r.creds)
+		r.near = append(r.near, out)
+	}
+	if r.errorAt == 0 {
+		r.recent.push(out)
+	}
 }
 
 func (r *wholeLogRead) matched(key string, out logLineOut, of *wholeLogShape) {
