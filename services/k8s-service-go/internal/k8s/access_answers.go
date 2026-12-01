@@ -35,6 +35,17 @@ func (a *accessAnswers) get(key string, now time.Time) (allowed, ok bool) {
 	return e.allowed, true
 }
 
+// until is key's answer and when it ends, while it lasts.
+func (a *accessAnswers) until(key string, now time.Time) (allowed bool, end time.Time, ok bool) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	e, found := a.kept[key]
+	if !found || e.end <= now.UnixNano() {
+		return false, time.Time{}, false
+	}
+	return e.allowed, time.Unix(0, e.end), true
+}
+
 // set keeps key's answer until end.
 func (a *accessAnswers) set(key string, allowed bool, end time.Time) {
 	a.mu.Lock()

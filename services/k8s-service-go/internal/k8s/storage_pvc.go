@@ -14,24 +14,33 @@ import (
 
 // --- PersistentVolumeClaims ---
 
-// GetPVCs lists PVCs in a namespace.
+// GetPVCs lists PVCs in a namespace, each the row pvcrow.Info builds, read one at a time as JSON (listJSON,
+// pvcrow.RowOfJSON).
 func (s *Service) GetPVCs(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
-	pvcList, err := s.clientsetCtx(ctx).CoreV1().PersistentVolumeClaims(namespace).List(ctx, metav1.ListOptions{})
+	rows, err := s.pvcRows(ctx, namespace)
 	if err != nil {
 		return nil, fmt.Errorf("list pvcs: %w", err)
 	}
-	return formatPVCList(pvcList.Items), nil
+	return rows, nil
 }
 
-// GetAllPVCs lists PVCs across all namespaces.
+// GetAllPVCs lists PVCs across all namespaces, as GetPVCs reads them.
 func (s *Service) GetAllPVCs(ctx context.Context) ([]map[string]interface{}, error) {
 	return s.listAcrossNamespaces(ctx, func(ns string) ([]map[string]interface{}, error) {
-		pvcList, err := s.clientsetCtx(ctx).CoreV1().PersistentVolumeClaims(ns).List(ctx, metav1.ListOptions{})
+		rows, err := s.pvcRows(ctx, ns)
 		if err != nil {
 			return nil, fmt.Errorf("list all pvcs: %w", err)
 		}
-		return formatPVCList(pvcList.Items), nil
+		return rows, nil
 	})
+}
+
+func (s *Service) pvcRows(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
+	cs := s.clientsetCtx(ctx)
+	if cs == nil {
+		return nil, errNotLoaded
+	}
+	return listRows(ctx, cs.CoreV1().RESTClient(), namespace, "persistentvolumeclaims", pvcrow.RowOfJSON)
 }
 
 // DescribePVC returns detailed info about a PVC.
@@ -186,14 +195,6 @@ func (s *Service) DescribePVC(ctx context.Context, namespace, name string) (map[
 // DeletePVC deletes a PVC.
 func (s *Service) DeletePVC(ctx context.Context, namespace, name string) error {
 	return s.clientsetCtx(ctx).CoreV1().PersistentVolumeClaims(namespace).Delete(ctx, name, metav1.DeleteOptions{})
-}
-
-func formatPVCList(pvcs []corev1.PersistentVolumeClaim) []map[string]interface{} {
-	result := make([]map[string]interface{}, 0, len(pvcs))
-	for _, pvc := range pvcs {
-		result = append(result, formatPVCDetail(&pvc))
-	}
-	return result
 }
 
 // formatPVCDetail is the claim's row (pvcrow.Info), the same for the list, describe and the live updates.

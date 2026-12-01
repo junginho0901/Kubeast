@@ -15,32 +15,33 @@ import (
 	secretrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/secret"
 )
 
-// GetConfigMaps lists configmaps in a namespace.
+// GetConfigMaps lists configmaps in a namespace, each the row configmaprow.Info builds, read one at a time as JSON
+// with no value decoded (listJSON, configmaprow.RowOfJSON).
 func (s *Service) GetConfigMaps(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
-	cmList, err := s.clientsetCtx(ctx).CoreV1().ConfigMaps(namespace).List(ctx, metav1.ListOptions{})
+	rows, err := s.configMapRows(ctx, namespace)
 	if err != nil {
 		return nil, fmt.Errorf("list configmaps: %w", err)
 	}
-	return formatConfigMapList(cmList.Items), nil
+	return rows, nil
 }
 
-// GetAllConfigMaps lists configmaps across all namespaces.
+// GetAllConfigMaps lists configmaps across all namespaces, as GetConfigMaps reads them.
 func (s *Service) GetAllConfigMaps(ctx context.Context) ([]map[string]interface{}, error) {
 	return s.listAcrossNamespaces(ctx, func(ns string) ([]map[string]interface{}, error) {
-		cmList, err := s.clientsetCtx(ctx).CoreV1().ConfigMaps(ns).List(ctx, metav1.ListOptions{})
+		rows, err := s.configMapRows(ctx, ns)
 		if err != nil {
 			return nil, fmt.Errorf("list all configmaps: %w", err)
 		}
-		return formatConfigMapList(cmList.Items), nil
+		return rows, nil
 	})
 }
 
-func formatConfigMapList(items []corev1.ConfigMap) []map[string]interface{} {
-	result := make([]map[string]interface{}, 0, len(items))
-	for i := range items {
-		result = append(result, configmaprow.Info(&items[i]))
+func (s *Service) configMapRows(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
+	cs := s.clientsetCtx(ctx)
+	if cs == nil {
+		return nil, errNotLoaded
 	}
-	return result
+	return listRows(ctx, cs.CoreV1().RESTClient(), namespace, "configmaps", configmaprow.RowOfJSON)
 }
 
 // DescribeConfigMap returns detailed info about a configmap.

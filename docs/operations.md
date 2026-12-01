@@ -379,6 +379,21 @@ resources:
 - **In front of the gateway**: the gateway pod's preStop wait (`gateway.preStopSeconds`, else `podShutdown.preStopSeconds`) should last until a load balancer that sends to pod IPs stops sending it new requests (behind an AWS ALB that sends to pod IPs the chart gives the gateway 25 s and the target group a 20 s deregistration delay: with 0.7.8's 5 s and the load balancer's default delay of 300 s requests failed in 3 of 18 gateway pod replacements, and in none of 12 more with the pod readiness gate on; see docs/high-availability.md), and an Envoy Gateway route to the console should not cut a stream at its request timeout (15 s by default).
 - **Metrics**: `kubeast_terminals_open` and `kubeast_followed_logs_open` on each stream server (k8s-service-stream; k8s-service with `streams.enabled` off).
 
+## Shared live lists: turning them off while the servers run
+
+With `features.sharedWatch.enabled` and `nodes` on (alpha, off by default), the Nodes page's live list of a cluster reads one shared node watch instead of one per person, with `clusterScoped` on too the live lists of each other kind of the cluster (namespaces, persistent volumes, storage classes, cluster roles …) read one shared watch of that kind, and with `namespaced` on too the live lists of each namespaced kind (deployments, pods, ConfigMaps …) read one shared watch of that kind in their namespace, or across the cluster for a list of every namespace. To turn that off without a restart (a restart makes every socket connect again at once), a global admin sends:
+
+```bash
+curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer <a global admin's token>" -H "Content-Type: application/json" \
+  -d '{"off": {"all": true}, "reason": "what is wrong, and where it is tracked"}'
+```
+
+- `off` takes `all`, `groups` (`nodes`, `clusterScoped`, `namespaced`), `kinds` (the resources of the `clusterScoped` and `namespaced` groups, as `features.sharedWatch.excludeKinds` takes them, for example `storageclasses` or `pods`; a kind is turned off in every namespace) and `clusters` (registered cluster ids). It only narrows what the chart turns on; `{"off": {}}` turns back on what the chart turns on.
+- `reason` is required. Each change is a `k8s.livelist.share_switch` row with the list it replaced, and each list moved is a `k8s.livelist.share_handover` row.
+- Every k8s-service of the API role reads the list within about 6 s, at once where Redis carries the notice. A list on the shared watch goes back to a watch as its person from the last event it had: the page shows no change and reads its list again only where it was owed a reading. Lists turned on again join the shared watch when they are opened again.
+- To check that every replica took it: `kubeast_ws_shared_switch_version` is the same on every pod and `kubeast_ws_shared_subscribers` reads 0 there.
+- With the sharing off in the chart the route answers 404.
+
 ## Where a slow request waited (gateway access log)
 
 Turn on `gateway.accessLog.upstreamTimes` (off by default) to tell the time a request spent in the gateway from the time the service behind it took: each access log line then also gives the request's time, the service's connect, header and response times, its address and the client's port. In a load test of 100 users on a laptop kind cluster (2026-11-17), these six fields made a line 49 bytes longer on average (at most 53), from 163 to 212 bytes, about 30 %.

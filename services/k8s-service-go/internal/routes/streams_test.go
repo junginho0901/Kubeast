@@ -212,6 +212,19 @@ func upstreamPath(l nginxLocation, path string) string {
 	return path
 }
 
+// The shared live lists' off list is set through the gateway: without a location of its own the PUT went to the
+// console's files and nginx answered 405.
+func TestTheSharedListsOffListIsReachedThroughTheGateway(t *testing.T) {
+	const path = "/api/v1/sharedwatch/off"
+	l := pick(t, nginxLocations(t), path)
+	if !strings.Contains(l.body, "proxy_pass http://k8s-service;") {
+		t.Fatalf("%s goes through location %s %s, which does not send it on to k8s-service as it came", path, l.modifier, l.pattern)
+	}
+	if !roleRouter(config.RoleAPI).Match(chi.NewRouteContext(), http.MethodPut, upstreamPath(l, path)) {
+		t.Fatalf("an API server does not serve PUT %s as the gateway sends it", path)
+	}
+}
+
 func TestEachStreamTheScreensOpenReachesAStreamRouteThroughALocationThatKeepsItOpen(t *testing.T) {
 	locs := nginxLocations(t)
 	stream := roleRouter(config.RoleStream)

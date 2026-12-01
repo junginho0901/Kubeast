@@ -57,6 +57,8 @@ type Handler struct {
 	leaving *probe.Probe
 	// hygieneStore keeps cluster hygiene sign-offs (nil in tests: no history).
 	hygieneStore hygiene.Store
+	// sharedSwitch changes the shared live lists' off list (nil: the sharing is off and its route answers 404).
+	sharedSwitch SharedSwitch
 	// hygieneScan replaces svc.CollectHygiene in tests.
 	hygieneScan func(ctx context.Context, opts k8s.HygieneOptions) (k8s.HygieneReport, error)
 	// logFilePatterns are the files the log files view may read (parsed at boot).
@@ -124,6 +126,9 @@ func (h *Handler) SetLiveSessions(s *auth.LiveSessions) { h.liveSessions = s }
 
 // SetDrain sets what holds the terminals and followed logs while the server is being replaced.
 func (h *Handler) SetDrain(d *drain.Drain) { h.drain = d }
+
+// SetSharedSwitch sets what changes the shared live lists' off list (shared_watch.go).
+func (h *Handler) SetSharedSwitch(s SharedSwitch) { h.sharedSwitch = s }
 
 // SetLeaving sets what ends open terminals and followed streams when the server starts to leave (SIGTERM).
 func (h *Handler) SetLeaving(p *probe.Probe) { h.leaving = p }

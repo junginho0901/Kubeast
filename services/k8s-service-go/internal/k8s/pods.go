@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/podrow"
 )
 
 // GetPods lists pods in a namespace with optional label selector, a page at a time: only the rows stay, not the
@@ -26,7 +27,7 @@ func (s *Service) EachPodRow(ctx context.Context, namespace, labelSelector strin
 	if labelSelector != "" {
 		opts.LabelSelector = labelSelector
 	}
-	if err := eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), namespace, opts, func(p *corev1.Pod) { fn(formatPodDetail(p)) }); err != nil {
+	if err := s.eachPodRow(ctx, namespace, opts, func(row map[string]interface{}) error { fn(row); return nil }); err != nil {
 		return fmt.Errorf("list pods: %w", err)
 	}
 	return nil
@@ -39,24 +40,17 @@ func (s *Service) GetPodsJSON(ctx context.Context, namespace string, labelSelect
 		opts.LabelSelector = labelSelector
 	}
 	out := []byte{'['}
-	var rowErr error
-	err := eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), namespace, opts, func(p *corev1.Pod) {
-		if rowErr != nil {
-			return
-		}
-		row, err := json.Marshal(formatPodDetail(p))
+	err := s.eachPodRow(ctx, namespace, opts, func(r map[string]interface{}) error {
+		row, err := json.Marshal(r)
 		if err != nil {
-			rowErr = err
-			return
+			return err
 		}
 		if len(out) > 1 {
 			out = append(out, ',')
 		}
 		out = append(out, row...)
+		return nil
 	})
-	if err == nil {
-		err = rowErr
-	}
 	if err != nil {
 		return nil, fmt.Errorf("list pods: %w", err)
 	}
@@ -67,11 +61,35 @@ func (s *Service) GetPodsJSON(ctx context.Context, namespace string, labelSelect
 func (s *Service) GetAllPods(ctx context.Context) ([]map[string]interface{}, error) {
 	return s.listAcrossNamespaces(ctx, func(ns string) ([]map[string]interface{}, error) {
 		rows := make([]map[string]interface{}, 0)
-		if err := eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), ns, metav1.ListOptions{}, func(p *corev1.Pod) { rows = append(rows, formatPodDetail(p)) }); err != nil {
+		if err := s.eachPodRow(ctx, ns, metav1.ListOptions{}, func(row map[string]interface{}) error { rows = append(rows, row); return nil }); err != nil {
 			return nil, fmt.Errorf("list all pods: %w", err)
 		}
 		return rows, nil
 	})
+}
+
+// eachPodRow gives fn the row (podrow.Info) of every pod of namespace ("" for all) that opts selects, read as eachPod
+// reads them, podListChunk at a time with the same big read place after the first page, each page as JSON one pod at a
+// time and only what the row reads of it (listJSON, podrow.RowOfJSON); an error of fn stops the read.
+func (s *Service) eachPodRow(ctx context.Context, namespace string, opts metav1.ListOptions, fn func(map[string]interface{}) error) error {
+	cs := s.clientsetCtx(ctx)
+	if cs == nil {
+		return errNotLoaded
+	}
+	if opts.Limit == 0 {
+		opts.Limit = podListChunk
+	}
+	rc := cs.CoreV1().RESTClient()
+	return eachPage(ctx, opts, func(o metav1.ListOptions) (*metav1.ListMeta, error) {
+		meta, err := listJSON(ctx, rc, namespace, "pods", o, func(raw []byte) error {
+			row, err := podrow.RowOfJSON(raw)
+			if err != nil {
+				return err
+			}
+			return fn(row)
+		})
+		return &meta, err
+	}, func(*metav1.ListMeta) {})
 }
 
 // DeletePod deletes a pod with optional force deletion.

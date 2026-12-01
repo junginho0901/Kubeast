@@ -1082,6 +1082,17 @@
             "silenceMaxHours": {"$ref": "#/definitions/wholeNumber"},
             "egressCIDRs": {"$ref": "#/definitions/list"}
           }
+        },
+        "sharedWatch": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "nodes": {"$ref": "#/definitions/switch"},
+            "clusterScoped": {"$ref": "#/definitions/switch"},
+            "namespaced": {"$ref": "#/definitions/switch"},
+            "excludeKinds": {"$ref": "#/definitions/listOrText"},
+            "excludeClusters": {"$ref": "#/definitions/listOrText"}
+          }
         }
       }
     },

@@ -78,6 +78,8 @@ JOINED = [
     "features.hygiene.excludeNamespaces",
     "features.logFiles.paths",
     "features.tracing.traceIdLabels",
+    "features.sharedWatch.excludeKinds",
+    "features.sharedWatch.excludeClusters",
     "multicluster.execCommands",
 ]
 

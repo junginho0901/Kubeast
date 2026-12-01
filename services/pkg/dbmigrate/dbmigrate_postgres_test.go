@@ -27,7 +27,7 @@ const testDatabaseURLEnv = "DBMIGRATE_TEST_DATABASE_URL"
 var expectedTables = []string{
 	"access_requests", "access_reviews", "alert_inbox", "alert_investigations", "api_keys", "audit_anchors", "audit_sink_cursors", "auth_audit_logs", "auth_users", "claude_code_slots", "cluster_setup", "clusters", "ended_sign_ins", "hygiene_reviews", "messages",
 	"model_configs", "model_uses", "node_drains", "node_shells", "organizations", "role_permissions", "roles", "session_contexts", "session_recording_parts", "session_recordings",
-	"sessions", "tool_approvals", "user_cluster_roles",
+	"sessions", "shared_watch_switch", "tool_approvals", "user_cluster_roles",
 }
 
 func freshDatabase(t *testing.T) *pgxpool.Pool {

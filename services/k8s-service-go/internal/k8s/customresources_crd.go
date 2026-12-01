@@ -12,18 +12,25 @@ import (
 	crdrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/crd"
 )
 
-// GetCRDs lists all CustomResourceDefinitions, each the row crdrow.Info builds.
+// GetCRDs lists all CustomResourceDefinitions, each the row crdrow.Info builds. The list is read as JSON as it comes,
+// one definition at a time and only what the row reads of it (crdrow.Rows), as the custom resource tables are read: a
+// cluster's definitions with their schemas are often megabytes, which the dynamic client would decode whole, twice.
 func (s *Service) GetCRDs(ctx context.Context) ([]map[string]interface{}, error) {
-	list, err := s.dynamicCtx(ctx).Resource(crdGVR).List(ctx, metav1.ListOptions{})
+	cs := s.clientsetCtx(ctx)
+	if cs == nil {
+		return nil, errNotLoaded
+	}
+	body, err := cs.RESTClient().Get().AbsPath("/apis", crdGVR.Group, crdGVR.Version, crdGVR.Resource).
+		SetHeader("Accept", "application/json").Stream(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list crds: %w", err)
 	}
-
-	result := make([]map[string]interface{}, 0, len(list.Items))
-	for i := range list.Items {
-		result = append(result, crdrow.Info(&list.Items[i]))
+	defer body.Close()
+	rows, err := crdrow.Rows(body)
+	if err != nil {
+		return nil, fmt.Errorf("list crds: %w", err)
 	}
-	return result, nil
+	return rows, nil
 }
 
 // DescribeCRD returns detailed info about a CRD, with the events kubectl describe lists about it (involvedObject name

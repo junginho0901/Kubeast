@@ -469,6 +469,18 @@ AI chats kept 180 days:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -1429,6 +1441,16 @@ AI chats kept 180 days:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -1624,7 +1646,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
@@ -3672,6 +3694,18 @@ AI off:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -4416,6 +4450,16 @@ AI off:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -4611,7 +4655,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
@@ -6355,6 +6399,18 @@ Secrets of your own:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -7305,6 +7361,16 @@ Secrets of your own:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -7500,7 +7566,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
@@ -9537,6 +9603,18 @@ ci module on:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -10497,6 +10575,16 @@ ci module on:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -10692,7 +10780,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
@@ -12843,6 +12931,18 @@ dashboards module on:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -13803,6 +13903,16 @@ dashboards module on:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -13998,7 +14108,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
@@ -16149,6 +16259,18 @@ defaults:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -17109,6 +17231,16 @@ defaults:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -17304,7 +17436,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
@@ -19455,6 +19587,18 @@ deploy module on:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -20415,6 +20559,16 @@ deploy module on:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -20610,7 +20764,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
@@ -22761,6 +22915,18 @@ streams on:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -22944,6 +23110,18 @@ streams on:
                 - name: SHARED_READ_CHECKS
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
+                  value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
                   value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
@@ -23920,6 +24098,16 @@ streams on:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -24119,7 +24307,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 7802454a113940dff80813998f52064f2930638a5bcbd5c8c75d94aba685d018
+            checksum/nginx-config: e23bc2e692ce53c1049979e454946836e0e8d48f61201d7106dd444e2befc20a
           labels:
             app: gateway
         spec:
@@ -26345,6 +26533,18 @@ two pods of each service:
                   value: "false"
                 - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
                   value: ""
+                - name: SHARED_WATCH_ENABLED
+                  value: "false"
+                - name: SHARED_WATCH_NODES
+                  value: "false"
+                - name: SHARED_WATCH_CLUSTER_SCOPED
+                  value: "false"
+                - name: SHARED_WATCH_NAMESPACED
+                  value: "false"
+                - name: SHARED_WATCH_EXCLUDE_KINDS
+                  value: ""
+                - name: SHARED_WATCH_EXCLUDE_CLUSTERS
+                  value: ""
                 - name: WS_MAX_SUBSCRIPTIONS
                   value: "2000"
                 - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
@@ -27305,6 +27505,16 @@ two pods of each service:
                     proxy_set_header X-Forwarded-Proto $forwarded_proto;
                 }
 
+                # The shared live lists' off list (PUT /api/v1/sharedwatch/off, global admins)
+                location /api/v1/sharedwatch {
+                    proxy_pass http://k8s-service;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+                }
+
                 location /api/v1/resource-graph {
                     proxy_pass http://k8s-service/api/v1/resource-graph;
                     proxy_http_version 1.1;
@@ -27500,7 +27710,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 9de57106ddf9b32173de74b6b23e47fe79e4e13c25422afb91b3f29eaa20a28c
+            checksum/nginx-config: 29cfa38b7462ad5407ec161d2c91e7338338144934a3d1af6786e3b44c62fb06
           labels:
             app: gateway
         spec:
