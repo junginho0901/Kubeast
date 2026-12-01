@@ -83,4 +83,4 @@ tests:
           path: spec.template.spec.containers[0].resources
           value:
             requests: { cpu: 25m, memory: 88Mi }
-            limits: { memory: 512Mi }
+            limits: { memory: 768Mi }
