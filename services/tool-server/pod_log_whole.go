@@ -225,6 +225,9 @@ type wholeLogShape struct {
 	example     logLineOut // its first line
 	lastN       int        // its last line's place
 	lastLine    logLineOut // its last line, masked as a held line is before any of it is cut (shapeValues)
+	stacks      int        // its lines followed by stack lines (pod_log_stack.go)
+	stackMax    int        // the most stack lines one of them had
+	stackLast   logLineOut // the last stack line of the first of them
 }
 
 // lineSpread counts lines by their place in the log, in 64 parts of equal width that double as the log grows.
@@ -297,6 +300,8 @@ type wholeLogRead struct {
 	errorAt    int           // that line's place, 0 before one
 	afterErr   int           // lines after it still to hold
 	near       []logLineOut  // the lines around around_line
+
+	heads map[string]*stackHead // each container's line its stack lines go to (pod_log_stack.go)
 
 	matches       int
 	matchFirst    logLineOut
@@ -480,6 +485,10 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 	out := r.lineOut(n, at, container, text, false)
 	shape := podLineShape(text[:min(len(text), wholeLogShapeBytes)], true)
 	key := container + "\x00" + shape
+	if r.folded(container, raw, out) {
+		r.after(n, key, text, out, nil, fromEnd)
+		return true
+	}
 	s := r.shapes[key]
 	if s == nil {
 		level := levelOf(shape)
@@ -503,6 +512,13 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		s.lastN, s.lastLine = n, out
 		r.leveled(s.level, n, at, out, fromEnd)
 	}
+	r.headed(container, raw, s)
+	r.after(n, key, text, out, s, fromEnd)
+	return true
+}
+
+// after holds a line read, of the shape s or of none, where the answer may show it.
+func (r *wholeLogRead) after(n int, key, text string, out logLineOut, s *wholeLogShape, fromEnd bool) {
 	if !fromEnd {
 		r.nearby(n, out)
 	}
@@ -514,7 +530,6 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		r.head = append(r.head, out)
 	}
 	r.tail.push(out)
-	return true
 }
 
 func (r *wholeLogRead) errorLine(at time.Time) {
@@ -724,6 +739,7 @@ func readWholeLog(ctx context.Context, args map[string]interface{}, headers http
 func (r *wholeLogRead) readEnd(ctx context.Context) {
 	endCtx, cancel := context.WithTimeout(ctx, wholeLogEndWait)
 	defer cancel()
+	r.heads = nil // the newest lines start apart from the line the first read ended on
 	if _, err := runKubectlLines(endCtx, r.ask.kubectlArgs(max(wholeLogEndLines, cap(r.tail.items))), func(text []byte, size int) bool {
 		return r.take(text, size, time.Now(), true)
 	}); err != nil {

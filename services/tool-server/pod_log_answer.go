@@ -201,9 +201,9 @@ func (r *wholeLogRead) shapeLine(s *wholeLogShape) string {
 		line += "[" + s.container + "] "
 	}
 	if s.count <= wholeLogRare {
-		return line + shownRare(s.example)
+		return line + shownRare(s.example) + r.stackText(s)
 	}
-	return line + shown(s.example, wholeLogLineChars)
+	return line + shown(s.example, wholeLogLineChars) + r.stackText(s)
 }
 
 // ranked is shapes errors first, then warnings, each in the order they first came; then the rare ones (wholeLogRare
@@ -442,7 +442,7 @@ func (r *wholeLogRead) shapesPart(ctx context.Context, t *wholeLogText, shapes [
 			break
 		}
 		t.must(line)
-		written(ctx, s.example)
+		written(ctx, s.example, s.stackLast)
 		shownShapes++
 		linesShown += s.count
 	}
