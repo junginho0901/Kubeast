@@ -324,6 +324,7 @@ type wholeLogRead struct {
 	exitMasks     []redact.Stats // what was masked in the termination messages said (pod_log_exit.go)
 	valueShapes   int            // shapes whose values are counted (pod_log_values.go)
 	spreadShapes  int            // shapes whose lines are counted by their place (pod_log_spread.go)
+	before        *beforeRun     // the run before's end, read with the run now (pod_log_before.go)
 }
 
 func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
@@ -738,14 +739,21 @@ func readWholeLog(ctx context.Context, args map[string]interface{}, headers http
 		masked, _ := redact.Text(strings.TrimPrefix(err.Error(), "kubectl failed: "), r.creds)
 		r.failed = cutRunes(strings.TrimSpace(masked), 300)
 	}
-	if r.lines == 0 && !r.ask.windowed() {
+	// a run now without a line is answered here only for a container that ran before, with the run before's end
+	empty := r.lines == 0 && !r.ask.windowed()
+	if empty && (r.unstamped > 0 || !r.ask.runNowWhole()) {
 		return "", false
 	}
 	if r.stopped != "" && r.ask.untilTime.IsZero() {
 		r.readEnd(ctx)
 	}
-	if r.lines > 0 {
+	if r.lines > 0 || empty {
 		r.readRuns(ctx, headers)
+	}
+	if r.wantsBefore() {
+		r.readBefore(ctx)
+	} else if empty {
+		return "", false
 	}
 	answer = r.answer(ctx)
 	r.exitMasksWritten(ctx)

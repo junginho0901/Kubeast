@@ -2366,6 +2366,8 @@ POD_LOGS_WHOLE = (
     " and how its run before ended"
     ", and whether earlier lines may have been rotated out"
     ". "
+    "For a container that restarted, a read of its run now then gives the run before's end: its last lines and its first "
+    "error and warning shapes. "
     "By default it then gives the line shapes of the whole "
     "log — numbers, IDs, addresses and quoted values as <_>, errors, then warnings, each in the order they first came, then the rare "
     "ones in the log's order, then the most lines — each with its count, "
