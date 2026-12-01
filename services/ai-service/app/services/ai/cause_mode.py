@@ -150,6 +150,8 @@ LOG_SUMMARY_RULES = (
     "they came.\n",
     "- Before you conclude from a log's shapes, read once more where it decides: the lines around the earliest error, where "
     "the lines change, or a line cut short.\n",
+    "- When the question is open (what is wrong, why), say in the conclusion what the log showed first, where it changed "
+    "and what it shows now.\n",
 )
 # Where the reads go when the question names its object (after LOG_SUMMARY_RULES).
 SCOPE_RULE = (
