@@ -693,7 +693,8 @@ async def test_an_investigation_keeps_the_checks_in_its_result(monkeypatch):
     install_loop(monkeypatch, service, [])
     out = await runner.investigate(cfg(max_steps=6, cause_mode=True, ledger=True), row())
     checks = out["result"]["cause_checks"]
-    assert checks["noted"] == ["cause_not_read"] and checks["kept"] == ["cause_not_read"] and checks["notes"] >= 1
+    # the cause no call read, nor its log
+    assert checks["noted"] == checks["kept"] == ["cause_not_read", "logs_not_read"] and checks["notes"] >= 1
     notes = [m for c in service.completions.calls for m in c["messages"] if m["role"] == "user" and "- Not read:" in m["content"]]
     assert notes
 

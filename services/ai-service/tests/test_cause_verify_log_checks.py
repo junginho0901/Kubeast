@@ -169,3 +169,47 @@ def test_the_chat_turn_gives_the_hypotheses_to_the_check():
         "h1", {"id": "h1", "state": "cause", "resource": "ConfigMap/ns-1/app-1-config", "for": [1]},
         {"id": "h2", "state": "ruled_out", "resource": "Deployment/ns-1/app-1", "against": [1, 2]})
     assert "ruled_out_against_log" in turn.checks_of(draft)
+
+
+# --- logs_not_read and previous_not_read ----------------------------------------------------------------------------
+
+CRASHING = {"issues": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "severity": "critical",
+                        "reason": "CrashLoopBackOff", "restarts": 7}]}
+NOT_STARTED = {"issues": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "severity": "critical",
+                           "reason": "ImagePullBackOff"}]}
+RAN_BEFORE = ("# Pod log of ns-1/app-1-7d9f-x container app (the run now): read whole, 40 lines (2.0 KiB), "
+              "2026-11-30T08:00:00Z to 2026-11-30T08:00:39Z. Read at 2026-11-30T09:00:00Z; times are UTC on 2026-11-30.\n"
+              "# Container app started 2026-11-30T07:59:58Z; it ran before, and that run ended 2026-11-30T07:59:50Z "
+              "(previous=true reads it).\n- ×40 L1→L40 08:00:00→08:00:39 +2s ended: INFO starting\n")
+
+
+def test_the_cause_s_logs_unread_are_noted_unless_its_containers_never_started():
+    cs = calls(("issues", {"namespace": "ns-1"}, CRASHING), DESCRIBE)
+    (found,) = [f for f in cause_verify.check(CAUSE, cs, offered=READERS) if f.check == "logs_not_read"]
+    assert found.line.startswith("- Logs not read: no call read the container logs of Deployment/ns-1/app-1. ")
+    assert "(k8s_get_pod_logs, previous=true for a container that restarted)" in found.line
+    assert found.objects == [("deployment", "ns-1", "app-1")]
+    never = calls(("issues", {"namespace": "ns-1"}, NOT_STARTED), DESCRIBE)
+    assert "logs_not_read" not in checks(CAUSE, never, offered=READERS)
+    assert "logs_not_read" not in checks(CAUSE, cs, offered=("k8s_describe_resource",))  # no log tool offered
+
+
+def test_a_symptom_hypothesis_s_workload_is_held_to_its_logs_too():
+    config = ("k8s_describe_resource", {"resource_type": "configmap", "name": "cfg", "namespace": "ns-1"}, "Data")
+    cs = calls(config)
+    cause = answer("## Root cause\nConfigMap cfg lost its key.", block("ConfigMap/ns-1/cfg"))
+    hs = [hyp("h1", "cause", "ConfigMap/ns-1/cfg", pro=(1,)), hyp("h2", "symptom", "Deployment/ns-1/app-1", pro=(1,))]
+    assert "logs_not_read" in checks(cause, cs, offered=READERS, hypotheses=hs)
+    read = calls(config, (*LOGS, "# Pod log of ns-1/app-1-7d9f-x"))
+    assert "logs_not_read" not in checks(cause, read, offered=READERS, hypotheses=hs)
+
+
+def test_the_run_now_alone_of_a_container_that_ran_before_asks_for_the_run_before():
+    cs = calls(DESCRIBE, (*LOGS, RAN_BEFORE))
+    (found,) = [f for f in cause_verify.check(CAUSE, cs, offered=READERS) if f.check == "previous_not_read"]
+    assert found.line.startswith("- Run before not read: k8s_get_pod_logs (call 2) read the run now of Pod ns-1/app-1-7d9f-x, "
+                                 "whose container ran before; that read shows no error line, and no call read the run before.")
+    both = calls(DESCRIBE, (*LOGS, RAN_BEFORE), ("k8s_get_pod_logs", {**LOGS[1], "previous": True}, "# Pod log of ns-1/app-1-7d9f-x"))
+    assert "previous_not_read" not in checks(CAUSE, both, offered=READERS)
+    errors = calls(DESCRIBE, (*LOGS, RAN_BEFORE + "E ×3 L41→L43 08:00:40→08:00:42 +42s still: ERROR x\n"))
+    assert "previous_not_read" not in checks(CAUSE, errors, offered=READERS)  # the run now shows what fails

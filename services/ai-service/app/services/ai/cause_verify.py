@@ -27,7 +27,13 @@ results of the same answer's calls, with no read of its own, and finds:
   head_lines or a time range);
 - ruled_out_against_log (AI Chat, with the hypotheses read): a hypothesis ruled out while a log read of the model's own
   that shows error lines is under its "for", or ruled out with reads of Kubernetes state alone while such a log read is
-  of its workload's pods.
+  of its workload's pods;
+- logs_not_read (with a log tool offered and a cause named): no call read, or tried to read, the container logs of the
+  cause when it is a workload or a pod, of a hypothesis's workload marked cause or symptom, or of a workload the issue
+  rows show failing that the answer names — unless what shows of it is only that its containers never started (an image,
+  its config, scheduling, a volume, the sandbox);
+- previous_not_read (the same): a whole-log read of the run now of such a workload's pod says its container ran before
+  and shows no error line, and no call read the run before (previous=true).
 
 What a check finds is one line of the note, naming its evidence: the tool and call, the object and the time. The note goes
 to the model as the server's own words, so it holds kinds, Kubernetes names, times, call numbers and tool names only, never
@@ -45,7 +51,7 @@ from app.services import cause_object
 from app.services.investigation import rca
 
 CHECKS = ("cause_not_read", "start_up_only", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed",
-          "log_read_once", "ruled_out_against_log")
+          "log_read_once", "ruled_out_against_log", "logs_not_read", "previous_not_read")
 
 NEAR_BEFORE = timedelta(hours=2)  # how long before the start a change or a failure is a candidate (cause_object.BEFORE)
 SLACK = timedelta(seconds=60)     # how long after the start a time still counts as at it
@@ -119,6 +125,17 @@ _ONGOING = re.compile(r"\b(?:CrashLoopBackOff|ImagePullBackOff|ErrImagePull|Crea
 _ERRORISH = re.compile(r"error|exception|fail|refused|timeout|timed out|fatal|panic|denied|unavailable|cannot|can't|"
                        r"could not|unable", re.I)
 _LIST_KEY = re.compile(r'"(issues|changes|findings|items|shapes)"\s*:\s*\[')
+# What the kubelet, kubectl and the issue rows write of a container that ran (restarts, probes, a run state), and of
+# containers that never started (an image, their config, scheduling, a volume, the sandbox).
+_RAN = re.compile(r"CrashLoopBackOff|Back-off restarting|OOMKilled|\bRestarted\b|(?:Liveness|Readiness|Startup) probe failed|"
+                  r"\bUnhealthy\b|\bNotReady\b|Last State:\s+Terminated|Exit Code:\s+[1-9]|Restart Count:\s+[1-9]|"
+                  r'"restarts"\s*:\s*[1-9]|\bRunning\b')
+_NOT_STARTED = re.compile(r"ImagePullBackOff|ErrImagePull|InvalidImageName|CreateContainerConfigError|CreateContainerError|"
+                          r"RunContainerError|ContainerCreating|PodInitializing|FailedScheduling|Unschedulable|FailedMount|"
+                          r"FailedAttachVolume|FailedCreatePodSandBox|\bPending\b")
+# A whole-log read of the run now of a container that ran before (tool-server pod_log_answer.go runsLine).
+_RAN_BEFORE = re.compile(r"^# Container \S+ started \S+; it ran before, and that run ended \S+ \(previous=true reads it\)\.",
+                         re.M)
 # A whole-log read whose newest lines are every line read, and the arguments that read a part of a log.
 _NEWEST = re.compile(r"^# The newest (\d+) of the (\d+) lines read", re.M)
 _NARROWING = ("around_line", "grep", "head_lines", "since", "since_time", "until_time")
@@ -931,6 +948,100 @@ def _ruled_out_against_log(calls: Sequence[Call], hypotheses: Sequence[dict]) ->
                  "not rule out what the app's log shows.", objects[:MAX_NAMED])
 
 
+def _log_subjects(cause: Ref, calls: Sequence[Call], said: str, ledger_objects: Sequence[str]) -> list[Ref]:
+    """The workloads and pods whose container logs the answer leans on: the cause when it is one, the hypotheses' objects
+    marked cause or symptom, and the workloads the issue rows show failing that the answer names; MAX_NAMED at most."""
+    out: list[Ref] = []
+
+    def add(ref: Ref) -> None:
+        if ref.name and ref.kind in WORKLOADS and not any(_same(ref, r) or _same(r, ref) for r in out):
+            out.append(ref)
+
+    add(cause)
+    for resource in ledger_objects:
+        add(parse_ref(resource))
+    for call in calls:
+        for d in call.objects() if call.ok and call.tool in _ROW_TOOLS else []:
+            ref = _ref_of(d, call.ns())
+            if ref is None or d.get("kind") == "Collector" or d.get("background"):
+                continue
+            if (_failing(d) or d.get("severity") == "warning") and _word(ref.name, said):
+                add(ref)
+    return out[:MAX_NAMED]
+
+
+def _ran(subject: Ref, calls: Sequence[Call]) -> bool:
+    """Whether the results leave it open that the subject's containers ran: False only when what the issue rows about it
+    and the calls that read it show is that they never started."""
+    texts = []
+    for call in calls:
+        if not call.ok:
+            continue
+        if call.tool in _LIST_TOOLS and _targets(call, subject):
+            texts.append(call.text)
+        for d in call.objects() if call.tool in _ROW_TOOLS else []:
+            ref = _ref_of(d, call.ns())
+            if ref is not None and (_same(ref, subject) or _same(subject, ref)):
+                texts.append(json.dumps(d))
+    text = "\n".join(texts)
+    return bool(_RAN.search(text)) or not _NOT_STARTED.search(text)
+
+
+def _reads_logs_of(call: Call, subject: Ref) -> bool:
+    """Whether a call of a container log tool reads the subject: its arguments name it or one of its pods, its answer is
+    the log of one of its pods, or a query of a log store names it."""
+    if call.tool not in _CONTAINER_LOG_TOOLS:
+        return False
+    if _targets(call, subject) or any(_part(p, subject) for p in _pods_of(call)):
+        return True
+    if subject.namespace and call.ns() and call.ns() != subject.namespace:
+        return False
+    return any(_word(subject.name, value) for key, value in call.args.items()
+               if isinstance(value, str) and key not in ("namespace", "since", "since_time", "until_time", "grep"))
+
+
+def _previous(call: Call) -> bool:
+    value = call.args.get("previous")
+    return value is True or (isinstance(value, str) and value.strip().lower() == "true")
+
+
+def _logs(subjects: Sequence[Ref], calls: Sequence[Call], offered: Sequence[str]) -> list[Found]:
+    """logs_not_read and previous_not_read for the subjects (_log_subjects)."""
+    readers = [t for t in LOG_READERS if t in offered]
+    if not readers:
+        return []
+    unread: list[Ref] = []
+    before: list[tuple[Call, str]] = []
+    for subject in subjects:
+        reads = [c for c in calls if _reads_logs_of(c, subject)]
+        if not reads:
+            if _ran(subject, calls):
+                unread.append(subject)
+            continue
+        if any(_previous(c) for c in reads):
+            continue
+        for c in reads:
+            head = _LOG_HEAD.search(c.text) if c.ok else None
+            if head and _RAN_BEFORE.search(c.text) and not _errors_shown(c.text):
+                before.append((c, f"{head.group(1)}/{head.group(2)}"))
+                break
+    out = []
+    if unread:
+        how = readers[0] + (", previous=true for a container that restarted" if readers[0] == "k8s_get_pod_logs" else "")
+        out.append(Found("logs_not_read", "- Logs not read: no call read the container logs of "
+                                          f"{', '.join(r.said() for r in unread)}. When the symptom is what the app does "
+                                          "(errors, restarts, not ready, slow), its log can hold the line that decides the "
+                                          f"cause: read it ({how}), or say in one line why it cannot matter.",
+                         [r.key() for r in unread]))
+    if before and "k8s_get_pod_logs" in readers:
+        shown = "; ".join(f"{c.said()} read the run now of Pod {pod}" for c, pod in before)
+        out.append(Found("previous_not_read", f"- Run before not read: {shown}, whose container ran before; that read shows "
+                                              "no error line, and no call read the run before. Read it (k8s_get_pod_logs "
+                                              "previous=true), or say in one line why it cannot matter.",
+                         [("pod", *pod.split("/", 1)) for _c, pod in before]))
+    return out
+
+
 def _numbers(value: Any) -> list[int]:
     """The call numbers of a hypothesis's "for" or "against" as the ledger reads them ({"call": n}) or as written."""
     out = []
@@ -988,4 +1099,7 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     found = [_not_read(cause, calls, reads, offered), _start_up_only(cause, calls, reads, evidence), victim,
              _differ(cause, st, report) if main is not None else None,
              _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())] + logs
+    objects = [h["resource"] for h in hypotheses if isinstance(h, dict) and h.get("state") in ("cause", "symptom")
+               and isinstance(h.get("resource"), str)]
+    found += _logs(_log_subjects(cause, calls, said, objects), calls, offered)
     return [f for f in found if f is not None]
