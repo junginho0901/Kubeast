@@ -315,6 +315,7 @@ type wholeLogRead struct {
 	runs          map[string][]containerRun
 	runsFailed    string
 	readContainer string
+	before        *beforeRun
 }
 
 func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
@@ -731,6 +732,9 @@ func readWholeLog(ctx context.Context, args map[string]interface{}, headers http
 	}
 	if r.lines > 0 {
 		r.readRuns(ctx, headers)
+	}
+	if r.wantsBefore() {
+		r.readBefore(ctx)
 	}
 	return r.answer(ctx), true
 }

@@ -541,6 +541,7 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 		return t.String()
 	}
 	read := r.lines + r.endLines
+	r.beforePart(ctx, t)
 	switch {
 	case r.ask.aroundLine > 0:
 		r.aroundPart(ctx, t)
