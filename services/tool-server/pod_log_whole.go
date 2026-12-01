@@ -323,6 +323,8 @@ type wholeLogRead struct {
 	readContainer string
 	exitMasks     []redact.Stats // what was masked in the termination messages said (pod_log_exit.go)
 	valueShapes   int            // shapes whose values are counted (pod_log_values.go)
+	lineValues    []string       // the first values of the line being read, from its shape's pass
+	keepValue     func(string)   // puts a value in lineValues
 	spreadShapes  int            // shapes whose lines are counted by their place (pod_log_spread.go)
 	before        *beforeRun     // the run before's end, read with the run now (pod_log_before.go)
 }
@@ -337,11 +339,17 @@ func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
 	if ask.head == 0 && !ask.summary && len(ask.needles) == 0 && ask.aroundLine == 0 {
 		tail = min(max(ask.tail, 1), fit)
 	}
-	return &wholeLogRead{
+	r := &wholeLogRead{
 		ask: ask, creds: creds, lastOf: map[string]time.Time{}, shapes: map[string]*wholeLogShape{}, errAt: map[int64]int{},
 		lastMatches: newLogRing(min(wholeLogMatchesHeld, fit)), matchShapes: map[string]*wholeLogShape{}, tail: newLogRing(tail),
-		recent: newLogRing(wholeLogNearError),
+		recent: newLogRing(wholeLogNearError), lineValues: make([]string, 0, wholeLogSlots),
 	}
+	r.keepValue = func(v string) {
+		if len(r.lineValues) < wholeLogSlots {
+			r.lineValues = append(r.lineValues, v)
+		}
+	}
+	return r
 }
 
 // lineOut is a line held for the answer. Its credentials are masked over the whole line before any of it is cut: at
@@ -493,7 +501,8 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 	}
 	text := string(raw)
 	out := r.lineOut(n, at, container, text, false)
-	shape := podLineShape(text[:min(len(text), wholeLogShapeBytes)], true)
+	r.lineValues = r.lineValues[:0]
+	shape := podLineShapeValues(text[:min(len(text), wholeLogShapeBytes)], true, r.keepValue) // its values for counted
 	key := container + "\x00" + shape
 	if r.folded(container, raw, shape, out) {
 		r.after(n, key, text, out, nil, fromEnd)
@@ -523,7 +532,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		}
 		s.lastN, s.lastLine = n, out
 		r.leveled(s.level, n, at, out, fromEnd)
-		r.counted(s, text)
+		r.counted(s)
 		if s.spread != nil && !fromEnd {
 			s.spread.add(n)
 		}
