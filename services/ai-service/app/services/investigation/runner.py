@@ -325,8 +325,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     tools = await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service)
     # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, the axes the run's calls read and the checks of the report
     # against them (app/services/ai/cause_mode.py)
-    cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg)) \
-        if cfg.cause_mode and tools else None
+    cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg),
+                                          grant=cause_mode.grant_of(service)) if cfg.cause_mode and tools else None
     limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
     if cause is not None:
         tools = cause.tools
@@ -542,7 +542,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                       # the token holds what its screen asks only with the switch (auth-service)
                                       network_policies=cfg.network_policy and inv_prompt.NETWORK_POLICY_TOOL in
                                       {(t.get("function") or {}).get("name") for t in tools},
-                                      **({"cause_mode": True} if cause is not None else {}))
+                                      **({"cause_mode": True, "cause_rules": cause.outside_rule()} if cause is not None
+                                         else {}))
     if rca.on(cfg):
         tail = rca.instruction(evidence=cfg.evidence_check, hypotheses=cfg.ledger, verdict=verdict_on, naming=cfg.cause_naming,
                                edges=cfg.edge_gap)
