@@ -16,6 +16,9 @@ func RegisterWorkloads(r chi.Router, h *handler.Handler) {
 	r.Get("/api/v1/namespaces/{namespace}/deployments/{name}/yaml", h.GetDeploymentYAML)
 	r.Get("/api/v1/namespaces/{namespace}/deployments/{name}/revisions", h.GetWorkloadRevisions)
 	r.Post("/api/v1/namespaces/{namespace}/deployments/{name}/rollback", h.RollbackWorkload)
+	r.Post("/api/v1/namespaces/{namespace}/deployments/{name}/restart", h.RestartWorkload)
+	r.Patch("/api/v1/namespaces/{namespace}/deployments/{name}/scale", h.ScaleWorkload)
+	r.Patch("/api/v1/namespaces/{namespace}/deployments/{name}/image", h.SetWorkloadImage)
 	r.Delete("/api/v1/namespaces/{namespace}/deployments/{deployment_name}", h.DeleteDeployment)
 
 	// StatefulSets
@@ -25,6 +28,9 @@ func RegisterWorkloads(r chi.Router, h *handler.Handler) {
 	r.Get("/api/v1/namespaces/{namespace}/statefulsets/{name}/yaml", h.GetStatefulSetYAML)
 	r.Get("/api/v1/namespaces/{namespace}/statefulsets/{name}/revisions", h.GetWorkloadRevisions)
 	r.Post("/api/v1/namespaces/{namespace}/statefulsets/{name}/rollback", h.RollbackWorkload)
+	r.Post("/api/v1/namespaces/{namespace}/statefulsets/{name}/restart", h.RestartWorkload)
+	r.Patch("/api/v1/namespaces/{namespace}/statefulsets/{name}/scale", h.ScaleWorkload)
+	r.Patch("/api/v1/namespaces/{namespace}/statefulsets/{name}/image", h.SetWorkloadImage)
 	r.Delete("/api/v1/namespaces/{namespace}/statefulsets/{name}", h.DeleteStatefulSet)
 
 	// DaemonSets
@@ -34,6 +40,8 @@ func RegisterWorkloads(r chi.Router, h *handler.Handler) {
 	r.Get("/api/v1/namespaces/{namespace}/daemonsets/{name}/yaml", h.GetDaemonSetYAML)
 	r.Get("/api/v1/namespaces/{namespace}/daemonsets/{name}/revisions", h.GetWorkloadRevisions)
 	r.Post("/api/v1/namespaces/{namespace}/daemonsets/{name}/rollback", h.RollbackWorkload)
+	r.Post("/api/v1/namespaces/{namespace}/daemonsets/{name}/restart", h.RestartWorkload)
+	r.Patch("/api/v1/namespaces/{namespace}/daemonsets/{name}/image", h.SetWorkloadImage)
 	r.Delete("/api/v1/namespaces/{namespace}/daemonsets/{name}", h.DeleteDaemonSet)
 
 	// ReplicaSets

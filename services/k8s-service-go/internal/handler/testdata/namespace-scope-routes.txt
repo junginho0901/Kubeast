@@ -338,6 +338,11 @@ GET /api/v1/vpas/all narrowed
 GET /api/v1/ws self-checked
 GET /api/v1/wsMultiplexer self-checked
 PATCH /api/v1/namespaces/{namespace}/cronjobs/{name}/suspend path
+PATCH /api/v1/namespaces/{namespace}/daemonsets/{name}/image path
+PATCH /api/v1/namespaces/{namespace}/deployments/{name}/image path
+PATCH /api/v1/namespaces/{namespace}/deployments/{name}/scale path
+PATCH /api/v1/namespaces/{namespace}/statefulsets/{name}/image path
+PATCH /api/v1/namespaces/{namespace}/statefulsets/{name}/scale path
 POST /api/v1/alertstore/silences self-checked
 POST /api/v1/helm/releases/{namespace}/{name}/diff path
 POST /api/v1/helm/releases/{namespace}/{name}/rollback path
@@ -345,9 +350,12 @@ POST /api/v1/helm/releases/{namespace}/{name}/test path
 POST /api/v1/hygiene/signoff hygiene
 POST /api/v1/namespaces namespace-create
 POST /api/v1/namespaces/{namespace}/cronjobs/{name}/trigger path
+POST /api/v1/namespaces/{namespace}/daemonsets/{name}/restart path
 POST /api/v1/namespaces/{namespace}/daemonsets/{name}/rollback path
+POST /api/v1/namespaces/{namespace}/deployments/{name}/restart path
 POST /api/v1/namespaces/{namespace}/deployments/{name}/rollback path
 POST /api/v1/namespaces/{namespace}/optimization/resize path
+POST /api/v1/namespaces/{namespace}/statefulsets/{name}/restart path
 POST /api/v1/namespaces/{namespace}/statefulsets/{name}/rollback path
 POST /api/v1/namespaces/{namespace}/yaml/apply path
 POST /api/v1/nodes/{name}/cordon cluster-object
