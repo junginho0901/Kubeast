@@ -141,7 +141,7 @@ _NEWEST = re.compile(r"^# The newest (\d+) of the (\d+) lines read", re.M)
 _NARROWING = ("around_line", "grep", "head_lines", "since", "since_time", "until_time")
 # A call the answer's text names: "call 5", "calls 3 and 5", "[call 5]", "call #5", or the Korean word for a call before
 # or after its number.
-_CALL_SAID = re.compile(r"\bcalls?\s+#?((?:\d+(?:\s*(?:,|and|&)\s*#?)?)+)|\ud638\ucd9c\s*#?(\d+)|(\d+)\s*\ubc88\s*\ud638\ucd9c",
+_CALL_SAID = re.compile(r"\bcalls?\s+#?((?:\d+(?:\s*(?:,|and|&)\s*#?)?)+)|\ud638\ucd9c\s*#?(\d+)|(?<!\d)(\d+)\s*\ubc88\s*\ud638\ucd9c",
                         re.I)
 
 # The report's statement of the cause.
