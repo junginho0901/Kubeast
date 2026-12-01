@@ -465,8 +465,8 @@ ai:
   # lines; grep counts the whole log and gives the first and the last matches;
   # head_lines, summary, since_time and until_time are offered. Off: the last
   # 2,000 lines at most, as before.
-  # Stage: alpha (0.8.2's AI gate decides it): the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  logReadWhole: true
+  # Stage: alpha: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  logReadWhole: false
   # traces_get answers one line per span in call order (start, duration, self
   # time, the time a client span spent outside the server span it called,
   # service, kind, name, error) instead of the spans with their attributes, so
@@ -721,8 +721,8 @@ ai:
   # the person who asked; the brief's reads of a named namespace also ask for
   # timelineChangesMore's lists. Other questions, the floating chat and the MCP
   # server are as before. Off: everything as before.
-  # Stage: alpha, on by default (the 0.8.2 AI gate decides; this is the way back).
-  causeMode: true
+  # Stage: alpha: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeMode: false
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
   # an API key. Claude Code makes each model call and the chat's own tools answer
   # its tool calls (same tools, approval card for writes, masking and audit).
