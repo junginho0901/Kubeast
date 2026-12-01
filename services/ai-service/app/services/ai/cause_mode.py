@@ -121,6 +121,22 @@ def is_cause_question(text: Optional[str]) -> bool:
 # ---------------------------------------------------------------------------------------------------------------------
 # What the model is told
 
+# How the logs are read and weighed, after the rules above (each line a part of its own, so one can be left out).
+LOG_RULES = (
+    "- Read the logs of the workload the question is about before you conclude: the run before (previous=true) of a "
+    "container that restarted, and each container of a pod that has several.\n",
+    "- Error and warning lines in the log of the workload asked about are symptoms to explain. Do not set them aside as a "
+    "test, a mock or a replay unless a call shows that directly. Running, Ready, no restarts and no Warning events rule out "
+    "causes in the Kubernetes layer only; they do not answer what the app's log says.\n",
+    "- Times can disagree: a pod created moments ago, lines kubectl stamped in the same second, times written inside the "
+    "lines before the container started. None of that is a reason to set the lines aside; where the times do not order "
+    "them, their line numbers do.\n",
+    "- When the logs show the failure, start the conclusion with what they show; where the Kubernetes state and the log "
+    "disagree, say so and keep the log's facts.\n",
+    "- A component a log names that the cluster does not show is outside it or elsewhere: say it could not be checked, and "
+    "keep the failure the log describes (where it starts, how it spreads). Its absence is no reason to doubt the log and "
+    "no cause by itself.\n",
+)
 RULES = (
     "- Gather evidence from several places before you conclude: the workload's pods and events, its logs, what changed "
     "recently, the Service and endpoints in front of it, NetworkPolicies, DNS, the config it uses, resource use, admission "
@@ -129,6 +145,7 @@ RULES = (
     "- A crash or an error seen once right after a container started is weak evidence unless it continues.\n"
     "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
     "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
+    + "".join(LOG_RULES)
 )
 # The chat's section, before its rules on efficient tool use (prompts.cause_mode_message), with its hypotheses' lines.
 CHAT_SECTION = (
