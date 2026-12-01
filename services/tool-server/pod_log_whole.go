@@ -321,9 +321,8 @@ type wholeLogRead struct {
 	runsFailed    string
 	readContainer string
 	exitMasks     []redact.Stats // what was masked in the termination messages said (pod_log_exit.go)
-	before        *beforeRun
-	valueShapes   int // shapes whose values are counted (pod_log_values.go)
-	spreadShapes  int // shapes whose lines are counted by their place (pod_log_spread.go)
+	valueShapes   int            // shapes whose values are counted (pod_log_values.go)
+	spreadShapes  int            // shapes whose lines are counted by their place (pod_log_spread.go)
 }
 
 func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
@@ -746,9 +745,6 @@ func readWholeLog(ctx context.Context, args map[string]interface{}, headers http
 	}
 	if r.lines > 0 {
 		r.readRuns(ctx, headers)
-	}
-	if r.wantsBefore() {
-		r.readBefore(ctx)
 	}
 	answer = r.answer(ctx)
 	r.exitMasksWritten(ctx)

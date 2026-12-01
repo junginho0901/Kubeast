@@ -2,7 +2,6 @@
 not, with a cause named and without one; through the chat's turn (cause_mode.Turn) with its hypotheses. Off, nothing here
 runs (test_cause_mode_off.py)."""
 import json
-import pathlib
 
 import pytest
 
@@ -15,7 +14,6 @@ DESCRIBE = ("k8s_describe_resource", {"resource_type": "deployment", "name": "ap
             "Name: app-1\nReplicas: 1 desired | 1 available")
 CAUSE = answer("## Root cause\nDeployment app-1 is down.", block("Deployment/ns-1/app-1", evidence=(1,)))
 READERS = ("k8s_get_pod_logs",)
-FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 
 
 def checks(text, cs, **kw):
@@ -217,15 +215,6 @@ def test_the_run_now_alone_of_a_container_that_ran_before_asks_for_the_run_befor
     assert "previous_not_read" not in checks(CAUSE, both, offered=READERS)
     errors = calls(DESCRIBE, (*LOGS, RAN_BEFORE + "E ×3 L41→L43 08:00:40→08:00:42 +42s still: ERROR x\n"))
     assert "previous_not_read" not in checks(CAUSE, errors, offered=READERS)  # the run now shows what fails
-
-
-def test_a_read_of_the_run_now_that_gave_the_run_before_s_end_is_a_read_of_it():
-    # tool-server's own answer (TestLogReadWhole_CauseAnswersFixture): the run now shows no error, the run before's end does
-    given = json.loads(FIXTURES.joinpath("whole_log_cause_answers.json").read_text())["restarted, run before given"]
-    assert "previous_not_read" not in checks(CAUSE, calls(DESCRIBE, (*LOGS, given)), offered=READERS)
-    without = "".join(line for line in given.splitlines(True) if not line.startswith("# The run before")
-                      and not line.startswith("# E ") and not line.startswith("# 06:"))
-    assert "previous_not_read" in checks(CAUSE, calls(DESCRIBE, (*LOGS, without)), offered=READERS)
 
 
 def test_a_describe_of_pods_none_of_which_runs_is_no_sign_they_ran():
