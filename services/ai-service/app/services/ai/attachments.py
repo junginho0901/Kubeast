@@ -137,7 +137,7 @@ def size_text(n: int) -> str:
     if n < 1024:
         return f"{n} B"
     if n < MIB:
-        return f"{round(n / 1024)} KB"
+        return f"{int(n / 1024 + 0.5)} KB"  # half up, as the screen's chips round (formatBytes)
     return f"{n / MIB:.1f} MB"
 
 
