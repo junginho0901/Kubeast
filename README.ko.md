@@ -30,7 +30,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
 
 설치 스크립트나 Docker Compose를 쓰려면 [설치와 첫 설정](docs/ko/getting-started.md)을 보세요. 관리자 비밀번호 확인부터 클러스터 연결, AI 활성화까지 순서대로 따라 할 수 있습니다. 제거 절차도 같은 페이지에 있습니다.
 
-차트는 k8s-service의 메모리 한도를 512 Mi로 설정합니다. 파드가 수만 개 있는 클러스터에 계정 수백 개가 동시에 접속한다면 `resources.k8sService.limits.memory`를 `1Gi`로 올리세요. [많은 사람이 큰 클러스터를 쓸 때](docs/ko/architecture.md#많은-사람이-큰-클러스터를-쓸-때)에서 부하 측정 방법과 결과를 확인할 수 있습니다.
+차트는 k8s-service의 메모리 한도를 768 Mi로 설정합니다. 파드가 수만 개 있는 클러스터에 계정 수백 개가 동시에 접속한다면 `resources.k8sService.limits.memory`를 `1Gi`로 올리세요. [많은 사람이 큰 클러스터를 쓸 때](docs/ko/architecture.md#많은-사람이-큰-클러스터를-쓸-때)에서 부하 측정 방법과 결과를 확인할 수 있습니다.
 
 ## 문서
 

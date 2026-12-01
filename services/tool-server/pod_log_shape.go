@@ -168,7 +168,15 @@ func quoteMasked(s string, i, end int) bool {
 }
 
 // podLineShape is the shape of a pod log line: lineShape's, with quoted values (quoted) and e-mail addresses as <_>.
-func podLineShape(line string, quoted bool) string {
+func podLineShape(line string, quoted bool) string { return podLineShapeValues(line, quoted, nil) }
+
+// podLineShapeValues is podLineShape, handing each value it writes as <_> to value, in order, when value is not nil.
+func podLineShapeValues(line string, quoted bool, value func(string)) string {
+	took := func(v string) {
+		if value != nil {
+			value(v)
+		}
+	}
 	var b strings.Builder
 	b.Grow(len(line))
 	space := false
@@ -192,6 +200,7 @@ func podLineShape(line string, quoted bool) string {
 			case closing < 0:
 				if end := quoteEnd(line, i); end > 0 {
 					if quoteMasked(line, i, end) {
+						took(line[i+1 : end-1])
 						b.WriteByte(c)
 						b.WriteString("<_>")
 						b.WriteByte(c)
@@ -210,17 +219,20 @@ func podLineShape(line string, quoted bool) string {
 		// a word starts here
 		if quoted {
 			if n := emailAt(line, i); n > 0 {
+				took(line[i : i+n])
 				b.WriteString("<_>")
 				i += n
 				continue
 			}
 		}
 		if uuidAt(line, i) {
+			took(line[i : i+36])
 			b.WriteString("<_>")
 			i += 36
 			continue
 		}
 		if n := ipAt(line, i); n > 0 {
+			took(line[i : i+n])
 			b.WriteString("<_>")
 			i += n
 			continue
@@ -231,6 +243,7 @@ func podLineShape(line string, quoted bool) string {
 		}
 		word := line[i:j]
 		if hexWord(word) {
+			took(word)
 			b.WriteString("<_>")
 		} else {
 			for k := 0; k < len(word); {
@@ -239,9 +252,11 @@ func podLineShape(line string, quoted bool) string {
 					k++
 					continue
 				}
+				from := k
 				for k < len(word) && isDigitByte(word[k]) {
 					k++
 				}
+				took(word[from:k])
 				b.WriteString("<_>")
 			}
 		}

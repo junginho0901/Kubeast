@@ -140,6 +140,8 @@ LOG_RULES = (
     "- A component a log names that the cluster does not show is outside it or elsewhere: say it could not be checked, and "
     "keep the failure the log describes (where it starts, how it spreads). Its absence is no reason to doubt the log and "
     "no cause by itself.\n",
+    "- When you read only part of a log (since, since_time, until_time, grep, head_lines, around_line) and conclude it shows "
+    "no error, say in the conclusion which part you read.\n",
 )
 # How a whole-log read's shapes are read (tool-server pod_log_answer.go), after the rules with AI_LOG_READ_WHOLE on.
 LOG_SUMMARY_RULES = (

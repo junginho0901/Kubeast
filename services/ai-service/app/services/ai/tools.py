@@ -2347,9 +2347,10 @@ LOG_READ_WHOLE = "AI_LOG_READ_WHOLE"
 
 # What tool-server's whole-log answer says of the order of its lines (pod_log_answer.go), and around_line.
 POD_LOGS_FLOW = (
-    "Errors and warnings come in the order they first came, then the shapes of at most 3 lines in the log's order; each shape "
+    "Errors, then warnings, come each in the order they first came, then the shapes of at most 3 lines in the log's order; each shape "
     "gives its first→last line number and, in brackets, the numbers its first and last line differ in (a shape's line shows its "
-    "first values). The earliest error comes with the lines around it, and a log stamped within seconds is counted by line "
+    "first values). Lines that start with a space or a tab after a line that does not are its stack: its shape says how many "
+    "and the last. The earliest error comes with the lines around it, and a log stamped within seconds is counted by line "
     "number. around_line reads the lines around one line number of an answer (around on each side), each up to 600 "
     "characters, a longer one as its start and its end. Line numbers are those of a read with the same previous, container, "
     "all_containers, since and since_time. "
@@ -2358,10 +2359,16 @@ POD_LOGS_FLOW = (
 # description's first sentences, and its parameters then.
 POD_LOGS_TAIL = "Pod 로그를 조회합니다 (kubectl logs). Returns the last tail_lines lines of one container. "
 POD_LOGS_WHOLE = (
-    "Pod 로그를 조회합니다 (kubectl logs). Reads the whole log of one container from its first line (at most 64 MiB, 1,000,000 "
+    "Pod 로그를 조회합니다 (kubectl logs). Reads the whole log kubectl gives of one container, the kubelet's newest log file, "
+    "from its first line (at most 64 MiB, 1,000,000 "
     "lines or 20 s; past that the newest lines are read too, and the answer says what was not read). The answer starts with what "
-    "was read: lines, size, the time span and when the container started. By default it then gives the line shapes of the whole "
-    "log — numbers, IDs, addresses and quoted values as <_>, errors first, then warnings, then the most lines — each with its count, "
+    "was read: lines, size, the time span and when the container started"
+    " and how its run before ended"
+    ", and whether earlier lines may have been rotated out"
+    ". "
+    "By default it then gives the line shapes of the whole "
+    "log — numbers, IDs, addresses and quoted values as <_>, errors, then warnings, each in the order they first came, then the rare "
+    "ones in the log's order, then the most lines — each with its count, "
     "the number of its first line, its first and last time, the seconds after the container started, still (seen in the last 5m read) "
     "or ended, start-up (only in the container's first 2m) and its first line, then the newest tail_lines lines. summary=true gives "
     "only the shapes, more of them; head_lines gives the first lines instead of the newest; since (5m, 2h) or since_time and "

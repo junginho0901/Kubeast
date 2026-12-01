@@ -1032,11 +1032,11 @@ resources:
   aiService:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 1Gi }
-  # 1Gi when many people use a large cluster at once: docs/architecture.md "Many different people on a large cluster".
+  # 768Mi from 0.8.2 (500 people at once took it to 502-506 MiB of 512Mi); 1Gi when many people use a large cluster at once: docs/architecture.md "Many different people on a large cluster".
   k8sService:
     requests: { cpu: 100m, memory: 128Mi }
-    limits: { memory: 512Mi }
-  # streams.enabled only; not measured yet, k8sService's for a start
+    limits: { memory: 768Mi }
+  # streams.enabled only; not measured yet, k8sService's of 0.8.1 for a start
   k8sServiceStream:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }

@@ -1,7 +1,7 @@
 // The answer of a whole-log read (pod_log_whole.go), within the characters the model reads of a result: first what was
 // read, then what decides the most — the matches of a search, or the line shapes, errors first — and then lines.
-// The shapes read as a sequence: errors and warnings in the order they first came, then the rare ones in the log's
-// order, each with its first and last line's number and the numbers its first and last line differ in, a rare one's
+// The shapes read as a sequence: errors, then warnings, each in the order they first came, then the rare ones in the
+// log's order, each with its first and last line's number and the numbers its first and last line differ in, a rare one's
 // line shown to its end; the earliest error comes with the lines around it; a log stamped within seconds says so and
 // counts its error and warning lines by their place; around_line gives the lines around one line alone.
 
@@ -193,7 +193,13 @@ func (r *wholeLogRead) shapeLine(s *wholeLogShape) string {
 	} else {
 		line += " ended"
 	}
-	if values := r.shapeValues(s); values != "" {
+	values := r.shapeValues(s)
+	if kinds := valuesText(s); kinds != "" && values != "" {
+		values += "; " + kinds
+	} else if kinds != "" {
+		values = kinds
+	}
+	if values != "" {
 		line += " [" + values + "]"
 	}
 	line += ": "
@@ -201,9 +207,9 @@ func (r *wholeLogRead) shapeLine(s *wholeLogShape) string {
 		line += "[" + s.container + "] "
 	}
 	if s.count <= wholeLogRare {
-		return line + shownRare(s.example)
+		return line + shownRare(s.example) + r.stackText(s)
 	}
-	return line + shown(s.example, wholeLogLineChars)
+	return line + shown(s.example, wholeLogLineChars) + r.stackText(s)
 }
 
 // ranked is shapes errors first, then warnings, each in the order they first came; then the rare ones (wholeLogRare
@@ -291,6 +297,7 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 		t.must(fmt.Sprintf("# %d lines after until_time were not counted.", r.afterUntil))
 	}
 	r.runsLine(t)
+	r.rotatedLine(t)
 	if r.said != "" {
 		t.must("# kubectl: " + strings.ReplaceAll(r.said, "\n", "; "))
 	}
@@ -320,6 +327,9 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 					tenthsText(spread.lines.tenths(r.lines))))
 			}
 		}
+	}
+	if line := r.spreadLine(); line != "" && len(a.needles) == 0 && a.aroundLine == 0 && a.head == 0 {
+		t.must(line)
 	}
 }
 
@@ -388,11 +398,13 @@ func (r *wholeLogRead) runsLine(t *wholeLogText) {
 	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 	switch {
 	case r.ask.previous && !before.started.IsZero():
-		t.must(fmt.Sprintf("# Container %s: the run before started %s and ended %s; the run now started %s.", name, at(before.started), at(before.finished), at(now.started)))
+		t.must(fmt.Sprintf("# Container %s: the run before started %s and ended %s; the run now started %s.", name, at(before.started), at(before.finished), at(now.started)) +
+			r.endText(before, "The run before"))
 	case before.started.IsZero():
-		t.must(fmt.Sprintf("# Container %s started %s.", name, at(now.started)))
+		t.must(fmt.Sprintf("# Container %s started %s.", name, at(now.started)) + r.endText(now, "It"))
 	default:
-		t.must(fmt.Sprintf("# Container %s started %s; it ran before, and that run ended %s (previous=true reads it).", name, at(now.started), at(before.finished)))
+		t.must(fmt.Sprintf("# Container %s started %s; it ran before, and that run ended %s (previous=true reads it).", name, at(now.started), at(before.finished)) +
+			r.endText(before, "That run"))
 	}
 }
 
@@ -428,7 +440,8 @@ func (r *wholeLogRead) shapesPart(ctx context.Context, t *wholeLogText, shapes [
 	t.must(fmt.Sprintf("# %s — %d shapes of %d lines (numbers, IDs, addresses, hex and quoted values as <_>): errors (E), then warnings (W), "+
 		"in the order they first came; then lines seen at most %d times, in order; then by count. Each: level ×count, first→last line number, "+
 		"first→last time, +s after its container started, still (a line in the last %s read) or ended, start-up (only in the container's first "+
-		"2m), [numbers that differ, first line→last], its first line.", title, len(shapes), lines, wholeLogRare, shortSpan(wholeLogStill)))
+		"2m), [numbers that differ, first line→last; of an error or a warning, how many different values each <_> took], its first line.",
+		title, len(shapes), lines, wholeLogRare, shortSpan(wholeLogStill)))
 	shownShapes, linesShown := 0, 0
 	for _, s := range ranked(shapes) {
 		line := prefix + r.shapeLine(s)
@@ -442,7 +455,7 @@ func (r *wholeLogRead) shapesPart(ctx context.Context, t *wholeLogText, shapes [
 			break
 		}
 		t.must(line)
-		written(ctx, s.example)
+		written(ctx, s.example, s.stackLast)
 		shownShapes++
 		linesShown += s.count
 	}
@@ -545,7 +558,8 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 	case r.ask.aroundLine > 0:
 		r.aroundPart(ctx, t)
 	case r.ask.summary:
-		r.shapesPart(ctx, t, r.order, read, "Every line", t.left(), false)
+		title, lines := r.everyLine(read)
+		r.shapesPart(ctx, t, r.order, lines, title, t.left(), false)
 	case r.ask.head > 0:
 		texts := r.texts(r.head)
 		k := fromStart(texts, t.left()-partTitle)
@@ -563,7 +577,8 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 		if len(near) > 0 {
 			need += sumRunes(nearTexts) + partTitle
 		}
-		r.shapesPart(ctx, t, r.order, read, "Every line", t.left()-min(need, t.left()*55/100), false)
+		title, lines := r.everyLine(read)
+		r.shapesPart(ctx, t, r.order, lines, title, t.left()-min(need, t.left()*55/100), false)
 		if len(near) > 0 && sumRunes(nearTexts)+partTitle <= t.left()/2 {
 			r.writeLines(ctx, t, fmt.Sprintf("# The earliest error line, L%d, with the %%d lines around it (%%s to %%s):", r.errorAt), near, nearTexts)
 		}

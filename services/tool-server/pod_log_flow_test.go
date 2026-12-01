@@ -88,7 +88,7 @@ func TestLogReadWhole_TheEarliestErrorComesWithTheLinesAroundIt(t *testing.T) {
 		t.Fatalf("%d characters, past %d", n, wholeLogChars)
 	}
 	quiet := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "tail_lines": 2000})
-	if strings.Contains(quiet, "# The earliest error line") && strings.Index(quiet, "L1201 ") != strings.LastIndex(quiet, "L1201 ") {
+	if strings.Contains(quiet, "# The earliest error line") && strings.Index(quiet, "\nL1201 ") != strings.LastIndex(quiet, "\nL1201 ") {
 		t.Fatalf("lines the newest part shows are not shown twice:\n%s", quiet)
 	}
 }

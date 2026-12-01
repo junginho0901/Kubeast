@@ -197,7 +197,7 @@ resources:               # per-container requests / memory limit (the full list 
   aiService:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 1Gi }
-  k8sServiceStream:      # streams.enabled only; k8sService's numbers for a start, not measured yet
+  k8sServiceStream:      # streams.enabled only; 0.8.1's k8sService numbers for a start, not measured yet
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
 

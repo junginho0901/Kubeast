@@ -565,7 +565,7 @@ AI chats kept 180 days:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -3793,7 +3793,7 @@ AI off:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -6499,7 +6499,7 @@ Secrets of your own:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -9708,7 +9708,7 @@ ci module on:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -13039,7 +13039,7 @@ dashboards module on:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -16370,7 +16370,7 @@ defaults:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -19701,7 +19701,7 @@ deploy module on:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -23032,7 +23032,7 @@ streams on:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi
@@ -26653,7 +26653,7 @@ two pods of each service:
                 periodSeconds: 3
               resources:
                 limits:
-                  memory: 512Mi
+                  memory: 768Mi
                 requests:
                   cpu: 100m
                   memory: 128Mi

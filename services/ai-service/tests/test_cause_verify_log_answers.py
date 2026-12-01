@@ -32,4 +32,4 @@ def test_an_error_still_logged_is_what_fails_now(name):
 def test_the_fixture_holds_the_shape_lines_the_check_reads():
     assert "\nE ×1 L6 06:00:05 +7s start-up ended: " in ANSWERS["start-up error"]
     assert "\n# E ×1 L6 06:00:05 +7s start-up ended: " in ANSWERS["search without a match"]
-    assert "\nE ×20 end-199→end-9 06:56:40→06:59:50 +3402s still [505→506]: " in ANSWERS["start-up error, one still, end"]
+    assert "\nE ×20 end-199→end-9 06:56:40→06:59:50 +3402s still [505→506; values per <_>: 1, 7]: " in ANSWERS["start-up error, one still, end"]

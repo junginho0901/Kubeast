@@ -36,7 +36,8 @@ type aLoggedPod struct {
 	started        time.Time // the run now
 	beforeStarted  time.Time
 	beforeEnded    time.Time
-	missing        bool // the pod is not there
+	beforeEnd      map[string]interface{} // the run before's reason, exitCode and message, as the API gives them
+	missing        bool                   // the pod is not there
 }
 
 func (p *aLoggedPod) printed(v []string) (lines []string, stderr string, err error) {
@@ -99,14 +100,18 @@ func (p *aLoggedPod) printed(v []string) (lines []string, stderr string, err err
 
 func (p *aLoggedPod) podsJSON() string {
 	type state struct {
-		Running    map[string]string `json:"running,omitempty"`
-		Terminated map[string]string `json:"terminated,omitempty"`
+		Running    map[string]string      `json:"running,omitempty"`
+		Terminated map[string]interface{} `json:"terminated,omitempty"`
 	}
 	var statuses []map[string]interface{}
 	for _, c := range p.containers {
 		st := map[string]interface{}{"name": c, "state": state{Running: map[string]string{"startedAt": p.started.Format(time.RFC3339)}}}
 		if !p.beforeStarted.IsZero() {
-			st["lastState"] = state{Terminated: map[string]string{"startedAt": p.beforeStarted.Format(time.RFC3339), "finishedAt": p.beforeEnded.Format(time.RFC3339)}}
+			ended := map[string]interface{}{"startedAt": p.beforeStarted.Format(time.RFC3339), "finishedAt": p.beforeEnded.Format(time.RFC3339)}
+			for k, v := range p.beforeEnd {
+				ended[k] = v
+			}
+			st["lastState"] = state{Terminated: ended}
 		}
 		statuses = append(statuses, st)
 	}
@@ -382,9 +387,9 @@ func TestLogReadWhole_ShapesSayWhenTheyCameAndWhetherTheyStillCome(t *testing.T)
 	pod.serve(t)
 	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
 	for text, want := range map[string]string{
-		"redis":      "E ×20 L3401→L3591 06:56:40→06:59:50 +3400s still [505→506]: ERROR redis: dial tcp 10.0.5.20:6379: i/o timeout after 505ms",
+		"redis":      "E ×20 L3401→L3591 06:56:40→06:59:50 +3400s still [505→506; values per <_>: 1, 7]: ERROR redis: dial tcp 10.0.5.20:6379: i/o timeout after 505ms",
 		"card":       "E ×1 L1801 06:30:00 +1800s ended: ERROR checkout",
-		"kafka":      "W ×30 L2→L31 06:00:01→06:00:30 +1s start-up ended [1→0]: WARN kafka: leader not available for partition 1, retrying",
+		"kafka":      "W ×30 L2→L31 06:00:01→06:00:30 +1s start-up ended [1→0; values per <_>: 6]: WARN kafka: leader not available for partition 1, retrying",
 		"Error line": "# Error lines (21) in each tenth of 06:00:00 to 06:59:59: 0 0 0 0 0 1 0 0 0 20",
 	} {
 		if !strings.Contains(logLineWith(out, text), want) {
