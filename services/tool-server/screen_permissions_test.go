@@ -205,7 +205,7 @@ func screenPermissionCases() []screenCase {
 	rollout := func(action string, want ...string) {
 		add("k8s_rollout", args{"action": action, "resource_type": "statefulsets.apps", "resource_name": "web"}, want...)
 	}
-	rollout("restart", "resource.statefulset.edit")
+	rollout("restart", "resource.statefulset.edit|resource.workload.restart")
 	rollout("pause", "resource.statefulset.edit")
 	rollout("resume", "resource.statefulset.edit")
 	rollout("status", objectsReadKey)
@@ -361,6 +361,7 @@ func TestAuthorizeToolCall_ACustomRoleDoesNoMoreThanOnTheScreen(t *testing.T) {
 		"every delete":    {"alpha": {"ai.tool.*", "resource.*.delete"}},
 		"lists":           {"alpha": {"ai.tool.*", objectsReadKey}},
 		"every read":      {"alpha": {"ai.tool.*", "resource.*.read"}},
+		"restart key":     {"alpha": {"ai.tool.*", "resource.workload.restart"}},
 	}
 	cm := "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n"
 	secret := "apiVersion: v1\nkind: Secret\nmetadata:\n  name: b\n"
@@ -371,7 +372,7 @@ func TestAuthorizeToolCall_ACustomRoleDoesNoMoreThanOnTheScreen(t *testing.T) {
 		may  []string
 	}{
 		{"read a list", "k8s_get_resources", args{"resource_type": "configmaps"}, []string{"lists", "every read"}},
-		{"ask what the role may do", "can_i", args{"verb": "get", "resource": "pods"}, []string{"tools only", "configmaps", "deployment edit", "pod read", "every edit", "every delete", "lists", "every read"}},
+		{"ask what the role may do", "can_i", args{"verb": "get", "resource": "pods"}, []string{"tools only", "configmaps", "deployment edit", "pod read", "every edit", "every delete", "lists", "every read", "restart key"}},
 		{"read pod logs", "k8s_get_pod_logs", args{"pod_name": "web"}, []string{"pod read", "every read"}},
 		{"read helm releases", "helm_read", args{}, []string{"every read"}},
 		{"read node logs", "nodes_log", args{"node": "n1"}, nil},
@@ -382,7 +383,10 @@ func TestAuthorizeToolCall_ACustomRoleDoesNoMoreThanOnTheScreen(t *testing.T) {
 		{"scale a deployment", "k8s_scale", args{"resource_type": "deployments.apps", "resource_name": "x", "replicas": 2}, []string{"deployment edit", "every edit"}},
 		{"patch a configmap", "k8s_patch_resource", args{"resource_type": "cm", "resource_name": "x"}, []string{"configmaps", "every edit"}},
 		{"label a node", "k8s_label_resource", args{"resource_type": "no", "resource_name": "x"}, []string{"every edit"}},
-		{"restart a deployment", "k8s_rollout", args{"action": "restart", "resource_type": "deploy", "resource_name": "x"}, []string{"deployment edit", "every edit"}},
+		{"restart a deployment", "k8s_rollout", args{"action": "restart", "resource_type": "deploy", "resource_name": "x"}, []string{"deployment edit", "every edit", "restart key"}},
+		{"restart a daemonset", "k8s_rollout", args{"action": "restart", "resource_type": "ds", "resource_name": "x"}, []string{"every edit", "restart key"}},
+		{"pause a deployment", "k8s_rollout", args{"action": "pause", "resource_type": "deploy", "resource_name": "x"}, []string{"deployment edit", "every edit"}},
+		{"restart a deployment and a configmap", "k8s_rollout", args{"action": "restart", "resource_type": "deploy,cm", "resource_name": "x"}, []string{"every edit"}},
 		{"read a rollout", "k8s_rollout", args{"action": "status", "resource_type": "deploy", "resource_name": "x"}, []string{"lists", "every read"}},
 		{"apply a configmap", "k8s_apply_manifest", args{"yaml_content": cm}, []string{"configmaps", "every edit"}},
 		{"apply a configmap and a secret", "k8s_apply_manifest", args{"yaml_content": cm + "---\n" + secret}, []string{"every edit"}},

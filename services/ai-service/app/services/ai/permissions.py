@@ -53,10 +53,14 @@ def role_allows_admin(service: "AIService") -> bool:
 
 
 def _holds(token, cluster: str, permission: str) -> bool:
-    if token.has_permission_for_cluster(permission, cluster):
-        return True
-    global_key = screen_permissions.ALSO_GLOBAL.get(permission)
-    return bool(global_key and token.has_permission(global_key))
+    """The token holds the permission in this cluster, or any one of an entry of several (screen_permissions.any_of)."""
+    for one in screen_permissions.any_of(permission):
+        if token.has_permission_for_cluster(one, cluster):
+            return True
+        global_key = screen_permissions.ALSO_GLOBAL.get(one)
+        if global_key and token.has_permission(global_key):
+            return True
+    return False
 
 
 def missing_permissions(token, cluster: str, tool: str, args: Any = None) -> List[str]:
@@ -75,8 +79,9 @@ def token_may_call(token, cluster: str, tool: str, args: Any = None) -> bool:
 
 
 def _refusal(tool: str, required: List[str], cluster: str) -> str:
-    # The same words as tool-server's refusal.
-    return f"forbidden: {tool} needs the permission {', '.join(required)} in cluster {cluster}; your role there does not hold it"
+    # The same words as tool-server's refusal; an entry any part of which would do reads "a or b".
+    named = ", ".join(" or ".join(screen_permissions.any_of(p)) for p in required)
+    return f"forbidden: {tool} needs the permission {named} in cluster {cluster}; your role there does not hold it"
 
 
 def app_permission_error(token, cluster: str, tool: str, args: Any = None) -> Optional[str]:
