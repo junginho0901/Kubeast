@@ -251,6 +251,8 @@ class Conclusion:
             done = await asyncio.wait_for(service.client.claude_code.complete(self.sent, lane=lane),
                                           timeout=min(SECONDS, remaining()))
         except Exception as e:  # Claude Code busy, refused or out of time: the reading model's answer stands
+            if usage_acct.add_failed_run(usage, e, prompt_chars=usage_acct.prompt_chars(self.sent, None)):
+                self.took(before, usage)  # what the failed run's responses had used (claude_code._with_spent)
             log.warning("the cause conclusion's Claude Code run (%s) failed; the answer of the model that read stands: %s",
                         getattr(service, "model", "?"), safe_error(e))
             self.fallback, self.error = FAILED, _short(e)

@@ -115,6 +115,19 @@ async def test_a_subscription_that_cannot_write_keeps_the_reading_models_answer(
 
 
 @pytest.mark.asyncio
+async def test_a_failed_run_counts_its_tokens_as_the_chosen_models(monkeypatch):
+    failed = claude_code.ClaudeCodeError("Claude Code (HTTP 400): refused")
+    failed.run_usage, failed.run_calls = done("").usage, 2  # what claude_code._with_spent puts on a failed run's error
+    sub = Sub(failed)
+    events, saved, _, rows = await chat(monkeypatch, READ, resolver=sub.resolver())
+    assert shown(events) == "The reading model's answer."
+    record = kept(saved)["usage"]["cause_conclusion"]
+    assert (record["wrote"], record["fallback"]) == ("gathering", "failed")
+    assert (record["tokens"]["conclusion"]["prompt_tokens"], record["tokens"]["conclusion"]["model_calls"]) == (900, 2)
+    assert complete(rows)["cause_conclusion"] == record
+
+
+@pytest.mark.asyncio
 async def test_claude_code_gets_it_as_one_run_without_tools(monkeypatch, slots_db):
     sdk = fake.install(monkeypatch, [fake.Response(WRITTEN), fake.Result(result=WRITTEN, stop_reason="end_turn")])
     real = claude_code.ClaudeCodeChat(model="claude-sonnet-5-5", token="t")
