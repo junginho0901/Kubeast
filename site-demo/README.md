@@ -1,6 +1,6 @@
 # site-demo — the project site's demo
 
-`site/demo/` runs eight screens from console v0.8.1 (`10ad48ec3e9809b082cdd99ceb151218c6086d2e`) with sample data. Open https://junginho0901.github.io/Kubeast/demo/ to use Overview, Cluster View, Pods, Monitoring, Cost, Helm, Audit and AI Chat.
+`site/demo/` runs eight screens from console v0.8.2 (`49b1e68c1176af833db6c12237cee35f024e6a8b`) with sample data. Open https://junginho0901.github.io/Kubeast/demo/ to use Overview, Cluster View, Pods, Monitoring, Cost, Helm, Audit and AI Chat.
 
 `site/index.html` embeds the demo in a frame. On desktop, the frame is 1280×700. `site/interactions.js` loads `site/demo-frame.css` into the framed page so each screen fits without scrolling the page. Overview keeps its title, counts, status charts and quick actions, whose three windows open on the sample data, but omits the lists between them. The line identifying what was deleted takes a row from the charts. In Cluster View, the node boxes scroll independently below the node map. The Helm release Manifest editor is 12 px lower, and AI Chat has a shorter welcome so its message box stays visible.
 
