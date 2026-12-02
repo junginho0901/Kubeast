@@ -30,9 +30,10 @@ investigated in AI Chat as every alert investigation is:
   message in its usage (`cause_axes`, `cause_checks`, `cause_ledger`, and `cause_brief`), an investigation in its result.
 
 Off, or for any other question, the chat and the investigations are as before to the byte. The floating chat and the MCP
-server keep their paths. On a Claude subscription the chat's note goes to the model through one more run of Claude Code,
-whose request holds the draft, then the results so far and the note, as the API-key loop's messages hold them; the runs
-share ai.providers.claudeCode.maxTurns, as the API-key loop's calls share ai.chat.maxSteps.
+server keep their paths. On a Claude subscription the note goes to the model through one more run of Claude Code, whose
+request holds the draft, then the results so far and the note, as the API-key loop's messages hold them; the chat's runs
+share ai.providers.claudeCode.maxTurns, as the API-key loop's calls share ai.chat.maxSteps, and an investigation's runs
+its maxSteps less the closing call (ai/tool_turn.py).
 """
 from __future__ import annotations
 

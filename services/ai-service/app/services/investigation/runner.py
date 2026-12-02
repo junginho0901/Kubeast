@@ -300,7 +300,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     from app.services.ai import usage as usage_acct
     from app.services.ai.streaming import tool_outcome
     from app.services.ai import cause_conclusion
-    from app.services.ai.tool_turn import ANSWER_TOKENS, run_tool_turn, server_calls
+    from app.services.ai.tool_turn import ANSWER_TOKENS, run_tool_turn, server_calls, tool_results_text
     from app.services.ai.tools import anomaly_rank_on
     from app.services.ai_service import ToolContext
     from app.services.tool_whitelists import READONLY_TOOL_NAMES, readonly_tool_filter
@@ -566,10 +566,12 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     answer, steps, extra, finish_reason = turn.answer, turn.steps, {}, turn.finish_reason
     # A config chosen for the cause conclusion writes the report from the same messages, in one call; the report the loop
     # ended with stands when it cannot (app/services/ai/cause_conclusion.py). Later asks about the report go to its writer.
-    conclusion = await cause_conclusion.start(service, cause)
+    # On a Claude subscription the messages hold none of the turn's tool results: the call gets them as its closing call does.
+    conclusion = await cause_conclusion.start(service, cause, results_apart=on_subscription)
     writer, written_from = service, messages
     if conclusion is not None and conclusion.runs and cause_conclusion.due(cause):
-        text = await conclusion.write(messages, closing=final_message, tools=tools, usage=usage,
+        read = tool_results_text(turn.results) + "\n\n" if on_subscription and turn.results else ""
+        text = await conclusion.write(messages, closing=read + final_message, tools=tools, usage=usage,
                                       answer_tokens=longer.get("answer_tokens", ANSWER_TOKENS), remaining=remaining,
                                       draft=answer, turn=cause)
         steps += 1
@@ -586,7 +588,9 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         answer, extra["result"], asked = await settle(writer, written_from, answer, tool_log=tool_log, reads=reads,
                                                       same_as=same_as, row=row, cfg=cfg, remaining=remaining,
                                                       usage=usage, progress=progress, finish_reason=finish_reason,
-                                                      tool_results=turn.results, tools=tools, facts=facts)
+                                                      # the conclusion's request holds them already
+                                                      tool_results=turn.results if writer is service else (), tools=tools,
+                                                      facts=facts)
         steps += asked
         if conclusion is not None and conclusion.wrote:
             conclusion.took(before, usage)  # the second ask went to the model that wrote the report
