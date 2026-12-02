@@ -128,6 +128,7 @@ const replicaCards = (desired: (o: Obj) => number, ready: (o: Obj) => number, av
 })
 const n = (v: unknown) => Number(v ?? 0)
 const AGE = 'nice-to-have: dates-pages.spec.ts compares the Pods age with kubectl; the format is formatAge everywhere'
+const ROW_MENU = 'the row menu (Restart, Scale, Set image) holds no value of the object; workload-actions.spec.ts presses it'
 
 // num-crash exits 2 s after each start, so its Ready, Status and Restarts change three times in a few seconds around a
 // restart. Past its third restart the kubelet waits 40 s, then longer, before it starts it again, and all that time the
@@ -192,7 +193,7 @@ const SCREENS: Screen[] = [
   {
     path: '/workloads/deployments', api: `/apis/apps/v1/namespaces/${NS}/deployments`, plural: 'deployments',
     alias: { Image: 'Images' },
-    skip: { Status: 'the cards below check what the status buckets mean', Age: AGE },
+    skip: { Status: 'the cards below check what the status buckets mean', Actions: ROW_MENU, Age: AGE },
     cards: replicaCards((o) => n(o.spec.replicas), (o) => n(o.status.readyReplicas), (o) => n(o.status.availableReplicas), false),
   },
   {
@@ -202,14 +203,14 @@ const SCREENS: Screen[] = [
       Available: (o) => String(n(o.status.availableReplicas)),
       Service: (o) => o.spec.serviceName ?? '-',
     },
-    skip: { Status: 'the cards check the buckets', Age: AGE },
+    skip: { Status: 'the cards check the buckets', Actions: ROW_MENU, Age: AGE },
     cards: replicaCards((o) => n(o.spec.replicas), (o) => n(o.status.readyReplicas), (o) => n(o.status.availableReplicas)),
   },
   {
     path: '/workloads/daemonsets', api: `/apis/apps/v1/namespaces/${NS}/daemonsets`, plural: 'daemonsets',
     // kubectl prints READY as the ready count; Kubeast as ready/desired
     shape: { Ready: (v, o) => `${v}/${n(o.status.desiredNumberScheduled)}` },
-    skip: { Status: 'the cards check the buckets', Age: AGE },
+    skip: { Status: 'the cards check the buckets', Actions: ROW_MENU, Age: AGE },
     cards: replicaCards((o) => n(o.status.desiredNumberScheduled), (o) => n(o.status.numberReady), (o) => n(o.status.numberAvailable)),
   },
   {
