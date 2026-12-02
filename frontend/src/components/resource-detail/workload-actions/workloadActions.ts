@@ -105,6 +105,13 @@ export function rowMenuKey(
   focusButton()
 }
 
+/** Whether a scroll moves an open row menu's button, and so the place the menu was put at: a scroll of the page or of a box
+ * that holds the button. A scroll elsewhere (the sidebar keeping the page's entry in view while the page opens) does not. */
+export function scrollMovesButton(target: EventTarget | null, button: Node | null): boolean {
+  if (!button || !target || !('contains' in target) || typeof target.contains !== 'function') return false
+  return (target as Node).contains(button)
+}
+
 export const IMAGE_MAX_LENGTH = 1024
 
 /** Why the image field cannot be sent, as the server checks it, or null when it can. */

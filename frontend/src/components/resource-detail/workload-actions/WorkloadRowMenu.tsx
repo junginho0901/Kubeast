@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { WORKLOAD_ACTION_ICONS, useWorkloadActionLabel } from './workloadActionLabels'
-import { rowMenuKey, workloadActionsOf, type WorkloadAction } from './workloadActions'
+import { rowMenuKey, scrollMovesButton, workloadActionsOf, type WorkloadAction } from './workloadActions'
 
 // Room under a row's button for the menu; with less the menu opens upward.
 const MENU_ROOM = 140
@@ -56,6 +56,9 @@ export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: st
     if (!at) return
     menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
     const close = () => setAt(null)
+    const onScroll = (e: Event) => {
+      if (scrollMovesButton(e.target, buttonRef.current)) setAt(null)
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
@@ -63,11 +66,11 @@ export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: st
       buttonRef.current?.focus()
     }
     window.addEventListener('resize', close)
-    window.addEventListener('scroll', close, true)
+    window.addEventListener('scroll', onScroll, true)
     document.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('resize', close)
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
       document.removeEventListener('keydown', onKey)
     }
   }, [at])

@@ -17,7 +17,7 @@ import { StatefulSetTable } from '@/pages/workloads/statefulsets/StatefulSetTabl
 import type { DaemonSetInfo, DeploymentInfo, StatefulSetInfo } from '@/services/api'
 import { WorkloadActionBody, type WorkloadActionBodyProps } from './WorkloadActionBody'
 import { WorkloadMenuItems } from './WorkloadRowMenu'
-import { imageProblem, parseReplicas, rowMenuKey, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
+import { imageProblem, parseReplicas, rowMenuKey, scrollMovesButton, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
 
 // The buttons of a Deployment, StatefulSet or DaemonSet: which a kind has, who sees them (the permission the AI asks for
 // the same change), and what the confirm window says before anything is sent.
@@ -265,6 +265,17 @@ describe('a list row\'s menu', () => {
       expect(html.split('sr-only').length - 1, kind).toBe(1)
       expect(hidden[0][1].split(/\s+/), kind).toContain('relative')
     }
+  })
+
+  it('an open row menu closes on a scroll of the page or of a box that holds its button, not on a scroll elsewhere', () => {
+    const button = { name: 'button' } as unknown as Node
+    const holds = (...inside: unknown[]) => ({ contains: (n: unknown) => inside.includes(n) }) as unknown as EventTarget
+    expect(scrollMovesButton(holds(button), button), 'the page or the list\'s scroll box').toBe(true)
+    expect(scrollMovesButton(holds({ name: 'a sidebar link' }), button), 'the sidebar keeping its entry in view').toBe(false)
+    expect(scrollMovesButton(holds(), button), 'the menu\'s own list').toBe(false)
+    expect(scrollMovesButton({} as EventTarget, button), 'a target that is not a node (the window)').toBe(false)
+    expect(scrollMovesButton(null, button)).toBe(false)
+    expect(scrollMovesButton(holds(button), null), 'no button any more').toBe(false)
   })
 
   it('Escape in an open row menu, on an item or its button, closes it and focuses the button; every key stays out of the row', () => {
