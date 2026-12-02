@@ -493,7 +493,7 @@ Claude Code가 도구를 호출하면 같은 프로세스 안에서 채팅용 �
   - 장애나 노드 유실로 서버가 중단되면 점유 중이던 실행 슬롯은 60초 뒤 자동으로 해제됩니다.
   - 설치 전체의 실행 슬롯은 데이터베이스의 `claude_code_slots` 테이블에서 행 단위로 관리합니다. 열은 lane, slot, owner, heartbeat_at이며 사용자나 대화 정보는 저장하지 않습니다. owner는 실행할 때마다 ai-service 파드 이름 뒤에 무작위 16진수 12자리를 붙여 생성합니다.
   - DB에서 응답을 받지 못해 60초 동안 실행 슬롯을 갱신하지 못하면 다음 요청이 슬롯을 사용할 수 있습니다. 먼저 시작한 응답은 중단하지 않습니다. 이 응답이 끝날 때까지 설치 전체에서는 `maxConcurrentTotal`보다 하나 더 실행될 수 있지만 서버별 `maxConcurrent` 한도는 계속 적용됩니다.
-  - 한 턴의 실행 시간은 `turnTimeoutSeconds`(기본 300초), 모델 호출 횟수는 `maxTurns`(기본 20회, `ai.chat.maxSteps`와 같음, 0.8.2까지는 10회)로 제한합니다.
+  - 한 턴의 실행 시간은 `turnTimeoutSeconds`(기본 600초, 0.8.2까지는 300초), 모델 호출 횟수는 `maxTurns`(기본 20회, `ai.chat.maxSteps`와 같음, 0.8.2까지는 10회)로 제한합니다. 이 시간은 Claude Code 실행 하나 전체(모델 호출과 도구 호출을 합친 것)에 걸립니다. 이 시간을 넘긴 실행은 아래의 후속 실행으로 넘어가지 않고 오류로 답변을 끝냅니다. 끝나지 않는 실행은 그동안 실행 슬롯을 잡고 있으므로, `maxConcurrent`가 2이면 다른 질문이 `queueWaitSeconds` 뒤 사용 중으로 끝날 수 있습니다.
   - 채팅 턴이 `maxTurns`에 도달하면 도구 없이 한 번 더 실행해 이미 받은 도구 결과로 답변을 작성합니다. 이 후속 실행도 실행 슬롯을 확보해야 하며 `turnTimeoutSeconds`는 별도로 적용됩니다.
   - 턴마다 Claude Code 프로세스 하나가 최대 약 300 MB를 사용합니다. 공급자를 켜면 ai-service의 메모리 한도는 `resources.aiService.limits.memory`(기본 1Gi)와 `ai.providers.claudeCode.memoryLimit`(기본 2Gi) 중 큰 값입니다. 후자의 기본값은 서비스 자체와 채팅 프로세스 2개, 조사 프로세스 1개를 고려한 값입니다. `maxConcurrent`를 늘리면 추가 프로세스 하나당 약 300 MB씩 `memoryLimit`도 늘리세요. `""`로 두면 `resources.aiService.limits.memory`만 적용합니다.
 - 실행 대기: 빈 실행 슬롯이 없으면 채팅 턴은 `queueWaitSeconds`(기본 60초)까지 대기합니다.

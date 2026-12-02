@@ -326,7 +326,7 @@ tests:
           value: "60"
       - equal:
           path: data.AI_CLAUDE_CODE_TURN_TIMEOUT
-          value: "300"
+          value: "600"
       - equal:
           path: data.AI_CLAUDE_CODE_MAX_TURNS
           value: "20"
@@ -337,7 +337,7 @@ tests:
       ai.providers.claudeCode.maxConcurrent: 3
       ai.providers.claudeCode.maxConcurrentTotal: 6
       ai.providers.claudeCode.queueWaitSeconds: 0
-      ai.providers.claudeCode.turnTimeoutSeconds: 600
+      ai.providers.claudeCode.turnTimeoutSeconds: 900
       ai.providers.claudeCode.maxTurns: 30
     asserts:
       - equal:
@@ -354,7 +354,7 @@ tests:
           value: "0"
       - equal:
           path: data.AI_CLAUDE_CODE_TURN_TIMEOUT
-          value: "600"
+          value: "900"
       - equal:
           path: data.AI_CLAUDE_CODE_MAX_TURNS
           value: "30"

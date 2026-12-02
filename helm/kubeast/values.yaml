@@ -783,7 +783,7 @@ ai:
       maxConcurrentTotal: 0
       memoryLimit: 2Gi
       queueWaitSeconds: 60
-      turnTimeoutSeconds: 300
+      turnTimeoutSeconds: 600
       maxTurns: 20
 
 # MCP server at /api/v1/ai/mcp: an external AI agent (Claude Code, Cursor, ...)

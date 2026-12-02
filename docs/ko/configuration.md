@@ -311,7 +311,7 @@ ai:
     resendTurns: 0         # 탭이 파일을 다시 보내는 앞 질문 수. 0이면 모델이 그대로 읽는 질문 모두
   debugDump: false         # true면 모델 응답·도구 인자·도구 결과를 ai-service 로그에 씁니다(가리고 길이를 자름). 디버깅할 때만 켭니다
   providers:
-    claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 300, maxTurns: 20 }
+    claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 600, maxTurns: 20 }
     # maxConcurrent: 서버 한 대의 Claude Code 실행 수(메모리), maxConcurrentTotal: 복제본 전체(0 = maxConcurrent),
     # queueWaitSeconds: 칸을 기다리는 최대 시간. 넘으면 "바쁨"으로 끝납니다.
     # memoryLimit: 프로바이더가 켜져 있을 때 ai-service 메모리 한도. resources.aiService.limits.memory보다 클 때 씁니다

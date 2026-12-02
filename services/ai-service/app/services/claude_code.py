@@ -166,7 +166,7 @@ def queue_wait() -> float:
 
 
 def turn_timeout() -> float:
-    return float(max(30, int(getattr(settings, "AI_CLAUDE_CODE_TURN_TIMEOUT", 300) or 300)))
+    return float(max(30, int(getattr(settings, "AI_CLAUDE_CODE_TURN_TIMEOUT", 600) or 600)))
 
 
 def max_turns() -> int:
