@@ -32,5 +32,7 @@ if [ ! -e "$RELEASE/frontend/node_modules" ]; then
 fi
 # The demo's own imports (react, axios, …) resolve to the same packages as the console's.
 ln -sfn "$RELEASE/frontend/node_modules" "$HERE/node_modules"
+# vite builds without a type check, so the entry and the sample layer are checked against the console first.
+"$HERE/node_modules/.bin/tsc" -p "$HERE/tsconfig.check.json"
 
 node "$HERE/build.mjs"
