@@ -1,18 +1,3 @@
 {
-  "rules": [
-    {
-      "spec": "aria-tree",
-      "view": "^/(|cluster-view|monitoring|workloads/(pods|deployments)|cluster/nodes|network/services|helm/releases|admin/users|account)$",
-      "finding": "^[-+] button \"Custom [Rr]esources\"$",
-      "why": "The sidebar's Custom resources group reads in sentence case: its button is named \"Custom resources\".",
-      "pr": "#1215"
-    },
-    {
-      "spec": "aria-tree",
-      "view": "^drawer Deployment kube-system/coredns$",
-      "finding": "^[-+] columnheader \"Last ([Tt]ransition|[Ss]een)\"$",
-      "why": "The drawer's conditions and events tables head their columns in sentence case: Last transition, Last seen.",
-      "pr": "#1215"
-    }
-  ]
+  "rules": []
 }
