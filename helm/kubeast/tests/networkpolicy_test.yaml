@@ -679,6 +679,48 @@ tests:
           path: metadata.name
           value: RELEASE-NAME-tool-server
 
+  - it: with aiEgress.allowListOnly and the Claude subscription provider on, Claude Code in ai-service's container connects out only to the listed Anthropic ranges
+    set:
+      ai.providers.claudeCode.enabled: true
+      networkPolicy.allowExternalEgressCIDRs:
+        - 160.79.104.0/23
+        - 153.61.224.0/22
+      networkPolicy.apiserverCIDR: 172.18.0.2/32
+      networkPolicy.aiEgress:
+        allowListOnly: true
+        clusterAPIs: [203.0.113.0/24]
+    asserts:
+      - equal:
+          path: spec.egress[2]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 160.79.104.0/23
+            ports:
+              - protocol: TCP
+                port: 443
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+      - equal:
+          path: spec.egress[3]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 153.61.224.0/22
+            ports:
+              - protocol: TCP
+                port: 443
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+      - lengthEqual:
+          path: spec.egress
+          count: 4
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+
   - it: with aiEgress.allowListOnly, stops the install when ai-service would reach no model provider
     set:
       networkPolicy.aiEgress:
