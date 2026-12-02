@@ -329,7 +329,7 @@ tests:
           value: "300"
       - equal:
           path: data.AI_CLAUDE_CODE_MAX_TURNS
-          value: "10"
+          value: "20"
 
   - it: takes the Claude subscription provider settings from ai.providers.claudeCode
     set:
@@ -338,7 +338,7 @@ tests:
       ai.providers.claudeCode.maxConcurrentTotal: 6
       ai.providers.claudeCode.queueWaitSeconds: 0
       ai.providers.claudeCode.turnTimeoutSeconds: 600
-      ai.providers.claudeCode.maxTurns: 20
+      ai.providers.claudeCode.maxTurns: 30
     asserts:
       - equal:
           path: data.AI_CLAUDE_CODE_ENABLED
@@ -357,7 +357,7 @@ tests:
           value: "600"
       - equal:
           path: data.AI_CLAUDE_CODE_MAX_TURNS
-          value: "20"
+          value: "30"
 
   - it: renders the Claude subscription limits of values from before they existed as their defaults
     set:

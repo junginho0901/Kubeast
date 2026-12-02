@@ -170,7 +170,7 @@ def turn_timeout() -> float:
 
 
 def max_turns() -> int:
-    return max(1, int(getattr(settings, "AI_CLAUDE_CODE_MAX_TURNS", 10) or 10))
+    return max(1, int(getattr(settings, "AI_CLAUDE_CODE_MAX_TURNS", 20) or 20))
 
 
 def _sdk():
