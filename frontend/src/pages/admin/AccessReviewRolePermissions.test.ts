@@ -131,6 +131,17 @@ describe('Access Review: the permissions of one role', () => {
     expect(pagerOf(tree).showPageSize).toBe(false)
   })
 
+  // sr-only is an absolutely positioned box: with no positioned ancestor it is placed against the page, and a table wider
+  // than its scroll box then widens the page (the workload lists' row menu header at 1 070 px, cand4 100beec99)
+  it('holds the role name it says to a screen reader inside a positioned button, so the table keeps it', () => {
+    const tree = cell(role(['admin.audit.read']))
+    const button = opener(tree)
+    expect(String(button.className).split(/\s+/)).toContain('relative')
+    const hidden = elementsOf({ props: button }, (p) => String(p.className ?? '').split(/\s+/).includes('sr-only'))
+    expect(hidden).toHaveLength(1)
+    expect(textsOf(hidden[0]).join('')).toBe(' — review-reader')
+  })
+
   it('keeps Access Review a private screen even while its information window is registered', () => {
     open(role(['admin.audit.read']))
     const layer = ui.layer.mock.calls.at(-1)?.[0]
