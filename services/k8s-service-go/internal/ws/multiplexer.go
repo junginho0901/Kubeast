@@ -51,6 +51,14 @@ const (
 	writeWait  = 10 * time.Second
 )
 
+// aliveParam in the socket's address (alive=1) asks for an ALIVE frame first and then with every ping: a browser does
+// not see a ping, so a page that hears nothing for a while knows the connection stopped carrying anything and opens
+// another. A client that does not ask gets the frames it got before.
+const aliveParam = "alive"
+
+// aliveFrame is the ALIVE frame as it goes out, the same for every socket.
+var aliveFrame = []byte(`{"type":"ALIVE","path":"","query":""}`)
+
 // RequestMessage is the client request for a watch subscription.
 type RequestMessage struct {
 	Type      string `json:"type"`      // "REQUEST"
@@ -69,7 +77,7 @@ const changedEvery = time.Second
 
 // ResponseMessage is sent back to the client.
 type ResponseMessage struct {
-	Type      string      `json:"type"`                // "DATA", "ERROR", "RESYNC" (read the list again) or "CHANGED" (what the watch covers changed)
+	Type      string      `json:"type"`                // "DATA", "ERROR", "RESYNC" (read the list again), "CHANGED" (what the watch covers changed) or "ALIVE" (aliveParam)
 	ClusterID string      `json:"clusterId,omitempty"` // the cluster its REQUEST named
 	Path      string      `json:"path"`                // original path
 	Query     string      `json:"query"`               // original query string
@@ -237,6 +245,8 @@ type Multiplexer struct {
 	lentHoldFor      time.Duration
 	openingHoldFor   time.Duration
 	watchListRetry   time.Duration
+	// pingEvery is how often a socket gets a ping, and an ALIVE frame when it asked for them: pingPeriod.
+	pingEvery time.Duration
 
 	mu       sync.Mutex
 	subs     map[string]*subscription // key -> subscription
@@ -369,6 +379,7 @@ func NewMultiplexer(p ClientProvider) *Multiplexer {
 		lentHoldFor:      time.Second,
 		openingHoldFor:   2 * time.Second,
 		watchListRetry:   watchListRetryAfter,
+		pingEvery:        pingPeriod,
 	}
 }
 
@@ -377,6 +388,11 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	// The JWT middleware gated the connection on ?cluster=; every REQUEST
 	// message names its own clusterId, so each subscription is gated again.
 	payload, _ := auth.FromContext(r.Context())
+	alive := r.URL.Query().Get(aliveParam) == "1"
+	pingEvery := m.pingEvery
+	if pingEvery <= 0 {
+		pingEvery = pingPeriod
+	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -435,7 +451,7 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				pause(ctx, m.panicWait())
 			}
 		}()
-		ticker := time.NewTicker(pingPeriod)
+		ticker := time.NewTicker(pingEvery)
 		defer ticker.Stop()
 		for {
 			select {
@@ -464,9 +480,18 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 					return
 				}
+				if alive {
+					if err := conn.WriteMessage(websocket.TextMessage, aliveFrame); err != nil {
+						return
+					}
+				}
 			}
 		}
 	}()
+	// The first frame of a socket that asked for them, before any answer: it tells the page this server sends them.
+	if alive {
+		send(ctx, sendCh, ResponseMessage{Type: "ALIVE"})
+	}
 
 	// This connection's live watches, under m.mu: the part of m.subs that counts against its own limit.
 	connSubs := make(map[string]*subscription)

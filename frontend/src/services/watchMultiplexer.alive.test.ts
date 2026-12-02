@@ -1,0 +1,206 @@
+// The watch socket's wait for the server's frames: a socket asks for ALIVE frames (alive=1), and once its server sends
+// them a socket that hears nothing for QUIET_MS, or nothing within FIRST_FRAME_MS of opening, is let go and another
+// opened. A server that does not send them (its first frame is something else) leaves the sockets as they were.
+// Runs in node with a stand-in WebSocket, as watchMultiplexer.test.ts does.
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { FIRST_FRAME_MS, QUIET_MS, WebSocketMultiplexer } from './watchMultiplexer'
+
+;(globalThis as any).window = {
+  location: { protocol: 'http:', host: 'test.local' },
+}
+
+class StandInSocket {
+  static OPEN = 1
+  static CLOSED = 3
+  static CONNECTING = 0
+  static CLOSING = 2
+  static made: StandInSocket[] = []
+
+  readyState = StandInSocket.CONNECTING
+  url: string
+  sent: string[] = []
+  closedWith: { code?: number; reason?: string } | null = null
+  onmessage: ((evt: { data: string }) => void) | null = null
+  onclose: ((evt?: { code?: number }) => void) | null = null
+  private listeners = new Map<string, Set<(payload?: unknown) => void>>()
+
+  constructor(url: string) {
+    this.url = url
+    StandInSocket.made.push(this)
+  }
+
+  send(data: string) {
+    this.sent.push(data)
+  }
+
+  close(code?: number, reason?: string) {
+    this.closedWith = { code, reason }
+    this.readyState = StandInSocket.CLOSED
+    this.fire('close')
+    this.onclose?.({ code })
+  }
+
+  addEventListener(event: string, fn: (payload?: unknown) => void) {
+    const set = this.listeners.get(event) ?? new Set()
+    set.add(fn)
+    this.listeners.set(event, set)
+  }
+
+  removeEventListener(event: string, fn: (payload?: unknown) => void) {
+    this.listeners.get(event)?.delete(fn)
+  }
+
+  private fire(event: string, payload?: unknown) {
+    this.listeners.get(event)?.forEach((fn) => fn(payload))
+  }
+
+  open() {
+    this.readyState = StandInSocket.OPEN
+    this.fire('open')
+  }
+
+  frame(data: unknown) {
+    this.onmessage?.({ data: JSON.stringify(data) })
+  }
+
+  serverCloses(code?: number) {
+    this.readyState = StandInSocket.CLOSED
+    this.fire('close')
+    this.onclose?.({ code })
+  }
+}
+
+;(globalThis as any).WebSocket = StandInSocket
+
+const flush = async () => {
+  for (let i = 0; i < 5; i += 1) await Promise.resolve()
+}
+
+const pods = { type: 'REQUEST' as const, clusterId: 'default', path: '/api/v1/pods', query: 'watch=1' }
+const alive = { type: 'ALIVE', path: '', query: '' }
+const data = { type: 'DATA', clusterId: 'default', path: '/api/v1/pods', query: 'watch=1', data: { type: 'ADDED', object: {} } }
+
+// A socket opened for one subscription, the listener it calls, and the stand-in behind it.
+async function opened(mux: WebSocketMultiplexer, listener = vi.fn()) {
+  const asked = mux.subscribe(pods, listener)
+  await flush()
+  const socket = StandInSocket.made[StandInSocket.made.length - 1]
+  socket.open()
+  await asked
+  return { socket, listener }
+}
+
+// The next socket the multiplexer opens by itself, opened, within the longest first waits (1 s, 2 s, then 4 s).
+async function nextSocket(after: StandInSocket) {
+  for (let waited = 0; waited < 8_000 && StandInSocket.made[StandInSocket.made.length - 1] === after; waited += 250) {
+    vi.advanceTimersByTime(250)
+    await flush()
+  }
+  const socket = StandInSocket.made[StandInSocket.made.length - 1]
+  expect(socket, 'a new socket after the one let go').not.toBe(after)
+  socket.open()
+  await flush()
+  return socket
+}
+
+describe('the watch socket waits for the frames of a server that sends ALIVE', () => {
+  beforeEach(() => {
+    StandInSocket.made = []
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('asks for ALIVE frames in its address', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    expect(new URL(socket.url).searchParams.get('alive')).toBe('1')
+    mux.close()
+  })
+
+  it('lets a socket go after QUIET_MS with no frame once its server sent ALIVE, opens another and asks again', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket, listener } = await opened(mux)
+    socket.frame(alive)
+    socket.frame(data)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener.mock.calls[0][0].type).toBe('DATA')
+
+    vi.advanceTimersByTime(QUIET_MS - 1)
+    socket.frame(alive) // each frame starts the wait again
+    vi.advanceTimersByTime(QUIET_MS - 1)
+    expect(socket.closedWith).toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(socket.closedWith?.code).toBe(4408)
+    expect(listener).toHaveBeenCalledTimes(1) // ALIVE reaches no listener
+
+    const again = await nextSocket(socket)
+    expect(again.sent.map((s) => JSON.parse(s))).toEqual([{ ...pods, resync: true }])
+    mux.close()
+  })
+
+  it('lets a new socket go when its first frame does not come within FIRST_FRAME_MS, once the server sent ALIVE', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    socket.frame(alive)
+    socket.serverCloses(1001)
+
+    const second = await nextSocket(socket)
+    vi.advanceTimersByTime(FIRST_FRAME_MS - 1)
+    expect(second.closedWith).toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(second.closedWith?.code).toBe(4408)
+
+    const third = await nextSocket(second)
+    third.frame(alive)
+    vi.advanceTimersByTime(FIRST_FRAME_MS + 1)
+    expect(third.closedWith).toBeNull() // its first frame came; the next may take QUIET_MS
+    mux.close()
+  })
+
+  it('leaves a quiet socket open when its server sends no ALIVE frame (its first frame is something else)', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    socket.frame(data)
+    vi.advanceTimersByTime(10 * QUIET_MS)
+    expect(socket.closedWith).toBeNull()
+    expect(StandInSocket.made).toHaveLength(1)
+    mux.close()
+  })
+
+  it('stops waiting for a server that no longer sends ALIVE frames (a rollback to a server without them)', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    socket.frame(alive)
+    socket.serverCloses(1001)
+
+    const older = await nextSocket(socket)
+    older.frame(data)
+    vi.advanceTimersByTime(10 * QUIET_MS)
+    expect(older.closedWith).toBeNull()
+    expect(StandInSocket.made).toHaveLength(2)
+    mux.close()
+  })
+
+  it('leaves a first socket with no frame at all open: nothing yet says its server sends them', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    vi.advanceTimersByTime(10 * QUIET_MS)
+    expect(socket.closedWith).toBeNull()
+    expect(StandInSocket.made).toHaveLength(1)
+    mux.close()
+  })
+
+  it('waits no more once the multiplexer is closed', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    socket.frame(alive)
+    mux.close()
+    vi.advanceTimersByTime(10 * QUIET_MS)
+    await flush()
+    expect(StandInSocket.made).toHaveLength(1)
+  })
+})
