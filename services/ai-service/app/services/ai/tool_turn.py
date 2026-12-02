@@ -211,9 +211,10 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
                             out: Optional[ToolTurn] = None, cause: Optional[Any] = None) -> ToolTurn:
     """With `cause` (ai.causeMode), a report a note is given for under the API-key path's conditions is not kept: one more
     run of Claude Code gets the messages, each report and its note, then the tool results so far and the note, within the
-    turns the runs before it left, its calls' steps going on from theirs. A run after a note that fails leaves the report
-    the note was given for (`cause.note_run_failed` says how it failed). The messages then end with each report and its
-    note, as the API-key path's do."""
+    turns the runs before it left, its calls' steps going on from theirs. A run after a note that fails, or the closing
+    call after such a run stopped at its limit, leaves the report the note was given for (`cause.note_run_failed` says how
+    it failed), and the messages are those the model had when it wrote that report. Otherwise they end with each report
+    and its note, as the API-key path's do."""
     from app.services.claude_code import TurnResult
 
     out, cc = out if out is not None else ToolTurn(), TurnResult()
@@ -228,6 +229,15 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         results.append(result_text(name, args, text))
         return [], tool_results.for_model(name, text, limits.tool_result_chars(service))
 
+    def report_before_note(err: Exception, what: str) -> ToolTurn:
+        from app.services.ai.model_errors import classify
+
+        logger.warning("Claude Code's %s after a note failed; the report before it stands: %s", what, safe_error(err))
+        cause.note_run_failed = classify(err).kind
+        out.answer = transcript[-2]["content"]
+        messages.extend(transcript[:-2])  # not that report and its note: the next calls add the report once
+        return out
+
     while True:
         prompt_chars = usage_acct.prompt_chars(request, tools)
         run_turns = 0
@@ -239,13 +249,8 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         except Exception as err:
             if not transcript:
                 raise
-            from app.services.ai.model_errors import classify
-
-            logger.warning("Claude Code's run after a note failed; the report before it stands: %s", safe_error(err))
-            cause.note_run_failed = classify(err).kind
-            out.steps, out.answer = turns_before + max(cc.turns, run_turns), transcript[-2]["content"]
-            messages.extend(transcript)
-            return out
+            out.steps = turns_before + max(cc.turns, run_turns)
+            return report_before_note(err, "run")
         usage_acct.add_usage(out.usage, cc.usage, prompt_chars=prompt_chars)
         out.usage["model_calls"] += max(0, cc.turns - 1)  # one run, cc.turns model calls
         out.steps = max(1, turns_before + cc.turns)
@@ -260,12 +265,18 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         request = messages + transcript[:-1] + [{"role": "user", "content": read + note}]
         turns_before += cc.turns
         cc = TurnResult()
-    messages.extend(transcript)
     if out.answer:
+        messages.extend(transcript)
         return out
     # Stopped at the limit (or no text): answer from what the tools returned, without tools.
-    closing = messages + [{"role": "user", "content": tool_results_text(results) + "\n\n" + final_message}]
-    done = await asyncio.wait_for(service.client.claude_code.complete(closing, lane=lane), timeout=remaining())
+    closing = messages + transcript + [{"role": "user", "content": tool_results_text(results) + "\n\n" + final_message}]
+    try:
+        done = await asyncio.wait_for(service.client.claude_code.complete(closing, lane=lane), timeout=remaining())
+    except Exception as err:
+        if not transcript:
+            raise
+        return report_before_note(err, "closing call")
+    messages.extend(transcript)
     usage_acct.add_usage(out.usage, done.usage, prompt_chars=usage_acct.prompt_chars(closing, None))
     out.steps += 1
     out.answer = done.text.strip()

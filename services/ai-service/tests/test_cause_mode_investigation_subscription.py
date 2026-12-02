@@ -216,10 +216,27 @@ async def test_a_notes_run_that_fails_leaves_the_report_the_note_was_given_for(m
     assert inv.out["result"]["cause_checks"]["note_run_failed"] == kind
     assert steps(inv) == [("k8s_get_resources", 1)] + ([("k8s_get_pod_logs", 3)] if mid_run else [])
     assert inv.out["iterations"] == 2 + int(mid_run) + 1  # the runs' model calls, and the rca block's second ask
-    # the second ask has the report the note was given for, its note and the results once
+    # the second ask has the messages the model had when it wrote the report, the report once and the results once
     (asked,) = cc.completed
-    assert {"role": "assistant", "content": REPORT_1} in asked["messages"]
+    assert asked["messages"].count({"role": "assistant", "content": REPORT_1}) == 1 and not notes_in(asked["messages"])
     assert json.dumps(asked["messages"]).count("<<<RESULTS") == 1
+
+
+@pytest.mark.asyncio
+async def test_a_closing_call_after_a_notes_run_that_fails_leaves_the_report_the_note_was_given_for(monkeypatch, caplog):
+    """The note's run stops at its limit and the closing call after it fails: the report the note was given for stands, as
+    when the run itself fails, and the run's calls are kept."""
+    cc = InvestigatorClaudeCode([("", [GET_PODS]), (REPORT_1, [])], [("", [LOGS]), ("", [LOGS_2]), "max_turns"],
+                                closing=claude_code.ClaudeCodeBusy())
+    with caplog.at_level("WARNING", logger="kubeast.ai"):
+        inv = await investigation(monkeypatch, cc=cc, max_steps=5)
+    assert [r.name for r in caplog.records if "closing call after a note failed" in r.getMessage()] == ["kubeast.ai"]
+    assert inv.out["report"] == REPORT_1 and inv.out["result"]["cause_checks"]["note_run_failed"] == "busy"
+    assert steps(inv) == [("k8s_get_resources", 1), ("k8s_get_pod_logs", 3), ("k8s_get_pod_logs", 4)]
+    closing, asked = cc.completed  # the closing call that failed, then the rca block's second ask, which fails too
+    assert closing["messages"][-3] == {"role": "assistant", "content": REPORT_1} and notes_in(closing["messages"][-2:-1])
+    assert asked["messages"].count({"role": "assistant", "content": REPORT_1}) == 1 and not notes_in(asked["messages"])
+    assert inv.out["iterations"] == 4 + 1  # the runs' model calls, and the second ask
 
 
 # ---- the cause conclusion -----------------------------------------------------------------------------------------------
@@ -276,7 +293,8 @@ async def test_a_notes_run_that_fails_still_leaves_the_report_to_the_conclusion(
     cc = InvestigatorClaudeCode([("", [GET_PODS]), (REPORT_1, [])], [claude_code.ClaudeCodeBusy()])
     inv = await investigation(monkeypatch, cc=cc, chosen=chosen)
     call = chosen.calls[0]
-    assert {"role": "assistant", "content": REPORT_1} in call["messages"] and notes_in(call["messages"])
+    # the messages the reading model had when it wrote the report kept: not that report, not the note of the failed run
+    assert [m["role"] for m in call["messages"]] == ["system", "user", "user"] and not notes_in(call["messages"])
     assert call["messages"][-1]["content"].startswith("Tool results so far")
     assert inv.out["report"].startswith(CHOSEN) and inv.out["result"]["cause_checks"]["note_run_failed"] == "busy"
 
