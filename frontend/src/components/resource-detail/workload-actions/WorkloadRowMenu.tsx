@@ -8,12 +8,12 @@ import { rowMenuKey, scrollMovesButton, workloadActionsOf, type WorkloadAction }
 // Room under a row's button for the menu; with less the menu opens upward.
 const MENU_ROOM = 140
 
-/** The menu's items, in the order the drawer shows them. */
-export function WorkloadMenuItems({ kind, onPick }: { kind: string; onPick: (action: WorkloadAction) => void }) {
+/** The menu's items, in the order the drawer shows them: the kind's, or those the holder may do (`actions`). */
+export function WorkloadMenuItems({ kind, actions, onPick }: { kind: string; actions?: readonly WorkloadAction[]; onPick: (action: WorkloadAction) => void }) {
   const label = useWorkloadActionLabel()
   return (
     <>
-      {workloadActionsOf(kind).map((action) => {
+      {(actions ?? workloadActionsOf(kind)).map((action) => {
         const Icon = WORKLOAD_ACTION_ICONS[action]
         return (
           <button
@@ -46,7 +46,7 @@ export function WorkloadRowMenuHead() {
 // permission and the namespaces the server refuses writes in, which ask nothing per row); the window it opens reads the
 // workload and says what the cluster and Argo CD's guard answer. Clicks and keys inside stay out of the row, which opens
 // the drawer.
-export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: string; onPick: (action: WorkloadAction) => void }) {
+export function WorkloadRowMenu({ kind, name, actions, onPick }: { kind: string; name: string; actions?: readonly WorkloadAction[]; onPick: (action: WorkloadAction) => void }) {
   const { t } = useTranslation()
   const [at, setAt] = useState<{ right: number; top?: number; bottom?: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -75,7 +75,7 @@ export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: st
     }
   }, [at])
 
-  if (workloadActionsOf(kind).length === 0) return null
+  if ((actions ?? workloadActionsOf(kind)).length === 0) return null
 
   const toggle = () => {
     if (at) return setAt(null)
@@ -125,7 +125,7 @@ export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: st
             onKeyDown={moveFocus}
           >
             {/* the window opens from the row's button, so its close gives the focus back there */}
-            <WorkloadMenuItems kind={kind} onPick={(action) => { buttonRef.current?.focus(); setAt(null); onPick(action) }} />
+            <WorkloadMenuItems kind={kind} actions={actions} onPick={(action) => { buttonRef.current?.focus(); setAt(null); onPick(action) }} />
           </div>
         </>,
         document.body,

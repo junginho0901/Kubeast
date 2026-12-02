@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { usePermission } from '@/hooks/usePermission'
 import { WorkloadActionDialog, type WorkloadActionTarget } from './WorkloadActionDialog'
-import { workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
+import { workloadActionsFor, type WorkloadAction } from './workloadActions'
 
 // One confirm window and the line that says what the server took, for the buttons of a drawer or of a list's rows.
 export function useWorkloadActions(): { open: (action: WorkloadAction, target: WorkloadActionTarget) => void; element: ReactNode } {
@@ -41,16 +41,19 @@ export function useWorkloadActions(): { open: (action: WorkloadAction, target: W
   return { open: (action, target) => setOpened({ action, target }), element }
 }
 
-// A list's row menus: the column shows for a holder of the kind's edit permission on this cluster, and a row's menu where
-// the server takes writes in its namespace (`writeGuardedNamespaces`), as the list's create button reads it — nothing is
-// asked per row. The window says what the cluster answers for that object.
+// A list's row menus: the column shows for a holder of the kind's edit permission on this cluster, its menu every action,
+// or of the Restart key, its menu Restart alone; a row's menu where the server takes writes in its namespace
+// (`writeGuardedNamespaces`), as the list's create button reads it — nothing is asked per row. The window says what the
+// cluster answers for that object.
 export function useWorkloadRowActions(kind: string) {
   const { has } = usePermission()
   const refusedIn = useWritesRefusedIn()
   const { open, element } = useWorkloadActions()
-  const column = workloadActionsOf(kind).length > 0 && has(workloadEditPermission(kind))
+  const actions = workloadActionsFor(kind, has)
+  const column = actions.length > 0
   return {
     column,
+    actions,
     rowHasMenu: (namespace: string) => column && !refusedIn(namespace),
     pick: (namespace: string, name: string) => (action: WorkloadAction) => open(action, { kind, namespace, name }),
     element,
