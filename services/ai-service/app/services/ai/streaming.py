@@ -1479,8 +1479,8 @@ async def session_chat_stream(
 
                 log.debug("[DEBUG] Streaming completed. finish_reason=%s, length=%d", last_finish_reason, len(assistant_content))
 
-                # 길이 제한으로 잘렸다면 이어서 최대 3회까지 추가 스트리밍 (a subscription's closing run went on in Claude Code)
-                if last_finish_reason == "length" and not read_so_far:
+                # 길이 제한으로 잘렸다면 이어서 최대 3회까지 추가 스트리밍
+                if last_finish_reason == "length" and not read_so_far:  # a subscription's closing run went on in Claude Code
                     max_continuations = 3
                     for continuation_index in range(1, max_continuations + 1):
                         log.debug("[DEBUG] Continuation %s/%s", continuation_index, max_continuations)
