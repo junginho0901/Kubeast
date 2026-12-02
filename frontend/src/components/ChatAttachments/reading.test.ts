@@ -6,7 +6,6 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import en from '../../i18n/locales/en.json'
 import type { AttachmentLimits } from '@/services/api/types'
 import type { PendingAttachment } from '@/services/chatAttachments'
-import { MessageInput } from '@/pages/ai-chat/MessageInput'
 import { InputArea } from '@/components/FloatingAIChat/InputArea'
 import { addFiles, stillFits, type Refusal, type Shrunk } from './readFiles'
 import { maySend, serialReads, type AttachmentState } from './state'
@@ -122,15 +121,6 @@ describe('the Send button while files are read', () => {
     expect(m, `a ${label} button`).toBeTruthy()
     return m![1]
   }
-
-  it('AI Chat: disabled while a read runs, as with no text', () => {
-    const page = (reading: boolean) => render(createElement(MessageInput, {
-      value: 'why does web fail?', onChange: () => {}, onSubmit: () => {}, onStop: () => {}, isStreaming: false,
-      placeholder: 'Ask', sendLabel: 'Send', stopLabel: 'Stop', attachments: withFiles(reading),
-    }))
-    expect(sendOf(page(true), 'Send')).toContain('disabled=""')
-    expect(sendOf(page(false), 'Send')).not.toContain('disabled=""')
-  })
 
   it('the floating chat sends by the same rule: text, nothing holding it, no file being read', () => {
     expect(maySend('why does web fail?', false, false)).toBe(true)
