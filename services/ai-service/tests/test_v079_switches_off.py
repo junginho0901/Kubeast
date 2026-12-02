@@ -148,9 +148,10 @@ def streaming_session(service, **kw):
     return streaming.session_chat_stream(service, **kw)
 
 
-async def _chat_calls(monkeypatch, message, floating, round_=None):
+async def _chat_calls(monkeypatch, message, floating, round_=None, cc=None):
     """The model calls of one chat turn (the floating chat's with the page above): with round_, the model first asks for
-    those tools, and the second call reads their results. Returns the calls and what tool-server was asked."""
+    those tools, and the second call reads their results; with `cc` on a Claude subscription, whose stand-in keeps what
+    Claude Code is asked. Returns the calls and what tool-server was asked."""
     from app.services.ai import features, streaming
     from app.services.floating_ai_service import FloatingAIService
 
@@ -198,6 +199,8 @@ async def _chat_calls(monkeypatch, message, floating, round_=None):
         return replies.pop(0)
 
     service = _service(monkeypatch, create, asked)
+    if cc is not None:
+        service.provider, service.client.claude_code = "claude-code", cc
     actor = {"user_id": "u1", "email": "u1@example.com"}
     if floating:
         turn = FloatingAIService(service).session_chat_stream(session_id="s1", message=message, page_context=PAGE, cluster_name="self", audit_actor=actor)
@@ -215,8 +218,9 @@ async def _first_call(monkeypatch, message, floating):
     return sent[0]
 
 
-async def _investigation_calls(monkeypatch):
-    """The first two model calls of an alert investigation (the second after ROUND) and what tool-server was asked."""
+async def _investigation_calls(monkeypatch, cc=None):
+    """The first two model calls of an alert investigation (the second after ROUND) and what tool-server was asked; with
+    `cc` on a Claude subscription, whose stand-in keeps what Claude Code is asked."""
     import dataclasses
 
     from app.services.investigation import runner
@@ -234,6 +238,8 @@ async def _investigation_calls(monkeypatch):
     completions = AsSent([completion(calls=[tool_call(f"c{i + 1}", n, a) for i, (n, a) in enumerate(ROUND)]),
                                    completion(content="## Summary\nok")])
     service = _service(monkeypatch, completions.create, asked)
+    if cc is not None:
+        service.provider, service.client.claude_code = "claude-code", cc
 
     async def token(c, cluster, ns):
         return "investigator-token"
@@ -308,3 +314,31 @@ async def test_with_only_the_investigations_switches_on_a_chat_is_sent_and_asks_
     got = {"chat tools": _sha(sent[0]["tools"]), "chat second call": _sha(sent[1]["messages"]),
            "chat tool-server calls": _sha(asked, sort_keys=True)}
     assert got == {name: V078[name] for name in got}
+
+
+@pytest.mark.asyncio
+async def test_with_every_switch_off_a_subscription_is_asked_what_it_was_before_the_subscription_batch(monkeypatch):
+    """A Claude subscription's AI Chat (ROUND, then an answer that only says what it will read, which ai.askOnceMore asks
+    about when on) and alert investigation (ROUND, then the report) with every switch off: what Claude Code and tool-server
+    are asked, one run each, held to the commit before the subscription batch (fixtures/subscription_batch_before.json).
+    Claude Code's turn limit of the chat's run is not in what its stand-in is asked: test_chat_attachments_subscription
+    holds that byte, the one ai.providers.claudeCode.maxTurns' default changes."""
+    from tests.test_ask_once_more_subscription import ANNOUNCE, held_to_before
+    from tests.test_cause_mode_investigation_subscription import InvestigatorClaudeCode
+    from tests.test_cause_mode_subscription import ClaudeCode
+
+    for name in V079_SWITCHES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("REDACTION_PII", "true")
+    after_round = ClaudeCode([("", ROUND), (ANNOUNCE, [])], [(ANNOUNCE, [])])
+    sent, chat_asked = await _chat_calls(monkeypatch, QUESTIONS["en"], False, cc=after_round)
+    alone = ClaudeCode([(ANNOUNCE, [])], [(ANNOUNCE, [])])
+    await _chat_calls(monkeypatch, QUESTIONS["ko"], False, cc=alone)
+    investigation = InvestigatorClaudeCode([("", ROUND), ("## Summary\nok", [])], [("## Summary\nagain", [])])
+    calls, investigation_asked = await _investigation_calls(monkeypatch, cc=investigation)
+    assert sent == [] and calls == [] and len(after_round.requests) == len(alone.requests) == len(investigation.requests) == 1
+    held_to_before("ag-6: every switch off on a subscription", {
+        "chat": after_round.requests, "chat tool-server calls": chat_asked, "chat that read nothing": alone.requests,
+        "investigation": investigation.requests, "investigation completions": investigation.completed,
+        "investigation tool-server calls": investigation_asked,
+    })
