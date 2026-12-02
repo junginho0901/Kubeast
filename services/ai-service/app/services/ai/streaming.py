@@ -1075,7 +1075,11 @@ async def session_chat_stream(
 
         delegated = getattr(service, "provider", None) == "claude-code"
         cc_results: list[str] = []  # on a subscription, what the tools returned, which Claude Code's later requests carry
-        if cause is not None:
+        brief_on = cause is not None
+        if brief_on and delegated:
+            from app.services.claude_code import unavailable_reason
+            brief_on = unavailable_reason() is None  # a turn Claude Code cannot run fails before any read
+        if brief_on:
             # ai.causeMode: the incident brief, read before the first model call (cause_brief.py)
             async for event in _incident_brief(service, db, session, session_id, tools, tool_context, message, cause,
                                                messages, tool_calls_log, parts, audit_actor=audit_actor,

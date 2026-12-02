@@ -578,6 +578,7 @@ async def subscription_chat(monkeypatch, question, run):
     monkeypatch.setattr("app.services.audit_writer.write_audit", no_audit)
     monkeypatch.setattr(streaming.budget_mod, "check", no_budget)
     monkeypatch.setattr("app.services.ai.features.gate_tools", same_tools)
+    monkeypatch.setattr("app.services.claude_code.unavailable_reason", lambda: None)  # Claude Code can run here
     turns = []
 
     class ClaudeCode:

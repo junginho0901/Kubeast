@@ -337,6 +337,19 @@ async def test_cluster_text_reaches_claude_code_and_the_conclusion_only_between_
 
 
 @pytest.mark.asyncio
+async def test_a_subscription_that_cannot_run_reads_nothing_for_the_brief(monkeypatch):
+    class Off:
+        async def turn(self, **_kw):
+            raise claude_code.ClaudeCodeError("the Claude subscription provider is off")
+            yield
+
+    turn = await chat(monkeypatch, cc=Off(), unavailable="the Claude subscription provider is off")
+    assert turn.ran == [] and tool_rows(turn) == []
+    assert [e for e in turn.events if isinstance(e, dict) and "error" in e]
+    assert not [m for m in turn.saved if m["role"] == "assistant"]
+
+
+@pytest.mark.asyncio
 async def test_a_brief_that_cannot_be_built_leaves_the_request_as_it_was(monkeypatch):
     def refused(tool, args):
         return json.dumps({"error": "forbidden"}) if tool == "issues" else answers(tool, args)
