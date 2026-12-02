@@ -25,6 +25,7 @@ vi.mock('@/hooks/useEarlierMessages', () => ({ useEarlierMessages: () => ({ load
 
 import { ChatPanel } from './ChatPanel'
 import { InputArea } from './InputArea'
+import { SuggestedQuestions } from './SuggestedQuestions'
 
 const QUESTION = 'why does web fail?'
 const LIMITS: AttachmentLimits = {
@@ -83,6 +84,47 @@ function input(onSubmit: (question: string) => unknown) {
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+// The open panel of an empty conversation, no files: its suggestions' pick and what it hands the input to put back.
+function suggestions() {
+  const sessionId = `picked-${++conversation}`
+  const draw = () => fakeRender(() => ChatPanel({
+    onClose: () => {}, getSnapshot: () => ({}) as never, consumeContextChanged: () => false, visible: true, docked: false,
+    sessionId, onSessionIdChange: () => {},
+  }))
+  let tree = draw()
+  return {
+    pick(question: string) {
+      (elementsOf(tree, (_props, type) => type === SuggestedQuestions)[0].props.onPick as (q: string) => void)(question)
+    },
+    back() {
+      tree = draw()
+      return elementsOf(tree, (_props, type) => type === InputArea)[0].props.back
+    },
+  }
+}
+
+// The input on its own, handed a question to put back after it was drawn (as the panel hands a refused suggestion).
+function inputGiven(first: { text: string } | null) {
+  let back = first
+  const draw = () => fakeRender(() => InputArea({ inputRef: { current: null }, onSubmit: () => undefined, onStop: () => {}, isStreaming: false, back }))
+  let tree = draw()
+  const box = () => elementsOf(tree, (props) => props['data-testid'] === 'floating-chat-input')[0].props
+  return {
+    give(next: { text: string } | null) {
+      back = next
+      tree = draw()
+    },
+    type(text: string) {
+      (box().onChange as (e: unknown) => void)({ target: { value: text } })
+      tree = draw()
+    },
+    value() {
+      tree = draw()
+      return box().value
+    },
+  }
+}
+
 afterEach(async () => {
   fakeUnmount()
   await floatingChatStreamManager.stop()
@@ -132,5 +174,46 @@ describe('floating chat: a question the server refuses goes back in the input', 
     box.send()
     await settled()
     expect(box.value()).toBe('')
+  })
+})
+
+// A suggestion button sends its question without going through the input, so the input cannot put it back itself: the
+// panel hands a suggestion it did not send to the input, which puts it in an empty box as it does a typed question.
+describe('floating chat: a suggested question the server refuses goes in the input', () => {
+  it.each([[400, 'attachmentsOff'], [503, 'modelUnavailable']])('a %i (%s) to a picked suggestion hands it to the input', async (status, key) => {
+    const bodies = answering(() => refusal(status, key))
+    const panel = suggestions()
+    expect(panel.back()).toBeNull()
+    panel.pick(QUESTION)
+    await vi.waitFor(() => expect(panel.back()).toEqual({ text: QUESTION }))
+    expect(bodies().map((b) => b.message)).toEqual([QUESTION])
+    expect(floatingChatStreamManager.getState()).toMatchObject({ status: 'error', errorKey: key, userMessage: QUESTION })
+  })
+
+  it('a suggestion the server took hands the input nothing', async () => {
+    answering(() => new Response(sse({ content: 'It ran out of memory.' }, '[DONE]')))
+    const panel = suggestions()
+    panel.pick(QUESTION)
+    await vi.waitFor(() => expect(floatingChatStreamManager.getState().status).toBe('completed'))
+    await settled()
+    expect(panel.back()).toBeNull()
+  })
+
+  it('the input puts a question handed to it in an empty box, and each one handed again', () => {
+    const box = inputGiven(null)
+    box.give({ text: QUESTION })
+    expect(box.value()).toBe(QUESTION)
+    box.type('')
+    box.give({ text: QUESTION })
+    expect(box.value()).toBe(QUESTION)
+  })
+
+  it('what was typed meanwhile stays, and a question handed before the input was drawn is not put back', () => {
+    const typed = inputGiven(null)
+    typed.type('and the logs?')
+    typed.give({ text: QUESTION })
+    expect(typed.value()).toBe('and the logs?')
+    fakeUnmount()
+    expect(inputGiven({ text: QUESTION }).value()).toBe('')
   })
 })
