@@ -72,8 +72,8 @@ def test_the_calls_leave_the_messages_and_their_results_go_between_markers_befor
     assert cause_conclusion.for_subscription(sent)[-1]["content"] == (
         tool_turn.tool_results_text(["[call 1]\nno upstream", "[call 2]\nstill no upstream"]) + "\n\n" + closing)
     # the server's own reads (the brief, step 0), whose tool messages name no tool, by their call's id
-    brief = tool_turn.server_calls(SimpleNamespace(options=None), [("issues", {"namespace": "ns-1"}, "[call 0]\n{}")])
     monkeypatch.setenv("AI_TOOL_RESULTS_JSON", "false")
+    brief = tool_turn.server_calls(SimpleNamespace(options=None), [("issues", {"namespace": "ns-1"}, "[call 0]\n{}")])
     out = cause_conclusion.for_subscription([sent[1], *brief, {"role": "user", "content": closing}])
     assert out == [sent[1], {"role": "user", "content": tool_turn.tool_results_text(
         [tool_turn.result_text("issues", {"namespace": "ns-1"}, "[call 0]\n{}")]) + "\n\n" + closing}]
