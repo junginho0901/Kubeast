@@ -132,7 +132,7 @@ describe('Access Review: the permissions of one role', () => {
   })
 
   // sr-only is an absolutely positioned box: with no positioned ancestor it is placed against the page, and a table wider
-  // than its scroll box then widens the page (the workload lists' row menu header at 1 070 px, cand4 100beec99)
+  // than its scroll box then widens the page (as the workload lists' row menu header did at 1 070 px)
   it('holds the role name it says to a screen reader inside a positioned button, so the table keeps it', () => {
     const tree = cell(role(['admin.audit.read']))
     const button = opener(tree)
