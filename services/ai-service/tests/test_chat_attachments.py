@@ -108,6 +108,17 @@ def test_the_saved_question_holds_a_line_per_file_and_no_file(on):
     assert attachments.saved_question("why?", []) == "why?"
 
 
+def test_a_long_name_keeps_its_extension_and_is_taken_by_it(on):
+    lim = attachments.limits()
+    f = attachments.read([text(name="a" * 100 + ".txt")], lim)[0]
+    assert f.name == "a" * 96 + ".txt" and len(f.name) == attachments.NAME_MAX
+    assert attachments.read([text(name="b" * 120 + ".yaml")], lim)[0].name == "b" * 95 + ".yaml"
+    assert attachments.read([image(name="c" * 150 + ".png")], lim)[0].name == "c" * 96 + ".png"
+    assert attachments.read([image(name="d" * 150)], lim)[0].name == "d" * 100
+    assert refused(lambda: attachments.read([text(name="a" * 100 + ".pdf")], lim)).key == "attachmentTextType"
+    assert refused(lambda: attachments.read([text(name="a" * 100 + ".txt.pdf")], lim)).key == "attachmentTextType"
+
+
 def test_a_long_file_is_cut_and_says_how_much_was_sent(on):
     body = "".join(f"row {i}\n" for i in range(1000))
     f = attachments.read([text(body=body)], attachments.limits())[0]

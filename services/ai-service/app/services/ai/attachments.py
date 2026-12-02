@@ -25,6 +25,7 @@ TEXT_EXTENSIONS = (".log", ".txt", ".yaml", ".yml", ".json", ".csv", ".md")
 CHAT_PATH = re.compile(r"^/api/v1/ai/sessions/[^/]+/(?:chat|floating-chat)$")
 MIB = 1 << 20
 NAME_MAX = 100
+EXT_MAX = 10
 # The first bytes each image type starts with; a file that says one type and holds another is refused.
 _MAGIC = {
     "image/png": (b"\x89PNG\r\n\x1a\n",),
@@ -143,13 +144,27 @@ def size_text(n: int) -> str:
     return f"{n / MIB:.1f} MB"
 
 
-def clean_name(name: Any, kind: str) -> str:
-    """The file's name as one line holds it: no control characters or brackets, at most NAME_MAX characters."""
+def _one_line(name: Any) -> str:
     text = str(name or "")
     text = "".join(" " if ord(c) < 32 or ord(c) == 127 else c for c in text)
     text = text.replace("[", "(").replace("]", ")").replace("·", "-")
-    text = " ".join(text.split())[:NAME_MAX].strip()
+    return " ".join(text.split())
+
+
+def clean_name(name: Any, kind: str) -> str:
+    """One line of the file's name: no control characters or brackets, at most NAME_MAX characters, its extension kept."""
+    text = _one_line(name)
+    if len(text) > NAME_MAX:
+        stem, dot, ext = text.rpartition(".")
+        keep = dot + ext if stem and len(dot + ext) <= EXT_MAX and " " not in ext else ""
+        text = text[:NAME_MAX - len(keep)].rstrip() + keep
+    text = text.strip()
     return text or ("image" if kind == "image" else "file")
+
+
+def text_type_taken(name: Any) -> bool:
+    """A text file's type is read from its whole name, before clean_name cuts it."""
+    return _one_line(name).lower().endswith(TEXT_EXTENSIONS)
 
 
 def _decode(data: Any) -> bytes:
@@ -199,7 +214,7 @@ def read(items: Any, lim: Limits, *, earlier: bool = False) -> list:
             files.append(File("image", name, media_type, len(raw), hashlib.sha256(raw).hexdigest(), b64=data.strip()))
         elif kind == "text":
             texts += 1
-            if not name.lower().endswith(TEXT_EXTENSIONS):
+            if not text_type_taken(item.get("name")):
                 raise Refused(400, f"{name}: text files are taken as {', '.join(TEXT_EXTENSIONS)}",
                               "attachmentTextType", {"name": name})
             if len(raw) > lim.max_text_file_bytes:
