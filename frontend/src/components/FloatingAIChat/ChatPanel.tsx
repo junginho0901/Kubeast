@@ -164,6 +164,14 @@ export function ChatPanel({
     }
   }
 
+  // a suggestion goes without the input: one the panel did not send (false, as for a typed question) goes in the input
+  const [pickedBack, setPickedBack] = useState<{ text: string } | null>(null)
+  const handlePick = (question: string) => {
+    void handleSubmit(question).then((sent) => {
+      if (sent === false) setPickedBack({ text: question })
+    })
+  }
+
   const handleStop = async () => {
     // AIChat 페이지와 같은 partial-save 패턴 — abort 후 그때까지 받은
     // assistant content + tool calls 를 별도 API 로 저장한다.
@@ -350,7 +358,7 @@ export function ChatPanel({
             emptyExtras={
               <SuggestedQuestions
                 pageType={currentPageType ?? 'default'}
-                onPick={(q) => void handleSubmit(q)}
+                onPick={handlePick}
               />
             }
           />
@@ -374,6 +382,7 @@ export function ChatPanel({
         disabled={disabled}
         onNewChat={sessionId ? () => { setStopSaveFailure(null); setSessionId(null) } : undefined}
         attachments={fileLimits ? { limits: fileLimits, state: files } : undefined}
+        back={pickedBack}
       />
     </div>
   )
