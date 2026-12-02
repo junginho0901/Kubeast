@@ -180,8 +180,9 @@ test.describe('W4 stream server faults (PRs #823–#825, F-1 · F-2 · F-3)', ()
       expect((await terminalOn(raw)).closed, 'the terminal socket stayed open').toBeUndefined()
       await typeIn(raw, `echo alive-${STAMP}`)
       await expect.poll(async () => ((await terminalOn(raw)).text.match(new RegExp(`alive-${STAMP}`, 'g')) ?? []).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2)
-      // the followed log went on without a gap
-      expect(Math.max(...await seqShown(area)), 'new lines kept coming').toBeGreaterThan(lastBefore + 3)
+      // the followed log went on without a gap: four lines past the last one before the kill reach the tab within 10 s.
+      // The pod prints one a second, and with a server back at once this point comes about 3.5 s after that last line.
+      await expect.poll(async () => Math.max(...await seqShown(area)), { message: 'new lines kept coming', timeout: 10_000 }).toBeGreaterThan(lastBefore + 3)
       const { missing, twice } = gaps(await seqShown(area))
       expect(missing, 'lines missing from the tab').toEqual([])
       expect(twice, 'lines shown twice').toEqual([])
