@@ -191,7 +191,12 @@ async def answer_once(service, messages: list[dict[str, Any]], *, remaining: Cal
     API-key path's call, or Claude Code's plain completion on a subscription. Its tokens are added to `usage`.
     `tools`: the turn's (no_more_calls). (the answer, the provider's finish reason or "")."""
     if getattr(service, "provider", None) == "claude-code":
-        done = await asyncio.wait_for(service.client.claude_code.complete(messages, lane=lane), timeout=remaining())
+        try:
+            done = await asyncio.wait_for(service.client.claude_code.complete(messages, lane=lane), timeout=remaining())
+        except Exception as e:
+            if usage is not None:  # what the failed run's responses had used (claude_code._with_spent)
+                usage_acct.add_failed_run(usage, e, prompt_chars=usage_acct.prompt_chars(messages, None))
+            raise
         if usage is not None:
             usage_acct.add_usage(usage, done.usage, prompt_chars=usage_acct.prompt_chars(messages, None))
         return (done.text or "").strip(), ""
@@ -246,7 +251,8 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
                 async for _event in service.client.claude_code.turn(messages=request, tools=tools, run_tool=cc_tool, out=cc,
                                                                     turn_limit=limit - turns_before, lane=lane):
                     pass  # the events are the chat's SSE; this caller keeps only the result
-        except Exception as err:
+        except Exception as err:  # the run's row keeps what its responses had used (claude_code._with_spent)
+            usage_acct.add_failed_run(out.usage, err, prompt_chars=prompt_chars)
             if not transcript:
                 raise
             out.steps = turns_before + max(cc.turns, run_turns)
@@ -273,6 +279,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     try:
         done = await asyncio.wait_for(service.client.claude_code.complete(closing, lane=lane), timeout=remaining())
     except Exception as err:
+        usage_acct.add_failed_run(out.usage, err, prompt_chars=usage_acct.prompt_chars(closing, None))
         if not transcript:
             raise
         return report_before_note(err, "closing call")

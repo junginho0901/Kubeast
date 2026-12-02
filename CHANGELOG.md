@@ -15,6 +15,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - With `ai.debugDump`, each tool call of an AI Chat answer on a Claude subscription is logged with its arguments, masked, the line the API-key path writes for each call. A subscription's calls were left out of that log ([Configuration](docs/configuration.md)).
+- On a Claude subscription a Claude Code run that fails counts the tokens its model responses had used in the turn's `ai.chat.complete` row, the failed answer's usage and an alert investigation's row: the error result's own usage, else each response's input and cache tokens and, in a chat turn, its output tokens from the stream. A failed run counted none, so AI Usage and the chat token budgets missed them ([Features](docs/features.md)).
 
 ## [0.8.3] - 2026-12-03
 

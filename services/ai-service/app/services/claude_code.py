@@ -436,6 +436,61 @@ def usage_of(usage: Optional[dict]) -> dict[str, Any]:
             "prompt_tokens_details": {"cached_tokens": cached}, "cache_creation_input_tokens": created}
 
 
+USAGE_KEYS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+
+
+class _Spent:
+    """The tokens a run's model responses reported as they came, for a run that fails before its result says them
+    (code.claude.com/docs/en/agent-sdk/cost-tracking, "Recover totals after a session crash"): each response once, by its
+    message ID — its input and cache tokens from its message_start event or AssistantMessage, its output tokens from its
+    message_delta event (with partial messages; an AssistantMessage's output_tokens is the placeholder message_start had)."""
+
+    def __init__(self):
+        self.responses: dict[str, dict[str, int]] = {}
+        self._last: Optional[str] = None
+
+    def feed(self, sdk, message) -> None:
+        stream_event = getattr(sdk, "StreamEvent", None)
+        if stream_event is not None and isinstance(message, stream_event):
+            event = message.event or {}
+            if event.get("type") == "message_start":
+                started = event.get("message") or {}
+                self._last = started.get("id")
+                self._take(self._last, started.get("usage"))
+            elif event.get("type") == "message_delta" and self._last in self.responses:
+                out = (event.get("usage") or {}).get("output_tokens")
+                if isinstance(out, int) and not isinstance(out, bool):
+                    self.responses[self._last]["output_tokens"] = out
+        elif isinstance(message, sdk.AssistantMessage):
+            self._take(getattr(message, "message_id", None), getattr(message, "usage", None))
+
+    def _take(self, message_id: Optional[str], usage: Any) -> None:
+        if not message_id or not isinstance(usage, dict) or message_id in self.responses:
+            return
+        self.responses[message_id] = {k: int(usage.get(k) or 0) for k in USAGE_KEYS}
+
+    def total(self) -> Optional[dict[str, int]]:
+        if not self.responses:
+            return None
+        return {k: sum(r[k] for r in self.responses.values()) for k in USAGE_KEYS}
+
+
+def _tokens(usage: Any) -> int:
+    return sum(int(usage.get(k) or 0) for k in USAGE_KEYS) if isinstance(usage, dict) else 0
+
+
+def _with_spent(err: ClaudeCodeError, spent: _Spent, result=None) -> ClaudeCodeError:
+    """The failed run's tokens on its error, when any were reported: `run_usage` (as usage_of gives a run's) and
+    `run_calls` (its model responses). An error result's own usage first, as it carries the run's total (agent-sdk/
+    agent-loop "Handle the result"), unless it is zeroed (a session crash), then what the responses reported."""
+    own = getattr(result, "usage", None)
+    usage = own if _tokens(own) else spent.total()
+    if usage is not None and _tokens(usage):
+        err.run_usage = usage_of(usage)
+        err.run_calls = max(1, len(spent.responses))
+    return err
+
+
 def _note_refusal(sdk, message, seen: dict) -> None:
     """Keep what the CLI said about a refused call: the assistant message's error and a rejected usage window."""
     if isinstance(message, sdk.AssistantMessage) and getattr(message, "error", None):
@@ -495,9 +550,11 @@ async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any
 async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
                     on_wait: Optional[Callable[[bool], None]] = None):
     """One Claude Code run within its lane's concurrency limits and the turn timeout; returns its result message.
-    on_wait hears when the run waits for a slot and when it starts (_slot)."""
+    on_wait hears when the run waits for a slot and when it starts (_slot). A run that fails after it started carries
+    the tokens its responses reported (_with_spent)."""
     result = None
     seen: dict = {}
+    spent = _Spent()
     async with _slot(lane, on_wait):
         try:
             async with asyncio.timeout(turn_timeout()):
@@ -506,19 +563,20 @@ async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable
                         result = message
                     else:
                         _note_refusal(sdk, message, seen)
+                        spent.feed(sdk, message)
                     on_message(message)
         except TimeoutError:
-            raise ClaudeCodeError(f"Claude Code did not finish within {int(turn_timeout())} s") from None
+            raise _with_spent(ClaudeCodeError(f"Claude Code did not finish within {int(turn_timeout())} s"), spent) from None
         except ClaudeCodeError:
             raise
         except Exception as e:
             if result is None:  # after an error result the SDK raises too: the result says more
-                raise _failure(e, stderr, seen, _not_taken(prompt)) from None
+                raise _with_spent(_failure(e, stderr, seen, _not_taken(prompt)), spent) from None
     if result is None:
-        raise _ended(stderr, seen, _not_taken(prompt))
+        raise _with_spent(_ended(stderr, seen, _not_taken(prompt)), spent)
     error = _result_error(result, seen)
     if error:
-        raise error
+        raise _with_spent(error, spent, result)
     return result
 
 

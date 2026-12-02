@@ -107,6 +107,17 @@ def add_usage(totals: dict[str, Any], usage: Any, *, prompt_chars: int = 0) -> d
     return totals
 
 
+def add_failed_run(totals: dict[str, Any], err: BaseException, *, prompt_chars: int = 0) -> bool:
+    """Add what a Claude subscription's run that failed had used, as its error carries it (claude_code._with_spent):
+    its tokens and its model calls. False, and nothing added, for any other error, which carries none."""
+    spent = getattr(err, "run_usage", None)
+    if spent is None:
+        return False
+    add_usage(totals, spent, prompt_chars=prompt_chars)
+    totals["model_calls"] += max(0, int(getattr(err, "run_calls", 1) or 1) - 1)
+    return True
+
+
 _SUMMED = ("prompt_tokens", "completion_tokens", "total_tokens", "cached_tokens", "cache_creation_tokens", "prompt_chars",
            "model_calls")
 

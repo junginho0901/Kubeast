@@ -694,6 +694,7 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
   CSV/JSON으로 내보내고 클러스터별로 월간 서명을 남길 수 있습니다(Cluster → Cluster Hygiene, [자세히](operations.md#클러스터-위생-점검-cluster-hygiene)).
 - AI 사용량 — 채팅 턴과 Optimization의 AI 설명마다 남는 `ai.chat.complete` 감사 기록(제공자가 보낸 토큰 수를 턴 단위로 합산)을 사용자·모델·클러스터별로 집계합니다(Admin → AI Usage). 알림 조사(`ai.investigation.run`)는 채팅 행에 더하지 않고 "알림 조사" 표시가 붙은 별도 행으로 셉니다(사용자 기준이면 조사기 `kubeast:investigator` 한 행). 합계에는 포함하되 채팅과 조사를 나눠 보여 줍니다. 출처마다 토큰이 많은 500개 그룹까지 목록에 표시하고, 합계에는 모든 그룹을 포함합니다. 목록이 잘리면 표 아래에 표시합니다.
   - 한도는 없으며 누가 얼마나 썼는지 보여 줍니다. 제공자가 usage를 보내지 않은 호출은 합계에서 제외하고 건수로 따로 표시합니다.
+  - Claude 구독에서 실패한 Claude Code 실행(오류 결과, 멈추거나 시간이 다 된 실행)도 그때까지 모델 응답이 쓴 토큰을 셉니다. API 키 턴이 한 호출이 실패하기 전에 답한 호출마다 세는 것과 같습니다. 오류 결과에 usage가 있으면 그것을, 없으면 응답마다의 입력 · 캐시 토큰과, 채팅 턴에서는 스트림의 출력 토큰을 셉니다. Claude Code가 바빴을 때, 클라이언트가 떠났을 때, 알림 조사의 시간이 실행 중에 다 됐을 때는 그 실행의 토큰을 알 수 없습니다.
   - 입력 토큰 옆의 **캐시 적중**은 제공자가 캐시에서 내준 입력 토큰(Anthropic `cache_read_input_tokens`, OpenAI `prompt_tokens_details.cached_tokens`)과 그 비율입니다.
   - 입력 토큰 칸의 툴팁은 ai-service가 실제로 보낸 프롬프트의 평균 크기(시스템·도구 정의·이력·메시지의 JSON 문자 수, `prompt_chars`)입니다.
     제공자 집계와 관계없이 이력 창·요약·도구 설명을 바꾼 효과를 보여 주는 지표입니다.

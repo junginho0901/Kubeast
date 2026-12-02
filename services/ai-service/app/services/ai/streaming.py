@@ -1141,6 +1141,8 @@ async def session_chat_stream(
                             for shown_event in screen.event(event):
                                 yield shown_event
                 except Exception as cc_error:
+                    # the tokens of the responses the failed run had, as the API-key loop has counted each call that answered
+                    usage_acct.add_failed_run(turn_usage, cc_error, prompt_chars=cc_prompt_chars)
                     if transcript and not again_run:
                         # ai.causeMode: a note's run that fails takes nothing away: the answer the note was given for stands
                         from app.services.ai.model_errors import classify
@@ -1376,6 +1378,8 @@ async def session_chat_stream(
                         yield _QUEUED_OFF
                     break
                 log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
+                if getattr(api_error, "run_usage", None) is not None:  # a subscription's closing run that failed
+                    usage_acct.add_failed_run(turn_usage, api_error, prompt_chars=call_prompt_chars)
                 written = stream_content if cause is None else cause.shown(stream_content, final=False)
                 await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
                 failed = model_error(service, api_error)
