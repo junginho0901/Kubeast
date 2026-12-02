@@ -465,6 +465,9 @@ AUDIT_UNAVAILABLE_RESULT = json.dumps({
                "cannot be read from the chat until the audit log is back.",
 }, ensure_ascii=False)
 
+# A Claude Code run waits for its slot, then starts (claude_code.ClaudeCodeChat.turn's on_wait); the screen shows a line between.
+_QUEUED_ON, _QUEUED_OFF = (f"data: {json.dumps({'queued': waiting})}\n\n" for waiting in (True, False))
+
 
 def tool_outcome(response) -> tuple[str, Optional[str], Optional[str]]:
     """(result, error, status) for the ai.tool.call row of a tool answer."""
@@ -1050,6 +1053,7 @@ async def session_chat_stream(
         limit_setting = chat_steps.SETTING
         no_calls = tool_turn.no_more_calls(service, tools)  # what a call that may call no tool adds to its request
         read_so_far = ""  # on a subscription stopped at its limit, what the tools returned, for the last call
+        closing_waits = False  # that last call's run said it waits for a slot and has not said it started
         # ai.askOnceMore: AI Chat with an API key asks once more about an answer that called no tool and says what it will read
         ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
                      and once_more.enabled())
@@ -1102,6 +1106,8 @@ async def session_chat_stream(
             turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
 
             async def _cc_tool(name, args, turn_no, call_id=None):
+                nonlocal run_turns
+                run_turns = max(run_turns, turn_no)
                 step = turns_before + turn_no
                 events, entry, llm_text = await _call_tool(
                     service, db, session, session_id, tools, tool_context, name, args,
@@ -1117,13 +1123,16 @@ async def session_chat_stream(
 
             while True:
                 cc_prompt_chars = usage_acct.prompt_chars(request, tools)
-                # ai.causeMode: the block is held from its fence on, and the answer while a note or the conclusion may come
-                hold = cause is not None and bool(tools) and (concluding or cause.may_note())
+                # ai.causeMode: the block is held from its fence on, the answer in a note's run or while a note or conclusion may come
+                hold = cause is not None and bool(tools) and (concluding or bool(transcript) or cause.may_note())
                 screen = cause_mode.Screen(cause, hold=hold) if cause is not None else None
+                run_turns, waiting = 0, False  # a call's latest turn (Claude Code counts turns at a run's end); a wait not ended
                 try:
                     async for event in service.client.claude_code.turn(
                             messages=request, tools=tools, run_tool=_cc_tool, out=cc_turn,
                             **({} if run_limit is None else {"turn_limit": run_limit})):
+                        if event in (_QUEUED_ON, _QUEUED_OFF):
+                            waiting = event == _QUEUED_ON
                         if screen is None:
                             yield event
                         else:
@@ -1138,10 +1147,12 @@ async def session_chat_stream(
                         cause.note_run_failed = classify(cc_error).kind
                         kept_parts = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
                         parts = parts + cause.shown_parts(kept_parts, answered=False)
-                        turns_before += cc_turn.turns
+                        turns_before += max(cc_turn.turns, run_turns)
                         draft = transcript[-2]["content"]
                         cc_turn = TurnResult(text=draft, parts=[("text", draft)], finish_reason="stop", tool_calls=cc_turn.tool_calls)
                         drafted, answer_apart = [], concluding
+                        if waiting:  # a run refused after its wait said it waited: the waiting line ends here
+                            yield _QUEUED_OFF
                         if not concluding and (shown_draft := cause.shown(draft)):
                             yield f"data: {json.dumps({'content': shown_draft}, ensure_ascii=False)}\n\n"
                         break
@@ -1259,6 +1270,7 @@ async def session_chat_stream(
 
                 async for chunk in stream:
                     if read_so_far and getattr(chunk, "queued", None) is not None:
+                        closing_waits = bool(chunk.queued)
                         yield f"data: {json.dumps({'queued': chunk.queued})}\n\n"  # as the subscription's first run says it
                     if getattr(chunk, "usage", None) is not None:
                         stream_usage = chunk.usage
@@ -1342,6 +1354,8 @@ async def session_chat_stream(
                     log.warning("the run that closes a Claude Code turn did not start: %s", safe_error(api_error))
                     not_started = chat_steps.NOT_STARTED
                     gathered = len(messages) if concluding else None  # a chosen model can still answer from the results
+                    if closing_waits and concluding:  # its waiting line ends before the conclusion's call, not at [DONE]
+                        yield _QUEUED_OFF
                     break
                 log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
                 written = stream_content if cause is None else cause.shown(stream_content, final=False)

@@ -19,7 +19,7 @@ from app.services.ai import cause_brief, cause_mode, chat_steps, tool_turn
 from app.services.ai import tools as catalog
 from tests import cause_brief_fixtures as fx
 from tests.test_cause_conclusion import Chosen, answer
-from tests.test_chat_turn_edges import parsed, stream, text_chunk
+from tests.test_chat_turn_edges import parsed, text_chunk
 from tests.test_v079_switches_off import V079_SWITCHES
 
 ALL_TOOLS = catalog.module_tools()
@@ -47,8 +47,9 @@ def answers(tool, args):
 class ClaudeCode:
     """Claude Code's turn as ClaudeCodeChat.turn gives it to the chat. Each run is a list of model responses, each (text,
     [(tool, args), ...]), and ends "max_turns" when its last item says so, or raises an exception that is one of its items
-    there; a call takes its number from out.tool_calls, as the real turn numbers them, and the answer is the text after the
-    last call. Each request is kept."""
+    there; an item that is an event (QUEUED, STARTED) is sent as it is. A call takes its number from out.tool_calls and the
+    turns are filled only when the run ends, as the real turn does them, and the answer is the text after the last call.
+    Each request is kept."""
 
     def __init__(self, *runs):
         self.runs, self.requests, self.results = [list(r) for r in runs], [], []
@@ -60,12 +61,15 @@ class ClaudeCode:
         finish = "stop"
         if run and run[-1] == "max_turns":
             run, finish = run[:-1], "max_turns"
-        segment = ""
-        for n, item in enumerate(run, 1):
+        segment, n = "", 0
+        for item in run:
             if isinstance(item, BaseException):
                 raise item
+            if isinstance(item, str):
+                yield item
+                continue
             text, calls = item
-            out.turns = n
+            n += 1
             if text:
                 segment += text
                 yield f"data: {json.dumps({'content': text}, ensure_ascii=False)}\n\n"
@@ -83,7 +87,31 @@ class ClaudeCode:
                     yield event
         if segment.strip():
             out.parts.append(("text", segment))
-        out.finish_reason, out.text, out.usage = finish, segment if finish == "stop" else "", dict(USAGE)
+        out.turns, out.finish_reason, out.text, out.usage = n, finish, segment if finish == "stop" else "", dict(USAGE)
+
+
+QUEUED, STARTED = 'data: {"queued": true}\n\n', 'data: {"queued": false}\n\n'  # claude_code.ClaudeCodeChat.turn's on_wait
+
+
+def chunks_of(chunks):
+    """A streamed answer of the API-key client (or of a subscription's closing call): an exception in it is raised there."""
+    async def gen():
+        for c in chunks:
+            if isinstance(c, BaseException):
+                raise c
+            yield c
+    return gen()
+
+
+def not_started():
+    """The closing call's run that got no slot within its wait: nothing of it started (claude_code.stream_complete)."""
+    err = claude_code.ClaudeCodeBusy()
+    err.started = False
+    return err
+
+
+def queued_events(turn):
+    return [(i, e["queued"]) for i, e in enumerate(turn.events) if isinstance(e, dict) and "queued" in e]
 
 
 def tool_chunk(cid, name, args):
@@ -169,7 +197,7 @@ async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUE
         reply = replies.pop(0)
         if isinstance(reply, BaseException):
             raise reply
-        return stream(reply)
+        return chunks_of(reply)
 
     async def execute(tool, tool_args, ctx):
         ran.append((tool, dict(tool_args)))
@@ -467,6 +495,28 @@ async def test_a_notes_run_that_fails_leaves_the_answer_the_note_was_given_for(m
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("with_choice", [False, True])
+async def test_a_notes_run_refused_after_its_wait_ends_the_waiting_line_before_the_answer(monkeypatch, with_choice):
+    chosen = Chosen(answer(WRITTEN)) if with_choice else None
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [QUEUED, claude_code.ClaudeCodeBusy()])
+    turn = await chat(monkeypatch, cc=cc, chosen=chosen)
+    queued = queued_events(turn)
+    answer_at = next(i for i, e in enumerate(turn.events)
+                     if isinstance(e, dict) and (WRITTEN if with_choice else DRAFT) in e.get("content", ""))
+    assert [q for _i, q in queued] == [True, False] and queued[-1][0] < answer_at
+
+
+@pytest.mark.asyncio
+async def test_a_notes_run_that_fails_part_way_through_its_answer_shows_only_the_answer_kept(monkeypatch):
+    """The note's run writes a new answer and fails before its end: none of that answer reaches the screen, which shows
+    what is saved."""
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [("Half of a new answer", []), RuntimeError("cut")])
+    turn = await chat(monkeypatch, cc=cc)
+    assert "Half of a new answer" not in shown(turn) and "Half of a new answer" not in kept(turn)["content"]
+    assert shown(turn).startswith("Checking.") and shown(turn).count(DRAFT) == 1
+
+
+@pytest.mark.asyncio
 async def test_a_client_that_leaves_during_a_notes_run_has_a_row_of_the_runs_before_it(monkeypatch):
     cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [("Looking again.", [DESCRIBE_2]), (FINAL, [])])
     turn = await chat(monkeypatch, cc=cc, stop_at=lambda events, cc: len(cc.requests) == 2)
@@ -554,11 +604,6 @@ async def test_a_notes_run_that_fails_still_leaves_the_answer_to_the_conclusion(
 
 @pytest.mark.asyncio
 async def test_a_closing_run_that_cannot_start_is_concluded_from_the_results(monkeypatch):
-    def not_started():
-        err = claude_code.ClaudeCodeBusy()
-        err.started = False
-        return err
-
     chosen = Chosen(answer(WRITTEN))
     cc = ClaudeCode([("", [DESCRIBE]), ("", [DESCRIBE_2]), "max_turns"])
     turn = await chat(monkeypatch, cc=cc, chosen=chosen, replies=[not_started(), not_started()], limit=2)
@@ -568,6 +613,17 @@ async def test_a_closing_run_that_cannot_start_is_concluded_from_the_results(mon
     assert call["messages"] == turn.sent[0]["messages"]  # the closing request, its last line once
     assert shown(turn) == WRITTEN and kept(turn)["content"].endswith(WRITTEN)
     assert kept(turn)["usage"]["cause_conclusion"]["wrote"] == "conclusion"
+
+
+@pytest.mark.asyncio
+async def test_a_closing_run_refused_after_its_wait_ends_the_waiting_line_before_the_conclusion(monkeypatch):
+    chosen = Chosen(answer(WRITTEN))
+    cc = ClaudeCode([("", [DESCRIBE]), ("", [DESCRIBE_2]), "max_turns"])
+    waits = SimpleNamespace(choices=[], usage=None, queued=True)
+    turn = await chat(monkeypatch, cc=cc, chosen=chosen, replies=[[waits, not_started()]], limit=2)
+    queued = queued_events(turn)
+    answer_at = next(i for i, e in enumerate(turn.events) if isinstance(e, dict) and e.get("content") == WRITTEN)
+    assert [q for _i, q in queued] == [True, False] and queued[-1][0] < answer_at
 
 
 @pytest.mark.asyncio
