@@ -31,12 +31,24 @@ func listsAndDetails(map[string]interface{}) []string { return []string{auth.Per
 // alsoGlobal is a cluster's key whose route also answers an all-cluster key (k8s-service hygieneReadAllowed; ai-service ALSO_GLOBAL).
 var alsoGlobal = map[string]string{"resource.hygiene.scan": "admin.hygiene.read"}
 
+// orPermission joins permissions any one of which a call may hold (a restart: the kind's edit or the Restart key).
+const orPermission = "|"
+
 func holdsForTool(payload auth.TokenPayload, permission, clusterID string) bool {
-	if payload.HasPermissionForCluster(permission, clusterID) {
-		return true
+	for _, one := range strings.Split(permission, orPermission) {
+		if payload.HasPermissionForCluster(one, clusterID) {
+			return true
+		}
+		if global, ok := alsoGlobal[one]; ok && payload.HasPermission(global) {
+			return true
+		}
 	}
-	global, ok := alsoGlobal[permission]
-	return ok && payload.HasPermission(global)
+	return false
+}
+
+// permissionWords is how a refusal names a permission: "a or b" for one any part of which would do.
+func permissionWords(permission string) string {
+	return strings.ReplaceAll(permission, orPermission, " or ")
 }
 
 func always(permissions ...string) toolRule {
@@ -69,13 +81,28 @@ func forManifest(verb string) toolRule {
 	}
 }
 
-// rolloutRule: undo is the rollback button, status and history read what a screen reads, the others change the object.
+// restartKey is the role editor's Restart key, which k8s-service's restart route takes for a workload's edit.
+const restartKey = "resource.workload.restart"
+
+// restartKinds are the kinds the restart button and the Restart key cover.
+var restartKinds = map[string]bool{"deployment": true, "statefulset": true, "daemonset": true}
+
+// rolloutRule: undo is the rollback button, status and history read what a screen reads, restart the restart button
+// (the kind's edit or the Restart key), the others change the object.
 func rolloutRule(args map[string]interface{}) []string {
 	switch strings.ToLower(strings.TrimSpace(argString(args, "action", ""))) {
 	case "undo":
 		return []string{"resource.workload.rollback"}
 	case "status", "history":
 		return listsAndDetails(args)
+	case "restart":
+		permissions := forResourceType("edit")(args)
+		for i, permission := range permissions {
+			if restartKinds[strings.TrimSuffix(strings.TrimPrefix(permission, "resource."), ".edit")] {
+				permissions[i] = permission + orPermission + restartKey
+			}
+		}
+		return permissions
 	}
 	return forResourceType("edit")(args)
 }

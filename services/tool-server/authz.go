@@ -193,7 +193,7 @@ func authorizeToolCall(v tokenValidator, headers http.Header, tool, clusterID st
 	var missing []string
 	for _, permission := range required {
 		if !holdsForTool(payload, permission, clusterID) {
-			missing = append(missing, permission)
+			missing = append(missing, permissionWords(permission))
 		}
 	}
 	if len(missing) > 0 {
