@@ -6,7 +6,7 @@ import type { PodContextMenuPosition } from '../ClusterViewContext'
 // Cluster View's pod menu sits where the pod card was right-clicked. A scroll of the page or of a box holding that card
 // moves the card away from the menu, so it closes; a scroll elsewhere (the sidebar keeping the page's entry in view while
 // the page opens, which scrolls its own box for about 200 ms) leaves it open, as the workload lists' row menu does
-// (cand4 67c8f02c1). A resize closes it, and a menu with no card named closes on any scroll, as before.
+// (scrollMovesButton). A resize closes it, and a menu with no card named closes on any scroll, as before.
 
 vi.mock('react', async (original) => ({ ...(await original<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 const view = vi.hoisted(() => ({ menu: null as PodContextMenuPosition | null, set: vi.fn() }))
