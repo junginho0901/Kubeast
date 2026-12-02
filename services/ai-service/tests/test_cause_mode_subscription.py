@@ -129,12 +129,12 @@ def api_replies(*responses):
 
 
 async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUESTION, replies=(), cc=None, chosen=None,
-               answer_of=answers, limit=None, results_json=False, unavailable=None, stop_at=None, files=None):
+               answer_of=answers, limit=None, results_json=False, unavailable=None, stop_at=None, files=None, env=None):
     """One AI Chat turn with the model stood in: `replies` for the API-key loop (and a subscription's closing call; an
     exception is raised), `cc` for Claude Code, which `unavailable` says cannot run (claude_code.unavailable_reason);
     `chosen` the config chosen for the cause conclusion; `limit` both loops' limit (ai.chat.maxSteps and
     ai.providers.claudeCode.maxTurns); `stop_at(events, cc)` true closes the stream there, as a client that leaves;
-    `files` the question's (attachments.Turn), saved with their lines."""
+    `files` the question's (attachments.Turn), saved with their lines; `env` more switches to set (name: value)."""
     import asyncio
 
     from app.services.ai import streaming
@@ -144,6 +144,8 @@ async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUE
     monkeypatch.setenv("AI_CAUSE_MODE", mode)
     monkeypatch.setenv("AI_TIMELINE_CHANGES", "true")
     monkeypatch.setenv("AI_TOOL_RESULTS_JSON", "true" if results_json else "false")
+    for name, value in (env or {}).items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setattr(cause_brief, "_now", lambda: fx.NOW)
     monkeypatch.setattr(claude_code, "unavailable_reason", lambda: unavailable)
     if limit is not None:
