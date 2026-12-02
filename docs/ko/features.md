@@ -407,7 +407,7 @@
 - 어느 클러스터에서든 노드 셸의 Namespace(`nodeShell.namespace`)는 `resource.node.shell`을 가진 사람만 쓸 수 있습니다. 이 Namespace에서는 컨테이너를 호스트 수준의 권한으로 실행하는 파드를 허용하고, 노드 셸 로그에는 셸 화면의 내용이 담깁니다. 그래서 이 권한이 없으면 Namespace 안에서 아무것도 변경할 수 없고 파드의 exec·attach, 로그 파일, 로그에도 접근할 수 없습니다([자세히](cluster-requirements.md#9-노드-셸)).
 - **AI 도구에도 화면과 같은 권한 검사가 적용됩니다.** `ai.tool.<도구>`는 도구를 사용할 권한입니다. 채팅과 MCP 모두 호출할 때마다 대상 클러스터에서 해당 화면의 라우트가 요구하는 권한까지 확인합니다. 클러스터 RBAC에서 커스텀 역할 그룹에 더 넓은 권한을 바인딩했더라도 AI로 할 수 있는 작업은 해당 역할의 화면에서 허용하는 범위까지입니다.
   - `k8s_delete_resource`는 `resource.<kind>.delete`가 필요합니다.
-  - `k8s_patch_resource`, `k8s_scale`, annotate·label 도구, restart·pause·resume의 `k8s_rollout`은 `resource.<kind>.edit`이 필요합니다. Deployment, StatefulSet, DaemonSet의 재시작과 이미지 바꾸기 단추에도 같은 권한이 필요합니다. 스케일 단추는 Deployment와 StatefulSet에서만 보이며 권한 조건은 같습니다([워크로드 단추](#워크로드-단추)).
+  - `k8s_patch_resource`, `k8s_scale`, annotate·label 도구, restart·pause·resume의 `k8s_rollout`은 `resource.<kind>.edit`이 필요합니다. Deployment, StatefulSet, DaemonSet의 재시작과 이미지 바꾸기 단추에도 같은 권한이 필요합니다. 스케일 단추는 Deployment와 StatefulSet에서만 보이며 권한 조건은 같습니다([워크로드 단추](#워크로드-단추)). Deployment, StatefulSet, DaemonSet의 재시작은 해당 종류의 edit 권한 대신 역할 편집 화면의 Restart 키(`resource.workload.restart`)로도 할 수 있습니다. 재시작 단추도 같습니다.
   - `k8s_create_resource`는 `resource.<kind>.create`가 필요합니다.
   - `k8s_apply_manifest`와 미리 보기 `k8s_diff`에는 `resource.<kind>.edit`이 필요합니다. `kubectl apply`는 없는 객체를 만들기도 하므로, 아직 없는 객체에는 `resource.<kind>.create`도 필요합니다. 이 권한이 없으면 먼저 사용자 권한으로 객체를 조회하고, 객체가 없거나 클러스터가 답하지 않으면 거절합니다.
   - `k8s_execute_command`는 `resource.pod.exec`, undo의 `k8s_rollout`은 `resource.workload.rollback`이 필요합니다.
@@ -571,7 +571,7 @@ Deployment와 StatefulSet의 목록 행 메뉴(⋯)와 상세 패널 상단에�
 - **이미지 바꾸기**는 `kubectl set image`처럼 이름으로 고른 컨테이너나 init 컨테이너 하나의 이미지를 바꿉니다. 이미 그 이미지면 아무것도 보내지 않습니다.
 - 세 단추 모두 확인 창을 엽니다. 창에서는 워크로드의 현재 상태를 다시 읽고 요청을 보내기 전에 변경 내용을 보여 줍니다.
 - Argo CD: Application이 관리하는 워크로드에서는 다음 동기화 때 변경이 되돌아간다는 안내가 표시됩니다(`gitops.argocd.mode: warn`). `block` 모드에서는 드로어에 단추가 없고, 행에서 연 창은 콘솔에서 바꿀 수 없다고 알리고 아무것도 보내지 않습니다. 서버도 그곳의 다른 쓰기처럼 409로 거절합니다.
-- 권한: 각 단추를 사용하려면 해당 클러스터의 `resource.<kind>.edit` 권한이 필요합니다. 같은 종류에서 AI의 `k8s_rollout` restart·`k8s_scale`·`k8s_patch_resource`에 필요한 권한과 같습니다. Write와 Admin에는 있고 Read에는 없습니다. 사용자 지정 역할에는 해당 종류의 edit 권한이 있어야 합니다. 역할 편집 화면의 Restart 키(`resource.workload.restart`)로는 열리지 않습니다. AI의 재시작도 그 키로는 열리지 않습니다.
+- 권한: 각 단추를 사용하려면 해당 클러스터의 `resource.<kind>.edit` 권한이 필요합니다. 같은 종류에서 AI의 `k8s_rollout` restart·`k8s_scale`·`k8s_patch_resource`에 필요한 권한과 같습니다. Write와 Admin에는 있고 Read에는 없습니다. 사용자 지정 역할에는 해당 종류의 edit 권한이 있어야 합니다. 역할 편집 화면의 Restart 키(`resource.workload.restart`)는 세 종류 모두에서 재시작 단추만 엽니다. AI의 재시작도 이 키로 할 수 있습니다. 거절 메시지에는 해당 종류의 edit 권한과 이 키가 함께 표시됩니다.
   - 드로어는 Delete와 YAML Apply처럼 해당 객체를 patch할 권한이 있는지 클러스터에서도 확인합니다.
   - 행 메뉴는 목록의 만들기 단추처럼, 서버가 해당 사용자의 쓰기를 허용하는 Namespace의 행에만 표시됩니다(`writeGuardedNamespaces`). 목록에서 행마다 클러스터 권한을 확인하지는 않습니다. 개별 객체의 권한 확인 결과는 창에서 볼 수 있습니다.
   - 단추를 끄는 스위치는 없습니다. 권한이 없는 역할에는 단추가 보이지 않습니다.
