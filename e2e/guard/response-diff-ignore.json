@@ -42,12 +42,6 @@
       "tailCopies": true,
       "why": "A lease's holder renews it on a timer: kube-apiserver its identity lease and the kubelet its node's lease every 10 seconds, Kyverno its kyverno-health lease, and leader election (kube-scheduler, kube-controller-manager, Kyverno's controllers) every 2 seconds. A build's first live frame stays open up to 15 seconds, so how many renewals fall inside it is timing, and one build's frames can hold a lease's events past the other build's last. Only those events are taken, whole, and only while all three frames hold the lease's first event; an event both builds' frames hold is still compared cell by cell, and so is a lease one frame lacks.",
       "pr": "#946"
-    },
-    {
-      "route": "^/api/v1/ai/model-configs/uses$",
-      "cell": "^\\$\\.uses(\\.\\$length|\\[3\\]\\.(use|on|choice|answers|by|problem|chart_model|daily_token_budget))$",
-      "why": "The uses list has a fourth use, cause_conclusion (the model chosen to write the answer to a cause question and an alert investigation's report), with whether ai.causeMode runs it; the release compared against lists three.",
-      "pr": "#1219"
     }
   ]
 }
