@@ -18,7 +18,7 @@
   - A stopped answer is saved with the text so far and a "Stopped · usage not available" marker.
   - An answer whose connection closed before it ended is saved the same way, marked "Ended by an error".
   - Both are saved only while their question is still the newest message, so an answer the server already saved (stopped or cut just as it ended) is not saved twice.
-  - If the server rejects a question with an HTTP error, such as a 503 or a 413 for exceeding a limit, it does not save the question. The reason appears below it. The question returns to the input unless you've already typed something else there. AI Chat shares one input across conversations, so it restores the question only while that conversation is open.
+  - If the server rejects a question with an HTTP error, such as a 503 or a 413 for exceeding a limit, it does not save the question. The reason appears below it. The question returns to the input unless you've already typed something else there. AI Chat shares one input across conversations, so it restores the question only while that conversation is open. In the floating chat, a question sent from a suggestion button returns to the input the same way.
   - session-service accepts only the markers `{"stopped": true}` and `{"failed": true}`, no token counts.
   - The conversation follows new text only while you are at the bottom. When you scroll up, it stays put and a "Jump to latest" button appears.
   - Tables in answers have horizontal and vertical lines, and answers have the Kubeast icon next to them.
