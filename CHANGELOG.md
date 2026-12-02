@@ -6,7 +6,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Upgrading from 0.8.2
 
+No value has to change:
+
+- `ai.attachments` and `features.sharedWatch.listReads` are new and off by default, also with values kept from 0.8.2 (`--reset-then-reuse-values`). k8s-service gains the variable `SHARED_WATCH_LIST_READS`, `"false"`, so its pods roll once.
 - Migration 00037 adds the column `clusters.prometheus_tenant` and changes no other table; auth-service, session-service, k8s-service and ai-service wait for schema 37. A release before it reads the other columns by name and leaves the new one alone.
+- A cluster whose own Prometheus URL is a Grafana Mimir with multi-tenancy on takes its tenant in Admin → Clusters → Edit "Tenant (X-Scope-OrgID)". Empty sends none, as 0.8.2 did.
+- The Restart, Scale and Set image buttons have no switch: a role that holds `resource.<kind>.edit` for a Deployment, StatefulSet or DaemonSet sees them once upgraded ([Features](docs/features.md#workload-buttons)).
+- A script that runs several Helm upgrades, rollbacks or uninstalls through Kubeast at once can get a 503 that says to try again, when no place of the k8s-service answering it is free within 10 s (see Changed).
+- Upgrade with `--reset-then-reuse-values`. `--reuse-values` stops with that hint, as in 0.8.2.
 
 ### Added
 
