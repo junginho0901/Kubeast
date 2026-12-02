@@ -132,8 +132,8 @@ const replicaCards = (desired: (o: Obj) => number, ready: (o: Obj) => number, av
 const n = (v: unknown) => Number(v ?? 0)
 const AGE = 'nice-to-have: dates-pages.spec.ts compares the Pods age with kubectl; the format is formatAge everywhere'
 const ROW_MENU = 'the row menu (Restart, Scale, Set image) holds no value of the object; workload-actions.spec.ts presses it'
-// a column kubectl prints that the list did not show when this check came (0.8.4): the check holds the ones it does show
-const NOT_LISTED = 'kubectl prints it; the list did not show it in 0.8.3 either'
+// a column kubectl prints that the list did not show when this check came: the check holds the ones it does show
+const NOT_LISTED = 'kubectl prints it; the list did not show it before this check either'
 // the API server's default Table (a kind with no printer: Roles, LimitRanges) and that of CustomResourceDefinitions name
 // the date column Created At, which the lists show as Age
 const SAME_COLUMN: Record<string, string> = { 'Created At': 'Age' }
