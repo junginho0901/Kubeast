@@ -1841,7 +1841,6 @@
       "sessionNotFound": "This conversation no longer exists. Start a new one.",
       "claudeCodeBusy": "Claude Code is busy; ask again in a moment.",
       "attachmentsOff": "Files cannot be attached here: an administrator turns them on with ai.attachments.enabled.",
-      "attachmentsClaudeCode": "Files are not sent to a Claude subscription model. Ask without them, or an administrator picks another model in Admin → AI Models.",
       "attachmentBadData": "A file could not be read. Attach it again.",
       "attachmentImageType": "{{name}}: images are taken as PNG, JPEG, WebP or GIF.",
       "attachmentTextType": "{{name}}: text files are taken as .log, .txt, .yaml, .yml, .json, .csv or .md.",
