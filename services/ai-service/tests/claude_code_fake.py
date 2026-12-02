@@ -4,9 +4,12 @@ StreamEvent message_start (the response's id and usage), each block's start, its
 its stop, then message_delta (stop reason, output tokens) and message_stop; without it the AssistantMessages alone. Each
 AssistantMessage carries the response's message_id and its usage (agent-sdk/cost-tracking: output_tokens is the placeholder
 the API gave at message_start), and the ResultMessage its stop_reason and usage. A tool call is answered by the handler the
-provider registered, as Claude Code asks the in-process tool server. No model is called.
+provider registered, as Claude Code asks the in-process tool server, and its answer comes back as a UserMessage of a
+ToolResultBlock. No model is called.
 
-Script items: Response(...) · Raw(message) (any message as it is) · Result(...) · Raise(exception) · ("sleep", seconds)."""
+Script items: Response(...) · Raw(message) (any message as it is) · Result(...) · Raise(exception) · ("sleep", seconds) ·
+GoOn() and GiveUp(), what Claude Code 2.1.330 sends after a response cut at its length (probed against a stand-in API:
+its word to go on, three times at most, then its message in place of the rest)."""
 from __future__ import annotations
 
 import asyncio
@@ -41,6 +44,21 @@ class AssistantMessage:
     usage: Optional[dict] = None
     message_id: Optional[str] = None
     stop_reason: Optional[str] = None
+
+
+@dataclass
+class ToolResultBlock:
+    tool_use_id: str
+    content: Any = None
+    is_error: Optional[bool] = None
+
+
+@dataclass
+class UserMessage:
+    content: Any
+    uuid: str = "u"
+    parent_tool_use_id: Optional[str] = None
+    tool_use_result: Any = None
 
 
 @dataclass
@@ -99,6 +117,23 @@ def Result(subtype="success", *, is_error=False, num_turns=1, result=None, usage
                          errors=errors, api_error_status=status, stop_reason=stop_reason)
 
 
+GO_ON = ("Output token limit hit. Resume directly — no apology, no recap of what you were doing. Pick up mid-thought "
+         "if that is where the cut happened. Break remaining work into smaller pieces.")
+GAVE_UP = ("API Error: Claude's response exceeded the 128000 output token maximum. To configure this behavior, set the "
+           "CLAUDE_CODE_MAX_OUTPUT_TOKENS environment variable.")
+
+
+def GoOn() -> Raw:
+    """Claude Code's word to go on after a response that stopped at max_tokens: a user message of one text block."""
+    return Raw(UserMessage(content=[TextBlock(GO_ON)]))
+
+
+def GiveUp() -> Raw:
+    """Claude Code's message in place of the rest once it has gone on three times; its result is then
+    Result(is_error=True, result=GAVE_UP, stop_reason="stop_sequence")."""
+    return Raw(AssistantMessage(content=[TextBlock(GAVE_UP)], model="<synthetic>", error="max_output_tokens"))
+
+
 def _placeholder(usage: Optional[dict]) -> Optional[dict]:
     """The usage an AssistantMessage carries: the response's input and cache tokens, output_tokens as at message_start."""
     if usage is None:
@@ -111,7 +146,7 @@ def make_sdk(script):
     state["tool_results"] what each handler answered."""
     sdk = types.ModuleType("claude_agent_sdk")
     sdk.TextBlock, sdk.ToolUseBlock, sdk.AssistantMessage, sdk.ResultMessage = TextBlock, ToolUseBlock, AssistantMessage, ResultMessage
-    sdk.StreamEvent, sdk.RateLimitEvent = StreamEvent, RateLimitEvent
+    sdk.StreamEvent, sdk.RateLimitEvent, sdk.UserMessage, sdk.ToolResultBlock = StreamEvent, RateLimitEvent, UserMessage, ToolResultBlock
     state = {"options": [], "log": [], "tool_results": []}
     runs = [list(script)] if not script or not isinstance(script[0], list) else [list(s) for s in script]
 
@@ -163,8 +198,10 @@ def make_sdk(script):
                     if partial:
                         yield StreamEvent({"type": "message_stop"})
                     server = options.mcp_servers.get(claude_code.TOOL_SERVER) if step.calls else None
-                    for name, args in step.calls:
-                        state["tool_results"].append(await server["tools"][name].handler(args))
+                    for n, (name, args) in enumerate(step.calls):
+                        answer = await server["tools"][name].handler(args)
+                        state["tool_results"].append(answer)
+                        yield UserMessage(content=[ToolResultBlock(f"toolu_{n}", answer.get("content"))], tool_use_result=answer)
                 elif isinstance(step, Raw):
                     yield step.message
                 elif isinstance(step, ResultMessage):

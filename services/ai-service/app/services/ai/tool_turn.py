@@ -199,7 +199,7 @@ async def answer_once(service, messages: list[dict[str, Any]], *, remaining: Cal
             raise
         if usage is not None:
             usage_acct.add_usage(usage, done.usage, prompt_chars=usage_acct.prompt_chars(messages, None))
-        return (done.text or "").strip(), ""
+        return (done.text or "").strip(), _cut(getattr(done, "finish_reason", None))
     kept = no_more_calls(service, tools)
     resp = await asyncio.wait_for(
         service.client.chat.completions.create(model=service.model, messages=messages, temperature=0.2,
@@ -261,9 +261,11 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         out.usage["model_calls"] += max(0, cc.turns - 1)  # one run, cc.turns model calls
         out.steps = max(1, turns_before + cc.turns)
         out.answer = cc.text.strip() if cc.finish_reason != "max_turns" else ""
-        # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them
+        out.finish_reason = _cut(getattr(cc, "finish_reason", None))
+        # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them;
+        # a report cut at its length gets no note, as with an API key
         note = (cause.note_before_answer(steps_left=max_steps - turns_before - cc.turns, draft=out.answer)
-                if cause is not None and out.answer else None)
+                if cause is not None and out.answer and out.finish_reason != "length" else None)
         if note is None:
             break
         transcript += [{"role": "assistant", "content": out.answer}, {"role": "user", "content": note}]
@@ -287,4 +289,11 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     usage_acct.add_usage(out.usage, done.usage, prompt_chars=usage_acct.prompt_chars(closing, None))
     out.steps += 1
     out.answer = done.text.strip()
+    out.finish_reason = _cut(getattr(done, "finish_reason", None))
     return out
+
+
+def _cut(finish_reason: Optional[str]) -> str:
+    """A subscription's run's finish reason as the investigator reads an API-key call's: "length" when its answer stopped
+    at its length (claude_code._Stop), else "", as before."""
+    return "length" if finish_reason == "length" else ""

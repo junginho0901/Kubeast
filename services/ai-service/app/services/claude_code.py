@@ -522,9 +522,62 @@ def _ended(stderr: deque, seen: dict, unsent: str = "") -> ClaudeCodeError:
     return ClaudeCodeError(text, **seen)
 
 
-def _result_error(result, seen: Optional[dict] = None) -> Optional[ClaudeCodeError]:
-    """An error result as an exception; None for a successful one or a run cut off at max turns."""
+# What Claude Code calls an answer cut at its output limit (AssistantMessage.error; agent-sdk/python "AssistantMessage").
+MAX_OUTPUT_ERROR = "max_output_tokens"
+
+
+def _goes_on(sdk, message) -> bool:
+    """Whether the message is Claude Code's own word to go on with an answer cut at its length: a user message that holds
+    no tool result (Claude Code 2.1.330 sends "Output token limit hit. Resume directly …" after a response that stopped at
+    max_tokens, three times at most, and then ends the run with the MAX_OUTPUT_ERROR message)."""
+    user = getattr(sdk, "UserMessage", None)
+    if user is None or not isinstance(message, user) or getattr(message, "parent_tool_use_id", None) \
+            or getattr(message, "tool_use_result", None) is not None:
+        return False
+    content = getattr(message, "content", None)
+    return not (isinstance(content, list) and any(getattr(b, "tool_use_id", None) for b in content))
+
+
+class _Stop:
+    """Whether a run ended on a model response that stopped at its length and that Claude Code did not go on with: its
+    message_delta's stop_reason (with partial messages) or its AssistantMessage's, or the message Claude Code writes in
+    place of the rest once it has gone on three times (MAX_OUTPUT_ERROR, "Claude's response exceeded the … output token
+    maximum", whose result is an error result with stop_reason stop_sequence). The result's stop_reason (max_tokens: "hit
+    the output token limit", agent-sdk/agent-loop) says it too (cut). Claude Code's word to go on (_goes_on), and another
+    error after it, end what an earlier cut said."""
+
+    def __init__(self):
+        self.last = False
+
+    def feed(self, sdk, message) -> None:
+        if _goes_on(sdk, message):
+            self.last = False
+            return
+        stream_event = getattr(sdk, "StreamEvent", None)
+        if stream_event is not None and isinstance(message, stream_event):
+            event = message.event or {}
+            if event.get("type") == "message_start":
+                self.last = False
+            elif event.get("type") == "message_delta":
+                self.last = (event.get("delta") or {}).get("stop_reason") == "max_tokens"
+        elif isinstance(message, sdk.AssistantMessage):
+            error = getattr(message, "error", None)
+            if error == MAX_OUTPUT_ERROR or getattr(message, "stop_reason", None) == "max_tokens":
+                self.last = True
+            elif error:
+                self.last = False
+
+    def cut(self, result) -> bool:
+        return self.last or getattr(result, "stop_reason", None) == "max_tokens"
+
+
+def _result_error(result, seen: Optional[dict] = None, stop: Optional[_Stop] = None) -> Optional[ClaudeCodeError]:
+    """An error result as an exception; None for a successful one, a run cut off at max turns or one whose answer stopped
+    at its length after Claude Code went on with it, which stands as the API-key path's does after its continuations
+    (finish reason "length")."""
     if not getattr(result, "is_error", False) or result.subtype == "error_max_turns":
+        return None
+    if stop is not None and stop.cut(result):
         return None
     from app.services.redact import redact_text
     detail = result.result or "; ".join(result.errors or []) or result.subtype
@@ -534,12 +587,12 @@ def _result_error(result, seen: Optional[dict] = None) -> Optional[ClaudeCodeErr
 
 
 async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
-               on_wait: Optional[Callable[[bool], None]] = None):
+               on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None):
     """_run_once, counted in kubeast_ai_model_requests_total: ok, or the refusal kind (a busy run is not counted)."""
     from app.services.ai import model_requests
 
     try:
-        result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait)
+        result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)
     except Exception as e:
         model_requests.failed(e)
         raise
@@ -548,13 +601,14 @@ async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any
 
 
 async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
-                    on_wait: Optional[Callable[[bool], None]] = None):
+                    on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None):
     """One Claude Code run within its lane's concurrency limits and the turn timeout; returns its result message.
-    on_wait hears when the run waits for a slot and when it starts (_slot). A run that fails after it started carries
-    the tokens its responses reported (_with_spent)."""
+    on_wait hears when the run waits for a slot and when it starts (_slot); `stop` whether its last answer was cut. A run
+    that fails after it started carries the tokens its responses reported (_with_spent)."""
     result = None
     seen: dict = {}
     spent = _Spent()
+    stop = stop if stop is not None else _Stop()
     async with _slot(lane, on_wait):
         try:
             async with asyncio.timeout(turn_timeout()):
@@ -564,6 +618,7 @@ async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable
                     else:
                         _note_refusal(sdk, message, seen)
                         spent.feed(sdk, message)
+                        stop.feed(sdk, message)
                     on_message(message)
         except TimeoutError:
             raise _with_spent(ClaudeCodeError(f"Claude Code did not finish within {int(turn_timeout())} s"), spent) from None
@@ -574,7 +629,7 @@ async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable
                 raise _with_spent(_failure(e, stderr, seen, _not_taken(prompt)), spent) from None
     if result is None:
         raise _with_spent(_ended(stderr, seen, _not_taken(prompt)), spent)
-    error = _result_error(result, seen)
+    error = _result_error(result, seen, stop)
     if error:
         raise _with_spent(error, spent, result)
     return result
@@ -584,6 +639,7 @@ async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable
 class Completion:
     text: str = ""
     usage: Optional[dict] = None
+    finish_reason: str = "stop"  # "length": the answer stopped at its length (_Stop)
 
 
 @dataclass
@@ -601,26 +657,37 @@ async def complete(messages: Sequence[dict], *, model: str, token: str, lane: st
     sdk = _sdk()
     system_prompt, prompt = prompt_of(messages)
     stderr: deque = deque(maxlen=STDERR_LINES)
+    stop, pieces, written = _Stop(), _TextPieces(sdk), []
     with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
         options = _options(sdk, model=model, system_prompt=system_prompt, token=token, workdir=workdir,
                            stderr=stderr.append, answer_tokens=answer_tokens)
-        result = await _run(sdk, prompt, options, lambda _m: None, stderr, lane)
+        result = await _run(sdk, prompt, options, lambda m: written.extend(pieces.feed(m)), stderr, lane, stop=stop)
+    if stop.cut(result) or pieces.went_on:  # the whole answer, not the last part or the error Claude Code put in its place
+        return Completion(text="".join(written), usage=usage_of(result.usage),
+                          finish_reason="length" if stop.cut(result) else "stop")
     return Completion(text=str(result.result or ""), usage=usage_of(result.usage))
 
 
 class _TextPieces:
     """The answer's text as it is written: each text_delta StreamEvent as it comes, with a blank line where a
     text block starts after earlier text (the paragraphs the API-key path shows). An assistant message whose text
-    came as deltas is not sent again; one without deltas is sent whole."""
+    came as deltas is not sent again; one without deltas is sent whole. The text Claude Code goes on with after an answer
+    cut at its length (_goes_on) follows that answer with no blank line, as the API-key path's continuation does."""
 
     def __init__(self, sdk):
         self._sdk = sdk
         self._sent = False       # some text went out
         self._new_block = False  # the next piece opens a text block
         self._deltas = False     # text deltas since the last assistant message
+        self._joins = False      # the next piece goes on with the text before it
+        self.went_on = 0         # the times Claude Code went on with a cut answer
 
     def feed(self, message) -> list[str]:
         sdk = self._sdk
+        if _goes_on(sdk, message):
+            self._joins = True
+            self.went_on += 1
+            return []
         if isinstance(message, sdk.StreamEvent):
             event = message.event or {}
             kind = event.get("type")
@@ -632,8 +699,8 @@ class _TextPieces:
                     self._deltas = True
                     return [self._piece(text)]
             return []
-        if not isinstance(message, sdk.AssistantMessage):
-            return []
+        if not isinstance(message, sdk.AssistantMessage) or getattr(message, "error", None) == MAX_OUTPUT_ERROR:
+            return []  # Claude Code's words in place of the rest of an answer cut at its length are no part of it
         pieces = []
         if not self._deltas:
             for block in message.content:
@@ -644,8 +711,8 @@ class _TextPieces:
         return pieces
 
     def _piece(self, text: str) -> str:
-        sep = "\n\n" if self._new_block and self._sent else ""
-        self._new_block, self._sent = False, True
+        sep = "\n\n" if self._new_block and self._sent and not self._joins else ""
+        self._new_block, self._sent, self._joins = False, True, False
         return sep + text
 
 
@@ -659,6 +726,7 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
     sdk = _sdk()
     system_prompt, prompt = prompt_of(messages)
     pieces = _TextPieces(sdk)
+    stop = _Stop()
     queue: asyncio.Queue = asyncio.Queue()
     done = object()
     started = False
@@ -678,7 +746,7 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
             with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
                 options = _options(sdk, model=model, system_prompt=system_prompt, token=token, workdir=workdir,
                                    stderr=stderr.append, partial=True, answer_tokens=answer_tokens)
-                queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait)))
+                queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)))
         except Exception as e:  # handed to the consumer; cancellation is not caught
             queue.put_nowait((done, e))
 
@@ -691,6 +759,10 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
                 if isinstance(value, Exception):
                     value.started = started
                     raise value
+                if stop.cut(value) or pieces.went_on:  # the whole answer as it was sent (Completion.finish_reason)
+                    yield Completion(text="".join(sent), usage=usage_of(value.usage),
+                                     finish_reason="length" if stop.cut(value) else "stop")
+                    return
                 text = str(value.result or "".join(sent))
                 if not sent and text:
                     yield text  # nothing came in pieces
@@ -725,7 +797,7 @@ class _Completions:
         if not stream:
             done = await complete(messages, model=model or self._model, token=self._token, answer_tokens=self._answer_tokens)
             message = SimpleNamespace(content=done.text, tool_calls=None, role="assistant")
-            return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop", index=0)],
+            return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason=done.finish_reason, index=0)],
                                    usage=_usage_ns(done.usage), model=model or self._model)
 
         async def chunks():  # the text as it is written, then the end and the usage, as an API stream ends
@@ -734,9 +806,10 @@ class _Completions:
                 if isinstance(item, Queued):
                     yield SimpleNamespace(choices=[], usage=None, queued=item.waiting)
                     continue
-                if isinstance(item, Completion):
+                if isinstance(item, Completion):  # "length": cut after Claude Code went on with it (_Stop)
                     end = SimpleNamespace(content=None, tool_calls=None, role=None)
-                    yield SimpleNamespace(choices=[SimpleNamespace(delta=end, finish_reason="stop", index=0)], usage=None)
+                    yield SimpleNamespace(choices=[SimpleNamespace(delta=end, finish_reason=item.finish_reason, index=0)],
+                                          usage=None)
                     yield SimpleNamespace(choices=[], usage=_usage_ns(item.usage))
                     return
                 delta = SimpleNamespace(content=item, tool_calls=None, role="assistant")
@@ -750,7 +823,7 @@ class TurnResult:
     parts: list = field(default_factory=list)  # the turn in order: ("text", str) / ("tool", call_id) — the saved answer
     tool_calls: int = 0
     turns: int = 0                 # the model responses seen: a response's tool calls share its number
-    finish_reason: Optional[str] = None
+    finish_reason: Optional[str] = None  # stop, max_turns, or length: the last answer stopped at its length (_Stop)
     usage: Optional[dict] = None
 
 
@@ -819,9 +892,12 @@ class ClaudeCodeChat:
             sdk_tools.append(sdk.tool(name, fn.get("description") or "", tool_schema(fn.get("parameters")))(handler_for(name)))
         server = sdk.create_sdk_mcp_server(TOOL_SERVER, "1.0.0", sdk_tools) if sdk_tools else None
         pieces = _TextPieces(sdk)
+        stop = _Stop()
 
         def on_message(message) -> None:
-            if isinstance(message, sdk.AssistantMessage) and state["fresh"]:
+            if _goes_on(sdk, message):
+                state["fresh"] = True  # the response that goes on with a cut answer is a model call, as num_turns counts it
+            elif isinstance(message, sdk.AssistantMessage) and state["fresh"]:
                 state["turn"], state["fresh"] = state["turn"] + 1, False
             for piece in pieces.feed(message):
                 queue.put_nowait(("text", piece))
@@ -837,7 +913,7 @@ class ClaudeCodeChat:
                                        workdir=workdir, server=server, allowed=[TOOL_PREFIX + n for n in names],
                                        turns=turn_limit or max_turns(), stderr=stderr.append, partial=True,
                                        answer_tokens=self._answer_tokens)
-                    queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait)))
+                    queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)))
             except Exception as e:  # handed to the consumer; cancellation is not caught
                 queue.put_nowait((done, e))
 
@@ -856,9 +932,11 @@ class ClaudeCodeChat:
                     out.turns = state["turn"]  # Claude Code's num_turns counts one more on a run cut at max_turns
                     if value.subtype == "error_max_turns":
                         out.finish_reason, out.text = "max_turns", ""
-                    else:
+                    elif stop.cut(value):  # what it wrote after its last call, not the error Claude Code put after it
+                        out.finish_reason, out.text = "length", answer
+                    else:  # the result holds the last response's text alone: an answer Claude Code went on with is `answer`
                         out.finish_reason = "stop"
-                        out.text = str(value.result or answer)
+                        out.text = answer if pieces.went_on else str(value.result or answer)
                     return
                 if kind == "text":  # a piece carries its paragraph break; the saved answer starts without one
                     answer = answer + value if answer else value.lstrip("\n")

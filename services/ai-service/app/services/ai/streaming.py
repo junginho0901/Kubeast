@@ -1177,9 +1177,11 @@ async def session_chat_stream(
                     turn_completed = True
                     yield "data: [DONE]\n\n"
                     return
-                waited = hold and cc_turn.finish_reason == "stop"
+                # an answer cut at its length after Claude Code went on with it gets no note, as with an API key
+                cut = cc_turn.finish_reason == "length"
+                waited = hold and (cc_turn.finish_reason == "stop" or cut)
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
-                        if waited and cc_turn.text.strip() else None)
+                        if waited and not cut and cc_turn.text.strip() else None)
                 again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
                 if note is None and ask_again and not asked_again and cc_turn.text.strip():
                     asked_again = True
@@ -1477,8 +1479,8 @@ async def session_chat_stream(
 
                 log.debug("[DEBUG] Streaming completed. finish_reason=%s, length=%d", last_finish_reason, len(assistant_content))
 
-                # 길이 제한으로 잘렸다면 이어서 최대 3회까지 추가 스트리밍
-                if last_finish_reason == "length":
+                # 길이 제한으로 잘렸다면 이어서 최대 3회까지 추가 스트리밍 (a subscription's closing run went on in Claude Code)
+                if last_finish_reason == "length" and not read_so_far:
                     max_continuations = 3
                     for continuation_index in range(1, max_continuations + 1):
                         log.debug("[DEBUG] Continuation %s/%s", continuation_index, max_continuations)
