@@ -284,7 +284,9 @@ func TestRestartSetsRestartedAtAsKubectlDoes(t *testing.T) {
 	for plural, kind := range workloadKinds {
 		t.Run(kind, func(t *testing.T) {
 			rig := newWorkloadRig(t, workloadWriter)
+			start := time.Now().Truncate(time.Second)
 			w := rig.do(http.MethodPost, "/api/v1/namespaces/shop/"+plural+"/web/restart", "")
+			end := time.Now()
 			if w.Code != http.StatusOK {
 				t.Fatalf("%d %s", w.Code, w.Body.String())
 			}
@@ -292,8 +294,13 @@ func TestRestartSetsRestartedAtAsKubectlDoes(t *testing.T) {
 				RestartedAt string `json:"restarted_at"`
 			}
 			_ = json.Unmarshal(w.Body.Bytes(), &answer)
-			if _, err := time.Parse(time.RFC3339, answer.RestartedAt); err != nil {
-				t.Fatalf("restarted_at %q: %v", answer.RestartedAt, err)
+			// kubectl rollout restart writes time.Now().Format(time.RFC3339): whole seconds and the offset
+			at, err := time.Parse(time.RFC3339, answer.RestartedAt)
+			if err != nil || at.Format(time.RFC3339) != answer.RestartedAt {
+				t.Fatalf("restarted_at %q is not RFC 3339 in whole seconds (%v)", answer.RestartedAt, err)
+			}
+			if at.Before(start) || at.After(end) {
+				t.Errorf("restarted_at %s is not the time of the request (%s to %s)", answer.RestartedAt, start.Format(time.RFC3339), end.Format(time.RFC3339))
 			}
 			sent := rig.cluster.sent()
 			if len(sent) != 1 || sent[0].path != "/apis/apps/v1/namespaces/shop/"+plural+"/web" || sent[0].contentType != "application/strategic-merge-patch+json" {
