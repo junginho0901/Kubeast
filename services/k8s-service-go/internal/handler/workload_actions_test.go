@@ -231,9 +231,9 @@ func workloadActions(plural string) []workloadAction {
 	return out
 }
 
-// Admin and Write do each action on each kind, as the person; Read and a holder of the catalog's Restart key alone are
-// refused naming resource.<kind>.edit, with an access-denied row and nothing sent; a grant limited to one namespace does
-// them there and nowhere else.
+// Admin and Write do each action on each kind, as the person; Read, and a holder of the catalog's Restart key alone for
+// what is not a restart, are refused naming resource.<kind>.edit, with an access-denied row and nothing sent; a grant
+// limited to one namespace does them there and nowhere else.
 func TestTheWorkloadButtonsAskTheKindsEditPermission(t *testing.T) {
 	onlyRestartKey := auth.TokenPayload{UserID: "u1", Email: signedInUser, Perms: auth.PermissionMatrix{"c": {"resource.*.read", "resource.workload.restart"}}, Roles: map[string]string{"c": "Read"}}
 	for plural, kind := range workloadKinds {
@@ -252,6 +252,9 @@ func TestTheWorkloadButtonsAskTheKindsEditPermission(t *testing.T) {
 				})
 			}
 			for name, who := range map[string]auth.TokenPayload{"Read": workloadReader, "the Restart key alone": onlyRestartKey} {
+				if name == "the Restart key alone" && a.name == "restart" {
+					continue // TestTheRestartKeyAloneRestartsAndDoesNothingElse
+				}
 				t.Run(kind+" "+a.name+" "+name, func(t *testing.T) {
 					rig := newWorkloadRig(t, who)
 					w := rig.do(a.method, a.path, a.body)
@@ -278,6 +281,60 @@ func TestTheWorkloadButtonsAskTheKindsEditPermission(t *testing.T) {
 			})
 		}
 	}
+}
+
+// The role editor's Restart key opens a restart of each of the three kinds, as the AI's restart: sent as the person with
+// its row, and nothing else (scale and set image are refused above). A refusal of a restart names the kind's edit and the
+// key. With Argo CD's guard in block mode the key alone reaches the guard, which refuses a managed workload.
+func TestTheRestartKeyAloneRestartsAndDoesNothingElse(t *testing.T) {
+	onlyRestartKey := auth.TokenPayload{UserID: "u1", Email: signedInUser, Perms: auth.PermissionMatrix{"c": {"resource.*.read", "resource.workload.restart"}}, Roles: map[string]string{"c": "Read"}}
+	for plural, kind := range workloadKinds {
+		t.Run(kind, func(t *testing.T) {
+			rig := newWorkloadRig(t, onlyRestartKey)
+			if w := rig.do(http.MethodPost, "/api/v1/namespaces/shop/"+plural+"/web/restart", ""); w.Code != http.StatusOK {
+				t.Fatalf("%d %s", w.Code, w.Body.String())
+			}
+			if sent := rig.cluster.sent(); len(sent) != 1 || sent[0].user != signedInUser {
+				t.Errorf("writes %+v, want one as %s", sent, signedInUser)
+			}
+			if got := rig.audit.actions(); len(got) != 1 || got[0] != "k8s."+strings.ToLower(kind)+".restart" {
+				t.Errorf("rows %v", got)
+			}
+		})
+		t.Run(kind+" refused names both", func(t *testing.T) {
+			rig := newWorkloadRig(t, workloadReader)
+			w := rig.do(http.MethodPost, "/api/v1/namespaces/shop/"+plural+"/web/restart", "")
+			want := "requires resource." + strings.ToLower(kind) + ".edit permission in cluster \\\"c\\\", or resource.workload.restart"
+			if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), want) {
+				t.Fatalf("%d %s, want 403 with %s", w.Code, w.Body.String(), want)
+			}
+		})
+	}
+	t.Run("another cluster's key", func(t *testing.T) {
+		elsewhere := auth.TokenPayload{UserID: "u1", Email: signedInUser, Perms: auth.PermissionMatrix{"c": {"resource.*.read"}, "other": {"resource.workload.restart"}}, Roles: map[string]string{"c": "Read"}}
+		rig := newWorkloadRig(t, elsewhere)
+		if w := rig.do(http.MethodPost, "/api/v1/namespaces/shop/deployments/web/restart", ""); w.Code != http.StatusForbidden {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		if sent := rig.cluster.sent(); len(sent) != 0 {
+			t.Errorf("writes %+v", sent)
+		}
+	})
+	t.Run("Argo CD block", func(t *testing.T) {
+		c := newArgoCluster(t)
+		c.trackedBy = map[string]string{"web-app": "the-app"}
+		rig := newArgoRig(t, c, argoBlock, argoHolding("resource.*.read", "resource.workload.restart"))
+		w := rig.do(http.MethodPost, "/api/v1/namespaces/shop/deployments/web-app/restart", "")
+		if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "managed by Argo CD application the-app") {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		if got := c.seenWrites(); len(got) != 0 {
+			t.Errorf("writes %v", got)
+		}
+		if len(rig.refusals()) != 1 {
+			t.Errorf("refusals %+v", rig.refusals())
+		}
+	})
 }
 
 func TestRestartSetsRestartedAtAsKubectlDoes(t *testing.T) {

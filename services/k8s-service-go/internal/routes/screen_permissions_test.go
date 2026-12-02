@@ -199,7 +199,13 @@ func TestTheRouteBehindAToolAsksWhatTheTableSays(t *testing.T) {
 			t.Fatalf("%s %v asks %v, want one permission", c.tool, c.args, want)
 		}
 		rec := askAsToolsOnly(r, c.method, c.path)
-		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "requires "+want[0]+" permission") {
+		// one permission, or several any one of which does (a|b, a restart's): the refusal names the first, then the others
+		alternatives := strings.Split(want[0], "|")
+		named := rec.Code == http.StatusForbidden && strings.Contains(rec.Body.String(), "requires "+alternatives[0]+" permission")
+		for _, other := range alternatives[1:] {
+			named = named && strings.Contains(rec.Body.String(), other)
+		}
+		if !named {
 			t.Errorf("%s: %s %s: status %d body %s, want 403 naming %s", c.tool, c.method, c.path, rec.Code, rec.Body.String(), want[0])
 		}
 	}

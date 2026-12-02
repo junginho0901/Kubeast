@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 )
 
 // gitopsRoutePermission asks the permission the route's own handler asks, so the
@@ -22,6 +23,10 @@ func (h *Handler) gitopsRoutePermission(r *http.Request) error {
 		return h.requirePermissionForCluster(r, "resource."+permResource(kind)+".edit")
 	}
 	if perm, ok := gitopsWritePermissions[key]; ok {
+		if strings.HasSuffix(key, "/{name}/restart") {
+			// a workload's restart, which also takes the Restart key (requireRestartPermission)
+			return h.requireRestartPermission(r, kindFromPath(routePattern(r)))
+		}
 		return h.requirePermissionForCluster(r, perm)
 	}
 	return nil
