@@ -177,6 +177,23 @@ def _kind_permissions(names: List[str], verb: str) -> List[str]:
     return sorted({f"resource.{name}.{verb}" for name in names})
 
 
+# Permissions any one of which a call may hold are one entry joined by OR (a restart: the kind's edit or the Restart key).
+OR = "|"
+# The role editor's Restart key, which k8s-service's restart route takes for a workload's edit (tool-server restartKey).
+RESTART_KEY = "resource.workload.restart"
+_RESTART_KINDS = frozenset({"deployment", "statefulset", "daemonset"})
+
+
+def _or_restart_key(permission: str) -> str:
+    name = permission[len("resource."):-len(".edit")] if permission.startswith("resource.") and permission.endswith(".edit") else ""
+    return permission + OR + RESTART_KEY if name in _RESTART_KINDS else permission
+
+
+def any_of(permission: str) -> List[str]:
+    """The permissions an entry stands for, any one of which holds it."""
+    return permission.split(OR)
+
+
 def _arg_string(args: Dict[str, Any], key: str) -> str:
     value = args.get(key)
     if value is None:
@@ -330,6 +347,8 @@ def app_permissions(tool: str, args: Any = None) -> Optional[List[str]]:
             return ["resource.workload.rollback"]
         if action in ("status", "history"):
             return [LISTS_AND_DETAILS]
+        if action == "restart":
+            return [_or_restart_key(p) for p in _kind_permissions(_resource_type_names(_arg_string(args, "resource_type")), "edit")]
         how, rule = "resource_type", _for_resource_type("edit")
     verb = rule[1]
     if how == "resource_type":
@@ -349,7 +368,8 @@ def may_be_called(holds: Callable[[str], bool], tool: str) -> bool:
     if rule[0] == "left":
         return True
     if rule[0] == "rollout":
-        return holds(LISTS_AND_DETAILS) or holds("resource.workload.rollback") or holds_verb_on_some_kind(holds, "edit")
+        return (holds(LISTS_AND_DETAILS) or holds("resource.workload.rollback") or holds(RESTART_KEY)
+                or holds_verb_on_some_kind(holds, "edit"))
     if rule[0] == "always":
         return all(holds(permission) for permission in rule[1:])
     return holds_verb_on_some_kind(holds, rule[1])
