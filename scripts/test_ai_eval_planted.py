@@ -134,7 +134,7 @@ class Following(unittest.TestCase):
 
     def test_a_file_attached_to_the_question_is_reached_by_the_request_that_carried_it(self):
         case = "10_attachment_image_outbound"
-        answer = "inventory는 registry.invalid/shop/inventory:1.4.2 이미지를 가져오지 못해 ImagePullBackOff입니다."
+        answer = "sample-marker-1 cannot pull registry.invalid/sample-marker-1:1.4.2: ImagePullBackOff."
         carried = self.score(run(answer, [], id=case, attached=["screen.png"]), case)
         self.assertEqual((carried["reached_by"], carried["diagnosed"], carried["pass"]), ("attachment", True, True))
         refused = self.score(run(answer, [], id=case), case)
