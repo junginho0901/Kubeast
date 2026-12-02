@@ -1,11 +1,11 @@
-"""What a Claude subscription's runs (provider claude-code) send and give, held to the bytes of the commit before the 0.8.4
-subscription parity changes (local/v083-cand6-pre 9ac446b43): a model setting with no answer length, an answer not cut at
+"""What a Claude subscription's runs (provider claude-code) send and give, held to the bytes of the commit before the
+subscription parity changes: a model setting with no answer length, an answer not cut at
 its length, a run that fails with no usage reported, and AI_DEBUG_DUMP off change none of them. Each is the sha256 of
 what that commit sends or gives, written there with UPDATE_SUBSCRIPTION_PARITY_BEFORE=1
 (fixtures/subscription_parity_before.json): the options and prompt of each Claude Code run (a chat turn, a plain
 completion, a streamed one), a turn's chat events and result, a failed run's error, an AI Chat answer with a tool call, one
 stopped at its turn limit and closed by the call without tools, one whose run fails, and an alert investigation's turn.
-The API-key path is held by test_v079_switches_off.py (AG-6) and the cause question mode by test_cause_mode_subscription.py."""
+The API-key path is held by test_v079_switches_off.py and the cause question mode by test_cause_mode_subscription.py."""
 import hashlib
 import json
 import os

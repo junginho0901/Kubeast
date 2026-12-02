@@ -1,5 +1,4 @@
-"""A Claude subscription chosen for the cause conclusion (model_uses.CAUSE_CONCLUSION; the AI quality plan's candidate D):
-Claude Code reads no tool result it did not call itself, so the chosen subscription writes in one plain completion of
+"""A Claude subscription chosen for the cause conclusion (model_uses.CAUSE_CONCLUSION): Claude Code reads no tool result it did not call itself, so the chosen subscription writes in one plain completion of
 Claude Code, from the reading model's messages with each call taken out and its result between tool_turn.tool_results_text's
 markers in front of the loop's last instruction (cause_conclusion.for_subscription), as a subscription's closing call has
 them; in the lane of its caller. A run that fails, is busy or answers nothing keeps the reading model's answer, and the
