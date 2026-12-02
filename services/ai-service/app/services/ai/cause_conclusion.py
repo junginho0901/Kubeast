@@ -128,7 +128,8 @@ def request(messages: Sequence[Any], closing: str) -> list:
     return out
 
 
-def subscription(service: Any) -> bool:
+def on_subscription(service: Any) -> bool:
+    """Whether the service's model is a Claude subscription's (provider claude-code)."""
     from app.services.model_config_policy import SUBSCRIPTION_PROVIDER, provider_id
 
     return provider_id(getattr(service, "provider", None) or "") == SUBSCRIPTION_PROVIDER
@@ -218,7 +219,7 @@ class Conclusion:
             self.draft_checks = turn.checks_of(draft)  # with the chat's hypotheses, as the note reads a draft
         service = self.choice.service
         self.sent = request(messages, closing)
-        if subscription(service):
+        if on_subscription(service):
             return await self._write_on_subscription(service, usage, remaining, lane)
         kwargs = dict(model=service.model, messages=self.sent, temperature=TEMPERATURE,
                       max_tokens=limits.answer_tokens(service, answer_tokens))
