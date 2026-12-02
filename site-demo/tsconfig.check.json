@@ -1,0 +1,4 @@
+{
+  "extends": "./.release/frontend/tsconfig.json",
+  "include": ["main.tsx", "sample/*.ts", ".release/frontend/src/vite-env.d.ts", ".release/frontend/src/components/monaco/monacoInternals.d.ts"]
+}
