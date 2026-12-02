@@ -62,9 +62,9 @@ func (k *keptConn) closedByServer() (bool, error) {
 }
 
 // A server that leaves ends the connections a gateway keeps to it, the one idle then and the one whose answer is
-// under way, so the gateway's next request opens a new connection through the Service, to a server that stays. On
-// the 0.8.3 machine runs a leaving stream server refused a followed log's reconnect once a second for the drain's
-// whole wait (60 s), on nginx's kept connections, while the next server had been ready for 12 s.
+// under way, so the gateway's next request opens a new connection through the Service, to a server that stays. Before,
+// a stream server being replaced refused a followed log's reconnect once a second for the drain's whole wait (60 s),
+// on nginx's kept connections, while the next server had been ready for 12 s.
 func TestLeavingEndsTheConnectionsAGatewayKeeps(t *testing.T) {
 	underWay, answer := make(chan struct{}), make(chan struct{})
 	srv := newHTTPServer("", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
