@@ -543,16 +543,19 @@ async def test_the_cause_conclusion_is_chosen_as_the_others_are(call, db, rows, 
     assert await db.get_model_uses() == {}
 
 
-async def test_a_claude_subscription_cannot_be_chosen_to_write_the_conclusion(call, db, rows, monkeypatch):
+async def test_a_claude_subscription_is_chosen_to_write_the_conclusion_as_any_model_is(call, db, rows, monkeypatch):
+    """It writes from the calls' results between markers (cause_conclusion.for_subscription), so no provider is refused."""
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-test")
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    chat = await add(db, "chat", is_default=True)
     sub = await add(db, "sub", provider="claude-code", model="claude-sonnet-5-5", api_key_env="CLAUDE_CODE_OAUTH_TOKEN")
     res = await call("PUT", f"{ROUTE}/cause_conclusion", body={"config_id": sub.id})
-    assert (res.status_code, res.json()["detail"]) == (400, model_uses.SUBSCRIPTION_CONCLUSION)
-    assert (rows[-1]["result"], rows[-1]["error"]) == ("failure", model_uses.SUBSCRIPTION_CONCLUSION)
-    assert await db.get_model_uses() == {}
-    # one stored before (another version, a provider changed since) says so on the screen
-    await db.set_model_use(model_uses.CAUSE_CONCLUSION, sub.id)
-    assert by_use(await model_uses.describe(db))["cause_conclusion"]["problem"] == model_uses.SUBSCRIPTION_CONCLUSION
+    assert res.status_code == 200, res.text
+    use = by_use(res.json()["uses"])["cause_conclusion"]
+    assert (use["choice"]["name"], use["answers"]["name"], use["by"], use["problem"]) == ("sub", "sub", "choice", "")
+    assert (rows[-1]["result"], rows[-1]["after"]["to"]) == ("success", "sub")
+    assert await mcs.usage(db) == {chat.id: ["chat", "floating", "summary"], sub.id: ["cause_conclusion"]}
+    assert all(model_uses.refused_for(u, sub) == "" for u in model_uses.USES)
 
 
 async def test_choosing_and_taking_a_choice_away_is_recorded_with_what_it_was(call, db, rows):

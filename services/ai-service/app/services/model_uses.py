@@ -36,18 +36,12 @@ USES = (INVESTIGATION, INVESTIGATE_NOW, OPTIMIZATION, CAUSE_CONCLUSION)
 
 # InvestigationSettings.model_from of a run whose model was chosen here
 CHOSEN_IN = "Admin → AI Models"
-# A Claude subscription's model runs inside Claude Code, whose plain completion keeps no tool result of the conversation
-# (claude_code.split_messages): it would write the conclusion without what was read.
-SUBSCRIPTION_CONCLUSION = ("a Claude subscription cannot write the cause conclusion: Claude Code reads no tool result it "
-                           "did not call itself")
 
 
 def refused_for(use: str, config: Optional[ModelConfig]) -> str:
-    """Why this config cannot be chosen for this use whatever its key and address, or ""."""
-    from app.services.model_config_policy import SUBSCRIPTION_PROVIDER, provider_id
-
-    if use == CAUSE_CONCLUSION and config is not None and provider_id(config.provider or "") == SUBSCRIPTION_PROVIDER:
-        return SUBSCRIPTION_CONCLUSION
+    """Why this config cannot be chosen for this use whatever its key and address, or "": none is, by provider. A Claude
+    subscription writes the cause conclusion from the calls' results between markers in its request
+    (cause_conclusion.for_subscription), since Claude Code reads no tool result it did not call itself."""
     return ""
 
 

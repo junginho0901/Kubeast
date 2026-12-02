@@ -11,6 +11,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Changed
 
 - On a Claude subscription a model setting's answer length (`max_tokens`, Admin → AI Models "Answer length", a `ModelConfig`'s `spec.maxTokens`) is the output limit of each Claude Code run of that setting and of its Test, as `CLAUDE_CODE_MAX_OUTPUT_TOKENS`, which Claude Code lowers to the model's own cap. The field was off for the subscription and the value was not used. Empty keeps Claude Code's own length for the model ([Features](docs/features.md)).
+- With `ai.causeMode`, a Claude subscription model setting can be chosen for the cause conclusion (Admin → AI Models "Which model answers", `PUT /api/v1/ai/model-configs/uses/cause_conclusion`), where the choice was refused with 400. One Claude Code run without tools writes the answer or the report from the reading model's messages, the calls taken out and their results between `<<<RESULTS` markers in front of the last instruction, in the caller's lane (a chat's, an investigation's own). A run that is busy, fails or answers nothing keeps the reading model's answer, as for any chosen model ([Features](docs/features.md)).
 
 ### Fixed
 

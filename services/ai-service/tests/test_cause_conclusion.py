@@ -576,17 +576,19 @@ async def test_the_choice_is_read_as_stored_and_cached(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_a_subscription_config_is_no_conclusion(monkeypatch):
+async def test_a_subscription_config_is_a_conclusion_as_any_config_is(monkeypatch):
+    """Its service is made and runs (test_cause_conclusion_subscription.py: how it writes)."""
     resolved = SimpleNamespace(provider="claude-code", model="m")
+    made = SimpleNamespace(provider="claude-code", model="m")
 
     async def stored(use):
         return mcs.UseChoice("sub", resolved)
 
     monkeypatch.setattr(mcs, "resolve_use_choice", stored)
-    choice = await cause_conclusion.choice(lambda r: pytest.fail("no service is made for it"))
-    assert (choice.config, choice.service, choice.problem) == ("sub", None, model_uses.SUBSCRIPTION_CONCLUSION)
+    choice = await cause_conclusion.choice(lambda r: made if r is resolved else pytest.fail("another config"))
+    assert (choice.config, choice.service, choice.problem) == ("sub", made, "")
     conclusion = await cause_conclusion.start(SimpleNamespace(provider="anthropic", cause_conclusion=resolving(choice)), object())
-    assert (conclusion.runs, conclusion.fallback, conclusion.error) == (False, "unusable", model_uses.SUBSCRIPTION_CONCLUSION)
+    assert (conclusion.runs, conclusion.fallback, conclusion.error) == (True, "", "")
 
 
 @pytest.mark.asyncio
