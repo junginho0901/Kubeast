@@ -381,18 +381,18 @@ resources:
 
 ## Shared live lists: turning them off while the servers run
 
-With `features.sharedWatch.enabled` and `nodes` on (alpha, off by default), the Nodes page's live list of a cluster reads one shared node watch instead of one per person, with `clusterScoped` on too the live lists of each other kind of the cluster (namespaces, persistent volumes, storage classes, cluster roles …) read one shared watch of that kind, and with `namespaced` on too the live lists of each namespaced kind (deployments, pods, ConfigMaps …) read one shared watch of that kind in their namespace, or across the cluster for a list of every namespace. To turn that off without a restart (a restart makes every socket connect again at once), a global admin sends:
+Shared live lists are in alpha and off by default. When you enable `features.sharedWatch.enabled` and `nodes`, everyone viewing a cluster's Nodes page shares one node watch. Enable `clusterScoped` as well to share one watch per cluster-scoped kind, including namespaces, persistent volumes, storage classes and cluster roles. With `namespaced` enabled too, lists of deployments, pods, ConfigMaps and other namespaced kinds share one watch per kind and namespace. A list covering every namespace shares a cluster-wide watch of that kind. A restart would reconnect every socket at once. To turn off sharing while the servers run, a global admin can send the following request.
 
 ```bash
 curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer <a global admin's token>" -H "Content-Type: application/json" \
   -d '{"off": {"all": true}, "reason": "what is wrong, and where it is tracked"}'
 ```
 
-- `off` takes `all`, `groups` (`nodes`, `clusterScoped`, `namespaced`), `kinds` (the resources of the `clusterScoped` and `namespaced` groups, as `features.sharedWatch.excludeKinds` takes them, for example `storageclasses` or `pods`; a kind is turned off in every namespace) and `clusters` (registered cluster ids). It only narrows what the chart turns on; `{"off": {}}` turns back on what the chart turns on.
-- `reason` is required. Each change is a `k8s.livelist.share_switch` row with the list it replaced, and each list moved is a `k8s.livelist.share_handover` row.
+- The `off` fields are `all`, `groups` (`nodes`, `clusterScoped`, `namespaced`), `kinds` and `clusters`. For kinds, use resources from the `clusterScoped` and `namespaced` groups that `features.sharedWatch.excludeKinds` accepts, such as `storageclasses` or `pods`. Turning off a kind affects every namespace. For clusters, use registered cluster IDs. This setting can only narrow what the chart enables. Send `{"off": {}}` to re-enable everything the chart enables.
+- Include a `reason` with every change. The `k8s.livelist.share_switch` audit row records the list the change replaced. Each list that moves gets its own `k8s.livelist.share_handover` row.
 - Each API-role k8s-service reads the list within about 6 s, or immediately if Redis delivers the notification. When sharing stops, each open list resumes watching as its user from its last event. The page looks the same and rereads the list only if a read was due. After sharing is enabled again, lists join the shared watch the next time they open.
-- To check that every replica took it: `kubeast_ws_shared_switch_version` is the same on every pod and `kubeast_ws_shared_subscribers` reads 0 there.
-- With the sharing off in the chart the route returns 404.
+- Check each pod. All replicas should report the same `kubeast_ws_shared_switch_version`, and `kubeast_ws_shared_subscribers` should read 0 on each one.
+- The route returns 404 when sharing is disabled in the chart.
 
 ## Where a slow request waited (gateway access log)
 
