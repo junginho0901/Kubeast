@@ -1110,6 +1110,7 @@ async def session_chat_stream(
                 nonlocal run_turns
                 run_turns = max(run_turns, turn_no)
                 step = turns_before + turn_no
+                dump(f"[DUMP] Calling function {name} with args", args)  # ai.debugDump: as the API-key loop logs each call
                 events, entry, llm_text = await _call_tool(
                     service, db, session, session_id, tools, tool_context, name, args,
                     iteration=step, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
