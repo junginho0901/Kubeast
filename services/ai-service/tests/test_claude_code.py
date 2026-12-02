@@ -9,6 +9,7 @@ import importlib.metadata
 import json
 import os
 import re
+import subprocess
 import sys
 import types
 from dataclasses import dataclass
@@ -357,6 +358,50 @@ async def test_every_call_hands_its_prompt_over_as_written(on, call):
             [e async for e in chat.turn(messages=messages, tools=TOOLS, run_tool=run_tool, out=claude_code.TurnResult(), lane=lane)]
         sent, options = sdk.state["options"][-1]
         assert sent == prompt and options.verbatim_prompts is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("call", ["turn", "an investigation's turn", "completion", "streamed completion", "connection test"])
+async def test_every_run_tells_claude_code_to_keep_no_session_file(on, call):
+    """No run leaves a session transcript (the prompt with its files and images, the tool results) on the pod's disk:
+    every call's options carry the CLI flag that turns it off, the one extra argument."""
+    sdk = on([("result", OK)])
+    chat = claude_code.ClaudeCodeChat(model="m", token="t")
+    ask = [{"role": "user", "content": "why does web fail?"}]
+
+    async def run_tool(name, args, turn, call_id=None):
+        return [], "[]"
+
+    if call == "completion":
+        await chat.complete(ask)
+    elif call == "streamed completion":
+        [c async for c in await chat.chat.completions.create(messages=ask, stream=True)]
+    elif call == "connection test":
+        await claude_code.test_connection("m", "t")
+    else:
+        lane = "chat" if call == "turn" else "investigation"
+        [e async for e in chat.turn(messages=ask, tools=TOOLS, run_tool=run_tool, out=claude_code.TurnResult(), lane=lane)]
+    assert sdk.state["options"]
+    for _, options in sdk.state["options"]:
+        assert options.extra_args == {claude_code.NO_SESSION_FILE: None}
+
+
+def test_the_pinned_sdk_starts_claude_code_with_no_session_file_and_its_claude_code_takes_the_flag(tmp_path):
+    """Where the SDK is installed (CI's test run has none): the command its transport starts Claude Code with names the
+    flag, and the bundled Claude Code's --help lists it (no model is called). A flag the CLI did not know would fail
+    every run at its start."""
+    sdk = pytest.importorskip("claude_agent_sdk")
+    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
+    options = claude_code._options(sdk, model="m", system_prompt="s", token="t", workdir=str(tmp_path))
+    transport = SubprocessCLITransport(prompt="x", options=options)
+    transport._cli_path = "claude"
+    assert "--" + claude_code.NO_SESSION_FILE in transport._build_command()
+    bundled = transport._find_bundled_cli()
+    if not bundled:
+        pytest.skip("this SDK install carries no Claude Code")
+    shown = subprocess.run([bundled, "--help"], capture_output=True, text=True, timeout=60,
+                           env={"HOME": str(tmp_path), "PATH": os.environ.get("PATH", "")})
+    assert shown.returncode == 0 and "--" + claude_code.NO_SESSION_FILE in shown.stdout
 
 
 def pinned_sdk():
