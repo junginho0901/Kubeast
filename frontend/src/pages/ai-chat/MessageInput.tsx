@@ -7,7 +7,7 @@ import { Suspense, useRef } from 'react'
 import { Send, StopCircle } from 'lucide-react'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
 import type { AttachmentLimits } from '@/services/api/types'
-import { LazyAttachButton, LazyAttachmentTray, type AttachmentState } from '@/components/ChatAttachments/state'
+import { LazyAttachButton, LazyAttachmentTray, maySend, type AttachmentState } from '@/components/ChatAttachments/state'
 
 interface Props {
   // chart ai.attachments on: the question's files (a button, paste and drop, chips above the input)
@@ -35,9 +35,11 @@ export function MessageInput({
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const box = useRef<HTMLDivElement>(null)
+  // files still being read: the question waits for them
+  const reading = attachments?.state.reading ?? false
   useAutoGrowTextarea(ref, value, 240)
   const keys = useChatTextareaKeys(ref, onChange, () => {
-    if (!isStreaming) onSubmit()
+    if (!isStreaming && !reading) onSubmit()
   })
   return (
     <div ref={box} className="p-4 border-t border-slate-700 bg-slate-800">
@@ -75,7 +77,7 @@ export function MessageInput({
         ) : (
           <button
             onClick={onSubmit}
-            disabled={!value.trim()}
+            disabled={!maySend(value, false, reading)}
             className="btn btn-primary px-6 h-[50px] flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Send className="w-4 h-4" />

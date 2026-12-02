@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus, Send, Square } from 'lucide-react'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
 import type { AttachmentLimits } from '@/services/api/types'
-import { LazyAttachButton, LazyAttachmentTray, type AttachmentState } from '@/components/ChatAttachments/state'
+import { LazyAttachButton, LazyAttachmentTray, maySend, type AttachmentState } from '@/components/ChatAttachments/state'
 
 interface InputAreaProps {
   /** chart ai.attachments on: the question's files (a button, paste and drop, chips above the input) */
@@ -26,12 +26,14 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
   const { t } = useTranslation()
   const [value, setValue] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  // files still being read: the question waits for them
+  const reading = attachments?.state.reading ?? false
   useAutoGrowTextarea(ref, value, 128)
 
   const handleSubmit = (e?: FormEvent) => {
     e?.preventDefault()
     const trimmed = value.trim()
-    if (!trimmed || isStreaming || disabled) return
+    if (!maySend(trimmed, isStreaming || !!disabled, reading)) return
     const sent = onSubmit(trimmed)
     setValue('')
     void Promise.resolve(sent).then((ok) => {
@@ -94,7 +96,7 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
       ) : (
         <button
           type="submit"
-          disabled={disabled || value.trim().length === 0}
+          disabled={!maySend(value, !!disabled, reading)}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40 hit-area-40"
           aria-label={t('floatingChat.sendAriaLabel', { defaultValue: 'Send' })}
           title={t('floatingChat.sendAriaLabel', { defaultValue: 'Send' })}

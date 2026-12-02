@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { FileText, Image as ImageIcon, Paperclip, X } from 'lucide-react'
 import type { AttachmentLimits } from '@/services/api/types'
 import { formatBytes } from './format'
-import { ACCEPT, filesOf, readFiles } from './readFiles'
+import { ACCEPT, addFiles, filesOf } from './readFiles'
 import type { AttachmentState } from './state'
 
 interface ControlProps {
@@ -16,13 +16,6 @@ interface ControlProps {
   disabled?: boolean
   // the textarea, which takes the focus back after a pick or a remove
   inputRef?: RefObject<HTMLTextAreaElement | null>
-}
-
-async function add(files: File[], limits: AttachmentLimits, state: AttachmentState) {
-  if (files.length === 0) return
-  const { added, refused } = await readFiles(files, limits, state.latest())
-  if (added.length > 0) state.setItems([...state.latest(), ...added])
-  state.setRefusals(refused)
 }
 
 export function AttachButton({ limits, state, disabled, inputRef, variant = 'floating' }: ControlProps & { variant?: 'floating' | 'page' }) {
@@ -58,7 +51,7 @@ export function AttachButton({ limits, state, disabled, inputRef, variant = 'flo
         onChange={(e) => {
           const files = Array.from(e.target.files ?? [])
           e.target.value = ''
-          void add(files, limits, state).then(() => inputRef?.current?.focus())
+          void addFiles(files, limits, state).then(() => inputRef?.current?.focus())
         }}
       />
     </>
@@ -74,7 +67,7 @@ function useDropAndPaste(target: RefObject<HTMLElement | null>, limits: Attachme
       const files = filesOf(e.clipboardData)
       if (files.length === 0) return
       e.preventDefault()
-      void add(files, limits, state)
+      void addFiles(files, limits, state)
     }
     const onDragOver = (e: DragEvent) => {
       if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault()
@@ -83,7 +76,7 @@ function useDropAndPaste(target: RefObject<HTMLElement | null>, limits: Attachme
       const files = filesOf(e.dataTransfer)
       if (files.length === 0) return
       e.preventDefault()
-      void add(files, limits, state)
+      void addFiles(files, limits, state)
     }
     el.addEventListener('paste', onPaste)
     el.addEventListener('dragover', onDragOver)
@@ -99,8 +92,8 @@ function useDropAndPaste(target: RefObject<HTMLElement | null>, limits: Attachme
 export function AttachmentTray({ limits, state, disabled, inputRef, target }: ControlProps & { target: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation()
   useDropAndPaste(target, limits, state, disabled)
-  const { items, refusals } = state
-  if (items.length === 0 && refusals.length === 0) return null
+  const { items, refusals, reading } = state
+  if (items.length === 0 && refusals.length === 0 && !reading) return null
   const images = items.some((a) => a.kind === 'image')
   return (
     <div className="flex flex-col gap-1.5 px-3 pt-2" data-testid="chat-attachments">
@@ -137,6 +130,11 @@ export function AttachmentTray({ limits, state, disabled, inputRef, target }: Co
             )
           })}
         </ul>
+      )}
+      {reading && (
+        <p className="m-0 text-xs text-slate-400" data-testid="chat-attachment-reading" role="status">
+          {t('aiChat.attachments.reading', { defaultValue: 'Reading the files. The question can be sent once they are read.' })}
+        </p>
       )}
       {images && (
         <p className="m-0 text-xs text-amber-300" data-testid="chat-attachment-warning" role="note">
