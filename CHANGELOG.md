@@ -4,6 +4,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Upgrading from 0.8.3
+
+- A Claude subscription model setting whose options already hold an answer length (`max_tokens`, a `ModelConfig`'s `spec.maxTokens`) now limits each Claude Code run's output to it (see Changed). Clear it to keep Claude Code's own length.
+
+### Changed
+
+- On a Claude subscription a model setting's answer length (`max_tokens`, Admin → AI Models "Answer length", a `ModelConfig`'s `spec.maxTokens`) is the output limit of each Claude Code run of that setting and of its Test, as `CLAUDE_CODE_MAX_OUTPUT_TOKENS`, which Claude Code lowers to the model's own cap. The field was off for the subscription and the value was not used. Empty keeps Claude Code's own length for the model ([Features](docs/features.md)).
+
 ### Fixed
 
 - With `ai.debugDump`, each tool call of an AI Chat answer on a Claude subscription is logged with its arguments, masked, the line the API-key path writes for each call. A subscription's calls were left out of that log ([Configuration](docs/configuration.md)).

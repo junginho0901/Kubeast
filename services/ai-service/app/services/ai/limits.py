@@ -34,6 +34,11 @@ def answer_tokens(service: Any, default: int) -> int:
     return _value(getattr(service, "options", None), "max_tokens") or default
 
 
+def own_answer_tokens(options: Optional[Mapping[str, Any]]) -> Optional[int]:
+    """The answer length the options set, or None (a Claude subscription then keeps Claude Code's own)."""
+    return _value(options, "max_tokens")
+
+
 def mark_cause(service: Any, on: bool) -> None:
     """Marks the request's service (the chat's copy of the shared one, an investigation's own) as one that looks for a cause."""
     setattr(service, _CAUSE, bool(on))

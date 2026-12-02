@@ -4510,7 +4510,7 @@
       "advanced": "Advanced (local / self-hosted)",
       "maxTokens": "Answer length (tokens)",
       "maxTokensHint": "Empty: 4,096 for chat answers, 2,048 for each alert investigation step. A reasoning model counts its reasoning in it.",
-      "maxTokensSubscription": "Claude Code sets the answer length for the subscription; this is not used.",
+      "maxTokensSubscription": "Empty: Claude Code's own length for the model. A number is each Claude Code run's output limit, lowered to the model's own cap.",
       "toolResultChars": "Tool result length (characters)",
       "toolResultCharsHint": "Empty: 6,000. A longer tool result is cut to this before the model reads it (1,000 to 200,000).",
       "limitsError": {

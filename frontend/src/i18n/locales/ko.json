@@ -2979,7 +2979,7 @@
       "advanced": "고급 (로컬 / 셀프호스트)",
       "maxTokens": "답 최대 길이(토큰)",
       "maxTokensHint": "비우면 채팅 답 4,096, 알림 조사 한 단계 2,048입니다. 추론 모델은 추론에 쓴 토큰도 여기에 셉니다.",
-      "maxTokensSubscription": "구독은 Claude Code가 답 길이를 정하므로 이 값을 쓰지 않습니다.",
+      "maxTokensSubscription": "비우면 Claude Code가 모델에 맞춰 정한 길이입니다. 숫자는 Claude Code 실행마다의 출력 한도이고, 모델의 상한을 넘으면 상한으로 낮춥니다.",
       "toolResultChars": "도구 결과 최대 길이(글자)",
       "toolResultCharsHint": "비우면 6,000입니다. 이보다 긴 도구 결과는 모델이 읽기 전에 잘립니다(1,000~200,000).",
       "limitsError": {

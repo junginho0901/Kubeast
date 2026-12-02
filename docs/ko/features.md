@@ -346,7 +346,7 @@
   등급(`tier`, CRD `spec.tier`)이 `economy`인 설정을 켜 두면 채팅 이력 요약과 플로팅 어시스턴트는 보통 더 저렴한 해당 모델을 사용하고, 채팅은 기본 모델을 그대로 사용합니다.
   어느 설정을 사용하는지는 스트림의 `model_info.tier`로 알 수 있습니다. economy 설정이 없거나 키가 없어 사용할 수 없으면 둘 다 기본 모델을 사용합니다.
   - 모든 공급자의 편집 창에서 답변 길이와 도구 결과 길이를 각각 정할 수 있습니다. `ModelConfig` 리소스에서는 `spec.maxTokens`·`spec.toolResultChars`로 지정합니다(리소스의 CA 인증서는 `spec.caCert`).
-    - **답 최대 길이**(`max_tokens`): 비워 두면 채팅 답변은 4,096토큰, 알림 조사는 한 단계에 2,048토큰입니다. 조사에서 `evidenceCheck`나 `ledger`를 켜면 4,096토큰입니다. 구독에서는 Claude Code가 답변 길이를 정합니다.
+    - **답 최대 길이**(`max_tokens`): 비워 두면 채팅 답변은 4,096토큰, 알림 조사는 한 단계에 2,048토큰입니다. 조사에서 `evidenceCheck`나 `ledger`를 켜면 4,096토큰입니다. Claude 구독에서는 이 값이 그 설정으로 도는 Claude Code 실행마다의 출력 한도(`CLAUDE_CODE_MAX_OUTPUT_TOKENS`)이며 Test에도 적용됩니다. 모델의 상한보다 큰 값은 Claude Code가 상한으로 낮춥니다. 비워 두면 4,096이 아니라 Claude Code가 모델에 맞춰 정한 길이를 씁니다. 이미지에 들어 있는 Claude Code 2.1.330은 작은 한도에서 글을 쓰기 전에 잘린 응답 뒤에 대화를 압축하거나 "Prompt is too long"을 표시할 수 있기 때문입니다(2.1.334에서 수정).
     - **도구 결과 최대 길이**(`tool_result_chars`): 1,000~200,000자로 지정합니다. 비워 두면 6,000자이며, `ai.causeMode`가 적용되는 원인 질문과 알림 조사에서는 12,000자입니다.
 
     두 값은 모델 설정의 옵션에 저장하며 도구 결과 최대 길이는 공급자에 보내지 않습니다. 한도를 넘는 결과는 앞부분만 모델에 전달합니다. 다만 `k8s_get_pod_logs`, `logfiles`, `nodes_log`는 최신 줄을 보존하려고 끝부분을 남깁니다. tool-server의 상한(`TOOL_OUTPUT_MAX_BYTES`)을 넘을 때도 같은 규칙을 적용합니다.

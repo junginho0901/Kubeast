@@ -13,7 +13,9 @@ Every run is isolated: a temporary HOME and config directory, only that tool ser
 settings files, and every variable this service inherited blanked except PATH, locale and proxy settings,
 so the model keys and the database URL never reach it. The token reaches it only as
 ``CLAUDE_CODE_OAUTH_TOKEN``, and every prompt goes to it as written (``verbatim_prompts``), a chat question's
-images as image blocks of its one user message (``prompt_of``).
+images as image blocks of its one user message (``prompt_of``). A model setting's answer length (``max_tokens`` in its
+options, app/services/ai/limits.py) goes to every run of that setting as ``CLAUDE_CODE_MAX_OUTPUT_TOKENS``, which Claude
+Code lowers to the model's own cap (code.claude.com/docs/en/env-vars); without one Claude Code keeps its own length.
 Off by default (``AI_CLAUDE_CODE_ENABLED``, chart
 ``ai.providers.claudeCode.enabled``) and meant for an install one person uses with their own subscription:
 Anthropic's terms keep subscriptions to individual use. Runs wait for a free slot: the investigator's own one per
@@ -48,6 +50,7 @@ log = logging.getLogger(__name__)
 
 PROVIDER = "claude-code"
 TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
+MAX_OUTPUT_ENV = "CLAUDE_CODE_MAX_OUTPUT_TOKENS"  # "the maximum number of output tokens for most requests"
 TOOL_SERVER = "kubeast"
 TOOL_PREFIX = f"mcp__{TOOL_SERVER}__"
 STDERR_LINES = 20
@@ -378,9 +381,10 @@ def _ca_bundle(workdir: str) -> Optional[str]:
     return path
 
 
-def child_env(token: str, workdir: str) -> dict[str, str]:
+def child_env(token: str, workdir: str, answer_tokens: Optional[int] = None) -> dict[str, str]:
     """The CLI's environment. The SDK starts from this process's environment and lays this over it, so
-    every inherited variable outside KEEP_ENV is set empty here (an empty ANTHROPIC_API_KEY counts as unset)."""
+    every inherited variable outside KEEP_ENV is set empty here (an empty ANTHROPIC_API_KEY counts as unset).
+    `answer_tokens`: the model setting's answer length, as Claude Code's output limit."""
     env = {k: "" for k in os.environ if k not in KEEP_ENV}
     env.update({
         "HOME": workdir,
@@ -394,12 +398,14 @@ def child_env(token: str, workdir: str) -> dict[str, str]:
     ca = _ca_bundle(workdir)
     if ca:
         env["NODE_EXTRA_CA_CERTS"] = ca
+    if answer_tokens:
+        env[MAX_OUTPUT_ENV] = str(answer_tokens)
     return env
 
 
 def _options(sdk, *, model: str, system_prompt: str, token: str, workdir: str, server=None,
              allowed: Sequence[str] = (), turns: int = 1, stderr: Optional[Callable[[str], None]] = None,
-             partial: bool = False):
+             partial: bool = False, answer_tokens: Optional[int] = None):
     return sdk.ClaudeAgentOptions(
         include_partial_messages=partial,  # StreamEvents: the answer as it is written
         model=model,
@@ -412,7 +418,7 @@ def _options(sdk, *, model: str, system_prompt: str, token: str, workdir: str, s
         allowed_tools=list(allowed),
         max_turns=turns,
         cwd=workdir,
-        env=child_env(token, workdir),
+        env=child_env(token, workdir, answer_tokens),
         stderr=stderr,
         # no session transcript (the prompt with its files and images, the tool results) on the pod's disk while it runs
         extra_args={NO_SESSION_FILE: None},
@@ -528,7 +534,8 @@ class Queued:
     waiting: bool
 
 
-async def complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat") -> Completion:
+async def complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat",
+                   answer_tokens: Optional[int] = None) -> Completion:
     """One plain completion: no tools."""
     reason = unavailable_reason()
     if reason:
@@ -538,7 +545,7 @@ async def complete(messages: Sequence[dict], *, model: str, token: str, lane: st
     stderr: deque = deque(maxlen=STDERR_LINES)
     with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
         options = _options(sdk, model=model, system_prompt=system_prompt, token=token, workdir=workdir,
-                           stderr=stderr.append)
+                           stderr=stderr.append, answer_tokens=answer_tokens)
         result = await _run(sdk, prompt, options, lambda _m: None, stderr, lane)
     return Completion(text=str(result.result or ""), usage=usage_of(result.usage))
 
@@ -584,7 +591,8 @@ class _TextPieces:
         return sep + text
 
 
-async def stream_complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat") -> AsyncIterator[Any]:
+async def stream_complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat",
+                          answer_tokens: Optional[int] = None) -> AsyncIterator[Any]:
     """One plain completion as it is written: yields the text pieces (str) and, while its run has no slot, Queued; then the
     Completion. A run's error says in `started` whether Claude Code had sent anything."""
     reason = unavailable_reason()
@@ -611,7 +619,7 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
         try:
             with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
                 options = _options(sdk, model=model, system_prompt=system_prompt, token=token, workdir=workdir,
-                                   stderr=stderr.append, partial=True)
+                                   stderr=stderr.append, partial=True, answer_tokens=answer_tokens)
                 queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait)))
         except Exception as e:  # handed to the consumer; cancellation is not caught
             queue.put_nowait((done, e))
@@ -648,20 +656,23 @@ class _Completions:
     """chat.completions for the provider adapter: plain completions only. A turn with tools goes through
     ClaudeCodeChat.turn (the chat, app.services.ai.tool_turn); a caller that sends tools here is refused."""
 
-    def __init__(self, model: str, token: str):
-        self._model, self._token = model, token
+    def __init__(self, model: str, token: str, answer_tokens: Optional[int] = None):
+        self._model, self._token, self._answer_tokens = model, token, answer_tokens
 
     async def create(self, *, messages, model: Optional[str] = None, tools=None, stream: bool = False, **_ignored):
+        """A call's own max_tokens is the chat's default when the setting names none (limits.answer_tokens): the
+        setting's answer length, given at construction, is what reaches Claude Code."""
         if tools:
             raise ClaudeCodeError("the Claude subscription provider runs tools only in the AI chat")
         if not stream:
-            done = await complete(messages, model=model or self._model, token=self._token)
+            done = await complete(messages, model=model or self._model, token=self._token, answer_tokens=self._answer_tokens)
             message = SimpleNamespace(content=done.text, tool_calls=None, role="assistant")
             return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop", index=0)],
                                    usage=_usage_ns(done.usage), model=model or self._model)
 
         async def chunks():  # the text as it is written, then the end and the usage, as an API stream ends
-            async for item in stream_complete(messages, model=model or self._model, token=self._token):
+            async for item in stream_complete(messages, model=model or self._model, token=self._token,
+                                              answer_tokens=self._answer_tokens):
                 if isinstance(item, Queued):
                     yield SimpleNamespace(choices=[], usage=None, queued=item.waiting)
                     continue
@@ -699,12 +710,13 @@ def _sse(payload: dict) -> str:
 
 
 class ClaudeCodeChat:
-    def __init__(self, model: str, token: str):
-        self.model, self._token = model, token
-        self.chat = SimpleNamespace(completions=_Completions(model, token))
+    def __init__(self, model: str, token: str, answer_tokens: Optional[int] = None):
+        """`answer_tokens`: the model setting's own answer length (limits.own_answer_tokens), for every run."""
+        self.model, self._token, self._answer_tokens = model, token, answer_tokens
+        self.chat = SimpleNamespace(completions=_Completions(model, token, answer_tokens))
 
     async def complete(self, messages: Sequence[dict], *, lane: str = "chat") -> Completion:
-        return await complete(messages, model=self.model, token=self._token, lane=lane)
+        return await complete(messages, model=self.model, token=self._token, lane=lane, answer_tokens=self._answer_tokens)
 
     async def turn(self, *, messages: Sequence[dict], tools: Sequence[dict], run_tool: ToolRunner,
                    out: TurnResult, model: Optional[str] = None, turn_limit: Optional[int] = None,
@@ -765,7 +777,8 @@ class ClaudeCodeChat:
                 with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
                     options = _options(sdk, model=model or self.model, system_prompt=system_prompt, token=self._token,
                                        workdir=workdir, server=server, allowed=[TOOL_PREFIX + n for n in names],
-                                       turns=turn_limit or max_turns(), stderr=stderr.append, partial=True)
+                                       turns=turn_limit or max_turns(), stderr=stderr.append, partial=True,
+                                       answer_tokens=self._answer_tokens)
                     queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait)))
             except Exception as e:  # handed to the consumer; cancellation is not caught
                 queue.put_nowait((done, e))
@@ -807,10 +820,11 @@ class ClaudeCodeChat:
                 task.cancel()  # the SDK stops the CLI when its query is cancelled
 
 
-async def test_connection(model: str, token: str) -> dict:
-    """Admin → AI Models "Test": one tiny completion through Claude Code."""
+async def test_connection(model: str, token: str, answer_tokens: Optional[int] = None) -> dict:
+    """Admin → AI Models "Test": one tiny completion through Claude Code, with the answer length the setting would save."""
     try:
-        done = await complete([{"role": "user", "content": "Reply with exactly the word: ok"}], model=model, token=token)
+        done = await complete([{"role": "user", "content": "Reply with exactly the word: ok"}], model=model, token=token,
+                              answer_tokens=answer_tokens)
     except ClaudeCodeError as e:
         return {"success": False, "message": str(e)}
     return {"success": True, "model": model, "message": f"Connection successful ({done.text.strip()[:20]})"}
