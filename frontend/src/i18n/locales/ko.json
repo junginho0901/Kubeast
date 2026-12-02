@@ -1846,7 +1846,8 @@
       "attachmentTextTooLarge": "{{name}}: 글 파일은 {{mb}} MB까지입니다.",
       "attachmentTooManyImages": "질문 하나에 이미지는 {{count}}개까지입니다.",
       "attachmentTooManyFiles": "질문 하나에 글 파일은 {{count}}개까지입니다.",
-      "modelNoImages": "이 모델 설정은 이미지를 읽지 못합니다. 관리자가 Admin → AI Models에서 이미지를 읽는 모델을 고르거나, 이미지 없이 질문하세요."
+      "modelNoImages": "이 모델 설정은 이미지를 읽지 못합니다. 관리자가 Admin → AI Models에서 이미지를 읽는 모델을 고르거나, 이미지 없이 질문하세요.",
+      "modelImageTooLarge": "이미지가 모델이 받는 크기보다 큽니다. 더 작은 이미지(픽셀이나 용량을 줄인 것)나 더 적은 이미지로 다시 질문하세요."
     },
     "attachments": {
       "attach": "파일 첨부",

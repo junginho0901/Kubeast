@@ -299,10 +299,18 @@ async def test_the_closing_call_carries_the_images_too(files_on, on, monkeypatch
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("with_image", [True, False])
-async def test_a_run_that_refuses_the_images_says_what_to_do_as_with_an_api_key(files_on, on, monkeypatch, with_image):  # noqa: F811
-    on(Runs([("raise", ProcessError("API Error: 400 this model does not support image input"))]))
+@pytest.mark.parametrize("words, key, text_", [
+    ("API Error: 400 this model does not support image input", "modelNoImages", attachments.NO_IMAGES_TEXT),
+    ("Image was too large. Try resizing the image or using a different approach.", "modelImageTooLarge",
+     attachments.TOO_LARGE_TEXT),
+    ("API Error: 400 messages.0.content.0.image.source.base64: image exceeds 5 MB maximum: 5316240 bytes > 5242880 bytes",
+     "modelImageTooLarge", attachments.TOO_LARGE_TEXT),
+])
+async def test_a_run_that_refuses_the_images_says_what_to_do_as_with_an_api_key(files_on, on, monkeypatch, with_image,  # noqa: F811
+                                                                              words, key, text_):
+    on(Runs([("raise", ProcessError(words))]))
     files = files_of([image()] if with_image else [text()])
     turn = await cc_turn(monkeypatch, "what is this?", files)
     (failed,) = [e for e in turn.events if isinstance(e, dict) and "error" in e]
-    assert (failed["error_key"] == "modelNoImages") is with_image
-    assert (attachments.NO_IMAGES_TEXT in failed["error"]) is with_image
+    assert (failed["error_key"] == key) is with_image
+    assert (text_ in failed["error"]) is with_image

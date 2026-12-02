@@ -302,6 +302,59 @@ async def test_a_model_that_cannot_read_images_says_what_to_do(on, monkeypatch):
     assert plain == {"error": "x", "error_key": "modelCall"}
 
 
+# Anthropic's API and Claude Code (2.1.321's own words) on an image past the size the model takes
+TOO_LARGE = [
+    "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': "
+    "'messages.0.content.0.image.source.base64: image exceeds 5 MB maximum: 5316240 bytes > 5242880 bytes'}}",
+    "Error code: 400 - messages.0.content.1.image.source.base64.data: At least one of the image dimensions exceed max "
+    "allowed size: 8000 pixels",
+    "Claude Code (HTTP 400): Image was too large. Double press esc to go back and try again with a smaller image.",
+    "Claude Code failed: Image was too large. Try resizing the image or using a different approach.",
+    "Claude Code (HTTP 413): Accumulated images and attachments in the conversation pushed the request over the limit.",
+    "Claude Code failed: Unable to resize image (6.1 MB base64). The image exceeds the 5 MB API limit and compression failed.",
+]
+
+
+@pytest.mark.parametrize("words", TOO_LARGE)
+def test_an_image_past_the_size_the_model_takes_says_what_to_do(words):
+    from app.services.claude_code import ClaudeCodeError
+
+    class Refusal(Exception):
+        status_code = 400
+
+    event = {"error": "AI model call failed", "error_key": "modelCall"}
+    for err in (Refusal(words), ClaudeCodeError(words)):
+        out = attachments.image_error(event, err)
+        assert out["error_key"] == "modelImageTooLarge" and out["error"].endswith(attachments.TOO_LARGE_TEXT)
+
+
+def test_only_a_refusal_of_the_images_size_reads_as_one():
+    class Answer(Exception):
+        def __init__(self, text, status):
+            super().__init__(text)
+            self.status_code = status
+
+    event = {"error": "x", "error_key": "modelCall"}
+    for err in (Answer("prompt is too long: 210000 tokens > 200000 maximum", 400),
+                Answer(TOO_LARGE[0], 500),  # not a refusal of the request
+                Answer("the request exceeds the rate limit", 429)):
+        assert attachments.image_error(event, err) == event
+    # a model that reads no image is told so, whatever else its words say
+    both = Answer("image_url is only supported by certain models; image exceeds 5 MB maximum", 400)
+    assert attachments.image_error(event, both)["error_key"] == "modelNoImages"
+
+
+@pytest.mark.asyncio
+async def test_an_api_key_model_refusing_an_images_size_says_what_to_do(on, monkeypatch):
+    class Refusal(Exception):
+        status_code = 400
+
+    turn = attachments.check_request([image()], None)
+    events, *_ = await _turn(monkeypatch, "what is this?", turn, fail=Refusal(TOO_LARGE[0]))
+    failed = next(e for e in events if isinstance(e, dict) and "error" in e)
+    assert failed["error_key"] == "modelImageTooLarge" and attachments.TOO_LARGE_TEXT in failed["error"]
+
+
 def test_the_request_size_counts_an_image_as_its_json_does_without_writing_it_again(on):
     from app.services.ai import usage
 

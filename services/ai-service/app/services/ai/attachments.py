@@ -48,6 +48,16 @@ _NO_IMAGES = re.compile(
 )
 NO_IMAGES_TEXT = ("This model setting cannot read images. An administrator picks a model that can in Admin → AI Models, "
                   "or ask without the images.")
+# An answer refusing an image past the size the model takes, in the words of Anthropic's API ("image exceeds 5 MB
+# maximum", "image dimensions exceed max allowed size") and of Claude Code ("Image was too large", "images exceed the API
+# limit", images that "pushed the request over the limit").
+_TOO_LARGE = re.compile(
+    r"image was too large|\bimages? exceeds? |image dimensions exceed|dimensions exceed max allowed size|"
+    r"images and attachments in the conversation pushed the request over",
+    re.IGNORECASE,
+)
+TOO_LARGE_TEXT = ("An image is larger than the model takes. Ask again with a smaller image (fewer pixels or bytes) or "
+                  "fewer images.")
 
 
 def _int_env(name: str, default: int, low: int = 0) -> int:
@@ -330,8 +340,17 @@ def refused_images(err: BaseException) -> bool:
     return status in (400, 415, 422, None) and bool(_NO_IMAGES.search(str(err)))
 
 
+def too_large_images(err: BaseException) -> bool:
+    """Whether a provider's answer, or Claude Code's, refuses an image of the request for its size."""
+    status = getattr(err, "status_code", None)
+    return status in (400, 413, 422, None) and bool(_TOO_LARGE.search(str(err)))
+
+
 def image_error(event: dict, err: BaseException) -> dict:
-    """The chat's error event for a model that refused the images: what to do instead of the provider's words."""
-    if not refused_images(err):
-        return event
-    return {**event, "error": f"{event.get('error', '')} {NO_IMAGES_TEXT}".strip(), "error_key": "modelNoImages"}
+    """The chat's error event for a model that refused the images, or one of them for its size: what to do instead of the
+    provider's words."""
+    if refused_images(err):
+        return {**event, "error": f"{event.get('error', '')} {NO_IMAGES_TEXT}".strip(), "error_key": "modelNoImages"}
+    if too_large_images(err):
+        return {**event, "error": f"{event.get('error', '')} {TOO_LARGE_TEXT}".strip(), "error_key": "modelImageTooLarge"}
+    return event

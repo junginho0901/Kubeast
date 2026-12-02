@@ -1849,7 +1849,8 @@
       "attachmentTextTooLarge": "{{name}}: a text file may be {{mb}} MB at most.",
       "attachmentTooManyImages": "A question may carry {{count}} images at most.",
       "attachmentTooManyFiles": "A question may carry {{count}} text files at most.",
-      "modelNoImages": "This model setting cannot read images. An administrator picks a model that can in Admin → AI Models, or ask without the images."
+      "modelNoImages": "This model setting cannot read images. An administrator picks a model that can in Admin → AI Models, or ask without the images.",
+      "modelImageTooLarge": "An image is larger than the model takes. Ask again with a smaller image (fewer pixels or bytes) or fewer images."
     },
     "attachments": {
       "attach": "Attach files",
