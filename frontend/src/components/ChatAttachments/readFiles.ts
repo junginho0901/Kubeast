@@ -216,8 +216,7 @@ export function stillFits(
   return { added: kept, refused }
 }
 
-// A pick, paste or drop: read after the reads before it, checked again against the question's files when read, and
-// not kept when the question it was for went meanwhile. shrink is shrinkImage but for tests.
+// A pick, paste or drop, read after those before it: checked again when read, kept only for the question it was for.
 export async function addFiles(
   files: File[],
   limits: AttachmentLimits,

@@ -24,8 +24,7 @@ export interface AttachmentState {
   question: () => number
 }
 
-// A chat input sends its question only with text, while nothing holds it (an answer streaming, a conversation being
-// made) and none of its files is being read.
+// Send needs text, nothing holding the input (an answer streaming, a conversation being made) and no file being read.
 export function maySend(text: string, held: boolean, reading: boolean): boolean {
   return text.trim().length > 0 && !held && !reading
 }

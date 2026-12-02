@@ -11,9 +11,7 @@ import { InputArea } from '@/components/FloatingAIChat/InputArea'
 import { addFiles, stillFits, type Refusal, type Shrunk } from './readFiles'
 import { maySend, serialReads, type AttachmentState } from './state'
 
-// Files of a chat question while they are read: the reads of two picks go one after the other, so the second counts
-// against what the first added; a question sent before its files were read leaves them out of the next question; the
-// Send button of AI Chat and of the floating chat waits for the read.
+// A chat question's files while they are read: picks one after another, a question sent meanwhile, Send waiting.
 
 const LIMITS: AttachmentLimits = {
   maxImages: 1, maxImageMB: 1, imageMaxEdge: 2576, maxTextFiles: 2, maxTextFileMB: 1, maxTextChars: 200000,
