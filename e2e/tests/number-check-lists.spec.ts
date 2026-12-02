@@ -20,7 +20,7 @@ const NS = 'e2e-numbers'
 
 // A registered cluster's kind cluster: kubectl, and the API server's Table — what `kubectl get` prints — through the
 // kubeconfig's client certificate.
-type Table = { columnDefinitions: { name: string }[]; rows: { cells: unknown[]; object: { metadata: { name: string } } }[] }
+type Table = { columnDefinitions: { name: string; priority?: number }[]; rows: { cells: unknown[]; object: { metadata: { name: string } } }[] }
 type Kube = { kubectl: (args: string, input?: string) => string; apiTable: (apiPath: string) => Promise<Table> }
 function kube(kindName: string): Kube {
   const kc = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
@@ -109,8 +109,11 @@ type Screen = {
   spans?: Record<string, (o: Obj) => boolean>
   // summary card label → the count that label means, over the namespace's objects
   cards?: (list: Obj[]) => Record<string, number>
-  // every column the API server's Table prints — the wide ones (priority 1) too — is on the screen
+  // every column the API server's Table prints — the wide ones (priority 1) too — is on the screen; without it, the ones
+  // `kubectl get` prints (priority 0) are, but those of notShown
   allColumns?: boolean
+  // columns `kubectl get` prints that the screen does not show, with why
+  notShown?: Record<string, string>
   // what the cluster reaches before the screen is read, so a value that moves holds still while kubectl and the screen are read
   settle?: () => Promise<void>
   // the read the screen sends again on a timer in place of live updates (Pods, every 3 s)
@@ -129,6 +132,11 @@ const replicaCards = (desired: (o: Obj) => number, ready: (o: Obj) => number, av
 const n = (v: unknown) => Number(v ?? 0)
 const AGE = 'nice-to-have: dates-pages.spec.ts compares the Pods age with kubectl; the format is formatAge everywhere'
 const ROW_MENU = 'the row menu (Restart, Scale, Set image) holds no value of the object; workload-actions.spec.ts presses it'
+// a column kubectl prints that the list did not show when this check came (0.8.4): the check holds the ones it does show
+const NOT_LISTED = 'kubectl prints it; the list did not show it in 0.8.3 either'
+// the API server's default Table (a kind with no printer: Roles, LimitRanges) and that of CustomResourceDefinitions name
+// the date column Created At, which the lists show as Age
+const SAME_COLUMN: Record<string, string> = { 'Created At': 'Age' }
 
 // num-crash exits 2 s after each start, so its Ready, Status and Restarts change three times in a few seconds around a
 // restart. Past its third restart the kubelet waits 40 s, then longer, before it starts it again, and all that time the
@@ -248,6 +256,7 @@ const SCREENS: Screen[] = [
   {
     path: '/workloads/cronjobs', api: `/apis/batch/v1/namespaces/${NS}/cronjobs`, plural: 'cronjobs',
     skip: { 'Next run': 'a time computed from the schedule; dates-pages.spec.ts compares it', Age: AGE },
+    notShown: { Timezone: NOT_LISTED },
     cards: (list) => ({
       Total: list.length,
       Active: list.filter((c) => (c.status.active ?? []).length > 0).length,
@@ -258,6 +267,7 @@ const SCREENS: Screen[] = [
   {
     path: '/workloads/hpas', api: `/apis/autoscaling/v2/namespaces/${NS}/horizontalpodautoscalers`, plural: 'horizontalpodautoscalers',
     alias: { Min: 'MinPods', Max: 'MaxPods' },
+    notShown: { Targets: NOT_LISTED },
     // Kubeast prints current/desired, desired "-" while the HPA has no current metric (HPATable.tsx)
     shape: { Replicas: (v, o) => `${v}/${(o.status.currentMetrics ?? []).some((m: Obj) => m.type) ? n(o.status.desiredReplicas) : '-'}` },
     skip: { Age: AGE },
@@ -300,6 +310,8 @@ const SCREENS: Screen[] = [
       Ready: (o) => String((o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.addresses ?? []).length, 0)),
       'Not ready': (o) => String((o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.notReadyAddresses ?? []).length, 0)),
     },
+    // the address list is kubectl's ENDPOINTS column
+    alias: { Addresses: 'Endpoints' },
     skip: { Addresses: 'the address list; Ready and Not ready count it', Ports: 'the port list', Age: AGE },
     cards: (list) => {
       const ready = (o: Obj) => (o.subsets ?? []).reduce((s: number, x: Obj) => s + (x.addresses ?? []).length, 0)
@@ -338,6 +350,7 @@ const SCREENS: Screen[] = [
     path: '/network/ingresses', api: `/apis/networking.k8s.io/v1/namespaces/${NS}/ingresses`, plural: 'ingresses',
     extra: { Routes: (o) => (o.spec.rules ?? []).flatMap((r: Obj) => (r.http?.paths ?? []).map((p: Obj) => `${r.host ?? '*'}:${p.path ?? '/'}`)).join(', ') },
     skip: { Age: AGE },
+    notShown: { Ports: NOT_LISTED },
     cards: (list) => ({
       Total: list.length,
       'With class': list.filter((i) => !!i.spec.ingressClassName).length,
@@ -367,6 +380,7 @@ const SCREENS: Screen[] = [
     path: '/storage?tab=pvcs', api: `/api/v1/namespaces/${NS}/persistentvolumeclaims`, plural: 'persistentvolumeclaims',
     extra: { Requested: (o) => o.spec.resources?.requests?.storage ?? '-' },
     skip: { Age: AGE },
+    notShown: { VolumeAttributesClass: NOT_LISTED },
     cards: (list) => ({
       Total: list.length,
       Bound: list.filter((p) => p.status.phase === 'Bound').length,
@@ -402,6 +416,7 @@ const SCREENS: Screen[] = [
   {
     path: '/security/rolebindings', api: `/apis/rbac.authorization.k8s.io/v1/namespaces/${NS}/rolebindings`, plural: 'rolebindings',
     extra: { Subjects: (o) => String((o.subjects ?? []).length) },
+    alias: { 'Role ref': 'Role' },
     skip: { 'Role ref': 'kubectl prints Role as Kind/name; the name is compared through the row', Age: AGE },
     cards: (list) => ({ Total: list.length, 'Total subjects': list.reduce((s, r) => s + (r.subjects ?? []).length, 0) }),
   },
@@ -409,6 +424,7 @@ const SCREENS: Screen[] = [
     path: '/cluster/resourcequotas', api: `/api/v1/namespaces/${NS}/resourcequotas`, plural: 'resourcequotas',
     extra: { Resources: (o) => String(Object.keys(o.status?.hard ?? o.spec.hard ?? {}).length) },
     skip: { Age: AGE },
+    notShown: { Request: NOT_LISTED, Limit: NOT_LISTED },
     cards: (list) => {
       const keys = (q: Obj) => Object.keys(q.status?.hard ?? q.spec.hard ?? {})
       return {
@@ -496,6 +512,7 @@ const SCREENS_CLUSTER: Screen[] = [
     // the volume's source by type; one Kubeast does not name shows "-"
     extra: { Source: (o) => (o.spec.csi ? 'CSI' : o.spec.nfs ? 'NFS' : o.spec.local ? 'Local' : o.spec.hostPath ? 'HostPath' : '-') },
     skip: { Age: AGE },
+    notShown: { VolumeAttributesClass: NOT_LISTED },
     cards: (list) => ({
       Total: list.length,
       ...Object.fromEntries(['Bound', 'Available', 'Released', 'Failed'].map((p) => [p, list.filter((o) => o.status.phase === p).length])),
@@ -628,6 +645,8 @@ const routeScreen = (plural: string): Omit<Screen, 'path'> => ({
 const gatewayScreens = (served: Record<string, string>): Screen[] => [
   {
     path: '/gateway/gatewayclasses', api: `/apis/${GW}/v1/gatewayclasses`, plural: 'gatewayclasses', clusterScoped: true, cluster: 'test2',
+    // where the CRD prints Accepted, Conditions says it
+    alias: { Conditions: 'Accepted' },
     extra: {
       Conditions: (o) => summary(o.status?.conditions, 'Accepted'),
       // Kind.group/name (ns: …), as Kubeast writes a reference
@@ -646,7 +665,8 @@ const gatewayScreens = (served: Record<string, string>): Screen[] => [
   },
   {
     path: '/gateway/gateways', api: `/apis/${GW}/v1/namespaces/${NS}/gateways`, plural: 'gateways', cluster: 'test2',
-    alias: { 'Class name': 'Class' },
+    // where the CRD prints Address and Programmed, Addresses counts the one and Conditions says the other
+    alias: { 'Class name': 'Class', Conditions: 'Programmed', Addresses: 'Address' },
     extra: {
       Conditions: (o) => summary(o.status?.conditions, 'Programmed', 'Accepted'),
       Listeners: (o) => String((o.spec.listeners ?? []).length),
@@ -939,11 +959,14 @@ async function compareScreen(page: Page, s: Screen, way: string, open = true) {
       })
     }
     if (unknown.length) found.push({ what: `${s.path} (${way}): columns with nothing to compare against`, got: unknown, want: [] })
-    if (s.allColumns) {
-      const shownCols = heads.map((h) => norm(s.alias?.[h] ?? h))
-      const missing = fresh.columnDefinitions.map((c) => c.name).filter((c) => !shownCols.includes(norm(c)) && s.skip?.[c] === undefined)
-      if (missing.length) found.push({ what: `${s.path} (${way}): kubectl's columns (-o wide too) not on the screen`, got: missing, want: [] })
-    }
+    // a data column gone from the screen: every column `kubectl get` prints (allColumns: -o wide too) is there, under its
+    // name or an alias, but those notShown names; and notShown names none the screen shows
+    const shownCols = heads.map((h) => norm(s.alias?.[h] ?? h))
+    const printed = fresh.columnDefinitions.filter((c) => s.allColumns || !c.priority).map((c) => c.name)
+    const missing = printed.filter((c) => !shownCols.includes(norm(SAME_COLUMN[c] ?? c)) && s.skip?.[c] === undefined && s.notShown?.[c] === undefined)
+    if (missing.length) found.push({ what: `${s.path} (${way}): kubectl's columns${s.allColumns ? ' (-o wide too)' : ''} not on the screen`, got: missing, want: [] })
+    const shownAfterAll = Object.keys(s.notShown ?? {}).filter((c) => shownCols.includes(norm(c)))
+    if (shownAfterAll.length) found.push({ what: `${s.path} (${way}): columns notShown names that the screen shows`, got: shownAfterAll, want: [] })
     if (s.cards) {
       const expected = s.cards(Object.values(objects))
       for (const [label, value] of Object.entries(expected)) {
