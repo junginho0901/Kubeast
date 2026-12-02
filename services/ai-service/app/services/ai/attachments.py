@@ -1,8 +1,8 @@
 """Files a chat question carries (chart ai.attachments.*, off by default): images and text files, never stored.
 
 The question is saved with one line per file (MARKER), not the file. An image goes to the model in the provider's form
-(OpenAI image_url data URL here; the Anthropic client turns it into an image block); a text file goes through the
-redaction (redact.py) and is cut at maxTextChars. The bytes live in the browser tab that sent them, which sends them
+(OpenAI image_url data URL here; the Anthropic client and Claude Code make it an image block); a text file goes through
+the redaction (redact.py) and is cut at maxTextChars. The bytes live in the browser tab that sent them, which sends them
 again with the next questions of the conversation as earlier_attachments: each is put back on the saved question whose
 line names its sha256, while that question is in the messages the model reads word for word and within resendTurns.
 """
@@ -241,16 +241,14 @@ def read(items: Any, lim: Limits, *, earlier: bool = False) -> list:
     return files
 
 
-def check_request(attachments: Any, earlier: Any, provider: Optional[str]) -> Turn:
-    """This request's files, or Refused: off with any file is a 400, as is a Claude subscription model."""
+def check_request(attachments: Any, earlier: Any) -> Turn:
+    """This request's files, or Refused: off with any file is a 400. Every provider takes them, a Claude subscription
+    too (app/services/claude_code.py prompt_of)."""
     if not attachments and not earlier:
         return Turn()
     lim = limits()
     if not lim.enabled:
         raise Refused(400, "attachments are off (chart ai.attachments.enabled)", "attachmentsOff")
-    if (provider or "").strip().lower() == "claude-code":
-        raise Refused(400, "attachments are not sent to a Claude subscription model (provider claude-code)",
-                      "attachmentsClaudeCode")
     return Turn(files=read(attachments, lim), earlier=read(earlier, lim, earlier=True))
 
 

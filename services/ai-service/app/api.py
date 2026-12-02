@@ -261,13 +261,13 @@ async def _build_ai_service(authorization: str, cluster_name: Optional[str] = No
     return service
 
 
-def _attachments_of(body, ai_service):
+def _attachments_of(body):
     """The question's files as session_chat_stream's keyword (none without files, so a request without them is the call
     it was), or the 400/413 that refuses them (app/services/ai/attachments.py)."""
     from app.services.ai import attachments
 
     try:
-        turn = attachments.check_request(body.attachments, body.earlier_attachments, getattr(ai_service, "provider", None))
+        turn = attachments.check_request(body.attachments, body.earlier_attachments)
     except attachments.Refused as refused:
         return JSONResponse(status_code=refused.status, content=refused.body())
     return {"attachments": turn} if turn.any else {}
@@ -301,7 +301,7 @@ async def session_chat(
 
     await _authorize_session_access(authorization, session_id)
     ai_service = await _build_ai_service(authorization, cluster_name=x_cluster_name)
-    files = _attachments_of(body, ai_service)
+    files = _attachments_of(body)
     if isinstance(files, JSONResponse):
         return files
     audit_actor, audit_http = _extract_audit_meta(request, authorization)
@@ -701,7 +701,7 @@ async def floating_session_chat(
     # step 14: the underlying AIService is cluster-scoped too (tool calls), not
     # just the floating prompt text.
     ai_service = await _build_ai_service(authorization, cluster_name=x_cluster_name, tier="economy")
-    files = _attachments_of(body, ai_service)
+    files = _attachments_of(body)
     if isinstance(files, JSONResponse):
         return files
     floating_service = FloatingAIService(ai_service=ai_service)
