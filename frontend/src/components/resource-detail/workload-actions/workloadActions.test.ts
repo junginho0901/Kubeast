@@ -17,7 +17,7 @@ import { StatefulSetTable } from '@/pages/workloads/statefulsets/StatefulSetTabl
 import type { DaemonSetInfo, DeploymentInfo, StatefulSetInfo } from '@/services/api'
 import { WorkloadActionBody, type WorkloadActionBodyProps } from './WorkloadActionBody'
 import { WorkloadMenuItems } from './WorkloadRowMenu'
-import { imageProblem, parseReplicas, rowMenuKey, scrollMovesButton, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
+import { imageProblem, parseReplicas, rowMenuKey, scrollMovesButton, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsFor, workloadActionsOf, workloadEditPermission, WORKLOAD_RESTART_PERMISSION, type WorkloadAction } from './workloadActions'
 
 // The buttons of a Deployment, StatefulSet or DaemonSet: which a kind has, who sees them (the permission the AI asks for
 // the same change), and what the confirm window says before anything is sent.
@@ -70,6 +70,18 @@ describe('the actions of a kind', () => {
     expect(workloadActionsOf('StatefulSet')).toEqual(['restart', 'scale', 'image'])
     expect(workloadActionsOf('DaemonSet')).toEqual(['restart', 'image'])
     for (const kind of ['ReplicaSet', 'Job', 'CronJob', 'Pod']) expect(workloadActionsOf(kind), kind).toEqual([])
+  })
+
+  it('a holder of the kind\'s edit permission does every action; of the Restart key alone, Restart; of neither, none', () => {
+    const holding = (...permissions: string[]) => (p: string) => permissions.includes(p)
+    for (const kind of ['Deployment', 'StatefulSet', 'DaemonSet']) {
+      expect(workloadActionsFor(kind, holding(workloadEditPermission(kind))), kind).toEqual(workloadActionsOf(kind))
+      expect(workloadActionsFor(kind, holding(workloadEditPermission(kind), WORKLOAD_RESTART_PERMISSION)), kind).toEqual(workloadActionsOf(kind))
+      expect(workloadActionsFor(kind, holding(WORKLOAD_RESTART_PERMISSION)), `${kind}: the Restart key`).toEqual(['restart'])
+      expect(workloadActionsFor(kind, holding('resource.replicaset.edit', 'resource.workload.rollback')), kind).toEqual([])
+    }
+    expect(WORKLOAD_RESTART_PERMISSION).toBe('resource.workload.restart')
+    expect(workloadActionsFor('ReplicaSet', holding(WORKLOAD_RESTART_PERMISSION, 'resource.replicaset.edit'))).toEqual([])
   })
 
   it('every action asks the kind\'s edit permission, what the AI asks for k8s_rollout restart, k8s_scale and k8s_patch_resource', () => {
@@ -195,12 +207,21 @@ describe('the drawer header', () => {
 
   it('no buttons without the permission, while the cluster is asked, or when it says no', () => {
     expect(buttons(drawer(target('Deployment'), [editAnswer('Deployment', true)])), 'Read: no edit permission').toEqual([])
-    // the catalog's Restart key alone opens nothing: the AI's restart asks the edit permission too
-    granted.add('resource.workload.restart')
-    expect(buttons(drawer(target('Deployment'), [editAnswer('Deployment', true)])), 'Restart key alone').toEqual([])
     granted.add('resource.deployment.edit')
     expect(buttons(drawer(target('Deployment'), [])), 'asking').toEqual([])
     expect(buttons(drawer(target('Deployment'), [editAnswer('Deployment', false)])), 'cluster says no').toEqual([])
+  })
+
+  it('the role editor\'s Restart key alone shows Restart where the cluster lets the person patch the object, as the AI\'s restart', () => {
+    granted.add(WORKLOAD_RESTART_PERMISSION)
+    for (const kind of ['Deployment', 'StatefulSet', 'DaemonSet'] as const) {
+      expect(buttons(drawer(target(kind), [editAnswer(kind, true)])), kind).toEqual(['restart'])
+      expect(buttons(drawer(target(kind), [editAnswer(kind, false)])), `${kind}: cluster says no`).toEqual([])
+      expect(buttons(drawer(target(kind), [])), `${kind}: asking`).toEqual([])
+    }
+    granted.add('resource.statefulset.edit')
+    expect(buttons(drawer(target('StatefulSet'), [editAnswer('StatefulSet', true)])), 'with the edit permission too').toEqual(['restart', 'scale', 'image'])
+    expect(buttons(drawer(target('ReplicaSet'), [[['can-i', '', 'patch', 'apps', 'replicasets', 'shop', 'web'], true]])), 'a kind with no buttons').toEqual([])
   })
 
   it('none for a workload Argo CD manages while the guard refuses writes; there in warn mode, whose window warns', () => {
@@ -233,6 +254,17 @@ describe('a list row\'s menu', () => {
     expect(menus(html)).toBe(2)
     expect(html).toContain('aria-label="Actions for web"')
     expect(html).toContain('aria-haspopup="menu"')
+  })
+
+  it('a holder of the Restart key alone gets the column and a menu of Restart only', () => {
+    granted.add(WORKLOAD_RESTART_PERMISSION)
+    const html = deployments([dep('shop'), dep('team')])
+    expect(menus(html)).toBe(2)
+    expect(html).toContain(en.workloadActions.column)
+    const items = (actions?: readonly WorkloadAction[]) =>
+      [...render(createElement(WorkloadMenuItems, { kind: 'Deployment', actions, onPick: () => {} })).matchAll(/workload-row-action-(\w+)/g)].map((m) => m[1])
+    expect(items(['restart'])).toEqual(['restart'])
+    expect(items(), 'no actions given: the kind\'s').toEqual(['restart', 'scale', 'image'])
   })
 
   it('no menu in a namespace the server refuses the person writes in, as the list\'s create button', () => {
