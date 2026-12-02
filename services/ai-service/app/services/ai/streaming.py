@@ -1341,6 +1341,7 @@ async def session_chat_stream(
                     # The closing run got no slot in time or did not start: the turn ends with what was read (no_answer below).
                     log.warning("the run that closes a Claude Code turn did not start: %s", safe_error(api_error))
                     not_started = chat_steps.NOT_STARTED
+                    gathered = len(messages) if concluding else None  # a chosen model can still answer from the results
                     break
                 log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
                 written = stream_content if cause is None else cause.shown(stream_content, final=False)

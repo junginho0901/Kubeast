@@ -553,6 +553,24 @@ async def test_a_notes_run_that_fails_still_leaves_the_answer_to_the_conclusion(
 
 
 @pytest.mark.asyncio
+async def test_a_closing_run_that_cannot_start_is_concluded_from_the_results(monkeypatch):
+    def not_started():
+        err = claude_code.ClaudeCodeBusy()
+        err.started = False
+        return err
+
+    chosen = Chosen(answer(WRITTEN))
+    cc = ClaudeCode([("", [DESCRIBE]), ("", [DESCRIBE_2]), "max_turns"])
+    turn = await chat(monkeypatch, cc=cc, chosen=chosen, replies=[not_started(), not_started()], limit=2)
+    (call,) = chosen.calls
+    last = call["messages"][-1]["content"]
+    assert last.startswith("Tool results so far") and last.endswith(chat_steps.final_message(QUESTION))
+    assert call["messages"] == turn.sent[0]["messages"]  # the closing request, its last line once
+    assert shown(turn) == WRITTEN and kept(turn)["content"].endswith(WRITTEN)
+    assert kept(turn)["usage"]["cause_conclusion"]["wrote"] == "conclusion"
+
+
+@pytest.mark.asyncio
 async def test_without_a_choice_a_subscriptions_answer_is_its_own(monkeypatch):
     cc = ClaudeCode([("Checking.", [DESCRIBE]), (FINAL, [])], [(FINAL, [])], [(FINAL, [])])
     turn = await chat(monkeypatch, cc=cc, limit=3)
