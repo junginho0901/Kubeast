@@ -244,7 +244,7 @@ async def test_a_restart_by_the_same_role_still_gets_its_card(rows):
 RESTART_KEY_ROLE = ("ai.tool.*", "ai.mcp.use", "resource.workload.restart")
 
 
-def _rollout(action, resource_type="deployment"):
+def _rollout_args(action, resource_type="deployment"):
     return {"action": action, "resource_type": resource_type, "resource_name": "web", "namespace": "shop"}
 
 
@@ -254,27 +254,28 @@ def test_the_restart_key_opens_a_restart_of_the_three_kinds_and_nothing_else():
     asked, and the list offers the rollout tool."""
     token = _token(RESTART_KEY_ROLE)
     for kind in ("deployment", "statefulsets.apps", "ds"):
-        assert permissions.token_may_call(token, CLUSTER, "k8s_rollout", _rollout("restart", kind)), kind
-    for args in (_rollout("pause"), _rollout("resume"), _rollout("undo"), _rollout("restart", "configmap"), _rollout("restart", "deploy,cm")):
+        assert permissions.token_may_call(token, CLUSTER, "k8s_rollout", _rollout_args("restart", kind)), kind
+    for args in (_rollout_args("pause"), _rollout_args("resume"), _rollout_args("undo"), _rollout_args("restart", "configmap"),
+                 _rollout_args("restart", "deploy,cm")):
         assert not permissions.token_may_call(token, CLUSTER, "k8s_rollout", args), args
     assert not permissions.token_may_call(token, CLUSTER, "k8s_scale", {"resource_type": "deployment", "resource_name": "web", "replicas": 2})
     assert permissions.token_may_call(token, CLUSTER, "k8s_rollout")
-    assert screen_permissions.app_permissions("k8s_rollout", _rollout("restart", "deploy,cm")) == [
+    assert screen_permissions.app_permissions("k8s_rollout", _rollout_args("restart", "deploy,cm")) == [
         "resource.configmap.edit", "resource.deployment.edit|resource.workload.restart"]
-    assert not permissions.token_may_call(_token(RESTART_KEY_ROLE, cluster="other"), CLUSTER, "k8s_rollout", _rollout("restart"))
+    assert not permissions.token_may_call(_token(RESTART_KEY_ROLE, cluster="other"), CLUSTER, "k8s_rollout", _rollout_args("restart"))
 
 
 def test_a_refused_restart_names_the_edit_and_the_restart_key_as_tool_server_does():
-    got = permissions.app_permission_error(_token(TOOLS_ONLY), CLUSTER, "k8s_rollout", _rollout("restart"))
+    got = permissions.app_permission_error(_token(TOOLS_ONLY), CLUSTER, "k8s_rollout", _rollout_args("restart"))
     assert got == ("forbidden: k8s_rollout needs the permission resource.deployment.edit or resource.workload.restart "
                    "in cluster alpha; your role there does not hold it")
 
 
 @pytest.mark.asyncio
 async def test_a_restart_by_the_restart_key_alone_gets_its_card(rows):
-    got = await _chat_call(_token(RESTART_KEY_ROLE), "k8s_rollout", _rollout("restart"))
+    got = await _chat_call(_token(RESTART_KEY_ROLE), "k8s_rollout", _rollout_args("restart"))
     assert len(got.db.approvals) == 1
-    got = await _chat_call(_token(RESTART_KEY_ROLE), "k8s_rollout", _rollout("pause"))
+    got = await _chat_call(_token(RESTART_KEY_ROLE), "k8s_rollout", _rollout_args("pause"))
     assert got.db.approvals == [] and json.loads(got.llm_text)["status"] == "not_permitted"
 
 
