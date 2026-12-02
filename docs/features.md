@@ -520,7 +520,7 @@ A Deployment, a StatefulSet and a DaemonSet have **Restart**, **Scale** and **Se
   - The drawer also asks the cluster whether the person may patch that object, as its Delete and YAML Apply do.
   - A row's menu shows where the server takes the person's writes in the row's namespace (`writeGuardedNamespaces`), as the list's create button, so a list asks nothing per row. The cluster's answer for the object comes in the window.
   - There is no switch for the buttons: a role without the permission does not see them.
-- Audit: each writes a row, success or failure — `k8s.<kind>.restart`, `k8s.<kind>.scale` (the replicas before and after) and `k8s.<kind>.set_image` (the container and its image before and after) ([audit log plan](audit-log-plan.md) §5-2). A refusal is a `k8s.access.denied` row and the Argo CD guard's a `k8s.gitops.refuse` row.
+- Audit: a request that passes the input checks and is tried writes a row, success or failure — `k8s.<kind>.restart`, `k8s.<kind>.scale` (the replicas before and after) and `k8s.<kind>.set_image` (the container and its image before and after) ([audit log plan](audit-log-plan.md) §5-2). A request the input checks refuse (a body that is not JSON or is past 64 KiB, replicas outside 0 to 2147483647, no container, an empty image, one with a space or past 1,024 characters) gets its 400 or 413 and no such row. A refusal of the permission is a `k8s.access.denied` row and the Argo CD guard's a `k8s.gitops.refuse` row.
 
 ### NetworkPolicy view and check
 

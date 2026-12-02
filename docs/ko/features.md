@@ -573,7 +573,7 @@ Deployment·StatefulSet·DaemonSet의 목록 행 메뉴(⋯)와 드로어 머리
   - 드로어는 Delete와 YAML Apply처럼 그 객체를 patch할 수 있는지 클러스터에도 묻습니다.
   - 행 메뉴는 목록의 만들기 단추처럼, 서버가 그 행의 Namespace에서 그 사람의 쓰기를 받는 곳에만 보입니다(`writeGuardedNamespaces`). 그래서 목록은 행마다 묻지 않습니다. 그 객체에 대한 클러스터의 답은 창에서 나옵니다.
   - 단추를 끄는 스위치는 없습니다. 권한이 없는 역할에는 단추가 보이지 않습니다.
-- 감사: 성공과 실패 모두 행을 남깁니다 — `k8s.<kind>.restart`, `k8s.<kind>.scale`(앞뒤 레플리카), `k8s.<kind>.set_image`(컨테이너와 앞뒤 이미지)([감사 로그 계획](audit-log-plan.md) §5-2). 권한 거절은 `k8s.access.denied` 행, Argo CD 가드의 거절은 `k8s.gitops.refuse` 행입니다.
+- 감사: 입력 검사를 지나 실행한 요청은 성공과 실패 모두 행을 남깁니다 — `k8s.<kind>.restart`, `k8s.<kind>.scale`(앞뒤 레플리카), `k8s.<kind>.set_image`(컨테이너와 앞뒤 이미지)([감사 로그 계획](audit-log-plan.md) §5-2). 입력 검사가 거절한 요청(JSON이 아니거나 64 KiB를 넘는 본문, 0~2147483647 밖의 레플리카, 컨테이너 없음, 빈 이미지, 공백이 있거나 1,024자를 넘는 이미지)은 400 또는 413을 받고 이 행을 남기지 않습니다. 권한 거절은 `k8s.access.denied` 행, Argo CD 가드의 거절은 `k8s.gitops.refuse` 행입니다.
 
 ### NetworkPolicy 보기와 연결 확인
 
