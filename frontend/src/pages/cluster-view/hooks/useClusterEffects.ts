@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useClusterView } from '../ClusterViewContext'
 import { useDismiss } from '@/hooks/useDismiss'
+import { scrollMovesButton } from '@/components/resource-detail/workload-actions/workloadActions'
 
 // ClusterView 의 5 useEffect 묶음:
 // 1) ESC → 메뉴 → delete 모달 → detail 모달 순서로 close
@@ -33,15 +34,20 @@ export function useClusterEffects() {
     return () => document.removeEventListener('keydown', handleEscape)
   }, [selectedPod, podContextMenu, deleteTargetPod, setPodContextMenu, closeDeleteModal, closeDetailModal])
 
-  // 2) context-menu 가 떠 있을 때 화면 변경되면 자동 close (좌표가 stale 됨)
+  // 2) the menu sits where it was opened, so a resize closes it, and a scroll that moves the pod card it opened on (the page
+  // or a box holding the card), not one elsewhere (the sidebar keeping its entry in view); with no card, any scroll
   useEffect(() => {
     if (!podContextMenu) return
+    const anchor = podContextMenu.anchor ?? null
     const handleClose = () => setPodContextMenu(null)
+    const handleScroll = (e: Event) => {
+      if (!anchor || scrollMovesButton(e.target, anchor)) setPodContextMenu(null)
+    }
     window.addEventListener('resize', handleClose)
-    window.addEventListener('scroll', handleClose, true)
+    window.addEventListener('scroll', handleScroll, true)
     return () => {
       window.removeEventListener('resize', handleClose)
-      window.removeEventListener('scroll', handleClose, true)
+      window.removeEventListener('scroll', handleScroll, true)
     }
   }, [podContextMenu, setPodContextMenu])
 

@@ -16,6 +16,8 @@ export interface PodContextMenuPosition {
   x: number
   y: number
   pod: NodeBoxRow
+  /** the pod card the menu opened on: a scroll that moves it closes the menu (useClusterEffects), any scroll when absent */
+  anchor?: Element | null
 }
 
 export interface ClusterViewContextValue {

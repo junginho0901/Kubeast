@@ -358,7 +358,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
   const handlePodContextMenu = (event: React.MouseEvent, pod: NodeBoxRow) => {
     if (!canDeletePod || writesRefused(pod.namespace)) return
     event.preventDefault()
-    setPodContextMenu({ x: event.clientX, y: event.clientY, pod })
+    setPodContextMenu({ x: event.clientX, y: event.clientY, pod, anchor: event.currentTarget })
   }
 
   const card = (pod: NodeBoxRow, idx: number) => {
