@@ -1,6 +1,7 @@
 """ai.causeMode in AI Chat on a Claude subscription (provider claude-code), held to the API-key loop: the incident brief is
-call 0 in the request Claude Code starts from, and the axes' and the checks' notes reach the model before its answer is
-kept through one more run of Claude Code each, under the conditions of the API-key loop. With the mode off, or for another
+call 0 in the request Claude Code starts from, the axes' and the checks' notes reach the model before its answer is kept
+through one more run of Claude Code each, under the conditions of the API-key loop, and a config chosen for the cause
+conclusion writes the answer after the turn, from its results. With the mode off, or for another
 question, a subscription's turn is what it was, and the API-key loop is what it was, to the byte:
 fixtures/cause_mode_subscription_before.json holds the hashes of every request, event, saved answer and audit row, written
 at the commit before (UPDATE_CAUSE_MODE_SUBSCRIPTION_BEFORE=1)."""
@@ -395,5 +396,65 @@ def test_a_held_screen_shows_the_text_before_a_call_and_keeps_the_answer():
     assert screen.event('data: {"function": "timeline"}\n\n') == [sse % "Checking.", 'data: {"function": "timeline"}\n\n']
     assert screen.event(sse % "The answer.") == []
     assert screen.end(final=True) == turn.shown("The answer.", final=True)
+
+
+# ---- the cause conclusion -----------------------------------------------------------------------------------------------
+
+
+WRITTEN = "The ConfigMap ordering-settings lost its key mode at 11:41."
+
+
+@pytest.mark.asyncio
+async def test_the_chosen_model_writes_a_subscriptions_answer_from_its_results(monkeypatch):
+    chosen = Chosen(answer(WRITTEN, prompt=900))
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [(FINAL, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc, chosen=chosen)
+    (call,) = chosen.calls
+    messages = call["messages"]
+    last = messages[-1]
+    assert last["role"] == "user" and last["content"].startswith("Tool results so far")
+    assert last["content"].endswith("\n\n" + chat_steps.final_message(QUESTION))
+    assert all(f"[call {n}]" in last["content"] for n in (0, 1))
+    assert not any(m["role"] == "tool" for m in messages) and "tools" not in call
+    # what the reading model had: the question, its notes; not its last answer
+    assert [m["content"] for m in messages if m["role"] == "user"][0] == QUESTION
+    assert len(notes_of(messages)) == 1 and FINAL not in json.dumps(call)
+    assert shown(turn) == "Checking." + WRITTEN and FINAL not in shown(turn) and DRAFT not in shown(turn)
+    assert kept(turn)["content"].endswith(WRITTEN) and FINAL not in kept(turn)["content"]
+    record = kept(turn)["usage"]["cause_conclusion"]
+    assert (record["wrote"], record["provider"], record["model"]) == ("conclusion", "openai", "strong-model")
+    assert record["tokens"]["gathering"]["provider"] == "claude-code" and record["tokens"]["conclusion"]["model_calls"] == 1
+    (row,) = [r for r in turn.rows if r["action"] == "ai.chat.complete"]
+    assert row["after"]["cause_conclusion"] == record and row["after"]["iterations"] == 4
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply, fallback", [(RuntimeError("the model is gone"), "failed"), (answer("   "), "empty")])
+async def test_a_subscriptions_conclusion_that_cannot_write_shows_the_reading_models_answer_once(monkeypatch, reply, fallback):
+    chosen = Chosen(reply)
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (FINAL, [])], [(FINAL, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc, chosen=chosen, limit=3)
+    assert len(chosen.calls) == 1 and len(cc.requests) == 1
+    assert shown(turn) == "Checking." + FINAL and kept(turn)["content"].count(FINAL) == 1
+    record = kept(turn)["usage"]["cause_conclusion"]
+    assert (record["wrote"], record["provider"], record["fallback"]) == ("gathering", "claude-code", fallback)
+
+
+@pytest.mark.asyncio
+async def test_a_subscriptions_turn_stopped_at_its_limit_is_concluded_once_from_its_closing_request(monkeypatch):
+    chosen = Chosen(answer(WRITTEN))
+    cc = ClaudeCode([("", [DESCRIBE]), ("", [DESCRIBE_2]), "max_turns"])
+    turn = await chat(monkeypatch, cc=cc, chosen=chosen, replies=api_replies((FINAL, [])), limit=2)
+    (closing,) = turn.sent
+    (call,) = chosen.calls
+    assert call["messages"] == closing["messages"]  # the closing message once, as the closing call had it
+    assert shown(turn) == WRITTEN and kept(turn)["content"].endswith(WRITTEN)
+
+
+@pytest.mark.asyncio
+async def test_without_a_choice_a_subscriptions_answer_is_its_own(monkeypatch):
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (FINAL, [])], [(FINAL, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc, limit=3)
+    assert shown(turn) == "Checking." + FINAL and "cause_conclusion" not in kept(turn)["usage"]
 
 

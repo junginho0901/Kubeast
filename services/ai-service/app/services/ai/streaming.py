@@ -1081,6 +1081,13 @@ async def session_chat_stream(
                                                messages, tool_calls_log, parts, audit_actor=audit_actor,
                                                audit_http=audit_http, results=cc_results if delegated else None):
                 yield event
+        # A config chosen for the cause conclusion writes a cause question's answer in one call after the reading; until
+        # then the reading model's answers wait unshown, and one is shown only when it cannot (ai/cause_conclusion.py).
+        conclusion = await cause_conclusion.start(service, cause, results_apart=delegated)
+        concluding = conclusion is not None and conclusion.runs
+        gathered = None  # how many messages the reading model's last answer was written from
+        answer_apart = False  # on a subscription, its answer waits for the conclusion outside `parts`
+        transcript: list = []  # on a subscription, each draft a note was given for and the note, as the API-key loop keeps them
         if delegated:
             # Claude subscription: Claude Code runs this turn's model loop, and its tool calls come back to _call_tool.
             from app.services.claude_code import TurnResult, max_turns
@@ -1089,7 +1096,6 @@ async def session_chat_stream(
             cc_turn = TurnResult(tool_calls=first_call)
             request = tool_turn.with_results(messages, cc_results) if cc_results else messages
             turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
-            transcript: list = []  # each draft a note was given for and the note, as the API-key loop's messages keep them
 
             async def _cc_tool(name, args, turn_no, call_id=None):
                 step = turns_before + turn_no
@@ -1107,8 +1113,8 @@ async def session_chat_stream(
 
             while True:
                 cc_prompt_chars = usage_acct.prompt_chars(request, tools)
-                # ai.causeMode: the hypotheses block is held from its fence on, and while a note may come the answer too
-                hold = cause is not None and bool(tools) and cause.may_note()
+                # ai.causeMode: the block is held from its fence on, and the answer while a note or the conclusion may come
+                hold = cause is not None and bool(tools) and (concluding or cause.may_note())
                 screen = cause_mode.Screen(cause, hold=hold) if cause is not None else None
                 try:
                     async for event in service.client.claude_code.turn(
@@ -1133,9 +1139,13 @@ async def session_chat_stream(
                     turn_completed = True
                     yield "data: [DONE]\n\n"
                     return
+                waited = hold and cc_turn.finish_reason == "stop"
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
-                        if hold and cc_turn.finish_reason == "stop" and cc_turn.text.strip() else None)
-                if note is None and screen is not None and (rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
+                        if waited and cc_turn.text.strip() else None)
+                answer_apart = waited and note is None and concluding
+                drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
+                if note is None and not answer_apart and screen is not None and (
+                        rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
                 usage_acct.add_usage(turn_usage, cc_turn.usage, prompt_chars=cc_prompt_chars)
                 turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
@@ -1144,7 +1154,6 @@ async def session_chat_stream(
                 if note is None:
                     break
                 # ai.causeMode: the draft is not shown or kept; one more run reads the results so far, then the note
-                drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
                 parts = parts + cause.shown_parts(drafted, answered=False)
                 transcript += [{"role": "assistant", "content": cc_turn.text}, {"role": "user", "content": note}]
                 read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
@@ -1156,19 +1165,16 @@ async def session_chat_stream(
             turn_tool_calls = cc_turn.tool_calls - first_call
             turn_finish_reason = cc_turn.finish_reason
             assistant_content = cc_turn.text
-            parts = parts + (list(cc_turn.parts) if cause is None
-                             else cause.shown_parts(cc_turn.parts, answered=cc_turn.finish_reason != "max_turns"))
+            if answer_apart:  # its text before calls is kept; the answer waits for the conclusion below
+                parts = parts + cause.shown_parts(drafted, answered=False)
+            else:
+                parts = parts + (list(cc_turn.parts) if cause is None
+                                 else cause.shown_parts(cc_turn.parts, answered=cc_turn.finish_reason != "max_turns"))
             if cc_turn.finish_reason == "max_turns":
                 # Stopped at its limit with no answer: the loop's last step below, without tools, writes it.
                 delegated, max_steps, limit_setting = False, iteration + 1, chat_steps.CLAUDE_CODE_SETTING
                 read_so_far = tool_turn.tool_results_text(cc_results) + "\n\n"
                 messages.extend(transcript)
-
-        # A config chosen for the cause conclusion writes a cause question's answer in one call after the reading; until
-        # then the reading model's answers wait unshown, and one is shown only when it cannot (ai/cause_conclusion.py).
-        conclusion = await cause_conclusion.start(service, cause)
-        concluding = conclusion is not None and conclusion.runs
-        gathered = None  # how many messages the reading model's last answer was written from
 
         while iteration < max_steps and not delegated:
             iteration += 1
@@ -1482,9 +1488,12 @@ async def session_chat_stream(
                         continue
                 break
         
-        if concluding and gathered is not None and cause_conclusion.due(cause):
+        if concluding and (gathered is not None or answer_apart) and cause_conclusion.due(cause):
+            if answer_apart:  # a subscription's turn: its results go in the request, as its closing call's
+                messages.extend(transcript)
+                gathered, read_so_far = len(messages), (tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else "")
             # the chosen model writes the answer from what the reading model had when it wrote its own
-            written = await conclusion.write(messages[:gathered], closing=chat_steps.final_message(message), tools=tools,
+            written = await conclusion.write(messages[:gathered], closing=read_so_far + chat_steps.final_message(message), tools=tools,
                                              usage=turn_usage, answer_tokens=4096, remaining=lambda: cause_conclusion.SECONDS,
                                              draft=assistant_content, turn=cause)
             iteration += 1
@@ -1512,14 +1521,15 @@ async def session_chat_stream(
             wrote = conclusion is not None and conclusion.wrote
             before = dict(turn_usage)
             more = await cause_check.second_look(service, conclusion.sent if wrote else messages, assistant_content,
-                                                 tool_calls_log, tools, turn_usage, earlier=cc_results if delegated else None,
+                                                 tool_calls_log, tools, turn_usage,
+                                                 earlier=cc_results if delegated and not wrote else None,
                                                  writer=conclusion.writer if wrote else None)
             if wrote:
                 conclusion.took(before, turn_usage)
             if more:
                 iteration += 1
                 yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"
-                if delegated and any(kind == "text" for kind, _ in parts):
+                if delegated and not answer_apart and any(kind == "text" for kind, _ in parts):
                     parts.append(("text", more))
                 else:
                     assistant_content += more
@@ -1527,7 +1537,7 @@ async def session_chat_stream(
         log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
         
         # The saved answer (KAgent-style tool blocks): the turn's text and tool calls in the order they came.
-        if assistant_content and (not delegated or not any(kind == "text" for kind, _ in parts)):
+        if assistant_content and (not delegated or answer_apart or not any(kind == "text" for kind, _ in parts)):
             parts.append(("text", assistant_content))
         full_message = answer_markdown(parts, tool_calls_log)
         answer_length = sum(len(str(value)) for kind, value in parts if kind == "text")
