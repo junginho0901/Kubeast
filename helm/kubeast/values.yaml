@@ -1802,7 +1802,9 @@ features:
   # person as before. Whatever turns a kind's watch back to each person turns
   # its reads back too, and the off list's listReads turns them off alone
   # while the servers run (docs/operations.md).
-  # Stage: alpha, not run yet: any run with it on beyond the unit tests.
+  # Stage: alpha, tested on 0.8.2's code on a 1,000-node simulated cluster: enabled, nodes, clusterScoped and
+  # namespaced on, 100 and 700 people opening the lists and a k8s-service restart under 700; not run yet: listReads
+  # beyond the unit tests, and the runs docs/configuration.md "Stages of new values" lists as not run.
   sharedWatch:
     enabled: false
     nodes: false
