@@ -603,6 +603,124 @@ async def test_a_failure_without_a_result_reports_the_error(on):
         await claude_code.complete([{"role": "user", "content": "hi"}], model="m", token="t")
 
 
+def reading_sdk(on, *, takes: bool, stderr=(), raises: Optional[Exception] = None):
+    """A stand-in SDK whose query reads a question with images as the SDK's stream_input does: it takes the message and,
+    once its write went through (takes), asks for the next one; a write that failed it only logs. Then the CLI's stderr
+    lines, and no result (or an exception, as when the CLI exits with an error)."""
+    sdk = on([])
+
+    async def query(*, prompt, options):
+        sdk.state["options"].append((prompt, options))
+        if not isinstance(prompt, str):
+            messages = prompt.__aiter__()
+            await messages.__anext__()
+            if takes:
+                with pytest.raises(StopAsyncIteration):
+                    await messages.__anext__()
+        for line in stderr:
+            options.stderr(line)
+        if raises is not None:
+            raise raises
+        return
+        yield  # an async generator, as the SDK's query is
+
+    sdk.query = query
+    return sdk
+
+
+def big_image_question(megabytes: int = 3):
+    """A question with one image of about that many MiB of base64."""
+    return [{"role": "user", "content": [image_part(data="A" * (megabytes * 1024 * 1024)), {"type": "text", "text": "why?"}]}]
+
+
+@pytest.mark.asyncio
+async def test_a_question_with_images_that_did_not_reach_claude_code_says_so_with_its_size(on):
+    """A large question the SDK could not write to Claude Code (the CLI gone, a broken pipe) ended as "Claude Code ended
+    without a result" alone: the SDK logs the failed write and closes the input. The error says the question did not
+    reach it, how large the line was, and what the CLI said last."""
+    from app.services.ai.model_errors import OTHER, classify
+
+    messages = big_image_question()
+    _, turn = claude_code.prompt_of(messages)
+    size = len(json.dumps(turn.message())) / (1024 * 1024)
+    reading_sdk(on, takes=False, stderr=["Error: stdin was closed"])
+    with pytest.raises(claude_code.ClaudeCodeError) as err:
+        await claude_code.complete(messages, model="m", token="t")
+    text = str(err.value)
+    assert text.startswith("Claude Code ended without a result: the question (")
+    assert f"({size:.1f} MiB written as one line) did not reach Claude Code" in text and size > 2.9
+    assert text.endswith(" | Error: stdin was closed")
+    assert classify(err.value).kind == OTHER
+
+    reading_sdk(on, takes=False, raises=ProcessError("Command failed with exit code 1"))
+    with pytest.raises(claude_code.ClaudeCodeError) as err:
+        await claude_code.complete(messages, model="m", token="t")
+    assert str(err.value).startswith(f"Claude Code failed (the question ({size:.1f} MiB written as one line) did not reach "
+                                     "Claude Code): Command failed with exit code 1")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["a question with images Claude Code took", "a text question"])
+async def test_a_run_whose_question_reached_claude_code_and_gave_no_result_says_only_that(on, question):
+    messages = big_image_question(1) if question.startswith("a question with images") else [{"role": "user", "content": "why?"}]
+    reading_sdk(on, takes=True, stderr=["the last line"])
+    with pytest.raises(claude_code.ClaudeCodeError) as err:
+        await claude_code.complete(messages, model="m", token="t")
+    assert str(err.value) == "Claude Code ended without a result | the last line"
+    reading_sdk(on, takes=True)
+    with pytest.raises(claude_code.ClaudeCodeError) as err:
+        await claude_code.complete(messages, model="m", token="t")
+    assert str(err.value) == "Claude Code ended without a result"
+
+
+@pytest.mark.asyncio
+async def test_the_sdk_asks_for_the_next_message_only_after_its_write_of_the_question_went_through():
+    """Where the SDK is installed: what UserTurn.taken reads. A stand-in for the CLI refuses the user message's write as a
+    closed pipe does; the SDK logs it and ends the run with no result, and the question is not taken. Written, it is."""
+    sdk = pytest.importorskip("claude_agent_sdk")
+
+    class CLI(sdk.Transport):
+        def __init__(self, refuses: bool):
+            self.refuses, self.out = refuses, asyncio.Queue()
+
+        async def connect(self):
+            pass
+
+        async def write(self, data):
+            message = json.loads(data)
+            if message["type"] == "control_request":
+                await self.out.put({"type": "control_response", "response": {
+                    "subtype": "success", "request_id": message["request_id"], "response": {}}})
+            elif message["type"] == "user":
+                if self.refuses:
+                    raise BrokenPipeError("Broken pipe")
+                await self.out.put({"type": "result", "subtype": "success", "duration_ms": 1, "duration_api_ms": 1,
+                                    "is_error": False, "num_turns": 1, "session_id": "s", "result": "ok"})
+                await self.out.put(None)
+
+        async def read_messages(self):
+            while (message := await self.out.get()) is not None:
+                yield message
+
+        async def close(self):
+            pass
+
+        def is_ready(self):
+            return True
+
+        async def end_input(self):
+            if self.refuses:
+                await self.out.put(None)
+
+    for refuses in (True, False):
+        _, turn = claude_code.prompt_of(big_image_question(1))
+        async with asyncio.timeout(10):
+            got = [m async for m in sdk.query(prompt=turn, options=sdk.ClaudeAgentOptions(verbatim_prompts=True),
+                                              transport=CLI(refuses))]
+        assert turn.taken is not refuses
+        assert any(isinstance(m, sdk.ResultMessage) for m in got) is not refuses
+
+
 @pytest.mark.asyncio
 async def test_a_run_that_fails_keeps_the_text_it_had_written(on):
     on([("text", "Half of the answer"), ("raise", ProcessError("Command failed with exit code 1"))])
