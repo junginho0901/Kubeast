@@ -34,7 +34,8 @@ def held_to_before(name, value):
         data[name] = got
         BEFORE.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
         return
-    assert got == json.loads(BEFORE.read_text())[name], name
+    held = json.loads(BEFORE.read_text()) if BEFORE.exists() else {}
+    assert got == held.get(name), f"{name}: sha256 {got}"  # the hash in the message, for a run that cannot write the file
 
 
 def turn_parts(out: claude_code.TurnResult) -> dict:
