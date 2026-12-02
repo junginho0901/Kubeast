@@ -46,8 +46,9 @@ def answers(tool, args):
 
 class ClaudeCode:
     """Claude Code's turn as ClaudeCodeChat.turn gives it to the chat. Each run is a list of model responses, each (text,
-    [(tool, args), ...]), and ends "max_turns" when its last item says so; a call takes its number from out.tool_calls, as
-    the real turn numbers them, and the answer is the text after the last call. Each request is kept."""
+    [(tool, args), ...]), and ends "max_turns" when its last item says so, or raises an exception that is one of its items
+    there; a call takes its number from out.tool_calls, as the real turn numbers them, and the answer is the text after the
+    last call. Each request is kept."""
 
     def __init__(self, *runs):
         self.runs, self.requests, self.results = [list(r) for r in runs], [], []
@@ -60,7 +61,10 @@ class ClaudeCode:
         if run and run[-1] == "max_turns":
             run, finish = run[:-1], "max_turns"
         segment = ""
-        for n, (text, calls) in enumerate(run, 1):
+        for n, item in enumerate(run, 1):
+            if isinstance(item, BaseException):
+                raise item
+            text, calls = item
             out.turns = n
             if text:
                 segment += text
@@ -97,10 +101,13 @@ def api_replies(*responses):
 
 
 async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUESTION, replies=(), cc=None, chosen=None,
-               answer_of=answers, limit=None, results_json=False):
-    """One AI Chat turn with the model stood in: `replies` for the API-key loop (and a subscription's closing call), `cc`
-    for Claude Code; `chosen` the config chosen for the cause conclusion; `limit` both loops' limit (ai.chat.maxSteps and
-    ai.providers.claudeCode.maxTurns)."""
+               answer_of=answers, limit=None, results_json=False, unavailable=None, stop_at=None):
+    """One AI Chat turn with the model stood in: `replies` for the API-key loop (and a subscription's closing call; an
+    exception is raised), `cc` for Claude Code, which `unavailable` says cannot run (claude_code.unavailable_reason);
+    `chosen` the config chosen for the cause conclusion; `limit` both loops' limit (ai.chat.maxSteps and
+    ai.providers.claudeCode.maxTurns); `stop_at(events, cc)` true closes the stream there, as a client that leaves."""
+    import asyncio
+
     from app.services.ai import streaming
 
     for name in V079_SWITCHES:
@@ -109,6 +116,7 @@ async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUE
     monkeypatch.setenv("AI_TIMELINE_CHANGES", "true")
     monkeypatch.setenv("AI_TOOL_RESULTS_JSON", "true" if results_json else "false")
     monkeypatch.setattr(cause_brief, "_now", lambda: fx.NOW)
+    monkeypatch.setattr(claude_code, "unavailable_reason", lambda: unavailable)
     if limit is not None:
         monkeypatch.setenv("AI_CHAT_MAX_STEPS", str(limit))
         monkeypatch.setattr(settings, "AI_CLAUDE_CODE_MAX_TURNS", limit)
@@ -154,11 +162,14 @@ async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUE
     monkeypatch.setattr("app.services.audit_writer.audit_ready", ready)
     monkeypatch.setattr(streaming.budget_mod, "check", no_budget)
     monkeypatch.setattr("app.services.ai.features.gate_tools", same_tools)
-    replies = [list(r) for r in replies]
+    replies = [r if isinstance(r, BaseException) else list(r) for r in replies]
 
     async def create(**kwargs):
         sent.append(json.loads(json.dumps(kwargs, default=str)))
-        return stream(replies.pop(0))
+        reply = replies.pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
+        return stream(reply)
 
     async def execute(tool, tool_args, ctx):
         ran.append((tool, dict(tool_args)))
@@ -177,9 +188,16 @@ async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUE
     )
     if chosen is not None:
         service.cause_conclusion = chosen.resolver()
-    events = parsed([e async for e in streaming.session_chat_stream(service, "s1", question, audit_actor=ACTOR)])
-    assert events[-1] == "[DONE]", events
-    return SimpleNamespace(events=events, saved=saved, sent=sent, rows=rows, ran=ran, cc=cc, chosen=chosen)
+    out = SimpleNamespace(events=[], saved=saved, sent=sent, rows=rows, ran=ran, cc=cc, chosen=chosen)
+    answer_stream = streaming.session_chat_stream(service, "s1", question, audit_actor=ACTOR)
+    async for event in answer_stream:
+        out.events += parsed([event])
+        if stop_at is not None and stop_at(out.events, cc):
+            await answer_stream.aclose()
+            await asyncio.gather(*list(streaming._background_tasks))  # the row of a turn left part way (_spawn)
+            return out
+    assert out.events[-1] == "[DONE]", out.events
+    return out
 
 
 def shown(turn):
@@ -402,6 +420,49 @@ async def test_a_notes_run_stopped_at_its_limit_is_closed_with_every_result_and_
     assert kept(turn)["content"].endswith(FINAL) and DRAFT not in kept(turn)["content"]
 
 
+def usage_limit():
+    return claude_code.ClaudeCodeError("Claude Code: Claude AI usage limit reached|1764666000", subscription_error="rate_limit")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error, kind, mid_run", [
+    (claude_code.ClaudeCodeBusy(), "busy", False),
+    (usage_limit(), "rate", False),
+    (RuntimeError("the run broke"), "other", False),
+    (RuntimeError("the run broke"), "other", True),
+])
+async def test_a_notes_run_that_fails_leaves_the_answer_the_note_was_given_for(monkeypatch, caplog, error, kind, mid_run):
+    """A note's run is extra: when it fails (no slot in the queue wait, the usage limit, any error, also after a call),
+    the turn ends as a finished answer with the draft the note was given for, the failed run's calls kept."""
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [("Looking again.", [DESCRIBE_2]), error] if mid_run else [error])
+    with caplog.at_level("WARNING", logger="kubeast.ai"):
+        turn = await chat(monkeypatch, cc=cc)
+    assert [r.name for r in caplog.records if "run after a note failed" in r.getMessage()] == ["kubeast.ai"]
+    assert len(cc.requests) == 2 and not [e for e in turn.events if isinstance(e, dict) and "error" in e]
+    text, answer = shown(turn), kept(turn)
+    assert text.startswith("Checking.") and text.count(DRAFT) == 1 and text.endswith(turn.events[-2]["content"])
+    assert ("Looking again." in text) is mid_run
+    assert answer["content"].count(DRAFT) == 1 and answer["content"].index(DRAFT) > answer["content"].rindex("</details>")
+    assert "failed" not in answer["usage"] and answer["usage"]["cause_checks"]["note_run_failed"] == kind
+    assert answer["usage"]["cause_checks"]["notes"] == 1
+    calls = 2 if mid_run else 1
+    assert [c["call_id"] for c in answer["tool_calls"]][-calls:] == [5, 6][:calls]
+    assert tool_rows(turn)[-calls:] == [("k8s_describe_resource", 1, "success"), ("k8s_describe_resource", 3, "success")][:calls]
+    (row,) = [r for r in turn.rows if r["action"] == "ai.chat.complete"]
+    assert (row["result"], row["after"]["finish_reason"]) == ("success", "stop")
+    assert (row["after"]["tool_calls"], row["after"]["iterations"], row["after"]["model_calls"]) == (calls, 2 + mid_run, 2)
+
+
+@pytest.mark.asyncio
+async def test_a_client_that_leaves_during_a_notes_run_has_a_row_of_the_runs_before_it(monkeypatch):
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [("Looking again.", [DESCRIBE_2]), (FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc, stop_at=lambda events, cc: len(cc.requests) == 2)
+    assert DRAFT not in shown(turn) and not [m for m in turn.saved if m["role"] == "assistant"]
+    (row,) = [r for r in turn.rows if r["action"] == "ai.chat.complete"]
+    assert (row["after"]["finish_reason"], row["after"]["tool_calls"], row["after"]["iterations"]) == ("cancelled", 1, 2)
+    assert (row["after"]["prompt_tokens"], row["after"]["model_calls"]) == (USAGE["prompt_tokens"], 2)
+
+
 def test_a_held_screen_shows_the_text_before_a_call_and_keeps_the_answer():
     turn = cause_mode.Turn(offered=frozenset({"timeline"}), ledger=True)
     screen = cause_mode.Screen(turn, hold=True)
@@ -463,6 +524,19 @@ async def test_a_subscriptions_turn_stopped_at_its_limit_is_concluded_once_from_
     (call,) = chosen.calls
     assert call["messages"] == closing["messages"]  # the closing message once, as the closing call had it
     assert shown(turn) == WRITTEN and kept(turn)["content"].endswith(WRITTEN)
+
+
+@pytest.mark.asyncio
+async def test_a_notes_run_that_fails_still_leaves_the_answer_to_the_conclusion(monkeypatch):
+    chosen = Chosen(answer(WRITTEN))
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [claude_code.ClaudeCodeBusy()])
+    turn = await chat(monkeypatch, cc=cc, chosen=chosen)
+    (call,) = chosen.calls
+    assert call["messages"][-1]["content"].startswith("Tool results so far")
+    assert {"role": "assistant", "content": DRAFT} in call["messages"]  # the draft and its note, as the reading model had them
+    assert shown(turn) == "Checking." + WRITTEN and kept(turn)["content"].endswith(WRITTEN)
+    usage = kept(turn)["usage"]
+    assert usage["cause_conclusion"]["wrote"] == "conclusion" and usage["cause_checks"]["note_run_failed"] == "busy"
 
 
 @pytest.mark.asyncio

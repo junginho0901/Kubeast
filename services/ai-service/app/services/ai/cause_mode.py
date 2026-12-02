@@ -596,6 +596,7 @@ class Turn:
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
     asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
+    note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -778,8 +779,12 @@ class Turn:
 
     def record_checks(self) -> dict:
         """What the answer keeps of the checks: those the note named, those the answer the loop ended with still fails,
-        and how many notes were given in all (the axes' too)."""
-        return {"noted": list(self.noted_checks), "kept": list(self.kept_checks), "notes": self.notes}
+        and how many notes were given in all (the axes' too); on a Claude subscription, how a note's run failed when it
+        did (the answer the note was given for then stands)."""
+        out = {"noted": list(self.noted_checks), "kept": list(self.kept_checks), "notes": self.notes}
+        if self.note_run_failed:
+            out["note_run_failed"] = self.note_run_failed
+        return out
 
     def record_ledger(self) -> dict:
         """What the answer keeps of its hypotheses (cause_ledger.record of the answer the loop ended with) and what of

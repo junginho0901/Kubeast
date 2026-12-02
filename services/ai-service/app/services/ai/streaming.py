@@ -1126,6 +1126,21 @@ async def session_chat_stream(
                             for shown_event in screen.event(event):
                                 yield shown_event
                 except Exception as cc_error:
+                    if transcript:
+                        # ai.causeMode: a note's run that fails takes nothing away: the answer the note was given for stands
+                        from app.services.ai.model_errors import classify
+
+                        log.warning("Claude Code's run after a note failed; the answer before it stands: %s", safe_error(cc_error))
+                        cause.note_run_failed = classify(cc_error).kind
+                        kept_parts = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
+                        parts = parts + cause.shown_parts(kept_parts, answered=False)
+                        turns_before += cc_turn.turns
+                        draft = transcript[-2]["content"]
+                        cc_turn = TurnResult(text=draft, parts=[("text", draft)], finish_reason="stop", tool_calls=cc_turn.tool_calls)
+                        drafted, answer_apart = [], concluding
+                        if not concluding and (shown_draft := cause.shown(draft)):
+                            yield f"data: {json.dumps({'content': shown_draft}, ensure_ascii=False)}\n\n"
+                        break
                     log.error("Claude Code turn failed: %s", safe_error(cc_error))
                     failed_parts = parts + (cause.shown_parts(cc_turn.parts, answered=False) if cause is not None else cc_turn.parts)
                     await _keep_failed_answer(db, service, session_id, failed_parts, tool_calls_log, turn_usage)
@@ -1161,6 +1176,7 @@ async def session_chat_stream(
                 turns_before += cc_turn.turns
                 run_limit = max_turns() - turns_before
                 cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
+                iteration, turn_tool_calls = turns_before, cc_turn.tool_calls - first_call  # what a cancel records
             iteration = max(1, turns_before + cc_turn.turns)
             turn_tool_calls = cc_turn.tool_calls - first_call
             turn_finish_reason = cc_turn.finish_reason
