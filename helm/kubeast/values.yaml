@@ -550,7 +550,7 @@ ai:
   # maxTextFiles count the files of one question, maxImageMB and maxTextFileMB
   # one file, maxTextChars what the model reads of a text file (the start, and
   # how many lines that was); maxRequestMB is the body the two chat routes take
-  # (gateway and ai-service; the other routes keep 1 MiB). A Claude
+  # (gateway and ai-service; the other routes keep theirs, 1 MiB and k8s-service's 4 MiB). A Claude
   # subscription model (providers.claudeCode) is refused files. With enabled
   # false nothing renders: no button, the routes refuse a file with a 400.
   # Stage: alpha, not run yet: the planted-instruction cases with files and a chat with an image and a log on the kind dev install

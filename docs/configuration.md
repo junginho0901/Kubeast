@@ -322,7 +322,7 @@ ai:
     maxTextFiles: 10       # text files (.log .txt .yaml .yml .json .csv .md) per question
     maxTextFileMB: 2       # one text file
     maxTextChars: 200000   # what the model reads of a text file, after masking: the start, with how many lines that was
-    maxRequestMB: 25       # the body the two chat routes take at the gateway and in ai-service, 1 to 100; every other route keeps 1 MiB
+    maxRequestMB: 25       # the body the two chat routes take at the gateway and in ai-service, 1 to 100; the other routes keep theirs (1 MiB, k8s-service 4 MiB)
     resendTurns: 0         # the earlier questions whose files the tab sends again; 0: every question the model still reads word for word
   debugDump: false         # true: model responses, tool arguments and tool results go to ai-service's log, masked and cut in length. For debugging only
   providers:

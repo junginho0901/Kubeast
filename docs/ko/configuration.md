@@ -306,7 +306,7 @@ ai:
     maxTextFiles: 10       # 질문 하나의 글 파일(.log .txt .yaml .yml .json .csv .md) 수
     maxTextFileMB: 2       # 글 파일 하나
     maxTextChars: 200000   # 가린 뒤 모델이 읽는 글 파일의 길이: 앞부분과 그것이 몇 줄이었는지
-    maxRequestMB: 25       # 게이트웨이와 ai-service에서 채팅 경로 둘이 받는 본문, 1~100. 다른 경로는 1 MiB 그대로입니다
+    maxRequestMB: 25       # 게이트웨이와 ai-service에서 채팅 경로 둘이 받는 본문, 1~100. 다른 경로는 제 한도 그대로입니다(1 MiB, k8s-service 4 MiB)
     resendTurns: 0         # 탭이 파일을 다시 보내는 앞 질문 수. 0이면 모델이 그대로 읽는 질문 모두
   debugDump: false         # true면 모델 응답·도구 인자·도구 결과를 ai-service 로그에 씁니다(가리고 길이를 자름). 디버깅할 때만 켭니다
   providers:
