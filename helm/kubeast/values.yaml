@@ -1796,7 +1796,7 @@ features:
   # and its read again after a RESYNC) is read once as kubeast:cache for
   # everyone asking the same list of the same cluster at the same moment, each
   # person asked first as above whether they may list that kind there; a read
-  # with a selector or any parameter but the cluster, a list of every namespace
+  # with a selector or any parameter but cluster and force_refresh, a list of every namespace
   # (or of a kind of no namespace) by a grant limited to namespaces, and the
   # kinds read through the dynamic client (Gateway API, DRA, VPA) read as the
   # person as before. Whatever turns a kind's watch back to each person turns
