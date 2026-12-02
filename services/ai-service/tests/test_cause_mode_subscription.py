@@ -1,7 +1,9 @@
 """ai.causeMode in AI Chat on a Claude subscription (provider claude-code), held to the API-key loop: the incident brief is
-call 0 in the request Claude Code starts from. With the mode off, or for another question, a subscription's turn is what
-it was, and the API-key loop is what it was, to the byte: fixtures/cause_mode_subscription_before.json holds the hashes of
-every request, event, saved answer and audit row, written at the commit before (UPDATE_CAUSE_MODE_SUBSCRIPTION_BEFORE=1)."""
+call 0 in the request Claude Code starts from, and the axes' and the checks' notes reach the model before its answer is
+kept through one more run of Claude Code each, under the conditions of the API-key loop. With the mode off, or for another
+question, a subscription's turn is what it was, and the API-key loop is what it was, to the byte:
+fixtures/cause_mode_subscription_before.json holds the hashes of every request, event, saved answer and audit row, written
+at the commit before (UPDATE_CAUSE_MODE_SUBSCRIPTION_BEFORE=1)."""
 import hashlib
 import json
 import os
@@ -12,7 +14,7 @@ import pytest
 
 from app.config import settings
 from app.services import claude_code
-from app.services.ai import cause_brief, tool_turn
+from app.services.ai import cause_brief, cause_mode, chat_steps, tool_turn
 from app.services.ai import tools as catalog
 from tests import cause_brief_fixtures as fx
 from tests.test_cause_conclusion import Chosen, answer
@@ -310,5 +312,88 @@ async def test_a_brief_that_cannot_be_built_leaves_the_request_as_it_was(monkeyp
     turn = await chat(monkeypatch, cc=cc, answer_of=refused)
     question = [m for m in cc.requests[0]["messages"] if m["role"] == "user"][-1]["content"]
     assert question == QUESTION and kept(turn)["usage"]["cause_brief"]["given"] is False
+
+
+# ---- the notes ----------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_subscriptions_draft_gets_its_note_through_one_more_run(monkeypatch):
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (FINAL, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc)
+    assert len(cc.requests) == 2
+    first, again = cc.requests
+    assert again["kw"] == {"turn_limit": claude_code.max_turns() - 2}
+    # the request it started from with the question as asked, the draft, then the results and the note
+    assert again["messages"][:-2] == [{**m, "content": QUESTION} if m["role"] == "user" else m for m in first["messages"]]
+    assert again["messages"][-2] == {"role": "assistant", "content": DRAFT}
+    (note,) = notes_of(again["messages"])
+    assert note.startswith("Tool results so far, between the markers.") and "[call 0]" in note and "[call 1]" in note
+    assert note.endswith("Then write your whole answer.") and "\n\nThe answer above was not shown to the user." in note
+    # the draft is neither shown nor kept; the calls of the run go on in number and in their iterations
+    assert DRAFT not in shown(turn) and DRAFT not in kept(turn)["content"]
+    assert shown(turn).startswith("Checking.") and FINAL in shown(turn)
+    assert cc.results[1].startswith("[call 2]\n")
+    assert tool_rows(turn)[-2:] == [("k8s_describe_resource", 1, "success"), ("k8s_describe_resource", 3, "success")]
+    assert [c["call_id"] for c in kept(turn)["tool_calls"]][-2:] == [5, 6]
+    assert kept(turn)["usage"]["cause_checks"]["notes"] == 1
+    (row,) = [r for r in turn.rows if r["action"] == "ai.chat.complete"]
+    assert (row["after"]["tool_calls"], row["after"]["iterations"], row["after"]["model_calls"]) == (2, 4, 4)
+
+
+def _same_turn(*responses_per_answer):
+    """The same model on both paths: the API-key replies, and Claude Code's runs split where a note starts one."""
+    return api_replies(*[r for answer_ in responses_per_answer for r in answer_]), ClaudeCode(*responses_per_answer)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit, failing", [(8, False), (3, False), (8, True)])
+async def test_the_notes_come_as_with_an_api_key_once_each_and_never_in_a_loop(monkeypatch, limit, failing):
+    """The model writes a draft the checks fail, every time: with an API key and on a subscription it is told the same
+    notes, at most MAX_NOTES, none when fewer than two model calls are left or the last round's calls all failed, and the
+    answer keeps the same records."""
+    def answer_of(tool, args):
+        return json.dumps({"error": "timed out"}) if failing and tool == "k8s_describe_resource" else answers(tool, args)
+
+    runs = ([("Checking.", [DESCRIBE]), (DRAFT, [])],) + ([(DRAFT, [])],) * cause_mode.MAX_NOTES
+    replies, cc = _same_turn(*runs)
+    api = await chat(monkeypatch, provider="anthropic", replies=replies, answer_of=answer_of, limit=limit)
+    sub = await chat(monkeypatch, cc=cc, answer_of=answer_of, limit=limit)
+    api_notes = notes_of(api.sent[-1]["messages"])
+    sub_notes = [n[n.index("The answer above"):] for n in (r["messages"][-1]["content"] for r in cc.requests[1:])]
+    assert sub_notes == api_notes and len(api_notes) <= cause_mode.MAX_NOTES
+    assert len(cc.requests) == 1 + len(api_notes)
+    if limit == 3 or failing:
+        assert api_notes == []
+    else:
+        assert len(api_notes) >= 1
+    assert records(sub) == records(api)
+    assert shown(sub) == shown(api) and kept(sub)["content"] == kept(api)["content"]
+    assert tool_rows(sub) == tool_rows(api)
+
+
+@pytest.mark.asyncio
+async def test_a_notes_run_stopped_at_its_limit_is_closed_with_every_result_and_the_note(monkeypatch):
+    cc = ClaudeCode([("", [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), ("", [DESCRIBE_2]), "max_turns"])
+    closing = api_replies((FINAL, []))
+    turn = await chat(monkeypatch, cc=cc, replies=closing, limit=4)
+    assert cc.requests[1]["kw"] == {"turn_limit": 2}
+    (call,) = turn.sent
+    messages = call["messages"]
+    assert messages[-3:-1] == [{"role": "assistant", "content": DRAFT}, {"role": "user", "content": notes_of(messages)[0]}]
+    last = messages[-1]["content"]
+    assert last.startswith("Tool results so far") and last.endswith(chat_steps.final_message(QUESTION))
+    assert all(f"[call {n}]" in last for n in (0, 1, 2, 3))
+    assert kept(turn)["content"].endswith(FINAL) and DRAFT not in kept(turn)["content"]
+
+
+def test_a_held_screen_shows_the_text_before_a_call_and_keeps_the_answer():
+    turn = cause_mode.Turn(offered=frozenset({"timeline"}), ledger=True)
+    screen = cause_mode.Screen(turn, hold=True)
+    sse = 'data: {"content": "%s"}\n\n'
+    assert screen.event(sse % "Checking.") == []
+    assert screen.event('data: {"function": "timeline"}\n\n') == [sse % "Checking.", 'data: {"function": "timeline"}\n\n']
+    assert screen.event(sse % "The answer.") == []
+    assert screen.end(final=True) == turn.shown("The answer.", final=True)
 
 

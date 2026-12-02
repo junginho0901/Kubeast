@@ -2,7 +2,7 @@
 to the answer's calls; what is not closed as lines of the checks' note, alone and with the axes' and the checks' in one
 message, two notes at most, none while the last round's calls all failed; the call numbers on the tool results; the block
 kept off the screen and the saved answer with the ruled-out hypotheses in its place, streamed, cut and continued, before a
-tool call and on a Claude subscription (recorded, not asked); the usage's record. Off and for other questions nothing of
+tool call and on a Claude subscription (the note through one more run); the usage's record. Off and for other questions nothing of
 it runs (test_cause_mode_off.py holds the bytes)."""
 import json
 
@@ -433,23 +433,24 @@ def test_the_subscriptions_screen():
 
 
 @pytest.mark.asyncio
-async def test_a_subscriptions_hypotheses_are_read_shown_and_not_asked_about(monkeypatch):
+async def test_a_subscriptions_hypotheses_are_read_shown_and_asked_about_once(monkeypatch):
     results = []
 
     async def run(run_tool, out):
-        _events, text = await run_tool("issues", {"namespace": "ns-1"}, 1, 0)
+        call, out.tool_calls = out.tool_calls, out.tool_calls + 1
+        _events, text = await run_tool("issues", {"namespace": "ns-1"}, 1, call)
         results.append(text)
         final = "It is down.\n" + hypotheses("h1", {"id": "h1", "state": "cause", "resource": "Deployment/ns-1/app-2",
                                                     "for": [1]})
-        out.parts += [("tool", 0), ("text", final)]
+        out.parts += [("tool", call), ("text", final)]
         out.text, out.turns, out.finish_reason = final, 2, "stop"
 
     saved, turns = await subscription_chat(monkeypatch, "Why is app-2 down?", run)
-    assert len(turns) == 1 and results[0].startswith("[call 1]\n")
+    assert len(turns) == 2 and results[0].startswith("[call 1]\n") and results[1].startswith("[call 2]\n")
     (kept,) = [m for m in saved if m["role"] == "assistant"]
     assert kept["content"].endswith("It is down.") and "hypotheses" not in kept["content"]
-    assert kept["usage"]["cause_ledger"]["problems"] == ["too_few"] and kept["usage"]["cause_ledger"]["noted"] == []
-    assert kept["usage"]["cause_checks"] == {"noted": [], "kept": ["cause_not_read"], "notes": 0}
+    assert kept["usage"]["cause_ledger"]["problems"] == ["too_few"] and kept["usage"]["cause_ledger"]["noted"] == ["too_few"]
+    assert kept["usage"]["cause_checks"] == {"noted": ["cause_not_read"], "kept": ["cause_not_read"], "notes": 1}
 
 
 # --- off ------------------------------------------------------------------------------------------------------------

@@ -30,8 +30,9 @@ investigated in AI Chat as every alert investigation is:
   message in its usage (`cause_axes`, `cause_checks`, `cause_ledger`, and `cause_brief`), an investigation in its result.
 
 Off, or for any other question, the chat and the investigations are as before to the byte. The floating chat and the MCP
-server keep their paths, and a Claude subscription's own loop is not told the axes, the checks or the hypotheses not closed
-(its calls are counted, its answer checked and its hypotheses read and shown).
+server keep their paths. On a Claude subscription the chat's note goes to the model through one more run of Claude Code,
+whose request holds the draft, then the results so far and the note, as the API-key loop's messages hold them; the runs
+share ai.providers.claudeCode.maxTurns, as the API-key loop's calls share ai.chat.maxSteps.
 """
 from __future__ import annotations
 
@@ -790,10 +791,11 @@ class Turn:
 class Screen:
     """A Claude subscription's answer as the chat shows it while Claude Code writes it: the text since the last tool call
     goes out up to a hypotheses fence (Turn.visible); at an event that is not text (a tool call) the rest of that text goes
-    out without its block, and at the end (`end`) the answer's rest as Turn.shown makes it."""
+    out without its block, and at the end (`end`) the answer's rest as Turn.shown makes it. With `hold` (a note may still
+    come, as the API-key loop holds a call's text) the text since the last tool call waits for that event or the end."""
 
-    def __init__(self, turn: Turn):
-        self.turn, self.text, self.at = turn, "", 0
+    def __init__(self, turn: Turn, *, hold: bool = False):
+        self.turn, self.text, self.at, self.hold = turn, "", 0, hold
 
     @staticmethod
     def _sse(text: str) -> str:
@@ -819,6 +821,8 @@ class Screen:
             rest = self.end(final=False)
             return ([self._sse(rest)] if rest else []) + [event]
         self.text += piece
+        if self.hold:
+            return []
         upto = self.turn.visible(self.text)
         if upto <= self.at:
             return []
