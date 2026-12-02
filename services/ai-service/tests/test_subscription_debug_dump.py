@@ -35,8 +35,10 @@ async def test_each_call_of_a_subscription_is_logged_as_the_api_key_loop_logs_it
     await subscription(monkeypatch)
     sub = dump_lines(caplog)
     caplog.clear()
+    # the stand-in API stream gives each response's calls one index, so the API-key model makes its two calls in two responses
     await cause_chat(monkeypatch, provider="anthropic", mode="false", question=fake.QUESTION,
-                     replies=api_replies(("Checking.", [DESCRIBE, WITH_SECRET]), ("ordering-api reads ordering-settings.", [])))
+                     replies=api_replies(("Checking.", [DESCRIBE]), ("", [WITH_SECRET]),
+                                         ("ordering-api reads ordering-settings.", [])))
     api = dump_lines(caplog)
     assert len(sub) == 2 and sub == api
     assert sub[0].startswith('[DUMP] Calling function k8s_describe_resource with args {"resource_type": "deployment"')
