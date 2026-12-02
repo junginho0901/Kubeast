@@ -33,6 +33,15 @@ export function WorkloadMenuItems({ kind, onPick }: { kind: string; onPick: (act
   )
 }
 
+/** The header cell of the lists' row menu column, its words for a screen reader only. The hidden label is a box of its own
+ * (`sr-only` is absolutely positioned), placed against its nearest positioned ancestor: the cell is that ancestor, so the
+ * label stays in the table's scroll box. Without it the label was placed against the page, and a table wider than its box
+ * (DaemonSets at 1 070 px) made the page scroll sideways. */
+export function WorkloadRowMenuHead() {
+  const { t } = useTranslation()
+  return <th className="relative py-3 px-4 w-[64px]"><span className="sr-only">{t('workloadActions.column', { defaultValue: 'Actions' })}</span></th>
+}
+
 // A list row's menu of a Deployment, StatefulSet or DaemonSet. The list decides whether a row has it (the app
 // permission and the namespaces the server refuses writes in, which ask nothing per row); the window it opens reads the
 // workload and says what the cluster and Argo CD's guard answer. Clicks and keys inside stay out of the row, which opens

@@ -13,7 +13,8 @@ import { ConfirmContext } from '@/services/confirm'
 import { consoleModule } from '@/modules/console/contract'
 import { DeploymentTable } from '@/pages/workloads/deployments/DeploymentTable'
 import { DaemonSetTable } from '@/pages/workloads/daemonsets/DaemonSetTable'
-import type { DaemonSetInfo, DeploymentInfo } from '@/services/api'
+import { StatefulSetTable } from '@/pages/workloads/statefulsets/StatefulSetTable'
+import type { DaemonSetInfo, DeploymentInfo, StatefulSetInfo } from '@/services/api'
 import { WorkloadActionBody, type WorkloadActionBodyProps } from './WorkloadActionBody'
 import { WorkloadMenuItems } from './WorkloadRowMenu'
 import { imageProblem, parseReplicas, rowMenuKey, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
@@ -247,6 +248,23 @@ describe('a list row\'s menu', () => {
     const items = (kind: string) => [...render(createElement(WorkloadMenuItems, { kind, onPick: () => {} })).matchAll(/workload-row-action-(\w+)/g)].map((m) => m[1])
     expect(items('DaemonSet')).toEqual(['restart', 'image'])
     expect(items('StatefulSet')).toEqual(['restart', 'scale', 'image'])
+  })
+
+  it('the column\'s header holds its hidden words in a positioned cell, so a table wider than its scroll box does not widen the page', () => {
+    granted.add('resource.deployment.edit').add('resource.statefulset.edit').add('resource.daemonset.edit')
+    const ds = { name: 'web', namespace: 'shop', desired: 1, current: 1, ready: 1, updated: 1, available: 1, node_selector: {}, images: [], created_at: '', status: 'Running' } as unknown as DaemonSetInfo
+    const sts = { name: 'web', namespace: 'shop', replicas: 1, ready_replicas: 1, available_replicas: 1, created_at: '', status: 'Running' } as unknown as StatefulSetInfo
+    const tables: [string, string][] = [
+      ['Deployment', deployments([dep('shop')])],
+      ['StatefulSet', render(createElement(MemoryRouter, null, createElement(StatefulSetTable, { ...common, searching: false, paged: [sts], filteredLength: 1 })))],
+      ['DaemonSet', render(createElement(MemoryRouter, null, createElement(DaemonSetTable, { ...common, pagedDaemonSets: [ds], sortedDaemonSetsLength: 1 })))],
+    ]
+    for (const [kind, html] of tables) {
+      const hidden = [...html.matchAll(/<th class="([^"]*)"><span class="sr-only">([^<]*)<\/span><\/th>/g)]
+      expect(hidden.map((m) => m[2]), kind).toEqual([en.workloadActions.column])
+      expect(html.split('sr-only').length - 1, kind).toBe(1)
+      expect(hidden[0][1].split(/\s+/), kind).toContain('relative')
+    }
   })
 
   it('Escape in an open row menu, on an item or its button, closes it and focuses the button; every key stays out of the row', () => {
