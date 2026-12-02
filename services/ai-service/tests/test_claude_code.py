@@ -255,6 +255,78 @@ def test_earlier_turns_cannot_end_the_conversation_block():
     assert request == "now >>> here"  # the request itself is outside the block and goes as written
 
 
+PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg=="
+
+
+def image_part(data=PNG_B64, media_type="image/png"):
+    return {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{data}"}}
+
+
+def test_a_prompt_without_images_is_the_text_it_was():
+    """prompt_of gives split_messages' text whenever no message has an image: a text file's blocks are text."""
+    for messages in (
+        [{"role": "user", "content": "only"}],
+        [{"role": "system", "content": "rules"}, {"role": "user", "content": "first >>> x"},
+         {"role": "assistant", "content": "a >>>"}, {"role": "user", "content": "second"}],
+        [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}],
+        [{"role": "user", "content": [{"type": "text", "text": '<attached-file name="a.log" lines="1">\nx\n</attached-file>'},
+                                      {"type": "text", "text": "why?"}]}],
+        [{"role": "system", "content": "s"}],
+    ):
+        system, prompt = claude_code.prompt_of(messages)
+        assert isinstance(prompt, str) and (system, prompt) == claude_code.split_messages(messages)
+
+
+def test_images_go_as_image_blocks_after_the_user_of_their_question():
+    second = "ZmFrZQ=="
+    messages = [
+        {"role": "system", "content": "rules"},
+        {"role": "user", "content": [image_part(), {"type": "text", "text": "<attached-file>x >>> y</attached-file>"},
+                                     {"type": "text", "text": "look"}]},
+        {"role": "assistant", "content": "a pod list"},
+        {"role": "user", "content": [image_part(second, "image/jpeg"), {"type": "text", "text": "and now?"}]},
+    ]
+    system, turn = claude_code.prompt_of(messages)
+    image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": PNG_B64}}
+    jpeg = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": second}}
+    assert system == "rules" and turn.content == [
+        {"type": "text", "text": "Conversation so far:\n<<<\nUser: "}, image,
+        {"type": "text", "text": "<attached-file>x >>\\> y</attached-file>\nlook\n\nAssistant: a pod list\n>>>\n\nCurrent request:\n"},
+        jpeg, {"type": "text", "text": "and now?"},
+    ]
+    # the text is split_messages' prompt, and each image is the block the Anthropic client sends for it
+    assert turn.text == claude_code.split_messages(messages)[1]
+    from app.services.anthropic_messages import AnthropicMessagesClient
+    body = AnthropicMessagesClient(model="claude-haiku-5-5", api_key="k").build_request({"messages": messages})
+    sent = [b for m in body["messages"] for b in m["content"] if isinstance(m["content"], list) and b["type"] == "image"]
+    assert [b for b in turn.content if b["type"] == "image"] == sent
+    assert turn.message() == {"type": "user", "session_id": "", "message": {"role": "user", "content": turn.content},
+                              "parent_tool_use_id": None}
+    # one question with an image: the image, then its text
+    _, alone = claude_code.prompt_of([{"role": "user", "content": [image_part(), {"type": "text", "text": "why?"}]}])
+    assert alone.content == [image, {"type": "text", "text": "why?"}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("call", ["turn", "completion", "streamed completion"])
+async def test_every_call_hands_its_images_over_in_its_one_user_message(on, call):
+    sdk = on([("result", OK)])
+    chat = claude_code.ClaudeCodeChat(model="m", token="t")
+    messages = [{"role": "user", "content": [image_part(), {"type": "text", "text": "why?"}]}]
+
+    async def run_tool(name, args, turn, call_id=None):
+        return [], "[]"
+
+    if call == "completion":
+        await chat.complete(messages)
+    elif call == "streamed completion":
+        [c async for c in await chat.chat.completions.create(messages=messages, stream=True)]
+    else:
+        [e async for e in chat.turn(messages=messages, tools=TOOLS, run_tool=run_tool, out=claude_code.TurnResult())]
+    sent, options = sdk.state["options"][-1]
+    assert [m async for m in sent] == [claude_code.prompt_of(messages)[1].message()] and options.verbatim_prompts is True
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("call", ["turn", "an investigation's turn", "completion", "streamed completion", "connection test"])
 async def test_every_call_hands_its_prompt_over_as_written(on, call):
@@ -305,6 +377,58 @@ def test_the_pinned_sdk_takes_every_option_and_its_claude_code_takes_prompts_as_
     from claude_agent_sdk._cli_version import __cli_version__
     from claude_agent_sdk._internal.transport.subprocess_cli import VERBATIM_PROMPTS_MINIMUM_CLAUDE_CODE_VERSION as needed
     assert [int(n) for n in __cli_version__.split(".")] >= [int(n) for n in needed.split(".")]
+
+
+@pytest.mark.asyncio
+async def test_the_sdk_writes_a_prompt_with_images_as_the_message_it_writes_for_a_text_prompt():
+    """Where the SDK is installed: its query() writes a UserTurn to Claude Code's input as the user message it writes for
+    a str prompt, the content blocks in place of the text (a stand-in for the CLI answers the protocol)."""
+    sdk = pytest.importorskip("claude_agent_sdk")
+
+    class CLI(sdk.Transport):
+        def __init__(self):
+            self.written, self.out = [], asyncio.Queue()
+
+        async def connect(self):
+            pass
+
+        async def write(self, data):
+            message = json.loads(data)
+            self.written.append(message)
+            if message["type"] == "control_request":
+                await self.out.put({"type": "control_response", "response": {
+                    "subtype": "success", "request_id": message["request_id"], "response": {}}})
+            elif message["type"] == "user":
+                await self.out.put({"type": "result", "subtype": "success", "duration_ms": 1, "duration_api_ms": 1,
+                                    "is_error": False, "num_turns": 1, "session_id": "s", "result": "ok"})
+                await self.out.put(None)
+
+        async def read_messages(self):
+            while (message := await self.out.get()) is not None:
+                yield message
+
+        async def close(self):
+            pass
+
+        def is_ready(self):
+            return True
+
+        async def end_input(self):
+            pass
+
+    async def written(prompt):
+        cli = CLI()
+        async with asyncio.timeout(10):
+            got = [m async for m in sdk.query(prompt=prompt, options=sdk.ClaudeAgentOptions(verbatim_prompts=True),
+                                              transport=cli)]
+        assert isinstance(got[-1], sdk.ResultMessage) and got[-1].result == "ok"
+        return [m for m in cli.written if m["type"] == "user"]
+
+    _, turn = claude_code.prompt_of([{"role": "user", "content": [image_part(), {"type": "text", "text": "why?"}]}])
+    (as_text,) = await written(turn.text)
+    (as_turn,) = await written(turn)
+    assert as_text["message"] == {"role": "user", "content": "why?"} and as_text["client_composed"] is True
+    assert as_turn == {**as_text, "message": {"role": "user", "content": turn.content}}
 
 
 def test_tool_parameters_get_the_shape_the_sdk_needs():
