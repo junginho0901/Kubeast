@@ -37,6 +37,7 @@ The chart gives k8s-service 768 Mi. If hundreds of accounts will use a cluster w
 | Document | Contents |
 | --- | --- |
 | [Installation and first setup](docs/getting-started.md) | 3 install methods, uninstall, first access, connecting a cluster, turning on AI |
+| [Upgrading from 0.8.1 to 0.8.2](docs/upgrade-0.8.2.md) | What to check before, the values to change, what the upgrade does once, rolling back |
 | [Upgrading from 0.8.0 to 0.8.1](docs/upgrade-0.8.1.md) | What to check before, the values to change, what the upgrade does once, rolling back |
 | [Upgrading from 0.7.9 to 0.8.0](docs/upgrade-0.8.0.md) | What to check before, the values to change, what the upgrade does once, rolling back |
 | [Upgrading from 0.7.8 to 0.7.9](docs/upgrade-0.7.9.md) | What to check before, the values to change, what the upgrade does once, rolling back |
