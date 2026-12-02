@@ -154,9 +154,11 @@ export function ChatPanel({
 
     const savedBefore = activeSessionId === sessionId ? messages.length : 0
     try {
-      await (keepFiles
+      const outcome = await (keepFiles
         ? floatingChatStreamManager.startSessionChat(activeSessionId, message, extraBody, savedBefore, keepFiles)
         : floatingChatStreamManager.startSessionChat(activeSessionId, message, extraBody, savedBefore))
+      // the server took no question: it goes back in the box, the line under it says why
+      if (outcome === 'refused') return false
     } catch {
       // ChatStreamManager 가 내부 상태에 error 를 기록하므로 별도 처리 불필요
     }

@@ -453,8 +453,48 @@ describe('how an answer ends', () => {
     const running = manager.startSessionChat('s1', 'how many?')
     await vi.advanceTimersByTimeAsync(0)
     await manager.stop()
-    await running
+    expect(await running, 'a stopped question does not go back in the input').toBeUndefined()
     expect(manager.getState()).toMatchObject({ status: 'aborted', isStreaming: false, error: null })
+  })
+
+  it.each([['a Stop', 'stopped'], ['another sign-in', 'reset']])('a refusal whose reason comes after %s puts nothing back', async (_name, how) => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', globalThis)
+    let reason!: (body: string) => void
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 413, text: () => new Promise<string>((resolve) => (reason = resolve)) })))
+    const manager = new ChatStreamManager({ bodyJson: true })
+    const running = manager.startSessionChat('s1', 'how many?')
+    await vi.advanceTimersByTimeAsync(0)
+    if (how === 'stopped') await manager.stop()
+    else manager.reset()
+    reason('{"detail":"a question may carry 8 images at most","error_key":"attachmentTooManyImages"}')
+    expect(await running).toBeUndefined()
+    expect(manager.getState()).toMatchObject({ status: how === 'stopped' ? 'aborted' : 'idle', error: null })
+  })
+
+  it('a request the server refuses resolves refused, so the chats put the question back in their input', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', globalThis)
+    const outcome = async (response: Response) => {
+      vi.stubGlobal('fetch', vi.fn(async () => response))
+      const manager = new ChatStreamManager({ bodyJson: true })
+      const result = await manager.startSessionChat('s1', 'how many?')
+      await vi.runAllTimersAsync()
+      return { result, state: manager.getState() }
+    }
+    const refused = (status: number, key: string) =>
+      new Response(JSON.stringify({ detail: 'refused', error_key: key, error_args: { name: 'shot.png' } }), { status })
+    for (const response of [refused(400, 'attachmentsOff'), refused(413, 'attachmentTooManyImages'),
+      new Response('{"detail":"audit unavailable"}', { status: 503 }), new Response('<html>Bad Gateway</html>', { status: 502 })]) {
+      const { result, state } = await outcome(response)
+      expect(result, `HTTP ${response.status}`).toBe('refused')
+      expect(state).toMatchObject({ status: 'error', userMessage: 'how many?', content: '' })
+    }
+    // a question the server took: an answer, one cut on the way, one an error event ended
+    for (const response of [new Response(sse({ content: 'Two clusters.' }, '[DONE]')), new Response(sse({ content: 'Two' })),
+      new Response(sse({ error: 'the model failed', error_key: 'modelCall' }, '[DONE]'))]) {
+      expect((await outcome(response)).result).toBeUndefined()
+    }
   })
 
   it('the next question starts clean after a failed one', async () => {

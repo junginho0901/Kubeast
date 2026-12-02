@@ -18,7 +18,7 @@ export interface AIChatContextValue {
   messages: Message[]
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>
   input: string
-  setInput: (s: string) => void
+  setInput: React.Dispatch<React.SetStateAction<string>>
   stoppedSessionId: string | null
   setStoppedSessionId: (id: string | null) => void
   isMultiSelectMode: boolean

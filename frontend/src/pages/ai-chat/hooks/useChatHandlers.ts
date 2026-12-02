@@ -23,7 +23,7 @@ const isTempSessionId = (id: string | null) => typeof id === 'string' && id.star
 
 interface Params {
   input: string
-  setInput: (s: string) => void
+  setInput: React.Dispatch<React.SetStateAction<string>>
   selectedSessionId: string | null
   setSelectedSessionId: React.Dispatch<React.SetStateAction<string | null>>
   setViewSessionId: React.Dispatch<React.SetStateAction<string | null>>
@@ -204,7 +204,10 @@ export function useChatHandlers({
     }
 
     const startStream = (sessionIdToUse: string) => {
-      void begin(sessionIdToUse).catch((error) => {
+      void begin(sessionIdToUse).then((outcome) => {
+        // the server took no question: it goes back in the box, unless something was typed there meanwhile
+        if (outcome === 'refused') setInput((now) => now || userMessage)
+      }).catch((error) => {
         console.error('[ERROR] Failed to start streaming:', error)
         setMessages((prev) => prev.filter((msg) => !msg.isTemporary))
         setMessages((prev) => [
