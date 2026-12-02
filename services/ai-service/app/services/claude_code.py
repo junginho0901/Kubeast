@@ -51,6 +51,8 @@ TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
 TOOL_SERVER = "kubeast"
 TOOL_PREFIX = f"mcp__{TOOL_SERVER}__"
 STDERR_LINES = 20
+# The CLI flag (Claude Code 2.1.330 of the pinned SDK) that writes no session transcript; the SDK has no option for it.
+NO_SESSION_FILE = "no-session-persistence"
 # What the CLI keeps from this service's environment (paths and network settings); everything else is blanked.
 KEEP_ENV = frozenset({"PATH", "LANG", "LC_ALL", "TZ", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
                       "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"})
@@ -399,6 +401,8 @@ def _options(sdk, *, model: str, system_prompt: str, token: str, workdir: str, s
         cwd=workdir,
         env=child_env(token, workdir),
         stderr=stderr,
+        # no session transcript (the prompt with its files and images, the tool results) on the pod's disk while it runs
+        extra_args={NO_SESSION_FILE: None},
     )
 
 
