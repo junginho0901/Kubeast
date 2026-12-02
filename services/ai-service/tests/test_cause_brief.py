@@ -1,8 +1,8 @@
 """ai.causeMode's incident brief (app/services/ai/cause_brief.py): its reads and their budget, what it says it could not
 read, a grant limited to namespaces, and in the chat's loop the reads before the first model call — as the user, through
 the permission tables, each with its ai.tool.call row of iteration 0 —, the brief as call 0's tool result and nothing a
-cluster wrote anywhere else, the answer's record, and nothing of it off, for another question or on a subscription.
-The synthetic cluster states are in test_cause_brief_fixtures.py."""
+cluster wrote anywhere else, the answer's record, and nothing of it off or for another question (on a subscription:
+test_cause_mode_subscription.py). The synthetic cluster states are in test_cause_brief_fixtures.py."""
 import json
 from types import SimpleNamespace
 

@@ -725,13 +725,14 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
 
 
 async def _incident_brief(service, db, session, session_id, tools, tool_context, message, cause, messages, tool_calls_log,
-                          parts, *, audit_actor, audit_http):
+                          parts, *, audit_actor, audit_http, results=None):
     """ai.causeMode: the incident brief of a cause question (app/services/ai/cause_brief.py), before the first model call.
     Its reads go through _call_tool as the model's calls do (the user's identity, the permission tables, an ai.tool.call
     row of iteration 0, a tool block on screen, no repeat guard: the model reads the brief, not those answers), each
     within the brief's time; the axes and the checks count them as call 0. The brief goes after the question as one
     tool result (tool_turn.server_calls), which starts with its number, [call 0], as the model's results start with
-    theirs for its hypotheses (cause_ledger), within the length less that number; one that cannot be built leaves the
+    theirs for its hypotheses (cause_ledger), within the length less that number; on a Claude subscription it goes to
+    `results` instead, the results its turn's requests carry (tool_turn.with_results). One that cannot be built leaves the
     messages as they were. Yields the reads' SSE events and sets cause.brief, which the answer's usage keeps."""
     from app.services.ai import cause_brief
     from app.services.ai.tools import brief_changes_view_on, brief_reads
@@ -762,7 +763,9 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
         cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
         return
     cause.brief = brief.record
-    if brief.text:
+    if brief.text and results is not None:
+        results.append(tool_turn.result_text(cause_brief.CALL_TOOL, plan.call_args(), cause.tagged(brief.text, number=0)))
+    elif brief.text:
         messages.extend(tool_turn.server_calls(service, [(cause_brief.CALL_TOOL, plan.call_args(),
                                                           cause.tagged(brief.text, number=0))]))
 
@@ -1071,18 +1074,20 @@ async def session_chat_stream(
         repeats = repeats_mod.RepeatGuard() if repeats_mod.enabled() else None
 
         delegated = getattr(service, "provider", None) == "claude-code"
-        if cause is not None and not delegated:
+        cc_results: list[str] = []  # on a subscription, what the tools returned, which Claude Code's later requests carry
+        if cause is not None:
             # ai.causeMode: the incident brief, read before the first model call (cause_brief.py)
             async for event in _incident_brief(service, db, session, session_id, tools, tool_context, message, cause,
                                                messages, tool_calls_log, parts, audit_actor=audit_actor,
-                                               audit_http=audit_http):
+                                               audit_http=audit_http, results=cc_results if delegated else None):
                 yield event
         if delegated:
             # Claude subscription: Claude Code runs this turn's model loop, and its tool calls come back to _call_tool.
             from app.services.claude_code import TurnResult
 
-            cc_turn = TurnResult()
-            cc_results: list[str] = []
+            first_call = len(tool_calls_log)  # the brief's reads keep their call numbers; Claude Code's calls follow them
+            cc_turn = TurnResult(tool_calls=first_call)
+            request = tool_turn.with_results(messages, cc_results) if cc_results else messages
 
             async def _cc_tool(name, args, turn_no, call_id=None):
                 events, entry, llm_text = await _call_tool(
@@ -1097,11 +1102,11 @@ async def session_chat_stream(
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
                 return events, tool_results.for_model(name, llm_text, limits.tool_result_chars(service))
 
-            cc_prompt_chars = usage_acct.prompt_chars(messages, tools)
+            cc_prompt_chars = usage_acct.prompt_chars(request, tools)
             # ai.causeMode: the hypotheses block is held from its fence on, its ruled-out part shown in its place
             screen = cause_mode.Screen(cause) if cause is not None else None
             try:
-                async for event in service.client.claude_code.turn(messages=messages, tools=tools, run_tool=_cc_tool, out=cc_turn):
+                async for event in service.client.claude_code.turn(messages=request, tools=tools, run_tool=_cc_tool, out=cc_turn):
                     if screen is None:
                         yield event
                     else:
@@ -1111,12 +1116,12 @@ async def session_chat_stream(
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
             except Exception as cc_error:
                 log.error("Claude Code turn failed: %s", safe_error(cc_error))
-                failed_parts = cause.shown_parts(cc_turn.parts, answered=False) if cause is not None else cc_turn.parts
+                failed_parts = parts + (cause.shown_parts(cc_turn.parts, answered=False) if cause is not None else cc_turn.parts)
                 await _keep_failed_answer(db, service, session_id, failed_parts, tool_calls_log, turn_usage)
                 yield f"data: {json.dumps(model_error(service, cc_error), ensure_ascii=False)}\n\n"
                 await _audit_chat_complete(
                     service, session_id, audit_actor, audit_http,
-                    turn_usage=turn_usage, tool_calls=cc_turn.tool_calls, iterations=cc_turn.turns,
+                    turn_usage=turn_usage, tool_calls=cc_turn.tool_calls - first_call, iterations=cc_turn.turns,
                     started=turn_started, finish_reason=None, message_length=0,
                     result="failure", error=safe_error(cc_error), rule_cards=card_kinds,
                 )
@@ -1128,11 +1133,11 @@ async def session_chat_stream(
             if cc_turn.usage is not None:
                 yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
             iteration = max(1, cc_turn.turns)
-            turn_tool_calls = cc_turn.tool_calls
+            turn_tool_calls = cc_turn.tool_calls - first_call
             turn_finish_reason = cc_turn.finish_reason
             assistant_content = cc_turn.text
-            parts = (list(cc_turn.parts) if cause is None
-                     else cause.shown_parts(cc_turn.parts, answered=cc_turn.finish_reason != "max_turns"))
+            parts = parts + (list(cc_turn.parts) if cause is None
+                             else cause.shown_parts(cc_turn.parts, answered=cc_turn.finish_reason != "max_turns"))
             if cc_turn.finish_reason == "max_turns":
                 # Stopped at its limit with no answer: the loop's last step below, without tools, writes it.
                 delegated, max_steps, limit_setting = False, iteration + 1, chat_steps.CLAUDE_CODE_SETTING

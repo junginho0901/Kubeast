@@ -17,9 +17,9 @@ investigated in AI Chat as every alert investigation is:
   against what a log read shows, whether or not a cause is named); once, the model is told
   what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
   once, two notes in all at most, never while the last round's calls all failed;
-- in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
-  made as the model's calls are, put together as one tool result, call 0; the axes count its reads and the checks read
-  them as call 0 (Turn.brief_read);
+- in AI Chat, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads made as the
+  model's calls are, put together as one tool result, call 0 (on a Claude subscription in the request Claude Code starts
+  from); the axes count its reads and the checks read them as call 0 (Turn.brief_read);
 - in AI Chat the model weighs 2 to 4 hypotheses and ends its answer with them as a block, each tool result carrying its
   call number (ai/cause_ledger.py); before the answer is kept code holds the block to the calls, and what is not closed
   goes in the checks' lines of the same note; the block is not shown or saved, the hypotheses ruled out are in its place;
