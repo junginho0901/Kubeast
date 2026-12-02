@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"unicode"
@@ -10,13 +11,15 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // The buttons on a workload's row and drawer: restart, scale and set image. Each asks resource.<kind>.edit, what the
 // AI's k8s_rollout restart, k8s_scale and k8s_patch_resource ask for the same kind (tool-server screen_permissions.go),
-// so a person does as much on the screen as through the AI. Argo CD's guard and the namespace rules come before, as
+// so a person does as much on the screen as through the AI; a restart takes the role editor's Restart key
+// (resource.workload.restart) instead, as the AI's restart does. Argo CD's guard and the namespace rules come before, as
 // for every write route.
 
 // workloadActionBodyMax is what the routes read of a body: a number, or a container name and an image.
@@ -34,6 +37,26 @@ func workloadKindOf(r *http.Request) string {
 // workloadEditPermission is the permission a button asks for the workload kind of the request's path.
 func workloadEditPermission(kind string) string {
 	return "resource." + auth.PermResource(kind) + ".edit"
+}
+
+// restartPermission is the role editor's Restart key: a restart of a workload of any of the three kinds.
+const restartPermission = "resource.workload.restart"
+
+// requireRestartPermission takes the Restart key or the kind's edit permission in the request's cluster. A refusal
+// names the edit permission first, as the other buttons' do, and its access-denied row is the edit permission's.
+func (h *Handler) requireRestartPermission(r *http.Request, kind string) error {
+	if _, ok := auth.FromContext(r.Context()); !ok {
+		return fmt.Errorf("unauthorized")
+	}
+	if h.canForCluster(r, restartPermission) {
+		return nil
+	}
+	perm := workloadEditPermission(kind)
+	if h.canForCluster(r, perm) {
+		return nil
+	}
+	cid, _ := cluster.FromContext(r.Context())
+	return h.denied(r, perm, fmt.Errorf("forbidden: requires %s permission in cluster %q, or %s", perm, cid, restartPermission))
 }
 
 // decodeActionBody reads a button's small body; a body past the cap is a 413 naming it.
@@ -57,7 +80,7 @@ func (h *Handler) RestartWorkload(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "unable to determine workload kind from URL")
 		return
 	}
-	if err := h.requirePermissionForCluster(r, workloadEditPermission(kind)); err != nil {
+	if err := h.requireRestartPermission(r, kind); err != nil {
 		h.handleError(w, err)
 		return
 	}
