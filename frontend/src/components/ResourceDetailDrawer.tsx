@@ -26,7 +26,7 @@ import { argoAppUrl, detectArgoApp } from './resource-detail/gitops'
 import { useResourceYaml } from './resource-detail/useResourceYaml'
 import { ResourceDetailHeader } from './resource-detail/ResourceDetailHeader'
 import { WorkloadActionButtons } from './resource-detail/workload-actions/WorkloadActionButtons'
-import { workloadActionsOf } from './resource-detail/workload-actions/workloadActions'
+import { WORKLOAD_RESTART_PERMISSION, workloadActionsFor } from './resource-detail/workload-actions/workloadActions'
 import YamlEditor from './YamlEditor'
 import { ModalFrame } from './ModalFrame'
 import { modalButton } from './modalStyles'
@@ -158,6 +158,10 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
   // the cluster's and the server's answer for this object, as Delete above
   const mayEdit = useCanI(`resource.${permResource(kind)}.edit`, 'patch',
     readOnlyKind || resolving ? undefined : deleteTarget(kind, ns, name, target?.rawJson))
+  // the Restart key, with the same answer of the cluster: a workload's Restart button alone
+  const mayRestart = useCanI(WORKLOAD_RESTART_PERMISSION, 'patch',
+    readOnlyKind || resolving ? undefined : deleteTarget(kind, ns, name, target?.rawJson))
+  const workloadButtons = workloadActionsFor(kind, (permission) => (permission === WORKLOAD_RESTART_PERMISSION ? mayRestart : mayEdit))
   const canEditYaml = mayEdit && !policyLocked
   const { has: hasPermission } = usePermission()
 
@@ -412,8 +416,8 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
           effectiveRawJson={effectiveRawJson}
           canGoBack={canGoBack}
           canDelete={canDelete && !argoBlocked && !unreadable && !linkPending}
-          actions={workloadActionsOf(kind).length > 0 && ns && mayEdit && !resolving && !argoBlocked && !unreadable && !linkPending
-            ? <WorkloadActionButtons kind={kind} namespace={ns} name={name} />
+          actions={workloadButtons.length > 0 && ns && !resolving && !argoBlocked && !unreadable && !linkPending
+            ? <WorkloadActionButtons kind={kind} namespace={ns} name={name} actions={workloadButtons} />
             : undefined}
           argo={argo}
           tab={tab}

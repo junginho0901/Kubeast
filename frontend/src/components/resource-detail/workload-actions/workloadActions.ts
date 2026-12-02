@@ -1,6 +1,7 @@
 // The buttons of a Deployment, StatefulSet or DaemonSet — restart, scale and set image — as k8s-service serves them
 // (workload_actions.go): each asks resource.<kind>.edit, what the AI's k8s_rollout restart, k8s_scale and
-// k8s_patch_resource ask for the same kind, so a person sees the buttons where the AI may make the same change.
+// k8s_patch_resource ask for the same kind, so a person sees the buttons where the AI may make the same change. Restart
+// also opens with the role editor's Restart key, as the server's restart route and the AI's restart do.
 
 export type WorkloadAction = 'restart' | 'scale' | 'image'
 
@@ -19,6 +20,16 @@ export function workloadActionsOf(kind: string): readonly WorkloadAction[] {
 /** The permission every button of the kind asks. */
 export function workloadEditPermission(kind: string): string {
   return `resource.${kind.toLowerCase()}.edit`
+}
+
+/** The role editor's Restart key: Restart of any of the three kinds without the kind's edit permission. */
+export const WORKLOAD_RESTART_PERMISSION = 'resource.workload.restart'
+
+/** The actions a holder sees: every one of the kind's with its edit permission, else Restart with the Restart key. */
+export function workloadActionsFor(kind: string, has: (permission: string) => boolean): readonly WorkloadAction[] {
+  const actions = workloadActionsOf(kind)
+  if (has(workloadEditPermission(kind))) return actions
+  return has(WORKLOAD_RESTART_PERMISSION) ? actions.filter((action) => action === 'restart') : []
 }
 
 export interface PodTemplateContainer {

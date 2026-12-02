@@ -187,7 +187,7 @@ export function DaemonSetTable({
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(daemonset.created_at)}</td>
                 {rowActions.column && (
                   <td className="py-2 px-4 text-right">
-                    {rowActions.rowHasMenu(daemonset.namespace) && <WorkloadRowMenu kind="DaemonSet" name={daemonset.name} onPick={rowActions.pick(daemonset.namespace, daemonset.name)} />}
+                    {rowActions.rowHasMenu(daemonset.namespace) && <WorkloadRowMenu kind="DaemonSet" name={daemonset.name} actions={rowActions.actions} onPick={rowActions.pick(daemonset.namespace, daemonset.name)} />}
                   </td>
                 )}
               </tr>
