@@ -207,12 +207,19 @@ func TestFeaturesNameWhereTheCallersWritesAreRefused(t *testing.T) {
 			}
 			var answer struct {
 				Refused *[]string `json:"writeGuardedNamespaces"`
+				Modules struct {
+					Enabled []string `json:"enabled"`
+				} `json:"modules"`
 			}
 			if err := json.Unmarshal(w.Body.Bytes(), &answer); err != nil {
 				t.Fatal(err)
 			}
 			if answer.Refused == nil || !slices.Equal(*answer.Refused, c.want) {
 				t.Fatalf("writeGuardedNamespaces = %v, want %v", answer.Refused, c.want)
+			}
+			// the modules are the install's, the same for every caller: console alone with no other module on
+			if !slices.Equal(answer.Modules.Enabled, []string{"console"}) {
+				t.Fatalf("modules.enabled = %v, want [console]", answer.Modules.Enabled)
 			}
 			for _, call := range rig.api.calls {
 				t.Errorf("the answer asked the cluster: %s %s", call.method, call.path)

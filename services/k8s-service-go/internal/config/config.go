@@ -1,6 +1,9 @@
 package config
 
 import (
+	"regexp"
+	"slices"
+
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/gitops"
@@ -54,6 +57,10 @@ type Config struct {
 
 	// Revisions Kubeast's own Helm upgrade and rollback leave of a release (chart features.helmReleases.maxHistory); 0 = all.
 	HelmMaxHistory int
+
+	// The modules turned on besides console (chart modules.<name>.enabled, MODULES_ON, written only while one is): the
+	// screens' registry reads ModulesEnabled from /cluster/features.
+	ModulesOn []string
 
 	// AI (chart ai.enabled): off = no ai-service, tool-server or ModelConfig
 	// controller in the release; the screens hide the AI entry points from
@@ -252,6 +259,8 @@ func Load() Config {
 
 		HelmMaxHistory: pkgconfig.GetEnvInt("HELM_MAX_HISTORY", 10),
 
+		ModulesOn: pkgconfig.LookupEnvList("MODULES_ON", ""),
+
 		AIEnabled: pkgconfig.GetEnvBool("AI_ENABLED", true),
 
 		AlertInvestigationEnabled: pkgconfig.GetEnvBool("ALERT_INVESTIGATION_ENABLED", false),
@@ -344,6 +353,21 @@ func Load() Config {
 
 		DatabaseURL: pkgconfig.GetEnv("DATABASE_URL", "postgres://kubeast:password@localhost:5432/kubeast?sslmode=disable"),
 	}
+}
+
+// moduleName is a module's name as the chart and the screens write it: its folder, its values key, its table prefix.
+var moduleName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+
+// ModulesEnabled is the modules on, as /cluster/features names them: console, which is always on, then each name of
+// ModulesOn once, in its order. A name that is no module's name is left out.
+func (c Config) ModulesEnabled() []string {
+	on := []string{"console"}
+	for _, name := range c.ModulesOn {
+		if moduleName.MatchString(name) && !slices.Contains(on, name) {
+			on = append(on, name)
+		}
+	}
+	return on
 }
 
 // DatabaseURLForPgx converts SQLAlchemy-style URLs (e.g. "postgresql+asyncpg://...")

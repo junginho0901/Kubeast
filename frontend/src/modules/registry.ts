@@ -5,10 +5,10 @@ import { movedAddress } from '@/utils/movedScreens'
 // The modules the screens know, each by its contract. dashboards, deploy and ci have no screens and no contract here.
 export const MODULES: readonly ModuleContract[] = [consoleModule]
 
-// The modules on: console always. Another follows its chart value, which the chart does not have (modules.*), so it
-// stays off with all its menus.
-export function enabledModules(modules: readonly ModuleContract[] = MODULES): ModuleContract[] {
-  return modules.filter((m) => m.alwaysOn)
+// The modules on: console always, another while its chart value is on (modules.<name>.enabled), which /cluster/features
+// names (useModulesOn). Until that answer is in, none but console.
+export function enabledModules(modules: readonly ModuleContract[] = MODULES, on: readonly string[] = []): ModuleContract[] {
+  return modules.filter((m) => m.alwaysOn || on.includes(m.name))
 }
 
 // The menu groups of the modules on, by their order, each with the entries whose switch is on, by theirs.

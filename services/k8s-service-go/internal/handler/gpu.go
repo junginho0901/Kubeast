@@ -223,6 +223,9 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 		"callGraph":          map[string]interface{}{"enabled": h.cfg.CallGraphEnabled},
 		// Where this caller's writes are refused whatever its permissions say: the buttons follow this.
 		"writeGuardedNamespaces": h.writeGuardedNamespaces(r),
+		// The modules on (chart modules.<name>.enabled), console first: the screens' registry opens the others' menus,
+		// routes and drawer tabs by this.
+		"modules": map[string]interface{}{"enabled": h.cfg.ModulesEnabled()},
 	})
 }
 

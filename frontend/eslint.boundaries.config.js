@@ -15,6 +15,10 @@ const shell = [
   'src/pages/Login.tsx',
   'src/modules/registry.ts',
   'src/modules/registry.test.ts',
+  'src/modules/useModulesOn.ts',
+  'src/modules/ModuleOn.tsx',
+  'src/modules/ModuleOn.test.ts',
+  'src/modules/contractFiles.test.ts',
 ]
 const shared = [
   'src/components/**',

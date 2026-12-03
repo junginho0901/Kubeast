@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 // REDIS_HOST set to nothing (chart redis.enabled false) is no Redis; absent is the local default.
 func TestRedisHostEmptyMeansNoRedis(t *testing.T) {
@@ -49,5 +53,34 @@ func TestTheClusterHeaderWaitIsTheChartsDefaultUnlessSet(t *testing.T) {
 		if got := Load().ClusterHeaderWaitSec; got != want {
 			t.Errorf("MC_CLUSTER_HEADER_WAIT_SEC=%q gives %d, want %d", value, got, want)
 		}
+	}
+}
+
+// The modules /cluster/features names: console always and first, then each module MODULES_ON names once, in its
+// order; unset, as compose and a chart with every module off leave it, is console alone.
+func TestModulesEnabledAreConsoleAndTheChartsModules(t *testing.T) {
+	for _, c := range []struct {
+		value string
+		set   bool
+		want  string
+	}{
+		{"", false, "console"},
+		{"", true, "console"},
+		{"dashboards", true, "console,dashboards"},
+		{"ci,dashboards,deploy", true, "console,ci,dashboards,deploy"},
+		{" dashboards , dashboards,console", true, "console,dashboards"},
+		{"Dashboards,dash/boards,deploy", true, "console,deploy"},
+	} {
+		// set first in either case, so the variable is put back as it was when the test ends
+		t.Setenv("MODULES_ON", c.value)
+		if !c.set {
+			os.Unsetenv("MODULES_ON")
+		}
+		if got := strings.Join(Load().ModulesEnabled(), ","); got != c.want {
+			t.Errorf("MODULES_ON=%q (set %v) gives %q, want %q", c.value, c.set, got, c.want)
+		}
+	}
+	if got := (Config{}).ModulesEnabled(); len(got) != 1 || got[0] != "console" {
+		t.Errorf("a Config made without Load gives %v, want [console]", got)
 	}
 }
