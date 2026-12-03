@@ -82,7 +82,7 @@ Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.u
 - `features.sharedWatch.namespaced`(alpha, 기본 꺼짐)까지 켜면 네임스페이스 범위 리소스의 실시간 목록도 공유합니다. 사용자가 목록을 열어 둔 동안 `kubeast:cache` 신원으로 항목 하나짜리 목록을 읽고 watch를 엽니다. watch 하나를 공유하는 단위는 종류 · 네임스페이스 · k8s-service 파드입니다. 모든 네임스페이스를 조회하는 목록은 클러스터 전체를 범위로 삼습니다.
   - 읽기 권한은 `view`와 `kubeast:cluster-reader`에서 받습니다. endpointslices, resourceclaims, resourceclaimtemplates는 예외로, 클러스터의 `view`에 포함된 종류만 읽습니다.
   - 공유 신원으로 읽을 수 없는 종류는 해당 범위에서 사용자별 watch를 열고 5분 뒤에 공유를 다시 시도합니다. 사용자의 `list` · `watch` 권한은 사용자 본인으로 확인합니다. 조회 범위는 목록과 같습니다(지정한 네임스페이스 또는 모든 네임스페이스). 개인 watch에 필요한 기존 권한이면 충분합니다.
-- `features.sharedWatch.listReads`(alpha, 기본 꺼짐)까지 켜면 실시간 목록이 watch를 나눠 쓰는 종류의 전체 목록도 `kubeast:cache`로 읽습니다. 목록 화면이 가리킨 네임스페이스나 클러스터 전체에서, 여럿이 같은 때 읽을 때(목록 · 때 · k8s-service 파드마다 한 번)이며 그 watch와 같은 권한으로 읽습니다. 읽지 못한 목록은 목록 읽기를 껐을 때처럼 사람마다 읽습니다. 사용자의 그곳 `list` 권한은 사용자 본인으로 확인합니다. 개인 읽기에 필요한 기존 권한이면 충분합니다.
+- `features.sharedWatch.listReads`(alpha, 기본 꺼짐)까지 켜면 실시간 목록이 watch를 공유하는 종류는 전체 목록 조회도 `kubeast:cache`로 공유합니다. 여러 사용자가 동시에 요청한 같은 목록을 k8s-service 파드마다 한 번 읽습니다. 화면에서 지정한 네임스페이스나 클러스터 전체를 해당 watch와 같은 권한으로 조회합니다. 공유 계정이 읽을 수 없는 목록은 이 기능을 껐을 때처럼 사용자별로 읽습니다. 해당 범위의 `list` 권한은 사용자 본인의 신원으로 확인하므로 개별 조회에 쓰던 권한이면 충분합니다.
 
 나머지 요청에는 로그인한 사용자의 신원이 필요합니다. 신원을 확인할 수 없으면 요청을 보내지 않으며 kubectl 도구도 실행하지 않습니다.
 
@@ -223,7 +223,7 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
     - Prometheus Operator의 `prometheus-operated`(`operated-prometheus=true`)
   - ② 없으면 이름에 `prometheus`가 들어간 Service 중 **포트 9090**을 다음 Namespace 순서로 찾습니다: `monitoring` → `prometheus` → `jupyterhub` → `kube-system` → `gpu-operator` → `observability` → `default`.
   - 자동 발견은 개요 캐시 신원(`kubeast:cache`, `view`)으로 실행하므로, 이 신원이 모든 Namespace의 Service 목록을 읽을 수 있어야 합니다(§1 설정 그대로면 됩니다).
-- 중앙 저장소: Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API를 사용하려면 Admin → Clusters → 편집에서 주소·인증·클러스터 레이블 값을, Mimir라면 테넌트도 지정하세요.
+- 중앙 저장소: Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API를 사용하려면 Admin → Clusters → 편집에서 주소, 인증 정보, 클러스터 레이블 값을 지정하세요. Mimir를 쓴다면 테넌트도 지정하세요.
   - 주소 제한: 중앙 저장소 주소와 §14의 로그 저장소 주소에 같은 규칙을 적용합니다.
     - 사설 주소와 클러스터 DNS 이름을 사용할 수 있습니다.
     - 클라우드 메타데이터 주소(`169.254.169.254`, AWS의 `fd00:ec2::254`, Alibaba Cloud의 `100.100.100.200`, Azure 플랫폼 주소 `168.63.129.16`)와 링크 로컬 주소는 항상 거부합니다. IPv6 형식이어도 내부의 IPv4 주소를 각각 검사합니다.
@@ -653,7 +653,7 @@ service:
 | 노출 | NodePort(기본)·LoadBalancer, 또는 Ingress 컨트롤러(`ingress.enabled`) |
 | 앞단 프록시·로드 밸런서 | 유휴 시간 제한 30초 초과(AWS ALB 기본값은 60초). 조용한 동안 실시간 목록·터미널·노드 셸·로그 실시간 보기·AI 답은 25초마다, Helm 릴리스 스트림은 30초마다 무언가를 보내므로(WebSocket 핑, SSE 주석 줄) 열린 채 유지됩니다. 게이트웨이 자체는 이들에 600~3 600초를 줍니다 |
 | NetworkPolicy | `networkPolicy.enabled`(기본 켬)는 NetworkPolicy를 지원하는 CNI(Calico·Cilium·EKS VPC CNI 네트워크 정책)에서만 효과가 있습니다 |
-| 클러스터 안 Service로 나가는 연결 | 규칙의 주소를 Service의 ClusterIP와 맞춰 볼지 그 뒤의 파드와 맞춰 볼지는 Kubernetes가 CNI에 맡깁니다. EKS VPC CNI 네트워크 정책은 ClusterIP로(kube-proxy가 주소를 바꾸기 전에) 판단하므로, 파드 주소 범위를 열면 파드 IP로는 닿지만 Service 주소나 그 DNS 이름으로는 닿지 않습니다. 클러스터 안의 모델·LLM 게이트웨이(`networkPolicy.allowExternalEgressCIDRs`), 로그·트레이스·메트릭·알림 저장소(`features.*.egressCIDRs`), 녹화 저장소(`sessionRecording.egress`), OIDC 발급자(`auth.oidc.egress`), 감사 싱크(`audit.sinkEgress`)에 Service로 닿는다면 그 Service의 ClusterIP(`kubectl get svc <이름> -n <네임스페이스> -o jsonpath='{.spec.clusterIP}'`)나 클러스터의 서비스 주소 범위를 Service 포트와 함께 적으세요. 규칙을 그대로 적는 항목에서는 Service 자신의 `spec.selector`와 같은 라벨의 `podSelector`도 됩니다. 클러스터의 Service로 닿는 외부 데이터베이스(`postgresql.enabled: false`)는 따로 적을 값이 없습니다. 서비스마다 데이터베이스 규칙이 `postgresql.externalPort`로 모든 주소를 열고, ai-service의 정책은 그 포트를 사설 주소 범위와 `networkPolicy.allowExternalEgressCIDRs`의 범위마다 한 번 더 적습니다. ai-service의 다른 규칙이 그 범위들을 적고, EKS VPC CNI 네트워크 정책은 주소를 그 주소가 든 가장 긴 범위로만 판단하는 것으로 보였기 때문입니다(모든 주소 규칙만 있을 때 ai-service만 다른 네임스페이스의 PostgreSQL Service에 닿지 못했습니다) |
+| 클러스터 안 Service로 나가는 연결 | 규칙의 주소를 Service의 ClusterIP와 맞춰 볼지 그 뒤의 파드와 맞춰 볼지는 Kubernetes가 CNI에 맡깁니다. EKS VPC CNI 네트워크 정책은 ClusterIP로(kube-proxy가 주소를 바꾸기 전에) 판단하므로, 파드 주소 범위를 열면 파드 IP로는 닿지만 Service 주소나 그 DNS 이름으로는 닿지 않습니다. 클러스터 안의 모델·LLM 게이트웨이(`networkPolicy.allowExternalEgressCIDRs`), 로그·트레이스·메트릭·알림 저장소(`features.*.egressCIDRs`), 녹화 저장소(`sessionRecording.egress`), OIDC 발급자(`auth.oidc.egress`), 감사 싱크(`audit.sinkEgress`)에 Service로 닿는다면 그 Service의 ClusterIP(`kubectl get svc <이름> -n <네임스페이스> -o jsonpath='{.spec.clusterIP}'`)나 클러스터의 서비스 주소 범위를 Service 포트와 함께 적으세요. 규칙을 그대로 적는 항목에서는 Service 자신의 `spec.selector`와 같은 라벨의 `podSelector`도 됩니다. 클러스터의 Service로 닿는 외부 데이터베이스(`postgresql.enabled: false`)는 추가 설정이 필요 없습니다. 서비스마다 데이터베이스 규칙이 `postgresql.externalPort`로 모든 주소를 열고, ai-service의 정책은 같은 포트를 사설 주소 범위와 `networkPolicy.allowExternalEgressCIDRs`의 각 범위에도 명시합니다. ai-service의 다른 규칙이 그 범위들을 적고, EKS VPC CNI 네트워크 정책은 주소와 일치하는 가장 긴 접두사의 범위만 적용하는 것으로 관찰됐기 때문입니다(모든 주소 규칙만 있을 때 ai-service만 다른 네임스페이스의 PostgreSQL Service에 닿지 못했습니다) |
 | 콘솔 메트릭 수집 | `metrics.serviceMonitor`·`metrics.prometheusRule`을 켜려면 prometheus-operator CRD가 필요합니다([metrics.md](metrics.md)) |
 | EKS 외부 클러스터·S3 | IRSA 롤(`aws.irsaRoleArn` 등) |
 | 사설 CA·TLS를 가로채는 프록시 | `customCAs`에 적은 Secret·ConfigMap이 릴리스 네임스페이스에 먼저 있어야 합니다. 없으면 새 파드가 볼륨을 기다리느라 뜨지 않으며, 이전 파드는 계속 응답합니다 |
