@@ -38,3 +38,6 @@ class FloatingChatRequest(BaseModel):
 
     message: str
     page_context: Optional[PageContextPayload] = None
+    # the question's files and earlier ones sent again from the tab, as SessionChatRequest's
+    attachments: Optional[List[dict]] = None
+    earlier_attachments: Optional[List[dict]] = None

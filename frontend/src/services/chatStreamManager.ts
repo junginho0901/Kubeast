@@ -160,15 +160,18 @@ async function refusal(response: Response): Promise<Partial<ChatStreamState>> {
   const body = await response.text()
   let detail = ''
   let key = ''
+  // the values the refusal's words take (an attachment's name and limit, app/services/ai/attachments.py)
+  let values: Record<string, unknown> = {}
   try {
     const parsed = JSON.parse(body)
     if (typeof parsed?.detail === 'string') detail = parsed.detail.slice(0, 300)
     if (typeof parsed?.error_key === 'string') key = parsed.error_key
+    if (parsed?.error_args && typeof parsed.error_args === 'object' && !Array.isArray(parsed.error_args)) values = parsed.error_args
   } catch {
     // not JSON
   }
   if (!detail) return { error: `HTTP ${status}`, errorKey: 'streamHttpStatus', errorArgs: { status } }
-  return { error: `HTTP ${status}: ${detail}`, errorKey: key || 'streamHttp', errorArgs: { status, detail } }
+  return { error: `HTTP ${status}: ${detail}`, errorKey: key || 'streamHttp', errorArgs: { ...values, status, detail } }
 }
 
 const STREAM_CUT = 'The connection closed before the answer finished, so the text above may be incomplete. Ask again for the whole answer.'
@@ -399,6 +402,8 @@ export class ChatStreamManager {
     userMessage: string,
     extraBody?: Record<string, unknown>,
     savedMessages = 0,
+    // told the question as the server saved it, when it carried files (chart ai.attachments)
+    onQuestion?: (savedQuestion: string) => void,
   ) => {
     if (this.state.isStreaming) {
       throw new Error('이미 답변 생성 중입니다. 먼저 중단해 주세요.')
@@ -509,6 +514,14 @@ export class ChatStreamManager {
 
             if (typeof data.queued === 'boolean') {
               this.setState({ queued: data.queued })
+              continue
+            }
+
+            if (typeof data.question === 'string') {
+              // a question with files, as the server saved it (one line per file): a stopped answer is saved after it
+              // (the caller keeps the files first, so the question is drawn with them as kept)
+              onQuestion?.(data.question)
+              this.setState({ userMessage: data.question })
               continue
             }
 

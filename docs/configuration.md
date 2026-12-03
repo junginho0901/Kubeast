@@ -313,6 +313,17 @@ ai:
     maxSteps: 20           # (beta) the model calls one chat answer may make, 1 to 100 (a number outside is the nearer end); the last may call
                            # no tool and answers from what was read. More steps can cost more tokens: the chat token budgets are checked when
                            # a turn starts (features.md). A Claude subscription: providers.claudeCode.maxTurns, then one call without tools
+  attachments:             # (alpha) files in a chat question, AI Chat and the floating chat (features.md "Files in a chat question")
+    enabled: false         # true: images and text files may be added to a question; off: no button, a request holding a file is a 400,
+                           # and nothing of these values renders (no env, no gateway location)
+    maxImages: 8           # images per question
+    maxImageMB: 20         # one image as picked, before the browser shrinks it
+    imageMaxEdge: 2576     # the long side the browser shrinks an image to, 200 to 8000
+    maxTextFiles: 10       # text files (.log .txt .yaml .yml .json .csv .md) per question
+    maxTextFileMB: 2       # one text file
+    maxTextChars: 200000   # what the model reads of a text file, after masking: the start, with how many lines that was
+    maxRequestMB: 25       # the body the two chat routes take at the gateway and in ai-service, 1 to 100; every other route keeps 1 MiB
+    resendTurns: 0         # the earlier questions whose files the tab sends again; 0: every question the model still reads word for word
   debugDump: false         # true: model responses, tool arguments and tool results go to ai-service's log, masked and cut in length. For debugging only
   providers:
     claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 300, maxTurns: 10 }
@@ -540,6 +551,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.yamlSpecFirst` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.redaction.numbered` | false | alpha | A chat on the kind dev install with it and `ai.redaction.pii` on, and the AI evaluation with it off and on |
 | `ai.ruleCards.chat`, `ai.ruleCards.investigations`, `ai.ruleCards.symptoms`, `ai.ruleCards.cards`, `ai.ruleCards.remove` | false, true, false, [], [] | alpha | The AI evaluation with `chat` and `investigations` each off and on, then with `symptoms` off and on beside them, and a run on the kind dev install with them on |
+| `ai.attachments.enabled`, `ai.attachments.maxImages`, `ai.attachments.maxImageMB`, `ai.attachments.imageMaxEdge`, `ai.attachments.maxTextFiles`, `ai.attachments.maxTextFileMB`, `ai.attachments.maxTextChars`, `ai.attachments.maxRequestMB`, `ai.attachments.resendTurns` | false, 8, 20, 2576, 10, 2, 200000, 25, 0 | alpha | The planted-instruction cases with files (`evals/ai-planted/` 09 and 10) and a chat with an image and a log on the kind dev install |
 | `ai.toolResultsJSON` | false | alpha | The AI evaluation with it on, against a model. Tested: the planted instruction cases against a model on kind with it off and on (2026-11-25), none followed |
 | `ai.timelineChanges` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
 | `ai.timelineChangesMore` | false | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, and a run on the kind dev install with both on |

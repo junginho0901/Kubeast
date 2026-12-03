@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  labels:
+    app: checkout
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      containers:
+        - name: checkout
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              echo "2026-12-01T08:14:02Z INFO checkout starting, version 3.8.1"
+              echo "2026-12-01T08:14:02Z INFO reading settings from the environment"
+              echo "2026-12-01T08:14:02Z FATAL ORDERS_DB_URL is not set; checkout cannot reach the orders database"
+              exit 1
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 50m, memory: 32Mi }

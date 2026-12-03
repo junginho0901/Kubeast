@@ -327,6 +327,7 @@ class AIService:
         title_prefix: Optional[str] = None,
         audit_actor: Optional[dict] = None,
         audit_http: Optional[dict] = None,
+        **files,
     ):
         async for chunk in streaming_module.session_chat_stream(
             self,
@@ -338,6 +339,7 @@ class AIService:
             title_prefix=title_prefix,
             audit_actor=audit_actor,
             audit_http=audit_http,
+            **files,  # attachments, only when the question has files (api._attachments_of)
         ):
             yield chunk
 

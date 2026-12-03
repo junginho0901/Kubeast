@@ -109,6 +109,30 @@ def _text_of(content: Any) -> str:
     return str(content)
 
 
+_DATA_URL = re.compile(r"^data:(image/[a-z0-9.+-]+);base64,(.+)$", re.DOTALL)
+
+
+def _user_blocks(content: Any) -> list[dict]:
+    """A user message's blocks. A content with an OpenAI image_url part (the files of a chat question,
+    app/services/ai/attachments.py) keeps its parts in order, a data URL as an image block; any other content is one
+    text block, as it always was."""
+    if not (isinstance(content, list) and any(isinstance(p, dict) and p.get("type") == "image_url" for p in content)):
+        text = _text_of(content)
+        return [{"type": "text", "text": text}] if text else []
+    blocks: list[dict] = []
+    for part in content:
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "text" and part.get("text"):
+            blocks.append({"type": "text", "text": part["text"]})
+        elif part.get("type") == "image_url":
+            found = _DATA_URL.match(str((part.get("image_url") or {}).get("url") or ""))
+            if found:
+                blocks.append({"type": "image", "source": {"type": "base64", "media_type": found.group(1),
+                                                           "data": found.group(2)}})
+    return blocks
+
+
 def _usage(u: dict) -> NS:
     read = int(u.get("cache_read_input_tokens") or 0)
     written = int(u.get("cache_creation_input_tokens") or 0)
@@ -207,8 +231,7 @@ class AnthropicMessagesClient:
                 if text:
                     system.append(text)
             elif role == "user":
-                text = _text_of(m.get("content"))
-                add("user", [{"type": "text", "text": text}] if text else [])
+                add("user", _user_blocks(m.get("content")))
             elif role == "assistant":
                 calls = m.get("tool_calls") or []
                 # The API refuses a thinking block (400) in a request without the tools it was made with.

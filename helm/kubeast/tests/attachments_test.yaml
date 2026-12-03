@@ -1,0 +1,120 @@
+suite: ai.attachments — off renders nothing of it; on gives ai-service and k8s-service its values and the chat routes their body cap
+templates:
+  - configmap.yaml
+  - gateway.yaml
+tests:
+  - it: renders no value and no gateway location of it by default
+    asserts:
+      - notExists:
+          path: data.AI_ATTACHMENTS_ENABLED
+        template: configmap.yaml
+      - notExists:
+          path: data.AI_ATTACHMENTS_MAX_REQUEST_MB
+        template: configmap.yaml
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'floating-chat'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /api/v1/ai \{\n\s+error_page 502 503 504 = @ai-unavailable;\n\s+client_max_body_size 1m;'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: renders nothing of it with ai.enabled off
+    set:
+      ai.enabled: false
+      ai.attachments.enabled: true
+    asserts:
+      - notExists:
+          path: data.AI_ATTACHMENTS_ENABLED
+        template: configmap.yaml
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'floating-chat'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: gives the values when on and the two chat routes a location with maxRequestMB, before /api/v1/ai
+    set:
+      ai.attachments.enabled: true
+      ai.attachments.maxRequestMB: 30
+      ai.attachments.resendTurns: 3
+    asserts:
+      - equal:
+          path: data.AI_ATTACHMENTS_ENABLED
+          value: "true"
+        template: configmap.yaml
+      - equal:
+          path: data.AI_ATTACHMENTS_MAX_REQUEST_MB
+          value: "30"
+        template: configmap.yaml
+      - equal:
+          path: data.AI_ATTACHMENTS_MAX_IMAGES
+          value: "8"
+        template: configmap.yaml
+      - equal:
+          path: data.AI_ATTACHMENTS_IMAGE_MAX_EDGE
+          value: "2576"
+        template: configmap.yaml
+      - equal:
+          path: data.AI_ATTACHMENTS_RESEND_TURNS
+          value: "3"
+        template: configmap.yaml
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location ~ \^/api/v1/ai/sessions/\[\^/\]\+/\(chat\|floating-chat\)\$ \{\n\s+error_page 502 503 504 = @ai-unavailable;\n\s+client_max_body_size 30m;\n\s+error_page 413 @body-too-large-chat;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'larger than 30 MiB(.|\n)*floating-chat(.|\n)*location /api/v1/ai \{\n\s+error_page 502 503 504 = @ai-unavailable;\n\s+client_max_body_size 1m;'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'floating-chat\)\$ \{[^}]*add_header'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: takes values an earlier chart's --reuse-values lacks as this chart's defaults
+    set:
+      ai.attachments: { enabled: true }
+    asserts:
+      - equal:
+          path: data.AI_ATTACHMENTS_MAX_REQUEST_MB
+          value: "25"
+        template: configmap.yaml
+      - equal:
+          path: data.AI_ATTACHMENTS_MAX_TEXT_CHARS
+          value: "200000"
+        template: configmap.yaml
+
+  - it: refuses a body cap outside 1 to 100 MiB
+    set:
+      ai.attachments.enabled: true
+      ai.attachments.maxRequestMB: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: ai.attachments.maxRequestMB is from 1 to 100
+        template: gateway.yaml
+
+  - it: refuses an image edge outside 200 to 8000
+    set:
+      ai.attachments.enabled: true
+      ai.attachments.imageMaxEdge: 100
+    asserts:
+      - failedTemplate:
+          errorPattern: ai.attachments.imageMaxEdge is from 200 to 8000
+        template: gateway.yaml
+
+  - it: refuses no images and no text files at once
+    set:
+      ai.attachments.enabled: true
+      ai.attachments.maxImages: 0
+      ai.attachments.maxTextFiles: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: both 0
+        template: gateway.yaml

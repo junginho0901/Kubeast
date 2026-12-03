@@ -49,10 +49,35 @@ def _cached_tokens(usage: Any) -> int:
     return _field(details, "cached_tokens")
 
 
+def _without_image_urls(messages: Any) -> tuple[Any, int]:
+    """The messages with each image's data URL (a chat question's files, ai/attachments.py) left empty, and the URLs'
+    length: base64 needs no escaping in JSON, so the count is the same without writing megabytes of it again. Messages
+    without an image are the list given."""
+    if not isinstance(messages, list) or not any(
+            isinstance(m, dict) and isinstance(m.get("content"), list) for m in messages):
+        return messages, 0
+    out, urls = [], 0
+    for m in messages:
+        content = m.get("content") if isinstance(m, dict) else None
+        if isinstance(content, list):
+            parts = []
+            for p in content:
+                url = p.get("image_url", {}).get("url") if isinstance(p, dict) and p.get("type") == "image_url" else None
+                if isinstance(url, str):
+                    urls += len(url)
+                    p = {**p, "image_url": {**p["image_url"], "url": ""}}
+                parts.append(p)
+            m = {**m, "content": parts}
+        out.append(m)
+    return out, urls
+
+
 def prompt_chars(messages: Any, tools: Any = None) -> int:
     """The size of a model request as we send it: every message (role, content,
     tool calls) plus the tool definitions, as JSON characters."""
     total = 0
+    messages, urls = _without_image_urls(messages)
+    total += urls
     for part in (messages, tools):
         if not part:
             continue

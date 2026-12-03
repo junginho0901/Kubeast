@@ -9,6 +9,8 @@ import { focusChat, focusOrigin, returnFocus, shortcutStep } from './focusReturn
 import { FLOATING_SESSION_KEY } from '@/services/floatingChatSession'
 import { useChatShortcut } from '@/hooks/useChatShortcut'
 import { useChatScrollVisibility } from '@/hooks/useChatScrollVisibility'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import { attachmentLimits } from '@/utils/features'
 
 const ANIM_MS = 200
 
@@ -34,6 +36,8 @@ function readPersistedSessionId(): string | null {
  */
 export default function FloatingAIChat() {
   const { pageType, pageTitle, getSnapshot, consumeContextChanged } = usePageContext()
+  // chart ai.attachments (null when off): the panel's files
+  const fileLimits = attachmentLimits(useClusterFeatures().data)
   const docked = !!useResourceDetail().target
   const [isOpen, setIsOpen] = useState(false)
   // 패널: isOpen=true 시 즉시 mount → 다음 frame 에 visible=true (enter 트랜지션)
@@ -135,6 +139,7 @@ export default function FloatingAIChat() {
             docked={docked}
             sessionId={sessionId}
             onSessionIdChange={handleSessionIdChange}
+            fileLimits={fileLimits}
           />
         </Suspense>
       )}

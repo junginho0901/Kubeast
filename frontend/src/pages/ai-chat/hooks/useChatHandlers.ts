@@ -9,6 +9,9 @@ import { getAuthHeaders, handleUnauthorized } from '@/services/auth'
 import type { Message } from '../types'
 import { markStoppedAnswer } from './useStreamEndSync'
 import { useConfirm } from '@/services/confirm'
+import type { AttachmentLimits } from '@/services/api/types'
+import { attachmentBody, keepFilesOf } from '@/services/chatAttachments'
+import type { AttachmentState } from '@/components/ChatAttachments/state'
 
 // AIChat 의 메인 핸들러 swarm: send / stop / new chat / select / delete /
 // multi-select 토글 / 일괄 삭제 / select all / deselect all.
@@ -39,6 +42,8 @@ interface Params {
   upsertSessionAtFront: (s: Session, oldId?: string) => void
   createSessionMutation: UseMutationResult<Session, Error, { title: string; optimisticId: string }, { previousSessions: any; optimisticId: string } | undefined>
   deleteSessionMutation: UseMutationResult<unknown, Error, string, unknown>
+  // chart ai.attachments on: the question's files
+  attachments?: { limits: AttachmentLimits; state: AttachmentState }
   t: TFunction
 }
 
@@ -62,6 +67,7 @@ export function useChatHandlers({
   upsertSessionAtFront,
   createSessionMutation,
   deleteSessionMutation,
+  attachments,
   t,
 }: Params) {
   const queryClient = useQueryClient()
@@ -173,9 +179,32 @@ export function useChatHandlers({
       { role: 'assistant', content: '', isTemporary: true, streamingPhase: 'waiting' },
     ])
     setInput('')
+    // chart ai.attachments: the question's files go with it and leave the input
+    const files = attachments ? attachments.state.latest() : []
+    if (files.length > 0) attachments?.state.clear()
+
+    const begin = (sessionIdToUse: string) => {
+      if (!attachments) return chatStreamManager.startSessionChat(sessionIdToUse, userMessage)
+      const keep = files.length > 0 ? keepFilesOf(sessionIdToUse, files) : undefined
+      return chatStreamManager.startSessionChat(
+        sessionIdToUse,
+        userMessage,
+        attachmentBody(sessionIdToUse, files, attachments.limits),
+        0,
+        keep && ((savedQuestion: string) => {
+          keep(savedQuestion)
+          // the question's bubble shows it as saved, its files as chips
+          setMessages((prev) => {
+            let at = prev.length - 1
+            while (at >= 0 && !(prev[at].role === 'user' && prev[at].isTemporary)) at -= 1
+            return at < 0 ? prev : prev.map((m, i) => (i === at ? { ...m, content: savedQuestion } : m))
+          })
+        }),
+      )
+    }
 
     const startStream = (sessionIdToUse: string) => {
-      void chatStreamManager.startSessionChat(sessionIdToUse, userMessage).catch((error) => {
+      void begin(sessionIdToUse).catch((error) => {
         console.error('[ERROR] Failed to start streaming:', error)
         setMessages((prev) => prev.filter((msg) => !msg.isTemporary))
         setMessages((prev) => [

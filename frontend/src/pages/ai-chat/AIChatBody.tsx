@@ -14,6 +14,9 @@ import { useSessionEditing } from './hooks/useSessionEditing'
 import { useChatHandlers } from './hooks/useChatHandlers'
 import { useAIChat } from './AIChatContext'
 import { sessionListFailure } from './utils'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import { attachmentLimits } from '@/utils/features'
+import { useAttachmentState } from '@/components/ChatAttachments/state'
 
 // AIChat 의 본체 — AIChatProvider 안에서만 mount. 모든 hook 을 호출하고
 // 결과를 SessionSidebar / ChatMain 에 props 로 전달. modal/filter state 는
@@ -26,6 +29,10 @@ import { sessionListFailure } from './utils'
 
 export function AIChatBody() {
   const { t } = useTranslation()
+  // chart ai.attachments (undefined when off): the question's files
+  const fileLimits = attachmentLimits(useClusterFeatures().data)
+  const fileState = useAttachmentState()
+  const attachments = fileLimits ? { limits: fileLimits, state: fileState } : undefined
 
   const {
     selectedSessionId, setSelectedSessionId,
@@ -160,6 +167,7 @@ export function AIChatBody() {
     upsertSessionAtFront,
     createSessionMutation,
     deleteSessionMutation,
+    attachments,
     t,
   })
 
@@ -208,6 +216,7 @@ export function AIChatBody() {
         onSend={handleSend}
         onStop={handleStop}
         stopSaveFailure={stopSaveFailure}
+        attachments={attachments}
         t={t}
       />
     </ChatColumns>

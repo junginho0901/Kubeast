@@ -745,6 +745,18 @@ export interface PrometheusRangeResponse {
 
 // /api/v1/cluster/features — operator-opt-in toggles, read once at boot
 // and cached on the React Query client. See helm values.yaml `features.*`.
+// Chart ai.attachments as /cluster/features reports it with the switch on.
+export interface AttachmentLimits {
+  maxImages: number
+  maxImageMB: number
+  imageMaxEdge: number
+  maxTextFiles: number
+  maxTextFileMB: number
+  maxTextChars: number
+  maxRequestMB: number
+  resendTurns: number
+}
+
 export interface ClusterFeatures {
   // Where this caller's writes are refused whatever its permissions say (services/pkg/protectedns).
   writeGuardedNamespaces?: string[]
@@ -767,7 +779,8 @@ export interface ClusterFeatures {
   // Validating/Mutating admission policies and bindings: YAML apply (and the AI write tools) refused while on.
   admissionPolicies?: { readOnly: boolean }
   // Chart ai.enabled: off = no AI services in the installation; the screens hide the AI entry points.
-  ai?: { enabled: boolean }
+  // attachments: chart ai.attachments, present only when on (files in a chat question and their limits).
+  ai?: { enabled: boolean; attachments?: AttachmentLimits }
   // Cost page and the optimization table's cost columns (OpenCost in the cluster, features.cost).
   cost?: { enabled: boolean }
   // Security → Policy Reports and the drawer's "Policy violations" section (wgpolicyk8s.io, features.policyReports).

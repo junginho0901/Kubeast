@@ -10,6 +10,7 @@ import { ApprovalCard } from './ApprovalCard'
 import { ChatCharts } from '@/components/ChatChart'
 import { ChatAnswerMarkdown } from '@/components/ChatAnswerMarkdown'
 import { maskValuesOf } from '@/services/maskValues'
+import { UserQuestion } from '@/components/ChatAttachments/UserQuestion'
 import type { CopyResult } from './hooks/useMessageActions'
 
 // 단일 메시지 말풍선 — user / assistant(Kubeast 아이콘) 아바타 + 콘텐츠 + 답변 대기 중인 로딩 점 +
@@ -64,10 +65,8 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
             return (
               <>
                 {message.role === 'user' ? (
-                  // what was typed, line breaks included (markdown would join Shift+Enter lines)
-                  <p className="m-0 whitespace-pre-wrap wrap-break-word" data-testid="user-message-text">
-                    {message.content}
-                  </p>
+                  // what was typed, line breaks included (markdown would join Shift+Enter lines), and the files it carried
+                  <UserQuestion content={message.content} className="m-0 whitespace-pre-wrap wrap-break-word" testId="user-message-text" />
                 ) : (
                   // the values behind its placeholders for the person who asked: the stream's, then by the saved message
                   <ChatAnswerMarkdown content={truncateToolResultsInContent(message.content)} values={message.maskValues ?? maskValuesOf(message.id)} />

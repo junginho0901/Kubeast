@@ -304,6 +304,20 @@
             }
           }
         },
+        "attachments": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "maxImages": {"$ref": "#/definitions/wholeNumber"},
+            "maxImageMB": {"$ref": "#/definitions/wholeNumber"},
+            "imageMaxEdge": {"$ref": "#/definitions/wholeNumber"},
+            "maxTextFiles": {"$ref": "#/definitions/wholeNumber"},
+            "maxTextFileMB": {"$ref": "#/definitions/wholeNumber"},
+            "maxTextChars": {"$ref": "#/definitions/wholeNumber"},
+            "maxRequestMB": {"$ref": "#/definitions/wholeNumber"},
+            "resendTurns": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
         "ruleCards": {
           "type": ["object", "null"],
           "properties": {
