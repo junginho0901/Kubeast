@@ -151,15 +151,15 @@ type rowsFrame struct {
 // nextRaw is the socket's next message, its bytes and as rowsFrame reads it (a ROWS's data is not read).
 func nextRaw(t *testing.T, conn *websocket.Conn) (rowsFrame, string) {
 	t.Helper()
-	f, raw, err := readRaw(conn)
+	f, raw, err := readRowsFrame(conn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return f, raw
 }
 
-// readRaw is nextRaw for a goroutine of a test, which may not stop it.
-func readRaw(conn *websocket.Conn) (rowsFrame, string, error) {
+// readRowsFrame is nextRaw for a goroutine of a test, which may not stop it.
+func readRowsFrame(conn *websocket.Conn) (rowsFrame, string, error) {
 	_, b, err := conn.ReadMessage()
 	if err != nil {
 		return rowsFrame{}, "", fmt.Errorf("no frame: %w", err)
@@ -611,14 +611,14 @@ func TestFirstRowsBodyIsNeverWritten(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, _, err := readRaw(conn); err != nil { // RESYNC
+			if _, _, err := readRowsFrame(conn); err != nil { // RESYNC
 				t.Errorf("socket %d: %v", i, err)
 				return
 			}
-			if _, raw, err := readRaw(conn); err != nil || raw != head("ROWS", "deployments", "team-a", "watch=1")+`,"n":1,"data":`+string(before)+`}` {
+			if _, raw, err := readRowsFrame(conn); err != nil || raw != head("ROWS", "deployments", "team-a", "watch=1")+`,"n":1,"data":`+string(before)+`}` {
 				t.Errorf("socket %d: rows of %d bytes, not the body (%v)", i, len(raw), err)
 			}
-			if f, _, err := readRaw(conn); err != nil || f.Type != frameRowsEnd || f.Data.Count != items {
+			if f, _, err := readRowsFrame(conn); err != nil || f.Type != frameRowsEnd || f.Data.Count != items {
 				t.Errorf("socket %d: %+v %v", i, f, err)
 			}
 		}()
