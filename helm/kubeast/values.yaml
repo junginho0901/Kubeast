@@ -706,6 +706,19 @@ ai:
   # instruction changes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   edgeGap: false
+  # With causeMode, in AI Chat: before an answer is kept whose hypotheses name
+  # a main cause while another hypothesis is left open or the checks found
+  # something, one model call more checks that cause in a fresh context: no
+  # tools and not the answer's text, only the claim, the other hypotheses, the
+  # places no call read and parts of the calls' results code picks, between
+  # markers. Its answer is read for supported, refuted (with a call) or
+  # needs_read (with a tool and an object); the last two are one note and one
+  # more turn, within the two notes an answer may get. Once per answer at
+  # most, the same with an API key and on a Claude subscription; the saved
+  # answer's usage keeps what it said (cause_counter). Nothing without
+  # causeMode. Off: no call more, as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeCounterCheck: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one

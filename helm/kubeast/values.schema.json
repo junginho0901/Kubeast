@@ -337,6 +337,7 @@
         "faultOnset": {"$ref": "#/definitions/switch"},
         "causeNaming": {"$ref": "#/definitions/switch"},
         "edgeGap": {"$ref": "#/definitions/switch"},
+        "causeCounterCheck": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
         "causeMode": {"$ref": "#/definitions/switch"},
         "providers": {

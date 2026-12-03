@@ -21,6 +21,7 @@ from app.services.ai import attachments as attachments_mod
 from app.services.ai import budget as budget_mod
 from app.services.ai import cause_check
 from app.services.ai import cause_conclusion
+from app.services.ai import cause_counter
 from app.services.ai import cause_mode
 from app.services.ai import charts
 from app.services.ai import chat_steps
@@ -1187,6 +1188,12 @@ async def session_chat_stream(
                 waited = hold and (cc_turn.finish_reason == "stop" or cut)
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
                         if waited and not cut and cc_turn.text.strip() else None)
+                if note is None and waited and not cut and cc_turn.text.strip() and cause.counter:
+                    # ai.causeCounterCheck, as the API-key loop asks it (cause_counter.py)
+                    note, counter_usage = await cause_counter.ask(
+                        service, cause, cc_turn.text, steps_left=max_turns() - turns_before - cc_turn.turns, usage=turn_usage)
+                    if counter_usage is not None:
+                        yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
                 again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
                 if note is None and ask_again and not asked_again and cc_turn.text.strip():
                     asked_again = True
@@ -1364,6 +1371,12 @@ async def session_chat_stream(
                         raise openai_compatible.ToolCallAsText()
                     if cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip():
                         cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
+                        if cause_note is None and cause.counter:
+                            # ai.causeCounterCheck: one check of the main cause in a fresh context (cause_counter.py)
+                            cause_note, counter_usage = await cause_counter.ask(
+                                service, cause, stream_content, steps_left=max_steps - iteration, usage=turn_usage)
+                            if counter_usage is not None:
+                                yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
                     if cause_note is None and cause is None:
                         yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
                     # an answer the conclusion is to take the place of waits; the text before calls is shown

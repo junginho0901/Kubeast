@@ -599,6 +599,9 @@ class Turn:
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
     asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
+    counter: bool = False  # ai.causeCounterCheck: one check of the main cause in a fresh context (ai/cause_counter.py)
+    countered: bool = False  # that check was asked (or could not be put together) in this answer
+    counter_record: Optional[dict] = None  # what the answer keeps of it (cause_counter)
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -633,7 +636,10 @@ class Turn:
         return bool(self._last) and not any(self._last)
 
     def may_note(self) -> bool:
-        """Whether a note may still come: the axes' or the checks', MAX_NOTES in all."""
+        """Whether a note may still come: the axes' or the checks', MAX_NOTES in all; with ai.causeCounterCheck also the
+        second check's while it was not asked (cause_counter)."""
+        if self.counter and not self.countered and self.notes < MAX_NOTES:
+            return True
         return self.notes < MAX_NOTES and not (self.noted and self.checked)
 
     def _ledger_calls(self) -> list:
@@ -871,6 +877,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     from app.services.ai.language import detect_response_language
 
     from app.services import cause_naming
+    from app.services.ai import cause_counter
 
     picked = pick_tools(tools)
     offered = frozenset(tool_name(t) for t in picked)
@@ -884,7 +891,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     return Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
                 ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
                 language=detect_response_language(message),
-                asked=question_names(message or ""))
+                asked=question_names(message or ""), counter=cause_counter.on())
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
@@ -911,6 +918,8 @@ def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[
         out["cause_ledger"] = turn.record_ledger()
     if turn.brief is not None:
         out["cause_brief"] = turn.brief
+    if turn.counter:  # ai.causeCounterCheck (ai/cause_counter.py)
+        out["cause_counter"] = turn.counter_record or {"asked": False, "why": "not_reached"}
     if conclusion is not None:
         out["cause_conclusion"] = conclusion
     return out
