@@ -62,16 +62,15 @@ func (r *wholeLogRead) valuesOf(s *wholeLogShape) {
 	}
 }
 
-// counted counts the values of a line of s, a shape whose values are counted.
-func (r *wholeLogRead) counted(s *wholeLogShape, text string) {
+// counted counts the values of the line being read, of s, a shape whose values are counted: the first wholeLogSlots its
+// shape's one pass handed over (take), so the line is not gone over again.
+func (r *wholeLogRead) counted(s *wholeLogShape) {
 	if s.values == nil {
 		return
 	}
-	slot := 0
-	podLineShapeValues(text[:min(len(text), wholeLogShapeBytes)], true, func(value string) {
+	for slot, value := range r.lineValues {
 		s.values.add(slot, value)
-		slot++
-	})
+	}
 }
 
 // valuesText is how many different values each <_> of a shape's lines took, "" for a shape of one line or none counted.
