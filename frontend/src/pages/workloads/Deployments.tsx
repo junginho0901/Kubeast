@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type DeploymentInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -49,11 +50,11 @@ export default function Deployments() {
 
   const { data: deployments, isLoading } = useQuery({
     queryKey: ['workloads', 'deployments', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllDeployments(false)
         : api.getDeployments(selectedNamespace, false)
-    ),
+    )),
   })
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()

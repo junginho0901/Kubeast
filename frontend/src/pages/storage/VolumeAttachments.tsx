@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type VolumeAttachmentInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -47,7 +48,7 @@ export default function VolumeAttachments() {
     error: readError,
   } = useQuery({
     queryKey: ['storage', 'volumeattachments'],
-    queryFn: () => api.getVolumeAttachments(false),
+    queryFn: rowsFirst(() => api.getVolumeAttachments(false)),
   })
   const canCreate = useCanCreate('resource.volumeattachment.create', { group: 'storage.k8s.io', resource: 'volumeattachments' })
 

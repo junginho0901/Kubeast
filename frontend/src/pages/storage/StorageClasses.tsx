@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type StorageClassInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -40,7 +41,7 @@ export default function StorageClasses() {
 
   const { data: listed, isLoading } = useQuery({
     queryKey: ['storage', 'storageclasses'],
-    queryFn: () => api.getStorageClasses(false),
+    queryFn: rowsFirst(() => api.getStorageClasses(false)),
   })
   const storageClasses = useMemo(() => markEffectiveDefault(listed), [listed])
   const canCreate = useCanCreate('resource.storageclass.create', { group: 'storage.k8s.io', resource: 'storageclasses' })

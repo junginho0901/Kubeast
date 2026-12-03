@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type LimitRangeInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -47,11 +48,11 @@ export default function LimitRanges() {
 
   const { data: limitRanges, isLoading } = useQuery({
     queryKey: ['cluster', 'limitranges', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllLimitRanges()
         : api.getLimitRanges(selectedNamespace)
-    ),
+    )),
   })
   const canCreate = useCanCreate('resource.limitrange.create', { group: '', resource: 'limitranges', namespace: selectedNamespace })
 

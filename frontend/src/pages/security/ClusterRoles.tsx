@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation, Trans } from 'react-i18next'
 import { api, type ClusterRoleInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -40,7 +41,7 @@ export default function ClusterRoles() {
 
   const { data: clusterRoles, isLoading } = useQuery({
     queryKey: ['security', 'clusterroles'],
-    queryFn: () => api.getClusterRoles(false),
+    queryFn: rowsFirst(() => api.getClusterRoles(false)),
   })
   const canCreate = useCanCreate('resource.clusterrole.create', { group: 'rbac.authorization.k8s.io', resource: 'clusterroles' })
 

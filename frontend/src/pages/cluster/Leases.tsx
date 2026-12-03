@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type LeaseInfo } from '@/services/api'
 import { useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -47,11 +48,11 @@ export default function Leases() {
 
   const { data: leases, isLoading } = useQuery({
     queryKey: ['cluster', 'leases', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllLeases(false)
         : api.getLeases(selectedNamespace, false)
-    ),
+    )),
   })
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()

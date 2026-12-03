@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type IngressInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -50,11 +51,11 @@ export default function Ingresses() {
 
   const { data: ingresses, isLoading } = useQuery({
     queryKey: ['network', 'ingresses', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllIngresses(false)
         : api.getIngresses(selectedNamespace, false)
-    ),
+    )),
   })
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()

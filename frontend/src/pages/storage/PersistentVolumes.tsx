@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type PVInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -41,7 +42,7 @@ export default function PersistentVolumes() {
 
   const { data: pvs, isLoading } = useQuery({
     queryKey: ['storage', 'pvs'],
-    queryFn: () => api.getPVs(),
+    queryFn: rowsFirst(() => api.getPVs()),
   })
   const canCreate = useCanCreate('resource.pv.create', { group: '', resource: 'persistentvolumes' })
 

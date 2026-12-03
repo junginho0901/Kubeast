@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type EndpointInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -49,11 +50,11 @@ export default function Endpoints() {
 
   const { data: endpoints, isLoading } = useQuery({
     queryKey: ['network', 'endpoints', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllEndpoints(false)
         : api.getEndpoints(selectedNamespace, false)
-    ),
+    )),
   })
   const canCreate = useCanCreate('resource.endpoints.create', { group: '', resource: 'endpoints', namespace: selectedNamespace })
 

@@ -4,6 +4,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { api, type ConfigMapInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -54,10 +55,10 @@ export default function ConfigMaps() {
 
   const { data: configMaps, isLoading } = useQuery({
     queryKey: ['configuration', 'configmaps', selectedNamespace],
-    queryFn: () =>
+    queryFn: rowsFirst(() =>
       selectedNamespace === 'all'
         ? api.getAllConfigMaps(false)
-        : api.getConfigMaps(selectedNamespace, false),
+        : api.getConfigMaps(selectedNamespace, false)),
   })
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()

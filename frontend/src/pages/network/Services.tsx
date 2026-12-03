@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type ServiceInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -50,11 +51,11 @@ export default function Services() {
 
   const { data: services, isLoading } = useQuery({
     queryKey: ['network', 'services', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllServices(false)
         : api.getServices(selectedNamespace, false)
-    ),
+    )),
   })
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()

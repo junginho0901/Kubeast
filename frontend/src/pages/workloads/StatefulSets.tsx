@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus, RefreshCw } from 'lucide-react'
 import { api, type StatefulSetInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -45,10 +46,10 @@ export default function StatefulSets() {
   const listQueryKey = ['workloads', 'statefulsets', selectedNamespace]
   const { data: statefulsets, isLoading } = useQuery({
     queryKey: listQueryKey,
-    queryFn: () => {
+    queryFn: rowsFirst(() => {
       if (selectedNamespace === 'all') return api.getAllStatefulSets(false)
       return api.getStatefulSets(selectedNamespace, false)
-    },
+    }),
   })
 
   useKubeWatchList({

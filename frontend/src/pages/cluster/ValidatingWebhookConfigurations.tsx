@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation, Trans } from 'react-i18next'
 import { api, type WebhookConfigInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -53,7 +54,7 @@ export default function ValidatingWebhookConfigurations() {
 
   const { data: items, isLoading } = useQuery({
     queryKey: ['cluster', 'validatingwebhookconfigurations'],
-    queryFn: () => api.getValidatingWebhookConfigurations(false),
+    queryFn: rowsFirst(() => api.getValidatingWebhookConfigurations(false)),
   })
   const canCreate = useCanCreate('resource.validatingwebhookconfiguration.create', { group: 'admissionregistration.k8s.io', resource: 'validatingwebhookconfigurations' })
 

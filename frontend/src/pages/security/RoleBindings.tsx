@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation, Trans } from 'react-i18next'
 import { api, type RoleBindingInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -51,10 +52,10 @@ export default function RoleBindings() {
 
   const { data: roleBindings, isLoading } = useQuery({
     queryKey: ['security', 'rolebindings', selectedNamespace],
-    queryFn: () =>
+    queryFn: rowsFirst(() =>
       selectedNamespace === 'all'
         ? api.getAllRoleBindings(false)
-        : api.getRoleBindings(selectedNamespace, false),
+        : api.getRoleBindings(selectedNamespace, false)),
   })
   const canCreate = useCanCreate('resource.rolebinding.create', { group: 'rbac.authorization.k8s.io', resource: 'rolebindings', namespace: selectedNamespace })
 
