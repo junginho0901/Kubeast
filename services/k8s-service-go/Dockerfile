@@ -4,6 +4,9 @@ ARG AWS_IAM_AUTHENTICATOR_VERSION=0.7.24
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
 ARG TARGETARCH
 ARG AWS_IAM_AUTHENTICATOR_VERSION
+# Build tags of the server: empty for every image but a test one (firstrows_testhooks puts the first rows' test faults
+# in, internal/ws/shared_first_rows_hooks.go), which the release never sets.
+ARG GO_TAGS=
 
 RUN apk add --no-cache git
 
@@ -21,7 +24,7 @@ RUN sed -i 's|=> ../pkg|=> /build/pkg|' go.mod
 
 RUN go mod download
 COPY k8s-service-go/ ./
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -ldflags="-w -s" -o /app/server ./cmd/server
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags "${GO_TAGS}" -ldflags="-w -s" -o /app/server ./cmd/server
 
 # EKS IAM credential plugin (runs when a registered kubeconfig uses
 # `exec: aws-iam-authenticator`), built from the pinned tag with this toolchain:
