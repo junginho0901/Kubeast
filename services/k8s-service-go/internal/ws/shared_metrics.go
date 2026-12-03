@@ -18,6 +18,9 @@ type sharedMetrics struct {
 	rowsDropped prometheus.Counter
 	switchReads *prometheus.CounterVec
 	moves       *prometheus.CounterVec
+	// firstRows and firstRowsCheck count the live lists' first rows (shared_first_rows.go).
+	firstRows      *prometheus.CounterVec
+	firstRowsCheck *prometheus.CounterVec
 }
 
 // sharedResources are the resources a hub may follow, the label values of the metrics by resource: the nodes and the
@@ -117,6 +120,22 @@ func newSharedMetrics() *sharedMetrics {
 	for _, r := range []string{"ok", "failed", "bad_doc"} {
 		m.switchReads.WithLabelValues(r)
 	}
+	m.firstRows = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "kubeast_shared_first_rows_total", Help: "First rows of live lists that asked for them (features.sharedWatch.firstRows), by result: sent (ROWS and ROWS_END), none (ROWS_NONE, by its reason; the screen reads the list itself) or dropped (nothing went: gone, stale, held, until, behind).", ConstLabels: svc,
+	}, []string{"result", "reason"})
+	m.firstRowsCheck = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "kubeast_shared_first_rows_check_total", Help: "First rows compared with the person's own read before they went (compare mode), by result: same (sent), differ (not sent, one log line) or skipped (the list changed between the reads; not sent).", ConstLabels: svc,
+	}, []string{"result"})
+	m.firstRows.WithLabelValues(rowsSent, "")
+	for _, r := range FirstRowsNoneReasons {
+		m.firstRows.WithLabelValues(rowsNone, r)
+	}
+	for _, r := range []string{droppedGone, droppedStale, droppedHeld, droppedUntil, droppedBehind} {
+		m.firstRows.WithLabelValues(rowsDropped, r)
+	}
+	for _, r := range []string{checkSame, checkDiffer, checkSkipped} {
+		m.firstRowsCheck.WithLabelValues(r)
+	}
 	return m
 }
 
@@ -181,6 +200,7 @@ func SharedCollectors(m *Multiplexer) []prometheus.Collector {
 	c := sharedCounted
 	return []prometheus.Collector{
 		c.checks, c.handovers, c.resyncs, c.withheld, c.sent, c.upstream, c.misrouted, c.rowsDropped, c.switchReads, c.moves,
+		c.firstRows, c.firstRowsCheck,
 		sharedHubCounts{
 			m: m,
 			hubs: prometheus.NewDesc("kubeast_ws_shared_hubs",

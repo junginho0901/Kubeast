@@ -67,6 +67,8 @@ type RequestMessage struct {
 	Query     string `json:"query"`     // e.g. "watch=true&..."
 	// Resync asks for one RESYNC once the watch is on: the client missed what happened before this watch.
 	Resync bool `json:"resync,omitempty"`
+	// Rows asks for the list's first rows over this socket (shared_first_rows.go); read as nothing with them off.
+	Rows bool `json:"rows,omitempty"`
 }
 
 // notifyParam in a REQUEST's query asks to hear that something changed instead of each object (CHANGED).
@@ -77,12 +79,15 @@ const changedEvery = time.Second
 
 // ResponseMessage is sent back to the client.
 type ResponseMessage struct {
-	Type      string      `json:"type"`                // "DATA", "ERROR", "RESYNC" (read the list again), "CHANGED" (what the watch covers changed) or "ALIVE" (aliveParam)
+	Type      string      `json:"type"`                // "DATA", "ERROR", "RESYNC" (read the list again), "CHANGED" (what the watch covers changed), "ALIVE" (aliveParam), or a first rows' "ROWS", "ROWS_END", "ROWS_NONE"
 	ClusterID string      `json:"clusterId,omitempty"` // the cluster its REQUEST named
 	Path      string      `json:"path"`                // original path
 	Query     string      `json:"query"`               // original query string
+	N         int         `json:"n,omitempty"`         // a first rows' cycle (shared_first_rows.go); 0 = none, as every other frame
 	Data      interface{} `json:"data,omitempty"`      // watch event data
 	Error     interface{} `json:"error,omitempty"`     // error info
+	// rows, set on a ROWS alone, is its body, which the writer writes as it is (writeFirstRows).
+	rows *firstRowsOut
 }
 
 // frame answers r under the names it asked with, the one thing telling the same path on two clusters apart.
@@ -467,6 +472,12 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				if !ok {
 					return
 				}
+				if msg.rows != nil {
+					if err := writeFirstRows(ctx, conn, msg); err != nil {
+						return
+					}
+					continue
+				}
 				data, err := json.Marshal(msg)
 				if err != nil {
 					continue
@@ -605,8 +616,10 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				case joinedHub:
 					shared = true
 				case joinNoFeed:
+					m.firstRowsNoHub(subCtx, sendCh, req)
 					shared = m.ownUntilHub(subCtx, clusterID, req, own, sendCh, shareBase, handover)
 				default:
+					m.firstRowsNoHub(subCtx, sendCh, req)
 					m.runWatch(subCtx, req, sendCh)
 				}
 			}()

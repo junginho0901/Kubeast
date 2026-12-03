@@ -38,6 +38,9 @@ type Shared struct {
 	Switch   *sharedwatch.Sync
 	// Audit takes the rows of lists joining and leaving a hub (shared_audit.go); nil = none (tests).
 	Audit audit.Writer
+	// Rows reads the lists' first rows (shared_first_rows.go); nil = none, a REQUEST's rows read as nothing
+	// (features.sharedWatch.firstRows off).
+	Rows FirstRows
 }
 
 const (
@@ -472,6 +475,8 @@ type sharedHub struct {
 	last string
 	// idleSince is when the hub's last list left, zero while it has one.
 	idleSince time.Time
+	// events counts the events the hub told, which compare mode reads around its two reads (compareFirstRows).
+	events atomic.Uint64
 }
 
 // sharedSub is one live list on a hub.
@@ -501,6 +506,11 @@ type sharedSub struct {
 	asking   bool // a check of the list is out; a sweep does not send another
 	handover func(watchProgress)
 	unhook   func() bool
+	// rows says the list asked for its first rows and they are on (shared_first_rows.go): each RESYNC it is sent opens
+	// a cycle, rowsN the last, and rowsCancel lets go of that cycle's read.
+	rows       bool
+	rowsN      int
+	rowsCancel context.CancelFunc
 }
 
 // sharedFrame is a shared event's DATA, made once for every list: only tell reads rowBytes, to put them into a socket's
@@ -524,7 +534,11 @@ func (h *sharedHub) join(ctx context.Context, req RequestMessage, sendCh chan<- 
 		return false
 	}
 	payload, _ := auth.FromContext(ctx)
-	s := &sharedSub{ctx: ctx, payload: payload, req: req, sendCh: sendCh, until: until, cursor: h.last, owed: true, owedWhy: resyncJoin, base: base, handover: handover}
+	s := &sharedSub{ctx: ctx, payload: payload, req: req, sendCh: sendCh, until: until, cursor: h.last, owed: true, owedWhy: resyncJoin, base: base, handover: handover,
+		rows: req.Rows && h.m.firstRowsOn()}
+	// On the hub before its RESYNC, whose first rows go only to a list on it.
+	h.subs[s] = struct{}{}
+	h.idleSince = time.Time{}
 	if h.on {
 		// From here on it hears every event; the list read again after this RESYNC holds what came before.
 		h.resync(s)
@@ -532,8 +546,6 @@ func (h *sharedHub) join(ctx context.Context, req RequestMessage, sendCh chan<- 
 		// Its RESYNC waits for the watch to be on, or the list read again could miss what comes before it.
 		s.cursor = ""
 	}
-	h.subs[s] = struct{}{}
-	h.idleSince = time.Time{}
 	s.unhook = context.AfterFunc(ctx, func() { h.leave(s) })
 	return true
 }
@@ -565,6 +577,7 @@ func (h *sharedHub) event(e sharedwatch.Event) {
 		h.m.countMisplaced(resource)
 		return
 	}
+	h.events.Add(1)
 	// resource is gvr.Resource, as forwardEvents makes the row: a list on an alias's path reads the kind's row.
 	data, err := json.Marshal(map[string]interface{}{"type": string(e.Type), "object": objectToInfo(resource, e.Object)})
 	if err != nil {
@@ -610,6 +623,12 @@ func (h *sharedHub) tell(s *sharedSub, f sharedFrame, now time.Time) bool {
 		h.m.sharedMetrics().withheld.WithLabelValues(withheldBehind).Inc()
 		return false
 	}
+	// A first rows' cycle the RESYNC opened and closed at once with no room for it may have handed the list over.
+	if s.rows {
+		if _, on := h.subs[s]; !on {
+			return false
+		}
+	}
 	frame := s.req.frame("DATA")
 	frame.Data = f.rowBytes
 	select {
@@ -628,14 +647,23 @@ func (h *sharedHub) tell(s *sharedSub, f sharedFrame, now time.Time) bool {
 	}
 }
 
-// resync sends s the RESYNC it is owed, if its socket has room, and goes on from what the hub last told.
+// resync sends s the RESYNC it is owed, if its socket has room, and goes on from what the hub last told. For a list that
+// asked for its first rows the RESYNC opens the next cycle (openFirstRows).
 func (h *sharedHub) resync(s *sharedSub) bool {
 	f := s.req.frame("RESYNC")
+	n := 0
+	if s.rows {
+		n = s.rowsN + 1
+		f.N, f.Data = n, resyncRowsData{Rows: true}
+	}
 	select {
 	case s.sendCh <- &f:
 		h.m.sharedMetrics().resyncs.WithLabelValues(s.owedWhy).Inc()
 		s.owed, s.inTurn = false, false
 		s.cursor = h.last
+		if n > 0 {
+			h.openFirstRows(s, n)
+		}
 		return true
 	default:
 		return false
@@ -649,6 +677,9 @@ func (h *sharedHub) handOver(s *sharedSub, why string) {
 	delete(h.subs, s)
 	if s.unhook != nil {
 		s.unhook()
+	}
+	if s.rowsCancel != nil {
+		s.rowsCancel()
 	}
 	if len(h.subs) == 0 {
 		h.idleSince = h.m.sharedClock()
@@ -722,10 +753,10 @@ func (m *Multiplexer) sweepHub(h *sharedHub) {
 	}
 }
 
-// sweepOnce hands every list over when the switch no longer shares the cluster's lists of the kind, sends the RESYNCs
-// owed, keeps the informer in use, stops a hub left with nobody, and returns the lists whose answers end within
-// sharedAskAhead and are not being asked already, marked as asked. A hub that panics hands its lists over and ends, as
-// one whose event panics does.
+// sweepOnce hands every list over when the switch no longer shares the cluster's lists of the kind, lets go of the first
+// rows' reads under way when it no longer sends first rows of the kind, sends the RESYNCs owed, keeps the informer in
+// use, stops a hub left with nobody, and returns the lists whose answers end within sharedAskAhead and are not being
+// asked already, marked as asked. A hub that panics hands its lists over and ends, as one whose event panics does.
 func (h *sharedHub) sweepOnce() (ask []*sharedSub) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -736,6 +767,8 @@ func (h *sharedHub) sweepOnce() (ask []*sharedSub) {
 		}
 	}()
 	shares := h.shares()
+	// first rows turned off let go of the cycles' reads, whose decision then says off
+	firstRows := h.m.Shared.Switch.Now().SharesFirstRows(h.key.cluster, h.key.gvr.Resource)
 	h.readRules()
 	h.mu.Lock()
 	if h.ended {
@@ -747,6 +780,10 @@ func (h *sharedHub) sweepOnce() (ask []*sharedSub) {
 		if !shares {
 			h.handOver(s, handoverSwitchOff)
 			continue
+		}
+		if !firstRows && s.rowsCancel != nil {
+			s.rowsCancel()
+			s.rowsCancel = nil
 		}
 		if s.owed && !s.held && !s.inTurn && h.on {
 			h.resync(s)
