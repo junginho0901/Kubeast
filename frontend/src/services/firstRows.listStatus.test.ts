@@ -10,6 +10,12 @@ import { getListStatus, recordListStatus, resetListStatus } from './listStatusSt
 // list that answers clears it. First rows that come over the socket answer the list without a read, so they clear it too:
 // an empty list under that note would read as a failed read, not as a list with nothing in it.
 
+// The tests run in node: a window that carries events, before the store adds its listeners to it as it loads, so the
+// event first rows send reaches the store as in a browser.
+vi.hoisted(() => {
+  ;(globalThis as { window?: unknown }).window ??= new EventTarget()
+})
+
 const listKey = ['workloads', 'deployments', 'demo']
 const path = '/apis/apps/v1/namespaces/demo/deployments'
 const readUrl = '/cluster/namespaces/demo/deployments'
