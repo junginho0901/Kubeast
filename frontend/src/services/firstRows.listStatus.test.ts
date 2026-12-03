@@ -158,7 +158,8 @@ describe('first rows and the status of a list whose own read failed', () => {
     list.stop()
   })
 
-  it('a read cancelled as the cluster changed is no failure to clear', async () => {
+  // A read of the list that answers clears its status whatever the read before it did, and rows that come answer it so.
+  it('after a read cancelled as the cluster changed, rows that come clear the status as a read that answers does', async () => {
     recordListStatus({ url: readUrl, state: 'error', code: 503, reason: 'an earlier read' })
     const list = open(async () => {
       throw Object.assign(new Error('canceled'), { code: 'ERR_CANCELED', config: { url: readUrl } })
@@ -172,7 +173,7 @@ describe('first rows and the status of a list whose own read failed', () => {
     list.send(rowsEnd(1, 0))
     await vi.advanceTimersByTimeAsync(0)
     expect(list.rows()).toEqual([])
-    expect(getListStatus('deployments')).toEqual({ state: 'error', code: 503, reason: 'an earlier read' })
+    expect(getListStatus('deployments')).toBeUndefined()
     list.stop()
   })
 

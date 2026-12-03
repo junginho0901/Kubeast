@@ -3,6 +3,7 @@
 // not here: the first page says so itself and the second never had any to lose.
 
 import { useSyncExternalStore } from 'react'
+import { listSegmentOfWatchPath } from '@/utils/forbiddenResource'
 
 export type WatchProblem = 'forbidden' | 'limit' | 'server_limit' | 'server_memory' | 'unreachable' | 'failed' | 'scope' | 'server_opening'
 
@@ -16,20 +17,9 @@ const SILENT = new Set(['not_served', 'unsupported'])
 const LIMIT_OF_SCOPE: Record<string, WatchProblem> = { server: 'server_limit', memory: 'server_memory', opening: 'server_opening' }
 const limitOf = (frame: WatchFrame): WatchProblem => LIMIT_OF_SCOPE[frame.error?.limit_scope ?? ''] ?? 'limit'
 
-// The kinds a watch names otherwise than the REST list it feeds does (forbiddenStore's segments).
-const LIST_OF_KIND: Record<string, string> = {
-  customresourcedefinitions: 'crds',
-  persistentvolumes: 'pvs',
-  persistentvolumeclaims: 'pvcs',
-  horizontalpodautoscalers: 'hpas',
-  verticalpodautoscalers: 'vpas',
-  poddisruptionbudgets: 'pdbs',
-}
-
+// The list a watch feeds, as forbiddenStore's segments name it.
 function listOfWatch(key: string): string {
-  const path = key.slice(key.indexOf('\n') + 1).split('?')[0]
-  const kind = path.slice(path.lastIndexOf('/') + 1)
-  return LIST_OF_KIND[kind] ?? kind
+  return listSegmentOfWatchPath(key.slice(key.indexOf('\n') + 1))
 }
 
 const problems = new Map<string, WatchProblem>()

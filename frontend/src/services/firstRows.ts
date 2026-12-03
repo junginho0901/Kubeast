@@ -1,8 +1,9 @@
-import { hashKey, type QueryClient, type QueryFunctionContext, type QueryKey } from '@tanstack/react-query'
+import { focusManager, hashKey, type QueryClient, type QueryFunctionContext, type QueryKey } from '@tanstack/react-query'
 import { LIST_STATUS_EVENT, type ListStatusDetail } from './api/client'
 import type { ClusterFeatures } from './api/types'
 import { getCurrentClusterID } from './clusterRef'
 import { firstRowsEnabled } from '@/utils/features'
+import { listUrlOfWatchPath } from '@/utils/forbiddenResource'
 
 // A list of a kind whose live lists share a watch can take its first rows from the socket its watch is on
 // (features.sharedWatch.firstRows): its REQUEST says rows, the server answers RESYNC{rows} of a turn n, then the rows in
@@ -43,11 +44,31 @@ class Follow {
   parts: unknown[] | null | undefined
   last: unknown
   waiters = new Set<Waiter>()
+  // the read that waits for a hidden tab to show again (rowsFirst)
+  stopWaitingToShow: (() => void) | undefined
   readonly spread: () => number
+  // the address of the screen's read of this list, as the list stores key it
+  readonly url: string
 
-  constructor(answered: boolean, spread: () => number) {
+  constructor(answered: boolean, spread: () => number, url: string) {
     this.answered = answered
     this.spread = spread
+    this.url = url
+  }
+
+  // One read at a time, made once the tab shows; none once the list is gone.
+  readOnShow(read: () => void) {
+    if (this.stopWaitingToShow) return
+    this.stopWaitingToShow = focusManager.subscribe(() => {
+      if (!focusManager.isFocused()) return
+      this.stopShowing()
+      read()
+    })
+  }
+
+  stopShowing() {
+    this.stopWaitingToShow?.()
+    this.stopWaitingToShow = undefined
   }
 
   settle(outcome: Outcome) {
@@ -145,37 +166,11 @@ class Follow {
 // One per query whose list asked for its first rows.
 const follows = new Map<string, Follow>()
 
-// The address of a list's own read that failed, per query, while no read of it has answered since. The failure is the
-// list's status (services/listStatusStore, "Could not load …"), which a read that answers clears; first rows answer the
-// list without a read, so they clear it the same way.
-const failedReads = new Map<string, string>()
-
-const failedReadUrl = (error: unknown): string | undefined => {
-  const failure = error as { code?: unknown; config?: { url?: unknown } } | null
-  if (failure?.code === 'ERR_CANCELED') return undefined
-  const url = failure?.config?.url
-  return typeof url === 'string' && url !== '' ? url : undefined
-}
-
-// The read of a list that follows its first rows, keeping the address of a failed one.
-async function readKept<T>(hash: string, read: () => Promise<T>): Promise<T> {
-  try {
-    const data = await read()
-    failedReads.delete(hash)
-    return data
-  } catch (error) {
-    const url = failedReadUrl(error)
-    if (url !== undefined && follows.has(hash)) failedReads.set(hash, url)
-    throw error
-  }
-}
-
-// First rows placed in a list whose own read failed answer that read's list as a read would: the same event the API
-// client sends for a read that answered, which the list status store takes (this module does not load the store).
-function rowsAnswered(hash: string) {
-  const url = failedReads.get(hash)
-  if (url === undefined) return
-  failedReads.delete(hash)
+// First rows answer their list as a read of it that answers does: with the event the API client sends for that read
+// (services/api/client), under the address the list stores key it by, so a failure of the list ("Could not load …",
+// services/listStatusStore) and the kind's refusals in the namespaces the page left (services/forbiddenStore) go as
+// they would. This module loads neither store.
+function rowsAnswered(url: string) {
   const detail: ListStatusDetail = { url, state: 'ok', cluster: getCurrentClusterID() }
   try {
     window.dispatchEvent(new CustomEvent(LIST_STATUS_EVENT, { detail }))
@@ -184,12 +179,12 @@ function rowsAnswered(hash: string) {
 
 // Taken by a list that asked for its first rows, from before its REQUEST until it stops following. answered: a frame of
 // the same watch came on this socket already, so no RESYNC comes for this REQUEST. spread: the wait before an open list's
-// read, as a RESYNC's.
-export function followFirstRows(queryKey: QueryKey, options: { answered: boolean; spread: () => number }) {
+// read, as a RESYNC's. path: the watch path of the list the screen reads, before a grant limited to namespaces parts it.
+export function followFirstRows(queryKey: QueryKey, options: { answered: boolean; spread: () => number; path: string }) {
   const hash = hashKey(queryKey)
   let follow = follows.get(hash)
   if (!follow) {
-    follow = new Follow(options.answered, options.spread)
+    follow = new Follow(options.answered, options.spread, listUrlOfWatchPath(options.path))
     follows.set(hash, follow)
   }
   follow.holders += 1
@@ -203,10 +198,8 @@ export function followFirstRows(queryKey: QueryKey, options: { answered: boolean
       stopped = true
       mine.holders -= 1
       if (mine.holders > 0) return
-      if (follows.get(hash) === mine) {
-        follows.delete(hash)
-        failedReads.delete(hash)
-      }
+      if (follows.get(hash) === mine) follows.delete(hash)
+      mine.stopShowing()
       mine.settle('gone')
     },
   }
@@ -225,7 +218,8 @@ export function readsFirstRows(client: QueryClient, queryKey: QueryKey): boolean
 // A list query's read that takes the first rows its watch brings, and reads with `read` when none come. With the switch
 // off it is `read`, called at once. Its useQuery runs before the watch of the same drawing asks, so it looks one task
 // later. A list that asked goes by its frames whatever a later features answer says. An open list's read after a RESYNC
-// waits as that RESYNC's read would; a first one reads at once.
+// waits as that RESYNC's read would (useKubeWatchList resyncReads): the spread, then in a hidden tab until it shows again,
+// the rows on screen staying the list's answer meanwhile; a first one reads at once.
 export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionContext) => Promise<T> {
   const queryFn = async (context: QueryFunctionContext): Promise<T> => {
     const hash = hashKey(context.queryKey)
@@ -234,17 +228,24 @@ export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionCon
       await nextTask()
     }
     const follow = follows.get(hash)
-    if (!follow || (follow.answered && !follow.open)) return readKept(hash, read)
+    if (!follow || (follow.answered && !follow.open)) return read()
     const { signal } = context
     const outcome = await follow.wait(signal)
     if (Array.isArray(outcome)) {
-      rowsAnswered(hash)
+      rowsAnswered(follow.url)
       return outcome as T
     }
     if (outcome === 'gone') await nextTask()
-    else if (context.client.getQueryCache().get(hash)?.state.data !== undefined) await sleep(follow.spread())
+    else if (context.client.getQueryCache().get(hash)?.state.data !== undefined) {
+      await sleep(follow.spread())
+      const shown = context.client.getQueryCache().get(hash)?.state.data as T | undefined
+      if (shown !== undefined && !signal.aborted && !focusManager.isFocused()) {
+        follow.readOnShow(() => void context.client.invalidateQueries({ queryKey: context.queryKey }))
+        return shown
+      }
+    }
     if (signal.aborted) throw new Error('the list stopped waiting for its rows')
-    return readKept(hash, read)
+    return read()
   }
   return Object.assign(queryFn, { [READS_FIRST_ROWS]: true })
 }
