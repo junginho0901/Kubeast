@@ -181,6 +181,11 @@ type Config struct {
 	// With listReads on too, a list screen's read of a kind whose lists share a watch is read once as kubeast:cache for
 	// everyone asking it at one moment who may list it (alpha, off by default).
 	SharedWatchListReads bool
+	// With firstRows on too, a live list on a hub that asks for them gets its first rows over its socket from that one
+	// read (alpha, off by default); with firstRowsCheck the list is read again as the person first and they go only when
+	// the two are the same bytes.
+	SharedWatchFirstRows      bool
+	SharedWatchFirstRowsCheck bool
 	// Credential plugins a registered kubeconfig may run (exec.command base
 	// names). They execute inside this pod, so only known binaries are allowed.
 	KubeconfigExecCommands []string
@@ -331,6 +336,8 @@ func Load() Config {
 		SharedWatchExcludeKinds:    pkgconfig.GetEnvList("SHARED_WATCH_EXCLUDE_KINDS", ""),
 		SharedWatchExcludeClusters: pkgconfig.GetEnvList("SHARED_WATCH_EXCLUDE_CLUSTERS", ""),
 		SharedWatchListReads:       pkgconfig.GetEnvBool("SHARED_WATCH_LIST_READS", false),
+		SharedWatchFirstRows:       pkgconfig.GetEnvBool("SHARED_WATCH_FIRST_ROWS", false),
+		SharedWatchFirstRowsCheck:  pkgconfig.GetEnvBool("SHARED_WATCH_FIRST_ROWS_CHECK", false),
 
 		KubeconfigExecCommands: pkgconfig.GetEnvList("KUBECONFIG_EXEC_COMMANDS", cluster.DefaultExecCommands),
 		GatewayPolicyKinds:     pkgconfig.GetEnvList("GATEWAY_POLICY_KINDS", ""),
