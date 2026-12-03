@@ -1,3 +1,18 @@
 {
-  "rules": []
+  "rules": [
+    {
+      "spec": "aria-tree",
+      "view": "^/workloads/deployments$",
+      "finding": "^\\+ columnheader \"Actions\"$",
+      "why": "The Deployments list heads its last column, the row menu with Restart, Scale and Set image, Actions.",
+      "pr": "#1236"
+    },
+    {
+      "spec": "aria-tree",
+      "view": "^drawer Deployment kube-system/coredns$",
+      "finding": "^\\+ button \"(Restart|Scale|Set image)\"$",
+      "why": "The Deployment drawer's head has the Restart, Scale and Set image buttons.",
+      "pr": "#1236"
+    }
+  ]
 }
