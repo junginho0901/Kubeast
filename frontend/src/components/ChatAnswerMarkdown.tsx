@@ -1,15 +1,21 @@
 import { memo, useMemo } from 'react'
 import ReactMarkdown, { type Options } from 'react-markdown'
-import { CHAT_MARKDOWN, revealPlaceholders } from '@/components/chatMarkdown'
+import { useTranslation } from 'react-i18next'
+import { CHAT_MARKDOWN, revealPlaceholders, ruledOutHeadings } from '@/components/chatMarkdown'
 import { answerChunks } from '@/services/chatTextUtils'
 import type { MaskValues } from '@/services/maskValues'
 
 // A piece of an answer: parsed when its letters change and not when the letters after it do. With values, the answer's
-// placeholders are drawn as the values the person who asked may read (services/maskValues).
+// placeholders are drawn as the values the person who asked may read (services/maskValues). The heading of a cause
+// answer's ruled-out hypotheses is drawn in the console's language (chatMarkdown ruledOutHeadings).
 export const AnswerChunk = memo(function AnswerChunk({ text, values }: { text: string; values?: MaskValues | null }) {
+  const { t } = useTranslation()
+  const ruledOut = t('aiChat.ruledOut', { defaultValue: 'Ruled out' })
   const rehypePlugins = useMemo<Options['rehypePlugins']>(
-    () => (values ? [...CHAT_MARKDOWN.rehypePlugins, [revealPlaceholders, values]] : CHAT_MARKDOWN.rehypePlugins),
-    [values],
+    () => (values
+      ? [...CHAT_MARKDOWN.rehypePlugins, [ruledOutHeadings, ruledOut], [revealPlaceholders, values]]
+      : [...CHAT_MARKDOWN.rehypePlugins, [ruledOutHeadings, ruledOut]]),
+    [values, ruledOut],
   )
   return <ReactMarkdown {...CHAT_MARKDOWN} rehypePlugins={rehypePlugins}>{text}</ReactMarkdown>
 })

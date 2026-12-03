@@ -1755,6 +1755,7 @@
     "showConversations": "Show conversations",
     "hideConversations": "Hide conversations",
     "answerImage": "image",
+    "ruledOut": "Ruled out",
     "earlier": {
       "hidden": "Earlier messages not shown: {{count}}",
       "load": "Load earlier messages",
