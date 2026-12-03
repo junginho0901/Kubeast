@@ -561,7 +561,7 @@
   - 키보드: 터미널(Pod Exec, Node Shell)에서는 Tab과 Esc가 셸로 전달됩니다. Ctrl+M(Mac은 Ctrl+Shift+M)을 누르면 Tab이 초점을 터미널 밖으로 옮기고, 다시 누르면 셸로 돌아갑니다. 터미널 아래 줄에 이 동작이 안내됩니다. YAML 편집기에서는 Tab이 들여쓰기이며, Monaco의 같은 키를 사용해 초점을 이동할 수 있습니다. 편집 중에는 편집기 아래 줄에 이 동작이 안내됩니다. Edit 뒤에는 초점이 편집기로 이동합니다. 저장했거나 변경할 내용이 없었던 Apply 뒤에는 YAML을 다시 읽은 다음 Edit로 이동하고, Cancel 뒤에는 바로 Edit로 이동합니다. 실패했거나 보내지 않은 Apply 뒤에는 Apply에 남습니다. 선택하거나 Esc로 닫은 목록은 초점을 해당 단추로 돌려줍니다. YAML 탭의 Refresh는 YAML을 다시 읽는 동안에도 초점을 유지합니다. Pod 드로어의 로그 상자, 로그 파일·로그 검색 상자, Cluster View의 Logs 탭은 Tab 순서에 포함되어 키보드로 스크롤할 수 있습니다.
 - 목록에서 드로어나 창을 여는 행은 Tab으로 이동하고 Enter나 Space로 열 수 있습니다. 드로어를 닫으면 초점이 해당 행으로 돌아가며, 행이 사라졌다면 목록으로 돌아갑니다. 표의 행에 초점이 가면 화면 읽기 프로그램은 칸의 글자를 행 이름으로 읽습니다.
 - 실시간 갱신 — WebSocket 멀티플렉서로 리소스 변경 스트리밍
-  - `features.sharedWatch.firstRows`(alpha, 기본 끔, `listReads`와 같이)를 켜면 목록 읽기를 나눠 쓰는 종류의 목록 화면이 목록을 직접 읽는 대신 공유 목록 읽기와 같은 확인을 거친 뒤 그 WebSocket으로 첫 행을 받습니다. 확인을 통과하지 못하거나, 읽기가 실패하거나, 제때 아무것도 오지 않으면 화면은 전처럼 목록을 읽습니다([설정](configuration.md), [메트릭](metrics.md)).
+  - `features.sharedWatch.firstRows`(alpha, 기본 끔, `listReads`와 같이)를 켜면 목록 읽기를 나눠 쓰는 종류의 목록 화면이 목록을 직접 읽는 대신 공유 목록 읽기와 같은 확인을 거친 뒤 그 WebSocket으로 첫 행을 받습니다. 확인을 통과하지 못하거나, 읽기가 실패하거나, 제때 아무것도 오지 않으면 화면은 전처럼 목록을 읽습니다([설정](configuration.md), [메트릭](metrics.md)). `features.sharedWatch.firstRowsCheck`(alpha, 기본 끔, `firstRows`와 같이)를 켜면 그 사람 자기 목록 조회가 같은 바이트를 줄 때만 첫 행을 보냅니다.
 
 ### 워크로드 단추
 
