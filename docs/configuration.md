@@ -285,9 +285,9 @@ ai:
   findNamespaces: false    # (alpha) true: a k8s_find_resource search of no label and no one namespace that matched nothing looks among the
                            # namespaces' names too (one namespace list more) and says to list what is in the one it found; the rest of
                            # the answer is as it is without toolResultDetails, which does this already (features.md); off: as before
-  askOnceMore: false       # (alpha) true: AI Chat with an API key asks once more about an answer that called no tool and only says what it
-                           # will read: told that nothing was read yet, its tool loop goes on within chat.maxSteps (features.md);
-                           # off: as before
+  askOnceMore: false       # (alpha) true: AI Chat asks once more about an answer that called no tool and only says what it will read: told
+                           # that nothing was read yet, its tool loop goes on within chat.maxSteps; on a Claude subscription one more run
+                           # of Claude Code, within what providers.claudeCode.maxTurns leaves (features.md); off: as before
   pastHints: false         # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
                            # metrics that reach further back; a pod log read without a line says from when to when its lines run; issues
                            # lists the PolicyViolation findings last (features.md); off: as before
@@ -326,7 +326,7 @@ ai:
     resendTurns: 0         # the earlier questions whose files the tab sends again; 0: every question the model still reads word for word
   debugDump: false         # true: model responses, tool arguments and tool results go to ai-service's log, masked and cut in length. For debugging only
   providers:
-    claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 300, maxTurns: 10 }
+    claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 600, maxTurns: 20 }
     # maxConcurrent: Claude Code runs per ai-service server (memory); maxConcurrentTotal: across every replica
     # (0 = maxConcurrent); queueWaitSeconds: how long a turn waits for a slot before it ends as busy;
     # memoryLimit: ai-service's memory limit while the provider is on, if larger than resources.aiService.limits.memory

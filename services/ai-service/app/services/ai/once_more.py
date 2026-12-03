@@ -1,9 +1,10 @@
 """ai.askOnceMore (AI_ASK_ONCE_MORE, chart ai.askOnceMore, off by default): AI Chat asks once more about an answer that
 called no tool while tools were offered and only said what it would read — one short paragraph whose last sentence says
 it will check or look, no code block. The model is told once that nothing has been read yet, and the answer's own tool
-loop goes on, within the chat's model calls (ai.chat.maxSteps), when two of them are left. It is read from the answer
-alone; nothing is read from the cluster for it. The floating chat, alert investigations, the MCP server and a Claude
-subscription's turn are as before.
+loop goes on, within the chat's model calls (ai.chat.maxSteps), when two of them are left. On a Claude subscription the
+answer is Claude Code's at the end of its run, and one more run gets it and this text, within the model calls
+ai.providers.claudeCode.maxTurns leaves (app/services/ai/streaming.py). It is read from the answer alone; nothing is read
+from the cluster for it. The floating chat, alert investigations and the MCP server are as before.
 """
 from __future__ import annotations
 

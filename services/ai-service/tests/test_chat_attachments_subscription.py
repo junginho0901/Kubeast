@@ -173,8 +173,13 @@ async def test_a_subscriptions_turn_without_images_is_the_bytes_it_was(files_on,
     elif case == "closing call":
         tools = (TOOL,)
     turn = await cc_turn(monkeypatch, "what broke?", files, history, tools)
+    # ai.providers.claudeCode.maxTurns' default is 20 where the commit before had 10: the one byte of these runs that is
+    # not that commit's, the turn limit of the run that may call tools (a closing call's run takes one turn)
+    sent = runs(sdk)
+    assert [r["max_turns"] for r in sent] == ([20, 1] if case == "closing call" else [20])
+    sent = [{**r, "max_turns": 10} if r["max_turns"] == 20 else r for r in sent]
     held_to_before(f"subscription {case}", {"events": turn.events, "saved": kept(turn.saved), "rows": turn.rows,
-                                            "ran": turn.ran, "runs": runs(sdk)})
+                                            "ran": turn.ran, "runs": sent})
 
 
 @pytest.mark.parametrize("path", ["/api/v1/ai/sessions/s1/chat", "/api/v1/ai/sessions/s1/floating-chat"])
@@ -289,7 +294,7 @@ async def test_the_closing_call_carries_the_images_too(files_on, on, monkeypatch
     sdk = on(Runs(STOPPED, answered("It restarts.")))
     turn = await cc_turn(monkeypatch, "why does it restart?", files_of([image()]), tools=(TOOL,))
     (first, first_options), (closing, closing_options) = sdk.state["options"]
-    assert first_options.max_turns == 10 and not getattr(closing_options, "mcp_servers", None)
+    assert first_options.max_turns == 20 and not getattr(closing_options, "mcp_servers", None)
     image_block = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64(PNG)}}
     assert first.content[0] == image_block and image_block in closing.content
     assert closing.text.endswith(chat_steps.final_message("why does it restart?"))

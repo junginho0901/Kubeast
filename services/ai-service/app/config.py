@@ -77,8 +77,8 @@ class Settings(BaseSettings):
     AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: int = 0
     # Seconds a chat run waits for those slots before it ends as busy.
     AI_CLAUDE_CODE_QUEUE_WAIT: int = 60
-    AI_CLAUDE_CODE_TURN_TIMEOUT: int = 300
-    AI_CLAUDE_CODE_MAX_TURNS: int = 10
+    AI_CLAUDE_CODE_TURN_TIMEOUT: int = 600
+    AI_CLAUDE_CODE_MAX_TURNS: int = 20
 
     class Config:
         # 프로젝트 루트의 .env 파일 사용

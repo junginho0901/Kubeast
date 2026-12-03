@@ -605,7 +605,7 @@ async def test_a_subscription_turn_stopped_at_its_limit_is_answered_by_one_call_
     sdk = on(Runs(STOPPED, [("stream", ["It restarts: ", "out of memory."]), done("It restarts: out of memory.")]))
     turn = await ask(monkeypatch, subscription(), provider="claude-code", question=KO)
     (first, options), (closing, closing_options) = sdk.state["options"]
-    assert options.max_turns == 10 and options.mcp_servers and not getattr(closing_options, "mcp_servers", None)
+    assert options.max_turns == 20 and options.mcp_servers and not getattr(closing_options, "mcp_servers", None)
     # the question, then in one request what the tools returned and the last call's message; the same system prompt
     assert first == KO and closing_options.system_prompt == options.system_prompt
     assert closing.endswith(RESULTS_HEAD + '| k8s_get_pod_logs {"pod_name": "pod-1"}\n| log of pod-1\n| \n'

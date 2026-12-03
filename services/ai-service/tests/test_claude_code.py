@@ -469,7 +469,7 @@ async def test_a_chat_turn_runs_the_tools_here_and_streams_like_the_api_key_path
     assert prompt == "how many?" and opts.system_prompt == "sys" and opts.model == "claude-haiku-5-5"
     assert opts.tools == [] and opts.setting_sources == [] and opts.strict_mcp_config is True
     assert opts.allowed_tools == ["mcp__kubeast__list_clusters", "mcp__kubeast__k8s_get_resources"]
-    assert opts.max_turns == 10 and opts.env["CLAUDE_CODE_OAUTH_TOKEN"] == "sk-ant-oat01-token"
+    assert opts.max_turns == 20 and opts.env["CLAUDE_CODE_OAUTH_TOKEN"] == "sk-ant-oat01-token"
     assert sdk.state["cwd_existed"] and not os.path.exists(opts.cwd)  # a temporary directory, gone afterwards
     assert opts.mcp_servers["kubeast"]["tools"]["k8s_get_resources"].input_schema == {"type": "object", "properties": {}}
 
