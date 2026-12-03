@@ -6,6 +6,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileText, Image as ImageIcon, Paperclip, X } from 'lucide-react'
 import type { AttachmentLimits } from '@/services/api/types'
+import { FileName } from './FileName'
 import { formatBytes } from './format'
 import { ACCEPT, addFiles, filesOf } from './readFiles'
 import type { AttachmentState } from './state'
@@ -110,7 +111,7 @@ export function AttachmentTray({ limits, state, disabled, inputRef, target }: Co
                 className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-600 bg-slate-800 py-0.5 pl-2 pr-0.5 text-xs text-ink"
               >
                 {a.kind === 'image' ? <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                <span className="max-w-[16rem] truncate" title={a.name}>{a.name}</span>
+                <FileName name={a.name} />
                 <span className="text-slate-400">· {detail}</span>
                 <button
                   type="button"
