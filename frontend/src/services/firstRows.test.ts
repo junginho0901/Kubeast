@@ -204,6 +204,35 @@ describe('a shared list that takes its first rows from its watch', () => {
       list.stop()
     })
 
+    it('reads at once when the list is too long to come as rows (ROWS_NONE big)', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(resyncRows(1))
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(rowsNone('big', 1))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      expect(names(list.rows())).toEqual(['read-1'])
+      await vi.advanceTimersByTimeAsync(FIRST_ROWS_WAIT_MS)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.stop()
+    })
+
+    it('joins the rows of a turn that come in several ROWS, in order, and reads nothing', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(resyncRows(1))
+      list.send(rowsOf(1, [row('api'), row('cache')]))
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsOf(1, [row('worker')]))
+      list.send(rowsEnd(1, 4))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(list.rows())).toEqual(['api', 'cache', 'web', 'worker'])
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(list.get).not.toHaveBeenCalled()
+      list.stop()
+    })
+
     it('reads at once when the list is off the shared watch (ROWS_NONE with no turn)', async () => {
       const list = open()
       await vi.advanceTimersByTimeAsync(0)

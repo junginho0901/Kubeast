@@ -5,9 +5,10 @@ import { getCurrentClusterID } from './clusterRef'
 import { firstRowsEnabled } from '@/utils/features'
 
 // A list of a kind whose live lists share a watch can take its first rows from the socket its watch is on
-// (features.sharedWatch.firstRows): its REQUEST says rows, the server answers RESYNC{rows} of a turn n, then ROWS and
-// ROWS_END{count} of that turn, and the list is not read. ROWS_NONE, an error, a closed socket, a count that differs or
-// a wait past its time reads the list as before.
+// (features.sharedWatch.firstRows): its REQUEST says rows, the server answers RESYNC{rows} of a turn n, then the rows in
+// one ROWS or more (a long list in parts, joined here) and ROWS_END{count} of that turn, and the list is not read.
+// ROWS_NONE (also for a list too long to send that way), an error, a closed socket, a count that differs or a wait past
+// its time reads the list as before.
 
 // How long a list waits for the first frame of its watch before it reads itself. A crowd's joins wait their turns of
 // the server's access checks (about 7 s for 1 400 of them); a read would wait in the same turns, so it gains nothing sooner.
