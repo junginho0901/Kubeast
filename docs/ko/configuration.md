@@ -271,8 +271,9 @@ ai:
   findNamespaces: false    # (alpha) true면 라벨도 네임스페이스 하나도 아닌 k8s_find_resource 검색이 아무것도 못 찾았을 때 네임스페이스
                            # 이름도 찾고(네임스페이스 목록 하나 더), 찾은 네임스페이스 안을 나열하라고 말합니다. 나머지 답은
                            # toolResultDetails가 꺼졌을 때 그대로입니다(그 스위치는 이미 이렇게 합니다, features.md). 끄면 전과 같습니다
-  askOnceMore: false       # (alpha) true면 API 키로 도는 AI Chat이 도구를 하나도 부르지 않고 읽겠다고만 한 답에 한 번 더 묻습니다.
-                           # 아직 아무것도 읽지 않았다고 알리고 chat.maxSteps 안에서 도구 반복을 이어 갑니다(features.md). 끄면 전과 같습니다
+  askOnceMore: false       # (alpha) true면 AI Chat이 도구를 하나도 부르지 않고 읽겠다고만 한 답에 한 번 더 묻습니다. 아직 아무것도
+                           # 읽지 않았다고 알리고 chat.maxSteps 안에서 도구 반복을 이어 갑니다. Claude 구독은 Claude Code를 한 번 더
+                           # 실행하며 providers.claudeCode.maxTurns의 남은 턴 안에서 돕니다(features.md). 끄면 전과 같습니다
   pastHints: false         # (alpha) true면 이벤트가 하나도 없거나 PolicyViolation 이벤트만 있는 답이 더 앞을 읽을 로그 질의와 지표를
                            # 알려 주고, 줄이 하나도 없는 Pod 로그 답이 그 로그의 줄이 언제부터 언제까지인지 말하며, issues가
                            # PolicyViolation을 맨 뒤에 둡니다(features.md). 끄면 전과 같습니다
@@ -310,7 +311,7 @@ ai:
     resendTurns: 0         # 탭이 파일을 다시 보내는 앞 질문 수. 0이면 모델이 그대로 읽는 질문 모두
   debugDump: false         # true면 모델 응답·도구 인자·도구 결과를 ai-service 로그에 씁니다(가리고 길이를 자름). 디버깅할 때만 켭니다
   providers:
-    claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 300, maxTurns: 10 }
+    claudeCode: { enabled: false, maxConcurrent: 2, maxConcurrentTotal: 0, memoryLimit: 2Gi, queueWaitSeconds: 60, turnTimeoutSeconds: 600, maxTurns: 20 }
     # maxConcurrent: 서버 한 대의 Claude Code 실행 수(메모리), maxConcurrentTotal: 복제본 전체(0 = maxConcurrent),
     # queueWaitSeconds: 칸을 기다리는 최대 시간. 넘으면 "바쁨"으로 끝납니다.
     # memoryLimit: 프로바이더가 켜져 있을 때 ai-service 메모리 한도. resources.aiService.limits.memory보다 클 때 씁니다

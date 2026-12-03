@@ -27,9 +27,9 @@ AI chats kept 180 days:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -226,7 +226,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 5934ca273d61f8b258cdb6e2651e63cfa80ef4c305b4ff614982f75e530e67f1
+            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
           labels:
             app: auth-service
         spec:
@@ -333,7 +333,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 5934ca273d61f8b258cdb6e2651e63cfa80ef4c305b4ff614982f75e530e67f1
+            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
           labels:
             app: ai-service
         spec:
@@ -436,7 +436,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 5934ca273d61f8b258cdb6e2651e63cfa80ef4c305b4ff614982f75e530e67f1
+            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
           labels:
             app: k8s-service
         spec:
@@ -632,7 +632,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 5934ca273d61f8b258cdb6e2651e63cfa80ef4c305b4ff614982f75e530e67f1
+            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
           labels:
             app: session-service
         spec:
@@ -825,7 +825,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 5934ca273d61f8b258cdb6e2651e63cfa80ef4c305b4ff614982f75e530e67f1
+            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
           labels:
             app: tool-server
         spec:
@@ -947,7 +947,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 5934ca273d61f8b258cdb6e2651e63cfa80ef4c305b4ff614982f75e530e67f1
+            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
           labels:
             app: model-config-controller-go
         spec:
@@ -3360,9 +3360,9 @@ AI off:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "false"
@@ -3559,7 +3559,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: c39ec57cc116051a9ed2ea14e47c649e814ac48212e6e453ba90adf210542eca
+            checksum/config: 4e8aaf548a979136028ed659fa90eeaabdee1f07bb039249d1aa93dc2cd386be
           labels:
             app: auth-service
         spec:
@@ -3666,7 +3666,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: c39ec57cc116051a9ed2ea14e47c649e814ac48212e6e453ba90adf210542eca
+            checksum/config: 4e8aaf548a979136028ed659fa90eeaabdee1f07bb039249d1aa93dc2cd386be
           labels:
             app: k8s-service
         spec:
@@ -3862,7 +3862,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: c39ec57cc116051a9ed2ea14e47c649e814ac48212e6e453ba90adf210542eca
+            checksum/config: 4e8aaf548a979136028ed659fa90eeaabdee1f07bb039249d1aa93dc2cd386be
           labels:
             app: session-service
         spec:
@@ -5967,9 +5967,9 @@ Secrets of your own:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -6166,7 +6166,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 1209beec422d019438942df3e1226908869fc49852dc7ef71bde707974c5f34c
+            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
           labels:
             app: auth-service
         spec:
@@ -6273,7 +6273,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 1209beec422d019438942df3e1226908869fc49852dc7ef71bde707974c5f34c
+            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
           labels:
             app: ai-service
         spec:
@@ -6376,7 +6376,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 1209beec422d019438942df3e1226908869fc49852dc7ef71bde707974c5f34c
+            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
           labels:
             app: k8s-service
         spec:
@@ -6570,7 +6570,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 1209beec422d019438942df3e1226908869fc49852dc7ef71bde707974c5f34c
+            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
           labels:
             app: session-service
         spec:
@@ -6763,7 +6763,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 1209beec422d019438942df3e1226908869fc49852dc7ef71bde707974c5f34c
+            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
           labels:
             app: tool-server
         spec:
@@ -6877,7 +6877,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 1209beec422d019438942df3e1226908869fc49852dc7ef71bde707974c5f34c
+            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
           labels:
             app: model-config-controller-go
         spec:
@@ -9176,9 +9176,9 @@ ci module on:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -9376,7 +9376,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
+            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
           labels:
             app: auth-service
         spec:
@@ -9483,7 +9483,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
+            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
           labels:
             app: ai-service
         spec:
@@ -9586,7 +9586,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
+            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
           labels:
             app: k8s-service
         spec:
@@ -9782,7 +9782,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
+            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
           labels:
             app: session-service
         spec:
@@ -9975,7 +9975,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
+            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
           labels:
             app: tool-server
         spec:
@@ -10097,7 +10097,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
+            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
           labels:
             app: model-config-controller-go
         spec:
@@ -12510,9 +12510,9 @@ dashboards module on:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -12710,7 +12710,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
+            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
           labels:
             app: auth-service
         spec:
@@ -12817,7 +12817,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
+            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
           labels:
             app: ai-service
         spec:
@@ -12920,7 +12920,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
+            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
           labels:
             app: k8s-service
         spec:
@@ -13116,7 +13116,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
+            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
           labels:
             app: session-service
         spec:
@@ -13309,7 +13309,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
+            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
           labels:
             app: tool-server
         spec:
@@ -13431,7 +13431,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
+            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
           labels:
             app: model-config-controller-go
         spec:
@@ -15844,9 +15844,9 @@ defaults:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -16043,7 +16043,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: auth-service
         spec:
@@ -16150,7 +16150,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: ai-service
         spec:
@@ -16253,7 +16253,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: k8s-service
         spec:
@@ -16449,7 +16449,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: session-service
         spec:
@@ -16642,7 +16642,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: tool-server
         spec:
@@ -16764,7 +16764,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: model-config-controller-go
         spec:
@@ -19177,9 +19177,9 @@ deploy module on:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -19377,7 +19377,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
+            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
           labels:
             app: auth-service
         spec:
@@ -19484,7 +19484,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
+            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
           labels:
             app: ai-service
         spec:
@@ -19587,7 +19587,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
+            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
           labels:
             app: k8s-service
         spec:
@@ -19783,7 +19783,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
+            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
           labels:
             app: session-service
         spec:
@@ -19976,7 +19976,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
+            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
           labels:
             app: tool-server
         spec:
@@ -20098,7 +20098,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
+            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
           labels:
             app: model-config-controller-go
         spec:
@@ -22511,9 +22511,9 @@ streams on:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -22710,7 +22710,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: ae9ed845135bfceb6d7333fb182d628743e692734c43cfce1554cf650a34b3bf
+            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
           labels:
             app: auth-service
         spec:
@@ -22817,7 +22817,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: ae9ed845135bfceb6d7333fb182d628743e692734c43cfce1554cf650a34b3bf
+            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
           labels:
             app: ai-service
         spec:
@@ -22920,7 +22920,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: ae9ed845135bfceb6d7333fb182d628743e692734c43cfce1554cf650a34b3bf
+            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
           labels:
             app: k8s-service
         spec:
@@ -23116,7 +23116,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: ae9ed845135bfceb6d7333fb182d628743e692734c43cfce1554cf650a34b3bf
+            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
           labels:
             app: k8s-service-stream
         spec:
@@ -23314,7 +23314,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: ae9ed845135bfceb6d7333fb182d628743e692734c43cfce1554cf650a34b3bf
+            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
           labels:
             app: session-service
         spec:
@@ -23507,7 +23507,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: ae9ed845135bfceb6d7333fb182d628743e692734c43cfce1554cf650a34b3bf
+            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
           labels:
             app: tool-server
         spec:
@@ -23629,7 +23629,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: ae9ed845135bfceb6d7333fb182d628743e692734c43cfce1554cf650a34b3bf
+            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
           labels:
             app: model-config-controller-go
         spec:
@@ -26136,9 +26136,9 @@ two pods of each service:
       AI_CLAUDE_CODE_ENABLED: "false"
       AI_CLAUDE_CODE_MAX_CONCURRENT: "2"
       AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: "0"
-      AI_CLAUDE_CODE_MAX_TURNS: "10"
+      AI_CLAUDE_CODE_MAX_TURNS: "20"
       AI_CLAUDE_CODE_QUEUE_WAIT: "60"
-      AI_CLAUDE_CODE_TURN_TIMEOUT: "300"
+      AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
       AI_ENABLED: "true"
@@ -26335,7 +26335,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: auth-service
         spec:
@@ -26442,7 +26442,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: ai-service
         spec:
@@ -26545,7 +26545,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: k8s-service
         spec:
@@ -26741,7 +26741,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: session-service
         spec:
@@ -26934,7 +26934,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: tool-server
         spec:
@@ -27056,7 +27056,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
           labels:
             app: model-config-controller-go
         spec:

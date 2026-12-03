@@ -19,7 +19,7 @@ from app.services.ai import reasoning_text
 from app.services.ai import thought_signatures
 from app.services.ai import tool_results
 from app.services.ai import usage as usage_acct
-from app.services.ai.debug_dump import log as logger
+from app.services.ai.debug_dump import log as logger, safe_error
 from app.services.prompt_fence import inside_arrows
 
 # (tool name, arguments, step) -> the text the model reads back
@@ -121,13 +121,13 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
     once the caller's time is up). `usage` (usage.new_turn_usage) is added to as each model call answers, so a
     caller whose turn fails still has what the calls before used. `answer_tokens`: each API-key call's answer length
     when the model's options set none (any step's answer may be the report). `cause` (ai.causeMode, a cause_mode.Turn
-    the caller's run_tool counts the calls in): on the API-key path an answer before the last step that a note is given
-    for (axes no call read, checks the answer fails) is not kept, the note goes to the model and the loop goes on, two
-    notes at most (cause_mode.Turn.note_before_answer)."""
+    the caller's run_tool counts the calls in): an answer before the last step that a note is given for (axes no call
+    read, checks the answer fails) is not kept, the note goes to the model and the loop goes on, two notes at most
+    (cause_mode.Turn.note_before_answer); on a Claude subscription through one more run of Claude Code (_claude_code_turn)."""
     out = ToolTurn() if usage is None else ToolTurn(usage=usage)
     if getattr(service, "provider", None) == "claude-code":
         return await _claude_code_turn(service, messages, tools, run_tool, max_steps=max_steps,
-                                       final_message=final_message, remaining=remaining, lane=lane, out=out)
+                                       final_message=final_message, remaining=remaining, lane=lane, out=out, cause=cause)
     for step in range(1, max_steps + 1):
         out.steps = step
         final = step == max_steps
@@ -208,31 +208,75 @@ async def answer_once(service, messages: list[dict[str, Any]], *, remaining: Cal
 
 
 async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, final_message, remaining, lane,
-                            out: Optional[ToolTurn] = None) -> ToolTurn:
+                            out: Optional[ToolTurn] = None, cause: Optional[Any] = None) -> ToolTurn:
+    """With `cause` (ai.causeMode), a report a note is given for under the API-key path's conditions is not kept: one more
+    run of Claude Code gets the messages, each report and its note, then the tool results so far and the note, within the
+    turns the runs before it left, its calls' steps going on from theirs. A run after a note that fails, or the closing
+    call after such a run stopped at its limit, leaves the report the note was given for (`cause.note_run_failed` says how
+    it failed), and the messages are those the model had when it wrote that report. Otherwise they end with each report
+    and its note, as the API-key path's do."""
     from app.services.claude_code import TurnResult
 
     out, cc = out if out is not None else ToolTurn(), TurnResult()
     results = out.results
+    limit = max(1, max_steps - 1)
+    turns_before, run_turns, transcript, request = 0, 0, [], messages
 
     async def cc_tool(name: str, args: dict, step: int, call_id: Optional[int] = None):
-        text = await run_tool(name, args, step)
+        nonlocal run_turns
+        run_turns = max(run_turns, step)  # Claude Code counts a run's turns at its end
+        text = await run_tool(name, args, turns_before + step)
         results.append(result_text(name, args, text))
         return [], tool_results.for_model(name, text, limits.tool_result_chars(service))
 
-    prompt_chars = usage_acct.prompt_chars(messages, tools)
-    async with asyncio.timeout(remaining()):
-        async for _event in service.client.claude_code.turn(messages=messages, tools=tools, run_tool=cc_tool, out=cc,
-                                                            turn_limit=max(1, max_steps - 1), lane=lane):
-            pass  # the events are the chat's SSE; this caller keeps only the result
-    usage_acct.add_usage(out.usage, cc.usage, prompt_chars=prompt_chars)
-    out.usage["model_calls"] += max(0, cc.turns - 1)  # one run, cc.turns model calls
-    out.steps = max(1, cc.turns)
-    out.answer = cc.text.strip() if cc.finish_reason != "max_turns" else ""
+    def report_before_note(err: Exception, what: str) -> ToolTurn:
+        from app.services.ai.model_errors import classify
+
+        logger.warning("Claude Code's %s after a note failed; the report before it stands: %s", what, safe_error(err))
+        cause.note_run_failed = classify(err).kind
+        out.answer = transcript[-2]["content"]
+        messages.extend(transcript[:-2])  # not that report and its note: the next calls add the report once
+        return out
+
+    while True:
+        prompt_chars = usage_acct.prompt_chars(request, tools)
+        run_turns = 0
+        try:
+            async with asyncio.timeout(remaining()):
+                async for _event in service.client.claude_code.turn(messages=request, tools=tools, run_tool=cc_tool, out=cc,
+                                                                    turn_limit=limit - turns_before, lane=lane):
+                    pass  # the events are the chat's SSE; this caller keeps only the result
+        except Exception as err:
+            if not transcript:
+                raise
+            out.steps = turns_before + max(cc.turns, run_turns)
+            return report_before_note(err, "run")
+        usage_acct.add_usage(out.usage, cc.usage, prompt_chars=prompt_chars)
+        out.usage["model_calls"] += max(0, cc.turns - 1)  # one run, cc.turns model calls
+        out.steps = max(1, turns_before + cc.turns)
+        out.answer = cc.text.strip() if cc.finish_reason != "max_turns" else ""
+        # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them
+        note = (cause.note_before_answer(steps_left=max_steps - turns_before - cc.turns, draft=out.answer)
+                if cause is not None and out.answer else None)
+        if note is None:
+            break
+        transcript += [{"role": "assistant", "content": out.answer}, {"role": "user", "content": note}]
+        read = tool_results_text(results) + "\n\n" if results else ""
+        request = messages + transcript[:-1] + [{"role": "user", "content": read + note}]
+        turns_before += cc.turns
+        cc = TurnResult()
     if out.answer:
+        messages.extend(transcript)
         return out
     # Stopped at the limit (or no text): answer from what the tools returned, without tools.
-    closing = messages + [{"role": "user", "content": tool_results_text(results) + "\n\n" + final_message}]
-    done = await asyncio.wait_for(service.client.claude_code.complete(closing, lane=lane), timeout=remaining())
+    closing = messages + transcript + [{"role": "user", "content": tool_results_text(results) + "\n\n" + final_message}]
+    try:
+        done = await asyncio.wait_for(service.client.claude_code.complete(closing, lane=lane), timeout=remaining())
+    except Exception as err:
+        if not transcript:
+            raise
+        return report_before_note(err, "closing call")
+    messages.extend(transcript)
     usage_acct.add_usage(out.usage, done.usage, prompt_chars=usage_acct.prompt_chars(closing, None))
     out.steps += 1
     out.answer = done.text.strip()

@@ -1054,9 +1054,9 @@ async def session_chat_stream(
         no_calls = tool_turn.no_more_calls(service, tools)  # what a call that may call no tool adds to its request
         read_so_far = ""  # on a subscription stopped at its limit, what the tools returned, for the last call
         closing_waits = False  # that last call's run said it waits for a slot and has not said it started
-        # ai.askOnceMore: AI Chat with an API key asks once more about an answer that called no tool and says what it will read
-        ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
-                     and once_more.enabled())
+        # ai.askOnceMore: AI Chat asks once more about an answer that called no tool and says what it will read (on a Claude
+        # subscription through one more run of Claude Code)
+        ask_again = system_prompt_override is None and once_more.enabled()
         asked_again = False
         asked_more = False  # an answer is asked once more at most, by ai.askOnceMore or by ai.causeNaming
         final = False
@@ -1104,6 +1104,7 @@ async def session_chat_stream(
             cc_turn = TurnResult(tool_calls=first_call)
             request = tool_turn.with_results(messages, cc_results) if cc_results else messages
             turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
+            again_run = False  # the run is the one after ai.askOnceMore's question, not after a note
 
             async def _cc_tool(name, args, turn_no, call_id=None):
                 nonlocal run_turns
@@ -1139,7 +1140,7 @@ async def session_chat_stream(
                             for shown_event in screen.event(event):
                                 yield shown_event
                 except Exception as cc_error:
-                    if transcript:
+                    if transcript and not again_run:
                         # ai.causeMode: a note's run that fails takes nothing away: the answer the note was given for stands
                         from app.services.ai.model_errors import classify
 
@@ -1165,7 +1166,8 @@ async def session_chat_stream(
                     yield f"data: {json.dumps(failed, ensure_ascii=False)}\n\n"
                     await _audit_chat_complete(
                         service, session_id, audit_actor, audit_http,
-                        turn_usage=turn_usage, tool_calls=cc_turn.tool_calls - first_call, iterations=turns_before + cc_turn.turns,
+                        turn_usage=turn_usage, tool_calls=cc_turn.tool_calls - first_call,
+                        iterations=turns_before + (max(cc_turn.turns, run_turns) if again_run else cc_turn.turns),
                         started=turn_started, finish_reason=None, message_length=0,
                         result="failure", error=safe_error(cc_error), rule_cards=card_kinds,
                     )
@@ -1175,7 +1177,12 @@ async def session_chat_stream(
                 waited = hold and cc_turn.finish_reason == "stop"
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
                         if waited and cc_turn.text.strip() else None)
-                answer_apart = waited and note is None and concluding
+                again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
+                if note is None and ask_again and not asked_again and cc_turn.text.strip():
+                    asked_again = True
+                    again = once_more.unfinished(cc_turn.text, calls=cc_turn.tool_calls - first_call, tools_offered=bool(tools),
+                                                 steps_left=max_turns() - turns_before - cc_turn.turns)
+                answer_apart = waited and note is None and again is None and concluding
                 drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
                 if note is None and not answer_apart and screen is not None and (
                         rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
@@ -1184,13 +1191,20 @@ async def session_chat_stream(
                 turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
                 if cc_turn.usage is not None:
                     yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
-                if note is None:
+                if note is None and again is None:
                     break
-                # ai.causeMode: the draft is not shown or kept; one more run reads the results so far, then the note
-                parts = parts + cause.shown_parts(drafted, answered=False)
-                transcript += [{"role": "assistant", "content": cc_turn.text}, {"role": "user", "content": note}]
+                if note is not None:
+                    # ai.causeMode: the draft is not shown or kept; one more run reads the results so far, then the note
+                    parts = parts + cause.shown_parts(drafted, answered=False)
+                else:
+                    # ai.askOnceMore: the answer stays as shown; one more run reads with the tools, told nothing was read yet
+                    asked_more = True
+                    parts = parts + (list(cc_turn.parts) if cause is None else cause.shown_parts(cc_turn.parts, answered=True))
+                    yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
+                again_run, told = note is None, note if note is not None else again
+                transcript += [{"role": "assistant", "content": cc_turn.text}, {"role": "user", "content": told}]
                 read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
-                request = messages + transcript[:-1] + [{"role": "user", "content": read + note}]
+                request = messages + transcript[:-1] + [{"role": "user", "content": read + told}]
                 turns_before += cc_turn.turns
                 run_limit = max_turns() - turns_before
                 cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
