@@ -2,7 +2,7 @@
 
 # 0.8.2에서 0.8.3으로 업그레이드
 
-**업그레이드할 때 바꿔야 할 차트 값은 없습니다.** 새 스위치 `features.sharedWatch.listReads`와 `ai.attachments`는 기본으로 꺼져 있습니다. `ai.causeMode`와 `ai.logReadWhole`도 계속 꺼져 있습니다. 업그레이드가 끝나면 `resource.<kind>.edit` 권한이 있는 역할에 해당 종류의 워크로드 단추가 보입니다. Deployment와 StatefulSet에는 Restart, Scale, Set image가 있고 DaemonSet에는 Restart와 Set image만 있습니다([1.4](#14-워크로드-단추를-누가-보나)). Kubeast로 여러 Helm 작업을 동시에 실행하는 스크립트는 503 응답을 받을 수 있습니다. 이 작업의 감사 로그를 읽는 스크립트에는 새 필드가 보일 수 있습니다([1.5](#15-kubeast로-helm-작업을-하는-스크립트)).
+**업그레이드할 때 바꿔야 할 차트 값은 없습니다.** 새 스위치 `features.sharedWatch.listReads`와 `ai.attachments`는 기본으로 꺼져 있습니다. `ai.causeMode`와 `ai.logReadWhole`도 계속 꺼져 있습니다. Claude 구독에서 Claude Code의 턴 한도와 시간 한도는 기본값이 20턴, 600초로 바뀝니다([3](#3-바꿔야-하는-값)). 업그레이드가 끝나면 `resource.<kind>.edit` 권한이 있는 역할에 해당 종류의 워크로드 단추가 보입니다. Deployment와 StatefulSet에는 Restart, Scale, Set image가 있고 DaemonSet에는 Restart와 Set image만 있습니다([1.4](#14-워크로드-단추를-누가-보나)). Kubeast로 여러 Helm 작업을 동시에 실행하는 스크립트는 503 응답을 받을 수 있습니다. 이 작업의 감사 로그를 읽는 스크립트에는 새 필드가 보일 수 있습니다([1.5](#15-kubeast로-helm-작업을-하는-스크립트)).
 
 0.8.2에서 0.8.3으로 업그레이드하기 전에 확인할 사항, 자동으로 바뀌는 부분, 새 설정과 스위치를 켜고 끄는 방법, 업그레이드 때 한 번만 실행하는 작업과 롤백 방법을 설명합니다.
 업그레이드할 때는 [설치와 첫 설정](getting-started.md#업그레이드)의 명령에 `--version 0.8.3`을 지정하세요.
@@ -16,10 +16,11 @@
 - 새 스위치 `features.sharedWatch.listReads`는 기본으로 꺼져 있습니다. 켜면 실시간 목록이 watch를 공유하는 리소스 종류에서 목록 화면의 조회 요청도 공유합니다. 여러 사용자가 동시에 같은 목록을 요청하면 조회 권한이 있는 사용자들의 요청을 모아 한 번만 읽습니다([5](#5-새-스위치-켜고-끄기)).
 - 새 스위치 `ai.attachments`는 기본으로 꺼져 있습니다. 켜면 AI 채팅과 떠 있는 채팅에서 질문에 이미지와 텍스트 파일을 첨부할 수 있습니다. Claude 구독에서도 사용할 수 있습니다([5](#5-새-스위치-켜고-끄기)).
 - `ai.causeMode`와 `ai.logReadWhole`은 0.8.2처럼 기본으로 꺼져 있습니다([3](#3-바꿔야-하는-값)).
+- Claude 구독에서 Claude Code는 기본으로 20턴, 실행당 600초까지 씁니다. 0.8.2까지는 10턴, 300초였습니다. 직접 지정한 값은 그대로 유지됩니다([3](#3-바꿔야-하는-값)).
 - 워크로드 단추는 목록의 행 메뉴와 상세 패널에 표시됩니다. 해당 종류를 편집할 수 있는 역할에만 보입니다. Deployment와 StatefulSet에는 Restart, Scale, Set image가 있고 DaemonSet에는 Restart와 Set image만 있습니다. 단추를 끄는 스위치는 없습니다([1.4](#14-워크로드-단추를-누가-보나)).
 - 클러스터별 Prometheus 주소를 쓴다면 Admin → Clusters → Edit에서 Grafana Mimir 테넌트를 지정할 수 있습니다. 비워 두면 0.8.2처럼 테넌트 정보를 보내지 않습니다([4](#4-저절로-바뀌는-것)).
 - 데이터베이스 스키마가 36에서 37로 올라갑니다. 마이그레이션 00037은 `clusters.prometheus_tenant` 열만 추가합니다([2](#2-업그레이드)).
-- k8s-service에 `SHARED_WATCH_LIST_READS: "false"` 변수 하나가 추가됩니다. 이 서비스의 파드도 다른 Kubeast 파드처럼 새 이미지로 한 번만 교체됩니다([3](#3-바꿔야-하는-값)).
+- k8s-service에 `SHARED_WATCH_LIST_READS: "false"` 변수 하나가 추가되고, 새 Claude Code 한도에 맞춰 ConfigMap 두 줄이 바뀝니다. 파드는 새 이미지로 한 번 교체될 때 이 값을 반영합니다([3](#3-바꿔야-하는-값)).
 - 외부 데이터베이스와 `networkPolicy.enabled`를 함께 쓰면 ai-service의 NetworkPolicy에 데이터베이스 포트도 포함됩니다([1.6](#16-networkpolicy를-쓰는-바깥-데이터베이스)).
 - 먼저 데이터베이스를 백업하세요([1.3](#13-데이터베이스-백업)). 0.8.2로 되돌려도 데이터베이스는 0.8.3 상태로 남고 0.8.2는 이 데이터베이스를 그대로 사용합니다. 업그레이드 전 데이터로 돌아가려면 백업을 복원하세요([8](#8-082로-되돌리기)).
 
@@ -101,7 +102,9 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
 
 `ai.causeMode`와 `ai.logReadWhole`은 기본으로 꺼져 있습니다. AI 평가에서 두 기능을 켠 0.8.3을 둘 다 끈 0.8.2와 비교했습니다. 원인을 묻는 질문과 컨테이너 로그에 원인이 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 두 기능을 쓰려면 설치 환경에서 직접 켜세요([5](#5-새-스위치-켜고-끄기)).
 
-차트 기본값으로 렌더링하면 이미지 버전 외에 한 줄만 달라집니다. k8s-service에 `SHARED_WATCH_LIST_READS: "false"`가 추가되며 파드는 새 이미지로 한 번만 교체됩니다. ConfigMap은 0.8.2와 같습니다. `modules.dashboards` · `modules.deploy` · `modules.ci`를 켜면 ConfigMap의 `MODULES_ON`에 해당 모듈 이름이 들어갑니다. 아직 이 모듈의 화면이 없어 콘솔에는 변화가 없습니다. 0.8.3은 차트 객체, ClusterRole, Role을 추가하지 않습니다.
+Claude Code 한도 두 개의 기본값이 바뀝니다. `ai.providers.claudeCode.maxTurns`는 10에서 `ai.chat.maxSteps`와 같은 20으로, `ai.providers.claudeCode.turnTimeoutSeconds`는 300에서 600으로 바뀝니다. Claude 구독의 채팅 답변은 마무리 호출 전에 모델 호출을 최대 두 배까지 쓸 수 있고, 실행 하나는 최대 10분까지 걸릴 수 있습니다. 끝나지 않는 실행은 그동안 실행 슬롯을 잡고 있으므로, `maxConcurrent`가 2이면 다른 질문이 `queueWaitSeconds`(60초) 뒤 사용 중으로 끝날 수 있습니다. 직접 지정한 값은 그대로 유지됩니다. 0.8.2의 한도를 유지하려면 `maxTurns: 10`과 `turnTimeoutSeconds: 300`을 지정하세요.
+
+차트 기본값으로 렌더링하면 이미지 버전 외에 k8s-service 한 줄과 ConfigMap 두 줄이 달라집니다. k8s-service에 `SHARED_WATCH_LIST_READS: "false"`가 추가되고, ConfigMap은 `AI_CLAUDE_CODE_MAX_TURNS: "20"`과 `AI_CLAUDE_CODE_TURN_TIMEOUT: "600"`으로 바뀌어 체크섬도 바뀝니다. 파드는 새 이미지로 한 번 교체될 때 이 값을 반영합니다. `modules.dashboards` · `modules.deploy` · `modules.ci`를 켜면 ConfigMap의 `MODULES_ON`에 해당 모듈 이름이 들어갑니다. 아직 이 모듈의 화면이 없어 콘솔에는 변화가 없습니다. 0.8.3은 차트 객체, ClusterRole, Role을 추가하지 않습니다.
 
 ## 4. 저절로 바뀌는 것
 
@@ -122,6 +125,7 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
 **서버**
 
 - SIGTERM을 받고 20초 뒤 ai-service가 응답 전에 요청을 중단하면, 트레이스백을 남기던 기존 500 응답 대신 종료 사유("ai-service stopped before it answered this request; reload the page to see what it did")를 담은 503을 반환하고 파드 로그에 한 줄을 남깁니다. 중단된 승인 작업은 기존과 같이 interrupted로 실패 처리합니다([여러 대로 띄우기](high-availability.md)).
+- k8s-service 파드가 종료될 때 게이트웨이가 열어 둔 연결을 닫습니다. 실시간 로그의 다시 연결과 터미널의 Reconnect는 Service를 거쳐 남아 있는 파드로 갑니다. 이전에는 종료되는 스트림 서버가 최대 60초 동안 이 요청을 거절할 수 있었습니다.
 - k8s-service는 실시간 목록의 watch 스트림을 client-go의 이벤트 버퍼로 바로 읽습니다. 파드 이벤트 1 000개를 디코딩할 때 걸린 시간과 사용 메모리는 49 ms와 10.5 MB에서 21 ms와 6.8 MB로 줄었습니다. 프레임은 같습니다([아키텍처](architecture.md#많은-사람이-큰-클러스터를-쓸-때)).
 - `GET /api/v1/cluster/features`는 활성 모듈 목록을 `modules.enabled`에 반환합니다. 기본값은 `["console"]`입니다([코어와 모듈](core-and-modules.md)).
 
@@ -134,6 +138,8 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
 **0.8.2의 AI 스위치를 켰을 때**
 
 - `ai.causeMode`를 켜면 Claude 구독의 원인 질문도 API 키처럼 사건 요약, 알림, 원인 결론을 받습니다. 알림은 `ai.providers.claudeCode.maxTurns`의 남은 턴 안에서 Claude Code를 한 번 더 실행해 반영합니다. 이 실행이 실패하면 앞서 쓴 답이 남습니다([기능](features.md), [AI 알림](ai-alerts.md)).
+- `ai.causeMode`를 켜면 Claude 구독의 알림 조사도 알림과 원인 결론을 받습니다. 알림은 조사의 `maxSteps`에서 마무리 호출을 뺀 남은 턴 안에서 Claude Code를 한 번 더 실행해 반영합니다. 이 실행이 실패하면 앞서 쓴 보고서가 남고 `result.cause_checks.note_run_failed`에 실패 이유를 기록합니다([AI 알림](ai-alerts.md)).
+- `ai.askOnceMore`를 켜면 Claude 구독의 AI Chat도 도구를 부르지 않고 무엇을 읽겠다고만 한 답변에 API 키 방식과 같은 안내를 받습니다. 안내는 Claude Code를 한 번 더 실행해 전달합니다. 이 실행이 실패하면 턴이 오류로 끝납니다([기능](features.md)).
 - `ai.logReadWhole`을 켜면 재시작한 컨테이너의 현재 실행 로그를 읽을 때 이전 실행의 마지막 줄과 처음 나타난 오류 및 경고 패턴도 반환합니다. 자체 로그 레벨이 있는 줄은 공백으로 시작해도 뒤따르는 스택의 첫 줄로 처리합니다([기능](features.md)).
 
 ## 5. 새 스위치 켜고 끄기
@@ -172,7 +178,7 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
 
 ## 6. 이번 업그레이드에서 한 번 일어나는 일
 
-- Kubeast 파드는 새 이미지로 하나씩 교체됩니다. k8s-service 파드에는 이때 새 변수도 반영됩니다.
+- Kubeast 파드는 새 이미지로 하나씩 교체됩니다. k8s-service 파드에는 이때 새 변수도 반영되고, ConfigMap을 읽는 파드에는 새 Claude Code 한도가 반영됩니다.
 - 업그레이드 동안 열어 둔 0.8.2 콘솔 페이지는 다시 불러오기 전까지 단추가 없는 0.8.2 화면을 표시합니다.
 - 마이그레이션 00037이 값이 비어 있는 `clusters.prometheus_tenant` 열을 추가합니다.
 - 차트에 든 PostgreSQL, Redis, 게이트웨이는 파드를 그대로 둡니다.

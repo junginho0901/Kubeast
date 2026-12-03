@@ -2,7 +2,7 @@
 
 # Upgrading from 0.8.2 to 0.8.3
 
-**You can keep your current chart values.** The new switches `features.sharedWatch.listReads` and `ai.attachments` are off by default. Both `ai.causeMode` and `ai.logReadWhole` stay off by default. As soon as you upgrade, a role with `resource.<kind>.edit` for a Deployment, StatefulSet or DaemonSet sees Restart and Set image for that kind. Deployments and StatefulSets also have Scale ([1.4](#14-who-sees-the-workload-buttons)). A script that runs several Helm actions through Kubeast at once may get a 503. A script that reads their audit rows may see a new field ([1.5](#15-scripts-that-run-helm-actions-through-kubeast)).
+**You can keep your current chart values.** The new switches `features.sharedWatch.listReads` and `ai.attachments` are off by default. Both `ai.causeMode` and `ai.logReadWhole` stay off by default. On a Claude subscription, Claude Code's turn and time limits have new defaults, 20 turns and 600 s ([3](#3-values-you-must-change)). As soon as you upgrade, a role with `resource.<kind>.edit` for a Deployment, StatefulSet or DaemonSet sees Restart and Set image for that kind. Deployments and StatefulSets also have Scale ([1.4](#14-who-sees-the-workload-buttons)). A script that runs several Helm actions through Kubeast at once may get a 503. A script that reads their audit rows may see a new field ([1.5](#15-scripts-that-run-helm-actions-through-kubeast)).
 
 For an upgrade from 0.8.2 to 0.8.3, check the prerequisites below. The guide covers automatic and one-time changes, the new values, how to enable or disable each switch, and how to roll back.
 Use the upgrade command in [Getting started](getting-started.md#upgrade) with `--version 0.8.3`.
@@ -16,10 +16,11 @@ The commands use release `kubeast` in namespace `kubeast`. Substitute your own r
 - The new `features.sharedWatch.listReads` switch is off by default. Enable it to share reads for kinds whose live lists already share a watch. When people open the same list at the same time, Kubeast can read it once for everyone who has permission to list that kind there ([5](#5-turning-the-new-switches-on-and-off)).
 - The new `ai.attachments` switch is off by default. Enable it to attach images and text files to questions in AI Chat or the floating chat, including when you use a Claude subscription ([5](#5-turning-the-new-switches-on-and-off)).
 - As in 0.8.2, `ai.causeMode` and `ai.logReadWhole` are off by default ([3](#3-values-you-must-change)).
+- On a Claude subscription, Claude Code now allows 20 turns and 600 s per run by default, up from 10 and 300 s. Values you set yourself are kept ([3](#3-values-you-must-change)).
 - If your role lets you edit a Deployment, StatefulSet or DaemonSet, you'll see Restart and Set image in its row menu and drawer. Deployments and StatefulSets also have Scale. The buttons have no switch ([1.4](#14-who-sees-the-workload-buttons)).
 - To set a Grafana Mimir tenant for a cluster's own Prometheus URL, go to Admin → Clusters → Edit. Leave the field empty to send requests without a tenant, as in 0.8.2 ([4](#4-what-changes-by-itself)).
 - Migration 00037 takes the database from schema 36 to 37. Its only change is to add the `clusters.prometheus_tenant` column ([2](#2-upgrade)).
-- The chart adds one k8s-service variable, `SHARED_WATCH_LIST_READS: "false"`. Its pods pick up the variable when they roll once for their new image, along with the other Kubeast pods getting new images ([3](#3-values-you-must-change)).
+- The chart adds one k8s-service variable, `SHARED_WATCH_LIST_READS: "false"`, and changes two ConfigMap lines for the new Claude Code limits. The pods pick these up when they roll once for their new images ([3](#3-values-you-must-change)).
 - If you use an external database with `networkPolicy.enabled`, the ai-service NetworkPolicy also includes the database port ([1.6](#16-an-external-database-with-networkpolicy)).
 - Back up the database first ([1.3](#13-back-up-the-database)). A rollback to 0.8.2 keeps the 0.8.3 database. You can run 0.8.2 on that database or restore the backup if you need the data as it was before the upgrade ([8](#8-rolling-back-to-082)).
 
@@ -101,7 +102,9 @@ The new switches are **off** by default, even when you keep your 0.8.2 values wi
 
 `ai.causeMode` and `ai.logReadWhole` stay off by default. We tested 0.8.3 with both on against 0.8.2 with both off. Answers identified the cause more often on cause questions and on questions where the cause appeared in a container log. On a second set of fault scenarios, the model solved about as many cases with the switches on as with them off. The gain was too small to enable them by default. You can enable either switch for your installation ([5](#5-turning-the-new-switches-on-and-off)).
 
-With default values, only the image versions and one k8s-service line change in the rendered chart. The new variable is `SHARED_WATCH_LIST_READS: "false"`. The pods pick it up when they roll once for their new image. The default ConfigMap matches 0.8.2. If you enable `modules.dashboards`, `modules.deploy` or `modules.ci`, the ConfigMap lists the enabled modules in `MODULES_ON`. These modules have no screens yet, so the console looks the same. The 0.8.3 chart adds no chart object, ClusterRole or Role.
+Two Claude Code limits have new defaults. `ai.providers.claudeCode.maxTurns` is now 20, the same as `ai.chat.maxSteps`, instead of 10. `ai.providers.claudeCode.turnTimeoutSeconds` is now 600 instead of 300. On a Claude subscription, a chat answer can use up to twice as many model calls before its closing call, and one run can take up to 10 minutes. A run that does not end holds its slot until then, so with `maxConcurrent` at 2 another question may end as busy after `queueWaitSeconds` (60 s). Values you set yourself are kept. Set `maxTurns: 10` and `turnTimeoutSeconds: 300` to keep the 0.8.2 limits.
+
+With default values, the rendered chart changes the image versions, one k8s-service line and two ConfigMap lines. The new variable is `SHARED_WATCH_LIST_READS: "false"`. The ConfigMap sets `AI_CLAUDE_CODE_MAX_TURNS: "20"` and `AI_CLAUDE_CODE_TURN_TIMEOUT: "600"`, so its checksum changes. The pods pick these up when they roll once for their new images. If you enable `modules.dashboards`, `modules.deploy` or `modules.ci`, the ConfigMap lists the enabled modules in `MODULES_ON`. These modules have no screens yet, so the console looks the same. The 0.8.3 chart adds no chart object, ClusterRole or Role.
 
 ## 4. What changes by itself
 
@@ -122,6 +125,7 @@ With default values, only the image versions and one k8s-service line change in 
 **Servers**
 
 - If shutdown interrupts an ai-service request before it answers, 20 s after SIGTERM, the request now returns 503 with the reason "ai-service stopped before it answered this request; reload the page to see what it did". The pod logs one line. Previously the response was 500 and the log contained a traceback. An approval interrupted during its run still ends in failure as interrupted ([High availability](high-availability.md)).
+- When a k8s-service pod shuts down, it now closes the connections the gateway keeps open to it. A followed log's reconnect and a terminal's Reconnect then go through the Service to a pod that stays. Previously the departing stream server could refuse them for up to 60 s.
 - The k8s-service watch reader now reads live lists directly into client-go's event buffer. Decoding 1 000 pod events took 21 ms and 6.8 MB, down from 49 ms and 10.5 MB. The frames are unchanged ([Architecture](architecture.md#many-different-people-on-a-large-cluster)).
 - The `GET /api/v1/cluster/features` response lists enabled modules in `modules.enabled`. With default values the list is `["console"]` ([Core and modules](core-and-modules.md)).
 
@@ -134,6 +138,8 @@ With default values, only the image versions and one k8s-service line change in 
 **AI, with the switches of 0.8.2 on**
 
 - With `ai.causeMode` on, cause questions on a Claude subscription use the same incident brief, notes and cause conclusion as questions sent with an API key. Each note goes to a follow-up Claude Code run within the turns left under `ai.providers.claudeCode.maxTurns`. If that run fails, the draft answer stands ([Features](features.md), [AI alerts](ai-alerts.md)).
+- With `ai.causeMode` on, alert investigations on a Claude subscription also get the notes and the cause conclusion. Each note goes to a follow-up Claude Code run within the investigation's `maxSteps`, less the closing call. If that run fails, the report stands and `result.cause_checks.note_run_failed` records why ([AI alerts](ai-alerts.md)).
+- With `ai.askOnceMore` on, AI Chat on a Claude subscription gets the same reminder as with an API key when an answer called no tool and only says what it will read. The reminder goes to a follow-up Claude Code run. If that run fails, the turn ends with its error ([Features](features.md)).
 - With `ai.logReadWhole`, reading a restarted container's current run also returns the last lines and first error and warning shapes from its previous run. A line with its own log level starts a new stack even if the line begins with a space ([Features](features.md)).
 
 ## 5. Turning the new switches on and off
@@ -172,7 +178,7 @@ Follow [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md#5-turning-the-ai-changes
 
 ## 6. One-time effects of this upgrade
 
-- Kubeast replaces pods one at a time for their new images. The k8s-service pods also pick up their new variable.
+- Kubeast replaces pods one at a time for their new images. The k8s-service pods also pick up their new variable, and the pods that read the ConfigMap pick up the new Claude Code limits.
 - A 0.8.2 console page left open during the upgrade keeps showing the 0.8.2 screens without workload buttons until you reload it.
 - Migration 00037 adds `clusters.prometheus_tenant` with an empty value.
 - The bundled PostgreSQL, Redis and the gateway keep their pods.
