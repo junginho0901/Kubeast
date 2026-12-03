@@ -125,6 +125,32 @@ func TestLogReadWhole_ALevelPaddedToItsWidthIsNoStackLine(t *testing.T) {
 	}
 }
 
+// A line padded to its level's width is a line of its own, so the lines after it that write no level are its stack: a
+// multi-line message after " WARN" takes no shapes of its own, in the run now and in the run before.
+func TestLogReadWhole_ALevelPaddedToItsWidthIsTheHeadOfTheLinesAfterIt(t *testing.T) {
+	wholeOn(t)
+	run := func(start time.Time) []fixLine {
+		lines := background(300, start, time.Second, serviceLine)
+		for i := 100; i < 300; i += 50 {
+			lines[i].text = " WARN [main] c.e.Config - the settings could not all be read:"
+			lines[i+1].text = "    retry_limit: not a number"
+			lines[i+2].text = "    timeout: missing"
+		}
+		return lines
+	}
+	pod := restartedPodWith(run(logDay))
+	pod.now = map[string][]fixLine{"app": run(logDay.Add(10 * time.Minute))}
+	pod.serve(t)
+	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "summary": true})
+	want := "WARN [main] c.e.Config - the settings could not all be read: | stacks of up to 2 lines follow 4 of its lines, the first one's last line: timeout: missing"
+	if got := logLineWith(out, "W ×4 L101→L251 "); !strings.HasPrefix(got, "W ×4 L101→L251 ") || !strings.HasSuffix(got, want) || logLineWith(out, "retry_limit") != "" {
+		t.Fatalf("the lines after each padded WARN line are its stack: %q\n%s", got, out)
+	}
+	if got := logLineWith(out, "# W ×4 "); !strings.HasSuffix(got, "WARN [main] c.e.Config - the settings could not all be read: | stacks of up to 2 lines follow 4 of its lines") {
+		t.Fatalf("the run before's shape: %q\n%s", got, out)
+	}
+}
+
 func TestLogReadWhole_ABlankLineIsNoStackHead(t *testing.T) {
 	wholeOn(t)
 	lines := background(300, logDay, time.Second, serviceLine)

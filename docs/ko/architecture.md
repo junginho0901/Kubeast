@@ -261,6 +261,8 @@ v0.7.6 시험에서는 다음 한계도 확인했습니다.
   500명 조건에서는 사용자당 최고 메모리가 852~863 KiB에서 320~333 KiB로 줄었고 모든 watch가 객체를 받기까지 2.9~3.1초 걸렸습니다. 같은 시험에서 클러스터당 자리를 절반으로 제한하고 창을 256 KiB로 둔 이전 버전은 700명일 때 266~269 KiB와 5.5~5.8초, 500명일 때 278~280 KiB와 3.8초를 기록했습니다. 계속 바뀌는 목록과 느린 브라우저의 동작은 별도의 패키지 시험으로 위 규칙과 일치하는지 확인합니다.
 
   Pod, Node, Deployment의 watch는 화면의 행을 표시할 때 필요한 필드만 디코딩합니다(`watch_decode.go`). ConfigMap은 `data`와 `binaryData`에서 키만 읽고, 객체 하나에 최대 1 MiB인 값은 디코딩하지 않습니다. `BenchmarkDecodeAConfigMap`에서는 940 KiB짜리 대시보드를 담은 ConfigMap 이벤트 하나(JSON 1.0 MiB)로 차이를 측정했습니다. 처리 시간은 12.8 ms에서 1.9 ms로 줄었고 메모리 사용량은 2.1 MB에서 3.4 KB로 줄었습니다.
+
+  v0.8.3부터 watch 스트림은 1 KiB씩 미리 읽어 client-go의 이벤트 버퍼에 바로 넣고, 이벤트의 객체는 복사본이 아니라 그 버퍼에서 디코딩합니다(`watch_frames.go`). `BenchmarkWatchEventDecode`에서 Pod 이벤트 1,000개를 디코딩하는 시간은 49 ms에서 21 ms로, 사용 메모리는 10.5 MB에서 6.8 MB로 줄었습니다. `TestWSMemoryPerUser`(W2의 켜 둔 화면을 연 500명, 수집기 한도 435 MiB)에서 사람당 라이브 힙은 71.8~71.9 KiB에서 63.9~64.0 KiB로, 모든 watch가 첫 객체를 받기까지 할당한 양은 5.2 MiB에서 4.1 MiB로 줄었습니다.
 - Helm 화면의 스트림도 `multicluster.wsMaxSubscriptions`에 셉니다(watch 하나, 네임스페이스로 한정된 grant면 네임스페이스마다 하나). 한도를 넘으면 같은 알림이 그렇다고 말하고, 스트림은 30초~5분 뒤 다시 묻습니다. watch 시작도 `multicluster.wsWatchStartConcurrency` 자리를 거칩니다.
 - Cluster View는 개요 informer의 노드 색인에서 파드 행을 찾아 노드별 요약을 구성합니다. Kubernetes 자체 컨트롤러가 노드의 파드를 찾는 방식과 같습니다. 사용자의 SelfSubjectAccessReview 결과(60초)에 따라 파드를 볼 수 있는 네임스페이스만 표시합니다. 응답에는 화면과 메뉴에 쓰는 이름, 네임스페이스, Status, phase, 재시작, 생성 시각, 레이블, 파드 IP, 노드, 카드 색과 색을 정한 이유만 포함합니다. 요약에서 파드 창을 열 때 실시간 프레임으로 전체 행을 아직 받지 못했다면 describe를 조회한 뒤 컨테이너를 표시합니다.
 

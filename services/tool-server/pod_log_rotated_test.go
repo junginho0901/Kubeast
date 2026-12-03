@@ -32,3 +32,26 @@ func TestLogReadWhole_AFirstLineLongAfterTheStartMayFollowRotatedLines(t *testin
 		t.Fatalf("%s", out)
 	}
 }
+
+func TestLogReadWhole_AReadOfTheRunBeforeIsHeldToThatRunsStart(t *testing.T) {
+	wholeOn(t)
+	pod := restartedPodWith(background(100, logDay, time.Second, serviceLine))
+	pod.beforeStarted = logDay.Add(-2*time.Hour - 30*time.Second)
+	pod.serve(t)
+	before := args{"pod_name": "web-1", "namespace": "shop", "container": "app", "previous": true}
+	want := "\n# The first line read came 2h0m30s after this run started (2026-11-30T03:59:30Z): kubectl gives only the newest of the kubelet's log files, "
+	if out := callLogs(t, before); !strings.Contains(out, want) {
+		t.Fatalf("want %q:\n%s", want, out)
+	}
+	// the run now started a second before its first line: its read says nothing of it, and the run before's end it gives
+	// is the last lines of a run, not its first
+	if out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app"}); strings.Contains(out, "rotated") ||
+		!strings.Contains(out, "\n# The run before (previous=true), its 100 lines read again: ") {
+		t.Fatalf("%s", out)
+	}
+	pod.beforeStarted = logDay.Add(-4 * time.Minute)
+	pod.serve(t)
+	if out := callLogs(t, before); strings.Contains(out, "rotated") {
+		t.Fatalf("%s", out)
+	}
+}

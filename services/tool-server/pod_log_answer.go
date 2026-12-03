@@ -62,15 +62,18 @@ func (r *wholeLogRead) place(n int) string {
 
 // shown is a held line as the answer shows it: personal data is never cut in two, so a line that holds some is shown
 // whole up to wholeLogPersonalChars, as traces_get's table does.
-func shown(l logLineOut, limit int) string {
+func shown(l logLineOut, limit int) string { return shownUpTo(l, limit, wholeLogPersonalChars) }
+
+// shownUpTo is shown with a line that holds personal data shown whole up to personal characters, and past them only said.
+func shownUpTo(l logLineOut, limit, personal int) string {
 	text := strings.TrimRight(l.text, " \t")
 	if runes(text) <= limit {
 		return text
 	}
 	if redactOpts.PII {
-		if _, personal := redact.Text(text, redactOpts); personal.Count > 0 {
-			if runes(text) > wholeLogPersonalChars {
-				return fmt.Sprintf("(more than %d characters, personal data)", wholeLogPersonalChars)
+		if _, found := redact.Text(text, redactOpts); found.Count > 0 {
+			if runes(text) > personal {
+				return fmt.Sprintf("(more than %d characters, personal data)", personal)
 			}
 			return text
 		}
@@ -253,6 +256,12 @@ func (r *wholeLogRead) header(t *wholeLogText) {
 	a := r.ask
 	if r.lines == 0 {
 		t.must(fmt.Sprintf("# No line was read: the log of %s/%s (%s) holds no line%s.%s", a.namespace, a.pod, r.which(), r.windowText(), r.afterUntilText()))
+		if r.before != nil { // of a container that ran before (pod_log_before.go)
+			r.runsLine(t)
+			if r.said != "" {
+				t.must("# kubectl: " + strings.ReplaceAll(r.said, "\n", "; "))
+			}
+		}
 		return
 	}
 	what := fmt.Sprintf("# Pod log of %s/%s", a.namespace, a.pod)
@@ -550,6 +559,7 @@ func (r *wholeLogRead) answer(ctx context.Context) string {
 		return t.String()
 	}
 	r.header(t)
+	r.beforePart(ctx, t)
 	if r.lines == 0 {
 		return t.String()
 	}

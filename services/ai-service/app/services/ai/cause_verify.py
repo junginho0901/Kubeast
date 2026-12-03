@@ -33,7 +33,8 @@ results of the same answer's calls, with no read of its own, and finds:
   rows show failing that the answer names — unless what shows of it is only that its containers never started (an image,
   its config, scheduling, a volume, the sandbox);
 - previous_not_read (the same): a whole-log read of the run now of such a workload's pod says its container ran before
-  and shows no error line, and no call read the run before (previous=true).
+  and shows no error line, and no call read the run before (previous=true, or a read of the run now that gave the run
+  before's end whole; one that read it in part or could not read it does not count).
 
 What a check finds is one line of the note, naming its evidence: the tool and call, the object and the time. The note goes
 to the model as the server's own words, so it holds kinds, Kubernetes names, times, call numbers and tool names only, never
@@ -136,6 +137,10 @@ _NOT_STARTED = re.compile(r"ImagePullBackOff|ErrImagePull|InvalidImageName|Creat
 # A whole-log read of the run now of a container that ran before (tool-server pod_log_answer.go runsLine).
 _RAN_BEFORE = re.compile(r"^# Container \S+ started \S+; it ran before, and that run ended \S+ \(previous=true reads it\)\.",
                          re.M)
+# Such a read that gave the run before's end, or found it without a line (tool-server pod_log_before.go beforeTitle); a
+# read of it in part or one that failed says otherwise. A run now without a line starts with its own head.
+_BEFORE_READ = re.compile(r"^# The run before \(previous=true\)(?:, its (?:last )?\d+ lines? read again:| holds no line\.$)", re.M)
+_NO_LINE_HEAD = re.compile(r"^# No line was read: the log of (" + _TOKEN + r")/(" + _TOKEN + r") \(the run now\)", re.M)
 # A whole-log read whose newest lines are every line read, and the arguments that read a part of a log.
 _NEWEST = re.compile(r"^# The newest (\d+) of the (\d+) lines read", re.M)
 _NARROWING = ("around_line", "grep", "head_lines", "since", "since_time", "until_time")
@@ -1020,10 +1025,10 @@ def _logs(subjects: Sequence[Ref], calls: Sequence[Call], offered: Sequence[str]
             if _ran(subject, calls):
                 unread.append(subject)
             continue
-        if any(_previous(c) for c in reads):
+        if any(_previous(c) or (c.ok and _BEFORE_READ.search(c.text or "")) for c in reads):
             continue
         for c in reads:
-            head = _LOG_HEAD.search(c.text) if c.ok else None
+            head = (_LOG_HEAD.search(c.text) or _NO_LINE_HEAD.search(c.text)) if c.ok else None
             if head and _RAN_BEFORE.search(c.text) and not _errors_shown(c.text):
                 before.append((c, f"{head.group(1)}/{head.group(2)}"))
                 break

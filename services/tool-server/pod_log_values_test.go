@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -63,5 +64,43 @@ func TestSlotValues_CountsUpToTheMostAndThenMore(t *testing.T) {
 	}
 	if got := valuesText(&wholeLogShape{count: 30, values: &v}); got != "values per <_>: 3, 10+" {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestLogReadWhole_TheValuesAreThoseASecondPassWouldCount(t *testing.T) {
+	// the values a line's one shape pass hands over are counted as a second pass over the same line counts them
+	lines := background(2000, logDay, time.Second, func(i int) string {
+		return fmt.Sprintf("ERROR call %d to 10.0.%d.%d:%d id %08x user %q took %dms then %d and %d", i%3, i%5, i%7, 8000+i%11, i*7919,
+			fmt.Sprint("u", i%13), i%17, i%19, i%23)
+	})
+	r := newWholeLogRead(wholeLogAskOf(args{"pod_name": "web-1", "namespace": "shop", "summary": true}, logDay))
+	want := &slotValues{}
+	for _, l := range lines {
+		p := []byte(l.at.Format(time.RFC3339Nano) + " " + l.text)
+		r.take(p, len(p)+1, time.Now(), false)
+		slot := 0
+		podLineShapeValues(l.text, true, func(v string) { want.add(slot, v); slot++ })
+	}
+	if len(r.order) != 1 || r.order[0].values == nil || *r.order[0].values != *want || want.slots != wholeLogSlots {
+		t.Fatalf("%d shapes: %+v, want %+v", len(r.order), r.order[0].values, want)
+	}
+}
+
+func BenchmarkWholeLogReadOfErrors(b *testing.B) {
+	lines := background(100000, logDay, 50*time.Millisecond, func(i int) string {
+		return fmt.Sprintf("ERROR store: dial tcp 10.0.5.%d:6379: i/o timeout after %dms (job %08x)", i%200, 500+i%7, i*7919)
+	})
+	var printed [][]byte
+	for _, l := range lines {
+		printed = append(printed, []byte(l.at.Format(time.RFC3339Nano)+" "+l.text))
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		r := newWholeLogRead(wholeLogAskOf(args{"pod_name": "web-1", "namespace": "shop"}, logDay))
+		start := time.Now()
+		for _, p := range printed {
+			r.take(p, len(p)+1, start, false)
+		}
+		_ = r.answer(context.Background())
 	}
 }
