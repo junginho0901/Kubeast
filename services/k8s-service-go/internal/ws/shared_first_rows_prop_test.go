@@ -1,7 +1,6 @@
 package ws
 
-// H-2 ㉠ of option H (kubeast/records/roadmap-v078-v081/v084-h-design.md §3 · §13; kit raw/20261202/v084-h-kit): the first
-// rows' gate under random grants, in three modes.
+// The first rows' gate (shared_first_rows.go, firstRowsDecision) under random grants, in three modes.
 //   system  a random RBAC world (RoleBindings and ClusterRoleBindings of rules with groups, resources, verbs and
 //           resourceNames, to the person, a group of theirs or someone else), a random person (a grant of the whole cluster or
 //           of some namespaces, objects.read or not, refused by the guarded namespaces' rule or not), a random list (a kind of a
@@ -13,9 +12,9 @@ package ws
 //           gates skipped: the person's rights must still hold by the decision's grant check and the access alone.
 //   facts   every fact drawn on its own: each line of the decision must hold by itself.
 // A send must be one the cluster's RBAC lets the person read whole by the answer in force, no later than one kept answer
-// after the grant went (h2Violations); the decision must be the design's, reason and all (h2Want). The file is the same in
-// the kit's stand-alone module (package hprop) and in internal/ws (package ws, once firstRowsFacts and firstRowsDecision
-// exist): nothing in it names anything else of either package.
+// after the grant went (h2Violations); the decision must be the design's, reason and all (h2Want). Nothing in the file
+// names anything of the package but firstRowsFacts and firstRowsDecision, so it also runs on its own beside a copy of
+// those two.
 // Seeds: H2_SEEDS (comma, default 1,2,3) · cases per seed and mode: H2_N (default 10000).
 
 import (
@@ -491,7 +490,7 @@ func h2Violations(c *h2Case, f firstRowsFacts, send bool) []string {
 	return v
 }
 
-// h2Want is the design's rule (v084-h-design.md §3-1) as a table: the first line that does not hold names what goes.
+// h2Want is the design's rule as a table: the first line that does not hold names what goes.
 func h2Want(f firstRowsFacts) (bool, string) {
 	lines := []struct {
 		ok   bool
@@ -583,7 +582,7 @@ func h2Run(seeds []uint64, n int, mode string, access h2AccessFn, decide h2Decid
 	return bad, tally
 }
 
-// No mode sends a list the person may not read whole: the rule of the first rows (H-2 ㉠).
+// No mode sends a list the person may not read whole: the rule of the first rows.
 func TestFirstRowsGateNeverSendsWhatThePersonMayNotSee(t *testing.T) {
 	for _, mode := range []string{"system", "alone", "facts"} {
 		bad, tally := h2Run(h2Seeds(t), h2N(t), mode, h2Access, firstRowsDecision, 5)
