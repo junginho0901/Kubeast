@@ -73,7 +73,7 @@ a check first reports it:
 ## Verifying an image
 
 ```bash
-IMG=ghcr.io/junginho0901/kubeast-auth-service:v0.8.2
+IMG=ghcr.io/junginho0901/kubeast-auth-service:v0.8.3
 
 # provenance and SBOM attestations (GitHub CLI 2.49+)
 gh attestation verify oci://$IMG -R junginho0901/Kubeast
@@ -96,7 +96,7 @@ gh attestation verify oci://$IMG -R junginho0901/Kubeast --predicate-type https:
 ## Verifying the chart
 
 ```bash
-CHART=ghcr.io/junginho0901/charts/kubeast:0.8.2
+CHART=ghcr.io/junginho0901/charts/kubeast:0.8.3
 
 gh attestation verify oci://$CHART -R junginho0901/Kubeast
 cosign verify \
