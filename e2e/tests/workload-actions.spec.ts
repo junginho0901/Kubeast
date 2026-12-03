@@ -89,7 +89,7 @@ EOF`)
 
   test('Restart in the drawer sets restartedAt on the pod template, with its row', async ({ page, request }) => {
     const since = Date.now()
-    const restartedAt = () => kubectl(`-n ${NS} get deployment ${DEPLOY} -o jsonpath={.spec.template.metadata.annotations.kubectl\\.kubernetes\\.io/restartedAt}`)
+    const restartedAt = () => kubectl(`-n ${NS} get deployment ${DEPLOY} -o 'jsonpath={.spec.template.metadata.annotations.kubectl\\.kubernetes\\.io/restartedAt}'`)
     expect(restartedAt(), 'a new Deployment was never restarted').toBe('')
     const drawer = await openDrawer(page, 'deployments', DEPLOY)
     await drawer.getByTestId('workload-action-restart').click()

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult } from '@tanstack/react-query'
 import { failureText, responseFailure } from '@/utils/failureText'
@@ -23,7 +23,7 @@ const isTempSessionId = (id: string | null) => typeof id === 'string' && id.star
 
 interface Params {
   input: string
-  setInput: (s: string) => void
+  setInput: React.Dispatch<React.SetStateAction<string>>
   selectedSessionId: string | null
   setSelectedSessionId: React.Dispatch<React.SetStateAction<string | null>>
   setViewSessionId: React.Dispatch<React.SetStateAction<string | null>>
@@ -74,6 +74,11 @@ export function useChatHandlers({
   const confirm = useConfirm()
   // why the last stopped answer was not saved; cleared by the next question
   const [stopSaveFailure, setStopSaveFailure] = useState<unknown>(null)
+  // the conversation on screen now, which a refusal that comes later is checked against
+  const onScreen = useRef(selectedSessionId)
+  useEffect(() => {
+    onScreen.current = selectedSessionId
+  }, [selectedSessionId])
 
   const handleStop = async () => {
     const snapshot = chatStreamManager.getState()
@@ -204,7 +209,12 @@ export function useChatHandlers({
     }
 
     const startStream = (sessionIdToUse: string) => {
-      void begin(sessionIdToUse).catch((error) => {
+      void begin(sessionIdToUse).then((outcome) => {
+        // the server took no question: it goes back in the box while its conversation is still the one on screen (the
+        // input is the same for every conversation), unless something was typed there meanwhile
+        const asking = onScreen.current === sessionIdToUse || onScreen.current === optimisticId
+        if (outcome === 'refused' && asking) setInput((now) => now || userMessage)
+      }).catch((error) => {
         console.error('[ERROR] Failed to start streaming:', error)
         setMessages((prev) => prev.filter((msg) => !msg.isTemporary))
         setMessages((prev) => [

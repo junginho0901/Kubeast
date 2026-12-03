@@ -20,7 +20,7 @@ import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
-import { WorkloadRowMenu } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
+import { WorkloadRowMenu, WorkloadRowMenuHead } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
 import { useWorkloadRowActions } from '@/components/resource-detail/workload-actions/useWorkloadActions'
 
 interface OpenDetailArgs {
@@ -124,7 +124,7 @@ export function StatefulSetTable({
               <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('statefulsets.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
               </th>
-              {rowActions.column && <th className="py-3 px-4 w-[64px]"><span className="sr-only">{tr('workloadActions.column', 'Actions')}</span></th>}
+              {rowActions.column && <WorkloadRowMenuHead />}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700">

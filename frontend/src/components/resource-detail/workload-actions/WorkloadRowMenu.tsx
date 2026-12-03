@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { WORKLOAD_ACTION_ICONS, useWorkloadActionLabel } from './workloadActionLabels'
-import { rowMenuKey, workloadActionsOf, type WorkloadAction } from './workloadActions'
+import { rowMenuKey, scrollMovesButton, workloadActionsOf, type WorkloadAction } from './workloadActions'
 
 // Room under a row's button for the menu; with less the menu opens upward.
 const MENU_ROOM = 140
@@ -33,6 +33,15 @@ export function WorkloadMenuItems({ kind, onPick }: { kind: string; onPick: (act
   )
 }
 
+/** The header cell of the lists' row menu column, its words for a screen reader only. The hidden label is a box of its own
+ * (`sr-only` is absolutely positioned), placed against its nearest positioned ancestor: the cell is that ancestor, so the
+ * label stays in the table's scroll box. Without it the label was placed against the page, and a table wider than its box
+ * (DaemonSets at 1 070 px) made the page scroll sideways. */
+export function WorkloadRowMenuHead() {
+  const { t } = useTranslation()
+  return <th className="relative py-3 px-4 w-[64px]"><span className="sr-only">{t('workloadActions.column', { defaultValue: 'Actions' })}</span></th>
+}
+
 // A list row's menu of a Deployment, StatefulSet or DaemonSet. The list decides whether a row has it (the app
 // permission and the namespaces the server refuses writes in, which ask nothing per row); the window it opens reads the
 // workload and says what the cluster and Argo CD's guard answer. Clicks and keys inside stay out of the row, which opens
@@ -47,6 +56,9 @@ export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: st
     if (!at) return
     menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
     const close = () => setAt(null)
+    const onScroll = (e: Event) => {
+      if (scrollMovesButton(e.target, buttonRef.current)) setAt(null)
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
@@ -54,11 +66,11 @@ export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: st
       buttonRef.current?.focus()
     }
     window.addEventListener('resize', close)
-    window.addEventListener('scroll', close, true)
+    window.addEventListener('scroll', onScroll, true)
     document.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('resize', close)
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
       document.removeEventListener('keydown', onKey)
     }
   }, [at])

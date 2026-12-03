@@ -1159,7 +1159,10 @@ async def session_chat_stream(
                     log.error("Claude Code turn failed: %s", safe_error(cc_error))
                     failed_parts = parts + (cause.shown_parts(cc_turn.parts, answered=False) if cause is not None else cc_turn.parts)
                     await _keep_failed_answer(db, service, session_id, failed_parts, tool_calls_log, turn_usage)
-                    yield f"data: {json.dumps(model_error(service, cc_error), ensure_ascii=False)}\n\n"
+                    failed = model_error(service, cc_error)
+                    if attachments and attachments.images_sent(messages):  # as the API-key loop says it below
+                        failed = attachments_mod.image_error(failed, cc_error)
+                    yield f"data: {json.dumps(failed, ensure_ascii=False)}\n\n"
                     await _audit_chat_complete(
                         service, session_id, audit_actor, audit_http,
                         turn_usage=turn_usage, tool_calls=cc_turn.tool_calls - first_call, iterations=turns_before + cc_turn.turns,

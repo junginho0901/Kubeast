@@ -109,6 +109,31 @@ test.describe('files in a chat question', () => {
     expect(bodies[1].earlier_attachments.map((a: any) => a.name)).toEqual(['shot.png', 'app.log'])
   })
 
+  test('on: a question the server refuses for its files says why and is back in the input, its files to add again', async ({ page }) => {
+    await turnOn(page)
+    const bodies = await stubFloating(page)
+    // a route added later answers first: ai-service's 413 for an image past maxImageMB
+    await page.route(new RegExp(`/api/v1/ai/sessions/${SESSION}/floating-chat`), async (route) => {
+      bodies.push(route.request().postDataJSON() as Record<string, any>)
+      await route.fulfill({
+        status: 413, contentType: 'application/json',
+        body: JSON.stringify({ detail: 'shot.png: an image may be 20 MB at most', error_key: 'attachmentImageTooLarge', error_args: { name: 'shot.png', mb: 20 } }),
+      })
+    })
+    const panel = await openFloating(page)
+    await expect(panel.getByTestId('chat-attach')).toBeVisible({ timeout: 15_000 })
+    await panel.getByTestId('chat-attach-input').setInputFiles([{ name: 'shot.png', mimeType: 'image/png', buffer: PNG }])
+    await expect(panel.getByTestId('chat-attachment-chip')).toHaveCount(1, { timeout: 20_000 })
+
+    const input = panel.getByTestId('floating-chat-input')
+    await input.fill('what broke?')
+    await input.press('Enter')
+    await expect(panel.getByTestId('floating-messages')).toContainText(/shot\.png.*20 MB/, { timeout: 20_000 })
+    expect(bodies.map((b) => b.attachments?.map((a: any) => a.name))).toEqual([['shot.png']])
+    await expect(input).toHaveValue('what broke?')
+    await expect(panel.getByTestId('chat-attachment-chip')).toHaveCount(0)
+  })
+
   test('on: a file past a limit or of another kind is refused at once with why, and a paste adds an image', async ({ page }) => {
     await turnOn(page, { ...LIMITS, maxImages: 1 })
     await stubFloating(page)

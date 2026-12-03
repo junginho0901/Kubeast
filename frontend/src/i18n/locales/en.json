@@ -1841,7 +1841,6 @@
       "sessionNotFound": "This conversation no longer exists. Start a new one.",
       "claudeCodeBusy": "Claude Code is busy; ask again in a moment.",
       "attachmentsOff": "Files cannot be attached here: an administrator turns them on with ai.attachments.enabled.",
-      "attachmentsClaudeCode": "Files are not sent to a Claude subscription model. Ask without them, or an administrator picks another model in Admin → AI Models.",
       "attachmentBadData": "A file could not be read. Attach it again.",
       "attachmentImageType": "{{name}}: images are taken as PNG, JPEG, WebP or GIF.",
       "attachmentTextType": "{{name}}: text files are taken as .log, .txt, .yaml, .yml, .json, .csv or .md.",
@@ -1850,7 +1849,8 @@
       "attachmentTextTooLarge": "{{name}}: a text file may be {{mb}} MB at most.",
       "attachmentTooManyImages": "A question may carry {{count}} images at most.",
       "attachmentTooManyFiles": "A question may carry {{count}} text files at most.",
-      "modelNoImages": "This model setting cannot read images. An administrator picks a model that can in Admin → AI Models, or ask without the images."
+      "modelNoImages": "This model setting cannot read images. An administrator picks a model that can in Admin → AI Models, or ask without the images.",
+      "modelImageTooLarge": "An image is larger than the model takes. Ask again with a smaller image (fewer pixels or bytes) or fewer images."
     },
     "attachments": {
       "attach": "Attach files",

@@ -1,8 +1,8 @@
 """Files a chat question carries (chart ai.attachments.*, off by default): images and text files, never stored.
 
 The question is saved with one line per file (MARKER), not the file. An image goes to the model in the provider's form
-(OpenAI image_url data URL here; the Anthropic client turns it into an image block); a text file goes through the
-redaction (redact.py) and is cut at maxTextChars. The bytes live in the browser tab that sent them, which sends them
+(OpenAI image_url data URL here; the Anthropic client and Claude Code make it an image block); a text file goes through
+the redaction (redact.py) and is cut at maxTextChars. The bytes live in the browser tab that sent them, which sends them
 again with the next questions of the conversation as earlier_attachments: each is put back on the saved question whose
 line names its sha256, while that question is in the messages the model reads word for word and within resendTurns.
 """
@@ -48,6 +48,16 @@ _NO_IMAGES = re.compile(
 )
 NO_IMAGES_TEXT = ("This model setting cannot read images. An administrator picks a model that can in Admin → AI Models, "
                   "or ask without the images.")
+# An answer refusing an image past the size the model takes, in the words of Anthropic's API ("image exceeds 5 MB
+# maximum", "image dimensions exceed max allowed size") and of Claude Code ("Image was too large", "images exceed the API
+# limit", images that "pushed the request over the limit").
+_TOO_LARGE = re.compile(
+    r"image was too large|\bimages? exceeds? |image dimensions exceed|dimensions exceed max allowed size|"
+    r"images and attachments in the conversation pushed the request over",
+    re.IGNORECASE,
+)
+TOO_LARGE_TEXT = ("An image is larger than the model takes. Ask again with a smaller image (fewer pixels or bytes) or "
+                  "fewer images.")
 
 
 def _int_env(name: str, default: int, low: int = 0) -> int:
@@ -241,16 +251,14 @@ def read(items: Any, lim: Limits, *, earlier: bool = False) -> list:
     return files
 
 
-def check_request(attachments: Any, earlier: Any, provider: Optional[str]) -> Turn:
-    """This request's files, or Refused: off with any file is a 400, as is a Claude subscription model."""
+def check_request(attachments: Any, earlier: Any) -> Turn:
+    """This request's files, or Refused: off with any file is a 400. Every provider takes them, a Claude subscription
+    too (app/services/claude_code.py prompt_of)."""
     if not attachments and not earlier:
         return Turn()
     lim = limits()
     if not lim.enabled:
         raise Refused(400, "attachments are off (chart ai.attachments.enabled)", "attachmentsOff")
-    if (provider or "").strip().lower() == "claude-code":
-        raise Refused(400, "attachments are not sent to a Claude subscription model (provider claude-code)",
-                      "attachmentsClaudeCode")
     return Turn(files=read(attachments, lim), earlier=read(earlier, lim, earlier=True))
 
 
@@ -332,8 +340,17 @@ def refused_images(err: BaseException) -> bool:
     return status in (400, 415, 422, None) and bool(_NO_IMAGES.search(str(err)))
 
 
+def too_large_images(err: BaseException) -> bool:
+    """Whether a provider's answer, or Claude Code's, refuses an image of the request for its size."""
+    status = getattr(err, "status_code", None)
+    return status in (400, 413, 422, None) and bool(_TOO_LARGE.search(str(err)))
+
+
 def image_error(event: dict, err: BaseException) -> dict:
-    """The chat's error event for a model that refused the images: what to do instead of the provider's words."""
-    if not refused_images(err):
-        return event
-    return {**event, "error": f"{event.get('error', '')} {NO_IMAGES_TEXT}".strip(), "error_key": "modelNoImages"}
+    """The chat's error event for a model that refused the images, or one of them for its size: what to do instead of the
+    provider's words."""
+    if refused_images(err):
+        return {**event, "error": f"{event.get('error', '')} {NO_IMAGES_TEXT}".strip(), "error_key": "modelNoImages"}
+    if too_large_images(err):
+        return {**event, "error": f"{event.get('error', '')} {TOO_LARGE_TEXT}".strip(), "error_key": "modelImageTooLarge"}
+    return event
