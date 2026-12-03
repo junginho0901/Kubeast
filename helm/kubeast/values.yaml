@@ -1803,9 +1803,19 @@ features:
   # person as before. Whatever turns a kind's watch back to each person turns
   # its reads back too, and the off list's listReads turns them off alone
   # while the servers run (docs/operations.md).
+  # firstRows, with listReads on (the chart stops it otherwise): a live list
+  # whose watch is shared gets its first rows over its open WebSocket, from
+  # that one read of the list, after its person passes the same checks as
+  # for the list read; the screen then does not read the list itself. Any
+  # check that does not pass, or a read that fails, and the screen reads it
+  # as before. The off list's firstRows turns them off alone.
+  # firstRowsCheck, with firstRows on: before first rows go, the list is read
+  # again as the person, and they go only when the two are the same bytes —
+  # for a first try of firstRows; it reads each list twice.
   # Stage: alpha, tested on 0.8.2's code on a 1,000-node simulated cluster: enabled, nodes, clusterScoped and
   # namespaced on, 100 and 700 people opening the lists and a k8s-service restart under 700; not run yet: listReads
-  # beyond the unit tests, and the runs docs/configuration.md "Stages of new values" lists as not run.
+  # beyond the unit tests, firstRows and firstRowsCheck, and the runs docs/configuration.md "Stages of new values"
+  # lists as not run.
   sharedWatch:
     enabled: false
     nodes: false
@@ -1814,6 +1824,8 @@ features:
     excludeKinds: []
     excludeClusters: []
     listReads: false
+    firstRows: false
+    firstRowsCheck: false
 
 # Argo CD guard. An object that carries Argo CD's tracking annotation
 # (argocd.argoproj.io/tracking-id, naming the object itself) is badged with

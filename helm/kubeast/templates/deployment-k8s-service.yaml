@@ -116,6 +116,12 @@ spec:
               value: {{ join "," (dig "sharedWatch" "excludeClusters" (list) $.Values.features) | quote }}
             - name: SHARED_WATCH_LIST_READS
               value: {{ dig "sharedWatch" "listReads" false $.Values.features | quote }}
+            {{- if dig "sharedWatch" "firstRows" false $.Values.features }}
+            - name: SHARED_WATCH_FIRST_ROWS
+              value: "true"
+            - name: SHARED_WATCH_FIRST_ROWS_CHECK
+              value: {{ dig "sharedWatch" "firstRowsCheck" false $.Values.features | quote }}
+            {{- end }}
             - name: WS_MAX_SUBSCRIPTIONS
               value: "{{ $.Values.multicluster.wsMaxSubscriptions | default 2000 }}"
             - name: WS_MAX_SUBSCRIPTIONS_PER_CONN

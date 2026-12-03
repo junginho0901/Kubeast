@@ -415,9 +415,15 @@ func main() {
 		if limits.ListReads {
 			h.SetSharedListReads(switches)
 		}
+		// A live list on a hub that asks for them gets its first rows over its socket from the one list read
+		// (features.sharedWatch.firstRows, alpha); off, a REQUEST's rows is read as nothing.
+		if limits.FirstRows {
+			h.SetFirstRows()
+			wsMux.Shared.Rows = h.FirstRows()
+		}
 		slog.Info("shared live lists: node lists share one watch per cluster", "cluster_scoped_kinds", limits.ClusterScoped,
 			"namespaced_kinds", limits.Namespaced, "excluded_kinds", limits.ExcludeKinds, "excluded_clusters", limits.ExcludeClusters,
-			"list_reads", limits.ListReads)
+			"list_reads", limits.ListReads, "first_rows", limits.FirstRows, "first_rows_check", limits.FirstRowsCheck)
 	}
 
 	// Open terminals, watches and followed logs end when the session behind them stops standing.
@@ -668,7 +674,8 @@ func nodeShellTracker(enabled bool, role config.Role, store nodeshells.Store, re
 // sharedWatchLimits are the chart's features.sharedWatch: the node lists share only with both switches on, the lists of
 // the cluster's other kinds only with the node lists on too, the lists of the namespaced kinds only with those on too,
 // and never a kind the switch does not know (the chart refuses one), which is left out with a line in the log; the list
-// reads share only with the cluster's other kinds on, each kind's only while its lists share a watch.
+// reads share only with the cluster's other kinds on, each kind's only while its lists share a watch; the first rows go
+// only with the list reads on, and their compare mode only with them.
 func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
 	nodes := cfg.SharedWatch && cfg.SharedWatchNodes
 	exclude := cfg.SharedWatchExcludeKinds
@@ -677,10 +684,12 @@ func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
 		exclude = slices.DeleteFunc(slices.Clone(exclude), func(k string) bool { return slices.Contains(unknown, k) })
 	}
 	clusterScoped := nodes && cfg.SharedWatchClusterScoped
+	listReads := clusterScoped && cfg.SharedWatchListReads
+	firstRows := listReads && cfg.SharedWatchFirstRows
 	return sharedwatch.Limits{
 		Enabled: cfg.SharedWatch, Nodes: nodes, ClusterScoped: clusterScoped, Namespaced: clusterScoped && cfg.SharedWatchNamespaced,
 		ExcludeKinds: exclude, ExcludeClusters: cfg.SharedWatchExcludeClusters,
-		ListReads: clusterScoped && cfg.SharedWatchListReads,
+		ListReads: listReads, FirstRows: firstRows, FirstRowsCheck: firstRows && cfg.SharedWatchFirstRowsCheck,
 	}
 }
 
