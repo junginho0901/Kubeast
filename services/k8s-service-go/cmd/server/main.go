@@ -613,7 +613,7 @@ func main() {
 
 	// Not ready from here on, and the followed logs and live lists end with 1001 and connect again elsewhere
 	// (probe.Leave). Where the drain is set the terminals are its own (HandOverTerminals): it tells each when it closes.
-	ready.Leave()
+	leave(ready, srv)
 
 	// net/http's Shutdown neither closes nor waits for the terminals' hijacked sockets and waits on an event stream
 	// until its context ends: the drain ends both first, in order (internal/drain).
@@ -636,6 +636,16 @@ func main() {
 	}
 	shutdown(srv, ready, recorder, serverShutdownWait, recorderShutdownWait)
 	slog.Info("server stopped")
+}
+
+// leave marks the server as leaving and ends the connections a gateway keeps open to it for its next requests: those
+// idle now close at once, and each answer from here on closes its own. nginx keeps such connections to a Service by
+// default (since 1.29.7), so without this a request sent again after a leaving server refused it (a followed log's
+// reconnect, a terminal's Reconnect) went back to that server on a kept connection until srv.Shutdown, after the
+// drain's wait, instead of through the Service to a server that stays.
+func leave(ready interface{ Leave() }, srv interface{ SetKeepAlivesEnabled(bool) }) {
+	ready.Leave()
+	srv.SetKeepAlivesEnabled(false)
 }
 
 // stopNodeShells ends the node shells' tracker and gives the heartbeat's connection back to the pool at once: a beat
