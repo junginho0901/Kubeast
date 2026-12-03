@@ -397,6 +397,8 @@ export class ChatStreamManager {
     this.notify()
   }
 
+  // Resolves 'refused' when the server refused the request (its status, not 401): it took no question, which both chats
+  // put back in their input.
   startSessionChat = async (
     sessionId: string,
     userMessage: string,
@@ -404,7 +406,7 @@ export class ChatStreamManager {
     savedMessages = 0,
     // told the question as the server saved it, when it carried files (chart ai.attachments)
     onQuestion?: (savedQuestion: string) => void,
-  ) => {
+  ): Promise<'refused' | undefined> => {
     if (this.state.isStreaming) {
       throw new Error('이미 답변 생성 중입니다. 먼저 중단해 주세요.')
     }
@@ -478,7 +480,8 @@ export class ChatStreamManager {
 
       if (!response.ok) {
         this._fail(await refusal(response))
-        return
+        // not when the answer was stopped or the person changed while its reason came
+        return run === this._run && this.state.status === 'error' ? 'refused' : undefined
       }
 
       if (!response.body) throw new Error('No response body')

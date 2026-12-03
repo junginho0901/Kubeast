@@ -12,7 +12,8 @@ to Claude Code through the Claude Agent SDK (pip ``claude-agent-sdk``, which car
 Every run is isolated: a temporary HOME and config directory, only that tool server, no built-in tools, no
 settings files, and every variable this service inherited blanked except PATH, locale and proxy settings,
 so the model keys and the database URL never reach it. The token reaches it only as
-``CLAUDE_CODE_OAUTH_TOKEN``, and every prompt goes to it as written (``verbatim_prompts``).
+``CLAUDE_CODE_OAUTH_TOKEN``, and every prompt goes to it as written (``verbatim_prompts``), a chat question's
+images as image blocks of its one user message (``prompt_of``).
 Off by default (``AI_CLAUDE_CODE_ENABLED``, chart
 ``ai.providers.claudeCode.enabled``) and meant for an install one person uses with their own subscription:
 Anthropic's terms keep subscriptions to individual use. Runs wait for a free slot: the investigator's own one per
@@ -266,27 +267,83 @@ def _content_text(content: Any) -> str:
     return "" if content is None else str(content)
 
 
-def split_messages(messages: Sequence[dict]) -> tuple[str, str]:
-    """OpenAI-style messages → (system prompt, prompt). System parts join the system prompt; the rest
-    becomes a transcript whose last user message is the request."""
+def _images(content: Any) -> list[dict]:
+    """A user message's images (a chat question's files, app/services/ai/attachments.py) as the image blocks the
+    Anthropic client sends for them (anthropic_messages._user_blocks), in their order; none for any other content."""
+    if not (isinstance(content, list) and any(isinstance(p, dict) and p.get("type") == "image_url" for p in content)):
+        return []
+    from app.services.anthropic_messages import _user_blocks
+    return [b for b in _user_blocks(content) if b.get("type") == "image"]
+
+
+def _prompt_parts(messages: Sequence[dict]) -> tuple[str, list]:
+    """(system prompt, the prompt in order): text as str and, after the "User: " of a message with images, its image
+    blocks, so the text alone, joined, is the prompt of the same messages without them."""
     system_parts, turns = [], []
     for m in messages:
         role = m.get("role")
         text = _content_text(m.get("content"))
+        images = _images(m.get("content")) if role == "user" else []
         if role == "system":
             system_parts.append(text)
-        elif role in ("user", "assistant") and text:
-            turns.append((role, text))
+        elif role in ("user", "assistant") and (text or images):
+            turns.append((role, text, images))
+    system = "\n\n".join(system_parts)
     if not turns:
-        return "\n\n".join(system_parts), ""
-    *earlier, last = turns
-    if not earlier and last[0] == "user":
-        return "\n\n".join(system_parts), last[1]
-    lines = [f"{'User' if r == 'user' else 'Assistant'}: {t}" for r, t in earlier]
-    request = last[1] if last[0] == "user" else ""
-    prompt = "Conversation so far:\n<<<\n" + inside_arrows("\n\n".join(lines)) + "\n>>>\n\n"
-    prompt += ("Current request:\n" + request) if request else "Continue."
-    return "\n\n".join(system_parts), prompt
+        return system, [""]
+    *earlier, (role, request, images) = turns
+    if not earlier and role == "user":
+        return system, [*images, request]
+    parts: list = ["Conversation so far:\n<<<\n"]
+    for i, (r, t, shown) in enumerate(earlier):
+        # inside_arrows of each text is that of the lines joined: the joins and names hold no ">"
+        parts += [("\n\n" if i else "") + ("User: " if r == "user" else "Assistant: "), *shown, inside_arrows(t)]
+    parts.append("\n>>>\n\n")
+    parts += ["Current request:\n", *images, request] if role == "user" else ["Continue."]
+    return system, parts
+
+
+def split_messages(messages: Sequence[dict]) -> tuple[str, str]:
+    """OpenAI-style messages → (system prompt, prompt). System parts join the system prompt; the rest
+    becomes a transcript whose last user message is the request. Images are left out (prompt_of keeps them)."""
+    system, parts = _prompt_parts(messages)
+    return system, "".join(p for p in parts if isinstance(p, str))
+
+
+class UserTurn:
+    """A prompt with images for the SDK, whose query() takes str or an async iterable of messages: the one user message
+    it writes for a str prompt (claude_agent_sdk/_internal/client.py), its content the prompt's text and image blocks."""
+
+    def __init__(self, content: list):
+        self.content = content
+
+    @property
+    def text(self) -> str:
+        return "".join(b["text"] for b in self.content if b.get("type") == "text")
+
+    def message(self) -> dict:
+        return {"type": "user", "session_id": "", "message": {"role": "user", "content": self.content},
+                "parent_tool_use_id": None}
+
+    async def __aiter__(self):
+        yield self.message()
+
+
+def prompt_of(messages: Sequence[dict]) -> tuple[str, Any]:
+    """(system prompt, what Claude Code is given): split_messages' prompt, or where a user message has images a UserTurn
+    holding that text in blocks with each message's images where split_messages' text names its message."""
+    system, parts = _prompt_parts(messages)
+    if all(isinstance(p, str) for p in parts):
+        return system, "".join(parts)
+    content: list = []
+    for p in parts:
+        if not isinstance(p, str):
+            content.append(p)
+        elif content and content[-1].get("type") == "text":
+            content[-1] = {"type": "text", "text": content[-1]["text"] + p}
+        elif p:
+            content.append({"type": "text", "text": p})
+    return system, UserTurn(content)
 
 
 def _ca_bundle(workdir: str) -> Optional[str]:
@@ -386,7 +443,7 @@ def _result_error(result, seen: Optional[dict] = None) -> Optional[ClaudeCodeErr
     return ClaudeCodeError(f"Claude Code{status}: {message.strip()[:600]}", **(seen or {}))
 
 
-async def _run(sdk, prompt: str, options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
+async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
                on_wait: Optional[Callable[[bool], None]] = None):
     """_run_once, counted in kubeast_ai_model_requests_total: ok, or the refusal kind (a busy run is not counted)."""
     from app.services.ai import model_requests
@@ -400,7 +457,7 @@ async def _run(sdk, prompt: str, options, on_message: Callable[[Any], None], std
     return result
 
 
-async def _run_once(sdk, prompt: str, options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
+async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
                     on_wait: Optional[Callable[[bool], None]] = None):
     """One Claude Code run within its lane's concurrency limits and the turn timeout; returns its result message.
     on_wait hears when the run waits for a slot and when it starts (_slot)."""
@@ -448,7 +505,7 @@ async def complete(messages: Sequence[dict], *, model: str, token: str, lane: st
     if reason:
         raise ClaudeCodeError(reason)
     sdk = _sdk()
-    system_prompt, prompt = split_messages(messages)
+    system_prompt, prompt = prompt_of(messages)
     stderr: deque = deque(maxlen=STDERR_LINES)
     with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
         options = _options(sdk, model=model, system_prompt=system_prompt, token=token, workdir=workdir,
@@ -505,7 +562,7 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
     if reason:
         raise ClaudeCodeError(reason)
     sdk = _sdk()
-    system_prompt, prompt = split_messages(messages)
+    system_prompt, prompt = prompt_of(messages)
     pieces = _TextPieces(sdk)
     queue: asyncio.Queue = asyncio.Queue()
     done = object()
@@ -630,7 +687,7 @@ class ClaudeCodeChat:
         if reason:
             raise ClaudeCodeError(reason)
         sdk = _sdk()
-        system_prompt, prompt = split_messages(messages)
+        system_prompt, prompt = prompt_of(messages)
         queue: asyncio.Queue = asyncio.Queue()
         done = object()
         # A response arrives as several assistant messages (text, each tool call); the next response starts

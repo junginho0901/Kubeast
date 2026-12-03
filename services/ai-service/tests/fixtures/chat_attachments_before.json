@@ -1,0 +1,54 @@
+{
+  "api-key earlier files": {
+    "calls": "63bdabf30490663dd15f8ca558fb54f5deea580001f5c3f5160b4caf18f1193e",
+    "events": "e4125f8677001fc8e744c47429483a10b4cb25c9c9de4151263cd30f5c39eb6f",
+    "rows": "bad4957920309ded140f77d11a893c5ad8ef91a05317551e62c118c3d8c0c6f5",
+    "saved": "9318097c5e5d7a18a0249376918d6588b7a53b46b19548903b21179ded0aa43a"
+  },
+  "api-key files": {
+    "calls": "45abea5d304c7080fe3afa8199ea168990debf645e251e7c73ff78c8109f5aa1",
+    "events": "e22e4e4de49803c6ae3bfc68bedbd57b26a298947427bd9ac89f9e076a3b47dc",
+    "rows": "a168f38f29d052f933d33da470506db3c201306a388b3fc668d431bf50613644",
+    "saved": "5ad6198a50d62f15c1ea8092cb6fabd0457109207257139e959456e25ea09cd1"
+  },
+  "api-key no files": {
+    "calls": "f4c111789ce96688c3304137c36051eeef2f67ebd4b3fcb0c171261e3c693c7d",
+    "events": "e4125f8677001fc8e744c47429483a10b4cb25c9c9de4151263cd30f5c39eb6f",
+    "rows": "c02687d982b379dca00574923057d830ccd25b19826aa031c7567a86d7997f95",
+    "saved": "286df47ee6abebab5ae947bc4a2fb1b04a51695b5dc2686b66076a9e2a8445d7"
+  },
+  "subscription closing call": {
+    "events": "cfef909cca43137bf2b404e94fe37b04b26a175d28de4a6883a029ac980c520e",
+    "ran": "d41e8a7bb17535da117d63d1890614acf47c7bd04429b6e72fd0c18c1f9d2a95",
+    "rows": "61ddd65d84249ceb89d5a5ac4aa44a039a7af2bc9179dad5372351fbf7168a40",
+    "runs": "c5ee3586b9d79ba8fdef6912dd9a6633dab28a4c020f37bbbef0c68735d01459",
+    "saved": "32abcba44e7526d03a066665d18c859f0ee7fc8fb7de6211cd2c11fc239c9109"
+  },
+  "subscription history": {
+    "events": "ecfa85b07f5f838274cf7555548f44df818acddb96efb32f6a259028029e69cf",
+    "ran": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "rows": "19d6d5d79dfc76736cd6929902c80f1096dccbfd25c69225ce015464db60aa73",
+    "runs": "8be3179bc2d28bae4767bcf280a09d6ea22400094f92daaaf57218e50514e35b",
+    "saved": "53d3e8adf9643931d3c4857d701860a7a0c30e06801ef68873d7da8da4656f1f"
+  },
+  "subscription no files": {
+    "events": "40f965677eff7879ef5adefd499bad9ad850c7e1a8e6b360ebd02d38c99c85fa",
+    "ran": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "rows": "363222fdc6910ea84ffe794d0b57746868f1e69c93b79a7a1ec6a136aa936922",
+    "runs": "1ac7e43e5b9a2fb7b1f41e10a433ee0fc8da6bc43030c596f377bd59ab68a27b",
+    "saved": "4046878f9c1a57e2bdbd5097b1da75a288aad75195f5e97192921fa9f705974a"
+  },
+  "subscription text file": {
+    "events": "6664db47d46d570f584d54e971d02e20908edcfa2aadd82c2cf4e3787336e9d0",
+    "ran": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "rows": "0d5cb6a7613ff4160beeeef09e0418c6b142d837630e0296105f04d3ac747679",
+    "runs": "30c462d3dc8f1ee04b31a5b8f2f8b0c74882f5e4c8180bc651f6ce24ee19ef0a",
+    "saved": "d12253cd85d9cd35d376d920aabc8b30af8782b2ae46967dcb028b2426d2542e"
+  },
+  "switch off /api/v1/ai/sessions/s1/chat": {
+    "answers": "3c5008a3b63a87cba1a289ff88b0a114d5db566fffca99e2662696dd3e5ee8e3"
+  },
+  "switch off /api/v1/ai/sessions/s1/floating-chat": {
+    "answers": "8290f8b793fed60a1ce3f04190a3924f8492cddbdf7de5c962c563f6a8203e21"
+  }
+}

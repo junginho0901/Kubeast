@@ -1,7 +1,8 @@
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
 
 // How a chat answer ends, in the AI chat and the floating chat: only [DONE] finishes one. A refused request, a stream
-// that closes early and an empty 200 show as errors with the question and the letters that came still on screen. Tags and
+// that closes early and an empty 200 show as errors with the question and the letters that came still on screen, and a
+// refused one, whose question the server did not take, is back in the input. Tags and
 // tool names in a tool result stay the result's words: Copy, the 🔐 line and what is drawn after them are not moved by
 // them, nor by HTML an answer leaves open, and a tool block below a code block the answer left open is a tool block. A
 // stopped answer shows what is saved, a cut one is saved as it showed under its question, once, and the floating chat keeps
@@ -21,18 +22,22 @@ const ENDINGS = [
     answer: (route: Route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"audit unavailable"}' }),
     error: /\(HTTP 503\): audit unavailable/,
     letters: false,
+    // what the input holds after it
+    input: QUESTION,
   },
   {
     name: 'a stream that closes without [DONE]',
     answer: (route: Route) => route.fulfill({ contentType: 'text/event-stream', body: sse({ content: PARTIAL }) }),
     error: /before the answer finished|답변이 끝나기 전에/,
     letters: true,
+    input: '',
   },
   {
     name: 'an empty 200',
     answer: (route: Route) => route.fulfill({ contentType: 'text/event-stream', body: '' }),
     error: /without an answer|답변 없이/,
     letters: false,
+    input: '',
   },
 ]
 
@@ -121,6 +126,7 @@ test.describe('How a chat answer ends', () => {
         await expect(page.locator(ASSISTANT)).toHaveCount(ending.letters ? 2 : 1)
         if (ending.letters) await expect(page.locator(ASSISTANT).first()).toContainText(PARTIAL)
         await expect(page.getByTestId('chat-input')).toBeEnabled()
+        await expect(page.getByTestId('chat-input')).toHaveValue(ending.input)
       } finally {
         await dropSession(page, chat.session())
       }
@@ -140,6 +146,7 @@ test.describe('How a chat answer ends', () => {
         await expect(page.getByTestId('floating-answer')).toHaveCount(ending.letters ? 1 : 0)
         if (ending.letters) await expect(page.getByTestId('floating-answer')).toContainText(PARTIAL)
         await expect(page.getByTestId('floating-waiting')).toHaveCount(0)
+        await expect(input).toHaveValue(ending.input)
       } finally {
         await dropSession(page, chat.session())
       }

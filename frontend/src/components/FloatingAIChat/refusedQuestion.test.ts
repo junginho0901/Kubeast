@@ -1,0 +1,136 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
+import type { AttachmentState } from '@/components/ChatAttachments/state'
+import type { AttachmentLimits } from '@/services/api/types'
+import type { PendingAttachment } from '@/services/chatAttachments'
+import { floatingChatStreamManager } from '@/services/floatingChatStreamManager'
+
+// The floating chat when the server refuses a question (a 400 or a 413 for its files, any status but 401): the panel's
+// submit answers false, as when the conversation could not be made, and the input puts the question back unless something
+// was typed there meanwhile; the files left the input as on any send. A question the server took leaves the input empty.
+
+vi.mock('react', async (original) => ({ ...(await original<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
+vi.mock('react-i18next', async (original) => ({
+  ...(await original<typeof import('react-i18next')>()),
+  useTranslation: () => ({ t: (key: string, o?: { defaultValue?: string }) => o?.defaultValue ?? key }),
+}))
+vi.mock('@tanstack/react-query', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-query')>()),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQuery: () => ({ data: undefined, error: null }),
+  useMutation: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+}))
+vi.mock('@/hooks/useStickToBottom', () => ({ useStickToBottom: () => ({ ref: { current: null }, atBottom: true, scrollToBottom: vi.fn() }) }))
+vi.mock('@/hooks/useEarlierMessages', () => ({ useEarlierMessages: () => ({ loading: false, error: null, load: vi.fn() }) }))
+
+import { ChatPanel } from './ChatPanel'
+import { InputArea } from './InputArea'
+
+const QUESTION = 'why does web fail?'
+const LIMITS: AttachmentLimits = {
+  maxImages: 8, maxImageMB: 20, imageMaxEdge: 2576, maxTextFiles: 10, maxTextFileMB: 2, maxTextChars: 200000,
+  maxRequestMB: 25, resendTurns: 0,
+}
+const LOG: PendingAttachment = { id: 'f1', kind: 'text', name: 'app.log', mediaType: 'text/plain', data: 'RVJST1IK', bytes: 6, lines: 1 }
+const sse = (...events: unknown[]) => events.map((e) => `data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`).join('')
+const refusal = (status: number, key: string) =>
+  new Response(JSON.stringify({ detail: 'refused', error_key: key, error_args: { name: 'app.log', count: 1 } }), { status })
+let conversation = 0
+
+// The open panel with a file picked: its submit, the body each request sent and the input's files.
+function panel() {
+  const sessionId = `refused-${++conversation}`
+  const draw = () => fakeRender(() => ChatPanel({
+    onClose: () => {}, getSnapshot: () => ({}) as never, consumeContextChanged: () => false, visible: true, docked: false,
+    sessionId, onSessionIdChange: () => {}, fileLimits: LIMITS,
+  }))
+  let tree = draw()
+  const input = () => elementsOf(tree, (_props, type) => type === InputArea)[0].props
+  const files = () => (input().attachments as { state: AttachmentState }).state
+  files().setItems([LOG])
+  tree = draw()
+  return { submit: input().onSubmit as (question: string) => Promise<unknown>, files }
+}
+
+function answering(answer: () => Response) {
+  vi.stubGlobal('window', globalThis)
+  const fetched = vi.fn(async (_url: string, _init: RequestInit) => answer())
+  vi.stubGlobal('fetch', fetched)
+  return () => fetched.mock.calls.map(([, init]) => JSON.parse(String(init.body)))
+}
+
+// The input on its own: what the box holds, typing, and Send.
+function input(onSubmit: (question: string) => unknown) {
+  const draw = () => fakeRender(() => InputArea({ inputRef: { current: null }, onSubmit, onStop: () => {}, isStreaming: false }))
+  let tree = draw()
+  const box = () => elementsOf(tree, (props) => props['data-testid'] === 'floating-chat-input')[0].props
+  return {
+    type(text: string) {
+      (box().onChange as (e: unknown) => void)({ target: { value: text } })
+      tree = draw()
+    },
+    send() {
+      const [form] = elementsOf(tree, (_props, type) => type === 'form');
+      (form.props.onSubmit as (e: unknown) => void)({ preventDefault: () => {} })
+      tree = draw()
+    },
+    value() {
+      tree = draw()
+      return box().value
+    },
+  }
+}
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+afterEach(async () => {
+  fakeUnmount()
+  await floatingChatStreamManager.stop()
+  floatingChatStreamManager.reset()
+  vi.unstubAllGlobals()
+})
+
+describe('floating chat: a question the server refuses goes back in the input', () => {
+  it.each([[400, 'attachmentsOff'], [413, 'attachmentTooManyImages'], [413, 'attachmentTextTooLarge']])(
+    "the panel's submit answers false for a %i (%s), after its files left the input", async (status, key) => {
+      const bodies = answering(() => refusal(status, key))
+      const { submit, files } = panel()
+      expect(await submit(QUESTION)).toBe(false)
+      expect(bodies().map((b) => b.attachments.map((a: { name: string }) => a.name))).toEqual([['app.log']])
+      expect(files().latest()).toEqual([])
+      expect(floatingChatStreamManager.getState()).toMatchObject({ status: 'error', errorKey: key, userMessage: QUESTION })
+    })
+
+  it("the panel's submit does not answer false for a question the server took", async () => {
+    answering(() => new Response(sse({ content: 'It ran out of memory.' }, '[DONE]')))
+    expect(await panel().submit(QUESTION)).toBeUndefined()
+  })
+
+  it('the input puts back a question its submit answered false for', async () => {
+    const box = input(async () => false)
+    box.type(QUESTION)
+    box.send()
+    expect(box.value(), 'the input empties as the question goes').toBe('')
+    await settled()
+    expect(box.value()).toBe(QUESTION)
+  })
+
+  it('what was typed while the request was on its way stays', async () => {
+    let refuse!: (sent: boolean) => void
+    const box = input(() => new Promise<boolean>((resolve) => (refuse = resolve)))
+    box.type(QUESTION)
+    box.send()
+    box.type('and the logs?')
+    refuse(false)
+    await settled()
+    expect(box.value()).toBe('and the logs?')
+  })
+
+  it('a question its submit took leaves the input empty', async () => {
+    const box = input(async () => undefined)
+    box.type(QUESTION)
+    box.send()
+    await settled()
+    expect(box.value()).toBe('')
+  })
+})

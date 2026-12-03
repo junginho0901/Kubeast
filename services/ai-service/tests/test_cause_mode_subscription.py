@@ -15,7 +15,7 @@ import pytest
 
 from app.config import settings
 from app.services import claude_code
-from app.services.ai import cause_brief, cause_mode, chat_steps, tool_turn
+from app.services.ai import attachments, cause_brief, cause_mode, chat_steps, tool_turn
 from app.services.ai import tools as catalog
 from tests import cause_brief_fixtures as fx
 from tests.test_cause_conclusion import Chosen, answer
@@ -129,11 +129,12 @@ def api_replies(*responses):
 
 
 async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUESTION, replies=(), cc=None, chosen=None,
-               answer_of=answers, limit=None, results_json=False, unavailable=None, stop_at=None):
+               answer_of=answers, limit=None, results_json=False, unavailable=None, stop_at=None, files=None):
     """One AI Chat turn with the model stood in: `replies` for the API-key loop (and a subscription's closing call; an
     exception is raised), `cc` for Claude Code, which `unavailable` says cannot run (claude_code.unavailable_reason);
     `chosen` the config chosen for the cause conclusion; `limit` both loops' limit (ai.chat.maxSteps and
-    ai.providers.claudeCode.maxTurns); `stop_at(events, cc)` true closes the stream there, as a client that leaves."""
+    ai.providers.claudeCode.maxTurns); `stop_at(events, cc)` true closes the stream there, as a client that leaves;
+    `files` the question's (attachments.Turn), saved with their lines."""
     import asyncio
 
     from app.services.ai import streaming
@@ -158,7 +159,7 @@ async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUE
             saved.append(json.loads(json.dumps({"role": role, "content": content, **kw}, default=str)))
 
         async def get_messages(self, sid):
-            return [SimpleNamespace(role="user", content=question)]
+            return [SimpleNamespace(role="user", content=attachments.saved_question(question, files.files) if files else question)]
 
         async def get_context(self, sid):
             return None
@@ -217,7 +218,8 @@ async def chat(monkeypatch, *, provider="claude-code", mode="true", question=QUE
     if chosen is not None:
         service.cause_conclusion = chosen.resolver()
     out = SimpleNamespace(events=[], saved=saved, sent=sent, rows=rows, ran=ran, cc=cc, chosen=chosen)
-    answer_stream = streaming.session_chat_stream(service, "s1", question, audit_actor=ACTOR)
+    answer_stream = streaming.session_chat_stream(service, "s1", question, audit_actor=ACTOR,
+                                                  **({"attachments": files} if files else {}))
     async for event in answer_stream:
         out.events += parsed([event])
         if stop_at is not None and stop_at(out.events, cc):
@@ -413,6 +415,31 @@ async def test_a_subscriptions_draft_gets_its_note_through_one_more_run(monkeypa
     assert kept(turn)["usage"]["cause_checks"]["notes"] == 1
     (row,) = [r for r in turn.rows if r["action"] == "ai.chat.complete"]
     assert (row["after"]["tool_calls"], row["after"]["iterations"], row["after"]["model_calls"]) == (2, 4, 4)
+
+
+@pytest.mark.asyncio
+async def test_a_notes_run_carries_the_questions_image_once_right_after_its_user(monkeypatch):
+    """A question's image (ai.attachments) is in the run after a note as in the first run: Claude Code's one user message
+    (claude_code.prompt_of) holds it once, right after the "User: " of the question in the conversation block, the
+    draft after the question and the results with the note as the request."""
+    from tests.test_chat_attachments import PNG, b64, image
+
+    monkeypatch.setenv("AI_ATTACHMENTS_ENABLED", "true")
+    files = attachments.Turn(files=attachments.read([image()], attachments.limits()))
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (FINAL, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc, files=files)
+    assert len(cc.requests) == 2 and FINAL in shown(turn)
+    block = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64(PNG)}}
+    _, first = claude_code.prompt_of(cc.requests[0]["messages"])
+    _, again = claude_code.prompt_of(cc.requests[1]["messages"])
+    assert first.content[0] == block and [b for b in first.content if b["type"] == "image"] == [block]
+    assert [b for b in again.content if b["type"] == "image"] == [block]
+    at = again.content.index(block)
+    assert again.content[at - 1] == {"type": "text", "text": "Conversation so far:\n<<<\nUser: "}
+    rest = again.content[at + 1]["text"]
+    assert rest.startswith(attachments.saved_question(QUESTION, files.files) + "\n\nAssistant: " + DRAFT + "\n>>>\n")
+    (note,) = notes_of(cc.requests[1]["messages"])
+    assert rest.endswith("\n>>>\n\nCurrent request:\n" + note) and len(again.content) == at + 2
 
 
 def _same_turn(*responses_per_answer):
