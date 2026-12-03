@@ -856,10 +856,14 @@ def _unaddressed(cause: Ref, calls: Sequence[Call], answer: str, at: Optional[da
 
 
 def _calls_said(text: str) -> set[int]:
-    """The call numbers a text names (_CALL_SAID)."""
+    """The call numbers a text names (_CALL_SAID). A number past int()'s digit limit (4,300) names no call."""
     out: set[int] = set()
     for m in _CALL_SAID.finditer(text or ""):
-        out.update(int(n) for n in re.findall(r"\d+", m.group(1) or m.group(2) or m.group(3) or ""))
+        for n in re.findall(r"\d+", m.group(1) or m.group(2) or m.group(3) or ""):
+            try:
+                out.add(int(n))
+            except ValueError:
+                continue
     return out
 
 

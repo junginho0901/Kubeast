@@ -1,4 +1,4 @@
-"""ai.causeMode (AI_CAUSE_MODE, chart ai.causeMode, on by default): a question that asks why something fails or is slow,
+"""ai.causeMode (AI_CAUSE_MODE, chart ai.causeMode, off by default): a question that asks why something fails or is slow,
 what the root cause is or what is wrong, or asks for the problems of a cluster or a namespace (is_cause_question), is
 investigated in AI Chat as every alert investigation is:
 
@@ -17,9 +17,9 @@ investigated in AI Chat as every alert investigation is:
   against what a log read shows, whether or not a cause is named); once, the model is told
   what failed, one line each, to check with the tools or correct — with the axes' note in one message when both come at
   once, two notes in all at most, never while the last round's calls all failed;
-- in AI Chat with an API key, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads
-  made as the model's calls are, put together as one tool result, call 0; the axes count its reads and the checks read
-  them as call 0 (Turn.brief_read);
+- in AI Chat, before the first model call, the incident brief (ai/cause_brief.py): a fixed set of reads made as the
+  model's calls are, put together as one tool result, call 0 (on a Claude subscription in the request Claude Code starts
+  from); the axes count its reads and the checks read them as call 0 (Turn.brief_read);
 - in AI Chat the model weighs 2 to 4 hypotheses and ends its answer with them as a block, each tool result carrying its
   call number (ai/cause_ledger.py); before the answer is kept code holds the block to the calls, and what is not closed
   goes in the checks' lines of the same note; the block is not shown or saved, the hypotheses ruled out are in its place;
@@ -30,8 +30,9 @@ investigated in AI Chat as every alert investigation is:
   message in its usage (`cause_axes`, `cause_checks`, `cause_ledger`, and `cause_brief`), an investigation in its result.
 
 Off, or for any other question, the chat and the investigations are as before to the byte. The floating chat and the MCP
-server keep their paths, and a Claude subscription's own loop is not told the axes, the checks or the hypotheses not closed
-(its calls are counted, its answer checked and its hypotheses read and shown).
+server keep their paths. On a Claude subscription the chat's note goes to the model through one more run of Claude Code,
+whose request holds the draft, then the results so far and the note, as the API-key loop's messages hold them; the runs
+share ai.providers.claudeCode.maxTurns, as the API-key loop's calls share ai.chat.maxSteps.
 """
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ from app.services.investigation import numbers
 
 
 def on() -> bool:
-    """AI_CAUSE_MODE (chart ai.causeMode, on in the chart), read with the one switch rule (app/services/switch.py)."""
+    """AI_CAUSE_MODE (chart ai.causeMode, off by default), read with the one switch rule (app/services/switch.py)."""
     return switch.env_on("AI_CAUSE_MODE")
 
 
@@ -595,6 +596,7 @@ class Turn:
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
     asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
+    note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -777,8 +779,12 @@ class Turn:
 
     def record_checks(self) -> dict:
         """What the answer keeps of the checks: those the note named, those the answer the loop ended with still fails,
-        and how many notes were given in all (the axes' too)."""
-        return {"noted": list(self.noted_checks), "kept": list(self.kept_checks), "notes": self.notes}
+        and how many notes were given in all (the axes' too); on a Claude subscription, how a note's run failed when it
+        did (the answer the note was given for then stands)."""
+        out = {"noted": list(self.noted_checks), "kept": list(self.kept_checks), "notes": self.notes}
+        if self.note_run_failed:
+            out["note_run_failed"] = self.note_run_failed
+        return out
 
     def record_ledger(self) -> dict:
         """What the answer keeps of its hypotheses (cause_ledger.record of the answer the loop ended with) and what of
@@ -790,10 +796,11 @@ class Turn:
 class Screen:
     """A Claude subscription's answer as the chat shows it while Claude Code writes it: the text since the last tool call
     goes out up to a hypotheses fence (Turn.visible); at an event that is not text (a tool call) the rest of that text goes
-    out without its block, and at the end (`end`) the answer's rest as Turn.shown makes it."""
+    out without its block, and at the end (`end`) the answer's rest as Turn.shown makes it. With `hold` (a note may still
+    come, as the API-key loop holds a call's text) the text since the last tool call waits for that event or the end."""
 
-    def __init__(self, turn: Turn):
-        self.turn, self.text, self.at = turn, "", 0
+    def __init__(self, turn: Turn, *, hold: bool = False):
+        self.turn, self.text, self.at, self.hold = turn, "", 0, hold
 
     @staticmethod
     def _sse(text: str) -> str:
@@ -819,6 +826,8 @@ class Screen:
             rest = self.end(final=False)
             return ([self._sse(rest)] if rest else []) + [event]
         self.text += piece
+        if self.hold:
+            return []
         upto = self.turn.visible(self.text)
         if upto <= self.at:
             return []

@@ -2098,7 +2098,7 @@ def brief_reads() -> Iterator[None]:
 
 def brief_changes_view_on() -> bool:
     """Whether the incident brief reads the changes view: with AI_TIMELINE_CHANGES or AI_CAUSE_MODE (chart ai.causeMode,
-    whose brief it is), as an alert investigation's step 0 reads it with its own switch. The model is offered the view
+    off by default, whose brief it is), as an alert investigation's step 0 reads it with its own switch. The model is offered the view
     only with AI_TIMELINE_CHANGES (offer_timeline_changes)."""
     return timeline_changes_on() or switch.env_on("AI_CAUSE_MODE")
 
@@ -2392,7 +2392,7 @@ POD_LOGS_WHOLE_PARAMS = {
 
 
 def log_read_whole_on() -> bool:
-    """AI_LOG_READ_WHOLE (chart ai.logReadWhole, on by default; in the ConfigMap every service reads), read with the one
+    """AI_LOG_READ_WHOLE (chart ai.logReadWhole, off by default; in the ConfigMap every service reads), read with the one
     switch rule (app/services/switch.py)."""
     return switch.env_on(LOG_READ_WHOLE)
 

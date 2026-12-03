@@ -48,7 +48,7 @@ describe('the floating chat button and a list footer on a page', () => {
   })
 
   it('Layout marks its main as having the floating chat only when it draws the chat', () => {
-    expect(layoutSrc).toContain('{aiOn && <FloatingAIChat />}')
+    expect(layoutSrc).toMatch(/\{aiOn && \(\s*<ScreenBoundary place="chat"[^>]*>\s*<FloatingAIChat \/>\s*<\/ScreenBoundary>\s*\)\}/)
     expect(layoutSrc).toMatch(/<main className=\{`[^`]*\$\{aiOn \? ' floating-chat-room' : ''\}`\}>/)
   })
 

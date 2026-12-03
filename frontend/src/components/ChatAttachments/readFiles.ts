@@ -4,6 +4,7 @@
 
 import type { AttachmentLimits } from '@/services/api/types'
 import { wireBytes, type PendingAttachment } from '@/services/chatAttachments'
+import type { AttachmentState } from './state'
 
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
 export const TEXT_EXTENSIONS = ['.log', '.txt', '.yaml', '.yml', '.json', '.csv', '.md'] as const
@@ -15,7 +16,7 @@ export const QUALITY = 0.92
 // what the question's own text and the request's JSON take beside the files
 const BODY_MARGIN = 256 * 1024
 
-export type RefusalReason = 'type' | 'imageTooLarge' | 'textTooLarge' | 'notUtf8' | 'tooManyImages' | 'tooManyFiles' | 'request' | 'unreadable'
+export type RefusalReason = 'type' | 'imageTooLarge' | 'textTooLarge' | 'notUtf8' | 'tooManyImages' | 'tooManyFiles' | 'request' | 'unreadable' | 'late'
 
 export interface Refusal {
   name: string
@@ -183,6 +184,57 @@ export async function readFiles(
     added.push(item)
   }
   return { added, refused }
+}
+
+// The files just read that still fit beside those the question holds now, by the same counts and size as readFiles.
+export function stillFits(
+  added: PendingAttachment[],
+  limits: AttachmentLimits,
+  current: PendingAttachment[],
+): { added: PendingAttachment[]; refused: Refusal[] } {
+  const kept: PendingAttachment[] = []
+  const refused: Refusal[] = []
+  let images = current.filter((a) => a.kind === 'image').length
+  let texts = current.length - images
+  let body = current.reduce((n, a) => n + wireBytes(a), 0)
+  const bodyMax = limits.maxRequestMB * MIB - BODY_MARGIN
+  for (const item of added) {
+    const image = item.kind === 'image'
+    if (image && images >= limits.maxImages) {
+      refused.push({ name: item.name, reason: 'tooManyImages', values: { count: limits.maxImages } })
+    } else if (!image && texts >= limits.maxTextFiles) {
+      refused.push({ name: item.name, reason: 'tooManyFiles', values: { count: limits.maxTextFiles } })
+    } else if (body + wireBytes(item) > bodyMax) {
+      refused.push({ name: item.name, reason: 'request', values: { mb: limits.maxRequestMB } })
+    } else {
+      if (image) images += 1
+      else texts += 1
+      body += wireBytes(item)
+      kept.push(item)
+    }
+  }
+  return { added: kept, refused }
+}
+
+// A pick, paste or drop, read after those before it: checked again when read, kept only for the question it was for.
+export async function addFiles(
+  files: File[],
+  limits: AttachmentLimits,
+  state: AttachmentState,
+  shrink: (file: File, edge: number) => Promise<Shrunk> = shrinkImage,
+): Promise<void> {
+  if (files.length === 0) return
+  await state.queue(async () => {
+    const question = state.question()
+    const read = await readFiles(files, limits, state.latest(), shrink)
+    if (state.question() !== question) {
+      state.setRefusals([...read.refused, ...read.added.map((a): Refusal => ({ name: a.name, reason: 'late' }))])
+      return
+    }
+    const fit = stillFits(read.added, limits, state.latest())
+    if (fit.added.length > 0) state.setItems([...state.latest(), ...fit.added])
+    state.setRefusals([...read.refused, ...fit.refused])
+  })
 }
 
 // The files of a paste or a drop: the clipboard's or the drag's file items.

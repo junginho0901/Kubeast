@@ -79,7 +79,7 @@ type Config struct {
 	// The timeline's changes view (GET …/timeline/changes): served with chart ai.timelineChanges (AI_TIMELINE_CHANGES),
 	// with alert investigations on and their step 0 reading it (ALERT_INVESTIGATION_ENABLED and
 	// ALERT_INVESTIGATION_CHANGES_FIRST), or with the AI on and the cause question mode's incident brief reading it
-	// (AI_ENABLED and AI_CAUSE_MODE, chart ai.causeMode); otherwise the routes answer 404, as before the view.
+	// (AI_ENABLED and AI_CAUSE_MODE, chart ai.causeMode, off by default); otherwise the routes answer 404, as before the view.
 	TimelineChangesView bool
 
 	// The changes view's further sources (chart ai.timelineChangesMore, off by default): Jobs made, NetworkPolicy and

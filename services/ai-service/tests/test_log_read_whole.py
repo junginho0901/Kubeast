@@ -1,4 +1,4 @@
-"""k8s_get_pod_logs with AI_LOG_READ_WHOLE (chart ai.logReadWhole, on by default), whose whole-log read tool-server makes
+"""k8s_get_pod_logs with AI_LOG_READ_WHOLE (chart ai.logReadWhole, off by default), whose whole-log read tool-server makes
 (pod_log_whole.go): the tool says what it reads and answers and takes head_lines, summary, since_time and until_time, the
 chat sends tool-server how much of a result the model reads and tail_lines only when the model gave it, and the answer,
 which starts with what was read, is cut keeping its start. Off, the tool, the call and the cut are as they were.

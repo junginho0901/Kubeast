@@ -16,7 +16,7 @@ import { DaemonSetTable } from '@/pages/workloads/daemonsets/DaemonSetTable'
 import type { DaemonSetInfo, DeploymentInfo } from '@/services/api'
 import { WorkloadActionBody, type WorkloadActionBodyProps } from './WorkloadActionBody'
 import { WorkloadMenuItems } from './WorkloadRowMenu'
-import { imageProblem, parseReplicas, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
+import { imageProblem, parseReplicas, rowMenuKey, scalingHpa, specReplicas, templateContainers, workloadActionReady, workloadActionsOf, workloadEditPermission, type WorkloadAction } from './workloadActions'
 
 // The buttons of a Deployment, StatefulSet or DaemonSet: which a kind has, who sees them (the permission the AI asks for
 // the same change), and what the confirm window says before anything is sent.
@@ -247,6 +247,18 @@ describe('a list row\'s menu', () => {
     const items = (kind: string) => [...render(createElement(WorkloadMenuItems, { kind, onPick: () => {} })).matchAll(/workload-row-action-(\w+)/g)].map((m) => m[1])
     expect(items('DaemonSet')).toEqual(['restart', 'image'])
     expect(items('StatefulSet')).toEqual(['restart', 'scale', 'image'])
+  })
+
+  it('Escape in an open row menu, on an item or its button, closes it and focuses the button; every key stays out of the row', () => {
+    const calls: string[] = []
+    const press = (key: string, open: boolean) => {
+      calls.length = 0
+      rowMenuKey({ key, stopPropagation: () => calls.push('stop'), preventDefault: () => calls.push('prevent') }, open, () => calls.push('close'), () => calls.push('focus button'))
+      return [...calls]
+    }
+    expect(press('Escape', true)).toEqual(['stop', 'prevent', 'close', 'focus button'])
+    expect(press('Escape', false)).toEqual(['stop'])
+    for (const key of ['ArrowDown', 'Enter', 'Tab', 'a']) expect(press(key, true), key).toEqual(['stop'])
   })
 })
 
