@@ -187,7 +187,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
     - 주소
     - 인증(bearer/basic, `cluster-prometheus-<id>` Secret에 보관)
     - 클러스터 레이블 값
-    - 테넌트: 멀티테넌트를 켠 Grafana Mimir(기본값)에 그 주소와 함께 `X-Scope-OrgID`로 보냅니다(테넌트 페더레이션을 켰다면 `|`로 이은 여러 테넌트). 비우면 보내지 않습니다. 배포 전체 저장소의 테넌트는 `features.prometheus.tenant`이고, 클러스터 자신의 주소에는 쓰지 않습니다.
+    - 테넌트: 멀티테넌트를 켠 Grafana Mimir(기본값)의 클러스터별 주소로 요청할 때 `X-Scope-OrgID` 헤더에 테넌트를 지정합니다(테넌트 페더레이션을 켰다면 `|`로 연결한 여러 테넌트). 비워 두면 헤더를 보내지 않습니다. 배포 전체 저장소의 테넌트는 `features.prometheus.tenant`이고, 클러스터별 주소에는 적용되지 않습니다.
   - 레이블 값이 있으면 모든 PromQL의 벡터 셀렉터에 `cluster="<값>"`(이름은 `features.prometheus.clusterLabel`)을 파서로 주입해 그 클러스터 시리즈만 봅니다.
   - Grafana 데이터소스를 거쳐야만 저장소에 접근할 수 있다면 아래 주소와 인증 방식을 지정하세요. 로그 저장소에도 같은 설정을 적용할 수 있습니다([docs/ko/cluster-requirements.md](cluster-requirements.md) §3·§14, dev `scripts/kind-grafana.sh`).
     - 주소: Grafana 데이터소스 프록시(`https://<Grafana>/api/datasources/proxy/uid/<데이터소스 UID>`)
@@ -399,7 +399,7 @@ curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer
   - `groups`: `nodes`, `clusterScoped`, `namespaced` 그룹
   - `kinds`: `clusterScoped` · `namespaced` 그룹의 리소스 이름. `features.sharedWatch.excludeKinds`와 같은 이름을 사용합니다(예: `storageclasses`, `pods`). 종류를 끄면 모든 네임스페이스에 적용됩니다.
   - `clusters`: 등록한 클러스터의 ID
-  - `listReads`: `true`면 목록 읽기 공유(`features.sharedWatch.listReads`)만 끕니다. 다음 읽기부터 목록 화면의 읽기가 사용자 신원으로 돌아가고 watch 공유는 그대로입니다. 위 항목으로 끈 종류 · 클러스터의 목록 읽기도 함께 꺼집니다.
+  - `listReads`: `true`면 목록 읽기 공유(`features.sharedWatch.listReads`)만 끕니다. 다음 조회부터 목록 화면은 사용자 신원으로 읽습니다. watch 공유는 그대로 유지합니다. 위 항목에서 공유를 끈 종류나 클러스터는 목록 조회도 공유하지 않습니다.
 - `reason`은 필수입니다. 설정을 변경할 때마다 이전 비활성화 목록을 `k8s.livelist.share_switch`에 기록합니다. 개별 감시로 전환한 목록은 각각 `k8s.livelist.share_handover`에 기록합니다.
 - API 역할의 k8s-service는 각각 약 6초 안에 비활성화 목록을 읽습니다. Redis 알림을 받으면 즉시 읽습니다. 공유를 끄면 공유 watch를 쓰던 목록은 사용자가 마지막으로 받은 이벤트부터 사용자 신원의 watch로 이어집니다. 화면은 그대로 유지되며 다시 읽을 시점이 된 목록만 갱신합니다. 공유를 다시 켜면 다음에 목록을 열 때 공유 watch에 연결합니다.
 - 확인: 모든 파드의 `kubeast_ws_shared_switch_version` 값이 같고 `kubeast_ws_shared_subscribers`가 0인지 확인하세요.

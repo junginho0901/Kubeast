@@ -9,7 +9,7 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 - 서비스는 입력이 규칙에 맞지 않으면 변경을 실행하지 않고 400을 반환합니다. 다른 상태 코드를 사용하는 경우는 표에 따로 표시했습니다. FastAPI가 본문이나 쿼리 값의 형식을 거절하면 422입니다.
 - 각 규칙은 코드에서 확인했고, 파일과 줄 번호는 마지막으로 대조한 소스를 가리킵니다. 규칙을 바꾸는 PR에서는 이 문서도 함께 고칩니다.
 - 이 문서의 숫자와 코드의 숫자가 다르면 `TestInputRulesPageMatchesToolArgumentChecks`(tool-server)와 `TestInputRulesPageNumbers`(auth-service)가 실패합니다.
-- Kubeast 서비스는 `multipart/form-data` 본문을 처리하지 않습니다. AI 채팅 질문에 붙인 파일(`ai.attachments`, 기본 꺼짐)은 두 채팅 경로의 JSON 본문 안에 base64로 들어오며, 그 한도는 다음 절에 있습니다.
+- Kubeast 서비스는 `multipart/form-data` 본문을 처리하지 않습니다. AI 채팅 질문에 붙인 파일(`ai.attachments`, 기본 꺼짐)은 두 채팅 경로에서 JSON 본문에 base64로 인코딩해 전송합니다. 요청 크기 한도는 다음 절을 참고하세요.
 - "인쇄 가능한 글자"에는 U+0020 아래 글자와 U+007F가 없습니다. 바이트 길이는 UTF-8 바이트로 재고, 글자 길이는 유니코드 코드 포인트로 셉니다. 한글 한 음절은 한 글자입니다.
 
 ## 1. 모든 요청

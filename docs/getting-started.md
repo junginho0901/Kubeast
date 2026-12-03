@@ -78,7 +78,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### Upgrade
 
-Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
+Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
@@ -469,7 +469,7 @@ So these are the same as on the API key path: the tool list, approval cards for 
   - A slot becomes available after 60 seconds if its server stops holding it, for example after a crash or node loss.
   - The `claude_code_slots` table stores lane, slot, owner and heartbeat_at. The owner is the ai-service pod name followed by 12 random hex characters generated for that run. Rows contain no user or conversation identifier.
   - If the database does not respond and the server cannot refresh a slot for 60 seconds, the next run can take the slot. The original run still finishes. Until then the install runs one more than `maxConcurrentTotal`, but each server still enforces `maxConcurrent`.
-  - One turn is capped at `turnTimeoutSeconds` (default 600 seconds; 300 up to 0.8.2) and `maxTurns` (default 20 model calls, as `ai.chat.maxSteps`; 10 up to 0.8.2). The time is one Claude Code run's whole, its model and tool calls together: a run past it ends the answer with an error, not with the closing call below. A run that does not end holds its slot that long, so with `maxConcurrent` 2 another question may end as busy after `queueWaitSeconds`.
+  - One turn is capped at `turnTimeoutSeconds` (default 600 seconds, 300 through 0.8.2) and `maxTurns` (default 20 model calls, the same as `ai.chat.maxSteps`, 10 through 0.8.2). The time limit covers a whole Claude Code run, including its model and tool calls. A run that exceeds it ends the answer with an error instead of the closing call below. A run that does not end holds its slot until then, so with `maxConcurrent` at 2 another question may end as busy after `queueWaitSeconds`.
   - When a chat turn reaches `maxTurns`, one more run answers from the existing tool results without calling tools. It occupies a slot and has its own `turnTimeoutSeconds`.
   - Each turn starts one Claude Code process, which can use about 300 MB. With the provider on, ai-service gets the larger of `resources.aiService.limits.memory` (default 1Gi) and `ai.providers.claudeCode.memoryLimit` (default 2Gi for the service, 2 chat processes and the investigator's process). If you increase `maxConcurrent`, add about 300 MB to `memoryLimit` per additional process. Setting `""` uses `resources.aiService.limits.memory`.
 - **Waiting**: a turn whose slot is not free waits up to `queueWaitSeconds` (default 60).
