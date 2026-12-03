@@ -500,9 +500,11 @@ features:
                              # answers, asked as themselves, that they may list and watch the kind there), and only a read started
                              # after the RESYNC that opened their turn reaches them. A list with a selector or any parameter but
                              # watch, a list on a watch of its own, the kinds with no shared list read (pods, events, namespaces,
-                             # nodes, the kinds read through the dynamic client), a check that does not pass and a read that fails
-                             # each get ROWS_NONE, and the screen reads the list as before; so does a screen that hears nothing within
-                             # 15 s, or no end of the rows within 20 s of their start. The screens ask only where
+                             # nodes, the kinds read through the dynamic client), a check that does not pass, a read that fails and a
+                             # list longer than 2 MiB each get ROWS_NONE, and the screen reads the list as before; so does a screen
+                             # that hears nothing within 15 s, or no end of the rows within 20 s of their start. A list longer than
+                             # 256 KiB comes in several ROWS of whole rows, with the socket's ALIVE frames between them, so a slow
+                             # link keeps its socket while it comes. The screens ask only where
                              # /api/v1/cluster/features says firstRows; off, k8s-service ignores the ask and every frame is the bytes
                              # it was. Whatever turns a kind's list reads back to each person turns its first rows back too, and the
                              # off list's firstRows turns them off alone while the servers run (operations.md)

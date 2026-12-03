@@ -1,4 +1,6 @@
-# Upgrading from 0.8.3
+**English** | [한국어](ko/upgrade-0.8.4.md)
+
+# Upgrading from 0.8.3 to 0.8.4
 
 **Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change.
 
@@ -41,7 +43,7 @@ With `firstRows` on, a live list of a kind whose list reads are shared gets its 
 
 2. Upgrade with `--reset-then-reuse-values`. k8s-service gains `SHARED_WATCH_FIRST_ROWS` and `SHARED_WATCH_FIRST_ROWS_CHECK`, so its pods roll once.
 3. With `firstRowsCheck` on, first rows go only when the person's own read gives the same bytes. `kubeast_shared_first_rows_check_total{result="differ"}` should stay at 0; a `differ` writes one log line with the lengths, the row counts and where the two reads first differ, never a row. Compare mode reads each list twice, so turn `firstRowsCheck` off once it has run under your crowds.
-4. `kubeast_shared_first_rows_total{result="sent"}` grows while people open lists. Its `none` and `dropped` reasons say which lists still read as before and why ([Metrics](metrics.md)).
+4. `kubeast_shared_first_rows_total{result="sent"}` grows while people open lists. Its `none` and `dropped` reasons say which lists still read as before and why ([Metrics](metrics.md)). A list longer than 2 MiB always reads as before (`big`), and one longer than 256 KiB comes in several frames.
 
 ## 3. While the pods roll
 
