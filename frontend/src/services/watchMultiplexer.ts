@@ -27,6 +27,9 @@ type ServerMessage = {
   | { type: 'CHANGED' }
 )
 
+// The frame a server sends first and with every ping to a socket that asks (alive=1); no listener gets it.
+type AliveMessage = { type: 'ALIVE' }
+
 type Listener = (msg: ServerMessage) => void
 
 const getWsBase = () => {
@@ -50,6 +53,14 @@ const refusedWait = (tries: number) => Math.min(REFUSED_WAIT_MS * 2 ** tries, RE
 
 const tabHidden = () => typeof document !== 'undefined' && document?.visibilityState === 'hidden'
 
+// A server that sends ALIVE frames sends one before anything else and one with each ping (every 25 s), which the browser
+// does not see. A socket of such a server with no frame for QUIET_MS, or none within FIRST_FRAME_MS of opening, stopped
+// carrying what the server sends (the upgrade answered and not a byte after it): it is let go and another opened. A
+// socket whose first frame is something else is of a server that does not send them, and is not watched.
+export const FIRST_FRAME_MS = 10_000
+export const QUIET_MS = 60_000
+const QUIET_CLOSE_CODE = 4408
+
 class WebSocketMultiplexer {
   private socket: WebSocket | null = null
   private listeners = new Map<string, Set<Listener>>()
@@ -71,6 +82,9 @@ class WebSocketMultiplexer {
   // the watches a frame has answered on this socket
   private answered = new Set<string>()
   private closeListeners = new Set<() => void>()
+  // whether the server of the last socket that had a frame sends ALIVE frames, and the wait for the next frame
+  private serverSendsAlive = false
+  private quietTimer: ReturnType<typeof setTimeout> | null = null
 
   private getReconnectDelay(): number {
     // exponential backoff: 1s → 2s → 4s → 8s → 16s → 30s (max); a restart closes every socket at once, so each waits half of that to all of it.
@@ -83,6 +97,52 @@ class WebSocketMultiplexer {
   private stopSteadyTimer() {
     if (this.steadyTimer) clearTimeout(this.steadyTimer)
     this.steadyTimer = null
+  }
+
+  private stopQuietTimer() {
+    if (this.quietTimer) clearTimeout(this.quietTimer)
+    this.quietTimer = null
+  }
+
+  // Waits ms for socket's next frame; none lets the socket go.
+  private waitForFrame(socket: WebSocket, ms: number) {
+    this.stopQuietTimer()
+    this.quietTimer = setTimeout(() => {
+      this.quietTimer = null
+      if (this.socket === socket) this.letGoQuiet(socket)
+    }, ms)
+  }
+
+  // Lets go of a socket that stopped carrying the server's frames: its close may never come, so this goes on as its
+  // close would, and another socket opens after the wait.
+  private letGoQuiet(socket: WebSocket) {
+    socket.onclose = null
+    socket.onmessage = null
+    try {
+      socket.close(QUIET_CLOSE_CODE, 'no frame')
+    } catch {
+      // closing already
+    }
+    this.socketEnded()
+  }
+
+  private socketEnded(code?: number) {
+    this.socket = null
+    this.connecting = null
+    this.stopSteadyTimer()
+    this.stopQuietTimer()
+    this.answered.clear()
+    this.closeListeners.forEach((listener) => listener())
+    if (code === SESSION_ENDED_CLOSE_CODE) {
+      const lastEnd = this.lastSessionEnd
+      this.lastSessionEnd = Date.now()
+      void liveSessionEnded(lastEnd).then((reopen) => {
+        if (reopen) this.scheduleReconnect()
+      })
+      return
+    }
+    // with subscriptions left, it connects again after the backoff
+    this.scheduleReconnect()
   }
 
   private scheduleReconnect() {
@@ -210,38 +270,33 @@ class WebSocketMultiplexer {
     // which a user with a grant on another cluster only cannot open. Each
     // REQUEST message still names its own clusterId and is gated again.
     const cid = getCurrentClusterID()
-    const wsUrl = `${getWsBase()}/api/v1/cluster/wsMultiplexer${cid ? `?cluster=${encodeURIComponent(cid)}` : ''}`
+    const wsUrl = `${getWsBase()}/api/v1/cluster/wsMultiplexer?${cid ? `cluster=${encodeURIComponent(cid)}&` : ''}alive=1`
     const socket = new WebSocket(wsUrl)
     this.socket = socket
 
+    // The first frame says whether this server sends ALIVE frames; while it does, each frame waits for the next.
+    let framed = false
     socket.onmessage = (evt) => {
       try {
-        this.dispatch(JSON.parse(evt.data) as ServerMessage)
+        const msg = JSON.parse(evt.data) as ServerMessage | AliveMessage
+        if (this.socket === socket) {
+          if (!framed) this.serverSendsAlive = msg.type === 'ALIVE'
+          if (this.serverSendsAlive) this.waitForFrame(socket, QUIET_MS)
+          else this.stopQuietTimer()
+        }
+        framed = true
+        if (msg.type !== 'ALIVE') this.dispatch(msg)
       } catch (err) {
         console.warn('watch multiplexer parse error', err)
       }
     }
 
-    socket.onclose = (event) => {
-      this.socket = null
-      this.connecting = null
-      this.stopSteadyTimer()
-      this.answered.clear()
-      this.closeListeners.forEach((listener) => listener())
-      if (event?.code === SESSION_ENDED_CLOSE_CODE) {
-        const lastEnd = this.lastSessionEnd
-        this.lastSessionEnd = Date.now()
-        void liveSessionEnded(lastEnd).then((reopen) => {
-          if (reopen) this.scheduleReconnect()
-        })
-        return
-      }
-      // 구독자가 남아있으면 backoff 후 자동 reconnect.
-      this.scheduleReconnect()
-    }
+    socket.onclose = (event) => this.socketEnded(event?.code)
 
     this.connecting = (async () => {
       await this.waitForOpen(socket)
+      // a socket of a server that sent ALIVE frames before gets its first within FIRST_FRAME_MS
+      if (this.serverSendsAlive && !framed && this.socket === socket) this.waitForFrame(socket, FIRST_FRAME_MS)
       // 연결 성공: 기존 구독 전부 재전송, and the backoff counter starts over once the socket has stayed open.
       this.stopSteadyTimer()
       this.steadyTimer = setTimeout(() => {
@@ -283,6 +338,7 @@ class WebSocketMultiplexer {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     this.reconnectTimer = null
     this.stopSteadyTimer()
+    this.stopQuietTimer()
     this.reconnectAttempts = 0
     this.lastSessionEnd = 0
     this.connecting = null
