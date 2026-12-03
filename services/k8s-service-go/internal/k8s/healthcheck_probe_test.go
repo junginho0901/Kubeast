@@ -34,6 +34,10 @@ func probeService(t *testing.T, url string, opts ServiceOptions) *Service {
 	return s
 }
 
+// refusedAddress is a cluster address that refuses the connection. The port of a server the test has closed does not
+// stay refused: the next listener on port 0, the stand-in API server of a later case, can get it and answer.
+const refusedAddress = "http://127.0.0.1:1"
+
 // shortProbe gives the sweep's probe d instead of its 5 s until the test ends.
 func shortProbe(t *testing.T, d time.Duration) {
 	t.Helper()
@@ -232,9 +236,6 @@ func TestACredentialPluginThatFailsFailsTheProbe(t *testing.T) {
 // within the probe's time opens it and writes disconnected. Each from a breaker closed and from one open.
 func TestTheProbeReadsWhatItsCallGotFromTheCluster(t *testing.T) {
 	shortProbe(t, 300*time.Millisecond)
-	refused := httptest.NewServer(http.NotFoundHandler())
-	refusedURL := refused.URL
-	refused.Close()
 	silent := silentListener(t)
 	for name, c := range map[string]struct {
 		status  int           // /version's answer, 0 = the version
@@ -252,7 +253,7 @@ func TestTheProbeReadsWhatItsCallGotFromTheCluster(t *testing.T) {
 		"a proxy's 404":                     {status: http.StatusNotFound, inFront: true, down: true, wrote: "disconnected"},
 		"a proxy's 502":                     {status: http.StatusBadGateway, inFront: true, down: true, wrote: "disconnected"},
 		"no answer within the probe's time": {delay: 2 * time.Second, down: true, wrote: "disconnected"},
-		"refused":                           {url: refusedURL, down: true, wrote: "disconnected"},
+		"refused":                           {url: refusedAddress, down: true, wrote: "disconnected"},
 		"a TLS handshake that does not end": {url: silent, down: true, wrote: "disconnected"},
 	} {
 		for _, open := range []bool{false, true} {
