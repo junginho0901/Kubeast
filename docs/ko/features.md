@@ -405,7 +405,7 @@
 - 어느 클러스터에서든 노드 셸의 Namespace(`nodeShell.namespace`)는 `resource.node.shell`을 가진 사람만 쓸 수 있습니다. 이 Namespace에서는 컨테이너를 호스트 수준의 권한으로 실행하는 파드를 허용하고, 노드 셸 로그에는 셸 화면의 내용이 담깁니다. 그래서 이 권한이 없으면 Namespace 안에서 아무것도 변경할 수 없고 파드의 exec·attach, 로그 파일, 로그에도 접근할 수 없습니다([자세히](cluster-requirements.md#9-노드-셸)).
 - **AI 도구에도 화면과 같은 권한 검사가 적용됩니다.** `ai.tool.<도구>`는 도구를 사용할 권한입니다. 채팅과 MCP 모두 호출할 때마다 대상 클러스터에서 해당 화면의 라우트가 요구하는 권한까지 확인합니다. 클러스터 RBAC에서 커스텀 역할 그룹에 더 넓은 권한을 바인딩했더라도 AI로 할 수 있는 작업은 해당 역할의 화면에서 허용하는 범위까지입니다.
   - `k8s_delete_resource`는 `resource.<kind>.delete`가 필요합니다.
-  - `k8s_patch_resource`, `k8s_scale`, annotate·label 도구, restart·pause·resume의 `k8s_rollout`은 `resource.<kind>.edit`이 필요합니다.
+  - `k8s_patch_resource`, `k8s_scale`, annotate·label 도구, restart·pause·resume의 `k8s_rollout`은 `resource.<kind>.edit`이 필요합니다. Deployment·StatefulSet·DaemonSet의 재시작·스케일·이미지 바꾸기 단추도 같은 권한을 묻습니다([워크로드 단추](#워크로드-단추)).
   - `k8s_create_resource`는 `resource.<kind>.create`가 필요합니다.
   - `k8s_apply_manifest`와 미리 보기 `k8s_diff`에는 `resource.<kind>.edit`이 필요합니다. `kubectl apply`는 없는 객체를 만들기도 하므로, 아직 없는 객체에는 `resource.<kind>.create`도 필요합니다. 이 권한이 없으면 먼저 사용자 권한으로 객체를 조회하고, 객체가 없거나 클러스터가 답하지 않으면 거절합니다.
   - `k8s_execute_command`는 `resource.pod.exec`, undo의 `k8s_rollout`은 `resource.workload.rollback`이 필요합니다.
@@ -558,6 +558,22 @@
   - 키보드: 터미널(Pod Exec, Node Shell)에서는 Tab과 Esc가 셸로 전달됩니다. Ctrl+M(Mac은 Ctrl+Shift+M)을 누르면 Tab이 초점을 터미널 밖으로 옮기고, 다시 누르면 셸로 돌아갑니다. 터미널 아래 줄에 이 동작이 안내됩니다. YAML 편집기에서는 Tab이 들여쓰기이며, Monaco의 같은 키를 사용해 초점을 이동할 수 있습니다. 편집 중에는 편집기 아래 줄에 이 동작이 안내됩니다. Edit 뒤에는 초점이 편집기로 이동합니다. 저장했거나 변경할 내용이 없었던 Apply 뒤에는 YAML을 다시 읽은 다음 Edit로 이동하고, Cancel 뒤에는 바로 Edit로 이동합니다. 실패했거나 보내지 않은 Apply 뒤에는 Apply에 남습니다. 선택하거나 Esc로 닫은 목록은 초점을 해당 단추로 돌려줍니다. YAML 탭의 Refresh는 YAML을 다시 읽는 동안에도 초점을 유지합니다. Pod 드로어의 로그 상자, 로그 파일·로그 검색 상자, Cluster View의 Logs 탭은 Tab 순서에 포함되어 키보드로 스크롤할 수 있습니다.
 - 목록에서 드로어나 창을 여는 행은 Tab으로 이동하고 Enter나 Space로 열 수 있습니다. 드로어를 닫으면 초점이 해당 행으로 돌아가며, 행이 사라졌다면 목록으로 돌아갑니다. 표의 행에 초점이 가면 화면 읽기 프로그램은 칸의 글자를 행 이름으로 읽습니다.
 - 실시간 갱신 — WebSocket 멀티플렉서로 리소스 변경 스트리밍
+
+### 워크로드 단추
+
+Deployment·StatefulSet·DaemonSet의 목록 행 메뉴(⋯)와 드로어 머리에 **재시작**, **스케일**, **이미지 바꾸기**가 있습니다. DaemonSet은 노드마다 Pod를 하나씩 돌리므로 스케일이 없습니다.
+
+- **재시작**은 `kubectl rollout restart`처럼 pod template의 `kubectl.kubernetes.io/restartedAt`을 지금 시각으로 씁니다. Pod는 업데이트 전략에 따라 새로 바뀝니다. 멈춘(paused) Deployment는 kubectl처럼 409로 거절합니다.
+- **스케일**은 `kubectl scale`처럼 scale 하위 자원으로 레플리카 수를 정합니다. 0부터의 정수를 받습니다.
+  - 그 Namespace의 HorizontalPodAutoscaler가 이 워크로드를 대상으로 하면, 창이 그 이름을 보이고 곧 레플리카를 되돌릴 수 있다고 알려 줍니다. 창은 그 Namespace의 HPA를 그 사람으로 읽습니다. 읽지 못하면 아무것도 알리지 않습니다.
+- **이미지 바꾸기**는 `kubectl set image`처럼 이름으로 고른 컨테이너나 init 컨테이너 하나의 이미지를 바꿉니다. 이미 그 이미지면 아무것도 보내지 않습니다.
+- 셋 다 창을 엽니다. 창은 워크로드를 지금 상태로 다시 읽고, 보내기 전에 무엇이 바뀌는지 알려 줍니다.
+- Argo CD: Application이 관리하는 워크로드면 창이 다음 동기화 때 되돌아간다고 알려 줍니다(`gitops.argocd.mode: warn`). `block` 모드에서는 드로어에 단추가 없고, 행에서 연 창은 콘솔에서 바꿀 수 없다고 알리고 아무것도 보내지 않습니다. 서버도 그곳의 다른 쓰기처럼 409로 거절합니다.
+- 권한: 각 단추는 그 클러스터의 `resource.<kind>.edit`을 묻습니다. 같은 종류에서 AI의 `k8s_rollout` restart·`k8s_scale`·`k8s_patch_resource`가 묻는 권한과 같습니다. Write와 Admin에는 있고 Read에는 없습니다. 사용자 정의 역할은 그 종류의 edit이 있으면 씁니다. 역할 편집 화면의 Restart 키(`resource.workload.restart`)로는 열리지 않습니다. AI의 재시작도 그 키로는 열리지 않습니다.
+  - 드로어는 Delete와 YAML Apply처럼 그 객체를 patch할 수 있는지 클러스터에도 묻습니다.
+  - 행 메뉴는 목록의 만들기 단추처럼, 서버가 그 행의 Namespace에서 그 사람의 쓰기를 받는 곳에만 보입니다(`writeGuardedNamespaces`). 그래서 목록은 행마다 묻지 않습니다. 그 객체에 대한 클러스터의 답은 창에서 나옵니다.
+  - 단추를 끄는 스위치는 없습니다. 권한이 없는 역할에는 단추가 보이지 않습니다.
+- 감사: 성공과 실패 모두 행을 남깁니다 — `k8s.<kind>.restart`, `k8s.<kind>.scale`(앞뒤 레플리카), `k8s.<kind>.set_image`(컨테이너와 앞뒤 이미지)([감사 로그 계획](audit-log-plan.md) §5-2). 권한 거절은 `k8s.access.denied` 행, Argo CD 가드의 거절은 `k8s.gitops.refuse` 행입니다.
 
 ### NetworkPolicy 보기와 연결 확인
 

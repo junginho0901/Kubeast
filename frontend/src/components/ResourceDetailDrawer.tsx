@@ -25,6 +25,8 @@ import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { argoAppUrl, detectArgoApp } from './resource-detail/gitops'
 import { useResourceYaml } from './resource-detail/useResourceYaml'
 import { ResourceDetailHeader } from './resource-detail/ResourceDetailHeader'
+import { WorkloadActionButtons } from './resource-detail/workload-actions/WorkloadActionButtons'
+import { workloadActionsOf } from './resource-detail/workload-actions/workloadActions'
 import YamlEditor from './YamlEditor'
 import { ModalFrame } from './ModalFrame'
 import { modalButton } from './modalStyles'
@@ -410,6 +412,9 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
           effectiveRawJson={effectiveRawJson}
           canGoBack={canGoBack}
           canDelete={canDelete && !argoBlocked && !unreadable && !linkPending}
+          actions={workloadActionsOf(kind).length > 0 && ns && mayEdit && !resolving && !argoBlocked && !unreadable && !linkPending
+            ? <WorkloadActionButtons kind={kind} namespace={ns} name={name} />
+            : undefined}
           argo={argo}
           tab={tab}
           tabs={tabs}

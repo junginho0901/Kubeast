@@ -20,6 +20,8 @@ import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { WorkloadRowMenu } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
+import { useWorkloadRowActions } from '@/components/resource-detail/workload-actions/useWorkloadActions'
 
 interface OpenDetailArgs {
   kind: string
@@ -91,7 +93,8 @@ export function StatefulSetTable({
       : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
   }
 
-  const columnCount = 7 + (showNamespaceColumn ? 1 : 0)
+  const rowActions = useWorkloadRowActions('StatefulSet')
+  const columnCount = 7 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0)
 
   return (
     <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
@@ -121,6 +124,7 @@ export function StatefulSetTable({
               <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('statefulsets.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
               </th>
+              {rowActions.column && <th className="py-3 px-4 w-[64px]"><span className="sr-only">{tr('workloadActions.column', 'Actions')}</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700">
@@ -141,6 +145,11 @@ export function StatefulSetTable({
                 </td>
                 <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{sts.service_name || '-'}</span></td>
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(sts.created_at)}</td>
+                {rowActions.column && (
+                  <td className="py-2 px-4 text-right">
+                    {rowActions.rowHasMenu(sts.namespace) && <WorkloadRowMenu kind="StatefulSet" name={sts.name} onPick={rowActions.pick(sts.namespace, sts.name)} />}
+                  </td>
+                )}
               </tr>
             ))}
             {isLoading && (
@@ -159,6 +168,7 @@ export function StatefulSetTable({
           </tbody>
           <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
         </table>
+        {rowActions.element}
       </div>
       <ListPager currentPage={currentPage} totalPages={totalPages} total={filteredLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>

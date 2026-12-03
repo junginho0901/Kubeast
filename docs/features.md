@@ -357,7 +357,7 @@
 - **The node shell's namespace (`nodeShell.namespace`), on any cluster, is for those holding `resource.node.shell`**: anyone else is refused any change there and exec, attach, log files and logs in its pods, since it allows privileged pods and a node shell's log is its screen ([details](cluster-requirements.md#9-node-shell)).
 - **The AI asks what the screens ask.** `ai.tool.<tool>` opens a tool. Each call also needs, in that cluster, what the route behind the same screen asks, in the chat and over MCP, whatever the cluster's RBAC lets the role's group do. Binding a custom role's group gives the AI no more than the role's screens.
   - `k8s_delete_resource` needs `resource.<kind>.delete`.
-  - `k8s_patch_resource`, `k8s_scale`, the annotate and label tools and `k8s_rollout` with restart, pause or resume need `resource.<kind>.edit`.
+  - `k8s_patch_resource`, `k8s_scale`, the annotate and label tools and `k8s_rollout` with restart, pause or resume need `resource.<kind>.edit`. The Restart, Scale and Set image buttons of a Deployment, StatefulSet or DaemonSet ask the same ([Workload buttons](#workload-buttons)).
   - `k8s_create_resource` needs `resource.<kind>.create`.
   - `k8s_apply_manifest` and the preview `k8s_diff` need `resource.<kind>.edit`. `kubectl apply` also creates, so an object that is not there yet also needs `resource.<kind>.create`. Without it the object is looked up as the user first, and the apply is refused if it is not there or the cluster does not say.
   - `k8s_execute_command` needs `resource.pod.exec` and `k8s_rollout` with undo needs `resource.workload.rollback`.
@@ -505,6 +505,22 @@
   - Keyboard: in a terminal (Pod Exec, Node Shell) Tab and Esc go to the shell, and Ctrl+M (Ctrl+Shift+M on a Mac) makes Tab move the focus out of it and back, as the line under the terminal says; in the YAML editor Tab indents and Monaco's same key makes it move the focus, said under the editor while editing; after Edit the focus is in the editor, after an Apply that saved or found nothing to change on Edit once the YAML is read again, after Cancel on Edit, after an Apply that failed or was not sent on Apply, and a list closed by a pick or Esc gives it back to its button. Refresh on the YAML tab keeps the focus while it reads the YAML again. The Pod drawer's log box, the log file and log search boxes and Cluster View's Logs tab take a place in the Tab order, so the keys scroll them.
 - **List rows open from the keyboard**: a row that opens a drawer or a window takes the Tab order and opens on Enter or Space, and closing the drawer gives the focus back to it (or to its list when the row has gone). With the focus, a table row is named by the text of its cells, so a screen reader says the row.
 - **Real-time updates** — resource changes streamed through a WebSocket multiplexer
+
+### Workload buttons
+
+A Deployment, a StatefulSet and a DaemonSet have **Restart**, **Scale** and **Set image** in their list row's menu (⋯) and in their drawer's header. A DaemonSet has no Scale, since it runs one pod per node.
+
+- **Restart** sets the pod template's `kubectl.kubernetes.io/restartedAt` to now, as `kubectl rollout restart` does, and the pods are replaced as the update strategy rolls them. A paused Deployment is refused with 409, as kubectl refuses it.
+- **Scale** sets the replicas through the scale subresource, as `kubectl scale` does: a whole number from 0.
+  - When a HorizontalPodAutoscaler of the namespace targets the workload, the window names it and says it may soon set the replicas back. The window reads the namespace's HPAs as the person; one it cannot read says nothing.
+- **Set image** changes the image of one container or init container, picked by name, as `kubectl set image` does. The image it already has sends nothing.
+- Each opens a window that reads the workload as it is now and says what changes before anything is sent.
+- Argo CD: for a workload an Application manages, the window says the next sync reverts the change (`gitops.argocd.mode: warn`). In `block` mode the drawer shows no buttons, the window from a row says the console cannot make the change and sends nothing, and the server refuses it with 409 as it refuses every write there.
+- Permissions: each button asks `resource.<kind>.edit` on that cluster, what the AI's `k8s_rollout` restart, `k8s_scale` and `k8s_patch_resource` ask for the same kind. Write and Admin have them, Read does not, and a custom role has them with the kind's edit. The role editor's Restart key (`resource.workload.restart`) does not open them, as it does not open the AI's restart.
+  - The drawer also asks the cluster whether the person may patch that object, as its Delete and YAML Apply do.
+  - A row's menu shows where the server takes the person's writes in the row's namespace (`writeGuardedNamespaces`), as the list's create button, so a list asks nothing per row. The cluster's answer for the object comes in the window.
+  - There is no switch for the buttons: a role without the permission does not see them.
+- Audit: each writes a row, success or failure — `k8s.<kind>.restart`, `k8s.<kind>.scale` (the replicas before and after) and `k8s.<kind>.set_image` (the container and its image before and after) ([audit log plan](audit-log-plan.md) §5-2). A refusal is a `k8s.access.denied` row and the Argo CD guard's a `k8s.gitops.refuse` row.
 
 ### NetworkPolicy view and check
 

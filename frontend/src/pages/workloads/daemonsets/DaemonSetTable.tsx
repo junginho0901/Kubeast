@@ -21,6 +21,8 @@ import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { WorkloadRowMenu } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
+import { useWorkloadRowActions } from '@/components/resource-detail/workload-actions/useWorkloadActions'
 
 interface OpenDetailArgs {
   kind: string
@@ -85,6 +87,8 @@ export function DaemonSetTable({
     setSortKey(null)
   }
 
+  const rowActions = useWorkloadRowActions('DaemonSet')
+  const columnCount = 10 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0)
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
   const renderSortIcon = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) return null
@@ -148,6 +152,7 @@ export function DaemonSetTable({
                   {tr('daemonsets.table.age', 'Age')}{renderSortIcon('age')}
                 </SortButton>
               </th>
+              {rowActions.column && <th className="py-3 px-4 w-[64px]"><span className="sr-only">{tr('workloadActions.column', 'Actions')}</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700">
@@ -180,11 +185,16 @@ export function DaemonSetTable({
                 </td>
                 <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{(daemonset.images || []).join(', ') || '-'}</span></td>
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(daemonset.created_at)}</td>
+                {rowActions.column && (
+                  <td className="py-2 px-4 text-right">
+                    {rowActions.rowHasMenu(daemonset.namespace) && <WorkloadRowMenu kind="DaemonSet" name={daemonset.name} onPick={rowActions.pick(daemonset.namespace, daemonset.name)} />}
+                  </td>
+                )}
               </tr>
             ))}
             {isLoading && (
               <tr>
-                <td colSpan={showNamespaceColumn ? 11 : 10} className="py-10 px-4 text-center text-slate-400">
+                <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
                   <div className="inline-flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     
@@ -195,11 +205,12 @@ export function DaemonSetTable({
             )}
 
             {sortedDaemonSetsLength === 0 && !isLoading && (
-              <TableEmptyRow colSpan={showNamespaceColumn ? 11 : 10} resource="daemonsets" searching={searching} />
+              <TableEmptyRow colSpan={columnCount} resource="daemonsets" searching={searching} />
             )}
           </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedDaemonSets.length} columnCount={10 + (showNamespaceColumn ? 1 : 0)} />
+            <AdaptiveTableFillerRows count={rowsPerPage - pagedDaemonSets.length} columnCount={columnCount} />
         </table>
+        {rowActions.element}
       </div>
       <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedDaemonSetsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>

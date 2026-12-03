@@ -5,7 +5,7 @@
 // props 가 많은 이유: tab 상태 / 삭제 버튼 콜백 / 닫기·뒤로가기 lifecycle
 // 이 모두 부모 (drawer) 가 관리하기 때문. 구조만 분리하는 thin presentational.
 
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { TFunction } from 'i18next'
 import { ArrowLeft, X, Trash2 } from 'lucide-react'
 import { kindIconComponent } from '@/components/kindIcons'
@@ -24,6 +24,8 @@ interface Props {
   effectiveRawJson: any
   canGoBack: boolean
   canDelete: boolean
+  // buttons of the object's own beside Delete (a workload's restart, scale and set image)
+  actions?: ReactNode
   tab: TabId
   // the tabs of the row, in their order (modules/registry drawerTabs)
   tabs: readonly DrawerTab[]
@@ -47,6 +49,7 @@ export function ResourceDetailHeader({
   effectiveRawJson,
   canGoBack,
   canDelete,
+  actions,
   tab,
   tabs,
   titleRef,
@@ -58,6 +61,16 @@ export function ResourceDetailHeader({
   t,
 }: Props) {
   const KindIcon = kindIconComponent(kind)
+  const deleteButton = (
+    <button
+      type="button"
+      onClick={onDeleteClick}
+      className="btn-row-danger"
+    >
+      <Trash2 className="w-3.5 h-3.5" />
+      {t('common.deleteKind', { kind: displayKind, defaultValue: 'Delete {{kind}}' })}
+    </button>
+  )
   return (
     <>
       {/* Header */}
@@ -116,16 +129,13 @@ export function ResourceDetailHeader({
             </button>
           ))}
         </div>
-        {canDelete && (
-          <button
-            type="button"
-            onClick={onDeleteClick}
-            className="btn-row-danger"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            {t('common.deleteKind', { kind: displayKind, defaultValue: 'Delete {{kind}}' })}
-          </button>
-        )}
+        {/* a drawer without buttons of its own keeps Delete where it was */}
+        {actions ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {actions}
+            {canDelete && deleteButton}
+          </div>
+        ) : canDelete && deleteButton}
       </div>
     </>
   )

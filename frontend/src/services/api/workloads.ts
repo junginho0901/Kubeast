@@ -15,6 +15,8 @@ import type {
   VPAInfo,
 } from './types'
 
+const workloadPlural = (kind: string) => (kind === 'Deployment' ? 'deployments' : kind === 'DaemonSet' ? 'daemonsets' : 'statefulsets')
+
 export const workloadsApi = {
   // Deployments
   getDeployments: async (namespace: string, forceRefresh = false): Promise<DeploymentInfo[]> => {
@@ -184,6 +186,22 @@ export const workloadsApi = {
   rollbackWorkload: async (namespace: string, name: string, kind: string, revision: number): Promise<void> => {
     const plural = kind === 'Deployment' ? 'deployments' : kind === 'DaemonSet' ? 'daemonsets' : 'statefulsets'
     await client.post(`/cluster/namespaces/${namespace}/${plural}/${name}/rollback`, { revision })
+  },
+
+  // The buttons of a Deployment, StatefulSet or DaemonSet (k8s-service workload_actions.go); a DaemonSet has no scale.
+  restartWorkload: async (namespace: string, name: string, kind: string): Promise<{ restarted_at: string }> => {
+    const { data } = await client.post(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/restart`)
+    return data
+  },
+
+  scaleWorkload: async (namespace: string, name: string, kind: string, replicas: number): Promise<{ previous: number; replicas: number }> => {
+    const { data } = await client.patch(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/scale`, { replicas })
+    return data
+  },
+
+  setWorkloadImage: async (namespace: string, name: string, kind: string, container: string, image: string): Promise<{ container: string; previous: string; image: string; unchanged?: boolean }> => {
+    const { data } = await client.patch(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/image`, { container, image })
+    return data
   },
 
   // HPA
