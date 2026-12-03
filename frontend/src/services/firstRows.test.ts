@@ -424,6 +424,22 @@ describe('a shared list that takes its first rows from its watch', () => {
       expect(list.get).toHaveBeenCalledTimes(1)
       list.stop()
     })
+
+    it('a read asked for by hand after a turn past its time reads at once', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(resyncRows(1))
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsEnd(1, 1))
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(resyncRows(2))
+      await vi.advanceTimersByTimeAsync(FIRST_ROWS_WAIT_MS + 5_000)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      void list.client.invalidateQueries({ queryKey: listKey })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(2)
+      list.stop()
+    })
   })
 
   it('every list page of a kind whose list reads are shared reads through rowsFirst, and no other page does', () => {

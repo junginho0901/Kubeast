@@ -19,12 +19,15 @@ const on = { prometheus: { enabled: true }, sharedWatch: { firstRows: true } }
 
 describe('a list in a hidden tab after a RESYNC', () => {
   let listener: ((message: unknown) => void) | undefined
+  // every list a test opens stops after it, also one whose test failed part way: the lists of a query share one follow
+  let stops: (() => void)[]
 
   beforeEach(() => {
     vi.useFakeTimers()
     vi.spyOn(Math, 'random').mockReturnValue(0)
     setCurrentClusterRef('self')
     listener = undefined
+    stops = []
     vi.spyOn(watchMultiplexer, 'subscribe').mockImplementation(async (_msg, l) => {
       listener = l as (message: unknown) => void
       return () => {}
@@ -35,6 +38,7 @@ describe('a list in a hidden tab after a RESYNC', () => {
     vi.spyOn(watchMultiplexer, 'onSocketClosed').mockImplementation(() => () => {})
   })
   afterEach(() => {
+    for (const stop of stops) stop()
     focusManager.setFocused(undefined)
     vi.useRealTimers()
     vi.restoreAllMocks()
@@ -52,6 +56,7 @@ describe('a list in a hidden tab after a RESYNC', () => {
     const observer = new QueryObserver(client, { queryKey: listKey, queryFn: rowsFirst(get) })
     const stopObserver = observer.subscribe(() => {})
     const stopList = followList(client, { clusterId: 'self', paths: [path], query: 'watch=1', queryKey: listKey, firstRows: firstRowsOn(client) })
+    stops.push(stopList, stopObserver)
     const send = (message: unknown) => listener!(message)
     return {
       client,

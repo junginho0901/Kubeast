@@ -71,6 +71,11 @@ class Follow {
     this.stopWaitingToShow = undefined
   }
 
+  // The open turn's rows may still come: a read after its time waits for them no more.
+  get waitsForRows(): boolean {
+    return this.open && Date.now() - this.openedAt < FIRST_ROWS_WAIT_MS
+  }
+
   settle(outcome: Outcome) {
     const waiting = [...this.waiters]
     this.waiters.clear()
@@ -228,7 +233,7 @@ export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionCon
       await nextTask()
     }
     const follow = follows.get(hash)
-    if (!follow || (follow.answered && !follow.open)) return read()
+    if (!follow || (follow.answered && !follow.waitsForRows)) return read()
     const { signal } = context
     const outcome = await follow.wait(signal)
     if (Array.isArray(outcome)) {
