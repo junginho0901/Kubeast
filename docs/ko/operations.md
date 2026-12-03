@@ -399,6 +399,7 @@ curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer
   - `groups`: `nodes`, `clusterScoped`, `namespaced` 그룹
   - `kinds`: `clusterScoped` · `namespaced` 그룹의 리소스 이름. `features.sharedWatch.excludeKinds`와 같은 이름을 사용합니다(예: `storageclasses`, `pods`). 종류를 끄면 모든 네임스페이스에 적용됩니다.
   - `clusters`: 등록한 클러스터의 ID
+  - `listReads`: `true`면 목록 읽기 공유(`features.sharedWatch.listReads`)만 끕니다. 다음 읽기부터 목록 화면의 읽기가 사용자 신원으로 돌아가고 watch 공유는 그대로입니다. 위 항목으로 끈 종류 · 클러스터의 목록 읽기도 함께 꺼집니다.
 - `reason`은 필수입니다. 설정을 변경할 때마다 이전 비활성화 목록을 `k8s.livelist.share_switch`에 기록합니다. 개별 감시로 전환한 목록은 각각 `k8s.livelist.share_handover`에 기록합니다.
 - API 역할의 k8s-service는 각각 약 6초 안에 비활성화 목록을 읽습니다. Redis 알림을 받으면 즉시 읽습니다. 공유를 끄면 공유 watch를 쓰던 목록은 사용자가 마지막으로 받은 이벤트부터 사용자 신원의 watch로 이어집니다. 화면은 그대로 유지되며 다시 읽을 시점이 된 목록만 갱신합니다. 공유를 다시 켜면 다음에 목록을 열 때 공유 watch에 연결합니다.
 - 확인: 모든 파드의 `kubeast_ws_shared_switch_version` 값이 같고 `kubeast_ws_shared_subscribers`가 0인지 확인하세요.

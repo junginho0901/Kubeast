@@ -56,6 +56,9 @@ type Limits struct {
 	// ExcludeKinds are features.sharedWatch.excludeKinds: kinds of Kinds whose lists keep a watch per person.
 	ExcludeKinds    []string
 	ExcludeClusters []string // features.sharedWatch.excludeClusters: registered cluster ids never shared
+	// ListReads is features.sharedWatch.listReads: a list screen's read of a kind whose live lists share a watch is
+	// read once as kubeast:cache for everyone asking it at one moment who may list it (SharesListReads).
+	ListReads bool
 }
 
 func (l Limits) groupOn(group string) bool {
@@ -92,6 +95,9 @@ type Off struct {
 	Groups   []string `json:"groups"`
 	Kinds    []string `json:"kinds"`
 	Clusters []string `json:"clusters"`
+	// ListReads turns off the list reads read once for everyone (Limits.ListReads) alone, the watches still shared. A
+	// list stored before it reads false; a server before it reads the list without it.
+	ListReads bool `json:"listReads,omitempty"`
 }
 
 // errNotAGroup and errNotAKind refuse an off list naming what no group holds: a reader keeps the switch it had.
@@ -161,6 +167,16 @@ func (s *Snapshot) SharesKind(cluster, group, kind string) bool {
 		return kind == GroupNodes
 	}
 	return Kinds[kind] == group && !slices.Contains(s.limits.ExcludeKinds, kind) && !slices.Contains(s.off.Kinds, kind)
+}
+
+// SharesListReads says whether the list screens' reads of kind (a resource of Kinds) on cluster may be read once for
+// everyone asking: the chart's listReads is on, the off list does not turn them off, and the kind's live lists may
+// share a watch (SharesKind), so every switch that turns a kind's watch back to each person turns its reads back too.
+func (s *Snapshot) SharesListReads(cluster, kind string) bool {
+	if s == nil || !s.limits.ListReads || s.off.ListReads {
+		return false
+	}
+	return s.SharesKind(cluster, Kinds[kind], kind)
 }
 
 // Any says whether anything may be shared under this reading's limits, read or not: off, the server makes no hub.

@@ -412,8 +412,12 @@ func main() {
 		go switches.Run(switchCtx)
 		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Namespaces: k8sSvc, Upstream: k8sSvc, Checks: k8sSvc, Switch: switches, Audit: auditStore}
 		h.SetSharedSwitch(sharedwatch.Switcher{Store: store, Sync: switches, Notices: notices})
+		if limits.ListReads {
+			h.SetSharedListReads(switches)
+		}
 		slog.Info("shared live lists: node lists share one watch per cluster", "cluster_scoped_kinds", limits.ClusterScoped,
-			"namespaced_kinds", limits.Namespaced, "excluded_kinds", limits.ExcludeKinds, "excluded_clusters", limits.ExcludeClusters)
+			"namespaced_kinds", limits.Namespaced, "excluded_kinds", limits.ExcludeKinds, "excluded_clusters", limits.ExcludeClusters,
+			"list_reads", limits.ListReads)
 	}
 
 	// Open terminals, watches and followed logs end when the session behind them stops standing.
@@ -459,6 +463,7 @@ func main() {
 		ConstLabels: prometheus.Labels{"service": "k8s"},
 	}, func() float64 { return float64(handler.BigWritesWithoutPlace()) }))
 	m.Registry.MustRegister(handler.BigWriteWaitCollectors()...)
+	m.Registry.MustRegister(handler.SharedListCollectors()...)
 	m.Registry.MustRegister(anomaly.CheckCollectors()...)
 	if role.ServesStreams() {
 		m.Gauge("kubeast_terminals_open", "Open terminals (pod exec, node shell).",
@@ -652,7 +657,8 @@ func nodeShellTracker(enabled bool, role config.Role, store nodeshells.Store, re
 
 // sharedWatchLimits are the chart's features.sharedWatch: the node lists share only with both switches on, the lists of
 // the cluster's other kinds only with the node lists on too, the lists of the namespaced kinds only with those on too,
-// and never a kind the switch does not know (the chart refuses one), which is left out with a line in the log.
+// and never a kind the switch does not know (the chart refuses one), which is left out with a line in the log; the list
+// reads share only with the cluster's other kinds on, each kind's only while its lists share a watch.
 func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
 	nodes := cfg.SharedWatch && cfg.SharedWatchNodes
 	exclude := cfg.SharedWatchExcludeKinds
@@ -664,6 +670,7 @@ func sharedWatchLimits(cfg config.Config) sharedwatch.Limits {
 	return sharedwatch.Limits{
 		Enabled: cfg.SharedWatch, Nodes: nodes, ClusterScoped: clusterScoped, Namespaced: clusterScoped && cfg.SharedWatchNamespaced,
 		ExcludeKinds: exclude, ExcludeClusters: cfg.SharedWatchExcludeClusters,
+		ListReads: clusterScoped && cfg.SharedWatchListReads,
 	}
 }
 

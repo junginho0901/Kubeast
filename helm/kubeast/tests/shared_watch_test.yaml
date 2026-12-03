@@ -40,6 +40,75 @@ tests:
           content: {name: SHARED_WATCH_NAMESPACED, value: "false"}
         template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_LIST_READS, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: hands the list reads to k8s-service with the groups on
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        namespaced: true
+        listReads: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_LIST_READS, value: "true"}
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: takes the list reads with the cluster's other kinds on and the namespaced kinds off
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        listReads: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+
+  - it: stops the list reads turned on alone
+    set:
+      features.sharedWatch:
+        listReads: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.listReads reads a kind's lists once only while they share a watch: set enabled, nodes and clusterScoped \\(namespaced for the namespaced kinds\\) too, or leave listReads off"
+        template: checks/shared-watch.yaml
+
+  - it: stops the list reads turned on with the node lists alone
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        listReads: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.listReads reads a kind's lists once only while they share a watch"
+        template: checks/shared-watch.yaml
+
+  - it: stops the list reads with the groups on and the sharing off
+    set:
+      features.sharedWatch:
+        nodes: true
+        clusterScoped: true
+        listReads: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.listReads reads a kind's lists once only while they share a watch"
+        template: checks/shared-watch.yaml
 
   - it: hands the namespaced kinds and the kinds listed out to k8s-service
     set:
@@ -251,6 +320,11 @@ tests:
       - hasDocuments:
           count: 0
         template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_LIST_READS, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: SHARED_WATCH_NAMESPACED, value: "false"}

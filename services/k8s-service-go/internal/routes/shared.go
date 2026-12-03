@@ -102,7 +102,8 @@ var notSharedDescribes = routeSet(
 	"/api/v1/resources/describe",
 )
 
-// sharedReadRouter wraps the GET routes of sharedReadRoutes in handler.Shared as they are registered.
+// sharedReadRouter wraps the GET routes of sharedReadRoutes in handler.Shared and those of sharedListRoutes in
+// handler.SharedList as they are registered.
 type sharedReadRouter struct {
 	chi.Router
 	h *handler.Handler
@@ -112,10 +113,13 @@ func (r sharedReadRouter) Get(pattern string, fn http.HandlerFunc) {
 	if sharedReadRoutes[pattern] {
 		fn = r.h.Shared(fn)
 	}
+	if share, ok := sharedListRoutes[pattern]; ok {
+		fn = r.h.SharedList(share, fn)
+	}
 	r.Router.Get(pattern, fn)
 }
 
-// sharingReads is r with the reads of sharedReadRoutes shared.
+// sharingReads is r with the reads of sharedReadRoutes and sharedListRoutes shared.
 func sharingReads(r chi.Router, h *handler.Handler) chi.Router {
 	return sharedReadRouter{Router: r, h: h}
 }
