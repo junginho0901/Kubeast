@@ -1,7 +1,7 @@
 import { hashKey, type QueryClient, type QueryFunctionContext, type QueryKey } from '@tanstack/react-query'
+import { LIST_STATUS_EVENT, type ListStatusDetail } from './api/client'
 import type { ClusterFeatures } from './api/types'
 import { getCurrentClusterID } from './clusterRef'
-import { recordListStatus } from './listStatusStore'
 import { firstRowsEnabled } from '@/utils/features'
 
 // A list of a kind whose live lists share a watch can take its first rows from the socket its watch is on
@@ -169,12 +169,16 @@ async function readKept<T>(hash: string, read: () => Promise<T>): Promise<T> {
   }
 }
 
-// First rows placed in a list whose own read failed answer that read's list as a read would.
+// First rows placed in a list whose own read failed answer that read's list as a read would: the same event the API
+// client sends for a read that answered, which the list status store takes (this module does not load the store).
 function rowsAnswered(hash: string) {
   const url = failedReads.get(hash)
   if (url === undefined) return
   failedReads.delete(hash)
-  recordListStatus({ url, state: 'ok' })
+  const detail: ListStatusDetail = { url, state: 'ok', cluster: getCurrentClusterID() }
+  try {
+    window.dispatchEvent(new CustomEvent(LIST_STATUS_EVENT, { detail }))
+  } catch { /* non-browser */ }
 }
 
 // Taken by a list that asked for its first rows, from before its REQUEST until it stops following. answered: a frame of
