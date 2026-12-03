@@ -147,6 +147,111 @@ tests:
           errorPattern: "features.sharedWatch.firstRowsCheck compares first rows before they go: set firstRows too, or leave firstRowsCheck off"
         template: checks/shared-watch.yaml
 
+  - it: hands the first rows to k8s-service with their compare mode off
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        listReads: true
+        firstRows: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_FIRST_ROWS, value: "true"}
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_FIRST_ROWS_CHECK, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: stops the first rows and their compare mode without the list reads, on the first rows
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        firstRows: true
+        firstRowsCheck: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.firstRows sends a list's first rows from its one list read"
+        template: checks/shared-watch.yaml
+
+  - it: stops the first rows with the list reads but the sharing off, on the list reads
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        nodes: true
+        clusterScoped: true
+        listReads: true
+        firstRows: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.sharedWatch.listReads reads a kind's lists once only while they share a watch"
+        template: checks/shared-watch.yaml
+
+  - it: renders the first rows off on shared watch values of a release before them (--reuse-values)
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        namespaced: true
+        listReads: true
+        firstRows: null
+        firstRowsCheck: null
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_LIST_READS, value: "true"}
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_FIRST_ROWS}
+          any: true
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_FIRST_ROWS_CHECK}
+          any: true
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
+  - it: leaves the first rows out of k8s-service's environment with the list reads on and the first rows off
+    set:
+      multicluster.reviewQPS: 150
+      features.sharedWatch:
+        enabled: true
+        nodes: true
+        clusterScoped: true
+        listReads: true
+        firstRows: false
+        firstRowsCheck: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: checks/shared-watch.yaml
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_WATCH_FIRST_ROWS}
+          any: true
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+
   - it: stops the list reads turned on alone
     set:
       features.sharedWatch:
