@@ -106,6 +106,29 @@
   --color-badge-text-pending: var(--color-amber-300);
 }
 
+/* Data colours (DESIGN.md Colors): series-1 to series-10 tell a chart's lines apart, in this order (the AI chat's charts,
+   utils/chatChart.ts), the same in every colour mode; state-ok, state-warn, state-crit and state-info give a value's
+   state, neutral a colour that says nothing. A dashboard panel names these. static: written out though no class reads
+   them, since the charts read them through var(). */
+@theme static {
+  --color-series-1: #38bdf8;
+  --color-series-2: #a78bfa;
+  --color-series-3: #34d399;
+  --color-series-4: #fbbf24;
+  --color-series-5: #f87171;
+  --color-series-6: #f472b6;
+  --color-series-7: #22d3ee;
+  --color-series-8: #a3e635;
+  --color-series-9: #fb923c;
+  --color-series-10: #c084fc;
+
+  --color-state-ok: var(--color-mark-healthy);
+  --color-state-warn: var(--color-mark-warning);
+  --color-state-crit: var(--color-red-500);
+  --color-state-info: var(--color-primary-bright);
+  --color-neutral: var(--color-slate-400);
+}
+
 /* Colour modes (DESIGN.md, utils/colorMode.ts): the data-color-mode attribute on <html> swaps the neutral ladders;
    utilities read the variables, so class names stay the same in every mode. gray-* takes the same ladder.
    default — deep navy: Tailwind's slate with the surfaces one step down, so the page is the sign-in ground

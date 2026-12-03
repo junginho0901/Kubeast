@@ -2,11 +2,6 @@
   "about": "Colours written by hand that hand-colours.mjs lets through, each with why. file = path from the repository root; kinds = which kinds (all when left out); match = a piece of the found text, to let one line through and not the whole file. A rule that lets nothing through fails --strict.",
   "rules": [
     {
-      "file": "frontend/src/utils/chatChart.ts",
-      "kinds": ["hex"],
-      "why": "The chat's charts tell many series apart: a categorical palette is data, not decoration (DESIGN.md Colors, 'Not used on the console')."
-    },
-    {
       "file": "frontend/src/pages/resource-graph/constants.ts",
       "kinds": ["hex"],
       "why": "The Resource Graph's relation lines and kinds: a categorical palette that is data (DESIGN.md Colors)."

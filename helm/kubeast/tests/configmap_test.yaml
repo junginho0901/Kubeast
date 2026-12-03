@@ -1537,3 +1537,34 @@ tests:
       - equal:
           path: data.DB_POOL_MAX_K8S
           value: "16"
+
+  - it: names no module on the values of a release before modules
+    set:
+      modules: null
+    asserts:
+      - notExists:
+          path: data.MODULES_ON
+
+  - it: names no module with the defaults
+    asserts:
+      - notExists:
+          path: data.MODULES_ON
+
+  - it: names the modules turned on besides console, by name
+    set:
+      modules.dashboards.enabled: true
+      modules.ci.enabled: true
+    asserts:
+      - equal:
+          path: data.MODULES_ON
+          value: ci,dashboards
+
+  - it: names one module turned on alone, and no module the chart has no contract for
+    set:
+      modules.deploy.enabled: true
+      modules.console.enabled: true
+      modules.other.enabled: true
+    asserts:
+      - equal:
+          path: data.MODULES_ON
+          value: deploy

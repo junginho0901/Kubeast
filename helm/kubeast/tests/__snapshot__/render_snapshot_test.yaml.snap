@@ -9294,6 +9294,7 @@ ci module on:
       MCP_WRITE_TOOLS: "false"
       METRICS_ENABLED: "true"
       MIGRATIONS_MODE: startup
+      MODULES_ON: ci
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
@@ -9369,7 +9370,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
           labels:
             app: auth-service
         spec:
@@ -9476,7 +9477,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
           labels:
             app: ai-service
         spec:
@@ -9579,7 +9580,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
           labels:
             app: k8s-service
         spec:
@@ -9773,7 +9774,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
           labels:
             app: session-service
         spec:
@@ -9966,7 +9967,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
           labels:
             app: tool-server
         spec:
@@ -10088,7 +10089,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: b688b30702eec9413fd9455c98ff2aa12b41ded65cc0f67edfbd66ef99bd9efc
           labels:
             app: model-config-controller-go
         spec:
@@ -12625,6 +12626,7 @@ dashboards module on:
       MCP_WRITE_TOOLS: "false"
       METRICS_ENABLED: "true"
       MIGRATIONS_MODE: startup
+      MODULES_ON: dashboards
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
@@ -12700,7 +12702,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
           labels:
             app: auth-service
         spec:
@@ -12807,7 +12809,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
           labels:
             app: ai-service
         spec:
@@ -12910,7 +12912,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
           labels:
             app: k8s-service
         spec:
@@ -13104,7 +13106,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
           labels:
             app: session-service
         spec:
@@ -13297,7 +13299,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
           labels:
             app: tool-server
         spec:
@@ -13419,7 +13421,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 362b2d34744be88bb9839ed4b313b06c3dc62ee9a1ade75988576822e09ca030
           labels:
             app: model-config-controller-go
         spec:
@@ -19287,6 +19289,7 @@ deploy module on:
       MCP_WRITE_TOOLS: "false"
       METRICS_ENABLED: "true"
       MIGRATIONS_MODE: startup
+      MODULES_ON: deploy
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
@@ -19362,7 +19365,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
           labels:
             app: auth-service
         spec:
@@ -19469,7 +19472,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
           labels:
             app: ai-service
         spec:
@@ -19572,7 +19575,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
           labels:
             app: k8s-service
         spec:
@@ -19766,7 +19769,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
           labels:
             app: session-service
         spec:
@@ -19959,7 +19962,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
           labels:
             app: tool-server
         spec:
@@ -20081,7 +20084,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 3cc041449e72fe881024bde1250af61ecd7b31d4aabe1d7777f0e9d3f4246913
+            checksum/config: 1ea08a62f3d997a3d6701e9b8ae00f8ac04f6b84681ba0a51b83727343651ab8
           labels:
             app: model-config-controller-go
         spec:

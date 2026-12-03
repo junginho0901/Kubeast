@@ -10,8 +10,9 @@ import { ClusterProvider } from './contexts/ClusterProvider'
 import ConfirmProvider from './components/ConfirmProvider'
 import { PageContextProvider } from './components/PageContextProvider'
 import { usePermission } from './hooks/usePermission'
-import type { ModuleRedirect, ModuleRoute } from './modules/contract'
-import { moduleRedirects, moduleRoutes, redirectAddress } from './modules/registry'
+import type { ModuleContract, ModuleRedirect, ModuleRoute } from './modules/contract'
+import ModuleOn from './modules/ModuleOn'
+import { MODULES, redirectAddress } from './modules/registry'
 
 // Every page is its own chunk, fetched on first navigation: the modules' pages from their contracts (modules/registry),
 // these here. Login stays in the entry chunk because it is the first screen.
@@ -42,6 +43,12 @@ function OldAddress({ redirect }: { redirect: ModuleRedirect }) {
   return <Navigate to={redirectAddress(redirect, params, search, hash)} replace />
 }
 
+// What a module's address shows: console's as it is, another's behind ModuleOn, which draws it only while the chart has
+// that module on (modules/registry, /cluster/features).
+function whenOn(module: ModuleContract, element: ReactElement) {
+  return module.alwaysOn ? element : <ModuleOn name={module.name} off={<NotFound />}>{element}</ModuleOn>
+}
+
 function App() {
   // The confirm window sits under the page context too, so the floating chat can read which confirmation is open.
   return (
@@ -54,11 +61,12 @@ function App() {
           <Route path="/setup" element={<RequireAuth><RequireAdmin page="/setup"><Setup /></RequireAdmin></RequireAuth>} />
           <Route path="/login" element={<Login />} />
           <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
-            {/* the screens and the old addresses of the modules on (modules/registry) */}
-            {moduleRoutes().map((route) => (route.path
-              ? <Route key={route.path} path={route.path} element={routeElement(route)} />
-              : <Route key="index" index element={routeElement(route)} />))}
-            {moduleRedirects().map((redirect) => <Route key={redirect.path} path={redirect.path} element={<OldAddress redirect={redirect} />} />)}
+            {/* the screens and the old addresses of the modules (modules/registry), each drawn while its module is on */}
+            {MODULES.flatMap((m) => m.routes.map((route) => (route.path
+              ? <Route key={route.path} path={route.path} element={whenOn(m, routeElement(route))} />
+              : <Route key="index" index element={whenOn(m, routeElement(route))} />)))}
+            {MODULES.flatMap((m) => (m.redirects ?? []).map((redirect) =>
+              <Route key={redirect.path} path={redirect.path} element={whenOn(m, <OldAddress redirect={redirect} />)} />))}
             <Route path="account" element={<Account />} />
             <Route path="*" element={<NotFound />} />
           </Route>

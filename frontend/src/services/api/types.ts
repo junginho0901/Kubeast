@@ -780,6 +780,8 @@ export interface ClusterFeatures {
   networkFlows?: { enabled: boolean; clusters: string[]; providers?: Record<string, 'hubble' | 'calico'> }
   // Chart features.networkFlowMonitor: the clusters with an Amazon CloudWatch Network Flow Monitor monitor.
   networkFlowMonitor?: { enabled: boolean; clusters: string[] }
+  // Chart modules.<name>.enabled: the modules on, console first, the same on every cluster (modules/useModulesOn).
+  modules?: { enabled?: string[] }
 }
 
 // Policy reports (wgpolicyk8s.io/v1alpha2 PolicyReport / ClusterPolicyReport as Kyverno and others write them).
