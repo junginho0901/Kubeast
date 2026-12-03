@@ -1108,7 +1108,8 @@
             "clusterScoped": {"$ref": "#/definitions/switch"},
             "namespaced": {"$ref": "#/definitions/switch"},
             "excludeKinds": {"$ref": "#/definitions/listOrText"},
-            "excludeClusters": {"$ref": "#/definitions/listOrText"}
+            "excludeClusters": {"$ref": "#/definitions/listOrText"},
+            "listReads": {"$ref": "#/definitions/switch"}
           }
         }
       }

@@ -87,6 +87,10 @@ jobs:
       - name: internal/handler
         working-directory: services/k8s-service-go
         run: go test -race ./internal/handler/
+      # the crowds of the shared list reads (handler.SharedList), whose waiters a read of another request answers
+      - name: internal/routes shared list reads
+        working-directory: services/k8s-service-go
+        run: go test -race -run 'SharedList' ./internal/routes/
       - name: internal/nodeshells and internal/drains
         working-directory: services/k8s-service-go
         run: go test -race ./internal/nodeshells/ ./internal/drains/

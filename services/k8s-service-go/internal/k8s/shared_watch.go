@@ -225,9 +225,15 @@ func (s *Service) SharedReadAnswer(ctx context.Context, group, resource, namespa
 	return true, end, nil
 }
 
+// strictAnswerKey is what strictAnswer names attrs' question in the trail and the key it keeps the person in ctx's
+// answer under.
+func (s *Service) strictAnswerKey(ctx context.Context, attrs authorizationv1.ResourceAttributes) (what, key string) {
+	what = "shared_" + attrs.Verb + ":" + attrs.Group + "/" + attrs.Resource + ":" + attrs.Namespace
+	return what, s.clusterCacheKey(ctx, what)
+}
+
 func (s *Service) strictAnswer(ctx context.Context, b *clientBundle, attrs authorizationv1.ResourceAttributes, fresh bool) (bool, time.Time, error) {
-	what := "shared_" + attrs.Verb + ":" + attrs.Group + "/" + attrs.Resource + ":" + attrs.Namespace
-	key := s.clusterCacheKey(ctx, what)
+	what, key := s.strictAnswerKey(ctx, attrs)
 	if !fresh {
 		if allowed, end, ok := s.accessAnswers.until(key, time.Now()); ok {
 			accesstrail.Cached(ctx, "cache "+what)

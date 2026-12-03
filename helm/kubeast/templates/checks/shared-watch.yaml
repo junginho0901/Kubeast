@@ -5,7 +5,8 @@ wait behind the screens' own requests, and only an install that sends its reques
 turning the node lists on without both stops the render here. The groups turn on in their order (the cluster's other
 kinds after the nodes, the namespaced kinds after the cluster's other kinds), and excludeKinds names only kinds of the
 clusterScoped and namespaced groups, $kinds (k8s-service's sharedwatch.Kinds, which a test holds this list to); a Secret
-is never shared.
+is never shared. listReads reads a kind's lists once only while its live lists share a watch, so it turns on with the
+cluster's other kinds.
 */}}
 {{- $shared := dig "sharedWatch" (dict) .Values.features }}
 {{- $kinds := list "backendtlspolicies" "clusterrolebindings" "clusterroles" "configmaps" "cronjobs" "customresourcedefinitions" "daemonsets" "deployments" "deviceclasses" "endpoints" "endpointslices" "events" "gatewayclasses" "gateways" "grpcroutes" "horizontalpodautoscalers" "httproutes" "ingressclasses" "ingresses" "jobs" "leases" "limitranges" "mutatingwebhookconfigurations" "namespaces" "networkpolicies" "persistentvolumeclaims" "persistentvolumes" "poddisruptionbudgets" "pods" "priorityclasses" "referencegrants" "replicasets" "resourceclaims" "resourceclaimtemplates" "resourcequotas" "resourceslices" "rolebindings" "roles" "runtimeclasses" "serviceaccounts" "services" "statefulsets" "storageclasses" "validatingwebhookconfigurations" "verticalpodautoscalers" "volumeattachments" }}
@@ -14,6 +15,9 @@ is never shared.
 {{- end }}
 {{- if and (dig "namespaced" false $shared) (not (dig "clusterScoped" false $shared)) }}
 {{- fail "features.sharedWatch.namespaced turns on after features.sharedWatch.clusterScoped: set clusterScoped (and nodes) too, or leave namespaced off" }}
+{{- end }}
+{{- if and (dig "listReads" false $shared) (not (and (dig "enabled" false $shared) (dig "clusterScoped" false $shared))) }}
+{{- fail "features.sharedWatch.listReads reads a kind's lists once only while they share a watch: set enabled, nodes and clusterScoped (namespaced for the namespaced kinds) too, or leave listReads off" }}
 {{- end }}
 {{- $exclude := dig "excludeKinds" (list) $shared | default (list) }}
 {{- if not (kindIs "slice" $exclude) }}

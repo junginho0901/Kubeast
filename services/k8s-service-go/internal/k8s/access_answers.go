@@ -67,6 +67,13 @@ func (a *accessAnswers) set(key string, allowed bool, end time.Time) {
 	a.sweepAt = 2 * len(a.kept)
 }
 
+// forget drops key's answer, so the next question of it asks the cluster again.
+func (a *accessAnswers) forget(key string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.kept, key)
+}
+
 // clear drops every answer (a cluster's bundle rebuilt).
 func (a *accessAnswers) clear() {
 	a.mu.Lock()

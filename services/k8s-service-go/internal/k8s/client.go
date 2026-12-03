@@ -100,6 +100,9 @@ type clientBundle struct {
 	// cacheConfig is cacheClient's REST config while requests go out as the person (nil otherwise): the shared watches
 	// of the cluster's kinds watch with it (SharedWatchConfig).
 	cacheConfig *rest.Config
+	// listClient is cacheClient as the clientset the list reads take, set with cacheConfig: a list read once for everyone
+	// reads with it (SharedListReader, clientsetCtx).
+	listClient *kubernetes.Clientset
 	// protected is what this cluster's client holds a signed-in user to (services/pkg/protectedns).
 	protected   *guardedNamespaces
 	infMu       sync.Mutex
@@ -424,7 +427,7 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 		noInformers:   informersOff,
 	}
 	if impersonationEnabled {
-		b.cacheConfig = cacheCfg
+		b.cacheConfig, b.listClient = cacheCfg, cacheClient
 	}
 	b.sharesChecks = sharesChecksOn(info.ID)
 	return b, nil
@@ -797,8 +800,12 @@ func (s *Service) bundleForCtx(ctx context.Context) *clientBundle {
 	return s.defaultClientBundle()
 }
 
+// clientsetCtx is the clientset of the cluster in ctx; a context of SharedListReader reads with its kubeast:cache client.
 func (s *Service) clientsetCtx(ctx context.Context) *kubernetes.Clientset {
 	if b := s.bundleForCtx(ctx); b != nil {
+		if readsAsCache(ctx) {
+			return b.listClient
+		}
 		return b.clientset
 	}
 	return nil

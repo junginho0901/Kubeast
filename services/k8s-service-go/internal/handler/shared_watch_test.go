@@ -107,6 +107,26 @@ func TestTheOffListIsAGlobalAdminsWithAReasonAndARow(t *testing.T) {
 	}
 }
 
+// The off list turns the list reads off alone: the switch is given listReads, the answer and the row say it, and a
+// list without it is answered without it, as before.
+func TestTheOffListTurnsTheListReadsOffAlone(t *testing.T) {
+	rows := &memAudit{}
+	sw := &fakeSharedSwitch{}
+	h := &Handler{auditStore: rows}
+	h.SetSharedSwitch(sw)
+	w := putOff(h, `{"off":{"listReads":true},"reason":"list reads, ticket 13"}`, "*")
+	if w.Code != http.StatusOK || !sw.off.ListReads || sw.off.All || len(sw.off.Groups) != 0 || len(sw.off.Kinds) != 0 {
+		t.Fatalf("%d %s, switch %+v", w.Code, w.Body, sw.off)
+	}
+	if !strings.Contains(w.Body.String(), `"listReads":true`) || !strings.Contains(string(rows.rows[0].After), `"listReads":true`) {
+		t.Fatalf("answer %s, row %s", w.Body, rows.rows[0].After)
+	}
+	w = putOff(h, `{"off":{"all":true},"reason":"r"}`, "*")
+	if w.Code != http.StatusOK || sw.off.ListReads || strings.Contains(w.Body.String(), "listReads") || strings.Contains(string(rows.rows[1].After), "listReads") {
+		t.Fatalf("without listReads: %d %s, row %s", w.Code, w.Body, rows.rows[1].After)
+	}
+}
+
 func TestWithTheSharingOffTheOffListRouteAnswers404AndWritesNothing(t *testing.T) {
 	rows := &memAudit{}
 	h := &Handler{auditStore: rows}

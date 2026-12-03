@@ -82,6 +82,7 @@ Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.u
 - `features.sharedWatch.namespaced`(alpha, 기본 꺼짐)까지 켜면 네임스페이스 범위 리소스의 실시간 목록도 공유합니다. 사용자가 목록을 열어 둔 동안 `kubeast:cache` 신원으로 항목 하나짜리 목록을 읽고 watch를 엽니다. watch 하나를 공유하는 단위는 종류 · 네임스페이스 · k8s-service 파드입니다. 모든 네임스페이스를 조회하는 목록은 클러스터 전체를 범위로 삼습니다.
   - 읽기 권한은 `view`와 `kubeast:cluster-reader`에서 받습니다. endpointslices, resourceclaims, resourceclaimtemplates는 예외로, 클러스터의 `view`에 포함된 종류만 읽습니다.
   - 공유 신원으로 읽을 수 없는 종류는 해당 범위에서 사용자별 watch를 열고 5분 뒤에 공유를 다시 시도합니다. 사용자의 `list` · `watch` 권한은 사용자 본인으로 확인합니다. 조회 범위는 목록과 같습니다(지정한 네임스페이스 또는 모든 네임스페이스). 개인 watch에 필요한 기존 권한이면 충분합니다.
+- `features.sharedWatch.listReads`(alpha, 기본 꺼짐)까지 켜면 실시간 목록이 watch를 나눠 쓰는 종류의 전체 목록도 `kubeast:cache`로 읽습니다. 목록 화면이 가리킨 네임스페이스나 클러스터 전체에서, 여럿이 같은 때 읽을 때(목록 · 때 · k8s-service 파드마다 한 번)이며 그 watch와 같은 권한으로 읽습니다. 읽지 못한 목록은 목록 읽기를 껐을 때처럼 사람마다 읽습니다. 사용자의 그곳 `list` 권한은 사용자 본인으로 확인합니다. 개인 읽기에 필요한 기존 권한이면 충분합니다.
 
 나머지 요청에는 로그인한 사용자의 신원이 필요합니다. 신원을 확인할 수 없으면 요청을 보내지 않으며 kubectl 도구도 실행하지 않습니다.
 

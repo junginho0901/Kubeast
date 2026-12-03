@@ -102,6 +102,10 @@ type Handler struct {
 	logSearchCanI func(ctx context.Context, namespace string) (bool, error)
 	// sharedReads is one run at a time of each read Shared wraps.
 	sharedReads flight.Group[*sharedAnswer]
+	// sharedLists is one run at a time of each list read SharedList wraps; listReads says which (nil: none, as with
+	// features.sharedWatch.listReads off).
+	sharedLists flight.Group[*sharedAnswer]
+	listReads   SharedListSwitch
 	// watchLimits are the sockets' limits of live watches and watch starts, which the Helm releases' stream keeps to
 	// too (nil in tests: none).
 	watchLimits *ws.Multiplexer

@@ -178,6 +178,9 @@ type Config struct {
 	SharedWatchNamespaced      bool
 	SharedWatchExcludeKinds    []string
 	SharedWatchExcludeClusters []string
+	// With listReads on too, a list screen's read of a kind whose lists share a watch is read once as kubeast:cache for
+	// everyone asking it at one moment who may list it (alpha, off by default).
+	SharedWatchListReads bool
 	// Credential plugins a registered kubeconfig may run (exec.command base
 	// names). They execute inside this pod, so only known binaries are allowed.
 	KubeconfigExecCommands []string
@@ -327,6 +330,7 @@ func Load() Config {
 		SharedWatchNamespaced:      pkgconfig.GetEnvBool("SHARED_WATCH_NAMESPACED", false),
 		SharedWatchExcludeKinds:    pkgconfig.GetEnvList("SHARED_WATCH_EXCLUDE_KINDS", ""),
 		SharedWatchExcludeClusters: pkgconfig.GetEnvList("SHARED_WATCH_EXCLUDE_CLUSTERS", ""),
+		SharedWatchListReads:       pkgconfig.GetEnvBool("SHARED_WATCH_LIST_READS", false),
 
 		KubeconfigExecCommands: pkgconfig.GetEnvList("KUBECONFIG_EXEC_COMMANDS", cluster.DefaultExecCommands),
 		GatewayPolicyKinds:     pkgconfig.GetEnvList("GATEWAY_POLICY_KINDS", ""),
