@@ -90,6 +90,9 @@ kubeconfig 거절 조건
 | 적용 · 만들기 YAML | YAML을 쿠버네티스 오브젝트로 읽습니다. 요청자는 대상 클러스터에서 각 오브젝트 종류에 맞는 편집 · 만들기 권한이 필요합니다. 오브젝트 자체는 API 서버가 검사합니다 | `services/k8s-service-go/internal/handler/resources.go:169-188`, `:228` |
 | 컨테이너 안 로그 파일 | 제어 문자나 `.`, `..` 조각이 없는 정규화된 절대 경로여야 하며 `features.logFiles.paths`의 패턴 중 하나와 일치해야 합니다. `*`는 `/`를 넘지 않습니다. 패턴도 절대 · 정규화된 경로여야 하며, `*` · `?`는 파일 이름에만, `[` · `]` · `\`는 없어야 합니다 | `services/k8s-service-go/internal/logfiles/paths.go:39-57`, `:80-90`, `internal/handler/logfiles.go:184` |
 | 공유 실시간 목록의 비활성화 목록(`PUT /api/v1/sharedwatch/off`) | 전역 관리자만 변경할 수 있습니다. 권한이 없으면 403을 반환합니다. `reason`은 필수이며 앞뒤 공백을 제거한 뒤 최대 500자까지 허용합니다(`sharedSwitchReasonMax`). `off.groups`에는 `nodes`, `clusterScoped`, `namespaced`만, `off.kinds`에는 공유 그룹에 속한 리소스 종류만 지정할 수 있습니다. 허용되지 않는 그룹이나 종류를 지정하면 400을 반환합니다. 요청 본문은 최대 64 KiB입니다. | `services/k8s-service-go/internal/handler/shared_watch.go:48-70`, `internal/sharedwatch/switch.go:107-118` |
+| 워크로드 스케일의 `replicas`(`PATCH …/{deployments\|statefulsets}/{name}/scale`) | 0부터 2147483647까지의 정수. DaemonSet에는 스케일 경로가 없습니다(404). 재시작 · 스케일 · 이미지 바꾸기는 모두 그 워크로드 종류의 `resource.<kind>.edit`이 필요하고(403), 본문은 64 KiB까지입니다(413) | `services/k8s-service-go/internal/handler/workload_actions.go:23`, `:40-50`, `:97-98`, `internal/routes/workloads.go:20`, `:32` |
+| 워크로드 이미지 바꾸기의 `image`(`PATCH …/{deployments\|statefulsets\|daemonsets}/{name}/image`) | 꼭 있어야 하고 1024바이트까지(`imageMaxLen`), 공백이나 제어 문자는 안 됩니다. 이미지 참조 자체는 그다음에 API 서버가 검사합니다 | `services/k8s-service-go/internal/handler/workload_actions.go:26`, `:141-142`, `:163` |
+| 워크로드 이미지 바꾸기의 `container` | 꼭 있어야 합니다. `kubectl set image`처럼 그 워크로드 pod template의 컨테이너나 init 컨테이너 이름이어야 합니다 | `services/k8s-service-go/internal/handler/workload_actions.go:138-139`, `internal/k8s/workloads_actions.go:102-115` |
 
 ## 6. AI (ai-service, session-service, tool-server)
 
