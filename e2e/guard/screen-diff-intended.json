@@ -1,14 +1,3 @@
 {
-  "rules": [
-    {
-      "screen": "^(default|dark|light) · /workloads/(deployments|statefulsets|daemonsets) on (default|self|test2)$",
-      "why": "The Deployments, StatefulSets and DaemonSets lists have a row menu (Restart, Scale, Set image) in a last column headed Actions; nothing else on these screens changes.",
-      "pr": "#1236"
-    },
-    {
-      "screen": "^(default|dark|light) · drawer (Deployment|StatefulSet|DaemonSet) \\(namespace under test\\)$",
-      "why": "The Deployment, StatefulSet and DaemonSet drawers have Restart, Scale and Set image buttons in their head (a DaemonSet has no Scale); nothing else in these drawers changes.",
-      "pr": "#1236"
-    }
-  ]
+  "rules": []
 }
