@@ -193,7 +193,7 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 // integration is disabled.
 func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	g := h.svc.Gitops()
-	response.JSON(w, http.StatusOK, map[string]interface{}{
+	features := map[string]interface{}{
 		"prometheus": map[string]interface{}{
 			"enabled": k8s.PrometheusFeatureEnabled(),
 			// the cluster has a Prometheus and the caller's grant on it is limited to namespaces: the Prometheus reads
@@ -226,7 +226,13 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 		// The modules on (chart modules.<name>.enabled), console first: the screens' registry opens the others' menus,
 		// routes and drawer tabs by this.
 		"modules": map[string]interface{}{"enabled": h.cfg.ModulesEnabled()},
-	})
+	}
+	// The live lists ask for their first rows only where this says so (features.sharedWatch.firstRows, with listReads);
+	// absent when off, so the answer is the bytes it was.
+	if h.firstRowsOn {
+		features["sharedWatch"] = map[string]interface{}{"firstRows": true}
+	}
+	response.JSON(w, http.StatusOK, features)
 }
 
 // aiFeature is /cluster/features' ai: enabled, and with chart ai.attachments on the chat's file limits as attachments

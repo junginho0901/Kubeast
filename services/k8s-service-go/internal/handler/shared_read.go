@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -21,6 +23,12 @@ type sharedAnswer struct {
 	header http.Header
 	status int
 	body   bytes.Buffer
+	// started is when the run began, for the live lists' first rows (FirstRowsBody.Started); rowsOnce counts, once for
+	// every socket they are sent on, the items of the JSON array the body is (firstRows).
+	started   time.Time
+	rowsOnce  sync.Once
+	rowsCount int
+	rowsArray bool
 }
 
 func (a *sharedAnswer) Header() http.Header { return a.header }

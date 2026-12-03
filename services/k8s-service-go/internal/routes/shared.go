@@ -103,7 +103,8 @@ var notSharedDescribes = routeSet(
 )
 
 // sharedReadRouter wraps the GET routes of sharedReadRoutes in handler.Shared and those of sharedListRoutes in
-// handler.SharedList as they are registered.
+// handler.SharedList as they are registered, and puts the latter's handlers in the live lists' first rows' table as
+// they are before that, so the first rows are what the route answers.
 type sharedReadRouter struct {
 	chi.Router
 	h *handler.Handler
@@ -114,6 +115,7 @@ func (r sharedReadRouter) Get(pattern string, fn http.HandlerFunc) {
 		fn = r.h.Shared(fn)
 	}
 	if share, ok := sharedListRoutes[pattern]; ok {
+		r.h.AddFirstRowsRoute(share, pattern, fn)
 		fn = r.h.SharedList(share, fn)
 	}
 	r.Router.Get(pattern, fn)
