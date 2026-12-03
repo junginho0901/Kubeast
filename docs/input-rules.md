@@ -8,7 +8,7 @@ The gateway and the chart's services validate incoming requests. The services ar
 - Invalid input leaves the system unchanged. The service returns 400 unless the row specifies another status. FastAPI returns 422 for a body or query parameter that fails validation.
 - The code defines the rules. File and line references point to the revision used to check them. If a pull request changes a rule, update its entry here.
 - tool-server's `TestInputRulesPageMatchesToolArgumentChecks` and auth-service's `TestInputRulesPageNumbers` check that the documented numbers match the code.
-- No service reads `multipart/form-data` request bodies. A file attached to an AI chat question (`ai.attachments`, off by default) comes as base64 inside the JSON body of the two chat routes, whose limit is in the next section.
+- No service reads `multipart/form-data` request bodies. With `ai.attachments` enabled (off by default), the two chat routes accept question attachments as base64 in the JSON body. The next section gives their request limits.
 - A "printable" character is U+0020 or higher, excluding U+007F. Byte limits count UTF-8 bytes. Character limits count Unicode code points, so a Hangul syllable counts as one.
 
 ## 1. Every request
