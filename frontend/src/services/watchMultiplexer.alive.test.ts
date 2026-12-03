@@ -251,14 +251,14 @@ describe('the watch socket waits for the frames of a server that sends ALIVE', (
   it('lets a socket go that is not open within OPEN_MS, before any frame of any server, and opens another', async () => {
     const mux = new WebSocketMultiplexer()
     const asked = mux.subscribe(pods, vi.fn())
-    const refused = expect(asked).rejects.toThrow()
     await flush()
     const stalled = StandInSocket.made[0]
     vi.advanceTimersByTime(OPEN_MS - 1)
     expect(stalled.closedWith).toBeNull()
     vi.advanceTimersByTime(1)
     expect(stalled.closedWith?.code).toBe(4408)
-    await refused
+    // the watch stays: subscribe gives its unsubscribe, not an error
+    expect(typeof (await asked)).toBe('function')
 
     // the stalled socket carried nothing, so the next asks for the watch as it is
     const next = await nextSocket(stalled)
@@ -267,6 +267,30 @@ describe('the watch socket waits for the frames of a server that sends ALIVE', (
     vi.advanceTimersByTime(10 * QUIET_MS)
     expect(next.closedWith).toBeNull()
     mux.close()
+  })
+
+  // useKubeWatchList and useWatchChanges call subscribe with void: a socket let go before its open leaves no rejection
+  // for the page, and the list hears the socket close as from any other.
+  it('leaves no unhandled rejection when it lets a socket go before its open, for a caller that does not wait', async () => {
+    const seen: unknown[] = []
+    const record = (reason: unknown) => seen.push(reason)
+    process.on('unhandledRejection', record)
+    try {
+      const mux = new WebSocketMultiplexer()
+      const closed = vi.fn()
+      mux.onSocketClosed(closed)
+      void mux.subscribe(pods, vi.fn())
+      await flush()
+      vi.advanceTimersByTime(OPEN_MS)
+      expect(StandInSocket.made[0].closedWith?.code).toBe(4408)
+      expect(closed).toHaveBeenCalledTimes(1)
+      vi.useRealTimers()
+      for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(seen).toEqual([])
+      mux.close()
+    } finally {
+      process.off('unhandledRejection', record)
+    }
   })
 
   it('waits no more for the open of a socket that opens in time', async () => {

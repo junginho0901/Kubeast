@@ -411,10 +411,14 @@ class WebSocketMultiplexer {
       if (socket.readyState !== WebSocket.OPEN) {
         await this.waitForOpen(socket)
       }
-    } catch (err) {
+    } catch {
       // let go of before its socket opened (unsubscribe, close): nothing waits for that socket
       if (!this.listeners.get(key)?.has(onMessage)) return () => undefined
-      throw err
+      // The socket did not open (it failed, or was let go before its open): the watch stays and the next socket asks for
+      // it, and its list hears the close (onSocketClosed). No rejection, which a caller that does not wait would leave
+      // unhandled on the page.
+      this.scheduleReconnect()
+      return () => this.unsubscribe(msg, onMessage)
     }
     // dropped while connecting (unsubscribe ran first): nothing to ask for
     if (wasOpenBefore && wasNewSubscription && this.listeners.get(key)?.has(onMessage)) {
