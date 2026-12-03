@@ -20,7 +20,7 @@ The commands use release `kubeast` in namespace `kubeast`. Substitute your own r
 - If your role lets you edit a Deployment, StatefulSet or DaemonSet, you'll see Restart and Set image in its row menu and drawer. Deployments and StatefulSets also have Scale. The buttons have no switch ([1.4](#14-who-sees-the-workload-buttons)).
 - To set a Grafana Mimir tenant for a cluster's own Prometheus URL, go to Admin → Clusters → Edit. Leave the field empty to send requests without a tenant, as in 0.8.2 ([4](#4-what-changes-by-itself)).
 - Migration 00037 takes the database from schema 36 to 37. Its only change is to add the `clusters.prometheus_tenant` column ([2](#2-upgrade)).
-- The chart adds one k8s-service variable, `SHARED_WATCH_LIST_READS: "false"`, and changes two ConfigMap lines for the new Claude Code limits. The pods pick these up when they roll once for their new images ([3](#3-values-you-must-change)).
+- The chart adds one k8s-service variable, `SHARED_WATCH_LIST_READS: "false"`, and changes two ConfigMap lines for the new Claude Code limits. The pods pick these up when they roll once for their new images. The gateway's live list location now times out after 75 s, so the gateway pods roll once too ([3](#3-values-you-must-change)).
 - If you use an external database with `networkPolicy.enabled`, the ai-service NetworkPolicy also includes the database port ([1.6](#16-an-external-database-with-networkpolicy)).
 - Back up the database first ([1.3](#13-back-up-the-database)). A rollback to 0.8.2 keeps the 0.8.3 database. You can run 0.8.2 on that database or restore the backup if you need the data as it was before the upgrade ([8](#8-rolling-back-to-082)).
 
@@ -104,7 +104,7 @@ The new switches are **off** by default, even when you keep your 0.8.2 values wi
 
 Two Claude Code limits have new defaults. `ai.providers.claudeCode.maxTurns` is now 20, the same as `ai.chat.maxSteps`, instead of 10. `ai.providers.claudeCode.turnTimeoutSeconds` is now 600 instead of 300. On a Claude subscription, a chat answer can use up to twice as many model calls before its closing call, and one run can take up to 10 minutes. A run that does not end holds its slot until then, so with `maxConcurrent` at 2 another question may end as busy after `queueWaitSeconds` (60 s). Values you set yourself are kept. Set `maxTurns: 10` and `turnTimeoutSeconds: 300` to keep the 0.8.2 limits.
 
-With default values, the rendered chart changes the image versions, one k8s-service line and two ConfigMap lines. The new variable is `SHARED_WATCH_LIST_READS: "false"`. The ConfigMap sets `AI_CLAUDE_CODE_MAX_TURNS: "20"` and `AI_CLAUDE_CODE_TURN_TIMEOUT: "600"`, so its checksum changes. The pods pick these up when they roll once for their new images. If you enable `modules.dashboards`, `modules.deploy` or `modules.ci`, the ConfigMap lists the enabled modules in `MODULES_ON`. These modules have no screens yet, so the console looks the same. The 0.8.3 chart adds no chart object, ClusterRole or Role.
+With default values, the rendered chart changes the image versions, one k8s-service line, two ConfigMap lines and the gateway's live list timeouts. The new variable is `SHARED_WATCH_LIST_READS: "false"`. The ConfigMap sets `AI_CLAUDE_CODE_MAX_TURNS: "20"` and `AI_CLAUDE_CODE_TURN_TIMEOUT: "600"`, so its checksum changes. The pods pick these up when they roll once for their new images. The gateway's nginx.conf gives the live list location 75 s read and send timeouts instead of 600 s, so its checksum changes and the gateway pods roll once. If you enable `modules.dashboards`, `modules.deploy` or `modules.ci`, the ConfigMap lists the enabled modules in `MODULES_ON`. These modules have no screens yet, so the console looks the same. The 0.8.3 chart adds no chart object, ClusterRole or Role.
 
 ## 4. What changes by itself
 
@@ -126,6 +126,8 @@ With default values, the rendered chart changes the image versions, one k8s-serv
 
 - If shutdown interrupts an ai-service request before it answers, 20 s after SIGTERM, the request now returns 503 with the reason "ai-service stopped before it answered this request; reload the page to see what it did". The pod logs one line. Previously the response was 500 and the log contained a traceback. An approval interrupted during its run still ends in failure as interrupted ([High availability](high-availability.md)).
 - When a k8s-service pod shuts down, it now closes the connections the gateway keeps open to it. A followed log's reconnect and a terminal's Reconnect then go through the Service to a pod that stays. Previously the departing stream server could refuse them for up to 60 s.
+- The gateway now closes a live list's socket when nothing has come from k8s-service on it for 75 s, the time of three pings. It used to wait 600 s. The other long-lived locations keep 600 to 3 600 s ([Cluster requirements](cluster-requirements.md)).
+- k8s-service sends a live list's socket a frame first and one with each ping when the console asks for it. The console opens another socket when no frame has come for 60 s, or none within 10 s of opening. A list whose socket stopped carrying anything now connects again by itself within a minute. A console in front of a k8s-service that sends no such frame, during an upgrade or after a rollback, keeps its sockets as before.
 - The k8s-service watch reader now reads live lists directly into client-go's event buffer. Decoding 1 000 pod events took 21 ms and 6.8 MB, down from 49 ms and 10.5 MB. The frames are unchanged ([Architecture](architecture.md#many-different-people-on-a-large-cluster)).
 - The `GET /api/v1/cluster/features` response lists enabled modules in `modules.enabled`. With default values the list is `["console"]` ([Core and modules](core-and-modules.md)).
 
@@ -181,7 +183,7 @@ Follow [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md#5-turning-the-ai-changes
 - Kubeast replaces pods one at a time for their new images. The k8s-service pods also pick up their new variable, and the pods that read the ConfigMap pick up the new Claude Code limits.
 - A 0.8.2 console page left open during the upgrade keeps showing the 0.8.2 screens without workload buttons until you reload it.
 - Migration 00037 adds `clusters.prometheus_tenant` with an empty value.
-- The bundled PostgreSQL, Redis and the gateway keep their pods.
+- The bundled PostgreSQL and Redis keep their pods. The gateway pods roll once for their changed nginx.conf.
 
 ## 7. After you upgrade
 

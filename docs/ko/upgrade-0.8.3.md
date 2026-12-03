@@ -20,7 +20,7 @@
 - 워크로드 단추는 목록의 행 메뉴와 상세 패널에 표시됩니다. 해당 종류를 편집할 수 있는 역할에만 보입니다. Deployment와 StatefulSet에는 Restart, Scale, Set image가 있고 DaemonSet에는 Restart와 Set image만 있습니다. 단추를 끄는 스위치는 없습니다([1.4](#14-워크로드-단추를-누가-보나)).
 - 클러스터별 Prometheus 주소를 쓴다면 Admin → Clusters → Edit에서 Grafana Mimir 테넌트를 지정할 수 있습니다. 비워 두면 0.8.2처럼 테넌트 정보를 보내지 않습니다([4](#4-저절로-바뀌는-것)).
 - 데이터베이스 스키마가 36에서 37로 올라갑니다. 마이그레이션 00037은 `clusters.prometheus_tenant` 열만 추가합니다([2](#2-업그레이드)).
-- k8s-service에 `SHARED_WATCH_LIST_READS: "false"` 변수 하나가 추가되고, 새 Claude Code 한도에 맞춰 ConfigMap 두 줄이 바뀝니다. 파드는 새 이미지로 한 번 교체될 때 이 값을 반영합니다([3](#3-바꿔야-하는-값)).
+- k8s-service에 `SHARED_WATCH_LIST_READS: "false"` 변수 하나가 추가되고, 새 Claude Code 한도에 맞춰 ConfigMap 두 줄이 바뀝니다. 파드는 새 이미지로 한 번 교체될 때 이 값을 반영합니다. 게이트웨이의 실시간 목록 location은 이제 75초 뒤 시간 초과로 닫히므로 게이트웨이 파드도 한 번 교체됩니다([3](#3-바꿔야-하는-값)).
 - 외부 데이터베이스와 `networkPolicy.enabled`를 함께 쓰면 ai-service의 NetworkPolicy에 데이터베이스 포트도 포함됩니다([1.6](#16-networkpolicy를-쓰는-바깥-데이터베이스)).
 - 먼저 데이터베이스를 백업하세요([1.3](#13-데이터베이스-백업)). 0.8.2로 되돌려도 데이터베이스는 0.8.3 상태로 남고 0.8.2는 이 데이터베이스를 그대로 사용합니다. 업그레이드 전 데이터로 돌아가려면 백업을 복원하세요([8](#8-082로-되돌리기)).
 
@@ -104,7 +104,7 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
 
 Claude Code 한도 두 개의 기본값이 바뀝니다. `ai.providers.claudeCode.maxTurns`는 10에서 `ai.chat.maxSteps`와 같은 20으로, `ai.providers.claudeCode.turnTimeoutSeconds`는 300에서 600으로 바뀝니다. Claude 구독의 채팅 답변은 마무리 호출 전에 모델 호출을 최대 두 배까지 쓸 수 있고, 실행 하나는 최대 10분까지 걸릴 수 있습니다. 끝나지 않는 실행은 그동안 실행 슬롯을 잡고 있으므로, `maxConcurrent`가 2이면 다른 질문이 `queueWaitSeconds`(60초) 뒤 사용 중으로 끝날 수 있습니다. 직접 지정한 값은 그대로 유지됩니다. 0.8.2의 한도를 유지하려면 `maxTurns: 10`과 `turnTimeoutSeconds: 300`을 지정하세요.
 
-차트 기본값으로 렌더링하면 이미지 버전 외에 k8s-service 한 줄과 ConfigMap 두 줄이 달라집니다. k8s-service에 `SHARED_WATCH_LIST_READS: "false"`가 추가되고, ConfigMap은 `AI_CLAUDE_CODE_MAX_TURNS: "20"`과 `AI_CLAUDE_CODE_TURN_TIMEOUT: "600"`으로 바뀌어 체크섬도 바뀝니다. 파드는 새 이미지로 한 번 교체될 때 이 값을 반영합니다. `modules.dashboards` · `modules.deploy` · `modules.ci`를 켜면 ConfigMap의 `MODULES_ON`에 해당 모듈 이름이 들어갑니다. 아직 이 모듈의 화면이 없어 콘솔에는 변화가 없습니다. 0.8.3은 차트 객체, ClusterRole, Role을 추가하지 않습니다.
+차트 기본값으로 렌더링하면 이미지 버전 외에 k8s-service 한 줄, ConfigMap 두 줄, 게이트웨이의 실시간 목록 시간 제한이 달라집니다. k8s-service에 `SHARED_WATCH_LIST_READS: "false"`가 추가되고, ConfigMap은 `AI_CLAUDE_CODE_MAX_TURNS: "20"`과 `AI_CLAUDE_CODE_TURN_TIMEOUT: "600"`으로 바뀌어 체크섬도 바뀝니다. 파드는 새 이미지로 한 번 교체될 때 이 값을 반영합니다. 게이트웨이의 nginx.conf는 실시간 목록 location의 읽기와 쓰기 시간 제한을 600초에서 75초로 바꾸므로 체크섬이 바뀌고 게이트웨이 파드가 한 번 교체됩니다. `modules.dashboards` · `modules.deploy` · `modules.ci`를 켜면 ConfigMap의 `MODULES_ON`에 해당 모듈 이름이 들어갑니다. 아직 이 모듈의 화면이 없어 콘솔에는 변화가 없습니다. 0.8.3은 차트 객체, ClusterRole, Role을 추가하지 않습니다.
 
 ## 4. 저절로 바뀌는 것
 
@@ -126,6 +126,8 @@ Claude Code 한도 두 개의 기본값이 바뀝니다. `ai.providers.claudeCod
 
 - SIGTERM을 받고 20초 뒤 ai-service가 응답 전에 요청을 중단하면, 트레이스백을 남기던 기존 500 응답 대신 종료 사유("ai-service stopped before it answered this request; reload the page to see what it did")를 담은 503을 반환하고 파드 로그에 한 줄을 남깁니다. 중단된 승인 작업은 기존과 같이 interrupted로 실패 처리합니다([여러 대로 띄우기](high-availability.md)).
 - k8s-service 파드가 종료될 때 게이트웨이가 열어 둔 연결을 닫습니다. 실시간 로그의 다시 연결과 터미널의 Reconnect는 Service를 거쳐 남아 있는 파드로 갑니다. 이전에는 종료되는 스트림 서버가 최대 60초 동안 이 요청을 거절할 수 있었습니다.
+- 게이트웨이는 실시간 목록 소켓에 k8s-service로부터 75초(핑 세 번) 동안 아무것도 오지 않으면 소켓을 닫습니다. 이전에는 600초를 기다렸습니다. 오래 열려 있는 다른 location은 600~3 600초를 그대로 씁니다([클러스터 요구 사항](cluster-requirements.md)).
+- 콘솔이 요청하면 k8s-service는 실시간 목록 소켓에 처음과 핑마다 프레임을 보냅니다. 콘솔은 60초 동안(연 뒤 첫 프레임은 10초 안) 아무 프레임도 오지 않으면 새 소켓을 엽니다. 연결이 멈춘 목록은 1분 안에 스스로 다시 연결됩니다. 이 프레임을 보내지 않는 k8s-service 앞의 콘솔(업그레이드 중이나 롤백 뒤)은 소켓을 예전처럼 유지합니다.
 - k8s-service는 실시간 목록의 watch 스트림을 client-go의 이벤트 버퍼로 바로 읽습니다. 파드 이벤트 1 000개를 디코딩할 때 걸린 시간과 사용 메모리는 49 ms와 10.5 MB에서 21 ms와 6.8 MB로 줄었습니다. 프레임은 같습니다([아키텍처](architecture.md#많은-사람이-큰-클러스터를-쓸-때)).
 - `GET /api/v1/cluster/features`는 활성 모듈 목록을 `modules.enabled`에 반환합니다. 기본값은 `["console"]`입니다([코어와 모듈](core-and-modules.md)).
 
@@ -181,7 +183,7 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
 - Kubeast 파드는 새 이미지로 하나씩 교체됩니다. k8s-service 파드에는 이때 새 변수도 반영되고, ConfigMap을 읽는 파드에는 새 Claude Code 한도가 반영됩니다.
 - 업그레이드 동안 열어 둔 0.8.2 콘솔 페이지는 다시 불러오기 전까지 단추가 없는 0.8.2 화면을 표시합니다.
 - 마이그레이션 00037이 값이 비어 있는 `clusters.prometheus_tenant` 열을 추가합니다.
-- 차트에 든 PostgreSQL, Redis, 게이트웨이는 파드를 그대로 둡니다.
+- 차트에 든 PostgreSQL과 Redis는 파드를 그대로 둡니다. 게이트웨이 파드는 바뀐 nginx.conf 때문에 한 번 교체됩니다.
 
 ## 7. 업그레이드한 뒤
 
