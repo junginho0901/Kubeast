@@ -53,16 +53,13 @@ func TestAnAnswerFromKubeastItselfDoesNotMarkTheClusterDown(t *testing.T) {
 // A call that could not reach the cluster marks it down, whatever the screen answers: refused, a connection that ended
 // with no response, a deadline that passed while it was still connecting.
 func TestAFailedCallToTheClusterStillMarksItDown(t *testing.T) {
-	refused := httptest.NewServer(http.NotFoundHandler())
-	closed := refused.URL
-	refused.Close()
 	for name, c := range map[string]struct {
 		h        *Handler
 		method   string
 		path     string
 		deadline time.Duration
 	}{
-		"refused":                     {handlerOn(t, closed, k8s.ServiceOptions{BreakerFails: 1}), http.MethodGet, "/version", 0},
+		"refused":                     {handlerOn(t, refusedAddress, k8s.ServiceOptions{BreakerFails: 1}), http.MethodGet, "/version", 0},
 		"ended with no response":      {breakerHandler(t, k8s.ServiceOptions{BreakerFails: 1}), http.MethodPost, dropPath, 0},
 		"a deadline while connecting": {handlerOn(t, silentTLSAddress(t), k8s.ServiceOptions{BreakerFails: 1}), http.MethodGet, "/version", 200 * time.Millisecond},
 	} {
