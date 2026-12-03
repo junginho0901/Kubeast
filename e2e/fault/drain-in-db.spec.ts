@@ -142,10 +142,16 @@ async function statusOf(api: APIRequestContext, node: string, id: string, prefix
   return { code: res.status(), body: res.ok() ? ((await res.json()) as Status) : null }
 }
 
+async function auditRead(request: APIRequestContext, token: string, action: string, since: string): Promise<{ status: number; rows: Row[] }> {
+  const res = await request.get('/api/v1/auth/admin/audit-logs', { headers: bearer(token), params: { cluster: '', limit: '100', action, since }, failOnStatusCode: false }).catch(() => null)
+  if (!res?.ok()) return { status: res?.status() ?? 0, rows: [] }
+  return { status: res.status(), rows: ((await res.json()).items || []) as Row[] }
+}
+
 async function auditRows(request: APIRequestContext, token: string, action: string, since: string): Promise<Row[]> {
-  const res = await request.get('/api/v1/auth/admin/audit-logs', { headers: bearer(token), params: { cluster: '', limit: '100', action, since } })
-  expect(res.ok(), `audit read: ${res.status()}`).toBeTruthy()
-  return ((await res.json()).items || []) as Row[]
+  const read = await auditRead(request, token, action, since)
+  expect(read.status >= 200 && read.status < 300, `audit read: ${read.status}`).toBeTruthy()
+  return read.rows
 }
 
 test.describe('drain progress in the database (PR #858)', () => {
@@ -486,7 +492,14 @@ test.describe('drain progress in the database (PR #858)', () => {
     const accepted = writes.filter((w) => w.status >= 200 && w.status < 300).map((w) => w.name)
     test.info().annotations.push({ type: 'writes during the outage', description: writes.map((w) => `${w.name}=${w.status}`).join(' ') })
     expect(writes.length, 'deletes sent during the outage').toBeGreaterThan(0)
-    const rows = await auditRows(request, token, 'k8s.configmap.delete', since)
+    // auth-service refuses the audit read (503) while its last audit check, failed less than 30 s before, has not been
+    // checked again, which the request starts: the read is asked again until it answers
+    let rows: Row[] = []
+    await expect.poll(async () => {
+      const read = await auditRead(request, token, 'k8s.configmap.delete', since)
+      rows = read.rows
+      return read.status
+    }, { message: 'the audit read answers once PostgreSQL is back', timeout: 20_000, intervals: [1_000] }).toBe(200)
     const recorded = rows.filter((r) => r.Result === 'success').map((r) => r.TargetID)
     expect(accepted.filter((n) => !recorded.includes(n)), 'deletes accepted during the outage with no audit row').toEqual([])
     // a refused delete changed nothing, an accepted one took the ConfigMap away

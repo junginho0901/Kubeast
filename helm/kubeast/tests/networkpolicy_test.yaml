@@ -281,6 +281,93 @@ tests:
           path: metadata.name
           value: RELEASE-NAME-migrate-hook
 
+  - it: gives ai-service the external database's port on each narrower block its other rules name, for a plugin that matches an address against its longest block only
+    set:
+      postgresql.enabled: false
+      postgresql.externalHost: postgres.extdb.svc
+      postgresql.externalPort: 5433
+      networkPolicy.allowExternalEgressCIDRs:
+        - 10.99.0.0/16
+        - cidr: 192.168.65.0/24
+          port: 11434
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - ipBlock:
+                  cidr: 172.16.0.0/12
+              - ipBlock:
+                  cidr: 192.168.0.0/16
+              - ipBlock:
+                  cidr: 10.99.0.0/16
+              - ipBlock:
+                  cidr: 192.168.65.0/24
+            ports:
+              - protocol: TCP
+                port: 5433
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+      # the rule every database reader has stays, and the 443 rule keeps its place
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+            ports:
+              - protocol: TCP
+                port: 5433
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+      - equal:
+          path: spec.egress[2].ports[0].port
+          value: 443
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+      # the other readers name no block of the 443 rule and keep their one database rule beside auth-service
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-session-service
+
+  - it: gives ai-service no second database rule with the chart's PostgreSQL
+    set:
+      networkPolicy.allowExternalEgressCIDRs:
+        - 10.99.0.0/16
+    asserts:
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.0/8
+              - ipBlock:
+                  cidr: 172.16.0.0/12
+              - ipBlock:
+                  cidr: 192.168.0.0/16
+              - ipBlock:
+                  cidr: 10.99.0.0/16
+            ports:
+              - protocol: TCP
+                port: 5432
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+      - lengthEqual:
+          path: spec.egress
+          count: 4
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-ai-service
+
   - it: opens the migration Job's database egress as a hook one weight before the Job, so an upgrade into job mode does not wait behind default-deny
     set:
       migrations.mode: job

@@ -10,8 +10,8 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
-// The deployment-wide store takes PROMETHEUS_TENANT; a store a cluster registers keeps its own settings and sends no
-// tenant, as before.
+// The deployment-wide store takes PROMETHEUS_TENANT; a store a cluster registers keeps its own settings: its own
+// tenant (prometheus_tenant), none when it has none, never the deployment-wide one.
 func TestExternalFromInfo_TheDeploymentWideStoresTenant(t *testing.T) {
 	t.Setenv("PROMETHEUS_URL", "http://mimir.monitoring.svc:8080/prometheus/")
 	t.Setenv("PROMETHEUS_AUTH_HEADER", "")
@@ -21,6 +21,13 @@ func TestExternalFromInfo_TheDeploymentWideStoresTenant(t *testing.T) {
 	}
 	if e := externalFromInfo(cluster.Info{PrometheusURL: "https://own.example.com"}); e == nil || e.tenant != "" {
 		t.Fatalf("a registered store borrowed the deployment-wide tenant: %+v", e)
+	}
+	if e := externalFromInfo(cluster.Info{PrometheusURL: "https://own.example.com", PrometheusTenant: " team-b "}); e == nil || e.tenant != "team-b" || !e.registered {
+		t.Fatalf("a registered store with its own tenant: %+v", e)
+	}
+	// a cluster's tenant goes with its own URL only: without one the deployment-wide store keeps its own tenant
+	if e := externalFromInfo(cluster.Info{PrometheusTenant: "team-b"}); e == nil || e.tenant != "team-a" || e.registered {
+		t.Fatalf("a cluster tenant without its URL: %+v", e)
 	}
 	t.Setenv("PROMETHEUS_TENANT", "")
 	if e := externalFromInfo(cluster.Info{}); e == nil || e.tenant != "" {

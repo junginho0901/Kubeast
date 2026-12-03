@@ -4772,6 +4772,8 @@
         "urlPlaceholder": "https://metrics.example.com/prometheus",
         "label": "클러스터 레이블 값",
         "labelHint": "저장소의 시리즈에 붙은 {{name}} 레이블 값 — 모든 질의에 {{name}}=\"값\"이 더해집니다. 저장소에 이 클러스터만 있으면 비워 둡니다.",
+        "tenant": "테넌트 (X-Scope-OrgID)",
+        "tenantHint": "멀티테넌트를 켠 Grafana Mimir일 때 위 URL과 함께 보냅니다. 테넌트 페더레이션을 켰다면 |로 이은 테넌트를 함께 읽습니다. 아니면 비워 둡니다.",
         "auth": "인증",
         "authKeep": "설정됨 — 바꾸지 않으면 유지",
         "authNone": "없음",

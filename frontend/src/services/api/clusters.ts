@@ -17,6 +17,8 @@ export interface ClusterMeta {
   prometheus_url?: string
   prometheus_cluster_label?: string
   prometheus_auth?: boolean
+  // the tenant sent as X-Scope-OrgID with prometheus_url (a Grafana Mimir); empty sends none
+  prometheus_tenant?: string
   // Prometheus Service in the cluster, namespace/service:port[/path] (empty = discover).
   prometheus_service?: string
   // the cluster's own log store (empty = the deployment-wide features.logSearch); auth = a header is stored
@@ -48,6 +50,7 @@ export interface ClusterPatch {
   prometheus_url?: string
   prometheus_cluster_label?: string
   prometheus_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
+  prometheus_tenant?: string
   prometheus_service?: string
   log_search_url?: string
   log_search_tenant?: string

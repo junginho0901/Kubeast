@@ -9,7 +9,7 @@ import { getCurrentClusterID } from '@/services/clusterRef'
 import { uiLang } from '@/utils/uiLang'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
-import { terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
+import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
 
 /*
  * FUTURE — exec session audit log persistence.
@@ -75,6 +75,8 @@ export default function PodExecTerminal({ podName, namespace, container, command
   // A terminal the server could not keep (replaced, or the connection dropped) offers a new one; attempt opens it.
   const [ended, setEnded] = useState<TerminalEnd | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // One more try by itself for a Reconnect the server refused before the socket opened (reconnectAgain).
+  const againRef = useRef(0)
   const { tabMovesFocus, attach, hintId } = useTerminalTabFocus()
 
   useEffect(() => {
@@ -123,9 +125,11 @@ export default function PodExecTerminal({ podName, namespace, container, command
 
     // Connected once the shell says something: a socket refused at the account's cap opens and closes at once.
     let opened = false
+    let againTimer: ReturnType<typeof setTimeout> | undefined
     const markOpen = () => {
       if (opened) return
       opened = true
+      againRef.current = 0
       setStatus('connected')
       term.writeln(tRef.current('pods.exec.connected', { defaultValue: 'Connected.' }))
       term.focus()
@@ -170,6 +174,12 @@ export default function PodExecTerminal({ podName, namespace, container, command
       if (event.code === 1008) {
         handleUnauthorized()
       }
+      if (reconnectAgain(opened, event.code, againRef.current)) {
+        againRef.current = 0
+        setStatus('connecting')
+        againTimer = setTimeout(() => setAttempt((n) => n + 1), RECONNECT_AGAIN_MS)
+        return
+      }
       setStatus((prev) => (prev === 'error' ? prev : 'closed'))
       term.writeln(tRef.current('pods.exec.disconnected', { defaultValue: 'Disconnected.' }))
       const end = terminalEnd(event.code, event.reason)
@@ -192,6 +202,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
     fitRef.current = fit
 
     return () => {
+      if (againTimer) clearTimeout(againTimer)
       window.removeEventListener('resize', handleResize)
       disposable.dispose()
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
@@ -231,6 +242,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
               type="button"
               className="btn-row"
               onClick={() => {
+                againRef.current = 1
                 setEnded(null)
                 setStatus('connecting')
                 setAttempt((n) => n + 1)

@@ -2,6 +2,27 @@
 
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
+## [Unreleased]
+
+### Upgrading from 0.8.2
+
+- Migration 00037 adds the column `clusters.prometheus_tenant` and changes no other table; auth-service, session-service, k8s-service and ai-service wait for schema 37. A release before it reads the other columns by name and leaves the new one alone.
+
+### Added
+
+- A cluster's own Prometheus URL can name a Grafana Mimir tenant: Admin → Clusters → Edit "Tenant (X-Scope-OrgID)", `prometheus_tenant` of `PATCH /api/v1/clusters/{id}` (one tenant ID, or several joined by `|` for Mimir's tenant federation). k8s-service sends it as `X-Scope-OrgID` with every request to that URL, where it sent none and a Mimir with multi-tenancy on, its default, refused them; `features.prometheus.tenant` stays the deployment-wide store's alone. Empty sends none, as before. The AI's cluster list shows it to the holders of `admin.clusters.list` as the screen does, and `admin.cluster.update` keeps it in its `after` ([Operations](docs/operations.md), [Input rules](docs/input-rules.md)).
+- The audit row of a Helm upgrade or rollback made in Kubeast names in `after.deletedRevisions` the revisions Helm deleted to keep the newest `features.helmReleases.maxHistory`, a failed one too when they were deleted before it failed. A row that deleted none is as before ([Audit log plan](docs/audit-log-plan.md)).
+
+### Changed
+
+- A Helm upgrade or its preview, a rollback or an uninstall waits for one of 2 places in each k8s-service, as Helm reads every revision of the release for it, and is answered 503 with a reason to try again when none is free within 10 s. A release of 157 revisions held 110 to 175 MiB for each such action, and three at once took k8s-service past its memory limit ([Architecture](docs/architecture.md#many-different-people-on-a-large-cluster)).
+
+### Fixed
+
+- A request ai-service's shutdown cuts before its answer, 20 s after SIGTERM, is answered 503 with the reason ("ai-service stopped before it answered this request; reload the page to see what it did") and one line in the pod's log, where uvicorn answered 500 "Internal Server Error" and logged a traceback. An approval whose run was under way showed that 500 on its card; the approval itself still ends failed as interrupted. The request metrics count it as 503 ([High availability](docs/high-availability.md)).
+- With an external database (`postgresql.enabled: false`) and `networkPolicy.enabled`, ai-service's NetworkPolicy also names the database port on the private ranges its 443 rule leaves out and on each `networkPolicy.allowExternalEgressCIDRs` block. On EKS with VPC CNI network policy, which was seen to read an address against the longest block that holds it, ai-service alone reached no PostgreSQL Service of another namespace and answered 503 `audit unavailable`. With the chart's PostgreSQL the policy is as before ([Cluster requirements](docs/cluster-requirements.md)).
+- A terminal's Reconnect (a pod's Exec, a node shell) that reaches the k8s-service being replaced, which refuses a new terminal while it leaves, opens once more by itself 1.5 s later, where the drawer stayed disconnected until Reconnect was pressed again. A first open and a terminal that opened are as before ([High availability](docs/high-availability.md)).
+
 ## [0.8.2] - 2026-12-02
 
 Live lists can now share one watch per kind and namespace. Each person's access is checked with the cluster. The switch, `features.sharedWatch`, is off by default. The Deployment, ConfigMap, PersistentVolumeClaim and pod list GETs now decode only the fields their rows use. The CRD list does the same. Kubeast keeps 10 revisions when it upgrades or rolls back a Helm release. Both new AI switches are off by default. Enable `ai.logReadWhole` to read a pod's whole log and see line shapes in the order they appeared. Enable `ai.causeMode` to use cause question mode for questions about a cause and for every alert investigation. Kubeast checks the answer against the tool calls. In this mode, chat reads an incident brief with the user's permissions before the first model call and checks the hypotheses against the calls. You can choose a model to write the cause conclusion while the conversation's model gathers evidence. English screen text now uses sentence case. The gateway and console image serve with NGINX 1.31.10 on Alpine 3.24. With default values, the chart renders the same resources as 0.8.1 with these changes. The gateway has a new image and a location for the shared lists' off list. The k8s-service memory limit rises to 768Mi from 512Mi. The ConfigMap gains three lines, the two AI switches are off, and the six new k8s-service `SHARED_WATCH_*` variables are off or empty. Migration 00036 adds one table. You can keep your current values. See Upgrading below for the checks to run first.

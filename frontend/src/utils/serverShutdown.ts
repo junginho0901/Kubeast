@@ -28,6 +28,17 @@ export type TerminalEnd = 'serverReplaced' | 'connectionLost' | 'sessionUnchecke
 // reason, the session could not be checked, the account had as many terminals open as the server allows, or the server
 // had as many terminals and followed logs open as it allows. null for an end the person or the session made, which say
 // why themselves.
+// A Reconnect can reach the server that is being replaced while it still takes connections: it refuses a new terminal
+// before the upgrade (503 "server shutting down"), which a browser shows only as a socket that closed before it opened,
+// with 1006. Such a socket, opened by Reconnect, is opened once more by itself after RECONNECT_AGAIN_MS.
+export const RECONNECT_AGAIN_MS = 1500
+
+// Whether a terminal socket that closed is opened once more by itself: againLeft is the tries Reconnect gave it (one),
+// and it never opened and closed without a close frame. A socket the server opened and closed says why itself.
+export function reconnectAgain(opened: boolean, code: number, againLeft: number): boolean {
+  return againLeft > 0 && !opened && code === ABNORMAL_CLOSE
+}
+
 export function terminalEnd(code: number, reason: string): TerminalEnd | null {
   if (code === SERVER_SHUTDOWN_CLOSE_CODE && reason === SERVER_SHUTDOWN_REASON) return 'serverReplaced'
   if (code === ABNORMAL_CLOSE) return 'connectionLost'

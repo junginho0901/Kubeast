@@ -31,7 +31,8 @@ import (
 type promExternal struct {
 	baseURL    string
 	authHeader string
-	// tenant goes as X-Scope-OrgID (Grafana Mimir's tenant header): the deployment-wide store's PROMETHEUS_TENANT.
+	// tenant goes as X-Scope-OrgID (Grafana Mimir's tenant header): a registered URL's own (the cluster's
+	// prometheus_tenant), else the deployment-wide store's PROMETHEUS_TENANT.
 	tenant     string
 	labelValue string
 	// registered: the URL came from a cluster's registration, not the chart.
@@ -48,14 +49,14 @@ type promSource struct {
 }
 
 // externalFromInfo resolves the cluster's external source: its own URL (with
-// its own Authorization header and no tenant) first, else the deployment-wide
-// PROMETHEUS_URL (+ PROMETHEUS_AUTH_HEADER, PROMETHEUS_TENANT). The cluster
-// label value is the cluster's own in both cases. nil = no external source,
-// find Prometheus inside the cluster.
+// its own Authorization header and tenant, never the deployment-wide ones)
+// first, else the deployment-wide PROMETHEUS_URL (+ PROMETHEUS_AUTH_HEADER,
+// PROMETHEUS_TENANT). The cluster label value is the cluster's own in both
+// cases. nil = no external source, find Prometheus inside the cluster.
 func externalFromInfo(info cluster.Info) *promExternal {
 	base := strings.TrimRight(strings.TrimSpace(info.PrometheusURL), "/")
 	auth := info.PrometheusAuthHeader
-	tenant := ""
+	tenant := strings.TrimSpace(info.PrometheusTenant)
 	registered := base != ""
 	if base == "" {
 		base = strings.TrimRight(strings.TrimSpace(os.Getenv("PROMETHEUS_URL")), "/")

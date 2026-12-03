@@ -41,7 +41,7 @@ var clusterRowFields = []string{"id", "display_name", "mode", "is_self_cluster",
 // What Admin → Clusters adds for a holder of admin.clusters.list. A row reaches the model only through these two lists.
 var clusterAdminFields = []string{
 	"api_server_url", "created_by", "prometheus_url", "prometheus_cluster_label", "prometheus_auth", "prometheus_service",
-	"log_search_url", "log_search_tenant", "log_search_cluster_label", "log_search_auth", "log_search_service",
+	"prometheus_tenant", "log_search_url", "log_search_tenant", "log_search_cluster_label", "log_search_auth", "log_search_service",
 }
 
 // The alert's fields in the answer: what the alert window opens with.

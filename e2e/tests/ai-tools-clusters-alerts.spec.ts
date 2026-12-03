@@ -24,7 +24,7 @@ const RPC = { Accept: 'application/json, text/event-stream', 'Content-Type': 'ap
 const TOOL = 'alert_investigate'
 const PICKER_FIELDS = ['id', 'display_name', 'mode', 'is_self_cluster', 'health_status', 'last_healthcheck_at'] as const
 const ADMIN_SCREEN_FIELDS = ['api_server_url', 'created_by', 'prometheus_url', 'prometheus_cluster_label', 'prometheus_auth', 'prometheus_service',
-  'log_search_url', 'log_search_tenant', 'log_search_cluster_label', 'log_search_auth', 'log_search_service'] as const
+  'prometheus_tenant', 'log_search_url', 'log_search_tenant', 'log_search_cluster_label', 'log_search_auth', 'log_search_service'] as const
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Obj = any
