@@ -40,6 +40,7 @@ type fakeRows struct {
 	status       int
 	array        bool
 	count        int
+	parts        [][2]int
 	early        bool   // a read says it began an hour before it was asked
 	person       []byte // ReadAsPerson's body; nil = body
 	personStatus int    // 0 = 200
@@ -78,7 +79,7 @@ func (f *fakeRows) Read(ctx context.Context, group, kind, namespace string) (Fir
 	f.reads.Add(1)
 	started := time.Now()
 	f.mu.Lock()
-	b := FirstRowsBody{Bytes: f.body, Status: f.status, Array: f.array, Count: f.count, Started: started}
+	b := FirstRowsBody{Bytes: f.body, Status: f.status, Array: f.array, Count: f.count, Parts: f.parts, Started: started}
 	if f.early {
 		b.Started = started.Add(-time.Hour)
 	}

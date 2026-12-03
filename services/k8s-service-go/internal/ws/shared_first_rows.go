@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -42,14 +43,29 @@ type FirstRows interface {
 
 // FirstRowsBody is one answer of a list route: Bytes its body as the route wrote it (a JSON array and the newline
 // response.JSON ends it with), shared by every socket it is sent on and never written to; Status its status; Array and
-// Count whether the body is a JSON array and of how many items; Started when the read that wrote it began.
+// Count whether the body is a JSON array and of how many items; Parts, for a body past FirstRowsPart, where its items
+// are in Bytes cut into parts of whole items, each at most FirstRowsPart long unless one item alone is longer (from a
+// part's first item's first byte to its last item's last); Started when the read that wrote it began.
 type FirstRowsBody struct {
 	Bytes   []byte
 	Status  int
 	Array   bool
 	Count   int
+	Parts   [][2]int
 	Started time.Time
 }
+
+// FirstRowsPart is the most bytes of rows one ROWS frame carries: a longer body goes as one ROWS per part
+// (FirstRowsBody.Parts), which the screen joins, so the socket's writer sends what else it owes between two of them (an
+// ALIVE, a ping) and a page does not let a healthy socket go while a long list is on its way. It is the size past which
+// a big body takes turns (bigwrite.Threshold).
+const FirstRowsPart = bigwrite.Threshold
+
+// firstRowsMax is the longest body sent as first rows: a longer one is ROWS_NONE{big}, and the screen reads the list
+// itself. A turn's rows have to be in before the screen stops waiting for them, 20 s after the turn's RESYNC
+// (firstRows.ts FIRST_ROWS_WAIT_MS), well inside the 30 s a page waits for any frame (three ALIVE beats). On a link of
+// 1 Mbit/s, which we take as a slow one, 2 MiB takes about 17 s, which leaves about 3 s for the read.
+const firstRowsMax = 2 << 20
 
 // The reasons a reader gives for no answer.
 const (
@@ -65,7 +81,8 @@ const (
 
 // The reasons a ROWS_NONE gives (the screen reads none of them, it reads the list itself): nohub, a list not on a hub;
 // noroute, a hub whose kind and scope no list route reads as the shared list reads do; off, the switch; scope, the
-// person's Kubeast grant; the reasons of k8s.SharedListAccess; failed, the read; check, compare mode.
+// person's Kubeast grant; the reasons of k8s.SharedListAccess; failed, the read; check, compare mode; big, a body past
+// firstRowsMax.
 const (
 	noneNoHub   = "nohub"
 	noneNoRoute = FirstRowsNoRoute
@@ -73,12 +90,13 @@ const (
 	noneScope   = "scope"
 	noneFailed  = FirstRowsFailed
 	noneCheck   = "check"
+	noneBig     = "big"
 )
 
 // FirstRowsNoneReasons are every reason a ROWS_NONE may give: those above and k8s.SharedListAccess's (a test of
 // internal/handler holds the two to each other).
 var FirstRowsNoneReasons = []string{noneNoHub, noneNoRoute, noneOff, noneScope,
-	"identity", "person", "recorded", "protected", "refused", "unsure", noneFailed, noneCheck}
+	"identity", "person", "recorded", "protected", "refused", "unsure", noneFailed, noneCheck, noneBig}
 
 // Why a cycle sent nothing at all (kubeast_shared_first_rows_total{result="dropped"}): the list left the hub or its
 // socket went, a later cycle opened, the person's answer ended (held, or past its end), the socket had no room.
@@ -121,11 +139,14 @@ type rowsEndData struct {
 	Count int `json:"count"`
 }
 
-// firstRowsOut is a cycle's rows in the socket's queue, which only its writer reads (writeFirstRows): ROWS (its head, the
-// read's body, the closing brace) and then ROWS_END, one place of the queue for both.
+// firstRowsOut is a cycle's rows in the socket's queue, which only its writer reads (writeFirstRows): its ROWS (a head,
+// the read's body or one part of it, the closing brace) and then ROWS_END, one place of the queue for all. big says the
+// body is past firstRowsMax, which sendFirstRows sends as ROWS_NONE{big}.
 type firstRowsOut struct {
 	body  []byte
 	count int
+	parts [][2]int
+	big   bool
 }
 
 // firstRowsPause and firstRowsAccessOf are where a test build (shared_first_rows_hooks.go, build tag
@@ -289,8 +310,8 @@ func (h *sharedHub) firstRows(ctx context.Context, cancel context.CancelFunc, s 
 		if why == "" {
 			f.ReadAfterAsk = !body.Started.Before(asked)
 			f.ReadStatus, f.ReadArray = body.Status, body.Array
-			out = &firstRowsOut{body: body.Bytes, count: body.Count}
-			if f.Check && f.ReadStatus == http.StatusOK && f.ReadArray {
+			out = &firstRowsOut{body: body.Bytes, count: body.Count, parts: body.Parts, big: len(body.Bytes) > firstRowsMax}
+			if f.Check && f.ReadStatus == http.StatusOK && f.ReadArray && !out.big {
 				f.CheckResult = h.compareFirstRows(ctx, s, body, events)
 			}
 		}
@@ -315,14 +336,22 @@ func (h *sharedHub) factsAtSend(s *sharedSub, f *firstRowsFacts) {
 }
 
 // sendFirstRows is the one place a cycle's first rows go into a socket's queue: ROWS (with its ROWS_END, one place) when
-// firstRowsDecision says they go, ROWS_NONE with its reason when it says why not, nothing when it says nothing goes. It
-// never waits: a socket with no room owes a RESYNC, which opens a new cycle, as a shared event it has no room for does,
-// and goes back to a watch of its own after sharedBehindTimes. h.mu is held.
+// firstRowsDecision says they go, ROWS_NONE with its reason when it says why not, nothing when it says nothing goes. A
+// body past firstRowsMax, which compare mode does not read again, is ROWS_NONE{big} where the decision without compare
+// mode would send it. It never waits: a socket with no room owes a RESYNC, which opens a new cycle, as a shared event it
+// has no room for does, and goes back to a watch of its own after sharedBehindTimes. h.mu is held.
 func (h *sharedHub) sendFirstRows(s *sharedSub, f firstRowsFacts, out *firstRowsOut) {
 	h.factsAtSend(s, &f)
 	send, none := firstRowsDecision(f)
-	if send && out == nil {
+	switch {
+	case send && out == nil:
 		send, none = false, noneFailed
+	case out != nil && out.big:
+		unchecked := f
+		unchecked.Check = false
+		if would, _ := firstRowsDecision(unchecked); would {
+			send, none = false, noneBig
+		}
 	}
 	counted := h.m.sharedMetrics().firstRows
 	if !send && none == "" {
@@ -383,37 +412,35 @@ func (h *sharedHub) compareFirstRows(ctx context.Context, s *sharedSub, shared F
 	return result
 }
 
-// writeFirstRows is the socket's writer writing a cycle's ROWS and its ROWS_END, one after the other. The ROWS is
-// {"type":"ROWS","clusterId":…,"path":…,"query":…,"n":…,"data":<the read's body>} — its head as json.Marshal writes the
-// frame without data, the body as the read wrote it, shared by every socket and not copied for this one (a gorilla
-// write past twice its buffer goes out as a frame of its own), then the closing brace: a body past bigwrite.Threshold
-// goes part by part holding one of the server's big write places, the HTTP answers' too. Each write has writeWait to go
-// out, so a reader that stops reading is cut within it whatever the body's size. The ROWS_END is a frame as any other.
-// An error ends the socket, and a ROWS cut part way never reaches the screen: a WebSocket message comes whole or not.
-func writeFirstRows(ctx context.Context, conn *websocket.Conn, msg *ResponseMessage) error {
+// writeFirstRows is the socket's writer writing a cycle's ROWS and its ROWS_END, one after the other. A ROWS is
+// {"type":"ROWS","clusterId":…,"path":…,"query":…,"n":…,"data":<rows>} — its head as json.Marshal writes the frame
+// without data, the rows as the read wrote them, shared by every socket and not copied for this one (a gorilla write
+// past twice its buffer goes out as a frame of its own), then the closing brace. A body of one part is one ROWS whose
+// rows are the body; a body cut into parts is one ROWS per part, whose rows are "[", the part's items and "]", and
+// between two of them between writes what the socket owes by then. A body past bigwrite.Threshold goes 64 KiB at a time
+// holding one of the server's big write places, the HTTP answers' too, the ROWS of its parts as one body. Each write
+// has writeWait to go out, so a reader that stops reading is cut within it whatever the body's size. The ROWS_END is a
+// frame as any other. An error ends the socket, and a ROWS cut part way never reaches the screen: a WebSocket message
+// comes whole or not.
+func writeFirstRows(ctx context.Context, conn *websocket.Conn, msg *ResponseMessage, between func() error) error {
 	head := *msg
 	head.rows, head.Data, head.Error = nil, nil, nil
 	b, err := json.Marshal(&head)
 	if err != nil {
 		return err
 	}
-	b = append(b[:len(b)-1], `,"data":`...)
-	_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
-	w, err := conn.NextWriter(websocket.TextMessage)
-	if err != nil {
+	out := &rowsFrames{conn: conn, head: append(b[:len(b)-1], `,"data":`...), between: between}
+	body := msg.rows.body
+	if parts := msg.rows.parts; len(parts) > 1 {
+		out.parts, out.cut, out.at = parts, true, parts[0][0]
+		body = body[parts[0][0]:parts[len(parts)-1][1]]
+	} else {
+		out.parts = [][2]int{{0, len(body)}}
+	}
+	if err := bigwrite.Write(ctx, out, body); err != nil {
 		return err
 	}
-	if _, err := w.Write(b); err != nil {
-		return err
-	}
-	if err := bigwrite.Write(ctx, partDeadline{conn: conn, w: w}, msg.rows.body); err != nil {
-		return err
-	}
-	_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
-	if _, err := w.Write(closingBrace); err != nil {
-		return err
-	}
-	if err := w.Close(); err != nil {
+	if err := out.done(); err != nil {
 		return err
 	}
 	end := ResponseMessage{Type: frameRowsEnd, ClusterID: msg.ClusterID, Path: msg.Path, Query: msg.Query, N: msg.N, Data: rowsEndData{Count: msg.rows.count}}
@@ -425,18 +452,110 @@ func writeFirstRows(ctx context.Context, conn *websocket.Conn, msg *ResponseMess
 	return conn.WriteMessage(websocket.TextMessage, data)
 }
 
-var closingBrace = []byte{'}'}
+var (
+	closingBrace = []byte{'}'}
+	openRows     = []byte{'['}
+	closeRows    = []byte{']'}
+)
 
-// partDeadline gives each part of a ROWS body writeWait to go out.
-type partDeadline struct {
-	conn *websocket.Conn
-	w    io.Writer
+// rowsFrames takes the bytes of a body's parts as one stream from the first part's start and writes each part as a ROWS
+// of its own: it opens a part's frame at its first byte and closes it after its last, leaves out what is between two
+// parts (their comma), and calls between after each part but the last. Each write has writeWait to go out.
+type rowsFrames struct {
+	conn    *websocket.Conn
+	head    []byte   // a ROWS's bytes up to its data
+	parts   [][2]int // where each part is in the body
+	cut     bool     // the parts are a body's cut: a frame's rows are "[", the part and "]"
+	between func() error
+	at      int            // where in the body the next byte taken is
+	k       int            // the part being written
+	w       io.WriteCloser // its frame's writer; nil while none is open
 }
 
-func (p partDeadline) Write(b []byte) (int, error) {
-	_ = p.conn.SetWriteDeadline(time.Now().Add(writeWait))
-	return p.w.Write(b)
+func (f *rowsFrames) Write(p []byte) (int, error) {
+	n := len(p)
+	for len(p) > 0 {
+		if f.k == len(f.parts) {
+			return n - len(p), errRowsPastParts
+		}
+		part := f.parts[f.k]
+		if f.at < part[0] {
+			skip := min(len(p), part[0]-f.at)
+			p, f.at = p[skip:], f.at+skip
+			continue
+		}
+		take := min(len(p), part[1]-f.at)
+		if err := f.write(p[:take]); err != nil {
+			return n - len(p), err
+		}
+		p, f.at = p[take:], f.at+take
+		if f.at == part[1] {
+			if err := f.close(); err != nil {
+				return n - len(p), err
+			}
+		}
+	}
+	return n, nil
 }
+
+// write writes b into the open part's frame, opening it first when none is.
+func (f *rowsFrames) write(b []byte) error {
+	_ = f.conn.SetWriteDeadline(time.Now().Add(writeWait))
+	if f.w == nil {
+		w, err := f.conn.NextWriter(websocket.TextMessage)
+		if err != nil {
+			return err
+		}
+		f.w = w
+		if _, err := w.Write(f.head); err != nil {
+			return err
+		}
+		if f.cut {
+			if _, err := w.Write(openRows); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := f.w.Write(b)
+	return err
+}
+
+// close ends the open part's frame and, after a part that is not the last, calls between.
+func (f *rowsFrames) close() error {
+	if f.cut {
+		if err := f.write(closeRows); err != nil {
+			return err
+		}
+	}
+	if err := f.write(closingBrace); err != nil {
+		return err
+	}
+	err := f.w.Close()
+	f.w = nil
+	f.k++
+	if err != nil || f.k == len(f.parts) {
+		return err
+	}
+	return f.between()
+}
+
+// done writes the parts the stream held no byte of (an empty body) and says whether every part went.
+func (f *rowsFrames) done() error {
+	for f.k < len(f.parts) && f.at >= f.parts[f.k][1] {
+		if err := f.write(nil); err != nil {
+			return err
+		}
+		if err := f.close(); err != nil {
+			return err
+		}
+	}
+	if f.k < len(f.parts) {
+		return errRowsPastParts
+	}
+	return nil
+}
+
+var errRowsPastParts = errors.New("first rows: the bytes written are not the parts")
 
 // HubKindGroups are the API groups of the kinds a hub of the cluster's other kinds or of the namespaced kinds follows,
 // by resource: what the first rows' reader is asked with (internal/routes holds its table to them).

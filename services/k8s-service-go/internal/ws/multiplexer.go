@@ -57,7 +57,8 @@ const (
 const aliveParam = "alive"
 
 // aliveBeat is how often a socket that asked gets an ALIVE frame. A frame's write may take up to writeWait, so a
-// healthy socket goes at most aliveBeat+writeWait without one, under the page's three beats.
+// healthy socket goes at most aliveBeat+writeWait without one, under the page's three beats. Long first rows go as
+// several ROWS of at most FirstRowsPart with the ALIVE that came due between two (writeFirstRows), so they keep to it.
 const aliveBeat = 10 * time.Second
 
 // aliveFrame is the ALIVE frame as it goes out, naming its beat in milliseconds for the page's wait.
@@ -485,6 +486,20 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		// owed writes, between two ROWS of a long list's first rows, the ALIVE and the ping whose time came while the
+		// rows went, waiting for neither.
+		owed := func() error {
+			select {
+			case <-beat:
+				_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+				return conn.WriteMessage(websocket.TextMessage, aliveBytes)
+			case <-ticker.C:
+				_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+				return conn.WriteMessage(websocket.PingMessage, nil)
+			default:
+				return nil
+			}
+		}
 		for {
 			select {
 			case <-ctx.Done():
@@ -500,7 +515,7 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				if msg.rows != nil {
-					if err := writeFirstRows(ctx, conn, msg); err != nil {
+					if err := writeFirstRows(ctx, conn, msg, owed); err != nil {
 						return
 					}
 					continue

@@ -121,25 +121,43 @@ func (r firstRowsReader) ReadAsPerson(ctx context.Context, group, kind, namespac
 }
 
 // firstRows is the answer as the first rows send it: its body, read only from here on, and the items of the JSON array
-// it is, counted once however many sockets it goes to.
+// it is, counted, and cut into parts past ws.FirstRowsPart, once however many sockets it goes to.
 func (a *sharedAnswer) firstRows() ws.FirstRowsBody {
-	a.rowsOnce.Do(func() { a.rowsCount, a.rowsArray = jsonArrayItems(a.body.Bytes()) })
-	return ws.FirstRowsBody{Bytes: a.body.Bytes(), Status: a.status, Array: a.rowsArray, Count: a.rowsCount, Started: a.started}
+	a.rowsOnce.Do(func() { a.rowsCount, a.rowsArray, a.rowsParts = jsonArrayItems(a.body.Bytes(), ws.FirstRowsPart) })
+	return ws.FirstRowsBody{Bytes: a.body.Bytes(), Status: a.status, Array: a.rowsArray, Count: a.rowsCount, Parts: a.rowsParts, Started: a.started}
 }
 
 // jsonArrayItems is how many items the JSON array b is holds at its top level, and whether b is one (whitespace around
 // it, nothing else), read without decoding the items: the brackets and braces outside strings set the depth, and a
 // comma at depth one parts two items. b is a handler's json.Marshal output; anything else that is not an array reads
-// as none.
-func jsonArrayItems(b []byte) (int, bool) {
+// as none. For b longer than part it also gives its items cut into parts, in order: each from its first item's first
+// byte to its last item's last, at most part long unless one item alone is longer, so "[", a part and "]" is an array
+// of whole items of b.
+func jsonArrayItems(b []byte, part int) (int, bool, [][2]int) {
 	i := skipJSONSpace(b, 0)
 	if i == len(b) || b[i] != '[' {
-		return 0, false
+		return 0, false, nil
+	}
+	cut := len(b) > part
+	var parts [][2]int
+	open := false // a part holds an item
+	start, end := 0, 0
+	took := func() {
+		switch {
+		case !cut:
+		case !open:
+			parts, open = append(parts, [2]int{start, end}), true
+		case end-parts[len(parts)-1][0] > part:
+			parts = append(parts, [2]int{start, end})
+		default:
+			parts[len(parts)-1][1] = end
+		}
 	}
 	depth, items, value, inString, escaped := 0, 0, false, false, false
 	for ; i < len(b); i++ {
 		c := b[i]
 		if inString {
+			end = i + 1
 			switch {
 			case escaped:
 				escaped = false
@@ -150,39 +168,51 @@ func jsonArrayItems(b []byte) (int, bool) {
 			}
 			continue
 		}
+		if depth == 1 && !value && c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != ',' && c != ']' {
+			start = i
+		}
 		switch c {
 		case ' ', '\t', '\n', '\r':
 		case '"':
 			inString, value = true, value || depth == 1
+			end = i + 1
 		case '[', '{':
 			value = value || depth == 1
 			depth++
+			end = i + 1
 		case ']', '}':
 			depth--
 			if depth < 0 {
-				return 0, false
+				return 0, false, nil
 			}
 			if depth == 0 {
 				if c != ']' || (!value && items > 0) {
-					return 0, false
+					return 0, false, nil
 				}
 				if value {
 					items++
+					took()
 				}
-				return items, skipJSONSpace(b, i+1) == len(b)
+				if skipJSONSpace(b, i+1) != len(b) {
+					return items, false, nil
+				}
+				return items, true, parts
 			}
+			end = i + 1
 		case ',':
 			if depth == 1 {
 				if !value {
-					return 0, false
+					return 0, false, nil
 				}
 				items, value = items+1, false
+				took()
 			}
 		default:
 			value = value || depth == 1
+			end = i + 1
 		}
 	}
-	return 0, false
+	return 0, false, nil
 }
 
 func skipJSONSpace(b []byte, i int) int {
