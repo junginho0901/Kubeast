@@ -1878,6 +1878,7 @@
     },
     "errorAnswer": "Sorry, an error occurred while generating the answer: {{error}}",
     "errorSessionCreate": "Failed to create session: {{error}}",
+    "notSent": "Not sent: {{reason}}",
     "quickQuestions": [
       "Show pods using the most memory",
       "Show current node status",

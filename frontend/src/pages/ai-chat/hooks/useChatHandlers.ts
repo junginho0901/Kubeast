@@ -10,8 +10,9 @@ import type { Message } from '../types'
 import { markStoppedAnswer } from './useStreamEndSync'
 import { useConfirm } from '@/services/confirm'
 import type { AttachmentLimits } from '@/services/api/types'
-import { attachmentBody, keepFilesOf } from '@/services/chatAttachments'
+import { attachmentBody, keepFilesOf, type PendingAttachment } from '@/services/chatAttachments'
 import type { AttachmentState } from '@/components/ChatAttachments/state'
+import { chatErrorText } from '@/utils/chatError'
 
 // AIChat 의 메인 핸들러 swarm: send / stop / new chat / select / delete /
 // multi-select 토글 / 일괄 삭제 / select all / deselect all.
@@ -20,6 +21,13 @@ import type { AttachmentState } from '@/components/ChatAttachments/state'
 // (첫 질문에서 UI 깜빡임 제거) 까지 한 함수에서 처리.
 
 const isTempSessionId = (id: string | null) => typeof id === 'string' && id.startsWith('temp:')
+
+// A question the server refused (it took none), its files and the refusal as the stream told it.
+interface Refused {
+  question: string
+  files: PendingAttachment[]
+  why: Pick<ChatStreamState, 'error' | 'errorKey' | 'errorArgs'>
+}
 
 interface Params {
   input: string
@@ -79,6 +87,18 @@ export function useChatHandlers({
   useEffect(() => {
     onScreen.current = selectedSessionId
   }, [selectedSessionId])
+  // the refused questions whose conversation was not on screen when the refusal came, by that conversation: each goes
+  // back in the input once its conversation is opened again, and the line under the conversation says why it was not sent
+  const refusedAway = useRef(new Map<string, Refused>())
+  const [notSent, setNotSent] = useState<{ sessionId: string; why: Refused['why'] } | null>(null)
+
+  // The input is one for every conversation: the question goes back unless something was typed there meanwhile, and its
+  // files unless the input holds or reads others.
+  const putBack = (back: Refused) => {
+    setInput((now) => now || back.question)
+    const state = attachments?.state
+    if (state && back.files.length > 0 && state.latest().length === 0 && !state.busy()) state.setItems(back.files)
+  }
 
   const handleStop = async () => {
     const snapshot = chatStreamManager.getState()
@@ -139,6 +159,7 @@ export function useChatHandlers({
     const message = messageToSend || input.trim()
     if (!message || isStreaming || attachments?.state.busy()) return
     setStopSaveFailure(null)
+    setNotSent(null)
 
     const userMessage = message
     const initialTitle = userMessage.length > 50 ? `${userMessage.slice(0, 50)}...` : userMessage
@@ -210,10 +231,14 @@ export function useChatHandlers({
 
     const startStream = (sessionIdToUse: string) => {
       void begin(sessionIdToUse).then((outcome) => {
-        // the server took no question: it goes back in the box while its conversation is still the one on screen (the
-        // input is the same for every conversation), unless something was typed there meanwhile
+        if (outcome !== 'refused') return
+        // the server took no question: it goes back in the box, with its files, while its conversation is still the one
+        // on screen (its bubble and the reason show there), else once that conversation is opened again
+        const { error, errorKey, errorArgs } = chatStreamManager.getState()
+        const back: Refused = { question: userMessage, files, why: { error, errorKey, errorArgs } }
         const asking = onScreen.current === sessionIdToUse || onScreen.current === optimisticId
-        if (outcome === 'refused' && asking) setInput((now) => now || userMessage)
+        if (asking) putBack(back)
+        else refusedAway.current.set(sessionIdToUse, back)
       }).catch((error) => {
         console.error('[ERROR] Failed to start streaming:', error)
         setMessages((prev) => prev.filter((msg) => !msg.isTemporary))
@@ -260,6 +285,7 @@ export function useChatHandlers({
 
   const handleNewChat = () => {
     setStopSaveFailure(null)
+    setNotSent(null)
     // 세션을 미리 생성하지 않고, 선택만 해제 (첫 질문 시 자동 생성)
     setSelectedSessionId(null)
     setViewSessionId(null)
@@ -290,6 +316,11 @@ export function useChatHandlers({
       setStoppedSessionId(null)
       setPendingFinalSyncSessionId(null)
       setMessages([])
+      // a question of this conversation refused while another was on screen comes back now, and says why
+      const back = refusedAway.current.get(sessionId)
+      refusedAway.current.delete(sessionId)
+      if (back) putBack(back)
+      setNotSent(back ? { sessionId, why: back.why } : null)
     }
   }
 
@@ -386,6 +417,10 @@ export function useChatHandlers({
 
   return {
     stopSaveFailure,
+    // why the question put back in the input on opening its conversation was not sent
+    notSentReason: notSent && notSent.sessionId === selectedSessionId
+      ? chatErrorText(t, notSent.why.error ?? '', notSent.why.errorKey, notSent.why.errorArgs)
+      : null,
     handleStop,
     handleSend,
     handleNewChat,

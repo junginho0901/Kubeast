@@ -28,6 +28,8 @@ interface Props {
   onStop: () => void
   // why the stopped answer was not saved (it stays on screen, but not in the conversation)
   stopSaveFailure?: unknown
+  // why the question back in the input was not sent, when it came back on opening its conversation
+  notSentReason?: string | null
   // chart ai.attachments on: the question's files
   attachments?: { limits: AttachmentLimits; state: AttachmentState }
   t: TFunction
@@ -42,6 +44,7 @@ export function ChatMain({
   onSend,
   onStop,
   stopSaveFailure = null,
+  notSentReason = null,
   attachments,
   t,
 }: Props) {
@@ -74,6 +77,11 @@ export function ChatMain({
       )}
 
       <ActionFailure error={stopSaveFailure} action="save" testId="chat-stop-save-error" className="px-6 pb-2" />
+      {notSentReason && (
+        <p role="alert" data-testid="chat-not-sent" className="px-6 pb-2 text-sm text-notice-text-failed break-words">
+          {t('aiChat.notSent', { reason: notSentReason, defaultValue: 'Not sent: {{reason}}' })}
+        </p>
+      )}
       <MessageInput
         value={input}
         onChange={setInput}
