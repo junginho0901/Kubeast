@@ -51,13 +51,19 @@ const (
 	writeWait  = 10 * time.Second
 )
 
-// aliveParam in the socket's address (alive=1) asks for an ALIVE frame first and then with every ping: a browser does
-// not see a ping, so a page that hears nothing for a while knows the connection stopped carrying anything and opens
+// aliveParam in the socket's address (alive=1) asks for an ALIVE frame first and then every aliveBeat: a browser does
+// not see a ping, so a page that hears nothing for a few beats knows the connection stopped carrying anything and opens
 // another. A client that does not ask gets the frames it got before.
 const aliveParam = "alive"
 
-// aliveFrame is the ALIVE frame as it goes out, the same for every socket.
-var aliveFrame = []byte(`{"type":"ALIVE","path":"","query":""}`)
+// aliveBeat is how often a socket that asked gets an ALIVE frame. A frame's write may take up to writeWait, so a
+// healthy socket goes at most aliveBeat+writeWait without one, under the page's three beats.
+const aliveBeat = 10 * time.Second
+
+// aliveFrame is the ALIVE frame as it goes out, naming its beat in milliseconds for the page's wait.
+func aliveFrame(every time.Duration) []byte {
+	return fmt.Appendf(nil, `{"type":"ALIVE","path":"","query":"","everyMs":%d}`, every.Milliseconds())
+}
 
 // RequestMessage is the client request for a watch subscription.
 type RequestMessage struct {
@@ -250,8 +256,10 @@ type Multiplexer struct {
 	lentHoldFor      time.Duration
 	openingHoldFor   time.Duration
 	watchListRetry   time.Duration
-	// pingEvery is how often a socket gets a ping, and an ALIVE frame when it asked for them: pingPeriod.
-	pingEvery time.Duration
+	// pingEvery is how often a socket gets a ping: pingPeriod. aliveEvery is how often one that asked gets an ALIVE
+	// frame: aliveBeat.
+	pingEvery  time.Duration
+	aliveEvery time.Duration
 
 	mu       sync.Mutex
 	subs     map[string]*subscription // key -> subscription
@@ -385,6 +393,7 @@ func NewMultiplexer(p ClientProvider) *Multiplexer {
 		openingHoldFor:   2 * time.Second,
 		watchListRetry:   watchListRetryAfter,
 		pingEvery:        pingPeriod,
+		aliveEvery:       aliveBeat,
 	}
 }
 
@@ -397,6 +406,10 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	pingEvery := m.pingEvery
 	if pingEvery <= 0 {
 		pingEvery = pingPeriod
+	}
+	aliveEvery := m.aliveEvery
+	if aliveEvery <= 0 {
+		aliveEvery = aliveBeat
 	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)
@@ -458,6 +471,20 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		}()
 		ticker := time.NewTicker(pingEvery)
 		defer ticker.Stop()
+		// A socket that asked for them gets an ALIVE frame before any answer, which tells the page this server sends
+		// them and their beat, and one every aliveEvery after it. No beat for one that did not ask (a nil channel).
+		var beat <-chan time.Time
+		var aliveBytes []byte
+		if alive {
+			aliveBytes = aliveFrame(aliveEvery)
+			beats := time.NewTicker(aliveEvery)
+			defer beats.Stop()
+			beat = beats.C
+			_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+			if err := conn.WriteMessage(websocket.TextMessage, aliveBytes); err != nil {
+				return
+			}
+		}
 		for {
 			select {
 			case <-ctx.Done():
@@ -491,18 +518,14 @@ func (m *Multiplexer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 				if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 					return
 				}
-				if alive {
-					if err := conn.WriteMessage(websocket.TextMessage, aliveFrame); err != nil {
-						return
-					}
+			case <-beat:
+				_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+				if err := conn.WriteMessage(websocket.TextMessage, aliveBytes); err != nil {
+					return
 				}
 			}
 		}
 	}()
-	// The first frame of a socket that asked for them, before any answer: it tells the page this server sends them.
-	if alive {
-		send(ctx, sendCh, ResponseMessage{Type: "ALIVE"})
-	}
 
 	// This connection's live watches, under m.mu: the part of m.subs that counts against its own limit.
 	connSubs := make(map[string]*subscription)

@@ -555,7 +555,8 @@ describe('WebSocketMultiplexer', () => {
       const ws1 = await open(mux, [first], vi.fn())
       refuse(ws1, first)
       ws1.simulateServerClose()
-      await vi.advanceTimersByTimeAsync(40_000)
+      // the next socket opens once it is made, as one not open within OPEN_MS is let go
+      for (let waited = 0; waited < 40_000 && MockWebSocket.instances.length < 2; waited += 1000) await vi.advanceTimersByTimeAsync(1000)
       const ws2 = MockWebSocket.instances[1]
       ws2.simulateOpen()
       await flush()
@@ -594,7 +595,8 @@ describe('WebSocketMultiplexer', () => {
       expect(ws1.sent.map((raw) => JSON.parse(raw).resync)).toEqual([undefined, undefined])
 
       ws1.simulateServerClose()
-      await vi.advanceTimersByTimeAsync(40_000)
+      // the next socket opens once it is made, as one not open within OPEN_MS is let go
+      for (let waited = 0; waited < 40_000 && MockWebSocket.instances.length < 2; waited += 1000) await vi.advanceTimersByTimeAsync(1000)
       const ws2 = MockWebSocket.instances[1]
       ws2.simulateOpen()
       await flush()

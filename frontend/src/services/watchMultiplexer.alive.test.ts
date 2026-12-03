@@ -1,10 +1,11 @@
 // The watch socket's wait for the server's frames: a socket asks for ALIVE frames (alive=1), and once its server sends
-// them a socket that hears nothing for QUIET_MS, or nothing within FIRST_FRAME_MS of opening, is let go and another
-// opened. A server that does not send them (its first frame is something else) leaves the sockets as they were.
+// them a socket that hears nothing for ALIVE_BEATS of the beat they name (QUIET_MS when they name none), or nothing
+// within FIRST_FRAME_MS of opening, is let go and another opened. A server that does not send them (its first frame is
+// something else) leaves the open sockets as they were. A socket not open within OPEN_MS is let go whatever its server.
 // Runs in node with a stand-in WebSocket, as watchMultiplexer.test.ts does.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { FIRST_FRAME_MS, QUIET_MS, WebSocketMultiplexer } from './watchMultiplexer'
+import { ALIVE_BEATS, FIRST_FRAME_MS, OPEN_MS, QUIET_MS, WebSocketMultiplexer } from './watchMultiplexer'
 
 ;(globalThis as any).window = {
   location: { protocol: 'http:', host: 'test.local' },
@@ -78,7 +79,10 @@ const flush = async () => {
 }
 
 const pods = { type: 'REQUEST' as const, clusterId: 'default', path: '/api/v1/pods', query: 'watch=1' }
+// a server that sends its frame with each ping and names no beat, and one that names its beat
 const alive = { type: 'ALIVE', path: '', query: '' }
+const BEAT_MS = 10_000
+const beat = { ...alive, everyMs: BEAT_MS }
 const data = { type: 'DATA', clusterId: 'default', path: '/api/v1/pods', query: 'watch=1', data: { type: 'ADDED', object: {} } }
 
 // A socket opened for one subscription, the listener it calls, and the stand-in behind it.
@@ -188,6 +192,91 @@ describe('the watch socket waits for the frames of a server that sends ALIVE', (
   it('leaves a first socket with no frame at all open: nothing yet says its server sends them', async () => {
     const mux = new WebSocketMultiplexer()
     const { socket } = await opened(mux)
+    vi.advanceTimersByTime(10 * QUIET_MS)
+    expect(socket.closedWith).toBeNull()
+    expect(StandInSocket.made).toHaveLength(1)
+    mux.close()
+  })
+
+  it('lets a socket go after ALIVE_BEATS of the beat its server names with no frame, opens another and asks again', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    socket.frame(beat)
+    socket.frame(data)
+
+    vi.advanceTimersByTime(ALIVE_BEATS * BEAT_MS - 1)
+    expect(socket.closedWith).toBeNull()
+    socket.frame(beat) // each frame starts the wait again
+    vi.advanceTimersByTime(ALIVE_BEATS * BEAT_MS - 1)
+    expect(socket.closedWith).toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(socket.closedWith?.code).toBe(4408)
+
+    const again = await nextSocket(socket)
+    expect(again.sent.map((s) => JSON.parse(s))).toEqual([{ ...pods, resync: true }])
+    mux.close()
+  })
+
+  it('keeps a quiet socket whose frames come every beat, also each a write late, for ten minutes', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket, listener } = await opened(mux)
+    socket.frame(beat)
+    // the server's longest healthy gap: a beat, then a frame whose write took its whole 10 s
+    for (let waited = 0; waited < 600_000; waited += BEAT_MS + 10_000) {
+      vi.advanceTimersByTime(BEAT_MS + 10_000)
+      socket.frame(beat)
+    }
+    expect(socket.closedWith).toBeNull()
+    expect(StandInSocket.made).toHaveLength(1)
+    expect(listener).not.toHaveBeenCalled()
+    mux.close()
+  })
+
+  it.each([
+    ['names no beat', alive],
+    ['names a beat under 1 s', { ...alive, everyMs: 50 }],
+    ['names a beat past 25 s', { ...alive, everyMs: 60_000 }],
+    ['names a beat that is no number', { ...alive, everyMs: '10000' }],
+  ])('waits QUIET_MS for a server whose ALIVE frame %s', async (_name, first) => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    socket.frame(first)
+    vi.advanceTimersByTime(QUIET_MS - 1)
+    expect(socket.closedWith).toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(socket.closedWith?.code).toBe(4408)
+    mux.close()
+  })
+
+  it('lets a socket go that is not open within OPEN_MS, before any frame of any server, and opens another', async () => {
+    const mux = new WebSocketMultiplexer()
+    const asked = mux.subscribe(pods, vi.fn())
+    const refused = expect(asked).rejects.toThrow()
+    await flush()
+    const stalled = StandInSocket.made[0]
+    vi.advanceTimersByTime(OPEN_MS - 1)
+    expect(stalled.closedWith).toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(stalled.closedWith?.code).toBe(4408)
+    await refused
+
+    // the stalled socket carried nothing, so the next asks for the watch as it is
+    const next = await nextSocket(stalled)
+    expect(next.sent.map((s) => JSON.parse(s))).toEqual([pods])
+    next.frame(data)
+    vi.advanceTimersByTime(10 * QUIET_MS)
+    expect(next.closedWith).toBeNull()
+    mux.close()
+  })
+
+  it('waits no more for the open of a socket that opens in time', async () => {
+    const mux = new WebSocketMultiplexer()
+    const asked = mux.subscribe(pods, vi.fn())
+    await flush()
+    const socket = StandInSocket.made[0]
+    vi.advanceTimersByTime(OPEN_MS - 1)
+    socket.open()
+    await asked
     vi.advanceTimersByTime(10 * QUIET_MS)
     expect(socket.closedWith).toBeNull()
     expect(StandInSocket.made).toHaveLength(1)
