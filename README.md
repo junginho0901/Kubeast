@@ -37,7 +37,7 @@ The default k8s-service memory limit is 768 Mi. If hundreds of accounts will use
 | Document | Contents |
 | --- | --- |
 | [Installation and first setup](docs/getting-started.md) | 3 install methods, uninstall, first access, connecting a cluster, turning on AI |
-| [Upgrading from 0.8.2 to 0.8.3](docs/upgrade-0.8.3.md) | What to check before, the values to change, what the upgrade does once, rolling back |
+| [Upgrading from 0.8.2 to 0.8.3](docs/upgrade-0.8.3.md) | Pre-upgrade checks, chart values, one-time changes and rollback |
 | [Upgrading from 0.8.1 to 0.8.2](docs/upgrade-0.8.2.md) | Pre-upgrade checks, chart values, one-time changes and rollback |
 | [Upgrading from 0.8.0 to 0.8.1](docs/upgrade-0.8.1.md) | What to check before, the values to change, what the upgrade does once, rolling back |
 | [Upgrading from 0.7.9 to 0.8.0](docs/upgrade-0.8.0.md) | What to check before, the values to change, what the upgrade does once, rolling back |
