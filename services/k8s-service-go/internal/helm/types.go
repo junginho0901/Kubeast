@@ -106,6 +106,9 @@ type RollbackResult struct {
 	Status       string `json:"status,omitempty"`
 	Diff         string `json:"diff,omitempty"`
 	MaskedDiff   string `json:"-"` // see DiffResult
+	// DeletedRevisions are the revisions Helm's storage deleted to keep the newest maxHistory (prunedRevisions), for
+	// the audit row only.
+	DeletedRevisions []int `json:"-"`
 }
 
 // UninstallResult mirrors RollbackResult's dual-mode shape. On dry-run
@@ -147,6 +150,8 @@ type UpgradeResult struct {
 	ChangedMasked []string `json:"changed_masked,omitempty"`
 	// ValuesChanged says the values sent differ from those the caller read, which no diff may show.
 	ValuesChanged bool `json:"values_changed,omitempty"`
+	// DeletedRevisions: as RollbackResult's.
+	DeletedRevisions []int `json:"-"`
 }
 
 // TestResult captures the outcome of running the helm test hooks for a

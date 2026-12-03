@@ -26,7 +26,7 @@ var migrations embed.FS
 
 // Required is the schema version this build of the services needs. Bump it
 // together with every new migration file under migrations/.
-const Required int64 = 36
+const Required int64 = 37
 
 const (
 	dir          = "migrations"

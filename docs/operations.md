@@ -179,6 +179,7 @@ All three cards show read-only results computed by k8s-service (the same numbers
     - **URL**: `prometheus_url`
     - **authentication**: bearer/basic, kept in the `cluster-prometheus-<id>` Secret (`prometheus_auth`)
     - **cluster label value**: `prometheus_cluster_label`
+    - **tenant**: `prometheus_tenant`, sent as `X-Scope-OrgID` with that URL to a Grafana Mimir with multi-tenancy on (its default; tenants joined by `|` with its tenant federation on). Empty sends none. The deployment-wide store's tenant is `features.prometheus.tenant`, which a cluster's own URL never takes.
   - With a label value, a parser injects `cluster="<value>"` (the name from `features.prometheus.clusterLabel`) into the vector selectors of every PromQL query, so only that cluster's series are seen.
   - Where the store is exposed only as a Grafana data source, enter the Grafana data source proxy (`https://<Grafana>/api/datasources/proxy/uid/<data source UID>`) as the URL. Enter a Grafana service account token (Viewer, bearer) as the authentication.
     The log store works the same way; see [docs/cluster-requirements.md](cluster-requirements.md) §3 and §14, and for dev, `scripts/kind-grafana.sh`.

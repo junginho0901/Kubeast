@@ -54,16 +54,19 @@ func (h *Handler) RollbackHelmRelease(w http.ResponseWriter, r *http.Request) {
 	if !req.DryRun {
 		fromRev := 0
 		newRev := 0
-		if result != nil {
+		if result != nil && err == nil {
 			fromRev = result.FromRevision
 			newRev = result.NewRevision
 		}
 		before := audit.MustJSON(map[string]any{"revision": fromRev})
-		after := audit.MustJSON(map[string]any{
+		row := map[string]any{
 			"toRevision":  req.Revision,
 			"newRevision": newRev,
-		})
-		h.recordHelmAudit(r, "helm.release.rollback", "release", name, ns, err, before, after)
+		}
+		if result != nil && len(result.DeletedRevisions) > 0 {
+			row["deletedRevisions"] = result.DeletedRevisions
+		}
+		h.recordHelmAudit(r, "helm.release.rollback", "release", name, ns, err, before, audit.MustJSON(row))
 	}
 
 	if err != nil {
@@ -151,14 +154,18 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 		fromRev := 0
 		newRev := 0
 		var kept, changed []string
-		if result != nil {
+		var deleted []int
+		if result != nil && err == nil {
 			fromRev = result.FromRevision
 			newRev = result.NewRevision
 			kept = result.KeptMasked
 			changed = result.ChangedMasked
 		}
+		if result != nil {
+			deleted = result.DeletedRevisions
+		}
 		before := audit.MustJSON(map[string]any{"fromRevision": fromRev})
-		after := helmValuesAudit(newRev, req.Values, kept, changed)
+		after := helmValuesAudit(newRev, req.Values, kept, changed, deleted)
 		h.recordHelmAudit(r, "helm.release.upgrade", "release", name, ns, helmValuesAuditError(err, req.Values), before, after)
 	}
 
@@ -176,8 +183,9 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 // log pipeline and the sinks and cannot be deleted, and values hold passwords. No
 // hash either, since it can be guessed against a short value; newRevision names
 // the values in the release's own history. kept names where a value hidden from the caller stayed, by its keys, and
-// changed where one was written over or removed.
-func helmValuesAudit(newRevision int, values string, kept, changed []string) json.RawMessage {
+// changed where one was written over or removed. deleted are the revisions Helm deleted to keep the newest
+// features.helmReleases.maxHistory, which no later read of the release shows.
+func helmValuesAudit(newRevision int, values string, kept, changed []string, deleted []int) json.RawMessage {
 	keys := []string{}
 	var parsed map[string]any
 	if yaml.Unmarshal([]byte(values), &parsed) == nil {
@@ -196,6 +204,9 @@ func helmValuesAudit(newRevision int, values string, kept, changed []string) jso
 	}
 	if len(changed) > 0 {
 		row["changed_masked"] = changed
+	}
+	if len(deleted) > 0 {
+		row["deletedRevisions"] = deleted
 	}
 	return audit.MustJSON(row)
 }

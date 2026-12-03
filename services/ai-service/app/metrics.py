@@ -12,6 +12,7 @@ does not proxy it. METRICS_ENABLED=false leaves it unmounted (404).
 """
 from __future__ import annotations
 
+import asyncio
 import time
 
 import re
@@ -130,6 +131,9 @@ def install(app: FastAPI, enabled: bool) -> None:
             response = await call_next(request)
             code = str(response.status_code)
             return response
+        except asyncio.CancelledError:
+            code = "503"  # cut by the shutdown before its answer, which app/shutdown_cut.py gives as a 503
+            raise
         finally:
             route = route_template(app, request.scope)
             method = request.method.lower()

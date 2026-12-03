@@ -20,6 +20,20 @@ func TestValidatePrometheusURL(t *testing.T) {
 	}
 }
 
+// A cluster's Mimir tenant is one tenant ID as Loki's are, or several joined by "|" for Mimir's tenant federation.
+func TestValidatePrometheusTenant(t *testing.T) {
+	for _, ok := range []string{"team-a", "prod_1", "a.b", "x!y*('z')", strings.Repeat("t", 150), "team-a|team-b", " team-a "} {
+		if err := validatePrometheusTenant(ok); err != nil {
+			t.Errorf("tenant %q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", ".", "..", "a b", "a/b", "a||b", "|a", "a|", "a|..", strings.Repeat("t", 151), "team-a|" + strings.Repeat("t", 151)} {
+		if err := validatePrometheusTenant(bad); err == nil || !strings.Contains(err.Error(), "prometheus_tenant") {
+			t.Errorf("tenant %q: %v", bad, err)
+		}
+	}
+}
+
 func TestPrometheusAuthHeader(t *testing.T) {
 	if h, err := prometheusAuthHeader(model.PrometheusAuthRequest{Type: "none"}); err != nil || h != "" {
 		t.Fatalf("none = %q %v", h, err)

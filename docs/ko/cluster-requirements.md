@@ -222,7 +222,7 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
     - Prometheus Operator의 `prometheus-operated`(`operated-prometheus=true`)
   - ② 없으면 이름에 `prometheus`가 들어간 Service 중 **포트 9090**을 다음 Namespace 순서로 찾습니다: `monitoring` → `prometheus` → `jupyterhub` → `kube-system` → `gpu-operator` → `observability` → `default`.
   - 자동 발견은 개요 캐시 신원(`kubeast:cache`, `view`)으로 실행하므로, 이 신원이 모든 Namespace의 Service 목록을 읽을 수 있어야 합니다(§1 설정 그대로면 됩니다).
-- 중앙 저장소: Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API를 사용하려면 Admin → Clusters → 편집에서 주소·인증·클러스터 레이블 값을 지정하세요.
+- 중앙 저장소: Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API를 사용하려면 Admin → Clusters → 편집에서 주소·인증·클러스터 레이블 값을, Mimir라면 테넌트도 지정하세요.
   - 주소 제한: 중앙 저장소 주소와 §14의 로그 저장소 주소에 같은 규칙을 적용합니다.
     - 사설 주소와 클러스터 DNS 이름을 사용할 수 있습니다.
     - 클라우드 메타데이터 주소(`169.254.169.254`, AWS의 `fd00:ec2::254`, Alibaba Cloud의 `100.100.100.200`, Azure 플랫폼 주소 `168.63.129.16`)와 링크 로컬 주소는 항상 거부합니다. IPv6 형식이어도 내부의 IPv4 주소를 각각 검사합니다.
@@ -233,10 +233,7 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
   - 저장소가 일부 데이터만 반환하면 누락 사유를 `warnings`에 포함합니다. 예를 들어 Thanos Query는 뒤에 연결된 저장소 하나가 응답하지 않을 때 기본값(`partial_response`)으로 부분 결과를 반환합니다. 화면과 AI 도구는 응답에 포함된 시리즈를 사용합니다. k8s-service는 클러스터별로 1분에 한 줄씩 API 경로·경고 수·첫 경고를 기록합니다.
   - 참고: [운영 기능 — 대시보드 빠른 작업의 "Prometheus 소스"](operations.md#대시보드-빠른-작업-이슈--최적화--스토리지)
   - 이때 아래 지표에는 그 클러스터 레이블이 붙어 있어야 합니다.
-  - Grafana Mimir: Mimir 주소 뒤에 Prometheus 접두사(기본 `/prometheus`)를 붙이세요(`http://<mimir>/prometheus`). Mimir는 기본적으로 멀티테넌시를 사용합니다. 이때 테넌트 헤더(`X-Scope-OrgID`)가 없으면 401을 반환해 저장소 상태가 unhealthy로 표시되고 그래프도 비어 있습니다. 설치 전체에서 쓰는 저장소(`features.prometheus.url`)라면 `features.prometheus.tenant`에 테넌트를 지정하세요. 개별 클러스터에 등록한 저장소에는 테넌트 헤더를 보내지 않으므로 다음 중 한 가지 방법을 사용하세요.
-    - 테넌트 헤더를 추가하는 Grafana 데이터소스를 거쳐 읽습니다(아래 참조).
-    - Mimir 앞에 테넌트 헤더를 추가하는 프록시를 둡니다.
-    - Mimir를 `-auth.multitenancy-enabled=false`로 실행합니다.
+  - Grafana Mimir: Mimir 주소 뒤에 Prometheus 접두사(기본 `/prometheus`)를 붙이세요(`http://<mimir>/prometheus`). Mimir는 기본적으로 멀티테넌시를 사용합니다. 이때 테넌트 헤더(`X-Scope-OrgID`)가 없으면 401을 반환해 저장소 상태가 unhealthy로 표시되고 그래프도 비어 있습니다. 설치 전체에서 쓰는 저장소(`features.prometheus.url`)라면 `features.prometheus.tenant`에 테넌트를 지정하세요. 개별 클러스터에 등록한 저장소라면 Admin → Clusters → 편집에서 주소 옆에 테넌트(`prometheus_tenant`)를 지정하세요. 테넌트 없이 등록한 저장소에는 테넌트 헤더를 보내지 않고, 설치 전체의 테넌트도 쓰지 않습니다.
 - Grafana 경유: 저장소 조회 API를 외부에 공개하지 않고 Grafana 데이터소스로만 접근하는 환경에서는 아래 주소와 인증 정보를 사용하세요.
   - 주소: Grafana 데이터소스 프록시 `https://<Grafana>/api/datasources/proxy/uid/<데이터소스 UID>`
   - 인증: Grafana 서비스 계정 토큰(Viewer, bearer)
@@ -655,7 +652,7 @@ service:
 | 노출 | NodePort(기본)·LoadBalancer, 또는 Ingress 컨트롤러(`ingress.enabled`) |
 | 앞단 프록시·로드 밸런서 | 유휴 시간 제한 30초 초과(AWS ALB 기본값은 60초). 조용한 동안 실시간 목록·터미널·노드 셸·로그 실시간 보기·AI 답은 25초마다, Helm 릴리스 스트림은 30초마다 무언가를 보내므로(WebSocket 핑, SSE 주석 줄) 열린 채 유지됩니다. 게이트웨이 자체는 이들에 600~3 600초를 줍니다 |
 | NetworkPolicy | `networkPolicy.enabled`(기본 켬)는 NetworkPolicy를 지원하는 CNI(Calico·Cilium·EKS VPC CNI 네트워크 정책)에서만 효과가 있습니다 |
-| 클러스터 안 Service로 나가는 연결 | 규칙의 주소를 Service의 ClusterIP와 맞춰 볼지 그 뒤의 파드와 맞춰 볼지는 Kubernetes가 CNI에 맡깁니다. EKS VPC CNI 네트워크 정책은 ClusterIP로(kube-proxy가 주소를 바꾸기 전에) 판단하므로, 파드 주소 범위를 열면 파드 IP로는 닿지만 Service 주소나 그 DNS 이름으로는 닿지 않습니다. 클러스터 안의 모델·LLM 게이트웨이(`networkPolicy.allowExternalEgressCIDRs`), 로그·트레이스·메트릭·알림 저장소(`features.*.egressCIDRs`), 녹화 저장소(`sessionRecording.egress`), OIDC 발급자(`auth.oidc.egress`), 감사 싱크(`audit.sinkEgress`)에 Service로 닿는다면 그 Service의 ClusterIP(`kubectl get svc <이름> -n <네임스페이스> -o jsonpath='{.spec.clusterIP}'`)나 클러스터의 서비스 주소 범위를 Service 포트와 함께 적으세요. 규칙을 그대로 적는 항목에서는 Service 자신의 `spec.selector`와 같은 라벨의 `podSelector`도 됩니다 |
+| 클러스터 안 Service로 나가는 연결 | 규칙의 주소를 Service의 ClusterIP와 맞춰 볼지 그 뒤의 파드와 맞춰 볼지는 Kubernetes가 CNI에 맡깁니다. EKS VPC CNI 네트워크 정책은 ClusterIP로(kube-proxy가 주소를 바꾸기 전에) 판단하므로, 파드 주소 범위를 열면 파드 IP로는 닿지만 Service 주소나 그 DNS 이름으로는 닿지 않습니다. 클러스터 안의 모델·LLM 게이트웨이(`networkPolicy.allowExternalEgressCIDRs`), 로그·트레이스·메트릭·알림 저장소(`features.*.egressCIDRs`), 녹화 저장소(`sessionRecording.egress`), OIDC 발급자(`auth.oidc.egress`), 감사 싱크(`audit.sinkEgress`)에 Service로 닿는다면 그 Service의 ClusterIP(`kubectl get svc <이름> -n <네임스페이스> -o jsonpath='{.spec.clusterIP}'`)나 클러스터의 서비스 주소 범위를 Service 포트와 함께 적으세요. 규칙을 그대로 적는 항목에서는 Service 자신의 `spec.selector`와 같은 라벨의 `podSelector`도 됩니다. 클러스터의 Service로 닿는 외부 데이터베이스(`postgresql.enabled: false`)는 따로 적을 값이 없습니다. 서비스마다 데이터베이스 규칙이 `postgresql.externalPort`로 모든 주소를 열고, ai-service의 정책은 그 포트를 사설 주소 범위와 `networkPolicy.allowExternalEgressCIDRs`의 범위마다 한 번 더 적습니다. ai-service의 다른 규칙이 그 범위들을 적고, EKS VPC CNI 네트워크 정책은 주소를 그 주소가 든 가장 긴 범위로만 판단하는 것으로 보였기 때문입니다(모든 주소 규칙만 있을 때 ai-service만 다른 네임스페이스의 PostgreSQL Service에 닿지 못했습니다) |
 | 콘솔 메트릭 수집 | `metrics.serviceMonitor`·`metrics.prometheusRule`을 켜려면 prometheus-operator CRD가 필요합니다([metrics.md](metrics.md)) |
 | EKS 외부 클러스터·S3 | IRSA 롤(`aws.irsaRoleArn` 등) |
 | 사설 CA·TLS를 가로채는 프록시 | `customCAs`에 적은 Secret·ConfigMap이 릴리스 네임스페이스에 먼저 있어야 합니다. 없으면 새 파드가 볼륨을 기다리느라 뜨지 않으며, 이전 파드는 계속 응답합니다 |

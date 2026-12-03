@@ -21,12 +21,16 @@ func TestPostgres_ListCarriesWhatGetReadsFromTheRow(t *testing.T) {
 		t.Fatalf("AddExternal: %v", err)
 	}
 	lsURL, tenant, lsLabel := "https://loki.example", "team-a", "kubeast-own"
-	promURL, promLabel, promSvc := "https://prom.example", "own", "monitoring/prometheus:9090"
-	if _, err := r.UpdateMeta(ctx, own.ID, MetaPatch{
+	promURL, promLabel, promSvc, promTenant := "https://prom.example", "own", "monitoring/prometheus:9090", "mimir-a"
+	meta, err := r.UpdateMeta(ctx, own.ID, MetaPatch{
 		LogSearchURL: &lsURL, LogSearchTenant: &tenant, LogSearchClusterLabel: &lsLabel,
-		PrometheusURL: &promURL, PrometheusClusterLabel: &promLabel, PrometheusService: &promSvc,
-	}); err != nil {
+		PrometheusURL: &promURL, PrometheusClusterLabel: &promLabel, PrometheusService: &promSvc, PrometheusTenant: &promTenant,
+	})
+	if err != nil {
 		t.Fatalf("UpdateMeta: %v", err)
+	}
+	if meta.PrometheusTenant != promTenant {
+		t.Errorf("the meta answered %+v, want its prometheus_tenant", meta)
 	}
 
 	listed, err := r.List(ctx)
@@ -47,11 +51,11 @@ func TestPostgres_ListCarriesWhatGetReadsFromTheRow(t *testing.T) {
 		}
 		switch info.ID {
 		case own.ID:
-			if info.LogSearchURL != lsURL || info.LogSearchTenant != tenant || info.LogSearchClusterLabel != lsLabel {
+			if info.LogSearchURL != lsURL || info.LogSearchTenant != tenant || info.LogSearchClusterLabel != lsLabel || info.PrometheusTenant != promTenant {
 				t.Errorf("own store cluster listed as %+v", info)
 			}
 		case plain.ID:
-			if info.LogSearchURL != "" || info.PrometheusURL != "" {
+			if info.LogSearchURL != "" || info.PrometheusURL != "" || info.PrometheusTenant != "" {
 				t.Errorf("cluster naming no store listed as %+v", info)
 			}
 		default:

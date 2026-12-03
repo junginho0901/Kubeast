@@ -345,6 +345,26 @@ spec:
         - protocol: TCP
           port: {{ if kindIs "map" . }}{{ .port | default 443 }}{{ else }}443{{ end }}
     {{- end }}
+    {{- if not .Values.postgresql.enabled }}
+    # The external database's port again, on each narrower block the rules above name (the private ranges the 443 rule
+    # leaves out, allowExternalEgressCIDRs): a plugin that matches an address against its longest block only does not
+    # find the port of the 0.0.0.0/0 rule there. On EKS with Amazon VPC CNI, ai-service alone reached no PostgreSQL
+    # Service of another namespace until a rule of this shape was added.
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+        - ipBlock:
+            cidr: 172.16.0.0/12
+        - ipBlock:
+            cidr: 192.168.0.0/16
+        {{- range .Values.networkPolicy.allowExternalEgressCIDRs }}
+        - ipBlock:
+            cidr: {{ if kindIs "map" . }}{{ .cidr }}{{ else }}{{ . }}{{ end }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.postgresql.externalPort | default 5432 }}
+    {{- end }}
 {{- end }}
 ---
 # k8s-service: gateway 에서 inbound, kube-apiserver egress + auth(JWKS)

@@ -80,8 +80,7 @@ export function useGPUNodesData({ searchQuery, sortKey, sortDir, currentPage }: 
     const totalCapacity = nodes.reduce((sum, n) => sum + n.gpu_capacity, 0)
     const totalAllocatable = nodes.reduce((sum, n) => sum + n.gpu_allocatable, 0)
     const totalUsed = data?.total_gpu_used ?? 0
-    const migNodes = nodes.filter((n) => n.mig_strategy && n.mig_strategy !== 'none').length
-    return { total, ready, notReady, totalCapacity, totalAllocatable, totalUsed, migNodes }
+    return { total, ready, notReady, totalCapacity, totalAllocatable, totalUsed }
   }, [nodes, data])
 
   const summaryCards = useMemo<SummaryCard[]>(

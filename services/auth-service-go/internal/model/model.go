@@ -327,6 +327,8 @@ type UpdateClusterRequest struct {
 	PrometheusURL          *string                `json:"prometheus_url,omitempty"`
 	PrometheusClusterLabel *string                `json:"prometheus_cluster_label,omitempty"`
 	PrometheusAuth         *PrometheusAuthRequest `json:"prometheus_auth,omitempty"`
+	// The tenant sent as X-Scope-OrgID with prometheus_url (Grafana Mimir); "" clears it.
+	PrometheusTenant *string `json:"prometheus_tenant,omitempty"`
 	// Prometheus Service inside the cluster, "namespace/service:port"; "" clears it.
 	PrometheusService *string `json:"prometheus_service,omitempty"`
 	// This cluster's own log store (features.logSearch is the deployment-wide

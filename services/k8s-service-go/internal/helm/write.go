@@ -3,12 +3,14 @@ package helm
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/hexops/gotextdiff"
 	"github.com/hexops/gotextdiff/myers"
 	"github.com/hexops/gotextdiff/span"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/release"
+	"helm.sh/helm/v3/pkg/storage/driver"
 	"sigs.k8s.io/yaml"
 
 	"github.com/junginho0901/kubeast/services/pkg/redact"
@@ -60,16 +62,20 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	if err != nil {
 		return nil, err
 	}
+	cfg, pruned := notePrunes(cfg)
 	r := action.NewRollback(cfg)
 	r.Version = revision
 	r.MaxHistory = s.maxHistory
 	// Wait is deliberately left false: we return as soon as Helm has
 	// committed the new revision and let the client poll the History
 	// tab for rollout progress, same as kubectl rollout.
-	err = r.Run(name)
+	err = wholeHistory(ctx, func() error { return r.Run(name) })
 	// Before the error check: a failed attempt has recorded a failed revision.
 	s.invalidateListCache(ctx)
 	if err != nil {
+		if deleted := pruned.deleted(); len(deleted) > 0 {
+			return &RollbackResult{DeletedRevisions: deleted}, translateSDKError(err)
+		}
 		return nil, translateSDKError(err)
 	}
 
@@ -82,9 +88,10 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 		// a rollback failure would mislead the operator. Return a best-
 		// effort result and let the UI refetch history.
 		return &RollbackResult{
-			DryRun:       false,
-			FromRevision: fromRev,
-			ToRevision:   revision,
+			DryRun:           false,
+			FromRevision:     fromRev,
+			ToRevision:       revision,
+			DeletedRevisions: pruned.deleted(),
 		}, nil
 	}
 
@@ -93,12 +100,52 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 		status = after.Info.Status.String()
 	}
 	return &RollbackResult{
-		DryRun:       false,
-		FromRevision: fromRev,
-		ToRevision:   revision,
-		NewRevision:  after.Version,
-		Status:       status,
+		DryRun:           false,
+		FromRevision:     fromRev,
+		ToRevision:       revision,
+		NewRevision:      after.Version,
+		Status:           status,
+		DeletedRevisions: pruned.deleted(),
 	}, nil
+}
+
+// prunedRevisions is a storage driver that notes the revisions it deletes. Helm's storage deletes the oldest
+// revisions past MaxHistory as it writes a new one (Storage.Create, removeLeastRecent), and the action's answer
+// names none of them; Kubeast's upgrade and rollback are its only deletes of revisions there.
+type prunedRevisions struct {
+	driver.Driver
+	versions []int
+}
+
+func (p *prunedRevisions) Delete(key string) (*release.Release, error) {
+	rel, err := p.Driver.Delete(key)
+	if err == nil && rel != nil {
+		p.versions = append(p.versions, rel.Version)
+	}
+	return rel, err
+}
+
+// deleted is the revisions deleted, in order, or nil.
+func (p *prunedRevisions) deleted() []int {
+	if len(p.versions) == 0 {
+		return nil
+	}
+	out := slices.Clone(p.versions)
+	slices.Sort(out)
+	return out
+}
+
+// notePrunes is cfg with a storage whose deletes are noted; cfg and its storage stay as they were.
+func notePrunes(cfg *action.Configuration) (*action.Configuration, *prunedRevisions) {
+	if cfg.Releases == nil || cfg.Releases.Driver == nil {
+		return cfg, &prunedRevisions{}
+	}
+	pruned := &prunedRevisions{Driver: cfg.Releases.Driver}
+	store := *cfg.Releases
+	store.Driver = pruned
+	noted := *cfg
+	noted.Releases = &store
+	return &noted, pruned
 }
 
 // unifiedDiff is the shared myers-diff rendering used by both the
@@ -224,7 +271,11 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 	// Wait=false: return once Helm has issued the deletions, let the
 	// UI refresh to show the result rather than block the request
 	// for potentially minutes while finalizers drain.
-	resp, err := u.Run(name)
+	var resp *release.UninstallReleaseResponse
+	err = wholeHistory(ctx, func() (err error) {
+		resp, err = u.Run(name)
+		return err
+	})
 	// Before the error check: a failed attempt has left the release uninstalling.
 	s.invalidateListCache(ctx)
 	if err != nil {
@@ -260,7 +311,7 @@ func (s *Service) UpgradeValues(ctx context.Context, namespace, name, valuesYAML
 		return vals, nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err // the revisions deleted before the error, if any
 	}
 	result.ValuesChanged = differs
 	return result, nil
@@ -276,7 +327,7 @@ func (s *Service) UpgradeValuesWithoutReveal(ctx context.Context, namespace, nam
 		return restored, kept.refusal()
 	})
 	if err != nil {
-		return nil, kept.scrub(err)
+		return result, kept.scrub(err) // as UpgradeValues
 	}
 	result.KeptMasked = kept.places
 	result.ChangedMasked = kept.changed
@@ -309,6 +360,7 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if err != nil {
 		return nil, err
 	}
+	cfg, pruned := notePrunes(cfg)
 	up := action.NewUpgrade(cfg)
 	up.Namespace = namespace
 	up.DryRun = dryRun
@@ -321,12 +373,19 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	// Wait=false for the same reason as rollback/uninstall: the UI
 	// refreshes history/status, not the HTTP request.
 
-	newRel, err := up.Run(name, current.Chart, vals)
+	var newRel *release.Release
+	err = wholeHistory(ctx, func() (err error) {
+		newRel, err = up.Run(name, current.Chart, vals)
+		return err
+	})
 	// Before the error check: a failed attempt has recorded a failed revision.
 	if !dryRun {
 		s.invalidateListCache(ctx)
 	}
 	if err != nil {
+		if deleted := pruned.deleted(); len(deleted) > 0 {
+			return &UpgradeResult{DeletedRevisions: deleted}, translateSDKError(err)
+		}
 		return nil, translateSDKError(err)
 	}
 
@@ -352,10 +411,11 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 		status = newRel.Info.Status.String()
 	}
 	return &UpgradeResult{
-		DryRun:       false,
-		FromRevision: current.Version,
-		NewRevision:  newRel.Version,
-		Status:       status,
-		ChartVersion: chartVersion,
+		DryRun:           false,
+		FromRevision:     current.Version,
+		NewRevision:      newRel.Version,
+		Status:           status,
+		ChartVersion:     chartVersion,
+		DeletedRevisions: pruned.deleted(),
 	}, nil
 }

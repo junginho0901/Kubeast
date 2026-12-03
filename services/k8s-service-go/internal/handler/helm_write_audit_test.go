@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -86,6 +87,9 @@ func (a *helmAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.Kind, s.APIVersion = "Secret", "v1"
 		a.secrets[s.Name] = s
 		writeAPIJSON(w, http.StatusOK, s)
+	case strings.HasPrefix(r.URL.Path, secrets+"/") && r.Method == http.MethodDelete && a.secrets[strings.TrimPrefix(r.URL.Path, secrets+"/")] != nil:
+		delete(a.secrets, strings.TrimPrefix(r.URL.Path, secrets+"/"))
+		writeAPIJSON(w, http.StatusOK, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusSuccess})
 	default:
 		writeAPIJSON(w, http.StatusNotFound, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
 			Status: metav1.StatusFailure, Reason: metav1.StatusReasonNotFound, Code: http.StatusNotFound, Message: r.URL.Path + " not found"})
@@ -125,7 +129,13 @@ func upgradeValues(t *testing.T, schema, values string) (*httptest.ResponseRecor
 	}
 	rel := &release.Release{Name: "app", Namespace: "team-a", Version: 1, Config: map[string]any{}, Info: &release.Info{Status: release.StatusDeployed}, Chart: ch}
 	secret := releaseSecret(t, rel)
-	api := httptest.NewServer(&helmAPI{secrets: map[string]*corev1.Secret{secret.Name: secret}})
+	return upgradeValuesOn(t, &helmAPI{secrets: map[string]*corev1.Secret{secret.Name: secret}}, 10, values)
+}
+
+// upgradeValuesOn is upgradeValues on the release Secrets api holds, with Kubeast keeping maxHistory revisions.
+func upgradeValuesOn(t *testing.T, a *helmAPI, maxHistory int, values string) (*httptest.ResponseRecorder, audit.Record) {
+	t.Helper()
+	api := httptest.NewServer(a)
 	t.Cleanup(api.Close)
 
 	blob := strings.Replace(middlewareKubeconfig, "https://127.0.0.1:6443", api.URL, 1)
@@ -134,7 +144,7 @@ func upgradeValues(t *testing.T, schema, values string) (*httptest.ResponseRecor
 		t.Fatal(err)
 	}
 	store := &memAudit{}
-	h := &Handler{svc: svc, helmSvc: helm.NewService(svc, nil, 10), auditStore: store}
+	h := &Handler{svc: svc, helmSvc: helm.NewService(svc, nil, maxHistory), auditStore: store}
 
 	body, err := json.Marshal(helm.UpgradeValuesRequest{Values: values})
 	if err != nil {
@@ -153,6 +163,58 @@ func upgradeValues(t *testing.T, schema, values string) (*httptest.ResponseRecor
 		t.Fatalf("audit rows: %+v", store.rows)
 	}
 	return w, store.rows[0]
+}
+
+// An upgrade past the revisions Kubeast keeps names in its row the revisions Helm deleted, which no read of the release
+// shows any more; one that deletes none has no such field, as before.
+func TestHelmUpgradeRowNamesTheRevisionsHelmDeleted(t *testing.T) {
+	ch := &chart.Chart{Metadata: &chart.Metadata{Name: "app", Version: "1.0.0", APIVersion: "v2"}}
+	a := &helmAPI{secrets: map[string]*corev1.Secret{}}
+	for v, status := range map[int]release.Status{1: release.StatusSuperseded, 2: release.StatusSuperseded, 3: release.StatusDeployed} {
+		s := releaseSecret(t, &release.Release{Name: "app", Namespace: "team-a", Version: v, Config: map[string]any{}, Info: &release.Info{Status: status}, Chart: ch})
+		a.secrets[s.Name] = s
+	}
+	w, rec := upgradeValuesOn(t, a, 2, "replicaCount: 2\n")
+	if w.Code != http.StatusOK || rec.Result != audit.ResultSuccess {
+		t.Fatalf("status %d, row %+v, body %s", w.Code, rec, w.Body.String())
+	}
+	var after map[string]any
+	if err := json.Unmarshal(rec.After, &after); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(after["deletedRevisions"]); got != "[1 2]" || after["newRevision"] != float64(4) {
+		t.Errorf("after = %v, want deletedRevisions [1 2] and newRevision 4", after)
+	}
+	left := []string{}
+	for name := range a.secrets {
+		left = append(left, name)
+	}
+	if got := fmt.Sprint(sortedStrings(left)); got != "[sh.helm.release.v1.app.v3 sh.helm.release.v1.app.v4]" {
+		t.Errorf("the release Secrets left: %s", got)
+	}
+	if strings.Contains(w.Body.String(), "deletedRevisions") {
+		t.Errorf("the answer names the deleted revisions: %s", w.Body.String())
+	}
+
+	_, kept := upgradeValues(t, "", "replicaCount: 2\n")
+	if strings.Contains(string(kept.After), "deletedRevisions") {
+		t.Errorf("an upgrade that deleted nothing has %s", kept.After)
+	}
+}
+
+// A Helm action that waited past its time for a place among those that hold every revision is a 503 with the reason.
+func TestHelmBusyIsA503WithItsReason(t *testing.T) {
+	w := httptest.NewRecorder()
+	(&Handler{}).handleHelmError(w, fmt.Errorf("upgrade: %w", helm.ErrBusy))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "try again in a moment") {
+		t.Errorf("status %d, body %s", w.Code, w.Body.String())
+	}
+}
+
+func sortedStrings(s []string) []string {
+	out := append([]string(nil), s...)
+	sort.Strings(out)
+	return out
 }
 
 func rowText(rec audit.Record) string {

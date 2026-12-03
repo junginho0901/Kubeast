@@ -342,7 +342,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	patch := cluster.MetaPatch{
 		DisplayName: req.DisplayName, APIServerURL: req.APIServerURL,
 		PrometheusURL: req.PrometheusURL, PrometheusClusterLabel: req.PrometheusClusterLabel, PrometheusService: req.PrometheusService,
-		LogSearchURL: req.LogSearchURL, LogSearchTenant: req.LogSearchTenant, LogSearchClusterLabel: req.LogSearchClusterLabel,
+		PrometheusTenant: req.PrometheusTenant, LogSearchURL: req.LogSearchURL, LogSearchTenant: req.LogSearchTenant, LogSearchClusterLabel: req.LogSearchClusterLabel,
 		LogSearchService: req.LogSearchService,
 	}
 	if verr := validateLogSearchService(req); verr != nil {
@@ -380,6 +380,12 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	if req.PrometheusClusterLabel != nil && *req.PrometheusClusterLabel != "" && !promLabelValue.MatchString(*req.PrometheusClusterLabel) {
 		response.Error(w, http.StatusBadRequest, "prometheus_cluster_label: letters, digits, _ . : / - only (max 128)")
 		return
+	}
+	if req.PrometheusTenant != nil && *req.PrometheusTenant != "" {
+		if verr := validatePrometheusTenant(*req.PrometheusTenant); verr != nil {
+			response.Error(w, http.StatusBadRequest, verr.Error())
+			return
+		}
 	}
 	// The Authorization header goes to the cluster-prometheus-<id> Secret; the
 	// row only keeps the Secret's name, and "none" removes both. The Secret is
@@ -459,7 +465,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	// config_version for it, which every k8s-service process reads; the call
 	// tells one of them at once.
 	if req.PrometheusURL != nil || req.PrometheusClusterLabel != nil || req.PrometheusAuth != nil || req.PrometheusService != nil ||
-		req.LogSearchURL != nil || req.LogSearchTenant != nil || req.LogSearchClusterLabel != nil || req.LogSearchAuth != nil ||
+		req.PrometheusTenant != nil || req.LogSearchURL != nil || req.LogSearchTenant != nil || req.LogSearchClusterLabel != nil || req.LogSearchAuth != nil ||
 		req.LogSearchService != nil {
 		h.invalidateK8sBundle(r, id)
 	}

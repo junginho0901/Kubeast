@@ -26,6 +26,7 @@ from app import metrics as console_metrics
 from app import mcp_flags
 from app import shared_secrets
 from app.request_body_limit import RequestBodyLimit
+from app.shutdown_cut import ShutdownCut
 from app.services.ai import tool_replay
 import uvicorn
 
@@ -170,6 +171,9 @@ if _mcp is not None:
 # /metrics on this port. METRICS_ENABLED=false leaves it unmounted.
 _metrics_enabled = getattr(settings, "METRICS_ENABLED", None)
 console_metrics.install(app, True if _metrics_enabled is None else bool(_metrics_enabled))
+
+# Last, so it is outside every other: a request the shutdown cut before its answer is a 503 (app/shutdown_cut.py).
+app.add_middleware(ShutdownCut)
 
 
 @app.get("/")

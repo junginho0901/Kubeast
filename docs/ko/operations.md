@@ -183,10 +183,11 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - Prometheus가 없으면 단일 VictoriaMetrics도 같은 방식으로 찾고, 상태 API가 저장소 종류(`flavor`)를 알려 줍니다.
     - 찾는 기준: VM operator `vmsingle`·`victoria-metrics-single` 차트 레이블, 이름이 `*vmsingle*`·`*victoria-metrics*`인 8428 Service
     - VictoriaMetrics에서 달라지는 점(규칙은 `-vmalert.proxyURL`, 대상은 `up`, 메타데이터는 v1.137+)은 [docs/ko/cluster-requirements.md](cluster-requirements.md) §3 VictoriaMetrics를 보세요.
-  - 중앙 저장소(Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API)를 사용하면 Admin → Clusters → 편집에서 아래 세 항목을 지정하세요. API로는 `PATCH /api/v1/clusters/{id}`의 `prometheus_url`·`prometheus_auth`·`prometheus_cluster_label`에 해당합니다.
+  - 중앙 저장소(Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API)를 사용하면 Admin → Clusters → 편집에서 아래 네 항목을 지정하세요. API로는 `PATCH /api/v1/clusters/{id}`의 `prometheus_url`·`prometheus_auth`·`prometheus_cluster_label`·`prometheus_tenant`에 해당합니다.
     - 주소
     - 인증(bearer/basic, `cluster-prometheus-<id>` Secret에 보관)
     - 클러스터 레이블 값
+    - 테넌트: 멀티테넌트를 켠 Grafana Mimir(기본값)에 그 주소와 함께 `X-Scope-OrgID`로 보냅니다(테넌트 페더레이션을 켰다면 `|`로 이은 여러 테넌트). 비우면 보내지 않습니다. 배포 전체 저장소의 테넌트는 `features.prometheus.tenant`이고, 클러스터 자신의 주소에는 쓰지 않습니다.
   - 레이블 값이 있으면 모든 PromQL의 벡터 셀렉터에 `cluster="<값>"`(이름은 `features.prometheus.clusterLabel`)을 파서로 주입해 그 클러스터 시리즈만 봅니다.
   - Grafana 데이터소스를 거쳐야만 저장소에 접근할 수 있다면 아래 주소와 인증 방식을 지정하세요. 로그 저장소에도 같은 설정을 적용할 수 있습니다([docs/ko/cluster-requirements.md](cluster-requirements.md) §3·§14, dev `scripts/kind-grafana.sh`).
     - 주소: Grafana 데이터소스 프록시(`https://<Grafana>/api/datasources/proxy/uid/<데이터소스 UID>`)
