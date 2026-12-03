@@ -9,7 +9,8 @@ import { listUrlOfWatchPath } from '@/utils/forbiddenResource'
 // (features.sharedWatch.firstRows): its REQUEST says rows, the server answers RESYNC{rows} of a turn n, then the rows in
 // one ROWS or more (a long list in parts, joined here) and ROWS_END{count} of that turn, and the list is not read.
 // ROWS_NONE (also for a list too long to send that way), an error, a closed socket, a count that differs or a wait past
-// its time reads the list as before.
+// its time reads the list as before. A list whose watch was refused (an ERROR frame: the limit, the grant, a watch that
+// failed) and a list on a socket that has carried no frame since it opened read at once, as before the first rows.
 
 // How long a list waits for the first frame of its watch before it reads itself. A crowd's joins wait their turns of
 // the server's access checks (about 7 s for 1 400 of them); a read would wait in the same turns, so it gains nothing sooner.
@@ -20,7 +21,8 @@ export const FIRST_ROWS_WAIT_MS = 20_000
 
 const READS_FIRST_ROWS = Symbol('readsFirstRows')
 
-type Outcome = unknown[] | 'read' | 'gone'
+// read: the read goes as a RESYNC's would (an open list's after the spread); now: at once
+type Outcome = unknown[] | 'read' | 'now' | 'gone'
 type Waiter = { settle: (outcome: Outcome) => void; time: () => void }
 
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -36,6 +38,11 @@ class Follow {
   holders = 0
   // a frame of this watch has come on this socket
   answered: boolean
+  // the last frame of this watch on this socket was an ERROR: no rows come until the server answers it otherwise (a
+  // REQUEST asked again, a watch it starts again) or the socket closes, so a read goes at once
+  refused: boolean
+  // the open socket has carried no frame since it opened, for watchMultiplexer's SILENT_OPEN_MS
+  readonly silent: () => boolean
   // the n of the last RESYNC{rows}; frames of its first rows that name another are left
   turn = 0
   open = false
@@ -50,8 +57,10 @@ class Follow {
   // the address of the screen's read of this list, as the list stores key it
   readonly url: string
 
-  constructor(answered: boolean, spread: () => number, url: string) {
+  constructor(answered: boolean, refused: boolean, silent: () => boolean, spread: () => number, url: string) {
     this.answered = answered
+    this.refused = refused
+    this.silent = silent
     this.spread = spread
     this.url = url
   }
@@ -88,6 +97,7 @@ class Follow {
     this.last = message
     const type = message?.type
     const n = typeof message?.n === 'number' ? message.n : 0
+    this.refused = type === 'ERROR'
     if (type === 'RESYNC' && message.data?.rows === true) {
       this.answered = true
       this.turn = n
@@ -127,20 +137,27 @@ class Follow {
       }
       return
     }
-    // a RESYNC without rows, a refusal and any other frame: the rows are not coming
+    // a RESYNC without rows, a refusal and any other frame: the rows are not coming; a refusal is the answer, read at once
     this.answered = type !== 'ERROR'
     this.open = false
     this.parts = undefined
-    this.settle('read')
+    this.settle(type === 'ERROR' ? 'now' : 'read')
   }
 
   socketClosed() {
     this.answered = false
+    this.refused = false
     this.turn = 0
     this.open = false
     this.parts = undefined
     this.last = undefined
     this.settle('read')
+  }
+
+  // The open socket has carried nothing since it opened: no first frame is coming for a read waiting for one.
+  socketSilent() {
+    if (this.open) return
+    this.settle('now')
   }
 
   wait(signal: AbortSignal): Promise<Outcome> {
@@ -183,13 +200,17 @@ function rowsAnswered(url: string) {
 }
 
 // Taken by a list that asked for its first rows, from before its REQUEST until it stops following. answered: a frame of
-// the same watch came on this socket already, so no RESYNC comes for this REQUEST. spread: the wait before an open list's
-// read, as a RESYNC's. path: the watch path of the list the screen reads, before a grant limited to namespaces parts it.
-export function followFirstRows(queryKey: QueryKey, options: { answered: boolean; spread: () => number; path: string }) {
+// the same watch came on this socket already, so no RESYNC comes for this REQUEST. refused: that frame was an ERROR.
+// silent: whether the open socket has carried no frame since it opened. spread: the wait before an open list's read, as a
+// RESYNC's. path: the watch path of the list the screen reads, before a grant limited to namespaces parts it.
+export function followFirstRows(
+  queryKey: QueryKey,
+  options: { answered: boolean; refused?: boolean; silent?: () => boolean; spread: () => number; path: string },
+) {
   const hash = hashKey(queryKey)
   let follow = follows.get(hash)
   if (!follow) {
-    follow = new Follow(options.answered, options.spread, listUrlOfWatchPath(options.path))
+    follow = new Follow(options.answered, !!options.refused, options.silent ?? (() => false), options.spread, listUrlOfWatchPath(options.path))
     follows.set(hash, follow)
   }
   follow.holders += 1
@@ -198,6 +219,7 @@ export function followFirstRows(queryKey: QueryKey, options: { answered: boolean
   return {
     frame: (message: unknown) => mine.frame(message),
     socketClosed: () => mine.socketClosed(),
+    socketSilent: () => mine.socketSilent(),
     stop() {
       if (stopped) return
       stopped = true
@@ -224,7 +246,9 @@ export function readsFirstRows(client: QueryClient, queryKey: QueryKey): boolean
 // off it is `read`, called at once. Its useQuery runs before the watch of the same drawing asks, so it looks one task
 // later. A list that asked goes by its frames whatever a later features answer says. An open list's read after a RESYNC
 // waits as that RESYNC's read would (useKubeWatchList resyncReads): the spread, then in a hidden tab until it shows again,
-// the rows on screen staying the list's answer meanwhile; a first one reads at once.
+// the rows on screen staying the list's answer meanwhile; a first one reads at once. A list whose watch was refused, and
+// one on a socket that has carried nothing since it opened (no ALIVE either), read at once, whatever asks (the clock of a
+// list the limit refused, Refresh, a list opened again), until the server answers otherwise.
 export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionContext) => Promise<T> {
   const queryFn = async (context: QueryFunctionContext): Promise<T> => {
     const hash = hashKey(context.queryKey)
@@ -233,7 +257,7 @@ export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionCon
       await nextTask()
     }
     const follow = follows.get(hash)
-    if (!follow || (follow.answered && !follow.waitsForRows)) return read()
+    if (!follow || follow.refused || follow.silent() || (follow.answered && !follow.waitsForRows)) return read()
     const { signal } = context
     const outcome = await follow.wait(signal)
     if (Array.isArray(outcome)) {
@@ -241,7 +265,7 @@ export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionCon
       return outcome as T
     }
     if (outcome === 'gone') await nextTask()
-    else if (context.client.getQueryCache().get(hash)?.state.data !== undefined) {
+    else if (outcome === 'read' && context.client.getQueryCache().get(hash)?.state.data !== undefined) {
       await sleep(follow.spread())
       const shown = context.client.getQueryCache().get(hash)?.state.data as T | undefined
       if (shown !== undefined && !signal.aborted && !focusManager.isFocused()) {

@@ -2,10 +2,12 @@
 // them a socket that hears nothing for ALIVE_BEATS of the beat they name (QUIET_MS when they name none), or nothing
 // within FIRST_FRAME_MS of opening, is let go and another opened. A server that does not send them (its first frame is
 // something else) leaves the open sockets as they were. A socket not open within OPEN_MS is let go whatever its server.
+// An open socket that carries no frame at all, ALIVE included, within SILENT_OPEN_MS is silent, which the lists waiting for
+// their first rows hear; a watch whose last frame was an ERROR is refused until another frame of it.
 // Runs in node with a stand-in WebSocket, as watchMultiplexer.test.ts does.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { ALIVE_BEATS, FIRST_FRAME_MS, OPEN_MS, QUIET_MS, WebSocketMultiplexer } from './watchMultiplexer'
+import { ALIVE_BEATS, FIRST_FRAME_MS, OPEN_MS, QUIET_MS, SILENT_OPEN_MS, WebSocketMultiplexer } from './watchMultiplexer'
 
 ;(globalThis as any).window = {
   location: { protocol: 'http:', host: 'test.local' },
@@ -315,5 +317,103 @@ describe('the watch socket waits for the frames of a server that sends ALIVE', (
     vi.advanceTimersByTime(10 * QUIET_MS)
     await flush()
     expect(StandInSocket.made).toHaveLength(1)
+  })
+})
+
+describe('an open socket that says nothing, and a watch the server refused', () => {
+  beforeEach(() => {
+    StandInSocket.made = []
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const refusal = { type: 'ERROR', clusterId: 'default', path: '/api/v1/pods', query: 'watch=1', error: { message: 'pods is forbidden', reason: 'forbidden' } }
+
+  it('says once that a socket with no frame within SILENT_OPEN_MS of its open is silent, and keeps it open', async () => {
+    const mux = new WebSocketMultiplexer()
+    const told = vi.fn()
+    mux.onSilent(told)
+    const { socket } = await opened(mux)
+    vi.advanceTimersByTime(SILENT_OPEN_MS - 1)
+    expect(mux.silent()).toBe(false)
+    expect(told).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(mux.silent()).toBe(true)
+    expect(told).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(10 * QUIET_MS)
+    expect(told).toHaveBeenCalledTimes(1)
+    expect(socket.closedWith).toBeNull()
+    mux.close()
+  })
+
+  it.each([
+    ['ALIVE', alive],
+    ['a list frame', data],
+  ])('a socket whose first frame (%s) came is never silent, and a late first frame ends the silence', async (_name, first) => {
+    const mux = new WebSocketMultiplexer()
+    const told = vi.fn()
+    mux.onSilent(told)
+    const { socket } = await opened(mux)
+    vi.advanceTimersByTime(SILENT_OPEN_MS - 1)
+    socket.frame(first)
+    vi.advanceTimersByTime(SILENT_OPEN_MS * 2)
+    expect(mux.silent()).toBe(false)
+    expect(told).not.toHaveBeenCalled()
+    mux.close()
+
+    const late = new WebSocketMultiplexer()
+    const lateSocket = (await opened(late)).socket
+    vi.advanceTimersByTime(SILENT_OPEN_MS)
+    expect(late.silent()).toBe(true)
+    lateSocket.frame(first)
+    expect(late.silent()).toBe(false)
+    late.close()
+  })
+
+  it('a socket not yet open is not silent, and one that closed is not: the next socket is waited for afresh', async () => {
+    const mux = new WebSocketMultiplexer()
+    const told = vi.fn()
+    mux.onSilent(told)
+    void mux.subscribe(pods, vi.fn())
+    await flush()
+    vi.advanceTimersByTime(SILENT_OPEN_MS * 2)
+    expect(mux.silent()).toBe(false)
+    const first = StandInSocket.made[0]
+    first.open()
+    await flush()
+    vi.advanceTimersByTime(SILENT_OPEN_MS)
+    expect(mux.silent()).toBe(true)
+    first.serverCloses(1001)
+    expect(mux.silent()).toBe(false)
+
+    const second = await nextSocket(first)
+    expect(mux.silent()).toBe(false)
+    vi.advanceTimersByTime(SILENT_OPEN_MS)
+    expect(mux.silent()).toBe(true)
+    expect(told).toHaveBeenCalledTimes(2)
+    second.frame(alive)
+    expect(mux.silent()).toBe(false)
+    mux.close()
+    expect(mux.silent()).toBe(false)
+  })
+
+  it('a watch whose last frame on the socket was an ERROR is refused until another frame of it, or the socket closes', async () => {
+    const mux = new WebSocketMultiplexer()
+    const { socket } = await opened(mux)
+    socket.frame(alive)
+    expect(mux.refuses('default', '/api/v1/pods', 'watch=1')).toBe(false)
+    socket.frame(refusal)
+    expect(mux.refuses('default', '/api/v1/pods', 'watch=1')).toBe(true)
+    expect(mux.answers('default', '/api/v1/pods', 'watch=1')).toBe(false)
+    socket.frame({ type: 'RESYNC', clusterId: 'default', path: '/api/v1/pods', query: 'watch=1' })
+    expect(mux.refuses('default', '/api/v1/pods', 'watch=1')).toBe(false)
+    socket.frame(refusal)
+    expect(mux.refuses('default', '/api/v1/pods', 'watch=1')).toBe(true)
+    socket.serverCloses(1001)
+    expect(mux.refuses('default', '/api/v1/pods', 'watch=1')).toBe(false)
+    mux.close()
   })
 })

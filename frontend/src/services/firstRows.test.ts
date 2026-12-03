@@ -58,16 +58,30 @@ const on = { prometheus: { enabled: true }, sharedWatch: { firstRows: true } }
 describe('a shared list that takes its first rows from its watch', () => {
   let listener: ((message: unknown) => void) | undefined
   let closed: (() => void) | undefined
+  let silentListener: (() => void) | undefined
   let requests: unknown[]
   let answered: boolean
+  let refused: boolean
+  let silent: boolean
 
   beforeEach(() => {
     vi.useFakeTimers()
     setCurrentClusterRef('self')
     listener = undefined
     closed = undefined
+    silentListener = undefined
     requests = []
     answered = false
+    refused = false
+    silent = false
+    vi.spyOn(watchMultiplexer, 'refuses').mockImplementation(() => refused)
+    vi.spyOn(watchMultiplexer, 'silent').mockImplementation(() => silent)
+    vi.spyOn(watchMultiplexer, 'onSilent').mockImplementation((l: () => void) => {
+      silentListener = l
+      return () => {
+        silentListener = undefined
+      }
+    })
     vi.spyOn(watchMultiplexer, 'subscribe').mockImplementation(async (msg, l) => {
       requests.push(msg)
       listener = l as (message: unknown) => void
@@ -438,6 +452,179 @@ describe('a shared list that takes its first rows from its watch', () => {
       void list.client.invalidateQueries({ queryKey: listKey })
       await vi.advanceTimersByTimeAsync(0)
       expect(list.get).toHaveBeenCalledTimes(2)
+      list.stop()
+    })
+  })
+
+  // A refused watch gets no frame until the server answers it otherwise: every read of its list goes as before the first
+  // rows, at once, with no wait for a first frame and no spread.
+  describe('a list whose watch was refused', () => {
+    const limited = frame('ERROR', { error: { message: 'max subscriptions reached for the server (2000), cannot create new watch', reason: 'limit', limit_scope: 'server' } })
+    const forbidden = frame('ERROR', { error: { message: 'deployments is forbidden', reason: 'forbidden' } })
+
+    it('reads on the clock of the limit at once: 45 s and its spread, not 15 s more and a RESYNC\'s spread', async () => {
+      // the clock at 45 s + 0.5 × 30 s; a RESYNC's spread would be 2.5 s
+      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(limited)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60_000 - 1)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(list.get).toHaveBeenCalledTimes(2)
+      expect(names(list.rows())).toEqual(['read-2'])
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(list.get).toHaveBeenCalledTimes(3)
+      list.stop()
+    })
+
+    it.each([['the limit', limited], ['the grant', forbidden]])('reads at once when asked by hand after a refusal (%s), as Refresh does', async (_name, refusal) => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.9999)
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(refusal)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      void list.client.invalidateQueries({ queryKey: listKey })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(2)
+      void list.client.invalidateQueries({ queryKey: listKey })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(3)
+      list.stop()
+    })
+
+    it('a read waiting when the refusal comes reads at once, the rows on screen or not', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.9999)
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(resyncRows(1))
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsEnd(1, 1))
+      await vi.advanceTimersByTimeAsync(0)
+      // the socket came back and asked again: a read asked for meanwhile waits for the new socket's first frame
+      closed!()
+      void list.client.invalidateQueries({ queryKey: listKey })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(list.get).not.toHaveBeenCalled()
+      list.send(forbidden)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      expect(names(list.rows())).toEqual(['read-1'])
+      list.stop()
+    })
+
+    it('a list opened on a watch this socket refused reads at once, as no frame comes for it', async () => {
+      refused = true
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.stop()
+    })
+
+    it('waits for its rows again once the server answers otherwise: a RESYNC opens a turn and its rows answer the list', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(limited)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.send(resyncRows(1))
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsEnd(1, 1))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(list.rows())).toEqual(['web'])
+      // a turn the server opens again is waited for, not read past
+      list.send(resyncRows(2))
+      void list.client.invalidateQueries({ queryKey: listKey })
+      await vi.advanceTimersByTimeAsync(1_000)
+      list.send(rowsOf(2, [row('web'), row('api')]))
+      list.send(rowsEnd(2, 2))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(list.rows())).toEqual(['web', 'api'])
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.stop()
+    })
+
+    it('waits for the first frame again once its socket closed, since the next socket asks again', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(forbidden)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      closed!()
+      void list.client.invalidateQueries({ queryKey: listKey })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.send(resyncRows(1))
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsEnd(1, 1))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(list.rows())).toEqual(['web'])
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.stop()
+    })
+  })
+
+  // A socket of a server that answers carries its ALIVE first, right behind its open: one that has carried nothing
+  // (watchMultiplexer SILENT_OPEN_MS) has no first frame coming, and its lists read themselves.
+  describe('a list on a socket that says nothing', () => {
+    it('reads at once on a socket already silent', async () => {
+      silent = true
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.stop()
+    })
+
+    it('reads once its socket is found silent, not after the first frame wait, and goes on by the frames that come later', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(list.get).not.toHaveBeenCalled()
+      silent = true
+      silentListener!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).toHaveBeenCalledTimes(1)
+      expect(names(list.rows())).toEqual(['read-1'])
+
+      // the server answers after all
+      silent = false
+      list.send(resyncRows(1))
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsEnd(1, 1))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(list.rows())).toEqual(['web'])
+      expect(list.get).toHaveBeenCalledTimes(1)
+      list.stop()
+    })
+
+    it('a list on a socket that has said something (its ALIVE) keeps the wait for its rows', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(FIRST_FRAME_WAIT_MS - 1_000)
+      expect(list.get).not.toHaveBeenCalled()
+      list.send(resyncRows(1))
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsEnd(1, 1))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(list.rows())).toEqual(['web'])
+      expect(list.get).not.toHaveBeenCalled()
+      list.stop()
+    })
+
+    it('a silent socket heard after a turn opened changes nothing of that turn', async () => {
+      const list = open()
+      await vi.advanceTimersByTimeAsync(0)
+      list.send(resyncRows(1))
+      await vi.advanceTimersByTimeAsync(0)
+      silentListener!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(list.get).not.toHaveBeenCalled()
+      list.send(rowsOf(1, [row('web')]))
+      list.send(rowsEnd(1, 1))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(list.rows())).toEqual(['web'])
       list.stop()
     })
   })
