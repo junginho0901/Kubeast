@@ -57,7 +57,7 @@ test('a list whose read failed loses its failure note when its first rows come o
     })
   })
 
-  // a list loaded with the page reads itself by GET, by design (no /cluster/features answer yet), so open it in the app
+  // a list loaded with the page reads itself by GET unless the /cluster/features answer came first, so open it in the app
   const features = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/cluster/features')
   await page.goto('/?cluster=self')
   await features

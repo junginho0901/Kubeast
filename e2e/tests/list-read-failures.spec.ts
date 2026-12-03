@@ -3,10 +3,14 @@ import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
 
+import { kindOf, readsByGet } from './live-frames'
+
 // A list whose read failed says so — "Could not read the list: <the server's reason>" with Retry — instead of an
 // empty list ("No items." read as "there are none": no audit rows, no alerts firing). And a list that keeps its
 // rows when a later read fails says the read failed and that the rows are from before. Each read is answered in the
-// browser with a 503 and a reason of its own; Retry after the stand-in is lifted reads the list again.
+// browser with a 503 and a reason of its own; Retry after the stand-in is lifted reads the list again. A cluster list
+// that would take its first rows over its socket (features.sharedWatch.firstRows) is told there that none come, so its
+// screen makes the read answered here, as with the switch off.
 
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
 const REASON = 'e2e stand-in: the store did not answer'
@@ -89,6 +93,7 @@ test.describe('a list whose read failed says so', () => {
   })
 
   test("a cluster list the server failed says its code and the server's reason, not an empty list", async ({ page }) => {
+    await readsByGet(page, (p) => kindOf(p) === 'configmaps')
     const lift = await failReads(page, '/api/v1/cluster/namespaces/default/configmaps')
     await page.goto('/configuration/configmaps?cluster=self&namespace=default')
     await expect(page.getByTestId('table-load-error')).toContainText(`Could not load ConfigMap (server error 503): ${REASON}`, { timeout: 20_000 })
@@ -107,6 +112,7 @@ test.describe('a list whose read failed says so', () => {
   })
 
   test("VolumeAttachments and the Resource Graph say the server's reason when their read failed", async ({ page }) => {
+    await readsByGet(page, (p) => kindOf(p) === 'volumeattachments')
     const liftVa = await failReads(page, '/api/v1/cluster/volumeattachments')
     await page.goto('/storage?tab=volumeattachments&cluster=self')
     await expect(page.getByTestId('volumeattachments-read-failed')).toHaveText(readFailed, { timeout: 20_000 })

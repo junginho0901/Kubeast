@@ -1,4 +1,6 @@
-import type { Page, Request, Route } from '@playwright/test'
+import type { Page, Request, Route, WebSocketRoute } from '@playwright/test'
+
+import { frameOf, type LiveFrame } from './live-frames'
 
 // The switch guard's tools (switch-guard.spec.ts). A sampler installed before the page's first script records what the
 // screen shows on every animation frame (what was painted) and after every DOM change (every state the page held when
@@ -183,6 +185,65 @@ export function holdAnswers(page: Page, match: (url: URL, request: Request) => b
       holding = false
       await Promise.all(waiting.splice(0).map((go) => go(answer)))
       await page.unroute('**/api/v1/**', handler)
+    },
+  }
+}
+
+// A list's read made over its live list socket (features.sharedWatch.firstRows: RESYNC{rows}, ROWS, ROWS_END, or
+// ROWS_NONE and a GET), held back as holdAnswers holds a GET: the page's sockets go through the test, routed before the
+// page opens one, and while a hold is on the frames the server sends that its match takes wait, in order, and the rest go
+// on. Its release sends them on, or, given `instead`, the frames that stand for an answer of the server in their place.
+export async function relaySockets(page: Page) {
+  type Held = { match: (frame: LiveFrame) => boolean; frames: { ws: WebSocketRoute; text: string }[]; on: boolean }
+  const holds: Held[] = []
+  await page.routeWebSocket(/\/wsMultiplexer/, (ws) => {
+    const server = ws.connectToServer()
+    server.onMessage((message) => {
+      const text = String(message)
+      const frame = frameOf(text)
+      const hold = frame && holds.find((h) => h.on && h.match(frame))
+      if (hold) hold.frames.push({ ws, text })
+      else ws.send(message)
+    })
+  })
+  return {
+    hold(match: (frame: LiveFrame) => boolean) {
+      const held: Held = { match, frames: [], on: true }
+      holds.push(held)
+      return {
+        ready: Promise.resolve(),
+        held: () => held.frames.length,
+        release(instead?: (frames: LiveFrame[]) => LiveFrame[]) {
+          held.on = false
+          holds.splice(holds.indexOf(held), 1)
+          const sending = held.frames.splice(0)
+          const send = (ws: WebSocketRoute, text: string) => {
+            try {
+              ws.send(text)
+            } catch { /* the page closed that socket */ }
+          }
+          if (!instead) {
+            for (const f of sending) send(f.ws, f.text)
+            return
+          }
+          const ws = sending.at(-1)?.ws
+          if (ws) for (const frame of instead(sending.map((f) => frameOf(f.text)).filter((f): f is LiveFrame => !!f))) send(ws, JSON.stringify(frame))
+        },
+      }
+    },
+  }
+}
+
+// One read held either way it can go: by GET (holdAnswers) or over the live list socket (a relaySockets hold). held()
+// counts both, so a screen that asked its read by either way has asked it.
+export function holdRead(get: Hold, frames: { held(): number; release(instead?: (frames: LiveFrame[]) => LiveFrame[]): void }, instead?: (frames: LiveFrame[]) => LiveFrame[]): Hold {
+  return {
+    ready: get.ready,
+    held: () => get.held() + frames.held(),
+    urls: () => get.urls(),
+    async release(answer?: Answer) {
+      frames.release(instead)
+      await get.release(answer)
     },
   }
 }

@@ -51,12 +51,25 @@ async function login(request: APIRequestContext, email: string, password: string
 type Frame = { at: number; type: string; path: string; query: string; event?: string; name?: string; object?: Record<string, unknown> }
 type Person = { key: string; email: string; ctx: BrowserContext; page: Page; frames: Frame[]; sent: string[]; user: string; groups: string[] }
 
-// k8s-service's /metrics, every pod, read through the API server as the admin kubeconfig
+// One k8s-service pod's /metrics, read through the API server as the admin kubeconfig. Late in a whole run the text is
+// past execSync's 1 MiB default (a histogram per route and status), so it has room for 64 MiB, and a read that fails is
+// an error, never a count of 0.
+function metricsOf(pod: string): string {
+  try {
+    return execSync(`kubectl --kubeconfig ${kubeconfig} get --raw /api/v1/namespaces/kubeast/pods/${pod}:8002/proxy/metrics`, {
+      encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 << 20,
+    })
+  } catch (e) {
+    throw new Error(`k8s-service ${pod}: /metrics could not be read: ${String((e as Error).message).split('\n')[0]}`)
+  }
+}
+
+// k8s-service's /metrics, every pod
 function metricSum(name: string): number {
   const pods = kubectl('-n kubeast get pods -l app=k8s-service --field-selector=status.phase=Running -o jsonpath={.items[*].metadata.name}').split(' ').filter(Boolean)
   let sum = 0
   for (const pod of pods) {
-    const text = tryKubectl(`get --raw /api/v1/namespaces/kubeast/pods/${pod}:8002/proxy/metrics`) ?? ''
+    const text = metricsOf(pod)
     for (const line of text.split('\n')) if (line.startsWith(`${name} `) || line.startsWith(`${name}{`)) sum += Number(line.split(' ').pop())
   }
   return sum
