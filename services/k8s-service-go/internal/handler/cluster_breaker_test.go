@@ -98,6 +98,10 @@ func countedBreakerHandler(t *testing.T, opts k8s.ServiceOptions) (*Handler, *at
 	return handlerOn(t, api.URL, opts), &hits
 }
 
+// refusedAddress is a cluster address that refuses the connection. The port of a server the test has closed does not
+// stay refused: the next listener on port 0, a stand-in API server the test starts after it, can get it and answer.
+const refusedAddress = "http://127.0.0.1:1"
+
 // handlerOn is a Handler on the cluster c1 whose API server is at url.
 func handlerOn(t *testing.T, url string, opts k8s.ServiceOptions) *Handler {
 	t.Helper()
@@ -1072,10 +1076,7 @@ func TestACallToAnotherClusterCountsForNeither(t *testing.T) {
 		}
 	}
 	t.Run("refused", func(t *testing.T) {
-		refused := httptest.NewServer(http.NotFoundHandler())
-		url := refused.URL
-		refused.Close()
-		a := &breakerAnswers{h: handlerOn(t, url, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: time.Minute})}
+		a := &breakerAnswers{h: handlerOn(t, refusedAddress, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: time.Minute})}
 		if code := askC1(a.h, askC2(a)).Code; code != http.StatusOK || a.reached != 1 {
 			t.Fatalf("the request: %d with the handler run %d times", code, a.reached)
 		}
@@ -1099,9 +1100,6 @@ func TestACallToAnotherClusterCountsForNeither(t *testing.T) {
 // those that came meanwhile wait on one more read, which counts for the first of them. Three such requests to a cluster
 // that refuses count two failures, where each waiting request counted one before.
 func TestASharedReadOfAClusterItCannotReachCountsOncePerRun(t *testing.T) {
-	refused := httptest.NewServer(http.NotFoundHandler())
-	url := refused.URL
-	refused.Close()
 	for name, c := range map[string]struct {
 		fails    int
 		wantOpen bool
@@ -1110,7 +1108,7 @@ func TestASharedReadOfAClusterItCannotReachCountsOncePerRun(t *testing.T) {
 		"two failures reach two":          {2, true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			h := handlerOn(t, url, k8s.ServiceOptions{BreakerFails: c.fails, BreakerOpen: time.Minute})
+			h := handlerOn(t, refusedAddress, k8s.ServiceOptions{BreakerFails: c.fails, BreakerOpen: time.Minute})
 			release := make(chan struct{})
 			var runs atomic.Int32
 			read := h.Shared(func(w http.ResponseWriter, r *http.Request) {
