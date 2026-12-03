@@ -1,7 +1,7 @@
 """ai.causeMode's checks of an answer before it is kept (app/services/ai/cause_verify.py, cause_mode.Turn): each check with
 stand-in results and answers, firing and not; the one note they give, alone or with the axes' note in one message, two
-notes at most, none while the last round's calls all failed; the chat's loop, a Claude subscription's (recorded, not
-asked) and the investigator's. Off, nothing here runs: test_cause_mode_off.py holds the bytes, and the last tests here
+notes at most, none while the last round's calls all failed; the chat's loop, a Claude subscription's (the note through
+one more run) and the investigator's. Off, nothing here runs: test_cause_mode_off.py holds the bytes, and the last tests here
 hold that the checks are never called."""
 import json
 from datetime import datetime
@@ -578,6 +578,7 @@ async def subscription_chat(monkeypatch, question, run):
     monkeypatch.setattr("app.services.audit_writer.write_audit", no_audit)
     monkeypatch.setattr(streaming.budget_mod, "check", no_budget)
     monkeypatch.setattr("app.services.ai.features.gate_tools", same_tools)
+    monkeypatch.setattr("app.services.claude_code.unavailable_reason", lambda: None)  # Claude Code can run here
     turns = []
 
     class ClaudeCode:
@@ -606,16 +607,18 @@ async def subscription_chat(monkeypatch, question, run):
 
 
 @pytest.mark.asyncio
-async def test_a_subscriptions_answer_is_checked_and_not_asked_again(monkeypatch):
+async def test_a_subscriptions_answer_is_checked_and_its_note_given_once(monkeypatch):
     async def run(run_tool, out):
-        await run_tool("issues", {"namespace": "ns-1"}, 1, 0)
-        out.parts += [("tool", 0), ("text", "## Root cause\nDeployment app-2 is down.")]
+        call, out.tool_calls = out.tool_calls, out.tool_calls + 1
+        await run_tool("issues", {"namespace": "ns-1"}, 1, call)
+        out.parts += [("tool", call), ("text", "## Root cause\nDeployment app-2 is down.")]
         out.text, out.turns, out.finish_reason = "## Root cause\nDeployment app-2 is down.", 2, "stop"
 
     saved, turns = await subscription_chat(monkeypatch, "Why is app-2 down?", run)
-    assert len(turns) == 1  # no second run, no note
+    assert len(turns) == 2  # one more run for the note, as the API-key loop's one more call
+    assert "- Not read: no call read Deployment/app-2 itself" in turns[1][-1]["content"]
     (kept,) = [m for m in saved if m["role"] == "assistant"]
-    assert kept["usage"]["cause_checks"] == {"noted": [], "kept": ["cause_not_read"], "notes": 0}
+    assert kept["usage"]["cause_checks"] == {"noted": ["cause_not_read"], "kept": ["cause_not_read"], "notes": 1}
 
 
 async def _investigator(replies, results, offered=("issues",), max_steps=6, start=None):

@@ -132,7 +132,7 @@ export function useChatHandlers({
 
   const handleSend = async (messageToSend?: string) => {
     const message = messageToSend || input.trim()
-    if (!message || isStreaming) return
+    if (!message || isStreaming || attachments?.state.busy()) return
     setStopSaveFailure(null)
 
     const userMessage = message

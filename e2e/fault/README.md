@@ -1,8 +1,8 @@
 # Fault tests (opt-in)
 
-The v0.7.8 fault tests (step 4 §5 "(마)"): each one breaks one thing on the dev install — kills a pod, stops Redis or
+The v0.7.8 fault tests (the faults the v0.7.8 plan listed to try): each one breaks one thing on the dev install — kills a pod, stops Redis or
 PostgreSQL for a while, replaces a server while requests are in flight — and holds what users get to the pass line
-with values read from kubectl, the database or the API. They belong to the W4 and W5 pull requests named below and run
+with values read from kubectl, the database or the API. They belong to the stream server and replicas pull requests named below and run
 once those are merged; until then a test whose prerequisite is missing skips with the reason.
 
 They are **not part of the default run** and must not run beside other work on the cluster: they restart and stop
@@ -24,7 +24,7 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 - kubectl takes the kubeconfig from `kind get kubeconfig --name kubeast` (`E2E_FAULT_KIND`), never from the shell's
   `KUBECONFIG`; `kind`, `kubectl` on the PATH.
 - A request meant for one server goes through `kubectl port-forward pod/<name>`, so the answer is that server's.
-- `Probe` sends a request about every 100 ms through the gateway (step 3 §6 "about 10 a second") and keeps every
+- `Probe` sends a request about every 100 ms through the gateway (about 10 a second, as the replicas plan's tests ask) and keeps every
   answer: status 0 = no answer within its timeout or a broken connection. Each test attaches the answers as JSON.
   The Probe sends and times its requests on the worker's event loop, which `kubectl()` (synchronous) holds until it
   returns: nothing is sent meanwhile and the request already started is timed with the wait added. kubectl run while a
@@ -62,14 +62,14 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 
 ## Files
 
-| File | Pull request | Step 4 / step 3 rows | Needs | Changes and puts back |
+| File | Pull request | Fault plan / replicas plan test rows | Needs | Changes and puts back |
 | --- | --- | --- | --- | --- |
 | `pod-shutdown.spec.ts` | #856 `podShutdown.preStopSeconds` | F-6 on one replica; the PR's "four rollout restarts of each service with a request right after each" | nothing beyond the install; tool-server's case needs `mcp.enabled` | four `rollout restart`s of each of the eight Service-backed Deployments, one deleted pod each; waits for every rollout |
-| `cluster-versions.spec.ts` | #857 cluster versions in the database | step 3 test 6; F-8 for M-2 | two ready `k8s-service` pods; a cluster for the credential change (below) | registers a cluster `e2e-w6-sync-*` with the admin kubeconfig, replaces it with the ServiceAccount's, deletes it; the second case stops Redis for about 20 s |
-| `drain-in-db.spec.ts` | #858 drain progress in the database | step 3 tests 4, 5 and 11, F-7, F-9, W6-1, Q-52 | `test2` registered; tests 4, 5 and W6-1 two ready `k8s-service` pods; W6-1 and Q-52 `docker exec` into the kind node; F-9 a PostgreSQL with a PersistentVolumeClaim; Q-52 the chart's PostgreSQL or `E2E_FAULT_PG_DOCKER` | namespace `e2e-w6-drain*` / `e2e-w6-nosig-*` / `e2e-w6-pgoff-*` / `e2e-w6-pgfreeze*` on test2 (a pod under a PDB that refuses eviction), drains its node (test2's other pods are evicted and wait for the uncordon, as the action suite's `node-drain` leaves them), kills or stops one k8s-service pod (W6-1: with no signal, a busybox pod `e2e-w6-nosig-*` in `default` for its terminal), stops PostgreSQL 60 s, freezes it 20 s and 30 s (or the seconds of `E2E_FAULT_FREEZE_SECONDS`); deletes the namespace and uncordons the node |
-| `force-kill.spec.ts` | — (W5 rows no pull request changes) | F-5, F-14 | F-5 two ready `k8s-service` pods; F-14 one or two ready gateway pods | force-kills one k8s-service pod or one gateway pod, a busybox pod `e2e-w6-gw-*` in `default` (deleted); waits for the rollout |
-| `claude-code-slots.spec.ts` | #859 Claude Code slots | M-4 "the cap holds on two servers; a server killed → its slot free within 60 s" | two ready `ai-service` pods (`replicas.aiService: 2`); the default model on provider `claude-code` (`scripts/kind-model-subscription.sh up`); table `claude_code_slots` | rows of `claude_code_slots` owned `e2e-w6-*` (set free after), conversations of the run (deleted), kills one ai-service pod; up to five short chat turns of the subscription |
-| `redis-users.spec.ts` | #866 Redis users per service | M-6b "ACL refusal test" and "test 6 (tool-server 10 s)"; F-8 | the chart's Redis with `redis.acl` on; tool-server cases `mcp.enabled` and a cluster for the credential change (below); the keep per replica two ready `tool-server` pods (shape `s2`) and the same cluster, not `mcp.enabled`; the last case also #857 | one `kubeast:cache:e2e-w6-*` key (30 s TTL), clusters `e2e-w6-tool-*` and `e2e-w6-keep-*` registered with the admin kubeconfig, then the ServiceAccount's (deleted), a port-forward to each tool-server pod (closed), Redis stopped 60 s and about 20 s in each of the two tool-server cases that stop it, one `rollout restart` of k8s-service while Redis is stopped |
+| `cluster-versions.spec.ts` | #857 cluster versions in the database | replicas plan test 6; F-8 for the cluster versions in PostgreSQL | two ready `k8s-service` pods; a cluster for the credential change (below) | registers a cluster `e2e-w6-sync-*` with the admin kubeconfig, replaces it with the ServiceAccount's, deletes it; the second case stops Redis for about 20 s |
+| `drain-in-db.spec.ts` | #858 drain progress in the database | replicas plan tests 4, 5 and 11, F-7, F-9, W6-1, Q-52 | `test2` registered; tests 4, 5 and W6-1 two ready `k8s-service` pods; W6-1 and Q-52 `docker exec` into the kind node; F-9 a PostgreSQL with a PersistentVolumeClaim; Q-52 the chart's PostgreSQL or `E2E_FAULT_PG_DOCKER` | namespace `e2e-w6-drain*` / `e2e-w6-nosig-*` / `e2e-w6-pgoff-*` / `e2e-w6-pgfreeze*` on test2 (a pod under a PDB that refuses eviction), drains its node (test2's other pods are evicted and wait for the uncordon, as the action suite's `node-drain` leaves them), kills or stops one k8s-service pod (W6-1: with no signal, a busybox pod `e2e-w6-nosig-*` in `default` for its terminal), stops PostgreSQL 60 s, freezes it 20 s and 30 s (or the seconds of `E2E_FAULT_FREEZE_SECONDS`); deletes the namespace and uncordons the node |
+| `force-kill.spec.ts` | — (replicas plan rows no pull request changes) | F-5, F-14 | F-5 two ready `k8s-service` pods; F-14 one or two ready gateway pods | force-kills one k8s-service pod or one gateway pod, a busybox pod `e2e-w6-gw-*` in `default` (deleted); waits for the rollout |
+| `claude-code-slots.spec.ts` | #859 Claude Code slots | the shared slots' check "the cap holds on two servers; a server killed → its slot free within 60 s" | two ready `ai-service` pods (`replicas.aiService: 2`); the default model on provider `claude-code` (`scripts/kind-model-subscription.sh up`); table `claude_code_slots` | rows of `claude_code_slots` owned `e2e-w6-*` (set free after), conversations of the run (deleted), kills one ai-service pod; up to five short chat turns of the subscription |
+| `redis-users.spec.ts` | #866 Redis users per service | the Redis users' and tool-server notices' checks "ACL refusal test" and "test 6 (tool-server 10 s)"; F-8 | the chart's Redis with `redis.acl` on; tool-server cases `mcp.enabled` and a cluster for the credential change (below); the keep per replica two ready `tool-server` pods (shape `s2`) and the same cluster, not `mcp.enabled`; the last case also #857 | one `kubeast:cache:e2e-w6-*` key (30 s TTL), clusters `e2e-w6-tool-*` and `e2e-w6-keep-*` registered with the admin kubeconfig, then the ServiceAccount's (deleted), a port-forward to each tool-server pod (closed), Redis stopped 60 s and about 20 s in each of the two tool-server cases that stop it, one `rollout restart` of k8s-service while Redis is stopped |
 | `w4-stream-split.spec.ts` | #823 `SERVER_ROLE`, #824 the stream server's drain, #825 `streams.enabled` | F-1, F-2 (the part `stream-server.spec.ts` does not hold), F-3 | `streams.enabled: true` (Deployment `k8s-service-stream`); F-3 one `k8s-service` replica | a busybox pod `e2e-w6-seq-*` in `default` (deleted), kills the stream server and the api server, one `rollout restart` of the stream server |
 | `node-shell-cleanup.spec.ts` | threat model v0.7.8 row 1.9 (`node_shells`) | F-1 with a node shell open; PostgreSQL frozen and stopped with one open | `nodeShell.enabled` on the server that opens terminals (`NODE_SHELL_ENABLED`); NS-2 two ready servers of that Deployment; NS-3a a PostgreSQL to freeze (the chart's or `E2E_FAULT_PG_DOCKER`), NS-3b the chart's PostgreSQL with a PersistentVolumeClaim; `docker exec` into the kind node | node shells on the first node of self (only the pods it made are deleted after), kills one server with no signal, freezes PostgreSQL 20 s, stops it 60 s; waits for the rollouts |
 
@@ -107,7 +107,7 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 
 `drain-in-db.spec.ts`
 - Test 4: the drain status read on server B equals the one on server A, `status: draining`.
-- Test 5 / F-7: after server A is killed, B answers `status: interrupted` within 30 s (step 3/4 line; the PR's own
+- Test 5 / F-7: after server A is killed, B answers `status: interrupted` within 30 s (the line of the replicas plan's tests and the v0.7.8 fault plan; the PR's own
   figure is about 21 s), the message names the server that went, `cordoned_nodes` is `[node]`, the node is still
   cordoned, the PDB-held pod is still there (nothing evicts), exactly one finished audit row
   (`k8s.node.drain`, `after.phase: finished`, `after.status: interrupted`, result failure), and Start again on B
@@ -116,7 +116,7 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 - F-9: no restart of the pods that stayed, a drain start while PostgreSQL is off answers 503, every read answers 200
   again within 120 s without a reload or restart, each ConfigMap delete answered 2xx has its audit row and its
   ConfigMap is gone, each refused one (503) left its ConfigMap, no other status. What each read route answered during
-  the outage is attached (`reads-by-route.json`), not held: step 4 asks to write it down first.
+  the outage is attached (`reads-by-route.json`), not held: the v0.7.8 fault plan asks to write it down first.
 - W6-1 (two replicas; the server killed is the one holding the page's live list, and a drain and a terminal are opened
   on it): no read through the gateway fails before the kill, none from 3 s after it; the live list's socket closes and
   a new one is open within 5 s; the other server reads the drain `interrupted` within 30 s with the reason "stopped
@@ -349,16 +349,16 @@ nginx has one upstream (the Service) and does not send a failed request to the o
 endpoints after the kubelet sees it (about a second) and kube-proxy rewrites its rules (at least another), and the
 list reconnects after 0.5–1 s, then 1–2 s, then 2–4 s. A first run that misses a line is judged from
 `errors-around-kill.json` and the sockets in `timeline.json` before anything changes; the test is not loosened to make
-it green (step 4 §4-3), and a line set again after the first measurement says why in the matrix.
+it green (as the v0.7.8 fault plan says), and a line set again after the first measurement says why in the matrix.
 
 ## Not here, and why
 
-- F-4 (the recording store cut) and F-16 (a token expiring under an open connection): step 4 asks to see what the
+- F-4 (the recording store cut) and F-16 (a token expiring under an open connection): the v0.7.8 fault plan asks to see what the
   install does now before a pass line is set.
 - F-2's "recording loses at most its last part": needs a per-session count of parts uploaded before and after the
-  replacement; left to W7.
-- F-10, F-12, F-13 (a slow cluster API, tool-server or ai-service killed mid-call): rows of W5 that none of the pull
-  requests above changes; F-11 is W2's, F-15 (a node replaced) runs on EKS.
+  replacement; left to the combined tests.
+- F-10, F-12, F-13 (a slow cluster API, tool-server or ai-service killed mid-call): rows of the replicas plan that none of the pull
+  requests above changes; one more fault of that list belongs to the overnight load test, F-15 (a node replaced) runs on EKS.
 - A whole node lost: kind's node is the laptop's Docker; W6-1 kills one server with no signal instead, and F-15 covers
   the node.
 

@@ -18,6 +18,7 @@ import { BetaTag } from './BetaTag'
 import ClusterPicker from './ClusterPicker'
 import ClusterSwitchProgress from './ClusterSwitchProgress'
 import RouteFallback from './RouteFallback'
+import ScreenBoundary from './ScreenBoundary'
 import { useCluster } from '../contexts/ClusterContext'
 import { usePermission } from '@/hooks/usePermission'
 import { usePendingAccessRequestCount } from '@/hooks/usePendingAccessRequestCount'
@@ -296,8 +297,17 @@ export default function Layout() {
   return (
     <ResourceDetailProvider>
     <div className="min-h-screen bg-slate-900">
-      {clusterSettled && <ResourceDetailDrawer />}
-      {aiOn && <FloatingAIChat />}
+      {/* a drawer, the floating chat or a screen that throws while drawing shows the error in its own place (ScreenBoundary) */}
+      {clusterSettled && (
+        <ScreenBoundary place="drawer" at={location.pathname + location.search}>
+          <ResourceDetailDrawer />
+        </ScreenBoundary>
+      )}
+      {aiOn && (
+        <ScreenBoundary place="chat" at={location.pathname + location.search}>
+          <FloatingAIChat />
+        </ScreenBoundary>
+      )}
       <div className="fixed inset-y-0 left-0 w-64 bg-slate-800 border-r border-hairline">
         <div className="flex flex-col h-full">
           <div className="flex items-center gap-3 px-6 border-b border-hairline h-[100px]">
@@ -459,9 +469,11 @@ export default function Layout() {
                   <AccessHelp className="mt-3 max-w-md text-sm" />
                 </div>
               ) : (
-                <Suspense fallback={<RouteFallback />}>
-                  <Outlet />
-                </Suspense>
+                <ScreenBoundary place="screen" at={location.pathname + location.search}>
+                  <Suspense fallback={<RouteFallback />}>
+                    <Outlet />
+                  </Suspense>
+                </ScreenBoundary>
               )}
             </ClusterGate>
           </div>

@@ -12,8 +12,8 @@ global:
 chartVersion: ""
 
 # --- Admin account (created on first boot) ---
-# password 를 비워두면 helm install 시 자동 생성 (randAlphaNum 20).
-# 생성된 비번은 다음 명령으로 확인:
+# Leave password empty to have helm install generate one (20 random letters and digits, randAlphaNum).
+# Read the generated password with:
 #   kubectl -n <namespace> get secret kubeast-secrets \
 #     -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode | println}}'
 admin:
@@ -550,7 +550,7 @@ ai:
   # maxTextFiles count the files of one question, maxImageMB and maxTextFileMB
   # one file, maxTextChars what the model reads of a text file (the start, and
   # how many lines that was); maxRequestMB is the body the two chat routes take
-  # (gateway and ai-service; the other routes keep 1 MiB). A Claude
+  # (gateway and ai-service; the other routes keep theirs, 1 MiB and k8s-service's 4 MiB). A Claude
   # subscription model (providers.claudeCode) is refused files. With enabled
   # false nothing renders: no button, the routes refuse a file with a 400.
   # Stage: alpha, not run yet: the planted-instruction cases with files and a chat with an image and a log on the kind dev install
@@ -1796,13 +1796,15 @@ features:
   # and its read again after a RESYNC) is read once as kubeast:cache for
   # everyone asking the same list of the same cluster at the same moment, each
   # person asked first as above whether they may list that kind there; a read
-  # with a selector or any parameter but the cluster, a list of every namespace
+  # with a selector or any parameter but cluster and force_refresh, a list of every namespace
   # (or of a kind of no namespace) by a grant limited to namespaces, and the
   # kinds read through the dynamic client (Gateway API, DRA, VPA) read as the
   # person as before. Whatever turns a kind's watch back to each person turns
   # its reads back too, and the off list's listReads turns them off alone
   # while the servers run (docs/operations.md).
-  # Stage: alpha, not run yet: any run with it on beyond the unit tests.
+  # Stage: alpha, tested on 0.8.2's code on a 1,000-node simulated cluster: enabled, nodes, clusterScoped and
+  # namespaced on, 100 and 700 people opening the lists and a k8s-service restart under 700; not run yet: listReads
+  # beyond the unit tests, and the runs docs/configuration.md "Stages of new values" lists as not run.
   sharedWatch:
     enabled: false
     nodes: false
@@ -1827,7 +1829,7 @@ gitops:
     instanceLabel: ""
     url: ""
 
-# --- Multi-cluster load / failure isolation (step 15) ---
+# --- Multi-cluster load / failure isolation ---
 # Tunes the k8s-service per-cluster bundle pool, health checks, Prometheus query
 # cache, rate limit and circuit breaker. Safe defaults; rateLimitQPS=0 leaves
 # rate limiting off, healthcheckIntervalSec=0 disables the health checker.

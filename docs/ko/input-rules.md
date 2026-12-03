@@ -9,7 +9,7 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 - 서비스는 입력이 규칙에 맞지 않으면 변경을 실행하지 않고 400을 반환합니다. 다른 상태 코드를 사용하는 경우는 표에 따로 표시했습니다. FastAPI가 본문이나 쿼리 값의 형식을 거절하면 422입니다.
 - 각 규칙은 코드에서 확인했고, 파일과 줄 번호는 마지막으로 대조한 소스를 가리킵니다. 규칙을 바꾸는 PR에서는 이 문서도 함께 고칩니다.
 - 이 문서의 숫자와 코드의 숫자가 다르면 `TestInputRulesPageMatchesToolArgumentChecks`(tool-server)와 `TestInputRulesPageNumbers`(auth-service)가 실패합니다.
-- Kubeast 서비스는 `multipart/form-data` 본문을 처리하지 않으므로 파일을 업로드할 수 없습니다.
+- Kubeast 서비스는 `multipart/form-data` 본문을 처리하지 않습니다. AI 채팅 질문에 붙인 파일(`ai.attachments`, 기본 꺼짐)은 두 채팅 경로의 JSON 본문 안에 base64로 들어오며, 그 한도는 다음 절에 있습니다.
 - "인쇄 가능한 글자"에는 U+0020 아래 글자와 U+007F가 없습니다. 바이트 길이는 UTF-8 바이트로 재고, 글자 길이는 유니코드 코드 포인트로 셉니다. 한글 한 음절은 한 글자입니다.
 
 ## 1. 모든 요청
@@ -19,8 +19,8 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 | 본문, auth-service | `MAX_REQUEST_BODY_BYTES`로 정한 1 MiB까지 받습니다. 읽은 본문이 한도를 넘으면 상한을 담은 413을 반환한 뒤 연결을 닫습니다 | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:322`, `services/auth-service-go/internal/config/config.go:363` |
 | 본문, k8s-service | 4 MiB까지(`MAX_REQUEST_BODY_BYTES`), 같은 방식 | `services/k8s-service-go/cmd/server/main.go:455`, `services/k8s-service-go/internal/config/config.go:305` |
 | 본문, session-service | 1 MiB까지, 같은 방식 | `services/session-service-go/cmd/server/main.go:124`, `services/pkg/limits/body.go:19` |
-| 본문, ai-service | 1 MiB(`MAX_REQUEST_BODY_BYTES`)를 넘으면 413을 반환합니다. `Content-Length`가 한도를 넘으면 즉시 거절하고, 길이가 없으면 본문을 읽다가 한도를 넘는 시점에 거절합니다 | `services/ai-service/main.py:144-146`, `services/ai-service/app/request_body_limit.py:15-53`, `services/ai-service/app/config.py:58` |
-| 게이트웨이를 지나는 본문 | k8s-service 위치는 4 MiB, ai-service · auth-service · session-service 위치는 1 MiB까지(`client_max_body_size`). 넘는 본문은 JSON 413 | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149` |
+| 본문, ai-service | 1 MiB(`MAX_REQUEST_BODY_BYTES`)를 넘으면 413을 반환합니다. `ai.attachments.enabled`를 켜면 두 채팅 경로(`/api/v1/ai/sessions/{id}/chat`, `/api/v1/ai/sessions/{id}/floating-chat`)는 대신 `ai.attachments.maxRequestMB`(기본 25 MiB)까지 받습니다. `Content-Length`가 한도를 넘으면 즉시 거절하고, 길이가 없으면 본문을 읽다가 한도를 넘는 시점에 거절합니다 | `services/ai-service/main.py:144-153`, `services/ai-service/app/request_body_limit.py:17-63`, `services/ai-service/app/config.py:58`, `services/ai-service/app/services/ai/attachments.py:25` |
+| 게이트웨이를 지나는 본문 | k8s-service 위치는 4 MiB, ai-service · auth-service · session-service 위치는 1 MiB까지(`client_max_body_size`). `ai.attachments.enabled`를 켜면 두 채팅 경로는 `ai.attachments.maxRequestMB`(기본 25 MiB)까지 받습니다. 넘는 본문은 JSON 413 | `helm/kubeast/files/nginx.conf:95-96`, `:138-145`, `:148-149`, `helm/kubeast/templates/_helpers.tpl:723-757` |
 | 쿠키로 로그인한 상태를 바꾸는 요청(GET, HEAD, OPTIONS 밖의 메서드) | `X-Requested-With: XMLHttpRequest`를 실어야 합니다. Bearer 토큰 요청에는 필요 없습니다 | `services/pkg/auth/jwt.go:447-468` |
 | WebSocket(파드 exec, 노드 셸, watch)의 `Origin` | 요청 호스트와 일치하거나 `ALLOWED_ORIGINS`에 정확히 일치하는 출처가 있어야 합니다. `*`는 무시합니다. `Origin`이 없으면 출처 검사를 통과하지만 토큰은 필요합니다 | `services/k8s-service-go/internal/ws/origin.go:40-60` |
 | 게이트웨이의 로그인 · 가입 · OIDC 로그인 · API 키 교환 빈도 | 클라이언트 주소마다 초당 10건, 한꺼번에 20건까지. 넘으면 429 | `helm/kubeast/files/nginx.conf:86`, `:509-511` |

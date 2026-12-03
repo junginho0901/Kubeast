@@ -4,6 +4,7 @@ texts of the characters and words they read, and 200,000 characters built to mak
 under a second."""
 import random
 import re
+import sys
 import time
 
 import pytest
@@ -116,4 +117,23 @@ def test_a_long_report_is_read_in_under_a_second(text):
 def test_a_long_answer_is_read_for_its_call_numbers_in_under_a_second(text):
     start = time.perf_counter()
     cause_verify._calls_said(text)
+    assert time.perf_counter() - start < 1.0
+
+
+PAST_INT_DIGITS = sys.get_int_max_str_digits() + 1
+KO_CALL, KO_NTH = chr(0xD638) + chr(0xCD9C), chr(0xBC88)  # the Korean word for a call, and the one after its number
+
+
+@pytest.mark.skipif(sys.get_int_max_str_digits() == 0, reason="this interpreter's int() has no digit limit")
+@pytest.mark.parametrize("text, numbers", [
+    ("call " + "1" * PAST_INT_DIGITS, set()),
+    ("calls 7 and " + "9" * PAST_INT_DIGITS, {7}),
+    (KO_CALL + " #" + "3" * LONG, set()),
+    ("8" * PAST_INT_DIGITS + KO_NTH + " " + KO_CALL + ", call 2", {2}),
+], ids=["call", "calls", "the korean word before", "the korean word after"])
+def test_a_number_past_the_digit_limit_of_int_names_no_call(text, numbers):
+    with pytest.raises(ValueError):
+        int(max(re.findall(r"\d+", text), key=len))
+    start = time.perf_counter()
+    assert cause_verify._calls_said(text) == numbers
     assert time.perf_counter() - start < 1.0

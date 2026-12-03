@@ -1,0 +1,38 @@
+{
+  "api-key choice=False": {
+    "claude_code": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "events": "4182b057b93c33d4db0bea5b9921febfa4186bc802f87c6b3fd476ff47866c39",
+    "ran": "6920b3dd8a46cf5d6ec974b2a05813cf634e2a1063b8bf7850aca18ae1c98dd7",
+    "rows": "a73fbd79bd84a9fe3c4c6e38acf754ed6064877011b83b0227fbd5a53e44390c",
+    "saved": "d52ba196a8825d55ddb8c6566cf005d2406cd53e902063c535a5dbefe7b94fd0",
+    "sent": "2540459dfcaf4f623d4745b79f390dcc7a59fdc48ca8cd9a754927c61e022cd5"
+  },
+  "api-key choice=True": {
+    "claude_code": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "conclusion": "95a30bf5a59050e7aef53f3da77f544d9f08dfa1a6ba228f72187b98525ad333",
+    "events": "36aaf6effe9a07b78d612a1e802f0818ac07841bb8c2b1273a37363db2851ce7",
+    "ran": "6920b3dd8a46cf5d6ec974b2a05813cf634e2a1063b8bf7850aca18ae1c98dd7",
+    "rows": "dd56204f526684851d19ee273a1a3f8b2e577b62cdae2d4f181a6fa41245e807",
+    "saved": "deb6e61f27383e014dab8b3f67fcf427cba0e8b6c95b22f8e1a2b7179471d922",
+    "sent": "2540459dfcaf4f623d4745b79f390dcc7a59fdc48ca8cd9a754927c61e022cd5"
+  },
+  "subscription mode=false Why is ordering-api failing?": {
+    "claude_code": "77b393b194c2854f558f526d414804530030bfe5be34e80102b596d93a5cee12",
+    "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "events": "4cf881cc56f480407f44629499bc9e45b32515408abb68c7ca0de7610193dd4a",
+    "ran": "d30d4be7abded27285c57b1df7b466f7d81778c67cf6100c6cb401667ed86bf0",
+    "rows": "9000783a1e5007dfe004f7bd4acc073644fd1281284a21ee005100ffb99456fa",
+    "saved": "7481e2b2d2b387695269bdaec868ec1eff70271d5070082dbe34895508e67ce2",
+    "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "subscription mode=true Show me the pods of ordering.": {
+    "claude_code": "0fb4c6f274173415f366e4d3684c13ab6792f18da8e3627be4a3fee06cc9550e",
+    "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "events": "675747817a81d9064eb42306fdf63550ac47061b98e766b5a3a835fa93bbb595",
+    "ran": "d30d4be7abded27285c57b1df7b466f7d81778c67cf6100c6cb401667ed86bf0",
+    "rows": "a4f4228db590509f58b77f9811d246db18e832b193fc10b505faa224f4f25c55",
+    "saved": "70720a4133dc40443ee26d685f101545d28e2dc5b6e03c04e0ff0e2e861503c5",
+    "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  }
+}

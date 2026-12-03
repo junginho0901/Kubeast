@@ -121,6 +121,8 @@ export function ChatPanel({
   const files = useAttachmentState()
 
   const handleSubmit = async (message: string) => {
+    // files still being read: the question goes back in the box
+    if (fileLimits && files.busy()) return false
     setStopSaveFailure(null)
     // 세션이 없으면 즉시 생성 (지연 생성 — D22). One the server no longer has is left here, with the turn that found out.
     let activeSessionId = sessionGone ? null : sessionId

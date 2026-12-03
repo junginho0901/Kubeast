@@ -519,7 +519,9 @@
     "clusterChecking": "Checking connection...",
     "clusterConnected": "Cluster connected",
     "clusterDisconnected": "Cluster disconnected",
-    "noAccessibleCluster": "No accessible cluster"
+    "noAccessibleCluster": "No accessible cluster",
+    "screenFailed": "This screen stopped on an error and is not shown.",
+    "detailsFailed": "These details stopped on an error and are not shown."
   },
   "pods": {
     "title": "Pods",
@@ -1861,6 +1863,7 @@
       "lines_one": "{{count}} line",
       "imageWarning": "Images go to the model as they are, without masking. Do not attach a screen that shows a secret.",
       "notKept": "Only the browser tab that sent these files keeps them; they are not sent again from here.",
+      "reading": "Reading the files. The question can be sent once they are read.",
       "refused": {
         "type": "{{name}}: only images (PNG, JPEG, WebP, GIF) and .log, .txt, .yaml, .yml, .json, .csv or .md files can be attached.",
         "imageTooLarge": "{{name}}: an image may be {{mb}} MB at most.",
@@ -1869,7 +1872,8 @@
         "tooManyImages": "{{name}}: a question may carry {{count}} images at most.",
         "tooManyFiles": "{{name}}: a question may carry {{count}} text files at most.",
         "request": "{{name}}: the files of one question may be {{mb}} MB at most in all.",
-        "unreadable": "{{name}}: the image could not be read."
+        "unreadable": "{{name}}: the image could not be read.",
+        "late": "{{name}}: the question was sent before the file was read. Attach it again to send it with the next question."
       }
     },
     "errorAnswer": "Sorry, an error occurred while generating the answer: {{error}}",
@@ -4275,6 +4279,7 @@
   },
   "floatingChat": {
     "title": "AI Chat",
+    "failed": "AI Chat stopped on an error and is not shown.",
     "openAriaLabel": "Open AI Chat",
     "openTitle": "Open AI Chat ({{shortcut}})",
     "closeAriaLabel": "Close",

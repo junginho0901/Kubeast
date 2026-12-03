@@ -91,6 +91,20 @@ export function workloadActionReady(p: WorkloadActionState): boolean {
   return !!current && imageProblem(p.image) === null && p.image !== current.image
 }
 
+/** A key in a row's menu or on its button stays out of the row; Escape closes the open menu and focuses its button. */
+export function rowMenuKey(
+  e: { key: string; stopPropagation: () => void; preventDefault: () => void },
+  open: boolean,
+  close: () => void,
+  focusButton: () => void,
+): void {
+  e.stopPropagation()
+  if (!open || e.key !== 'Escape') return
+  e.preventDefault()
+  close()
+  focusButton()
+}
+
 export const IMAGE_MAX_LENGTH = 1024
 
 /** Why the image field cannot be sent, as the server checks it, or null when it can. */

@@ -465,6 +465,9 @@ AUDIT_UNAVAILABLE_RESULT = json.dumps({
                "cannot be read from the chat until the audit log is back.",
 }, ensure_ascii=False)
 
+# A Claude Code run waits for its slot, then starts (claude_code.ClaudeCodeChat.turn's on_wait); the screen shows a line between.
+_QUEUED_ON, _QUEUED_OFF = (f"data: {json.dumps({'queued': waiting})}\n\n" for waiting in (True, False))
+
 
 def tool_outcome(response) -> tuple[str, Optional[str], Optional[str]]:
     """(result, error, status) for the ai.tool.call row of a tool answer."""
@@ -725,13 +728,14 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
 
 
 async def _incident_brief(service, db, session, session_id, tools, tool_context, message, cause, messages, tool_calls_log,
-                          parts, *, audit_actor, audit_http):
+                          parts, *, audit_actor, audit_http, results=None):
     """ai.causeMode: the incident brief of a cause question (app/services/ai/cause_brief.py), before the first model call.
     Its reads go through _call_tool as the model's calls do (the user's identity, the permission tables, an ai.tool.call
     row of iteration 0, a tool block on screen, no repeat guard: the model reads the brief, not those answers), each
     within the brief's time; the axes and the checks count them as call 0. The brief goes after the question as one
     tool result (tool_turn.server_calls), which starts with its number, [call 0], as the model's results start with
-    theirs for its hypotheses (cause_ledger), within the length less that number; one that cannot be built leaves the
+    theirs for its hypotheses (cause_ledger), within the length less that number; on a Claude subscription it goes to
+    `results` instead, the results its turn's requests carry (tool_turn.with_results). One that cannot be built leaves the
     messages as they were. Yields the reads' SSE events and sets cause.brief, which the answer's usage keeps."""
     from app.services.ai import cause_brief
     from app.services.ai.tools import brief_changes_view_on, brief_reads
@@ -762,7 +766,9 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
         cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
         return
     cause.brief = brief.record
-    if brief.text:
+    if brief.text and results is not None:
+        results.append(tool_turn.result_text(cause_brief.CALL_TOOL, plan.call_args(), cause.tagged(brief.text, number=0)))
+    elif brief.text:
         messages.extend(tool_turn.server_calls(service, [(cause_brief.CALL_TOOL, plan.call_args(),
                                                           cause.tagged(brief.text, number=0))]))
 
@@ -1047,6 +1053,7 @@ async def session_chat_stream(
         limit_setting = chat_steps.SETTING
         no_calls = tool_turn.no_more_calls(service, tools)  # what a call that may call no tool adds to its request
         read_so_far = ""  # on a subscription stopped at its limit, what the tools returned, for the last call
+        closing_waits = False  # that last call's run said it waits for a slot and has not said it started
         # ai.askOnceMore: AI Chat with an API key asks once more about an answer that called no tool and says what it will read
         ask_again = (system_prompt_override is None and getattr(service, "provider", None) != "claude-code"
                      and once_more.enabled())
@@ -1071,78 +1078,134 @@ async def session_chat_stream(
         repeats = repeats_mod.RepeatGuard() if repeats_mod.enabled() else None
 
         delegated = getattr(service, "provider", None) == "claude-code"
-        if cause is not None and not delegated:
+        cc_results: list[str] = []  # on a subscription, what the tools returned, which Claude Code's later requests carry
+        brief_on = cause is not None
+        if brief_on and delegated:
+            from app.services.claude_code import unavailable_reason
+            brief_on = unavailable_reason() is None  # a turn Claude Code cannot run fails before any read
+        if brief_on:
             # ai.causeMode: the incident brief, read before the first model call (cause_brief.py)
             async for event in _incident_brief(service, db, session, session_id, tools, tool_context, message, cause,
                                                messages, tool_calls_log, parts, audit_actor=audit_actor,
-                                               audit_http=audit_http):
+                                               audit_http=audit_http, results=cc_results if delegated else None):
                 yield event
+        # A config chosen for the cause conclusion writes a cause question's answer in one call after the reading; until
+        # then the reading model's answers wait unshown, and one is shown only when it cannot (ai/cause_conclusion.py).
+        conclusion = await cause_conclusion.start(service, cause, results_apart=delegated)
+        concluding = conclusion is not None and conclusion.runs
+        gathered = None  # how many messages the reading model's last answer was written from
+        answer_apart = False  # on a subscription, its answer waits for the conclusion outside `parts`
+        transcript: list = []  # on a subscription, each draft a note was given for and the note, as the API-key loop keeps them
         if delegated:
             # Claude subscription: Claude Code runs this turn's model loop, and its tool calls come back to _call_tool.
-            from app.services.claude_code import TurnResult
+            from app.services.claude_code import TurnResult, max_turns
 
-            cc_turn = TurnResult()
-            cc_results: list[str] = []
+            first_call = len(tool_calls_log)  # the brief's reads keep their call numbers; Claude Code's calls follow them
+            cc_turn = TurnResult(tool_calls=first_call)
+            request = tool_turn.with_results(messages, cc_results) if cc_results else messages
+            turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
 
             async def _cc_tool(name, args, turn_no, call_id=None):
+                nonlocal run_turns
+                run_turns = max(run_turns, turn_no)
+                step = turns_before + turn_no
                 events, entry, llm_text = await _call_tool(
                     service, db, session, session_id, tools, tool_context, name, args,
-                    iteration=turn_no, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
+                    iteration=step, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
                     repeats=repeats,
                 )
                 tool_calls_log.append(entry)
                 if cause is not None:
-                    cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=turn_no, text=llm_text)
+                    cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=step, text=llm_text)
                     llm_text = cause.tagged(llm_text)  # its call number first, as the hypotheses name it
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
                 return events, tool_results.for_model(name, llm_text, limits.tool_result_chars(service))
 
-            cc_prompt_chars = usage_acct.prompt_chars(messages, tools)
-            # ai.causeMode: the hypotheses block is held from its fence on, its ruled-out part shown in its place
-            screen = cause_mode.Screen(cause) if cause is not None else None
-            try:
-                async for event in service.client.claude_code.turn(messages=messages, tools=tools, run_tool=_cc_tool, out=cc_turn):
-                    if screen is None:
-                        yield event
-                    else:
-                        for shown_event in screen.event(event):
-                            yield shown_event
-                if screen is not None and (rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
+            while True:
+                cc_prompt_chars = usage_acct.prompt_chars(request, tools)
+                # ai.causeMode: the block is held from its fence on, the answer in a note's run or while a note or conclusion may come
+                hold = cause is not None and bool(tools) and (concluding or bool(transcript) or cause.may_note())
+                screen = cause_mode.Screen(cause, hold=hold) if cause is not None else None
+                run_turns, waiting = 0, False  # a call's latest turn (Claude Code counts turns at a run's end); a wait not ended
+                try:
+                    async for event in service.client.claude_code.turn(
+                            messages=request, tools=tools, run_tool=_cc_tool, out=cc_turn,
+                            **({} if run_limit is None else {"turn_limit": run_limit})):
+                        if event in (_QUEUED_ON, _QUEUED_OFF):
+                            waiting = event == _QUEUED_ON
+                        if screen is None:
+                            yield event
+                        else:
+                            for shown_event in screen.event(event):
+                                yield shown_event
+                except Exception as cc_error:
+                    if transcript:
+                        # ai.causeMode: a note's run that fails takes nothing away: the answer the note was given for stands
+                        from app.services.ai.model_errors import classify
+
+                        log.warning("Claude Code's run after a note failed; the answer before it stands: %s", safe_error(cc_error))
+                        cause.note_run_failed = classify(cc_error).kind
+                        kept_parts = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
+                        parts = parts + cause.shown_parts(kept_parts, answered=False)
+                        turns_before += max(cc_turn.turns, run_turns)
+                        draft = transcript[-2]["content"]
+                        cc_turn = TurnResult(text=draft, parts=[("text", draft)], finish_reason="stop", tool_calls=cc_turn.tool_calls)
+                        drafted, answer_apart = [], concluding
+                        if waiting:  # a run refused after its wait said it waited: the waiting line ends here
+                            yield _QUEUED_OFF
+                        if not concluding and (shown_draft := cause.shown(draft)):
+                            yield f"data: {json.dumps({'content': shown_draft}, ensure_ascii=False)}\n\n"
+                        break
+                    log.error("Claude Code turn failed: %s", safe_error(cc_error))
+                    failed_parts = parts + (cause.shown_parts(cc_turn.parts, answered=False) if cause is not None else cc_turn.parts)
+                    await _keep_failed_answer(db, service, session_id, failed_parts, tool_calls_log, turn_usage)
+                    yield f"data: {json.dumps(model_error(service, cc_error), ensure_ascii=False)}\n\n"
+                    await _audit_chat_complete(
+                        service, session_id, audit_actor, audit_http,
+                        turn_usage=turn_usage, tool_calls=cc_turn.tool_calls - first_call, iterations=turns_before + cc_turn.turns,
+                        started=turn_started, finish_reason=None, message_length=0,
+                        result="failure", error=safe_error(cc_error), rule_cards=card_kinds,
+                    )
+                    turn_completed = True
+                    yield "data: [DONE]\n\n"
+                    return
+                waited = hold and cc_turn.finish_reason == "stop"
+                note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
+                        if waited and cc_turn.text.strip() else None)
+                answer_apart = waited and note is None and concluding
+                drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
+                if note is None and not answer_apart and screen is not None and (
+                        rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
-            except Exception as cc_error:
-                log.error("Claude Code turn failed: %s", safe_error(cc_error))
-                failed_parts = cause.shown_parts(cc_turn.parts, answered=False) if cause is not None else cc_turn.parts
-                await _keep_failed_answer(db, service, session_id, failed_parts, tool_calls_log, turn_usage)
-                yield f"data: {json.dumps(model_error(service, cc_error), ensure_ascii=False)}\n\n"
-                await _audit_chat_complete(
-                    service, session_id, audit_actor, audit_http,
-                    turn_usage=turn_usage, tool_calls=cc_turn.tool_calls, iterations=cc_turn.turns,
-                    started=turn_started, finish_reason=None, message_length=0,
-                    result="failure", error=safe_error(cc_error), rule_cards=card_kinds,
-                )
-                turn_completed = True
-                yield "data: [DONE]\n\n"
-                return
-            usage_acct.add_usage(turn_usage, cc_turn.usage, prompt_chars=cc_prompt_chars)
-            turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
-            if cc_turn.usage is not None:
-                yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
-            iteration = max(1, cc_turn.turns)
-            turn_tool_calls = cc_turn.tool_calls
+                usage_acct.add_usage(turn_usage, cc_turn.usage, prompt_chars=cc_prompt_chars)
+                turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
+                if cc_turn.usage is not None:
+                    yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
+                if note is None:
+                    break
+                # ai.causeMode: the draft is not shown or kept; one more run reads the results so far, then the note
+                parts = parts + cause.shown_parts(drafted, answered=False)
+                transcript += [{"role": "assistant", "content": cc_turn.text}, {"role": "user", "content": note}]
+                read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
+                request = messages + transcript[:-1] + [{"role": "user", "content": read + note}]
+                turns_before += cc_turn.turns
+                run_limit = max_turns() - turns_before
+                cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
+                iteration, turn_tool_calls = turns_before, cc_turn.tool_calls - first_call  # what a cancel records
+            iteration = max(1, turns_before + cc_turn.turns)
+            turn_tool_calls = cc_turn.tool_calls - first_call
             turn_finish_reason = cc_turn.finish_reason
             assistant_content = cc_turn.text
-            parts = (list(cc_turn.parts) if cause is None
-                     else cause.shown_parts(cc_turn.parts, answered=cc_turn.finish_reason != "max_turns"))
+            if answer_apart:  # its text before calls is kept; the answer waits for the conclusion below
+                parts = parts + cause.shown_parts(drafted, answered=False)
+            else:
+                parts = parts + (list(cc_turn.parts) if cause is None
+                                 else cause.shown_parts(cc_turn.parts, answered=cc_turn.finish_reason != "max_turns"))
             if cc_turn.finish_reason == "max_turns":
                 # Stopped at its limit with no answer: the loop's last step below, without tools, writes it.
                 delegated, max_steps, limit_setting = False, iteration + 1, chat_steps.CLAUDE_CODE_SETTING
                 read_so_far = tool_turn.tool_results_text(cc_results) + "\n\n"
-
-        # A config chosen for the cause conclusion writes a cause question's answer in one call after the reading; until
-        # then the reading model's answers wait unshown, and one is shown only when it cannot (ai/cause_conclusion.py).
-        conclusion = await cause_conclusion.start(service, cause)
-        concluding = conclusion is not None and conclusion.runs
-        gathered = None  # how many messages the reading model's last answer was written from
+                messages.extend(transcript)
 
         while iteration < max_steps and not delegated:
             iteration += 1
@@ -1207,6 +1270,7 @@ async def session_chat_stream(
 
                 async for chunk in stream:
                     if read_so_far and getattr(chunk, "queued", None) is not None:
+                        closing_waits = bool(chunk.queued)
                         yield f"data: {json.dumps({'queued': chunk.queued})}\n\n"  # as the subscription's first run says it
                     if getattr(chunk, "usage", None) is not None:
                         stream_usage = chunk.usage
@@ -1289,6 +1353,9 @@ async def session_chat_stream(
                     # The closing run got no slot in time or did not start: the turn ends with what was read (no_answer below).
                     log.warning("the run that closes a Claude Code turn did not start: %s", safe_error(api_error))
                     not_started = chat_steps.NOT_STARTED
+                    gathered = len(messages) if concluding else None  # a chosen model can still answer from the results
+                    if closing_waits and concluding:  # its waiting line ends before the conclusion's call, not at [DONE]
+                        yield _QUEUED_OFF
                     break
                 log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
                 written = stream_content if cause is None else cause.shown(stream_content, final=False)
@@ -1456,9 +1523,12 @@ async def session_chat_stream(
                         continue
                 break
         
-        if concluding and gathered is not None and cause_conclusion.due(cause):
+        if concluding and (gathered is not None or answer_apart) and cause_conclusion.due(cause):
+            if answer_apart:  # a subscription's turn: its results go in the request, as its closing call's
+                messages.extend(transcript)
+                gathered, read_so_far = len(messages), (tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else "")
             # the chosen model writes the answer from what the reading model had when it wrote its own
-            written = await conclusion.write(messages[:gathered], closing=chat_steps.final_message(message), tools=tools,
+            written = await conclusion.write(messages[:gathered], closing=read_so_far + chat_steps.final_message(message), tools=tools,
                                              usage=turn_usage, answer_tokens=4096, remaining=lambda: cause_conclusion.SECONDS,
                                              draft=assistant_content, turn=cause)
             iteration += 1
@@ -1486,14 +1556,15 @@ async def session_chat_stream(
             wrote = conclusion is not None and conclusion.wrote
             before = dict(turn_usage)
             more = await cause_check.second_look(service, conclusion.sent if wrote else messages, assistant_content,
-                                                 tool_calls_log, tools, turn_usage, earlier=cc_results if delegated else None,
+                                                 tool_calls_log, tools, turn_usage,
+                                                 earlier=cc_results if delegated and not wrote else None,
                                                  writer=conclusion.writer if wrote else None)
             if wrote:
                 conclusion.took(before, turn_usage)
             if more:
                 iteration += 1
                 yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"
-                if delegated and any(kind == "text" for kind, _ in parts):
+                if delegated and not answer_apart and any(kind == "text" for kind, _ in parts):
                     parts.append(("text", more))
                 else:
                     assistant_content += more
@@ -1501,7 +1572,7 @@ async def session_chat_stream(
         log.debug("[DEBUG] Preparing to save message. assistant_content length: %d, tool_calls: %d", len(assistant_content), len(tool_calls_log))
         
         # The saved answer (KAgent-style tool blocks): the turn's text and tool calls in the order they came.
-        if assistant_content and (not delegated or not any(kind == "text" for kind, _ in parts)):
+        if assistant_content and (not delegated or answer_apart or not any(kind == "text" for kind, _ in parts)):
             parts.append(("text", assistant_content))
         full_message = answer_markdown(parts, tool_calls_log)
         answer_length = sum(len(str(value)) for kind, value in parts if kind == "text")

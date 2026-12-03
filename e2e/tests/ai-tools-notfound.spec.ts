@@ -42,6 +42,16 @@ async function call(request: APIRequestContext, token: string, name: string, arg
   return { isError: !!result.isError, text: result.content?.[0]?.text as string }
 }
 
+// ai.logReadWhole (AI_LOG_READ_WHOLE, off by default) as the MCP server offers k8s_get_pod_logs: head_lines only when on
+async function logReadWholeOn(request: APIRequestContext, token: string) {
+  const res = await request.post(MCP, { headers: { ...RPC, Authorization: `Bearer ${token}` }, data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })
+  expect(res.status(), `tools/list: ${await res.text()}`).toBe(200)
+  const tools = (await res.json()).result.tools as { name: string; inputSchema?: { properties?: Record<string, unknown> } }[]
+  const logs = tools.find((t) => t.name === 'k8s_get_pod_logs')
+  expect(logs, 'k8s_get_pod_logs in tools/list').toBeTruthy()
+  return 'head_lines' in (logs?.inputSchema?.properties ?? {})
+}
+
 const json = (text: string) => JSON.parse(text)
 // k8s_get_events answers a list; with ai.toolResultDetails on, one with no event is {events: [], empty_reason}
 const eventRows = (text: string) => {
@@ -142,9 +152,18 @@ test.describe('AI read tools: misses are results, not errors', () => {
     // grep keeps matching lines and reports the count; a nonsense needle matches nothing.
     const grep = await call(request, token, 'k8s_get_pod_logs', { pod_name: pod, namespace: 'kubeast', grep: 'zz-no-such-text-zz', since: '24h' })
     expect(grep.isError).toBeFalsy()
-    // a day of a busy auth-service is past the tool's 1 MiB of log: the newest part is read and the line above says so
-    // (with ai.toolResultDetails on, one line after it says what the search may have missed)
-    expect(grep.text).toMatch(/^(… \[older lines cut by tool-server: this read is larger than \d+ bytes and the newest lines follow; narrow it with since, tail_lines, grep or container\]\n)?# grep "zz-no-such-text-zz": 0 of \d+ lines matched(\n# grep is a plain substring of .+)?$/)
+    if (await logReadWholeOn(request, token)) {
+      // on: the whole day is searched; the count comes first, then what was read
+      const [count, head] = grep.text.split('\n')
+      expect(count).toMatch(/^# grep "zz-no-such-text-zz": 0 of \d+ lines matched \(case-insensitive text; a\|b matches either\)\.$/)
+      expect(head).toContain(`# Pod log of kubeast/${pod}`)
+      expect(head).toContain('read from since=24h (older lines not read)')
+      expect(grep.text).not.toContain('older lines cut by tool-server')
+    } else {
+      // a day of a busy auth-service is past the tool's 1 MiB of log: the newest part is read and the line above says so
+      // (with ai.toolResultDetails on, one line after it says what the search may have missed)
+      expect(grep.text).toMatch(/^(… \[older lines cut by tool-server: this read is larger than \d+ bytes and the newest lines follow; narrow it with since, tail_lines, grep or container\]\n)?# grep "zz-no-such-text-zz": 0 of \d+ lines matched(\n# grep is a plain substring of .+)?$/)
+    }
 
     // Events narrowed to one object: every row is about it (or there are none yet).
     const events = eventRows((await call(request, token, 'k8s_get_events', { namespace: 'kubeast', kind: 'pods', name: pod })).text)

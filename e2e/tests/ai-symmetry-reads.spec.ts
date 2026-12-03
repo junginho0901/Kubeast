@@ -61,6 +61,16 @@ async function mcpOn(request: APIRequestContext, token: string) {
   return config.ok() && (await config.json()).enabled
 }
 
+// ai.logReadWhole (AI_LOG_READ_WHOLE, off by default) as the MCP server offers k8s_get_pod_logs: head_lines only when on
+async function logReadWholeOn(request: APIRequestContext, token: string) {
+  const res = await request.post(MCP, { headers: { ...RPC, Authorization: `Bearer ${token}` }, data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })
+  expect(res.status(), `tools/list: ${await res.text()}`).toBe(200)
+  const tools = (await res.json()).result.tools as { name: string; inputSchema?: { properties?: Record<string, unknown> } }[]
+  const logs = tools.find((t) => t.name === 'k8s_get_pod_logs')
+  expect(logs, 'k8s_get_pod_logs in tools/list').toBeTruthy()
+  return 'head_lines' in (logs?.inputSchema?.properties ?? {})
+}
+
 // The floating chat's screen data as it is sent; the answer is stood in, so no model is called.
 type Layer = { source: string; summary: string; data?: Record<string, unknown> }
 type PageContext = { path: string; base?: Layer | null }
@@ -164,11 +174,20 @@ test.describe('AI reads what the screens know', () => {
         spec: { restartPolicy: 'Never', terminationGracePeriodSeconds: 0, containers: [{ name: 'app', image: 'python:3.12-alpine', command: ['sh', '-c', script] }] },
       }))
       await expect.poll(() => { try { return kubectl(['-n', ns, 'logs', 'long-log', '--tail', '1']) } catch { return '' } }, { timeout: 120_000, intervals: [2_000] }).toBe('e2e-newest-line')
+      const whole = await logReadWholeOn(request, admin)
       const out = await call(request, admin, 'k8s_get_pod_logs', { cluster: 'self', namespace: ns, pod_name: 'long-log', tail_lines: 2000 })
       expect(out.isError, out.text.slice(0, 200)).toBe(false)
       expect(out.text.trimEnd().endsWith('e2e-newest-line')).toBe(true)
-      expect(out.text.split('\n')[0]).toContain('older lines cut by tool-server')
-      expect(out.text).not.toContain('oldest-0 ')
+      if (whole) {
+        // on: every line is read and the answer starts with what was read, the newest lines last
+        const head = out.text.split('\n')[0]
+        expect(head).toContain(`# Pod log of ${ns}/long-log`)
+        expect(head).toContain('read whole, 2001 lines')
+        expect(out.text).not.toContain('older lines cut by tool-server')
+      } else {
+        expect(out.text.split('\n')[0]).toContain('older lines cut by tool-server')
+        expect(out.text).not.toContain('oldest-0 ')
+      }
 
       const found = await call(request, admin, 'k8s_get_pod_logs', { cluster: 'self', namespace: ns, pod_name: 'long-log', grep: 'newest' })
       expect(found.text).toContain('e2e-newest-line')

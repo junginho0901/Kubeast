@@ -9,7 +9,9 @@ So code decides when the chosen model writes (TRIGGER), never the model that rea
 
 The call gets the messages the reading model had when it wrote its last answer: the system prompt, the question or the
 alert, every call with its result as a tool message, the notes of the mode. What a cluster wrote reaches it only as a tool
-result, as in the loops. That last answer is left out, so the conclusion is not drawn to it, and so are the fields a
+result, as in the loops; after a chat's turn on a Claude subscription, whose tool results are not in its messages, they
+are in the call's request between markers, as the closing call of such a turn has them (tool_turn.tool_results_text).
+That last answer is left out, so the conclusion is not drawn to it, and so are the fields a
 provider binds to the reading model's own turn (a call's `extra_content`, Gemini's thought signature, and a thinking
 model's reasoning on an assistant message). Then comes the loop's last instruction, that no tool can be called and the
 answer is due, as a user message unless it is the last one already. No tool is offered (on Anthropic the loop's tools with
@@ -17,8 +19,9 @@ tool_choice "none", which it needs beside tool results): it is one call, one ans
 wants more reads says what is left to check, as the mode's rules tell it.
 
 With no choice nothing here runs and the loops are as before to the byte. A choice that is disabled or cannot run, a call
-that fails or answers nothing, or a reading model on a Claude subscription (whose tool results live in Claude Code's turn,
-not in the messages) keeps the reading model's own answer, and the record says why: never another config. A later call
+that fails or answers nothing, or an alert investigation's reading model on a Claude subscription (whose tool results
+live in Claude Code's turn, not in the messages) keeps the reading model's own answer, and the record says why: never
+another config. A later call
 about the answer (the rca block's second ask of an investigation, ai.causeNaming's second look in the chat) goes to the
 model that wrote it.
 
@@ -238,10 +241,11 @@ class Conclusion:
         return out
 
 
-async def start(service: Any, turn: Any) -> Optional[Conclusion]:
+async def start(service: Any, turn: Any, *, results_apart: bool = False) -> Optional[Conclusion]:
     """The conclusion of one answer of the mode, or None: no turn of the mode (`turn` None), a service whose builder gave
     it no way to read the choice (`cause_conclusion`, set by api._build_ai_service and runner.build_service), or no
-    choice."""
+    choice. `results_apart`: on a Claude subscription the caller keeps the turn's tool results and gives them to the call
+    (the chat); without it such a reading model keeps its answer (SUBSCRIPTION)."""
     from app.services.model_config_policy import SUBSCRIPTION_PROVIDER, provider_id
     from app.services.model_config_service import DISABLED as STORED_DISABLED
 
@@ -258,6 +262,6 @@ async def start(service: Any, turn: Any) -> Optional[Conclusion]:
     out = Conclusion(chosen, service)
     if chosen.service is None:
         out.fallback, out.error = (DISABLED, "") if chosen.problem == STORED_DISABLED else (UNUSABLE, chosen.problem)
-    elif provider_id(getattr(service, "provider", None)) == SUBSCRIPTION_PROVIDER:
+    elif provider_id(getattr(service, "provider", None)) == SUBSCRIPTION_PROVIDER and not results_apart:
         out.fallback = SUBSCRIPTION
     return out

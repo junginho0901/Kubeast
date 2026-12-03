@@ -517,7 +517,9 @@
     "clusterChecking": "연결 확인 중...",
     "clusterConnected": "클러스터 연결됨",
     "clusterDisconnected": "클러스터 연결 안 됨",
-    "noAccessibleCluster": "접근 가능한 클러스터 없음"
+    "noAccessibleCluster": "접근 가능한 클러스터 없음",
+    "screenFailed": "이 화면을 그리다가 오류가 나서 보이지 않습니다.",
+    "detailsFailed": "이 상세 정보를 그리다가 오류가 나서 보이지 않습니다."
   },
   "pods": {
     "title": "Pods",
@@ -1857,6 +1859,7 @@
       "lines": "{{count}}줄",
       "imageWarning": "이미지는 가리지 않고 모델에 그대로 갑니다. 비밀값이 보이는 화면은 붙이지 마세요.",
       "notKept": "이 파일은 보낸 브라우저 탭에만 보관됩니다. 여기서는 다시 보내지 않습니다.",
+      "reading": "파일을 읽는 중입니다. 다 읽으면 질문을 보낼 수 있습니다.",
       "refused": {
         "type": "{{name}}: 이미지(PNG, JPEG, WebP, GIF)와 .log, .txt, .yaml, .yml, .json, .csv, .md 파일만 첨부할 수 있습니다.",
         "imageTooLarge": "{{name}}: 이미지는 {{mb}} MB까지입니다.",
@@ -1865,7 +1868,8 @@
         "tooManyImages": "{{name}}: 질문 하나에 이미지는 {{count}}개까지입니다.",
         "tooManyFiles": "{{name}}: 질문 하나에 글 파일은 {{count}}개까지입니다.",
         "request": "{{name}}: 질문 하나의 파일은 모두 합쳐 {{mb}} MB까지입니다.",
-        "unreadable": "{{name}}: 이미지를 읽지 못했습니다."
+        "unreadable": "{{name}}: 이미지를 읽지 못했습니다.",
+        "late": "{{name}}: 파일을 다 읽기 전에 질문을 보냈습니다. 다음 질문에 보내려면 다시 첨부하세요."
       }
     },
     "errorAnswer": "죄송합니다. 답변을 생성하는 중 오류가 발생했습니다: {{error}}",
@@ -4686,6 +4690,7 @@
   },
   "floatingChat": {
     "title": "AI Chat",
+    "failed": "AI Chat을 그리다가 오류가 나서 보이지 않습니다.",
     "openAriaLabel": "AI Chat 열기",
     "openTitle": "AI Chat 열기 ({{shortcut}})",
     "closeAriaLabel": "닫기",

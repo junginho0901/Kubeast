@@ -22,8 +22,9 @@ length (limits.tool_result_chars, 12,000 in the mode) with or without ai.toolRes
 from its least decisive end (fit); text a cluster wrote (a message, an event's, an error a read answered with) is only
 in the fields the tools gave it in, inside this one tool result, and the server's own words (the header, the scope, the
 links and their legend, from_start, the notes) hold none of it; a brief that cannot be built (issues not offered,
-refused or failed) leaves the turn as without it. A Claude subscription's chat gets none (Claude Code fills tool results
-only for its own calls).
+refused or failed) leaves the turn as without it. On a Claude subscription, where Claude Code fills tool results only for
+its own calls, the same tool result follows the question in the request Claude Code starts from, between the markers of
+tool_turn.tool_results_text (tool_turn.with_results).
 """
 from __future__ import annotations
 

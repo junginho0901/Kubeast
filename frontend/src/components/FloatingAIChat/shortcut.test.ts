@@ -92,7 +92,9 @@ describe('the floating chat gives the focus back when it closes', () => {
 // The browser parts the unit tests cannot run (no DOM here); floating-context.spec.ts presses the key in Chromium.
 describe('the floating chat shortcut is wired where the button is', () => {
   it('Layout draws the floating chat, and so its listener, only while AI is on', () => {
-    expect(layoutSrc).toContain('{aiOn && <FloatingAIChat />}')
+    // inside the boundary that keeps its error to its own place (ScreenBoundary)
+    expect(layoutSrc).toMatch(/\{aiOn && \(\s*<ScreenBoundary place="chat"[^>]*>\s*<FloatingAIChat \/>\s*<\/ScreenBoundary>\s*\)\}/)
+    expect(layoutSrc.match(/<FloatingAIChat\b/g)).toHaveLength(1)
   })
 
   it('is listened for only by the floating chat', () => {

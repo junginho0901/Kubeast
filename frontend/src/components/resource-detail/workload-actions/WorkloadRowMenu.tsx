@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { WORKLOAD_ACTION_ICONS, useWorkloadActionLabel } from './workloadActionLabels'
-import { workloadActionsOf, type WorkloadAction } from './workloadActions'
+import { rowMenuKey, workloadActionsOf, type WorkloadAction } from './workloadActions'
 
 // Room under a row's button for the menu; with less the menu opens upward.
 const MENU_ROOM = 140
@@ -84,7 +84,11 @@ export function WorkloadRowMenu({ kind, name, onPick }: { kind: string; name: st
   }
 
   return (
-    <span className="inline-flex" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+    <span
+      className="inline-flex"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => rowMenuKey(e, !!at, () => setAt(null), () => buttonRef.current?.focus())}
+    >
       <button
         ref={buttonRef}
         type="button"
