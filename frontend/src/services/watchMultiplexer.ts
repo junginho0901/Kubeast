@@ -10,6 +10,8 @@ type ClientMessage = {
   userId?: string
   // the client missed what happened before this watch: the server answers one RESYNC once it is on
   resync?: boolean
+  // the list's first rows come over this socket (services/firstRows): RESYNC{rows}, ROWS and ROWS_END, or ROWS_NONE
+  rows?: boolean
 }
 
 type ServerMessage = {
@@ -17,14 +19,22 @@ type ServerMessage = {
   clusterId?: string
   path: string
   query: string
+  // the turn of a list's first rows, counted from 1 on each socket; ROWS_NONE of a list off the shared watch has none
+  n?: number
 } & (
   | { type: 'DATA'; data: any }
   | { type: 'ERROR'; error: { message?: string; reason?: string; limit_scope?: string } }
   | { type: 'COMPLETE' }
-  // the watch started over and cannot say what was deleted meanwhile: read the list again
-  | { type: 'RESYNC' }
+  // the watch started over and cannot say what was deleted meanwhile: read the list again; with rows, turn n's rows come
+  | { type: 'RESYNC'; data?: { rows?: boolean } }
   // what a watch of changes covers changed (notify=1 in its query)
   | { type: 'CHANGED' }
+  // turn n's first rows: the body of the list's read
+  | { type: 'ROWS'; data: unknown }
+  // turn n's first rows are all there: count of them
+  | { type: 'ROWS_END'; data: { count: number } }
+  // no first rows for turn n: read the list
+  | { type: 'ROWS_NONE'; data: { reason: string } }
 )
 
 // The frame a server sends first and with every ping to a socket that asks (alive=1); no listener gets it.

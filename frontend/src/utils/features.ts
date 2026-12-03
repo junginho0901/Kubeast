@@ -57,6 +57,12 @@ export function traceTemplates(features?: ClusterFeatures | null): { traceUrl?: 
   return t?.enabled ? { traceUrl: t.traceUrl || undefined, searchUrl: t.searchUrl || undefined } : undefined
 }
 
+// Chart features.sharedWatch.firstRows: a shared list asks for its first rows over its watch's socket (services/firstRows).
+// Unknown counts as off: a server that does not report it does not send them.
+export function firstRowsEnabled(features?: ClusterFeatures | null): boolean {
+  return features?.sharedWatch?.firstRows === true
+}
+
 // Chart features.alertInvestigation.enabled (with AI on): Admin → Investigations.
 // Unknown counts as off, as for cost.
 export function alertInvestigationEnabled(features?: ClusterFeatures | null): boolean {

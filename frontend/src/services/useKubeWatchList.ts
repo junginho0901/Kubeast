@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { focusManager, hashKey, notifyManager, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query'
 import { watchMultiplexer } from './watchMultiplexer'
 import { getCurrentClusterID } from './clusterRef'
+import { firstRowsOn, followFirstRows, isFirstRowsFrame, readsFirstRows } from './firstRows'
 
 type WatchEvent = {
   type?: string
@@ -398,9 +399,16 @@ export function followList(
     onEvent?: () => ((event: WatchEvent) => void) | undefined
     onResync?: () => (() => void) | undefined
     onAnswering?: () => ((answers: boolean) => void) | undefined
+    // features.sharedWatch.firstRows: the list asks for its first rows when it has one path, a plain watch and a read
+    // through rowsFirst (services/firstRows); otherwise its REQUEST is the one it was
+    firstRows?: boolean
   },
 ) {
   const { clusterId, paths, query, queryKey, gatherEveryMs, listensOnly } = options
+  const firstRows =
+    options.firstRows && !listensOnly && paths.length === 1 && query === 'watch=1' && readsFirstRows(queryClient, queryKey)
+      ? followFirstRows(queryKey, { answered: watchMultiplexer.answers(clusterId, paths[0], query), spread: resyncWait })
+      : undefined
   const resync = resyncReads()
   const poll = limitReads(() => void queryClient.invalidateQueries({ queryKey }))
   const gathers = !!gatherEveryMs
@@ -429,6 +437,17 @@ export function followList(
     poll.onFrame(message)
     if (message?.type === 'DATA' || message?.type === 'RESYNC') answering(true)
     else if (message?.type === 'ERROR') answering(false)
+    if (firstRows) {
+      firstRows.frame(message)
+      if (isFirstRowsFrame(message)) return
+      // The server sends the rows: the read (rowsFirst) waits for them at once, the rows on screen until they come, and
+      // the frames that come meanwhile are applied again to them (framesDuringReads).
+      if (message?.type === 'RESYNC' && message.data?.rows === true) {
+        void queryClient.invalidateQueries({ queryKey })
+        options.onResync?.()?.()
+        return
+      }
+    }
     if (holder) holder.push(message)
     else deliver(message)
   }
@@ -440,7 +459,7 @@ export function followList(
   // Unsubscribed by message, not by the function subscribe resolves to: that
   // comes only once the socket is open, and a cleanup before it (the key
   // changing while the socket connects) would leave this watch feeding the list.
-  const msgs = paths.map((path) => ({ type: 'REQUEST' as const, clusterId, path, query, ...(missed ? { resync: true } : {}) }))
+  const msgs = paths.map((path) => ({ type: 'REQUEST' as const, clusterId, path, query, ...(missed ? { resync: true } : {}), ...(firstRows ? { rows: true } : {}) }))
   const joined = missed && msgs.some((msg) => watchMultiplexer.follows(clusterId, msg.path, query))
   for (const msg of msgs) void watchMultiplexer.subscribe(msg, handle)
   if (joined) deliver({ type: 'RESYNC' })
@@ -449,6 +468,7 @@ export function followList(
   const stopClosed = watchMultiplexer.onSocketClosed(() => {
     poll.forget()
     answering(false)
+    firstRows?.socketClosed()
   })
 
   return () => {
@@ -458,6 +478,7 @@ export function followList(
     follow?.stop()
     poll.stop()
     stopClosed()
+    firstRows?.stop()
     answering(false)
     for (const msg of msgs) watchMultiplexer.unsubscribe(msg, handle)
   }
@@ -519,6 +540,8 @@ export function useKubeWatchList(options: {
       onEvent: () => onEventRef.current,
       onResync: () => onResyncRef.current,
       onAnswering: () => onAnsweringRef.current,
+      // the switch when the watch starts: a features answer that comes later changes the next watch
+      firstRows: firstRowsOn(queryClient),
     })
   }, [options.enabled, options.path, query, queryClient, queryKeyDep, clusterId, scopeKey, gatherEveryMs, listensOnly])
 }
