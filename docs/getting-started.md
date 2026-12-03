@@ -14,7 +14,7 @@ Use the released chart at `oci://ghcr.io/junginho0901/charts/kubeast` to get the
 Download the tagged install script and review it before running it. Running it with `curl | bash` skips that review.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.2/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.3/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # Set the chart version
-bash install.sh --version 0.8.2
+bash install.sh --version 0.8.3
 ```
 
 > Prerequisites: `kubectl`, `helm`, and a reachable Kubernetes cluster.
@@ -40,19 +40,19 @@ bash install.sh --version 0.8.2
 ### Option 2. Using Helm directly
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.2 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # optional: can also be registered in the UI later
 
 # Lightest: console, management and audit only, without AI or cache (6 pods, docs/architecture.md "Resource usage")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.2 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.2/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.3/helm/kubeast/values-minimal.yaml
 ```
 
 ### Option 3. Docker Compose (single host, no cluster)
 
 ```bash
-git clone --branch v0.8.2 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.8.3 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -82,7 +82,7 @@ Choose the guide for your upgrade. Each one covers what to check beforehand, wha
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.2 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
   -n kubeast --reset-then-reuse-values
 ```
 
