@@ -4002,6 +4002,43 @@
     "cancel": "취소",
     "success": "리비전 {{revision}}으로 롤백이 시작되었습니다"
   },
+  "workloadActions": {
+    "column": "작업",
+    "menu": "{{name}} 작업",
+    "readFailed": "{{kind}} 정보를 읽지 못했습니다: {{reason}}",
+    "restart": {
+      "label": "재시작",
+      "title": "{{kind}} 재시작",
+      "what": "{{kind}} {{namespace}}/{{name}}의 Pod를 모두 새로 바꿉니다. 바꾸는 순서는 업데이트 전략을 따릅니다. kubectl rollout restart처럼 pod template에 지금 시각으로 kubectl.kubernetes.io/restartedAt을 씁니다.",
+      "paused": "멈춘(paused) Deployment라 재시작할 수 없습니다. 먼저 롤아웃을 다시 시작하세요.",
+      "done": "{{kind}} {{name}}의 재시작을 시작했습니다."
+    },
+    "scale": {
+      "label": "스케일",
+      "title": "{{kind}} 스케일",
+      "what": "{{kind}} {{namespace}}/{{name}}의 Pod 수를 정합니다. 그 수에 맞게 Pod가 늘거나 줄어듭니다.",
+      "now": "지금 레플리카: {{replicas}}",
+      "field": "레플리카",
+      "invalid": "0부터 {{max}}까지의 정수를 넣으세요.",
+      "hpa": "HPA {{hpa}} — 이 {{kind}}의 레플리카를 HPA가 맞추므로 곧 레플리카를 되돌릴 수 있습니다.",
+      "done": "{{kind}} {{name}}: 레플리카 {{from}} → {{to}}."
+    },
+    "image": {
+      "label": "이미지 바꾸기",
+      "title": "{{kind}} 이미지 바꾸기",
+      "what": "{{kind}} {{namespace}}/{{name}}의 pod template에서 컨테이너 하나의 이미지를 바꿉니다. Pod는 업데이트 전략에 따라 새로 바뀝니다.",
+      "container": "컨테이너",
+      "initContainer": "{{name}} (init 컨테이너)",
+      "now": "지금 이미지: {{image}}",
+      "field": "새 이미지",
+      "empty": "이미지를 넣으세요.",
+      "spaces": "이미지에는 공백이 들어가지 않습니다.",
+      "long": "이미지는 {{max}}자까지입니다.",
+      "same": "지금 이 이미지입니다.",
+      "done": "{{container}}: {{from}} → {{to}}.",
+      "unchanged": "{{container}} 컨테이너는 이미 {{image}} 이미지입니다. 아무것도 보내지 않았습니다."
+    }
+  },
   "timeline": {
     "title": "Change History",
     "subtitle": "K8s 이벤트와 리소스 변경 이력을 시간순으로 확인합니다.",

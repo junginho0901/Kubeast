@@ -9,7 +9,9 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
-// kindFromPath derives the workload kind from the URL path.
+// kindFromPath derives the workload kind from a path. The handlers give it the matched route's pattern, where the
+// namespace and the name are placeholders, so a namespace named "deployments" does not make a StatefulSet's path read
+// as a Deployment's.
 func kindFromPath(path string) string {
 	if strings.Contains(path, "/deployments/") {
 		return "Deployment"
@@ -28,7 +30,7 @@ func (h *Handler) GetWorkloadRevisions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
-	kind := kindFromPath(r.URL.Path)
+	kind := kindFromPath(routePattern(r))
 	if kind == "" {
 		response.Error(w, http.StatusBadRequest, "unable to determine workload kind from URL")
 		return
@@ -50,7 +52,7 @@ func (h *Handler) RollbackWorkload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
-	kind := kindFromPath(r.URL.Path)
+	kind := kindFromPath(routePattern(r))
 	if kind == "" {
 		response.Error(w, http.StatusBadRequest, "unable to determine workload kind from URL")
 		return

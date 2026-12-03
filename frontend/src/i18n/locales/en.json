@@ -3848,6 +3848,43 @@
     "cancel": "Cancel",
     "success": "Rollback to revision {{revision}} initiated"
   },
+  "workloadActions": {
+    "column": "Actions",
+    "menu": "Actions for {{name}}",
+    "readFailed": "Could not read the {{kind}}: {{reason}}",
+    "restart": {
+      "label": "Restart",
+      "title": "Restart {{kind}}",
+      "what": "Every pod of {{kind}} {{namespace}}/{{name}} is replaced, as its update strategy rolls them: the pod template gets kubectl.kubernetes.io/restartedAt with the time now, as kubectl rollout restart sets it.",
+      "paused": "This Deployment is paused, so it cannot be restarted. Resume its rollout first.",
+      "done": "{{kind}} {{name}} is restarting."
+    },
+    "scale": {
+      "label": "Scale",
+      "title": "Scale {{kind}}",
+      "what": "Sets how many pods {{kind}} {{namespace}}/{{name}} asks for. Pods are added or removed to match.",
+      "now": "Replicas now: {{replicas}}",
+      "field": "Replicas",
+      "invalid": "Enter a whole number from 0 to {{max}}.",
+      "hpa": "HPA {{hpa}} scales this {{kind}} and may soon set its replicas back.",
+      "done": "{{kind}} {{name}}: replicas {{from}} → {{to}}."
+    },
+    "image": {
+      "label": "Set image",
+      "title": "Set image of {{kind}}",
+      "what": "Changes one container image in the pod template of {{kind}} {{namespace}}/{{name}}. Its pods are replaced, as its update strategy rolls them.",
+      "container": "Container",
+      "initContainer": "{{name}} (init container)",
+      "now": "Image now: {{image}}",
+      "field": "New image",
+      "empty": "Enter an image.",
+      "spaces": "An image has no spaces.",
+      "long": "An image is at most {{max}} characters.",
+      "same": "The container has this image now.",
+      "done": "{{container}}: {{from}} → {{to}}.",
+      "unchanged": "{{container}} has {{image}} already: nothing was sent."
+    }
+  },
   "timeline": {
     "title": "Change History",
     "subtitle": "View K8s events and resource changes in chronological order.",

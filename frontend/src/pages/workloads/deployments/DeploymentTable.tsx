@@ -22,6 +22,8 @@ import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { WorkloadRowMenu } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
+import { useWorkloadRowActions } from '@/components/resource-detail/workload-actions/useWorkloadActions'
 
 interface OpenDetailArgs {
   kind: string
@@ -86,6 +88,8 @@ export function DeploymentTable({
     setSortKey(null)
   }
 
+  const rowActions = useWorkloadRowActions('Deployment')
+  const columnCount = 7 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0)
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
   const renderSortIcon = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) return null
@@ -138,6 +142,7 @@ export function DeploymentTable({
                   {tr('deployments.table.age', 'Age')}{renderSortIcon('age')}
                 </SortButton>
               </th>
+              {rowActions.column && <th className="py-3 px-4 w-[64px]"><span className="sr-only">{tr('workloadActions.column', 'Actions')}</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700">
@@ -168,11 +173,16 @@ export function DeploymentTable({
                 </td>
                 <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{dep.image || '-'}</span></td>
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(dep.created_at)}</td>
+                {rowActions.column && (
+                  <td className="py-2 px-4 text-right">
+                    {rowActions.rowHasMenu(dep.namespace) && <WorkloadRowMenu kind="Deployment" name={dep.name} onPick={rowActions.pick(dep.namespace, dep.name)} />}
+                  </td>
+                )}
               </tr>
             ))}
             {isLoading && (
               <tr>
-                <td colSpan={showNamespaceColumn ? 8 : 7} className="py-10 px-4 text-center text-slate-400">
+                <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
                   <div className="inline-flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     
@@ -183,11 +193,12 @@ export function DeploymentTable({
             )}
 
             {sortedDeploymentsLength === 0 && !isLoading && (
-              <TableEmptyRow colSpan={showNamespaceColumn ? 8 : 7} resource="deployments" searching={searching} />
+              <TableEmptyRow colSpan={columnCount} resource="deployments" searching={searching} />
             )}
           </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedDeployments.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
+            <AdaptiveTableFillerRows count={rowsPerPage - pagedDeployments.length} columnCount={columnCount} />
         </table>
+      {rowActions.element}
       </div>
       <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedDeploymentsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>

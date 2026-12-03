@@ -171,6 +171,10 @@ func TestTheRouteBehindAToolAsksWhatTheTableSays(t *testing.T) {
 		{"logfiles", map[string]interface{}{"path": "/var/log/app/app.log"}, http.MethodGet, "/api/v1/namespaces/x/pods/y/logfiles/content?path=/var/log/app/app.log"},
 		{"k8s_rollout", map[string]interface{}{"action": "undo"}, http.MethodPost, "/api/v1/namespaces/x/deployments/y/rollback"},
 		{"k8s_rollout", map[string]interface{}{"action": "status"}, http.MethodGet, "/api/v1/namespaces/x/deployments/y/revisions"},
+		// the workload buttons ask what the AI asks for the same change of the same kind
+		{"k8s_rollout", map[string]interface{}{"action": "restart"}, http.MethodPost, "/api/v1/namespaces/x/statefulsets/y/restart"},
+		{"k8s_scale", map[string]interface{}{"resource_type": "deployment"}, http.MethodPatch, "/api/v1/namespaces/x/deployments/y/scale"},
+		{"k8s_patch_resource", map[string]interface{}{"resource_type": "deployment"}, http.MethodPatch, "/api/v1/namespaces/x/deployments/y/image"},
 		{"k8s_get_resources", nil, http.MethodGet, "/api/v1/namespaces/x/configmaps"},
 		{"k8s_get_resource_yaml", nil, http.MethodGet, "/api/v1/resources/yaml?resource_type=configmaps&namespace=x&resource_name=y"},
 		{"k8s_describe_resource", nil, http.MethodGet, "/api/v1/resources/describe?resource_type=configmaps&namespace=x&resource_name=y"},
