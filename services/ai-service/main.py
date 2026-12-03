@@ -27,6 +27,7 @@ from app import mcp_flags
 from app import shared_secrets
 from app.request_body_limit import RequestBodyLimit
 from app.shutdown_cut import ShutdownCut
+from app.services.ai import attachments as attachments_mod
 from app.services.ai import tool_replay
 import uvicorn
 
@@ -143,8 +144,13 @@ app.add_middleware(
 # Request body cap (second review M30): uvicorn imposes none. A chat message or
 # a model config is a few KB; anything near the limit is not ours.
 MAX_REQUEST_BODY_BYTES = int(getattr(settings, "MAX_REQUEST_BODY_BYTES", 0) or 0) or (1 << 20)
-# a body with no length (chunked) is counted as it is read (app/request_body_limit.py)
-app.add_middleware(RequestBodyLimit, max_bytes=MAX_REQUEST_BODY_BYTES)
+# a body with no length (chunked) is counted as it is read (app/request_body_limit.py). With ai.attachments on, the two
+# chat routes take ai.attachments.maxRequestMB (app/services/ai/attachments.py); every other route keeps the cap above.
+_attachments = attachments_mod.limits()
+app.add_middleware(
+    RequestBodyLimit, max_bytes=MAX_REQUEST_BODY_BYTES,
+    **({"wider": (attachments_mod.CHAT_PATH, _attachments.max_request_bytes)} if _attachments.enabled else {}),
+)
 
 
 # API 라우터 등록 (인증 필요)

@@ -537,6 +537,34 @@ ai:
     budget:
       sessionTokens: 0
       userDailyTokens: 0
+  # Files in a chat question (AI Chat and the floating chat): images (PNG,
+  # JPEG, WebP, the first frame of a GIF) and text files (.log .txt .yaml .yml
+  # .json .csv .md), pasted, dropped or picked. Nothing of a file is saved: the
+  # question keeps one line per file (name, size, sha256 head), the browser tab
+  # that sent them keeps the files in its memory and sends them again with the
+  # next questions of the conversation (resendTurns, 0 = while the model reads
+  # that question word for word, ai.chat.historyMessages), and a reload or a
+  # sign-out drops them. Text files are masked as tool results are; images go to
+  # the model as they are, so a screen showing a secret sends it. The browser
+  # shrinks an image to imageMaxEdge on its long side. maxImages and
+  # maxTextFiles count the files of one question, maxImageMB and maxTextFileMB
+  # one file, maxTextChars what the model reads of a text file (the start, and
+  # how many lines that was); maxRequestMB is the body the two chat routes take
+  # (gateway and ai-service; the other routes keep 1 MiB). A Claude
+  # subscription model (providers.claudeCode) is refused files. With enabled
+  # false nothing renders: no button, the routes refuse a file with a 400.
+  # Stage: alpha, not run yet: the planted-instruction cases with files and a chat with an image and a log on the kind dev install
+  # (docs/configuration.md "Stages of new values").
+  attachments:
+    enabled: false
+    maxImages: 8
+    maxImageMB: 20
+    imageMaxEdge: 2576
+    maxTextFiles: 10
+    maxTextFileMB: 2
+    maxTextChars: 200000
+    maxRequestMB: 25
+    resendTurns: 0
   # Rule cards: for a kind of failure (crash, oom, image, config_change,
   # rollout, network_policy, dns, resource_limit, quota, node, dependency_down,
   # dependency_slow, storage), the checks that often find its cause, in order,

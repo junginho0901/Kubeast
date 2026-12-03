@@ -6,6 +6,7 @@ import { stripToolDetails } from '@/services/chatTextUtils'
 import { ChatCharts } from '@/components/ChatChart'
 import { ChatAnswerMarkdown } from '@/components/ChatAnswerMarkdown'
 import { maskValuesOf, type MaskValues } from '@/services/maskValues'
+import { UserQuestion } from '@/components/ChatAttachments/UserQuestion'
 
 export interface DisplayMessage {
   // 'error' = why a turn failed, in its place under that turn
@@ -97,7 +98,7 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
     return (
       <div className="flex justify-end">
         <div className={`max-w-[85%] rounded-lg bg-slate-700 px-3 py-2 text-sm text-ink ${pending ? 'opacity-90' : ''}`}>
-          <p className="whitespace-pre-wrap wrap-break-word">{content}</p>
+          <UserQuestion content={content} className="whitespace-pre-wrap wrap-break-word" />
         </div>
       </div>
     )

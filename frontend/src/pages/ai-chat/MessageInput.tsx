@@ -3,11 +3,15 @@
 // streaming 중에는 textarea disabled + Stop 버튼 노출. Enter 키 (shift 없이)
 // 로 전송, Shift+Enter 줄바꿈(IME 조합 중에도 — useChatTextareaKeys). 줄이 늘면 240px 까지 커진다.
 
-import { useRef } from 'react'
+import { Suspense, useRef } from 'react'
 import { Send, StopCircle } from 'lucide-react'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
+import type { AttachmentLimits } from '@/services/api/types'
+import { LazyAttachButton, LazyAttachmentTray, type AttachmentState } from '@/components/ChatAttachments/state'
 
 interface Props {
+  // chart ai.attachments on: the question's files (a button, paste and drop, chips above the input)
+  attachments?: { limits: AttachmentLimits; state: AttachmentState }
   value: string
   onChange: (v: string) => void
   onSubmit: () => void
@@ -27,15 +31,27 @@ export function MessageInput({
   placeholder,
   sendLabel,
   stopLabel,
+  attachments,
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   useAutoGrowTextarea(ref, value, 240)
   const keys = useChatTextareaKeys(ref, onChange, () => {
     if (!isStreaming) onSubmit()
   })
   return (
-    <div className="p-4 border-t border-slate-700 bg-slate-800">
-      <div className="flex items-end gap-3">
+    <div ref={box} className="p-4 border-t border-slate-700 bg-slate-800">
+      {attachments && (
+        <Suspense fallback={null}>
+          <LazyAttachmentTray limits={attachments.limits} state={attachments.state} disabled={isStreaming} inputRef={ref} target={box} />
+        </Suspense>
+      )}
+      <div className={attachments ? 'flex items-end gap-3 pt-2' : 'flex items-end gap-3'}>
+        {attachments && (
+          <Suspense fallback={null}>
+            <LazyAttachButton limits={attachments.limits} state={attachments.state} disabled={isStreaming} inputRef={ref} variant="page" />
+          </Suspense>
+        )}
         <textarea
           ref={ref}
           data-testid="chat-input"

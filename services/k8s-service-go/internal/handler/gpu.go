@@ -214,7 +214,7 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 		"alertStore":         h.alertStoreFeature(),
 		"inPlaceResize":      map[string]interface{}{"enabled": h.cfg.InPlaceResizeEnabled, "serverSupports": h.cfg.InPlaceResizeEnabled && h.svc.ServerSupportsResize(r.Context())},
 		"admissionPolicies":  map[string]interface{}{"readOnly": h.cfg.AdmissionPoliciesReadOnly},
-		"ai":                 map[string]interface{}{"enabled": h.cfg.AIEnabled},
+		"ai":                 h.aiFeature(),
 		"cost":               map[string]interface{}{"enabled": k8s.CostFeatureEnabled()},
 		"policyReports":      map[string]interface{}{"enabled": k8s.PolicyReportsFeatureEnabled()},
 		"alertInvestigation": map[string]interface{}{"enabled": h.cfg.AlertInvestigationEnabled && h.cfg.AIEnabled},
@@ -227,6 +227,16 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 		// routes and drawer tabs by this.
 		"modules": map[string]interface{}{"enabled": h.cfg.ModulesEnabled()},
 	})
+}
+
+// aiFeature is /cluster/features' ai: enabled, and with chart ai.attachments on the chat's file limits as attachments
+// (absent when off, so the answer is the bytes it was).
+func (h *Handler) aiFeature() map[string]interface{} {
+	ai := map[string]interface{}{"enabled": h.cfg.AIEnabled}
+	if h.cfg.AIEnabled && h.cfg.AIAttachments != nil {
+		ai["attachments"] = h.cfg.AIAttachments
+	}
+	return ai
 }
 
 // --- DeviceClasses ---

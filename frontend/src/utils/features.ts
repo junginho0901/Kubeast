@@ -1,9 +1,15 @@
-import type { ClusterFeatures } from '@/services/api/types'
+import type { AttachmentLimits, ClusterFeatures } from '@/services/api/types'
 
 // Chart ai.enabled, as /cluster/features reports it. Unknown (older server, no
 // answer yet) counts as on, so a slow features call never hides the AI entry points.
 export function aiEnabled(features?: ClusterFeatures | null): boolean {
   return features?.ai?.enabled !== false
+}
+
+// Chart ai.attachments: the limits of files in a chat question, or null when off (unknown counts as off, as for cost).
+export function attachmentLimits(features?: ClusterFeatures | null): AttachmentLimits | null {
+  const a = features?.ai?.enabled !== false ? features?.ai?.attachments : undefined
+  return a && typeof a === 'object' && a.maxRequestMB > 0 ? a : null
 }
 
 // AIGate and the MCP card: 'wait' while the features are their placeholder (unless the cluster list they wait for failed); unknown as above.
