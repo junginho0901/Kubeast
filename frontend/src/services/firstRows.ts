@@ -1,6 +1,7 @@
 import { hashKey, type QueryClient, type QueryFunctionContext, type QueryKey } from '@tanstack/react-query'
 import type { ClusterFeatures } from './api/types'
 import { getCurrentClusterID } from './clusterRef'
+import { recordListStatus } from './listStatusStore'
 import { firstRowsEnabled } from '@/utils/features'
 
 // A list of a kind whose live lists share a watch can take its first rows from the socket its watch is on
@@ -143,6 +144,39 @@ class Follow {
 // One per query whose list asked for its first rows.
 const follows = new Map<string, Follow>()
 
+// The address of a list's own read that failed, per query, while no read of it has answered since. The failure is the
+// list's status (services/listStatusStore, "Could not load …"), which a read that answers clears; first rows answer the
+// list without a read, so they clear it the same way.
+const failedReads = new Map<string, string>()
+
+const failedReadUrl = (error: unknown): string | undefined => {
+  const failure = error as { code?: unknown; config?: { url?: unknown } } | null
+  if (failure?.code === 'ERR_CANCELED') return undefined
+  const url = failure?.config?.url
+  return typeof url === 'string' && url !== '' ? url : undefined
+}
+
+// The read of a list that follows its first rows, keeping the address of a failed one.
+async function readKept<T>(hash: string, read: () => Promise<T>): Promise<T> {
+  try {
+    const data = await read()
+    failedReads.delete(hash)
+    return data
+  } catch (error) {
+    const url = failedReadUrl(error)
+    if (url !== undefined && follows.has(hash)) failedReads.set(hash, url)
+    throw error
+  }
+}
+
+// First rows placed in a list whose own read failed answer that read's list as a read would.
+function rowsAnswered(hash: string) {
+  const url = failedReads.get(hash)
+  if (url === undefined) return
+  failedReads.delete(hash)
+  recordListStatus({ url, state: 'ok' })
+}
+
 // Taken by a list that asked for its first rows, from before its REQUEST until it stops following. answered: a frame of
 // the same watch came on this socket already, so no RESYNC comes for this REQUEST. spread: the wait before an open list's
 // read, as a RESYNC's.
@@ -164,7 +198,10 @@ export function followFirstRows(queryKey: QueryKey, options: { answered: boolean
       stopped = true
       mine.holders -= 1
       if (mine.holders > 0) return
-      if (follows.get(hash) === mine) follows.delete(hash)
+      if (follows.get(hash) === mine) {
+        follows.delete(hash)
+        failedReads.delete(hash)
+      }
       mine.settle('gone')
     },
   }
@@ -192,14 +229,17 @@ export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionCon
       await nextTask()
     }
     const follow = follows.get(hash)
-    if (!follow || (follow.answered && !follow.open)) return read()
+    if (!follow || (follow.answered && !follow.open)) return readKept(hash, read)
     const { signal } = context
     const outcome = await follow.wait(signal)
-    if (Array.isArray(outcome)) return outcome as T
+    if (Array.isArray(outcome)) {
+      rowsAnswered(hash)
+      return outcome as T
+    }
     if (outcome === 'gone') await nextTask()
     else if (context.client.getQueryCache().get(hash)?.state.data !== undefined) await sleep(follow.spread())
     if (signal.aborted) throw new Error('the list stopped waiting for its rows')
-    return read()
+    return readKept(hash, read)
   }
   return Object.assign(queryFn, { [READS_FIRST_ROWS]: true })
 }
