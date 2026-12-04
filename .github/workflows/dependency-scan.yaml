@@ -3,7 +3,7 @@
 # on the images the chart runs as they are published (scripts/chart-images.sh). Each check fails on what it finds,
 # and one open issue lists the checks that did, until a run finds nothing (SECURITY.md "Third-party components").
 # On a pull request that changes the chart's values, trivy checks those images alone, as the release gate does; one
-# that changes docker-compose.yml runs it too, since its PostgreSQL image is held to the chart's.
+# that changes docker-compose.yml runs it too, since its PostgreSQL and Valkey images are held to the chart's.
 name: dependency-scan
 
 on:

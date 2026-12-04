@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests of scripts/chart-images.sh on values files of its own and on the chart's helm/kubeast/values.yaml, and that
-# docker-compose.yml runs the chart's PostgreSQL image (images.postgres).
+# docker-compose.yml runs the chart's PostgreSQL and Valkey images (images.postgres, images.redis).
 # Needs helm and jq. Run by the image-list job of .github/workflows/dependency-scan.yaml.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -112,34 +112,38 @@ else
   failed=1
 fi
 
-# same_postgres COMPOSE VALUES: nothing when Compose's postgres service runs the values' images.postgres, else a line
-# naming both and exit 1
-same_postgres() {
+# same_image SERVICE KEY COMPOSE VALUES: nothing when Compose's SERVICE runs the values' images.KEY, else a line naming
+# both and exit 1
+same_image() {
   local compose_image chart_image
-  compose_image=$("$here/values-paths.sh" --json "$1" | jq -r '.services.postgres.image // ""') || return 2
-  chart_image=$("$here/values-paths.sh" --json "$2" | jq -r '.images.postgres // ""') || return 2
+  compose_image=$("$here/values-paths.sh" --json "$3" | jq -r --arg s "$1" '.services[$s].image // ""') || return 2
+  chart_image=$("$here/values-paths.sh" --json "$4" | jq -r --arg k "$2" '.images[$k] // ""') || return 2
   if [ -z "$compose_image" ] || [ "$compose_image" != "$chart_image" ]; then
-    echo "${1##*/} runs postgres as \"$compose_image\" and ${2##*/} sets images.postgres to \"$chart_image\": make them the same image"
+    echo "${3##*/} runs $1 as \"$compose_image\" and ${4##*/} sets images.$2 to \"$chart_image\": make them the same image"
     return 1
   fi
 }
 compose=$here/../docker-compose.yml
 values=$here/../helm/kubeast/values.yaml
-why=$(same_postgres "$compose" "$values") && code=0 || code=$?
-if [ "$code" -eq 0 ]; then
-  echo "ok   compose: the postgres service runs the chart's images.postgres"
-else
-  echo "FAIL compose: ${why:-a file could not be read (exit $code)}" >&2
-  failed=1
-fi
-sed 's#^\(    image: postgres:\).*#\1another-tag#' "$compose" > "$work/docker-compose.yml"
-why=$(same_postgres "$work/docker-compose.yml" "$values") && code=0 || code=$?
-if [ "$code" -eq 1 ]; then
-  echo "ok   compose: a copy with another postgres tag fails: $why"
-else
-  echo "FAIL compose: a copy of docker-compose.yml with another postgres tag gave exit $code, want 1" >&2
-  failed=1
-fi
+# each: the Compose service, the chart's images key, and the image's name in docker-compose.yml before its tag
+for row in "postgres postgres postgres" "redis redis valkey/valkey"; do
+  read -r service key name <<<"$row"
+  why=$(same_image "$service" "$key" "$compose" "$values") && code=0 || code=$?
+  if [ "$code" -eq 0 ]; then
+    echo "ok   compose: the $service service runs the chart's images.$key"
+  else
+    echo "FAIL compose: ${why:-a file could not be read (exit $code)}" >&2
+    failed=1
+  fi
+  sed "s#^\(    image: $name:\).*#\1another-tag#" "$compose" > "$work/docker-compose.yml"
+  why=$(same_image "$service" "$key" "$work/docker-compose.yml" "$values") && code=0 || code=$?
+  if [ "$code" -eq 1 ]; then
+    echo "ok   compose: a copy with another $service tag fails: $why"
+  else
+    echo "FAIL compose: a copy of docker-compose.yml with another $service tag gave exit $code, want 1" >&2
+    failed=1
+  fi
+done
 
 [ "$failed" -eq 0 ] || exit 1
 echo "all passed"
