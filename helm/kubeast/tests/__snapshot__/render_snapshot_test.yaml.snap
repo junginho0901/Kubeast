@@ -2718,7 +2718,7 @@ AI chats kept 180 days:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -5352,7 +5352,7 @@ AI off:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -8642,7 +8642,7 @@ Secrets of your own:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -11859,7 +11859,7 @@ ci module on:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -15190,7 +15190,7 @@ dashboards module on:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -18520,7 +18520,7 @@ defaults:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -21851,7 +21851,7 @@ deploy module on:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -25458,7 +25458,7 @@ streams on:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
@@ -28915,7 +28915,7 @@ two pods of each service:
                   value: kubeast
                 - name: PGDATA
                   value: /var/lib/postgresql/data/pgdata
-              image: postgres:18-alpine
+              image: postgres:18.7-alpine3.24
               livenessProbe:
                 exec:
                   command:
