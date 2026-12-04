@@ -71,7 +71,7 @@ The chart now sets `images.postgres` to `postgres:18.7-alpine3.24`, a fixed Post
 - The data stays on its volume. A node that ran an older PostgreSQL 18 under `postgres:18-alpine` starts 18.7 on the same data directory, which every PostgreSQL 18 release reads; there is no dump and no migration.
 - If your nodes use an image mirror or an allow list, add `postgres:18.7-alpine3.24` before you upgrade. Otherwise the new pod cannot start, and the database stays down until it can.
 - If you set `images.postgres`, your installation keeps that image and the pod does not restart for this. With an external database (`postgresql.enabled: false`) there is no such pod.
-- Docker Compose keeps `postgres:18-alpine`.
+- Docker Compose runs the same image. The first `docker compose up -d` of this release replaces the `postgres` container once, and the data stays on the `postgres_data` volume.
 
 ## 2. Turning the first rows on
 

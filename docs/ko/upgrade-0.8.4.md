@@ -71,7 +71,7 @@
 - 데이터는 볼륨에 그대로 있습니다. `postgres:18-alpine`으로 더 옛 PostgreSQL 18을 돌리던 노드는 같은 데이터 디렉터리에서 18.7을 시작합니다. PostgreSQL 18의 모든 릴리스가 그 디렉터리를 읽으므로 덤프도 이주도 없습니다.
 - 노드가 미러나 허용 목록으로 이미지를 받는 설치는 업그레이드 전에 `postgres:18.7-alpine3.24`를 더합니다. 그러지 않으면 새 파드가 시작하지 못하고, 시작할 수 있을 때까지 데이터베이스가 멈춰 있습니다.
 - `images.postgres`를 직접 지정했다면 업그레이드 후에도 지정한 이미지를 쓰고, 이 일로 파드가 다시 뜨지 않습니다. 바깥 데이터베이스(`postgresql.enabled: false`)에는 이 파드가 없습니다.
-- Docker Compose는 `postgres:18-alpine` 그대로입니다.
+- Docker Compose도 같은 이미지를 씁니다. 이 릴리스로 처음 `docker compose up -d`를 하면 `postgres` 컨테이너가 한 번 바뀌고, 데이터는 `postgres_data` 볼륨에 그대로 있습니다.
 
 ## 2. 첫 행 켜기
 
