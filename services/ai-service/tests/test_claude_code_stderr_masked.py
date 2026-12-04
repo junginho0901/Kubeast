@@ -220,7 +220,7 @@ async def test_the_model_test_masks_12_characters_of_its_token_on_a_line_of_thei
     assert row["action"] == "ai.model_config.test" and row["error"] == out["message"][:300], row
     everything = json.dumps([out, rows]) + caplog.text
     assert PIECE not in everything and HELD_TOKEN[:16] not in everything
-    assert redact._HELD == {} and HELD_TOKEN not in redact._REMEMBERED
+    assert redact._HELD_SECRETS == {} and HELD_TOKEN not in redact._REMEMBERED
     assert claude_code._shown(PIECE + " was refused") == PIECE + " was refused"  # held no longer, and no shape rule takes it
 
 
