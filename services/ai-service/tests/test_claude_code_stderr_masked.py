@@ -6,6 +6,7 @@ REDACTION_ENABLED and REDACTION_DISABLE say (claude_code._shown); an email addre
 (REDACTION_PII, with REDACTION_ENABLED)."""
 import json
 import logging
+import string
 from types import SimpleNamespace
 
 import pytest
@@ -28,6 +29,15 @@ LINES = [
     "API Error: 401 the token " + SETUP_TOKEN + " was refused",
     "retrying with Authorization: Bearer " + BEARER,
     "account " + EMAIL + " has no subscription",
+]
+# Letters and digits in turn, no part of it repeated: a setup-token whose last 12 characters stand for it alone.
+HELD_TOKEN = "sk-" + "ant-oat01-" + "".join(string.ascii_letters[i * 7 % 52] + string.digits[i % 10] for i in range(30))
+PIECE = HELD_TOKEN[-12:]
+# The token cut at a line end: the shape rules take its first part, and its last 12 characters start the next line.
+CUT_LINES = [
+    "Claude Code starting",
+    "API Error: 401 the request sent " + HELD_TOKEN[:-12],
+    PIECE + " was refused",
 ]
 ENDINGS = {
     "no result": ([], "Claude Code ended without a result | Claude Code starting"),
@@ -172,6 +182,46 @@ async def test_the_model_test_shows_and_audits_a_runs_stderr_with_its_credential
     for shown in (out["message"], row["error"]):
         assert "<REDACTED:" in shown, shown
     assert holds_no_credential(json.dumps([out, rows]))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("env", sorted(ENVS))
+@pytest.mark.parametrize("ending", sorted(ENDINGS))
+async def test_the_model_test_masks_12_characters_of_its_token_on_a_line_of_their_own_and_holds_it_no_longer(
+        monkeypatch, slots_db, caplog, ending, env):
+    """The run holds its token for masking (redact.hold_secret): the token's last 12 characters, which no shape rule takes,
+    are masked in the Test's answer, its ai.model_config.test row and the log, and once the Test has answered no list
+    holds the token."""
+    from app import api_public
+    from app.services import audit_writer, redact
+
+    set_env(monkeypatch, ENVS[env])
+    caplog.set_level(logging.INFO)
+    monkeypatch.setenv(claude_code.TOKEN_ENV, HELD_TOKEN)
+    rows = []
+
+    async def write(**kw):
+        rows.append(json.loads(json.dumps(kw, default=str)))
+        return True
+
+    async def ready():
+        return None
+
+    monkeypatch.setattr(audit_writer, "write_audit", write)
+    monkeypatch.setattr(audit_writer, "require_audit_ready", ready)
+    tail, head = ENDINGS[ending]
+    fake.install(monkeypatch, [*(fake.Stderr(line) for line in CUT_LINES), *tail])
+    body = {"provider": "claude-code", "model": "claude-haiku-5-5", "api_key_env": claude_code.TOKEN_ENV}
+    admin = SimpleNamespace(user_id="u1", email="admin@example.test")
+    out = await api_public.test_model_connection(None, payload=admin, request=body)
+    assert out["success"] is False and out["message"].startswith(head), out
+    assert out["message"].endswith(" | API Error: 401 the request sent <REDACTED:api_key> | <REDACTED:api_key> was refused"), out
+    (row,) = rows
+    assert row["action"] == "ai.model_config.test" and row["error"] == out["message"][:300], row
+    everything = json.dumps([out, rows]) + caplog.text
+    assert PIECE not in everything and HELD_TOKEN[:16] not in everything
+    assert redact._HELD == {} and HELD_TOKEN not in redact._REMEMBERED
+    assert claude_code._shown(PIECE + " was refused") == PIECE + " was refused"  # held no longer, and no shape rule takes it
 
 
 @pytest.mark.asyncio

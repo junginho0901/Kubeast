@@ -595,11 +595,14 @@ def _result_error(result, seen: Optional[dict] = None, stop: Optional[_Stop] = N
 
 async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
                on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None):
-    """_run_once, counted in kubeast_ai_model_requests_total: ok, or the refusal kind (a busy run is not counted)."""
+    """_run_once, counted in kubeast_ai_model_requests_total: ok, or the refusal kind (a busy run is not counted). The
+    run's token is held for masking while it runs (redact.hold_secret): its error has no piece of it of 12 characters or more."""
     from app.services.ai import model_requests
+    from app.services.redact import hold_secret
 
     try:
-        result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)
+        with hold_secret(options.env.get(TOKEN_ENV)):
+            result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)
     except Exception as e:
         model_requests.failed(e)
         raise

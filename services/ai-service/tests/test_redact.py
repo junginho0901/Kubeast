@@ -297,6 +297,24 @@ def test_remembered_secret_masked_by_value():
     assert st.kinds.get("provider_key") == 1
 
 
+def test_a_held_secret_is_masked_whole_and_in_runs_of_12_characters_until_its_last_hold_ends():
+    import string
+
+    from app.services import redact
+
+    held = "".join(string.ascii_letters[i * 7 % 52] + string.digits[i % 10] for i in range(20))  # 40, no part repeated
+    text = f"sent {held[:28]}\n{held[28:]} cut | near {held[5:16]} | {held} ok"
+    with redact.hold_secret(held):
+        with redact.hold_secret(held):  # a second call with the same token
+            pass
+        out, st = redact_text(text, on())
+    assert out == f"sent <REDACTED:api_key>\n<REDACTED:api_key> cut | near {held[5:16]} | <REDACTED:api_key> ok", out
+    assert st.kinds.get("provider_key") == 3
+    assert redact._HELD == {} and redact_text(text, on())[0] == text
+    with redact.hold_secret("ollama"):  # a placeholder, too short to hold
+        assert redact._HELD == {}
+
+
 def test_safe_error_masks_whatever_the_redaction_switch(monkeypatch):
     from app.services.ai.debug_dump import safe_error
 
