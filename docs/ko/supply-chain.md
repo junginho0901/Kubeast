@@ -63,6 +63,7 @@ Kubeast에 포함된 구성 요소에 공지(advisory)와 수정 버전이 모�
 
 - 표의 처음 세 job은 `scripts/dependency-audit.sh`를 실행합니다. 모든 pull request에서 CI가 실행하는 명령과 같지만 pull request의 `npm audit`은 high 이상일 때만 실패합니다.
 - `scripts/chart-images.sh`는 values 파일의 `images` 키 아래에서 이미지 목록을 가져옵니다. 문자열에 태그나 digest가 있으면 게시된 이미지를 그대로 사용합니다(`images.postgres`, `images.redis`, `images.gateway`, `nodeShell.images`). 둘 다 없으면 Kubeast 자체 이미지로 보고 같은 파일의 `global.imageTag`를 붙입니다.
+- 이미지 목록을 만드는 job(`images to scan`)은 먼저 `scripts/test-chart-images.sh`를 실행합니다. 이 스크립트는 Docker Compose의 `postgres` 서비스(`docker-compose.yml`)가 차트의 `images.postgres`와 다른 이미지를 쓰면 두 값을 적고 실패합니다. `docker-compose.yml`을 수정하는 pull request에서도 실행됩니다.
 - 검사가 실패하면 "Weekly dependency scan found components to update" 이슈 하나를 열어 둡니다. 이슈에서 실패한 job과 실행 링크를 확인할 수 있고, 실행 로그에는 해당 부품과 수정판이 나옵니다. 이후 모든 job이 통과하면 그 실행에서 이슈를 닫습니다. 이슈에 쓸 수 있는 권한(`permissions: issues: write`)은 해당 job에만 있고 나머지는 읽기만 합니다.
 - `helm/kubeast/values.yaml`을 수정하는 pull request에서는 trivy job이 차트가 그대로 사용하는 이미지를 검사합니다. 릴리스 검사와 마찬가지로 수정 버전이 있는 CRITICAL 또는 HIGH 항목을 찾으면 실패합니다.
 

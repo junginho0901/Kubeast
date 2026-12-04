@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests of scripts/chart-images.sh on values files of its own and on the chart's helm/kubeast/values.yaml.
+# Tests of scripts/chart-images.sh on values files of its own and on the chart's helm/kubeast/values.yaml, and that
+# docker-compose.yml runs the chart's PostgreSQL image (images.postgres).
 # Needs helm and jq. Run by the image-list job of .github/workflows/dependency-scan.yaml.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -108,6 +109,35 @@ if jq -e 'length > 1 and all(.[]; .image | test(":v9[.]8[.]7(-.+)?$")) and (map(
   echo "ok   chart: Kubeast's images at the release tag, each once"
 else
   echo "FAIL chart: Kubeast's images at the release tag: $own" >&2
+  failed=1
+fi
+
+# same_postgres COMPOSE VALUES: nothing when Compose's postgres service runs the values' images.postgres, else a line
+# naming both and exit 1
+same_postgres() {
+  local compose_image chart_image
+  compose_image=$("$here/values-paths.sh" --json "$1" | jq -r '.services.postgres.image // ""') || return 2
+  chart_image=$("$here/values-paths.sh" --json "$2" | jq -r '.images.postgres // ""') || return 2
+  if [ -z "$compose_image" ] || [ "$compose_image" != "$chart_image" ]; then
+    echo "${1##*/} runs postgres as \"$compose_image\" and ${2##*/} sets images.postgres to \"$chart_image\": make them the same image"
+    return 1
+  fi
+}
+compose=$here/../docker-compose.yml
+values=$here/../helm/kubeast/values.yaml
+why=$(same_postgres "$compose" "$values") && code=0 || code=$?
+if [ "$code" -eq 0 ]; then
+  echo "ok   compose: the postgres service runs the chart's images.postgres"
+else
+  echo "FAIL compose: ${why:-a file could not be read (exit $code)}" >&2
+  failed=1
+fi
+sed 's#^\(    image: postgres:\).*#\1another-tag#' "$compose" > "$work/docker-compose.yml"
+why=$(same_postgres "$work/docker-compose.yml" "$values") && code=0 || code=$?
+if [ "$code" -eq 1 ]; then
+  echo "ok   compose: a copy with another postgres tag fails: $why"
+else
+  echo "FAIL compose: a copy of docker-compose.yml with another postgres tag gave exit $code, want 1" >&2
   failed=1
 fi
 

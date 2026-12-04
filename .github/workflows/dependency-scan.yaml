@@ -2,7 +2,8 @@
 # (scripts/dependency-audit.sh, as CI runs them on pull requests) and trivy on the images of the latest release and
 # on the images the chart runs as they are published (scripts/chart-images.sh). Each check fails on what it finds,
 # and one open issue lists the checks that did, until a run finds nothing (SECURITY.md "Third-party components").
-# On a pull request that changes the chart's values, trivy checks those images alone, as the release gate does.
+# On a pull request that changes the chart's values, trivy checks those images alone, as the release gate does; one
+# that changes docker-compose.yml runs it too, since its PostgreSQL image is held to the chart's.
 name: dependency-scan
 
 on:
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - helm/kubeast/values.yaml
+      - docker-compose.yml
       - scripts/chart-images.sh
       - scripts/test-chart-images.sh
       - scripts/values-paths.sh
