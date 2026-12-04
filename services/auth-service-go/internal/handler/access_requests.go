@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +17,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -88,8 +88,8 @@ func (h *AuthHandler) CreateAccessRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var in accessRequestInput
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &in); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 	in.Reason = strings.TrimSpace(in.Reason)
@@ -352,8 +352,8 @@ func (h *AuthHandler) decideAccessRequest(w http.ResponseWriter, r *http.Request
 	}
 	var in accessRequestDecision
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid request body")
+		if err := jsonbody.Decode(r.Body, &in); err != nil {
+			response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 			return
 		}
 	}

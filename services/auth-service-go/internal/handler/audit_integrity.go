@@ -2,13 +2,13 @@ package handler
 
 import (
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/auditchain"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -109,8 +109,8 @@ func (h *AuthHandler) AdminAuditVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	var req auditVerifyRequest
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid JSON body")
+		if err := jsonbody.Decode(r.Body, &req); err != nil {
+			response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid JSON body", err))
 			return
 		}
 	}

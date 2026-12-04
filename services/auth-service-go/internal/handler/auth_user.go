@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +14,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -30,8 +30,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req model.RegisterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 
@@ -117,8 +117,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 // 분석 시 brute force 패턴 (특정 email 에 password_mismatch 다발) 탐지용.
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req model.LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 
@@ -553,8 +553,8 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req model.ChangePasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 

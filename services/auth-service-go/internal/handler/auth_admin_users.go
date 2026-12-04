@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -26,8 +26,8 @@ func (h *AuthHandler) AdminBulkUpdateRole(w http.ResponseWriter, r *http.Request
 	}
 
 	var req model.BulkUpdateRoleRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 
@@ -153,8 +153,8 @@ func (h *AuthHandler) AdminBulkCreateUsers(w http.ResponseWriter, r *http.Reques
 	}
 
 	var req model.BulkCreateUserRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 
@@ -291,8 +291,8 @@ func (h *AuthHandler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req model.AdminCreateUserRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 
@@ -445,8 +445,8 @@ func (h *AuthHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "user_id")
 
 	var req model.AdminUpdateUserRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 	if req.RoleID != nil && userID == payload.UserID {

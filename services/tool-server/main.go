@@ -12,6 +12,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/memlimit"
 	"github.com/junginho0901/kubeast/services/pkg/metrics"
 	"github.com/junginho0901/kubeast/services/pkg/probe"
@@ -545,14 +546,14 @@ func newHTTPServer(port string, h http.Handler) *http.Server {
 // invalidateHandler answers POST /internal/invalidate?cluster= from a service
 // holding the internal token (X-Internal-Token, like k8s-service's /internal).
 func invalidateHandler(token string) http.Handler {
-	return internalauth.Middleware(token)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return internalauth.Middleware(token)(jsonbody.NoFields(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
 		invalidateClusterKubeconfig(r.URL.Query().Get("cluster"))
 		w.WriteHeader(http.StatusNoContent)
-	}))
+	})))
 }
 
 // sharedSecretsError is tool-server's start-up check of the secrets it shares with ai-service (AI_APPROVAL_SECRET) and

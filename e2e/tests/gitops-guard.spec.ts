@@ -37,7 +37,7 @@ test.describe('Argo CD guard', () => {
     expect(rollback.status(), await rollback.text()).toBe(409)
     const apply = await request.post('/api/v1/cluster/namespaces/default/yaml/apply?cluster=self', {
       headers: admin, failOnStatusCode: false,
-      data: { namespace: 'default', yaml: 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: e2e-argo-managed\n  namespace: default\nspec:\n  replicas: 2\n' },
+      data: { yaml: 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: e2e-argo-managed\n  namespace: default\nspec:\n  replicas: 2\n' },
     })
     expect(apply.status(), await apply.text()).toBe(409)
     // Each refusal is a k8s.gitops.refuse row (a blocked attempt, like a permission refusal).
@@ -60,7 +60,7 @@ test.describe('Argo CD guard', () => {
     try {
       const apply2 = await request.post('/api/v1/cluster/namespaces/default/yaml/apply?cluster=self', {
         headers: admin, failOnStatusCode: false,
-        data: { namespace: 'default', yaml: `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${name}\n  namespace: default\ndata:\n  k: v2\n` },
+        data: { yaml: `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${name}\n  namespace: default\ndata:\n  k: v2\n` },
       })
       expect(apply2.status(), await apply2.text()).toBeLessThan(300)
     } finally {

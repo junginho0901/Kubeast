@@ -28,6 +28,12 @@ func passwordWays() []passwordWay {
 	account := func(password string) map[string]any {
 		return map[string]any{"name": "Someone", "email": "someone@example.com", "password": password, "role_id": 2}
 	}
+	// sign-up reads no role: a body naming role_id is refused for it
+	signUp := func(password string) map[string]any {
+		body := account(password)
+		delete(body, "role_id")
+		return body
+	}
 	detail := func(t *testing.T, w *httptest.ResponseRecorder) string {
 		var body struct {
 			Detail string `json:"detail"`
@@ -42,7 +48,7 @@ func passwordWays() []passwordWay {
 			name:   "self sign-up",
 			newAPI: newAccountAPI,
 			set: func(t *testing.T, api *authAPI, password string) *httptest.ResponseRecorder {
-				return api.raw("", http.MethodPost, "/api/v1/auth/register", jsonBody(t, account(password)))
+				return api.raw("", http.MethodPost, "/api/v1/auth/register", jsonBody(t, signUp(password)))
 			},
 			stored:  insertAccount,
 			made:    func(_ *testing.T, w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },

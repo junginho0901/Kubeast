@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/handler"
@@ -74,6 +75,7 @@ func (s *recordedAudit) successes(action string) []audit.Record {
 type authAPI struct {
 	t      *testing.T
 	db     *fakePG
+	pool   *pgxpool.Pool
 	store  *recordedAudit
 	mgr    *security.JWTManager
 	router http.Handler
@@ -162,7 +164,7 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 		})
 	})
 	topLevelRoutes(r, authMiddleware, clusterListAuth, authHandler, handler.NewClustersHandler(cluster.NewPostgresRegistry(pool, nil), nil, store, cfg), setupHandler, store)
-	return &authAPI{t: t, db: db, store: store, mgr: mgr, router: r}
+	return &authAPI{t: t, db: db, pool: pool, store: store, mgr: mgr, router: r}
 }
 
 func (a *authAPI) call(token, method, path, body string) *httptest.ResponseRecorder {

@@ -8,8 +8,39 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/pathparams"
 )
+
+// writeBodies are the write routes whose handlers read a JSON body, with jsonbody.Decode, which refuses a field the
+// handler does not read. Every other POST, PUT, PATCH and DELETE route reads none and refuses a body naming a field
+// before its handler runs: jsonbody.NoFieldsOutside in the groups of the routes that take a token, jsonbody.NoFields
+// on the two without one. TestEveryWriteRouteRefusesAFieldItDoesNotRead holds each route to the side it is on.
+var writeBodies = map[string]bool{
+	"POST /api/v1/auth/register":                                        true,
+	"POST /api/v1/auth/login":                                           true,
+	"POST /api/v1/auth/internal/investigator-token":                     true,
+	"POST /api/v1/clusters":                                             true,
+	"POST /api/v1/clusters/validate":                                    true,
+	"PATCH /api/v1/clusters/{id}":                                       true,
+	"POST /api/v1/audit/cluster-switch":                                 true,
+	"POST /api/v1/auth/setup":                                           true,
+	"POST /api/v1/auth/change-password":                                 true,
+	"POST /api/v1/auth/admin/roles":                                     true,
+	"PUT /api/v1/auth/admin/roles/{id}":                                 true,
+	"POST /api/v1/auth/admin/organizations":                             true,
+	"POST /api/v1/auth/admin/users/bulk":                                true,
+	"PATCH /api/v1/auth/admin/users/bulk-role":                          true,
+	"POST /api/v1/auth/admin/users":                                     true,
+	"PATCH /api/v1/auth/admin/users/{user_id}":                          true,
+	"PUT /api/v1/auth/admin/users/{user_id}/cluster-roles/{cluster_id}": true,
+	"POST /api/v1/auth/access-requests":                                 true,
+	"POST /api/v1/auth/admin/access-requests/{id}/approve":              true,
+	"POST /api/v1/auth/admin/access-requests/{id}/reject":               true,
+	"POST /api/v1/auth/api-keys":                                        true,
+	"POST /api/v1/auth/admin/access-review/signoff":                     true,
+	"POST /api/v1/auth/admin/audit/integrity/verify":                    true,
+}
 
 // publicAuthRoutes registers the /api/v1/auth routes that take no token.
 func publicAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, setupHandler *handler.SetupHandler, internalAPIToken string) {
@@ -17,7 +48,7 @@ func publicAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, setupHandl
 	// CSRF: a cross-site form cannot send that content type without a preflight).
 	r.With(handler.RequireJSON).Post("/register", authHandler.Register)
 	r.With(handler.RequireJSON).Post("/login", authHandler.Login)
-	r.Post("/logout", authHandler.Logout)
+	r.With(jsonbody.NoFields).Post("/logout", authHandler.Logout)
 	// OIDC login (provider chosen by configuration); the session it sets is
 	// the same cookie a password login sets.
 	r.Get("/oidc/config", authHandler.OIDCConfig)
@@ -33,7 +64,7 @@ func publicAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, setupHandl
 	r.With(internalauth.Middleware(internalAPIToken)).Post("/internal/investigator-token", authHandler.InvestigatorToken)
 	// API key → access token (Authorization: Bearer kbk_…); the gateway
 	// rate-limits it like sign-in.
-	r.Post("/token", authHandler.ExchangeAPIKey)
+	r.With(jsonbody.NoFields).Post("/token", authHandler.ExchangeAPIKey)
 
 	// Setup: only "is a cluster registered yet" is public (login page routing).
 	r.Get("/setup", setupHandler.GetSetupPublic)
@@ -54,6 +85,7 @@ func topLevelRoutes(r chi.Router, authMiddleware, clusterListAuth func(http.Hand
 		r.Use(authMiddleware)
 		r.Use(handler.AdminWritesGate(auditStore))
 		r.Use(pathparams.Unescape)
+		r.Use(jsonbody.NoFieldsOutside(writeBodies))
 
 		r.Post("/api/v1/clusters", clustersHandler.RegisterCluster)
 		r.Post("/api/v1/clusters/validate", clustersHandler.ValidateCluster)
@@ -72,6 +104,7 @@ func topLevelRoutes(r chi.Router, authMiddleware, clusterListAuth func(http.Hand
 // group, where pathparams.Unescape sees the matched route.
 func protectedAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, roleHandler *handler.RoleHandler, setupHandler *handler.SetupHandler, auditStore audit.Store) {
 	r.Use(pathparams.Unescape)
+	r.Use(jsonbody.NoFieldsOutside(writeBodies))
 	sessionOnly := func(action string) func(http.Handler) http.Handler {
 		return handler.RefuseAPIKeyToken(auditStore, action)
 	}

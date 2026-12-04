@@ -8,7 +8,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
@@ -85,12 +85,9 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 	// The server's write deadline runs from about now; a big answer still waiting for its place by writeBy is not sent.
 	writeBy := time.Now().Add(callWriteLimit - answerWriteMargin)
 
-	decoder := json.NewDecoder(r.Body)
-	decoder.UseNumber()
-
 	var req ToolCallRequest
-	if err := decoder.Decode(&req); err != nil {
-		respondJSON(w, http.StatusBadRequest, ToolCallResponse{Error: "invalid json"})
+	if err := jsonbody.DecodeNumbers(r.Body, &req); err != nil {
+		respondJSON(w, http.StatusBadRequest, ToolCallResponse{Error: jsonbody.Detail("invalid json", err)})
 		return
 	}
 	if req.Name == "" {

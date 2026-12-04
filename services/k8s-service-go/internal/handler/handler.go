@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -33,6 +32,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/probe"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -262,7 +262,7 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 // registry failures.
 func statusForError(err error) int {
 	switch {
-	case errors.Is(err, k8s.ErrBadInput):
+	case errors.Is(err, k8s.ErrBadInput), jsonbody.Refused(err):
 		// the caller's own text, whatever words it holds ("forbidden" in a kind's name is not a refusal)
 		return http.StatusBadRequest
 	case errors.Is(err, auth.ErrNoPerson):
@@ -329,11 +329,12 @@ func isClusterUnreachable(msg string) bool {
 	return false
 }
 
-// decodeJSON decodes the request body into the given target.
+// decodeJSON decodes the request body into the given target, refusing a field the target does not have
+// (jsonbody.Decode).
 func decodeJSON(r *http.Request, target interface{}) error {
 	if r.Body == nil {
 		return fmt.Errorf("request body is empty")
 	}
 	defer r.Body.Close()
-	return json.NewDecoder(r.Body).Decode(target)
+	return jsonbody.Decode(r.Body, target)
 }

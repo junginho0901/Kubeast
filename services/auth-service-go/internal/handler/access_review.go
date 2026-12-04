@@ -20,6 +20,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -244,8 +245,8 @@ func (h *AuthHandler) AdminAccessReviewSignoff(w http.ResponseWriter, r *http.Re
 	}
 	var req signoffRequest
 	if r.Body != nil {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-			response.Error(w, http.StatusBadRequest, "Invalid JSON body")
+		if err := jsonbody.Decode(r.Body, &req); err != nil && !errors.Is(err, io.EOF) {
+			response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid JSON body", err))
 			return
 		}
 	}

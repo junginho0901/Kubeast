@@ -13,6 +13,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/ws"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 )
 
 // Register attaches every protected API route to the given router (config.RoleAll). The
@@ -29,7 +30,7 @@ func Register(r chi.Router, h *handler.Handler, wsMux *ws.Multiplexer) {
 // socket) for "all" and "api", the streams (RegisterStreams) for "all" and "stream". A route of the other role is
 // not registered and answers 404.
 func RegisterRole(r chi.Router, h *handler.Handler, wsMux *ws.Multiplexer, role config.Role) {
-	r = sharingReads(r, h)
+	r = sharingReads(r.With(jsonbody.NoFieldsOutside(WriteBodies)), h)
 	if role.ServesAPI() {
 		RegisterCluster(r, h)
 		RegisterPods(r, h)
