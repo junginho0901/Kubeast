@@ -62,7 +62,7 @@ func (h *Handler) RollbackWorkload(w http.ResponseWriter, r *http.Request) {
 		Revision int64 `json:"revision"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
-		h.handleError(w, err)
+		response.Error(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 	if body.Revision <= 0 {

@@ -143,8 +143,8 @@ func refusedForItsBody(w *httptest.ResponseRecorder) bool {
 }
 
 // Every write route on the router, whichever a new one turns out to be: a body naming a field its handler does not read
-// is a 400 naming that field, and nothing is written; a route of routes.WriteBodies takes a body of its own fields, and
-// every other route its empty body and {}.
+// is a 400 naming that field, and nothing is written; a route of routes.WriteBodies answers a body that is not JSON 400
+// too and takes a body of its own fields, and every other route its empty body and {}.
 func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 	rig, payload := fieldsRig(t)
 	fill := strings.NewReplacer("{namespace}", "shop", "{name}", "probe", "{deployment_name}", "probe", "{pod_name}", "probe", "{id}", "1",
@@ -182,8 +182,11 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 			if w := rig.do(method, target, withStrayField(t, known)); !refusedForTheField(w) {
 				t.Errorf("a field more: %d %s", w.Code, w.Body.String())
 			}
+			if w := rig.do(method, target, "not json"); w.Code != http.StatusBadRequest {
+				t.Errorf("a body that is not JSON: %d %s", w.Code, w.Body.String())
+			}
 			if got := rig.cluster.seenWrites(); len(got) != 0 {
-				t.Errorf("a field more: writes went out %v", got)
+				t.Errorf("a field more or not JSON: writes went out %v", got)
 			}
 			if w := rig.do(method, target, known); refusedForItsBody(w) {
 				t.Errorf("its own fields: %d %s", w.Code, w.Body.String())

@@ -262,7 +262,7 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 // registry failures.
 func statusForError(err error) int {
 	switch {
-	case errors.Is(err, k8s.ErrBadInput), jsonbody.Refused(err):
+	case errors.Is(err, k8s.ErrBadInput):
 		// the caller's own text, whatever words it holds ("forbidden" in a kind's name is not a refusal)
 		return http.StatusBadRequest
 	case errors.Is(err, auth.ErrNoPerson):
