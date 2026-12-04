@@ -502,23 +502,31 @@ def _note_refusal(sdk, message, seen: dict) -> None:
             seen["resets_at"] = info.resets_at
 
 
+def _shown(text: str) -> str:
+    """Claude Code's own text in an error (its stderr lines, an exception, an error result), which the chat, the model
+    Test and an alert investigation show, log and audit: every credential rule whatever REDACTION_ENABLED and
+    REDACTION_DISABLE say, and the personal data rules as the text a model reads gets them (REDACTION_PII)."""
+    from app.services.redact import NUMBERED_KINDS, Options, from_env, redact_text
+    env = from_env()
+    rules = Options(enabled=True, pii=env.enabled and env.pii, numbered=env.numbered,
+                    disabled=env.disabled & set(NUMBERED_KINDS))
+    return redact_text(text, rules)[0]
+
+
 def _failure(err: Exception, stderr: deque, seen: Optional[dict] = None, unsent: str = "") -> ClaudeCodeError:
-    from app.services.redact import redact_text
     text = str(err) or type(err).__name__
     tail = " | ".join(stderr)
-    message, _ = redact_text(f"{text}: {tail}" if tail else text)
+    message = _shown(f"{text}: {tail}" if tail else text)
     head = f"Claude Code failed ({unsent})" if unsent else "Claude Code failed"
     return ClaudeCodeError(f"{head}: {message.strip()[:600]}", **(seen or {}))
 
 
 def _ended(stderr: deque, seen: dict, unsent: str = "") -> ClaudeCodeError:
     """A run that gave no result message: why, where known (a question that did not reach it), and the CLI's last lines."""
-    from app.services.redact import redact_text
     text = "Claude Code ended without a result" + (f": {unsent}" if unsent else "")
     tail = " | ".join(stderr)
     if tail:
-        message, _ = redact_text(tail)
-        text += f" | {message.strip()[:600]}"
+        text += f" | {_shown(tail).strip()[:600]}"
     return ClaudeCodeError(text, **seen)
 
 
@@ -579,10 +587,9 @@ def _result_error(result, seen: Optional[dict] = None, stop: Optional[_Stop] = N
         return None
     if stop is not None and stop.cut(result):
         return None
-    from app.services.redact import redact_text
     detail = result.result or "; ".join(result.errors or []) or result.subtype
     status = f" (HTTP {result.api_error_status})" if getattr(result, "api_error_status", None) else ""
-    message, _ = redact_text(str(detail))
+    message = _shown(str(detail))
     return ClaudeCodeError(f"Claude Code{status}: {message.strip()[:600]}", **(seen or {}))
 
 
