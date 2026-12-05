@@ -12,11 +12,12 @@
 ## 요약
 
 - `features.sharedWatch.firstRows` · `features.sharedWatch.firstRowsCheck`는 새 값이고 0.8.3에서 가져온 값(`--reset-then-reuse-values`)에서도 꺼져 있습니다. 끄면 차트는 이 둘에 대해 0.8.3과 같게 렌더합니다. k8s-service에 새 변수가 없고, `GET /api/v1/cluster/features`에 `sharedWatch` 키가 없으며, 실시간 목록의 모든 프레임이 전과 같은 바이트입니다([1](#1-저절로-바뀌는-것)).
-- k8s-service의 `/metrics`에 첫 행을 끈 동안 0인 counter 두 무리가 새로 생깁니다: `kubeast_shared_first_rows_total` · `kubeast_shared_first_rows_check_total`([메트릭](metrics.md)).
+- k8s-service의 `/metrics`에 첫 행을 끈 동안 0인 counter 두 무리가 새로 생깁니다: `kubeast_shared_first_rows_total` · `kubeast_shared_first_rows_check_total`([메트릭](metrics.md)). counter `kubeast_k8s_access_answers_dropped_total`과 gauge `kubeast_grant_watch_up`도 새로 생깁니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - `PUT /api/v1/sharedwatch/off`의 끄기 목록이 `firstRows` · `checkFirstRows`를 받습니다([운영](operations.md)).
 - 데이터베이스 스키마는 37 그대로이고 이주는 없습니다.
 - `images.postgres`가 `postgres:18.7-alpine3.24`라서 차트에 든 PostgreSQL 파드가 업그레이드 중 한 번 다시 뜹니다([1.6](#16-차트에-든-postgresql-이미지)).
-- 대상 클러스터에 새로 필요한 것은 없습니다([대상 클러스터 요구 사항](cluster-requirements.md)).
+- 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
+- 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
 - 역할 편집 화면의 Restart 키(`resource.workload.restart`)로 이제 워크로드를 재시작할 수 있습니다. 재시작 단추와 AI 모두 해당합니다([1.1](#11-restart-키)).
 - Claude 구독에서: 모델 설정의 답변 길이를 쓰고, 길이에서 잘린 답을 한 답으로 읽고, 실패한 실행도 토큰을 세며, Claude Code가 파드 디스크에 세션 기록을 남기지 않습니다([1.2](#12-claude-구독-실행)).
 - 아무것도 오지 않는 실시간 목록 소켓은 60초가 아니라 30초 뒤에 놓고, 20초 안에 열리지 않은 소켓도 놓습니다. 파드가 바뀌는 동안 릴리스가 다른 콘솔과 k8s-service는 60초를 그대로 씁니다([1.3](#13-실시간-목록-소켓), [3](#3-파드가-바뀌는-동안)).
@@ -64,11 +65,6 @@
 
 - k8s-service 파드마다 `/metrics`에 새 두 무리가 모든 계열 0으로 나옵니다. 서비스의 계열 수를 세는 대시보드나 알람은 이것을 봅니다.
 - 이 릴리스가 쓰는 끄기 목록은 새 두 칸을 `true`일 때만 적습니다. 그래서 둘을 정하지 않은 목록은 0.8.3이 쓴 바이트와 같습니다.
-- 기본 설치의 동작이 바뀝니다. 사용자 본인으로 요청을 보내는 설치(`auth.impersonation.enabled`, 기본값)에서는 각 k8s-service 파드가 권한 확인 답을 보관하는 클러스터마다 RoleBinding, ClusterRoleBinding, Role, ClusterRole을 `kubeast:cache`로 watch하고 10분 동안 쓰지 않으면 멈춥니다. `kubeast:cluster-reader`는 v0.7.4부터 이 읽기를 허용하며 차트의 RBAC는 바뀌지 않습니다. 관리자가 바인딩이나 롤을 지우면 그것이 덮던 권한이 그 사람에게서 Pods 페이지, 노드·네임스페이스 목록, 대시보드 개수, 공유 읽기 모두에서 즉시 멈춥니다. 0.8.3에서는 최대 1분 동안 계속 보였습니다. 롤에서 뺀 규칙은 첫 변경이면 즉시, 그 뒤의 변경이면 1초 안에 반영되고, 롤 변경이 닿는 실시간 목록은 다음 훑기(5초)에 다시 물어봅니다. 규칙만 더하는 롤(`view`·`edit`·`admin`에 CRD가 더해짐)은 허락 답을 지우지 않습니다. 이 객체 밖에서 준 권한(인가 웹훅, Node authorizer)은 여전히 최대 1분 동안 반영됩니다.
-- 메모리: 파드마다 주체, 가리키는 롤, 규칙만 남긴 객체를 들고 있으며 바인딩 5 000개와 롤 2 000개 클러스터에서 약 5~6 MiB이고 쓰는 클러스터마다 한 벌입니다(추정치이며 [아키텍처](architecture.md)의 설치 크기별 측정값에는 들어 있지 않습니다).
-- 등록한 클러스터마다 확인합니다. `kubectl --context <cluster> auth can-i watch rolebindings -A --as=kubeast:cache --as-group=kubeast:viewer`가 `yes`여야 하고 `clusterrolebindings`, `roles`, `clusterroles`도 같습니다. v0.7.4 이전의 `impersonation-rbac.yaml`을 넣은 클러스터나 `auth.impersonation.clusterRoles: false`로 설치한 클러스터는 `no`이므로 현재 파일을 다시 넣으세요(`scripts/render-target-rbac.sh`). 그 전까지는 0.8.3처럼 답이 시간으로 끝나고 `kubeast_grant_watch_up{cluster}`는 0이며 k8s-service가 5분마다 로그 한 줄을 남깁니다.
-- `kubeast_k8s_access_answers_dropped_total{reason}`와 `kubeast_grant_watch_up{cluster}`는 새 메트릭입니다([메트릭](metrics.md)).
-
 ### 1.6 차트에 든 PostgreSQL 이미지
 
 차트는 이제 `images.postgres`를 PostgreSQL과 Alpine 버전을 고정한 `postgres:18.7-alpine3.24`로 둡니다. [0.8.2 쪽](upgrade-0.8.2.md#17-차트에-든-postgresql-이미지)이 0.8.2 다음 릴리스에서 한다고 적은 것입니다. 0.8.3은 새 PostgreSQL 18 · Alpine 빌드가 나올 때마다 옮겨 가는 태그 `postgres:18-alpine`을 썼습니다. 파드는 노드에 그 이름의 이미지가 없을 때만 받으므로, 노드마다 처음 받은 빌드에 머물렀습니다.
@@ -88,6 +84,13 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - 첫 JSON 값 뒤에 값이 하나 더 있는 본문도 400으로 거절합니다(`the body holds more than one JSON value`).
 - 내용이 자유로운 필드는 어떤 키든 받습니다. 네임스페이스의 `labels`, 메시지의 `tool_calls`, 도구 호출의 `arguments`, YAML과 Helm values 글이 그렇습니다.
 - 할 일: 이 API를 부르는 스크립트는 API가 문서에 적은 필드만 보냅니다. 경로마다 받는 입력은 [입력 규칙](input-rules.md)에 있습니다. 400이 적은 필드를 빼거나 문서대로 고치세요. 콘솔, AI 도구, MCP 서버, 이 저장소의 스크립트는 이미 그 필드만 보냅니다.
+
+### 1.8 RBAC 변경 때 지우는 권한 확인 답
+
+- 기본 설치의 동작이 바뀝니다. 사용자 본인으로 요청을 보내는 설치(`auth.impersonation.enabled`, 기본값)에서는 각 k8s-service 파드가 권한 확인 답을 보관하는 클러스터마다 RoleBinding, ClusterRoleBinding, Role, ClusterRole을 `kubeast:cache`로 watch하고 10분 동안 쓰지 않으면 멈춥니다. `kubeast:cluster-reader`는 v0.7.4부터 이 읽기를 허용하며 차트의 RBAC는 바뀌지 않습니다. 관리자가 바인딩이나 롤을 지우면 그것이 덮던 권한이 그 사람에게서 Pods 페이지, 노드·네임스페이스 목록, 대시보드 개수, 공유 읽기 모두에서 즉시 멈춥니다. 0.8.3에서는 최대 1분 동안 계속 보였습니다. 롤에서 뺀 규칙은 첫 변경이면 즉시, 그 뒤의 변경이면 1초 안에 반영되고, 롤 변경이 닿는 실시간 목록은 다음 훑기(5초)에 다시 물어봅니다. 규칙만 더하는 롤(`view`·`edit`·`admin`에 CRD가 더해짐)은 허락 답을 지우지 않습니다. 이 객체 밖에서 준 권한(인가 웹훅, Node authorizer)은 여전히 최대 1분 동안 반영됩니다.
+- 메모리: 파드마다 주체, 가리키는 롤, 규칙만 남긴 객체를 들고 있으며 바인딩 5 000개와 롤 2 000개 클러스터에서 약 5~6 MiB이고 쓰는 클러스터마다 한 벌입니다(추정치이며 [아키텍처](architecture.md)의 설치 크기별 측정값에는 들어 있지 않습니다).
+- 등록한 클러스터마다 확인합니다. `kubectl --context <cluster> auth can-i watch rolebindings -A --as=kubeast:cache --as-group=kubeast:viewer`가 `yes`여야 하고 `clusterrolebindings`, `roles`, `clusterroles`도 같습니다. v0.7.4 이전의 `impersonation-rbac.yaml`을 넣은 클러스터나 `auth.impersonation.clusterRoles: false`로 설치한 클러스터는 `no`이므로 현재 파일을 다시 넣으세요(`scripts/render-target-rbac.sh`). 그 전까지는 0.8.3처럼 답이 시간으로 끝나고 `kubeast_grant_watch_up{cluster}`는 0이며 k8s-service가 5분마다 로그 한 줄을 남깁니다.
+- `kubeast_k8s_access_answers_dropped_total{reason}`와 `kubeast_grant_watch_up{cluster}`는 새 메트릭입니다([메트릭](metrics.md)).
 
 ## 2. 첫 행 켜기
 
