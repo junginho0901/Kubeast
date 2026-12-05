@@ -289,7 +289,7 @@ func TestOnlyTheSharedListReadsReadAsKubeastCache(t *testing.T) {
 	wantK8s := map[string]map[string]int{
 		"readsAsCacheKey": {"SharedListReader": 1, "readsAsCache": 1},
 		"readsAsCache":    {"clientsetCtx": 1},
-		"listClient":      {"type clientBundle": 1, "buildClientBundle": 1, "SharedListAccess": 1, "clientsetCtx": 1},
+		"listClient":      {"type clientBundle": 1, "buildClientBundle": 1, "sharedListAccess": 1, "clientsetCtx": 1},
 	}
 	for name, want := range wantK8s {
 		if got := inK8s[name]; !maps.Equal(got, want) {

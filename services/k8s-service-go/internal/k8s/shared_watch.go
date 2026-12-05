@@ -244,7 +244,8 @@ func (s *Service) strictAnswer(ctx context.Context, b *clientBundle, attrs autho
 	if s.answered.askedAgain(key, time.Now()) {
 		ctx = askingAgain(ctx)
 	}
-	who := s.whoOf(ctx, b)
+	s.grantWatchFor(ctx, b)
+	who := s.whoOf(ctx, b, attrs)
 	_, err := s.askOnce(ctx, b, key, func(ctx context.Context) (bool, error) {
 		accessReviews.asPerson.Inc()
 		review, err := b.authz.SelfSubjectAccessReviews().Create(ctx, &authorizationv1.SelfSubjectAccessReview{

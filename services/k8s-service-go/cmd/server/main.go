@@ -390,6 +390,13 @@ func main() {
 	wsMux.MaxWatchOpenings = cfg.WSWatchOpeningConcurrency
 	wsMux.WatchStreamWindow = cfg.WSWatchStreamWindowKiB << 10
 	h.SetWatchLimits(wsMux)
+	// Where people are asked as themselves, each cluster's RBAC is watched from the first answer kept about access, so a
+	// grant taken away drops the answers kept about it at once, on the default screens and the shared reads alike, and the
+	// live lists of those it names are asked again (internal/k8s grant_watch.go). This is the one place that turns it on.
+	if cfg.ImpersonationEnabled {
+		k8sSvc.EnableGrantWatch()
+		k8sSvc.OnGrantsChanged(wsMux.GrantsChanged)
+	}
 	// The live node lists of a cluster share the overview informer's node watch when the chart turns it on
 	// (features.sharedWatch, alpha), with clusterScoped the lists of each other kind of the cluster share one watch as
 	// kubeast:cache (the namespaces the overview informer's), and with namespaced the lists of each namespaced kind one
@@ -413,13 +420,8 @@ func main() {
 		go switches.Run(switchCtx)
 		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Namespaces: k8sSvc, Upstream: k8sSvc, Checks: k8sSvc, Switch: switches, Audit: auditStore}
 		h.SetSharedSwitch(sharedwatch.Switcher{Store: store, Sync: switches, Notices: notices})
-		// the RBAC watch runs only where listReads is on; this is the one place that ties the two together
 		if limits.ListReads {
 			h.SetSharedListReads(switches)
-			// the cluster's RBAC is watched, so a grant taken away drops the answers kept about it at once and the
-			// live lists of those it names are asked again (internal/k8s grant_watch.go)
-			k8sSvc.EnableGrantWatch()
-			k8sSvc.OnGrantsChanged(wsMux.GrantsChanged)
 		}
 		// A live list on a hub that asks for them gets its first rows over its socket from the one list read
 		// (features.sharedWatch.firstRows, alpha); off, a REQUEST's rows is read as nothing.

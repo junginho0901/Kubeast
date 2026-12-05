@@ -59,7 +59,7 @@ auth:
     userPrefix: ""  # 예: kubeast:user: — 사람의 주소 앞에 붙음. 주소로 묶은 User 바인딩은 적용되지 않게 됨(cluster-requirements §1)
     # kubeast:cache로 읽어 보여 주는 화면은 그 사람이 그것을 list·get할 수 있는지 먼저 묻습니다. 켜면 그 읽기 확인을
     # 그룹 집합마다 한 번 kubeast:group-check:<시작마다 만든 꼬리>로 묻고, 허용 답을 같은 그룹의 모든 사람에게 최대 1분
-    # 씁니다. 거절은 그 사람으로 다시 묻습니다. 그 확인은 클러스터 감사 로그에 그 이름으로 남습니다. 모든 인가기가
+    # 씁니다(클러스터의 RBAC가 권한을 빼면 RBAC watch가 즉시 지웁니다). 거절은 그 사람으로 다시 묻습니다. 그 확인은 클러스터 감사 로그에 그 이름으로 남습니다. 모든 인가기가
     # 그 이름과 그 사람의 그룹에 허용한 것을 그 사람에게도 허용한다는 조건에 기댑니다. RBAC 앞이든 뒤든 사용자 이름에
     # 따라 답하는 인가기가 있거나, Kubeast가 대신할 수 있는 사용자 이름을 제한한 클러스터는 목록에 넣고, 그 이름은
     # 바인딩하지 마세요(cluster-requirements §1).
@@ -474,9 +474,9 @@ features:
                              # 그 사람으로 읽습니다. pods · events · namespaces는 따로 나눠 읽는 길이 있습니다. kubeast:cache가 거절되거나
                              # 실패한 읽기는 사람마다 자기 신원으로 다시 읽습니다. 종류의 watch를 사람마다로 되돌리는 것(excludeKinds,
                              # excludeClusters, 끄기 목록)은 그 읽기도 되돌리고, 끄기 목록의 listReads는 서버가 도는 중 이 읽기만 끕니다
-                             # (operations.md). 켜면 각 k8s-service가 RoleBinding, ClusterRoleBinding, Role, ClusterRole도
-                             # kubeast:cache로 watch하다가 하나가 바뀌면 보관한 답을 지웁니다. 바인딩이 지워진 사람은 즉시 다시
-                             # 묻고, 이 객체 밖에서 준 권한은 최대 1분 동안 반영됩니다
+                             # (operations.md). 클러스터의 RoleBinding, ClusterRoleBinding, Role, ClusterRole이 권한을 빼면 보관한
+                             # 답도 즉시 지웁니다(auth.impersonation을 켠 곳이면 이 스위치와 상관없이 각 k8s-service가 두는 watch).
+                             # 바인딩이 지워진 사람은 즉시 다시 묻고, 이 객체 밖에서 준 권한은 최대 1분 동안 반영됩니다
     firstRows: false         # (alpha) listReads를 켠 채로만(아니면 차트가 멈춤): 읽기를 나눠 쓰는 종류의 실시간 목록이 화면이 목록을
                              # 직접 읽는 대신(첫 읽기와 RESYNC 뒤 다시 읽기) 그 kubeast:cache 읽기 한 번에서 첫 행을 이미 열린
                              # WebSocket으로 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고(그 사람의 Kubeast 권한이

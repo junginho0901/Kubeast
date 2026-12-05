@@ -567,7 +567,8 @@ func (s *Service) mayDo(ctx context.Context, b *clientBundle, what string, attrs
 	if s.answered.askedAgain(key, time.Now()) {
 		ctx = askingAgain(ctx)
 	}
-	who := s.whoOf(ctx, b)
+	s.grantWatchFor(ctx, b)
+	who := s.whoOf(ctx, b, attrs)
 	// The key holds the cluster and the identity the review goes out as, all its answer depends on.
 	return s.askOnce(ctx, b, key, func(ctx context.Context) (bool, error) {
 		if known, ok := s.rememberedAccess(ctx, key, what); ok {

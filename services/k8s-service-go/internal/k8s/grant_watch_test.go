@@ -169,9 +169,10 @@ func TestABindingOfAGroupDropsTheGroupsSharedAnswer(t *testing.T) {
 	r.started(t)
 	ctx := person("alice@example.com")
 	end := time.Now().Add(time.Minute)
-	r.s.accessAnswers.set("shared-op", true, end, r.s.groupsWho(ctx, r.b, []string{"kubeast:authenticated", "kubeast:operator"}))
-	r.s.accessAnswers.set("shared-view", true, end, r.s.groupsWho(ctx, r.b, []string{"kubeast:authenticated", "kubeast:viewer"}))
-	r.s.accessAnswers.set("op-person", true, end, answerWho{cluster: "a", user: "carol@example.com", groups: []string{"kubeast:operator"}, epoch: r.s.accessAnswers.currentEpoch()})
+	q := authorizationv1.ResourceAttributes{Verb: "list", Group: "apps", Resource: "deployments", Namespace: "shop"}
+	r.s.accessAnswers.set("shared-op", true, end, r.s.groupsWho(ctx, r.b, []string{"kubeast:authenticated", "kubeast:operator"}, q))
+	r.s.accessAnswers.set("shared-view", true, end, r.s.groupsWho(ctx, r.b, []string{"kubeast:authenticated", "kubeast:viewer"}, q))
+	r.s.accessAnswers.set("op-person", true, end, answerWho{cluster: "a", user: "carol@example.com", groups: []string{"kubeast:operator"}, epoch: r.s.accessAnswers.currentEpoch(), q: questionOf(q), at: time.Now().UnixNano()})
 	has := func(key string) bool { _, ok := r.s.accessAnswers.get(key, time.Now()); return ok }
 	if err := r.cs.RbacV1().RoleBindings("shop").Delete(context.Background(), "rb-g", metav1.DeleteOptions{}); err != nil {
 		t.Fatal(err)
@@ -185,10 +186,11 @@ func TestABindingOfAGroupDropsTheGroupsSharedAnswer(t *testing.T) {
 	}
 }
 
-// A change of a role's rules drops every answer of the cluster, the first at once and the rest within a second as one
-// drop; an update that changes no rule drops nothing.
-func TestARoleRuleChangeDropsEveryAnswerOfTheClusterOnceASecond(t *testing.T) {
-	r := newGrantRig(t, true, clusterRole("view", "list"))
+// A change of a role's rules that takes a rule away drops the allows it covered of the people its bindings name, the
+// first change at once and the rest within a second as one drop; an update that changes no rule drops nothing.
+func TestARoleRuleChangeDropsTheAllowsOfItsBindingsPeopleOnceASecond(t *testing.T) {
+	verbs := []string{"list", "watch", "get", "create", "update", "patch", "delete", "deletecollection", "bind", "escalate"}
+	r := newGrantRig(t, true, clusterRole("view", verbs...), roleBinding("rb", "alice@example.com"))
 	r.started(t)
 	ctx := person("alice@example.com")
 	if got := r.s.SharedListAccess(ctx, "apps", "deployments", "shop"); got != "" {
@@ -198,7 +200,7 @@ func TestARoleRuleChangeDropsEveryAnswerOfTheClusterOnceASecond(t *testing.T) {
 	var gens []uint64
 	var gm sync.Mutex
 	r.s.OnGrantsChanged(func(cluster string, users, groups map[string]bool, all bool) {
-		if all {
+		if users["alice@example.com"] {
 			drops.Add(1)
 			gm.Lock()
 			gens = append(gens, r.s.grantGen("a").Load())
@@ -208,7 +210,7 @@ func TestARoleRuleChangeDropsEveryAnswerOfTheClusterOnceASecond(t *testing.T) {
 	genBefore := r.s.grantGen("a").Load()
 
 	// a label alone is no change of the rules
-	role := clusterRole("view", "list")
+	role := clusterRole("view", verbs...)
 	role.Labels = map[string]string{"x": "y"}
 	if _, err := r.cs.RbacV1().ClusterRoles().Update(context.Background(), role, metav1.UpdateOptions{}); err != nil {
 		t.Fatal(err)
@@ -218,16 +220,15 @@ func TestARoleRuleChangeDropsEveryAnswerOfTheClusterOnceASecond(t *testing.T) {
 		t.Fatalf("a label changed: %d drops, answer kept %v, generation moved %v", drops.Load(), r.kept(ctx), r.s.grantGen("a").Load() != genBefore)
 	}
 
-	verbs := []string{"list", "watch", "get", "create", "update", "patch", "delete", "deletecollection", "bind", "escalate"}
-	for i := range verbs {
-		if _, err := r.cs.RbacV1().ClusterRoles().Update(context.Background(), clusterRole("view", verbs[:i+1]...), metav1.UpdateOptions{}); err != nil {
+	for i := range verbs[:len(verbs)-1] {
+		if _, err := r.cs.RbacV1().ClusterRoles().Update(context.Background(), clusterRole("view", verbs[i+1:]...), metav1.UpdateOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	grantEventually(t, func() bool { return drops.Load() >= 1 }, "the first drop")
 	time.Sleep(grantChangeCoalesce + 400*time.Millisecond)
 	if n := drops.Load(); n < 1 || n > 2 {
-		t.Errorf("ten changes made %d drops, want at most two", n)
+		t.Errorf("nine changes made %d drops, want at most two", n)
 	}
 	if r.kept(ctx) {
 		t.Error("an answer stayed after the roles changed")
@@ -310,8 +311,9 @@ func TestFirstRowsAccessIsLetInWhileTheGrantWatchIsInStep(t *testing.T) {
 	}
 }
 
-// With listReads off nothing watches RBAC and no line of the new counter is made.
-func TestNoGrantWatchWhileListReadsIsOff(t *testing.T) {
+// While the watch is not enabled (main enables it only where auth.impersonation is on) nothing watches RBAC, every
+// check keeps its answer as before and no line of the new counter is made.
+func TestNoGrantWatchWhileImpersonationIsOff(t *testing.T) {
 	families := func() int {
 		reg := prometheus.NewPedanticRegistry()
 		reg.MustRegister(accessAnswersDropped)
@@ -341,10 +343,10 @@ func TestNoGrantWatchWhileListReadsIsOff(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond)
 	if n := len(r.cs.Actions()); n != 0 {
-		t.Errorf("the RBAC client got %d requests with listReads off", n)
+		t.Errorf("the RBAC client got %d requests with the watch off", n)
 	}
 	if r.b.grants != nil {
-		t.Error("a grant watch is running with listReads off")
+		t.Error("a grant watch is running with the watch off")
 	}
 	if got := families(); got != before {
 		t.Errorf("the new counter has %d lines, had %d", got, before)

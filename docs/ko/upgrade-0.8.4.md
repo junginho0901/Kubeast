@@ -64,7 +64,10 @@
 
 - k8s-service 파드마다 `/metrics`에 새 두 무리가 모든 계열 0으로 나옵니다. 서비스의 계열 수를 세는 대시보드나 알람은 이것을 봅니다.
 - 이 릴리스가 쓰는 끄기 목록은 새 두 칸을 `true`일 때만 적습니다. 그래서 둘을 정하지 않은 목록은 0.8.3이 쓴 바이트와 같습니다.
-- `features.sharedWatch.listReads`를 켜면 각 k8s-service 파드가 `kubeast:cache`로 RoleBinding, ClusterRoleBinding, Role, ClusterRole도 watch합니다(`kubeast:cluster-reader`가 이미 허용). 관리자가 바인딩이나 롤을 지우면 그 사람에게 가던 공유 읽기, 합류, 첫 행이 즉시 멈춥니다. 0.8.3에서는 최대 1분 동안 계속 갔습니다. 이 객체 밖에서 준 권한은 여전히 최대 1분 동안 반영됩니다. `kubeast_k8s_access_answers_dropped_total`이 지운 횟수를 셉니다.
+- 기본 설치의 동작이 바뀝니다. 사용자 본인으로 요청을 보내는 설치(`auth.impersonation.enabled`, 기본값)에서는 각 k8s-service 파드가 권한 확인 답을 보관하는 클러스터마다 RoleBinding, ClusterRoleBinding, Role, ClusterRole을 `kubeast:cache`로 watch하고 10분 동안 쓰지 않으면 멈춥니다. `kubeast:cluster-reader`는 v0.7.4부터 이 읽기를 허용하며 차트의 RBAC는 바뀌지 않습니다. 관리자가 바인딩이나 롤을 지우면 그것이 덮던 권한이 그 사람에게서 Pods 페이지, 노드·네임스페이스 목록, 대시보드 개수, 공유 읽기 모두에서 즉시 멈춥니다. 0.8.3에서는 최대 1분 동안 계속 보였습니다. 규칙만 더하는 롤(`view`·`edit`·`admin`에 CRD가 더해짐)은 허락 답을 지우지 않습니다. 이 객체 밖에서 준 권한(인가 웹훅, Node authorizer)은 여전히 최대 1분 동안 반영됩니다.
+- 메모리: 파드마다 주체, 가리키는 롤, 규칙만 남긴 객체를 들고 있으며 바인딩 5 000개와 롤 2 000개 클러스터에서 약 5~6 MiB이고 쓰는 클러스터마다 한 벌입니다(추정치이며 [아키텍처](architecture.md)의 설치 크기별 측정값에는 들어 있지 않습니다).
+- 등록한 클러스터마다 확인합니다. `kubectl --context <cluster> auth can-i watch rolebindings -A --as=kubeast:cache --as-group=kubeast:viewer`가 `yes`여야 하고 `clusterrolebindings`, `roles`, `clusterroles`도 같습니다. v0.7.4 이전의 `impersonation-rbac.yaml`을 넣은 클러스터나 `auth.impersonation.clusterRoles: false`로 설치한 클러스터는 `no`이므로 현재 파일을 다시 넣으세요(`scripts/render-target-rbac.sh`). 그 전까지는 0.8.3처럼 답이 시간으로 끝나고 `kubeast_grant_watch_up{cluster}`는 0이며 k8s-service가 5분마다 로그 한 줄을 남깁니다.
+- `kubeast_k8s_access_answers_dropped_total{reason}`와 `kubeast_grant_watch_up{cluster}`는 새 메트릭입니다([메트릭](metrics.md)).
 
 ### 1.6 차트에 든 PostgreSQL 이미지
 

@@ -2,9 +2,6 @@ package k8s
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"log/slog"
 	"reflect"
 	"sync"
@@ -21,33 +18,36 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
-// A person's grant in a cluster is RBAC objects the cluster keeps. With features.sharedWatch.listReads on, each
-// k8s-service pod watches a cluster's RoleBindings, ClusterRoleBindings, Roles and ClusterRoles as kubeast:cache, so
-// that an answer it remembered about a person's access (accessAnswers) is dropped the moment the cluster's RBAC changes,
-// not when it ends: a binding drops the answers of the people and groups it names, a change of a role's rules every
-// answer of the cluster. What the watch does not see — a grant made by an authorization webhook or the Node authorizer —
-// stays as long as the answer is kept (up to a minute). The watch starts with the first use of the shared reads on the
-// cluster (SharedListAccess, a hub's join), and stops with the cluster's bundle or when nobody uses it for
-// overviewIdleTimeout, as the overview informers do.
+// A person's grant in a cluster is RBAC objects the cluster keeps. Where auth.impersonation is on, each k8s-service pod
+// watches a cluster's RoleBindings, ClusterRoleBindings, Roles and ClusterRoles as kubeast:cache, so that an answer it
+// remembered about a person's access (accessAnswers) is dropped when the cluster's RBAC changes, not when it ends. The
+// drop is as narrow as the change: a binding that no longer names a person drops that person's allows that the binding's
+// role covers (all of theirs when the role is not found); a role that lost rules drops the allows those rules covered, of
+// the people its bindings name; a binding or role that only gives drops the refusals of the people it names, so a grant
+// given back is seen at once. What the watch does not see, a grant made by an authorization webhook or the Node
+// authorizer, stays as long as the answer is kept (up to a minute). The watch starts with the first check that keeps an
+// answer on the cluster (mayDo, askAsGroups, strictAnswer), and stops with the cluster's bundle or when nobody uses it
+// for overviewIdleTimeout, as the overview informers do. While it is not in step, or when kubeast:cache may not read
+// RBAC, the answers end by their time, as they did before it.
 
 const (
-	// grantChangeCoalesce is how often a change of roles drops the whole cluster's answers: the first at once, those
-	// that follow within it as one drop at its end.
+	// grantChangeCoalesce is how often the changes of roles are acted on: the first at once, those that follow within it
+	// together at its end.
 	grantChangeCoalesce = time.Second
 	// grantSyncWait is how long a first rows' turn waits for the watch to come into step.
 	grantSyncWait = 2 * time.Second
-	// rulesMark holds a role's rules' hash in the object the informer keeps in their place.
-	rulesMark = "kubeast.io/rules-sha"
 	// systemAuthenticated is the group the API server puts every signed-in name in.
 	systemAuthenticated = "system:authenticated"
+	// roleRefIndex is the bindings' index by the role they name (byRoleRef).
+	roleRefIndex = "kubeast.io/roleRef"
 )
 
-// GrantChange is told, when the RBAC of cluster changed, whose answers were dropped: the user names and group names a
-// binding names, or all of the cluster's.
+// GrantChange is told, when the RBAC of cluster changed what people may do, the user names and group names whose
+// answers were dropped, or all of the cluster's people.
 type GrantChange = func(cluster string, users, groups map[string]bool, all bool)
 
-// EnableGrantWatch turns the RBAC watch on for the clusters this process answers shared reads about (the chart's
-// features.sharedWatch.listReads). Off, nothing watches RBAC and every answer lasts as it did.
+// EnableGrantWatch turns the RBAC watch on for the clusters this process keeps access answers about (main does where
+// auth.impersonation is on). Off, nothing watches RBAC and every answer lasts as it did.
 func (s *Service) EnableGrantWatch() { s.grantWatchOn.Store(true) }
 
 // OnGrantsChanged has fn told each drop of answers by the RBAC watch.
@@ -66,7 +66,8 @@ func (s *Service) notifyGrants(cluster string, users, groups map[string]bool, al
 	}
 }
 
-// grantGen is the count of the cluster's RBAC changes that every first rows' turn begun before must not send after.
+// grantGen is the count of the cluster's RBAC changes that may have taken access away, which every first rows' turn
+// begun before must not send after.
 func (s *Service) grantGen(cluster string) *atomic.Uint64 {
 	if v, ok := s.grantGens.Load(cluster); ok {
 		return v.(*atomic.Uint64)
@@ -111,6 +112,8 @@ func (s *Service) grantWatchFor(ctx context.Context, b *clientBundle) *grantWatc
 		}
 		if forbidden {
 			b.grantsFailedAt = time.Now()
+		} else {
+			grantWatchUp.DeleteLabelValues(g.cluster)
 		}
 	})
 	return b.grants
@@ -123,6 +126,7 @@ func (b *clientBundle) stopGrants() {
 	b.grantsClosed = true
 	if b.grants != nil {
 		b.grants.stopNow()
+		grantWatchUp.DeleteLabelValues(b.grants.cluster)
 		b.grants = nil
 	}
 }
@@ -137,55 +141,73 @@ type grantWatch struct {
 	stopped sync.Once
 	lastUse atomic.Int64 // unix nanoseconds
 
+	// what the informers hold, for the roles a binding names and the bindings a role is named by
+	rbs, crbs, roles, croles cache.Indexer
+
 	mu       sync.Mutex
 	lastDrop time.Time
 	pending  bool
+	pend     map[string][]rbacv1.PolicyRule // roles changed within the window: their rules before it
 	timer    *time.Timer
 }
 
-// slimRBAC is the informers' transform: a binding keeps its subjects and a role the hash of its rules, and nothing else
-// of what the cluster wrote, so what the watch holds is a fraction of the objects.
+// slimRBAC is the informers' transform: a binding keeps its subjects and the role it names, a role its rules, and
+// nothing else of what the cluster wrote, so what the watch holds is a fraction of the objects.
 func slimRBAC(obj interface{}) (interface{}, error) {
 	meta := func(o metav1.Object) metav1.ObjectMeta {
 		return metav1.ObjectMeta{Name: o.GetName(), Namespace: o.GetNamespace(), ResourceVersion: o.GetResourceVersion()}
 	}
 	switch o := obj.(type) {
 	case *rbacv1.RoleBinding:
-		return &rbacv1.RoleBinding{ObjectMeta: meta(o), Subjects: o.Subjects}, nil
+		return &rbacv1.RoleBinding{ObjectMeta: meta(o), Subjects: o.Subjects, RoleRef: o.RoleRef}, nil
 	case *rbacv1.ClusterRoleBinding:
-		return &rbacv1.ClusterRoleBinding{ObjectMeta: meta(o), Subjects: o.Subjects}, nil
+		return &rbacv1.ClusterRoleBinding{ObjectMeta: meta(o), Subjects: o.Subjects, RoleRef: o.RoleRef}, nil
 	case *rbacv1.Role:
-		m := meta(o)
-		m.Annotations = map[string]string{rulesMark: rulesHash(o.Rules, nil)}
-		return &rbacv1.Role{ObjectMeta: m}, nil
+		return &rbacv1.Role{ObjectMeta: meta(o), Rules: o.Rules}, nil
 	case *rbacv1.ClusterRole:
-		m := meta(o)
-		m.Annotations = map[string]string{rulesMark: rulesHash(o.Rules, o.AggregationRule)}
-		return &rbacv1.ClusterRole{ObjectMeta: m}, nil
+		return &rbacv1.ClusterRole{ObjectMeta: meta(o), Rules: o.Rules}, nil
 	}
 	return obj, nil
 }
 
-func rulesHash(rules []rbacv1.PolicyRule, agg *rbacv1.AggregationRule) string {
-	b, err := json.Marshal(struct {
-		Rules []rbacv1.PolicyRule
-		Agg   *rbacv1.AggregationRule
-	}{rules, agg})
-	if err != nil { // plain strings and lists of them
-		return "unreadable"
+// roleRefKey names the role a binding in ns names: a Role of the binding's namespace, or a ClusterRole.
+func roleRefKey(ns string, ref rbacv1.RoleRef) string {
+	if ref.Kind == "Role" {
+		return "Role/" + ns + "/" + ref.Name
 	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:16])
+	return "ClusterRole/" + ref.Name
+}
+
+// bindingRoleRefKeys is the informers' index by the role a binding names.
+func bindingRoleRefKeys(obj interface{}) ([]string, error) {
+	switch o := obj.(type) {
+	case *rbacv1.RoleBinding:
+		return []string{roleRefKey(o.Namespace, o.RoleRef)}, nil
+	case *rbacv1.ClusterRoleBinding:
+		return []string{roleRefKey("", o.RoleRef)}, nil
+	}
+	return nil, nil
+}
+
+func unwrapTombstone(obj interface{}) interface{} {
+	if tomb, ok := obj.(cache.DeletedFinalStateUnknown); ok {
+		return tomb.Obj
+	}
+	return obj
 }
 
 // newGrantWatch starts the four informers on client. onStop is called once when the watch stops on its own: idle, or
 // forbidden=true when kubeast:cache may not read RBAC. It is not called for stopNow.
 func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle time.Duration, onStop func(g *grantWatch, forbidden bool)) *grantWatch {
-	g := &grantWatch{s: s, cluster: cluster, gen: s.grantGen(cluster), stop: make(chan struct{}), synced: make(chan struct{})}
+	g := &grantWatch{s: s, cluster: cluster, gen: s.grantGen(cluster), stop: make(chan struct{}), synced: make(chan struct{}), pend: map[string][]rbacv1.PolicyRule{}}
 	g.touch()
+	grantWatchUp.WithLabelValues(cluster).Set(0)
 	f := informers.NewSharedInformerFactoryWithOptions(client, 0, informers.WithTransform(slimRBAC))
 	rbac := f.Rbac().V1()
 	rbs, crbs, roles, croles := rbac.RoleBindings().Informer(), rbac.ClusterRoleBindings().Informer(), rbac.Roles().Informer(), rbac.ClusterRoles().Informer()
+	_ = rbs.AddIndexers(cache.Indexers{roleRefIndex: bindingRoleRefKeys})
+	_ = crbs.AddIndexers(cache.Indexers{roleRefIndex: bindingRoleRefKeys})
+	g.rbs, g.crbs, g.roles, g.croles = rbs.GetIndexer(), crbs.GetIndexer(), roles.GetIndexer(), croles.GetIndexer()
 	var regs []cache.ResourceEventHandlerRegistration
 	add := func(inf cache.SharedIndexInformer, h cache.ResourceEventHandler) {
 		if reg, err := inf.AddEventHandler(h); err == nil {
@@ -199,15 +221,16 @@ func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle
 			}
 		},
 		UpdateFunc: func(oldObj, newObj interface{}) { g.bindingChanged(oldObj, newObj) },
-		DeleteFunc: func(obj interface{}) { g.bindingChanged(obj, nil) },
+		DeleteFunc: func(obj interface{}) { g.bindingChanged(unwrapTombstone(obj), nil) },
 	}
-	roleEvents := cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			if rulesOf(oldObj) != rulesOf(newObj) {
-				g.rulesChanged()
+	roleEvents := cache.ResourceEventHandlerDetailedFuncs{
+		AddFunc: func(obj interface{}, initial bool) {
+			if !initial {
+				g.roleEvent(nil, obj)
 			}
 		},
-		DeleteFunc: func(interface{}) { g.rulesChanged() },
+		UpdateFunc: func(oldObj, newObj interface{}) { g.roleEvent(oldObj, newObj) },
+		DeleteFunc: func(obj interface{}) { g.roleEvent(unwrapTombstone(obj), nil) },
 	}
 	add(rbs, bindings)
 	add(crbs, bindings)
@@ -222,7 +245,8 @@ func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle
 				return
 			}
 			forbiddenOnce.Do(func() {
-				slog.Warn("grant watch: kubeast:cache may not list and watch RBAC, first rows go to the person", "cluster", cluster)
+				slog.Warn("grant watch: kubeast:cache may not list and watch RBAC, answers about access end by their time", "cluster", cluster)
+				grantWatchUp.WithLabelValues(cluster).Set(0)
 				g.stopNow()
 				if onStop != nil {
 					go onStop(g, true)
@@ -244,8 +268,11 @@ func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle
 		if !cache.WaitForCacheSync(g.stop, hasSynced...) {
 			return
 		}
-		// what was answered before the watch was in step was not covered by it
-		g.dropCluster(droppedSync, false)
+		// what was asked before the watch was in step was not covered by it
+		n := s.accessAnswers.forgetBefore(cluster, time.Now())
+		accessAnswersDropped.WithLabelValues(droppedSync).Add(float64(n))
+		grantWatchUp.WithLabelValues(cluster).Set(1)
+		g.gen.Add(1)
 		close(g.synced)
 	}()
 
@@ -332,88 +359,149 @@ func (g *grantWatch) waitSynced(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-func rulesOf(obj interface{}) string {
-	if m, ok := obj.(metav1.Object); ok {
-		return m.GetAnnotations()[rulesMark]
-	}
-	return ""
-}
-
-// subjectsOf is the binding's subjects and the namespace a ServiceAccount of none belongs to.
-func subjectsOf(obj interface{}) ([]rbacv1.Subject, string) {
-	if tomb, ok := obj.(cache.DeletedFinalStateUnknown); ok {
-		obj = tomb.Obj
-	}
+// bindingOf is a binding's subjects, the namespace it is in ("" for a ClusterRoleBinding) and the role it names.
+func bindingOf(obj interface{}) ([]rbacv1.Subject, string, rbacv1.RoleRef) {
 	switch o := obj.(type) {
 	case *rbacv1.RoleBinding:
-		return o.Subjects, o.Namespace
+		return o.Subjects, o.Namespace, o.RoleRef
 	case *rbacv1.ClusterRoleBinding:
-		return o.Subjects, ""
+		return o.Subjects, "", o.RoleRef
 	}
-	return nil, ""
+	return nil, "", rbacv1.RoleRef{}
 }
 
-// bindingChanged drops the answers of the people and groups a binding named, before or after (old or new is nil for one
-// made or deleted), and tells those who follow. A binding whose subjects did not change drops nothing.
+// roleOf is a role's key (roleRefKey's) and rules.
+func roleOf(obj interface{}) (string, []rbacv1.PolicyRule, bool) {
+	switch o := obj.(type) {
+	case *rbacv1.Role:
+		return "Role/" + o.Namespace + "/" + o.Name, o.Rules, true
+	case *rbacv1.ClusterRole:
+		return "ClusterRole/" + o.Name, o.Rules, true
+	}
+	return "", nil, false
+}
+
+// subjectsMinus is the subjects of a that b does not have.
+func subjectsMinus(a, b []rbacv1.Subject) []rbacv1.Subject {
+	var out []rbacv1.Subject
+	for _, s := range a {
+		found := false
+		for _, t := range b {
+			if s == t {
+				found = true
+				break
+			}
+		}
+		if !found {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// rulesOfRef is the rules of the role a binding in ns names, as the informers hold them now.
+func (g *grantWatch) rulesOfRef(ns string, ref rbacv1.RoleRef) ([]rbacv1.PolicyRule, bool) {
+	if ref.Kind == "Role" {
+		return rulesIn(g.roles, ns+"/"+ref.Name)
+	}
+	return rulesIn(g.croles, ref.Name)
+}
+
+func rulesIn(store cache.Indexer, key string) ([]rbacv1.PolicyRule, bool) {
+	obj, ok, err := store.GetByKey(key)
+	if err != nil || !ok {
+		return nil, false
+	}
+	_, rules, ok := roleOf(obj)
+	return rules, ok
+}
+
+// scopesOfRole are the people the bindings that name the role (a roleRefKey) name, by the bindings' namespaces.
+func (g *grantWatch) scopesOfRole(key string) grantScopes {
+	scopes := grantScopes{}
+	for _, store := range []cache.Indexer{g.rbs, g.crbs} {
+		objs, err := store.ByIndex(roleRefIndex, key)
+		if err != nil {
+			continue
+		}
+		for _, obj := range objs {
+			subjects, ns, _ := bindingOf(obj)
+			set := scopes.of(ns)
+			for _, sub := range subjects {
+				set.add(sub, ns)
+			}
+		}
+	}
+	return scopes
+}
+
+// subjectsOfList names the people the subjects are, in bindingNS.
+func subjectsOfList(subjects []rbacv1.Subject, bindingNS string) *subjectSet {
+	set := newSubjectSet()
+	for _, sub := range subjects {
+		set.add(sub, bindingNS)
+	}
+	return set
+}
+
+// bindingChanged acts on a binding made, changed or deleted (old or new is nil for one made or deleted): the people it
+// no longer names lose the allows its role covers, the people it now names lose their refusals. A binding whose subjects
+// did not change, or that names no one a person can be, does nothing.
 func (g *grantWatch) bindingChanged(oldObj, newObj interface{}) {
 	if g.isStopped() {
 		return
 	}
-	oldSubjects, oldNS := subjectsOf(oldObj)
-	newSubjects, newNS := subjectsOf(newObj)
+	oldSubjects, oldNS, oldRef := bindingOf(oldObj)
+	newSubjects, newNS, _ := bindingOf(newObj)
 	if oldObj != nil && newObj != nil && reflect.DeepEqual(oldSubjects, newSubjects) {
 		return
 	}
-	users, groups := map[string]bool{}, map[string]bool{}
-	name := func(subjects []rbacv1.Subject, bindingNS string) {
-		for _, sub := range subjects {
-			switch sub.Kind {
-			case rbacv1.UserKind:
-				users[sub.Name] = true
-			case rbacv1.GroupKind:
-				groups[sub.Name] = true
-			case rbacv1.ServiceAccountKind:
-				ns := sub.Namespace
-				if ns == "" {
-					ns = bindingNS
-				}
-				users["system:serviceaccount:"+ns+":"+sub.Name] = true
-			}
-		}
+	if removed := subjectsOfList(subjectsMinus(oldSubjects, newSubjects), oldNS); !removed.empty() {
+		// a turn begun before this sends nothing, whoever's lists the hubs could stop at once
+		g.gen.Add(1)
+		rules, found := g.rulesOfRef(oldNS, oldRef)
+		scopes := grantScopes{oldNS: removed}
+		n := g.s.accessAnswers.forgetAllowsMatching(g.cluster, scopes, rules, !found)
+		g.counted(droppedBinding, n)
+		g.s.notifyGrants(g.cluster, removed.users, removed.groups, removed.everyone)
 	}
-	name(oldSubjects, oldNS)
-	name(newSubjects, newNS)
-	if groups[systemAuthenticated] {
-		// everyone is named: as a role's change
-		g.rulesChanged()
-		return
+	if added := subjectsOfList(subjectsMinus(newSubjects, oldSubjects), newNS); !added.empty() {
+		n := g.s.accessAnswers.forgetRefusals(g.cluster, grantScopes{newNS: added})
+		g.counted(droppedBinding, n)
 	}
-	if len(users) == 0 && len(groups) == 0 {
-		return
-	}
-	n := g.s.accessAnswers.forgetWho(g.cluster, users, groups)
-	accessAnswersDropped.WithLabelValues(droppedBinding).Add(float64(n))
-	// a first rows' turn begun before sends nothing, whoever's lists the hubs could stop at once
-	g.gen.Add(1)
-	g.s.notifyGrants(g.cluster, users, groups, false)
 }
 
-// rulesChanged is a role's rules changing, or a role going: every answer of the cluster is dropped, the first change at
-// once and those within grantChangeCoalesce of the last drop as one drop at its end. The generation moves with each
-// change, so a turn begun before it sends nothing whether or not the drop has come.
-func (g *grantWatch) rulesChanged() {
+// roleEvent acts on a role made, changed or deleted.
+func (g *grantWatch) roleEvent(oldObj, newObj interface{}) {
 	if g.isStopped() {
 		return
 	}
-	g.gen.Add(1)
-	g.dropClusterPaced()
+	key, oldRules, oldOK := roleOf(oldObj)
+	newKey, newRules, newOK := roleOf(newObj)
+	if !oldOK && !newOK {
+		return
+	}
+	if !oldOK {
+		key = newKey
+	}
+	if oldOK && newOK && reflect.DeepEqual(oldRules, newRules) {
+		return
+	}
+	if len(removedRules(oldRules, newRules)) > 0 {
+		// a turn begun before this sends nothing, whether or not the drop has come
+		g.gen.Add(1)
+	}
+	g.paceRoleDrops(key, oldRules)
 }
 
-// dropClusterPaced is the one place the whole-cluster drop of a role change is paced (once per grantChangeCoalesce);
-// a further limit on how often a cluster is dropped goes here.
-func (g *grantWatch) dropClusterPaced() {
+// paceRoleDrops is the one place the drops of role changes are paced: the first at once, those within
+// grantChangeCoalesce of it together at its end, each role acted on once against the rules it had before the window.
+func (g *grantWatch) paceRoleDrops(key string, oldRules []rbacv1.PolicyRule) {
 	g.mu.Lock()
 	if g.pending {
+		if _, seen := g.pend[key]; !seen {
+			g.pend[key] = oldRules
+		}
 		g.mu.Unlock()
 		return
 	}
@@ -421,30 +509,69 @@ func (g *grantWatch) dropClusterPaced() {
 	if since >= grantChangeCoalesce {
 		g.lastDrop = time.Now()
 		g.mu.Unlock()
-		g.dropCluster(droppedRole, true)
+		g.applyRoleChange(key, oldRules)
 		return
 	}
 	g.pending = true
-	g.timer = time.AfterFunc(grantChangeCoalesce-since, func() {
-		g.mu.Lock()
-		g.pending = false
-		g.lastDrop = time.Now()
-		g.mu.Unlock()
-		if g.isStopped() {
-			return
-		}
-		g.gen.Add(1)
-		g.dropCluster(droppedRole, true)
-	})
+	g.pend[key] = oldRules
+	g.timer = time.AfterFunc(grantChangeCoalesce-since, g.flushRoleDrops)
 	g.mu.Unlock()
 }
 
-// dropCluster drops every answer of the cluster, moves the generation and, with tell, tells those who follow.
-func (g *grantWatch) dropCluster(reason string, tell bool) {
-	n := g.s.accessAnswers.forgetCluster(g.cluster)
-	accessAnswersDropped.WithLabelValues(reason).Add(float64(n))
+func (g *grantWatch) flushRoleDrops() {
+	g.mu.Lock()
+	pend := g.pend
+	g.pend = map[string][]rbacv1.PolicyRule{}
+	g.pending = false
+	g.lastDrop = time.Now()
+	g.mu.Unlock()
+	if g.isStopped() {
+		return
+	}
+	for key, oldRules := range pend {
+		g.applyRoleChange(key, oldRules)
+	}
+}
+
+// applyRoleChange drops, for the people the role's bindings name, the allows the rules it lost cover and their refusals.
+// A role that only gained rules drops the refusals alone.
+func (g *grantWatch) applyRoleChange(key string, oldRules []rbacv1.PolicyRule) {
+	scopes := g.scopesOfRole(key)
+	if scopes.empty() {
+		return
+	}
+	n := g.s.accessAnswers.forgetRefusals(g.cluster, scopes)
+	g.counted(droppedRole, n)
+	newRules, _ := g.rulesOfKey(key)
+	removed := removedRules(oldRules, newRules)
+	if len(removed) == 0 {
+		return
+	}
 	g.gen.Add(1)
-	if tell {
-		g.s.notifyGrants(g.cluster, nil, nil, true)
+	n = g.s.accessAnswers.forgetAllowsMatching(g.cluster, scopes, removed, false)
+	g.counted(droppedRole, n)
+	all := scopes.all()
+	g.s.notifyGrants(g.cluster, all.users, all.groups, all.everyone)
+}
+
+func (g *grantWatch) rulesOfKey(key string) ([]rbacv1.PolicyRule, bool) {
+	switch {
+	case len(key) > len("Role/") && key[:len("Role/")] == "Role/":
+		return rulesIn(g.roles, key[len("Role/"):])
+	case len(key) > len("ClusterRole/"):
+		return rulesIn(g.croles, key[len("ClusterRole/"):])
+	}
+	return nil, false
+}
+
+// counted counts n answers dropped for reason, and one broad change when n is past broadDropAnswers.
+func (g *grantWatch) counted(reason string, n int) {
+	if n == 0 {
+		return
+	}
+	accessAnswersDropped.WithLabelValues(reason).Add(float64(n))
+	if n > broadDropAnswers {
+		accessAnswersDropped.WithLabelValues(droppedBroad).Inc()
+		slog.Warn("grant watch: one change of RBAC dropped many access answers", "cluster", g.cluster, "reason", reason, "dropped", n)
 	}
 }

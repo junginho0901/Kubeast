@@ -5,6 +5,9 @@ import (
 	"sync"
 	"time"
 
+	authorizationv1 "k8s.io/api/authorization/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
+
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
@@ -38,6 +41,10 @@ type answerWho struct {
 	byGroups bool
 	// epoch is accessAnswers.epoch when the question was asked (whoOf, groupsWho).
 	epoch uint64
+	// q is the question the review asked and at when (unix nanoseconds): what the RBAC watch matches a removed rule
+	// against, and which answers a watch that came into step covered.
+	q  accessQuestion
+	at int64
 }
 
 // answerAfterForget is how long an answer lasts that was asked before answers were dropped and came after: the answer
@@ -111,15 +118,36 @@ func (a *accessAnswers) forget(key string) bool {
 	return had
 }
 
-// forgetWho drops, on cluster, every answer asked as one of users or as a name in one of groups (a shared answer for the
-// groups included), and says how many. The map holds the questions of the last minute, so it is walked whole.
-func (a *accessAnswers) forgetWho(cluster string, users, groups map[string]bool) int {
+// forgetAllowsMatching drops, on cluster, the allows of the people the scopes name that the rules cover (every allow of
+// theirs when allRules is set: the role they were granted by is gone from what the watch holds), and says how many.
+// An answer asked of a question no rule covers is kept, as when a role only lost another resource. The map holds the
+// questions of the last minute, so it is walked whole.
+func (a *accessAnswers) forgetAllowsMatching(cluster string, scopes grantScopes, rules []rbacv1.PolicyRule, allRules bool) int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.epoch++
 	n := 0
 	for k, e := range a.kept {
-		if e.who.cluster != cluster || !e.who.named(users, groups) {
+		if e.who.cluster != cluster || !e.allowed || !scopes.reaches(e.who, e.who.q) {
+			continue
+		}
+		if allRules || anyRuleAllows(rules, e.who.q) {
+			delete(a.kept, k)
+			n++
+		}
+	}
+	return n
+}
+
+// forgetRefusals drops, on cluster, the refusals of the people the scopes name, and says how many: a grant given to
+// them is then asked for again at once.
+func (a *accessAnswers) forgetRefusals(cluster string, scopes grantScopes) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.epoch++
+	n := 0
+	for k, e := range a.kept {
+		if e.who.cluster != cluster || e.allowed || !scopes.reaches(e.who, e.who.q) {
 			continue
 		}
 		delete(a.kept, k)
@@ -128,32 +156,20 @@ func (a *accessAnswers) forgetWho(cluster string, users, groups map[string]bool)
 	return n
 }
 
-// forgetCluster drops every answer of cluster, and says how many.
-func (a *accessAnswers) forgetCluster(cluster string) int {
+// forgetBefore drops every answer of cluster that was asked before t, and says how many: what a watch that came into
+// step at t did not cover.
+func (a *accessAnswers) forgetBefore(cluster string, t time.Time) int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.epoch++
 	n := 0
 	for k, e := range a.kept {
-		if e.who.cluster == cluster {
+		if e.who.cluster == cluster && e.who.at < t.UnixNano() {
 			delete(a.kept, k)
 			n++
 		}
 	}
 	return n
-}
-
-// named says whether w is of one of users, or has a group in groups.
-func (w answerWho) named(users, groups map[string]bool) bool {
-	if w.user != "" && users[w.user] {
-		return true
-	}
-	for _, g := range w.groups {
-		if groups[g] {
-			return true
-		}
-	}
-	return false
 }
 
 func minTime(a, b time.Time) time.Time {
@@ -173,8 +189,8 @@ func clusterKey(ctx context.Context, b *clientBundle) string {
 
 // whoOf is whose answer a review asked in ctx on b's cluster is: the name and groups the request goes out as. Take it
 // before the review is sent, so an answer that comes after a drop is known for one asked before it.
-func (s *Service) whoOf(ctx context.Context, b *clientBundle) answerWho {
-	w := answerWho{cluster: clusterKey(ctx, b), epoch: s.accessAnswers.currentEpoch()}
+func (s *Service) whoOf(ctx context.Context, b *clientBundle, attrs authorizationv1.ResourceAttributes) answerWho {
+	w := answerWho{cluster: clusterKey(ctx, b), epoch: s.accessAnswers.currentEpoch(), q: questionOf(attrs), at: time.Now().UnixNano()}
 	if p, ok := auth.FromContext(ctx); ok {
 		w.user, w.groups = p.Impersonation(w.cluster)
 	}
@@ -182,8 +198,8 @@ func (s *Service) whoOf(ctx context.Context, b *clientBundle) answerWho {
 }
 
 // groupsWho is whoOf for a review asked as the shared name for groups (askAsGroups).
-func (s *Service) groupsWho(ctx context.Context, b *clientBundle, groups []string) answerWho {
-	return answerWho{cluster: clusterKey(ctx, b), groups: groups, byGroups: true, epoch: s.accessAnswers.currentEpoch()}
+func (s *Service) groupsWho(ctx context.Context, b *clientBundle, groups []string, attrs authorizationv1.ResourceAttributes) answerWho {
+	return answerWho{cluster: clusterKey(ctx, b), groups: groups, byGroups: true, epoch: s.accessAnswers.currentEpoch(), q: questionOf(attrs), at: time.Now().UnixNano()}
 }
 
 // clear drops every answer (a cluster's bundle rebuilt).

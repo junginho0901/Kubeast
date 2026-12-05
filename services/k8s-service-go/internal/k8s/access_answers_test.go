@@ -7,6 +7,7 @@ import (
 	"time"
 
 	authorizationv1 "k8s.io/api/authorization/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
 )
@@ -89,29 +90,40 @@ func namesOf(m ...string) map[string]bool {
 	return out
 }
 
-// forgetWho drops the answers asked as a user named, as a name with a group named (a shared answer for groups too) and
-// those of a service account's name, on that cluster only; forgetCluster drops one cluster's and no other's.
-func TestForgetWhoDropsTheNamedPeopleAndGroupsOfOneClusterOnly(t *testing.T) {
+// forgetAllowsMatching drops the allows of the people a scope names, as a user or by a group they have (a shared answer
+// for groups too), whose question a rule covers, on that cluster only; refusals and other questions stay.
+func TestForgetAllowsMatchingDropsTheCoveredAllowsOfTheNamedPeopleOfOneClusterOnly(t *testing.T) {
 	var a accessAnswers
 	end := time.Now().Add(time.Minute)
-	a.set("alice-a", true, end, answerWho{cluster: "a", user: "alice@example.com", groups: []string{"kubeast:viewer"}})
-	a.set("bob-a", true, end, answerWho{cluster: "a", user: "bob@example.com", groups: []string{"kubeast:operator"}})
-	a.set("alice-b", true, end, answerWho{cluster: "b", user: "alice@example.com", groups: []string{"kubeast:viewer"}})
-	a.set("sa-a", true, end, answerWho{cluster: "a", user: "system:serviceaccount:ci:runner"})
-	a.set("shared-op-a", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:operator"}, byGroups: true})
-	a.set("shared-view-a", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:viewer"}, byGroups: true})
+	list := accessQuestion{verb: "list", group: "apps", resource: "deployments", ns: "shop"}
+	pods := accessQuestion{verb: "list", resource: "pods", ns: "shop"}
+	a.set("alice-list", true, end, answerWho{cluster: "a", user: "alice@example.com", groups: []string{"kubeast:viewer"}, q: list})
+	a.set("alice-pods", true, end, answerWho{cluster: "a", user: "alice@example.com", groups: []string{"kubeast:viewer"}, q: pods})
+	a.set("alice-no", false, end, answerWho{cluster: "a", user: "alice@example.com", q: list})
+	a.set("bob-list", true, end, answerWho{cluster: "a", user: "bob@example.com", groups: []string{"kubeast:operator"}, q: list})
+	a.set("alice-b", true, end, answerWho{cluster: "b", user: "alice@example.com", q: list})
+	a.set("shared-op", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:operator"}, byGroups: true, q: list})
+	a.set("shared-view", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:viewer"}, byGroups: true, q: list})
 	has := func(key string) bool { _, ok := a.get(key, time.Now()); return ok }
+	scopes := grantScopes{"shop": &subjectSet{users: namesOf("alice@example.com"), groups: namesOf("kubeast:operator")}}
+	rule := []rbacv1.PolicyRule{{APIGroups: []string{"apps"}, Resources: []string{"deployments"}, Verbs: []string{"list"}}}
 
-	if n := a.forgetWho("a", namesOf("alice@example.com", "system:serviceaccount:ci:runner"), namesOf("kubeast:operator")); n != 4 {
-		t.Errorf("dropped %d answers, want 4 (alice, the service account, bob and the shared answer by their group)", n)
+	if n := a.forgetAllowsMatching("a", scopes, rule, false); n != 3 {
+		t.Errorf("dropped %d answers, want 3 (alice's list, bob's by his group, the shared answer of that group)", n)
 	}
-	for key, want := range map[string]bool{"alice-a": false, "sa-a": false, "bob-a": false, "shared-op-a": false, "shared-view-a": true, "alice-b": true} {
+	for key, want := range map[string]bool{"alice-list": false, "bob-list": false, "shared-op": false, "alice-pods": true, "alice-no": true, "shared-view": true, "alice-b": true} {
 		if has(key) != want {
 			t.Errorf("%s kept = %v, want %v", key, has(key), want)
 		}
 	}
-	if n := a.forgetCluster("b"); n != 1 || has("alice-b") || !has("shared-view-a") {
-		t.Errorf("forgetCluster(b) dropped %d; alice-b kept %v, a's shared answer kept %v", n, has("alice-b"), has("shared-view-a"))
+	if n := a.forgetAllowsMatching("a", scopes, nil, true); n != 1 || has("alice-pods") {
+		t.Errorf("with every rule: dropped %d, alice's pods answer kept %v, want her last allow only", n, has("alice-pods"))
+	}
+	if n := a.forgetRefusals("a", scopes); n != 1 || has("alice-no") || !has("alice-b") {
+		t.Errorf("forgetRefusals dropped %d; alice's refusal kept %v", n, has("alice-no"))
+	}
+	if n := a.forgetBefore("b", time.Now().Add(time.Hour)); n != 1 || has("alice-b") || !has("shared-view") {
+		t.Errorf("forgetBefore(b) dropped %d; alice-b kept %v, a's shared answer kept %v", n, has("alice-b"), has("shared-view"))
 	}
 }
 
@@ -120,7 +132,7 @@ func TestForgetWhoDropsTheNamedPeopleAndGroupsOfOneClusterOnly(t *testing.T) {
 func TestAnAnswerAskedBeforeADropAndSetAfterItLastsASecond(t *testing.T) {
 	var a accessAnswers
 	who := answerWho{cluster: "a", user: "alice@example.com", epoch: a.currentEpoch()}
-	a.forgetCluster("a")
+	a.forgetBefore("a", time.Now())
 	a.set("late", true, time.Now().Add(time.Minute), who)
 	if _, end, ok := a.until("late", time.Now()); !ok || time.Until(end) > 2*answerAfterForget {
 		t.Fatalf("a late answer = %v %v, want one ending within %v", end, ok, answerAfterForget)

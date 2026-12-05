@@ -148,7 +148,8 @@ func (s *Service) askAsGroups(ctx context.Context, b *clientBundle, key string, 
 	if s.answered.askedAgain(key, time.Now()) {
 		ctx = askingAgain(ctx)
 	}
-	who := s.groupsWho(ctx, b, groups)
+	s.grantWatchFor(ctx, b)
+	who := s.groupsWho(ctx, b, groups, attrs)
 	return s.askOnce(ctx, b, key, func(ctx context.Context) (bool, error) {
 		if known, ok := s.accessAnswers.get(key, time.Now()); ok {
 			return known, nil
