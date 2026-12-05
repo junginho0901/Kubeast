@@ -488,17 +488,19 @@ func TestASharedAnswerAskedAcrossADropIsAskedOnceMore(t *testing.T) {
 		name       string
 		drop       func(a *accessAnswers)
 		secondList bool
+		dropTwice  bool
 		want       bool
 		reviews    int
 	}{
-		{"the watch's first sync, still allowed", func(a *accessAnswers) { a.forgetBefore("default", time.Now()) }, true, true, 3},
-		{"the allow taken back, refused", func(a *accessAnswers) { a.forgetAllowsMatching("default", everyone, nil, true) }, false, false, 2},
+		{"the watch's first sync, still allowed", func(a *accessAnswers) { a.forgetBefore("default", time.Now()) }, true, false, true, 3},
+		{"the allow taken back, refused", func(a *accessAnswers) { a.forgetAllowsMatching("default", everyone, nil, true) }, false, false, false, 2},
+		{"a drop across both asks, refused and no third ask", func(a *accessAnswers) { a.forgetBefore("default", time.Now()) }, true, true, false, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var s *Service
 			var lists atomic.Int32
 			s, asked := reviewsAnswered(t, func(ra authorizationv1.ResourceAttributes) (authorizationv1.SubjectAccessReviewStatus, error) {
-				if ra.Verb == "list" && lists.Add(1) == 1 {
+				if n := lists.Add(1); ra.Verb == "list" && (n == 1 || c.dropTwice && n == 2) {
 					c.drop(&s.accessAnswers)
 					return authorizationv1.SubjectAccessReviewStatus{Allowed: true}, nil
 				}
