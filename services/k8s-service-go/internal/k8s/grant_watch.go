@@ -44,7 +44,7 @@ const (
 
 // GrantChange is told, when the RBAC of cluster changed, whose answers were dropped: the user names and group names a
 // binding names, or all of the cluster's.
-type GrantChange func(cluster string, users, groups map[string]bool, all bool)
+type GrantChange = func(cluster string, users, groups map[string]bool, all bool)
 
 // EnableGrantWatch turns the RBAC watch on for the clusters this process answers shared reads about (the chart's
 // features.sharedWatch.listReads). Off, nothing watches RBAC and every answer lasts as it did.

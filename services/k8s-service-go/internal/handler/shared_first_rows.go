@@ -84,8 +84,20 @@ func (r firstRowsReader) HasRoute(group, kind, namespace string) bool {
 	return ok
 }
 
-func (r firstRowsReader) Access(ctx context.Context, group, kind, namespace string) string {
-	return r.h.svc.SharedListAccess(ctx, group, kind, namespace)
+func (r firstRowsReader) Access(ctx context.Context, group, kind, namespace string) (string, uint64) {
+	return r.h.svc.FirstRowsAccess(ctx, group, kind, namespace)
+}
+
+func (r firstRowsReader) Generation(ctx context.Context) uint64 {
+	return r.h.svc.GrantsGeneration(ctx)
+}
+
+func (r firstRowsReader) Forget(ctx context.Context, group, kind, namespace string) {
+	r.h.svc.ForgetSharedListAccess(ctx, group, kind, namespace)
+}
+
+func (r firstRowsReader) AccessAgain(ctx context.Context, group, kind, namespace string) string {
+	return r.h.svc.SharedListAccessAgain(ctx, group, kind, namespace)
 }
 
 func (r firstRowsReader) Read(ctx context.Context, group, kind, namespace string) (ws.FirstRowsBody, string) {

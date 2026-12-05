@@ -415,6 +415,10 @@ func main() {
 		h.SetSharedSwitch(sharedwatch.Switcher{Store: store, Sync: switches, Notices: notices})
 		if limits.ListReads {
 			h.SetSharedListReads(switches)
+			// the cluster's RBAC is watched, so a grant taken away drops the answers kept about it at once and the
+			// live lists of those it names are asked again (internal/k8s grant_watch.go)
+			k8sSvc.EnableGrantWatch()
+			k8sSvc.OnGrantsChanged(wsMux.GrantsChanged)
 		}
 		// A live list on a hub that asks for them gets its first rows over its socket from the one list read
 		// (features.sharedWatch.firstRows, alpha); off, a REQUEST's rows is read as nothing.
