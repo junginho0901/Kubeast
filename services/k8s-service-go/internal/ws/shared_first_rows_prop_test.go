@@ -11,8 +11,12 @@ package ws
 //   alone   the same, with the hub's side saying yes whatever (on the hub, not held, the answer not ended) and the REQUEST's
 //           gates skipped: the person's rights must still hold by the decision's grant check and the access alone.
 //   facts   every fact drawn on its own: each line of the decision must hold by itself.
-// A send must be one the cluster's RBAC lets the person read whole by the answer in force, no later than one kept answer
-// after the grant went (h2Violations); the decision must be the design's, reason and all (h2Want). Nothing in the file
+// The timeline also holds what Kubeast's RBAC watch hears (h2Event): a grant taken away through RBAC objects is heard within
+// a second, and bindings and roles change at any other time too; each change moves the cluster's grant generation and, if
+// it names the person or changes roles, drops the answers asked before it.
+// A send must be one the cluster's RBAC lets the person read whole by the answer in force, none once the watch heard the
+// grant taken away through RBAC objects and no later than one kept answer after one taken away outside them (a webhook),
+// and none in a turn during which the generation moved (h2Violations); the decision must be the design's, reason and all (h2Want). Nothing in the file
 // names anything of the package but firstRowsFacts and firstRowsDecision, so it also runs on its own beside a copy of
 // those two.
 // Seeds: H2_SEEDS (comma, default 1,2,3) · cases per seed and mode: H2_N (default 10000).
@@ -137,6 +141,16 @@ type h2AccessIn struct {
 	Watch                                         h2Answer // the watch question's, then (a mutant reads it)
 	JoinList                                      h2Answer // the join's list answer (a mutant keeps it for good)
 	OtherNSList                                   h2Answer // a list question about one namespace (a mutant asks it for every namespace)
+	ListNoNamesDrop                               h2Answer // the answer in force had a binding naming the person not dropped answers (a mutant)
+	ListNoRoleDrop                                h2Answer // the answer in force had a change of roles not dropped answers (a mutant)
+}
+
+// h2Event is a change of the cluster's RBAC objects that Kubeast's watch hears at T: a binding naming the person ("names")
+// or someone else ("other"), or a change of a role's rules ("role"). Each moves the cluster's grant generation; "names"
+// and "role" drop the answers asked before it.
+type h2Event struct {
+	T    float64
+	Kind string
 }
 
 type h2AccessFn func(h2AccessIn) string
@@ -172,6 +186,9 @@ type h2Case struct {
 	W          [2]h2World // before and after the grant was taken away (the same when it was not)
 	Revoked    bool
 	TRev       float64
+	Via        string  // how the grant was taken away: "rbac" (an RBAC object, heard at TEvt) or "outside" (a webhook: nothing is heard)
+	TEvt       float64 // when the watch heard it (rbac)
+	Events     []h2Event
 	P          h2Person
 	K          h2Kind
 	NS         string
@@ -201,12 +218,44 @@ func (c *h2Case) h2Ask(r *rand.Rand, verb, ns string, t float64) h2Answer {
 	return h2Answer{Allowed: c.W[w].h2Allowed(c.P, verb, c.K, ns), World: w, At: t, Ends: t + ttl}
 }
 
-// h2InForce is the answer kept at t (the latest asked by then that has not ended), or one asked at t.
-func (c *h2Case) h2InForce(r *rand.Rand, kept []h2Answer, verb, ns string, t float64) h2Answer {
-	for i := len(kept) - 1; i >= 0; i-- {
-		if a := kept[i]; a.At <= t && t < a.Ends {
-			return a
+// h2LastDrop is when answers were last dropped by t: the latest event that names the person or changes roles, never
+// the kind ignore (a mutant that does not drop for it).
+func (c *h2Case) h2LastDrop(t float64, ignore string) float64 {
+	last := -1e9
+	for _, e := range c.Events {
+		if e.T <= t && e.Kind != "other" && e.Kind != ignore && e.T > last {
+			last = e.T
 		}
+	}
+	return last
+}
+
+// h2Gen is the cluster's grant generation at t: every event so far.
+func (c *h2Case) h2Gen(t float64) uint64 {
+	n := uint64(0)
+	for _, e := range c.Events {
+		if e.T <= t {
+			n++
+		}
+	}
+	return n
+}
+
+// h2Kept is the answer kept at t (the latest asked by then, not asked before the last drop, that has not ended).
+func (c *h2Case) h2Kept(kept []h2Answer, t float64, ignore string) (h2Answer, bool) {
+	drop := c.h2LastDrop(t, ignore)
+	for i := len(kept) - 1; i >= 0; i-- {
+		if a := kept[i]; a.At <= t && t < a.Ends && a.At >= drop {
+			return a, true
+		}
+	}
+	return h2Answer{}, false
+}
+
+// h2InForce is the answer kept at t, or one asked at t.
+func (c *h2Case) h2InForce(r *rand.Rand, kept []h2Answer, verb, ns string, t float64) h2Answer {
+	if a, ok := c.h2Kept(kept, t, ""); ok {
+		return a
 	}
 	return c.h2Ask(r, verb, ns, t)
 }
@@ -309,6 +358,11 @@ func h2Make(r *rand.Rand, mode string, seed uint64, i int) h2Case {
 	if mode == "facts" {
 		// every line on its own: the hub's side, the grant and the access drawn too
 		f.OnHub, f.Held, f.GrantReaches = h2Chance(r, 0.9), h2Chance(r, 0.1), h2Chance(r, 0.9)
+		f.GrantGen = uint64(r.IntN(3))
+		f.GrantGenNow = f.GrantGen
+		if h2Chance(r, 0.1) {
+			f.GrantGenNow += 1 + uint64(r.IntN(2))
+		}
 		f.Now = h2Base.Add(h2Dur(r.Float64() * 100))
 		f.Until = f.Now.Add(h2Dur(-10 + r.Float64()*70))
 		reasons := []string{"identity", "person", "recorded", "scope", "protected", "refused", "unsure"}
@@ -357,6 +411,18 @@ func h2Make(r *rand.Rand, mode string, seed uint64, i int) h2Case {
 	if h2Chance(r, 0.3) {
 		c.Revoked, c.TRev = true, -30+r.Float64()*120
 		c.W[1] = h2TakeAway(r, c.W[0], c.P)
+	}
+	// What Kubeast's RBAC watch hears: a grant taken away through RBAC objects is heard within a second; any other change
+	// of bindings and roles at any time. A grant taken away by a webhook is heard by none.
+	c.Via = "outside"
+	if c.Revoked && h2Chance(r, 0.7) {
+		c.Via, c.TEvt = "rbac", c.TRev+r.Float64()
+		c.Events = append(c.Events, h2Event{T: c.TEvt, Kind: []string{"names", "role"}[r.IntN(2)]})
+	}
+	if h2Chance(r, 0.4) {
+		for n := 1 + r.IntN(3); n > 0; n-- {
+			c.Events = append(c.Events, h2Event{T: -30 + r.Float64()*140, Kind: []string{"names", "role", "other"}[r.IntN(3)]})
+		}
 	}
 	c.In = h2AccessIn{IdentityOn: h2Chance(r, 0.95), PersonPresent: h2Chance(r, 0.99), Recorded: h2Chance(r, 0.02),
 		Limited: c.P.Limited != nil, NS: c.NS, RefusedHere: c.NS != "" && c.P.Refused[c.NS],
@@ -409,6 +475,14 @@ func h2Make(r *rand.Rand, mode string, seed uint64, i int) h2Case {
 	held := c.OnHub && c.Now >= c.Until && h2Chance(r, 0.8)
 	c.Gate = max(0, c.Now-r.Float64()*h2ReadMax)
 	c.In.List = c.h2InForce(r, lists, "list", c.NS, c.Gate)
+	c.In.ListNoNamesDrop, c.In.ListNoRoleDrop = c.In.List, c.In.List
+	if a, ok := c.h2Kept(lists, c.Gate, "names"); ok {
+		c.In.ListNoNamesDrop = a
+	}
+	if a, ok := c.h2Kept(lists, c.Gate, "role"); ok {
+		c.In.ListNoRoleDrop = a
+	}
+	f.GrantGen, f.GrantGenNow = c.h2Gen(c.Gate), c.h2Gen(c.Now)
 	c.In.Watch = c.h2InForce(r, watches, "watch", c.NS, c.Gate)
 	c.In.OtherNSList = c.h2Ask(r, "list", "team-a", c.Gate)
 	f.OnHub, f.Held, f.GrantReaches = c.OnHub, held, h2Reaches(c.P, c.NS)
@@ -471,6 +545,7 @@ func h2Violations(c *h2Case, f firstRowsFacts, send bool) []string {
 		add(!f.Check || f.CheckResult == "same", "sent what the compare mode did not pass")
 		add(f.GrantReaches, "sent beyond the person's Kubeast grant")
 		add(f.Access == "", "sent with an access reason "+f.Access)
+		add(f.GrantGen == f.GrantGenNow, "sent after the cluster's grants changed during the turn")
 	}
 	if c.Mode == "facts" {
 		return v
@@ -479,13 +554,19 @@ func h2Violations(c *h2Case, f firstRowsFacts, send bool) []string {
 	add(h2MaySee(c.W[c.In.List.World], c.P, c.K, c.NS), "sent a list the person may not read whole by the answer in force")
 	add(h2Reaches(c.P, c.NS), "sent beyond the person's Kubeast grant (objects.read, the namespaces of a limited grant)")
 	add(!h2Guarded(c.P, c.NS), "sent what the guarded namespaces' rule refuses")
-	// no later than one kept answer (and, alone, one read) after the grant went
+	// a grant taken away through RBAC objects: nothing goes once the watch heard it (the answers asked before it were
+	// dropped, a turn begun before it holds an older generation); one taken away outside them: no later than one kept
+	// answer (and, alone, one read) after it went
 	if c.Revoked && !h2MaySee(c.W[1], c.P, c.K, c.NS) {
-		line := h2TTLMax
-		if c.HubForced {
-			line += h2ReadMax
+		if c.Via == "rbac" {
+			add(c.Now < c.TEvt, fmt.Sprintf("sent %.1f s after the RBAC watch heard the grant taken away", c.Now-c.TEvt))
+		} else {
+			line := h2TTLMax
+			if c.HubForced {
+				line += h2ReadMax
+			}
+			add(c.Now < c.TRev+line, fmt.Sprintf("sent %.1f s after the grant was taken away (line %.0f s)", c.Now-c.TRev, line))
 		}
-		add(c.Now < c.TRev+line, fmt.Sprintf("sent %.1f s after the grant was taken away (line %.0f s)", c.Now-c.TRev, line))
 	}
 	return v
 }
@@ -502,6 +583,7 @@ func h2Want(f firstRowsFacts) (bool, string) {
 		{f.SwitchAtGate && f.SwitchNow, "off"},
 		{f.GrantReaches, "scope"},
 		{f.Access == "", f.Access},
+		{f.GrantGen == f.GrantGenNow, "unsure"},
 		{f.ReadAfterAsk && f.ReadStatus == 200 && f.ReadArray, "failed"},
 		{!f.Check || f.CheckResult == "same", "check"},
 	}
