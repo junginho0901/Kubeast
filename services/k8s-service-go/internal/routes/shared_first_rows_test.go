@@ -254,8 +254,8 @@ func TestTheFirstRowsAccessIsTheSharedListReadsAccess(t *testing.T) {
 		t.Fatalf("alice asked again: %q", why)
 	}
 	rows.Forget(alice, "", "configmaps", "shop")
-	if gen := rows.Generation(alice); gen != 0 {
-		t.Fatalf("the generation with no RBAC watch: %d", gen)
+	if rows.GrantChangedSince(alice, 0) {
+		t.Fatalf("a grant change reported with no RBAC watch")
 	}
 	scoped := testPerson("bob@example.com")
 	scoped.Namespaces = map[string][]string{"alpha": {"shop"}}

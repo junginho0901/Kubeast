@@ -35,6 +35,13 @@ func (r *grantRig) answerOf(key string, allowed bool, user string, groups []stri
 	r.s.accessAnswers.set(key, allowed, time.Now().Add(time.Minute), answerWho{cluster: "a", user: user, groups: groups, epoch: r.s.accessAnswers.currentEpoch(), q: q, at: time.Now().UnixNano()})
 }
 
+// mark is the drop sequence a first-rows turn would hold now; changed says whether a drop since then names user.
+func (r *grantRig) mark() uint64 { return r.s.GrantsGeneration(person("alice@example.com")) }
+
+func (r *grantRig) changed(since uint64, user string) bool {
+	return r.s.GrantChangedSince(person(user), since)
+}
+
 func (r *grantRig) has(key string) bool {
 	_, ok := r.s.accessAnswers.get(key, time.Now())
 	return ok
@@ -55,14 +62,14 @@ func TestARoleThatOnlyGainsRulesDropsOnlyRefusals(t *testing.T) {
 	r.started(t)
 	r.answerOf("allow", true, "alice@example.com", nil, "apps", "deployments")
 	r.answerOf("refusal", false, "alice@example.com", nil, "", "pods")
-	gen := r.s.grantGen("a").Load()
+	gen := r.mark()
 	if _, err := r.cs.RbacV1().ClusterRoles().Update(context.Background(), roleOfRules("view", listDeployments, listPods, pr([]string{"get"}, []string{"example.com"}, []string{"widgets"})), metav1.UpdateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	grantEventually(t, func() bool { return !r.has("refusal") }, "the refusal to be dropped")
 	r.steady(t, "allow")
-	if r.s.grantGen("a").Load() != gen {
-		t.Error("the generation moved for a role that only gained rules")
+	if r.changed(gen, "alice@example.com") {
+		t.Error("a first-rows turn would end unsure for a role that only gained rules")
 	}
 }
 
@@ -72,14 +79,17 @@ func TestARuleRemovedDropsOnlyTheAllowsItCovers(t *testing.T) {
 	r.started(t)
 	r.answerOf("deployments", true, "alice@example.com", nil, "apps", "deployments")
 	r.answerOf("pods", true, "alice@example.com", nil, "", "pods")
-	gen := r.s.grantGen("a").Load()
+	gen := r.mark()
 	if _, err := r.cs.RbacV1().ClusterRoles().Update(context.Background(), roleOfRules("view", listDeployments), metav1.UpdateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	grantEventually(t, func() bool { return !r.has("pods") }, "the pods answer to be dropped")
 	r.steady(t, "deployments")
-	if r.s.grantGen("a").Load() <= gen {
-		t.Error("the generation did not move for a rule taken away")
+	if !r.changed(gen, "alice@example.com") {
+		t.Error("alice's turn would not end unsure for a rule taken away")
+	}
+	if r.changed(gen, "bob@example.com") {
+		t.Error("bob's turn would end unsure for a rule only alice has")
 	}
 }
 
@@ -120,15 +130,15 @@ func TestABindingAddedDropsOnlyRefusals(t *testing.T) {
 	r.answerOf("allow", true, "alice@example.com", nil, "", "pods")
 	r.answerOf("refusal", false, "alice@example.com", nil, "apps", "deployments")
 	r.answerOf("bob-refusal", false, "bob@example.com", nil, "apps", "deployments")
-	gen := r.s.grantGen("a").Load()
+	gen := r.mark()
 	if _, err := r.cs.RbacV1().RoleBindings("shop").Create(context.Background(), roleBinding("rb", "alice@example.com"), metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	grantEventually(t, func() bool { return !r.has("refusal") }, "alice's refusal to be dropped")
 	r.steady(t, "allow")
 	r.steady(t, "bob-refusal")
-	if r.s.grantGen("a").Load() != gen {
-		t.Error("the generation moved for a binding that only gave")
+	if r.changed(gen, "alice@example.com") {
+		t.Error("a turn would end unsure for a binding that only gave")
 	}
 }
 
@@ -137,7 +147,7 @@ func TestABindingOfServiceAccountsOnlyChangesNothing(t *testing.T) {
 	r := newGrantRig(t, true, roleOfRules("view", listPods))
 	r.started(t)
 	r.answerOf("alice", true, "alice@example.com", nil, "", "pods")
-	gen := r.s.grantGen("a").Load()
+	gen := r.mark()
 	rb := roleBinding("rb-sa", "")
 	rb.Subjects = []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: "runner", Namespace: "ci"}}
 	if _, err := r.cs.RbacV1().RoleBindings("shop").Create(context.Background(), rb, metav1.CreateOptions{}); err != nil {
@@ -147,8 +157,8 @@ func TestABindingOfServiceAccountsOnlyChangesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.steady(t, "alice")
-	if r.s.grantGen("a").Load() != gen {
-		t.Error("the generation moved for a service account's binding")
+	if r.s.GrantsGeneration(person("alice@example.com")) != gen || r.changed(gen, "alice@example.com") {
+		t.Error("the drop sequence moved for a service account's binding")
 	}
 }
 
@@ -157,10 +167,10 @@ func TestABindingOfServiceAccountsOnlyChangesNothing(t *testing.T) {
 func TestTheDefaultScreensAnswerIsDroppedWithListReadsOff(t *testing.T) {
 	r := newGrantRig(t, true, roleBinding("rb", "alice@example.com"))
 	ctx := person("alice@example.com")
+	r.started(t)
 	if allowed, err := r.s.mayListGroup(ctx, r.b, "apps", "deployments", "shop"); err != nil || !allowed {
 		t.Fatalf("mayListGroup = %v, %v", allowed, err)
 	}
-	r.started(t)
 	asked := len(r.api.requests())
 	if allowed, _ := r.s.mayListGroup(ctx, r.b, "apps", "deployments", "shop"); !allowed || len(r.api.requests()) != asked {
 		t.Fatalf("the kept answer was not used: %v, %d more requests", allowed, len(r.api.requests())-asked)
@@ -263,7 +273,7 @@ func TestRuleMatchingFollowsTheAPIServers(t *testing.T) {
 		{listPods, q("list", "", "pods", "log", ""), false},
 		{pr([]string{"*"}, []string{"*"}, []string{"*"}), q("get", "apps", "deployments", "scale", ""), true},
 		{pr([]string{"get"}, []string{""}, []string{"pods/log"}), q("get", "", "pods", "log", ""), true},
-		{pr([]string{"get"}, []string{""}, []string{"pods/*"}), q("get", "", "pods", "exec", ""), true},
+		{pr([]string{"get"}, []string{""}, []string{"pods/*"}), q("get", "", "pods", "exec", ""), false}, // not a wildcard: ResourceMatches matches it literally
 		{pr([]string{"get"}, []string{""}, []string{"*/scale"}), q("get", "", "pods", "scale", ""), true},
 		{rbacv1.PolicyRule{Verbs: []string{"get"}, APIGroups: []string{""}, Resources: []string{"configmaps"}, ResourceNames: []string{"a"}}, q("get", "", "configmaps", "", "b"), false},
 		{rbacv1.PolicyRule{Verbs: []string{"get"}, APIGroups: []string{""}, Resources: []string{"configmaps"}, ResourceNames: []string{"a"}}, q("get", "", "configmaps", "", "a"), true},

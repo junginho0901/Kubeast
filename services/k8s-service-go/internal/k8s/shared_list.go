@@ -51,14 +51,15 @@ func (s *Service) SharedListAccessAgain(ctx context.Context, group, resource, na
 
 // FirstRowsAccess is SharedListAccess for the live lists' first rows, and the grant generation to hold the answer to:
 // the first rows go only while the cluster's RBAC watch is in step (else ListUnsure, the person reads the list), and the
-// generation is read once the watch is in step and before the access is asked, so a change of the cluster's roles
-// between that and the send moves it.
+// generation is read once the watch is in step and before the access is asked, so a drop that names the person between
+// that and the send is found by GrantChangedSince. A change of roles heard and not yet acted on leaves the access unsure.
 func (s *Service) FirstRowsAccess(ctx context.Context, group, resource, namespace string) (why string, gen uint64) {
-	g := s.grantWatchFor(ctx, s.bundleForCtx(ctx))
+	b := s.bundleForCtx(ctx)
+	g := s.grantWatchFor(ctx, b)
 	synced := g != nil && g.waitSynced(ctx, grantSyncWait)
 	gen = s.GrantsGeneration(ctx)
 	why = s.SharedListAccess(ctx, group, resource, namespace)
-	if why == "" && !synced {
+	if why == "" && (!synced || s.rolesUnapplied(b)) {
 		why = ListUnsure
 	}
 	return why, gen

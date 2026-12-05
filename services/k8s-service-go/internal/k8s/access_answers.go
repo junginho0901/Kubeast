@@ -19,10 +19,11 @@ type accessAnswers struct {
 	kept map[string]accessAnswer
 	// sweepAt is the count at which set next drops the ended answers.
 	sweepAt int
-	// epoch moves each time answers are dropped by who or by cluster (forgetWho, forgetCluster): a question asked before
-	// it and answered after it is kept only answerAfterForget, since the cluster may have answered it from before the
-	// change that dropped the others.
+	// epoch counts the drops by the RBAC watch (record): a question asked before a drop that reached it and answered
+	// after it is kept only answerAfterForget, since the cluster may have answered it from before the change that dropped
+	// the others. The drops themselves are kept per cluster (access_drops.go).
 	epoch uint64
+	drops map[string]*dropLog
 }
 
 type accessAnswer struct {
@@ -92,8 +93,12 @@ func (a *accessAnswers) set(key string, allowed bool, end time.Time, who answerW
 	if a.kept == nil {
 		a.kept = map[string]accessAnswer{}
 	}
-	if who.epoch != a.epoch {
+	if a.reachedSince(who, allowed, who.epoch) {
 		end = minTime(end, time.Now().Add(answerAfterForget))
+	}
+	// an answer asked after a drop is not taken out by one that was asked before it and came later
+	if e, ok := a.kept[key]; ok && e.end > time.Now().UnixNano() && e.who.epoch > who.epoch {
+		return
 	}
 	a.kept[key] = accessAnswer{allowed: allowed, end: end.UnixNano(), who: who}
 	if len(a.kept) < max(a.sweepAt, accessAnswersSweepMin) {
@@ -125,7 +130,7 @@ func (a *accessAnswers) forget(key string) bool {
 func (a *accessAnswers) forgetAllowsMatching(cluster string, scopes grantScopes, rules []rbacv1.PolicyRule, allRules bool) int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.epoch++
+	a.record(cluster, dropRec{kind: dropAllows, scopes: scopes, rules: rules, allRules: allRules})
 	n := 0
 	for k, e := range a.kept {
 		if e.who.cluster != cluster || !e.allowed || !scopes.reaches(e.who, e.who.q) {
@@ -144,7 +149,7 @@ func (a *accessAnswers) forgetAllowsMatching(cluster string, scopes grantScopes,
 func (a *accessAnswers) forgetRefusals(cluster string, scopes grantScopes) int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.epoch++
+	a.record(cluster, dropRec{kind: dropRefusals, scopes: scopes})
 	n := 0
 	for k, e := range a.kept {
 		if e.who.cluster != cluster || e.allowed || !scopes.reaches(e.who, e.who.q) {
@@ -161,7 +166,7 @@ func (a *accessAnswers) forgetRefusals(cluster string, scopes grantScopes) int {
 func (a *accessAnswers) forgetBefore(cluster string, t time.Time) int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.epoch++
+	a.record(cluster, dropRec{kind: dropSync})
 	n := 0
 	for k, e := range a.kept {
 		if e.who.cluster == cluster && e.who.at < t.UnixNano() {

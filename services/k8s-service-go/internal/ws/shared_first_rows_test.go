@@ -50,7 +50,7 @@ type fakeRows struct {
 	reads        atomic.Int32
 	personReads  atomic.Int32
 	accesses     atomic.Int32
-	gen          atomic.Uint64 // the grant generation Access and Generation give
+	gen          atomic.Uint64 // the grant generation Access gives and GrantChangedSince compares
 	again        string        // what AccessAgain answers
 	forgets      atomic.Int32
 	agains       atomic.Int32
@@ -79,7 +79,9 @@ func (f *fakeRows) Access(context.Context, string, string, string) (string, uint
 	return f.access, f.gen.Load()
 }
 
-func (f *fakeRows) Generation(context.Context) uint64 { return f.gen.Load() }
+func (f *fakeRows) GrantChangedSince(_ context.Context, since uint64) bool {
+	return f.gen.Load() != since
+}
 
 func (f *fakeRows) Forget(context.Context, string, string, string) { f.forgets.Add(1) }
 

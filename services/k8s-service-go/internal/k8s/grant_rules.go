@@ -133,8 +133,7 @@ func listMatches(list []string, v string) bool {
 func resourceMatches(rules []string, q accessQuestion) bool {
 	for _, r := range rules {
 		switch {
-		case r == "*", r == q.resource && q.sub == "", q.sub != "" && r == q.resource+"/"+q.sub,
-			q.sub != "" && r == "*/"+q.sub, q.sub != "" && r == q.resource+"/*":
+		case r == "*", r == q.resource && q.sub == "", q.sub != "" && r == q.resource+"/"+q.sub, q.sub != "" && r == "*/"+q.sub:
 			return true
 		}
 	}
@@ -183,7 +182,7 @@ func resourcesCover(super, sub []string) bool {
 		}
 		slash := strings.Index(v, "/")
 		if slash > 0 && slash < len(v)-1 && v != "*" {
-			if listHas(super, v[:slash]+"/*") || listHas(super, "*/"+v[slash+1:]) {
+			if listHas(super, "*/"+v[slash+1:]) {
 				continue
 			}
 		}

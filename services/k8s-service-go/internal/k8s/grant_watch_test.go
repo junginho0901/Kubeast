@@ -32,6 +32,18 @@ type grantRig struct {
 	watching atomic.Int32 // watches the fake clientset opened
 	mu       sync.Mutex
 	denied   map[string]bool // users the cluster now refuses
+	watchers []watch.Interface
+}
+
+// disconnect ends every watch the clientset gave out, as a dropped connection does: the informers list again.
+func (r *grantRig) disconnect() {
+	r.mu.Lock()
+	ws := r.watchers
+	r.watchers = nil
+	r.mu.Unlock()
+	for _, w := range ws {
+		w.Stop()
+	}
 }
 
 func newGrantRig(t *testing.T, on bool, objs ...runtime.Object) *grantRig {
@@ -58,6 +70,9 @@ func newGrantRig(t *testing.T, on bool, objs ...runtime.Object) *grantRig {
 			return false, nil, err
 		}
 		r.watching.Add(1)
+		r.mu.Lock()
+		r.watchers = append(r.watchers, w)
+		r.mu.Unlock()
 		return true, w, nil
 	})
 	b.cacheClient = r.cs
@@ -197,17 +212,17 @@ func TestARoleRuleChangeDropsTheAllowsOfItsBindingsPeopleOnceASecond(t *testing.
 		t.Fatalf("access: %q", got)
 	}
 	var drops atomic.Int32
-	var gens []uint64
+	var seen []bool
 	var gm sync.Mutex
+	genBefore := r.s.GrantsGeneration(ctx)
 	r.s.OnGrantsChanged(func(cluster string, users, groups map[string]bool, all bool) {
 		if users["alice@example.com"] {
 			drops.Add(1)
 			gm.Lock()
-			gens = append(gens, r.s.grantGen("a").Load())
+			seen = append(seen, r.s.GrantChangedSince(ctx, genBefore))
 			gm.Unlock()
 		}
 	})
-	genBefore := r.s.grantGen("a").Load()
 
 	// a label alone is no change of the rules
 	role := clusterRole("view", verbs...)
@@ -216,8 +231,8 @@ func TestARoleRuleChangeDropsTheAllowsOfItsBindingsPeopleOnceASecond(t *testing.
 		t.Fatal(err)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if drops.Load() != 0 || !r.kept(ctx) || r.s.grantGen("a").Load() != genBefore {
-		t.Fatalf("a label changed: %d drops, answer kept %v, generation moved %v", drops.Load(), r.kept(ctx), r.s.grantGen("a").Load() != genBefore)
+	if drops.Load() != 0 || !r.kept(ctx) || r.s.GrantChangedSince(ctx, genBefore) {
+		t.Fatalf("a label changed: %d drops, answer kept %v, grant changed %v", drops.Load(), r.kept(ctx), r.s.GrantChangedSince(ctx, genBefore))
 	}
 
 	for i := range verbs[:len(verbs)-1] {
@@ -233,14 +248,14 @@ func TestARoleRuleChangeDropsTheAllowsOfItsBindingsPeopleOnceASecond(t *testing.
 	if r.kept(ctx) {
 		t.Error("an answer stayed after the roles changed")
 	}
-	if r.s.grantGen("a").Load() <= genBefore {
-		t.Error("the generation did not move")
+	if !r.s.GrantChangedSince(ctx, genBefore) {
+		t.Error("the drop was not found by GrantChangedSince")
 	}
 	gm.Lock()
 	defer gm.Unlock()
-	for _, g := range gens {
-		if g <= genBefore {
-			t.Errorf("told of a drop at generation %d, which is not past %d", g, genBefore)
+	for _, found := range seen {
+		if !found {
+			t.Error("told of a drop before GrantChangedSince found it")
 		}
 	}
 }
@@ -251,7 +266,7 @@ func TestAnswersAskedBeforeTheGrantWatchSyncedAreDroppedAtSync(t *testing.T) {
 	end := time.Now().Add(time.Minute)
 	r.s.accessAnswers.set("early", true, end, answerWho{cluster: "a", user: "alice@example.com", epoch: r.s.accessAnswers.currentEpoch()})
 	r.s.accessAnswers.set("elsewhere", true, end, answerWho{cluster: "b", user: "alice@example.com", epoch: r.s.accessAnswers.currentEpoch()})
-	gen := r.s.grantGen("a").Load()
+	gen := r.s.GrantsGeneration(person("alice@example.com"))
 	r.started(t)
 	if _, ok := r.s.accessAnswers.get("early", time.Now()); ok {
 		t.Error("an answer asked before the sync stayed")
@@ -259,8 +274,8 @@ func TestAnswersAskedBeforeTheGrantWatchSyncedAreDroppedAtSync(t *testing.T) {
 	if _, ok := r.s.accessAnswers.get("elsewhere", time.Now()); !ok {
 		t.Error("another cluster's answer went")
 	}
-	if r.s.grantGen("a").Load() <= gen {
-		t.Error("the generation did not move at the sync")
+	if !r.s.GrantChangedSince(person("alice@example.com"), gen) {
+		t.Error("the sync was not found by GrantChangedSince")
 	}
 }
 

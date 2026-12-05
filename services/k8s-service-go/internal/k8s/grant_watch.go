@@ -8,14 +8,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	authorizationv1 "k8s.io/api/authorization/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/informers"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
-
-	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
 // A person's grant in a cluster is RBAC objects the cluster keeps. Where auth.impersonation is on, each k8s-service pod
@@ -66,22 +65,33 @@ func (s *Service) notifyGrants(cluster string, users, groups map[string]bool, al
 	}
 }
 
-// grantGen is the count of the cluster's RBAC changes that may have taken access away, which every first rows' turn
-// begun before must not send after.
-func (s *Service) grantGen(cluster string) *atomic.Uint64 {
-	if v, ok := s.grantGens.Load(cluster); ok {
-		return v.(*atomic.Uint64)
-	}
-	v, _ := s.grantGens.LoadOrStore(cluster, new(atomic.Uint64))
-	return v.(*atomic.Uint64)
+// GrantsGeneration is the count of drops by the RBAC watch now (ws.FirstRows): what a first rows' turn takes before it
+// asks for access, and asks GrantChangedSince about before it sends.
+func (s *Service) GrantsGeneration(context.Context) uint64 {
+	return s.accessAnswers.currentEpoch()
 }
 
-// GrantsGeneration is the grant generation of the cluster in ctx (ws.FirstRows).
-func (s *Service) GrantsGeneration(ctx context.Context) uint64 {
-	if id, ok := cluster.FromContext(ctx); ok && id != "" {
-		return s.grantGen(string(id)).Load()
+// GrantChangedSince says whether the RBAC watch took away something of the person in ctx, on ctx's cluster, after the
+// generation since: a drop of allows that named them, or one of a role change that was heard and not yet acted on (the
+// changes of roles within a second of each other wait for the end of it). A turn that began before sends nothing then.
+func (s *Service) GrantChangedSince(ctx context.Context, since uint64) bool {
+	b := s.bundleForCtx(ctx)
+	who := s.whoOf(ctx, b, authorizationv1.ResourceAttributes{})
+	if s.accessAnswers.changedSince(who, since) {
+		return true
 	}
-	return s.grantGen(clusterKey(ctx, s.bundleForCtx(ctx))).Load()
+	return s.rolesUnapplied(b)
+}
+
+// rolesUnapplied says whether b's cluster has a change of roles that may take something away, heard and not yet acted on.
+func (s *Service) rolesUnapplied(b *clientBundle) bool {
+	if b == nil {
+		return false
+	}
+	b.grantMu.Lock()
+	g := b.grants
+	b.grantMu.Unlock()
+	return g != nil && g.unapplied.Load() > 0
 }
 
 // grantWatchFor is the running RBAC watch of b's cluster, started when there is none (not before EnableGrantWatch,
@@ -107,12 +117,14 @@ func (s *Service) grantWatchFor(ctx context.Context, b *clientBundle) *grantWatc
 	b.grants = newGrantWatch(s, cluster, b.cacheClient, overviewIdleTimeout, func(g *grantWatch, forbidden bool) {
 		b.grantMu.Lock()
 		defer b.grantMu.Unlock()
-		if b.grants == g {
+		current := b.grants == g
+		if current {
 			b.grants = nil
 		}
 		if forbidden {
 			b.grantsFailedAt = time.Now()
-		} else {
+		} else if current {
+			// a newer watch of the cluster that started meanwhile keeps its series
 			grantWatchUp.DeleteLabelValues(g.cluster)
 		}
 	})
@@ -135,7 +147,6 @@ func (b *clientBundle) stopGrants() {
 type grantWatch struct {
 	s       *Service
 	cluster string
-	gen     *atomic.Uint64
 	stop    chan struct{}
 	synced  chan struct{}
 	stopped sync.Once
@@ -144,9 +155,13 @@ type grantWatch struct {
 	// what the informers hold, for the roles a binding names and the bindings a role is named by
 	rbs, crbs, roles, croles cache.Indexer
 
+	// unapplied counts the changes of roles that may take a right away and were heard but not yet acted on
+	unapplied atomic.Int64
+
 	mu       sync.Mutex
 	lastDrop time.Time
 	pending  bool
+	pendN    int64                          // the unapplied changes the pending window holds
 	pend     map[string][]rbacv1.PolicyRule // roles changed within the window: their rules before it
 	timer    *time.Timer
 }
@@ -199,7 +214,7 @@ func unwrapTombstone(obj interface{}) interface{} {
 // newGrantWatch starts the four informers on client. onStop is called once when the watch stops on its own: idle, or
 // forbidden=true when kubeast:cache may not read RBAC. It is not called for stopNow.
 func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle time.Duration, onStop func(g *grantWatch, forbidden bool)) *grantWatch {
-	g := &grantWatch{s: s, cluster: cluster, gen: s.grantGen(cluster), stop: make(chan struct{}), synced: make(chan struct{}), pend: map[string][]rbacv1.PolicyRule{}}
+	g := &grantWatch{s: s, cluster: cluster, stop: make(chan struct{}), synced: make(chan struct{}), pend: map[string][]rbacv1.PolicyRule{}}
 	g.touch()
 	grantWatchUp.WithLabelValues(cluster).Set(0)
 	f := informers.NewSharedInformerFactoryWithOptions(client, 0, informers.WithTransform(slimRBAC))
@@ -247,10 +262,11 @@ func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle
 			forbiddenOnce.Do(func() {
 				slog.Warn("grant watch: kubeast:cache may not list and watch RBAC, answers about access end by their time", "cluster", cluster)
 				grantWatchUp.WithLabelValues(cluster).Set(0)
-				g.stopNow()
+				// the refusal is noted before the watch stops, so a check that comes between does not start another
 				if onStop != nil {
-					go onStop(g, true)
+					onStop(g, true)
 				}
+				g.stopNow()
 			})
 		})
 	}
@@ -272,7 +288,6 @@ func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle
 		n := s.accessAnswers.forgetBefore(cluster, time.Now())
 		accessAnswersDropped.WithLabelValues(droppedSync).Add(float64(n))
 		grantWatchUp.WithLabelValues(cluster).Set(1)
-		g.gen.Add(1)
 		close(g.synced)
 	}()
 
@@ -399,14 +414,6 @@ func subjectsMinus(a, b []rbacv1.Subject) []rbacv1.Subject {
 	return out
 }
 
-// rulesOfRef is the rules of the role a binding in ns names, as the informers hold them now.
-func (g *grantWatch) rulesOfRef(ns string, ref rbacv1.RoleRef) ([]rbacv1.PolicyRule, bool) {
-	if ref.Kind == "Role" {
-		return rulesIn(g.roles, ns+"/"+ref.Name)
-	}
-	return rulesIn(g.croles, ref.Name)
-}
-
 func rulesIn(store cache.Indexer, key string) ([]rbacv1.PolicyRule, bool) {
 	obj, ok, err := store.GetByKey(key)
 	if err != nil || !ok {
@@ -445,23 +452,26 @@ func subjectsOfList(subjects []rbacv1.Subject, bindingNS string) *subjectSet {
 }
 
 // bindingChanged acts on a binding made, changed or deleted (old or new is nil for one made or deleted): the people it
-// no longer names lose the allows its role covers, the people it now names lose their refusals. A binding whose subjects
+// no longer names lose every allow they had in its scope, the people it now names lose their refusals. A binding whose subjects
 // did not change, or that names no one a person can be, does nothing.
 func (g *grantWatch) bindingChanged(oldObj, newObj interface{}) {
 	if g.isStopped() {
 		return
 	}
-	oldSubjects, oldNS, oldRef := bindingOf(oldObj)
+	oldSubjects, oldNS, _ := bindingOf(oldObj)
 	newSubjects, newNS, _ := bindingOf(newObj)
 	if oldObj != nil && newObj != nil && reflect.DeepEqual(oldSubjects, newSubjects) {
 		return
 	}
 	if removed := subjectsOfList(subjectsMinus(oldSubjects, newSubjects), oldNS); !removed.empty() {
-		// a turn begun before this sends nothing, whoever's lists the hubs could stop at once
-		g.gen.Add(1)
-		rules, found := g.rulesOfRef(oldNS, oldRef)
+		// a turn that sends while this is being acted on sends nothing (GrantChangedSince)
+		g.unapplied.Add(1)
+		defer g.unapplied.Add(-1)
+		// every allow of theirs in that scope, whatever the role holds now: a change that took a rule from the role and
+		// the binding from the person in one go (a Helm upgrade) is heard by the two informers in either order, and the
+		// role's rules as they are now no longer say what the person had
 		scopes := grantScopes{oldNS: removed}
-		n := g.s.accessAnswers.forgetAllowsMatching(g.cluster, scopes, rules, !found)
+		n := g.s.accessAnswers.forgetAllowsMatching(g.cluster, scopes, nil, true)
 		g.counted(droppedBinding, n)
 		g.s.notifyGrants(g.cluster, removed.users, removed.groups, removed.everyone)
 	}
@@ -487,20 +497,24 @@ func (g *grantWatch) roleEvent(oldObj, newObj interface{}) {
 	if oldOK && newOK && reflect.DeepEqual(oldRules, newRules) {
 		return
 	}
-	if len(removedRules(oldRules, newRules)) > 0 {
-		// a turn begun before this sends nothing, whether or not the drop has come
-		g.gen.Add(1)
+	counted := len(removedRules(oldRules, newRules)) > 0
+	if counted {
+		// heard and not yet acted on: a first rows turn sends nothing, and begins none, until it is (rolesUnapplied)
+		g.unapplied.Add(1)
 	}
-	g.paceRoleDrops(key, oldRules)
+	g.paceRoleDrops(key, oldRules, counted)
 }
 
 // paceRoleDrops is the one place the drops of role changes are paced: the first at once, those within
 // grantChangeCoalesce of it together at its end, each role acted on once against the rules it had before the window.
-func (g *grantWatch) paceRoleDrops(key string, oldRules []rbacv1.PolicyRule) {
+func (g *grantWatch) paceRoleDrops(key string, oldRules []rbacv1.PolicyRule, counted bool) {
 	g.mu.Lock()
 	if g.pending {
 		if _, seen := g.pend[key]; !seen {
 			g.pend[key] = oldRules
+		}
+		if counted {
+			g.pendN++
 		}
 		g.mu.Unlock()
 		return
@@ -510,27 +524,34 @@ func (g *grantWatch) paceRoleDrops(key string, oldRules []rbacv1.PolicyRule) {
 		g.lastDrop = time.Now()
 		g.mu.Unlock()
 		g.applyRoleChange(key, oldRules)
+		if counted {
+			g.unapplied.Add(-1)
+		}
 		return
 	}
 	g.pending = true
 	g.pend[key] = oldRules
+	g.pendN = 0
+	if counted {
+		g.pendN = 1
+	}
 	g.timer = time.AfterFunc(grantChangeCoalesce-since, g.flushRoleDrops)
 	g.mu.Unlock()
 }
 
 func (g *grantWatch) flushRoleDrops() {
 	g.mu.Lock()
-	pend := g.pend
+	pend, n := g.pend, g.pendN
 	g.pend = map[string][]rbacv1.PolicyRule{}
-	g.pending = false
+	g.pending, g.pendN = false, 0
 	g.lastDrop = time.Now()
 	g.mu.Unlock()
-	if g.isStopped() {
-		return
+	if !g.isStopped() {
+		for key, oldRules := range pend {
+			g.applyRoleChange(key, oldRules)
+		}
 	}
-	for key, oldRules := range pend {
-		g.applyRoleChange(key, oldRules)
-	}
+	g.unapplied.Add(-n)
 }
 
 // applyRoleChange drops, for the people the role's bindings name, the allows the rules it lost cover and their refusals.
@@ -547,7 +568,6 @@ func (g *grantWatch) applyRoleChange(key string, oldRules []rbacv1.PolicyRule) {
 	if len(removed) == 0 {
 		return
 	}
-	g.gen.Add(1)
 	n = g.s.accessAnswers.forgetAllowsMatching(g.cluster, scopes, removed, false)
 	g.counted(droppedRole, n)
 	all := scopes.all()

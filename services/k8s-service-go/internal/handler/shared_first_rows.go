@@ -88,8 +88,8 @@ func (r firstRowsReader) Access(ctx context.Context, group, kind, namespace stri
 	return r.h.svc.FirstRowsAccess(ctx, group, kind, namespace)
 }
 
-func (r firstRowsReader) Generation(ctx context.Context) uint64 {
-	return r.h.svc.GrantsGeneration(ctx)
+func (r firstRowsReader) GrantChangedSince(ctx context.Context, since uint64) bool {
+	return r.h.svc.GrantChangedSince(ctx, since)
 }
 
 func (r firstRowsReader) Forget(ctx context.Context, group, kind, namespace string) {

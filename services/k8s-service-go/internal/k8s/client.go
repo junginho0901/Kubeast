@@ -164,11 +164,10 @@ type Service struct {
 	accessAnswers accessAnswers
 	answered      answeredChecks
 	// grantWatchOn: the clusters' RBAC is watched, so answers are dropped when it changes (EnableGrantWatch);
-	// grantSubs are told each drop and grantGens count the changes per cluster (grant_watch.go).
+	// grantSubs are told each drop (grant_watch.go).
 	grantWatchOn atomic.Bool
 	grantMu      sync.Mutex
 	grantSubs    []GrantChange
-	grantGens    sync.Map
 	// podClock and podBuildStep stand in for the clock and watch the shared pods answers' builds in tests (pods_share.go)
 	podClock     func() time.Time
 	podBuildStep func(key, step string)

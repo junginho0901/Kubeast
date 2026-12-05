@@ -35,8 +35,9 @@ type FirstRows interface {
 	// Access is k8s.SharedListAccess for the person in ctx: "" when they may be answered from the one read, else why not
 	// (unsure while the cluster's RBAC watch is not in step), and the cluster's grant generation read before it was asked.
 	Access(ctx context.Context, group, kind, namespace string) (why string, gen uint64)
-	// Generation is the grant generation of the cluster in ctx now: it moves when a role's rules change.
-	Generation(ctx context.Context) uint64
+	// GrantChangedSince says whether the RBAC watch took away something of the person in ctx after the generation Access
+	// gave, or has heard a change of roles it has not acted on yet.
+	GrantChangedSince(ctx context.Context, since uint64) bool
 	// Forget drops the answer kept for the person in ctx about listing the kind there, and AccessAgain is Access asked of
 	// the cluster again (compare mode, after the person's own read was refused).
 	Forget(ctx context.Context, group, kind, namespace string)
@@ -328,7 +329,7 @@ func (h *sharedHub) firstRows(ctx context.Context, cancel context.CancelFunc, s 
 			f.ReadStatus, f.ReadArray = body.Status, body.Array
 			out = &firstRowsOut{body: body.Bytes, count: body.Count, parts: body.Parts, big: len(body.Bytes) > firstRowsMax}
 			if f.Check && f.ReadStatus == http.StatusOK && f.ReadArray && !out.big {
-				f.CheckResult = h.compareFirstRows(ctx, s, body, events)
+				f.CheckResult = h.compareFirstRows(ctx, s, body, events, f.GrantGen)
 			}
 		}
 	}
@@ -349,8 +350,9 @@ func (h *sharedHub) factsAtSend(s *sharedSub, f *firstRowsFacts) {
 	_, on := h.subs[s]
 	f.OnHub = on && !h.ended && s.ctx.Err() == nil
 	f.Held, f.Now, f.Until, f.Last = s.held, h.m.sharedClock(), s.until, s.rowsN
-	if rows := h.m.Shared.Rows; rows != nil {
-		f.GrantGenNow = rows.Generation(s.ctx)
+	f.GrantGenNow = f.GrantGen
+	if rows := h.m.Shared.Rows; rows != nil && rows.GrantChangedSince(s.ctx, f.GrantGen) {
+		f.GrantGenNow = f.GrantGen + 1
 	}
 }
 
@@ -408,7 +410,7 @@ func (h *sharedHub) sendFirstRows(s *sharedSub, f firstRowsFacts, out *firstRows
 // skipped when the hub told an event of the list between the one read and a moment after the person's (sharedMoveSettle,
 // for an event the hub hears late), since what changed and a fault then look alike. A person's read that did not answer
 // 200 differs (kubeast:cache read what they may not), except a 403 that the cluster still refuses the list for when asked again, which is skipped (a grant taken away between the two reads). A differ is one log line, with no row in it.
-func (h *sharedHub) compareFirstRows(ctx context.Context, s *sharedSub, shared FirstRowsBody, events uint64) string {
+func (h *sharedHub) compareFirstRows(ctx context.Context, s *sharedSub, shared FirstRowsBody, events uint64, grantGen uint64) string {
 	group, kind, ns := h.key.gvr.Group, h.key.gvr.Resource, h.key.namespace
 	own, why := h.m.Shared.Rows.ReadAsPerson(ctx, group, kind, ns)
 	answered := why == "" && own.Status == http.StatusOK
@@ -418,6 +420,12 @@ func (h *sharedHub) compareFirstRows(ctx context.Context, s *sharedSub, shared F
 		result = checkSkipped
 	case answered && bytes.Equal(own.Bytes, shared.Bytes):
 		result = checkSame
+	case h.m.Shared.Rows.GrantChangedSince(ctx, grantGen):
+		// the person's grant was taken away, or a change of roles heard, between the access and now: the two reads may
+		// differ for that, and nothing is sent for it either (the decision's generation)
+		result = checkSkipped
+		slog.Info("first rows: the grant of the person changed during the check; none were sent",
+			"skipped_because", "grant", "cluster", h.key.cluster, "resource", kind, "namespace", ns, "person", personHash(s.payload.UserID))
 	case answered && (!pause(ctx, sharedMoveSettle) || h.events.Load() != events):
 		result = checkSkipped
 	case why == "" && own.Status == http.StatusForbidden && h.grantTakenAway(ctx, s):
