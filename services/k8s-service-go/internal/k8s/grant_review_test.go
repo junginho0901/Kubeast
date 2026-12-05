@@ -56,9 +56,9 @@ func TestSubresourceRulesMatchLikeTheAPIServer(t *testing.T) {
 	}
 }
 
-// An answer that was asked before a drop is kept a second only when the drop reached its person, cluster and question;
-// a drop of another person, another cluster, another namespace, refusals only, or rules the question is not covered by
-// leaves it its full time.
+// An answer that was asked before a drop is not kept only when the drop reached its person, cluster and question; a drop
+// of another person, another cluster, another namespace, refusals only, or rules the question is not covered by leaves it
+// its full time.
 func TestADropThatDoesNotReachAnAnswerDoesNotShortenIt(t *testing.T) {
 	end := time.Now().Add(time.Minute)
 	list := accessQuestion{verb: "list", group: "apps", resource: "deployments", ns: "shop"}
@@ -88,13 +88,11 @@ func TestADropThatDoesNotReachAnAnswerDoesNotShortenIt(t *testing.T) {
 		c.drop(&a)
 		a.set("k", true, end, who)
 		_, until, ok := a.until("k", time.Now())
-		if !ok {
-			t.Errorf("%s: the answer was not kept at all", c.name)
-			continue
+		if ok == c.shorten {
+			t.Errorf("%s: kept = %v, want %v", c.name, ok, !c.shorten)
 		}
-		short := time.Until(until) <= 2*answerAfterForget
-		if short != c.shorten {
-			t.Errorf("%s: kept %v, shortened = %v, want %v", c.name, time.Until(until), short, c.shorten)
+		if ok && time.Until(until) < 30*time.Second {
+			t.Errorf("%s: kept only %v", c.name, time.Until(until))
 		}
 	}
 }
@@ -320,4 +318,71 @@ func TestARoleRuleAndTheBindingTakenInOneGoLeaveNoAllow(t *testing.T) {
 		t.Fatal(err)
 	}
 	grantEventually(t, func() bool { return !r.has("pods") }, "alice's allow to be dropped with the binding")
+}
+
+// M1 residual: a question that went out before alice's binding was removed and came after the drop is not kept, so a
+// first rows turn that begins after the drop asks the cluster and is refused.
+func TestAnAnswerComingAfterTheDropIsNotReadByALaterTurn(t *testing.T) {
+	r := newGrantRig(t, true, roleOfRules("view", listDeployments), roleBinding("rb", "alice@example.com"))
+	r.started(t)
+	ctx := person("alice@example.com")
+	gate := make(chan struct{})
+	var calls atomic.Int32
+	r.api.allow = func(user string, ra authorizationv1.ResourceAttributes) (bool, int) {
+		if calls.Add(1) == 1 {
+			<-gate
+			return true, 0
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return !r.denied[user], 0
+	}
+	first := make(chan struct{}, 1)
+	go func() {
+		r.s.FirstRowsAccess(ctx, "apps", "deployments", "shop")
+		first <- struct{}{}
+	}()
+	grantEventually(t, func() bool { return calls.Load() == 1 }, "the first question to go out")
+	head := r.s.accessAnswers.clusterHead("a")
+	r.deny("alice@example.com")
+	if err := r.cs.RbacV1().RoleBindings("shop").Delete(context.Background(), "rb", metav1.DeleteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	grantEventually(t, func() bool { return r.s.accessAnswers.clusterHead("a") != head && !r.s.rolesUnapplied(r.b) }, "the drop to be applied")
+	close(gate)
+	<-first
+	why, gen := r.s.FirstRowsAccess(ctx, "apps", "deployments", "shop")
+	if why == "" && !r.s.GrantChangedSince(ctx, gen) {
+		t.Errorf("a first rows turn begun after the binding was removed is let in")
+	}
+	if why != ListRefused {
+		t.Errorf("the turn after the drop: %q, want %q", why, ListRefused)
+	}
+}
+
+// A drop log that overflowed (dropLogMax drops of others) no longer says what it dropped: an answer or a turn that began
+// before its oldest kept drop is taken as reached.
+func TestAnAnswerAskedBeforeTheDropLogOverflowedIsTakenAsReached(t *testing.T) {
+	var a accessAnswers
+	q := accessQuestion{verb: "list", group: "apps", resource: "deployments", ns: "shop"}
+	who := answerWho{cluster: "a", user: "alice@example.com", epoch: a.currentEpoch(), q: q}
+	for i := 0; i < dropLogMax+10; i++ {
+		a.forgetRefusals("a", grantScopes{"shop": &subjectSet{users: namesOf("bob@example.com")}})
+	}
+	a.set("old", true, time.Now().Add(time.Minute), who)
+	if _, _, ok := a.until("old", time.Now()); ok {
+		t.Error("an answer asked before the log overflowed was kept")
+	}
+	if !a.changedSince(who, who.epoch) {
+		t.Error("a turn that began before the log overflowed was not taken as reached")
+	}
+	after := who
+	after.epoch = a.currentEpoch()
+	a.set("new", true, time.Now().Add(time.Minute), after)
+	if _, _, ok := a.until("new", time.Now()); !ok {
+		t.Error("an answer asked after the last drop was not kept")
+	}
+	if a.changedSince(after, after.epoch) {
+		t.Error("a turn that began after the last drop was taken as reached")
+	}
 }

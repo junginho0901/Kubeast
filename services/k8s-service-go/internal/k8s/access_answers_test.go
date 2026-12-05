@@ -127,15 +127,14 @@ func TestForgetAllowsMatchingDropsTheCoveredAllowsOfTheNamedPeopleOfOneClusterOn
 	}
 }
 
-// An answer that was asked before answers were dropped and came after is kept only a second, so it does not outlive the
-// change that dropped the others.
-func TestAnAnswerAskedBeforeADropAndSetAfterItLastsASecond(t *testing.T) {
+// An answer that was asked before answers were dropped and came after is not kept, so no later caller reads it.
+func TestAnAnswerAskedBeforeADropAndSetAfterItIsNotKept(t *testing.T) {
 	var a accessAnswers
 	who := answerWho{cluster: "a", user: "alice@example.com", epoch: a.currentEpoch()}
 	a.forgetBefore("a", time.Now())
 	a.set("late", true, time.Now().Add(time.Minute), who)
-	if _, end, ok := a.until("late", time.Now()); !ok || time.Until(end) > 2*answerAfterForget {
-		t.Fatalf("a late answer = %v %v, want one ending within %v", end, ok, answerAfterForget)
+	if _, end, ok := a.until("late", time.Now()); ok {
+		t.Fatalf("a late answer was kept until %v", end)
 	}
 	a.set("fresh", true, time.Now().Add(time.Minute), answerWho{cluster: "a", epoch: a.currentEpoch()})
 	if _, end, ok := a.until("fresh", time.Now()); !ok || time.Until(end) < 30*time.Second {

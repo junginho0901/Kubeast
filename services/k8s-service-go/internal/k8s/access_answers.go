@@ -20,8 +20,7 @@ type accessAnswers struct {
 	// sweepAt is the count at which set next drops the ended answers.
 	sweepAt int
 	// epoch counts the drops by the RBAC watch (record): a question asked before a drop that reached it and answered
-	// after it is kept only answerAfterForget, since the cluster may have answered it from before the change that dropped
-	// the others. The drops themselves are kept per cluster (access_drops.go).
+	// after it is not kept, since the cluster may have answered it from before the change. The drops themselves are kept per cluster (access_drops.go).
 	epoch uint64
 	drops map[string]*dropLog
 }
@@ -47,10 +46,6 @@ type answerWho struct {
 	q  accessQuestion
 	at int64
 }
-
-// answerAfterForget is how long an answer lasts that was asked before answers were dropped and came after: the answer
-// is used by the question that asked it and soon asked again.
-const answerAfterForget = time.Second
 
 // accessAnswersSweepMin is how many answers are kept before set looks for ended ones. Each ends within podAccessTTL, so
 // what stays is the questions answered in the last minute.
@@ -85,8 +80,8 @@ func (a *accessAnswers) currentEpoch() uint64 {
 	return a.epoch
 }
 
-// set keeps key's answer, whose question who asked, until end — or, when answers were dropped since it was asked, only
-// answerAfterForget.
+// set keeps key's answer, whose question who asked, until end — or not at all, when a drop that reached it came after the
+// question was asked.
 func (a *accessAnswers) set(key string, allowed bool, end time.Time, who answerWho) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -94,7 +89,9 @@ func (a *accessAnswers) set(key string, allowed bool, end time.Time, who answerW
 		a.kept = map[string]accessAnswer{}
 	}
 	if a.reachedSince(who, allowed, who.epoch) {
-		end = minTime(end, time.Now().Add(answerAfterForget))
+		// asked before a drop that reached this person and came after it: the caller that waited for it has it, and no
+		// later caller reads it from here (a turn that began after the drop would read a grant that may be gone)
+		return
 	}
 	// an answer asked after a drop is not taken out by one that was asked before it and came later
 	if e, ok := a.kept[key]; ok && e.end > time.Now().UnixNano() && e.who.epoch > who.epoch {
@@ -175,13 +172,6 @@ func (a *accessAnswers) forgetBefore(cluster string, t time.Time) int {
 		}
 	}
 	return n
-}
-
-func minTime(a, b time.Time) time.Time {
-	if b.Before(a) {
-		return b
-	}
-	return a
 }
 
 // clusterKey is the name this process's answers and grant watches know b's cluster by.

@@ -5,8 +5,8 @@ import (
 )
 
 // What the RBAC watch dropped is kept, per cluster, for a short while, so that two things can ask whether a drop
-// reached a given person: an answer that was asked before a drop and came after it (set keeps it only
-// answerAfterForget when a drop since reached it), and a first rows turn that asked for access before a drop and sends
+// reached a given person: an answer that was asked before a drop and came after it (set does not
+// keep it when a drop since reached it), and a first rows turn that asked for access before a drop and sends
 // after it (changedSince). A drop of another cluster, or of people the answer is not of, reaches neither.
 
 // dropKind is what a drop took away.
