@@ -1,8 +1,11 @@
 package k8s
 
 import (
+	"context"
 	"sync"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
 // accessAnswers are the access checks' answers this process got from the clusters, each kept until its end. They decide
@@ -13,12 +16,33 @@ type accessAnswers struct {
 	kept map[string]accessAnswer
 	// sweepAt is the count at which set next drops the ended answers.
 	sweepAt int
+	// epoch moves each time answers are dropped by who or by cluster (forgetWho, forgetCluster): a question asked before
+	// it and answered after it is kept only answerAfterForget, since the cluster may have answered it from before the
+	// change that dropped the others.
+	epoch uint64
 }
 
 type accessAnswer struct {
 	allowed bool
 	end     int64 // unix nanoseconds
+	who     answerWho
 }
+
+// answerWho is whose answer a kept answer is, which the key (a hash of the identity) does not tell: the cluster, the
+// name the review went out as and its groups. An answer asked as a shared name for the groups of the people it stands
+// for (askAsGroups) has no user and byGroups set.
+type answerWho struct {
+	cluster  string
+	user     string
+	groups   []string
+	byGroups bool
+	// epoch is accessAnswers.epoch when the question was asked (whoOf, groupsWho).
+	epoch uint64
+}
+
+// answerAfterForget is how long an answer lasts that was asked before answers were dropped and came after: the answer
+// is used by the question that asked it and soon asked again.
+const answerAfterForget = time.Second
 
 // accessAnswersSweepMin is how many answers are kept before set looks for ended ones. Each ends within podAccessTTL, so
 // what stays is the questions answered in the last minute.
@@ -46,14 +70,25 @@ func (a *accessAnswers) until(key string, now time.Time) (allowed bool, end time
 	return e.allowed, time.Unix(0, e.end), true
 }
 
-// set keeps key's answer until end.
-func (a *accessAnswers) set(key string, allowed bool, end time.Time) {
+// currentEpoch is the epoch an answer asked now is tagged with.
+func (a *accessAnswers) currentEpoch() uint64 {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.epoch
+}
+
+// set keeps key's answer, whose question who asked, until end — or, when answers were dropped since it was asked, only
+// answerAfterForget.
+func (a *accessAnswers) set(key string, allowed bool, end time.Time, who answerWho) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.kept == nil {
 		a.kept = map[string]accessAnswer{}
 	}
-	a.kept[key] = accessAnswer{allowed: allowed, end: end.UnixNano()}
+	if who.epoch != a.epoch {
+		end = minTime(end, time.Now().Add(answerAfterForget))
+	}
+	a.kept[key] = accessAnswer{allowed: allowed, end: end.UnixNano(), who: who}
 	if len(a.kept) < max(a.sweepAt, accessAnswersSweepMin) {
 		return
 	}
@@ -68,10 +103,87 @@ func (a *accessAnswers) set(key string, allowed bool, end time.Time) {
 }
 
 // forget drops key's answer, so the next question of it asks the cluster again.
-func (a *accessAnswers) forget(key string) {
+func (a *accessAnswers) forget(key string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	_, had := a.kept[key]
 	delete(a.kept, key)
+	return had
+}
+
+// forgetWho drops, on cluster, every answer asked as one of users or as a name in one of groups (a shared answer for the
+// groups included), and says how many. The map holds the questions of the last minute, so it is walked whole.
+func (a *accessAnswers) forgetWho(cluster string, users, groups map[string]bool) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.epoch++
+	n := 0
+	for k, e := range a.kept {
+		if e.who.cluster != cluster || !e.who.named(users, groups) {
+			continue
+		}
+		delete(a.kept, k)
+		n++
+	}
+	return n
+}
+
+// forgetCluster drops every answer of cluster, and says how many.
+func (a *accessAnswers) forgetCluster(cluster string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.epoch++
+	n := 0
+	for k, e := range a.kept {
+		if e.who.cluster == cluster {
+			delete(a.kept, k)
+			n++
+		}
+	}
+	return n
+}
+
+// named says whether w is of one of users, or has a group in groups.
+func (w answerWho) named(users, groups map[string]bool) bool {
+	if w.user != "" && users[w.user] {
+		return true
+	}
+	for _, g := range w.groups {
+		if groups[g] {
+			return true
+		}
+	}
+	return false
+}
+
+func minTime(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
+}
+
+// clusterKey is the name this process's answers and grant watches know b's cluster by.
+func clusterKey(ctx context.Context, b *clientBundle) string {
+	if b != nil && b.id != "" {
+		return string(b.id)
+	}
+	return string(ctxClusterID(ctx))
+}
+
+// whoOf is whose answer a review asked in ctx on b's cluster is: the name and groups the request goes out as. Take it
+// before the review is sent, so an answer that comes after a drop is known for one asked before it.
+func (s *Service) whoOf(ctx context.Context, b *clientBundle) answerWho {
+	w := answerWho{cluster: clusterKey(ctx, b), epoch: s.accessAnswers.currentEpoch()}
+	if p, ok := auth.FromContext(ctx); ok {
+		w.user, w.groups = p.Impersonation(w.cluster)
+	}
+	return w
+}
+
+// groupsWho is whoOf for a review asked as the shared name for groups (askAsGroups).
+func (s *Service) groupsWho(ctx context.Context, b *clientBundle, groups []string) answerWho {
+	return answerWho{cluster: clusterKey(ctx, b), groups: groups, byGroups: true, epoch: s.accessAnswers.currentEpoch()}
 }
 
 // clear drops every answer (a cluster's bundle rebuilt).

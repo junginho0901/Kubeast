@@ -40,10 +40,36 @@ type readsAsCacheKey struct{}
 // shared watches' check of that person keeps up to a minute (strictAnswer, never a group's). An answer not known is a
 // no.
 func (s *Service) SharedListAccess(ctx context.Context, group, resource, namespace string) string {
+	return s.sharedListAccess(ctx, group, resource, namespace, false)
+}
+
+// SharedListAccessAgain is SharedListAccess asking the cluster again, without the answer kept: for a person's own read
+// the cluster refused, to tell a grant taken away from a fault.
+func (s *Service) SharedListAccessAgain(ctx context.Context, group, resource, namespace string) string {
+	return s.sharedListAccess(ctx, group, resource, namespace, true)
+}
+
+// FirstRowsAccess is SharedListAccess for the live lists' first rows, and the grant generation to hold the answer to:
+// the first rows go only while the cluster's RBAC watch is in step (else ListUnsure, the person reads the list), and the
+// generation is read once the watch is in step and before the access is asked, so a change of the cluster's roles
+// between that and the send moves it.
+func (s *Service) FirstRowsAccess(ctx context.Context, group, resource, namespace string) (why string, gen uint64) {
+	g := s.grantWatchFor(ctx, s.bundleForCtx(ctx))
+	synced := g != nil && g.waitSynced(ctx, grantSyncWait)
+	gen = s.GrantsGeneration(ctx)
+	why = s.SharedListAccess(ctx, group, resource, namespace)
+	if why == "" && !synced {
+		why = ListUnsure
+	}
+	return why, gen
+}
+
+func (s *Service) sharedListAccess(ctx context.Context, group, resource, namespace string, fresh bool) string {
 	b := s.bundleForCtx(ctx)
 	if b == nil || !impersonationEnabled || b.cacheConfig == nil || b.listClient == nil || b.authz == nil {
 		return ListNoIdentity
 	}
+	s.grantWatchFor(ctx, b)
 	p, ok := auth.FromContext(ctx)
 	if !ok || p.UserID == "" {
 		return ListNoPerson
@@ -68,7 +94,7 @@ func (s *Service) SharedListAccess(ctx context.Context, group, resource, namespa
 	}
 	// the answer the shared watches ask of the same person, kind and place (strictAnswer), so a list already open there
 	// asks nothing more
-	allowed, _, err := s.strictAnswer(ctx, b, authorizationv1.ResourceAttributes{Verb: "list", Group: group, Resource: resource, Namespace: namespace}, false)
+	allowed, _, err := s.strictAnswer(ctx, b, authorizationv1.ResourceAttributes{Verb: "list", Group: group, Resource: resource, Namespace: namespace}, fresh)
 	switch {
 	case err != nil:
 		return ListUnsure
@@ -85,7 +111,9 @@ func (s *Service) SharedListAccess(ctx context.Context, group, resource, namespa
 // the answer kept from before. The live lists already on a hub keep their own end and are asked again by its sweep.
 func (s *Service) ForgetSharedListAccess(ctx context.Context, group, resource, namespace string) {
 	_, key := s.strictAnswerKey(ctx, authorizationv1.ResourceAttributes{Verb: "list", Group: group, Resource: resource, Namespace: namespace})
-	s.accessAnswers.forget(key)
+	if s.accessAnswers.forget(key) {
+		accessAnswersDropped.WithLabelValues(droppedRefused).Inc()
+	}
 }
 
 // SharedListReader is the one place a request's reads change identity: the context it gives names no person, and the

@@ -114,10 +114,17 @@ type clientBundle struct {
 	noInformers bool
 	// sharesChecks: this cluster's screens share an allowed read check by group (shared_read_checks.go).
 	sharesChecks bool
+	// grants is the running watch of this cluster's RBAC objects, if any, grantsFailedAt when kubeast:cache was last
+	// refused them and grantsClosed that Close ran (grant_watch.go).
+	grantMu        sync.Mutex
+	grants         *grantWatch
+	grantsFailedAt time.Time
+	grantsClosed   bool
 }
 
 // Close stops the bundle's informers (LRU eviction, kubeconfig rotation) and keeps any from starting on it again.
 func (b *clientBundle) Close() error {
+	b.stopGrants()
 	b.infMu.Lock()
 	defer b.infMu.Unlock()
 	b.closed = true
@@ -156,6 +163,12 @@ type Service struct {
 	accessChecks  flight.Group[bool]
 	accessAnswers accessAnswers
 	answered      answeredChecks
+	// grantWatchOn: the clusters' RBAC is watched, so answers are dropped when it changes (EnableGrantWatch);
+	// grantSubs are told each drop and grantGens count the changes per cluster (grant_watch.go).
+	grantWatchOn atomic.Bool
+	grantMu      sync.Mutex
+	grantSubs    []GrantChange
+	grantGens    sync.Map
 	// podClock and podBuildStep stand in for the clock and watch the shared pods answers' builds in tests (pods_share.go)
 	podClock     func() time.Time
 	podBuildStep func(key, step string)

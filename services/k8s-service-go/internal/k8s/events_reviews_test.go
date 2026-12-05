@@ -89,7 +89,7 @@ func TestAnAllowedEventReviewIsAskedAgainOnceItsAnswerEnded(t *testing.T) {
 		onCacheRead: func(namespace string) {
 			if namespace == "bulk" {
 				revoked.Store(true)
-				s.accessAnswers.set(s.clusterCacheKey(ctx, what), true, time.Now().Add(-time.Millisecond))
+				s.accessAnswers.set(s.clusterCacheKey(ctx, what), true, time.Now().Add(-time.Millisecond), answerWho{})
 			}
 		},
 	}

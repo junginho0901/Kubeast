@@ -59,8 +59,8 @@ func TestAccessAnswersComeFromTheClusterNotTheSharedCache(t *testing.T) {
 func TestAccessAnswersEndAndDoNotPileUp(t *testing.T) {
 	var a accessAnswers
 	now := time.Now()
-	a.set("live", true, now.Add(time.Minute))
-	a.set("ended", true, now.Add(-time.Millisecond))
+	a.set("live", true, now.Add(time.Minute), answerWho{})
+	a.set("ended", true, now.Add(-time.Millisecond), answerWho{})
 	if allowed, ok := a.get("live", now); !ok || !allowed {
 		t.Fatalf("live answer = %v %v", allowed, ok)
 	}
@@ -68,7 +68,7 @@ func TestAccessAnswersEndAndDoNotPileUp(t *testing.T) {
 		t.Fatal("an ended answer was given")
 	}
 	for i := range 5000 {
-		a.set(fmt.Sprintf("old-%d", i), false, now.Add(-time.Millisecond))
+		a.set(fmt.Sprintf("old-%d", i), false, now.Add(-time.Millisecond), answerWho{})
 	}
 	a.mu.RLock()
 	n := len(a.kept)
@@ -78,5 +78,55 @@ func TestAccessAnswersEndAndDoNotPileUp(t *testing.T) {
 	}
 	if allowed, ok := a.get("live", time.Now()); !ok || !allowed {
 		t.Fatalf("the live answer went with the ended ones: %v %v", allowed, ok)
+	}
+}
+
+func namesOf(m ...string) map[string]bool {
+	out := map[string]bool{}
+	for _, v := range m {
+		out[v] = true
+	}
+	return out
+}
+
+// forgetWho drops the answers asked as a user named, as a name with a group named (a shared answer for groups too) and
+// those of a service account's name, on that cluster only; forgetCluster drops one cluster's and no other's.
+func TestForgetWhoDropsTheNamedPeopleAndGroupsOfOneClusterOnly(t *testing.T) {
+	var a accessAnswers
+	end := time.Now().Add(time.Minute)
+	a.set("alice-a", true, end, answerWho{cluster: "a", user: "alice@example.com", groups: []string{"kubeast:viewer"}})
+	a.set("bob-a", true, end, answerWho{cluster: "a", user: "bob@example.com", groups: []string{"kubeast:operator"}})
+	a.set("alice-b", true, end, answerWho{cluster: "b", user: "alice@example.com", groups: []string{"kubeast:viewer"}})
+	a.set("sa-a", true, end, answerWho{cluster: "a", user: "system:serviceaccount:ci:runner"})
+	a.set("shared-op-a", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:operator"}, byGroups: true})
+	a.set("shared-view-a", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:viewer"}, byGroups: true})
+	has := func(key string) bool { _, ok := a.get(key, time.Now()); return ok }
+
+	if n := a.forgetWho("a", namesOf("alice@example.com", "system:serviceaccount:ci:runner"), namesOf("kubeast:operator")); n != 4 {
+		t.Errorf("dropped %d answers, want 4 (alice, the service account, bob and the shared answer by their group)", n)
+	}
+	for key, want := range map[string]bool{"alice-a": false, "sa-a": false, "bob-a": false, "shared-op-a": false, "shared-view-a": true, "alice-b": true} {
+		if has(key) != want {
+			t.Errorf("%s kept = %v, want %v", key, has(key), want)
+		}
+	}
+	if n := a.forgetCluster("b"); n != 1 || has("alice-b") || !has("shared-view-a") {
+		t.Errorf("forgetCluster(b) dropped %d; alice-b kept %v, a's shared answer kept %v", n, has("alice-b"), has("shared-view-a"))
+	}
+}
+
+// An answer that was asked before answers were dropped and came after is kept only a second, so it does not outlive the
+// change that dropped the others.
+func TestAnAnswerAskedBeforeADropAndSetAfterItLastsASecond(t *testing.T) {
+	var a accessAnswers
+	who := answerWho{cluster: "a", user: "alice@example.com", epoch: a.currentEpoch()}
+	a.forgetCluster("a")
+	a.set("late", true, time.Now().Add(time.Minute), who)
+	if _, end, ok := a.until("late", time.Now()); !ok || time.Until(end) > 2*answerAfterForget {
+		t.Fatalf("a late answer = %v %v, want one ending within %v", end, ok, answerAfterForget)
+	}
+	a.set("fresh", true, time.Now().Add(time.Minute), answerWho{cluster: "a", epoch: a.currentEpoch()})
+	if _, end, ok := a.until("fresh", time.Now()); !ok || time.Until(end) < 30*time.Second {
+		t.Fatalf("an answer asked after the drop = %v %v, want it kept its minute", end, ok)
 	}
 }
