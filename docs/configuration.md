@@ -492,7 +492,10 @@ features:
                              # kinds, the DRA kinds, VPAs) read as the person as before; pods, events and namespaces have reads of their
                              # own. A read kubeast:cache is refused, or that fails, leaves each person to read as themselves. Whatever
                              # turns a kind's watch back to each person (excludeKinds, excludeClusters, the off list) turns its reads
-                             # back too, and the off list's listReads turns them off alone while the servers run (operations.md)
+                             # back too, and the off list's listReads turns them off alone while the servers run (operations.md).
+                             # With it on, each k8s-service also watches the RoleBindings, ClusterRoleBindings, Roles and ClusterRoles
+                             # as kubeast:cache and drops the kept answers when one changes: a person whose binding is removed is
+                             # asked again at once; a right given outside those objects counts for up to a minute
     firstRows: false         # (alpha) with listReads on (the chart stops it otherwise): a live list of a kind whose reads are shared
                              # gets its first rows over its open WebSocket, from that one read as kubeast:cache, instead of the screen
                              # reading the list itself (its first read, and its read again after a RESYNC). Each person passes the

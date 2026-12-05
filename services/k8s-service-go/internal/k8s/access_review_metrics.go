@@ -25,7 +25,7 @@ const (
 	droppedBinding = "binding" // a RoleBinding or ClusterRoleBinding named the people or groups they were asked as
 	droppedRole    = "role"    // a Role's or ClusterRole's rules changed, or it was deleted: every answer of the cluster
 	droppedSync    = "sync"    // the RBAC watch came into step: what was answered before it was not covered by it
-	droppedRefused = "refused"  // the cluster refused a person's own read that an answer had let in
+	droppedRefused = "refused" // the cluster refused a person's own read that an answer had let in
 )
 
 // accessAnswersDropped counts the answers dropped before their end, by why. A CounterVec: it holds a value only for a

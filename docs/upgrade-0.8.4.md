@@ -64,6 +64,7 @@ With the first rows off, the default, a list screen reads its list and reads it 
 
 - `/metrics` of each k8s-service pod lists the two new families with every series at 0. A dashboard or an alert that counts a service's series sees them.
 - An off list written by this release keeps the two new fields only when they are `true`, so a list that does not set them is the bytes 0.8.3 wrote.
+- With `features.sharedWatch.listReads` on, each k8s-service pod also watches RoleBindings, ClusterRoleBindings, Roles and ClusterRoles as `kubeast:cache` (`kubeast:cluster-reader` already allows it). A binding or role an administrator removes now stops the shared reads, joins and first rows for that person at once, where 0.8.3 served them for up to a minute. A right given outside those objects still counts for up to a minute. `kubeast_k8s_access_answers_dropped_total` counts the drops.
 
 ### 1.6 The bundled PostgreSQL image
 

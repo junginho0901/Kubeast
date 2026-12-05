@@ -64,6 +64,7 @@
 
 - k8s-service 파드마다 `/metrics`에 새 두 무리가 모든 계열 0으로 나옵니다. 서비스의 계열 수를 세는 대시보드나 알람은 이것을 봅니다.
 - 이 릴리스가 쓰는 끄기 목록은 새 두 칸을 `true`일 때만 적습니다. 그래서 둘을 정하지 않은 목록은 0.8.3이 쓴 바이트와 같습니다.
+- `features.sharedWatch.listReads`를 켜면 각 k8s-service 파드가 `kubeast:cache`로 RoleBinding, ClusterRoleBinding, Role, ClusterRole도 watch합니다(`kubeast:cluster-reader`가 이미 허용). 관리자가 바인딩이나 롤을 지우면 그 사람에게 가던 공유 읽기, 합류, 첫 행이 즉시 멈춥니다. 0.8.3에서는 최대 1분 동안 계속 갔습니다. 이 객체 밖에서 준 권한은 여전히 최대 1분 동안 반영됩니다. `kubeast_k8s_access_answers_dropped_total`이 지운 횟수를 셉니다.
 
 ### 1.6 차트에 든 PostgreSQL 이미지
 

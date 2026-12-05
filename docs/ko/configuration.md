@@ -474,7 +474,9 @@ features:
                              # 그 사람으로 읽습니다. pods · events · namespaces는 따로 나눠 읽는 길이 있습니다. kubeast:cache가 거절되거나
                              # 실패한 읽기는 사람마다 자기 신원으로 다시 읽습니다. 종류의 watch를 사람마다로 되돌리는 것(excludeKinds,
                              # excludeClusters, 끄기 목록)은 그 읽기도 되돌리고, 끄기 목록의 listReads는 서버가 도는 중 이 읽기만 끕니다
-                             # (operations.md)
+                             # (operations.md). 켜면 각 k8s-service가 RoleBinding, ClusterRoleBinding, Role, ClusterRole도
+                             # kubeast:cache로 watch하다가 하나가 바뀌면 보관한 답을 지웁니다. 바인딩이 지워진 사람은 즉시 다시
+                             # 묻고, 이 객체 밖에서 준 권한은 최대 1분 동안 반영됩니다
     firstRows: false         # (alpha) listReads를 켠 채로만(아니면 차트가 멈춤): 읽기를 나눠 쓰는 종류의 실시간 목록이 화면이 목록을
                              # 직접 읽는 대신(첫 읽기와 RESYNC 뒤 다시 읽기) 그 kubeast:cache 읽기 한 번에서 첫 행을 이미 열린
                              # WebSocket으로 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고(그 사람의 Kubeast 권한이

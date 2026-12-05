@@ -413,6 +413,7 @@ func main() {
 		go switches.Run(switchCtx)
 		wsMux.Shared = &ws.Shared{Feeds: k8sSvc, Namespaces: k8sSvc, Upstream: k8sSvc, Checks: k8sSvc, Switch: switches, Audit: auditStore}
 		h.SetSharedSwitch(sharedwatch.Switcher{Store: store, Sync: switches, Notices: notices})
+		// the RBAC watch runs only where listReads is on; this is the one place that ties the two together
 		if limits.ListReads {
 			h.SetSharedListReads(switches)
 			// the cluster's RBAC is watched, so a grant taken away drops the answers kept about it at once and the

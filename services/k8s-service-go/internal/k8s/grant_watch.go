@@ -406,6 +406,12 @@ func (g *grantWatch) rulesChanged() {
 		return
 	}
 	g.gen.Add(1)
+	g.dropClusterPaced()
+}
+
+// dropClusterPaced is the one place the whole-cluster drop of a role change is paced (once per grantChangeCoalesce);
+// a further limit on how often a cluster is dropped goes here.
+func (g *grantWatch) dropClusterPaced() {
 	g.mu.Lock()
 	if g.pending {
 		g.mu.Unlock()

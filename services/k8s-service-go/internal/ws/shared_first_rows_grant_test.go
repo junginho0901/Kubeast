@@ -60,7 +60,9 @@ func grantRig(t *testing.T) (*nsRig, *sharedHub, *gatedChecks) {
 	return r, h, gc
 }
 
-func personNamed(id string) auth.TokenPayload { return auth.TokenPayload{UserID: id, Perms: everyCluster} }
+func personNamed(id string) auth.TokenPayload {
+	return auth.TokenPayload{UserID: id, Perms: everyCluster}
+}
 
 func depObject(t *testing.T, name, version string) *unstructured.Unstructured {
 	t.Helper()

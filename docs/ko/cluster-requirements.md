@@ -83,6 +83,7 @@ Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.u
   - 읽기 권한은 `view`와 `kubeast:cluster-reader`에서 받습니다. endpointslices, resourceclaims, resourceclaimtemplates는 예외로, 클러스터의 `view`에 포함된 종류만 읽습니다.
   - 공유 신원으로 읽을 수 없는 종류는 해당 범위에서 사용자별 watch를 열고 5분 뒤에 공유를 다시 시도합니다. 사용자의 `list` · `watch` 권한은 사용자 본인으로 확인합니다. 조회 범위는 목록과 같습니다(지정한 네임스페이스 또는 모든 네임스페이스). 개인 watch에 필요한 기존 권한이면 충분합니다.
 - `features.sharedWatch.listReads`(alpha, 기본 꺼짐)까지 켜면 실시간 목록이 watch를 공유하는 종류는 전체 목록 조회도 `kubeast:cache`로 공유합니다. 여러 사용자가 동시에 요청한 같은 목록을 k8s-service 파드마다 한 번 읽습니다. 화면에서 지정한 네임스페이스나 클러스터 전체를 해당 watch와 같은 권한으로 조회합니다. 공유 계정이 읽을 수 없는 목록은 이 기능을 껐을 때처럼 사용자별로 읽습니다. 해당 범위의 `list` 권한은 사용자 본인의 신원으로 확인하므로 개별 조회에 쓰던 권한이면 충분합니다. `features.sharedWatch.firstRows`(alpha, 기본 꺼짐)는 같은 조회를 실시간 목록의 소켓으로 보내며 대상 클러스터에 더 필요한 것은 없습니다.
+- `features.sharedWatch.listReads`를 켜면 각 k8s-service 파드는 `kubeast:cache` 신원으로 RoleBinding, ClusterRoleBinding, Role, ClusterRole도 list·watch합니다. 관리자가 바인딩이나 롤을 바꾸는 즉시 기억해 둔 사용자 권한 답을 지우기 위해서입니다. `kubeast:cluster-reader` 롤이 이미 이 읽기를 허용합니다. `kubeast:cache`가 이를 읽을 수 없으면 공유 첫 행은 보내지 않고(각 사용자의 본인 읽기가 답함), 다른 공유 읽기는 이전처럼 답을 최대 1분 보관하며, Kubeast는 로그 한 줄을 남기고 5분 뒤 다시 시도합니다. 이 객체 밖에서 준 권한(인가 웹훅, Node authorizer)은 보관한 답이 유지되는 동안(최대 1분) 반영되며, 클러스터가 자체 웹훅 답을 더 오래 보관할 수 있습니다(kube-apiserver 기본 5분). 확인은 `kubectl auth can-i watch rolebindings -A --as=check --as-group=kubeast:viewer`로 하고 `clusterrolebindings`, `roles`, `clusterroles`도 같게 합니다.
 
 나머지 요청에는 로그인한 사용자의 신원이 필요합니다. 신원을 확인할 수 없으면 요청을 보내지 않으며 kubectl 도구도 실행하지 않습니다.
 
