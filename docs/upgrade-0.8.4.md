@@ -65,6 +65,7 @@ With the first rows off, the default, a list screen reads its list and reads it 
 
 - `/metrics` of each k8s-service pod lists the two new families with every series at 0. A dashboard or an alert that counts a service's series sees them.
 - An off list written by this release keeps the two new fields only when they are `true`, so a list that does not set them is the bytes 0.8.3 wrote.
+
 ### 1.6 The bundled PostgreSQL image
 
 The chart now sets `images.postgres` to `postgres:18.7-alpine3.24`, a fixed PostgreSQL and Alpine version, as the [0.8.2 page](upgrade-0.8.2.md#17-the-bundled-postgresql-image) said the release after 0.8.2 would. 0.8.3 used `postgres:18-alpine`, a tag that moves to each new PostgreSQL 18 and Alpine build. The pod pulls its image only when the node has none of that name, so each node kept the build it pulled first.
