@@ -29,7 +29,7 @@ afterAll(() => {
 
 const refusal = () => Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } })
 
-function inbox(answer: { refuse: boolean }) {
+function inbox(answer: { refuse: boolean; lateMs?: number }) {
   const asked: number[] = []
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   let shown = 0
@@ -39,6 +39,7 @@ function inbox(answer: { refuse: boolean }) {
       queryKey: ['alert-inbox', 'list', 'self', { limit: perPage, offset: 0 }],
       queryFn: async () => {
         asked.push(perPage)
+        if (answer.lateMs) await new Promise((r) => setTimeout(r, answer.lateMs))
         if (answer.refuse) throw refusal()
         return { items: [] }
       },
@@ -78,6 +79,21 @@ describe('the Alerts inbox read while refused', () => {
     await page.show(8)
     expect(page.asked).toEqual([7, 7, 8])
     expect(page.shown()).toBe(8)
+    await page.stop()
+  })
+
+  it('keeps its row count when the refused read is asked again and refused again', async () => {
+    const answer: { refuse: boolean; lateMs?: number } = { refuse: true }
+    const page = inbox(answer)
+    await page.show(7)
+    await page.show(8)
+    answer.lateMs = 30
+    const again = act(async () => { await page.client.refetchQueries({ type: 'active' }) })
+    await page.show(8)
+    await again
+    await page.show(8)
+    expect(page.asked).toEqual([7, 7])
+    expect(page.shown()).toBe(7)
     await page.stop()
   })
 })
