@@ -477,3 +477,37 @@ func TestTheSharedAnswerIsListAndWatchAskedAsThePersonAndReadStrictly(t *testing
 		t.Fatalf("requests as Kubeast: answer %v err %v reviews %d", ok, err, len(*asked3))
 	}
 }
+
+// A drop that comes while the first review is out keeps that answer from being stored; the question goes out once more
+// after the drop and its answer is the one given: allowed when the cluster still allows it, refused when it no longer does.
+func TestASharedAnswerAskedAcrossADropIsAskedOnceMore(t *testing.T) {
+	impersonationEnabled = true
+	t.Cleanup(func() { impersonationEnabled = false })
+	everyone := grantScopes{"": &subjectSet{everyone: true}}
+	for _, c := range []struct {
+		name       string
+		drop       func(a *accessAnswers)
+		secondList bool
+		want       bool
+		reviews    int
+	}{
+		{"the watch's first sync, still allowed", func(a *accessAnswers) { a.forgetBefore("default", time.Now()) }, true, true, 3},
+		{"the allow taken back, refused", func(a *accessAnswers) { a.forgetAllowsMatching("default", everyone, nil, true) }, false, false, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var s *Service
+			var lists atomic.Int32
+			s, asked := reviewsAnswered(t, func(ra authorizationv1.ResourceAttributes) (authorizationv1.SubjectAccessReviewStatus, error) {
+				if ra.Verb == "list" && lists.Add(1) == 1 {
+					c.drop(&s.accessAnswers)
+					return authorizationv1.SubjectAccessReviewStatus{Allowed: true}, nil
+				}
+				return authorizationv1.SubjectAccessReviewStatus{Allowed: c.secondList}, nil
+			})
+			got, _, err := s.SharedReadAnswer(context.Background(), "", "nodes", "", false)
+			if err != nil || got != c.want || len(*asked) != c.reviews {
+				t.Fatalf("answer %v err %v reviews %d, want %v and %d", got, err, len(*asked), c.want, c.reviews)
+			}
+		})
+	}
+}
