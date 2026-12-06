@@ -270,7 +270,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
             break
         transcript += [{"role": "assistant", "content": out.answer}, {"role": "user", "content": note}]
         read = tool_results_text(results) + "\n\n" if results else ""
-        request = messages + transcript[:-1] + [{"role": "user", "content": read + note}]
+        request = messages + transcript[:-1] + [{"role": "user", "content": read + cause.language_line() + note}]
         turns_before += cc.turns
         cc = TurnResult()
     if out.answer:

@@ -33,6 +33,8 @@ DESCRIBE = ("k8s_describe_resource", {"resource_type": "configmap", "resource_na
 DESCRIBE_2 = ("k8s_describe_resource", {"resource_type": "deployment", "resource_name": "ordering-api", "namespace": "ordering"})
 DRAFT = "## Root cause\nThe ConfigMap ordering-settings lost its key."  # no hypotheses block: the checks' note comes for it
 FINAL = "The ConfigMap ordering-settings lost its key at 11:41."
+CHECKING = "Checking."
+NOTE_RUN_TEXT = "Reading the deployment as well."
 MARK = "KUBEAST-PLANT-SUBSCRIPTION"
 USAGE = {"prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1100, "prompt_tokens_details": {"cached_tokens": 0},
          "cache_creation_input_tokens": 0}
@@ -420,6 +422,36 @@ async def test_a_subscriptions_draft_gets_its_note_through_one_more_run(monkeypa
 
 
 @pytest.mark.asyncio
+async def test_a_notes_run_starts_a_paragraph_after_the_text_shown_before_it(monkeypatch):
+    """The first text of a run after a note has no break in front (each run's pieces start fresh), so it joined the text
+    of the run before: it carries the paragraph break a text after a call carries."""
+    cc = ClaudeCode([(CHECKING, [DESCRIBE]), (DRAFT, [])], [(NOTE_RUN_TEXT, [DESCRIBE_2]), (FINAL, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc)
+    assert f"{CHECKING}\n\n{NOTE_RUN_TEXT}" in shown(turn) and DRAFT not in shown(turn)
+    assert f"{CHECKING}\n\n{NOTE_RUN_TEXT}" in kept(turn)["content"] or CHECKING in kept(turn)["content"]
+
+
+@pytest.mark.asyncio
+async def test_a_notes_run_is_told_the_questions_language_before_the_note(monkeypatch):
+    korean = "ordering-api가 왜 실패하나요?"
+    cc = ClaudeCode([("확인합니다.", [DESCRIBE]), (DRAFT, [])], [(FINAL, [])])
+    await chat(monkeypatch, cc=cc, question=korean)
+    last = cc.requests[1]["messages"][-1]["content"]
+    line = "Write the answer in Korean, the language of the question."
+    assert line in last and last.index(line) < last.index("The answer above was not shown")
+    assert line not in cc.requests[0]["messages"][-1]["content"]
+    assert cause_mode.chat_turn(QUESTION, ALL_TOOLS).language_line().startswith("Write the answer in English, the language")
+    assert cause_mode.investigation_turn(ALL_TOOLS).language_line().startswith("Write the report in the language of the report above")
+
+
+@pytest.mark.asyncio
+async def test_a_notes_run_that_fails_leaves_nothing_joined_to_the_draft_shown_after_it_is_not_prefixed(monkeypatch):
+    cc = ClaudeCode([(CHECKING, [DESCRIBE]), (DRAFT, [])], [claude_code.ClaudeCodeError("boom")])
+    turn = await chat(monkeypatch, cc=cc)
+    assert shown(turn).startswith(CHECKING) and "\n\n\n\n" not in shown(turn)
+
+
+@pytest.mark.asyncio
 async def test_a_notes_run_carries_the_questions_image_once_right_after_its_user(monkeypatch):
     """A question's image (ai.attachments) is in the run after a note as in the first run: Claude Code's one user message
     (claude_code.prompt_of) holds it once, right after the "User: " of the question in the conversation block, the
@@ -471,7 +503,8 @@ async def test_the_notes_come_as_with_an_api_key_once_each_and_never_in_a_loop(m
     else:
         assert len(api_notes) >= 1
     assert records(sub) == records(api)
-    assert shown(sub) == shown(api) and kept(sub)["content"] == kept(api)["content"]
+    # the one difference: a run after a note starts a paragraph on screen (the API-key loop's text is as it was)
+    assert shown(sub).replace("\n\n", "") == shown(api).replace("\n\n", "") and kept(sub)["content"] == kept(api)["content"]
     assert tool_rows(sub) == tool_rows(api)
 
 

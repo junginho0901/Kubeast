@@ -1127,7 +1127,10 @@ async def session_chat_stream(
                 cc_prompt_chars = usage_acct.prompt_chars(request, tools)
                 # ai.causeMode: the block is held from its fence on, the answer in a note's run or while a note or conclusion may come
                 hold = cause is not None and bool(tools) and (concluding or bool(transcript) or cause.may_note())
-                screen = cause_mode.Screen(cause, hold=hold) if cause is not None else None
+                # a run after a note starts a new paragraph where the answer so far shows text (a run's first piece carries none)
+                lead = "\n\n" if transcript and not again_run and any(
+                    kind == "text" and str(value).strip() for kind, value in parts) else ""
+                screen = cause_mode.Screen(cause, hold=hold, lead=lead) if cause is not None else None
                 run_turns, waiting = 0, False  # a call's latest turn (Claude Code counts turns at a run's end); a wait not ended
                 try:
                     async for event in service.client.claude_code.turn(
@@ -1209,7 +1212,8 @@ async def session_chat_stream(
                 again_run, told = note is None, note if note is not None else again
                 transcript += [{"role": "assistant", "content": cc_turn.text}, {"role": "user", "content": told}]
                 read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
-                request = messages + transcript[:-1] + [{"role": "user", "content": read + told}]
+                request = messages + transcript[:-1] + [{"role": "user", "content": read + (
+                    cause.language_line() if note is not None else "") + told}]
                 turns_before += cc_turn.turns
                 run_limit = max_turns() - turns_before
                 cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)

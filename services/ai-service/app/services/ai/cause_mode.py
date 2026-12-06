@@ -593,6 +593,7 @@ class Turn:
     brief: Optional[dict] = None  # the incident brief's record (cause_brief.Plan.brief), the chat's only
     ledger: bool = False
     korean: bool = False
+    language: str = ""  # the question's language ("Korean"/"English"), named in `language_line` (AI Chat only)
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
@@ -693,6 +694,13 @@ class Turn:
                     any(head.group(2) == w or head.group(2).startswith(w + "-") for w in words):
                 out.append(c.number)
         return out
+
+    def language_line(self) -> str:
+        """What a Claude subscription's run after a note reads before the note, so the run answers in the language of the
+        question (the chat's) or of the report it has written (an investigation's): Claude Code's runs get the language
+        in their system prompt alone, and a run reading English results and an English note can drift into another."""
+        what = f"{self.language}, the language of the question" if self.language else "the language of the report above"
+        return f"Write the {'report' if self.report else 'answer'} in {what}. Keep command names, code and resource names as they are.\n\n"
 
     def note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
         """The note to give before the answer `draft`, or None: the axes no call read, once, and the checks the draft
@@ -800,8 +808,15 @@ class Screen:
     out without its block, and at the end (`end`) the answer's rest as Turn.shown makes it. With `hold` (a note may still
     come, as the API-key loop holds a call's text) the text since the last tool call waits for that event or the end."""
 
-    def __init__(self, turn: Turn, *, hold: bool = False):
-        self.turn, self.text, self.at, self.hold = turn, "", 0, hold
+    def __init__(self, turn: Turn, *, hold: bool = False, lead: str = ""):
+        self.turn, self.text, self.at, self.hold, self.lead = turn, "", 0, hold, lead
+
+    def _first(self, text: str) -> str:
+        """`text` with the run's paragraph break in front when it is the run's first text shown (`lead`)."""
+        if text and self.lead:
+            lead, self.lead = self.lead, ""
+            return text if text.startswith("\n") else lead + text
+        return text
 
     @staticmethod
     def _sse(text: str) -> str:
@@ -833,13 +848,13 @@ class Screen:
         if upto <= self.at:
             return []
         out, self.at = self.text[self.at:upto], upto
-        return [self._sse(out)]
+        return [self._sse(self._first(out))]
 
     def end(self, *, final: bool) -> str:
         """What is left to show of the text since the last tool call: the answer's (`final`) with its ruled-out part."""
         rest = self.turn.shown(self.text, final=final)[self.at:]
         self.text, self.at = "", 0
-        return rest
+        return self._first(rest)
 
 
 def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[str] = ()) -> Optional[Turn]:
@@ -865,6 +880,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
 
     return Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
                 ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
+                language=detect_response_language(message),
                 asked=question_names(message or ""))
 
 
