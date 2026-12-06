@@ -109,9 +109,31 @@ func (b *grantBinding) DeepCopyObject() runtime.Object {
 	return &c
 }
 
+// DeepCopyObject copies the lists the rules point to as well, as the runtime.Object contract has it. Client-go calls it
+// only for the cache mutation detector (KUBE_CACHE_MUTATION_DETECTOR), which compares the copy with the stored object, so
+// a write into a shared list shows there.
 func (r *grantRole) DeepCopyObject() runtime.Object {
 	c := *r
-	c.rules = slices.Clone(r.rules)
+	if r.rules != nil {
+		c.rules = make([]grantRule, len(r.rules))
+		for i, g := range r.rules {
+			c.rules[i] = grantRule{verbs: copyListPtr(g.verbs), apiGroups: copyListPtr(g.apiGroups), resources: copyListPtr(g.resources)}
+			if g.extra != nil {
+				c.rules[i].extra = &grantRuleExtra{resourceNames: exactCopy(g.extra.resourceNames), nonResourceURLs: exactCopy(g.extra.nonResourceURLs)}
+			}
+		}
+	}
+	return &c
+}
+
+func copyListPtr(p *[]string) *[]string {
+	if p == nil {
+		return nil
+	}
+	c := exactCopy(*p)
+	if c == nil {
+		c = []string{}
+	}
 	return &c
 }
 

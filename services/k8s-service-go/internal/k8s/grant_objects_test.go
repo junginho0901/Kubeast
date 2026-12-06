@@ -284,7 +284,7 @@ func TestAnObjectThatSkippedTheSlimmingStillDrops(t *testing.T) {
 	}
 }
 
-func TestTheSharedListsAreNeverWritten(t *testing.T) {
+func TestAnAppendToASharedListDoesNotReachAnotherRole(t *testing.T) {
 	w := newTestGrantWatch()
 	o := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: []string{"get"}, Resources: []string{"pods"}}}}
 	a, _ := w.slim(o)
@@ -294,6 +294,88 @@ func TestTheSharedListsAreNeverWritten(t *testing.T) {
 	_ = got
 	if !reflect.DeepEqual(b.(*grantRole).policyRules()[0].Verbs, []string{"get"}) || !reflect.DeepEqual(before, snapshotIntern(w.intern)) {
 		t.Fatal("an append to a shared list changed another role")
+	}
+}
+
+// The copy a role gives the change detector owns its lists, so a write into a list of the stored role shows as a
+// difference, and a write into the copy does not reach the table.
+func TestACopyOfARoleOwnsItsListsAndADetectorSeesAWriteToTheStoredOnes(t *testing.T) {
+	w := newTestGrantWatch()
+	o := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: []string{"get"}, Resources: []string{"pods"}, ResourceNames: []string{"n"}}, {Verbs: nil, APIGroups: []string{}}}}
+	stored, _ := w.slim(o)
+	role := stored.(*grantRole)
+	before := snapshotIntern(w.intern)
+	cp := role.DeepCopyObject().(*grantRole)
+	if !reflect.DeepEqual(role, cp) {
+		t.Fatal("a copy of a role differs from it")
+	}
+	cp.policyRules()[0].Verbs[0] = "delete"
+	cp.rules[0].extra.resourceNames[0] = "m"
+	if !reflect.DeepEqual(before, snapshotIntern(w.intern)) || role.policyRules()[0].Verbs[0] != "get" || role.rules[0].extra.resourceNames[0] != "n" {
+		t.Fatal("a write into a copy reached the stored role or the table")
+	}
+	if cp.rules[1].verbs != nil || cp.rules[1].apiGroups == nil || cp.rules[1].apiGroups == role.rules[1].apiGroups {
+		t.Fatal("a copy mixed nil and empty lists or shared an empty one")
+	}
+	// the write the detector must see: into the stored role's shared list after the copy was taken
+	cp = role.DeepCopyObject().(*grantRole)
+	role.policyRules()[0].Verbs[0] = "delete"
+	if reflect.DeepEqual(role, cp) {
+		t.Fatal("a write into a shared list was not seen against a copy")
+	}
+	// the copy it had before (list pointers shared) did not see it
+	shallow := *role
+	shallow.rules = slices.Clone(role.rules)
+	role.policyRules()[0].Verbs[0] = "get"
+	snapped := shallow
+	role.policyRules()[0].Verbs[0] = "put"
+	if !reflect.DeepEqual(role, &snapped) {
+		t.Fatal("the negative control no longer shows what a shallow copy missed")
+	}
+}
+
+// internGuard remembers the words of every list the table holds now; check fails when a list that was there has other
+// words (the table may hold more lists later, never other words in a list).
+type internGuard map[string][]string
+
+func guardIntern(in *grantIntern) internGuard {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	out := internGuard{}
+	for k, v := range in.lists {
+		out[k] = slices.Clone(*v)
+	}
+	return out
+}
+
+func (g internGuard) written(in *grantIntern) string {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	for k, was := range g {
+		if v, ok := in.lists[k]; ok && !slices.Equal(*v, was) {
+			return fmt.Sprintf("a shared list was written: %q was %q, now %q", k, was, *v)
+		}
+	}
+	return ""
+}
+
+func (g internGuard) check(t *testing.T, in *grantIntern, where string) {
+	t.Helper()
+	if s := g.written(in); s != "" {
+		t.Fatalf("%s: %s", where, s)
+	}
+}
+
+func TestTheInternGuardSeesAWriteToASharedList(t *testing.T) {
+	w := newTestGrantWatch()
+	o, _ := w.slim(&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: []string{"get"}}}})
+	g := guardIntern(w.intern)
+	if g.written(w.intern) != "" {
+		t.Fatal("the guard saw a write that was not made")
+	}
+	o.(*grantRole).policyRules()[0].Verbs[0] = "delete"
+	if g.written(w.intern) == "" {
+		t.Fatal("the guard missed a write into a shared list")
 	}
 }
 
