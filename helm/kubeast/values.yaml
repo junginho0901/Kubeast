@@ -719,6 +719,15 @@ ai:
   # causeMode. Off: no call more, as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeCounterCheck: false
+  # With causeMode, in AI Chat: the incident brief gets a section for the path
+  # of the asked workload (the Service in front of it, the Services it calls:
+  # ready pods, NetworkPolicy, Warning events, changes; two reads more, 12,000
+  # characters at most) and the hypotheses rules ask for one Service on that
+  # path, which call 0 can close as ruled_out. No read is forced and no note
+  # is added for a missing one. The saved answer's usage keeps a count (path).
+  # Nothing without causeMode. Off: no section, no rule, as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeBriefPath: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one

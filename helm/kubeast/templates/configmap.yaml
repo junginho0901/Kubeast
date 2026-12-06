@@ -159,6 +159,9 @@ data:
   {{- if dig "causeCounterCheck" false .Values.ai }}
   AI_CAUSE_COUNTER_CHECK: "true"
   {{- end }}
+  {{- if dig "causeBriefPath" false .Values.ai }}
+  AI_CAUSE_BRIEF_PATH: "true"
+  {{- end }}
   AI_CAUSE_NAMING: {{ dig "causeNaming" false .Values.ai | quote }}
   AI_EDGE_GAP: {{ dig "edgeGap" false .Values.ai | quote }}
   AI_CAUSE_DISCOVERY: {{ dig "causeDiscovery" false .Values.ai | quote }}
