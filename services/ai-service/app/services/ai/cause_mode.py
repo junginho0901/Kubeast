@@ -699,7 +699,10 @@ class Turn:
         """What a Claude subscription's run after a note reads before the note, so the run answers in the language of the
         question (the chat's) or of the report it has written (an investigation's): Claude Code's runs get the language
         in their system prompt alone, and a run reading English results and an English note can drift into another."""
-        what = f"{self.language}, the language of the question" if self.language else "the language of the report above"
+        if self.report:  # the settings' language, else the report as it stands
+            what = self.language or "the language of the report above"
+        else:
+            what = f"{self.language}, the language of the question" if self.language else "the language of the report above"
         return f"Write the {'report' if self.report else 'answer'} in {what}. Keep command names, code and resource names as they are.\n\n"
 
     def note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
@@ -885,14 +888,15 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
-                       grant: Sequence[str] = ()) -> Turn:
+                       grant: Sequence[str] = (), language: str = "") -> Turn:
     """The mode for one alert investigation: its alert asks why. prometheus_rules first, as its prompt reads it first.
+    `language`: the name of the language the settings give the report ("Korean"), which the run after a note is told.
     `start`: the alert's start; `naming_after`: ai.causeNaming asks about its rca block in the second ask (runner.settle);
     `grant`: the namespaces the run's token is limited to (grant_of), whose axes outside it are neither noted nor counted
     (Turn.outside_rule goes into the prompt)."""
     picked = pick_tools(tools, first=("prometheus_rules",))
     return Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
-                naming_after=naming_after, outside=outside_grant(grant))
+                naming_after=naming_after, outside=outside_grant(grant), language=language)
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[dict] = None) -> Optional[dict]:

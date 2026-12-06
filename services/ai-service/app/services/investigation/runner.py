@@ -326,7 +326,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, the axes the run's calls read and the checks of the report
     # against them (app/services/ai/cause_mode.py)
     cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg),
-                                          grant=cause_mode.grant_of(service)) if cfg.cause_mode and tools else None
+                                          grant=cause_mode.grant_of(service),
+                                          language=inv_prompt.LANGUAGES.get(cfg.language, "")) if cfg.cause_mode and tools else None
     limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
     if cause is not None:
         tools = cause.tools
