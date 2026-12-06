@@ -377,16 +377,17 @@ AI chats kept 180 days:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: kubeast-secrets
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -929,16 +930,17 @@ AI chats kept 180 days:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:
@@ -6474,16 +6476,17 @@ Secrets of your own:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: company-kubeast
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: company-kubeast
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: company-kubeast
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: company-kubeast
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -7024,16 +7027,17 @@ Secrets of your own:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: company-kubeast
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: company-kubeast
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: company-kubeast
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:
@@ -9814,16 +9818,17 @@ ci module on:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: kubeast-secrets
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -10366,16 +10371,17 @@ ci module on:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:
@@ -13272,16 +13278,17 @@ dashboards module on:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: kubeast-secrets
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -13824,16 +13831,17 @@ dashboards module on:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:
@@ -16729,16 +16737,17 @@ defaults:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: kubeast-secrets
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -17281,16 +17290,17 @@ defaults:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:
@@ -20187,16 +20197,17 @@ deploy module on:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: kubeast-secrets
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -20739,16 +20750,17 @@ deploy module on:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:
@@ -23644,16 +23656,17 @@ streams on:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: kubeast-secrets
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -24394,16 +24407,17 @@ streams on:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:
@@ -27393,16 +27407,17 @@ two pods of each service:
                     secretKeyRef:
                       key: DATABASE_URL
                       name: kubeast-secrets
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: ALERT_WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -27945,16 +27960,17 @@ two pods of each service:
         spec:
           containers:
             - env:
-                - name: AI_APPROVAL_SECRET
-                  valueFrom:
-                    secretKeyRef:
-                      key: AI_APPROVAL_SECRET
-                      name: kubeast-secrets
                 - name: INTERNAL_API_TOKEN
                   valueFrom:
                     secretKeyRef:
                       key: INTERNAL_API_TOKEN
                       name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
                 - name: HTTP_PROXY
                   valueFrom:
                     secretKeyRef:

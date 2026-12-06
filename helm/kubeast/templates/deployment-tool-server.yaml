@@ -38,8 +38,8 @@ spec:
                 name: kubeast-config
           env:
             {{- /* Only the keys this service reads, not the whole Secret */}}
-            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "AI_APPROVAL_SECRET" "INTERNAL_API_TOKEN") "optional" (list)) | nindent 12 }}
-            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY") "optional" (list "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY")) | nindent 12 }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "INTERNAL_API_TOKEN") "optional" (list)) | nindent 12 }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "AI_APPROVAL_SECRET" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY") "optional" (list "AI_APPROVAL_SECRET" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY")) | nindent 12 }}
             # step 14: tool-server fetches the selected cluster's kubeconfig from
             # k8s-service at runtime (no mounted kubeconfig, rollout-free).
             - name: K8S_SERVICE_URL

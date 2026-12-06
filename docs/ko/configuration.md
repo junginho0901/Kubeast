@@ -133,7 +133,7 @@ metrics:
 # 이 토큰과 AI_APPROVAL_SECRET, (알림 조사를 켰다면) ALERT_WEBHOOK_TOKEN은 32바이트 이상이어야 합니다.
 # 더 짧으면 그 값을 읽는 서비스가 시작하지 않고 멈춥니다. 차트는 각각 40자로 만듭니다.
 # 어떤 서비스도 그 Secret(kubeast-secrets 또는 secrets.existingSecret)을 통째로 읽지 않고, 각자 쓰는 키를 이름으로 받습니다
-# (서비스별 목록은 0.8.3에서 0.8.4로 올리기 1.8절). 서비스가 쓰지 않는 키는 그 서비스의 환경 변수에 없습니다.
+# (서비스별 목록은 아래 "직접 관리하는 Secret"의 표). 서비스가 쓰지 않는 키는 그 서비스의 환경 변수에 없습니다.
 # 직접 관리하는 Secret(secrets.existingSecret, ai.apiKeysSecret, auth.signingKey.existingSecret)은, 예를 들어
 # External Secrets Operator가 쓰는 Secret이라도, 파드가 시작할 때 읽고 차트의 checksum 주석은 차트가 그리는 Secret만 셉니다.
 # 그 안의 값을 바꾸면 그 서비스의 파드가 다시 시작해야 새 값을 읽습니다. 예:
@@ -524,6 +524,18 @@ multicluster:
 직접 관리하는 Secret은 `secrets.existingSecret`과 `ai.apiKeysSecret`에 이름을 지정하세요. Secret을 직접 생성하거나 External Secrets Operator, sealed-secrets 같은 도구로 관리할 수 있습니다.
 
 파드는 시작할 때 Secret의 값을 환경 변수로 읽습니다. 차트가 생성한 `kubeast-secrets`의 값이 바뀌면 차트가 파드를 다시 띄웁니다. 외부에서 관리하는 Secret의 변경은 차트가 감지하지 못합니다. 변경한 값을 반영하려면 `kubectl -n <namespace> rollout restart deployment/<이름>`으로 Secret을 사용하는 Deployment를 다시 시작하세요. Stakater Reloader로 재시작을 자동화할 수도 있습니다.
+
+**서비스마다 주 Secret에서 읽는 키**(`kubeast-secrets`, 또는 `secrets.existingSecret`의 Secret)는 이름으로 받습니다. 어떤 서비스도 주 Secret을 통째로 환경 변수로 읽지 않습니다. "필수" 키가 Secret에 없으면 그 서비스의 파드는 `CreateContainerConfigError`에 머뭅니다. "선택" 키는 없어도 됩니다.
+
+| 서비스 | 필수 | 선택 |
+| --- | --- | --- |
+| k8s-service, k8s-service-stream | `DATABASE_URL`, `INTERNAL_API_TOKEN` | `REDIS_PASSWORD`(Redis 사용자가 꺼져 있을 때), `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` |
+| auth-service | `DATABASE_URL`, `DEFAULT_ADMIN_PASSWORD`, `INTERNAL_API_TOKEN`, `OIDC_CLIENT_SECRET`(`auth.oidc.enabled`이고 `auth.oidc.existingSecret`이 없을 때만) | 프록시 키 |
+| ai-service | `DATABASE_URL`, `INTERNAL_API_TOKEN` | `AI_APPROVAL_SECRET`(없으면 AI의 쓰기 도구는 503으로 거절), `ALERT_WEBHOOK_TOKEN`, 프록시 키, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
+| tool-server | `INTERNAL_API_TOKEN` | `AI_APPROVAL_SECRET`(같음), `REDIS_PASSWORD`(Redis 사용자가 꺼져 있을 때), 프록시 키 |
+| session-service, ModelConfig 컨트롤러, 이주 Job | `DATABASE_URL` | 없음 |
+
+`ai.apiKeysSecret`이 있으면 ai-service는 그 Secret을 통째로 받고 모델 키를 주 Secret에서 읽지 않습니다. 그 Secret에는 모델 키만 두며, 모델 설정이 이름으로 가리키는 `KUBEAST_AI_KEY_<이름>`도 거기에 둡니다. 읽는 서비스는 ai-service 하나입니다.
 
 ## 새 값의 단계
 

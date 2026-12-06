@@ -40,11 +40,12 @@ admin:
 # No service takes the Secret whole as environment; each reads the keys it uses by name:
 # k8s-service and k8s-service-stream DATABASE_URL, INTERNAL_API_TOKEN, REDIS_PASSWORD (while the Redis users are off);
 # auth-service DATABASE_URL, DEFAULT_ADMIN_PASSWORD, INTERNAL_API_TOKEN, OIDC_CLIENT_SECRET (OIDC on, no auth.oidc.existingSecret);
-# ai-service DATABASE_URL, AI_APPROVAL_SECRET, INTERNAL_API_TOKEN, ALERT_WEBHOOK_TOKEN and the four model keys
-# (from ai.apiKeysSecret instead when it is set); tool-server AI_APPROVAL_SECRET, INTERNAL_API_TOKEN, REDIS_PASSWORD
-# (while the Redis users are off); session-service, the ModelConfig controller and the migration Job DATABASE_URL.
-# Those four with k8s-service also read HTTP_PROXY, HTTPS_PROXY and NO_PROXY when the Secret holds them (not the controller,
-# session-service or the Job). A key not named here is no longer read; the chart has no value that adds one.
+# ai-service DATABASE_URL, INTERNAL_API_TOKEN, AI_APPROVAL_SECRET (without it the write tools are refused), ALERT_WEBHOOK_TOKEN and the
+# four model keys (with ai.apiKeysSecret set, that Secret is taken whole instead, KUBEAST_AI_KEY_* included, and the main Secret's model keys are not read);
+# tool-server INTERNAL_API_TOKEN, AI_APPROVAL_SECRET, REDIS_PASSWORD (while the Redis users are off);
+# session-service, the ModelConfig controller and the migration Job DATABASE_URL.
+# auth-service, ai-service, tool-server and k8s-service also read HTTP_PROXY, HTTPS_PROXY and NO_PROXY when the Secret holds them.
+# A key not named here is no longer read; the chart has no value that adds one.
 # AI_APPROVAL_SECRET, INTERNAL_API_TOKEN and, with features.alertInvestigation
 # on, ALERT_WEBHOOK_TOKEN are 32 bytes or more: a service that reads one stops
 # at start when it is shorter. The chart makes each 40 characters.
@@ -407,7 +408,7 @@ ai:
   # and a listed host is held to that too when a connection opens.
   # A config's api_key_env may only name OPENAI_API_KEY, ANTHROPIC_API_KEY,
   # GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN (provider claude-code only) or a
-  # KUBEAST_AI_KEY_* variable (add those to the secret).
+  # KUBEAST_AI_KEY_* variable (put those in ai.apiKeysSecret).
   baseUrlAllowedHosts: []
   #  - ollama.ollama.svc
   #  - .corp.example.com
