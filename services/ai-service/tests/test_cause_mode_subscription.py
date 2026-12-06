@@ -17,6 +17,7 @@ from app.config import settings
 from app.services import claude_code
 from app.services.ai import attachments, cause_brief, cause_mode, chat_steps, tool_turn
 from app.services.ai import tools as catalog
+from app.services.ai_service import strip_tool_blocks
 from tests import cause_brief_fixtures as fx
 from tests.test_cause_conclusion import Chosen, answer
 from tests.test_chat_turn_edges import parsed, text_chunk
@@ -428,7 +429,7 @@ async def test_a_notes_run_starts_a_paragraph_after_the_text_shown_before_it(mon
     cc = ClaudeCode([(CHECKING, [DESCRIBE]), (DRAFT, [])], [(NOTE_RUN_TEXT, [DESCRIBE_2]), (FINAL, [])], [(FINAL, [])])
     turn = await chat(monkeypatch, cc=cc)
     assert f"{CHECKING}\n\n{NOTE_RUN_TEXT}" in shown(turn) and DRAFT not in shown(turn)
-    assert f"{CHECKING}\n\n{NOTE_RUN_TEXT}" in kept(turn)["content"] or CHECKING in kept(turn)["content"]
+    assert f"{CHECKING}\n\n{NOTE_RUN_TEXT}" in strip_tool_blocks(kept(turn)["content"])
 
 
 @pytest.mark.asyncio
@@ -445,10 +446,10 @@ async def test_a_notes_run_is_told_the_questions_language_before_the_note(monkey
 
 
 @pytest.mark.asyncio
-async def test_a_notes_run_that_fails_leaves_nothing_joined_to_the_draft_shown_after_it_is_not_prefixed(monkeypatch):
+async def test_the_draft_shown_again_after_a_notes_run_that_fails_starts_a_paragraph(monkeypatch):
     cc = ClaudeCode([(CHECKING, [DESCRIBE]), (DRAFT, [])], [claude_code.ClaudeCodeError("boom")])
     turn = await chat(monkeypatch, cc=cc)
-    assert shown(turn).startswith(CHECKING) and "\n\n\n\n" not in shown(turn)
+    assert shown(turn) == f"{CHECKING}\n\n{DRAFT}"
 
 
 @pytest.mark.asyncio
@@ -504,7 +505,8 @@ async def test_the_notes_come_as_with_an_api_key_once_each_and_never_in_a_loop(m
         assert len(api_notes) >= 1
     assert records(sub) == records(api)
     # the one difference: a run after a note starts a paragraph on screen (the API-key loop's text is as it was)
-    assert shown(sub).replace("\n\n", "") == shown(api).replace("\n\n", "") and kept(sub)["content"] == kept(api)["content"]
+    expected = shown(api).replace("Checking.", "Checking.\n\n", 1) if api_notes else shown(api)
+    assert shown(sub) == expected and kept(sub)["content"] == kept(api)["content"]
     assert tool_rows(sub) == tool_rows(api)
 
 

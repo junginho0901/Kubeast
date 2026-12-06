@@ -155,6 +155,10 @@ async def test_a_subscriptions_report_gets_its_note_through_one_more_run(monkeyp
     note = again["messages"][-1]["content"]
     assert note.startswith("Tool results so far, between the markers.") and "[call 1]" in note
     assert "\n\nThe report above was not kept." in note and note.endswith("Then write your whole report.")
+    # the run is told the language ahead of the note, the first run is not
+    line = "Write the report in the language of the report above."
+    assert line in note and note.index(line) < note.index("The report above was not kept.")
+    assert line not in first["messages"][-1]["content"]
     assert REPORT_1 not in inv.out["report"]
     # the run's calls go on in their steps and their audit rows' iterations
     assert steps(inv)[:2] == [("k8s_get_resources", 1), ("k8s_get_pod_logs", 3)]

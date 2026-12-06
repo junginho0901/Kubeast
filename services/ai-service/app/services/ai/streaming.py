@@ -1161,6 +1161,8 @@ async def session_chat_stream(
                         if waiting:  # a run refused after its wait said it waited: the waiting line ends here
                             yield _QUEUED_OFF
                         if not concluding and (shown_draft := cause.shown(draft)):
+                            if any(kind == "text" and str(value).strip() for kind, value in parts):
+                                shown_draft = "\n\n" + shown_draft.lstrip("\n")  # as a run after a note starts (Screen lead)
                             yield f"data: {json.dumps({'content': shown_draft}, ensure_ascii=False)}\n\n"
                         break
                     log.error("Claude Code turn failed: %s", safe_error(cc_error))

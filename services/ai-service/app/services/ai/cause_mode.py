@@ -815,7 +815,7 @@ class Screen:
         """`text` with the run's paragraph break in front when it is the run's first text shown (`lead`)."""
         if text and self.lead:
             lead, self.lead = self.lead, ""
-            return text if text.startswith("\n") else lead + text
+            return lead + text.lstrip("\n")
         return text
 
     @staticmethod
