@@ -2,7 +2,7 @@
 
 # 0.8.3에서 0.8.4로 업그레이드
 
-**바꿔야 하는 차트 값: 없음.** 공유 실시간 목록의 첫 행은 새 값이고 기본 끔이라 실시간 목록은 0.8.3처럼 열립니다. 켜는 법과 켜면 바뀌는 것은 [2](#2-첫-행-켜기)에 있습니다. 사용자 지정 역할은 확인하세요. 파드가 0.8.4로 바뀌는 즉시 역할 편집 화면의 Restart 키를 가진 역할은 `resource.<kind>.edit` 없이도 Deployment, StatefulSet, DaemonSet을 재시작합니다([1.1](#11-restart-키)). Claude 구독에서는 답변 길이가 들어 있는 모델 설정이 이제 Claude Code 실행마다 그 길이로 출력을 제한합니다([1.2](#12-claude-구독-실행)). 차트에 든 PostgreSQL은 고정한 이미지로 한 번 다시 뜹니다. 노드가 미러나 허용 목록으로 이미지를 받는다면 업그레이드 전에 그곳에 `postgres:18.7-alpine3.24`를 더하세요([1.6](#16-차트에-든-postgresql-이미지)). Kubeast API를 부르는 스크립트가 쓰기 경로가 읽지 않는 필드를 보내면 이제 그 필드를 적은 400을 받습니다. API가 문서에 적은 필드만 보내세요([1.7](#17-쓰기-요청이-읽지-않는-필드)). `secrets.existingSecret`을 쓰면 그 Secret에 서비스가 이제 이름으로 읽는 키가 모두 있는지, `KUBEAST_AI_KEY_*`를 포함한 모델 키가 모두 `ai.apiKeysSecret`에 있는지 확인하세요(주 Secret의 `KUBEAST_AI_KEY_*`는 ai-service 환경에서 빠집니다). 읽지 않는 키는 그 서비스의 환경 변수에 더 이상 없습니다([1.9](#19-서비스마다-주-secret에서-읽는-것)).
+**바꿔야 하는 차트 값: 없음.** 공유 실시간 목록의 첫 행은 새 값이고 기본 끔이라 실시간 목록은 0.8.3처럼 열립니다. 켜는 법과 켜면 바뀌는 것은 [2](#2-첫-행-켜기)에 있습니다. 사용자 지정 역할은 확인하세요. 파드가 0.8.4로 바뀌는 즉시 역할 편집 화면의 Restart 키를 가진 역할은 `resource.<kind>.edit` 없이도 Deployment, StatefulSet, DaemonSet을 재시작합니다([1.1](#11-restart-키)). Claude 구독에서는 답변 길이가 들어 있는 모델 설정이 이제 Claude Code 실행마다 그 길이로 출력을 제한합니다([1.2](#12-claude-구독-실행)). 차트에 든 PostgreSQL은 고정한 이미지로 한 번 다시 뜹니다. 노드가 미러나 허용 목록으로 이미지를 받는다면 업그레이드 전에 그곳에 `postgres:18.7-alpine3.24`를 더하세요([1.6](#16-차트에-든-postgresql-이미지)). Kubeast API를 부르는 스크립트가 쓰기 경로가 읽지 않는 필드를 보내면 이제 그 필드를 적은 400을 받습니다. API가 문서에 적은 필드만 보내세요([1.7](#17-쓰기-요청이-읽지-않는-필드)). `secrets.existingSecret`을 쓰면 그 Secret에 서비스가 이제 이름으로 읽는 키가 모두 있는지, `KUBEAST_AI_KEY_*`를 포함한 모델 키가 모두 `ai.apiKeysSecret`에 있는지 확인하세요(주 Secret의 `KUBEAST_AI_KEY_*`는 ai-service 환경에서 빠집니다). 읽지 않는 키는 그 서비스의 환경 변수에 더 이상 없습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
 
 이 쪽은 0.8.3 설치를 위한 것입니다. 저절로 바뀌는 것, 새 값, 첫 행을 켜고 끄는 법, 파드가 바뀌는 동안 일어나는 일, 되돌리는 법을 적습니다.
 업그레이드 명령은 [설치와 첫 설정](getting-started.md#업그레이드)의 명령에 이번 릴리스의 `--version`을 쓴 것입니다.
@@ -22,7 +22,7 @@
 - Claude 구독에서: 모델 설정의 답변 길이를 쓰고, 길이에서 잘린 답을 한 답으로 읽고, 실패한 실행도 토큰을 세며, Claude Code가 파드 디스크에 세션 기록을 남기지 않습니다([1.2](#12-claude-구독-실행)).
 - 아무것도 오지 않는 실시간 목록 소켓은 60초가 아니라 30초 뒤에 놓고, 20초 안에 열리지 않은 소켓도 놓습니다. 파드가 바뀌는 동안 릴리스가 다른 콘솔과 k8s-service는 60초를 그대로 씁니다([1.3](#13-실시간-목록-소켓), [3](#3-파드가-바뀌는-동안)).
 - 쓰기 요청의 JSON 본문에 경로가 읽지 않는 필드가 있으면, 그 필드 없이 실행하던 것을 이제 그 필드를 적은 400으로 거절합니다([1.7](#17-쓰기-요청이-읽지-않는-필드)).
-- ai-service · auth-service · session-service · tool-server · ModelConfig 컨트롤러 · 이주 Job은 주 Secret을 통째로 받던 것을 쓰는 키만 이름으로 읽습니다. ai-service는 `ai.apiKeysSecret`이 있으면 모델 키를 거기서만 읽습니다([1.9](#19-서비스마다-주-secret에서-읽는-것)).
+- ai-service · auth-service · session-service · tool-server · ModelConfig 컨트롤러 · 이주 Job은 주 Secret을 통째로 받던 것을 쓰는 키만 이름으로 읽습니다. ai-service는 `ai.apiKeysSecret`이 있으면 모델 키를 거기서만 읽습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
 
 ## 1. 저절로 바뀌는 것
 
@@ -98,7 +98,7 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 
 `GET /api/v1/cluster/prometheus/query`와 범위 없이 부르는 AI의 `prometheus_query`는 scalar·문자열 식을 오류 대신 값으로, 범위 벡터 식을 `0` 대신 `points`와 `null` 값으로 답합니다. 이런 식의 답을 읽는 스크립트는 `value` 대신 `points`나 `text`를 읽습니다. 벡터 답은 전과 같은 바이트입니다.
 
-### 1.9 서비스마다 주 Secret에서 읽는 것
+### 1.10 서비스마다 주 Secret에서 읽는 것
 
 0.8.3에서는 ai-service · auth-service · session-service · tool-server · ModelConfig 컨트롤러 · 이주 Job(`migrations.mode: job`)이 주 Secret(`kubeast-secrets`, 또는 `secrets.existingSecret`의 Secret)을 통째로 환경 변수로 받았고, ai-service는 `ai.apiKeysSecret`도 통째로 받았습니다. 0.8.4부터는 k8s-service가 0.7.9부터 하던 대로 [직접 관리하는 Secret](configuration.md#직접-관리하는-secret)의 표에 있는 키만 이름으로 읽습니다. 기본 설치에서 서비스가 보는 값은 그대로이고, 쓰지 않는 키가 환경 변수에서 빠질 뿐입니다.
 
