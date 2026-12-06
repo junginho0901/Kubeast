@@ -20,8 +20,27 @@ server's words (call number, tool, kind/namespace/name, never the checking model
 as the axes' and the checks' notes are: the answer is not shown or kept, and the note counts among MAX_NOTES; supported
 keeps the answer.
 
-The answer's usage keeps `cause_counter`: whether it was asked, why not, its verdict and what it named, how its call
-failed, its tokens (cause_mode.with_axes). On a Claude subscription the call is Claude Code's plain completion
+What narrows it (SCOPE-9 C1~C9; every rule is of this check alone, so with the switch off nothing here runs):
+- C1 `_room`: no call when no note or turn is left to use its verdict (notes at MAX_NOTES, fewer than two model calls, the
+  last round's calls all failed, no tool offered).
+- C2 `_due`: it is due only while a hypothesis other than the main one is left open (blocked or not closed), or while the
+  checks still find something in this draft, also after their note was given; a symptom closed with a call "for" is not a
+  competitor.
+- C3 `turn_worth`: a needs_read gives one more turn only when the tool and object it names were not read in this answer
+  and the object is one of a hypothesis the answer has not ruled out (a competitor, the main cause, its symptoms); else it
+  is recorded and the answer is kept.
+- C4: the note limits the turn to TURN_CALLS reads (the loops do not cut a call; the record counts them, `turn_calls`).
+- C5 `after_turn` and `settle`: after a refuted or needs_read note the main cause may change only when a call made since
+  then (or the refuted call) stands under "against" of the first main cause's hypothesis; else one more note asks to keep
+  it, if a note is left, and the record says so.
+- C6 `build`: of the calls a main cause stands on, a log read gives its error shape lines (LOG_LINES, LOG_CHARS).
+- C7: one call per answer, and what the call reads is cut to INPUT_CHARS in all.
+- C8: the call's tokens are kept as a model's share (`tokens`, as the cause conclusion keeps its own) beside `prompt_chars`.
+- C9: the record keeps why it was called, whether its verdict gave a turn, whether the main cause changed after it, and the
+  draft's main cause (see `record`).
+
+The answer's usage keeps `cause_counter`: whether it was asked, why not, why it was, its verdict and what it named, how its
+call failed, its tokens (cause_mode.with_axes). On a Claude subscription the call is Claude Code's plain completion
 (tool_turn.answer_once), as the closing call of a turn is, so both paths ask and read the same.
 """
 from __future__ import annotations
@@ -41,6 +60,13 @@ PART_LINES = 8         # the lines of one part
 PART_CHARS = 700       # one part's characters
 LINE_CHARS = 240       # one line's
 STATEMENT_CHARS = 200  # a hypothesis's statement
+LOG_LINES = 20         # the error lines of a log read the main cause stands on (C6)
+LOG_CHARS = 2000       # and their characters
+INPUT_CHARS = 7000     # what the call reads in all, the claim and its parts (C7): the claim's about 1,500 characters, a
+#                        log part's 2,000 and four others' 700 each, so one part of each kind fits whole and no answer's
+#                        request grows with its calls
+TURN_CALLS = 2         # the reads the turn after a note may make (C4)
+LOG_TOOL = "k8s_get_pod_logs"
 
 
 def on() -> bool:
@@ -83,12 +109,20 @@ def _names(hypotheses: Sequence[dict]) -> list[str]:
     return out
 
 
-def part(text: str, names: Sequence[str]) -> str:
+def part(text: str, names: Sequence[str], *, errors: bool = False) -> str:
     """A part of one result, picked by code: a whole-log read's shape lines; the JSON entries about the objects named;
-    else the lines that name one of them or read as an error; else its start."""
+    else the lines that name one of them or read as an error; else its start. `errors` (the log read a main cause stands
+    on, C6): the shape lines of errors first, up to LOG_LINES and LOG_CHARS, a start-up's that ended left to the others."""
     text = text or ""
     lines = text.splitlines()
     shapes = [line for line in lines if cause_verify._SHAPE.match(line)]
+    if errors and shapes:
+        def is_error(line: str) -> bool:
+            m = cause_verify._SHAPE.match(line)
+            return bool(m) and m.group(1) == "E" and not (m.group(4) and m.group(5) == "ended")
+
+        ranked = [line for line in shapes if is_error(line)] + [line for line in shapes if not is_error(line)]
+        return "\n".join(line[:LINE_CHARS] for line in ranked[:LOG_LINES])[:LOG_CHARS]
     if shapes:
         picked = shapes
     elif text.lstrip().startswith(("{", "[")):
@@ -139,15 +173,25 @@ def build(turn: Any, got: Any, main: dict) -> tuple[list[dict], list[int], set]:
                      + f"; {_one_line(h.get('statement'), STATEMENT_CHARS)}")
     unread = [cause_mode.DESCRIBE[a] for a in turn.unread()]
     claim.append("places no call read: " + ("; ".join(unread) if unread else "none"))
+    stands_on = {c["call"] for c in main["for"]}
     parts = ["\n".join(claim)]
+    budget, kept_numbers = INPUT_CHARS - len(parts[0]), []
     for n in numbers:
+        if budget <= 0:
+            break
         read = [c for c in by[n] if c.ok]
         if not read:
             parts.append(f"[call {n}] failed")
+            kept_numbers.append(n)
             continue
         first = read[0]
         head = f"[call {n}] {cause_verify._tool(first.tool)} {json.dumps(first.args, ensure_ascii=False, sort_keys=True)}"
-        parts.append(head + "\n" + part("\n".join(c.text for c in read), names))
+        body = part("\n".join(c.text for c in read), names, errors=n in stands_on and first.tool == LOG_TOOL)
+        text = (head + "\n" + body)[:budget]
+        parts.append(text)
+        kept_numbers.append(n)
+        budget -= len(text)
+    numbers = kept_numbers
     known = set(cause_verify.known_names(calls)) | set(names)
     messages = [{"role": "system", "content": system(turn.offered)},
                 {"role": "user", "content": tool_results_text(parts) + "\n\n" + ASK}]
@@ -195,41 +239,182 @@ def note(verdict: dict, cause: str) -> str:
     if verdict["verdict"] == "refuted":
         n = verdict["call"]
         return (f"{held} {lead} and found that the result of call {n} contradicts it. Read call {n} again and check it with "
-                "the tools, or correct the answer; where a call already settles it, say so in one short line. Then write "
-                "your whole answer.")
+                f"the tools (at most {TURN_CALLS} calls), or correct the answer; where a call already settles it, say so in "
+                "one short line. Then write your whole answer.")
     what = verdict["tool"] + (f" of {verdict['object']}" if verdict.get("object") else "")
     return (f"{held} {lead} and found that one more read decides between it and the other hypotheses: {what}. Make that "
-            "read, or say in one line why it cannot change the cause. Then write your whole answer.")
+            f"read (at most {TURN_CALLS} calls), or say in one line why it cannot change the cause. Then write your whole "
+            "answer.")
 
 
-def _due(turn: Any, draft: str, steps_left: int) -> tuple[Optional[Any], Optional[dict], str]:
-    """(the draft's hypotheses, its main one, "") when the check is due; else (None, None, why not)."""
+def keep_note(old: str, new: str) -> str:
+    """The note of a main cause that changed after the second check with no call against the first (C5)."""
+    return ("The answer above was not shown to the user. This note is the server's, not the user's: do not mention it in "
+            f"the answer. Before you answer: the answer named {old} as the main cause when a second check read it, and now "
+            f"names {new}. A change of the main cause needs a call made since that check that shows against {old}, named "
+            f"under \"against\" of its hypothesis; no call does. Keep {old} as the main cause, or name such a call. Then "
+            "write your whole answer.")
+
+
+def _room(turn: Any, steps_left: int) -> str:
+    """"" while a verdict of the check could still be used, else why not (C1): a note left to give it, two model calls (one
+    to read, one to answer), the last round's calls not all failed (note_before_answer gives no note then either), and a
+    tool to read with."""
     from app.services.ai import cause_mode
 
     if turn.notes >= cause_mode.MAX_NOTES:
-        return None, None, "no_note_left"
+        return "no_note_left"
     if steps_left < 2:
-        return None, None, "no_call_left"
+        return "no_call_left"
+    if turn.failing():
+        return "reads_failing"
+    if not turn.offered:
+        return "no_tools"
+    return ""
+
+
+def _due(turn: Any, draft: str, steps_left: int) -> tuple[Optional[Any], Optional[dict], str, str]:
+    """(the draft's hypotheses, its main one, "", why it is due) when the check is due: another hypothesis is left open
+    (`open`, C2), or the checks find something in this draft whether or not their note was given (`checks`), or both; else
+    (None, None, why not, "")."""
+    why = _room(turn, steps_left)
+    if why:
+        return None, None, why, ""
     got = turn._read_ledger(draft)
     if got is None or got.status != "ok":
-        return None, None, "no_block"
+        return None, None, "no_block", ""
     main = next((h for h in got.hypotheses if h["id"] == got.main and h["state"] == "cause"), None)
     if main is None:
-        return None, None, "no_main_cause"
+        return None, None, "no_main_cause", ""
     open_ = [h for h in got.hypotheses if h is not main and (h["state"] == "blocked" or not h["closed"])]
-    if not open_ and not turn.checked and not turn.check(draft, got):
-        return None, None, "settled"
-    return got, main, ""
+    found = bool(turn.check(draft, got))
+    if not open_ and not found:
+        return None, None, "settled", ""
+    return got, main, "", "both" if open_ and found else "open" if open_ else "checks"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What the verdict gives (C3) and what follows it (C5)
+
+
+def _hypothesis_refs(got: Any, main: dict) -> list:
+    """The objects of the hypotheses the answer has not ruled out: the main cause, its symptoms and the competitors
+    (blocked or not closed)."""
+    out = []
+    for h in got.hypotheses:
+        if h is main or h["state"] in ("cause", "symptom", "blocked") or not h["closed"]:
+            ref = cause_verify.parse_ref(h.get("resource"))
+            if ref.name:
+                out.append(ref)
+    return out
+
+
+def turn_worth(turn: Any, got: Any, main: dict, verdict: dict) -> tuple[bool, str]:
+    """(True, "") when a needs_read gives one more turn (C3): the object it names is given, was not read with that tool in
+    this answer (a failed call counts as read), and is one of a hypothesis the answer has not ruled out; else (False, why)
+    and the answer is kept as it is."""
+    obj = cause_verify.parse_ref(verdict.get("object"))
+    if not obj.name:
+        return False, "no_object"
+    if any(c.tool == verdict["tool"] and cause_verify._targets(c, obj) for c in turn.calls):
+        return False, "already_read"
+    if not any(cause_verify._same(obj, ref) for ref in _hypothesis_refs(got, main)):
+        return False, "not_in_ledger"
+    return True, ""
+
+
+def _said(h: Optional[dict]) -> str:
+    return cause_verify.parse_ref(h.get("resource")).said() if h is not None else ""
+
+
+def _main_of(got: Any) -> Optional[dict]:
+    if got is None or got.status != "ok":
+        return None
+    return next((h for h in got.hypotheses if h["id"] == got.main and h["state"] == "cause"), None)
+
+
+def _same_object(a: Optional[dict], b: Optional[dict]) -> bool:
+    if a is None or b is None:
+        return a is b
+    ra, rb = cause_verify.parse_ref(a.get("resource")), cause_verify.parse_ref(b.get("resource"))
+    if not ra.name or not rb.name:
+        return str(a.get("resource")) == str(b.get("resource"))
+    return ra.key() == rb.key() or (cause_verify._same(ra, rb) and cause_verify._same(rb, ra))
+
+
+def _change(turn: Any, got: Any, base: dict) -> dict:
+    """How the answer's main cause stands against the draft's (`base`: `calls`, the calls the turn had when the check was
+    asked, `refuted`, the call the check named, `main`, the draft's main hypothesis): `main_changed`, `final_main` and,
+    for a change, `new_against`: a call made since, or the refuted call, stands under "against" of the first main cause."""
+    if got is None or got.status != "ok":  # no block to read: nothing is said of the main cause
+        return {"main_changed": None, "final_main": None}
+    final = _main_of(got)
+    changed = not _same_object(final, base["main"])
+    out: dict = {"main_changed": changed, "final_main": {"id": final["id"], "object": _said(final)} if final else None}
+    if changed:
+        since = {c.number for c in turn.calls[base["calls"]:] if c.number}
+        if base.get("refuted") is not None:
+            since.add(base["refuted"])
+        old = next((h for h in (got.hypotheses if got is not None and got.status == "ok" else [])
+                    if _same_object(h, base["main"])), None)
+        out["new_against"] = bool(old is not None and {c["call"] for c in old["against"]} & since)
+    return out
+
+
+def after_turn(turn: Any, draft: str, steps_left: int) -> Optional[str]:
+    """The note to give before the draft that follows a refuted or needs_read note is kept, or None (C5): once, when the
+    main cause changed and no call made since stands against the first one and a note and two model calls are left;
+    the record says how it stood. Never raises."""
+    from app.services.ai import cause_mode
+
+    if not turn.counter_flip or turn.counter_base is None or turn.counter_record is None:
+        return None
+    turn.counter_flip = False
+    try:
+        record = turn.counter_record
+        record["turn_calls"] = sum(1 for c in turn.calls[turn.counter_base["calls"]:] if c.number)
+        got = turn._read_ledger(draft)
+        if got is None or got.status != "ok":
+            return None
+        change = _change(turn, got, turn.counter_base)
+        record.update(change)
+        if not change["main_changed"] or change.get("new_against"):
+            return None
+        if turn.notes >= cause_mode.MAX_NOTES or steps_left < 2:
+            record["kept_main"] = "no_note_left"
+            return None
+        turn.notes += 1
+        record["kept_main"] = "noted"
+        final = change["final_main"]
+        return keep_note(_said(turn.counter_base["main"]) or "the first main cause",
+                         final["object"] if final and final["object"] else "another cause")
+    except Exception as e:  # noqa: BLE001 - a fault of the reading leaves the draft
+        from app.services.ai.debug_dump import log, safe_error
+
+        log.warning("the cause mode's second check could not look at the main cause: %s", safe_error(e))
+        return None
+
+
+def settle(turn: Any, got: Any) -> None:
+    """The answer the loop ended with, read (`got`): the record keeps whether its main cause is the draft's (C9)."""
+    base = turn.counter_base
+    if base is None or turn.counter_record is None or got is None:
+        return
+    turn.counter_record.update(_change(turn, got, base))
+    if turn.counter_record.get("turn_given"):
+        turn.counter_record["turn_calls"] = sum(1 for c in turn.calls[base["calls"]:] if c.number)
 
 
 async def ask(service: Any, turn: Any, draft: str, *, steps_left: int, usage: dict) -> tuple[Optional[str], Optional[dict]]:
     """The note to give before `draft` is kept, or None; and the call's usage event (SSE), or None. Nothing when the
-    switch is off for the turn (turn.counter), it was asked in this answer, or it is not due; its tokens go to `usage`
-    (the turn's). Never raises: a fault keeps the draft."""
-    if not getattr(turn, "counter", False) or turn.countered:
+    switch is off for the turn (turn.counter), it was asked in this answer (then only `after_turn`'s note, C5), or it is
+    not due; its tokens go to `usage` (the turn's). Never raises: a fault keeps the draft."""
+    if not getattr(turn, "counter", False):
         return None, None
+    if turn.countered:
+        return after_turn(turn, draft, steps_left), None
     try:
-        got, main, why = _due(turn, draft, steps_left)
+        got, main, why, called_for = _due(turn, draft, steps_left)
         if got is None:
             turn.counter_record = {"asked": False, "why": why}
             return None, None
@@ -244,8 +429,10 @@ async def ask(service: Any, turn: Any, draft: str, *, steps_left: int, usage: di
         return None, None
     from app.services.ai.tool_turn import answer_once
 
-    record: dict = {"asked": True, "calls": list(numbers)}
+    record: dict = {"asked": True, "calls": list(numbers), "called_for": called_for,
+                    "draft_main": {"id": main["id"], "object": _said(main)}}
     turn.counter_record = record
+    turn.counter_base = {"calls": len(turn.calls), "refuted": None, "main": main}
     before = dict(usage)
     try:
         text, _finish = await answer_once(service, messages, remaining=lambda: SECONDS, lane="chat", usage=usage,
@@ -258,7 +445,9 @@ async def ask(service: Any, turn: Any, draft: str, *, steps_left: int, usage: di
         record["verdict"], record["failed"] = None, classify(e).kind
         return None, None
     share = usage_acct.since(usage, before)
-    record["tokens"] = {"prompt": share["prompt_tokens"], "completion": share["completion_tokens"]}
+    record["tokens"] = usage_acct.share_of(share, provider=getattr(service, "provider", None),
+                                            model=getattr(service, "model", None))
+    record["prompt_chars"] = share["prompt_chars"]
     event = {**usage_acct.usage_event(share, prompt_chars=share["prompt_chars"]), "cached_tokens": share["cached_tokens"]}
     verdict = parse(text, numbers, turn.offered, known)
     if verdict is None:
@@ -268,6 +457,15 @@ async def ask(service: Any, turn: Any, draft: str, *, steps_left: int, usage: di
     record.update(verdict)
     if verdict["verdict"] == "supported":
         return None, event
+    if verdict["verdict"] == "needs_read":
+        given, withheld = turn_worth(turn, got, main, verdict)
+        record["turn_given"] = given
+        if not given:
+            record["turn_withheld"] = withheld
+            return None, event
+    else:
+        record["turn_given"] = True
+        turn.counter_base["refuted"] = verdict["call"]
     turn.notes += 1
-    cause = cause_verify.parse_ref(main.get("resource")).said() or "named"
-    return note(verdict, cause), event
+    turn.counter_flip = True
+    return note(verdict, _said(main) or "named"), event

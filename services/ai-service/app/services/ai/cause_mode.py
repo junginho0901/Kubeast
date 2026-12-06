@@ -602,6 +602,8 @@ class Turn:
     counter: bool = False  # ai.causeCounterCheck: one check of the main cause in a fresh context (ai/cause_counter.py)
     countered: bool = False  # that check was asked (or could not be put together) in this answer
     counter_record: Optional[dict] = None  # what the answer keeps of it (cause_counter)
+    counter_flip: bool = False  # a note followed it: the next draft's main cause is looked at once (cause_counter.after_turn)
+    counter_base: Optional[dict] = None  # the draft it read: its main hypothesis, the calls then, the call it named
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -638,7 +640,7 @@ class Turn:
     def may_note(self) -> bool:
         """Whether a note may still come: the axes' or the checks', MAX_NOTES in all; with ai.causeCounterCheck also the
         second check's while it was not asked (cause_counter)."""
-        if self.counter and not self.countered and self.notes < MAX_NOTES:
+        if self.counter and (not self.countered or self.counter_flip) and self.notes < MAX_NOTES:
             return True
         return self.notes < MAX_NOTES and not (self.noted and self.checked)
 
@@ -739,6 +741,10 @@ class Turn:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
         note)."""
         got = self._read_ledger(answer)
+        if self.counter and self.counter_base is not None:  # ai.causeCounterCheck: is the main cause the draft's
+            from app.services.ai import cause_counter
+
+            cause_counter.settle(self, got)
         self.kept_checks = [f.check for f in self.check(answer, got)]
         if self.ledger:
             self.kept_ledger = cause_ledger.record(got if got is not None else cause_ledger.Read())

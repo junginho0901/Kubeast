@@ -101,8 +101,22 @@ def test_it_is_due_with_a_main_cause_beside_an_open_hypothesis_or_after_the_chec
     settled = block(MAIN, RULED_OUT)
     reasons = {f.check for f in t.check(settled, t._read_ledger(settled))}
     assert cause_counter._due(t, settled, 5)[2] == ("" if reasons else "settled")
-    t.checked = True
-    assert cause_counter._due(t, settled, 5)[2] == ""
+    t.checked = True  # C2: the checks' note having been given does not make it due; what they still find does
+    assert cause_counter._due(t, settled, 5)[2] == ("" if reasons else "settled")
+
+
+def test_c2_it_is_called_for_an_open_hypothesis_or_a_check_that_still_fails_and_for_nothing_else():
+    t = turn()
+    got, _main, why, called_for = cause_counter._due(t, OPEN_DRAFT, 5)
+    found = bool(t.check(OPEN_DRAFT, got))
+    assert (why, called_for) == ("", "both" if found else "open")
+    closed_symptom = dict(RULED_OUT, id="h2", state="symptom", **{"for": [2]}, against=[])
+    settled = block(MAIN, closed_symptom)  # a symptom closed by a call "for" is no competitor
+    t2 = turn()
+    reasons = bool(t2.check(settled, t2._read_ledger(settled)))
+    t2.checked = True
+    _got, _m, why2, called2 = cause_counter._due(t2, settled, 5)
+    assert (why2, called2) == (("", "checks") if reasons else ("settled", ""))
 
 
 @pytest.mark.parametrize("draft, steps, notes, why", [
@@ -119,7 +133,7 @@ def test_it_is_not_due(draft, steps, notes, why):
 
 def test_the_request_holds_the_claim_and_the_evidence_between_the_markers_and_never_the_answers_text():
     t = turn()
-    got, main, _why = cause_counter._due(t, OPEN_DRAFT, 5)
+    got, main, _why, _for = cause_counter._due(t, OPEN_DRAFT, 5)
     messages, numbers, known = cause_counter.build(t, got, main)
     system, user = messages
     assert system["role"] == "system" and "k8s_check_service_connectivity" in system["content"]
@@ -226,8 +240,15 @@ async def test_a_refuted_cause_is_one_note_and_its_tokens_count_on_both_paths(ma
     note, event = await cause_counter.ask(make('{"verdict": "refuted", "call": 1}', calls), t, OPEN_DRAFT, steps_left=5,
                                           usage=usage)
     assert note == cause_counter.note({"verdict": "refuted", "call": 1}, "Deployment/shop/web")
-    assert t.notes == 1 and t.countered and t.counter_record == {
-        "asked": True, "calls": [1, 2], "tokens": {"prompt": 900, "completion": 20}, "verdict": "refuted", "call": 1}
+    record = dict(t.counter_record)
+    assert record.pop("called_for") in ("open", "both")
+    tokens = record.pop("tokens")  # C8: a model's share, as the cause conclusion keeps its own
+    assert (tokens["model"], tokens["prompt_tokens"], tokens["completion_tokens"], tokens["model_calls"]) == (
+        "claude-haiku-5-5", 900, 20, 1)
+    record.pop("prompt_chars")
+    assert t.notes == 1 and t.countered and record == {
+        "asked": True, "calls": [1, 2], "draft_main": {"id": "h1", "object": "Deployment/shop/web"}, "verdict": "refuted",
+        "call": 1, "turn_given": True}
     assert usage["model_calls"] == 1 and usage["prompt_tokens"] == 900 and event["total_tokens"] == 920
     sent = calls[0]["messages"]
     assert [m["role"] for m in sent] == ["system", "user"] and "tools" not in calls[0]
