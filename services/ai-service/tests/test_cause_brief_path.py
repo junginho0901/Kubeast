@@ -1,0 +1,240 @@
+"""ai.causeBriefPath (AI_CAUSE_BRIEF_PATH, off by default, nothing without ai.causeMode): the incident brief gives the
+request path of the workload the question names, else of the first candidate given that is a workload or a pod
+(cause_brief.Plan._path), from at most PATH_READS reads more, with an API key and on a Claude subscription alike.
+
+Off, the brief is what it was: every brief of the fixture states (both issue shapes, with and without the changes view,
+a question of the cluster and one naming a workload, at 12,000 and 6,000 characters, with the spec tools offered) hashes
+as the commit before wrote them (OFF_BRIEFS), and the turns of fixtures/cause_mode_subscription_before.json and
+fixtures/subscription_batch_before.json hold their hashes with the switch set off (and on, without the cause mode)."""
+import hashlib
+import json
+import time
+
+import pytest
+
+from app.services.ai import cause_brief
+from tests import cause_brief_fixtures as fx
+from tests.test_ask_once_more_subscription import ANNOUNCE, ANNOUNCE_2, ON
+from tests.test_ask_once_more_subscription import held_to_before as held_batch
+from tests.test_ask_once_more_subscription import turn_parts
+from tests.test_cause_conclusion import Chosen, answer
+from tests.test_cause_mode_subscription import DESCRIBE, DRAFT, FINAL, QUESTION, STATE, ClaudeCode, api_replies, chat, kept
+from tests.test_cause_mode_subscription import held_to_before as held_cause
+
+SWITCH = "AI_CAUSE_BRIEF_PATH"
+OFF = {SWITCH: "false"}
+TOOLS = ("issues", "timeline", "resource_graph", "k8s_get_resource_yaml", "k8s_describe_resource")
+# sha256 of every fixture brief below (text, record without its seconds, the reads) as the commit before the switch writes them.
+OFF_BRIEFS = "d223219b207d821fb8914d8991cdb3d892bc84b8bee320579c3dfba96f398ef2"
+
+
+def spec_yaml(args):
+    return ("apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: %s\n  namespace: %s\nspec:\n  template:\n    spec:\n"
+            "      containers:\n      - name: app\n        env:\n        - name: SELF_URL\n          value: http://%s:8080/x\n"
+            "        - name: AUDIT\n          value: audit.example.com:443\n        - name: TOKEN\n          value: abc123secret\n"
+            "        - name: INDEX\n          value: http://archive-indexer.archive.svc.cluster.local:8080/q\n"
+            % (args.get("resource_name"), args.get("namespace"), args.get("resource_name")))
+
+
+def run(state, switches, question, view, limit=12000, tools=TOOLS):
+    plan = cause_brief.Plan(question, tools, changes_view=view, now=fx.NOW, clock=lambda: 0.0)
+    reads = []
+    while (step := plan.next_read()) is not None:
+        reads.append(step)
+        text = spec_yaml(step[1]) if step[0] == "k8s_get_resource_yaml" else fx.answer(state, switches, step[0], step[1], True)
+        plan.took(step[0], step[1], ok=True, text=text)
+    return plan.brief(limit), reads
+
+
+def every_brief():
+    out = {}
+    for state in fx.states():
+        for switches in ("081", "causeDiscovery"):
+            for view in (True, False):
+                for question in ("what is wrong in the cluster?", f"why is {state.asks_about} failing?"):
+                    for limit in (12000, 6000):
+                        brief, reads = run(state, switches, question, view, limit)
+                        out[f"{state.name}|{switches}|{view}|{question}|{limit}"] = {
+                            "text": brief.text, "record": {k: v for k, v in brief.record.items() if k != "seconds"},
+                            "reads": [r[0] for r in reads]}
+    return out
+
+
+# ---- off: the bytes they were ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_off_every_fixture_brief_is_what_it_was(monkeypatch, value):
+    monkeypatch.delenv(SWITCH, raising=False)
+    if value is not None:
+        monkeypatch.setenv(SWITCH, value)
+    got = every_brief()
+    assert len(got) == 208
+    assert hashlib.sha256(json.dumps(got, ensure_ascii=False, sort_keys=True).encode()).hexdigest() == OFF_BRIEFS
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_choice", [False, True])
+async def test_off_an_api_key_cause_turn_is_the_bytes_it_was(monkeypatch, with_choice):
+    replies = api_replies(("Checking.", [DESCRIBE]), (DRAFT, []), (FINAL, []), (FINAL, []), (FINAL, []))
+    chosen = Chosen(answer("The ConfigMap ordering-settings lost its key mode at 11:41.")) if with_choice else None
+    turn = await chat(monkeypatch, provider="anthropic", replies=replies, chosen=chosen, env=OFF)
+    held_cause(f"api-key choice={with_choice}", turn)
+
+
+@pytest.mark.asyncio
+async def test_off_a_subscriptions_cause_turn_with_its_notes_is_the_bytes_it_was(monkeypatch):
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (DRAFT, [])], [(FINAL, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, mode="true", cc=cc, env=OFF, limit=10)
+    held_batch("once more: subscription off, cause mode notes", turn_parts(turn))
+
+
+@pytest.mark.asyncio
+async def test_off_an_api_key_cause_turn_asked_once_more_is_the_bytes_it_was(monkeypatch):
+    replies = api_replies((ANNOUNCE, []), (ANNOUNCE_2, []), (ANNOUNCE, []), ("", [DESCRIBE]), (FINAL, []), (FINAL, []),
+                          (FINAL, []))
+    turn = await chat(monkeypatch, provider="anthropic", mode="true", replies=replies, env={**ON, **OFF}, limit=8)
+    held_batch("once more: api-key mode=true", turn_parts(turn))
+
+
+@pytest.mark.asyncio
+async def test_on_without_the_cause_mode_a_subscriptions_turn_is_the_bytes_it_was(monkeypatch):
+    cc = ClaudeCode([("Checking.", [DESCRIBE]), (FINAL, [])])
+    turn = await chat(monkeypatch, mode="false", question=QUESTION, cc=cc, env={SWITCH: "true"})
+    held_cause(f"subscription mode=false {QUESTION}", turn)
+
+
+# ---- on: the path -----------------------------------------------------------------------------------------------------
+
+
+def path_of(brief):
+    return json.loads(brief.text).get("path")
+
+
+def test_on_the_brief_gives_the_named_workloads_path_with_two_candidates(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    brief, reads = run(STATE, "causeDiscovery", "why is ordering-api failing?", True)
+    assert [t for t, _a in reads] == ["issues", "timeline", "timeline", "timeline", "resource_graph",
+                                      "k8s_get_resource_yaml", "resource_graph"]
+    assert reads[5][1] == {"resource_type": "deployment", "resource_name": "ordering-api", "namespace": "ordering"}
+    assert reads[6][1] == {"namespace": "archive"}  # the namespace a host names, which the issue check named
+    doc = json.loads(brief.text)
+    assert list(doc).index("path") == list(doc).index("candidates") + 1 and len(doc["candidates"]) <= cause_brief.K_WITH_PATH
+    assert doc["brief"] == cause_brief.HEAD + cause_brief.PATH_HEAD
+    path = doc["path"]
+    assert path["of"] == "Deployment/ordering/ordering-api" and path["from"] == "the workload the question names"
+    assert [h["service"] for h in path["in_front"]] == ["Service/ordering/ordering-api"]
+    (callee,) = path["calls"]
+    assert callee["service"] == "Service/archive/archive-indexer" and callee["workloads"] == ["Deployment/archive/archive-indexer"]
+    assert callee["pods_selected"] == 1 and callee["ready_pods"] == 0
+    assert path["hosts_not_listed"] == 1  # audit.example.com: counted, never named
+    assert brief.record["path"] == {"of": "Deployment/ordering/ordering-api", "in_front": 1, "calls": 1}
+
+
+def test_on_no_value_of_the_environment_reaches_the_brief(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    for state in fx.states():
+        for question in ("what is wrong in the cluster?", f"why is {state.asks_about} failing?"):
+            brief, _reads = run(state, "causeDiscovery", question, True)
+            for value in ("abc123secret", "audit.example", "SELF_URL", "TOKEN", "INDEX", ":8080/"):
+                assert value not in brief.text, (state.name, question, value)
+
+
+def test_on_every_brief_fits_its_length_and_reads_at_most_two_more(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    for state in fx.states():
+        for limit in (12000, 6000):
+            brief, reads = run(state, "causeDiscovery", f"why is {state.asks_about} failing?", True, limit)
+            assert len(brief.text) <= limit
+            assert len(reads) <= cause_brief.MAX_READS + cause_brief.PATH_READS
+
+
+def test_on_a_namespace_no_read_named_is_not_read(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    plan = cause_brief.Plan("why is ordering-api failing?", TOOLS, changes_view=True, now=fx.NOW, clock=lambda: 0.0)
+    while (step := plan.next_read()) is not None:
+        if step[0] == "k8s_get_resource_yaml":
+            text = "spec:\n  env:\n  - name: X\n    value: http://lookup.unknownns:80\n"
+        else:
+            text = fx.answer(STATE, "causeDiscovery", step[0], step[1], True)
+        plan.took(step[0], step[1], ok=True, text=text)
+        assert not (step[0] == "resource_graph" and step[1] == {"namespace": "unknownns"})
+    assert path_of(plan.brief(12000))["hosts_not_listed"] == 1
+
+
+def test_on_without_a_spec_tool_the_path_says_its_calls_were_not_read(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    brief, reads = run(STATE, "causeDiscovery", "why is ordering-api failing?", True,
+                       tools=("issues", "timeline", "resource_graph"))
+    assert "k8s_get_resource_yaml" not in [t for t, _a in reads]
+    path = path_of(brief)
+    assert path["calls"] == "not read" and path["in_front"]
+    assert any(n["what"] == "the request path's workload spec of namespace ordering" for n in json.loads(brief.text)["not_read"])
+
+
+def test_on_a_spent_budget_says_the_spec_was_not_read(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    plan = cause_brief.Plan("why is ordering-api failing?", TOOLS, changes_view=True, now=fx.NOW, clock=lambda: 0.0,
+                            max_reads=2)
+    while (step := plan.next_read()) is not None:
+        plan.took(step[0], step[1], ok=True, text=fx.answer(STATE, "causeDiscovery", step[0], step[1], True))
+    doc = json.loads(plan.brief(12000).text)
+    assert any(n["what"] == "the request path's workload spec" for n in doc["not_read"])
+    assert doc["path"]["calls"] == "not read"
+
+
+# ---- the environment's hosts ------------------------------------------------------------------------------------------
+
+
+def test_the_hosts_of_yaml_json_and_describe_environments():
+    yaml = ("        - name: A\n          value: http://cart:8080/items\n        - name: B\n          value: billing.pay.svc:9000\n"
+            "        - name: C\n          value: plain text, no host\n        - name: D\n          value: 10.0.0.1:5432\n"
+            "        - name: E\n          value: redis://cache-0.cache.store:6379\n")
+    assert cause_brief.env_hosts("k8s_get_resource_yaml", yaml) == [("cart", ""), ("billing", "pay"), ("cache-0", "cache")]
+    assert cause_brief.env_hosts("k8s_get_resources", json.dumps({"env": [{"name": "A", "value": "grpc://pricing:50051"}]})) \
+        == [("pricing", "")]
+    describe = ("Containers:\n  app:\n    Environment:\n      CART_URL:  http://cart:8080\n      MODE:      fast\n"
+                "    Mounts:\n      /x from y\n")
+    assert cause_brief.env_hosts("k8s_describe_resource", describe) == [("cart", "")]
+
+
+def test_hosts_are_read_in_time_linear_in_the_value():
+    text = "".join(f"        - name: V\n          value: {v}\n" for v in ("a" * 1500 + ":80", "x://" + "a." * 900, "b-" * 900 + ":1"))
+    started = time.monotonic()
+    cause_brief.env_hosts("k8s_get_resource_yaml", text * 50)
+    assert time.monotonic() - started < 1.0
+
+
+# ---- an API key and a subscription alike ------------------------------------------------------------------------------
+
+DESCRIBE_TEXT = ("Name:         ordering-api\nNamespace:    ordering\nPod Template:\n  Containers:\n   app:\n    Environment:\n"
+                 "      INDEX_URL:  http://archive-indexer.archive:8080/q\n    Mounts:  <none>\n")
+
+
+def answers_with_an_environment(tool, args):
+    if tool in ("issues", "timeline", "resource_graph"):
+        return fx.answer(STATE, "081", tool, args)
+    if tool == "k8s_describe_resource" and args.get("resource_name") == "ordering-api":
+        return DESCRIBE_TEXT
+    return json.dumps({"kind": args.get("resource_type"), "name": args.get("resource_name")})
+
+
+@pytest.mark.asyncio
+async def test_a_subscription_reads_and_gets_the_same_path_as_an_api_key(monkeypatch):
+    api = await chat(monkeypatch, provider="anthropic", replies=api_replies((FINAL, []), (FINAL, []), (FINAL, [])),
+                     answer_of=answers_with_an_environment, env={SWITCH: "true"})
+    cc = ClaudeCode([(FINAL, [])], [(FINAL, [])], [(FINAL, [])])
+    sub = await chat(monkeypatch, cc=cc, answer_of=answers_with_an_environment, env={SWITCH: "true"})
+    brief_reads = [r for r in api.ran if r[0] in ("issues", "timeline", "resource_graph", "k8s_describe_resource")]
+    assert brief_reads == [r for r in sub.ran if r[0] in ("issues", "timeline", "resource_graph", "k8s_describe_resource")]
+    assert ("k8s_describe_resource", {"resource_type": "deployment", "resource_name": "ordering-api",
+                                      "namespace": "ordering"}) in brief_reads
+    assert ("resource_graph", {"namespace": "archive"}) in brief_reads
+    (tool_message,) = [m for m in api.sent[0]["messages"] if m.get("role") == "tool"]
+    api_brief = json.loads(tool_message["content"].split("\n", 1)[1])  # after [call 0]
+    question = [m for m in cc.requests[0]["messages"] if m["role"] == "user"][-1]["content"]
+    body = question.split("<<<RESULTS\n", 1)[1].split("\nRESULTS>>>", 1)[0]
+    sub_brief = json.loads("\n".join(line[2:] for line in body.split("\n")[2:]))  # after "issues {...}" and [call 0]
+    assert api_brief["path"] == sub_brief["path"]
+    assert [h["service"] for h in api_brief["path"]["calls"]] == ["Service/archive/archive-indexer"]
+    assert kept(api)["usage"]["cause_brief"]["path"] == kept(sub)["usage"]["cause_brief"]["path"]

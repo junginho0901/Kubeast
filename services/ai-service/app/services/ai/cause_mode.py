@@ -202,6 +202,13 @@ CHAT_SECTION = (
     "answer. These rules come before any rule below about few calls or one source.\n" + RULES + ANSWER_RULE
     + cause_ledger.CHAT_RULES
 )
+# With ai.causeBriefPath, after the hypotheses' lines in AI Chat (chat_turn): one hypothesis on the request path, closable
+# from call 0. It asks for no read and the server answers a missing one with no note.
+PATH_RULE = (
+    "\n- When the incident brief has a path section, make one of the hypotheses a Service on it other than the workload "
+    "the question names. If the path shows that Service healthy (its pods ready, no Warning events, no change near the "
+    "start), close it as ruled_out with call 0 under \"against\"; do not make a call only for it.\n"
+)
 # An investigation's, in place of its line on a few targeted calls (investigation/prompt.py).
 INVESTIGATION_RULES = "- Reads change nothing: read widely before you conclude.\n" + RULES
 INVESTIGATION_DONE = "- Write the report once more reads would not change what it says.\n\n"
@@ -598,6 +605,7 @@ class Turn:
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
     asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
+    path_rule: bool = False  # ai.causeBriefPath: PATH_RULE is in the prompt; the ledger's record counts its Service hypotheses
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
     counter: bool = False  # ai.causeCounterCheck: one check of the main cause in a fresh context (ai/cause_counter.py)
     countered: bool = False  # that check was asked (or could not be put together) in this answer
@@ -815,7 +823,12 @@ class Turn:
         """What the answer keeps of its hypotheses (cause_ledger.record of the answer the loop ended with) and what of
         them the note named (`noted`, cause_ledger.kinds)."""
         kept = self.kept_ledger if self.kept_ledger is not None else cause_ledger.record(cause_ledger.Read())
-        return {**kept, "noted": list(self.noted_ledger)}
+        out = {**kept, "noted": list(self.noted_ledger)}
+        if self.path_rule:  # usage only: no note is made of a missing one
+            services = [h for h in kept.get("hypotheses") or [] if str(h.get("resource") or "").lower().startswith("service")]
+            out["path"] = {"service_hypotheses": len(services),
+                           "closed_by_brief": sum(1 for h in services if h.get("state") == "ruled_out" and h.get("against") == [0])}
+        return out
 
 
 class Screen:
@@ -893,12 +906,15 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     if outside:
         prompt = prompt.replace(RULES, RULES + outside_rule(outside), 1)
     # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
-    from app.services.ai.cause_brief import question_names
+    from app.services.ai.cause_brief import path_on, question_names
 
+    path = path_on()
+    if path:  # ai.causeBriefPath: one hypothesis on the request path, closable from call 0
+        prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + PATH_RULE, 1)
     return Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
                 ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
                 language=detect_response_language(message),
-                asked=question_names(message or ""), counter=cause_counter.on())
+                asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path)
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
