@@ -135,9 +135,8 @@ metrics:
 # If you use secrets.existingSecret, put it in that Secret.
 # It, AI_APPROVAL_SECRET and (with the alert investigation on) ALERT_WEBHOOK_TOKEN are 32 bytes or more:
 # a service that reads one stops at start when it is shorter. The chart makes each 40 characters.
-# k8s-service and k8s-service-stream read only these keys of that Secret (kubeast-secrets or secrets.existingSecret):
-# DATABASE_URL, INTERNAL_API_TOKEN, REDIS_PASSWORD while the Redis users are off, and HTTP_PROXY, HTTPS_PROXY and
-# NO_PROXY when it holds them. The other services read it whole as their environment.
+# No service reads that Secret (kubeast-secrets or secrets.existingSecret) whole; each takes the keys it uses by name
+# (Upgrading from 0.8.3 to 0.8.4, section 1.8 lists them per service). A key a service does not use is not in its environment.
 # A Secret you keep yourself (secrets.existingSecret, ai.apiKeysSecret, auth.signingKey.existingSecret), for example
 # one that External Secrets Operator writes, is read when each pod starts, and the chart's checksum annotation covers
 # only the Secrets the chart renders. A value changed in it reaches a service once its pods start again, for example
@@ -662,9 +661,9 @@ With `secrets.existingSecret`, all services initially share `REDIS_PASSWORD`. Th
 
 - At install, the chart generates a 32-character password for each user. It stores `REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD` and `REDIS_TOOL_SERVER_PASSWORD` in `kubeast-redis-users`.
 - Like `kubeast-secrets`, this Secret survives upgrades and `helm uninstall`.
-- The redis pod reads the passwords. k8s-service and tool-server each read only their own. Keeping these passwords separate from `kubeast-secrets` matters because every service except k8s-service loads that entire Secret into its environment.
-- When you set both `secrets.existingSecret` and `redis.acl.existingSecretHasKeys: true`, Redis credentials come from the existing Secret. Every backend except k8s-service loads it in full, giving each of those backends every Redis user's password. The install notes flag this.
-- To give each service access only to its own key, store the keys in a separate Secret and point `redis.acl.existingSecret` to it. This enables the users. The redis pod and the services read their respective keys there, and the main Secret doesn't need to contain them.
+- The redis pod reads the passwords. k8s-service and tool-server each read only their own. No service loads `kubeast-secrets` whole into its environment (from 0.8.4), so a service holds only the keys it reads from it.
+- When you set both `secrets.existingSecret` and `redis.acl.existingSecretHasKeys: true`, Redis credentials come from the existing Secret, and each service still reads only its own key from it.
+- To keep the users' keys out of the main Secret, store them in a separate Secret and point `redis.acl.existingSecret` to it. This enables the users. The redis pod and the services read their respective keys there, and the main Secret doesn't need to contain them.
 - To rotate a password, update the Secret, then restart `redis` and the service that uses the password.
 
 **How Valkey reads them.**

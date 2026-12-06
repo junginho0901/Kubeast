@@ -42,9 +42,7 @@ spec:
             - name: {{ $key }}
               value: {{ ternary "false" $value (eq $key "OIDC_ENABLED") | quote }}
             {{- end }}
-          envFrom:
-            - secretRef:
-                name: {{ include "kubeast.secretsName" . }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "DATABASE_URL") "optional" (list)) | nindent 12 }}
           {{- include "kubeast.dbCAVolumeMountsBlock" . | nindent 10 }}
       {{- include "kubeast.dbCAVolumesBlock" . | nindent 6 }}
 {{- end }}

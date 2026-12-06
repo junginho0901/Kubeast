@@ -51,12 +51,11 @@ spec:
               value: v1alpha1
             - name: MODEL_CONFIG_PLURAL
               value: modelconfigs
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "DATABASE_URL") "optional" (list)) | nindent 12 }}
             {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
           envFrom:
             - configMapRef:
                 name: kubeast-config
-            - secretRef:
-                name: {{ include "kubeast.secretsName" . }}
           {{- include "kubeast.serviceVolumeMountsBlock" . | nindent 10 }}
           {{- include "kubeast.quickReadiness" (dict "root" $ "path" "/readyz" "port" 8081 "delay" 3) | nindent 10 }}
           livenessProbe:

@@ -233,7 +233,7 @@ tests:
         template: deployment-session-service.yaml
         documentSelector: {path: metadata.name, value: session-service}
 
-  - it: with secrets.existingSecret and no redis.acl.existingSecretHasKeys, tool-server gets no Redis user
+  - it: with secrets.existingSecret and no redis.acl.existingSecretHasKeys, tool-server gets no Redis user and the one password of that Secret
     template: deployment-tool-server.yaml
     documentSelector: {path: metadata.name, value: tool-server}
     set:
@@ -244,11 +244,15 @@ tests:
           content:
             name: REDIS_USERNAME
           any: true
-      - notContains:
+      - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: REDIS_PASSWORD
-          any: true
+            valueFrom:
+              secretKeyRef:
+                name: company-kubeast
+                key: REDIS_PASSWORD
+                optional: true
 
   - it: with secrets.existingSecret and redis.acl.existingSecretHasKeys tool-server reads its password there
     template: deployment-tool-server.yaml

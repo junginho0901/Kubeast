@@ -34,6 +34,22 @@ app.kubernetes.io/part-of: kubeast
 {{ .Values.secrets.existingSecret | default "kubeast-secrets" }}
 {{- end -}}
 
+{{- /* env entries for the named keys of one Secret (dict "root" . "keys" (list ...) "optional" (list ...) "secret" name, which defaults to kubeast.secretsName): a key not in "optional" stops the pod when the Secret lacks it. */ -}}
+{{- define "kubeast.secretKeyEnv" -}}
+{{- $secret := .secret | default (include "kubeast.secretsName" .root) -}}
+{{- range $i, $key := .keys }}
+{{- if $i }}{{ "\n" }}{{ end -}}
+- name: {{ $key }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secret }}
+      key: {{ $key }}
+      {{- if has $key $.optional }}
+      optional: true
+      {{- end }}
+{{- end }}
+{{- end -}}
+
 {{- /* "true" when the chart's Redis runs one user per service (redis.acl): with the chart's own Secrets, with
        redis.acl.existingSecret, or with secrets.existingSecret once redis.acl.existingSecretHasKeys says it holds
        the users' passwords. Values only, never whether a key exists. */ -}}

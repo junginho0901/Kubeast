@@ -2,7 +2,7 @@
 
 # Upgrading from 0.8.3 to 0.8.4
 
-**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)). The bundled PostgreSQL restarts once for its fixed image; if your nodes pull through an image mirror or an allow list, add `postgres:18.7-alpine3.24` there before you upgrade ([1.6](#16-the-bundled-postgresql-image)). A script that calls Kubeast's API and sends a field a write route does not read now gets 400 naming that field: send only the fields the API documents ([1.7](#17-fields-a-write-request-does-not-read)).
+**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)). The bundled PostgreSQL restarts once for its fixed image; if your nodes pull through an image mirror or an allow list, add `postgres:18.7-alpine3.24` there before you upgrade ([1.6](#16-the-bundled-postgresql-image)). A script that calls Kubeast's API and sends a field a write route does not read now gets 400 naming that field: send only the fields the API documents ([1.7](#17-fields-a-write-request-does-not-read)). With `secrets.existingSecret`, check that the Secret holds the keys each service now reads by name, and that `ai.apiKeysSecret`, when set, holds every model key: a key not read is no longer in that service's environment ([1.8](#18-what-each-service-reads-from-the-main-secret)).
 
 This page is for an install of 0.8.3: what changes by itself, which values are new, how to turn the first rows on and off, what happens while the pods roll, and how to go back.
 The upgrade command is the one in [Getting started](getting-started.md#upgrade), with this release's `--version`.
@@ -22,6 +22,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
 - A live list's socket that carries nothing is let go after 30 s instead of 60 s, and one that has not opened after 20 s; while the pods roll, a console and a k8s-service of different releases keep the 60 s ([1.3](#13-live-list-sockets), [3](#3-while-the-pods-roll)).
 - A write request whose JSON body names a field the route does not read is refused with 400 naming the field, where it ran without that field ([1.7](#17-fields-a-write-request-does-not-read)).
+- ai-service, auth-service, session-service, tool-server, the ModelConfig controller and the migration Job read only the keys they use from the main Secret, by name, where they took it whole; ai-service reads the model keys from `ai.apiKeysSecret` alone when it is set ([1.8](#18-what-each-service-reads-from-the-main-secret)).
 
 ## 1. What changes by itself
 
@@ -96,6 +97,26 @@ The write routes (`POST`, `PUT`, `PATCH`, `DELETE`) of auth-service, k8s-service
 ### 1.9 The instant Prometheus query answer
 
 `GET /api/v1/cluster/prometheus/query` and the AI's `prometheus_query` without a range answer a scalar or string expression as a value, where they were an error, and a range-vector expression as `points` with a `null` value, where it was `0`. A script that reads this answer for such expressions reads `points` or `text` where it read `value`. Vector answers are the bytes they were.
+
+### 1.8 What each service reads from the main Secret
+
+In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig controller and the migration Job (`migrations.mode: job`) took the main Secret (`kubeast-secrets`, or the Secret of `secrets.existingSecret`) whole as their environment, and ai-service took `ai.apiKeysSecret` whole as well. From 0.8.4 each reads only the keys below, by name, as k8s-service has since 0.7.9. The default install changes nothing a service sees except that the keys it does not use are no longer in its environment.
+
+| Service | Keys | Optional (the pod starts without them) |
+| --- | --- | --- |
+| auth-service | `DATABASE_URL`, `DEFAULT_ADMIN_PASSWORD`, `INTERNAL_API_TOKEN`, `OIDC_CLIENT_SECRET` (only with `auth.oidc.enabled` and no `auth.oidc.existingSecret`) | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` |
+| ai-service | `DATABASE_URL`, `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN` | `ALERT_WEBHOOK_TOKEN`, the proxy keys, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
+| tool-server | `AI_APPROVAL_SECRET`, `INTERNAL_API_TOKEN` | the proxy keys, `REDIS_PASSWORD` (while the Redis users are off) |
+| session-service | `DATABASE_URL` | none |
+| ModelConfig controller | `DATABASE_URL` | none |
+| migration Job | `DATABASE_URL` | none |
+
+- A key listed without "optional" must be in the Secret: a pod whose Secret lacks it stays in `CreateContainerConfigError` and the rollout does not finish, where 0.8.3 started it without the variable. The Secret the chart renders holds them all. A Secret of `secrets.existingSecret` lists them in [Configuration](configuration.md); check before upgrading, as the command in [1.4 of the 0.7.9 page](upgrade-0.7.9.md) shows the key names.
+- `ai.apiKeysSecret`: the four model keys are read from it alone when it is set, each optional. A model key it does not hold is no longer taken from the main Secret (`ai.openaiApiKey` and the others write there). Put every key the AI uses in it, or leave `ai.apiKeysSecret` empty.
+- A key you added to the Secret for one of these services, other than those above, is no longer read. That includes a key named as one of `kubeast-config`, whose value it took the place of, and a lower-case `http_proxy`. A model setting's `api_key_env` can name only `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, so no model key is lost that way.
+- The chart has no value that gives a service a variable of your own (no `extraEnv` or `extraEnvFrom`), so a key not above has no way back through values. Setting one needs a change to the chart; say so in an issue with the key and the service.
+- Redis users: with their keys in the main Secret (`redis.acl.existingSecretHasKeys: true`), no backend holds the others' passwords any more, and the install notes' warning of that is gone.
+- Roll the pods (they roll anyway: their spec changes). To see what a pod holds: `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'` names the variables the Deployment sets, no value.
 
 ## 2. Turning the first rows on
 

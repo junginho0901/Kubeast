@@ -132,9 +132,8 @@ metrics:
 # secrets.existingSecret를 쓰면 그 Secret에 넣으세요.
 # 이 토큰과 AI_APPROVAL_SECRET, (알림 조사를 켰다면) ALERT_WEBHOOK_TOKEN은 32바이트 이상이어야 합니다.
 # 더 짧으면 그 값을 읽는 서비스가 시작하지 않고 멈춥니다. 차트는 각각 40자로 만듭니다.
-# k8s-service와 k8s-service-stream은 그 Secret(kubeast-secrets 또는 secrets.existingSecret)에서 이 키만 읽습니다:
-# DATABASE_URL, INTERNAL_API_TOKEN, Redis 사용자가 꺼져 있을 때 REDIS_PASSWORD, 그 Secret에 있으면 HTTP_PROXY, HTTPS_PROXY,
-# NO_PROXY. 다른 서비스는 통째로 환경 변수로 읽습니다.
+# 어떤 서비스도 그 Secret(kubeast-secrets 또는 secrets.existingSecret)을 통째로 읽지 않고, 각자 쓰는 키를 이름으로 받습니다
+# (서비스별 목록은 0.8.3에서 0.8.4로 올리기 1.8절). 서비스가 쓰지 않는 키는 그 서비스의 환경 변수에 없습니다.
 # 직접 관리하는 Secret(secrets.existingSecret, ai.apiKeysSecret, auth.signingKey.existingSecret)은, 예를 들어
 # External Secrets Operator가 쓰는 Secret이라도, 파드가 시작할 때 읽고 차트의 checksum 주석은 차트가 그리는 Secret만 셉니다.
 # 그 안의 값을 바꾸면 그 서비스의 파드가 다시 시작해야 새 값을 읽습니다. 예:
@@ -655,9 +654,9 @@ multicluster:
 
 - 설치 시 사용자별로 32자 비밀번호를 생성해 Secret `kubeast-redis-users`에 보관합니다(`REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD`, `REDIS_TOOL_SERVER_PASSWORD`).
 - 이 비밀번호는 업그레이드해도 유지됩니다. Secret은 `kubeast-secrets`와 마찬가지로 `helm uninstall` 후에도 남습니다.
-- 기본 구성에서는 redis 파드가 비밀번호를 읽고 k8s-service와 tool-server는 각자 필요한 비밀번호만 읽습니다. k8s-service를 제외한 모든 서비스가 환경 변수로 통째로 읽는 `kubeast-secrets`에는 비밀번호를 보관하지 않습니다.
-- `secrets.existingSecret`과 `redis.acl.existingSecretHasKeys: true`를 함께 지정하면 기존 Secret에서 키를 읽습니다. k8s-service를 제외한 모든 백엔드가 이 Secret 전체를 환경 변수로 읽기 때문에 각 백엔드에서 모든 Redis 사용자의 비밀번호를 읽을 수 있습니다. 설치 안내(NOTES)에도 이 내용이 표시됩니다.
-- 서비스별로 읽을 수 있는 키를 제한하려면 별도 Secret에 키를 저장하고 `redis.acl.existingSecret`에 이름을 지정하세요. Redis 사용자가 활성화되고 redis 파드와 각 서비스는 별도 Secret에서 필요한 키만 읽습니다. 주 Secret에는 키를 넣지 않아도 됩니다.
+- 기본 구성에서는 redis 파드가 비밀번호를 읽고 k8s-service와 tool-server는 각자 필요한 비밀번호만 읽습니다. 0.8.4부터 어떤 서비스도 `kubeast-secrets`를 통째로 환경 변수로 읽지 않으므로, 서비스는 그 Secret에서 쓰는 키만 가집니다.
+- `secrets.existingSecret`과 `redis.acl.existingSecretHasKeys: true`를 함께 지정하면 기존 Secret에서 키를 읽고, 각 서비스는 그 안에서 자기 키만 읽습니다.
+- 사용자별 키를 주 Secret 밖에 두려면 별도 Secret에 키를 저장하고 `redis.acl.existingSecret`에 이름을 지정하세요. Redis 사용자가 활성화되고 redis 파드와 각 서비스는 별도 Secret에서 필요한 키만 읽습니다. 주 Secret에는 키를 넣지 않아도 됩니다.
 - 비밀번호를 변경할 때는 Secret의 값을 갱신한 뒤 `redis`와 해당 비밀번호를 사용하는 서비스를 다시 시작하세요.
 
 Valkey가 읽는 방법
