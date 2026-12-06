@@ -18,6 +18,9 @@ func TestPrometheusQueryAnswersScalarRangeVectorAndStringExpressions(t *testing.
 	for name, c := range map[string]struct{ answer, query, want string }{
 		"scalar":       {`{"status":"success","data":{"resultType":"scalar","result":[1764140000,"42"]}}`, "scalar(sum(up))", `{"available":true,"results":[{"metric":{},"value":42}]}`},
 		"range vector": {`{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"pod":"a"},"values":[[1764139940,"1"],[1764140000,"2"]]}]}}`, "up[5m]", `{"available":true,"results":[{"metric":{"pod":"a"},"points":[{"t":1764139940,"v":1},{"t":1764140000,"v":2}],"value":null}]}`},
+		"scalar NaN":   {`{"status":"success","data":{"resultType":"scalar","result":[1764140000,"NaN"]}}`, "scalar(sum(up) / 0)", `{"available":true,"results":[{"metric":{},"value":null}]}`},
+		"NaN points":   {`{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"pod":"a"},"values":[[1764139940,"NaN"],[1764140000,"+Inf"]]}]}}`, "up[6m]", `{"available":true,"results":[{"metric":{"pod":"a"},"points":[],"value":null}]}`},
+		"empty matrix": {`{"status":"success","data":{"resultType":"matrix","result":[]}}`, "up[7m]", `{"available":true,"results":[]}`},
 		"string":       {`{"status":"success","data":{"resultType":"string","result":[1764140000,"hi"]}}`, `"hi"`, `{"available":true,"results":[{"metric":{},"text":"hi","value":null}]}`},
 	} {
 		instant = c.answer

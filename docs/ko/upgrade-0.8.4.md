@@ -93,6 +93,10 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - 등록한 클러스터마다 확인합니다. `kubectl --context <cluster> auth can-i watch rolebindings -A --as=kubeast:cache --as-group=kubeast:viewer`가 `yes`여야 하고 `clusterrolebindings`, `roles`, `clusterroles`도 같습니다. v0.7.4 이전의 `impersonation-rbac.yaml`을 넣은 클러스터나 `auth.impersonation.clusterRoles: false`로 설치한 클러스터는 `no`이므로 현재 파일을 다시 넣으세요(`scripts/render-target-rbac.sh`). 그 전까지는 0.8.3처럼 답이 시간으로 끝나고 `kubeast_grant_watch_up{cluster}`는 0이며 k8s-service가 5분마다 로그 한 줄을 남깁니다.
 - `kubeast_k8s_access_answers_dropped_total{reason}`와 `kubeast_grant_watch_up{cluster}`는 새 메트릭입니다([메트릭](metrics.md)).
 
+### 1.9 Prometheus 즉시 질의 답
+
+`GET /api/v1/cluster/prometheus/query`와 범위 없이 부르는 AI의 `prometheus_query`는 scalar·문자열 식을 오류 대신 값으로, 범위 벡터 식을 `0` 대신 `points`와 `null` 값으로 답합니다. 이런 식의 답을 읽는 스크립트는 `value` 대신 `points`나 `text`를 읽습니다. 벡터 답은 전과 같은 바이트입니다.
+
 ## 2. 첫 행 켜기
 
 `firstRows`를 켜면 목록 읽기를 나눠 쓰는 종류의 실시간 목록이, 화면이 목록을 직접 읽는 대신 `listReads`가 하는 `kubeast:cache` 목록 읽기 한 번에서 이미 열린 WebSocket으로 첫 행을 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고, 그 사람의 목록이 물은 뒤에 시작한 읽기만 그 사람에게 갑니다. 첫 행을 받을 수 없는 목록은 `ROWS_NONE`을 받고 화면은 전처럼 목록을 읽습니다([설정](configuration.md)). 화면은 `GET /api/v1/cluster/features`가 답한 뒤에만 첫 행을 묻습니다([3](#3-파드가-바뀌는-동안)). 그래서 페이지와 함께 열리는 목록(새로 고침, 또는 주소를 바로 열 때)은 직접 읽지만, 그 응답이 먼저 오면 첫 행을 받을 수도 있습니다. 어느 쪽이든 보이는 행은 같습니다. 그 뒤 콘솔 안에서 연 목록과 소켓이 다시 붙을 때 다시 묻는 목록은 첫 행을 받습니다.

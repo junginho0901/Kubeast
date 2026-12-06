@@ -93,6 +93,10 @@ The write routes (`POST`, `PUT`, `PATCH`, `DELETE`) of auth-service, k8s-service
 - Check each registered cluster: `kubectl --context <cluster> auth can-i watch rolebindings -A --as=kubeast:cache --as-group=kubeast:viewer` must say `yes`, the same for `clusterrolebindings`, `roles` and `clusterroles`. A cluster given `impersonation-rbac.yaml` before v0.7.4, or installed with `auth.impersonation.clusterRoles: false`, answers `no`: apply the current file again (`scripts/render-target-rbac.sh`). Until then its answers end by their time as in 0.8.3, `kubeast_grant_watch_up{cluster}` stays 0 and k8s-service logs one line every 5 minutes.
 - `kubeast_k8s_access_answers_dropped_total{reason}` and `kubeast_grant_watch_up{cluster}` are new ([Metrics](metrics.md)).
 
+### 1.9 The instant Prometheus query answer
+
+`GET /api/v1/cluster/prometheus/query` and the AI's `prometheus_query` without a range answer a scalar or string expression as a value, where they were an error, and a range-vector expression as `points` with a `null` value, where it was `0`. A script that reads this answer for such expressions reads `points` or `text` where it read `value`. Vector answers are the bytes they were.
+
 ## 2. Turning the first rows on
 
 With `firstRows` on, a live list of a kind whose list reads are shared gets its first rows over the WebSocket it already has open, from the one list read as `kubeast:cache` that `listReads` makes, instead of the screen reading the list itself. Each person passes the checks of the shared list read first, and only a read started after their list asked reaches them. A list that cannot take them gets `ROWS_NONE` and its screen reads it as before ([Configuration](configuration.md)). The screens ask for first rows only once `GET /api/v1/cluster/features` has answered ([3](#3-while-the-pods-roll)). So a list opened with the page, on a reload or from an address opened directly, reads itself unless that answer comes first, in which case it may take first rows; either way it shows the same rows. The lists opened in the console after that, and the lists asked again when their socket reconnects, take their first rows.

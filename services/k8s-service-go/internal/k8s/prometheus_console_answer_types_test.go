@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 // answerStore answers every query API call with body.
@@ -53,14 +52,19 @@ func TestPrometheusQueryReadsAString(t *testing.T) {
 	}
 }
 
-// The scalar-taking read keeps its answers apart in the cache: a read of the same path that refuses a scalar still does.
-func TestAScalarTakingReadDoesNotFeedTheOtherReads(t *testing.T) {
-	s := answerStore(t, `{"status":"success","data":{"resultType":"scalar","result":[1796256000,"42"]}}`)
-	if got, err := s.PrometheusQuery(context.Background(), "time()"); err != nil || len(got) != 1 {
-		t.Fatalf("%+v %v", got, err)
+// An empty matrix is no series, two series keep their own points, and an empty string is an empty text.
+func TestPrometheusQueryRangeVectorAndStringEdges(t *testing.T) {
+	got, err := answerStore(t, `{"status":"success","data":{"resultType":"matrix","result":[]}}`).PrometheusQuery(context.Background(), "up[5m]")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("empty matrix: %+v %v", got, err)
 	}
-	if got, err := s.PrometheusQueryAt(context.Background(), "time()", time.Unix(1796256000, 0)); err == nil {
-		t.Fatalf("a read at a time took a scalar: %+v", got)
+	got, err = answerStore(t, `{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"pod":"a"},"values":[[1,"1"]]},{"metric":{"pod":"b"},"values":[[1,"2"],[2,"3"]]}]}}`).PrometheusQuery(context.Background(), "up[5m]")
+	if err != nil || len(got) != 2 || len(got[0].Points) != 1 || len(got[1].Points) != 2 || got[1].Points[1].V != 3 {
+		t.Fatalf("two series: %+v %v", got, err)
+	}
+	got, err = answerStore(t, `{"status":"success","data":{"resultType":"string","result":[1,""]}}`).PrometheusQuery(context.Background(), `""`)
+	if err != nil || len(got) != 1 || got[0].Text == nil || *got[0].Text != "" {
+		t.Fatalf("empty string: %+v %v", got, err)
 	}
 }
 
