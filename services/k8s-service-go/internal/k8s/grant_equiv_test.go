@@ -785,7 +785,7 @@ func runEquivSeed(t *testing.T, seed uint64) []byte {
 		kinds = append(kinds, equivStepKinds[w.rng.IntN(len(equivStepKinds))])
 	}
 	var steps []equivStep
-	guard := guardIntern(w.g.intern)
+	guard := internGuard(snapshotIntern(w.g.intern))
 	for i, kind := range kinds {
 		w.fillAnswers()
 		before := w.keptKeys()
@@ -801,7 +801,7 @@ func runEquivSeed(t *testing.T, seed uint64) []byte {
 		}
 		w.settle(role)
 		guard.check(t, w.g.intern, fmt.Sprintf("step %d %s", i, kind))
-		guard = guardIntern(w.g.intern)
+		guard = internGuard(snapshotIntern(w.g.intern))
 		after := w.keptKeys()
 		var dropped []string
 		for k, allowed := range before {

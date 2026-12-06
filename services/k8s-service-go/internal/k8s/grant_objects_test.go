@@ -120,6 +120,8 @@ func (g gen) object() interface{} {
 }
 
 func snapshotIntern(in *grantIntern) map[string][]string {
+	in.mu.Lock()
+	defer in.mu.Unlock()
 	out := map[string][]string{}
 	for k, v := range in.lists {
 		out[k] = slices.Clone(*v)
@@ -301,52 +303,50 @@ func TestAnAppendToASharedListDoesNotReachAnotherRole(t *testing.T) {
 // difference, and a write into the copy does not reach the table.
 func TestACopyOfARoleOwnsItsListsAndADetectorSeesAWriteToTheStoredOnes(t *testing.T) {
 	w := newTestGrantWatch()
-	o := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: []string{"get"}, Resources: []string{"pods"}, ResourceNames: []string{"n"}}, {Verbs: nil, APIGroups: []string{}}}}
+	o := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: []string{"get"}, APIGroups: []string{"apps"}, Resources: []string{"pods"}, ResourceNames: []string{"n"}, NonResourceURLs: []string{"/u"}}, {Verbs: nil, APIGroups: []string{}}}}
 	stored, _ := w.slim(o)
 	role := stored.(*grantRole)
+	// each of the five lists of a rule, as the array a write would reach
+	lists := map[string]func(*grantRole) []string{
+		"verbs":           func(r *grantRole) []string { return *r.rules[0].verbs },
+		"apiGroups":       func(r *grantRole) []string { return *r.rules[0].apiGroups },
+		"resources":       func(r *grantRole) []string { return *r.rules[0].resources },
+		"resourceNames":   func(r *grantRole) []string { return r.rules[0].extra.resourceNames },
+		"nonResourceURLs": func(r *grantRole) []string { return r.rules[0].extra.nonResourceURLs },
+	}
 	before := snapshotIntern(w.intern)
 	cp := role.DeepCopyObject().(*grantRole)
 	if !reflect.DeepEqual(role, cp) {
 		t.Fatal("a copy of a role differs from it")
 	}
-	cp.policyRules()[0].Verbs[0] = "delete"
-	cp.rules[0].extra.resourceNames[0] = "m"
-	if !reflect.DeepEqual(before, snapshotIntern(w.intern)) || role.policyRules()[0].Verbs[0] != "get" || role.rules[0].extra.resourceNames[0] != "n" {
-		t.Fatal("a write into a copy reached the stored role or the table")
+	for name, list := range lists {
+		list(cp)[0] = "w"
+		if list(role)[0] == "w" {
+			t.Fatalf("a write into the copy's %s reached the stored role", name)
+		}
+	}
+	if !reflect.DeepEqual(before, snapshotIntern(w.intern)) {
+		t.Fatal("a write into a copy reached the table")
 	}
 	if cp.rules[1].verbs != nil || cp.rules[1].apiGroups == nil || cp.rules[1].apiGroups == role.rules[1].apiGroups {
 		t.Fatal("a copy mixed nil and empty lists or shared an empty one")
 	}
-	// the write the detector must see: into the stored role's shared list after the copy was taken
-	cp = role.DeepCopyObject().(*grantRole)
-	role.policyRules()[0].Verbs[0] = "delete"
-	if reflect.DeepEqual(role, cp) {
-		t.Fatal("a write into a shared list was not seen against a copy")
-	}
-	// the copy it had before (list pointers shared) did not see it
-	shallow := *role
-	shallow.rules = slices.Clone(role.rules)
-	role.policyRules()[0].Verbs[0] = "get"
-	snapped := shallow
-	role.policyRules()[0].Verbs[0] = "put"
-	if !reflect.DeepEqual(role, &snapped) {
-		t.Fatal("the negative control no longer shows what a shallow copy missed")
+	// the write the detector must see: into each list of the stored role after the copy was taken; a copy that shares a list fails here
+	for name, list := range lists {
+		cp = role.DeepCopyObject().(*grantRole)
+		was := list(role)[0]
+		list(role)[0] = "w"
+		seen := !reflect.DeepEqual(role, cp)
+		list(role)[0] = was
+		if !seen {
+			t.Fatalf("a write into the stored role's %s was not seen against a copy", name)
+		}
 	}
 }
 
 // internGuard remembers the words of every list the table holds now; check fails when a list that was there has other
 // words (the table may hold more lists later, never other words in a list).
 type internGuard map[string][]string
-
-func guardIntern(in *grantIntern) internGuard {
-	in.mu.Lock()
-	defer in.mu.Unlock()
-	out := internGuard{}
-	for k, v := range in.lists {
-		out[k] = slices.Clone(*v)
-	}
-	return out
-}
 
 func (g internGuard) written(in *grantIntern) string {
 	in.mu.Lock()
@@ -369,7 +369,7 @@ func (g internGuard) check(t *testing.T, in *grantIntern, where string) {
 func TestTheInternGuardSeesAWriteToASharedList(t *testing.T) {
 	w := newTestGrantWatch()
 	o, _ := w.slim(&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: []string{"get"}}}})
-	g := guardIntern(w.intern)
+	g := internGuard(snapshotIntern(w.intern))
 	if g.written(w.intern) != "" {
 		t.Fatal("the guard saw a write that was not made")
 	}
