@@ -18,6 +18,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - `images.postgres` is `postgres:18.7-alpine3.24`, so the bundled PostgreSQL pod restarts once during the upgrade ([1.6](#16-the-bundled-postgresql-image)).
 - The default install now watches each cluster's RBAC objects, and a binding or role an administrator removes stops what it covered at once instead of after up to a minute ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The target clusters need nothing new beyond the v0.7.4 RBAC file; a cluster given an older one needs it applied again, and until then answers end by their time ([Target cluster requirements](cluster-requirements.md)).
+- `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, off by default and only effective with `ai.causeMode` on; nothing has to be done when you upgrade ([1.11](#111-two-new-ai-values-off)).
 - The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
 - On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
 - A live list's socket that carries nothing is let go after 30 s instead of 60 s, and one that has not opened after 20 s; while the pods roll, a console and a k8s-service of different releases keep the 60 s ([1.3](#13-live-list-sockets), [3](#3-while-the-pods-roll)).
@@ -110,6 +111,15 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 - The chart has no value that gives a service a variable of your own (no `extraEnv` or `extraEnvFrom`), so a key not above has no way back through values. Setting one needs a change to the chart; say so in an issue with the key and the service.
 - Redis users: with their keys in the main Secret (`redis.acl.existingSecretHasKeys: true`), no backend holds the others' passwords any more, and the install notes' warning of that is gone.
 - Roll the pods (they roll anyway: their spec changes). To see what a pod holds: `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'` names the variables the Deployment sets, no value.
+
+### 1.11 Two new AI values, off
+
+`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, ai-service's prompts, calls and answers are what they were in 0.8.3, and nothing has to be done when you upgrade.
+
+- Both do something only with `ai.causeMode` on; with it off, setting them changes nothing.
+- `ai.causeCounterCheck`: in AI Chat, an answer whose hypotheses name a main cause while another hypothesis is left open, or whose checks found something, gets one more model call before it is kept, with no tools and without the answer's text. If it finds the main cause refuted or asks for an object not yet read, it becomes one note and one more turn within the two notes. Once per answer, with an API key or a subscription alike.
+- `ai.causeBriefPath`: in AI Chat, the incident brief gets a section for the request path of the asked workload (the Service in front of it and the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads more, 12,000 characters at most), and the hypotheses rules ask for one Service on that path. No read is forced and no note is added.
+- To try them: `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. Both are listed in [Configuration](configuration.md).
 
 ## 2. Turning the first rows on
 

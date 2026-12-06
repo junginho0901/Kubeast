@@ -18,6 +18,7 @@
 - `images.postgres`가 `postgres:18.7-alpine3.24`라서 차트에 든 PostgreSQL 파드가 업그레이드 중 한 번 다시 뜹니다([1.6](#16-차트에-든-postgresql-이미지)).
 - 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
+- `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며 `ai.causeMode`를 켠 때만 동작합니다. 올릴 때 할 일은 없습니다([1.11](#111-새-ai-값-둘-끔)).
 - 역할 편집 화면의 Restart 키(`resource.workload.restart`)로 이제 워크로드를 재시작할 수 있습니다. 재시작 단추와 AI 모두 해당합니다([1.1](#11-restart-키)).
 - Claude 구독에서: 모델 설정의 답변 길이를 쓰고, 길이에서 잘린 답을 한 답으로 읽고, 실패한 실행도 토큰을 세며, Claude Code가 파드 디스크에 세션 기록을 남기지 않습니다([1.2](#12-claude-구독-실행)).
 - 아무것도 오지 않는 실시간 목록 소켓은 60초가 아니라 30초 뒤에 놓고, 20초 안에 열리지 않은 소켓도 놓습니다. 파드가 바뀌는 동안 릴리스가 다른 콘솔과 k8s-service는 60초를 그대로 씁니다([1.3](#13-실시간-목록-소켓), [3](#3-파드가-바뀌는-동안)).
@@ -110,6 +111,15 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - 차트에는 서비스에 직접 변수를 주는 값(`extraEnv` · `extraEnvFrom`)이 없습니다. 위에 없는 키는 values로 되살릴 길이 없고, 되살리려면 차트를 바꿔야 합니다. 키와 서비스를 적어 이슈로 알려 주세요.
 - Redis 사용자: 사용자별 키가 주 Secret에 있어도(`redis.acl.existingSecretHasKeys: true`) 어떤 백엔드도 남의 비밀번호를 갖지 않게 되어, 설치 안내의 그 경고는 없어졌습니다.
 - 파드는 스펙이 바뀌어 어차피 다시 뜹니다. 파드가 가진 변수 이름은 `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'`으로 봅니다(값은 나오지 않습니다).
+
+### 1.11 새 AI 값 둘, 끔
+
+`ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며, 0.8.3 값을 그대로 이어 받아도(`--reset-then-reuse-values`) 끔입니다. 끄면 ai-service의 프롬프트·호출·답이 0.8.3과 같고, 올릴 때 할 일은 없습니다.
+
+- 둘 다 `ai.causeMode`를 켠 때만 동작합니다. 그것을 끄면 값을 켜도 달라지는 것이 없습니다.
+- `ai.causeCounterCheck`: AI Chat에서 가설이 주 원인을 대는데 다른 가설이 열려 있거나 확인이 무언가 찾은 답은 남기기 전에 모델 호출을 하나 더 받습니다. 도구도 답의 글도 없습니다. 주 원인이 반증됐거나 안 읽은 대상을 읽어야 한다고 하면 알림 하나와 한 턴을 더 돌며 두 번의 알림 안에 듭니다. 답마다 한 번, API 키와 구독이 같습니다.
+- `ai.causeBriefPath`: AI Chat에서 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 12,000자 안)이 들어가고 가설 규칙이 그 길 위 Service 가설 하나를 요구합니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
+- 써 보려면 `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. 둘 다 [설정](configuration.md)에 있습니다.
 
 ## 2. 첫 행 켜기
 
