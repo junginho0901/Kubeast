@@ -114,11 +114,11 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 
 ### 1.11 Two new AI values, off
 
-`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, ai-service's prompts, calls and answers are what they were in 0.8.3, and nothing has to be done when you upgrade.
+`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, these two values add no behavior of their own to ai-service's prompts, calls or answers, and nothing has to be done when you upgrade.
 
 - Both do something only with `ai.causeMode` on; with it off, setting them changes nothing.
 - `ai.causeCounterCheck`: in AI Chat, an answer whose hypotheses name a main cause while another hypothesis is left open, or whose checks found something, gets one more model call before it is kept, with no tools and without the answer's text. If it finds the main cause refuted or asks for an object not yet read, it becomes one note and one more turn within the two notes. Once per answer, with an API key or a subscription alike.
-- `ai.causeBriefPath`: in AI Chat, the incident brief gets a section for the request path of the asked workload (the Service in front of it and the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads more, 12,000 characters at most), and the hypotheses rules ask for one Service on that path. No read is forced and no note is added.
+- `ai.causeBriefPath`: in AI Chat, the incident brief gets a section for the request path of the asked workload (the Service in front of it and the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads more, within the tool result length, 12,000 characters by default), and the hypotheses rules ask for one Service on that path. No read is forced and no note is added.
 - To try them: `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. Both are listed in [Configuration](configuration.md).
 
 ## 2. Turning the first rows on

@@ -721,8 +721,8 @@ ai:
   causeCounterCheck: false
   # With causeMode, in AI Chat: the incident brief gets a section for the path
   # of the asked workload (the Service in front of it, the Services it calls:
-  # ready pods, NetworkPolicy, Warning events, changes; two reads more, 12,000
-  # characters at most) and the hypotheses rules ask for one Service on that
+  # ready pods, NetworkPolicy, Warning events, changes; two reads more, within
+  # the tool result length, 12,000 characters by default) and the hypotheses rules ask for one Service on that
   # path, which call 0 can close as ruled_out. No read is forced and no note
   # is added for a missing one. The saved answer's usage keeps a count (path).
   # Nothing without causeMode. Off: no section, no rule, as before.

@@ -251,7 +251,7 @@ ai:
                            # ai-alerts.md). 답마다 한 번, API 키와 구독이 같습니다. causeMode 없이는 아무것도 안 합니다. 끄면 호출이 더
                            # 없고 전과 같습니다
   causeBriefPath: false    # (alpha) causeMode와 함께 AI Chat에서: 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의
-                           # 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 12,000자 안)이 들어가고 가설 규칙이 그 길 위
+                           # 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 도구 결과 길이 안, 기본 12,000자)이 들어가고 가설 규칙이 그 길 위
                            # Service 가설 하나를 요구하며 호출 0으로 닫을 수 있습니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeDiscovery: false    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은

@@ -264,7 +264,7 @@ ai:
                            # per answer, an API key and a subscription alike; nothing without causeMode; off: no call more, as before
   causeBriefPath: false    # (alpha) with causeMode, in AI Chat: the incident brief gets a section for the path of the asked workload (the
                            # Service in front of it, the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads
-                           # more, 12,000 characters at most) and the hypotheses rules ask for one Service on that path, which call 0 can
+                           # more, within the tool result length, 12,000 characters by default) and the hypotheses rules ask for one Service on that path, which call 0 can
                            # close; no read is forced, no note is added; nothing without causeMode; off: as before
   causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues

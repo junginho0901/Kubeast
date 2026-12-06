@@ -114,11 +114,11 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 
 ### 1.11 새 AI 값 둘, 끔
 
-`ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며, 0.8.3 값을 그대로 이어 받아도(`--reset-then-reuse-values`) 끔입니다. 끄면 ai-service의 프롬프트·호출·답이 0.8.3과 같고, 올릴 때 할 일은 없습니다.
+`ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며, 0.8.3 값을 그대로 이어 받아도(`--reset-then-reuse-values`) 끔입니다. 끄면 이 두 값으로 더해지는 프롬프트·호출·답 동작은 없고, 올릴 때 할 일은 없습니다.
 
 - 둘 다 `ai.causeMode`를 켠 때만 동작합니다. 그것을 끄면 값을 켜도 달라지는 것이 없습니다.
 - `ai.causeCounterCheck`: AI Chat에서 가설이 주 원인을 대는데 다른 가설이 열려 있거나 확인이 무언가 찾은 답은 남기기 전에 모델 호출을 하나 더 받습니다. 도구도 답의 글도 없습니다. 주 원인이 반증됐거나 안 읽은 대상을 읽어야 한다고 하면 알림 하나와 한 턴을 더 돌며 두 번의 알림 안에 듭니다. 답마다 한 번, API 키와 구독이 같습니다.
-- `ai.causeBriefPath`: AI Chat에서 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 12,000자 안)이 들어가고 가설 규칙이 그 길 위 Service 가설 하나를 요구합니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
+- `ai.causeBriefPath`: AI Chat에서 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 도구 결과 길이 안, 기본 12,000자)이 들어가고 가설 규칙이 그 길 위 Service 가설 하나를 요구합니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
 - 써 보려면 `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. 둘 다 [설정](configuration.md)에 있습니다.
 
 ## 2. 첫 행 켜기
