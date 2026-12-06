@@ -559,6 +559,8 @@ Use `secrets.existingSecret` and `ai.apiKeysSecret` for Secrets you create yours
 
 With `ai.apiKeysSecret` set, ai-service takes that Secret whole and reads no model key from the main Secret. It holds the model keys only, including any `KUBEAST_AI_KEY_<NAME>` a model setting names, and only ai-service reads it.
 
+## Stages of new values
+
 Starting with 0.7.8, each release assigns a stage to every new value and every value whose meaning changes. The stages appear here and in the `values.yaml` comments.
 
 - An alpha key or its behaviour may change or disappear in a later release. The release notes will say what changed.
