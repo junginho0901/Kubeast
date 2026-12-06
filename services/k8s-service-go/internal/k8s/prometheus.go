@@ -2,7 +2,6 @@ package k8s
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -35,6 +34,10 @@ import (
 type PrometheusQueryResult struct {
 	Metric map[string]interface{} // label set
 	Value  float64                // scalar value
+	// the samples of a range-vector expression (x[5m]), nil for an instant vector
+	Points []PrometheusRangePoint
+	// the text of a string expression, nil for every other
+	Text *string
 }
 
 // prometheusResponse represents the JSON response from Prometheus query API.
@@ -244,7 +247,7 @@ func (s *Service) PrometheusQuery(ctx context.Context, query string) ([]Promethe
 	if err != nil {
 		return nil, err
 	}
-	raw, err := s.promFetch(ctx, src, "/api/v1/query?query="+url.QueryEscape(query))
+	raw, err := s.promFetchAnyType(ctx, src, "/api/v1/query?query="+url.QueryEscape(query))
 	if err != nil {
 		return nil, err
 	}
@@ -252,11 +255,16 @@ func (s *Service) PrometheusQuery(ctx context.Context, query string) ([]Promethe
 	results := make([]PrometheusQueryResult, 0, len(raw))
 	for _, r := range raw {
 		metric, _ := r["metric"].(map[string]interface{})
-		value := extractPrometheusValue(r)
-		results = append(results, PrometheusQueryResult{
-			Metric: metric,
-			Value:  value,
-		})
+		if values, ok := r["values"].([]interface{}); ok {
+			results = append(results, PrometheusQueryResult{Metric: metric, Points: rangePoints(values)})
+			continue
+		}
+		if sample, ok := r["string"].([]interface{}); ok && len(sample) == 2 {
+			text, _ := sample[1].(string)
+			results = append(results, PrometheusQueryResult{Metric: metric, Text: &text})
+			continue
+		}
+		results = append(results, PrometheusQueryResult{Metric: metric, Value: extractPrometheusValue(r)})
 	}
 	return results, nil
 }
@@ -349,21 +357,25 @@ func (s *Service) PrometheusQueryRange(ctx context.Context, query string, start,
 	for _, r := range raw {
 		metric, _ := r["metric"].(map[string]interface{})
 		values, _ := r["values"].([]interface{})
-		points := make([]PrometheusRangePoint, 0, len(values))
-		for _, pt := range values {
-			pair, ok := pt.([]interface{})
-			if !ok || len(pair) < 2 {
-				continue
-			}
-			t, _ := pair[0].(float64)
-			strVal, _ := pair[1].(string)
-			var v float64
-			fmt.Sscanf(strVal, "%f", &v)
-			points = append(points, PrometheusRangePoint{T: t, V: v})
-		}
-		results = append(results, PrometheusRangeSeries{Metric: metric, Points: points})
+		results = append(results, PrometheusRangeSeries{Metric: metric, Points: rangePoints(values)})
 	}
 	return results, nil
+}
+
+func rangePoints(values []interface{}) []PrometheusRangePoint {
+	points := make([]PrometheusRangePoint, 0, len(values))
+	for _, pt := range values {
+		pair, ok := pt.([]interface{})
+		if !ok || len(pair) < 2 {
+			continue
+		}
+		t, _ := pair[0].(float64)
+		strVal, _ := pair[1].(string)
+		var v float64
+		fmt.Sscanf(strVal, "%f", &v)
+		points = append(points, PrometheusRangePoint{T: t, V: v})
+	}
+	return points
 }
 
 // ========== Internal ==========
@@ -555,6 +567,12 @@ func verifyPrometheusProxy(ctx context.Context, cs kubernetes.Interface, info *p
 // proxy. We use restConfig + http.Client directly because the K8s RESTClient's
 // AbsPath does not handle query parameters correctly for service proxy URLs.
 func (s *Service) prometheusViaProxyUncached(ctx context.Context, info *promServiceInfo, promPath string) ([]map[string]interface{}, error) {
+	return s.prometheusViaProxyRead(ctx, info, promPath, false)
+}
+
+// prometheusViaProxyRead is prometheusViaProxyUncached, reading a scalar or a string answer too with anyType
+// (readPromAnswer).
+func (s *Service) prometheusViaProxyRead(ctx context.Context, info *promServiceInfo, promPath string, anyType bool) ([]map[string]interface{}, error) {
 	// Use the K8s RESTClient with proper param handling
 	rc, err := s.proxyClientCtx(ctx)
 	if err != nil {
@@ -583,18 +601,8 @@ func (s *Service) prometheusViaProxyUncached(ctx context.Context, info *promServ
 	if a.err != nil {
 		return nil, promProxyError(info, a)
 	}
-	body := a.body
-
-	var resp prometheusResponse
-	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("parse prometheus response: %w (body: %s)", err, string(body[:min(len(body), 200)]))
-	}
-
-	if resp.Status != "success" {
-		return nil, fmt.Errorf("prometheus query returned status: %s", resp.Status)
-	}
-
-	return resp.Data.Result, nil
+	rows, _, err := readPromAnswer(a.body, anyType)
+	return rows, err
 }
 
 // promProxyError is a failed query of the Prometheus Service through the API server proxy, for the caller. The API
