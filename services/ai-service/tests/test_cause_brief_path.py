@@ -274,3 +274,78 @@ async def test_on_and_off_the_requests_the_notes_and_the_models_calls_are_the_sa
     more = len(brief_reads_of(on)) - len(brief_reads_of(off))
     assert 0 <= more <= 2
     assert "path" in kept(on)["usage"]["cause_brief"] and "path" not in kept(off)["usage"]["cause_brief"]
+
+
+# ---- both switches, one turn: ai.causeBriefPath and ai.causeCounterCheck ----------------------------------------------------
+
+COUNTER = "AI_CAUSE_COUNTER_CHECK"
+FIRST_DRAFT = "The ConfigMap ordering-settings lost its key."
+NEW_TEXT = "The Deployment ordering-api is the cause."
+
+
+def hypotheses_answer(hypotheses, main="h1", lead=FIRST_DRAFT):
+    return f"## Root cause\n{lead}\n\n```hypotheses\n" + json.dumps({"main": main, "hypotheses": hypotheses}) + "\n```\n"
+
+
+H1 = {"id": "h1", "statement": "the key went missing", "resource": "ConfigMap/ordering/ordering-settings", "state": "cause",
+      "for": [1]}
+H2_BLOCKED = {"id": "h2", "statement": "the workload itself", "resource": "Deployment/ordering/ordering-api",
+              "state": "blocked", "blocked": "not read"}
+H3_PATH = {"id": "h3", "statement": "the indexer behind it", "resource": "Service/archive/archive-indexer",
+           "state": "ruled_out", "for": [], "against": [0]}
+SETTLED = hypotheses_answer([H1, H3_PATH])
+OPEN = hypotheses_answer([H1, H2_BLOCKED, H3_PATH])
+CHANGED = hypotheses_answer([dict(H1, state="symptom"), dict(H2_BLOCKED, state="cause", **{"for": [1]}), H3_PATH], main="h2",
+                            lead=NEW_TEXT)
+COUNTER_KEPT = {"asked": True, "called_for": "both", "calls": [1, 0], "verdict": "refuted", "kept_main": "draft",
+                "main_changed": False}
+SEEN_COUNTERS: dict = {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("loop", ["api", "subscription"])
+@pytest.mark.parametrize("path", ["false", "true"])
+async def test_with_the_second_check_a_service_closed_by_call_0_is_not_open_and_the_first_draft_stands_with_its_path_count(
+        monkeypatch, path, loop):
+    from app.services.ai import tool_turn
+
+    async def answer_once(service, messages, **kw):
+        return '{"verdict": "refuted", "call": 1}', ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    env = {SWITCH: path, COUNTER: "true"}
+    if loop == "api":
+        replies = api_replies(("", [DESCRIBE]), (OPEN, []), (OPEN, []), *[(CHANGED, [])] * 3)
+        turn = await chat(monkeypatch, provider="anthropic", replies=replies, answer_of=answers_with_an_environment, env=env)
+        assert len(turn.sent) == 4
+    else:
+        cc = ClaudeCode([("", [DESCRIBE]), (OPEN, [])], [(OPEN, [])], *[[(CHANGED, [])]] * 3)
+        turn = await chat(monkeypatch, cc=cc, answer_of=answers_with_an_environment, env=env)
+        assert len(cc.requests) == 3
+    row = kept(turn)
+    assert FIRST_DRAFT in row["content"] and NEW_TEXT not in row["content"]
+    assert NEW_TEXT not in json.dumps(turn.events)
+    counter = row["usage"]["cause_counter"]
+    assert {k: counter.get(k) for k in COUNTER_KEPT} == COUNTER_KEPT
+    shown = {k: v for k, v in counter.items() if k not in ("tokens", "prompt_chars")}
+    assert SEEN_COUNTERS.setdefault(loop, shown) == shown  # the same with the path on and off
+    ledger = row["usage"]["cause_ledger"]
+    if path == "true":
+        assert ledger["path"] == {"service_hypotheses": 1, "closed_by_brief": 1}
+    else:
+        assert "path" not in ledger
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["false", "true"])
+async def test_a_service_closed_by_call_0_does_not_make_the_second_check_ask_for_an_open_hypothesis(monkeypatch, path):
+    from app.services.ai import tool_turn
+
+    async def answer_once(service, messages, **kw):
+        return '{"verdict": "supported"}', ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    replies = api_replies(("", [DESCRIBE]), *[(SETTLED, [])] * 4)
+    turn = await chat(monkeypatch, provider="anthropic", replies=replies, answer_of=answers_with_an_environment,
+                      env={SWITCH: path, COUNTER: "true"})
+    assert kept(turn)["usage"]["cause_counter"].get("called_for") != "open"
