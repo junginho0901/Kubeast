@@ -603,7 +603,8 @@ class Turn:
     countered: bool = False  # that check was asked (or could not be put together) in this answer
     counter_record: Optional[dict] = None  # what the answer keeps of it (cause_counter)
     counter_flip: bool = False  # a note followed it: the next draft's main cause is looked at once (cause_counter.after_turn)
-    counter_base: Optional[dict] = None  # the draft it read: its main hypothesis, the calls then, the call it named
+    counter_base: Optional[dict] = None  # the draft it read: its main hypothesis, the calls then, the call it named, its text
+    counter_keep: Optional[str] = None  # the draft that stands in the next draft's place (cause_counter.after_turn)
     _step: Any = None
     _last: list = field(default_factory=list)
 

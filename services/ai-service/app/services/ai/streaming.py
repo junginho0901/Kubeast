@@ -1127,7 +1127,8 @@ async def session_chat_stream(
             while True:
                 cc_prompt_chars = usage_acct.prompt_chars(request, tools)
                 # ai.causeMode: the block is held from its fence on, the answer in a note's run or while a note or conclusion may come
-                hold = cause is not None and bool(tools) and (concluding or bool(transcript) or cause.may_note())
+                hold = cause is not None and bool(tools) and (
+                    concluding or bool(transcript) or cause.may_note() or cause.counter_flip)
                 # a run after a note starts a new paragraph where the answer so far shows text (a run's first piece carries none)
                 lead = "\n\n" if transcript and not again_run and any(
                     kind == "text" and str(value).strip() for kind, value in parts) else ""
@@ -1194,6 +1195,14 @@ async def session_chat_stream(
                         service, cause, cc_turn.text, steps_left=max_turns() - turns_before - cc_turn.turns, usage=turn_usage)
                     if counter_usage is not None:
                         yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
+                    if note is None and cause.counter_keep is not None:
+                        # the main cause changed with no call against the first: the first draft is the answer, the run's
+                        # own text is left out and its tool parts stay
+                        kept_text, cause.counter_keep = cause.counter_keep, None
+                        cc_turn.text = kept_text
+                        cc_turn.parts = (cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text"
+                                         else list(cc_turn.parts)) + [("text", kept_text)]
+                        screen.text, screen.at = kept_text, 0
                 again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
                 if note is None and ask_again and not asked_again and cc_turn.text.strip():
                     asked_again = True
@@ -1256,8 +1265,8 @@ async def session_chat_stream(
             stream_content = ""
             # ai.causeMode: while a note may still come, a call's text waits until the call has answered — an answer
             # a note is given for is not shown (cause_mode.Turn.note_before_answer)
-            cause_hold = (cause is not None and cause.may_note() and not final and bool(tools)
-                          and max_steps - iteration >= 2)
+            cause_hold = (cause is not None and not final and bool(tools)
+                          and ((cause.may_note() and max_steps - iteration >= 2) or cause.counter_flip))
             held = cause_hold or concluding
             cause_note = None
             try:
@@ -1377,6 +1386,9 @@ async def session_chat_stream(
                                 service, cause, stream_content, steps_left=max_steps - iteration, usage=turn_usage)
                             if counter_usage is not None:
                                 yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
+                            if cause_note is None and cause.counter_keep is not None:
+                                # the main cause changed with no call against the first: the first draft is the answer
+                                stream_content, cause.counter_keep = cause.counter_keep, None
                     if cause_note is None and cause is None:
                         yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
                     # an answer the conclusion is to take the place of waits; the text before calls is shown

@@ -95,28 +95,45 @@ def turn(counter=True):
     return t
 
 
+QUIET_LOG = "# Pod log of shop/web-5f6a7b8c9-zz1 (the run now): 3 lines read\nstarted\nlistening\n"
+
+
+def quiet_turn():
+    """A turn whose calls the checks find nothing in (a log of no shapes), so a draft of it is settled unless a
+    hypothesis is left open."""
+    t = cause_mode.Turn(offered=OFFERED, ledger=True, asked=("shop", ["web"]), counter=True)
+    t.called("k8s_get_pod_logs", {"pod_name": "web-5f6a7b8c9-zz1", "namespace": "shop"}, ok=True, step=1, text=QUIET_LOG)
+    t.called("k8s_describe_resource", {"resource_type": "service", "resource_name": "cart", "namespace": "shop"}, ok=True,
+             step=1, text=SERVICE)
+    return t
+
+
 def test_it_is_due_with_a_main_cause_beside_an_open_hypothesis_or_after_the_checks():
-    t = turn()
+    t = quiet_turn()
     assert cause_counter._due(t, OPEN_DRAFT, 5)[2] == ""
     settled = block(MAIN, RULED_OUT)
-    reasons = {f.check for f in t.check(settled, t._read_ledger(settled))}
-    assert cause_counter._due(t, settled, 5)[2] == ("" if reasons else "settled")
+    assert t.check(settled, t._read_ledger(settled)) == []  # the checks find nothing in it
+    assert cause_counter._due(t, settled, 5)[2] == "settled"
     t.checked = True  # C2: the checks' note having been given does not make it due; what they still find does
-    assert cause_counter._due(t, settled, 5)[2] == ("" if reasons else "settled")
+    assert cause_counter._due(t, settled, 5)[2] == "settled"
+    t2 = turn()  # its log read once makes the checks find something: due for the checks alone
+    assert [f.check for f in t2.check(settled, t2._read_ledger(settled))] == ["log_read_once"]
+    assert cause_counter._due(t2, settled, 5)[2] == ""
 
 
 def test_c2_it_is_called_for_an_open_hypothesis_or_a_check_that_still_fails_and_for_nothing_else():
-    t = turn()
-    got, _main, why, called_for = cause_counter._due(t, OPEN_DRAFT, 5)
-    found = bool(t.check(OPEN_DRAFT, got))
-    assert (why, called_for) == ("", "both" if found else "open")
     closed_symptom = dict(RULED_OUT, id="h2", state="symptom", **{"for": [2]}, against=[])
     settled = block(MAIN, closed_symptom)  # a symptom closed by a call "for" is no competitor
-    t2 = turn()
-    reasons = bool(t2.check(settled, t2._read_ledger(settled)))
-    t2.checked = True
-    _got, _m, why2, called2 = cause_counter._due(t2, settled, 5)
-    assert (why2, called2) == (("", "checks") if reasons else ("settled", ""))
+    quiet = quiet_turn()
+    assert cause_counter._due(quiet, OPEN_DRAFT, 5)[2:] == ("", "open")
+    assert cause_counter._due(quiet, settled, 5)[2:] == ("settled", "")
+    quiet.checked = True
+    assert cause_counter._due(quiet, settled, 5)[2:] == ("settled", "")
+    loud = turn()
+    assert cause_counter._due(loud, OPEN_DRAFT, 5)[2:] == ("", "both")
+    assert cause_counter._due(loud, settled, 5)[2:] == ("", "checks")
+    loud.checked = True  # the checks' note was given, and the draft still fails them
+    assert cause_counter._due(loud, settled, 5)[2:] == ("", "checks")
 
 
 @pytest.mark.parametrize("draft, steps, notes, why", [

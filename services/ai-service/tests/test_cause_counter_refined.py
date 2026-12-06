@@ -10,8 +10,16 @@ from app.services.ai import cause_counter, cause_mode, tool_turn
 from tests.test_cause_conclusion import Chosen, answer
 from tests.test_cause_counter_check import (BLOCKED, COUNTER_NOTE, LEDGER_DRAFT, LOG, MAIN, OFFERED, OPEN_DRAFT, SERVICE,
                                             SWITCH, api_service, block, new_usage, turn)
-from tests.test_cause_mode_subscription import DESCRIBE, FINAL, api_replies, chat, kept
+from tests.test_cause_conclusion_subscription import Sub
+from tests.test_cause_conclusion_subscription import done as done_text
+from tests.test_cause_mode_subscription import DESCRIBE, FINAL, ClaudeCode, api_replies, chat, kept
 
+NEW_TEXT = "The Deployment ordering-api is the cause."
+CHANGED_DRAFT = (f"## Root cause\n{NEW_TEXT}\n\n```hypotheses\n" + json.dumps({"main": "h2", "hypotheses": [
+    {"id": "h1", "statement": "the key went missing", "resource": "ConfigMap/ordering/ordering-settings",
+     "state": "symptom", "for": [1]},
+    {"id": "h2", "statement": "the workload itself", "resource": "Deployment/ordering/ordering-api", "state": "cause",
+     "for": [1]}]}) + "\n```\n")
 REFUTED = '{"verdict": "refuted", "call": 1}'
 READ_CART = '{"verdict":"needs_read","tool":"k8s_check_service_connectivity","object":"Service/shop/cart"}'
 SYMPTOM_MAIN = dict(MAIN, state="symptom")
@@ -124,18 +132,18 @@ async def test_c4_the_record_counts_the_calls_of_the_turn():
 
 
 @pytest.mark.asyncio
-async def test_c5_a_changed_main_cause_with_no_call_against_the_first_gets_a_note_to_keep_it():
+async def test_c5_a_changed_main_cause_with_no_call_against_the_first_keeps_the_first_draft_by_code():
     t = turn()
     await asked(t, REFUTED)
-    assert t.may_note() is True  # the draft after the note is held for it, as before the check
-    note = cause_counter.after_turn(t, CHANGED_UNGUARDED, 5)
-    assert note and "Deployment/shop/web" in note and "Service/shop/cart" in note and "no call does" in note
-    assert t.notes == cause_mode.MAX_NOTES and t.counter_flip is False
+    assert t.counter_flip is True and t.notes == 1
+    assert cause_counter.after_turn(t, CHANGED_UNGUARDED, 5) is None  # no note, no model call
+    assert t.counter_keep == OPEN_DRAFT and t.notes == 1 and t.counter_flip is False
     record = t.counter_record
-    assert record["main_changed"] is True and record["new_against"] is False and record["kept_main"] == "noted"
-    assert record["final_main"] == {"id": "h2", "object": "Service/shop/cart"}
+    assert record["main_changed"] is True and record["new_against"] is False and record["kept_main"] == "draft"
+    assert record["blocked_main"] == {"id": "h2", "object": "Service/shop/cart"}
     assert record["draft_main"] == {"id": "h1", "object": "Deployment/shop/web"}
-    assert cause_counter.after_turn(t, CHANGED_UNGUARDED, 5) is None  # once per answer
+    t.counter_keep = None
+    assert cause_counter.after_turn(t, CHANGED_UNGUARDED, 5) is None and t.counter_keep is None  # once per answer
 
 
 @pytest.mark.asyncio
@@ -144,7 +152,7 @@ async def test_c5_the_refuted_call_or_a_call_of_the_turn_under_against_lets_the_
     await asked(t, REFUTED)
     assert cause_counter.after_turn(t, CHANGED_GUARDED, 5) is None
     assert t.counter_record["main_changed"] is True and t.counter_record["new_against"] is True
-    assert "kept_main" not in t.counter_record
+    assert "kept_main" not in t.counter_record and t.counter_keep is None
     t = turn()
     await asked(t, READ_CART)
     t.called("k8s_check_service_connectivity", {"namespace": "shop", "service_name": "cart"}, ok=True, step=3, text="{}")
@@ -157,29 +165,30 @@ async def test_c5_a_call_made_before_the_check_is_not_new():
     t = turn()
     await asked(t, READ_CART)  # no call refuted anything: the calls 1 and 2 were there before
     before = block(dict(MAIN, state="ruled_out", against=[1], **{"for": []}), CART_CAUSE, main="h2")
-    note = cause_counter.after_turn(t, before, 5)
-    assert note and t.counter_record["new_against"] is False
+    assert cause_counter.after_turn(t, before, 5) is None
+    assert t.counter_record["new_against"] is False and t.counter_keep == OPEN_DRAFT
 
 
 @pytest.mark.asyncio
-async def test_c5_the_same_main_cause_and_a_draft_without_a_block_leave_the_record_alone_and_give_no_note():
+async def test_c5_the_same_main_cause_leaves_the_new_draft_and_a_draft_without_a_block_is_not_trusted():
     t = turn()
     await asked(t, REFUTED)
-    assert cause_counter.after_turn(t, OPEN_DRAFT, 5) is None
+    assert cause_counter.after_turn(t, OPEN_DRAFT, 5) is None and t.counter_keep is None
     assert t.counter_record["main_changed"] is False and t.counter_record["final_main"]["id"] == "h1"
     t = turn()
-    await asked(t, REFUTED)
-    assert cause_counter.after_turn(t, "no block here", 5) is None and "main_changed" not in t.counter_record
+    await asked(t, REFUTED)  # no block: the main cause is not known, the first draft stands
+    assert cause_counter.after_turn(t, "no block here", 5) is None and t.counter_keep == OPEN_DRAFT
+    assert t.counter_record["main_changed"] is None and t.counter_record["kept_main"] == "draft"
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("notes, steps", [(cause_mode.MAX_NOTES, 5), (1, 1)])
-async def test_c5_with_no_note_or_call_left_the_change_is_only_recorded(notes, steps):
+async def test_c5_the_first_draft_stands_whatever_notes_and_calls_are_left(notes, steps):
     t = turn()
     await asked(t, REFUTED)
     t.notes = notes
     assert cause_counter.after_turn(t, CHANGED_UNGUARDED, steps) is None
-    assert t.counter_record["main_changed"] is True and t.counter_record["kept_main"] == "no_note_left"
+    assert t.counter_keep == OPEN_DRAFT and t.notes == notes
 
 
 @pytest.mark.asyncio
@@ -187,13 +196,43 @@ async def test_c5_the_answer_the_loop_ended_with_settles_the_record():
     t = turn()
     await asked(t, '{"verdict": "supported"}')
     t.keep(OPEN_DRAFT)
-    assert t.counter_record["main_changed"] is False
+    assert t.counter_record["main_changed"] is False and "draft" not in t.counter_record
     t = turn()
     await asked(t, REFUTED)
     t.called("k8s_get_pod_logs", {"pod_name": "web-1", "namespace": "shop"}, ok=True, step=3, text=LOG)
     t.keep(CHANGED_GUARDED)
     record = t.counter_record
     assert record["main_changed"] is True and record["new_against"] is True and record["turn_calls"] == 1
+
+
+# ---- C9: the draft's text, for the count of answers turned the wrong way -------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_c9_a_changed_or_unknown_main_cause_keeps_the_drafts_text_as_the_chat_saves_it(monkeypatch):
+    t = turn()
+    await asked(t, REFUTED)
+    t.keep(CHANGED_GUARDED)  # changed, with a call against: the new answer stands and the draft is kept for the count
+    record = t.counter_record
+    assert record["draft"] == t.shown(OPEN_DRAFT, final=True) and "```hypotheses" not in record["draft"]
+    assert record["draft"].startswith("## Root cause\n") and record["draft_cut"] is False
+    t = turn()
+    await asked(t, REFUTED)
+    t.keep("an answer with no block")  # not known
+    assert t.counter_record["main_changed"] is None and t.counter_record["draft"] == t.shown(OPEN_DRAFT, final=True)
+    monkeypatch.setattr(cause_counter, "DRAFT_CHARS", 20)
+    t = turn()
+    await asked(t, REFUTED)
+    t.keep(CHANGED_GUARDED)
+    assert len(t.counter_record["draft"]) == 20 and t.counter_record["draft_cut"] is True
+
+
+@pytest.mark.asyncio
+async def test_c9_an_answer_that_kept_the_drafts_main_cause_keeps_no_text():
+    t = turn()
+    await asked(t, REFUTED)
+    t.keep(OPEN_DRAFT)
+    assert t.counter_record["main_changed"] is False and "draft" not in t.counter_record and "draft_cut" not in t.counter_record
 
 
 # ---- C6: a log the main cause stands on is read by its error lines ----------------------------------------------------
@@ -308,3 +347,90 @@ async def test_the_second_check_and_the_cause_conclusion_together_check_first_an
     (call,) = chosen.calls
     assert COUNTER_NOTE in json.dumps(call["messages"])  # the conclusion reads the note the check gave
     assert any(e.get("usage_phase") == "cause_counter" for e in turn_.events if isinstance(e, dict))
+
+
+@pytest.mark.asyncio
+async def test_the_second_check_and_a_chosen_subscription_conclusion_together(monkeypatch):
+    """The conclusion on a Claude subscription (cause_conclusion.for_subscription): after the closing run, the second
+    check and the run after its note, one plain run writes it from the results and the notes, the check's among them."""
+    order = []
+
+    async def answer_once(service, messages, **kw):
+        order.append("counter")
+        return REFUTED, ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    sub = Sub(done_text("The ConfigMap ordering-settings lost its key mode at 11:41."))
+    real = sub.complete
+
+    async def complete(messages, *, lane="chat"):
+        order.append("conclusion")
+        return await real(messages, lane=lane)
+
+    sub.complete = complete
+    cc = ClaudeCode([("", [DESCRIBE]), (LEDGER_DRAFT, [])], [(LEDGER_DRAFT, [])], [(FINAL, [])], [(FINAL, [])])
+    turn_ = await chat(monkeypatch, env={SWITCH: "true"}, cc=cc, chosen=sub)
+    assert order == ["counter", "conclusion"] and len(cc.requests) >= 2
+    usage = kept(turn_)["usage"]
+    assert usage["cause_counter"]["verdict"] == "refuted" and usage["cause_conclusion"]["wrote"] == "conclusion"
+    assert usage["cause_conclusion"]["provider"] == "claude-code"
+    (call,) = sub.calls
+    assert COUNTER_NOTE in json.dumps(call["messages"])
+    assert not any(m["role"] == "tool" or m.get("tool_calls") for m in call["messages"])
+
+
+# ---- F1: the first draft is the answer in both loops, and the check's turn is the one turn after its note -----------------
+
+
+def saved_text(turn_):
+    return kept(turn_)["content"]
+
+
+@pytest.mark.asyncio
+async def test_f1_an_api_keys_changed_main_cause_with_no_call_against_the_first_leaves_the_first_draft_as_the_answer(monkeypatch):
+    async def answer_once(service, messages, **kw):
+        return REFUTED, ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    # the first draft gets the axes' note, the second the check's (the notes' two), the third is the one after it
+    replies = api_replies(("", [DESCRIBE]), (LEDGER_DRAFT, []), (LEDGER_DRAFT, []), *[(CHANGED_DRAFT, [])] * 3)
+    turn_ = await chat(monkeypatch, provider="anthropic", env={SWITCH: "true"}, replies=replies)
+    text = saved_text(turn_)
+    assert "The ConfigMap ordering-settings lost its key." in text and NEW_TEXT not in text
+    record = kept(turn_)["usage"]["cause_counter"]
+    assert record["kept_main"] == "draft" and record["main_changed"] is False
+    assert record["blocked_main"] == {"id": "h2", "object": "Deployment/ordering/ordering-api"}
+    assert "draft" not in record  # the draft is the answer: no answer turned the wrong way
+    assert not any(NEW_TEXT in json.dumps(e) for e in turn_.events if isinstance(e, (dict, str)))  # never shown
+    assert len(turn_.sent) == 4  # the describe's, the two drafts', the one after the check's note: none more (C7)
+
+
+@pytest.mark.asyncio
+async def test_f1_a_claude_subscriptions_changed_main_cause_with_no_call_against_the_first_leaves_the_first_draft(monkeypatch):
+    async def answer_once(service, messages, **kw):
+        return REFUTED, ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    cc = ClaudeCode([("", [DESCRIBE]), (LEDGER_DRAFT, [])], [(LEDGER_DRAFT, [])], *[[(CHANGED_DRAFT, [])]] * 3)
+    turn_ = await chat(monkeypatch, env={SWITCH: "true"}, cc=cc)
+    text = saved_text(turn_)
+    assert "The ConfigMap ordering-settings lost its key." in text and NEW_TEXT not in text
+    record = kept(turn_)["usage"]["cause_counter"]
+    assert record["kept_main"] == "draft" and record["main_changed"] is False
+    assert len(cc.requests) == 3 and len(cc.runs) == 2  # the first run, the two drafts' notes' runs: none after the third
+
+
+@pytest.mark.asyncio
+async def test_f1_a_change_with_a_call_against_the_first_main_cause_is_the_new_answer(monkeypatch):
+    async def answer_once(service, messages, **kw):
+        return '{"verdict": "refuted", "call": 1}', ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    guarded = CHANGED_DRAFT.replace('"state": "symptom", "for": [1]', '"state": "ruled_out", "against": [1]')
+    replies = api_replies(("", [DESCRIBE]), (LEDGER_DRAFT, []), (LEDGER_DRAFT, []), *[(guarded, [])] * 3)
+    turn_ = await chat(monkeypatch, provider="anthropic", env={SWITCH: "true"}, replies=replies)
+    assert NEW_TEXT in saved_text(turn_)
+    record = kept(turn_)["usage"]["cause_counter"]
+    assert record["main_changed"] is True and record["new_against"] is True and "kept_main" not in record
+    assert record["draft"].startswith("## Root cause\nThe ConfigMap ordering-settings lost its key.")  # for the count
+    assert record["draft_cut"] is False

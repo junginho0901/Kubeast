@@ -31,8 +31,9 @@ What narrows it (SCOPE-9 C1~C9; every rule is of this check alone, so with the s
   is recorded and the answer is kept.
 - C4: the note limits the turn to TURN_CALLS reads (the loops do not cut a call; the record counts them, `turn_calls`).
 - C5 `after_turn` and `settle`: after a refuted or needs_read note the main cause may change only when a call made since
-  then (or the refuted call) stands under "against" of the first main cause's hypothesis; else one more note asks to keep
-  it, if a note is left, and the record says so.
+  then (or the refuted call) stands under "against" of the first main cause's hypothesis; else code puts the first draft
+  in the new draft's place (`turn.counter_keep`, no note, no model call) and the record says so. `settle` keeps the draft's
+  text when the answer's main cause is not the draft's or not known.
 - C6 `build`: of the calls a main cause stands on, a log read gives its error shape lines (LOG_LINES, LOG_CHARS).
 - C7: one call per answer, and what the call reads is cut to INPUT_CHARS in all.
 - C8: the call's tokens are kept as a model's share (`tokens`, as the cause conclusion keeps its own) beside `prompt_chars`.
@@ -66,6 +67,7 @@ INPUT_CHARS = 7000     # what the call reads in all, the claim and its parts (C7
 #                        log part's 2,000 and four others' 700 each, so one part of each kind fits whole and no answer's
 #                        request grows with its calls
 TURN_CALLS = 2         # the reads the turn after a note may make (C4)
+DRAFT_CHARS = 16000    # the draft's text the record keeps (C9): a chat answer is at most 4,096 tokens, about 16,000 characters
 LOG_TOOL = "k8s_get_pod_logs"
 
 
@@ -247,15 +249,6 @@ def note(verdict: dict, cause: str) -> str:
             "answer.")
 
 
-def keep_note(old: str, new: str) -> str:
-    """The note of a main cause that changed after the second check with no call against the first (C5)."""
-    return ("The answer above was not shown to the user. This note is the server's, not the user's: do not mention it in "
-            f"the answer. Before you answer: the answer named {old} as the main cause when a second check read it, and now "
-            f"names {new}. A change of the main cause needs a call made since that check that shows against {old}, named "
-            f"under \"against\" of its hypothesis; no call does. Keep {old} as the main cause, or name such a call. Then "
-            "write your whole answer.")
-
-
 def _room(turn: Any, steps_left: int) -> str:
     """"" while a verdict of the check could still be used, else why not (C1): a note left to give it, two model calls (one
     to read, one to answer), the last round's calls not all failed (note_before_answer gives no note then either), and a
@@ -362,47 +355,45 @@ def _change(turn: Any, got: Any, base: dict) -> dict:
 
 
 def after_turn(turn: Any, draft: str, steps_left: int) -> Optional[str]:
-    """The note to give before the draft that follows a refuted or needs_read note is kept, or None (C5): once, when the
-    main cause changed and no call made since stands against the first one and a note and two model calls are left;
-    the record says how it stood. Never raises."""
-    from app.services.ai import cause_mode
-
+    """Looks once at the draft that follows a refuted or needs_read note (C5). When its main cause is not the first draft's
+    (or no block says which) and no call made since, nor the refuted call, stands against the first one, the first draft
+    stands as the answer: `turn.counter_keep` holds its text for the loop to put in the new draft's place, no note and no
+    model call. Always None (the note it once gave is gone); `steps_left` stays for the callers' signature. The record says
+    how it stood (`kept_main`, `blocked_main`). Never raises."""
     if not turn.counter_flip or turn.counter_base is None or turn.counter_record is None:
         return None
     turn.counter_flip = False
     try:
         record = turn.counter_record
         record["turn_calls"] = sum(1 for c in turn.calls[turn.counter_base["calls"]:] if c.number)
-        got = turn._read_ledger(draft)
-        if got is None or got.status != "ok":
-            return None
-        change = _change(turn, got, turn.counter_base)
+        change = _change(turn, turn._read_ledger(draft), turn.counter_base)
         record.update(change)
-        if not change["main_changed"] or change.get("new_against"):
+        if change["main_changed"] is False or change.get("new_against"):
             return None
-        if turn.notes >= cause_mode.MAX_NOTES or steps_left < 2:
-            record["kept_main"] = "no_note_left"
-            return None
-        turn.notes += 1
-        record["kept_main"] = "noted"
-        final = change["final_main"]
-        return keep_note(_said(turn.counter_base["main"]) or "the first main cause",
-                         final["object"] if final and final["object"] else "another cause")
+        record["kept_main"] = "draft"
+        record["blocked_main"] = change["final_main"]
+        turn.counter_keep = turn.counter_base["draft"]
     except Exception as e:  # noqa: BLE001 - a fault of the reading leaves the draft
         from app.services.ai.debug_dump import log, safe_error
 
         log.warning("the cause mode's second check could not look at the main cause: %s", safe_error(e))
-        return None
+    return None
 
 
 def settle(turn: Any, got: Any) -> None:
-    """The answer the loop ended with, read (`got`): the record keeps whether its main cause is the draft's (C9)."""
+    """The answer the loop ended with, read (`got`): the record keeps whether its main cause is the draft's (C9) and, when
+    it is not or is not known, the draft's text as the chat saves an answer (Turn.shown), DRAFT_CHARS at most, for the
+    count of answers turned the wrong way (the draft is a hypotheses block's answer; it is not shown or kept elsewhere)."""
     base = turn.counter_base
     if base is None or turn.counter_record is None or got is None:
         return
-    turn.counter_record.update(_change(turn, got, base))
-    if turn.counter_record.get("turn_given"):
-        turn.counter_record["turn_calls"] = sum(1 for c in turn.calls[base["calls"]:] if c.number)
+    record = turn.counter_record
+    record.update(_change(turn, got, base))
+    if record.get("turn_given"):
+        record["turn_calls"] = sum(1 for c in turn.calls[base["calls"]:] if c.number)
+    if record["main_changed"] is not False:
+        text = turn.shown(base["draft"], final=True)
+        record["draft"], record["draft_cut"] = text[:DRAFT_CHARS], len(text) > DRAFT_CHARS
 
 
 async def ask(service: Any, turn: Any, draft: str, *, steps_left: int, usage: dict) -> tuple[Optional[str], Optional[dict]]:
@@ -432,7 +423,7 @@ async def ask(service: Any, turn: Any, draft: str, *, steps_left: int, usage: di
     record: dict = {"asked": True, "calls": list(numbers), "called_for": called_for,
                     "draft_main": {"id": main["id"], "object": _said(main)}}
     turn.counter_record = record
-    turn.counter_base = {"calls": len(turn.calls), "refuted": None, "main": main}
+    turn.counter_base = {"calls": len(turn.calls), "refuted": None, "main": main, "draft": draft}
     before = dict(usage)
     try:
         text, _finish = await answer_once(service, messages, remaining=lambda: SECONDS, lane="chat", usage=usage,
