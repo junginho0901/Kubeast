@@ -69,7 +69,38 @@ type grantBinding struct {
 type grantRole struct {
 	grantMeta
 	cluster bool
-	rules   []rbacv1.PolicyRule
+	rules   []grantRule
+}
+
+// grantRule is a rule as the watch holds it: the three lists a question is matched on as pointers to lists the table
+// shares, and the two it seldom has (resource names, URLs) apart, nil when both are nil.
+type grantRule struct {
+	verbs, apiGroups, resources *[]string
+	extra                       *grantRuleExtra
+}
+
+type grantRuleExtra struct{ resourceNames, nonResourceURLs []string }
+
+func ptrList(p *[]string) []string {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+// policyRules is the rules as rbacv1 writes them, built anew at each call over the shared lists, which are read only.
+func (r *grantRole) policyRules() []rbacv1.PolicyRule {
+	if r.rules == nil {
+		return nil
+	}
+	out := make([]rbacv1.PolicyRule, len(r.rules))
+	for i, g := range r.rules {
+		out[i] = rbacv1.PolicyRule{Verbs: ptrList(g.verbs), APIGroups: ptrList(g.apiGroups), Resources: ptrList(g.resources)}
+		if g.extra != nil {
+			out[i].ResourceNames, out[i].NonResourceURLs = g.extra.resourceNames, g.extra.nonResourceURLs
+		}
+	}
+	return out
 }
 
 func (b *grantBinding) DeepCopyObject() runtime.Object {
@@ -80,28 +111,17 @@ func (b *grantBinding) DeepCopyObject() runtime.Object {
 
 func (r *grantRole) DeepCopyObject() runtime.Object {
 	c := *r
-	if r.rules != nil {
-		c.rules = make([]rbacv1.PolicyRule, len(r.rules))
-		for i, rule := range r.rules {
-			c.rules[i] = rbacv1.PolicyRule{
-				Verbs:           slices.Clone(rule.Verbs),
-				APIGroups:       slices.Clone(rule.APIGroups),
-				Resources:       slices.Clone(rule.Resources),
-				ResourceNames:   slices.Clone(rule.ResourceNames),
-				NonResourceURLs: slices.Clone(rule.NonResourceURLs),
-			}
-		}
-	}
+	c.rules = slices.Clone(r.rules)
 	return &c
 }
 
 // grantIntern shares one list among the rules that hold the same words, one table to a watch.
 type grantIntern struct {
 	mu    sync.Mutex
-	lists map[string][]string
+	lists map[string]*[]string
 }
 
-func newGrantIntern() *grantIntern { return &grantIntern{lists: map[string][]string{}} }
+func newGrantIntern() *grantIntern { return &grantIntern{lists: map[string]*[]string{}} }
 
 // listKey names a list's words; two lists of other words may still give one key, which list's check against the shared
 // one catches.
@@ -116,28 +136,31 @@ func listKey(l []string) string {
 }
 
 // list is l as a list of its own, or the one the table holds of its words. nil stays nil and an empty list an empty one.
-func (in *grantIntern) list(l []string) []string {
+func (in *grantIntern) list(l []string) *[]string {
 	if l == nil {
 		return nil
 	}
 	if len(l) == 0 {
-		return []string{}
+		return emptyList
 	}
 	key := listKey(l)
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if shared, ok := in.lists[key]; ok {
-		if slices.Equal(shared, l) {
+		if slices.Equal(*shared, l) {
 			return shared
 		}
-		return exactCopy(l)
+		c := exactCopy(l)
+		return &c
 	}
 	c := exactCopy(l)
 	if len(in.lists) < grantMaxInterned {
-		in.lists[key] = c
+		in.lists[key] = &c
 	}
-	return c
+	return &c
 }
+
+var emptyList = &[]string{}
 
 func exactCopy(l []string) []string {
 	if l == nil {
@@ -148,18 +171,15 @@ func exactCopy(l []string) []string {
 	return c
 }
 
-func (in *grantIntern) rules(rules []rbacv1.PolicyRule) []rbacv1.PolicyRule {
+func (in *grantIntern) rules(rules []rbacv1.PolicyRule) []grantRule {
 	if rules == nil {
 		return nil
 	}
-	out := make([]rbacv1.PolicyRule, len(rules))
+	out := make([]grantRule, len(rules))
 	for i, r := range rules {
-		out[i] = rbacv1.PolicyRule{
-			Verbs:           in.list(r.Verbs),
-			APIGroups:       in.list(r.APIGroups),
-			Resources:       in.list(r.Resources),
-			ResourceNames:   exactCopy(r.ResourceNames),
-			NonResourceURLs: exactCopy(r.NonResourceURLs),
+		out[i] = grantRule{verbs: in.list(r.Verbs), apiGroups: in.list(r.APIGroups), resources: in.list(r.Resources)}
+		if r.ResourceNames != nil || r.NonResourceURLs != nil {
+			out[i].extra = &grantRuleExtra{resourceNames: exactCopy(r.ResourceNames), nonResourceURLs: exactCopy(r.NonResourceURLs)}
 		}
 	}
 	return out

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	gort "runtime"
+	"runtime/pprof"
 	"testing"
 
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -141,6 +142,16 @@ func TestGrantWatchHeapAtSW8Scale(t *testing.T) {
 			m0 := heapAfterGC()
 			g := r.started(t)
 			m1 := heapAfterGC()
+			if path := os.Getenv("KUBEAST_HEAP_PROFILE"); path != "" && c.name == "json" && i == 0 {
+				f, err := os.Create(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := pprof.Lookup("heap").WriteTo(f, 0); err != nil {
+					t.Fatal(err)
+				}
+				f.Close()
+			}
 			gort.KeepAlive(g)
 			dAlloc := (float64(m1.HeapAlloc) - float64(m0.HeapAlloc)) / mib
 			dInuse := (float64(m1.HeapInuse) - float64(m0.HeapInuse)) / mib

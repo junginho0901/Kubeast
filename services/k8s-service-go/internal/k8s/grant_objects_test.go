@@ -122,7 +122,7 @@ func (g gen) object() interface{} {
 func snapshotIntern(in *grantIntern) map[string][]string {
 	out := map[string][]string{}
 	for k, v := range in.lists {
-		out[k] = slices.Clone(v)
+		out[k] = slices.Clone(*v)
 	}
 	return out
 }
@@ -157,14 +157,6 @@ func TestTheSmallShapesAnswerAsTheWrittenObjectsDid(t *testing.T) {
 			}
 			if !reflect.DeepEqual(ss, want) {
 				t.Fatalf("seed %d #%d: subjects %+v vs %+v", seed, i, ss, want)
-			}
-			ao, _ := bindingRoleRefKeys(oldV)
-			as, _ := bindingRoleRefKeys(small)
-			if len(want) > 0 && !slices.Equal(ao, as) {
-				t.Fatalf("seed %d #%d: index keys %v vs %v", seed, i, ao, as)
-			}
-			if len(want) == 0 && as != nil {
-				t.Fatalf("seed %d #%d: a binding of no person is indexed", seed, i)
 			}
 			bindings = append(bindings, pair{oldV, small})
 		default:
@@ -240,7 +232,7 @@ func TestTwoRolesShareOneVerbList(t *testing.T) {
 	}
 	a, _ := w.slim(mk("a"))
 	b, _ := w.slim(mk("b"))
-	ra, rb := a.(*grantRole).rules[0], b.(*grantRole).rules[0]
+	ra, rb := a.(*grantRole).policyRules()[0], b.(*grantRole).policyRules()[0]
 	if unsafe.SliceData(ra.Verbs) != unsafe.SliceData(rb.Verbs) || unsafe.SliceData(ra.Resources) != unsafe.SliceData(rb.Resources) {
 		t.Error("two roles that hold the same words hold two lists")
 	}
@@ -255,8 +247,8 @@ func TestAJoinedLookingVerbListIsNotShared(t *testing.T) {
 		o, _ := w.slim(&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: verbs}}})
 		return o
 	}
-	a := mk("a\x00b").(*grantRole).rules[0].Verbs
-	b := mk("a", "b").(*grantRole).rules[0].Verbs
+	a := mk("a\x00b").(*grantRole).policyRules()[0].Verbs
+	b := mk("a", "b").(*grantRole).policyRules()[0].Verbs
 	if len(a) != 1 || len(b) != 2 || a[0] != "a\x00b" || b[0] != "a" || b[1] != "b" {
 		t.Fatalf("lists of other words were mixed: %q %q", a, b)
 	}
@@ -265,7 +257,7 @@ func TestAJoinedLookingVerbListIsNotShared(t *testing.T) {
 func TestNilAndEmptyListsStayApart(t *testing.T) {
 	w := newTestGrantWatch()
 	o, _ := w.slim(&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "x"}, Rules: []rbacv1.PolicyRule{{Verbs: nil, APIGroups: []string{}, ResourceNames: nil, NonResourceURLs: []string{}}}})
-	r := o.(*grantRole).rules[0]
+	r := o.(*grantRole).policyRules()[0]
 	if r.Verbs != nil || r.APIGroups == nil || r.ResourceNames != nil || r.NonResourceURLs == nil {
 		t.Fatalf("nil and empty lists were mixed: %+v", r)
 	}
@@ -298,9 +290,9 @@ func TestTheSharedListsAreNeverWritten(t *testing.T) {
 	a, _ := w.slim(o)
 	b, _ := w.slim(o)
 	before := snapshotIntern(w.intern)
-	got := append(a.(*grantRole).rules[0].Verbs, "extra")
+	got := append(a.(*grantRole).policyRules()[0].Verbs, "extra")
 	_ = got
-	if !reflect.DeepEqual(b.(*grantRole).rules[0].Verbs, []string{"get"}) || !reflect.DeepEqual(before, snapshotIntern(w.intern)) {
+	if !reflect.DeepEqual(b.(*grantRole).policyRules()[0].Verbs, []string{"get"}) || !reflect.DeepEqual(before, snapshotIntern(w.intern)) {
 		t.Fatal("an append to a shared list changed another role")
 	}
 }
@@ -313,7 +305,8 @@ func TestTheInternTableStopsSharingPastItsCap(t *testing.T) {
 	if len(in.lists) != grantMaxInterned {
 		t.Fatalf("the table holds %d lists", len(in.lists))
 	}
-	x, y := in.list([]string{"past-the-cap"}), in.list([]string{"past-the-cap"})
+	px, py := in.list([]string{"past-the-cap"}), in.list([]string{"past-the-cap"})
+	x, y := *px, *py
 	if !slices.Equal(x, y) || unsafe.SliceData(x) == unsafe.SliceData(y) {
 		t.Fatal("past its cap the table shared or lost a list")
 	}

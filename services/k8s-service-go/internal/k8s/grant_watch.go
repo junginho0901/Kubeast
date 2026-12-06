@@ -38,8 +38,6 @@ const (
 	grantSyncWait = 2 * time.Second
 	// systemAuthenticated is the group the API server puts every signed-in name in.
 	systemAuthenticated = "system:authenticated"
-	// roleRefIndex is the bindings' index by the role they name (byRoleRef).
-	roleRefIndex = "kubeast.io/roleRef"
 )
 
 // GrantChange is told, when the RBAC of cluster changed what people may do, the user names and group names whose
@@ -178,22 +176,6 @@ func roleRefKey(ns string, ref rbacv1.RoleRef) string {
 	return "ClusterRole/" + ref.Name
 }
 
-// bindingRoleRefKeys is the informers' index by the role a binding names.
-func bindingRoleRefKeys(obj interface{}) ([]string, error) {
-	switch o := obj.(type) {
-	case *grantBinding:
-		if len(o.subjects) == 0 {
-			return nil, nil
-		}
-		return []string{o.roleKey}, nil
-	case *rbacv1.RoleBinding:
-		return []string{roleRefKey(o.Namespace, o.RoleRef)}, nil
-	case *rbacv1.ClusterRoleBinding:
-		return []string{roleRefKey("", o.RoleRef)}, nil
-	}
-	return nil, nil
-}
-
 func unwrapTombstone(obj interface{}) interface{} {
 	if tomb, ok := obj.(cache.DeletedFinalStateUnknown); ok {
 		return tomb.Obj
@@ -208,14 +190,12 @@ func newGrantWatch(s *Service, cluster string, client kubernetes.Interface, idle
 	g.touch()
 	grantWatchUp.WithLabelValues(cluster).Set(0)
 	f := informers.NewSharedInformerFactoryWithOptions(client, 0, informers.WithTransform(g.slim))
-	// the factory's own informers would index by namespace, which nothing here reads: the four are made here with only
-	// the index of the bindings by the role they name
-	byRole := cache.Indexers{roleRefIndex: bindingRoleRefKeys}
+	// the factory's own informers would index by namespace, which nothing here reads: the four are made here with no index
 	rbs := f.InformerFor(&rbacv1.RoleBinding{}, func(c kubernetes.Interface, resync time.Duration) cache.SharedIndexInformer {
-		return rbacinformers.NewFilteredRoleBindingInformer(c, metav1.NamespaceAll, resync, byRole, nil)
+		return rbacinformers.NewFilteredRoleBindingInformer(c, metav1.NamespaceAll, resync, cache.Indexers{}, nil)
 	})
 	crbs := f.InformerFor(&rbacv1.ClusterRoleBinding{}, func(c kubernetes.Interface, resync time.Duration) cache.SharedIndexInformer {
-		return rbacinformers.NewFilteredClusterRoleBindingInformer(c, resync, byRole, nil)
+		return rbacinformers.NewFilteredClusterRoleBindingInformer(c, resync, cache.Indexers{}, nil)
 	})
 	roles := f.InformerFor(&rbacv1.Role{}, func(c kubernetes.Interface, resync time.Duration) cache.SharedIndexInformer {
 		return rbacinformers.NewFilteredRoleInformer(c, metav1.NamespaceAll, resync, cache.Indexers{}, nil)
@@ -397,9 +377,9 @@ func roleOf(obj interface{}) (string, []rbacv1.PolicyRule, bool) {
 	switch o := obj.(type) {
 	case *grantRole:
 		if o.cluster {
-			return "ClusterRole/" + o.name, o.rules, true
+			return "ClusterRole/" + o.name, o.policyRules(), true
 		}
-		return "Role/" + o.namespace + "/" + o.name, o.rules, true
+		return "Role/" + o.namespace + "/" + o.name, o.policyRules(), true
 	case *rbacv1.Role:
 		return "Role/" + o.Namespace + "/" + o.Name, o.Rules, true
 	case *rbacv1.ClusterRole:
@@ -439,12 +419,11 @@ func rulesIn(store cache.Indexer, key string) ([]rbacv1.PolicyRule, bool) {
 func (g *grantWatch) scopesOfRole(key string) grantScopes {
 	scopes := grantScopes{}
 	for _, store := range []cache.Indexer{g.rbs, g.crbs} {
-		objs, err := store.ByIndex(roleRefIndex, key)
-		if err != nil {
-			continue
-		}
-		for _, obj := range objs {
-			subjects, ns, _ := bindingOf(obj)
+		for _, obj := range store.List() {
+			subjects, ns, roleKey := bindingOf(obj)
+			if roleKey != key || len(subjects) == 0 {
+				continue
+			}
 			set := scopes.of(ns)
 			for _, sub := range subjects {
 				set.add(sub, ns)
