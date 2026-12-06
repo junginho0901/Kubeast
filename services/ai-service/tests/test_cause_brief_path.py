@@ -238,3 +238,39 @@ async def test_a_subscription_reads_and_gets_the_same_path_as_an_api_key(monkeyp
     assert api_brief["path"] == sub_brief["path"]
     assert [h["service"] for h in api_brief["path"]["calls"]] == ["Service/archive/archive-indexer"]
     assert kept(api)["usage"]["cause_brief"]["path"] == kept(sub)["usage"]["cause_brief"]["path"]
+
+
+# ---- on and off side by side: what the switch changes is the brief's reads and nothing the server adds ----------------------
+
+
+def calls_of_the_model(turn):
+    from tests.test_cause_mode_subscription import tool_rows
+
+    return [(tool, it) for tool, it, _ in tool_rows(turn) if it != 0]
+
+
+def brief_reads_of(turn):
+    from tests.test_cause_mode_subscription import tool_rows
+
+    return [tool for tool, it, _ in tool_rows(turn) if it == 0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("counter", [False, True])
+async def test_on_and_off_the_requests_the_notes_and_the_models_calls_are_the_same_and_the_brief_reads_up_to_two_more(
+        monkeypatch, counter):
+    from tests.test_cause_mode_subscription import notes_of
+
+    extra = {"AI_CAUSE_COUNTER_CHECK": "true"} if counter else {}
+    turns = {}
+    for name, value in (("off", "false"), ("on", "true")):
+        replies = api_replies(("Checking.", [DESCRIBE]), (DRAFT, []), (FINAL, []), (FINAL, []), (FINAL, []), (FINAL, []))
+        turns[name] = await chat(monkeypatch, provider="anthropic", replies=replies, env={SWITCH: value, **extra})
+    off, on = turns["off"], turns["on"]
+    assert len(on.sent) == len(off.sent)
+    assert [notes_of(r["messages"]) for r in on.sent] == [notes_of(r["messages"]) for r in off.sent]
+    assert notes_of(off.sent[-1]["messages"])  # the draft had no hypotheses block: a note came, in both
+    assert calls_of_the_model(on) == calls_of_the_model(off)
+    more = len(brief_reads_of(on)) - len(brief_reads_of(off))
+    assert 0 <= more <= 2
+    assert "path" in kept(on)["usage"]["cause_brief"] and "path" not in kept(off)["usage"]["cause_brief"]

@@ -207,7 +207,7 @@ CHAT_SECTION = (
 PATH_RULE = (
     "\n- When the incident brief has a path section, make one of the hypotheses a Service on it other than the workload "
     "the question names. If the path shows that Service healthy (its pods ready, no Warning events, no change near the "
-    "start), close it as ruled_out with call 0 under \"against\"; do not make a call only for it.\n"
+    "start), close it as ruled_out with call 0 under \"against\"; do not make a call only for it."
 )
 # An investigation's, in place of its line on a few targeted calls (investigation/prompt.py).
 INVESTIGATION_RULES = "- Reads change nothing: read widely before you conclude.\n" + RULES
@@ -825,7 +825,7 @@ class Turn:
         kept = self.kept_ledger if self.kept_ledger is not None else cause_ledger.record(cause_ledger.Read())
         out = {**kept, "noted": list(self.noted_ledger)}
         if self.path_rule:  # usage only: no note is made of a missing one
-            services = [h for h in kept.get("hypotheses") or [] if str(h.get("resource") or "").lower().startswith("service")]
+            services = [h for h in kept.get("hypotheses") or [] if str(h.get("resource") or "").startswith("Service/")]
             out["path"] = {"service_hypotheses": len(services),
                            "closed_by_brief": sum(1 for h in services if h.get("state") == "ruled_out" and h.get("against") == [0])}
         return out

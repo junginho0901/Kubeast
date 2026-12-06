@@ -37,7 +37,8 @@ def test_on_the_rule_follows_the_hypotheses_lines_once_and_asks_for_no_read(monk
     t = turn(monkeypatch, True)
     assert t.prompt.count(cause_mode.PATH_RULE) == 1
     assert t.prompt.index(cause_mode.PATH_RULE) == t.prompt.index(cause_ledger.CHAT_RULES) + len(cause_ledger.CHAT_RULES)
-    assert "do not make a call only for it" in cause_mode.PATH_RULE
+    assert not cause_mode.PATH_RULE.endswith("\n")
+    assert "do not make a call only for it" in t.prompt
 
 
 def test_a_service_closed_from_call_0_is_closed_and_counted(monkeypatch):
@@ -60,6 +61,19 @@ def test_a_missing_service_hypothesis_draws_no_note_and_is_counted_as_none(monke
     two = [HYPS[0], {"id": "h2", "statement": "node", "resource": "Node/n1", "state": "ruled_out", "for": [], "against": [1]}]
     got = t._read_ledger(block(two))
     assert got is not None and got.closed and cause_ledger.note_lines(got) == []
+    t.kept_ledger = cause_ledger.record(got)
+    assert t.record_ledger()["path"] == {"service_hypotheses": 0, "closed_by_brief": 0}
+
+
+def test_a_name_that_only_starts_with_service_is_not_a_service_hypothesis(monkeypatch):
+    t = turn(monkeypatch, True)
+    t.brief = {"given": True, "chars": 10, "reads": 1}
+    t.brief_read("issues", {}, ok=True, text="{}")
+    t.called("k8s_get_pod_logs", {"pod_name": "web-1", "namespace": "shop"}, ok=True, step=1, text="ok")
+    mesh = [HYPS[0], {"id": "h2", "statement": "mesh", "resource": "service-mesh/istiod", "state": "ruled_out", "for": [],
+                      "against": [0]}]
+    got = t._read_ledger(block(mesh))
+    assert got is not None
     t.kept_ledger = cause_ledger.record(got)
     assert t.record_ledger()["path"] == {"service_hypotheses": 0, "closed_by_brief": 0}
 
