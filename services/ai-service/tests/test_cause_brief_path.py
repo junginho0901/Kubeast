@@ -349,3 +349,28 @@ async def test_a_service_closed_by_call_0_does_not_make_the_second_check_ask_for
     turn = await chat(monkeypatch, provider="anthropic", replies=replies, answer_of=answers_with_an_environment,
                       env={SWITCH: path, COUNTER: "true"})
     assert kept(turn)["usage"]["cause_counter"].get("called_for") != "open"
+
+
+YAML_SPEC = ("spec:\n  template:\n    spec:\n      containers:\n      - name: app\n        env:\n"
+             "        - name: INDEX_URL\n          value: http://archive-indexer.archive:8080/q\n")
+
+
+@pytest.mark.parametrize("spec", [("k8s_describe_resource", DESCRIBE_TEXT), ("k8s_get_resource_yaml", YAML_SPEC),
+                                  ("k8s_get_resource_yaml", json.dumps({"env": [{"name": "INDEX_URL",
+                                                                                  "value": "http://archive-indexer.archive:8080/q"}]}))])
+def test_the_second_checks_input_holds_no_environment_value_of_the_briefs_spec_read_when_the_first_read_is_text(spec):
+    from app.services.ai import cause_counter, cause_mode
+
+    tool, text = spec
+    turn = cause_mode.Turn(offered=frozenset({"k8s_describe_resource", "k8s_get_pod_logs"}), ledger=True, counter=True)
+    turn.brief = {"given": True}
+    turn.brief_read("issues", {}, ok=True, text="issue: ordering-api pods not ready\n")
+    turn.brief_read(tool, {"resource_type": "deployment", "resource_name": "ordering-api", "namespace": "ordering"},
+                    ok=True, text=text)
+    turn.called("k8s_describe_resource", {"resource_type": "configmap", "resource_name": "ordering-settings",
+                                          "namespace": "ordering"}, ok=True, step=1, text='{"kind": "configmap"}')
+    got = turn._read_ledger(OPEN)
+    main = next(h for h in got.hypotheses if h["id"] == "h1")
+    messages, _numbers, _known = cause_counter.build(turn, got, main)
+    user = messages[-1]["content"]
+    assert "INDEX_URL" not in user and ":8080/q" not in user
