@@ -141,42 +141,16 @@ def part(text: str, names: Sequence[str], *, errors: bool = False) -> str:
 
 
 _SPEC_TOOLS = ("k8s_get_resource_yaml", "k8s_describe_resource")
-_JSON_ENV = re.compile(r'\{[^{}]*"value"\s*:\s*"[^"]*"[^{}]*\}')
-
-
-def without_env(tool: str, text: str) -> str:
-    """A spec read of the incident brief (call 0) without its environment variables: the brief keeps their values out of the
-    model's reading (only the hosts they call, in its path), so the second check's input holds none either. A describe's
-    variable lines, a YAML env entry's name and value lines, a JSON object that holds a "value"."""
-    if tool not in _SPEC_TOOLS:
-        return text
-    from app.services import cause_object
-
-    out, under, lines = [], None, (text or "").splitlines()
-    for i, line in enumerate(lines):
-        m = cause_object._DESCRIBE_ENV.match(line)
-        if m is not None:
-            under = len(m.group(1))
-        elif under is not None and line.strip():
-            if len(line) - len(line.lstrip()) <= under:
-                under = None
-            elif cause_object._DESCRIBE_VARIABLE.match(line):
-                continue
-        if cause_object._YAML_VALUE.match(line):
-            continue
-        nxt = lines[i + 1] if i + 1 < len(lines) else ""
-        if re.match(r"^[ \t]*(?:- )?name:", line) and cause_object._YAML_VALUE.match(nxt):
-            continue
-        out.append(line)
-    return _JSON_ENV.sub("", "\n".join(out))
 
 
 def build(turn: Any, got: Any, main: dict) -> tuple[list[dict], list[int], set]:
     """The call's messages, the evidence calls' numbers and the names a needs_read may give (those the results hold and
     the hypotheses' objects)."""
     from app.services.ai import cause_mode
+    from app.services.ai.cause_brief import path_on
     from app.services.ai.tool_turn import tool_results_text
 
+    path = path_on()
     others = [h for h in got.hypotheses if h is not main]
     numbers: list[int] = []
     for h in [main, *others]:
@@ -213,14 +187,18 @@ def build(turn: Any, got: Any, main: dict) -> tuple[list[dict], list[int], set]:
         if budget <= 0:
             break
         read = [c for c in by[n] if c.ok]
+        if path and n == 0 and any(c.tool in _SPEC_TOOLS for c in read):
+            # with the path on, the brief gives the model no spec text (its environment values) and this input holds none either
+            read = [c for c in read if c.tool not in _SPEC_TOOLS]
+            if not read:
+                continue
         if not read:
             parts.append(f"[call {n}] failed")
             kept_numbers.append(n)
             continue
         first = read[0]
         head = f"[call {n}] {cause_verify._tool(first.tool)} {json.dumps(first.args, ensure_ascii=False, sort_keys=True)}"
-        texts = [without_env(c.tool, c.text) if n == 0 else c.text for c in read]
-        body = part("\n".join(texts), names, errors=n in stands_on and first.tool == LOG_TOOL)
+        body = part("\n".join(c.text for c in read), names, errors=n in stands_on and first.tool == LOG_TOOL)
         text = (head + "\n" + body)[:budget]
         parts.append(text)
         kept_numbers.append(n)

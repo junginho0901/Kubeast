@@ -327,6 +327,7 @@ async def test_with_the_second_check_a_service_closed_by_call_0_is_not_open_and_
     assert NEW_TEXT not in json.dumps(turn.events)
     counter = row["usage"]["cause_counter"]
     assert {k: counter.get(k) for k in COUNTER_KEPT} == COUNTER_KEPT
+    assert "draft" not in counter
     shown = {k: v for k, v in counter.items() if k not in ("tokens", "prompt_chars")}
     assert SEEN_COUNTERS.setdefault(loop, shown) == shown  # the same with the path on and off
     ledger = row["usage"]["cause_ledger"]
@@ -348,29 +349,59 @@ async def test_a_service_closed_by_call_0_does_not_make_the_second_check_ask_for
     replies = api_replies(("", [DESCRIBE]), *[(SETTLED, [])] * 4)
     turn = await chat(monkeypatch, provider="anthropic", replies=replies, answer_of=answers_with_an_environment,
                       env={SWITCH: path, COUNTER: "true"})
-    assert kept(turn)["usage"]["cause_counter"].get("called_for") != "open"
+    assert kept(turn)["usage"]["cause_counter"].get("called_for") == "checks"
 
 
 YAML_SPEC = ("spec:\n  template:\n    spec:\n      containers:\n      - name: app\n        env:\n"
              "        - name: INDEX_URL\n          value: http://archive-indexer.archive:8080/q\n")
 
 
-@pytest.mark.parametrize("spec", [("k8s_describe_resource", DESCRIBE_TEXT), ("k8s_get_resource_yaml", YAML_SPEC),
-                                  ("k8s_get_resource_yaml", json.dumps({"env": [{"name": "INDEX_URL",
-                                                                                  "value": "http://archive-indexer.archive:8080/q"}]}))])
-def test_the_second_checks_input_holds_no_environment_value_of_the_briefs_spec_read_when_the_first_read_is_text(spec):
+LEAKING_SPECS = [
+    ("k8s_describe_resource", DESCRIBE_TEXT),
+    ("k8s_get_resource_yaml", YAML_SPEC),
+    ("k8s_get_resource_yaml", json.dumps({"env": [{"name": "INDEX_URL", "value": "http://archive-indexer.archive:8080/q"}]})),
+    ("k8s_describe_resource", "Environment:\n  INDEX_URL:  {\n  \"url\": \"http://archive-indexer.archive:8080/q\"\n}\n"),
+    ("k8s_describe_resource", "Environment:\n  spring.datasource.url:  http://archive-indexer.archive:8080/q\n"
+                              "  MY-VAR:  http://archive-indexer.archive:8080/q\n"),
+    ("k8s_get_resource_yaml", "env:\n- name: INDEX_URL\n  value: |\n    http://archive-indexer.archive:8080/q\n"),
+    ("k8s_get_resource_yaml", "env:\n- value: http://archive-indexer.archive:8080/q\n  name: INDEX_URL\n"),
+    ("k8s_get_resource_yaml", json.dumps({"yaml": YAML_SPEC})),
+]
+ISSUES_TEXT = "issue: ordering-api pods not ready\n"
+
+
+def counter_input(monkeypatch, path, tool, text):
     from app.services.ai import cause_counter, cause_mode
 
-    tool, text = spec
+    monkeypatch.setenv(SWITCH, path)
     turn = cause_mode.Turn(offered=frozenset({"k8s_describe_resource", "k8s_get_pod_logs"}), ledger=True, counter=True)
     turn.brief = {"given": True}
-    turn.brief_read("issues", {}, ok=True, text="issue: ordering-api pods not ready\n")
+    turn.brief_read("issues", {}, ok=True, text=ISSUES_TEXT)
     turn.brief_read(tool, {"resource_type": "deployment", "resource_name": "ordering-api", "namespace": "ordering"},
                     ok=True, text=text)
     turn.called("k8s_describe_resource", {"resource_type": "configmap", "resource_name": "ordering-settings",
                                           "namespace": "ordering"}, ok=True, step=1, text='{"kind": "configmap"}')
     got = turn._read_ledger(OPEN)
     main = next(h for h in got.hypotheses if h["id"] == "h1")
-    messages, _numbers, _known = cause_counter.build(turn, got, main)
-    user = messages[-1]["content"]
-    assert "INDEX_URL" not in user and ":8080/q" not in user
+    messages, numbers, _known = cause_counter.build(turn, got, main)
+    return messages[-1]["content"], numbers, cause_counter._names([main, *[h for h in got.hypotheses if h is not main]])
+
+
+@pytest.mark.parametrize("spec", LEAKING_SPECS)
+def test_with_the_path_on_the_second_checks_input_has_no_spec_read_of_call_0_so_no_environment_value(monkeypatch, spec):
+    tool, text = spec
+    user, _numbers, _names = counter_input(monkeypatch, "true", tool, text)
+    assert "ordering-api pods not ready" in user  # the brief's issues read stays
+    for value in ("INDEX_URL", "archive-indexer.archive", ":8080/q", "MY-VAR", "spring.datasource"):
+        assert value not in user
+
+
+@pytest.mark.parametrize("spec", LEAKING_SPECS)
+def test_with_the_path_off_the_second_checks_input_is_what_it_was_before(monkeypatch, spec):
+    from app.services.ai import cause_counter
+
+    tool, text = spec
+    user, numbers, names = counter_input(monkeypatch, "false", tool, text)
+    assert 0 in numbers
+    expected = cause_counter.part("\n".join([ISSUES_TEXT, text]), names)
+    assert "\n".join("| " + line for line in expected.splitlines()) in user
