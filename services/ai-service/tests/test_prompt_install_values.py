@@ -29,7 +29,7 @@ from app.config import settings as app_settings
 from app.models.floating_ai import PageContextPayload, VisibleDataLayer
 from app.prompts.floating_system_prompt import build_floating_system_prompt
 from app.security import TokenPayload
-from app.services.ai import prompts
+from app.services.ai import cause_ledger, cause_mode, prompts
 from app.services.ai import tools as catalog
 from app.services.ai.language import build_language_directive
 from app.services.floating_ai_service import FloatingAIService
@@ -124,7 +124,7 @@ INVESTIGATION_SWITCHES = (
 CHAT_SWITCHES = ("AI_TIMELINE_CHANGES", "AI_TIMELINE_CHANGES_MORE", "ANOMALY_RANK_ENABLED", "CALL_GRAPH_ENABLED", "AI_RULE_CARDS_CHAT",
                  "AI_TOOL_RESULT_DETAILS", "AI_CAUSE_QUESTIONS", "AI_RULE_CARDS_SYMPTOMS",
                  "NODE_NEIGHBORS_ENABLED", "AI_FAULT_ONSET", "AI_CAUSE_NAMING", "AI_QUIET_CHANGES", "AI_EDGE_GAP", "AI_CAUSE_DISCOVERY",
-                 "AI_CAUSE_MODE")
+                 "AI_CAUSE_MODE", "AI_CAUSE_BRIEF_PATH")
 
 
 def found(text: str) -> list[str]:
@@ -264,7 +264,9 @@ async def test_a_chat_turn_sends_no_value_of_the_install(monkeypatch, floating):
     text = sent_text(sent)
     # AI Chat: the prompt of a cause question with ai.causeMode on
     offered = {t["function"]["name"] for t in sent[0]["tools"]}
-    assert sent[0]["messages"][0]["content"] == (build_floating_system_prompt() if floating else prompts.cause_mode_message(offered))
+    chat_prompt = prompts.cause_mode_message(offered)
+    chat_prompt = chat_prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + cause_mode.PATH_RULE, 1)  # ai.causeBriefPath
+    assert sent[0]["messages"][0]["content"] == (build_floating_system_prompt() if floating else chat_prompt)
     assert "LANGUAGE OVERRIDE" in text and "Rule cards, picked by the server" in text
     # named on purpose: the cluster the person picked, on the page or in what the role may not do there
     assert ("- 클러스터: self" if floating else "This user's role in cluster self") in text
