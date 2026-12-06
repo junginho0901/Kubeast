@@ -12,7 +12,7 @@ from tests.test_cause_counter_check import (BLOCKED, COUNTER_NOTE, LEDGER_DRAFT,
                                             SWITCH, api_service, block, new_usage, turn)
 from tests.test_cause_conclusion_subscription import Sub
 from tests.test_cause_conclusion_subscription import done as done_text
-from tests.test_cause_mode_subscription import DESCRIBE, FINAL, ClaudeCode, api_replies, chat, kept
+from tests.test_cause_mode_subscription import DESCRIBE, DESCRIBE_2, FINAL, ClaudeCode, api_replies, chat, kept
 
 NEW_TEXT = "The Deployment ordering-api is the cause."
 CHANGED_DRAFT = (f"## Root cause\n{NEW_TEXT}\n\n```hypotheses\n" + json.dumps({"main": "h2", "hypotheses": [
@@ -370,7 +370,10 @@ async def test_the_second_check_and_a_chosen_subscription_conclusion_together(mo
     sub.complete = complete
     cc = ClaudeCode([("", [DESCRIBE]), (LEDGER_DRAFT, [])], [(LEDGER_DRAFT, [])], [(FINAL, [])], [(FINAL, [])])
     turn_ = await chat(monkeypatch, env={SWITCH: "true"}, cc=cc, chosen=sub)
-    assert order == ["counter", "conclusion"] and len(cc.requests) >= 2
+    # the run order: the first run, the run after the axes' note, the run after the check's note, then the conclusion
+    assert order == ["counter", "conclusion"] and len(cc.requests) == 3
+    assert "no call has read" in cc.requests[1]["messages"][-1]["content"]
+    assert COUNTER_NOTE in cc.requests[2]["messages"][-1]["content"]
     usage = kept(turn_)["usage"]
     assert usage["cause_counter"]["verdict"] == "refuted" and usage["cause_conclusion"]["wrote"] == "conclusion"
     assert usage["cause_conclusion"]["provider"] == "claude-code"
@@ -418,6 +421,38 @@ async def test_f1_a_claude_subscriptions_changed_main_cause_with_no_call_against
     record = kept(turn_)["usage"]["cause_counter"]
     assert record["kept_main"] == "draft" and record["main_changed"] is False
     assert len(cc.requests) == 3 and len(cc.runs) == 2  # the first run, the two drafts' notes' runs: none after the third
+    assert not any(NEW_TEXT in json.dumps(e) for e in turn_.events if isinstance(e, (dict, str)))  # never on the screen
+
+
+@pytest.mark.asyncio
+async def test_f1_the_last_step_of_an_api_keys_loop_keeps_the_first_draft_too(monkeypatch):
+    async def answer_once(service, messages, **kw):
+        return REFUTED, ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    # the turn after the check's note reads once more (step 4), so its answer is the last step's (5 of 5): no tools, no hold
+    replies = api_replies(("", [DESCRIBE]), (LEDGER_DRAFT, []), (LEDGER_DRAFT, []), ("", [DESCRIBE_2]), (CHANGED_DRAFT, []))
+    turn_ = await chat(monkeypatch, provider="anthropic", env={SWITCH: "true"}, replies=replies, limit=5)
+    text = saved_text(turn_)
+    assert "The ConfigMap ordering-settings lost its key." in text and NEW_TEXT not in text
+    record = kept(turn_)["usage"]["cause_counter"]
+    assert record["kept_main"] == "draft" and record["main_changed"] is False and len(turn_.sent) == 5
+    assert not any(NEW_TEXT in json.dumps(e) for e in turn_.events if isinstance(e, (dict, str)))
+
+
+@pytest.mark.asyncio
+async def test_f1_a_subscriptions_run_after_the_note_that_stops_at_its_limit_hands_the_closing_step_the_same_rule(monkeypatch):
+    async def answer_once(service, messages, **kw):
+        return REFUTED, ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+    cc = ClaudeCode([("", [DESCRIBE]), (LEDGER_DRAFT, [])], [(LEDGER_DRAFT, [])], [("Reading more.", [DESCRIBE_2]), "max_turns"])
+    turn_ = await chat(monkeypatch, env={SWITCH: "true"}, cc=cc, replies=api_replies((CHANGED_DRAFT, [])), limit=8)
+    text = saved_text(turn_)
+    assert "The ConfigMap ordering-settings lost its key." in text and NEW_TEXT not in text
+    record = kept(turn_)["usage"]["cause_counter"]
+    assert record["kept_main"] == "draft" and record["main_changed"] is False and len(cc.requests) == 3
+    assert not any(NEW_TEXT in json.dumps(e) for e in turn_.events if isinstance(e, (dict, str)))
 
 
 @pytest.mark.asyncio

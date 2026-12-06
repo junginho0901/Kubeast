@@ -1189,12 +1189,16 @@ async def session_chat_stream(
                 waited = hold and (cc_turn.finish_reason == "stop" or cut)
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
                         if waited and not cut and cc_turn.text.strip() else None)
-                if note is None and waited and not cut and cc_turn.text.strip() and cause.counter:
-                    # ai.causeCounterCheck, as the API-key loop asks it (cause_counter.py)
-                    note, counter_usage = await cause_counter.ask(
-                        service, cause, cc_turn.text, steps_left=max_turns() - turns_before - cc_turn.turns, usage=turn_usage)
-                    if counter_usage is not None:
-                        yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
+                if note is None and waited and cc_turn.text.strip() and cause.counter:
+                    if not cut:
+                        # ai.causeCounterCheck, as the API-key loop asks it (cause_counter.py)
+                        note, counter_usage = await cause_counter.ask(
+                            service, cause, cc_turn.text, steps_left=max_turns() - turns_before - cc_turn.turns,
+                            usage=turn_usage)
+                        if counter_usage is not None:
+                            yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
+                    elif cause.counter_flip:  # an answer cut at its length gets no check; the first draft may still stand
+                        cause_counter.after_turn(cause, cc_turn.text, 0)
                     if note is None and cause.counter_keep is not None:
                         # the main cause changed with no call against the first: the first draft is the answer, the run's
                         # own text is left out and its tool parts stay
@@ -1265,8 +1269,8 @@ async def session_chat_stream(
             stream_content = ""
             # ai.causeMode: while a note may still come, a call's text waits until the call has answered — an answer
             # a note is given for is not shown (cause_mode.Turn.note_before_answer)
-            cause_hold = (cause is not None and not final and bool(tools)
-                          and ((cause.may_note() and max_steps - iteration >= 2) or cause.counter_flip))
+            cause_hold = (cause is not None and bool(tools)
+                          and ((cause.may_note() and not final and max_steps - iteration >= 2) or cause.counter_flip))
             held = cause_hold or concluding
             cause_note = None
             try:
@@ -1389,6 +1393,11 @@ async def session_chat_stream(
                             if cause_note is None and cause.counter_keep is not None:
                                 # the main cause changed with no call against the first: the first draft is the answer
                                 stream_content, cause.counter_keep = cause.counter_keep, None
+                    elif cause_hold and not collected_tool_calls and cause.counter_flip and stream_content.strip():
+                        # an answer cut at its length gets no note or check; the first draft may still stand
+                        cause_counter.after_turn(cause, stream_content, 0)
+                        if cause.counter_keep is not None:
+                            stream_content, cause.counter_keep = cause.counter_keep, None
                     if cause_note is None and cause is None:
                         yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
                     # an answer the conclusion is to take the place of waits; the text before calls is shown
