@@ -47,6 +47,7 @@ With the first rows off, the default, a list screen reads its list and reads it 
 - **Credentials in Claude Code's error text**: Claude Code's text in a run's error (its stderr lines, an error result) now always has its credentials masked, also with `ai.redaction.enabled: false`. Personal data such as email addresses is still masked only as the redaction settings say (`ai.redaction.pii`).
 - **`ai.debugDump`**: with it on, AI Chat's tool calls on a subscription are logged with their arguments, masked, as with an API key, so the log has more lines.
 - **Cause conclusion**: with `ai.causeMode`, Admin → AI Models "Which model answers" also takes a Claude subscription setting for the cause conclusion, which 0.8.3 refused with 400. Nothing changes until you choose one.
+- **The run after a note**: with `ai.causeMode`, a subscription's run after a note starts its text on a new paragraph and is told the language to answer in (the question's in AI Chat, the report's from the settings in an alert investigation), so a Korean answer no longer gets a sentence in another language. The API-key loop is as it was.
 
 ### 1.3 Live list sockets
 
@@ -173,5 +174,6 @@ helm rollback kubeast <revision> -n kubeast
 - **The Restart key** opens nothing again: a role that restarted with the key alone loses Restart, on its button and through the AI.
 - **Fields a write request does not read** are dropped again, and the request runs without them.
 - **Secret keys**: `helm rollback` gives ai-service, auth-service, session-service, tool-server, the ModelConfig controller and the migration Job the whole main Secret (and ai-service `ai.apiKeysSecret`) as environment again.
+- **Access answers**: k8s-service stops watching the RBAC objects, so a binding or role an administrator removes again counts for up to a minute.
 - **Claude subscription**: 0.8.3 does not use a setting's answer length, writes a session transcript for each run in its temporary directory, counts no tokens for a failed run and shows an answer Claude Code stopped going on with as failed. A Claude subscription chosen for the cause conclusion stays chosen, and 0.8.3 keeps the reading model's answer, its record saying `unusable`.
 - **Live list sockets**: the console of 0.8.3 waits 60 s again ([3](#3-while-the-pods-roll)).
