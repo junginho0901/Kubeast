@@ -927,11 +927,11 @@ tests:
           path: data.ALERT_INVESTIGATION_NARROW_FIRST
           value: "true"
 
-  - it: keeps timeline's changes view from the AI by default and takes it from ai.timelineChanges
+  - it: offers timeline's changes view to the AI by default
     asserts:
       - equal:
           path: data.AI_TIMELINE_CHANGES
-          value: "false"
+          value: "true"
   - it: offers timeline's changes view to the AI from ai.timelineChanges
     set:
       ai.timelineChanges: true
@@ -939,11 +939,11 @@ tests:
       - equal:
           path: data.AI_TIMELINE_CHANGES
           value: "true"
-  - it: keeps the changes view's further sources off by default
+  - it: has the changes view's further sources on by default
     asserts:
       - equal:
           path: data.AI_TIMELINE_CHANGES_MORE
-          value: "false"
+          value: "true"
   - it: turns the changes view's further sources on from ai.timelineChangesMore
     set:
       ai.timelineChangesMore: true
@@ -951,18 +951,18 @@ tests:
       - equal:
           path: data.AI_TIMELINE_CHANGES_MORE
           value: "true"
-  - it: values without ai.timelineChangesMore, as an earlier chart's --reuse-values keeps them, render it off
+  - it: values without ai.timelineChangesMore, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.timelineChangesMore: null
     asserts:
       - equal:
           path: data.AI_TIMELINE_CHANGES_MORE
-          value: "false"
-  - it: keeps the users of ConfigMap and Secret writes off by default
+          value: "true"
+  - it: has the users of ConfigMap and Secret writes on by default
     asserts:
       - equal:
           path: data.AI_QUIET_CHANGES
-          value: "false"
+          value: "true"
   - it: turns the users of ConfigMap and Secret writes on from ai.quietChanges
     set:
       ai.quietChanges: true
@@ -970,13 +970,13 @@ tests:
       - equal:
           path: data.AI_QUIET_CHANGES
           value: "true"
-  - it: values without ai.quietChanges, as an earlier chart's --reuse-values keeps them, render it off
+  - it: values without ai.quietChanges, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.quietChanges: null
     asserts:
       - equal:
           path: data.AI_QUIET_CHANGES
-          value: "false"
+          value: "true"
   - it: keeps the chat's rules for why questions off by default
     asserts:
       - equal:
@@ -996,11 +996,11 @@ tests:
       - equal:
           path: data.AI_CAUSE_QUESTIONS
           value: "false"
-  - it: keeps when a failure began off by default
+  - it: has when a failure began on by default
     asserts:
       - equal:
           path: data.AI_FAULT_ONSET
-          value: "false"
+          value: "true"
   - it: turns when a failure began on from ai.faultOnset
     set:
       ai.faultOnset: true
@@ -1008,13 +1008,13 @@ tests:
       - equal:
           path: data.AI_FAULT_ONSET
           value: "true"
-  - it: values without ai.faultOnset, as an earlier chart's --reuse-values keeps them, render it off
+  - it: values without ai.faultOnset, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.faultOnset: null
     asserts:
       - equal:
           path: data.AI_FAULT_ONSET
-          value: "false"
+          value: "true"
   - it: keeps how answers name causes off by default
     asserts:
       - equal:
@@ -1064,11 +1064,11 @@ tests:
           path: data.AI_EDGE_GAP
           value: "false"
 
-  - it: keeps finding causes past the first failure off by default
+  - it: has finding causes past the first failure on by default
     asserts:
       - equal:
           path: data.AI_CAUSE_DISCOVERY
-          value: "false"
+          value: "true"
   - it: turns finding causes past the first failure on from ai.causeDiscovery, on its own
     set:
       ai.causeDiscovery: true
@@ -1081,20 +1081,20 @@ tests:
           value: "false"
       - equal:
           path: data.AI_QUIET_CHANGES
-          value: "false"
-  - it: values without ai.causeDiscovery, as an earlier chart's --reuse-values keeps them, render it off
+          value: "true"
+  - it: values without ai.causeDiscovery, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.causeDiscovery: null
     asserts:
       - equal:
           path: data.AI_CAUSE_DISCOVERY
-          value: "false"
+          value: "true"
 
-  - it: keeps the cause question mode off by default
+  - it: has the cause question mode on by default
     asserts:
       - equal:
           path: data.AI_CAUSE_MODE
-          value: "false"
+          value: "true"
   - it: turns the cause question mode on from ai.causeMode, alone
     set:
       ai.causeMode: true
@@ -1107,14 +1107,14 @@ tests:
           value: "false"
       - equal:
           path: data.AI_CAUSE_DISCOVERY
-          value: "false"
-  - it: values without ai.causeMode, as an earlier chart's --reuse-values keeps them, render it off
+          value: "true"
+  - it: values without ai.causeMode, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.causeMode: null
     asserts:
       - equal:
           path: data.AI_CAUSE_MODE
-          value: "false"
+          value: "true"
 
   - it: values without ai.redaction.numbered, as an earlier chart's --reuse-values keeps them, render it off
     set:
@@ -1129,7 +1129,7 @@ tests:
     asserts:
       - equal:
           path: data.AI_REFUSE_REPEATED_READS
-          value: "false"
+          value: "true"
       - equal:
           path: data.ALERT_INVESTIGATION_EVIDENCE_CHECK
           value: "true"
@@ -1226,11 +1226,11 @@ tests:
       - notExists:
           path: data.ALERT_INVESTIGATION_PAST_MODEL
 
-  - it: keeps the tool result details off by default
+  - it: has the tool result details on by default
     asserts:
       - equal:
           path: data.AI_TOOL_RESULT_DETAILS
-          value: "false"
+          value: "true"
 
   - it: passes the tool result details switch as it is set
     set:
@@ -1240,13 +1240,13 @@ tests:
           path: data.AI_TOOL_RESULT_DETAILS
           value: "true"
 
-  - it: keeps the past hints off by default, with the tool result details on too
+  - it: has the past hints on by default, with the tool result details set on too
     set:
       ai.toolResultDetails: true
     asserts:
       - equal:
           path: data.AI_PAST_HINTS
-          value: "false"
+          value: "true"
 
   - it: passes the past hints switch as it is set and leaves the tool result details' as it is
     set:
@@ -1257,21 +1257,21 @@ tests:
           value: "true"
       - equal:
           path: data.AI_TOOL_RESULT_DETAILS
-          value: "false"
+          value: "true"
 
-  - it: values without ai.pastHints, as an earlier chart's --reuse-values keeps them, render it off
+  - it: values without ai.pastHints, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.pastHints: null
     asserts:
       - equal:
           path: data.AI_PAST_HINTS
-          value: "false"
+          value: "true"
 
-  - it: keeps the whole pod log read off by default
+  - it: has the whole pod log read on by default
     asserts:
       - equal:
           path: data.AI_LOG_READ_WHOLE
-          value: "false"
+          value: "true"
 
   - it: turns the whole pod log read on from ai.logReadWhole
     set:
@@ -1281,19 +1281,19 @@ tests:
           path: data.AI_LOG_READ_WHOLE
           value: "true"
 
-  - it: values without ai.logReadWhole, as an earlier chart's --reuse-values keeps them, render it off
+  - it: values without ai.logReadWhole, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.logReadWhole: null
     asserts:
       - equal:
           path: data.AI_LOG_READ_WHOLE
-          value: "false"
+          value: "true"
 
-  - it: keeps the namespace search of k8s_find_resource off by default
+  - it: has the namespace search of k8s_find_resource on by default
     asserts:
       - equal:
           path: data.AI_FIND_NAMESPACES
-          value: "false"
+          value: "true"
   - it: turns the namespace search of k8s_find_resource on from ai.findNamespaces, and leaves the tool result details' as it is
     set:
       ai.findNamespaces: true
@@ -1303,14 +1303,14 @@ tests:
           value: "true"
       - equal:
           path: data.AI_TOOL_RESULT_DETAILS
-          value: "false"
-  - it: values without ai.findNamespaces, as an earlier chart's --reuse-values keeps them, render it off
+          value: "true"
+  - it: values without ai.findNamespaces, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.findNamespaces: null
     asserts:
       - equal:
           path: data.AI_FIND_NAMESPACES
-          value: "false"
+          value: "true"
 
   - it: keeps the chat's one more question off by default
     asserts:
@@ -1326,7 +1326,7 @@ tests:
           value: "true"
       - equal:
           path: data.AI_FIND_NAMESPACES
-          value: "false"
+          value: "true"
       - equal:
           path: data.AI_CAUSE_QUESTIONS
           value: "false"
@@ -1338,7 +1338,15 @@ tests:
           path: data.AI_ASK_ONCE_MORE
           value: "false"
 
-  - it: renders no key for the cause mode's second check by default, so the ConfigMap is what it was
+  - it: has the cause mode's second check on by default
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_COUNTER_CHECK
+          value: "true"
+
+  - it: renders no key for the cause mode's second check when it is set off
+    set:
+      ai.causeCounterCheck: false
     asserts:
       - notExists:
           path: data.AI_CAUSE_COUNTER_CHECK
@@ -1351,12 +1359,13 @@ tests:
           path: data.AI_CAUSE_COUNTER_CHECK
           value: "true"
 
-  - it: values without ai.causeCounterCheck, as an earlier chart's --reuse-values keeps them, render no key
+  - it: values without ai.causeCounterCheck, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.causeCounterCheck: null
     asserts:
-      - notExists:
+      - equal:
           path: data.AI_CAUSE_COUNTER_CHECK
+          value: "true"
 
   - it: renders no key for the incident brief's request path by default, so the ConfigMap is what it was
     asserts:
@@ -1378,14 +1387,14 @@ tests:
       - notExists:
           path: data.AI_CAUSE_BRIEF_PATH
 
-  - it: keeps the trace span table and the YAML with the spec first off by default
+  - it: keeps the trace span table off and has the YAML with the spec first on by default
     asserts:
       - equal:
           path: data.AI_TRACE_SPAN_TABLE
           value: "false"
       - equal:
           path: data.AI_YAML_SPEC_FIRST
-          value: "false"
+          value: "true"
 
   - it: turns the trace span table on alone
     set:
@@ -1396,7 +1405,7 @@ tests:
           value: "true"
       - equal:
           path: data.AI_YAML_SPEC_FIRST
-          value: "false"
+          value: "true"
 
   - it: turns the YAML with the spec first on alone
     set:
@@ -1409,7 +1418,7 @@ tests:
           path: data.AI_YAML_SPEC_FIRST
           value: "true"
 
-  - it: values without the two, as an earlier chart's --reuse-values keeps them, render them off
+  - it: values without the two, as an earlier chart's --reuse-values keeps them, render this chart's defaults
     set:
       ai.traceSpanTable: null
       ai.yamlSpecFirst: null
@@ -1419,7 +1428,7 @@ tests:
           value: "false"
       - equal:
           path: data.AI_YAML_SPEC_FIRST
-          value: "false"
+          value: "true"
 
   - it: renders every 0.7.9 AI switch off when the values set it off
     set:
