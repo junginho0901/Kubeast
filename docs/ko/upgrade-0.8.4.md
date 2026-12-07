@@ -47,7 +47,7 @@
 - **Claude Code 오류 글의 자격 증명**: 실행 오류에 든 Claude Code 글(stderr 줄, 오류 결과)의 자격 증명은 이제 `ai.redaction.enabled: false`에서도 늘 가립니다. 메일 주소 같은 개인정보는 여전히 가림 설정(`ai.redaction.pii`)대로만 가립니다.
 - **`ai.debugDump`**: 켜 두면 구독의 AI Chat 도구 호출도 API 키처럼 인자를 가려서 로그에 남기므로 로그 줄이 늘어납니다.
 - **원인 결론**: `ai.causeMode`에서 Admin → AI Models "Which model answers"가 원인 결론에 Claude 구독 설정도 받습니다. 0.8.3은 400으로 거절했습니다. 고르기 전에는 아무것도 바뀌지 않습니다.
-- **알림 뒤 실행**: `ai.causeMode`에서 구독의 알림 뒤 실행은 새 문단에서 글을 시작하고, 답할 언어(AI Chat은 질문의 언어, 알림 조사는 설정의 보고서 언어)를 듣습니다. 그래서 한국어 답에 다른 언어 문장이 섞이지 않습니다. API 키 루프는 그대로입니다.
+- **알림 뒤 실행**: `ai.causeMode`에서 구독의 알림 뒤 실행은 AI Chat에서 새 문단에서 글을 시작하고, AI Chat과 알림 조사에서 답할 언어(AI Chat은 질문의 언어, 알림 조사는 설정의 보고서 언어)를 듣습니다. 그래서 한국어 답에 다른 언어 문장이 섞이지 않습니다. API 키 루프는 그대로입니다.
 
 ### 1.3 실시간 목록 소켓
 
@@ -174,6 +174,6 @@ helm rollback kubeast <revision> -n kubeast
 - **Restart 키**는 다시 아무것도 열지 않습니다. 키만으로 재시작하던 역할은 단추와 AI 모두에서 재시작을 잃습니다.
 - **쓰기 요청이 읽지 않는 필드**는 다시 버려지고, 요청은 그 필드 없이 실행됩니다.
 - **Secret 키**: `helm rollback`하면 ai-service · auth-service · session-service · tool-server · ModelConfig 컨트롤러 · 이주 Job이 다시 주 Secret 전체(ai-service는 `ai.apiKeysSecret`도)를 환경 변수로 받습니다.
-- **권한 확인 답**: k8s-service가 RBAC 객체 watch를 멈추므로, 관리자가 지운 바인딩이나 롤이 다시 최대 1분 동안 반영됩니다.
+- **권한 확인 답**: k8s-service가 RBAC 객체 watch를 멈추므로, 관리자가 지운 바인딩이나 롤이 덮던 권한이 다시 최대 1분 뒤에야 멈춥니다.
 - **Claude 구독**: 0.8.3은 설정의 답변 길이를 쓰지 않고, 실행마다 임시 디렉터리에 세션 기록을 쓰고, 실패한 실행의 토큰을 세지 않으며, Claude Code가 이어 쓰기를 그만둔 답을 실패로 보여 줍니다. 원인 결론에 고른 Claude 구독은 그대로 골라져 있고, 0.8.3은 읽은 모델의 답을 남기며 기록에 `unusable`이라고 적습니다.
 - **실시간 목록 소켓**: 0.8.3 콘솔은 다시 60초를 기다립니다([3](#3-파드가-바뀌는-동안)).
