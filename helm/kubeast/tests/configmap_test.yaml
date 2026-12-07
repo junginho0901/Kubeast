@@ -1367,7 +1367,15 @@ tests:
           path: data.AI_CAUSE_COUNTER_CHECK
           value: "true"
 
-  - it: renders no key for the incident brief's request path by default, so the ConfigMap is what it was
+  - it: has the incident brief's request path on by default
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_BRIEF_PATH
+          value: "true"
+
+  - it: renders no key for the incident brief's request path when it is set off
+    set:
+      ai.causeBriefPath: false
     asserts:
       - notExists:
           path: data.AI_CAUSE_BRIEF_PATH
@@ -1380,12 +1388,13 @@ tests:
           path: data.AI_CAUSE_BRIEF_PATH
           value: "true"
 
-  - it: values without ai.causeBriefPath, as an earlier chart's --reuse-values keeps them, render no key
+  - it: values without ai.causeBriefPath, as an earlier chart's --reuse-values keeps them, render this chart's default
     set:
       ai.causeBriefPath: null
     asserts:
-      - notExists:
+      - equal:
           path: data.AI_CAUSE_BRIEF_PATH
+          value: "true"
 
   - it: keeps the trace span table off and has the YAML with the spec first on by default
     asserts:

@@ -727,7 +727,7 @@ ai:
   # is added for a missing one. The saved answer's usage keeps a count (path).
   # Nothing without causeMode. Off: no section, no rule, as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeBriefPath: false
+  causeBriefPath: true
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one
