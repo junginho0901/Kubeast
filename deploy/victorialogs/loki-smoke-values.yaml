@@ -3,6 +3,7 @@
 # scripts/kind-victorialogs.sh loki puts the cluster value back to kubeast-b.
 features:
   logSearch:
+    perUserPerMinute: 600
     clusters:
       self: kubeast
       default: kind-dev

@@ -27,7 +27,7 @@ trap cleanup EXIT
 
 kind get kubeconfig --name "$STORE" > "$TMP/kubeconfig"
 
-BASE=$(( $(date +%s) / 60 * 60 ))
+BASE="${SEED_BASE:-$(( $(date +%s) / 60 * 60 ))}"
 echo "$BASE" > "$HERE/.seed-base"
 
 stamp() { # stamp <minutes ago> -> RFC3339 UTC (BSD date, then GNU date)
@@ -60,15 +60,16 @@ forward() { # forward <service> <local port> <remote port> <namespace>
 seed_vl() {
   forward "$VL_SVC" "$VL_PORT" 9428 "$VL_NS"
   local url="http://localhost:$VL_PORT/insert/jsonline?_stream_fields=$STREAM_FIELDS&_time_field=_time&_msg_field=_msg"
-  fill "$HERE/seed.jsonl" | curl -sS --fail -X POST "$url" --data-binary @-
-  fill "$HERE/seed-tenant.jsonl" | curl -sS --fail -X POST -H 'AccountID: 12' -H 'ProjectID: 34' "$url" --data-binary @-
+  # curl's default form content type makes VictoriaLogs read the body as form fields and ingest nothing
+  fill "$HERE/${SEED_FILE:-seed.jsonl}" | curl -sS --fail -X POST -H 'Content-Type: application/stream+json' "$url" --data-binary @-
+  [ -n "${SEED_FILE:-}" ] || fill "$HERE/seed-tenant.jsonl" | curl -sS --fail -X POST -H 'Content-Type: application/stream+json' -H 'AccountID: 12' -H 'ProjectID: 34' "$url" --data-binary @-
   echo "VictoriaLogs: seeded (base $BASE)"
 }
 
 seed_loki() {
   forward loki "$LOKI_PORT" 3100 loki
   # the same lines as Loki streams: label names with "_" for ".", one value per line, time in nanoseconds
-  fill "$HERE/seed.jsonl" | jq -sc '{streams: [ .[] | {
+  fill "$HERE/${SEED_FILE:-seed.jsonl}" | jq -sc '{streams: [ .[] | {
       stream: (del(._time, ._msg) | with_entries(.key |= gsub("\\."; "_"))),
       values: [[ ((._time | fromdateiso8601 | tostring) + "000000000"), ._msg ]] } ]}' \
     | curl -sS --fail -X POST -H 'Content-Type: application/json' "http://localhost:$LOKI_PORT/loki/api/v1/push" --data-binary @-

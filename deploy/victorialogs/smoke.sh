@@ -11,7 +11,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 MODE="${1:-}"
-case "$MODE" in loki|vl|mix) ;; *) echo "usage: $0 loki|vl|mix" >&2; exit 2 ;; esac
+case "$MODE" in loki|vl|mix|big) ;; *) echo "usage: $0 loki|vl|mix|big" >&2; exit 2 ;; esac
 GATEWAY="${KUBEAST_GATEWAY:-http://localhost:30080}"
 KUBECONFIG_PATH="${KUBECONFIG_PATH:-$ROOT/.kubeconfig-kind}"
 MAIN="${KIND_CLUSTER_NAME:-kubeast}"
@@ -67,7 +67,9 @@ s7() {
 }
 s11() {
   get s11 "/api/v1/namespaces/vl-a/anomalies?cluster=$CL&start=$W1&end=$W2"
-  jq -S 'del(.. | .effectiveQuery? , .query?)' "$OUT/s11.json" > "$OUT/s11.norm" 2>/dev/null || cp "$OUT/s11.json" "$OUT/s11.norm"
+  # the shape check needs Loki's pattern ingester, which the kind Loki runs without: it is left out of the comparison
+  # (the vl run checks it on its own) and the other checks must equal
+  jq -S 'del(.. | .effectiveQuery? , .query?) | .findings |= map(select(.check != "error_log_patterns")) | .findings_total = (.findings | length) | .normal |= (. // [] | map(select(. != "error_log_patterns"))) | .not_run |= (. // [] | map(select(.check != "error_log_patterns")))' "$OUT/s11.json" > "$OUT/s11.norm" 2>/dev/null || cp "$OUT/s11.json" "$OUT/s11.norm"
 }
 
 if [ "$MODE" = loki ]; then
@@ -83,6 +85,16 @@ fi
 if [ "$MODE" = mix ]; then
   # one store kind per cluster (M1..M10): the checks are in smoke-mix.sh, see its head for the two scenes
   . "$HERE/smoke-mix.sh"
+  exit $((FAILS > 0))
+fi
+
+if [ "$MODE" = big ]; then
+  # needs deploy/victorialogs/seed-big.sh: about 45 MiB in vl-big, 250 pods in vl-many
+  get s8v "/api/v1/namespaces/vl-many/logsearch/labels?cluster=$CL&start=$W0&end=$W2&label=k8s.pod.name"
+  ok S8 "values of a label cut at 200 and marked truncated" jq -e '(.values|length) == 200 and .truncated == true' "$OUT/s8v.json"
+  get s12 "/api/v1/namespaces/vl-big/logsearch?cluster=$CL&start=$W1&end=$W2&limit=1000&q=error"
+  ok S12 "answer past 32 MiB is cut and marked truncated (status $CODE)" jq -e '.truncated == true and (.lines|length) > 0' "$OUT/s12.json"
+  echo "FAIL count: $FAILS" | tee -a "$OUT/summary.txt"
   exit $((FAILS > 0))
 fi
 
@@ -125,7 +137,8 @@ else
 fi
 # S8 labels
 ok S8 "dotted names shown, no underscore twins" bash -c "grep -q 'k8s.pod.name' '$OUT/s2l.json' && ! grep -q 'k8s_pod_name' '$OUT/s2l.json'"
-say SKIP S8 "values cut at 200: the seed has fewer values"
+# needs deploy/victorialogs/seed-big.sh (250 pods in vl-many)
+say SKIP S8 "values cut at 200: run smoke.sh big after seed-big.sh"
 # S9 patterns
 get s9 "$NS/patterns?$RANGE&q=error"
 ok S9 "patterns answered with entries (status $CODE)" bash -c "[ '$CODE' = 200 ] && jq -e '(.patterns // .) | length > 0' '$OUT/s9.json'"
@@ -137,18 +150,26 @@ say PASS S10 "first 5 by (n desc) in a range query: status $CODE (200 = works; o
 # S11 anomalies
 s11
 if [ -n "$LOKI_RUN" ] && diff -q "$OUT/s11.norm" "$LOKI_RUN/s11.norm" >/dev/null 2>&1; then say PASS S11 "anomalies equal to the Loki run"; else say FAIL S11 "anomalies differ from the Loki run (diff $OUT/s11.norm $LOKI_RUN/s11.norm)"; fi
+ok S11 "new error shape caught (needs seed-anomaly.jsonl)" jq -e '[.findings[] | select(.check == "error_log_patterns" and .new == true)] | length > 0' "$OUT/s11.json"
 # S12 limits
-say SKIP S12 "32 MiB answer and timeout=1s need a larger seed: run by hand (see PLAN 7-2)"
+# needs deploy/victorialogs/seed-big.sh (about 45 MiB in vl-big); timeout=1s is a Kubeast setting, tried by hand:
+# helm upgrade ... --set features.logSearch.timeout=1s, then a regex query like _msg:~"(x+x+)+y" must answer 504
+say SKIP S12 "32 MiB cut: run smoke.sh big after seed-big.sh (its 250 pods and big lines make S3 stream_context and S10 differ, so the other checks run before it)"
 # S13 tenant: the cluster's tenant 12:34 reads only the two tenant lines
-restore() { curl -sS -o /dev/null -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"log_search_tenant":""}' "$GATEWAY/api/v1/clusters/$CL" || true; }
+restore() { curl -sS -o /dev/null -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"log_search_tenant":"","log_search_url":"","log_search_service":""}' "$GATEWAY/api/v1/clusters/$CL" || true; }
 trap restore EXIT
-get s13p "/api/v1/clusters/$CL" -X PATCH -H 'Content-Type: application/json' -d '{"log_search_tenant":"12:34"}'
+# a tenant alone is no store of its own: the cluster names the store URL with it
+get s13p "/api/v1/clusters/$CL" -X PATCH -H 'Content-Type: application/json' -d '{"log_search_url":"http://kubeast-b-control-plane:31428","log_search_tenant":"12:34"}'
 get s13 "/api/v1/cluster/logsearch?$RANGE&q=tenant"
 ok S13 "URL store, tenant 12:34: only its lines (patch $CODE)" bash -c "grep -q 'tenant 12:34 line' '$OUT/s13.json' && ! grep -q 'upstream timeout' '$OUT/s13.json'"
 get s13b "/api/v1/clusters/$CL" -X PATCH -H 'Content-Type: application/json' -d '{"log_search_tenant":"12:x"}'
 [ "$CODE" = 400 ] && say PASS S13 "a tenant of the wrong shape is refused with 400" || say FAIL S13 "tenant 12:x answered $CODE"
 restore
-say SKIP S13 "Service store: set log_search_service by hand with deploy/victorialogs RBAC and read once; if tenant headers do not pass the API server proxy, take the A-3 fallback"
+# Service store: the VictoriaLogs Service of the store cluster (the cluster $CL is kubeast-b), read through its API server
+get s13sp "/api/v1/clusters/$CL" -X PATCH -H 'Content-Type: application/json' -d '{"log_search_url":"","log_search_service":"victorialogs/victorialogs-victoria-logs-single-server:9428","log_search_tenant":"12:34"}'
+get s13s "/api/v1/cluster/logsearch?$RANGE&q=tenant"
+ok S13 "Service store, tenant 12:34: only its lines (patch $CODE)" bash -c "grep -q 'tenant 12:34 line' '$OUT/s13s.json' && ! grep -q 'upstream timeout' '$OUT/s13s.json'"
+restore
 # S14 the four uncertain forms
 i=0
 for q in '_time:['"$W0"', '"$W2"') *' '* | stats count() if (k8s.pod.name:web-a-1) n' '* | stats by ("k8s.container.name") count() n' '"k8s.pod.name":="web-a-1"'; do

@@ -7,6 +7,7 @@ features:
     enabled: true
     backend: victorialogs
     logql: true
+    perUserPerMinute: 600
     queryMaxBytes: 0
     url: http://kubeast-b-control-plane:31428
     labels:

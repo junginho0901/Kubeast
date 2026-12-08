@@ -33,7 +33,10 @@ COLLECTOR_IMAGE="otel/opentelemetry-collector-contrib:0.166.0"
 VL_SERVICE="victorialogs-victoria-logs-single-server"
 
 main_kubectl() { kubectl --kubeconfig "$KUBECONFIG_PATH" --context "kind-$MAIN" "$@"; }
-store_kubectl() { kubectl --kubeconfig <(kind get kubeconfig --name "$STORE") "$@"; }
+# helm reads a process-substitution kubeconfig as empty, so the store cluster's kubeconfig goes to a file
+STORE_KUBECONFIG="${STORE_KUBECONFIG:-${TMPDIR:-/tmp}/kind-victorialogs-store-kubeconfig}"
+store_kubeconfig() { kind export kubeconfig --name "$STORE" --kubeconfig "$STORE_KUBECONFIG" >/dev/null 2>&1; echo "$STORE_KUBECONFIG"; }
+store_kubectl() { kubectl --kubeconfig "$(store_kubeconfig)" "$@"; }
 kubeast_helm() {
   helm --kubeconfig "$KUBECONFIG_PATH" --kube-context "kind-$MAIN" -n "$NAMESPACE" upgrade "$RELEASE" "$ROOT/helm/kubeast" \
     --reset-then-reuse-values "$@" --wait --timeout 5m | grep -E "REVISION|STATUS"
@@ -61,7 +64,7 @@ case "${1:-}" in
     echo "═══ VictoriaLogs in $STORE ═══"
     helm repo add vm https://victoriametrics.github.io/helm-charts/ >/dev/null 2>&1 || true
     helm repo update vm >/dev/null
-    helm --kubeconfig <(kind get kubeconfig --name "$STORE") upgrade --install victorialogs vm/victoria-logs-single \
+    helm --kubeconfig "$(store_kubeconfig)" upgrade --install victorialogs vm/victoria-logs-single \
       --version "$CHART_VERSION" -n victorialogs --create-namespace -f "$KIT/values.yaml" --wait --timeout 5m
     echo "═══ collectors ═══"
     collector_manifest "$STORE" "http://$VL_SERVICE.victorialogs.svc:9428/insert/opentelemetry/v1/logs" | store_kubectl apply -f -
@@ -89,7 +92,7 @@ case "${1:-}" in
     kubeast_helm -f "$ROOT/deploy/kind/logsearch-values.yaml" -f "$KIT/loki-values.yaml"
     main_kubectl delete namespace otel-vl --ignore-not-found
     store_kubectl delete namespace otel-vl --ignore-not-found
-    helm --kubeconfig <(kind get kubeconfig --name "$STORE") -n victorialogs uninstall victorialogs || true
+    helm --kubeconfig "$(store_kubeconfig)" -n victorialogs uninstall victorialogs || true
     store_kubectl delete namespace victorialogs --ignore-not-found
     ;;
   mix-rbac)
