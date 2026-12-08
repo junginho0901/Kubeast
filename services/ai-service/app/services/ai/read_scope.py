@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from datetime import datetime, timezone
 from typing import Any, Collection, NamedTuple, Optional, Sequence
 
@@ -51,6 +52,7 @@ NOT_NAMED = _w("창 미지정", "window not given")
 NOW_VALUE = _w("지금 값(최신 표본)", "value now (latest sample)")
 CUT = _w("잘림", "cut")
 CUT_PART = _w("잘림 — 일부만 읽음", "cut — only a part read")
+PART = _w("일부만 읽음", "only a part read")
 NOT_ALL = _w("일부 못 읽음", "a part not read")
 DIGEST = _w("사건 요약으로 줄여 받음", "received cut down to the incident digest")
 STATE = "state"
@@ -144,7 +146,7 @@ def _server_words(value: Any) -> str:
 
 _TAG = re.compile(r"\A\[call \d+\]\n")
 _EARLIER_CUT = "... (earlier lines truncated for LLM) ..."  # formatters._cut_log_answer
-_OLDER_CUT = re.compile(r"^… \[older lines cut by tool-server: [^\n]+\]$", re.M)  # tool-server handlers_read.go logsCutNotice
+_OLDER_CUT = re.compile(r"\A… \[older lines cut by tool-server: [^\n]+\](?=\n|\Z)")  # handlers_read.go logsCutNotice: the first line
 
 
 def _body(text: str) -> str:
@@ -296,7 +298,7 @@ def _whole_read(m: re.Match, args: dict, body: str) -> Optional[Item]:
     return Item("log", target, _join(parts), _cut(body, None), 0)
 
 
-def _pod_log(args: dict, body: str) -> Item:
+def _pod_log(args: dict, body: str, recut: bool = False) -> Item:
     whole, no_line = _whole_patterns()
     lines = body.split("\n", 2)
     first = lines[0]
@@ -329,6 +331,8 @@ def _pod_log(args: dict, body: str) -> Item:
     count = _int(args, "tail_lines", _TAIL_DEFAULT)
     count = _TAIL_DEFAULT if count <= 0 else min(count, _TAIL_MAX)
     marked, end = _marked(body, None)
+    if recut:  # ai.toolResultsJSON cut the answer's end again for the model
+        marked = end = True
     if _str(args, "grep"):
         read = _w(f"마지막 {_TAIL_MAX}줄에서 grep · 맞은 줄 최대 {count}", f"grep in the last {_TAIL_MAX} lines, {count} matches at most")
     else:
@@ -450,9 +454,9 @@ def _trace(args: dict, body: str, doc: Optional[dict]) -> Item:
     return Item("traces_get", target, words, cut, 0)
 
 
-def _read(name: str, args: dict, body: str) -> Optional[Item]:
+def _read(name: str, args: dict, body: str, recut: bool = False) -> Optional[Item]:
     if name == "k8s_get_pod_logs":
-        return _pod_log(args, body)
+        return _pod_log(args, body, recut)
     doc = _doc(body)
     state = Item(STATE, _w(name), _NONE, _NONE, 0)
     if name == "logfiles" and not _str(args, "path"):  # the list of files
@@ -513,7 +517,7 @@ def scope_of(call: Any) -> Optional[Item]:
             # a log may be one JSON line of the app's own: only the server's refusal has all of these keys
             if call.tool != "k8s_get_pod_logs" or ("message" in doc and any(k in doc for k in ("repeat_of", "repeat_of_call"))):
                 return None
-        item = _read(call.tool, call.args if isinstance(call.args, dict) else {}, body)
+        item = _read(call.tool, call.args if isinstance(call.args, dict) else {}, body, bool(getattr(call, "recut", False)))
     except Exception as e:  # noqa: BLE001 - a fault of the reading says the range was not read
         from app.services.ai.debug_dump import log, safe_error
 
@@ -523,8 +527,8 @@ def scope_of(call: Any) -> Optional[Item]:
         return None
     if call.number == 0 and item.group != STATE:  # call 0, the brief: the model got the read cut down to a digest
         item = item._replace(words=_join((DIGEST, item.words)))
-    if getattr(call, "recut", False) and not item.cut[0]:  # ai.toolResultsJSON cut the result again for the model
-        item = item._replace(cut=CUT_PART)
+    if getattr(call, "recut", False) and item.cut != CUT_PART:  # ai.toolResultsJSON cut the result again for the model
+        item = item._replace(cut=_join((item.cut, PART)) if item.cut[0] and item.cut != CUT else CUT_PART)
     return item._replace(number=call.number)
 
 
@@ -533,9 +537,35 @@ def scope_of(call: Any) -> Optional[Item]:
 _LABELS = {"log": ("로그", "log"), "events": ("이벤트", "events")}
 
 
+_HEAD_CORES = ("서버가 이 답의 호출에서 적음", "the server, from this answer's calls")
+_HEAD_NAMES = ("읽은 범위", "what was read")
+_MARKUP = re.compile(r"[*_`~#>|\[\]]")
+
+
+def _fold(line: str) -> str:
+    """A line as it reads on screen: compatibility forms (full width, no-break space), invisible characters, Markdown marks,
+    runs of white space and capitals folded away."""
+    line = unicodedata.normalize("NFKC", line).replace("’", "'")
+    line = "".join(c for c in line if unicodedata.category(c) != "Cf")
+    return re.sub(r"\s+", " ", _MARKUP.sub("", line)).strip().casefold()
+
+
 def without_heads(text: str) -> str:
-    """`text` without its lines that are the section's head in either language: the section is the server's alone."""
-    return "\n".join(ln for ln in text.split("\n") if ln.strip() not in HEADS)
+    """`text` without its lines that read as the section's head in either language, a head split over two lines too: the
+    section is the server's alone (the server's own is always the answer's last block)."""
+    lines = text.split("\n")
+    folded = [_fold(ln) for ln in lines]
+    drop: set = set()
+    for i, f in enumerate(folded):
+        if any(core in f for core in _HEAD_CORES):
+            drop.add(i)
+        elif f and i + 1 < len(lines) and any(core in f"{f} {folded[i + 1]}" and core not in folded[i + 1]
+                                              for core in _HEAD_CORES):
+            drop.update((i, i + 1))
+    for i in sorted(drop):  # the name on a line of its own above the rest of the head
+        if i and i - 1 not in drop and folded[i - 1].strip("-+: ") in _HEAD_NAMES:
+            drop.add(i - 1)
+    return "\n".join(ln for i, ln in enumerate(lines) if i not in drop)
 
 
 def _line(item: Item, i: int) -> str:

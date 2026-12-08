@@ -377,7 +377,7 @@ def test_a_result_cut_again_for_the_model_says_so(monkeypatch):
     big = "\n".join(f"line {i} " + "x" * 40 for i in range(200))
     turn = answered_turn(monkeypatch)
     turn.recut("k8s_get_pod_logs", big, 1000)
-    assert turn.shown("the answer").endswith("- 로그 ns-1/app-a-1: 마지막 50줄 · 잘림 — 일부만 읽음 (호출 1)")
+    assert turn.shown("the answer").endswith("- 로그 ns-1/app-a-1: 마지막 50줄 요청 · 그중 끝부분만 읽음 · 잘림 — 일부만 읽음 (호출 1)")
     whole = answered_turn(monkeypatch)
     whole.recut("k8s_get_pod_logs", "a line", 1000)  # it fits: nothing was cut again
     assert "잘림" not in whole.shown("the answer")
