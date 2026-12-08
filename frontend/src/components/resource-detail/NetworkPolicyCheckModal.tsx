@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { SaveFailure } from '@/components/SaveFailure'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ShieldCheck } from 'lucide-react'
@@ -138,9 +139,11 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
   }, [])
   const res = check.data
   const errorText = (check.error as any)?.response?.data?.detail ?? (check.error as any)?.response?.data?.error ?? (check.error as Error | null)?.message
+  const answerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (res) answerRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [res])
   useAIContext({
     source: 'NetworkPolicyCheckModal',
-    summary: `NetworkPolicy 연결 확인 창 — ${self}`,
+    summary: `NetworkPolicy connection check window — ${self}`,
     data: { action: 'networkpolicy-check', self, result: res ? { result: res.result, source: res.source.ref, destination: res.destination.ref, checks: res.checks, unevaluated: res.unevaluated } : undefined, error: errorText },
   }, [self, res, errorText])
 
@@ -153,6 +156,7 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
       body="scroll"
       onClose={onClose}
       testId="netpol-check-modal"
+      footerStart={errorText ? <SaveFailure text={errorText} testId="netpol-check-error" /> : undefined}
       footer={
         <>
           <button type="button" className={modalButton.cancel} onClick={onClose}>{tr('common.close', 'Close')}</button>
@@ -252,9 +256,8 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
           />
         </div>
 
-        {errorText && <p className="text-xs text-red-300 break-words" data-testid="netpol-check-error">{errorText}</p>}
         {res && (
-          <div className="space-y-2" data-testid="netpol-check-answer">
+          <div className="space-y-2" data-testid="netpol-check-answer" ref={answerRef}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className={`badge ${RESULT_BADGE[res.result]}`} data-testid="netpol-check-overall">{resultLabel(res.result, tr)}</span>
               <span className="text-slate-300 font-mono break-all">{res.source.ref} → {res.destination.ref}</span>

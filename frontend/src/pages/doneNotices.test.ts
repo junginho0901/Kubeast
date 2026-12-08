@@ -20,3 +20,28 @@ describe('windows that close on success say what they did, and refusals sit in t
     }
   })
 })
+
+describe('role, team, user and workload actions', () => {
+  it('Role save, Role delete, Team add and delete, User unlock, delete, role change and detail save are announced', () => {
+    const roles = src('pages/AdminRoles.tsx')
+    expect(roles).toContain("announceDone(window.location.pathname, tr('adminRoles.saved'")
+    expect(roles).toContain("announceDeleted(window.location.pathname, { kind: 'Role', name: vars.name })")
+    const orgs = src('pages/AdminOrganizations.tsx')
+    expect(orgs).toContain("announceCreated(window.location.pathname, [{ kind: 'Team', name: vars.name }])")
+    expect(orgs).toContain("announceDeleted(window.location.pathname, { kind: 'Team'")
+    const users = src('pages/AdminUsers.tsx')
+    for (const k of ['adminUsers.unlocked', 'adminUsers.roleChanged', 'adminUsers.userSaved']) expect(users).toContain(`announceDone(window.location.pathname, tr('${k}'`)
+    expect(users).toContain("announceDeleted(window.location.pathname, { kind: 'User', name: userLabel(vars.userId) })")
+  })
+  it('the workload action line stays until closed (no timer)', () => {
+    const s = src('components/resource-detail/workload-actions/useWorkloadActions.tsx')
+    expect(s).not.toMatch(/setTimeout/)
+    expect(s).toContain('data-testid="workload-action-done"')
+  })
+  it('NetworkPolicy check: the reason is in the footer and the answer is scrolled to', () => {
+    const s = src('components/resource-detail/NetworkPolicyCheckModal.tsx')
+    expect(s).toContain('footerStart={errorText ? <SaveFailure text={errorText} testId="netpol-check-error" /> : undefined}')
+    expect(s).toContain('scrollIntoView')
+    expect(s).not.toMatch(/\{errorText && <p/)
+  })
+})

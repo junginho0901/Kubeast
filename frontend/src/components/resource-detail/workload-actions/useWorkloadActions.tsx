@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { usePermission } from '@/hooks/usePermission'
@@ -10,11 +10,6 @@ export function useWorkloadActions(): { open: (action: WorkloadAction, target: W
   const { t } = useTranslation()
   const [opened, setOpened] = useState<{ action: WorkloadAction; target: WorkloadActionTarget } | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  useEffect(() => {
-    if (!done) return
-    const timer = setTimeout(() => setDone(null), 5000)
-    return () => clearTimeout(timer)
-  }, [done])
 
   const element = (
     <>
