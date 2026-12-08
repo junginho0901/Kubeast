@@ -116,3 +116,4 @@ test3-kubeconfig.yaml
 kagent/
 .tracestore-seed-at
 .tracestore-straddle-nonce
+.tracestore-samesvc-nonce

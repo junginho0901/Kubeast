@@ -52,6 +52,11 @@ OTHER="${TRACESTORE_OTHER_CLUSTER:-default}" # Kubeast id of the second cluster,
 STRADDLE_NONCE_FILE="${TMS_STRADDLE_NONCE:-$ROOT/.tracestore-straddle-nonce}"
 STRADDLE_NONCE="$(head -n 1 "$STRADDLE_NONCE_FILE" 2>/dev/null || true)"
 STRADDLE_NONCE="${STRADDLE_NONCE:-000000000000}"
+# seed-samesvc: one trace per store whose two clusters use the same service name; its own nonce file, prefix 5a5b, never the
+# IDs of `seed`. No file = not seeded, the same-service lines are SKIP.
+SAMESVC_NONCE_FILE="${TMS_SAMESVC_NONCE:-$ROOT/.tracestore-samesvc-nonce}"
+SAMESVC_NONCE="$(head -n 1 "$SAMESVC_NONCE_FILE" 2>/dev/null || true)"
+SS_TP="5a5b${SAMESVC_NONCE}0000000000000001"; SS_JG="5a5b${SAMESVC_NONCE}0000000000000002"; SS_VT="5a5b${SAMESVC_NONCE}0000000000000003"
 STRADDLE_TP="${STRADDLE_TP:-5a5a${STRADDLE_NONCE}0000000000000001}"
 STRADDLE_JG="${STRADDLE_JG:-5a5a${STRADDLE_NONCE}0000000000000002}"
 STRADDLE_VT="${STRADDLE_VT:-5a5a${STRADDLE_NONCE}0000000000000003}"
@@ -143,6 +148,33 @@ seed() {
   date -u +%Y-%m-%dT%H:%M:%SZ > "$SEED_STAMP"
 }
 
+# seed-samesvc: a trace in two clusters whose spans carry the SAME service name (tm-*-ss), so the filter on the cluster value
+# is the only thing that tells them apart. Once only. Run it after the TM-S END comparison and before TR-1 a, b, c: it puts
+# nothing into the TM-S search and does not move .tracestore-seed-at, and TM-S has been compared by then, so a trace inside its
+# window changes no TM-S result. Own span ids end in 1, the foreign ones in 2.
+seed_samesvc() {
+  [ ! -s "$SAMESVC_NONCE_FILE" ] || { echo "kit: seed-samesvc ran already (nonce $SAMESVC_NONCE)" >&2; exit 1; }
+  local nonce tp="tempo.tempo.svc:4318" jg="jaeger-otlp.tracing-b.svc:4318" vt="victoria-traces.victoriatraces.svc:10428"
+  local vtp="/insert/opentelemetry/v1/traces"
+  nonce="$(printf '%012x' "$(date +%s)")"
+  echo "$nonce" >"$SAMESVC_NONCE_FILE"
+  SS_TP="5a5b${nonce}0000000000000001"; SS_JG="5a5b${nonce}0000000000000002"; SS_VT="5a5b${nonce}0000000000000003"
+  store_kubectl create namespace "$SEED_NS" --dry-run=client -o yaml | store_kubectl apply -f - >/dev/null
+  straddle_job ss-tp-ck tm-tp-ss "$tp" "" kubeast a "$SS_TP" 5b5b000000000041
+  straddle_job ss-tp-cb tm-tp-ss "$tp" "" kubeast-b a "$SS_TP" 5b5b000000000042
+  straddle_job ss-jg-cb tm-jg-ss "$jg" "" kubeast-b a "$SS_JG" 5b5b000000000051
+  straddle_job ss-jg-ck tm-jg-ss "$jg" "" kubeast a "$SS_JG" 5b5b000000000052
+  straddle_job ss-vt-cb tm-vt-ss "$vt" "$vtp" kubeast-b a "$SS_VT" 5b5b000000000061 'AccountID: 12' 'ProjectID: 34'
+  straddle_job ss-vt-co tm-vt-ss "$vt" "$vtp" other a "$SS_VT" 5b5b000000000062 'AccountID: 12' 'ProjectID: 34'
+  store_kubectl -n "$SEED_NS" wait --for=condition=complete job --all --timeout=240s
+}
+# same-service trace by ID: the own span is there, the other cluster's is not, hidden >= 1 (needs seed-samesvc)
+samesvc_check() { # samesvc_check <name> <cluster> <trace id> <own span id> <foreign span id> <scene>
+  if [ -z "$SAMESVC_NONCE" ]; then say SKIP TM-3 "$6: same-service trace not seeded (run seed-samesvc)"; return 0; fi
+  get "$1" "/api/v1/cluster/traces/trace/$3?cluster=$2"
+  { [ "$CODE" = 200 ] && has "$1" "$4" && lacks "$1" "$5" && has "$1" '"hidden": *[1-9]'; } && say PASS TM-3 "$6: same service name in two clusters: own span only, hidden >= 1" || say FAIL TM-3 "$6: same-service trace by ID status $CODE, the own span missing, a foreign span or no hidden count"
+}
+
 # --- check ---------------------------------------------------------------------------------------------------------
 
 OUT=""
@@ -176,6 +208,7 @@ get() { # get <name> <path-with-query> [extra curl args]; token override in TOK;
   if [ "$CODE" = 404 ] && grep -q 'no API has this path' "$OUT/$n.json" 2>/dev/null; then echo "kit: gateway has no path for $n: $p" >&2; exit 3; fi
 }
 has() { grep -Eq "$2" "$OUT/$1.json"; }
+ntraces() { jq '[.. | objects | (.traceID? // .traceId?) | select(. != null)] | unique | length' "$OUT/$1.json" 2>/dev/null || echo 0; }
 lacks() { ! grep -Eq "$2" "$OUT/$1.json"; }
 patch() { # patch <name> <cluster> <json>
   get "$1" "/api/v1/clusters/$2" -X PATCH -H 'Content-Type: application/json' -d "$3"
@@ -247,6 +280,7 @@ scene_a() {
   { [ "$CODE" = 200 ] && has a-s-ns 'tm-jg-cb-a' && lacks a-s-ns "$FOREIGN_A|tm-jg-cb-b"; } && say PASS TM-2 "a: namespace a holds tm-jg-cb-a only" || say FAIL TM-2 "a: namespace a status $CODE or another namespace/cluster"
   get a-t "/api/v1/cluster/traces/trace/$STRADDLE_JG?cluster=$OTHER"
   { [ "$CODE" = 200 ] && has a-t 'tm-jg-cb-a' && lacks a-t "$FOREIGN_A" && has a-t '"hidden": *[1-9]'; } && say PASS TM-3 "a: the trace in two clusters: own spans only, hidden >= 1" || say FAIL TM-3 "a: trace by ID status $CODE, a foreign span or no hidden count"
+  samesvc_check a-t-ss "$OTHER" "$SS_JG" 5b5b000000000051 5b5b000000000052 a
   get a-tag "/api/v1/cluster/traces/tags?cluster=$OTHER&$SINCE&scope=resource&tag=service.name"
   # §5-4 replacement rule (PLAN-TRACE.md:142-145, TM-4 -> ErrNotServed): the product answers a Jaeger Service's service.name values
   # with 404 and its "Jaeger's services carry no cluster" text (d24e017a2), which holds no foreign name: that answer passes.
@@ -278,19 +312,25 @@ scene_b() {
   ok TM-1 "b: $OWN has no backend; $OTHER backend victoriatraces; clusters hold both" \
     bash -c "jq -e '.traceStore.enabled == true and (.traceStore | has(\"backend\") | not)' '$OUT/b-f-self.json' &&
       jq -e '.traceStore.backend == \"victoriatraces\" and (.traceStore.clusters | index(\"$OWN\") != null and index(\"$OTHER\") != null)' '$OUT/b-f-def.json'"
-  local i=0 q
+  # an empty answer is no proof of scope: the own traces seeded for the form must all be there (each has at least one own
+  # span, so these counts are a floor of the own spans). Forms 2, 4, 5 have no fixed count to hold. Seed: vt-cb-a 4 + vt-x-cb 1,
+  # vt-cb-b 4; seed-samesvc adds more, never fewer.
+  local i=0 q n floors=(5 0 9 0 0)
   for q in '{ resource.service.name = "tm-vt-cb-a" }' '{ resource.service.name != "tm-vt-cb-a" }' '{ resource.service.name =~ "tm-.*" }' \
            '{ duration > 1ms }' '{ resource.service.name =~ "tm-.*" && duration > 1ms }'; do
     i=$((i + 1))
     get "b-s-$i" "/api/v1/cluster/traces/search?cluster=$OTHER&$SINCE&limit=20&q=$(enc "$q")"
-    { [ "$CODE" = 200 ] && has "b-s-$i" 'tm-vt-cb-' && lacks "b-s-$i" "$FOREIGN_B"; } && say PASS TM-2 "b: form $i, only tm-vt-cb ($q)" || say FAIL TM-2 "b: form $i status $CODE, empty or foreign ($q)"
+    n=$(ntraces "b-s-$i")
+    { [ "$CODE" = 200 ] && has "b-s-$i" 'tm-vt-cb-' && lacks "b-s-$i" "$FOREIGN_B" && [ "$n" -ge "${floors[$((i - 1))]}" ]; } && say PASS TM-2 "b: form $i, only tm-vt-cb, $n own traces >= ${floors[$((i - 1))]} seeded ($q)" || say FAIL TM-2 "b: form $i status $CODE, empty, foreign or $n own traces < ${floors[$((i - 1))]} seeded ($q)"
     get "b-s-$i-1" "/api/v1/cluster/traces/search?cluster=$OTHER&$SINCE&limit=1&q=$(enc "$q")"
     { [ "$CODE" = 200 ] && lacks "b-s-$i-1" "$FOREIGN_B"; } && say PASS TM-2 "b: form $i, limit=1, no foreign name" || say FAIL TM-2 "b: form $i, limit=1, status $CODE or a foreign name"
   done
   get b-s-ns "/api/v1/namespaces/a/traces/search?cluster=$OTHER&$SINCE&limit=20&q=$(enc "$MATCH")"
-  { [ "$CODE" = 200 ] && has b-s-ns 'tm-vt-cb-a' && lacks b-s-ns "$FOREIGN_B|tm-vt-cb-b"; } && say PASS TM-2 "b: namespace a holds tm-vt-cb-a only" || say FAIL TM-2 "b: namespace a status $CODE or another namespace/cluster/tenant"
+  n=$(ntraces b-s-ns)
+  { [ "$CODE" = 200 ] && has b-s-ns 'tm-vt-cb-a' && lacks b-s-ns "$FOREIGN_B|tm-vt-cb-b" && [ "$n" -ge 5 ]; } && say PASS TM-2 "b: namespace a holds tm-vt-cb-a only, $n own traces >= 5 seeded" || say FAIL TM-2 "b: namespace a status $CODE, another namespace/cluster/tenant or $n own traces < 5 seeded"
   get b-t "/api/v1/cluster/traces/trace/$STRADDLE_VT?cluster=$OTHER"
   { [ "$CODE" = 200 ] && has b-t 'tm-vt-cb-a' && lacks b-t "$FOREIGN_B" && has b-t '"hidden": *[1-9]'; } && say PASS TM-3 "b: the trace in two clusters: own spans only, hidden >= 1" || say FAIL TM-3 "b: trace by ID status $CODE, a foreign span or no hidden count"
+  samesvc_check b-t-ss "$OTHER" "$SS_VT" 5b5b000000000061 5b5b000000000062 b
   get b-tag1 "/api/v1/cluster/traces/tags?cluster=$OTHER&$SINCE&scope=resource&tag=service.name"
   get b-tag2 "/api/v1/cluster/traces/tags?cluster=$OTHER&$SINCE&scope=none&tag=resource.service.name"
   { lacks b-tag1 "$FOREIGN_B" && lacks b-tag2 "$FOREIGN_B"; } && say PASS TM-4 "b: attribute values hold no other cluster's or tenant's name (status $CODE)" || say FAIL TM-4 "b: an attribute value of another cluster or tenant (§5-4: turn traces_tags off for VictoriaTraces)"
@@ -360,6 +400,7 @@ scene_c() {
   { [ "$CODE" = 200 ] && has c-s 'tm-tp-ck-' && lacks c-s "$FOREIGN_C"; } && say PASS TM-11 "c: the registered URL is read, own cluster only (status $CODE)" || say FAIL TM-11 "c: status $CODE, empty or the other cluster"
   get c-t "/api/v1/cluster/traces/trace/$STRADDLE_TP?cluster=$OWN"
   { [ "$CODE" = 200 ] && has c-t 'tm-tp-ck-a' && lacks c-t "$FOREIGN_C" && has c-t '"hidden": *[1-9]'; } && say PASS TM-11 "c: the trace in two clusters: own spans only, hidden >= 1" || say FAIL TM-11 "c: trace by ID status $CODE"
+  samesvc_check c-t-ss "$OWN" "$SS_TP" 5b5b000000000041 5b5b000000000042 c
   # the value comes from the row: the same URL with the other cluster's value reads the other cluster's spans
   reg c-val "$OWN" "" "tempo+http://kubeast-b-control-plane:31200" "" kubeast-b
   sleep 2
@@ -464,6 +505,9 @@ case "${1:-}" in
   seed)
     seed
     ;;
+  seed-samesvc)
+    seed_samesvc
+    ;;
   check)
     check "${2:-all}"
     ;;
@@ -473,7 +517,7 @@ case "${1:-}" in
     store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy --ignore-not-found 2>/dev/null || true
     ;;
   *)
-    echo "usage: $0 up [plain] | seed | check [a|b|c|s|all] | down" >&2
+    echo "usage: $0 up [plain] | seed | seed-samesvc | check [a|b|c|s|all] | down" >&2
     exit 2
     ;;
 esac
