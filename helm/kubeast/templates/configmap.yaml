@@ -345,6 +345,18 @@ data:
 {{- if not (and (include "kubeast.wholeNumber" $urlTurns) (ge (int $urlTurns) 0)) }}
   {{- fail (printf "features.logSearch.urlConcurrency must be a whole number, 0 (no limit) or more (got %v)" $urlTurns) }}
 {{- end }}
+{{- $logBackend := .backend | default "" }}
+{{- if and $logBackend (not (has $logBackend (list "loki" "victorialogs"))) }}
+  {{- fail "features.logSearch.backend must be loki or victorialogs" }}
+{{- end }}
+{{- if eq $logBackend "victorialogs" }}
+{{- if gt (dig "queryMaxBytes" 0 . | int64) 0 }}
+  {{- fail "features.logSearch.queryMaxBytes reads Loki's index stats; set it to 0 with backend victorialogs" }}
+{{- end }}
+{{- if and .tenant (not (regexMatch "^[0-9]{1,10}(:[0-9]{1,10})?$" (toString .tenant))) }}
+  {{- fail "features.logSearch.tenant must be AccountID or AccountID:ProjectID with backend victorialogs" }}
+{{- end }}
+{{- end }}
   LOG_SEARCH_BACKEND: {{ .backend | quote }}
   LOG_SEARCH_URL: {{ .url | quote }}
   LOG_SEARCH_TENANT: {{ .tenant | quote }}
