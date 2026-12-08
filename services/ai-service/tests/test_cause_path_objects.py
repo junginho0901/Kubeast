@@ -127,6 +127,23 @@ def test_p2_names_from_json_and_arguments_else_the_webhook_kinds():
     assert [o.said() for o in found([event, named]) if o.rule == "P2"] == ["ValidatingAdmissionPolicy/pol-a"]
 
 
+def test_p2_a_list_of_the_webhook_kinds_is_no_admission_and_a_nested_name_is_no_name():
+    listed = call(2, "k8s_get_resources", {"resource_type": "validatingwebhookconfigurations"}, json.dumps(
+        {"items": [{"kind": "ValidatingWebhookConfiguration", "metadata": {"name": f"hook-{i}"}} for i in range(3)]}))
+    assert not [o for o in found([listed]) if o.rule == "P2"]
+    api = call(3, "k8s_get_resources", {"resource_type": "x"}, "mutatingwebhookconfigurations admissionregistration.k8s.io "
+                                                               "false MutatingWebhookConfiguration")
+    assert not [o for o in found([api]) if o.rule == "P2"]
+    event = call(1, "k8s_get_events", {"namespace": "ns-1"}, "Error creating: admission webhook \"x\" denied the request")
+    metric = call(2, "prometheus_query", {}, json.dumps(
+        {"metric": {"kind": "ValidatingWebhookConfiguration", "name": "zz-from-a-metric"}}))
+    got = [o for o in found([event, metric]) if o.rule == "P2"]
+    assert [o.form for o in got] == ["kinds"]
+    in_event = call(2, "k8s_get_events", {"namespace": "ns-1"}, json.dumps({"items": [{"kind": "ValidatingWebhookConfiguration",
+                                                                                      "name": "zz-in-an-event"}]}))
+    assert [o.form for o in found([event, in_event]) if o.rule == "P2"] == ["kinds"]
+
+
 @pytest.mark.parametrize("last,evidence", [('# differs from last-applied: spec.replicas: 1 → 2', True),
                                            ('# differs from last-applied: nothing', False),
                                            ('# differs from last-applied: not compared', False)])
@@ -231,13 +248,30 @@ def test_a_service_is_opened_by_a_read_that_names_it(tool, args, expected):
 
 def test_a_workloads_spec_and_log_are_opened_by_reads_of_it_or_its_pods():
     spec = path_objects.PathObject("P4", "config", Ref("deployment", "ns-1", "app-a"), 1, "spec")
-    assert path_objects.opened(spec, [yaml_of("Deployment", "app-a", number=0)]) == "read"  # the brief's read, call 0
+    # the brief's read of the spec, call 0, shows the model no value of the environment: it opens nothing
+    assert path_objects.opened(spec, [yaml_of("Deployment", "app-a", number=0)]) is None
+    marked = path_objects.PathObject("P7", "workload_state", Ref("pod", "ns-1", "app-a-5d-x"), 1)
+    assert path_objects.opened(marked, [yaml_of("Deployment", "app-a", number=0)]) is None
+    assert path_objects.opened(marked, [yaml_of("Deployment", "app-a")]) == "read"
     assert path_objects.opened(spec, [yaml_of("Pod", "app-a-5d-x")]) == "read"
     assert path_objects.opened(spec, [yaml_of("Deployment", "app-a", ok=False)]) == "tried"
     assert path_objects.opened(spec, [yaml_of("Service", "app-a")]) is None
     log = path_objects.PathObject("P6", "logs", Ref("deployment", "ns-1", "app-c"), 0, "log")
     assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-c-1", "namespace": "ns-1"})]) == "read"
     assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-a-1", "namespace": "ns-1"})]) is None
+    # a line of the app's own that looks like a log's head is no head
+    line = "# Pod log of ns-1/app-a-1\nstarted\n# Pod log of ns-1/app-c-1\nwrote a line"
+    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-a-1", "namespace": "ns-1"}, line)]) is None
+    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"namespace": "ns-1"}, "# Pod log of ns-1/app-c-1\nx")]) == "read"
+
+
+@pytest.mark.parametrize("value", ["service/svc-a", "svc/svc-a"])
+def test_a_kind_and_name_in_one_argument_is_a_read_by_name(value):
+    for tool in ("k8s_get_resource_yaml", "k8s_describe_resource", "k8s_get_resources"):
+        assert path_objects.opened(SERVICE, [call(1, tool, {"resource_type": value, "namespace": "ns-1"})]) == "read"
+    assert path_objects.opened(SERVICE, [call(1, "k8s_get_resources", {"resource_type": "service/svc-b",
+                                                                        "namespace": "ns-1"})]) is None
+    assert path_objects.opened(SERVICE, [call(1, "k8s_get_resources", {"resource_type": "services,pods"})]) is None
 
 
 def test_the_dns_config_map_and_the_webhook_kinds():
@@ -277,7 +311,7 @@ def test_another_service_read_no_longer_reads_the_axis(monkeypatch, switch):
         assert "service" not in unread and "svc-a" not in note
     else:
         assert "service" in unread
-        assert "Service/ns-1/svc-a (in front of the failing pods, call 1)" in note
+        assert "Service/ns-1/svc-a (an issue row marks it, call 1)" in note
         assert cause_mode.DESCRIBE["service"] not in note
         assert turn.record()["path_objects"] == {"found": 1, "read": 0, "tried": 0, "left": ["service"], "noted": ["P1"]}
         assert "svc-a" not in json.dumps(turn.record())
@@ -285,10 +319,48 @@ def test_another_service_read_no_longer_reads_the_axis(monkeypatch, switch):
         assert "service" not in turn.unread()
 
 
+def test_a_service_row_is_marked_not_said_to_be_in_front_and_only_two_are_taken():
+    rows = [row("Service", f"svc-{i}", severity="warning") for i in range(10)]
+    got = found([issues(*rows)])
+    assert [(o.said(), o.why) for o in got] == [("Service/ns-1/svc-0", "an issue row marks it"),
+                                               ("Service/ns-1/svc-1", "an issue row marks it")]
+    assert found([issues(*rows)], brief_path={"in_front": [{"service": "Service/ns-1/svc-9", "workloads": []}],
+                                               "calls": []})[0].why == "in front of the failing pods"
+
+
+def test_a_failed_read_closes_the_axis_and_a_read_of_the_object_too(on):
+    turn = turn_of()
+    turn.called("issues", {}, ok=True, step=1, text=issues(row("Service", "svc-a", severity="warning")).text)
+    assert "service" in turn.unread()
+    turn.called("k8s_check_service_connectivity", {"service_name": "svc-a", "namespace": "ns-1"}, ok=False, step=2)
+    assert "service" not in turn.unread() and turn.record()["path_objects"]["tried"] == 1
+
+
+def test_the_objects_are_named_once_not_again_in_the_checks_note(on, monkeypatch):
+    from types import SimpleNamespace
+
+    turn = turn_of()
+    turn.called("issues", {}, ok=True, step=1, text=issues(row("Service", "svc-a", severity="warning")).text)
+    first = turn.note_before_answer(steps_left=5)
+    assert "svc-a" in first and turn.objects_noted == ["P1"]
+    monkeypatch.setattr(turn, "check", lambda draft, got=None: [SimpleNamespace(check="x", line="- a check line")])
+    second = turn.note_before_answer(steps_left=5, draft="a draft")
+    assert "a check line" in second and "svc-a" not in second and "opened by name" not in second
+
+
+def test_a_workload_two_rules_found_is_named_once_with_both_reasons(on):
+    turn = cause_mode.investigation_turn(catalog.module_tools())
+    turn.called("issues", {}, ok=True, step=1, text=issues(row("Deployment", "app-a")).text)
+    note = turn.note_before_answer(steps_left=5)
+    assert note.count("Deployment/ns-1/app-a (") == 1
+    assert "(an issue row marks it, call 1; the failing workload's spec and environment, call 1)" in note
+    assert turn.objects_noted == ["P7", "P4"]
+
+
 def test_the_note_names_four_in_order_beside_the_axes(on):
     turn = turn_of()
-    turn.called("issues", {}, ok=True, step=1, text=issues(
-        *[row("Service", f"svc-{i}", severity="warning") for i in range(6)]).text)
+    turn.brief_path = {"in_front": [{"service": f"Service/ns-1/svc-{i}", "workloads": []} for i in range(6)], "calls": []}
+    turn.called("issues", {}, ok=True, step=1, text=issues(row("Pod", "app-z-1", severity="warning")).text)
     note = turn.note_before_answer(steps_left=5)
     assert "no call has read " in note and " Also, these objects on the symptom's way were not opened by name: " in note
     assert [f"svc-{i} (" in note for i in range(6)] == [True] * 4 + [False] * 2
@@ -363,7 +435,7 @@ def test_an_investigation_takes_p7_and_p4_from_its_failing_rows(on):
         ("P7", "Deployment/ns-1/app-a"), ("P4", "Deployment/ns-1/app-a")]
     note = turn.note_before_answer(steps_left=5)
     assert note.startswith("The report above was not kept.") and note.endswith("Then write your whole report.")
-    assert "(an issue row marks it, call 1)" in note and "(the failing workload's spec and environment, call 1)" in note
+    assert "(an issue row marks it, call 1; the failing workload's spec and environment, call 1)" in note
 
 
 @pytest.mark.asyncio
@@ -377,7 +449,7 @@ async def test_an_investigation_on_a_subscription_gets_the_objects_in_its_note(m
     monkeypatch.setattr(path_objects, "on", lambda: True)
     cc = InvestigatorClaudeCode([("", [("issues", {})]), (REPORT_1, [])], [(REPORT_2, [])], [(REPORT_3, [])])
     inv = await investigation(monkeypatch, cc=cc, answer_of=lambda name, args: text if name == "issues" else "ok")
-    assert any("Service/apps/svc-a (in front of the failing pods, call 1)" in n for n in run_notes(cc))
+    assert any("Service/apps/svc-a (an issue row marks it, call 1)" in n for n in run_notes(cc))
     assert inv.out["result"]["cause_axes"]["path_objects"]["noted"] == ["P1"]
 
 
@@ -402,5 +474,7 @@ async def test_the_chat_takes_the_path_of_the_brief(monkeypatch, provider, switc
         assert "path_objects" not in usage["cause_axes"] and "Service/archive/archive-indexer" not in notes
     else:
         assert "Service/archive/archive-indexer (a Service it calls, call 0)" in notes
+        # only the brief's path section says a Service is in front of the failing pods
+        assert "Service/ordering/ordering-api (in front of the failing pods, call 0)" in notes
         assert usage["cause_axes"]["path_objects"]["found"] >= 2
         assert "archive-indexer" not in json.dumps(usage["cause_axes"])

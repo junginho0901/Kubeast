@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Collection, Optional, Sequence
 
 from app.services import cause_object, switch
@@ -76,10 +76,11 @@ class PathObject:
     call: int
     form: str = ""
     of: str = ""
+    row: bool = False  # a Service an issue row names: it is marked, not shown to be in front of the failing pods
 
     @property
     def why(self) -> str:
-        return WHY[self.rule]
+        return WHY["P7"] if self.row else WHY[self.rule]
 
     def said(self) -> str:
         if self.form == "kinds":
@@ -128,6 +129,10 @@ def _call_kinds(call: Call) -> set[str]:
     return {_kind(k) for k in cause_mode._kinds(call.args)} - {""}
 
 
+# The admission kinds' own names say "webhook" without any admission having happened.
+_ADMISSION_KIND_NAME = re.compile(r"(?:Mutating|Validating)WebhookConfigurations?", re.I)
+
+
 def _named_args(call: Call) -> list[Ref]:
     """The objects a call's name arguments give (not a label selector), with the kind the argument or the call says."""
     kinds = _call_kinds(call)
@@ -139,6 +144,12 @@ def _named_args(call: Call) -> list[Ref]:
         if ref.name:
             kind = ref.kind or cause_verify._NAME_KEYS[key] or (next(iter(kinds)) if len(kinds) == 1 else "")
             out.append(Ref(kind, ref.namespace or call.ns(), ref.name))
+    for key in ("resource_type", "kind"):  # kubectl's "service/svc-a"
+        value = call.args.get(key)
+        if isinstance(value, str) and "/" in value and "," not in value:
+            word, _, name = value.partition("/")
+            if _kind(word) and cause_verify._is_name(name):
+                out.append(Ref(_kind(word), call.ns(), name))
     return out
 
 
@@ -246,6 +257,19 @@ def _differs_call(workload: Ref, calls: Sequence[Call]) -> Optional[int]:
                  and _reads_of_workload(c, workload) and cause_object.differs_entries(c.text)), None)
 
 
+def _top_objects(call: Call) -> list[dict]:
+    """The objects a kubectl read answers (its one object, or its list's items), not what is nested in them: a name a
+    metric, a trace or an event holds is the app's or the user's text."""
+    if call.tool not in cause_verify._LIST_TOOLS or call.tool == "k8s_get_events" or not call.text.lstrip().startswith("{"):
+        return []
+    try:
+        data = json.loads(call.text)
+    except (ValueError, RecursionError):
+        return []
+    items = data.get("items") if isinstance(data, dict) else None
+    return [d for d in (items if isinstance(items, list) else [data]) if isinstance(d, dict)]
+
+
 def _admission_names(calls: Sequence[Call]) -> list[tuple[Ref, int]]:
     """The webhook configurations and admission policies a result's JSON or a call's name arguments give."""
     out: dict[tuple, tuple[Ref, int]] = {}
@@ -253,7 +277,7 @@ def _admission_names(calls: Sequence[Call]) -> list[tuple[Ref, int]]:
         if not call.ok:
             continue
         refs = [r for r in _named_args(call) if r.kind in ADMISSION_KINDS]
-        for d in _objects(call):
+        for d in _top_objects(call):
             kind = _kind(d.get("kind")) if isinstance(d.get("kind"), str) else ""
             if kind in ADMISSION_KINDS:
                 meta = d.get("metadata") if isinstance(d.get("metadata"), dict) else {}
@@ -286,11 +310,11 @@ def found(calls: Sequence[Call], *, asked: tuple, limited: bool, outside: Collec
     out: dict[tuple, PathObject] = {}
     namespace = asked[0] if asked else ""
 
-    def add(rule: str, axis: str, ref: Ref, call: int, form: str = "", of: str = "") -> None:
+    def add(rule: str, axis: str, ref: Ref, call: int, form: str = "", of: str = "", row: bool = False) -> None:
         if form != "kinds" and not (cause_verify._is_name(ref.name)
                                     and (not ref.namespace or cause_verify._is_name(ref.namespace))):
             return
-        out.setdefault((form, ref.key()), PathObject(rule, axis, ref, call, form, of))
+        out.setdefault((form, ref.key()), PathObject(rule, axis, ref, call, form, of, row))
 
     def hops(side: str) -> list[tuple[Ref, list]]:
         return [(r, h["workloads"]) for h in (brief_path or {}).get(side, [])
@@ -300,9 +324,12 @@ def found(calls: Sequence[Call], *, asked: tuple, limited: bool, outside: Collec
     # P1
     for ref, _workloads in hops("in_front"):
         add("P1", cause_mode.SERVICE, ref, 0)
+    marked_services = 0
     for call, _d, ref in rows:
-        if ref.kind == "service" and (not namespace or ref.namespace == namespace):
-            add("P1", cause_mode.SERVICE, ref, call.number)
+        if (ref.kind == "service" and (not namespace or ref.namespace == namespace) and marked_services < MAX_MARKED
+                and ("", ref.key()) not in out):
+            marked_services += 1
+            add("P1", cause_mode.SERVICE, ref, call.number, row=True)
     for call in calls:
         if call.ok and call.tool == _CONNECTIVITY:
             for ref in _named_args(call):
@@ -320,7 +347,8 @@ def found(calls: Sequence[Call], *, asked: tuple, limited: bool, outside: Collec
     subject, failing = _subject(asked, calls, brief_path)
     # P2
     if not limited:
-        evidence = next((c.number for c in calls if c.ok and _ADMISSION_EVIDENCE.search(c.text or "")), None)
+        evidence = next((c.number for c in calls if c.ok and _ADMISSION_EVIDENCE.search(
+            _ADMISSION_KIND_NAME.sub(" ", c.text or ""))), None)
         if evidence is None:
             evidence = _differs_call(subject, calls)
         if evidence is not None:
@@ -396,10 +424,10 @@ def _kubectl_names(call: Call, obj: PathObject) -> bool:
 
 def _opens(call: Call, obj: PathObject) -> bool:
     """Whether a call reads the object by name (it may have failed)."""
-    if obj.form == "log":
-        return cause_verify._reads_logs_of(call, obj.ref)
+    if obj.form == "log":  # the head of a log answer is its first line: a line of the app's own is no head
+        return cause_verify._reads_logs_of(replace(call, text=(call.text or "").partition("\n")[0]), obj.ref)
     if obj.form == "spec" or obj.ref.kind in _OWNED or obj.ref.kind in ("pod", "replicaset"):
-        return _reads_of_workload(call, obj.ref)
+        return call.number > 0 and _reads_of_workload(call, obj.ref)  # the brief's read of it shows no env value
     if obj.form == "kinds":
         if call.tool not in _OBJECT_READS or not _call_kinds(call) & _WEBHOOKS:
             return False
@@ -423,13 +451,23 @@ def opened(obj: PathObject, calls: Sequence[Call]) -> Optional[str]:
 # The note's words
 
 
+def grouped(objects: Sequence[PathObject]) -> list[list[PathObject]]:
+    """The objects by what the note says of them: an object two rules found (a workload marked by a row and its spec) is
+    named once, with both reasons."""
+    out: dict[str, list[PathObject]] = {}
+    for o in objects:
+        out.setdefault(o.said(), []).append(o)
+    return list(out.values())
+
+
 def note_part(objects: Sequence[PathObject], offered: Collection[str]) -> str:
     """The note's part on the objects not opened: at most MAX_SHOWN by name, with the tools offered to read them."""
     if not objects:
         return ""
-    named = "; ".join(f"{o.said()} ({o.why}, call {o.call})" for o in objects[:MAX_SHOWN])
-    if len(objects) > MAX_SHOWN:
-        named += f"; … and {len(objects) - MAX_SHOWN} more"
+    groups = grouped(objects)
+    named = "; ".join(f"{g[0].said()} (" + "; ".join(f"{o.why}, call {o.call}" for o in g) + ")" for g in groups[:MAX_SHOWN])
+    if len(groups) > MAX_SHOWN:
+        named += f"; … and {len(groups) - MAX_SHOWN} more"
     tools = ", ".join(tool + use for tool, use in _NOTE_TOOLS if tool in offered)
     return ("these objects on the symptom's way were not opened by name: " + named + ". Read each by name"
             + (f" ({tools})" if tools else "") + ", or say in one short line why it cannot matter; a list of its kind, or "

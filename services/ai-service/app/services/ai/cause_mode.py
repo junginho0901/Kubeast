@@ -817,9 +817,9 @@ class Turn:
         self.notes += 1
         self.noted = self.noted or bool(unread or objects)
         if objects:
-            from app.services.ai.path_objects import MAX_SHOWN
+            from app.services.ai.path_objects import MAX_SHOWN, grouped
 
-            self.objects_noted = [o.rule for o in objects[:MAX_SHOWN]]
+            self.objects_noted = [o.rule for g in grouped(objects)[:MAX_SHOWN] for o in g]
         if found or open_lines:
             self.checked, self.noted_checks = True, [f.check for f in found]
             self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
