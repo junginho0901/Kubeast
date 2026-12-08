@@ -50,6 +50,8 @@ type tempo struct {
 	http *http.Client
 	// vt reads VictoriaTraces' Tempo API: its path prefix and its tenant headers.
 	vt bool
+	// jaegerV1 reads VictoriaTraces' Jaeger v1 API instead (a copy used to read one trace's resource attributes).
+	jaegerV1 bool
 	// service, when set, is read through its cluster's API server as the person, by proxy.
 	service *logsearch.ServiceRef
 	proxy   jaegerProxy
@@ -59,6 +61,9 @@ func newTempo(cfg Config) *tempo { return &tempo{cfg: cfg, http: &http.Client{Ti
 
 func (t *tempo) prefix() string {
 	if t.vt {
+		if t.jaegerV1 {
+			return victoriaTracesJaegerPrefix
+		}
 		return victoriaTracesPrefix
 	}
 	return ""

@@ -164,19 +164,35 @@ func TestVictoriaTracesTenantRule(t *testing.T) {
 }
 
 func TestVictoriaTracesSearchLeavesOutSpansOfAnotherClusterOrNamespace(t *testing.T) {
-	body := `{"traces":[{"traceID":"aa","spanSets":[{"matched":3,"spans":[
-		{"spanID":"01","name":"mine","startTimeUnixNano":"1","durationNanos":"1","attributes":[{"key":"k8s.cluster.name","value":{"stringValue":"x"}}]},
-		{"spanID":"02","name":"other-cluster","startTimeUnixNano":"1","durationNanos":"1","attributes":[{"key":"k8s.cluster.name","value":{"stringValue":"other"}}]},
-		{"spanID":"03","name":"other-ns","startTimeUnixNano":"1","durationNanos":"1","attributes":[{"key":"resource.k8s.namespace.name","value":{"stringValue":"billing"}}]}]}]},
-		{"traceID":"bb","spanSets":[{"matched":1,"spans":[{"spanID":"04","name":"all-other","startTimeUnixNano":"1","durationNanos":"1","attributes":[{"key":"k8s.cluster.name","value":{"stringValue":"other"}}]}]}]}]}`
-	vt, _ := recordingStore(t, func(string) string { return body })
+	// the Tempo answer names no resource on its spans (as VictoriaTraces' does); the Jaeger v1 answer per trace does
+	search := `{"traces":[{"traceID":"aa","spanSets":[{"matched":4,"spans":[
+		{"spanID":"01","name":"mine","startTimeUnixNano":"1","durationNanos":"1"},
+		{"spanID":"02","name":"other-cluster","startTimeUnixNano":"1","durationNanos":"1"},
+		{"spanID":"03","name":"other-ns","startTimeUnixNano":"1","durationNanos":"1"},
+		{"spanID":"05","name":"no-resource","startTimeUnixNano":"1","durationNanos":"1"}]}]},
+		{"traceID":"bb","spanSets":[{"matched":1,"spans":[{"spanID":"04","name":"all-other","startTimeUnixNano":"1","durationNanos":"1"}]}]}]}`
+	proc := func(cluster, ns string) string {
+		return `{"tags":[{"key":"k8s.cluster.name","type":"string","value":"` + cluster + `"},{"key":"k8s.namespace.name","type":"string","value":"` + ns + `"}]}`
+	}
+	jaegerAnswer := map[string]string{
+		"aa": `{"data":[{"spans":[{"spanID":"01","processID":"p1"},{"spanID":"02","processID":"p2"},{"spanID":"03","processID":"p3"},{"spanID":"05","processID":"p4"}],
+			"processes":{"p1":` + proc("x", "shop") + `,"p2":` + proc("other", "shop") + `,"p3":` + proc("x", "billing") + `,"p4":{"tags":[]}}}]}`,
+		"bb": `{"data":[{"spans":[{"spanID":"04","processID":"p1"}],"processes":{"p1":` + proc("other", "shop") + `}}]}`,
+	}
+	vt, _ := recordingStore(t, func(path string) string {
+		if id, ok := strings.CutPrefix(path, "/select/jaeger/api/traces/"); ok {
+			return jaegerAnswer[strings.TrimLeft(id, "0")]
+		}
+		return search
+	})
+	body := search
 	own := map[string]*Place{"vt": {Kind: BackendVictoriaTraces, URL: vt.URL, Registered: true, ClusterValue: "x"}}
 	s := ownStoreWith(t, installConfig(vt.URL), own)
 	res, err := s.Search(context.Background(), Scope{Cluster: "vt", Namespace: "shop"}, `{}`, winStart, winEnd, 5, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Traces) != 1 || len(res.Traces[0].Spans) != 1 || res.Traces[0].Spans[0].Name != "mine" || res.Hidden != 3 || res.Traces[0].Matched != 1 {
+	if len(res.Traces) != 1 || len(res.Traces[0].Spans) != 1 || res.Traces[0].Spans[0].Name != "mine" || res.Hidden != 4 || res.Traces[0].Matched != 1 {
 		t.Fatalf("%+v", res)
 	}
 	// the same answer from a Tempo is not looked through: the store holds the scope

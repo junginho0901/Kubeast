@@ -253,7 +253,7 @@ func (s *Store) Search(ctx context.Context, sc Scope, query string, start, end t
 	}
 	res, err := rd.tempo.search(ctx, q, start, end, limit, spss)
 	if rd.kind == BackendVictoriaTraces && err == nil {
-		res, res.Hidden = dropForeignSpans(res, attrs)
+		res, err = rd.tempo.keepScopedSpans(ctx, res, attrs)
 	}
 	return res, err
 }
