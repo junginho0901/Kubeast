@@ -26,7 +26,7 @@ export function searchReadGaps(read: Partial<SearchRead> | undefined): Record<st
 export function searchReadGapsText(read: Partial<SearchRead> | undefined): string {
   const errors = read?.errors ?? []
   const cut = read?.cut ?? []
-  return `${errors.length ? ` · ${errors.length} kinds failed: ${errors.map((e) => e.type).join(', ')}` : ''}${
+  return `${errors.length ? ` · kinds failed: ${errors.length} (${errors.map((e) => e.type).join(', ')})` : ''}${
     cut.length ? ` · kinds read only up to the first ${cut[0].limit}: ${cut.map((c) => c.type).join(', ')}` : ''
   }`
 }

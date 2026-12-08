@@ -87,7 +87,7 @@ export function ResourceModal({
     data: { kind: KIND_BY_TYPE[selectedResourceType], ...failureFields('', listError) },
   } : {
     source: 'ResourceModal',
-    summary: `${selectedStat?.name ?? selectedResourceType} list — ${resourceCount}${searchQuery ? ` (search "${searchQuery}")` : ''}`,
+    summary: `${selectedStat?.name ?? selectedResourceType} list: ${resourceCount}${searchQuery ? ` (search "${searchQuery}")` : ''}`,
     data: {
       visible_items: filteredResources.slice(0, 30).map((r) => {
         const kind = KIND_BY_TYPE[selectedResourceType]

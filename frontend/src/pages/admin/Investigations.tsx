@@ -85,7 +85,7 @@ export default function Investigations() {
     r.status === 'skipped' ? skipReason(r, tr).text : undefined
 
   useAIContext(data ? {
-    summary: `alert investigation reports ${total}${shownFilter.status ? ` (status ${shownFilter.status})` : ''}${shownFilter.cluster ? ` (cluster ${shownFilter.cluster})` : ''}`,
+    summary: `alert investigation reports: ${total}${shownFilter.status ? ` (status ${shownFilter.status})` : ''}${shownFilter.cluster ? ` (cluster ${shownFilter.cluster})` : ''}`,
     data: {
       filters: { status: shownFilter.status || undefined, cluster: shownFilter.cluster || undefined, page: shownPage },
       items: rows.map((r) => ({

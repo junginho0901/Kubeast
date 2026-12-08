@@ -132,7 +132,7 @@ describe('choosing another namespace on the Pods tab', () => {
     const html = render(qc)
     expect(html).toContain('front-0')
     expect(html).not.toContain('web-0')
-    expect(chat.current?.summary).toContain('web 1 Pod(s)')
+    expect(chat.current?.summary).toContain('Pod monitoring — web Pod: 1 live usage')
     expect(JSON.stringify(chat.current?.data)).toContain('front-0')
     expect(JSON.stringify(chat.current?.data)).not.toContain('web-0')
     stop()

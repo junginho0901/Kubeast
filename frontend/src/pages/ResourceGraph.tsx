@@ -285,7 +285,7 @@ export default function ResourceGraph() {
 
     return {
       source: 'base' as const,
-      summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · nodes ${shown.nodes} of ${totalNodes}, edges ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
+      summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · nodes: ${shown.nodes} of ${totalNodes}, edges: ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
       data: {
         forbidden_kinds: refusedKinds.length ? refusedKinds : undefined,
         filters: {

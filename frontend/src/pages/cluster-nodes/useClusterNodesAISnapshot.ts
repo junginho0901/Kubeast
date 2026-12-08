@@ -51,7 +51,7 @@ export function useClusterNodesAISnapshot({
     if (highCpu.length > 0) alerts.push(`CPU 85%+ ${highCpu.length}`)
     if (highMem.length > 0) alerts.push(`Mem 85%+ ${highMem.length}`)
     const alertStr = alerts.length ? `, ${alerts.join(', ')}` : ''
-    const summary = `${prefix}nodes ${nodes.length} (Ready ${readyCount}${alertStr})`
+    const summary = `${prefix}nodes: ${nodes.length} (Ready ${readyCount}${alertStr})`
 
     const nodesWithMetric = pagedNodes.map((n) => {
       const metric = metricsMap.get(n.name)

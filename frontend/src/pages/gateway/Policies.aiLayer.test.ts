@@ -54,7 +54,7 @@ describe('Gateway Policies, told to the floating chat', () => {
     expect(layer.data?.forbidden_kinds).toEqual(['BackendTrafficPolicy'])
     expect(layer.data?.stats?.kinds).toContain('BackendTrafficPolicy (builtin, no permission)')
     expect(layer.data?.stats?.kinds).not.toContain('BackendTrafficPolicy (builtin, 0)')
-    expect(layer.summary).toContain('Gateway policies 1 · kinds without permission to view: BackendTrafficPolicy · kinds that could not be loaded: ClientTrafficPolicy')
+    expect(layer.summary).toContain('Gateway policies: 1 · kinds without permission to view: BackendTrafficPolicy · kinds that could not be loaded: ClientTrafficPolicy')
   })
 
   it('names a kind whose list failed with the reason its chip shows', () => {
@@ -63,7 +63,7 @@ describe('Gateway Policies, told to the floating chat', () => {
     expect(html).toMatch(/data-testid="policy-kind-failed"[^>]*>[^]*?ClientTrafficPolicy/)
     expect(layer.data?.failed_kinds).toEqual([{ kind: 'ClientTrafficPolicy', reason: TIMEOUT }])
     expect(layer.data?.stats?.kinds).toContain('ClientTrafficPolicy (builtin, not read)')
-    expect(layer.summary).toContain('Gateway policies 1 · kinds without permission to view: BackendTrafficPolicy · kinds that could not be loaded: ClientTrafficPolicy')
+    expect(layer.summary).toContain('Gateway policies: 1 · kinds without permission to view: BackendTrafficPolicy · kinds that could not be loaded: ClientTrafficPolicy')
   })
 
   it('counts the kinds it read, and says nothing of refusals when there is none', () => {

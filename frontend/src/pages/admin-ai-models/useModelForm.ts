@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ModelConfigResponse } from '@/services/api'
 import { PROVIDER_CATALOG, getDefaultModel, getProvider, keyVariableMissing, type ProviderDef } from '@/constants/modelCatalog'
 import { urlProblem } from '@/utils/urlField'
-import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
+import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useResultFor } from '@/hooks/useResultFor'
 import { buildOptions, listDefault, modelListError, modelOptions, splitLimits, type LimitsError } from './helpers'
 
@@ -61,6 +61,7 @@ export function useModelForm() {
   })
 
   const updateMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: ({ id, data }: { id: number; data: any }) => api.updateModelConfig(id, data),
     onSuccess: (_, { id, data }) => {
       invalidateModelQueries()

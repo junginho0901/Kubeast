@@ -70,7 +70,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
 
   useAIContext(isPods ? (podPage.data ? {
     source: 'PodGroupList',
-    summary: `${group.ownerKind} ${group.ownerName} Pod list — ${stats?.total ?? 0} (graph group ${group.count})${health ? ` · ${health}` : ''}${q ? ` · search "${q}"` : ''}`,
+    summary: `${group.ownerKind} ${group.ownerName} Pod list — Pod: ${stats?.total ?? 0} (graph group: ${group.count})${health ? ` · ${health}` : ''}${q ? ` · search "${q}"` : ''}`,
     data: {
       stats: stats ? { total: stats.total, health: stats.health, top_reasons: stats.top_reasons } : undefined,
       visible_items: rows.map((p) => ({
@@ -80,7 +80,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
     },
   } : null) : {
     source: 'PodGroupList',
-    summary: `${group.kind} group ${group.name} — ${group.count}`,
+    summary: `${group.kind} group ${group.name} — count: ${group.count}`,
     data: { visible_items: memberRows.map((name) => ({ kind: group.kind, name, namespace: group.namespace || undefined })) },
   }, [isPods, podPage.data, stats, rows, group, health, q, memberRows])
 

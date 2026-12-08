@@ -170,7 +170,7 @@ export default function AlertInbox() {
     summary: `no alert inbox — ${inbox === 'aiOff' ? 'AI(ai.enabled)' : 'alert investigation (features.alertInvestigation.enabled)'} is off, so no alerts come in`,
     data: { cluster: currentCluster, inbox_off: inbox === 'aiOff' ? 'ai.enabled' : 'features.alertInvestigation.enabled' },
   } : data ? {
-    summary: `alerts ${total} (firing ${counts.firing}, stale ${counts.stale}, resolved ${counts.resolved})${shown.status ? ` — ${shown.status} only` : ''}`,
+    summary: `alerts: ${total} (firing ${counts.firing}, stale ${counts.stale}, resolved ${counts.resolved})${shown.status ? ` — ${shown.status} only` : ''}`,
     data: {
       cluster: currentCluster,
       refused: refusedReason ?? undefined,
@@ -481,7 +481,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
 
   useAIContext(data ? {
     source: 'AlertDetailModal',
-    summary: `alerts — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
+    summary: `alert — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
     data: {
       alertname: data.alertname, severity: data.severity, status: data.status, live: liveState ?? undefined,
       // why "live" is missing: the store's list was cut before this alert, not answered yet, failed, or no store

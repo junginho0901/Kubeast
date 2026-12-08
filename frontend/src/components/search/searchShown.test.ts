@@ -101,7 +101,7 @@ describe('what Advanced Search tells the floating chat', () => {
     const gappedRead = { ...shopRead, errors: [{ type: 'services', error: 'services is forbidden' }], cut: [{ type: 'pods', limit: 2, remaining: 5 }] }
     const unreadable = { ...searchedOf('!!data', gappedRead, []), unreadable: 'Unexpected operator' }
     const layer = searchLayer(unreadable, '!!data', { namespace: 'shop', types: ['pods', 'services'], read: gappedRead })
-    expect(layer?.summary).toBe('advanced search — query: "!!data" expression not readable: Unexpected operator · 1 kinds failed: services · kinds read only up to the first 2: pods')
+    expect(layer?.summary).toBe('advanced search — query: "!!data" expression not readable: Unexpected operator · kinds failed: 1 (services) · kinds read only up to the first 2: pods')
     expect(layer?.data).toEqual({
       query: '!!data', namespace: 'shop', selected_resource_types: ['pods', 'services'], expression_unreadable: 'Unexpected operator',
       complete: false, failed_types: [{ type: 'services', reason: 'services is forbidden' }], cut_types: [{ type: 'pods', first: 2, of: 7 }],
@@ -112,7 +112,7 @@ describe('what Advanced Search tells the floating chat', () => {
     const failedRead = { items: [], namespace: '', types: ['pods'], errors: [{ type: 'pods', error: 'pods is forbidden' }], cut: [] }
     const unreadable = { ...searchedOf('status.phase ==', failedRead, []), unreadable: 'Expected expression after == at character 15' }
     const layer = searchLayer(unreadable, 'status.phase ==', { namespace: '', types: ['pods'], read: failedRead })
-    expect(layer?.summary).toBe('advanced search — query: "status.phase ==" expression not readable: Expected expression after == at character 15 · 1 kinds failed: pods')
+    expect(layer?.summary).toBe('advanced search — query: "status.phase ==" expression not readable: Expected expression after == at character 15 · kinds failed: 1 (pods)')
     expect(layer?.data).toEqual({
       query: 'status.phase ==', selected_resource_types: ['pods'], expression_unreadable: 'Expected expression after == at character 15',
       complete: false, failed_types: [{ type: 'pods', reason: 'pods is forbidden' }], cut_types: undefined,
@@ -130,7 +130,7 @@ describe('what Advanced Search tells the floating chat', () => {
   it('says the types the read failed when every list failed, not a complete 0', () => {
     const failedRead = { items: [], errors: [{ type: 'pods', error: 'pods is forbidden' }, { type: 'services', error: 'etcdserver: request timed out' }], cut: [] }
     const layer = searchLayer(null, RUNNING, { namespace: '', types: ['pods', 'services'], read: failedRead })
-    expect(layer?.summary).toBe(`advanced search 0 results — query: "${RUNNING}" · 2 kinds failed: pods, services`)
+    expect(layer?.summary).toBe(`advanced search 0 results — query: "${RUNNING}" · kinds failed: 2 (pods, services)`)
     expect(layer?.data).toMatchObject({
       total: 0, complete: false,
       failed_types: [{ type: 'pods', reason: 'pods is forbidden' }, { type: 'services', reason: 'etcdserver: request timed out' }],

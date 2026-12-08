@@ -154,6 +154,7 @@ export default function Account() {
           <div className="relative w-full max-w-xs" ref={languageDropdownRef}>
             <button
               type="button"
+              data-testid="language-toggle"
               onClick={() => setIsLanguageDropdownOpen((prev) => !prev)}
               className="flex w-full items-center justify-between rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 hover:bg-slate-700/40"
               aria-haspopup="listbox"
@@ -174,6 +175,7 @@ export default function Account() {
               <div className="absolute z-20 mt-2 w-full rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-lg">
                 <button
                   type="button"
+                  data-testid="language-en"
                   onClick={() => {
                     setLanguage('en')
                     setIsLanguageDropdownOpen(false)
@@ -188,6 +190,7 @@ export default function Account() {
                 </button>
                 <button
                   type="button"
+                  data-testid="language-ko"
                   onClick={() => {
                     setLanguage('ko')
                     setIsLanguageDropdownOpen(false)

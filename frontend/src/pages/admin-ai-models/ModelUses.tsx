@@ -1,4 +1,4 @@
-import { announceDone } from '@/services/createdNoticeStore'
+import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import CustomDropdown, { type DropdownOption } from '@/components/CustomDropdown'
@@ -32,6 +32,7 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
   const confirm = useConfirm()
   const uses = useQuery({ queryKey: ['model-configs', 'uses'], queryFn: () => api.listModelUses() })
   const choose = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: ({ use, configId }: { use: ChosenUse; configId: number | null }) => api.setModelUse(use, configId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['model-configs'] }), // the cards' "Used for" too
   })
@@ -59,7 +60,7 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
         : tr('admin.aiModels.perUse.confirmChoose', 'Use "{{name}}" for {{use}}? What it reads then goes to that model, at that model\'s price.', { use: label(u.use), name }),
       confirmLabel: tr('admin.aiModels.perUse.confirm', 'Change'),
     })
-    if (ok) choose.mutate({ use: u.use, configId }, { onSuccess: () => announceDone(window.location.pathname, 'admin.aiModels.perUse.chosen', '{{use}}: {{model}}', { use: label(u.use), model: name }) })
+    if (ok) choose.mutate({ use: u.use, configId }, { onSuccess: () => announceDone(window.location.pathname, 'admin.aiModels.perUse.chosen', '{{use}}: {{model}}', { useKey: u.use, use: LABEL[u.use], model: name }) })
   }
 
   return (

@@ -52,7 +52,7 @@ export default function GPUDashboard() {
     const unhealthy = plugins.filter((p) => devicePluginState(p) === 'unhealthy')
     const freeCount = Math.max(0, data.total_gpu_allocatable - data.total_gpu_used)
     const prefix = unhealthy.length > 0 || allocationRate >= 90 ? '⚠️ ' : ''
-    const summary = `${prefix}GPU ${data.total_gpu_used}/${data.total_gpu_allocatable} allocated (${allocationRate}%), nodes ${data.gpu_nodes.length}, Pod: ${data.gpu_pods.length}`
+    const summary = `${prefix}GPU ${data.total_gpu_used}/${data.total_gpu_allocatable} allocated (${allocationRate}%), nodes: ${data.gpu_nodes.length}, Pod: ${data.gpu_pods.length}`
 
     const interpretations: string[] = []
     for (const p of unhealthy) {

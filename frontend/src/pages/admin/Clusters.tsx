@@ -210,6 +210,7 @@ export default function AdminClusters() {
                     <div className="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
                       <button
                         type="button"
+                        data-testid={`cluster-test-${c.id}`}
                         onClick={() => runTest(c.id)}
                         disabled={testing[c.id]}
                         aria-busy={testing[c.id] || undefined}

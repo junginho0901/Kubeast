@@ -268,7 +268,7 @@ describe('the overview: ten node boxes a page, each of at most twelve cards', ()
   it('tells the floating chat the page shown and how many of each box\'s pods it draws', () => {
     const html = render(summaryOf(reversed, (n) => (n === 'node-002' ? 110 : 3)))
     const layer = chat.layers.get('ClusterViewNodeBoxes')
-    expect(layer?.summary).toBe(`cluster view Node boxes page 1/100 — Node 1000 in all, 1-10: ${boxes(html).map((n) => (n === 'node-002' ? 'node-002 Pod 12 of 110' : `${n} Pod 3`)).join(', ')}`)
+    expect(layer?.summary).toBe(`cluster view Node boxes page 1/100 — Node: 1000 in all, 1-10: ${boxes(html).map((n) => (n === 'node-002' ? 'node-002 Pod: 12 of 110' : `${n} Pod: 3`)).join(', ')}`)
     expect(layer?.data).toEqual({
       node_boxes: {
         pagination: { current_page: 1, total_pages: 100, page_size: NODE_BOXES_PER_PAGE, total_count: 1000, showing_count: 10 },
@@ -276,11 +276,11 @@ describe('the overview: ten node boxes a page, each of at most twelve cards', ()
         boxes: boxes(html).map((node) => ({ node, pods_shown: node === 'node-002' ? 12 : 3, pods_total: node === 'node-002' ? 110 : 3 })),
       },
     })
-    expect(boxPageLayer(2, 3, 25, [{ node: 'x', shown: 5, total: 5 }], 'web')?.summary).toBe("cluster view Node boxes page 2/3 — Node 25 in all, 11-20 · search 'web': x Pod 5")
+    expect(boxPageLayer(2, 3, 25, [{ node: 'x', shown: 5, total: 5 }], 'web')?.summary).toBe("cluster view Node boxes page 2/3 — Node: 25 in all, 11-20 · search 'web': x Pod: 5")
     // a node not Ready says so, in the summary and the box's data
     const marked = boxPageLayer(1, 1, 2, [{ node: 'x', shown: 3, total: 3, status: 'NotReady,SchedulingDisabled' }, { node: 'y', shown: 3, total: 3, status: 'Ready' }], '')
     expect({ summary: marked?.summary, boxes: (marked?.data?.node_boxes as { boxes: unknown[] }).boxes }).toEqual({
-      summary: 'cluster view Node boxes page 1/1 — Node 2 in all, 1-2: x (NotReady,SchedulingDisabled) Pod 3, y Pod 3',
+      summary: 'cluster view Node boxes page 1/1 — Node: 2 in all, 1-2: x (NotReady,SchedulingDisabled) Pod: 3, y Pod: 3',
       boxes: [{ node: 'x', status: 'NotReady,SchedulingDisabled', pods_shown: 3, pods_total: 3 }, { node: 'y', pods_shown: 3, pods_total: 3 }],
     })
   })
@@ -288,7 +288,7 @@ describe('the overview: ten node boxes a page, each of at most twelve cards', ()
   it('draws a small cluster as one page, nothing outlined, its layer kept while the overview shows', () => {
     const html = render(summaryOf(['cp-0', 'node-001', 'node-002', 'node-003']))
     // the layer stays while the overview is on screen, so it never comes back as the newest (top) window
-    expect(chat.layers.get('ClusterViewNodeBoxes')?.summary).toBe('cluster view Node boxes page 1/1 — Node 4 in all, 1-4: cp-0 Pod 3, node-001 Pod 3, node-002 Pod 3, node-003 Pod 3')
+    expect(chat.layers.get('ClusterViewNodeBoxes')?.summary).toBe('cluster view Node boxes page 1/1 — Node: 4 in all, 1-4: cp-0 Pod: 3, node-001 Pod: 3, node-002 Pod: 3, node-003 Pod: 3')
     expect({ boxes: boxes(html), footer: footer(html), outlined: attr(html, 'data-page-cells') ?? null }).toEqual({
       boxes: ['cp-0', 'node-001', 'node-002', 'node-003'], footer: 'Showing 1-4 of 4', outlined: null,
     })

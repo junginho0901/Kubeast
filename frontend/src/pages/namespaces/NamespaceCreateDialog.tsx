@@ -57,7 +57,7 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
           <button type="button" onClick={onClose} className={modalButton.cancel} disabled={isCreating}>
             {tr('namespaces.create.cancel', 'Cancel')}
           </button>
-          <button type="button" onClick={handleCreate} disabled={!isValidNsName(newNsName) || isCreating} className={modalButton.primary}>
+          <button type="button" data-testid="namespace-create-confirm" onClick={handleCreate} disabled={!isValidNsName(newNsName) || isCreating} className={modalButton.primary}>
             {isCreating
               ? tr('namespaces.create.creating', 'Creating...')
               : tr('namespaces.create.submit', 'Create')}

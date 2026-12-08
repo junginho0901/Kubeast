@@ -152,10 +152,10 @@ export function boxPageLayer(page: number, totalPages: number, total: number, bo
   if (boxes.length === 0) return null
   const { start, end } = cellsOfPage(page, total)
   const searched = search ? ` · search '${search}'` : ''
-  const each = boxes.map((b) => `${b.node}${notReadyText(b.status)} ${b.shown < b.total ? `Pod ${b.shown} of ${b.total}` : `Pod ${b.total}`}`)
+  const each = boxes.map((b) => `${b.node}${notReadyText(b.status)} ${b.shown < b.total ? `Pod: ${b.shown} of ${b.total}` : `Pod: ${b.total}`}`)
   return {
     source: 'ClusterViewNodeBoxes',
-    summary: `cluster view Node boxes page ${page}/${totalPages} — Node ${total} in all, ${start + 1}-${end}${searched}: ${each.join(', ')}`,
+    summary: `cluster view Node boxes page ${page}/${totalPages} — Node: ${total} in all, ${start + 1}-${end}${searched}: ${each.join(', ')}`,
     data: {
       node_boxes: {
         pagination: { current_page: page, total_pages: totalPages, page_size: NODE_BOXES_PER_PAGE, total_count: total, showing_count: boxes.length },

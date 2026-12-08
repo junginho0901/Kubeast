@@ -29,7 +29,7 @@ import { ownLevelChangeAsksSignIn } from './admin-users/ownLevel'
 import { passwordResetOffered } from './admin-users/passwordReset'
 import { usersMatching } from './admin/adminListSearch'
 import { useDismiss } from '@/hooks/useDismiss'
-import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
+import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
 import { CreatedNotice } from '@/components/CreatedNotice'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
@@ -92,7 +92,7 @@ export default function AdminUsers() {
   }
   const updateRoleMutation = useMutation({
     mutationFn: ({ userId, roleId }: { userId: string; roleId: number }) => api.adminUpdateUserRole(userId, roleId),
-    onMutate: () => setActionError(null),
+    onMutate: () => { setActionError(null); clearDone() },
     onSuccess: (_data, vars) => {
       const roleName = roles.find((r) => r.id === vars.roleId)?.name
       if (ownLevelChangeAsksSignIn(me?.id, vars.userId, roleName)) {
@@ -115,7 +115,7 @@ export default function AdminUsers() {
 
   const bulkUpdateRoleMutation = useMutation({
     mutationFn: async ({ userIds, roleId }: { userIds: string[]; roleId: number }) => readBulkRoleAnswer(await api.adminBulkUpdateRole(userIds, roleId)),
-    onMutate: () => setActionError(null),
+    onMutate: () => { setActionError(null); clearDone() },
     onSuccess: ({ failed }, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       if (failed.length > 0) {
@@ -168,7 +168,7 @@ export default function AdminUsers() {
   })
   const unlockMutation = useMutation({
     mutationFn: ({ userId }: { userId: string }) => api.adminUnlockUser(userId),
-    onMutate: () => setActionError(null),
+    onMutate: () => { setActionError(null); clearDone() },
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       announceDone(window.location.pathname, 'adminUsers.unlocked', 'Unlocked {{user}}', { user: userLabel(vars.userId) })
@@ -237,6 +237,7 @@ export default function AdminUsers() {
   })
 
   const updateUserMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: ({ userId, payload }: { userId: string; payload: { name?: string; team?: string; role_id?: number } }) =>
       api.adminUpdateUser(userId, payload),
     onSuccess: (_data, vars) => {
@@ -532,6 +533,7 @@ export default function AdminUsers() {
               return (
                 <tr
                   key={u.id}
+                  data-testid={`user-row-${u.email ?? u.id}`}
                   ref={idx === 0 ? firstRowRef : undefined}
                   className={`border-t border-slate-700 text-slate-200 ${isPending ? 'bg-amber-950/10' : ''}`}
                 >
@@ -575,6 +577,7 @@ export default function AdminUsers() {
                     >
                       <button
                         type="button"
+                        data-testid={`user-role-${u.email ?? u.id}`}
                         disabled={isUpdating || isBlocked}
                         onClick={(e) => {
                           // the table scrolls inside its card: near its bottom the menu opens upward, where it is not cut off
@@ -610,6 +613,7 @@ export default function AdminUsers() {
                                 key={role.id}
                                 type="button"
                                 role="menuitem"
+                                data-testid={`user-role-option-${role.name}`}
                                 onClick={() => {
                                   setOpenRoleDropdownUserId(null)
                                   if (role.id === currentRoleId) return
@@ -700,6 +704,7 @@ export default function AdminUsers() {
                     ) : (
                     <button
                       type="button"
+                      data-testid={`user-delete-${u.email ?? u.id}`}
                       disabled={isDeleting || isBlocked}
                       onClick={async () => {
                         const ok = await confirm({

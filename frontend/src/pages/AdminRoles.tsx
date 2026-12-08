@@ -16,7 +16,7 @@ import { newRolePermissions, roleReadsNoList } from '@/utils/permissions'
 import { customRoleGroup, roleEditEndsSessions, roleGroupSlug, takenRoleName, type TakenRoleName } from '@/utils/roleGroup'
 import { useConfirm } from '@/services/confirm'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
+import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
 import { failureOf } from '@/hooks/useRefresh'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { rolesMatching } from './admin/adminListSearch'
@@ -117,6 +117,7 @@ export default function AdminRoles() {
   })
 
   const updateMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: ({ id, ...req }: { id: number; name: string; description: string; permissions: string[] }) =>
       api.adminUpdateRole(id, req),
     onSuccess: (_, req) => {
@@ -219,6 +220,7 @@ export default function AdminRoles() {
           </p>
         </div>
         <button
+          data-testid="role-add"
           onClick={openCreate}
           className="btn btn-primary flex items-center gap-2"
         >
@@ -269,7 +271,7 @@ export default function AdminRoles() {
                   ? allUsers.filter((u) => u.role?.id === role.id).length
                   : null
                 return (
-                <tr key={role.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-700 text-slate-200">
+                <tr key={role.id} data-testid={`role-row-${role.name}`} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-700 text-slate-200">
                   <td className="px-4 py-3 font-medium">
                     <button
                       type="button"
@@ -331,6 +333,7 @@ export default function AdminRoles() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
                       <button
+                        data-testid={`role-edit-${role.name}`}
                         onClick={() => openEdit(role)}
                         className="rounded-sm p-1.5 text-slate-500 hover:text-primary-400 hover:bg-primary-950/30 transition-colors"
                         title={tr('adminRoles.edit', 'Edit')}
@@ -339,6 +342,7 @@ export default function AdminRoles() {
                       </button>
                       {!role.is_system && (
                         <button
+                          data-testid={`role-delete-${role.name}`}
                           onClick={async () => {
                             const ok = await confirm({
                               title: tr('adminRoles.deleteTitle', 'Delete role'),
@@ -471,7 +475,7 @@ export default function AdminRoles() {
               <button type="button" onClick={closeModal} className={modalButton.cancel} disabled={isSaving}>
                 {tr('adminRoles.cancel', 'Cancel')}
               </button>
-              <button type="button" onClick={handleSubmit} disabled={isSaving || !!nameTaken} className={modalButton.primary}>
+              <button type="button" data-testid="role-save" onClick={handleSubmit} disabled={isSaving || !!nameTaken} className={modalButton.primary}>
                 <Check className="w-4 h-4" />
                 {isSaving
                   ? tr('adminRoles.saving', 'Saving...')

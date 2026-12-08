@@ -129,6 +129,7 @@ export default function AdminOrganizations() {
           />
           <button
             type="submit"
+            data-testid="team-add"
             disabled={createMutation.isPending}
             className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
           >
@@ -184,6 +185,7 @@ export default function AdminOrganizations() {
           return (
             <tr
               key={item.id}
+              data-testid={`team-row-${item.name}`}
               ref={idx === 0 ? firstRowRef : undefined}
               className="hover:bg-slate-900/60 transition-colors"
             >
@@ -207,6 +209,7 @@ export default function AdminOrganizations() {
               <td className="px-4 py-2.5 text-right">
               <button
                 type="button"
+                data-testid={`team-delete-${item.name}`}
                 onClick={async () => {
                   const ok = await confirm({
                     title: tr('adminOrg.deleteDialogTitle', 'Delete team'),

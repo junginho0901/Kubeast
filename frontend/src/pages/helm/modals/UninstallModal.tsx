@@ -163,6 +163,7 @@ export default function UninstallModal({
           </button>
           <button
             type="button"
+            data-testid="helm-uninstall-confirm"
             onClick={() => applyMutation.mutate()}
             disabled={!nameMatches || applying || loading}
             className="btn h-9 text-sm bg-red-600 hover:bg-red-700 text-white disabled:opacity-40 inline-flex items-center gap-2"

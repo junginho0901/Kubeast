@@ -153,7 +153,7 @@ export default function GPUPods() {
     const prefix = notRunning > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}GPU Pod: ${total} (requested ${totalGpuRequested}${notRunning ? `, NotRunning ${notRunning}` : ''})`,
+      summary: `${prefix}GPU Pod: ${total} (requested: ${totalGpuRequested}${notRunning ? `, NotRunning ${notRunning}` : ''})`,
       data: {
         filters: { search: searchQuery || undefined },
         // each company's pods and the GPUs they still ask for; the charts' statuses and nodes, every one

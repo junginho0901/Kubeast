@@ -81,14 +81,14 @@ describe('the Services window of the Dashboard', () => {
     const html = window({})
     expect(html).toContain('No services')
     expect(html).toContain('Total 0')
-    expect(chat.current?.summary).toBe('Services list — 0')
+    expect(chat.current?.summary).toBe('Services list: 0')
     expect(chat.current?.data).toEqual({ visible_items: [] })
   })
 
   it('lists the rows of a list that answered', () => {
     const html = window({ resources: [{ name: 'web', namespace: 'shop', type: 'ClusterIP', cluster_ip: '10.0.0.10' }] })
     expect(html).toContain('Total 1')
-    expect(chat.current?.summary).toBe('Services list — 1')
+    expect(chat.current?.summary).toBe('Services list: 1')
     expect(chat.current?.data?.visible_items).toMatchObject([{ kind: 'Service', name: 'web', namespace: 'shop' }])
   })
 })

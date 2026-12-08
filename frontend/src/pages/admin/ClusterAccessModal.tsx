@@ -27,6 +27,8 @@ import { grantsMatching } from './clusterAccessView'
 // offered as a per-cluster grant.
 const ACCOUNT_LEVEL_ROLES = new Set(['Pending', 'Member'])
 
+const showNearest = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' })
+
 export default function ClusterAccessModal({
   cluster,
   onClose,
@@ -142,12 +144,12 @@ export default function ClusterAccessModal({
         </p>
 
         {refusal && (
-          <p className="mt-3 text-xs break-words text-red-300" role="alert" data-testid="cluster-access-refusal">
+          <p key={refusal} ref={showNearest} className="mt-3 text-xs break-words text-red-300" role="alert" data-testid="cluster-access-refusal">
             {tr('cluster.access.changeError', 'Not changed: {{reason}}', { reason: refusal })}
           </p>
         )}
         {changed && (
-          <p className="mt-3 text-xs break-words text-notice-text-succeeded" role="status" data-testid="cluster-access-changed">{changed}</p>
+          <p key={changed} ref={showNearest} className="mt-3 text-xs break-words text-notice-text-succeeded" role="status" data-testid="cluster-access-changed">{changed}</p>
         )}
 
         {grants.length > 0 && (

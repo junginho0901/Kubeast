@@ -15,7 +15,7 @@ import { usePendingAccessRequestCount } from '@/hooks/usePendingAccessRequestCou
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { utcTitle } from '@/utils/time'
 import { givesChartBoundRole } from '@/utils/adminAccess'
-import { announceDone } from '@/services/createdNoticeStore'
+import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { failureText } from '@/utils/failureText'
 import { sameGroupRefusal } from '@/utils/roleGroup'
 import { parsePermissions } from '@/utils/permissions'
@@ -114,6 +114,7 @@ export default function AccessRequests() {
     return r ? `${r.user_name} (${r.user_email}) · ${r.cluster_name} · ${r.role}` : id
   }
   const approve = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: (id: string) => api.adminApproveAccessRequest(id, notes[id] ?? ''),
     onSuccess: (_, id) => { setError(null); invalidate(); announceDone(window.location.pathname, 'accessRequests.admin.approved', 'Approved {{who}}', { who: who(id) }) },
     onError: (err: any) => {
@@ -122,6 +123,7 @@ export default function AccessRequests() {
     },
   })
   const reject = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: (id: string) => api.adminRejectAccessRequest(id, notes[id] ?? ''),
     onSuccess: (_, id) => { setError(null); invalidate(); announceDone(window.location.pathname, 'accessRequests.admin.rejected', 'Rejected {{who}}', { who: who(id) }) },
     onError: (err: any) => setError(failureText(err)),

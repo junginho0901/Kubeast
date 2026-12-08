@@ -23,14 +23,14 @@ describe('buildClusterViewSnapshot', () => {
   it('counts the nodes whose STATUS starts with Ready as ready, and the cordoned ones, naming both', () => {
     const snap = buildClusterViewSnapshot({ nodes, summary, selectedNamespace: 'all' })!
     expect(snap.data.stats).toMatchObject({ total_nodes: 5, ready_nodes: 2, cordoned_nodes: 2, total_pods: 12, warning_pods: 2, error_pods: 1 })
-    expect(snap.summary).toContain('⚠️ cluster view · nodes 5 (Ready 2, SchedulingDisabled 2), Pod: 12 (errors 1, warnings 2)')
+    expect(snap.summary).toContain('⚠️ cluster view · nodes: 5 (Ready 2, SchedulingDisabled 2), Pod: 12 (errors 1, warnings 2)')
     expect({ notReady: snap.data.nodes_not_ready, cordoned: snap.data.nodes_cordoned }).toEqual({ notReady: ['n1', 'n2', 'n4'], cordoned: ['n3', 'n4'] })
   })
 
   it('follows the live node list: a node turning NotReady, a node added and one removed change the counts', () => {
     const ready = [{ name: 'a', status: 'Ready' }, { name: 'b', status: 'Ready' }]
     const before = buildClusterViewSnapshot({ nodes: ready, summary, selectedNamespace: 'all' })!
-    expect({ stats: before.data.stats, notReady: before.data.nodes_not_ready, summary: before.summary.includes('nodes 2 (Ready 2)') }).toMatchObject({
+    expect({ stats: before.data.stats, notReady: before.data.nodes_not_ready, summary: before.summary.includes('nodes: 2 (Ready 2)') }).toMatchObject({
       stats: { total_nodes: 2, ready_nodes: 2, cordoned_nodes: 0 }, notReady: undefined, summary: true,
     })
     const turned = buildClusterViewSnapshot({ nodes: [{ name: 'a', status: 'Ready' }, { name: 'b', status: 'NotReady' }, { name: 'c', status: 'Ready,SchedulingDisabled' }], summary, selectedNamespace: 'all' })!
@@ -45,7 +45,7 @@ describe('buildClusterViewSnapshot', () => {
     const snap = buildClusterViewSnapshot({ nodes, summary, selectedNamespace: 'all', search: 'web' })!
     expect(snap.data.filters).toEqual({ namespace: 'all', search: 'web' })
     expect(snap.data.stats).toMatchObject({ total_pods: 12, matched_pods: 5, warning_pods: 2, error_pods: 1 })
-    expect(snap.summary).toContain("⚠️ cluster view · nodes 5 (Ready 2, SchedulingDisabled 2), Pod: 12 · search 'web' 5 (errors 1, warnings 2)")
+    expect(snap.summary).toContain("⚠️ cluster view · nodes: 5 (Ready 2, SchedulingDisabled 2), Pod: 12 · search 'web': 5 (errors 1, warnings 2)")
   })
 
   it('without a search there is no matched count', () => {

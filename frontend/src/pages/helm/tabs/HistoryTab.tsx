@@ -113,6 +113,7 @@ export default function HistoryTab({
                     {!isCurrent && canRollback && (
                       <button
                         type="button"
+                        data-testid={`helm-rollback-${h.revision}`}
                         onClick={(e) => {
                           // Stop the row's onClick from opening the
                           // inspect modal underneath the rollback one.

@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { clearCreated, createdText, placeNotice, useCreatedNotice, useDoneNotice, doneText, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
+import { clearCreated, createdText, placeNotice, useCreatedNotice, useDoneNotice, doneText, noticesGone, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
 
 const SHOWN = 5
 
@@ -19,7 +19,11 @@ export function CreatedNotice({ fallback = false, pathname: path }: { fallback?:
   const doneNotice = useDoneNotice()
   const here = notice && notice.path === pathname ? notice : null
   const done = doneNotice && doneNotice.path === pathname ? doneNotice : null
-  useEffect(() => { if ((notice && notice.path !== pathname) || (doneNotice && doneNotice.path !== pathname)) clearCreated() }, [notice, doneNotice, pathname])
+  const lastPath = useRef(pathname)
+  useEffect(() => {
+    if (noticesGone(lastPath.current, pathname, [notice?.path, doneNotice?.path])) clearCreated()
+    lastPath.current = pathname
+  }, [notice, doneNotice, pathname])
   if ((!here && !done) || (fallback && placed)) return null
   const names = (list: CreatedObject[]) => list.slice(0, SHOWN).map(createdText).join(', ')
     + (list.length > SHOWN ? ` ${t('yamlCreate.createdMore', { defaultValue: 'and {{count}} more', count: list.length - SHOWN })}` : '')

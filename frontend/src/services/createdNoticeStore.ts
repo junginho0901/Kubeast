@@ -51,7 +51,20 @@ export function useDoneNotice(): DoneLine | null {
 export function doneText(t: (key: string, opts: Record<string, unknown>) => string, d: DoneLine): string {
   const values = { ...d.values }
   if (Array.isArray(values.groups)) values.what = (values.groups as string[]).map((g) => t(`cluster.admin.savedGroup.${g}`, { defaultValue: g })).join(', ')
+  if (typeof values.useKey === 'string') values.use = t(`admin.aiModels.use.${values.useKey}`, { defaultValue: String(values.use) })
   return t(d.key, { defaultValue: d.fallback, ...values })
+}
+
+// A line goes when the address changes to somewhere else than its own; one told for the page about to open (a delete that
+// goes back to the list) is kept while the address is still the old one.
+export function noticesGone(lastPath: string, pathname: string, paths: (string | undefined)[]): boolean {
+  return lastPath !== pathname && paths.some((p) => p !== undefined && p !== pathname)
+}
+
+export function clearDone(): void {
+  if (!doneCurrent) return
+  doneCurrent = null
+  emit()
 }
 
 export function clearCreated(): void {

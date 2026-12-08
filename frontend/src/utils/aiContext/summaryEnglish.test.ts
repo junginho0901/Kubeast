@@ -15,4 +15,11 @@ describe('what the screens tell the floating chat is English whatever the viewer
       .map(([p, n]) => `${p.slice(SRC.length)}:${n}`))
     expect(bad).toEqual([])
   })
+
+  it('a file that hands the chat a layer says nothing in Korean outside a translated string, a log or a comment', () => {
+    const bad = files(SRC).filter((f) => !/chatStreamManager\.ts$/.test(f) && /source: '|\bsummary\b/.test(readFileSync(f, 'utf8'))).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)
+      .filter(([, , l]) => /[가-힣]/.test(l.replace(/\{\/\*.*?\*\/\}|\s\/\/.*$/g, '')) && !/^\s*(\/\/|\*|\/\*)/.test(l) && !/\bt\(|\btr\(|console\.|defaultValue|i18n|\[useAIContext\]/.test(l))
+      .map(([p, n]) => `${p.slice(SRC.length)}:${n}`))
+    expect(bad).toEqual([])
+  })
 })

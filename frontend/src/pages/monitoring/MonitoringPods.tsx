@@ -114,7 +114,7 @@ export default function MonitoringPods({
     const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     return {
       source: 'base' as const,
-      summary: `Pod monitoring — ${nsLabel} ${items.length} Pod(s) ${refreshFailure ? 'usage, old values after a failed refresh' : 'live usage'}`,
+      summary: `Pod monitoring — ${nsLabel} Pod: ${items.length} ${refreshFailure ? 'usage, old values after a failed refresh' : 'live usage'}`,
       data: {
         tab: 'pods',
         ...(refreshFailure ? { refresh_failed: refreshFailureForChat(refreshFailure) } : {}),

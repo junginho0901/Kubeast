@@ -1,4 +1,4 @@
-import { announceDone } from '@/services/createdNoticeStore'
+import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +28,7 @@ export default function UpgradePreviewModal({
   const [error, setError] = useState<string | null>(null)
 
   const applyMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: () =>
       api.helm.upgradeValues(namespace, name, { values, dryRun: false }),
     onSuccess: () => {
@@ -108,6 +109,7 @@ export default function UpgradePreviewModal({
           </button>
           <button
             type="button"
+            data-testid="helm-upgrade-confirm"
             onClick={() => applyMutation.mutate()}
             disabled={applying || noChange || !!preview.failed}
             className="btn btn-primary h-9 text-sm disabled:opacity-40 inline-flex items-center gap-2"

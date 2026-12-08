@@ -163,8 +163,7 @@
       "hint": "Stores the report as it stands with your name, the time and your note. Fix or exempt findings first (annotations kubeast.io/hygiene-exempt and kubeast.io/hygiene-exempt-reason).",
       "notePlaceholder": "Findings and actions taken (optional)",
       "button": "Sign off",
-      "saved": "Signed off at {{when}}.",
-      "failed": "The sign-off was not saved."
+      "saved": "Signed off at {{when}}."
     },
     "message": {
       "privileged": "privileged: {{containers}}",
@@ -316,8 +315,7 @@
       "hint": "Stores the report as it stands with your name, the time and your note, so the review can be shown later. Change any access on the Users, Clusters and API keys pages first.",
       "notePlaceholder": "Findings and actions taken (optional)",
       "button": "Sign off",
-      "saved": "Review signed off at {{when}}.",
-      "failed": "The sign-off was not saved."
+      "saved": "Review signed off at {{when}}."
     },
     "auth": {
       "password": "Password",
@@ -366,7 +364,6 @@
       "notePlaceholder": "Note (optional)",
       "own": "Your own request — another admin must decide.",
       "chartBound": "The chart binds this role on the cluster: only a global admin or an Admin of this cluster can approve it.",
-      "failed": "The decision was not saved.",
       "approved": "Approved {{who}}",
       "rejected": "Rejected {{who}}"
     },
@@ -380,8 +377,7 @@
       "pendingShort": "Request pending",
       "list": "My requests",
       "cancel": "Cancel",
-      "sent": "Request sent. An admin will review it; once approved you will be signed out and back in with the role.",
-      "failed": "The request was not sent."
+      "sent": "Request sent. An admin will review it; once approved you will be signed out and back in with the role."
     },
     "modal": {
       "title": "Request temporary access",

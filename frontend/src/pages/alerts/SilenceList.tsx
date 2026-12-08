@@ -1,4 +1,4 @@
-import { announceDone } from '@/services/createdNoticeStore'
+import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +31,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   // per cluster: another cluster's list is never shown while this one loads
   const { data, isLoading, error } = useQuery({ queryKey: ['alert-inbox', 'silences', currentCluster], queryFn: api.listAlertSilences, retry: false })
   const expire = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: (id: string) => api.expireAlertSilence(id),
     onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
@@ -46,7 +47,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
 
   useAIContext(data ? {
     source: 'SilenceList',
-    summary: `silences on this cluster's alerts ${silences.length} (this cluster's ${own}, other scopes ${silences.length - own})`,
+    summary: `silences on this cluster's alerts: ${silences.length} (this cluster's ${own}, other scopes ${silences.length - own})`,
     data: {
       silences: silences.map((s) => ({
         state: s.state, scope: scopeOf(s), matchers: s.matchers, created_by: s.createdBy || undefined, comment: s.comment || undefined,

@@ -152,6 +152,7 @@ export default function Namespaces() {
         <div className="flex flex-wrap items-center gap-2">
           {isWriteRole && (
             <button
+              data-testid="namespace-create"
               onClick={() => setCreateDialogOpen(true)}
               className="btn btn-primary flex items-center gap-2"
             >

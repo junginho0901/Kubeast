@@ -153,7 +153,7 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
     const total = policies.length
     return {
       source: 'base' as const,
-      summary: `${nsLabel} ${config.aiSummaryLabel} ${total}`,
+      summary: `${nsLabel} ${config.aiSummaryLabel}: ${total}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total },
