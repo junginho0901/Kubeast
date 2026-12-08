@@ -261,7 +261,7 @@ type FoundTrace struct {
 type SearchResult struct {
 	Traces         []FoundTrace `json:"traces"`
 	EffectiveQuery string       `json:"effectiveQuery"`
-	// Hidden counts spans a VictoriaTraces answer held of another cluster or namespace.
+	// Hidden counts spans a VictoriaTraces answer held that are not the scope's or could not be shown to be (no resource, another one, no answer in time).
 	Hidden int `json:"hidden,omitempty"`
 }
 
