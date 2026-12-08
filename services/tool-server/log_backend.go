@@ -14,6 +14,18 @@ func logWords(loki, victoriaLogs string) string {
 	return loki
 }
 
+// logWordsFor is logWords for an answer that names its cluster's log store kind (k8s-service's `backend`): loki or
+// victorialogs decide the words, an answer that names none leaves it to the installation's kind.
+func logWordsFor(backend, loki, victoriaLogs string) string {
+	switch backend {
+	case "victorialogs":
+		return victoriaLogs
+	case "loki":
+		return loki
+	}
+	return logWords(loki, victoriaLogs)
+}
+
 const (
 	victoriaLogsCutHint             = "The result is cut: do not answer from it. Aggregate (| stats by (…) count() n, | first 10 by (n desc)), add filters or narrow the window, then query again."
 	victoriaLogsNoPatternsHint      = "No patterns in the window: no line matched. Widen since, or count lines with loki_query."
