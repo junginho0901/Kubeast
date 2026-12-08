@@ -182,10 +182,11 @@ clear_regs() { # the registrations of both clusters emptied
 }
 drop_users() {
   local id
-  [ "${#USER_IDS[@]}" -gt 0 ] || return 0
-  for id in "${USER_IDS[@]}"; do
+  [ -s "$OUT/user-ids.txt" ] || return 0
+  while read -r id; do
+    [ -n "$id" ] || continue
     curl -sS -o /dev/null -X DELETE -H "Authorization: Bearer $TOKEN" -H 'X-Requested-With: XMLHttpRequest' "$GATEWAY/api/v1/auth/admin/users/$id" || true
-  done
+  done <"$OUT/user-ids.txt"
 }
 make_user() { # make_user <name> <grant json>: prints the new user's token
   local name="$1" grant="$2" email role created uid
@@ -197,7 +198,7 @@ make_user() { # make_user <name> <grant json>: prints the new user's token
     "$GATEWAY/api/v1/auth/admin/users")
   uid=$(echo "$created" | jq -r '.id // empty')
   if [ -z "$uid" ] || [ "$uid" = null ]; then echo "kit: user $name not created (role '$role'): $created" >&2; exit 3; fi
-  USER_IDS+=("$uid")
+  echo "$uid" >>"$OUT/user-ids.txt" # make_user runs in $(...): an array here would die with the subshell
   curl -sS -o /dev/null -X PUT -H "Authorization: Bearer $TOKEN" -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' \
     -d "$grant" "$GATEWAY/api/v1/auth/admin/users/$uid/cluster-roles/$OTHER"
   login_token "$email" "$PW"
