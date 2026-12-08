@@ -11,7 +11,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 MODE="${1:-}"
-case "$MODE" in loki|vl|mix|big) ;; *) echo "usage: $0 loki|vl|mix|big" >&2; exit 2 ;; esac
+case "$MODE" in loki|vl|mix|big|s5) ;; *) echo "usage: $0 loki|vl|mix|big|s5" >&2; exit 2 ;; esac
 GATEWAY="${KUBEAST_GATEWAY:-http://localhost:30080}"
 KUBECONFIG_PATH="${KUBECONFIG_PATH:-$ROOT/.kubeconfig-kind}"
 MAIN="${KIND_CLUSTER_NAME:-kubeast}"
@@ -72,6 +72,60 @@ s11() {
   jq -S 'del(.. | .effectiveQuery? , .query?) | .findings |= map(select(.check != "error_log_patterns")) | .findings_total = (.findings | length) | .normal |= (. // [] | map(select(. != "error_log_patterns"))) | .not_run |= (. // [] | map(select(.check != "error_log_patterns")))' "$OUT/s11.json" > "$OUT/s11.norm" 2>/dev/null || cp "$OUT/s11.json" "$OUT/s11.norm"
 }
 
+# S5 by hand in VL-1, now a script: a temporary Member user with the Read role on $CL (no resource.node.shell) reads all
+# namespaces, the hidden namespace's lines must not come back (the grant, then the user, are removed at the end, also when
+# the script stops: probe_cleanup is on the EXIT trap). The password is random and never printed.
+# limit=1 only means something when the newest line of the store is a hidden one: seed.sh foreign puts it in (after
+# smoke.sh vl, since it is not in Loki), then `smoke.sh s5` runs this alone. Without it the limit=1 line is SKIP.
+PROBE_EMAIL="${S5_PROBE_EMAIL:-vl1probe@example.com}"
+PROBE_UID=""
+adm() { curl -sS -H "Authorization: Bearer $TOKEN" -H 'X-Requested-With: XMLHttpRequest' "$@"; }
+probe_user_ids() { adm "$GATEWAY/api/v1/auth/admin/users" | jq -r --arg e "$PROBE_EMAIL" '(if type == "array" then . else (.users // .items // []) end) | .[] | select(.email == $e) | .id' || true; }
+probe_cleanup() {
+  [ -n "$PROBE_UID" ] || return 0
+  adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$PROBE_UID/cluster-roles/$CL" || true
+  adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$PROBE_UID" || true
+  PROBE_UID=""
+}
+s5_probe() {
+  local pw uid="" role="" tok="" id pcode lim
+  if [ "$PROBE_EMAIL" != "vl1probe@example.com" ]; then say FAIL S5 "S5_PROBE_EMAIL must be the default vl1probe@example.com: the probe deletes every user with that address"; return 0; fi
+  trap probe_cleanup EXIT
+  pw="$(openssl rand -hex 16)Aa1!"
+  for id in $(probe_user_ids); do adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$id" || true; done
+  role=$(adm "$GATEWAY/api/v1/auth/roles" | jq -r '(if type == "array" then . else (.roles // .items // []) end) | map(select(.name | ascii_downcase == "member")) | .[0].id' || true)
+  if [ -z "$role" ] || [ "$role" = null ]; then say FAIL S5 "probe user not created (no Member role id)"; return 0; fi
+  uid=$(adm -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" --argjson r "$role" '{name:"vl1 probe",email:$e,password:$p,role_id:$r}')" "$GATEWAY/api/v1/auth/admin/users" | jq -r '.id // empty' || true)
+  if [ -z "$uid" ]; then say FAIL S5 "probe user not created (Member role id $role)"; return 0; fi
+  PROBE_UID="$uid"
+  pcode=$(adm -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d '{"role":"Read"}' "$GATEWAY/api/v1/auth/admin/users/$uid/cluster-roles/$CL" || echo 000)
+  if [ "$pcode" != 200 ] && [ "$pcode" != 204 ]; then say FAIL S5 "Read grant for the probe user answered $pcode"; probe_cleanup; return 0; fi
+  tok=$(curl -s -o /dev/null -D - -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" '{email:$e,password:$p}')" "$GATEWAY/api/v1/auth/login" | awk -f "$ROOT/scripts/session-token.awk" || true)
+  if [ -n "$tok" ]; then
+    for lim in 1 500; do
+      if [ "$lim" = 1 ]; then
+        get s5-admin1 "/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=1&q=error"
+        if ! jq -e '.lines[0].namespace == "kubeast-node-shell"' "$OUT/s5-admin1.json" >/dev/null 2>&1; then
+          say SKIP S5 "Read user, limit=1: the newest line is not a hidden-namespace one, the check cannot fail (run seed.sh foreign, then smoke.sh s5)"
+          continue
+        fi
+      fi
+      CODE=$(curl -sS -o "$OUT/s5-probe-limit$lim.json" -w '%{http_code}' -H "Authorization: Bearer $tok" "$GATEWAY/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=$lim&q=error" || echo 000)
+      ok S5 "Read user, limit=$lim: status $CODE, lines read, hiddenNamespace named, no line of kubeast-node-shell" \
+        jq -e '.hiddenNamespace == "kubeast-node-shell" and (.lines | length) > 0 and ([.lines[] | select(.namespace == "kubeast-node-shell" or (.line | test("hidden shell|newest hidden")))] | length) == 0' "$OUT/s5-probe-limit$lim.json"
+    done
+  else
+    say FAIL S5 "probe user could not sign in"
+  fi
+  probe_cleanup
+}
+
+if [ "$MODE" = s5 ]; then
+  s5_probe
+  echo "FAIL count: $FAILS" | tee -a "$OUT/summary.txt"
+  exit $((FAILS > 0))
+fi
+
 if [ "$MODE" = loki ]; then
   s7; s11
   get s16f "/api/v1/cluster/features?cluster=$CL"
@@ -123,35 +177,8 @@ get s4s "/api/v1/cluster/logsearch/query?cluster=$CL&start=$W0&end=$W2&q=$(enc '
 [ "$CODE" = 200 ] && say PASS S4 'options( inside a string passes' || say FAIL S4 "status $CODE for the string case"
 # S5 hidden namespace, S6 node stream
 get s5 "/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=500&q=hidden+shell"
-ok S5 "all namespaces: no node shell line unless hiddenNamespace is false" bash -c "jq -e '(.hiddenNamespace == true and ((.lines|length) == 0)) or (.hiddenNamespace != true)' '$OUT/s5.json'"
-# S5 by hand in VL-1, now a script: a temporary Member user with the Read role on $CL (no resource.node.shell) reads all
-# namespaces, the hidden namespace's lines must not come back (the grant, then the user, are removed at the end).
-# The password is random and never printed. Newest hidden line for the limit=1 case: seed-foreign.jsonl (seed.sh vl).
-PROBE_EMAIL="${S5_PROBE_EMAIL:-vl1probe@example.com}"
-adm() { curl -sS -H "Authorization: Bearer $TOKEN" -H 'X-Requested-With: XMLHttpRequest' "$@"; }
-probe_user_ids() { adm "$GATEWAY/api/v1/auth/admin/users" | jq -r --arg e "$PROBE_EMAIL" '(if type == "array" then . else (.users // .items // []) end) | .[] | select(.email == $e) | .id'; }
-s5_probe() {
-  local pw uid role tok id
-  pw="$(openssl rand -hex 16)Aa1!"
-  for id in $(probe_user_ids); do adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$id" || true; done
-  role=$(adm "$GATEWAY/api/v1/auth/roles" | jq -r '(if type == "array" then . else (.roles // .items // []) end) | map(select(.name | ascii_downcase == "member")) | .[0].id')
-  uid=$(adm -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" --argjson r "${role:-null}" '{name:"vl1 probe",email:$e,password:$p,role_id:$r}')" "$GATEWAY/api/v1/auth/admin/users" | jq -r '.id // empty')
-  if [ -z "$uid" ] || [ -z "$role" ] || [ "$role" = null ]; then say FAIL S5 "probe user not created (Member role id '${role:-none}')"; return 0; fi
-  adm -o /dev/null -X PUT -H 'Content-Type: application/json' -d '{"role":"Read"}' "$GATEWAY/api/v1/auth/admin/users/$uid/cluster-roles/$CL"
-  tok=$(curl -s -o /dev/null -D - -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" '{email:$e,password:$p}')" "$GATEWAY/api/v1/auth/login" | awk -f "$ROOT/scripts/session-token.awk")
-  if [ -n "$tok" ]; then
-    local lim
-    for lim in 1 500; do
-      CODE=$(curl -sS -o "$OUT/s5-probe-limit$lim.json" -w '%{http_code}' -H "Authorization: Bearer $tok" "$GATEWAY/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=$lim&q=error")
-      ok S5 "Read user, limit=$lim: status $CODE, lines read, hiddenNamespace named, no line of kubeast-node-shell" \
-        jq -e '.hiddenNamespace == "kubeast-node-shell" and (.lines | length) > 0 and ([.lines[] | select(.namespace == "kubeast-node-shell" or (.line | test("hidden shell|newest hidden")))] | length) == 0' "$OUT/s5-probe-limit$lim.json"
-    done
-  else
-    say FAIL S5 "probe user could not sign in"
-  fi
-  adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$uid/cluster-roles/$CL" || true
-  adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$uid" || true
-}
+# the admin holds resource.node.shell: the answer has no hiddenNamespace and the hidden namespace's lines are in it (vl1/s5-admin-limit500.json)
+ok S5 "admin (has resource.node.shell): no hiddenNamespace, the node shell namespace's line is read" bash -c "jq -e '.hiddenNamespace == null and ([.lines[]? | select(.namespace == \"kubeast-node-shell\")] | length) > 0' '$OUT/s5.json'"
 s5_probe
 get s6 "/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=500&q=node+stream"
 ok S6 "all namespaces: the stream with no namespace is not read" bash -c "! grep -q 'without a namespace' '$OUT/s6.json'"
@@ -179,14 +206,14 @@ say PASS S10 "first 5 by (n desc) in a range query: status $CODE (200 = works; o
 # S11 anomalies
 s11
 if [ -n "$LOKI_RUN" ] && diff -q "$OUT/s11.norm" "$LOKI_RUN/s11.norm" >/dev/null 2>&1; then say PASS S11 "anomalies equal to the Loki run"; else say FAIL S11 "anomalies differ from the Loki run (diff $OUT/s11.norm $LOKI_RUN/s11.norm)"; fi
-ok S11 "new error shape caught (needs seed-anomaly.jsonl)" jq -e '[.findings[] | select(.check == "error_log_patterns" and .new == true)] | length > 0' "$OUT/s11.json"
+ok S11 "new error shape caught (needs seed-anomaly.jsonl)" jq -e '[.findings[] | select(.check == "error_log_patterns" and .new == true and (tostring | contains("new shape never seen before")))] | length > 0' "$OUT/s11.json"
 # S12 limits
 # needs deploy/victorialogs/seed-big.sh (about 45 MiB in vl-big); timeout=1s is a Kubeast setting, tried by hand:
 # helm upgrade ... --set features.logSearch.timeout=1s, then a regex query like _msg:~"(x+x+)+y" must answer 504
 say SKIP S12 "32 MiB cut: run smoke.sh big after seed-big.sh (its 250 pods and big lines make S3 stream_context and S10 differ, so the other checks run before it)"
 # S13 tenant: the cluster's tenant 12:34 reads only the two tenant lines
 restore() { curl -sS -o /dev/null -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"log_search_tenant":"","log_search_url":"","log_search_service":""}' "$GATEWAY/api/v1/clusters/$CL" || true; }
-trap restore EXIT
+trap 'probe_cleanup; restore' EXIT
 # a tenant alone is no store of its own: the cluster names the store URL with it
 get s13p "/api/v1/clusters/$CL" -X PATCH -H 'Content-Type: application/json' -d '{"log_search_url":"http://kubeast-b-control-plane:31428","log_search_tenant":"12:34"}'
 get s13 "/api/v1/cluster/logsearch?$RANGE&q=tenant"

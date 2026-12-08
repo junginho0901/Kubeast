@@ -93,8 +93,7 @@ straddle_job() {
         {key: "k8s.cluster.name", value: {stringValue: $cl}},
         {key: "k8s.namespace.name", value: {stringValue: $ns}}]},
       scopeSpans: [{scope: {name: "tracestore-mix"}, spans: [{traceId: $tid, spanId: $sid, name: "straddle", kind: 3,
-        startTimeUnixNano: "%s000000000", endTimeUnixNano: "%s000000000",
-        attributes: [{key: "k8s.cluster.name", value: {stringValue: $cl}}, {key: "k8s.namespace.name", value: {stringValue: $ns}}]}]}]}]}')
+        startTimeUnixNano: "%s000000000", endTimeUnixNano: "%s000000000"}]}]}]}')
   cmd="S=\$(date +%s); E=\$((S + 1)); curl -sS --fail-with-body -X POST -H 'Content-Type: application/json'"
   for h in "$@"; do cmd+=" -H '$h'"; done
   cmd+=" --data \"\$(printf '%s' '$tmpl' | sed \"s/%s000000000/\${S}000000000/; s/%s000000000/\${E}000000000/\")\" 'http://$ep$path'"

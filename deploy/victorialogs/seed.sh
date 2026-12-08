@@ -5,6 +5,8 @@
 # BASE is written to deploy/victorialogs/.seed-base for smoke.sh. Port-forwards are closed by their PID at the end.
 #
 #   deploy/victorialogs/seed.sh [vl|loki|both]     (default both)
+#   deploy/victorialogs/seed.sh anomaly            (S11 shape lines into both; once per seed, needs .seed-base)
+#   deploy/victorialogs/seed.sh foreign            (S5 limit=1 newest hidden lines into VictoriaLogs only; run after smoke.sh vl, then smoke.sh s5)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,11 +29,16 @@ trap cleanup EXIT
 
 kind get kubeconfig --name "$STORE" > "$TMP/kubeconfig"
 
-if [ "$WHAT" = anomaly ]; then
-  # the new error shape lines (S11) go into both stores on top of the seed already there: same BASE, same file, no tenant lines
-  WHAT=both
-  SEED_FILE=seed-anomaly.jsonl
+if [ "$WHAT" = anomaly ] || [ "$WHAT" = foreign ]; then
+  # anomaly: the new error shape lines (S11) go into both stores on top of the seed already there: same BASE, same file, no tenant lines
+  # foreign: the newest foreign and hidden-namespace lines (S5 limit=1) go into VictoriaLogs only, after the Loki comparison is done
+  [ -s "$HERE/.seed-base" ] || { echo "no .seed-base: run seed.sh first" >&2; exit 1; }
+  [ ! -e "$HERE/.$WHAT-seeded" ] || { echo "$WHAT lines are already in: run seed.sh again to start over" >&2; exit 1; }
+  if [ "$WHAT" = anomaly ]; then WHAT=both; SEED_FILE=seed-anomaly.jsonl; : >"$HERE/.anomaly-seeded"
+  else WHAT=vl; SEED_FILE=seed-foreign.jsonl; : >"$HERE/.foreign-seeded"; fi
   SEED_BASE="$(cat "$HERE/.seed-base")"
+else
+  rm -f "$HERE/.anomaly-seeded" "$HERE/.foreign-seeded"
 fi
 BASE="${SEED_BASE:-$(( $(date +%s) / 60 * 60 ))}"
 echo "$BASE" > "$HERE/.seed-base"
@@ -86,5 +93,5 @@ case "$WHAT" in
   vl) seed_vl ;;
   loki) seed_loki ;;
   both) seed_vl; seed_loki ;;
-  *) echo "usage: $0 [vl|loki|both]" >&2; exit 2 ;;
+  *) echo "usage: $0 [vl|loki|both|anomaly|foreign]" >&2; exit 2 ;;
 esac
