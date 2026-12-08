@@ -10,6 +10,13 @@
 #   scripts/kind-victorialogs.sh loki-smoke  # Kubeast on Loki with the seed lines readable (cluster "default" = kind-dev)
 #   scripts/kind-victorialogs.sh loki     # Kubeast back on the Loki of scripts/kind-logsearch.sh
 #   scripts/kind-victorialogs.sh down     # VictoriaLogs and the second collectors removed; Kubeast back on Loki
+#
+# One store kind per cluster (deploy/victorialogs/smoke-mix.sh, the head of that file tells the two scenes):
+#   scripts/kind-victorialogs.sh mix-rbac && scripts/kind-victorialogs.sh mix-seed   # Service reads through kubeast-b; mix lines
+#   scripts/kind-victorialogs.sh loki-smoke && MIX_SCENE=1 deploy/victorialogs/smoke.sh mix   # installation on Loki
+#   scripts/kind-victorialogs.sh mix-qmb && MIX_SCENE=1 MIX_QMB=1 deploy/victorialogs/smoke.sh mix; scripts/kind-victorialogs.sh mix-qmb-off
+#   scripts/kind-victorialogs.sh kubeast && MIX_SCENE=2 deploy/victorialogs/smoke.sh mix       # installation on VictoriaLogs
+#   scripts/kind-victorialogs.sh mix-rbac-down                                                  # the two Roles removed
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -85,8 +92,32 @@ case "${1:-}" in
     helm --kubeconfig <(kind get kubeconfig --name "$STORE") -n victorialogs uninstall victorialogs || true
     store_kubectl delete namespace victorialogs --ignore-not-found
     ;;
+  mix-rbac)
+    # The Read group may read the Loki and the VictoriaLogs Services through kubeast-b's API server (the Service stores of
+    # the mixed-store checks, deploy/victorialogs/smoke-mix.sh), as scripts/kind-logsearch.sh proxy-rbac does for Loki.
+    helm template "$RELEASE" "$ROOT/helm/kubeast" -n "$NAMESPACE" -s templates/impersonation-viewer-proxy.yaml \
+      --set 'auth.impersonation.viewerProxyServices[0].namespace=loki' \
+      --set 'auth.impersonation.viewerProxyServices[0].service=loki' \
+      --set 'auth.impersonation.viewerProxyServices[0].port=3100' \
+      --set 'auth.impersonation.viewerProxyServices[1].namespace=victorialogs' \
+      --set "auth.impersonation.viewerProxyServices[1].service=$VL_SERVICE" \
+      --set 'auth.impersonation.viewerProxyServices[1].port=9428' | store_kubectl apply -f -
+    ;;
+  mix-rbac-down)
+    store_kubectl -n loki delete rolebinding,role kubeast:viewer-proxy --ignore-not-found
+    store_kubectl -n victorialogs delete rolebinding,role kubeast:viewer-proxy --ignore-not-found
+    ;;
+  mix-seed)
+    "$KIT/seed-mix.sh"
+    ;;
+  mix-qmb)
+    kubeast_helm -f "$ROOT/deploy/kind/logsearch-values.yaml" -f "$KIT/loki-values.yaml" -f "$KIT/loki-smoke-values.yaml" -f "$KIT/mix-qmb-values.yaml"
+    ;;
+  mix-qmb-off)
+    kubeast_helm -f "$ROOT/deploy/kind/logsearch-values.yaml" -f "$KIT/loki-values.yaml" -f "$KIT/loki-smoke-values.yaml"
+    ;;
   *)
-    echo "usage: $0 up|seed|kubeast|loki|loki-smoke|down" >&2
+    echo "usage: $0 up|seed|kubeast|loki|loki-smoke|down|mix-rbac|mix-rbac-down|mix-seed|mix-qmb|mix-qmb-off" >&2
     exit 2
     ;;
 esac

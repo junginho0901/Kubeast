@@ -11,7 +11,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 MODE="${1:-}"
-case "$MODE" in loki|vl) ;; *) echo "usage: $0 loki|vl" >&2; exit 2 ;; esac
+case "$MODE" in loki|vl|mix) ;; *) echo "usage: $0 loki|vl|mix" >&2; exit 2 ;; esac
 GATEWAY="${KUBEAST_GATEWAY:-http://localhost:30080}"
 KUBECONFIG_PATH="${KUBECONFIG_PATH:-$ROOT/.kubeconfig-kind}"
 MAIN="${KIND_CLUSTER_NAME:-kubeast}"
@@ -77,6 +77,12 @@ if [ "$MODE" = loki ]; then
   get s16s "/api/v1/cluster/logsearch/status?cluster=$CL"
   ok S16 "Loki: status answers available" jq -e '.available == true' "$OUT/s16s.json"
   say SKIP S7 "collected for the comparison with the vl run (no check in this mode)"
+  exit $((FAILS > 0))
+fi
+
+if [ "$MODE" = mix ]; then
+  # one store kind per cluster (M1..M10): the checks are in smoke-mix.sh, see its head for the two scenes
+  . "$HERE/smoke-mix.sh"
   exit $((FAILS > 0))
 fi
 
