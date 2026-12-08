@@ -153,7 +153,7 @@ func (h *Handler) serveLogLabels(w http.ResponseWriter, r *http.Request, namespa
 	var window logsearch.Request
 	prepare := func() (err error) {
 		if window, err = h.logReadWindow(r, string(id), namespace); err == nil {
-			err = logsearch.CheckLabelName(r.URL.Query().Get("label"))
+			err = h.logSearch.Config().CheckLabelName(r.URL.Query().Get("label"))
 		}
 		return err
 	}

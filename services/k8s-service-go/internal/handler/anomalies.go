@@ -567,6 +567,9 @@ const logSpare = 2
 // When a container's error lines would be new and neither the shapes nor the counts show a line of the window before, a
 // read of one line of that window, with a spare query, says whether the store has data for it.
 func (h *Handler) logChecks(r *http.Request, run func(func(context.Context)), budget *anomalyBudget, reads *storeReads, namespace string, wl *anomaly.Workload, win anomaly.Window, spare int) []anomaly.CheckResult {
+	if h.logSearch.Config().VictoriaLogs() {
+		return h.logChecksVL(r, run, budget, reads, namespace, wl, win, spare)
+	}
 	id, _ := cluster.FromContext(r.Context())
 	cfg := h.logSearch.Config()
 	labels := anomaly.LogLabels{Pod: cfg.Labels.Pod, Container: cfg.Labels.Container}
