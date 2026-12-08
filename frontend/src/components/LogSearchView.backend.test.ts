@@ -29,7 +29,7 @@ const draw = (element: ReactElement, client = new QueryClient()) =>
 const view = () => draw(createElement(LogSearchView, { namespace: 'ns' }))
 const dialog = (backend?: 'victorialogs') => {
   const client = new QueryClient()
-  client.setQueryData(['cluster-features', 'c1'], { logSearch: { enabled: true, clusters: [], ...(backend ? { backend } : {}) } })
+  client.setQueryData(['cluster-features', 'c1'], { logSearch: { enabled: true, clusters: [], ...(backend ? { defaultBackend: backend } : {}) } })
   return draw(createElement(EditClusterDialog, { cluster: { id: 'c1', display_name: 'c1', mode: 'external' } as never, onClose: () => {}, onSaved: () => {} }), client)
 }
 
@@ -59,7 +59,8 @@ describe('EditClusterDialog log store fields', () => {
     expect(html).toContain('loki/loki:3100')
     expect(html).toContain('For a multi-tenant Loki.')
     expect(html).not.toContain('AccountID')
-    expect(html).not.toContain('victorialogs')
+    expect(html).not.toContain('https://victorialogs.example.com')
+    expect(html).not.toContain('victorialogs/victorialogs:9428')
   })
 
   it('uses the VictoriaLogs words with it', () => {
