@@ -207,9 +207,11 @@ get() { # get <name> <path-with-query> [extra curl args]; token override in TOK;
   # a gateway 404 (no such path) is a kit fault, not a product answer: stop so no line passes on it
   if [ "$CODE" = 404 ] && grep -q 'no API has this path' "$OUT/$n.json" 2>/dev/null; then echo "kit: gateway has no path for $n: $p" >&2; exit 3; fi
 }
-has() { grep -Eq "$2" "$OUT/$1.json"; }
+# the answer without effectiveQuery, which repeats the query text (a name asked for is in it whatever the store returned)
+answer_body() { jq -c 'del(.effectiveQuery)' "$OUT/$1.json" 2>/dev/null || cat "$OUT/$1.json"; }
+has() { answer_body "$1" | grep -Eq "$2"; }
 ntraces() { jq '[.. | objects | (.traceID? // .traceId?) | select(. != null)] | unique | length' "$OUT/$1.json" 2>/dev/null || echo 0; }
-lacks() { ! grep -Eq "$2" "$OUT/$1.json"; }
+lacks() { ! answer_body "$1" | grep -Eq "$2"; }
 patch() { # patch <name> <cluster> <json>
   get "$1" "/api/v1/clusters/$2" -X PATCH -H 'Content-Type: application/json' -d "$3"
 }
@@ -369,6 +371,32 @@ scene_b() {
   tm10 b
 }
 
+# TM-2 time per trace (PLAN-TRACE:148): five 20-trace searches of scene b's store; VictoriaTraces' own /metrics before and after (the
+# request counter and duration lines of its Jaeger trace path, names read from the dump), and curl's wall time of each search.
+# Five requests stay under the gateway's 20 a minute; run it a minute after the last search of another scene.
+scene_t() {
+  reg t-reg "$OTHER" "victoriatraces+victoriatraces/victoria-traces:10428" "" "12:34" kubeast-b
+  [ "$CODE" = 200 ] || { say FAIL TM-2 "time: registering answered $CODE"; return 0; }
+  sleep 2
+  local metrics="/api/v1/namespaces/victoriatraces/services/victoria-traces:10428/proxy/metrics" i t
+  local times="$OUT/t-wall-times.txt"
+  : >"$times"
+  store_kubectl get --raw "$metrics" >"$OUT/t-metrics-before.txt" 2>&1 || true
+  for i in 1 2 3 4 5; do
+    t=$(curl -sS -o "$OUT/t-s-$i.json" -w '%{http_code} %{time_total}' -H "Authorization: Bearer $TOKEN" \
+      "$GATEWAY/api/v1/cluster/traces/search?cluster=$OTHER&$SINCE&limit=20&q=$(enc "$MATCH")" || echo "000 0")
+    echo "$t $(ntraces "t-s-$i")" >>"$times"
+  done
+  store_kubectl get --raw "$metrics" >"$OUT/t-metrics-after.txt" 2>&1 || true
+  { grep -i 'jaeger' "$OUT/t-metrics-before.txt" | grep -i 'trace' | sed 's/^/before /'; grep -i 'jaeger' "$OUT/t-metrics-after.txt" | grep -i 'trace' | sed 's/^/after /'; } >"$OUT/t-jaeger-lines.txt" || true
+  local bad max
+  bad=$(awk '$1 != 200 {n++} END {print n + 0}' "$times")
+  max=$(sort -k2 -n "$times" | tail -n 1 | awk '{print $2}')
+  echo "wall times (status seconds traces):"; cat "$times"
+  [ "$bad" = 0 ] || { say FAIL TM-2 "time: $bad of 5 searches did not answer 200, see $times"; return 0; }
+  awk -v m="$max" 'BEGIN {exit !(m <= 7.5)}' && say PASS TM-2 "time: five 20-trace searches, slowest $max s (<= 7.5 s); store counters in $OUT/t-jaeger-lines.txt" || say FAIL TM-2 "time: slowest 20-trace search $max s is past 7.5 s (PLAN-TRACE:148)"
+}
+
 # TM-8: a reader of the Read role needs `get` on services/proxy of the store's Service (checked before the read)
 tm8() {
   store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy --ignore-not-found >/dev/null
@@ -467,14 +495,21 @@ check() {
     fi
   fi
   echo "TM-S window: $TMS_START .. $TMS_END" | tee "$OUT/tms-window.txt"
+  # a window that ends after now makes the answer depend on when it was read (the later run sees more points): stop, the kit is at fault
+  if [ "$which" = s ] && [[ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" < "$TMS_END" ]]; then
+    echo "kit: the TM-S window ends at $TMS_END, still in the future: wait until it has passed" >&2
+    exit 3
+  fi
   trap 'clear_regs; drop_users' EXIT
   case "$which" in
     a) scene_a ;;
     b) scene_b ;;
     c) scene_c ;;
     s) scene_s ;;
-    all) scene_a; scene_b; scene_c ;;
-    *) echo "usage: $0 check [a|b|c|s|all]" >&2; exit 2 ;;
+    t) scene_t ;;
+    # the gateway answers 429 past 20 searches a minute: the next scene starts a minute after the last request
+    all) scene_a; sleep 61; scene_b; sleep 61; scene_c ;;
+    *) echo "usage: $0 check [a|b|c|s|t|all]" >&2; exit 2 ;;
   esac
   echo "evidence: $OUT"
   [ "$FAILS" -eq 0 ]
@@ -517,7 +552,7 @@ case "${1:-}" in
     store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy --ignore-not-found 2>/dev/null || true
     ;;
   *)
-    echo "usage: $0 up [plain] | seed | seed-samesvc | check [a|b|c|s|all] | down" >&2
+    echo "usage: $0 up [plain] | seed | seed-samesvc | check [a|b|c|s|t|all] | down" >&2
     exit 2
     ;;
 esac

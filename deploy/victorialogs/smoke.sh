@@ -104,7 +104,12 @@ s5_probe() {
   if [ -n "$tok" ]; then
     for lim in 1 500; do
       if [ "$lim" = 1 ]; then
-        get s5-admin1 "/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=1&q=error"
+        # a new line shows in VictoriaLogs a moment after the insert: ask again for up to 30 seconds until the newest line is the hidden one
+        for _ in $(seq 1 15); do
+          get s5-admin1 "/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=1&q=error"
+          jq -e '.lines[0].namespace == "kubeast-node-shell"' "$OUT/s5-admin1.json" >/dev/null 2>&1 && break
+          sleep 2
+        done
         if ! jq -e '.lines[0].namespace == "kubeast-node-shell"' "$OUT/s5-admin1.json" >/dev/null 2>&1; then
           say SKIP S5 "Read user, limit=1: the newest line is not a hidden-namespace one, the check cannot fail (run seed.sh foreign, then smoke.sh s5)"
           continue
@@ -158,8 +163,8 @@ LOKI_RUN="$(ls -d "$HERE"/results/*-loki 2>/dev/null | tail -1 || true)"
 get s1 "$NS?$RANGE&q=error"
 ok S1 "lines read, none from the other cluster value" bash -c "jq -e '.lines|length>0' '$OUT/s1.json' && ! grep -q 'must not be read' '$OUT/s1.json'"
 # S2 the other routes keep the scope
-get s2l "/api/v1/cluster/logsearch/labels?cluster=$CL"
-ok S2 "field names: nothing only the other cluster has" bash -c "! grep -q 'only.other.field' '$OUT/s2l.json'"
+get s2l "/api/v1/cluster/logsearch/labels?cluster=$CL&start=$W0&end=$W2"
+ok S2 "field names: some names, nothing only the other cluster has" bash -c "jq -e '(.values|length) > 0' '$OUT/s2l.json' && ! grep -q 'only.other.field' '$OUT/s2l.json'"
 get s2m "/api/v1/cluster/logsearch/logql?cluster=$CL&start=$W0&end=$W2&step=300&q=$(enc '* | stats by (k8s.cluster.name) count() n')"
 ok S2 "stats by cluster: no value of the other cluster" bash -c "! grep -q '\"other\"' '$OUT/s2m.json'"
 # S3 subqueries
@@ -192,7 +197,7 @@ else
   say FAIL S7 "no loki run to compare with (run: smoke.sh loki first)"
 fi
 # S8 labels
-ok S8 "dotted names shown, no underscore twins" bash -c "grep -q 'k8s.pod.name' '$OUT/s2l.json' && ! grep -q 'k8s_pod_name' '$OUT/s2l.json'"
+ok S8 "dotted names shown, no underscore twins" bash -c "jq -e '(.values|length) > 0' '$OUT/s2l.json' && grep -q 'k8s.pod.name' '$OUT/s2l.json' && ! grep -q 'k8s_pod_name' '$OUT/s2l.json'"
 # needs deploy/victorialogs/seed-big.sh (250 pods in vl-many)
 say SKIP S8 "values cut at 200: run smoke.sh big after seed-big.sh"
 # S9 patterns

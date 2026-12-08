@@ -34,7 +34,7 @@ if [ "$WHAT" = anomaly ] || [ "$WHAT" = foreign ]; then
   # foreign: the newest foreign and hidden-namespace lines (S5 limit=1) go into VictoriaLogs only, after the Loki comparison is done
   [ -s "$HERE/.seed-base" ] || { echo "no .seed-base: run seed.sh first" >&2; exit 1; }
   [ ! -e "$HERE/.$WHAT-seeded" ] || { echo "$WHAT lines are already in: run seed.sh again to start over" >&2; exit 1; }
-  if [ "$WHAT" = anomaly ]; then WHAT=both; SEED_FILE=seed-anomaly.jsonl; : >"$HERE/.anomaly-seeded"
+  if [ "$WHAT" = anomaly ]; then FLUSH_LOKI=1; WHAT=both; SEED_FILE=seed-anomaly.jsonl; : >"$HERE/.anomaly-seeded"
   else WHAT=vl; SEED_FILE=seed-foreign.jsonl; : >"$HERE/.foreign-seeded"; fi
   SEED_BASE="$(cat "$HERE/.seed-base")"
 else
@@ -87,6 +87,18 @@ seed_loki() {
       values: [[ ((._time | fromdateiso8601 | tostring) + "000000000"), ._msg ]] } ]}' \
     | curl -sS --fail -X POST -H 'Content-Type: application/json' "http://localhost:$LOKI_PORT/loki/api/v1/push" --data-binary @-
   echo "Loki: seeded (base $BASE)"
+  if [ "${FLUSH_LOKI:-}" = 1 ]; then
+    # lines older than the ingesters' look-back are read from the store only: flush them (as seed-mix.sh), then wait until Loki answers with them
+    curl -sS --fail -X POST "http://localhost:$LOKI_PORT/flush" >/dev/null && echo "Loki: flushed" || echo "Loki: /flush failed" >&2
+    local i start end
+    start=$(( BASE - 7200 )); end=$(( BASE + 60 ))
+    for i in $(seq 1 30); do
+      curl -sS -G "http://localhost:$LOKI_PORT/loki/api/v1/query_range" --data-urlencode 'query={k8s_namespace_name=~".+"} |= "never seen before"' \
+        --data-urlencode "start=${start}000000000" --data-urlencode "end=${end}000000000" --data-urlencode limit=1 | jq -e '.data.result | length > 0' >/dev/null 2>&1 && { echo "Loki: anomaly lines answered"; return 0; }
+      sleep 2
+    done
+    echo "Loki: the anomaly lines did not answer within 60 s" >&2
+  fi
 }
 
 case "$WHAT" in
