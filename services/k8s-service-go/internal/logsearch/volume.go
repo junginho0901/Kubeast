@@ -53,6 +53,9 @@ func (s *Searcher) Estimate(ctx context.Context, req QueryRequest) (Volume, stri
 	if !ok {
 		return Volume{}, "", ErrNotConfigured
 	}
+	if s.vl != nil {
+		return Volume{}, "", ErrNotServed
+	}
 	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {
 		return Volume{}, "", err
@@ -106,6 +109,9 @@ func (s *Searcher) PatternSamples(ctx context.Context, req QueryRequest) ([]Patt
 	store, value, ok := s.resolve(ctx, req.Cluster)
 	if !ok {
 		return nil, "", ErrNotConfigured
+	}
+	if s.vl != nil {
+		return nil, "", ErrNotServed
 	}
 	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {

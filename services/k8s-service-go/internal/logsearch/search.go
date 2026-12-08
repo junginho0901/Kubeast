@@ -22,6 +22,8 @@ var ErrNotConfigured = errors.New("log search is not configured for this cluster
 type Searcher struct {
 	cfg   Config
 	store *loki
+	// vl reads a VictoriaLogs store (Config.VictoriaLogs); store is then nil.
+	vl *vlogs
 
 	// OwnStore returns the store a cluster names for itself (nil = none) and
 	// OwnStoreClusters lists the clusters that name one; both nil = only the
@@ -58,7 +60,12 @@ func New(cfg Config) (*Searcher, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	s := &Searcher{cfg: cfg, store: newLoki(cfg), users: map[string]*rate.Limiter{}}
+	s := &Searcher{cfg: cfg, users: map[string]*rate.Limiter{}}
+	if cfg.VictoriaLogs() {
+		s.vl = newVlogs(cfg)
+	} else {
+		s.store = newLoki(cfg)
+	}
 	if cfg.Service != "" {
 		svc, _ := ParseService(cfg.Service) // Validate read it
 		s.service = &svc
@@ -185,6 +192,11 @@ func (s *Searcher) Search(ctx context.Context, req Request) (Result, error) {
 	if !ok {
 		return Result{}, ErrNotConfigured
 	}
+	if s.vl != nil {
+		res, err := s.vl.search(ctx, req, store, value)
+		res.HiddenNamespace = req.HiddenNamespace
+		return res, err
+	}
 	res, err := s.store.search(ctx, req, store, value)
 	res.HiddenNamespace = req.HiddenNamespace
 	return res, err
@@ -215,6 +227,9 @@ func (s *Searcher) Query(ctx context.Context, req QueryRequest) (Result, error) 
 	store, value, ok := s.resolve(ctx, req.Cluster)
 	if !ok {
 		return Result{}, ErrNotConfigured
+	}
+	if s.vl != nil {
+		return s.vl.query(ctx, req, store, value)
 	}
 	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {
@@ -267,8 +282,11 @@ func (s *Searcher) Labels(ctx context.Context, req LabelsRequest) (LabelsResult,
 	if !ok {
 		return LabelsResult{}, ErrNotConfigured
 	}
-	if err := CheckLabelName(req.Label); err != nil {
+	if err := s.cfg.CheckLabelName(req.Label); err != nil {
 		return LabelsResult{}, err
+	}
+	if s.vl != nil {
+		return s.vl.labels(ctx, store, req, value)
 	}
 	return s.store.labels(ctx, store, req.Label, s.cfg.LogQL(Request{Namespace: req.Namespace, HiddenNamespace: req.HiddenNamespace}, value), req.Start, req.End)
 }
@@ -287,6 +305,9 @@ func (s *Searcher) Patterns(ctx context.Context, req QueryRequest) (PatternsResu
 	store, value, ok := s.resolve(ctx, req.Cluster)
 	if !ok {
 		return PatternsResult{}, ErrNotConfigured
+	}
+	if s.vl != nil {
+		return s.vl.patterns(ctx, store, req, value)
 	}
 	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {
@@ -310,6 +331,9 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 	source := "global"
 	if s.OwnStore != nil && s.OwnStore(ctx, id) != nil {
 		source = "cluster"
+	}
+	if s.vl != nil {
+		return s.vl.status(ctx, store, value, source)
 	}
 	err := s.store.health(ctx, store)
 	out := map[string]interface{}{
