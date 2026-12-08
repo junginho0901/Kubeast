@@ -1,0 +1,8 @@
+{
+  "requests": [],
+  "result": {
+    "available": false,
+    "message": "no log store for this cluster: list it in features.logSearch.clusters or name its own store in Admin → Clusters",
+    "source": "none"
+  }
+}

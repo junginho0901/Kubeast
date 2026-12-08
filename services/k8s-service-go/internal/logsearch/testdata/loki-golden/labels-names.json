@@ -1,0 +1,32 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/labels",
+      "query": [
+        [
+          "end",
+          "1795136400000000000"
+        ],
+        [
+          "query",
+          "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\"}"
+        ],
+        [
+          "start",
+          "1795132800000000000"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "values": [
+      "k8s_namespace_name",
+      "k8s_pod_name"
+    ],
+    "truncated": false,
+    "selector": "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\"}"
+  }
+}
