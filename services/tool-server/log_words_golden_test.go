@@ -26,9 +26,15 @@ func logWordsSnapshot(t *testing.T) map[string]string {
 		v, _ := decode(t, raw)[key].(string)
 		out[name] = v
 	}
-	query := func(args map[string]interface{}) (string, error) { return handleLokiQuery(ctxFor("c1"), args, bearer()) }
-	labels := func(args map[string]interface{}) (string, error) { return handleLokiLabels(ctxFor("c1"), args, bearer()) }
-	patterns := func(args map[string]interface{}) (string, error) { return handleLokiPatterns(ctxFor("c1"), args, bearer()) }
+	query := func(args map[string]interface{}) (string, error) {
+		return handleLokiQuery(ctxFor("c1"), args, bearer())
+	}
+	labels := func(args map[string]interface{}) (string, error) {
+		return handleLokiLabels(ctxFor("c1"), args, bearer())
+	}
+	patterns := func(args map[string]interface{}) (string, error) {
+		return handleLokiPatterns(ctxFor("c1"), args, bearer())
+	}
 
 	lines := make([]string, 120)
 	for i := range lines {
@@ -46,7 +52,9 @@ func logWordsSnapshot(t *testing.T) map[string]string {
 	}
 	hint("patterns_cut", `{"patterns":[`+strings.Join(many, ",")+`],"total":25}`, map[string]interface{}{"selector": `{app="web"}`}, patterns, "hint")
 
-	fakeK8sService(t, func(r *http.Request) (int, string) { return 404, `{"detail":"log patterns not served by this log store"}` })
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 404, `{"detail":"log patterns not served by this log store"}`
+	})
 	raw, err := patterns(map[string]interface{}{"selector": `{app="web"}`})
 	if err != nil {
 		t.Fatal(err)

@@ -39,8 +39,15 @@ func pastReads(namespace string) string {
 	if dns1123LabelRe.MatchString(namespace) {
 		logs, series = `{k8s_namespace_name="`+namespace+`"}`, `{namespace="`+namespace+`"}`
 	}
+	filter := ` |~ "(?i)error|refused|timeout" (loki_labels has the label names)`
+	if logStoreIsVictoriaLogs() {
+		logs, filter = `{k8s.namespace.name=~".+"}`, victoriaLogsPastReadsFilter
+		if dns1123LabelRe.MatchString(namespace) {
+			logs = `{k8s.namespace.name="` + namespace + `"}`
+		}
+	}
 	return " What reaches further back, over a window that holds that time: loki_query (where offered) " + logs +
-		` |~ "(?i)error|refused|timeout" (loki_labels has the label names); prometheus_query (where offered) with range=true, kube_deployment_spec_replicas` +
+		filter + `; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas` +
 		series + " and kube_statefulset_replicas" + series + ", whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total" +
 		series + "."
 }

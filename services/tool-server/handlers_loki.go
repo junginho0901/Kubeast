@@ -145,7 +145,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	}
 	if truncated {
 		result["truncated"] = true
-		result["hint"] = "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again."
+		result["hint"] = logWords("The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)
 	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return logAnswer(result)
@@ -206,7 +206,7 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 		Total          int                      `json:"total"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
 	}
-	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", q, patternsAlternative, &reply); done {
+	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", q, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &reply); done {
 		return out, err
 	}
 	patterns := reply.Patterns
@@ -228,7 +228,7 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	case reply.Total > len(patterns):
 		result["hint"] = fmt.Sprintf("The %d most frequent of %d patterns. To see the lines of one, loki_query with a line filter on its fixed text.", len(patterns), reply.Total)
 	case reply.Total == 0:
-		result["hint"] = "No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with loki_query."
+		result["hint"] = logWords("No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with loki_query.", victoriaLogsNoPatternsHint)
 	}
 	addDetails(result, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)
