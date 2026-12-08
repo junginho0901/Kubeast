@@ -114,3 +114,4 @@ test3-kubeconfig.yaml
 *-kubeconfig.yaml
 
 kagent/
+.tracestore-seed-at

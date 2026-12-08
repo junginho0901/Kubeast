@@ -13,6 +13,7 @@ const shell = [
   'src/components/LazyResourceDetailDrawer.tsx',
   'src/components/login/**',
   'src/pages/Login.tsx',
+  'src/pages/Login.*.test.ts',
   'src/modules/registry.ts',
   'src/modules/registry.test.ts',
   'src/modules/useModulesOn.ts',
