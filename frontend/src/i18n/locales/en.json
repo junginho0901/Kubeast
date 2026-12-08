@@ -4535,6 +4535,16 @@
         "serviceInvalid": "Use namespace/[https:]service:port[/path], for example loki/loki:3100.",
         "serviceWithUrl": "Name the store by its URL or by its Service, not both: clear one of them.",
         "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."
+      },
+      "blocked": {
+        "name": "Not saved yet: the display name is empty.",
+        "promAuth": "Not saved yet: the Prometheus authentication has no credentials.",
+        "promService": "Not saved yet: the Prometheus Service is not in namespace/service:port form.",
+        "promUrl": "Not saved yet: the Prometheus URL is not valid.",
+        "lsAuth": "Not saved yet: the log search authentication has no credentials.",
+        "lsUrl": "Not saved yet: the log search URL is not valid.",
+        "lsService": "Not saved yet: the log search Service is wrong (see its hint).",
+        "trace": "Not saved yet: the Trace store needs a fix (see its hint)."
       }
     },
     "noAccess": {

@@ -40,7 +40,7 @@ export default function CustomResourceInstances() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
 
-  const { data: instanceList, isLoading } = useQuery({
+  const { data: instanceList, isLoading, error: instancesError, refetch: readAgain } = useQuery({
     queryKey: ['custom-resources', 'instances'],
     queryFn: () => api.getAllCustomResourceInstances(false),
   })
@@ -385,7 +385,7 @@ export default function CustomResourceInstances() {
               )}
 
               {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={totalColCount} resource="custom-resources" searching={!!searchQuery.trim()} />
+                <TableEmptyRow colSpan={totalColCount} resource="custom-resources" searching={!!searchQuery.trim()} error={instanceList ? undefined : instancesError} onRetry={() => void readAgain()} />
               )}
             </tbody>
               <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={totalColCount} />

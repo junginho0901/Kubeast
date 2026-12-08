@@ -40,7 +40,7 @@ export default function CustomResourceDefinitions() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: crds, isLoading } = useQuery({
+  const { data: crds, isLoading, error: crdsError, refetch: readAgain } = useQuery({
     queryKey: ['custom-resources', 'crds'],
     queryFn: rowsFirst(() => api.getCRDs(false)),
   })
@@ -292,7 +292,7 @@ spec:
               )}
 
               {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={6} resource="custom-resources" searching={!!searchQuery.trim()} />
+                <TableEmptyRow colSpan={6} resource="custom-resources" searching={!!searchQuery.trim()} error={Array.isArray(crds) ? undefined : crdsError} onRetry={() => void readAgain()} />
               )}
             </tbody>
               <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={6} />

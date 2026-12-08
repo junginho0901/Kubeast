@@ -4956,6 +4956,16 @@
         "serviceInvalid": "namespace/[https:]service:port[/path] 꼴로 적습니다. 예: loki/loki:3100.",
         "serviceWithUrl": "저장소는 주소와 Service 가운데 하나로만 적습니다. 둘 중 하나를 비웁니다.",
         "serviceWithAuth": "Service는 클러스터 API 서버를 거쳐 읽고, API 서버는 인증 정보를 넘기지 않습니다. 인증을 없음으로 둡니다."
+      },
+      "blocked": {
+        "name": "아직 저장되지 않았습니다: 표시 이름이 비어 있습니다.",
+        "promAuth": "아직 저장되지 않았습니다: Prometheus 인증에 자격 증명이 없습니다.",
+        "promService": "아직 저장되지 않았습니다: Prometheus Service가 namespace/service:port 꼴이 아닙니다.",
+        "promUrl": "아직 저장되지 않았습니다: Prometheus URL이 올바르지 않습니다.",
+        "lsAuth": "아직 저장되지 않았습니다: 로그 검색 인증에 자격 증명이 없습니다.",
+        "lsUrl": "아직 저장되지 않았습니다: 로그 검색 URL이 올바르지 않습니다.",
+        "lsService": "아직 저장되지 않았습니다: 로그 검색 Service가 맞지 않습니다(칸 아래 안내 참고).",
+        "trace": "아직 저장되지 않았습니다: 트레이스 저장소를 고쳐야 합니다(칸 아래 안내 참고)."
       }
     },
     "noAccess": {

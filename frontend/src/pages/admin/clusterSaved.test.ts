@@ -29,7 +29,7 @@ const html = (el: ReactNode) => renderToStaticMarkup(createElement(I18nextProvid
 describe('Edit cluster: Save refused', () => {
   it('the server reason is drawn in the footer, which stays in view, not at the end of the scrolling body', () => {
     const src = readFileSync(join(__dirname, 'EditClusterDialog.tsx'), 'utf8')
-    expect(src).toMatch(/footerStart=\{error \? <SaveFailure text=\{error\} \/> : undefined\}/)
+    expect(src).toMatch(/footerStart=\{error \? <SaveFailure text=\{error\} \/> : block \?/)
     expect(src).not.toMatch(/\{error && \(/)
     const out = html(createElement(SaveFailure, { text: 'tenant must be a number' }))
     expect(out).toContain('role="alert"')

@@ -18,6 +18,7 @@ import { SaveFailure } from '@/components/SaveFailure'
 import { savedGroups, type SavedGroup } from './savedGroups'
 import TraceStoreFields from './TraceStoreFields'
 import { useTraceStoreForm } from './traceStoreService'
+import { editBlock, EDIT_BLOCK_TEXT } from './editBlocked'
 import { effectiveLogStoreKind,initialLogStore, logStorePatch, logStoreServiceProblem, type LogStoreKind } from './logStoreService'
 
 // Edit a registered cluster: rename, (external only) rotate its kubeconfig
@@ -113,6 +114,8 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const canSave =
     displayName.trim() !== '' && dirty && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && trace.valid && !saving
 
+  const block = editBlock({ nameFilled: displayName.trim() !== '', authComplete, serviceValid, promUrlProblem, lsAuthComplete, lsUrlProblem, lsServiceProblem, traceValid: trace.valid })
+
   const save = async () => {
     setSaving(true)
     setError(null)
@@ -205,7 +208,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       onClose={onClose}
       busy={saving}
       testId="edit-cluster-dialog"
-      footerStart={error ? <SaveFailure text={error} /> : undefined}
+      footerStart={error ? <SaveFailure text={error} /> : block ? <span role="status" data-testid="edit-blocked" className="text-amber-300 break-words">{t(EDIT_BLOCK_TEXT[block].key, { defaultValue: EDIT_BLOCK_TEXT[block].defaultValue })}</span> : undefined}
       footer={
         <>
           <button type="button" onClick={onClose} disabled={saving} className={modalButton.cancel}>
