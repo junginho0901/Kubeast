@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalStackEntry } from '@/hooks/useModalStack'
-import { firstFocus, keepTabIn } from '@/utils/focusables'
+import { firstFocus, keepTabIn, markDialog } from '@/utils/focusables'
 
 interface ModalOverlayProps {
   children: ReactNode
@@ -34,6 +34,7 @@ export function ModalOverlay({ children, onClose, closeOnOverlayClick = true, zI
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     const el = overlayRef.current
+    if (el) markDialog(el)
     if (el && !el.contains(document.activeElement)) firstFocus(el)?.focus()
     return () => { if (opener?.isConnected) opener.focus() }
   }, [])
