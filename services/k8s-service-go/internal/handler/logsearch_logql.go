@@ -92,7 +92,10 @@ func (h *Handler) serveLogQL(w http.ResponseWriter, r *http.Request, namespace s
 	}
 	if qerr != nil {
 		status := http.StatusBadGateway
+		var se *logsearch.StoreError
 		switch {
+		case errors.As(qerr, &se) && se.NotRun:
+			status = http.StatusBadRequest
 		case errors.Is(qerr, logsearch.ErrInvalidLogQL), errors.Is(qerr, logsearch.ErrNotLogQuery):
 			status = http.StatusBadRequest
 		case errors.Is(qerr, logsearch.ErrTimeout):
