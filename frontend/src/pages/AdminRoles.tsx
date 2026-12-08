@@ -16,7 +16,7 @@ import { newRolePermissions, roleReadsNoList } from '@/utils/permissions'
 import { customRoleGroup, roleEditEndsSessions, roleGroupSlug, takenRoleName, type TakenRoleName } from '@/utils/roleGroup'
 import { useConfirm } from '@/services/confirm'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { announceCreated } from '@/services/createdNoticeStore'
+import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
 import { failureOf } from '@/hooks/useRefresh'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { rolesMatching } from './admin/adminListSearch'
@@ -119,9 +119,10 @@ export default function AdminRoles() {
   const updateMutation = useMutation({
     mutationFn: ({ id, ...req }: { id: number; name: string; description: string; permissions: string[] }) =>
       api.adminUpdateRole(id, req),
-    onSuccess: () => {
+    onSuccess: (_, req) => {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
       closeModal()
+      announceDone(window.location.pathname, tr('adminRoles.saved', 'Saved role {{name}}', { name: req.name }))
     },
     onError: (err: any) => setFormError(serverRefusal(err, tr('adminRoles.updateError', 'Failed to update role'))),
   })
@@ -129,7 +130,10 @@ export default function AdminRoles() {
   const deleteMutation = useMutation({
     mutationFn: ({ id }: { id: number; name: string }) => api.adminDeleteRole(id),
     onMutate: () => setDeleteError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['roles'] }),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['roles'] })
+      announceDeleted(window.location.pathname, { kind: 'Role', name: vars.name })
+    },
     // The server says why: a role still held or asked for comes with the counts.
     onError: (err: any, vars) => {
       const data = err?.response?.data

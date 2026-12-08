@@ -29,7 +29,7 @@ import { ownLevelChangeAsksSignIn } from './admin-users/ownLevel'
 import { passwordResetOffered } from './admin-users/passwordReset'
 import { usersMatching } from './admin/adminListSearch'
 import { useDismiss } from '@/hooks/useDismiss'
-import { announceCreated } from '@/services/createdNoticeStore'
+import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
 import { CreatedNotice } from '@/components/CreatedNotice'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
@@ -86,6 +86,10 @@ export default function AdminUsers() {
   const showActionError = (err: any) =>
     setActionError(err?.response?.data?.detail || err?.message || tr('adminUsers.actionFailed', 'The action failed.'))
 
+  const userLabel = (id: string) => {
+    const u = users?.find((x) => x.id === id)
+    return u ? `${u.name} (${u.email})` : id
+  }
   const updateRoleMutation = useMutation({
     mutationFn: ({ userId, roleId }: { userId: string; roleId: number }) => api.adminUpdateUserRole(userId, roleId),
     onMutate: () => setActionError(null),
@@ -97,6 +101,7 @@ export default function AdminUsers() {
       }
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       queryClient.invalidateQueries({ queryKey: ['me'] })
+      announceDone(window.location.pathname, tr('adminUsers.roleChanged', 'Role of {{user}}: {{role}}', { user: userLabel(vars.userId), role: roleName ?? vars.roleId }))
     },
     onError: (err, vars) => {
       showActionError(err)
@@ -163,8 +168,9 @@ export default function AdminUsers() {
   const unlockMutation = useMutation({
     mutationFn: ({ userId }: { userId: string }) => api.adminUnlockUser(userId),
     onMutate: () => setActionError(null),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+      announceDone(window.location.pathname, tr('adminUsers.unlocked', 'Unlocked {{user}}', { user: userLabel(vars.userId) }))
     },
     onError: showActionError,
   })
@@ -186,8 +192,9 @@ export default function AdminUsers() {
   const deleteUserMutation = useMutation({
     mutationFn: ({ userId }: { userId: string }) => api.adminDeleteUser(userId),
     onMutate: () => setActionError(null),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+      announceDeleted(window.location.pathname, { kind: 'User', name: userLabel(vars.userId) })
     },
     onError: showActionError,
   })
@@ -245,6 +252,7 @@ export default function AdminUsers() {
       queryClient.invalidateQueries({ queryKey: ['me'] })
       setDetailEditing(false)
       setDetailError(null)
+      announceDone(window.location.pathname, tr('adminUsers.userSaved', 'Saved {{user}}', { user: userLabel(vars.userId) }))
     },
     onError: (err: any) => {
       // The server answers {detail}: e.g. a permission-ceiling refusal.
