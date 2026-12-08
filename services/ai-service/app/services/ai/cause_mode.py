@@ -500,9 +500,9 @@ TOOL_LIMIT = 20
 TOOL_ORDER = (
     "issues", "anomaly_rank", "k8s_describe_resource", "k8s_get_pod_logs", "k8s_get_events", "k8s_get_resources", "timeline",
     "k8s_get_resource_yaml", "k8s_find_resource", "k8s_check_service_connectivity", "network_policy_check", "resource_graph",
-    "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_compare", "helm_read", "k8s_jq_query",
-    "loki_query", "traces_get", "network_policy_effective", "prometheus_rules", "gitops_status", "prometheus_metrics",
-    "loki_patterns", "traces_search", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
+    "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_search", "traces_get", "traces_compare",
+    "helm_read", "k8s_jq_query", "loki_query", "network_policy_effective", "prometheus_rules", "gitops_status",
+    "prometheus_metrics", "loki_patterns", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
     "k8s_count", "storage_summary", "alerts_list", "prometheus_labels", "loki_labels", "traces_tags", "traces_metrics",
     "logfiles", "k8s_tabular_query", "limit_range_violations", "k8s_explain", "get_cluster_overview", "network_top_flows",
     "pod_rbac", "can_i", "k8s_get_cluster_configuration", "k8s_get_available_api_resources",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"regexp"
 	"sort"
 	"strings"
@@ -19,11 +20,22 @@ var ErrNotConfigured = errors.New("trace store is not configured for this cluste
 // ErrInvalidRequest is a request the store is not asked (a bad trace ID, tag or scope name).
 var ErrInvalidRequest = errors.New("invalid request")
 
+// ErrServiceRefused is a read of the store's Services the cluster lets the
+// person make none of.
+var ErrServiceRefused = errors.New("you may not read this trace store Service")
+
 // Store runs the reads for the configured clusters and keeps the per-user
 // rate limit (per k8s-service replica).
 type Store struct {
-	cfg   Config
-	tempo *tempo
+	cfg    Config
+	tempo  *tempo
+	jaeger *jaeger // set with the jaeger backend
+
+	// ProxyClient and ProxyAllowed read a store Service as the person: the
+	// cluster's API server and their client, and their get on its
+	// services/proxy.
+	ProxyClient  func(ctx context.Context) (string, *http.Client, error)
+	ProxyAllowed func(ctx context.Context, namespace, name string) (bool, error)
 
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
@@ -34,7 +46,16 @@ func New(cfg Config) (*Store, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Store{cfg: cfg, tempo: newTempo(cfg), users: map[string]*rate.Limiter{}}, nil
+	t := newTempo(cfg)
+	s := &Store{cfg: cfg, tempo: t, users: map[string]*rate.Limiter{}}
+	if cfg.Backend == BackendJaeger {
+		s.jaeger = newJaeger(cfg, t)
+	}
+	return s, nil
+}
+
+func (s *Store) proxy() jaegerProxy {
+	return jaegerProxy{client: s.ProxyClient, allowed: s.ProxyAllowed}
 }
 
 // Config returns the configuration the store was built with.
@@ -94,15 +115,22 @@ func (s *Store) scopedQuery(sc Scope, query string) (string, error) {
 
 // Search runs a TraceQL search on the scope's spans.
 func (s *Store) Search(ctx context.Context, sc Scope, query string, start, end time.Time, limit, spss int) (SearchResult, error) {
-	q, err := s.scopedQuery(sc, query)
-	if err != nil {
-		return SearchResult{}, err
-	}
 	if limit < 1 || limit > s.cfg.MaxTraces {
 		limit = s.cfg.MaxTraces
 	}
 	if spss < 1 || spss > 10 {
 		spss = 3
+	}
+	if s.jaeger != nil {
+		_, attrs, err := s.matchers(sc)
+		if err != nil {
+			return SearchResult{}, err
+		}
+		return s.jaeger.search(ctx, s.proxy(), query, attrs, start, end, limit, spss)
+	}
+	q, err := s.scopedQuery(sc, query)
+	if err != nil {
+		return SearchResult{}, err
 	}
 	return s.tempo.search(ctx, q, start, end, limit, spss)
 }
@@ -110,6 +138,12 @@ func (s *Store) Search(ctx context.Context, sc Scope, query string, start, end t
 // Metrics runs a TraceQL metrics query (rate(), quantile_over_time() …) on
 // the scope's spans.
 func (s *Store) Metrics(ctx context.Context, sc Scope, query string, start, end time.Time, step time.Duration) (MetricsResult, error) {
+	if s.jaeger != nil {
+		if _, _, err := s.matchers(sc); err != nil {
+			return MetricsResult{}, err
+		}
+		return MetricsResult{Series: []Series{}}, ErrNotServed
+	}
 	q, err := s.scopedQuery(sc, query)
 	if err != nil {
 		return MetricsResult{}, err
@@ -153,7 +187,12 @@ func (s *Store) Trace(ctx context.Context, sc Scope, traceID string, start, end 
 	if err != nil {
 		return TraceResult{}, err
 	}
-	res, err := s.tempo.trace(ctx, padHex(traceID, 32), start, end, attrs)
+	var res TraceResult
+	if s.jaeger != nil {
+		res, err = s.jaeger.trace(ctx, s.proxy(), padHex(traceID, 32), attrs)
+	} else {
+		res, err = s.tempo.trace(ctx, padHex(traceID, 32), start, end, attrs)
+	}
 	if err == nil && len(res.Spans) == 0 {
 		return res, ErrNotFound // the trace has no span in the scope: as if it were not there
 	}
@@ -172,6 +211,12 @@ func (s *Store) Tags(ctx context.Context, sc Scope, scopeName, tag string, start
 	}
 	if tag != "" && !tagName.MatchString(tag) {
 		return TagsResult{}, fmt.Errorf("%w: tag %q", ErrInvalidRequest, tag)
+	}
+	if s.jaeger != nil {
+		if _, _, err := s.matchers(sc); err != nil {
+			return TagsResult{}, err
+		}
+		return s.jaeger.tags(ctx, s.proxy(), tag, sc.Namespace)
 	}
 	q, err := s.scopedQuery(sc, "{}")
 	if err != nil {

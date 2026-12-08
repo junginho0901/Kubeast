@@ -2,6 +2,7 @@
 # cluster serves them; the other tools pass untouched; an unreachable
 # k8s-service keeps the gated tools out; features are cached per cluster.
 
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -237,3 +238,40 @@ def test_the_mcp_read_tools_offer_resource_graphs_calls_only_with_call_graph_ena
     monkeypatch.setenv("CALL_GRAPH_ENABLED", "true")
     on = mcp_server._read_tools()["resource_graph"]
     assert {"include", "since"} <= set(on.input_schema["properties"]) and "include [\"calls\"]" in on.description
+
+
+TRACE_TOOLS = ("traces_search", "traces_get", "traces_tags", "traces_metrics", "traces_compare")
+
+
+def _trace_tools():
+    return [t for t in K8S_READONLY_TOOLS if t["function"]["name"] in TRACE_TOOLS]
+
+
+async def _gated(feats):
+    features.clear_cache()
+    k8s = SimpleNamespace(get_features=AsyncMock(return_value=feats))
+    return await features.gate_tools(_trace_tools(), SimpleNamespace(cluster_name="c1", k8s_service=k8s))
+
+
+@pytest.mark.asyncio
+async def test_a_jaeger_trace_store_changes_the_trace_tools_words_and_has_no_metrics():
+    store = {"enabled": True, "clusters": ["c1"]}
+    plain = await _gated({"traceStore": store})
+    assert sorted(_names(plain)) == sorted(TRACE_TOOLS)
+    was = json.dumps(plain)
+    assert json.dumps(await _gated({"traceStore": {**store, "backend": "tempo"}})) == was
+    for feats in (None, {}, {"traceStore": store}):
+        assert features.offer_jaeger_store(plain, feats) is plain
+
+    jaeger = {t["function"]["name"]: t["function"] for t in await _gated({"traceStore": {**store, "backend": "jaeger"}})}
+    before = {t["function"]["name"]: t["function"] for t in plain}
+    assert set(jaeger) == set(TRACE_TOOLS) - {"traces_metrics"}
+    assert jaeger["traces_search"]["description"] == features.JAEGER_SEARCH
+    assert jaeger["traces_compare"]["description"] == before["traces_compare"]["description"] + features.JAEGER_QUERY_LINE
+    assert jaeger["traces_tags"]["description"] == before["traces_tags"]["description"] + features.JAEGER_TAGS_LINE
+    assert jaeger["traces_get"] == before["traces_get"]
+    assert {n: f["parameters"] for n, f in jaeger.items()} == {n: before[n]["parameters"] for n in jaeger}
+    # the static definitions are left as they were
+    assert json.dumps(await _gated({"traceStore": store})) == was
+    assert features.JAEGER_SEARCH.startswith("Search the cluster's trace store (Jaeger): ")
+    assert "{ resource.service.name = \"<service>\" }" in features.JAEGER_SEARCH

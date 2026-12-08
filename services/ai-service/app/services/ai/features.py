@@ -231,10 +231,47 @@ def _names(tools: List[Dict]) -> List[str]:
     return [str((t or {}).get("function", {}).get("name") or "") for t in tools]
 
 
+# The words of the trace tools where the trace store is Jaeger (features.traceStore.backend), which takes one narrow
+# filter and no TraceQL metrics.
+JAEGER_SEARCH = (
+    "Search the cluster's trace store (Jaeger): the newest traces (limit, max 20) with the spans that matched. Write one "
+    "filter { resource.service.name = \"<service>\" } with optional && name = \"<operation>\", && status = error, "
+    "&& duration > 500ms (or >=, <, <=), && span.<attribute> = <value>, && resource.<attribute> = <value>; nothing else "
+    "is served (no ||, >>, !=, =~, | or metrics). Find service names with traces_tags(tag=\"service.name\") instead of "
+    "guessing. For \"slow\" requests do not guess a threshold: get the distribution with traces_compare first. Kubeast "
+    "keeps only your cluster's and namespace's spans (effective_query shows what ran). {\"status\":\"unavailable\"} = no "
+    "trace store for this cluster. Only offered where the cluster has a trace store."
+)
+JAEGER_QUERY_LINE = " This trace store is Jaeger: traceql takes only the filter traces_search describes."
+JAEGER_TAGS_LINE = " This trace store is Jaeger: only tag=\"service.name\" has values; other names list what a filter may use."
+
+
+def offer_jaeger_store(tools: List[Dict], features: Optional[Dict[str, Any]]) -> List[Dict]:
+    """tools as they are unless the trace store is Jaeger: then without traces_metrics, and with the words above."""
+    if features is None or (features.get("traceStore") or {}).get("backend") != "jaeger":
+        return tools
+    words = {
+        "traces_search": lambda _: JAEGER_SEARCH,
+        "traces_compare": lambda described: described + JAEGER_QUERY_LINE,
+        "traces_tags": lambda described: described + JAEGER_TAGS_LINE,
+    }
+    out: List[Dict] = []
+    for tool in tools:
+        fn = (tool or {}).get("function") or {}
+        name = fn.get("name")
+        if name == "traces_metrics":
+            continue
+        if name in words:
+            tool = {**tool, "function": {**fn, "description": words[name](fn.get("description") or "")}}
+        out.append(tool)
+    return out
+
+
 async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     """The chat's tool list for the service's active cluster and token, timeline's changes view and the words of
     AI_QUIET_CHANGES, AI_TOOL_RESULT_DETAILS, AI_TRACE_SPAN_TABLE, AI_YAML_SPEC_FIRST, AI_FAULT_ONSET,
-    CALL_GRAPH_CLIENT_LATENCY, AI_EDGE_GAP, AI_CAUSE_DISCOVERY and AI_LOG_READ_WHOLE only with their switches."""
+    CALL_GRAPH_CLIENT_LATENCY, AI_EDGE_GAP, AI_CAUSE_DISCOVERY and AI_LOG_READ_WHOLE only with their switches, and the
+    words of a Jaeger trace store only where it is one."""
     tools = offer_log_read_whole(offer_cause_discovery(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(tools)))))))
     names = _names(tools)
     if not any(gated(n) or n in PARAM_GATES for n in names):
@@ -245,4 +282,4 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     if any(n in GATES or n in PARAM_GATES for n in names if permitted(n, token, cluster)):
         k8s = getattr(service, "k8s_service", None)
         features = await fetch_features(k8s, cluster) if k8s is not None else None
-    return offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token)))
+    return offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features)

@@ -1,0 +1,54 @@
+{
+  "traceId": "0a1b2c3d4e5f60718293a4b5c6d7e8f1",
+  "spans": [
+    {
+      "spanId": "00a1a1a1a1a1a101",
+      "service": "web-front",
+      "namespace": "shop",
+      "name": "GET /basket",
+      "kind": "SERVER",
+      "start": "2026-12-08T00:40:00Z",
+      "durationMs": 900,
+      "status": "ERROR",
+      "attributes": {
+        "http.route": "/basket",
+        "http.status_code": "502",
+        "internal.span.format": "otlp"
+      }
+    },
+    {
+      "spanId": "00a1a1a1a1a1a103",
+      "parentSpanId": "00a1a1a1a1a1a102",
+      "service": "basket-api",
+      "namespace": "shop",
+      "name": "POST /items",
+      "kind": "SERVER",
+      "start": "2026-12-08T00:40:00.12Z",
+      "durationMs": 700,
+      "status": "ERROR",
+      "statusMessage": "upstream refused",
+      "attributes": {
+        "http.status_code": "500",
+        "internal.span.format": "otlp",
+        "retry": "false"
+      }
+    },
+    {
+      "spanId": "00a1a1a1a1a1a102",
+      "parentSpanId": "00a1a1a1a1a1a101",
+      "service": "web-front",
+      "namespace": "shop",
+      "name": "call basket",
+      "kind": "CLIENT",
+      "start": "2026-12-08T00:40:00.1Z",
+      "durationMs": 750,
+      "attributes": {
+        "internal.span.format": "otlp"
+      }
+    }
+  ],
+  "total": 3,
+  "hidden": 0,
+  "errors": 2,
+  "truncated": false
+}

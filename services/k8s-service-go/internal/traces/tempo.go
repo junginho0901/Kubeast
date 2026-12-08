@@ -51,6 +51,26 @@ func newTempo(cfg Config) *tempo { return &tempo{cfg: cfg, http: &http.Client{Ti
 
 // get asks the store for path and returns a 200 answer's body.
 func (t *tempo) get(ctx context.Context, path string, params url.Values) ([]byte, error) {
+	return t.getUpTo(ctx, path, params, maxBody)
+}
+
+// timedOut reports whether a failed request ran out of time.
+func timedOut(err error) bool {
+	var te interface{ Timeout() bool }
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &te) && te.Timeout())
+}
+
+// storeMessage is the start of a failed answer's body, as a StoreError holds it.
+func storeMessage(body []byte) string {
+	msg := strings.TrimSpace(string(body))
+	if len(msg) > 300 {
+		msg = msg[:300]
+	}
+	return msg
+}
+
+// getUpTo is get reading at most limit bytes of the answer.
+func (t *tempo) getUpTo(ctx context.Context, path string, params url.Values, limit int64) ([]byte, error) {
 	target := t.cfg.URL + path
 	if len(params) > 0 {
 		target += "?" + params.Encode()
@@ -68,14 +88,13 @@ func (t *tempo) get(ctx context.Context, path string, params url.Values) ([]byte
 	}
 	resp, err := t.http.Do(req)
 	if err != nil {
-		var te interface{ Timeout() bool }
-		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &te) && te.Timeout()) {
+		if timedOut(err) {
 			return nil, ErrTimeout
 		}
 		return nil, fmt.Errorf("trace store: %w", err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if err != nil {
 		return nil, fmt.Errorf("trace store: %w", err)
 	}
@@ -83,11 +102,7 @@ func (t *tempo) get(ctx context.Context, path string, params url.Values) ([]byte
 		return body, ErrNotServed
 	}
 	if resp.StatusCode != http.StatusOK {
-		msg := strings.TrimSpace(string(body))
-		if len(msg) > 300 {
-			msg = msg[:300]
-		}
-		return nil, &StoreError{Status: resp.StatusCode, Body: msg}
+		return nil, &StoreError{Status: resp.StatusCode, Body: storeMessage(body)}
 	}
 	return body, nil
 }
@@ -319,17 +334,49 @@ type resourceSpans struct {
 }
 
 type otlpSpan struct {
+	TraceID           string          `json:"traceId"` // read by the Jaeger search only
 	SpanID            string          `json:"spanId"`
 	ParentSpanID      string          `json:"parentSpanId"`
 	Name              string          `json:"name"`
-	Kind              string          `json:"kind"`
+	Kind              spanKind        `json:"kind"`
 	StartTimeUnixNano json.RawMessage `json:"startTimeUnixNano"`
 	EndTimeUnixNano   json.RawMessage `json:"endTimeUnixNano"`
 	Attributes        []keyValue      `json:"attributes"`
 	Status            struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
+		Code    statusCode `json:"code"`
+		Message string     `json:"message"`
 	} `json:"status"`
+}
+
+// spanKind and statusCode are OTLP enums by name. Tempo writes the name;
+// Jaeger's api_v3 writes the number.
+type spanKind string
+type statusCode string
+
+func (k *spanKind) UnmarshalJSON(b []byte) error {
+	name, err := enumName(b, "SPAN_KIND_", "UNSPECIFIED", "INTERNAL", "SERVER", "CLIENT", "PRODUCER", "CONSUMER")
+	*k = spanKind(name)
+	return err
+}
+
+func (c *statusCode) UnmarshalJSON(b []byte) error {
+	name, err := enumName(b, "STATUS_CODE_", "UNSET", "OK", "ERROR")
+	*c = statusCode(name)
+	return err
+}
+
+// enumName reads an enum written as its name, or as its number among names.
+func enumName(b []byte, prefix string, names ...string) (string, error) {
+	var n int
+	if json.Unmarshal(b, &n) == nil && string(b) != "null" {
+		if n < 0 || n >= len(names) {
+			return "", nil
+		}
+		return prefix + names[n], nil
+	}
+	var s string
+	err := json.Unmarshal(b, &s)
+	return s, err
 }
 
 // hexID turns an OTLP JSON ID (base64, or already hex) into hex.
@@ -372,14 +419,48 @@ func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time,
 	if len(batches) == 0 {
 		batches = tr.Batches
 	}
+	res = collectSpans(batches, scope, t.cfg.NamespaceAttribute, t.cfg.ClusterAttribute, false)
+	res.TraceID = traceID
+	if res.Total == 0 {
+		return res, ErrNotFound
+	}
+	return res, nil
+}
+
+// inScope reports whether a resource carries every scope attribute at its
+// value. mayBeAbsent names one attribute that may also be missing ("" = none):
+// present, it still has to be the scope's value.
+func inScope(resAttrs, scope map[string]string, mayBeAbsent string) bool {
+	for k, v := range scope {
+		got, ok := resAttrs[k]
+		if !ok && k == mayBeAbsent {
+			continue
+		}
+		if got != v {
+			return false
+		}
+	}
+	return true
+}
+
+// pathAttribute is the attribute inScope may find missing. With clusterByPath
+// the read went through the cluster's own API server, so the cluster is known
+// without it; the namespace attribute is never excused.
+func pathAttribute(clusterByPath bool, clusterAttr, nsAttr string) string {
+	if !clusterByPath || clusterAttr == nsAttr {
+		return ""
+	}
+	return clusterAttr
+}
+
+// collectSpans is the caller's part of OTLP batches: the spans whose resource
+// is in scope, errors first then by start, at most MaxTraceSpans.
+func collectSpans(batches []resourceSpans, scope map[string]string, nsAttr, clusterAttr string, clusterByPath bool) TraceResult {
+	res := TraceResult{Spans: []Span{}}
+	absent := pathAttribute(clusterByPath, clusterAttr, nsAttr)
 	for _, rs := range batches {
 		resAttrs := attrMap(rs.Resource.Attributes)
-		in := true
-		for k, v := range scope {
-			if resAttrs[k] != v {
-				in = false
-			}
-		}
+		in := inScope(resAttrs, scope, absent)
 		for _, ss := range rs.ScopeSpans {
 			for _, s := range ss.Spans {
 				res.Total++
@@ -390,9 +471,9 @@ func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time,
 				startNs, endNs := integer(s.StartTimeUnixNano), integer(s.EndTimeUnixNano)
 				span := Span{
 					SpanID: hexID(s.SpanID), ParentSpanID: hexID(s.ParentSpanID), Name: s.Name,
-					Service: resAttrs["service.name"], Namespace: resAttrs[t.cfg.NamespaceAttribute],
-					Kind: strings.TrimPrefix(s.Kind, "SPAN_KIND_"), Start: time.Unix(0, startNs).UTC(),
-					DurationMs: float64(endNs-startNs) / 1e6, Status: strings.TrimPrefix(s.Status.Code, "STATUS_CODE_"),
+					Service: resAttrs["service.name"], Namespace: resAttrs[nsAttr],
+					Kind: strings.TrimPrefix(string(s.Kind), "SPAN_KIND_"), Start: time.Unix(0, startNs).UTC(),
+					DurationMs: float64(endNs-startNs) / 1e6, Status: strings.TrimPrefix(string(s.Status.Code), "STATUS_CODE_"),
 					Message: s.Status.Message, Attributes: attrMap(s.Attributes),
 				}
 				if span.Status == "ERROR" {
@@ -401,9 +482,6 @@ func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time,
 				res.Spans = append(res.Spans, span)
 			}
 		}
-	}
-	if res.Total == 0 {
-		return res, ErrNotFound
 	}
 	sort.SliceStable(res.Spans, func(i, j int) bool {
 		ei, ej := res.Spans[i].Status == "ERROR", res.Spans[j].Status == "ERROR"
@@ -415,7 +493,7 @@ func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time,
 	if len(res.Spans) > MaxTraceSpans {
 		res.Spans, res.Truncated = res.Spans[:MaxTraceSpans], true
 	}
-	return res, nil
+	return res
 }
 
 // TagsResult lists attribute names by scope (resource, span, intrinsic …),
