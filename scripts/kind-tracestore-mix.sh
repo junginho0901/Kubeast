@@ -61,7 +61,8 @@ kubeast_helm() {
 import_image() {
   docker exec "$1-control-plane" crictl pull "docker.io/$2" >/dev/null 2>&1 && return
   docker image inspect "$2" >/dev/null 2>&1 || { echo "image $2 is neither pullable by the node nor on the host's docker" >&2; exit 1; }
-  kind load docker-image "$2" --name "$1" >/dev/null
+  docker save "$2" | docker exec --privileged -i "$1-control-plane" \
+    ctr --namespace=k8s.io images import --digests --snapshotter=overlayfs - >/dev/null
 }
 
 # seed_job <job> <service> <endpoint> <url path or ""> <cluster value> <namespace> <traces> [more telemetrygen args...]
