@@ -462,17 +462,17 @@ describe('the node\'s own view: its pods by name, sixty a page', () => {
   it('tells the floating chat the node, the page, the range, problems only, the search and the pod it opened on', () => {
     render(summaryOf(NAMES), { searchQuery: 'p13', nodeView: { node: 'node-002', page: 3, pod: 'a/node-002-p135' }, pods: { 'node-002': podsFor('node-002', 250) } })
     const layer = chat.layers.get('ClusterViewNodePods')
-    expect(layer?.summary).toBe("cluster view only Node node-002 page 3/5 — Pod 121-180 of 250 · search 'p13' matching Pod 10 · Pod a/node-002-p135 opened by search")
+    expect(layer?.summary).toBe("cluster view only Node node-002 page 3/5 — Pod: 250 (121-180 shown) · search 'p13' matching Pod: 10 · Pod a/node-002-p135 opened by search")
     expect(layer?.data?.node_view).toMatchObject({
       node: 'node-002', problems_only: false, search: 'p13', matching_pods: 10, opened_on_pod: 'a/node-002-p135', opened_pod_gone: false,
       pagination: { current_page: 3, total_pages: 5, page_size: NODE_PODS_PER_PAGE, total_count: 250, showing_count: 60 },
     })
     expect(chat.layers.has('ClusterViewNodeBoxes')).toBe(false)
     expect(nodeViewLayer({ node: 'n', page: 1, totalPages: 1, start: 0, end: 4, total: 4, problemsOnly: true, search: '', matches: 0, pods: [], focus: 'a/x', gone: 'gone' }).summary)
-      .toBe('cluster view only Node n page 1/1 · problem Pods only — Pod 1-4 of 4 · Pod a/x opened by search: no longer on this Node')
+      .toBe('cluster view only Node n page 1/1 · problem Pods only — Pod: 4 (1-4 shown) · Pod a/x opened by search: no longer on this Node')
     const notReady = nodeViewLayer({ node: 'n', page: 1, totalPages: 1, start: 0, end: 4, total: 4, problemsOnly: false, search: '', matches: 0, pods: [], focus: 'b/x', gone: 'filtered', status: 'NotReady' })
     expect({ summary: notReady.summary, data: notReady.data?.node_view }).toMatchObject({
-      summary: 'cluster view only Node n (NotReady) page 1/1 — Pod 1-4 of 4 · Pod b/x opened by search: outside the Namespace filter',
+      summary: 'cluster view only Node n (NotReady) page 1/1 — Pod: 4 (1-4 shown) · Pod b/x opened by search: outside the Namespace filter',
       data: { node: 'n', status: 'NotReady', opened_on_pod: 'b/x', opened_pod_gone: false, opened_pod_filtered_out: true },
     })
   })

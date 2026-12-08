@@ -1,4 +1,4 @@
-import { announceDeleted } from '@/services/createdNoticeStore'
+import { announceDeleted, clearDone } from '@/services/createdNoticeStore'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -43,6 +43,7 @@ export default function UninstallModal({
   })
 
   const applyMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: () =>
       api.helm.uninstall(namespace, name, { keepHistory, dryRun: false }),
     onSuccess: () => {

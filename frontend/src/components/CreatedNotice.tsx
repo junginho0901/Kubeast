@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { clearCreated, createdText, placeNotice, useCreatedNotice, useDoneNotice, doneText, noticesGone, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
+import { clearCreated, clearDone, clearObjects, createdText, placeNotice, useCreatedNotice, useDoneNotice, doneText, noticesGone, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
 
 const SHOWN = 5
 
@@ -21,7 +21,8 @@ export function CreatedNotice({ fallback = false, pathname: path }: { fallback?:
   const done = doneNotice && doneNotice.path === pathname ? doneNotice : null
   const lastPath = useRef(pathname)
   useEffect(() => {
-    if (noticesGone(lastPath.current, pathname, [notice?.path, doneNotice?.path])) clearCreated()
+    if (noticesGone(lastPath.current, pathname, [notice?.path])) clearObjects()
+    if (noticesGone(lastPath.current, pathname, [doneNotice?.path])) clearDone()
     lastPath.current = pathname
   }, [notice, doneNotice, pathname])
   if ((!here && !done) || (fallback && placed)) return null

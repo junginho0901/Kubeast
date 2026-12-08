@@ -45,7 +45,7 @@ describe('buildClusterViewSnapshot', () => {
     const snap = buildClusterViewSnapshot({ nodes, summary, selectedNamespace: 'all', search: 'web' })!
     expect(snap.data.filters).toEqual({ namespace: 'all', search: 'web' })
     expect(snap.data.stats).toMatchObject({ total_pods: 12, matched_pods: 5, warning_pods: 2, error_pods: 1 })
-    expect(snap.summary).toContain("⚠️ cluster view · nodes: 5 (Ready 2, SchedulingDisabled 2), Pod: 12 · search 'web': 5 (errors 1, warnings 2)")
+    expect(snap.summary).toContain("⚠️ cluster view · nodes: 5 (Ready 2, SchedulingDisabled 2), Pod: 12 · search 'web' matches: 5 (errors 1, warnings 2)")
   })
 
   it('without a search there is no matched count', () => {

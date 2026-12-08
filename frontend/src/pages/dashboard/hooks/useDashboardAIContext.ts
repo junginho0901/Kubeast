@@ -71,7 +71,7 @@ export function useDashboardAIContext({ overview, overviewError, nodes, topResou
     const unhealthy = total - running
     const prefix = unhealthy > 0 ? '⚠️ ' : ''
     const nodeLabel = typeof overview.node_count === 'number'
-      ? `nodes ${overview.node_count}`
+      ? `nodes: ${overview.node_count}`
       : 'no node information'
     // pods the caller's identity may not list are not counted (null), not "0 pods"
     const podLabel = overview.total_pods === null ? 'no permission to list Pods' : `Pod ${running}/${total} Running${unhealthy > 0 ? `, problem ${unhealthy}` : ''}`

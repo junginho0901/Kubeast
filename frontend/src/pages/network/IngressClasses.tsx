@@ -148,7 +148,7 @@ export default function IngressClasses() {
     const defaults = ingressClasses.filter((c) => c.is_default).length
     return {
       source: 'base' as const,
-      summary: `IngressClass: ${total} (default ${defaults})`,
+      summary: `IngressClass: ${total} (default: ${defaults})`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total, defaults },

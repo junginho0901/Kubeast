@@ -99,6 +99,6 @@ describe("the Dashboard's summary numbers in the floating chat when their read d
     expect(got?.data?.cluster).toMatchObject({ total_pods: 42, node_count: 4 })
     expect(got?.data?.pod_status).toEqual({ Running: 40, Pending: 2 })
     expect(got?.data).not.toHaveProperty('cluster_failed')
-    expect(got?.summary).toBe('⚠️ cluster — nodes 4, Pod 40/42 Running, problem 2')
+    expect(got?.summary).toBe('⚠️ cluster — nodes: 4, Pod 40/42 Running, problem 2')
   })
 })

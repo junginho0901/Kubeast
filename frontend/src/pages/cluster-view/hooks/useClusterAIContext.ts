@@ -27,7 +27,7 @@ export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, se
   const error = summary.nodes.reduce((n, c) => n + c.error, 0)
   const prefix = error > 0 ? '⚠️ ' : ''
   const alert = [error ? `errors ${error}` : '', warn ? `warnings ${warn}` : ''].filter(Boolean).join(', ')
-  const searched = search ? ` · search '${search}': ${summary.total}` : ''
+  const searched = search ? ` · search '${search}' matches: ${summary.total}` : ''
   return {
     source: 'base' as const,
     summary: `${prefix}cluster view · nodes: ${totalNodes} (Ready ${nodeReady}${cordoned.length ? `, SchedulingDisabled ${cordoned.length}` : ''}), Pod: ${totalPods}${searched}${alert ? ` (${alert})` : ''}`,

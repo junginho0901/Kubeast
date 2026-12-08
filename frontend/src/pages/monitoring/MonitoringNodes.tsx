@@ -139,7 +139,7 @@ export default function MonitoringNodes({
     const highCpu = items.filter((n) => (parsePercent(n.cpu_percent) ?? 0) > 85)
     const highMem = items.filter((n) => (parsePercent(n.memory_percent) ?? 0) > 85)
     const prefix = highCpu.length > 0 || highMem.length > 0 ? '⚠️ ' : ''
-    const summary = `${prefix}Node monitoring — ${items.length} node(s) ${refreshFailure ? 'usage, old values after a failed refresh' : 'live usage'}`
+    const summary = `${prefix}Node monitoring — nodes: ${items.length} ${refreshFailure ? 'usage, old values after a failed refresh' : 'live usage'}`
     return {
       source: 'base' as const,
       summary,

@@ -351,6 +351,6 @@ describe('what the Nodes tab tells the floating chat in place of rows', () => {
     const qc = seeded()
     qc.setQueryData(KEY, [{ name: 'n1', cpu: '100m', cpu_percent: '5%', memory: '10Mi', memory_percent: '1%' }])
     renderWith(qc)
-    expect(chat.current?.summary).toBe('Node monitoring — 1 node(s) live usage')
+    expect(chat.current?.summary).toBe('Node monitoring — nodes: 1 live usage')
   })
 })

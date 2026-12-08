@@ -188,8 +188,8 @@ export interface NodeViewShown {
 // problem pods are shown, the search and how many pods it matches there, and the pods on the page.
 export function nodeViewLayer(v: NodeViewShown): AIContextInput {
   const only = v.problemsOnly ? ' · problem Pods only' : ''
-  const searched = v.search ? ` · search '${v.search}' matching Pod ${v.matches}` : ''
-  const range = v.total === 0 ? 'Pod 0' : `Pod ${v.start + 1}-${v.end} of ${v.total}`
+  const searched = v.search ? ` · search '${v.search}' matching Pod: ${v.matches}` : ''
+  const range = v.total === 0 ? 'Pod: 0' : `Pod: ${v.total} (${v.start + 1}-${v.end} shown)`
   const focus = v.focus === null ? ''
     : v.gone === 'gone' ? ` · Pod ${v.focus} opened by search: no longer on this Node`
       : v.gone === 'filtered' ? ` · Pod ${v.focus} opened by search: outside the Namespace filter`

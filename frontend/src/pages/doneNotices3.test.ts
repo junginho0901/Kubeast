@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { announceDone, doneNoticeNow, doneText, noticesGone } from '@/services/createdNoticeStore'
+import { announceDeleted, announceDone, clearObjects, createdNoticeNow, doneNoticeNow, doneText, noticesGone } from '@/services/createdNoticeStore'
 
 const src = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8')
 
@@ -23,5 +23,23 @@ describe('a done line is cleared by a new attempt or a real move, not by the fir
     const d = doneNoticeNow()!
     const t = (k: string, o: Record<string, unknown>) => (k === 'admin.aiModels.use.chat' ? '채팅' : `${k}:${String(o.use)}`)
     expect(doneText(t, d)).toBe('admin.aiModels.perUse.chosen:채팅')
+  })
+})
+
+describe('a done line and a deleted line each go on their own address', () => {
+  it('the notice clears the two separately, and the uninstall starts by clearing the last done line', () => {
+    const c = readFileSync(join(__dirname, '..', 'components/CreatedNotice.tsx'), 'utf8')
+    expect(c).toContain('noticesGone(lastPath.current, pathname, [notice?.path])) clearObjects()')
+    expect(c).toContain('noticesGone(lastPath.current, pathname, [doneNotice?.path])) clearDone()')
+    expect(src('pages/helm/modals/UninstallModal.tsx')).toContain('onMutate: () => clearDone()')
+  })
+  it('a done line for the detail is gone on the list while the delete line for the list stays', () => {
+    announceDone('/helm/releases/x', 'k', 'f')
+    announceDeleted('/helm/releases', { kind: 'HelmRelease', name: 'x' })
+    expect(noticesGone('/helm/releases/x', '/helm/releases', [doneNoticeNow()?.path])).toBe(true)
+    expect(noticesGone('/helm/releases/x', '/helm/releases', [createdNoticeNow()?.path])).toBe(false)
+    clearObjects()
+    expect(createdNoticeNow()).toBeNull()
+    expect(doneNoticeNow()).not.toBeNull()
   })
 })

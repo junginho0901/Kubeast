@@ -67,6 +67,12 @@ export function clearDone(): void {
   emit()
 }
 
+export function clearObjects(): void {
+  if (!current) return
+  current = null
+  emit()
+}
+
 export function clearCreated(): void {
   if (!current && !doneCurrent) return
   current = null
