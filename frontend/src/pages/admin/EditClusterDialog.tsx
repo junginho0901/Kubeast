@@ -13,7 +13,7 @@ import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/servi
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
-import { logStoreServiceProblem } from './logStoreService'
+import { effectiveLogStoreKind, initialLogStore, logStorePatch, logStoreServiceProblem, type LogStoreKind } from './logStoreService'
 
 // Edit a registered cluster: rename, (external only) rotate its kubeconfig
 // when credentials change, and name an external Prometheus source and the
@@ -43,7 +43,10 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   // Reads the features the app already holds (Layout asks for them); enabled: false, so the dialog sends no request of its own.
   const { currentCluster } = useCluster()
   const { data: features } = useQuery<ClusterFeatures>({ queryKey: ['cluster-features', currentCluster], queryFn: () => api.getClusterFeatures(), enabled: false })
-  const vl = features?.logSearch?.backend === 'victorialogs'
+  const initialLs = initialLogStore(cluster.log_search_url ?? '', cluster.log_search_service ?? '')
+  const [lsKind, setLsKind] = useState<LogStoreKind>(initialLs.kind)
+  const defaultKind = features?.logSearch?.defaultBackend ?? 'loki'
+  const vl = effectiveLogStoreKind(lsKind, features?.logSearch?.defaultBackend) === 'victorialogs'
 
   const [displayName, setDisplayName] = useState(cluster.display_name)
   const [kubeconfig, setKubeconfig] = useState('')
@@ -58,8 +61,8 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const [saving, setSaving] = useState(false)
   const [checking, setChecking] = useState(false)
   const [status, setStatus] = useState<PrometheusStatus | null>(null)
-  const [lsUrl, setLsUrl] = useState(cluster.log_search_url ?? '')
-  const [lsService, setLsService] = useState(cluster.log_search_service ?? '')
+  const [lsUrl, setLsUrl] = useState(initialLs.url)
+  const [lsService, setLsService] = useState(initialLs.service)
   const [lsTenant, setLsTenant] = useState(cluster.log_search_tenant ?? '')
   const [lsLabel, setLsLabel] = useState(cluster.log_search_cluster_label ?? '')
   const [lsAuthType, setLsAuthType] = useState<AuthType>(cluster.log_search_auth ? 'keep' : 'none')
@@ -84,6 +87,10 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const lsAuthChanged = lsAuthType !== (cluster.log_search_auth ? 'keep' : 'none')
   const lsAuthComplete = lsAuthType === 'bearer' ? lsToken.trim() !== '' : lsAuthType === 'basic' ? lsUsername !== '' && lsPassword !== '' : true
   const lsServiceProblem = logStoreServiceProblem(lsService, lsUrl, lsAuthType)
+  const lsStorePatch = logStorePatch(
+    { url: cluster.log_search_url ?? '', service: cluster.log_search_service ?? '' },
+    { kind: lsKind, url: lsUrl, service: lsService },
+  )
   const dirty =
     displayName.trim() !== cluster.display_name ||
     kubeconfig.trim() !== '' ||
@@ -92,8 +99,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     promLabel.trim() !== (cluster.prometheus_cluster_label ?? '') ||
     promTenant.trim() !== (cluster.prometheus_tenant ?? '') ||
     authChanged ||
-    lsUrl.trim() !== (cluster.log_search_url ?? '') ||
-    lsService.trim() !== (cluster.log_search_service ?? '') ||
+    Object.keys(lsStorePatch).length > 0 ||
     lsTenant.trim() !== (cluster.log_search_tenant ?? '') ||
     lsLabel.trim() !== (cluster.log_search_cluster_label ?? '') ||
     lsAuthChanged
@@ -114,8 +120,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (authType === 'none' && cluster.prometheus_auth) patch.prometheus_auth = { type: 'none' }
       if (authType === 'bearer') patch.prometheus_auth = { type: 'bearer', token: token.trim() }
       if (authType === 'basic') patch.prometheus_auth = { type: 'basic', username, password }
-      if (lsUrl.trim() !== (cluster.log_search_url ?? '')) patch.log_search_url = lsUrl.trim()
-      if (lsService.trim() !== (cluster.log_search_service ?? '')) patch.log_search_service = lsService.trim()
+      Object.assign(patch, lsStorePatch)
       if (lsTenant.trim() !== (cluster.log_search_tenant ?? '')) patch.log_search_tenant = lsTenant.trim()
       if (lsLabel.trim() !== (cluster.log_search_cluster_label ?? '')) patch.log_search_cluster_label = lsLabel.trim()
       if (lsAuthType === 'none' && cluster.log_search_auth) patch.log_search_auth = { type: 'none' }
@@ -342,6 +347,18 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               ? tr('cluster.edit.logSearch.hintVl', "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another VictoriaLogs — it is used for this cluster only.")
               : tr('cluster.edit.logSearch.hint', "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another Loki — it is used for this cluster only.")}
           </p>
+          <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.kind', 'Log store kind')}</label>
+          <select
+            data-testid="edit-logsearch-kind"
+            value={lsKind}
+            onChange={(e) => setLsKind(e.target.value as LogStoreKind)}
+            disabled={lsUrl.trim() === '' && lsService.trim() === ''}
+            className={inputClass}
+          >
+            <option value="">{tr('cluster.edit.logSearch.kindDefault', 'Deployment default ({{kind}})', { kind: defaultKind === 'victorialogs' ? 'VictoriaLogs' : 'Loki' })}</option>
+            <option value="loki">{tr('cluster.edit.logSearch.kindLoki', 'Loki')}</option>
+            <option value="victorialogs">{tr('cluster.edit.logSearch.kindVl', 'VictoriaLogs')}</option>
+          </select>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.url', 'URL')}</label>
           <input
             data-testid="edit-logsearch-url"
