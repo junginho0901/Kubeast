@@ -604,6 +604,7 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
     URL로 읽으면 서비스 이름 목록은 제공하지 않습니다. Jaeger의 목록에는 클러스터가 없기 때문입니다.
     검색은 저장소에 `min(features.traceStore.maxTraces, 20)`개를 요청하고, 그 수에 닿으면 답에 그렇다고 적습니다. `features.traceStore.jaeger.services`에 나열한 Service에는 그 클러스터의 스팬만 있어야 합니다(서비스 목록은 클러스터로 한정되지 않습니다).
   - **VictoriaTraces**(`features.traceStore.backend: victoriatraces` 또는 클러스터의 `victoriatraces+` 값, 알파, v0.13.0에서만 시험함): Kubeast는 VictoriaTraces의 Tempo 호환 API(VictoriaTraces에서는 실험 기능)로 읽습니다. Tempo와 같은 GET 경로 다섯 개를 `/select/tempo` 아래에서 읽습니다. 바탕 주소(`http://victoria-traces:10428`)를 적으면 경로는 붙습니다.
+    VictoriaTraces는 `victoriatraces+`로 등록합니다. `tempo+…/select/tempo`로 등록하면 VictoriaTraces 전용 검사(`||` 거절 · 검색 답을 범위에 대조)가 꺼집니다.
     테넌트는 `AccountID` 또는 `AccountID:ProjectID`(숫자, 4294967295 이하)이고 `AccountID` · `ProjectID` 머리글로 보내며 `X-Scope-OrgID`는 보내지 않습니다. VictoriaTraces는 테넌트별 권한 검사를 하지 않으므로 테넌트는 울타리가 아니고, 울타리는 TraceQL 질의 안의 클러스터 · 네임스페이스 거름입니다.
     `||`가 든 TraceQL 질의는 저장소에 보내지 않고 400으로 거절합니다(v0.13.0은 `||` 결과가 틀립니다). 조건마다 검색을 따로 하세요. 저장소가 어떤 TraceQL 함수를 받는지는 저장소에 달렸고, 저장소가 거절한 지표 질의는 미리 좁히기의 트레이스 검사에서 저장소의 글과 함께 못 함으로 적힙니다.
     스팬에는 Tempo와 같이 클러스터와 네임스페이스가 리소스 속성으로 있어야 합니다. 검색 답은 다시 확인합니다: 클러스터나 네임스페이스 속성이 요청한 값과 다른 스팬은 버리고 숨김으로 셉니다.
