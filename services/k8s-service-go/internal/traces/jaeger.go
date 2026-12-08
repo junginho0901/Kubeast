@@ -321,7 +321,7 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 		spans []MatchedSpan
 	}
 	byTrace := map[string]*found{}
-	absent := pathAttribute(j.byPath(), j.cfg.ClusterAttribute, j.cfg.NamespaceAttribute)
+	absent := pathAttribute(j.byPath() && !j.own, j.cfg.ClusterAttribute, j.cfg.NamespaceAttribute)
 	for _, rs := range batches {
 		resAttrs := attrMap(rs.Resource.Attributes)
 		if !inScope(resAttrs, scope, absent) {
@@ -407,7 +407,7 @@ func (j *jaeger) trace(ctx context.Context, p jaegerProxy, traceID string, scope
 	if err != nil {
 		return res, err
 	}
-	res = collectSpans(batches, scope, j.cfg.NamespaceAttribute, j.cfg.ClusterAttribute, j.byPath())
+	res = collectSpans(batches, scope, j.cfg.NamespaceAttribute, j.cfg.ClusterAttribute, j.byPath() && !j.own)
 	res.TraceID = traceID
 	if res.Total == 0 {
 		return res, ErrNotFound
@@ -428,7 +428,10 @@ func (j *jaeger) tags(ctx context.Context, p jaegerProxy, tag, namespace string)
 	if namespace != "" {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no namespace: a grant limited to namespaces cannot list them: %w", ErrNotServed)
 	}
-	if !j.byPath() || j.own {
+	if j.own {
+		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a cluster's own Service may name another cluster's services: %w", ErrNotServed)
+	}
+	if !j.byPath() {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a store at a URL may name another cluster's services: %w", ErrNotServed)
 	}
 	answers, err := j.read(ctx, p, "/api/v3/services", nil)

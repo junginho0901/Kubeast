@@ -340,6 +340,36 @@ func TestAnOwnJaegerServiceListsNoServiceNames(t *testing.T) {
 	}
 }
 
+func TestAnOwnJaegerServiceShowsNoSpanWithoutTheClusterAttribute(t *testing.T) {
+	span := func(cluster string) string {
+		attrs := `{"key":"service.name","value":{"stringValue":"a"}},{"key":"k8s.namespace.name","value":{"stringValue":"x"}}`
+		if cluster != "" {
+			attrs += `,{"key":"k8s.cluster.name","value":{"stringValue":"` + cluster + `"}}`
+		}
+		return `{"resource":{"attributes":[` + attrs + `]},"scopeSpans":[{"spans":[{"traceId":"00000000000000000000000000000001","spanId":"0000000000000001","name":"op","kind":2,"startTimeUnixNano":"1000","endTimeUnixNano":"2000","status":{}}]}]}`
+	}
+	for cluster, wantTraces := range map[string]int{"": 0, "other": 0, "v": 1} {
+		srv, _ := recordingStore(t, func(string) string { return `{"result":{"resourceSpans":[` + span(cluster) + `]}}` })
+		ref, err := logsearch.ParseService("obs/store:3200/base")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := ownStoreWith(t, installConfig("http://install.invalid"), map[string]*Place{
+			"svc": {Kind: BackendJaeger, Service: &ref, ClusterValue: "v"},
+		})
+		s.ProxyClient = func(context.Context) (string, *http.Client, error) { return srv.URL, srv.Client(), nil }
+		s.ProxyAllowed = func(context.Context, string, string) (bool, error) { return true, nil }
+		res, err := s.Search(context.Background(), Scope{Cluster: "svc"}, `{ resource.service.name = "a" }`, winStart, winEnd, 5, 2)
+		if err != nil || len(res.Traces) != wantTraces {
+			t.Fatalf("search, span of cluster %q: %d traces, %v", cluster, len(res.Traces), err)
+		}
+		tr, err := s.Trace(context.Background(), Scope{Cluster: "svc"}, "00000000000000000000000000000001", winStart, winEnd)
+		if wantTraces == 1 && err != nil || len(tr.Spans) != wantTraces {
+			t.Fatalf("trace, span of cluster %q: %d spans, %v", cluster, len(tr.Spans), err)
+		}
+	}
+}
+
 func TestAnOwnJaegerServiceReadsThroughItsClustersAPIServer(t *testing.T) {
 	s, seen, asked := serviceStoreOf(t, BackendJaeger, "", true)
 	_, _ = s.Search(context.Background(), Scope{Cluster: "svc"}, `{ resource.service.name = "a" }`, winStart, winEnd, 5, 2)

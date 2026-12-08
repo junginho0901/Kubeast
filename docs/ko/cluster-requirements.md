@@ -600,8 +600,8 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
     step은 두 조회 구간을 각각 정분 경계에 맞춰 4~120개 간격으로 나눕니다. 구간 경계에 걸치는 간격은 조회에서 제외합니다.
     TraceQL 지표가 없거나 두 구간의 합이 `features.traceStore.maxRange`를 초과하면 검사를 실행하지 않았다고 표시합니다. 응답마다 감사 로그에 `k8s.traces.query`가 한 번 기록됩니다.
   - **Jaeger**(`features.traceStore.backend: jaeger`, 기본 끔, Jaeger 1.57에서만 시험함): Kubeast는 Jaeger query의 `/api/v3/*`(api_v3, HTTP JSON 질의, GET)를 `features.traceStore.url`에서 읽거나, `features.traceStore.jaeger.services`를 쓰면 각 클러스터의 API 서버를 거쳐 읽습니다. 이때 사용자에게 나열된 각 Service의 `services/proxy` `get` 권한이 있어야 하며 읽기 전에 확인합니다.
-    URL로 읽을 때 스팬에는 Tempo와 같이 클러스터 속성이 있어야 합니다. TraceQL 지표와 속성 값은 제공하지 않으며, anomaly 순위의 트레이스 검사는 돌지 않음으로 표시됩니다.
-    URL로 읽으면 서비스 이름 목록은 제공하지 않습니다. Jaeger의 목록에는 클러스터가 없기 때문입니다.
+    URL이나 클러스터 자기 Service로 읽을 때 스팬에는 Tempo와 같이 클러스터 속성이 있어야 합니다. TraceQL 지표와 속성 값은 제공하지 않으며, anomaly 순위의 트레이스 검사는 돌지 않음으로 표시됩니다.
+    URL로 읽거나 클러스터 자기 Service로 읽으면 서비스 이름 목록은 제공하지 않습니다. Jaeger의 목록에는 클러스터가 없기 때문입니다.
     검색은 저장소에 `min(features.traceStore.maxTraces, 20)`개를 요청하고, 그 수에 닿으면 답에 그렇다고 적습니다. `features.traceStore.jaeger.services`에 나열한 Service에는 그 클러스터의 스팬만 있어야 합니다(서비스 목록은 클러스터로 한정되지 않습니다).
   - **VictoriaTraces**(`features.traceStore.backend: victoriatraces` 또는 클러스터의 `victoriatraces+` 값, 알파, v0.13.0에서만 시험함): Kubeast는 VictoriaTraces의 Tempo 호환 API(VictoriaTraces에서는 실험 기능)로 읽습니다. Tempo와 같은 GET 경로 다섯 개를 `/select/tempo` 아래에서 읽습니다. 바탕 주소(`http://victoria-traces:10428`)를 적으면 경로는 붙습니다.
     VictoriaTraces는 `victoriatraces+`로 등록합니다. `tempo+…/select/tempo`로 등록하면 VictoriaTraces 전용 검사(`||` 거절 · 검색 답을 범위에 대조)가 꺼집니다.

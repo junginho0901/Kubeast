@@ -552,8 +552,8 @@ The narrowing's log checks (`anomaly_rank`):
     The step cuts each window into 4 to 120 steps on whole minutes, and the steps on a window's bound are not read.
     Without TraceQL metrics, or past `features.traceStore.maxRange` over both windows, they are listed as not run. Each answer is one `k8s.traces.query` audit row.
   - **Jaeger** (`features.traceStore.backend: jaeger`, off by default, tested with Jaeger 1.57 only): Kubeast reads Jaeger query's `/api/v3/*` (api_v3, Query JSON over HTTP, GET) at `features.traceStore.url`, or, with `features.traceStore.jaeger.services`, through each cluster's API server: the person needs `get` on `services/proxy` of each listed Service (checked before the read).
-    At a URL, the spans need the cluster attribute as for Tempo. TraceQL metrics and attribute values are not served, and the anomaly rank's trace checks are listed as not run.
-    At a URL, the list of service names is not served, since Jaeger's list carries no cluster.
+    At a URL or a cluster's own Service, the spans need the cluster attribute as for Tempo. TraceQL metrics and attribute values are not served, and the anomaly rank's trace checks are listed as not run.
+    At a URL or a cluster's own Service, the list of service names is not served, since Jaeger's list carries no cluster.
     A search asks the store for `min(features.traceStore.maxTraces, 20)` traces and says so in its answer when that number is reached. A Service listed in `features.traceStore.jaeger.services` must hold only that cluster's spans, since the service list is not scoped.
   - **VictoriaTraces** (`features.traceStore.backend: victoriatraces` or a cluster's `victoriatraces+` value, alpha, tested with v0.13.0 only): Kubeast reads VictoriaTraces through its Tempo-compatible API (experimental in VictoriaTraces), the same five GET paths as for Tempo under `/select/tempo`. Give the base address (`http://victoria-traces:10428`); the path is added.
     Register VictoriaTraces as `victoriatraces+`: registered as `tempo+…/select/tempo`, the checks made for VictoriaTraces alone (the refusal of `||` and the check of a search answer against the scope) are not made.
