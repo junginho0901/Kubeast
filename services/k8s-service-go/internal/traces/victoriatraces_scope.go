@@ -44,8 +44,8 @@ const conflictValue = "\x00conflict"
 
 // resourceOfSpans reads a Jaeger v1 trace answer into span id -> the resource
 // attributes of the span's process (and the span's own tags under the same names, which must agree).
-// An attribute named twice with different values, or a span id listed twice with
-// different values for a scope key, is a conflict: it equals no scope value.
+// An attribute named twice with different values, or a span id listed twice that
+// gives a scope key in one listing only or with another value, is a conflict: it equals no scope value.
 func resourceOfSpans(body []byte, scope map[string]string) (map[string]map[string]string, error) {
 	var tr jaegerV1Trace
 	if err := json.Unmarshal(body, &tr); err != nil {

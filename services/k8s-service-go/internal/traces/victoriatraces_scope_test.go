@@ -210,6 +210,8 @@ func TestVictoriaTracesSameSpanIDDifferingOnlyOutsideTheScopeKeysIsKept(t *testi
 	}{
 		"pod-differs":       {`{"spanID":"01","processID":"a"},{"spanID":"01","processID":"b"}`, 1},
 		"namespace-differs": {`{"spanID":"01","processID":"a"},{"spanID":"01","processID":"c"}`, 0},
+		"in-in-other":       {`{"spanID":"01","processID":"a"},{"spanID":"01","processID":"b"},{"spanID":"01","processID":"c"}`, 0},
+		"other-in-in":       {`{"spanID":"01","processID":"c"},{"spanID":"01","processID":"a"},{"spanID":"01","processID":"b"}`, 0},
 	} {
 		s := scopeStore(t, nil, scopeSearchOne, jaegerBody(`{"data":[{"spans":[`+tc.spans+`],"processes":{`+procs+`}}]}`))
 		res, err := searchScope(s, 5)
