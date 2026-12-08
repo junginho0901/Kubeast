@@ -469,6 +469,8 @@ features:
     tenant: ""               # (alpha) the tenant k8s-service sends as X-Scope-OrgID to features.prometheus.url, for a Grafana Mimir with
                              # multi-tenancy on, its default (cluster-requirements.md §3); "": no header, as before
   logSearch:
+    backend: loki            # (alpha) victorialogs: the installation's log store is VictoriaLogs v1.55.0 or later, for every cluster in it;
+                             # labels take the dotted OpenTelemetry names, queryMaxBytes stays 0 (cluster-requirements.md §14); loki: as before
     queryMaxBytes: 0         # (alpha) a number of bytes: the AI's loki_query asks the store's index first and is refused past it, with how
                              # to narrow it (operations.md); 0: not asked, the query runs as before
     labels:
@@ -655,6 +657,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `features.nodeNeighbors.enabled` | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on, and a run on the kind dev install with it on |
 | `features.nodeNeighbors.busiestCPU` (nothing without `enabled`) | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on beside `enabled`, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `features.prometheus.tenant` | "" | alpha | Grafana Mimir with multi-tenancy on as `features.prometheus.url`, without it (its 401) and with it (the screens' numbers), and Mimir with multi-tenancy off without it |
+| `features.logSearch.backend` (`victorialogs`) | loki | alpha | VictoriaLogs v1.55.0 on the kind dev install (`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`), the same seed lines read through Loki and through it; `queryMaxBytes` is 0 with it |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | A `loki_query` on the kind dev install with it set |
 | `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off |
 | `features.callGraph.enabled` | false | alpha | The AI evaluation with it off and on. Tested: the e2e `ai-call-graph.spec.ts` in whole e2e runs on kind (2026-11-25) |

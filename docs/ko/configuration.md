@@ -451,6 +451,8 @@ features:
     tenant: ""               # (alpha) k8s-service가 features.prometheus.url에 X-Scope-OrgID로 보내는 테넌트 — 멀티테넌시를 켠(기본값)
                              # Grafana Mimir용(cluster-requirements.md §3). 빈 값이면 전처럼 머리를 보내지 않습니다
   logSearch:
+    backend: loki            # (alpha) victorialogs면 설치의 로그 저장소가 VictoriaLogs v1.55.0 이상이고, 그 설치의 모든 클러스터가 같습니다.
+                             # labels는 점 든 OpenTelemetry 이름, queryMaxBytes는 0(cluster-requirements.md §14). loki면 전과 같습니다
     queryMaxBytes: 0         # (alpha) 바이트 수를 정하면 AI의 loki_query가 먼저 저장소 색인에 양을 묻고, 넘으면 좁히는 법과 함께
                              # 거절합니다(operations.md). 0이면 묻지 않고 전처럼 질의합니다
     labels:
@@ -637,6 +639,7 @@ multicluster:
 | `features.nodeNeighbors.enabled` | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `features.nodeNeighbors.busiestCPU`(`enabled` 없이는 아무것도 안 함) | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 `enabled`와 함께 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
 | `features.prometheus.tenant` | "" | alpha | 멀티테넌시를 켠 Grafana Mimir를 `features.prometheus.url`로 지정하고 값이 없을 때(401) · 값을 넣었을 때(화면에 표시되는 수치) 비교, 멀티테넌시를 끈 Mimir에서 값을 생략했을 때의 동작 |
+| `features.logSearch.backend` (`victorialogs`) | loki | alpha | kind 개발 환경의 VictoriaLogs v1.55.0(`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`)에서 같은 씨앗 줄을 Loki와 VictoriaLogs로 읽어 견줌. 이때 `queryMaxBytes`는 0 |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | 값을 지정한 kind 개발 환경에서 `loki_query` 실행 |
 | `features.logSearch.labels.podInMetadata` | false | alpha | Grafana k8s-monitoring 차트 기본값(Pod가 structured metadata)으로 수집한 Loki에서 기능을 켜고 Pod·워크로드 검색, Pod를 스트림 라벨로 수집한 Loki에서 기능을 끄고 검색 |
 | `features.callGraph.enabled` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교. 돌려 봄: kind에서 전체 e2e의 `ai-call-graph.spec.ts`를 실행했습니다(2026-11-25). |

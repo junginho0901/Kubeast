@@ -595,6 +595,23 @@ service:
 - **Check** whether the value shows in `/loki/api/v1/label/k8s_cluster_name/values` in Loki, and whether Pod log search for that cluster returns lines in Kubeast.
   The full development example is `scripts/kind-logsearch.sh` (`deploy/kind/logsearch-*.yaml`).
 
+### VictoriaLogs (Stage: alpha)
+
+`features.logSearch.backend: victorialogs` reads VictoriaLogs instead of Loki.
+It is off by default (the default is `loki`), and an installation reads one kind of store: every cluster registered in it uses the same one.
+The lowest version is v1.55.0.
+
+- **Collector**: sends the container logs to `/insert/opentelemetry/v1/logs` over OTLP HTTP (or `/insert/jsonline`).
+  - The label names are the OpenTelemetry names with dots, which VictoriaLogs keeps: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and `service.name`. Set `features.logSearch.labels` to them.
+  - The cluster and namespace fields must be stream fields. The OTLP receiver makes every resource attribute a stream field. With `/insert/jsonline`, name them in `_stream_fields`.
+  - If they are not stream fields, the scope filter finds nothing: reads come back empty, and the log search status lists them in `missing_fields`.
+- **Tenant**: `features.logSearch.tenant`, or a cluster's own, is `AccountID` or `AccountID:ProjectID`, numbers up to 4294967295. Empty reads `0:0`.
+- **Authentication**: VictoriaLogs has none of its own. Put a proxy such as vmauth in front of it and give Kubeast its Basic or Bearer header through `features.logSearch.auth`.
+- **Reads**: Kubeast reads `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values` and `hits`, all with the scope as `extra_stream_filters`, which also covers subqueries. A query written by hand that holds `options(` is refused.
+- `features.logSearch.queryMaxBytes` has no effect: VictoriaLogs has no index size to ask.
+- The AI's log tools and the anomaly log checks read it too. Error lines are counted over the exact window. Patterns have no level, and no 30-line threshold.
+- Development example: `scripts/kind-victorialogs.sh` (`deploy/victorialogs/`), on top of `scripts/kind-logsearch.sh`.
+
 ## 15. The cluster Kubeast is installed on
 
 | What | Requirement |

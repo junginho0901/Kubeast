@@ -135,6 +135,18 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - `ai.traceSpanTable`은 바뀌지 않았고 기본은 끔입니다.
 - 써 보려면 `--set ai.causeMode=true --set ai.causePathObjects=true --set ai.causeReadScope=true`, 그리고 다른 `features.traceStore` 값과 함께 `--set features.traceStore.backend=jaeger`. [설정](configuration.md)에 있습니다.
 
+### 1.13 VictoriaLogs를 로그 저장소로, 끔
+
+`features.logSearch.backend`는 새 값이고 기본은 `loki`이며, 0.8.3에서 이어 온 값에도 그렇습니다. Loki를 읽는 설치는 할 일이 없습니다. 화면 · 요청 · 답 · 테넌트 검사가 0.8.3과 같습니다.
+
+VictoriaLogs(v1.55.0 이상, alpha)를 대신 읽으려면 값 셋을 함께 바꿉니다. 한 설치는 한 종류의 저장소만 읽으므로 설치 전체에 적용됩니다.
+
+- `features.logSearch.backend: victorialogs`
+- `features.logSearch.labels`를 수집기가 보내는 점 든 이름으로: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name`(클러스터와 네임스페이스 칸은 스트림 칸이어야 합니다. [cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha))
+- 테넌트(`features.logSearch.tenant`와 클러스터마다의 값)를 `AccountID` 또는 `AccountID:ProjectID`(숫자)로, 또는 비움. `features.logSearch.queryMaxBytes`는 0 그대로
+
+그다음 `--reset-then-reuse-values`로 업그레이드합니다. 이주는 없습니다. 등록한 클러스터의 주소 · Service · 클러스터 레이블 값은 그대로입니다. Loki 이름으로 저장된 테넌트는 설치가 VictoriaLogs를 읽는 동안 다음 저장 때 거절되므로 먼저 바꿉니다.
+
 ## 2. 첫 행 켜기
 
 `firstRows`를 켜면 목록 읽기를 나눠 쓰는 종류의 실시간 목록이, 화면이 목록을 직접 읽는 대신 `listReads`가 하는 `kubeast:cache` 목록 읽기 한 번에서 이미 열린 WebSocket으로 첫 행을 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고, 그 사람의 목록이 물은 뒤에 시작한 읽기만 그 사람에게 갑니다. 첫 행을 받을 수 없는 목록은 `ROWS_NONE`을 받고 화면은 전처럼 목록을 읽습니다([설정](configuration.md)). 화면은 `GET /api/v1/cluster/features`가 답한 뒤에만 첫 행을 묻습니다([3](#3-파드가-바뀌는-동안)). 그래서 페이지와 함께 열리는 목록(새로 고침, 또는 주소를 바로 열 때)은 직접 읽지만, 그 응답이 먼저 오면 첫 행을 받을 수도 있습니다. 어느 쪽이든 보이는 행은 같습니다. 그 뒤 콘솔 안에서 연 목록과 소켓이 다시 붙을 때 다시 묻는 목록은 첫 행을 받습니다.

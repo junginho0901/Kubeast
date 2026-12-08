@@ -647,6 +647,23 @@ service:
 - 확인: Loki의 `/loki/api/v1/label/k8s_cluster_name/values`에 그 값이 보이는지, Kubeast에서 그 클러스터의 Pod 로그를 검색했을 때 줄이 나오는지 봅니다.
   - 개발용 전체 예시: `scripts/kind-logsearch.sh`(`deploy/kind/logsearch-*.yaml`)
 
+### VictoriaLogs (Stage: alpha)
+
+`features.logSearch.backend: victorialogs`로 Loki 대신 VictoriaLogs를 읽습니다.
+기본은 꺼짐(기본값 `loki`)이고, 한 설치는 한 종류의 저장소만 읽습니다. 그 설치에 등록한 모든 클러스터가 같은 종류를 씁니다.
+지원 하한은 v1.55.0입니다.
+
+- 수집기: 컨테이너 로그를 OTLP HTTP로 `/insert/opentelemetry/v1/logs`(또는 `/insert/jsonline`)에 보냅니다.
+  - 레이블 이름은 VictoriaLogs가 그대로 두는 점 든 OpenTelemetry 이름입니다: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name`. `features.logSearch.labels`를 이 이름으로 맞춥니다.
+  - 클러스터와 네임스페이스 칸은 스트림 칸이어야 합니다. OTLP로 받으면 리소스 속성이 모두 스트림 칸이 됩니다. `/insert/jsonline`이면 `_stream_fields`에 적습니다.
+  - 스트림 칸이 아니면 범위 거름이 아무것도 찾지 못해 읽기가 비어 나오고, 로그 검색 상태의 `missing_fields`에 그 칸이 나옵니다.
+- 테넌트: `features.logSearch.tenant` 또는 클러스터 자체 값은 `AccountID` 또는 `AccountID:ProjectID`이고, 숫자(4294967295까지)입니다. 비우면 `0:0`을 읽습니다.
+- 인증: VictoriaLogs에는 자체 인증이 없습니다. vmauth 같은 앞단 프록시를 두고, 그 머리글(Basic 또는 Bearer)을 `features.logSearch.auth`로 Kubeast에 줍니다.
+- 읽기: `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values`, `hits`를 읽고, 모두 범위를 `extra_stream_filters`로 겁니다. 하위 질의에도 걸립니다. 직접 쓴 질의에 `options(`가 있으면 거절합니다.
+- `features.logSearch.queryMaxBytes`는 VictoriaLogs에서 효과가 없습니다. 물어볼 색인 크기가 없습니다.
+- AI의 로그 도구와 이상 신호의 로그 확인도 읽습니다. 오류 줄 수는 정확한 창으로 셉니다. 패턴에는 수준이 없고 30줄 문턱도 없습니다.
+- 개발용 예시: `scripts/kind-victorialogs.sh`(`deploy/victorialogs/`), `scripts/kind-logsearch.sh` 위에 더합니다.
+
 ## 15. Kubeast가 설치되는 클러스터
 
 | 항목 | 조건 |

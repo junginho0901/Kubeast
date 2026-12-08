@@ -329,6 +329,15 @@ features:
 
 For development (kind), run `scripts/kind-logsearch.sh up`. It uses one Loki in the second cluster, an OpenTelemetry Collector in both clusters, and the Kubeast values; `down` undoes it.
 
+### VictoriaLogs (alpha)
+
+With `features.logSearch.backend: victorialogs` (v1.55.0 or later, [cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)):
+
+- **A search comes back empty and the status lists `missing_fields`**: the cluster or namespace field is not a stream field in VictoriaLogs, so the scope filter matches nothing. Make the collector send them as stream fields (OTLP resource attributes, or `_stream_fields` for `/insert/jsonline`), then search again. Lines already stored keep the stream they were written with.
+- **`log_search_tenant: VictoriaLogs takes AccountID or AccountID:ProjectID`**: the tenant is numbers only, up to 4294967295, such as `12` or `12:34`. A Loki tenant name is refused while the installation reads VictoriaLogs. Empty reads `0:0`.
+- **A search or an anomaly check ends with `timeout`**: VictoriaLogs stopped the read at its time limit. Narrow the range or the filters. The anomaly checks then say they did not run, and give no signal.
+- **Service store and tenant**: a cluster's log store named as a Service is read through its API server. Check with the tenant set that only that tenant's lines come back. If the API server proxy does not pass the tenant headers, name the store by its URL instead.
+
 ## Trace links
 
 Enable `features.tracing.enabled` to link to traces in Jaeger, Tempo or an APM store. The setting is off by default. Kubeast doesn't store traces itself. To let the AI read traces directly, use `features.traceStore` ([Reading traces](ai-alerts.md#reading-traces-ai-tempo)).

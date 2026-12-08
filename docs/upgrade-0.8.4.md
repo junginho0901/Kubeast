@@ -135,6 +135,18 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 - `ai.traceSpanTable` is not changed and stays off by default.
 - To try them: `--set ai.causeMode=true --set ai.causePathObjects=true --set ai.causeReadScope=true`, and `--set features.traceStore.backend=jaeger` beside the other `features.traceStore` values. They are listed in [Configuration](configuration.md).
 
+### 1.13 VictoriaLogs as the log store, off
+
+`features.logSearch.backend` is new, `loki` by default, also with values kept from 0.8.3. An installation that reads Loki has nothing to do: its screens, requests, answers and tenant checks are as in 0.8.3.
+
+To read VictoriaLogs (v1.55.0 or later, alpha) instead, three values change together, for the whole installation, since one installation reads one kind of store:
+
+- `features.logSearch.backend: victorialogs`
+- `features.logSearch.labels`, to the dotted names the collector sends: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name` (the cluster and namespace fields must be stream fields, [cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha))
+- the tenant, `features.logSearch.tenant` and each cluster's own, as `AccountID` or `AccountID:ProjectID` (numbers), or empty; `features.logSearch.queryMaxBytes` stays 0
+
+Then upgrade with `--reset-then-reuse-values`. There is no migration: the registered clusters' URLs, Services and cluster label values stay as they are. A tenant saved as a Loki name is refused on the next save while the installation reads VictoriaLogs, so change it first.
+
 ## 2. Turning the first rows on
 
 With `firstRows` on, a live list of a kind whose list reads are shared gets its first rows over the WebSocket it already has open, from the one list read as `kubeast:cache` that `listReads` makes, instead of the screen reading the list itself. Each person passes the checks of the shared list read first, and only a read started after their list asked reaches them. A list that cannot take them gets `ROWS_NONE` and its screen reads it as before ([Configuration](configuration.md)). The screens ask for first rows only once `GET /api/v1/cluster/features` has answered ([3](#3-while-the-pods-roll)). So a list opened with the page, on a reload or from an address opened directly, reads itself unless that answer comes first, in which case it may take first rows; either way it shows the same rows. The lists opened in the console after that, and the lists asked again when their socket reconnects, take their first rows.

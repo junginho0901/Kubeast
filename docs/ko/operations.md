@@ -324,6 +324,15 @@ features:
 
 개발용(kind): `scripts/kind-logsearch.sh up` — 2번 클러스터에 Loki 하나, 두 클러스터에 OpenTelemetry Collector를 두고 Kubeast 값까지 설정합니다(`down`으로 되돌림).
 
+### VictoriaLogs (alpha)
+
+`features.logSearch.backend: victorialogs`(v1.55.0 이상, [cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha))일 때:
+
+- 검색이 비어 나오고 상태에 `missing_fields`가 있음: 클러스터나 네임스페이스 칸이 VictoriaLogs에서 스트림 칸이 아니어서 범위 거름이 아무것도 맞추지 못합니다. 수집기가 그 칸을 스트림 칸으로 보내게 고친 뒤(OTLP 리소스 속성, `/insert/jsonline`이면 `_stream_fields`) 다시 검색합니다. 이미 들어간 줄은 쓰일 때의 스트림을 그대로 가집니다.
+- `log_search_tenant: VictoriaLogs takes AccountID or AccountID:ProjectID`: 테넌트는 숫자(4294967295까지)만이고 `12`나 `12:34` 꼴입니다. 설치가 VictoriaLogs를 읽는 동안 Loki의 테넌트 이름은 거절됩니다. 비우면 `0:0`을 읽습니다.
+- 검색이나 이상 신호 확인이 `timeout`으로 끝남: VictoriaLogs가 시간 상한에서 읽기를 멈춘 것입니다. 범위나 거름을 좁힙니다. 이상 신호 확인은 못 돌았다고 말하고 신호를 내지 않습니다.
+- Service 저장소와 테넌트: Service로 적은 클러스터 로그 저장소는 그 클러스터 API 서버를 거쳐 읽습니다. 테넌트를 넣고 그 테넌트의 줄만 오는지 확인합니다. API 서버 프록시가 테넌트 머리글을 넘기지 않으면 주소(URL)로 적습니다.
+
 ## 트레이스 링크
 
 `features.tracing.enabled`를 켜면 Jaeger, Tempo, APM 같은 트레이스 저장소로 가는 링크를 만듭니다. 기본값은 off이며 Kubeast에 트레이스를 저장하지는 않습니다.
