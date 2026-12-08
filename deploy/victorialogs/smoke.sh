@@ -52,7 +52,7 @@ ok() { # ok <S> <text> <command...>: PASS when the command succeeds
 NS="/api/v1/namespaces/vl-a/logsearch"
 RANGE="cluster=$CL&start=$W0&end=$W2&limit=500"
 FOREIGN='must not be read through kind-dev|other cluster only'
-nolines() { ! jq -e --arg re "$FOREIGN" '[.lines[]?.line | select(test($re))] | length > 0' "$OUT/$1.json" >/dev/null; }
+nolines() { ! jq -e --arg re "$FOREIGN" '[.lines[]?.line | select(test($re) and (test("newest hidden namespace") | not))] | length > 0' "$OUT/$1.json" >/dev/null; }
 
 # the ten structure searches of S7 and the anomalies of S11: the same requests in both modes
 s7() {

@@ -425,9 +425,38 @@ tm8() {
   { [ "$CODE" = 200 ] && has b-rd-yes 'tm-vt-cb-a' && lacks b-rd-yes "$FOREIGN_B"; } && say PASS TM-8 "b: with the right the reader reads own spans only" || say FAIL TM-8 "b: the reader with the right answered $CODE, empty or foreign"
   TOK="$scoped" get b-sc-all "/api/v1/cluster/traces/search?cluster=$OTHER&$SINCE&q=$(enc "$MATCH")"
   { [ "$CODE" -ge 400 ] && [ "$CODE" -lt 500 ]; } && say PASS TM-8 "b: a namespace-limited grant is refused the whole-cluster read ($CODE)" || say FAIL TM-8 "b: a namespace-limited grant answered $CODE on the whole cluster"
+  # a namespace-limited Read is the group kubeast:role:read, bound by nothing until the cluster does (docs/cluster-requirements.md:529)
+  local made=""
+  store_kubectl get namespace a >/dev/null 2>&1 || { store_kubectl create namespace a >/dev/null && made=1; }
+  store_kubectl apply -f - >/dev/null <<'RBAC'
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kubeast-tm8-scoped, namespace: a}
+rules: [{apiGroups: [""], resources: [pods, pods/log], verbs: [get]}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: kubeast-tm8-scoped, namespace: a}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kubeast-tm8-scoped}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "kubeast:role:read"}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kubeast-tm8-scoped, namespace: victoriatraces}
+rules: [{apiGroups: [""], resources: [services/proxy], resourceNames: [victoria-traces], verbs: [get]}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: kubeast-tm8-scoped, namespace: victoriatraces}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kubeast-tm8-scoped}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "kubeast:role:read"}]
+RBAC
+  sleep 3
   TOK="$scoped" get b-sc-ns "/api/v1/namespaces/a/traces/search?cluster=$OTHER&$SINCE&q=$(enc "$MATCH")"
   [ "$CODE" = 200 ] && say PASS TM-8 "b: the same grant reads its namespace (200)" || say FAIL TM-8 "b: the same grant answered $CODE in its namespace"
-  store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy --ignore-not-found >/dev/null
+  store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy kubeast-tm8-scoped --ignore-not-found >/dev/null
+  store_kubectl -n a delete rolebinding,role kubeast-tm8-scoped --ignore-not-found >/dev/null
+  [ -z "$made" ] || store_kubectl delete namespace a --ignore-not-found >/dev/null
 }
 
 # scene c: the first cluster reads the Tempo by a registered URL
