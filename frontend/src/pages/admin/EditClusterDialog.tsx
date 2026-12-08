@@ -13,6 +13,8 @@ import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/servi
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
+import { SaveFailure } from './clusterSaved'
+import { savedGroups, type SavedGroup } from './savedGroups'
 import TraceStoreFields from './TraceStoreFields'
 import { useTraceStoreForm } from './traceStoreService'
 import { effectiveLogStoreKind,initialLogStore, logStorePatch, logStoreServiceProblem, type LogStoreKind } from './logStoreService'
@@ -27,7 +29,7 @@ import { effectiveLogStoreKind,initialLogStore, logStorePatch, logStoreServicePr
 interface Props {
   cluster: ClusterMeta
   onClose: () => void
-  onSaved: () => void
+  onSaved: (groups: SavedGroup[]) => void
 }
 
 type AuthType = 'keep' | 'none' | 'bearer' | 'basic'
@@ -131,7 +133,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (lsAuthType === 'bearer') patch.log_search_auth = { type: 'bearer', token: lsToken.trim() }
       if (lsAuthType === 'basic') patch.log_search_auth = { type: 'basic', username: lsUsername, password: lsPassword }
       await clustersApi.updateCluster(cluster.id, patch)
-      onSaved()
+      onSaved(savedGroups(patch))
     } catch (e: unknown) {
       setError(failureText(e))
     } finally {
@@ -201,6 +203,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       onClose={onClose}
       busy={saving}
       testId="edit-cluster-dialog"
+      footerStart={error ? <SaveFailure text={error} /> : undefined}
       footer={
         <>
           <button type="button" onClick={onClose} disabled={saving} className={modalButton.cancel}>
@@ -447,12 +450,6 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
         </div>
 
         {features?.traceStore?.enabled && <TraceStoreFields form={trace} />}
-
-        {error && (
-          <div className="mt-3 rounded-lg border border-red-700/60 bg-red-900/30 px-3 py-2 text-xs text-red-300">
-            {error}
-          </div>
-        )}
     </ModalFrame>
   )
 }

@@ -4389,7 +4389,15 @@
       },
       "prometheusExternal": "Prometheus: external",
       "prometheusService": "Prometheus: Service set",
-      "logSearchOwn": "Log search: own store"
+      "logSearchOwn": "Log search: own store",
+      "saved": "Saved {{name}}: {{what}}",
+      "savedGroup": {
+        "name": "display name",
+        "kubeconfig": "kubeconfig",
+        "prometheus": "Prometheus",
+        "logSearch": "log search",
+        "traceStore": "trace store"
+      }
     },
     "register": {
       "title": "Register cluster",

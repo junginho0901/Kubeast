@@ -4802,7 +4802,15 @@
       },
       "prometheusExternal": "Prometheus: 외부",
       "prometheusService": "Prometheus: Service 지정",
-      "logSearchOwn": "로그 검색: 자기 저장소"
+      "logSearchOwn": "로그 검색: 자기 저장소",
+      "saved": "{{name}} 저장됨: {{what}}",
+      "savedGroup": {
+        "name": "표시 이름",
+        "kubeconfig": "kubeconfig",
+        "prometheus": "Prometheus",
+        "logSearch": "로그 검색",
+        "traceStore": "트레이스 저장소"
+      }
     },
     "register": {
       "title": "클러스터 등록",

@@ -19,6 +19,8 @@ import { failureText } from '@/utils/failureText'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { clustersMatching } from './adminListSearch'
+import { SavedNotice } from './clusterSaved'
+import type { SavedGroup } from './savedGroups'
 
 // Admin > Clusters (step 11): list every registered cluster with register /
 // connection-test / delete. Registration & deletion are rollout-free, so the
@@ -36,6 +38,7 @@ export default function AdminClusters() {
   const [deleteTarget, setDeleteTarget] = useState<ClusterMeta | null>(null)
   const [editTarget, setEditTarget] = useState<ClusterMeta | null>(null)
   const [accessTarget, setAccessTarget] = useState<ClusterMeta | null>(null)
+  const [saved, setSaved] = useState<{ name: string; groups: SavedGroup[] } | null>(null)
   const [testResults, setTestResults] = useState<Record<string, TestOutcome>>({})
   const [testing, setTesting] = useState<Record<string, boolean>>({})
 
@@ -107,6 +110,7 @@ export default function AdminClusters() {
       </div>
 
       <RefreshFailure failure={clusters.length ? failureOf(listError, errorUpdatedAt) : null} />
+      {saved && <SavedNotice name={saved.name} groups={saved.groups} onClose={() => setSaved(null)} />}
 
       <div className="relative shrink-0">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
@@ -159,23 +163,25 @@ export default function AdminClusters() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-slate-300" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
-                  <td className="px-4 py-3 text-slate-400 truncate max-w-[220px]" title={c.api_server_url || undefined}>
-                    {shownApiServer(c)}
-                    {c.prometheus_url && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_url} data-testid="cluster-prometheus-external">
-                        {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
-                      </span>
-                    )}
-                    {!c.prometheus_url && c.prometheus_service && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_service} data-testid="cluster-prometheus-service">
-                        {tr('cluster.admin.prometheusService', 'Prometheus: Service set')}
-                      </span>
-                    )}
-                    {(c.log_search_url || c.log_search_service) && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
-                        {tr('cluster.admin.logSearchOwn', 'Log search: own store')}
-                      </span>
-                    )}
+                  <td className="px-4 py-3 text-slate-400 max-w-[260px]">
+                    <span className="block truncate" title={c.api_server_url || undefined}>{shownApiServer(c)}</span>
+                    <span className="mt-1 flex flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
+                      {c.prometheus_url && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_url} data-testid="cluster-prometheus-external">
+                          {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
+                        </span>
+                      )}
+                      {!c.prometheus_url && c.prometheus_service && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_service} data-testid="cluster-prometheus-service">
+                          {tr('cluster.admin.prometheusService', 'Prometheus: Service set')}
+                        </span>
+                      )}
+                      {(c.log_search_url || c.log_search_service) && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
+                          {tr('cluster.admin.logSearchOwn', 'Log search: own store')}
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-2">
@@ -270,7 +276,8 @@ export default function AdminClusters() {
         <EditClusterDialog
           cluster={editTarget}
           onClose={() => setEditTarget(null)}
-          onSaved={() => {
+          onSaved={(groups) => {
+            setSaved({ name: editTarget.display_name, groups })
             setEditTarget(null)
             refresh()
           }}
