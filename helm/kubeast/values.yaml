@@ -728,6 +728,15 @@ ai:
   # Nothing without causeMode. Off: no section, no rule, as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeBriefPath: true
+  # With causeMode: the answer in AI Chat ends with a section the server writes
+  # from the calls' arguments and the heads of their results: what each log,
+  # metric, event, timeline and trace read covered (lines, window, cut), and
+  # how many reads of the state now; an alert investigation's report ends with
+  # the same lines. One rule line asks to write a step of the cause no result
+  # shows as inferred. No call or read more. Nothing without causeMode.
+  # Off: no section, no rule, as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeReadScope: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one

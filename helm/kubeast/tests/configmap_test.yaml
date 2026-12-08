@@ -1396,6 +1396,28 @@ tests:
           path: data.AI_CAUSE_BRIEF_PATH
           value: "true"
 
+  - it: turns the read-scope section on from ai.causeReadScope
+    set:
+      ai.causeReadScope: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_READ_SCOPE
+          value: "true"
+
+  - it: renders no key for the read-scope section when it is set off
+    set:
+      ai.causeReadScope: false
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_READ_SCOPE
+
+  - it: values without ai.causeReadScope, as an earlier chart's --reuse-values keeps them, render no key
+    set:
+      ai.causeReadScope: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_READ_SCOPE
+
   - it: keeps the trace span table off and has the YAML with the spec first on by default
     asserts:
       - equal:
