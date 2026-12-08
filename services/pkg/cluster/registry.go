@@ -75,6 +75,18 @@ type Info struct {
 	// through the cluster's API server as the person searching. Ignored with
 	// a URL; the tenant and the cluster label value apply to it too.
 	LogSearchService string
+
+	// Trace store of this cluster's own when one is registered. TraceStoreURL
+	// and TraceStoreService keep the kind prefix ("tempo+", "jaeger+",
+	// "victoriatraces+", SplitTraceStoreKind); all five empty = the install-wide
+	// store (features.traceStore). TraceStoreAuthHeader comes from the
+	// cluster-tracestore-<id> Secret, TraceStoreClusterValue is the value of the
+	// cluster attribute its spans carry.
+	TraceStoreURL          string
+	TraceStoreService      string
+	TraceStoreAuthHeader   string
+	TraceStoreTenant       string
+	TraceStoreClusterValue string
 }
 
 // Registry is the source of truth for the set of managed clusters.

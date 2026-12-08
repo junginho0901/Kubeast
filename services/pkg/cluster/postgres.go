@@ -54,13 +54,15 @@ func (r *PostgresRegistry) VerifySchema(ctx context.Context) error {
 const listColumns = `id, display_name, mode, is_self_cluster,
 	COALESCE(prometheus_url, ''), COALESCE(prometheus_cluster_label, ''), COALESCE(prometheus_service, ''),
 	COALESCE(log_search_url, ''), COALESCE(log_search_tenant, ''), COALESCE(log_search_cluster_label, ''),
-	COALESCE(log_search_service, ''), config_version, COALESCE(prometheus_tenant, '')`
+	COALESCE(log_search_service, ''), config_version, COALESCE(prometheus_tenant, ''),
+	COALESCE(trace_store_url, ''), COALESCE(trace_store_service, ''), COALESCE(trace_store_tenant, ''), COALESCE(trace_store_cluster_value, '')`
 
 // getColumns are the columns Get reads.
 const getColumns = `id, display_name, mode, kubeconfig_secret_name, api_server_url, is_self_cluster,
 	prometheus_url, prometheus_auth_secret_name, prometheus_cluster_label, prometheus_service,
 	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label, log_search_service, config_version,
-	prometheus_tenant`
+	prometheus_tenant,
+	trace_store_url, trace_store_service, trace_store_auth_secret_name, trace_store_tenant, trace_store_cluster_value`
 
 // List returns all registered clusters with what their rows hold, as Get
 // reads it; what Secrets hold (kubeconfig blobs, auth headers) only Get
@@ -84,7 +86,8 @@ func (r *PostgresRegistry) List(ctx context.Context) ([]Info, error) {
 		if err := rows.Scan(&info.ID, &info.DisplayName, &mode, &info.IsSelfCluster,
 			&info.PrometheusURL, &info.PrometheusClusterLabel, &info.PrometheusService,
 			&info.LogSearchURL, &info.LogSearchTenant, &info.LogSearchClusterLabel, &info.LogSearchService, &info.ConfigVersion,
-			&info.PrometheusTenant); err != nil {
+			&info.PrometheusTenant,
+			&info.TraceStoreURL, &info.TraceStoreService, &info.TraceStoreTenant, &info.TraceStoreClusterValue); err != nil {
 			return nil, err
 		}
 		info.Mode = Mode(mode)
@@ -115,12 +118,18 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 		lsLabel    *string
 		lsSvc      *string
 		promTenant *string
+		trURL      *string
+		trSvc      *string
+		trSecret   *string
+		trTenant   *string
+		trValue    *string
 	)
 	err := r.pool.QueryRow(ctx, `
 		SELECT `+getColumns+`
 		FROM clusters WHERE id = $1`, id,
 	).Scan(&info.ID, &info.DisplayName, &mode, &secretName, &apiURL, &info.IsSelfCluster, &promURL, &promSecret, &promLabel, &promSvc,
-		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc, &info.ConfigVersion, &promTenant)
+		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc, &info.ConfigVersion, &promTenant,
+		&trURL, &trSvc, &trSecret, &trTenant, &trValue)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -168,6 +177,26 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 			slog.Warn("cluster: log search auth secret unreadable", "id", id, "secret", *lsSecret, "err", err)
 		} else {
 			info.LogSearchAuthHeader = h
+		}
+	}
+	if trURL != nil {
+		info.TraceStoreURL = *trURL
+	}
+	if trSvc != nil {
+		info.TraceStoreService = *trSvc
+	}
+	if trTenant != nil {
+		info.TraceStoreTenant = *trTenant
+	}
+	if trValue != nil {
+		info.TraceStoreClusterValue = *trValue
+	}
+	// Same for the trace store: without the header the store answers 401.
+	if trSecret != nil && *trSecret != "" && r.secrets != nil {
+		if h, err := r.secrets.ReadValue(ctx, *trSecret, TraceStoreAuthKey); err != nil {
+			slog.Warn("cluster: trace store auth secret unreadable", "id", id, "secret", *trSecret, "err", err)
+		} else {
+			info.TraceStoreAuthHeader = h
 		}
 	}
 
@@ -263,6 +292,13 @@ type Meta struct {
 	// Loki Service in the cluster ("namespace/[https:]service:port[/path]"),
 	// read through its API server; a URL comes before it.
 	LogSearchService string `json:"log_search_service,omitempty"`
+	// This cluster's own trace store (all empty = the install-wide one). URL and
+	// Service keep the kind prefix; the auth header never leaves the Secret.
+	TraceStoreURL          string `json:"trace_store_url,omitempty"`
+	TraceStoreService      string `json:"trace_store_service,omitempty"`
+	TraceStoreAuth         bool   `json:"trace_store_auth"`
+	TraceStoreTenant       string `json:"trace_store_tenant,omitempty"`
+	TraceStoreClusterValue string `json:"trace_store_cluster_value,omitempty"`
 }
 
 // WithoutURLUser is a server address without the user and password written into it. api_server_url is what the screens
@@ -311,12 +347,31 @@ func scanMeta(row pgx.Row) (Meta, error) {
 		lsLabel    *string
 		lsSvc      *string
 		promTenant *string
+		trURL      *string
+		trSvc      *string
+		trSecret   *string
+		trTenant   *string
+		trValue    *string
 	)
 	if err := row.Scan(&m.ID, &m.DisplayName, &mode, &apiURL, &m.IsSelfCluster,
 		&health, &lastCheck, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt, &promURL, &promSecret, &promLabel, &promSvc,
-		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc, &promTenant); err != nil {
+		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc, &promTenant,
+		&trURL, &trSvc, &trSecret, &trTenant, &trValue); err != nil {
 		return Meta{}, err
 	}
+	if trURL != nil {
+		m.TraceStoreURL = *trURL
+	}
+	if trSvc != nil {
+		m.TraceStoreService = *trSvc
+	}
+	if trTenant != nil {
+		m.TraceStoreTenant = *trTenant
+	}
+	if trValue != nil {
+		m.TraceStoreClusterValue = *trValue
+	}
+	m.TraceStoreAuth = trSecret != nil && *trSecret != ""
 	if promTenant != nil {
 		m.PrometheusTenant = *promTenant
 	}
@@ -358,7 +413,8 @@ const metaColumns = `id, display_name, mode, api_server_url, is_self_cluster,
 	health_status, last_healthcheck_at, created_by, created_at, updated_at,
 	prometheus_url, prometheus_auth_secret_name, prometheus_cluster_label, prometheus_service,
 	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label, log_search_service,
-	prometheus_tenant`
+	prometheus_tenant,
+	trace_store_url, trace_store_service, trace_store_auth_secret_name, trace_store_tenant, trace_store_cluster_value`
 
 // ListMeta returns metadata for every registered cluster (admin CRUD list).
 func (r *PostgresRegistry) ListMeta(ctx context.Context) ([]Meta, error) {
@@ -506,8 +562,8 @@ func (r *PostgresRegistry) AddSelf(ctx context.Context, displayName, createdBy s
 // holders of those grants get a new token_version) and best-effort removes its kubeconfig secret. A secret-delete failure does not
 // fail the call — the row is already gone.
 func (r *PostgresRegistry) Remove(ctx context.Context, id ID, writer SecretWriter) error {
-	var secretName, promSecret, lsSecret *string
-	err := r.pool.QueryRow(ctx, `SELECT kubeconfig_secret_name, prometheus_auth_secret_name, log_search_auth_secret_name FROM clusters WHERE id = $1`, id).Scan(&secretName, &promSecret, &lsSecret)
+	var secretName, promSecret, lsSecret, trSecret *string
+	err := r.pool.QueryRow(ctx, `SELECT kubeconfig_secret_name, prometheus_auth_secret_name, log_search_auth_secret_name, trace_store_auth_secret_name FROM clusters WHERE id = $1`, id).Scan(&secretName, &promSecret, &lsSecret, &trSecret)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -538,6 +594,11 @@ func (r *PostgresRegistry) Remove(ctx context.Context, id ID, writer SecretWrite
 			slog.Warn("cluster: best-effort log search secret delete failed", "id", id, "secret", *lsSecret, "err", err)
 		}
 	}
+	if trSecret != nil && *trSecret != "" && writer != nil {
+		if err := writer.DeleteSecret(ctx, *trSecret); err != nil {
+			slog.Warn("cluster: best-effort trace store secret delete failed", "id", id, "secret", *trSecret, "err", err)
+		}
+	}
 	return nil
 }
 
@@ -556,6 +617,11 @@ type MetaPatch struct {
 	LogSearchTenant          *string
 	LogSearchClusterLabel    *string
 	LogSearchService         *string
+	TraceStoreURL            *string
+	TraceStoreService        *string
+	TraceStoreAuthSecretName *string
+	TraceStoreTenant         *string
+	TraceStoreClusterValue   *string
 }
 
 // LogSearchAuthSecretName returns the name of the Secret holding cluster id's
@@ -593,7 +659,8 @@ func (r *PostgresRegistry) PrometheusAuthSecretName(ctx context.Context, id ID) 
 func (p MetaPatch) changesConnection() bool {
 	return p.PrometheusURL != nil || p.PrometheusAuthSecretName != nil || p.PrometheusClusterLabel != nil || p.PrometheusService != nil ||
 		p.PrometheusTenant != nil || p.LogSearchURL != nil || p.LogSearchAuthSecretName != nil || p.LogSearchTenant != nil || p.LogSearchClusterLabel != nil ||
-		p.LogSearchService != nil
+		p.LogSearchService != nil || p.TraceStoreURL != nil || p.TraceStoreService != nil || p.TraceStoreAuthSecretName != nil ||
+		p.TraceStoreTenant != nil || p.TraceStoreClusterValue != nil
 }
 
 // UpdateMeta updates the mutable metadata of a cluster (display name, the
@@ -622,11 +689,16 @@ func (r *PostgresRegistry) UpdateMetaStoring(ctx context.Context, id ID, patch M
 		    log_search_cluster_label    = CASE WHEN $11::varchar IS NULL THEN log_search_cluster_label ELSE NULLIF($11, '') END,
 		    log_search_service          = CASE WHEN $13::varchar IS NULL THEN log_search_service ELSE NULLIF($13, '') END,
 		    prometheus_tenant           = CASE WHEN $14::varchar IS NULL THEN prometheus_tenant ELSE NULLIF($14, '') END,
+		    trace_store_url             = CASE WHEN $15::varchar IS NULL THEN trace_store_url ELSE NULLIF($15, '') END,
+		    trace_store_service         = CASE WHEN $16::varchar IS NULL THEN trace_store_service ELSE NULLIF($16, '') END,
+		    trace_store_auth_secret_name = CASE WHEN $17::varchar IS NULL THEN trace_store_auth_secret_name ELSE NULLIF($17, '') END,
+		    trace_store_tenant          = CASE WHEN $18::varchar IS NULL THEN trace_store_tenant ELSE NULLIF($18, '') END,
+		    trace_store_cluster_value   = CASE WHEN $19::varchar IS NULL THEN trace_store_cluster_value ELSE NULLIF($19, '') END,
 		    config_version              = CASE WHEN $12 THEN nextval('cluster_config_version_seq') ELSE config_version END,
 		    updated_at                  = NOW()
 		WHERE id = $1`, []any{id, patch.DisplayName, patch.APIServerURL, patch.PrometheusURL, patch.PrometheusAuthSecretName, patch.PrometheusClusterLabel, patch.PrometheusService,
 		patch.LogSearchURL, patch.LogSearchAuthSecretName, patch.LogSearchTenant, patch.LogSearchClusterLabel, patch.changesConnection(), patch.LogSearchService,
-		patch.PrometheusTenant}, w)
+		patch.PrometheusTenant, patch.TraceStoreURL, patch.TraceStoreService, patch.TraceStoreAuthSecretName, patch.TraceStoreTenant, patch.TraceStoreClusterValue}, w)
 	if err != nil {
 		return nil, err
 	}

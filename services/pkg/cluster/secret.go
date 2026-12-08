@@ -23,6 +23,10 @@ const PrometheusAuthKey = "authorization"
 // the full Authorization header value for the cluster's own log store.
 const LogSearchAuthKey = "authorization"
 
+// TraceStoreAuthKey is the key of the cluster-tracestore-<id> Secret that holds
+// the full Authorization header value for the cluster's own trace store.
+const TraceStoreAuthKey = "authorization"
+
 // SecretReader loads a cluster's kubeconfig from a backing secret store.
 type SecretReader interface {
 	ReadKubeconfig(ctx context.Context, secretName string) (string, error)
@@ -65,6 +69,10 @@ func PrometheusSecretName(id ID) string { return "cluster-prometheus-" + string(
 // LogSearchSecretName returns the Secret name holding cluster id's own log
 // store Authorization header (key LogSearchAuthKey).
 func LogSearchSecretName(id ID) string { return "cluster-logsearch-" + string(id) }
+
+// TraceStoreSecretName returns the Secret name holding cluster id's own trace
+// store Authorization header (key TraceStoreAuthKey).
+func TraceStoreSecretName(id ID) string { return "cluster-tracestore-" + string(id) }
 
 // --- K8s Secret store (helm mode) ---
 
