@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { clearCreated, createdText, placeNotice, useCreatedNotice, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
+import { clearCreated, createdText, placeNotice, useCreatedNotice, useDoneNotice, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
 
 const SHOWN = 5
 
@@ -16,20 +16,23 @@ export function CreatedNotice({ fallback = false, pathname: path }: { fallback?:
   const notice = useCreatedNotice()
   const placed = useNoticePlaced()
   useEffect(() => (fallback ? undefined : placeNotice()), [fallback])
+  const doneNotice = useDoneNotice()
   const here = notice && notice.path === pathname ? notice : null
-  useEffect(() => { if (notice && notice.path !== pathname) clearCreated() }, [notice, pathname])
-  if (!here || (fallback && placed)) return null
+  const done = doneNotice && doneNotice.path === pathname ? doneNotice : null
+  useEffect(() => { if ((notice && notice.path !== pathname) || (doneNotice && doneNotice.path !== pathname)) clearCreated() }, [notice, doneNotice, pathname])
+  if ((!here && !done) || (fallback && placed)) return null
   const names = (list: CreatedObject[]) => list.slice(0, SHOWN).map(createdText).join(', ')
     + (list.length > SHOWN ? ` ${t('yamlCreate.createdMore', { defaultValue: 'and {{count}} more', count: list.length - SHOWN })}` : '')
   return (
     <div role="status" data-testid="yaml-created" className={`shrink-0 flex items-start gap-3 text-sm text-notice-text-succeeded${fallback ? ' mb-4' : ''}`}>
       <div className="min-w-0">
-        {here.objects.length > 0 && (
-          <p className="break-words" title={here.objects.map(createdText).join('\n')}>
+        {done && <p className="break-words" data-testid="done-notice">{done.text}</p>}
+        {here && here.objects.length > 0 && (
+          <p className="break-words" data-testid="created-objects" title={here.objects.map(createdText).join('\n')}>
             {t('yamlCreate.created', { defaultValue: 'Created: {{objects}}', objects: names(here.objects) })}
           </p>
         )}
-        {here.deleted.length > 0 && (
+        {here && here.deleted.length > 0 && (
           <p className="break-words" data-testid="deleted-objects" title={here.deleted.map(createdText).join('\n')}>
             {t('common.deletedObjects', { defaultValue: 'Deleted: {{objects}}', objects: names(here.deleted) })}
           </p>

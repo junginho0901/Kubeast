@@ -32,9 +32,24 @@ export function announceDeleted(path: string, object: CreatedObject): void {
   emit()
 }
 
+// One line of what a Save or an action did (not a create or a delete), already worded: the next one replaces it.
+let doneCurrent: { path: string; text: string } | null = null
+
+export function announceDone(path: string, text: string): void {
+  doneCurrent = { path, text }
+  emit()
+}
+
+export const doneNoticeNow = (): { path: string; text: string } | null => doneCurrent
+
+export function useDoneNotice(): { path: string; text: string } | null {
+  return useSyncExternalStore(subscribe, doneNoticeNow, () => null)
+}
+
 export function clearCreated(): void {
-  if (!current) return
+  if (!current && !doneCurrent) return
   current = null
+  doneCurrent = null
   emit()
 }
 

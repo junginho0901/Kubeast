@@ -9,8 +9,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import en from '../../i18n/locales/en.json'
 import ko from '../../i18n/locales/ko.json'
 import type { ClusterMeta } from '@/services/api/clusters'
-import { SaveFailure, SavedNotice } from './clusterSaved'
-import { savedGroups } from './savedGroups'
+import { SaveFailure } from '@/components/SaveFailure'
+import { announceDone, clearCreated, doneNoticeNow } from '@/services/createdNoticeStore'
+import { savedGroups, savedLine } from './savedGroups'
 import TraceStoreFields from './TraceStoreFields'
 import type { TraceStoreForm } from './traceStoreService'
 import AdminClusters from './Clusters'
@@ -37,21 +38,38 @@ describe('Edit cluster: Save refused', () => {
 })
 
 describe('Edit cluster: Save went through', () => {
-  it('names the cluster and what was saved, in en and ko, until it is closed', () => {
+  it('names the cluster and what was saved, in en and ko, and the page that holds it keeps it until closed', () => {
     expect(savedGroups({ display_name: 'x', log_search_url: 'a', log_search_tenant: 'b', trace_store_url: 'c', prometheus_auth: { type: 'none' } })).toEqual(['name', 'logSearch', 'traceStore', 'prometheus'])
-    const out = html(createElement(SavedNotice, { name: 'prod-a', groups: ['logSearch', 'traceStore'], onClose: () => {} }))
-    expect(out).toContain('role="status"')
-    expect(out).toContain('Saved prod-a: log search, trace store')
-    expect(out).toContain('data-testid="cluster-saved-close"')
+    const line = savedLine((k, o) => i18n.t(k, o) as string, 'prod-a', ['logSearch', 'traceStore'])
+    expect(line).toBe('Saved prod-a: log search, trace store')
+    announceDone('/admin/clusters', line)
+    expect(doneNoticeNow()).toEqual({ path: '/admin/clusters', text: 'Saved prod-a: log search, trace store' })
+    announceDone('/admin/clusters', 'Saved prod-b: name')
+    expect(doneNoticeNow()?.text).toBe('Saved prod-b: name')
+    const notice = readFileSync(join(__dirname, '../../components/CreatedNotice.tsx'), 'utf8')
+    expect(notice).toContain('data-testid="done-notice"')
+    expect(notice).toContain('data-testid="yaml-created-close"')
+    clearCreated()
     const ko2 = i18n.getFixedT('ko')
-    expect(ko2('cluster.admin.saved', { name: 'prod-a', what: ko2('cluster.admin.savedGroup.logSearch') })).toBe('prod-a 저장됨: 로그 검색')
+    expect(savedLine((k, o) => ko2(k, o) as string, 'prod-a', ['logSearch'])).toBe('prod-a 저장됨: 로그 검색')
   })
 
-  it('the page keeps it in state, set by the save and cleared only by its close, and Save is off while it runs', () => {
+  it('the page announces the saved name, not the old one, and the dialog hands over the new name', () => {
     const page = readFileSync(join(__dirname, 'Clusters.tsx'), 'utf8')
-    expect(page).toMatch(/onSaved=\{\(groups\) => \{\s*setSaved\(\{ name: editTarget\.display_name, groups \}\)/)
-    expect(page).toMatch(/onClose=\{\(\) => setSaved\(null\)\}/)
-    expect(readFileSync(join(__dirname, 'EditClusterDialog.tsx'), 'utf8')).toMatch(/&& !saving\n/)
+    expect(page).toMatch(/onSaved=\{\(name, groups\) => \{\s*announceDone\(window\.location\.pathname, savedLine\(t, name, groups\)\)/)
+    const dlg = readFileSync(join(__dirname, 'EditClusterDialog.tsx'), 'utf8')
+    expect(dlg).toContain('onSaved(patch.display_name ?? cluster.display_name, savedGroups(patch))')
+    expect(dlg).toMatch(/&& !saving\n/)
+  })
+
+  it('Register: the reason is in the footer, and a registered or deleted cluster is announced', () => {
+    const reg = readFileSync(join(__dirname, 'RegisterClusterDialog.tsx'), 'utf8')
+    expect(reg).toMatch(/footerStart=\{error \? <SaveFailure text=\{error\} \/> : undefined\}/)
+    expect(reg).not.toContain('{error && <p')
+    const page = readFileSync(join(__dirname, 'Clusters.tsx'), 'utf8')
+    expect(page).toContain("announceCreated(window.location.pathname, [{ kind: 'Cluster', name }])")
+    expect(page).toContain("announceDeleted(window.location.pathname, { kind: 'Cluster', name: deleteTarget.display_name })")
+    expect(page).not.toMatch(/truncate max-w-\[260px\]/)
   })
 })
 
@@ -74,7 +92,7 @@ describe('Clusters list: badges', () => {
     qc.setQueryData(['clusters-all'], [c])
     qc.setQueryData(['me'], { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } })
     const out = html(createElement(QueryClientProvider, { client: qc }, createElement(AdminClusters)))
-    expect(out).toMatch(/<span class="block truncate" title="https:\/\/a+\.example:6443">[^<]*<\/span><span class="mt-1 flex flex-wrap gap-1" data-testid="cluster-badges-c1">/)
+    expect(out).toMatch(/<span class="block truncate" title="https:\/\/a+\.example:6443">[^<]*<\/span><span class="mt-1 flex min-h-5 flex-wrap gap-1" data-testid="cluster-badges-c1">/)
     expect(out).toContain('title="https://l.example" data-testid="cluster-logsearch-own"')
     expect(out).not.toMatch(/<td class="[^"]*truncate/)
   })

@@ -19,8 +19,8 @@ import { failureText } from '@/utils/failureText'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { clustersMatching } from './adminListSearch'
-import { SavedNotice } from './clusterSaved'
-import type { SavedGroup } from './savedGroups'
+import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
+import { savedLine } from './savedGroups'
 
 // Admin > Clusters (step 11): list every registered cluster with register /
 // connection-test / delete. Registration & deletion are rollout-free, so the
@@ -38,7 +38,6 @@ export default function AdminClusters() {
   const [deleteTarget, setDeleteTarget] = useState<ClusterMeta | null>(null)
   const [editTarget, setEditTarget] = useState<ClusterMeta | null>(null)
   const [accessTarget, setAccessTarget] = useState<ClusterMeta | null>(null)
-  const [saved, setSaved] = useState<{ name: string; groups: SavedGroup[] } | null>(null)
   const [testResults, setTestResults] = useState<Record<string, TestOutcome>>({})
   const [testing, setTesting] = useState<Record<string, boolean>>({})
 
@@ -64,6 +63,7 @@ export default function AdminClusters() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => clustersApi.deleteCluster(id),
     onSuccess: () => {
+      if (deleteTarget) announceDeleted(window.location.pathname, { kind: 'Cluster', name: deleteTarget.display_name })
       setDeleteTarget(null)
       refresh()
     },
@@ -110,7 +110,6 @@ export default function AdminClusters() {
       </div>
 
       <RefreshFailure failure={clusters.length ? failureOf(listError, errorUpdatedAt) : null} />
-      {saved && <SavedNotice name={saved.name} groups={saved.groups} onClose={() => setSaved(null)} />}
 
       <div className="relative shrink-0">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
@@ -165,7 +164,7 @@ export default function AdminClusters() {
                   <td className="px-4 py-3 text-slate-300" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
                   <td className="px-4 py-3 text-slate-400 max-w-[260px]">
                     <span className="block truncate" title={c.api_server_url || undefined}>{shownApiServer(c)}</span>
-                    <span className="mt-1 flex flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
+                    <span className="mt-1 flex min-h-5 flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
                       {c.prometheus_url && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_url} data-testid="cluster-prometheus-external">
                           {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
@@ -198,7 +197,7 @@ export default function AdminClusters() {
                     <span role="status" className="block" data-testid={`cluster-test-result-${c.id}`}>
                       {tested && (
                         <span
-                          className={`block mt-0.5 text-xs truncate max-w-[260px] ${tested.healthy ? 'text-green-400' : 'text-red-400'}`}
+                          className={`block mt-0.5 text-xs break-words max-w-[260px] ${tested.healthy ? 'text-green-400' : 'text-red-400'}`}
                           title={`${testedText}\n${healthChecked(tested.at)?.text ?? ''}`}
                         >
                           {testedText}
@@ -265,7 +264,8 @@ export default function AdminClusters() {
       {registerOpen && (
         <RegisterClusterDialog
           onClose={() => setRegisterOpen(false)}
-          onRegistered={() => {
+          onRegistered={(name) => {
+            announceCreated(window.location.pathname, [{ kind: 'Cluster', name }])
             setRegisterOpen(false)
             refresh()
           }}
@@ -276,8 +276,8 @@ export default function AdminClusters() {
         <EditClusterDialog
           cluster={editTarget}
           onClose={() => setEditTarget(null)}
-          onSaved={(groups) => {
-            setSaved({ name: editTarget.display_name, groups })
+          onSaved={(name, groups) => {
+            announceDone(window.location.pathname, savedLine(t, name, groups))
             setEditTarget(null)
             refresh()
           }}

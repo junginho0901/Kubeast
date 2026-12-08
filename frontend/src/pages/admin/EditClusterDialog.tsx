@@ -13,7 +13,7 @@ import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/servi
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
-import { SaveFailure } from './clusterSaved'
+import { SaveFailure } from '@/components/SaveFailure'
 import { savedGroups, type SavedGroup } from './savedGroups'
 import TraceStoreFields from './TraceStoreFields'
 import { useTraceStoreForm } from './traceStoreService'
@@ -29,7 +29,7 @@ import { effectiveLogStoreKind,initialLogStore, logStorePatch, logStoreServicePr
 interface Props {
   cluster: ClusterMeta
   onClose: () => void
-  onSaved: (groups: SavedGroup[]) => void
+  onSaved: (name: string, groups: SavedGroup[]) => void
 }
 
 type AuthType = 'keep' | 'none' | 'bearer' | 'basic'
@@ -133,7 +133,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (lsAuthType === 'bearer') patch.log_search_auth = { type: 'bearer', token: lsToken.trim() }
       if (lsAuthType === 'basic') patch.log_search_auth = { type: 'basic', username: lsUsername, password: lsPassword }
       await clustersApi.updateCluster(cluster.id, patch)
-      onSaved(savedGroups(patch))
+      onSaved(patch.display_name ?? cluster.display_name, savedGroups(patch))
     } catch (e: unknown) {
       setError(failureText(e))
     } finally {
