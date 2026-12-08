@@ -1,0 +1,53 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/query",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "limit",
+          "100"
+        ],
+        [
+          "query",
+          "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "accountID": "12",
+      "projectID": "34",
+      "status": 200,
+      "body": "{\"_msg\":\"tenant 12:34 line\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000c00000022e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:10:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n"
+    }
+  ],
+  "result": {
+    "lines": [
+      {
+        "ts": "2026-12-08T01:10:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "tenant 12:34 line",
+        "service": "web"
+      }
+    ],
+    "truncated": false,
+    "oldest": "2026-12-08T01:10:00Z",
+    "newest": "2026-12-08T01:10:00Z",
+    "bytes": 0
+  }
+}

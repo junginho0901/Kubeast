@@ -65,7 +65,7 @@ func (v *vlogs) get(ctx context.Context, store Store, path string, params url.Va
 	if err != nil {
 		return nil, &tenantError{tenant: store.Tenant}
 	}
-	params.Set("extra_stream_filters", StreamFilter(scope))
+	params.Set("extra_stream_filters", vlExtraFilter(scope))
 	params.Set("timeout", vlDuration(v.cfg.Timeout))
 	params.Set("start", vlTime(start))
 	params.Set("end", vlTime(end))
@@ -112,7 +112,7 @@ func vlReadAll(resp *http.Response, limit int64) ([]byte, error) {
 
 // effective is what a read is told, for the audit row and the screen: the stream filter and the query as sent.
 func vlEffective(scope []Matcher, query string) string {
-	return "extra_stream_filters=" + StreamFilter(scope) + " query=" + query
+	return "extra_stream_filters=" + vlExtraFilter(scope) + " query=" + query
 }
 
 func (v *vlogs) search(ctx context.Context, req Request, store Store, value string) (Result, error) {
@@ -584,4 +584,10 @@ func isStats(q string) bool {
 		}
 	}
 	return false
+}
+
+// vlExtraFilter is the stream filter as extra_stream_filters takes it: LogsQL, as _stream:{...} (a value that starts
+// with { is read as JSON by the store).
+func vlExtraFilter(scope []Matcher) string {
+	return "_stream:" + StreamFilter(scope)
 }

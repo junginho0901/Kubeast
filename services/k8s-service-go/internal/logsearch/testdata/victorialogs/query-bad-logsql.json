@@ -1,0 +1,12 @@
+{
+  "exchanges": null,
+  "result": {
+    "lines": null,
+    "truncated": false,
+    "oldest": "0001-01-01T00:00:00Z",
+    "newest": "0001-01-01T00:00:00Z",
+    "bytes": 0,
+    "effectiveQuery": "extra_stream_filters=_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} query=error | stats by ("
+  },
+  "error": "only log queries are run here, not metric queries (the query ends in a stats pipe)"
+}

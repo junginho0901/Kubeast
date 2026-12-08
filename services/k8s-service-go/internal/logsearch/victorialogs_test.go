@@ -155,7 +155,7 @@ func TestSearchSendsTheScopeTheRangeAndTheTenant(t *testing.T) {
 	}
 	want := map[string]string{
 		"query":                `{"k8s.cluster.name"="kubeast","k8s.namespace.name"="apps"} _msg:~"a\\.b"`,
-		"extra_stream_filters": `{"k8s.cluster.name"="kubeast","k8s.namespace.name"="apps"}`,
+		"extra_stream_filters": `_stream:{"k8s.cluster.name"="kubeast","k8s.namespace.name"="apps"}`,
 		"start":                "2026-12-08T00:00:00Z", "end": "2026-12-08T02:00:00Z",
 		"limit": "10", "sort_direction": "asc", "timeout": "2s",
 	}
@@ -294,10 +294,10 @@ func TestQueryRefusalsSendNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := v2.requests()[0].URL.Query()
-	if q.Get("query") != "error | limit 5" || q.Get("extra_stream_filters") != `{"k8s.cluster.name"="kubeast","k8s.namespace.name"="apps"}` {
+	if q.Get("query") != "error | limit 5" || q.Get("extra_stream_filters") != `_stream:{"k8s.cluster.name"="kubeast","k8s.namespace.name"="apps"}` {
 		t.Errorf("%v", q)
 	}
-	if res.EffectiveQuery != `extra_stream_filters={"k8s.cluster.name"="kubeast","k8s.namespace.name"="apps"} query=error | limit 5` {
+	if res.EffectiveQuery != `extra_stream_filters=_stream:{"k8s.cluster.name"="kubeast","k8s.namespace.name"="apps"} query=error | limit 5` {
 		t.Errorf("effective %q", res.EffectiveQuery)
 	}
 }
@@ -425,10 +425,10 @@ func TestWindowReadsHoldTheWindowBounds(t *testing.T) {
 		t.Fatalf("%d %d %v", now, prev, err)
 	}
 	wantTotals := sel + ` | stats count() if (_time:[2026-12-08T00:00:00Z, 2026-12-08T01:00:00Z)) prev, count() if (_time:[2026-12-08T01:00:00Z, 2026-12-08T02:00:00Z)) now`
-	if got := v.requests()[0].URL.Query(); got.Get("query") != wantTotals || got.Get("start") != "2026-12-08T00:00:00Z" || got.Get("end") != "2026-12-08T02:00:00Z" || got.Get("extra_stream_filters") != sel {
+	if got := v.requests()[0].URL.Query(); got.Get("query") != wantTotals || got.Get("start") != "2026-12-08T00:00:00Z" || got.Get("end") != "2026-12-08T02:00:00Z" || got.Get("extra_stream_filters") != "_stream:"+sel {
 		t.Errorf("%v", got)
 	}
-	if eff != "extra_stream_filters="+sel+" query="+wantTotals {
+	if eff != "extra_stream_filters=_stream:"+sel+" query="+wantTotals {
 		t.Errorf("%s", eff)
 	}
 	shapes, _, err := s.WindowShapes(context.Background(), w)
@@ -462,7 +462,7 @@ func TestStatusNamesTheMissingFields(t *testing.T) {
 	}
 	// the cluster scope alone, and the field names of the last five minutes
 	q := v.requests()[0].URL.Query()
-	if q.Get("query") != `{"k8s.cluster.name"="kubeast"}` || q.Get("extra_stream_filters") != `{"k8s.cluster.name"="kubeast"}` {
+	if q.Get("query") != `{"k8s.cluster.name"="kubeast"}` || q.Get("extra_stream_filters") != `_stream:{"k8s.cluster.name"="kubeast"}` {
 		t.Errorf("%v", q)
 	}
 	// Loki's status has neither

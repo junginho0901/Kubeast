@@ -1,0 +1,120 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/stats_query_range",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "query",
+          "* | stats by (k8s.container.name) count() hits"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "step",
+          "900s"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":[{\"metric\":{\"__name__\":\"hits\",\"k8s.container.name\":\"app\"},\"values\":[[1796688000,\"1\"],[1796688900,\"1\"],[1796689800,\"2\"],[1796691600,\"2\"],[1796692500,\"3\"],[1796693400,\"2\"],[1796694300,\"2\"]]},{\"metric\":{\"__name__\":\"hits\",\"k8s.container.name\":\"pg\"},\"values\":[[1796688900,\"1\"],[1796691600,\"1\"],[1796694300,\"1\"]]},{\"metric\":{\"__name__\":\"hits\",\"k8s.container.name\":\"sidecar\"},\"values\":[[1796691600,\"1\"],[1796693400,\"1\"]]}]}}"
+    }
+  ],
+  "result": {
+    "lines": [],
+    "truncated": false,
+    "oldest": "0001-01-01T00:00:00Z",
+    "newest": "0001-01-01T00:00:00Z",
+    "bytes": 0,
+    "effectiveQuery": "extra_stream_filters=_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} query=* | stats by (k8s.container.name) count() hits",
+    "resultType": "matrix",
+    "series": [
+      {
+        "metric": {
+          "__name__": "hits",
+          "k8s.container.name": "app"
+        },
+        "points": [
+          {
+            "t": 1796688000,
+            "v": 1
+          },
+          {
+            "t": 1796688900,
+            "v": 1
+          },
+          {
+            "t": 1796689800,
+            "v": 2
+          },
+          {
+            "t": 1796691600,
+            "v": 2
+          },
+          {
+            "t": 1796692500,
+            "v": 3
+          },
+          {
+            "t": 1796693400,
+            "v": 2
+          },
+          {
+            "t": 1796694300,
+            "v": 2
+          }
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "hits",
+          "k8s.container.name": "pg"
+        },
+        "points": [
+          {
+            "t": 1796688900,
+            "v": 1
+          },
+          {
+            "t": 1796691600,
+            "v": 1
+          },
+          {
+            "t": 1796694300,
+            "v": 1
+          }
+        ]
+      },
+      {
+        "metric": {
+          "__name__": "hits",
+          "k8s.container.name": "sidecar"
+        },
+        "points": [
+          {
+            "t": 1796691600,
+            "v": 1
+          },
+          {
+            "t": 1796693400,
+            "v": 1
+          }
+        ]
+      }
+    ],
+    "stepSeconds": 900,
+    "seriesTotal": 3
+  }
+}

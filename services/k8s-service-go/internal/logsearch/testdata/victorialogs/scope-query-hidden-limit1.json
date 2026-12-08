@@ -1,0 +1,43 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/query",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=~\".+\",\"k8s.namespace.name\"!=\"kubeast-node-shell\"}"
+        ],
+        [
+          "limit",
+          "1"
+        ],
+        [
+          "query",
+          "{\"k8s.namespace.name\"=\"kubeast-node-shell\"}"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": ""
+    }
+  ],
+  "result": {
+    "lines": [],
+    "truncated": false,
+    "oldest": "0001-01-01T00:00:00Z",
+    "newest": "0001-01-01T00:00:00Z",
+    "bytes": 0,
+    "effectiveQuery": "extra_stream_filters=_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=~\".+\",\"k8s.namespace.name\"!=\"kubeast-node-shell\"} query={\"k8s.namespace.name\"=\"kubeast-node-shell\"}"
+  }
+}

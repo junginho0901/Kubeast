@@ -115,7 +115,7 @@ func TestVictoriaLogsAnomaliesReadThreeTimesAndGiveTheRestBack(t *testing.T) {
 	}
 	for _, r := range reqs {
 		q := r.URL.Query()
-		if r.URL.Path != "/select/logsql/query" || q.Get("extra_stream_filters") != `{"k8s.cluster.name"="kubeast","k8s.namespace.name"="shop"}` ||
+		if r.URL.Path != "/select/logsql/query" || q.Get("extra_stream_filters") != `_stream:{"k8s.cluster.name"="kubeast","k8s.namespace.name"="shop"}` ||
 			q.Get("start") != "2026-11-14T23:30:00Z" || q.Get("end") != "2026-11-15T01:30:00Z" {
 			t.Errorf("%s %v", r.URL.Path, q)
 		}

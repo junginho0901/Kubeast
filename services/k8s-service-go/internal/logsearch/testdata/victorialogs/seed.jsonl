@@ -1,0 +1,21 @@
+{"_time":"2026-12-08T00:10:00Z","_msg":"GET /health 200 3ms","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T00:20:00Z","_msg":"ERROR dial tcp 10.0.1.5:5432: connection refused","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T00:30:00Z","_msg":"ERROR dial tcp 10.0.1.9:5432: connection refused","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:10:00Z","_msg":"GET /ready 200 4ms","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:20:00Z","_msg":"ERROR dial tcp 10.0.2.7:5432: connection refused","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:25:00Z","_msg":"boom happened in handler 77","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:30:00Z","_msg":"ERROR timeout after 30s calling payments","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:40:00Z","_msg":"BOOM again 78","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:50:00Z","_msg":"GET /health 200 2ms","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-0","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T00:40:00Z","_msg":"GET /health 200 5ms","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-1","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:15:00Z","_msg":"ERROR dial tcp 10.0.2.8:5432: connection refused","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-1","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:45:00Z","_msg":"GET /ready 200 6ms","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-1","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:05:00Z","_msg":"proxy ready","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-1","k8s.container.name":"sidecar","service.name":"web"}
+{"_time":"2026-12-08T01:35:00Z","_msg":"panic: nil pointer in sidecar","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"web-1","k8s.container.name":"sidecar","service.name":"web"}
+{"_time":"2026-12-08T00:15:00Z","_msg":"checkpoint complete 1203 buffers","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"db-0","k8s.container.name":"pg","service.name":"db"}
+{"_time":"2026-12-08T01:12:00Z","_msg":"checkpoint complete 1250 buffers","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"db-0","k8s.container.name":"pg","service.name":"db"}
+{"_time":"2026-12-08T01:50:00Z","_msg":"FATAL password authentication failed for user app","k8s.cluster.name":"kubeast","k8s.namespace.name":"apps","k8s.pod.name":"db-0","k8s.container.name":"pg","service.name":"db"}
+{"_time":"2026-12-08T01:20:00Z","_msg":"shell opened","k8s.cluster.name":"kubeast","k8s.namespace.name":"kubeast-node-shell","k8s.pod.name":"shell-1","k8s.container.name":"shell","service.name":"shell"}
+{"_time":"2026-12-08T01:30:00Z","_msg":"kubelet restarted","k8s.cluster.name":"kubeast"}
+{"_time":"2026-12-08T01:10:00Z","_msg":"other cluster line","k8s.cluster.name":"other","k8s.namespace.name":"apps","k8s.pod.name":"web-9","k8s.container.name":"app","service.name":"web"}
+{"_time":"2026-12-08T01:20:00Z","_msg":"ERROR other cluster failure","k8s.cluster.name":"other","k8s.namespace.name":"apps","k8s.pod.name":"web-9","k8s.container.name":"app","service.name":"web"}

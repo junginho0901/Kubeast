@@ -1,0 +1,104 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/query",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "query",
+          "* | collapse_nums prettify | stats by (_msg) count() hits, min(_time) first, max(_time) last | sort by (hits desc) | limit 500"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": "{\"hits\":\"4\",\"_msg\":\"ERROR dial tcp \\u003cIP4\u003e:\\u003cN\u003e: connection refused\",\"first\":\"2026-12-08T00:20:00Z\",\"last\":\"2026-12-08T01:20:00Z\"}\n{\"hits\":\"3\",\"_msg\":\"GET /health \\u003cN\u003e \\u003cN\u003ems\",\"first\":\"2026-12-08T00:10:00Z\",\"last\":\"2026-12-08T01:50:00Z\"}\n{\"hits\":\"2\",\"_msg\":\"checkpoint complete \\u003cN\u003e buffers\",\"first\":\"2026-12-08T00:15:00Z\",\"last\":\"2026-12-08T01:12:00Z\"}\n{\"hits\":\"2\",\"_msg\":\"GET /ready \\u003cN\u003e \\u003cN\u003ems\",\"first\":\"2026-12-08T01:10:00Z\",\"last\":\"2026-12-08T01:45:00Z\"}\n{\"hits\":\"1\",\"_msg\":\"proxy ready\",\"first\":\"2026-12-08T01:05:00Z\",\"last\":\"2026-12-08T01:05:00Z\"}\n{\"hits\":\"1\",\"_msg\":\"BOOM again \\u003cN\u003e\",\"first\":\"2026-12-08T01:40:00Z\",\"last\":\"2026-12-08T01:40:00Z\"}\n{\"hits\":\"1\",\"_msg\":\"panic: nil pointer in sidecar\",\"first\":\"2026-12-08T01:35:00Z\",\"last\":\"2026-12-08T01:35:00Z\"}\n{\"hits\":\"1\",\"_msg\":\"FATAL password authentication failed for user app\",\"first\":\"2026-12-08T01:50:00Z\",\"last\":\"2026-12-08T01:50:00Z\"}\n{\"hits\":\"1\",\"_msg\":\"ERROR timeout after \\u003cN\u003es calling payments\",\"first\":\"2026-12-08T01:30:00Z\",\"last\":\"2026-12-08T01:30:00Z\"}\n{\"hits\":\"1\",\"_msg\":\"boom happened in handler \\u003cN\u003e\",\"first\":\"2026-12-08T01:25:00Z\",\"last\":\"2026-12-08T01:25:00Z\"}\n{\"hits\":\"1\",\"_msg\":\"tenant \\u003cN\u003e:\\u003cN\u003e line\",\"first\":\"2026-12-08T01:11:00Z\",\"last\":\"2026-12-08T01:11:00Z\"}\n"
+    }
+  ],
+  "result": {
+    "patterns": [
+      {
+        "pattern": "ERROR dial tcp \u003cIP4\u003e:\u003cN\u003e: connection refused",
+        "count": 4,
+        "first": "2026-12-08T00:20:00Z",
+        "last": "2026-12-08T01:20:00Z"
+      },
+      {
+        "pattern": "GET /health \u003cN\u003e \u003cN\u003ems",
+        "count": 3,
+        "first": "2026-12-08T00:10:00Z",
+        "last": "2026-12-08T01:50:00Z"
+      },
+      {
+        "pattern": "checkpoint complete \u003cN\u003e buffers",
+        "count": 2,
+        "first": "2026-12-08T00:15:00Z",
+        "last": "2026-12-08T01:12:00Z"
+      },
+      {
+        "pattern": "GET /ready \u003cN\u003e \u003cN\u003ems",
+        "count": 2,
+        "first": "2026-12-08T01:10:00Z",
+        "last": "2026-12-08T01:45:00Z"
+      },
+      {
+        "pattern": "proxy ready",
+        "count": 1,
+        "first": "2026-12-08T01:05:00Z",
+        "last": "2026-12-08T01:05:00Z"
+      },
+      {
+        "pattern": "BOOM again \u003cN\u003e",
+        "count": 1,
+        "first": "2026-12-08T01:40:00Z",
+        "last": "2026-12-08T01:40:00Z"
+      },
+      {
+        "pattern": "panic: nil pointer in sidecar",
+        "count": 1,
+        "first": "2026-12-08T01:35:00Z",
+        "last": "2026-12-08T01:35:00Z"
+      },
+      {
+        "pattern": "FATAL password authentication failed for user app",
+        "count": 1,
+        "first": "2026-12-08T01:50:00Z",
+        "last": "2026-12-08T01:50:00Z"
+      },
+      {
+        "pattern": "ERROR timeout after \u003cN\u003es calling payments",
+        "count": 1,
+        "first": "2026-12-08T01:30:00Z",
+        "last": "2026-12-08T01:30:00Z"
+      },
+      {
+        "pattern": "boom happened in handler \u003cN\u003e",
+        "count": 1,
+        "first": "2026-12-08T01:25:00Z",
+        "last": "2026-12-08T01:25:00Z"
+      },
+      {
+        "pattern": "tenant \u003cN\u003e:\u003cN\u003e line",
+        "count": 1,
+        "first": "2026-12-08T01:11:00Z",
+        "last": "2026-12-08T01:11:00Z"
+      }
+    ],
+    "total": 11,
+    "truncated": false,
+    "effectiveQuery": "extra_stream_filters=_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} query=* | collapse_nums prettify | stats by (_msg) count() hits, min(_time) first, max(_time) last | sort by (hits desc) | limit 500"
+  }
+}

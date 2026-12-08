@@ -1,0 +1,188 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/query",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=~\".+\",\"k8s.namespace.name\"!=\"kubeast-node-shell\"}"
+        ],
+        [
+          "limit",
+          "100"
+        ],
+        [
+          "query",
+          "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=~\".+\",\"k8s.namespace.name\"!=\"kubeast-node-shell\"}"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": "{\"_msg\":\"GET /health 200 2ms\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:50:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"FATAL password authentication failed for user app\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"pg\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"db-0\\\",service.name=\\\"db\\\"}\",\"_stream_id\":\"00000000000000004728c9c6dd24c49c5a6540c49cdef0a7\",\"_time\":\"2026-12-08T01:50:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"pg\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"db-0\",\"service.name\":\"db\"}\n{\"_msg\":\"GET /ready 200 6ms\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-1\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"000000000000000063220a7c61e20aa41abf98c1feadac12\",\"_time\":\"2026-12-08T01:45:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-1\",\"service.name\":\"web\"}\n{\"_msg\":\"BOOM again 78\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:40:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"panic: nil pointer in sidecar\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"sidecar\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-1\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"00000000000000003adf2a01076a0fba07c653b4100d9f6a\",\"_time\":\"2026-12-08T01:35:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"sidecar\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-1\",\"service.name\":\"web\"}\n{\"_msg\":\"ERROR timeout after 30s calling payments\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:30:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"boom happened in handler 77\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:25:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"ERROR dial tcp 10.0.2.7:5432: connection refused\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:20:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"ERROR dial tcp 10.0.2.8:5432: connection refused\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-1\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"000000000000000063220a7c61e20aa41abf98c1feadac12\",\"_time\":\"2026-12-08T01:15:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-1\",\"service.name\":\"web\"}\n{\"_msg\":\"checkpoint complete 1250 buffers\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"pg\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"db-0\\\",service.name=\\\"db\\\"}\",\"_stream_id\":\"00000000000000004728c9c6dd24c49c5a6540c49cdef0a7\",\"_time\":\"2026-12-08T01:12:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"pg\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"db-0\",\"service.name\":\"db\"}\n{\"_msg\":\"tenant 0:0 line\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:11:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"GET /ready 200 4ms\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:10:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"proxy ready\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"sidecar\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-1\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"00000000000000003adf2a01076a0fba07c653b4100d9f6a\",\"_time\":\"2026-12-08T01:05:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"sidecar\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-1\",\"service.name\":\"web\"}\n{\"_msg\":\"GET /health 200 5ms\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-1\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"000000000000000063220a7c61e20aa41abf98c1feadac12\",\"_time\":\"2026-12-08T00:40:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-1\",\"service.name\":\"web\"}\n{\"_msg\":\"ERROR dial tcp 10.0.1.9:5432: connection refused\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T00:30:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"ERROR dial tcp 10.0.1.5:5432: connection refused\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T00:20:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"checkpoint complete 1203 buffers\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"pg\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"db-0\\\",service.name=\\\"db\\\"}\",\"_stream_id\":\"00000000000000004728c9c6dd24c49c5a6540c49cdef0a7\",\"_time\":\"2026-12-08T00:15:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"pg\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"db-0\",\"service.name\":\"db\"}\n{\"_msg\":\"GET /health 200 3ms\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T00:10:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n"
+    }
+  ],
+  "result": {
+    "lines": [
+      {
+        "ts": "2026-12-08T01:50:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "GET /health 200 2ms",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:50:00Z",
+        "namespace": "apps",
+        "pod": "db-0",
+        "container": "pg",
+        "line": "FATAL password authentication failed for user app",
+        "service": "db"
+      },
+      {
+        "ts": "2026-12-08T01:45:00Z",
+        "namespace": "apps",
+        "pod": "web-1",
+        "container": "app",
+        "line": "GET /ready 200 6ms",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:40:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "BOOM again 78",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:35:00Z",
+        "namespace": "apps",
+        "pod": "web-1",
+        "container": "sidecar",
+        "line": "panic: nil pointer in sidecar",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:30:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "ERROR timeout after 30s calling payments",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:25:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "boom happened in handler 77",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:20:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "ERROR dial tcp 10.0.2.7:5432: connection refused",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:15:00Z",
+        "namespace": "apps",
+        "pod": "web-1",
+        "container": "app",
+        "line": "ERROR dial tcp 10.0.2.8:5432: connection refused",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:12:00Z",
+        "namespace": "apps",
+        "pod": "db-0",
+        "container": "pg",
+        "line": "checkpoint complete 1250 buffers",
+        "service": "db"
+      },
+      {
+        "ts": "2026-12-08T01:11:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "tenant 0:0 line",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:10:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "GET /ready 200 4ms",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:05:00Z",
+        "namespace": "apps",
+        "pod": "web-1",
+        "container": "sidecar",
+        "line": "proxy ready",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T00:40:00Z",
+        "namespace": "apps",
+        "pod": "web-1",
+        "container": "app",
+        "line": "GET /health 200 5ms",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T00:30:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "ERROR dial tcp 10.0.1.9:5432: connection refused",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T00:20:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "ERROR dial tcp 10.0.1.5:5432: connection refused",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T00:15:00Z",
+        "namespace": "apps",
+        "pod": "db-0",
+        "container": "pg",
+        "line": "checkpoint complete 1203 buffers",
+        "service": "db"
+      },
+      {
+        "ts": "2026-12-08T00:10:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "GET /health 200 3ms",
+        "service": "web"
+      }
+    ],
+    "truncated": false,
+    "oldest": "2026-12-08T00:10:00Z",
+    "newest": "2026-12-08T01:50:00Z",
+    "bytes": 0,
+    "hiddenNamespace": "kubeast-node-shell"
+  }
+}

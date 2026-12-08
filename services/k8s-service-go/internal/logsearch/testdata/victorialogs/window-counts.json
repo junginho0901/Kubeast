@@ -1,0 +1,44 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/query",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "query",
+          "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} _msg:~\"(?i)(error|exception|fatal|panic)\" | stats by (\"k8s.container.name\") count() if (_time:[2026-12-08T01:00:00Z, 2026-12-08T02:00:00Z)) now, count() if (_time:[2026-12-08T00:00:00Z, 2026-12-08T01:00:00Z)) prev | limit 101"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": "{\"k8s.container.name\":\"pg\",\"now\":\"1\",\"prev\":\"0\"}\n{\"k8s.container.name\":\"sidecar\",\"now\":\"1\",\"prev\":\"0\"}\n{\"k8s.container.name\":\"app\",\"now\":\"3\",\"prev\":\"2\"}\n"
+    }
+  ],
+  "result": {
+    "effective": "extra_stream_filters=_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} query={\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} _msg:~\"(?i)(error|exception|fatal|panic)\" | stats by (\"k8s.container.name\") count() if (_time:[2026-12-08T01:00:00Z, 2026-12-08T02:00:00Z)) now, count() if (_time:[2026-12-08T00:00:00Z, 2026-12-08T01:00:00Z)) prev | limit 101",
+    "now": {
+      "app": 3,
+      "pg": 1,
+      "sidecar": 1
+    },
+    "prev": {
+      "app": 2,
+      "pg": 0,
+      "sidecar": 0
+    }
+  }
+}
