@@ -151,6 +151,6 @@ patch m9r "$MIX_B" "$(jbody --arg v "$REG_VAL" '{log_search_service:$v}')"
 get m9-vl "$MNS?cluster=$VL_CL&$MRANGE&q=nomatchzzqx"
 jq -e '.backend == "victorialogs"' "$OUT/m9-vl.json" >/dev/null 2>&1 && say PASS M9 "$VL_CL: the answer says backend victorialogs (tool-server picks its VictoriaLogs hint from it)" || say FAIL M9 "$VL_CL: no backend victorialogs on the answer"
 jq -e '(has("backend") | not) or .backend == "loki"' "$OUT/m9-loki.json" >/dev/null 2>&1 && say PASS M9 "$LOKI_CL: the answer has no backend (Loki hint)" || say FAIL M9 "$LOKI_CL: backend on a Loki answer"
-say SKIP M9 "the hint words themselves: call loki_query with a query of no line on each cluster as a person and read result.hint (tool-server needs the person's token; not scripted)"
+say SKIP M9 "closed by QA chat evidence (Q-4a VictoriaLogs hint, Q-4b Loki hint): the hint words themselves: call loki_query with a query of no line on each cluster as a person and read result.hint (tool-server needs the person's token; not scripted)"
 
 echo "FAIL count: $FAILS" | tee -a "$OUT/summary.txt"

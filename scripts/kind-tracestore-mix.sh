@@ -42,6 +42,7 @@ JAEGER_IMAGE="jaegertracing/all-in-one:1.57"
 VT_IMAGE="victoriametrics/victoria-traces:v0.13.0"
 GEN_IMAGE="ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0"
 SEED_NS="tracestore-seed"
+SEED_STAMP="${TMS_SEED_STAMP:-$ROOT/.tracestore-seed-at}"
 OWN="${TRACESTORE_OWN_CLUSTER:-self}"      # Kubeast id of the first cluster, its value kubeast (the installation's Tempo)
 OTHER="${TRACESTORE_OTHER_CLUSTER:-default}" # Kubeast id of the second cluster, its value kubeast-b
 STRADDLE_TP="${STRADDLE_TP:-5a5a0000000000000000000000000001}"
@@ -102,6 +103,7 @@ seed() {
   seed_job vt-x-co tm-vt-co-a "$vt" "$vtp" other a 1 --trace-id "$STRADDLE_VT" --otlp-header 'AccountID="12"' --otlp-header 'ProjectID="34"'
   seed_job v0-cb-a tm-v0-cb-a "$vt" "$vtp" kubeast-b a 4
   store_kubectl -n "$SEED_NS" wait --for=condition=complete job --all --timeout=240s
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$SEED_STAMP"
 }
 
 # --- check ---------------------------------------------------------------------------------------------------------
@@ -209,23 +211,12 @@ scene_a() {
   tm10 a
 }
 
-# TM-10: the AI tool list a cluster is offered (assumed: the MCP tools/list takes the cluster; TR-1 can fix)
+# TM-10: the AI tool list a cluster is offered. The MCP tools/list does not pass gate_tools (PLAN-MIX.md:208), and no
+# HTTP route gives the list the chat sends the model per cluster, so the kit cannot read it: the line is closed by the
+# QA chat evidence (Q-4c Jaeger, Q-4d VictoriaTraces, Q-4e Tempo URL), not by a PASS or FAIL here.
 tm10() {
   local scene="$1"
-  get "$scene-mcp-cfg" "/api/v1/ai/mcp/config"
-  if ! jq -e '.enabled == true' "$OUT/$scene-mcp-cfg.json" >/dev/null 2>&1; then say SKIP TM-10 "$scene: the MCP server is off (ai.mcp), the tool texts are not read"; return; fi
-  local c
-  for c in "$OTHER" "$OWN"; do
-    get "$scene-tools-$c" "/api/v1/ai/mcp" -X POST -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' \
-      -d "$(jq -nc --arg c "$c" '{jsonrpc:"2.0",id:1,method:"tools/list",params:{cluster:$c}}')"
-  done
-  if [ "$scene" = a ]; then
-    ok TM-10 "a: $OTHER (Jaeger) has no traces_metrics and a Jaeger text; $OWN (Tempo) has traces_metrics" \
-      bash -c "! grep -q traces_metrics '$OUT/a-tools-$OTHER.json' && grep -q Jaeger '$OUT/a-tools-$OTHER.json' && grep -q traces_metrics '$OUT/a-tools-$OWN.json'"
-  else
-    ok TM-10 "$scene: $OTHER and $OWN both have traces_metrics and the Tempo text (no Jaeger text)" \
-      bash -c "grep -q traces_metrics '$OUT/$scene-tools-$OTHER.json' && grep -q traces_metrics '$OUT/$scene-tools-$OWN.json' && ! grep -q 'Jaeger store' '$OUT/$scene-tools-$OTHER.json'"
-  fi
+  say SKIP TM-10 "$scene: closed by QA chat evidence (Q-4c/Q-4d/Q-4e): the MCP tools/list skips gate_tools, the kit cannot read the chat's per-cluster tool list"
 }
 
 # scene b: the second cluster reads VictoriaTraces, tenant 12:34
@@ -368,8 +359,22 @@ check() {
   mkdir -p "$OUT"
   TOKEN="$(admin_token)"
   [ -n "$TOKEN" ] || { echo "no sign-in token" >&2; exit 1; }
-  TMS_END="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  TMS_START="$(date -u -v-3H +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '3 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+  # TM-S compares two runs (before and after the build change): both must read the same fixed window. TMS_START and TMS_END
+  # from the environment win; else the window is the seed time (written by `seed`) minus 1 hour to plus 1 hour; only with no
+  # seed stamp does it fall back to the clock, and says so.
+  if [ -z "${TMS_START:-}" ] || [ -z "${TMS_END:-}" ]; then
+    local seed_at=""
+    [ -f "$SEED_STAMP" ] && seed_at="$(head -n 1 "$SEED_STAMP")"
+    if [ -n "$seed_at" ]; then
+      TMS_START="$(date -u -j -v-1H -f %Y-%m-%dT%H:%M:%SZ "$seed_at" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "$seed_at - 1 hour" +%Y-%m-%dT%H:%M:%SZ)"
+      TMS_END="$(date -u -j -v+1H -f %Y-%m-%dT%H:%M:%SZ "$seed_at" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "$seed_at + 1 hour" +%Y-%m-%dT%H:%M:%SZ)"
+    else
+      echo "no seed stamp ($SEED_STAMP): the TM-S window is the clock's, two runs will differ" >&2
+      TMS_END="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      TMS_START="$(date -u -v-3H +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '3 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+    fi
+  fi
+  echo "TM-S window: $TMS_START .. $TMS_END" | tee "$OUT/tms-window.txt"
   trap 'clear_regs; drop_users' EXIT
   case "$which" in
     a) scene_a ;;
