@@ -159,6 +159,9 @@ data:
   {{- if dig "causeCounterCheck" true .Values.ai }}
   AI_CAUSE_COUNTER_CHECK: "true"
   {{- end }}
+  {{- if dig "causePathObjects" false .Values.ai }}
+  AI_CAUSE_PATH_OBJECTS: "true"
+  {{- end }}
   {{- if dig "causeBriefPath" true .Values.ai }}
   AI_CAUSE_BRIEF_PATH: "true"
   {{- end }}

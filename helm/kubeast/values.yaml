@@ -719,6 +719,18 @@ ai:
   # causeMode. Off: no call more, as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeCounterCheck: true
+  # With causeMode: the objects on the symptom's way that the results so far
+  # name (the Service in front of the failing pods, the Services it calls and
+  # their workloads' logs, the failing workload's spec, the admission webhook
+  # configurations when a result shows admission changing or refusing an
+  # object, the cluster DNS ConfigMap when names do not resolve, the objects
+  # issue rows mark) are counted by name: a list of the kind or a read of
+  # another object of that kind no longer reads that axis, and the note before
+  # the answer names up to four not opened. With causeBriefPath a Service of
+  # the path is closed only with a read of it. No read of its own, within the
+  # two notes an answer may get. Nothing without causeMode. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causePathObjects: false
   # With causeMode, in AI Chat: the incident brief gets a section for the path
   # of the asked workload (the Service in front of it, the Services it calls:
   # ready pods, NetworkPolicy, Warning events, changes; two reads more, within

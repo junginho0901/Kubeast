@@ -1367,6 +1367,28 @@ tests:
           path: data.AI_CAUSE_COUNTER_CHECK
           value: "true"
 
+  - it: counts the objects on the symptom's way by name from ai.causePathObjects
+    set:
+      ai.causePathObjects: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_PATH_OBJECTS
+          value: "true"
+
+  - it: leaves the objects on the symptom's way off with ai.causePathObjects false
+    set:
+      ai.causePathObjects: false
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_PATH_OBJECTS
+
+  - it: values without ai.causePathObjects, as an earlier chart's --reuse-values keeps them, leave it off
+    set:
+      ai.causePathObjects: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_PATH_OBJECTS
+
   - it: has the incident brief's request path on by default
     asserts:
       - equal:
