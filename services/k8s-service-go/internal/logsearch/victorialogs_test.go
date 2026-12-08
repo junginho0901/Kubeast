@@ -524,3 +524,24 @@ func TestStatusNamesTheMissingFields(t *testing.T) {
 		t.Errorf("%v", out)
 	}
 }
+
+func TestAnEmptyScopeSendsNoExtraStreamFilter(t *testing.T) {
+	v := newVLStandIn(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"values":[{"value":"_msg","hits":1}]}`))
+	})
+	s := v.searcher(t, nil)
+	s.OwnStore = func(_ context.Context, id string) *Store {
+		return &Store{URL: v.srv.URL, Kind: "victorialogs", ClusterLabel: ""}
+	}
+	out := s.Status(context.Background(), "default")
+	if out["available"] != true {
+		t.Errorf("status %v", out)
+	}
+	q := v.requests()[0].URL.Query()
+	if _, has := q["extra_stream_filters"]; has || q.Get("query") != "*" {
+		t.Errorf("query %v", q)
+	}
+	if got := vlEffective(nil, "error"); got != "query=error" {
+		t.Errorf("effective %q", got)
+	}
+}
