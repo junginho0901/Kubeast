@@ -381,12 +381,14 @@ scene_t() {
   local metrics="/api/v1/namespaces/victoriatraces/services/victoria-traces:10428/proxy/metrics" i t
   local times="$OUT/t-wall-times.txt"
   : >"$times"
+  sleep 2 # the store answers /metrics from a one-second cache
   store_kubectl get --raw "$metrics" >"$OUT/t-metrics-before.txt" 2>&1 || true
   for i in 1 2 3 4 5; do
     t=$(curl -sS -o "$OUT/t-s-$i.json" -w '%{http_code} %{time_total}' -H "Authorization: Bearer $TOKEN" \
       "$GATEWAY/api/v1/cluster/traces/search?cluster=$OTHER&start=2026-12-08T10:00:00Z&end=2026-12-08T13:30:00Z&limit=20&q=$(enc "$MATCH")") || t="000 0"
     echo "$t $(ntraces "t-s-$i")" >>"$times"
   done
+  sleep 2
   store_kubectl get --raw "$metrics" >"$OUT/t-metrics-after.txt" 2>&1 || true
   # the by-ID path lines only (jaeger/api/traces/ with a slash after): request counter and duration summary, before and after
   { grep -F 'jaeger/api/traces/' "$OUT/t-metrics-before.txt" | sed 's/^/before /'; grep -F 'jaeger/api/traces/' "$OUT/t-metrics-after.txt" | sed 's/^/after /'; } >"$OUT/t-jaeger-lines.txt" || true
@@ -398,6 +400,7 @@ scene_t() {
   [ "$bad" = 0 ] || { say INFO TM-2t "not measured: $bad of 5 searches did not answer 200, see $times"; return 0; }
   [ "$short" = 0 ] || { say INFO TM-2t "not measured: $short of 5 searches did not hold 20 traces, see $times"; return 0; }
   cnt=$(awk '$1 == "before" && /requests_total/ {b += $NF} $1 == "after" && /requests_total/ {a += $NF} END {print a - b}' "$OUT/t-jaeger-lines.txt")
+  [ "${cnt:-0}" -ge 100 ] 2>/dev/null || { say INFO TM-2t "not measured: count diff=${cnt:-?} is under 100 (5 searches x 20 traces), see $OUT/t-jaeger-lines.txt"; return 0; }
   q=$(awk '$1 == "after" && /quantile="0.97"/ && /duration/ {v = $NF} END {print v}' "$OUT/t-jaeger-lines.txt")
   [ -n "$q" ] || { say INFO TM-2t "not measured: no q0.97 line of the by-ID path in $OUT/t-metrics-after.txt, lines in $OUT/t-jaeger-lines.txt (wall max $max s)"; return 0; }
   say INFO TM-2t "per-trace q0.97=$q s, 20xq=$(awk -v q="$q" 'BEGIN {print 20 * q}') s, count diff=${cnt:-?}, ntraces=20 x5, wall max=$max s (judged from this line by hand, PLAN-TRACE:148; the five-minute summary may hold scene b's reads of the same path)"
