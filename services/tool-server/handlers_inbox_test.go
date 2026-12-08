@@ -138,6 +138,36 @@ func TestClustersList_AHolderOfTheClusterListGetsTheAdminScreensRows(t *testing.
 	}
 }
 
+func TestClustersList_TraceStoreFieldsComeOnlyWithAStoreOfTheClustersOwn(t *testing.T) {
+	const withStore = `{"id":"beta","display_name":"Beta","mode":"external","is_self_cluster":false,"prometheus_auth":false,"log_search_auth":false,
+ "trace_store_url":"victoriatraces+http://vt.example:10428","trace_store_auth":true,"trace_store_tenant":"12:34","trace_store_cluster_value":"beta",
+ "health_status":"healthy","created_by":"ops@example.com"}`
+	const noStore = `{"id":"gamma","display_name":"Gamma","mode":"external","is_self_cluster":false,"prometheus_auth":false,"log_search_auth":false,
+ "trace_store_auth":false,"health_status":"healthy","created_by":"ops@example.com"}`
+	fakeAuthService(t, func(r *http.Request) (int, string) {
+		return 200, `{"items":[` + withStore + `,` + noStore + `]}`
+	})
+	out := runTool(t, ctxWithPayload("beta", holderOf(auth.PermClustersList)), "clusters_list", args{})
+	rows := decode(t, out)["clusters"].([]interface{})
+	beta, gamma := rows[0].(map[string]interface{}), rows[1].(map[string]interface{})
+	for field, value := range map[string]interface{}{
+		"trace_store_url": "victoriatraces+http://vt.example:10428", "trace_store_auth": true,
+		"trace_store_tenant": "12:34", "trace_store_cluster_value": "beta",
+	} {
+		if beta[field] != value {
+			t.Errorf("%s: got %v, want %v", field, beta[field], value)
+		}
+	}
+	if _, ok := beta["trace_store_service"]; ok {
+		t.Errorf("an empty trace_store_service is in the row: %v", beta)
+	}
+	for field := range gamma {
+		if strings.HasPrefix(field, "trace_store") {
+			t.Errorf("a cluster without a store of its own carries %s", field)
+		}
+	}
+}
+
 // What leaves for the model goes through the masking: the rows stay what the screen shows, and a password in an address does not stay.
 func TestClustersList_TheMaskingKeepsTheRowsAndTakesAPasswordInAnAddress(t *testing.T) {
 	withPassword := strings.Replace(clusterRowOther, `"api_server_url":"https://other.example:6443"`, `"api_server_url":"https://u:fake-url-password@other.example:6443"`, 1)
