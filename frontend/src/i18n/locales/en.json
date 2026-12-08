@@ -1744,7 +1744,8 @@
         "failed": "Could not start the debug Pod: {{detail}}",
         "imageRejected": "Image not allowed: {{detail}}",
         "auditUnavailable": "The audit log is unavailable, so the shell was not opened."
-      }
+      },
+      "windowLabel": "Node shell {{name}}"
     },
     "create": "Create Node",
     "createTitle": "Create Node from YAML"
@@ -5417,5 +5418,10 @@
     "terminalTabMovesFocus": "Tab moves the focus out of the terminal. Press {{key}} to send Tab to the shell again.",
     "editorTab": "Tab indents. Press {{key}} to move the focus with Tab instead.",
     "editorTabMovesFocus": "Tab moves the focus out of the editor. Press {{key}} to indent with Tab again."
+  },
+  "pod": {
+    "exec": {
+      "windowLabel": "Exec {{name}}"
+    }
   }
 }

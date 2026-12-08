@@ -45,11 +45,12 @@ type DialogRoot = Pick<HTMLElement, 'querySelector' | 'setAttribute' | 'getAttri
 
 // A window whose own markup says nothing about being a dialog (the ones that sit straight in ModalOverlay) is made one:
 // role, aria-modal and the title it holds as its name. One that already carries role="dialog" inside is left to it.
-export function markDialog(root: DialogRoot): void {
+export function markDialog(root: DialogRoot, label?: string): void {
   if (typeof root.querySelector !== 'function' || typeof root.setAttribute !== 'function') return
   if (root.querySelector('[role="dialog"], [role="alertdialog"]')) return
   root.setAttribute('role', 'dialog')
   root.setAttribute('aria-modal', 'true')
+  if (label) root.setAttribute('aria-label', label)
   if (root.getAttribute('aria-label') || root.getAttribute('aria-labelledby')) return
   const heading = root.querySelector('h1, h2, h3') as HTMLElement | null
   if (!heading) return

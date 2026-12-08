@@ -151,7 +151,7 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
 
       {/* Node Shell */}
       {showNodeShell && (
-        <ModalOverlay onClose={() => setShowNodeShell(false)}>
+        <ModalOverlay onClose={() => setShowNodeShell(false)} label={tr('nodes.shell.windowLabel', 'Node shell {{name}}', { name })}>
           <div className="w-full max-w-5xl h-[80vh] bg-slate-900 border border-slate-700 rounded-lg shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
             <NodeShellTerminal
               nodeName={name}

@@ -9,11 +9,14 @@ interface ModalOverlayProps {
   closeOnOverlayClick?: boolean
   // a fixed layer instead of the stack's, e.g. 1400 to open above the floating chat (z 1300)
   zIndex?: number
+  // the window's name when it holds no heading (a terminal)
+  label?: string
 }
 
-export function ModalOverlay({ children, onClose, closeOnOverlayClick = true, zIndex: layer }: ModalOverlayProps) {
+export function ModalOverlay({ children, onClose, closeOnOverlayClick = true, zIndex: layer, label }: ModalOverlayProps) {
   const mouseDownTargetRef = useRef<EventTarget | null>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
+  const labelAtOpen = useRef(label)
   const { isTop, zIndex: stackZ } = useModalStackEntry(true)
   const zIndex = layer ?? stackZ
 
@@ -34,7 +37,7 @@ export function ModalOverlay({ children, onClose, closeOnOverlayClick = true, zI
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     const el = overlayRef.current
-    if (el) markDialog(el)
+    if (el) markDialog(el, labelAtOpen.current)
     if (el && !el.contains(document.activeElement)) firstFocus(el)?.focus()
     return () => { if (opener?.isConnected) opener.focus() }
   }, [])

@@ -926,7 +926,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       </div>
 
       {execTarget && (
-        <ModalOverlay onClose={() => setExecTarget(null)}>
+        <ModalOverlay onClose={() => setExecTarget(null)} label={tr('pod.exec.windowLabel', 'Exec {{name}}', { name })}>
           <div
             className="bg-slate-800 border border-hairline rounded-xl w-full max-w-4xl h-[70vh] overflow-hidden"
             onClick={(e) => e.stopPropagation()}

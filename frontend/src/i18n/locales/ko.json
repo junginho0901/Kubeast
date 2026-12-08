@@ -1746,7 +1746,8 @@
         "failed": "디버그 Pod를 시작하지 못했습니다: {{detail}}",
         "imageRejected": "허용되지 않은 이미지입니다: {{detail}}",
         "auditUnavailable": "감사 로그를 남길 수 없어 셸을 열지 않았습니다."
-      }
+      },
+      "windowLabel": "{{name}} Node 셸"
     }
   },
   "aiChat": {
@@ -6009,6 +6010,9 @@
       "details": "상세",
       "name": "이름",
       "type": "유형"
+    },
+    "exec": {
+      "windowLabel": "{{name}} 실행 창"
     }
   },
   "notFound": {
