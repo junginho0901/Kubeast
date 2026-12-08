@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
+import { announceDone } from '@/services/createdNoticeStore'
 import { api, type HelmRollbackResponse } from '@/services/api'
 import DiffView from './DiffView'
 
@@ -67,6 +68,7 @@ export default function RollbackModal({
       queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
+      announceDone(window.location.pathname, 'helmReleaseDetail.rollback.done', 'Rolled back {{name}} to revision {{revision}}', { name, revision: targetRevision })
       onClose()
     },
     onError: (err: any) => {

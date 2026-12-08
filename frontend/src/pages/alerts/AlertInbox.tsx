@@ -642,7 +642,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                     >
                       {start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />} {tr('alertInbox.investigateNow.button', 'Investigate now')}
                     </button>
-                    <span className={`min-w-0 truncate text-xs ${start.isError ? 'text-notice-text-failed-detail' : 'text-slate-400'}`} title={nowNote || undefined} data-testid="alert-investigate-note">{nowNote}</span>
+                    <span className={`min-w-0 text-xs ${start.isError ? 'break-words text-notice-text-failed-detail' : 'truncate text-slate-400'}`} title={nowNote || undefined} data-testid="alert-investigate-note">{nowNote}</span>
                   </>
                 )}
               </div>}

@@ -1,3 +1,4 @@
+import { announceDone } from '@/services/createdNoticeStore'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +36,7 @@ export default function UpgradePreviewModal({
       queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name, 'values'] })
       queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name, 'manifest'] })
       queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
+      announceDone(window.location.pathname, 'helmReleaseDetail.upgrade.done', 'Upgraded {{name}}', { name })
       onApplied()
     },
     onError: (err: any) => {

@@ -113,7 +113,7 @@ describe('a refused change', () => {
       // a grant's refusal goes through grantRefusal, which names a role_same_group answer and gives any other the server's reason
       expect(src.match(/onError: \(err\) => setRefusal\((refusalText|grantRefusal)\(err\)\)/g)?.length).toBe(2)
       if (src.includes('setRefusal(grantRefusal(err))')) expect(src).toMatch(/const grantRefusal = [\s\S]*?: refusalText\(err\)\n {2}\}/)
-      expect(src.match(/onMutate: \(\) => setRefusal\(null\)/g)?.length).toBe(2)
+      expect(src.match(/onMutate: \(\) => \{ setRefusal\(null\); setChanged\(null\) \}/g)?.length).toBe(2)
     })
   }
 })

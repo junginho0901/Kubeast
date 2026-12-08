@@ -139,7 +139,7 @@ export default function ClusterHygiene() {
       setHistoryFirst(0)
       queryClient.invalidateQueries({ queryKey: ['hygiene', cluster] })
     },
-    onError: (err: any) => setError(err?.response?.data?.detail || tr('clusterHygiene.signoff.failed', 'The sign-off was not saved.')),
+    onError: (err: any) => setError(failureText(err)),
   })
 
   const report: HygieneReport | undefined = viewId ? viewed?.snapshot?.report : live?.report

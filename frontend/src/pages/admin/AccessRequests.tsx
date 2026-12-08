@@ -15,6 +15,8 @@ import { usePendingAccessRequestCount } from '@/hooks/usePendingAccessRequestCou
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { utcTitle } from '@/utils/time'
 import { givesChartBoundRole } from '@/utils/adminAccess'
+import { announceDone } from '@/services/createdNoticeStore'
+import { failureText } from '@/utils/failureText'
 import { sameGroupRefusal } from '@/utils/roleGroup'
 import { parsePermissions } from '@/utils/permissions'
 import { everyUntilRefused } from '@/services/queryDefaults'
@@ -107,18 +109,22 @@ export default function AccessRequests() {
     queryClient.invalidateQueries({ queryKey: ['cluster-user-roles'] })
     queryClient.invalidateQueries({ queryKey: ['user-cluster-roles'] })
   }
+  const who = (id: string) => {
+    const r = list.data?.items.find((x) => x.id === id)
+    return r ? `${r.user_name} (${r.user_email}) · ${r.cluster_name} · ${r.role}` : id
+  }
   const approve = useMutation({
     mutationFn: (id: string) => api.adminApproveAccessRequest(id, notes[id] ?? ''),
-    onSuccess: () => { setError(null); invalidate() },
+    onSuccess: (_, id) => { setError(null); invalidate(); announceDone(window.location.pathname, 'accessRequests.admin.approved', 'Approved {{who}}', { who: who(id) }) },
     onError: (err: any) => {
       const shared = sameGroupRefusal(err)
-      setError(shared ? sameGroupText(shared.role, shared.other) : err?.response?.data?.detail || tr('accessRequests.admin.failed', 'The decision was not saved.'))
+      setError(shared ? sameGroupText(shared.role, shared.other) : failureText(err))
     },
   })
   const reject = useMutation({
     mutationFn: (id: string) => api.adminRejectAccessRequest(id, notes[id] ?? ''),
-    onSuccess: () => { setError(null); invalidate() },
-    onError: (err: any) => setError(err?.response?.data?.detail || tr('accessRequests.admin.failed', 'The decision was not saved.')),
+    onSuccess: (_, id) => { setError(null); invalidate(); announceDone(window.location.pathname, 'accessRequests.admin.rejected', 'Rejected {{who}}', { who: who(id) }) },
+    onError: (err: any) => setError(failureText(err)),
   })
   const busy = approve.isPending || reject.isPending
 

@@ -1,3 +1,4 @@
+import { announceDone } from '@/services/createdNoticeStore'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -31,7 +32,10 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   const { data, isLoading, error } = useQuery({ queryKey: ['alert-inbox', 'silences', currentCluster], queryFn: api.listAlertSilences, retry: false })
   const expire = useMutation({
     mutationFn: (id: string) => api.expireAlertSilence(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }),
+    onSuccess: (_, id) => {
+      queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
+      announceDone(window.location.pathname, 'alertInbox.silence.ended', 'Ended silence {{id}}', { id })
+    },
   })
   const silences = data ?? []
   const scopeOf = (s: { scope?: string }) => s.scope ?? 'cluster'

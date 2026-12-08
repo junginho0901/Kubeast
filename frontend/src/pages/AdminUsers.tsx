@@ -126,6 +126,7 @@ export default function AdminUsers() {
       }
       setPendingSelectedIds(new Set())
       setPendingModalOpen(false)
+      announceDone(window.location.pathname, 'adminUsers.bulkRoleChanged', 'Role of {{count}} account(s): {{role}}', { count: vars.userIds.length, role: roles.find((x) => x.id === vars.roleId)?.name ?? vars.roleId })
     },
     onError: (err, vars) => {
       const failed = bulkRoleFailures(err)

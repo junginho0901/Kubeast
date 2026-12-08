@@ -59,6 +59,8 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
   const readRefusal = refusalText(userRolesError ?? grantsError ?? clustersError)
   const rolesRefusal = refusalText(rolesError)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [changed, setChanged] = useState<string | null>(null)
+  const clusterName = (id: string) => clusters.find((c) => c.id === id)?.display_name ?? id
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['user-cluster-roles', userID] })
@@ -75,14 +77,14 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
   const setMutation = useMutation({
     mutationFn: ({ clusterId, role, namespaces }: { clusterId: string; role: string; namespaces?: string[] }) =>
       api.setUserClusterRole(userID, clusterId, role, namespaces ?? namespacesOf(clusterId)),
-    onMutate: () => setRefusal(null),
-    onSuccess: invalidate,
+    onMutate: () => { setRefusal(null); setChanged(null) },
+    onSuccess: (_, v) => { invalidate(); setChanged(tr('admin.userClusterRoles.roleSet', 'Set {{cluster}}: {{role}}', { cluster: clusterName(v.clusterId), role: v.role })) },
     onError: (err) => setRefusal(grantRefusal(err)),
   })
   const removeMutation = useMutation({
     mutationFn: (clusterId: string) => api.removeUserClusterRole(userID, clusterId),
-    onMutate: () => setRefusal(null),
-    onSuccess: invalidate,
+    onMutate: () => { setRefusal(null); setChanged(null) },
+    onSuccess: (_, clusterId) => { invalidate(); setChanged(tr('admin.userClusterRoles.removed', 'Removed access to {{cluster}}', { cluster: clusterName(clusterId) })) },
     onError: (err) => setRefusal(refusalText(err)),
   })
   const pending = setMutation.isPending || removeMutation.isPending
@@ -118,6 +120,9 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
         <p className="text-xs text-red-300 mb-3" role="alert" data-testid="cluster-role-matrix-refusal">
           {tr('admin.userClusterRoles.changeError', 'Not changed: {{reason}}', { reason: refusal })}
         </p>
+      )}
+      {changed && (
+        <p className="text-xs text-notice-text-succeeded mb-3 break-words" role="status" data-testid="cluster-role-matrix-changed">{changed}</p>
       )}
       {!userIsGlobalAdmin && !readRefusal && rolesRefusal && (
         <p className="text-xs text-red-300 mb-3" role="alert" data-testid="cluster-role-matrix-error">

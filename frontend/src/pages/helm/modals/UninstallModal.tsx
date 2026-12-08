@@ -1,3 +1,4 @@
+import { announceDeleted } from '@/services/createdNoticeStore'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -50,6 +51,7 @@ export default function UninstallModal({
       // hide the row on its next tick.
       queryClient.removeQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
+      announceDeleted('/helm/releases', { kind: 'HelmRelease', name, namespace })
       navigate('/helm/releases')
     },
     onError: (err: any) => {

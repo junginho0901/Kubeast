@@ -101,7 +101,7 @@ export default function AccessReview() {
       setMessage(tr('accessReview.signoff.saved', 'Review signed off at {{when}}.', { when: formatWhen(rev.reviewed_at) }))
       queryClient.invalidateQueries({ queryKey: ['access-review'] })
     },
-    onError: (err: any) => setError(err?.response?.data?.detail || tr('accessReview.signoff.failed', 'The sign-off was not saved.')),
+    onError: (err: any) => setError(failureText(err)),
   })
 
   const report: AccessReviewReport | undefined = viewId ? viewed?.snapshot : live

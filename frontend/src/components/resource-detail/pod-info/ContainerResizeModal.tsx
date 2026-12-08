@@ -67,7 +67,7 @@ export default function ContainerResizeModal({ namespace, pod, container, reques
       testId="pod-resize-modal"
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} data-testid="pod-resize-close">
+          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={resize.isPending} data-testid="pod-resize-close">
             {result ? tr('common.close', 'Close') : tr('common.cancel', 'Cancel')}
           </button>
           {!result && (

@@ -1,3 +1,4 @@
+import { failureText } from '@/utils/failureText'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -126,7 +127,7 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
       setNotice(tr('accessRequests.mine.sent', 'Request sent. An admin will review it; once approved you will be signed out and back in with the role.'))
       queryClient.invalidateQueries({ queryKey: ['access-requests', 'mine'] })
     },
-    onError: (err: any) => setError(err?.response?.data?.detail || tr('accessRequests.mine.failed', 'The request was not sent.')),
+    onError: (err: any) => setError(failureText(err)),
   })
   const cancel = useMutation({
     mutationFn: (id: string) => api.cancelAccessRequest(id),
