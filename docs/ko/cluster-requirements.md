@@ -675,7 +675,7 @@ service:
   - 스트림 칸이 아니면 범위 거름이 아무것도 찾지 못해 읽기가 비어 나오고, 로그 검색 상태의 `missing_fields`에 그 칸이 나옵니다.
 - 테넌트: `features.logSearch.tenant` 또는 클러스터 자체 값은 `AccountID` 또는 `AccountID:ProjectID`이고, 숫자(4294967295까지)입니다. 비우면 `0:0`을 읽습니다.
 - 인증: VictoriaLogs에는 자체 인증이 없습니다. vmauth 같은 앞단 프록시를 두고, 그 머리글(Basic 또는 Bearer)을 `features.logSearch.auth`로 Kubeast에 줍니다.
-- 읽기: `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values`, `hits`를 읽고, 모두 범위를 `extra_stream_filters`로 겁니다. 하위 질의에도 걸립니다. 직접 쓴 질의에 `options(`가 있으면 거절합니다.
+- 읽기: `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values`, `hits`를 읽고, 모두 범위를 `extra_stream_filters`로 겁니다. 하위 질의에도 걸립니다. 클러스터 하나만 담은 저장소의 상태 확인에는 범위가 없어 `extra_stream_filters`를 보내지 않습니다. 직접 쓴 질의에 `options(`가 있으면 거절합니다.
 - `features.logSearch.queryMaxBytes`는 VictoriaLogs에서 효과가 없습니다. 물어볼 색인 크기가 없습니다.
 - AI의 로그 도구와 이상 신호의 로그 확인도 읽습니다. 오류 줄 수는 정확한 창으로 셉니다. 패턴에는 수준이 없고 30줄 문턱도 없습니다.
 - 개발용 예시: `scripts/kind-victorialogs.sh`(`deploy/victorialogs/`), `scripts/kind-logsearch.sh` 위에 더합니다.

@@ -623,7 +623,7 @@ The lowest version is v1.55.0.
   - If they are not stream fields, the scope filter finds nothing: reads come back empty, and the log search status lists them in `missing_fields`.
 - **Tenant**: `features.logSearch.tenant`, or a cluster's own, is `AccountID` or `AccountID:ProjectID`, numbers up to 4294967295. Empty reads `0:0`.
 - **Authentication**: VictoriaLogs has none of its own. Put a proxy such as vmauth in front of it and give Kubeast its Basic or Bearer header through `features.logSearch.auth`.
-- **Reads**: Kubeast reads `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values` and `hits`, all with the scope as `extra_stream_filters`, which also covers subqueries. A query written by hand that holds `options(` is refused.
+- **Reads**: Kubeast reads `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values` and `hits`, all with the scope as `extra_stream_filters`, which also covers subqueries. The status check of a store that holds one cluster only has no scope, so it sends no `extra_stream_filters`. A query written by hand that holds `options(` is refused.
 - `features.logSearch.queryMaxBytes` has no effect: VictoriaLogs has no index size to ask.
 - The AI's log tools and the anomaly log checks read it too. Error lines are counted over the exact window. Patterns have no level, and no 30-line threshold.
 - Development example: `scripts/kind-victorialogs.sh` (`deploy/victorialogs/`), on top of `scripts/kind-logsearch.sh`.
