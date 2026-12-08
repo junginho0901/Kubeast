@@ -276,7 +276,8 @@ ai:
                            # and the heads of their results (what each log, metric, event, timeline and trace read covered: lines, window,
                            # cut; how many reads of the state now), an alert investigation's report ends with the same lines, and one rule
                            # line asks to write a step of the cause no result shows as inferred; no call or read more; nothing without
-                           # causeMode; off: no section, no rule, as before
+                           # causeMode; off: no section, no rule, as before. The server's section is always the last block of the answer;
+                           # a false head line of the model's that already streamed to the screen stays there (the saved answer drops it)
   causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
