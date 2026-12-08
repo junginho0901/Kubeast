@@ -102,6 +102,6 @@ describe('the Violating Pods of a LimitRange', () => {
     render(undefined, httpError(403, 'pods is forbidden'))
     expect(lastLayer().data).not.toHaveProperty('violating_pods')
     expect(lastLayer().data?.violations_unread).toEqual({ status: 403, detail: 'pods is forbidden' })
-    expect(lastLayer().summary).toContain('위반 Pod 목록을 읽지 못함')
+    expect(lastLayer().summary).toContain('violating Pod list could not be read')
   })
 })

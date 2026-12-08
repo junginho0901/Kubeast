@@ -232,12 +232,12 @@ export function workloadLayer({
 
   const short = counted && Number(view.desired) > 0 && Number(view.ready) < Number(view.desired)
   const needsALook = (pods.notRunning ?? 0) > 0 || short || (job && jobLayerNeedsALook(job)) || (cronJob && cronJobLayerNeedsALook(cronJob))
-  const podCount = pods.known ? `, Pod ${pods.total}개${pods.notRunning ? ` (NotRunning ${pods.notRunning})` : ''}` : ''
+  const podCount = pods.known ? `, Pod: ${pods.total}${pods.notRunning ? ` (NotRunning ${pods.notRunning})` : ''}` : ''
   const headline = job ? jobLayerHeadline(job) : cronJob ? cronJobLayerHeadline(cronJob) : counted ? `replicas ${view.ready}/${view.desired}` : 'replicas ?/?'
   const liveJobs = owned.jobsEnabled && owned.jobs && owned.jobs.length > 0
   const jobsLayer = isCronJob && (Array.isArray(ownedJobs) || liveJobs) ? ownedJobsLayer(ownedDisplayJobs(owned, ownedJobs)) : undefined
   const jobPods = jobsLayer?.job_pods
-  const jobCount = jobPods ? `, Job ${jobsLayer.owned_jobs_total}개 (Pod active ${jobPods.active}, succeeded ${jobPods.succeeded}, failed ${jobPods.failed})` : ''
+  const jobCount = jobPods ? `, Job: ${jobsLayer.owned_jobs_total} (Pod active ${jobPods.active}, succeeded ${jobPods.succeeded}, failed ${jobPods.failed})` : ''
   const summary = `${needsALook ? '⚠️ ' : ''}${kind} ${name} (${namespace}) — ${headline}${podCount}${jobCount}`
 
   const count = (value: unknown) => (counted && value !== '-' ? value : undefined)

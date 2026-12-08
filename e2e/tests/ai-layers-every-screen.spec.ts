@@ -280,7 +280,7 @@ function countsSaid(ctx: PageContext): { where: string; value: number }[] {
   const out: { where: string; value: number }[] = []
   for (const l of readLayers(ctx)) {
     for (const [k, v, where] of entries(l.data, l.source)) if (typeof v === 'number' && COUNT_KEY.test(k)) out.push({ where, value: v })
-    for (const m of l.summary.matchAll(/(\d+)\s*개/g)) out.push({ where: `${l.source} summary "${m[0]}"`, value: Number(m[1]) })
+    for (const m of l.summary.matchAll(/(\d+)\s*개|\b[A-Za-z]+: (\d+)\b/g)) out.push({ where: `${l.source} summary "${m[0]}"`, value: Number(m[1] ?? m[2]) })
   }
   return out
 }

@@ -158,7 +158,7 @@ export default function MonitoringNodes({
             const out: string[] = []
             if (highCpu.length > 0) {
               out.push(
-                `⚠️ CPU 85%+ ${highCpu.length}개: ${highCpu
+                `⚠️ CPU 85%+: ${highCpu.length} nodes: ${highCpu
                   .slice(0, 5)
                   .map((n) => n.name)
                   .join(', ')}`,
@@ -166,7 +166,7 @@ export default function MonitoringNodes({
             }
             if (highMem.length > 0) {
               out.push(
-                `⚠️ 메모리 85%+ ${highMem.length}개: ${highMem
+                `⚠️ memory 85%+: ${highMem.length} nodes: ${highMem
                   .slice(0, 5)
                   .map((n) => n.name)
                   .join(', ')}`,

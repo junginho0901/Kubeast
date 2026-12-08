@@ -81,9 +81,9 @@ export function jobChatNotes(jobs: Array<{ status: string; failed?: number }>): 
   const decided = jobs.filter((j) => j.status === 'FailureTarget').length
   const retrying = jobs.filter(isRetrying).length
   return [
-    failed > 0 ? `⚠️ ${failed}개 Job 이 실패 상태` : '',
-    decided > 0 ? `⚠️ ${decided}개 Job 이 실패 확정, 파드 정리 중` : '',
-    retrying > 0 ? `${retrying}개 Job 이 실패한 파드를 재시도 중` : '',
+    failed > 0 ? `⚠️ ${failed} Job(s) failed` : '',
+    decided > 0 ? `⚠️ ${decided} Job(s) failed for good, Pods being cleaned up` : '',
+    retrying > 0 ? `${retrying} Job(s) retrying failed Pods` : '',
   ].filter(Boolean)
 }
 

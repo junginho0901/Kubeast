@@ -157,7 +157,7 @@ test.describe('values a screen worked out for itself', () => {
       const layer = (await ask()).overlays.find((o) => o.source === 'WorkloadInfo')
       return { summary: layer?.summary, pods: layer?.data?.pods?.map((p) => [p.name, p.status, p.phase]) }
     }, { timeout: 20_000 }).toEqual({
-      summary: expect.stringContaining('Pod 1개 (NotRunning 1)'),
+      summary: expect.stringContaining('Pod: 1 (NotRunning 1)'),
       pods: [[name, expect.stringMatching(CRASHED), 'Running']],
     })
   })
@@ -187,7 +187,7 @@ test.describe('values a screen worked out for itself', () => {
         rows: (d?.violations as { pod: string; container: string; field: string }[] | undefined)?.map((v) => `${v.pod}/${v.container}/${v.field}`).sort(),
       }
     }, { timeout: 20_000 }).toEqual({
-      summary: expect.stringContaining('위반 Pod 1개, 위반 행 4개'),
+      summary: expect.stringContaining('violating Pods: 1, violating rows: 4'),
       counts: [1, 4, 4],
       rows: ['too-big/one/cpu max', 'too-big/one/memory max', 'too-big/two/cpu max', 'too-big/two/memory max'],
     })
@@ -269,7 +269,7 @@ test.describe('values a screen worked out for itself', () => {
       const layer = (await ask()).overlays.find((o) => o.source === 'LimitRangeInfo')
       return { summary: layer?.summary, unread: layer?.data?.violations_unread, count: layer?.data?.violating_pods }
     }, { timeout: 20_000 }).toEqual({
-      summary: expect.stringContaining('위반 Pod 목록을 읽지 못함'),
+      summary: expect.stringContaining('violating Pod list could not be read'),
       unread: { status: 403, detail: 'pods is forbidden' },
       count: undefined,
     })
