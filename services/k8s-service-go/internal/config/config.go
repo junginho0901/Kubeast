@@ -79,10 +79,10 @@ type Config struct {
 	// The timeline's changes view (GET …/timeline/changes): served with chart ai.timelineChanges (AI_TIMELINE_CHANGES),
 	// with alert investigations on and their step 0 reading it (ALERT_INVESTIGATION_ENABLED and
 	// ALERT_INVESTIGATION_CHANGES_FIRST), or with the AI on and the cause question mode's incident brief reading it
-	// (AI_ENABLED and AI_CAUSE_MODE, chart ai.causeMode, off by default); otherwise the routes answer 404, as before the view.
+	// (AI_ENABLED and AI_CAUSE_MODE, chart ai.causeMode, on in the chart, off without the env); otherwise the routes answer 404, as before the view.
 	TimelineChangesView bool
 
-	// The changes view's further sources (chart ai.timelineChangesMore, off by default): Jobs made, NetworkPolicy and
+	// The changes view's further sources (chart ai.timelineChangesMore, on in the chart, off without the env): Jobs made, NetworkPolicy and
 	// Service writes and replica counts set, in a namespace. Alone it opens no route.
 	TimelineChangesMore bool
 
@@ -91,7 +91,7 @@ type Config struct {
 	// does not ask gets them with TimelineChangesMore only. Alone it opens no route.
 	TimelineChangesMoreAsked bool
 
-	// Changes that start no rollout, no new pod and no event (chart ai.quietChanges, off by default): the changes view's
+	// Changes that start no rollout, no new pod and no event (chart ai.quietChanges, on in the chart, off without the env): the changes view's
 	// ConfigMap and Secret writes with the running pods that use them, from the lists the view reads anyway. Alone it opens
 	// no route.
 	QuietChanges bool

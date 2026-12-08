@@ -18,7 +18,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - `images.postgres` is `postgres:18.7-alpine3.24`, so the bundled PostgreSQL pod restarts once during the upgrade ([1.6](#16-the-bundled-postgresql-image)).
 - The default install now watches each cluster's RBAC objects, and a binding or role an administrator removes stops what it covered at once instead of after up to a minute ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The target clusters need nothing new beyond the v0.7.4 RBAC file; a cluster given an older one needs it applied again, and until then answers end by their time ([Target cluster requirements](cluster-requirements.md)).
-- `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, off by default and only effective with `ai.causeMode` on; nothing has to be done when you upgrade ([1.11](#111-two-new-ai-values-off)).
+- `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, on by default and only effective with `ai.causeMode` on; nothing has to be done when you upgrade ([1.11](#111-two-new-ai-values-on)).
 - `ai.causePathObjects`, `ai.causeReadScope` and `features.traceStore.backend: jaeger` are new alpha values, all off by default; nothing has to be done when you upgrade ([1.12](#112-three-new-switches-off)).
 - The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
 - On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
@@ -114,14 +114,14 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 - Redis users: with their keys in the main Secret (`redis.acl.existingSecretHasKeys: true`), no backend holds the others' passwords any more, and the install notes' warning of that is gone.
 - Roll the pods (they roll anyway: their spec changes). To see what a pod holds: `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'` names the variables the Deployment sets, no value.
 
-### 1.11 Two new AI values, off
+### 1.11 Two new AI values, on
 
-`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, these two values add no behavior of their own to ai-service's prompts, calls or answers, and nothing has to be done when you upgrade.
+`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and on by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Set to false, these two values add no behavior of their own to ai-service's prompts, calls or answers, and nothing has to be done when you upgrade.
 
 - Both do something only with `ai.causeMode` on; with it off, setting them changes nothing.
 - `ai.causeCounterCheck`: in AI Chat, an answer whose hypotheses name a main cause while another hypothesis is left open, or whose checks found something, gets one more model call before it is kept, with no tools and without the answer's text. If it finds the main cause refuted or asks for an object not yet read, it becomes one note and one more turn within the two notes. Once per answer, with an API key or a subscription alike.
 - `ai.causeBriefPath`: in AI Chat, the incident brief gets a section for the request path of the asked workload (the Service in front of it and the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads more, within the tool result length, 12,000 characters by default), and the hypotheses rules ask for one Service on that path. No read is forced and no note is added.
-- To try them: `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. Both are listed in [Configuration](configuration.md).
+- To turn them off: `--set ai.causeCounterCheck=false --set ai.causeBriefPath=false`. Both are listed in [Configuration](configuration.md).
 
 ### 1.12 Three new switches, off
 

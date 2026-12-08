@@ -1,4 +1,4 @@
-"""ai.causeMode (AI_CAUSE_MODE, chart ai.causeMode, off by default): a question that asks why something fails or is slow,
+"""ai.causeMode (AI_CAUSE_MODE, chart ai.causeMode, on in the chart, off without the env): a question that asks why something fails or is slow,
 what the root cause is or what is wrong, or asks for the problems of a cluster or a namespace (is_cause_question), is
 investigated in AI Chat as every alert investigation is:
 
@@ -51,7 +51,7 @@ from app.services.investigation import numbers
 
 
 def on() -> bool:
-    """AI_CAUSE_MODE (chart ai.causeMode, off by default), read with the one switch rule (app/services/switch.py)."""
+    """AI_CAUSE_MODE (chart ai.causeMode, on in the chart, off without the env), read with the one switch rule (app/services/switch.py)."""
     return switch.env_on("AI_CAUSE_MODE")
 
 

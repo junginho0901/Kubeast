@@ -1,5 +1,5 @@
 // What the metrics, log, trace and timeline tools add to their answers with AI_TOOL_RESULT_DETAILS (chart
-// ai.toolResultDetails, off by default): why an empty answer may be empty where the answer did not say, how much of a
+// ai.toolResultDetails, on in the chart, off without the env): why an empty answer may be empty where the answer did not say, how much of a
 // cut answer is shown out of how many, and the window read when the call named none. Each comes from what the handler
 // already holds; where the total is not in hand the answer says so instead of reading more. An empty answer of the
 // kubectl read tools says why it may be empty too, and k8s_find_resource is the one that reads more: the namespaces,

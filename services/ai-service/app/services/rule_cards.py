@@ -401,7 +401,7 @@ def load() -> Settings:
 
 
 def discovery_on() -> bool:
-    """AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, off by default): the cards marked `cause_discovery` are among the defaults
+    """AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, on in the chart, off without the env): the cards marked `cause_discovery` are among the defaults
     and a check's `cause_discovery_check` takes the place of its `check`."""
     return switch.env_on("AI_CAUSE_DISCOVERY")
 

@@ -1,4 +1,4 @@
-// What the read tools add with AI_PAST_HINTS (chart ai.pastHints, off by default) for a question about something that is
+// What the read tools add with AI_PAST_HINTS (chart ai.pastHints, on in the chart, off without the env) for a question about something that is
 // over: an event read that holds nothing, or nothing but PolicyViolation events, names the reads that reach further back;
 // a pod log read without a line says from when to when the lines that exist run (two or three more reads of the log, a
 // line's time each); issues lists the PolicyViolation findings last. Off, the answers are as they were.
