@@ -14,6 +14,7 @@
 # One store kind per cluster (deploy/victorialogs/smoke-mix.sh, the head of that file tells the two scenes):
 #   scripts/kind-victorialogs.sh mix-rbac && scripts/kind-victorialogs.sh mix-seed   # Service reads through kubeast-b; mix lines
 #   scripts/kind-victorialogs.sh loki-smoke && MIX_SCENE=1 deploy/victorialogs/smoke.sh mix   # installation on Loki
+#   scripts/kind-victorialogs.sh mix-qmb-probe && MIX_SCENE=1 MIX_M6_PRE=1 deploy/victorialogs/smoke.sh mix   # M6 query, estimate above 1
 #   scripts/kind-victorialogs.sh mix-qmb && MIX_SCENE=1 MIX_QMB=1 deploy/victorialogs/smoke.sh mix; scripts/kind-victorialogs.sh mix-qmb-off
 #   scripts/kind-victorialogs.sh kubeast && MIX_SCENE=2 deploy/victorialogs/smoke.sh mix       # installation on VictoriaLogs
 #   scripts/kind-victorialogs.sh mix-rbac-down                                                  # the two Roles removed
@@ -116,11 +117,14 @@ case "${1:-}" in
   mix-qmb)
     kubeast_helm -f "$ROOT/deploy/kind/logsearch-values.yaml" -f "$KIT/loki-values.yaml" -f "$KIT/loki-smoke-values.yaml" -f "$KIT/mix-qmb-values.yaml"
     ;;
+  mix-qmb-probe)
+    kubeast_helm -f "$ROOT/deploy/kind/logsearch-values.yaml" -f "$KIT/loki-values.yaml" -f "$KIT/loki-smoke-values.yaml" -f "$KIT/mix-qmb-probe-values.yaml"
+    ;;
   mix-qmb-off)
     kubeast_helm -f "$ROOT/deploy/kind/logsearch-values.yaml" -f "$KIT/loki-values.yaml" -f "$KIT/loki-smoke-values.yaml"
     ;;
   *)
-    echo "usage: $0 up|seed|kubeast|loki|loki-smoke|down|mix-rbac|mix-rbac-down|mix-seed|mix-qmb|mix-qmb-off" >&2
+    echo "usage: $0 up|seed|kubeast|loki|loki-smoke|down|mix-rbac|mix-rbac-down|mix-seed|mix-qmb-probe|mix-qmb|mix-qmb-off" >&2
     exit 2
     ;;
 esac
