@@ -124,6 +124,35 @@ get s4s "/api/v1/cluster/logsearch/query?cluster=$CL&start=$W0&end=$W2&q=$(enc '
 # S5 hidden namespace, S6 node stream
 get s5 "/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=500&q=hidden+shell"
 ok S5 "all namespaces: no node shell line unless hiddenNamespace is false" bash -c "jq -e '(.hiddenNamespace == true and ((.lines|length) == 0)) or (.hiddenNamespace != true)' '$OUT/s5.json'"
+# S5 by hand in VL-1, now a script: a temporary Member user with the Read role on $CL (no resource.node.shell) reads all
+# namespaces, the hidden namespace's lines must not come back (the grant, then the user, are removed at the end).
+# The password is random and never printed. Newest hidden line for the limit=1 case: seed-foreign.jsonl (seed.sh vl).
+PROBE_EMAIL="${S5_PROBE_EMAIL:-vl1probe@example.com}"
+adm() { curl -sS -H "Authorization: Bearer $TOKEN" -H 'X-Requested-With: XMLHttpRequest' "$@"; }
+probe_user_ids() { adm "$GATEWAY/api/v1/auth/admin/users" | jq -r --arg e "$PROBE_EMAIL" '(if type == "array" then . else (.users // .items // []) end) | .[] | select(.email == $e) | .id'; }
+s5_probe() {
+  local pw uid role tok id
+  pw="$(openssl rand -hex 16)Aa1!"
+  for id in $(probe_user_ids); do adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$id" || true; done
+  role=$(adm "$GATEWAY/api/v1/auth/roles" | jq -r '(if type == "array" then . else (.roles // .items // []) end) | map(select(.name | ascii_downcase == "member")) | .[0].id')
+  uid=$(adm -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" --arg r "$role" '{name:"vl1 probe",email:$e,password:$p,role_id:$r}')" "$GATEWAY/api/v1/auth/admin/users" | jq -r '.id // empty')
+  if [ -z "$uid" ] || [ -z "$role" ]; then say FAIL S5 "probe user not created (Member role id '${role:-none}')"; return 0; fi
+  adm -o /dev/null -X PUT -H 'Content-Type: application/json' -d '{"role":"Read"}' "$GATEWAY/api/v1/auth/admin/users/$uid/cluster-roles/$CL"
+  tok=$(curl -s -o /dev/null -D - -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" '{email:$e,password:$p}')" "$GATEWAY/api/v1/auth/login" | awk -f "$ROOT/scripts/session-token.awk")
+  if [ -n "$tok" ]; then
+    local lim
+    for lim in 1 500; do
+      CODE=$(curl -sS -o "$OUT/s5-probe-limit$lim.json" -w '%{http_code}' -H "Authorization: Bearer $tok" "$GATEWAY/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=$lim&q=error")
+      ok S5 "Read user, limit=$lim: status $CODE, lines read, hiddenNamespace named, no line of kubeast-node-shell" \
+        jq -e '.hiddenNamespace == "kubeast-node-shell" and (.lines | length) > 0 and ([.lines[] | select(.namespace == "kubeast-node-shell" or (.line | test("hidden shell|newest hidden")))] | length) == 0' "$OUT/s5-probe-limit$lim.json"
+    done
+  else
+    say FAIL S5 "probe user could not sign in"
+  fi
+  adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$uid/cluster-roles/$CL" || true
+  adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$uid" || true
+}
+s5_probe
 get s6 "/api/v1/cluster/logsearch?cluster=$CL&start=$W0&end=$W2&limit=500&q=node+stream"
 ok S6 "all namespaces: the stream with no namespace is not read" bash -c "! grep -q 'without a namespace' '$OUT/s6.json'"
 # S7 the ten structure searches against the loki run
