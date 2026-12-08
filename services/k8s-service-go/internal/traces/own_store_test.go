@@ -332,6 +332,14 @@ func TestAnOwnServiceTheCallerMayNotReadIsRefusedBeforeAnyRequest(t *testing.T) 
 	}
 }
 
+func TestAnOwnJaegerServiceListsNoServiceNames(t *testing.T) {
+	s, seen, _ := serviceStoreOf(t, BackendJaeger, "", true)
+	_, err := s.Tags(context.Background(), Scope{Cluster: "svc"}, "resource", "service.name", winStart, winEnd)
+	if !errors.Is(err, ErrNotServed) || len(*seen) != 0 {
+		t.Fatalf("%v %+v", err, *seen)
+	}
+}
+
 func TestAnOwnJaegerServiceReadsThroughItsClustersAPIServer(t *testing.T) {
 	s, seen, asked := serviceStoreOf(t, BackendJaeger, "", true)
 	_, _ = s.Search(context.Background(), Scope{Cluster: "svc"}, `{ resource.service.name = "a" }`, winStart, winEnd, 5, 2)

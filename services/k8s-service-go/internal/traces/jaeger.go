@@ -33,6 +33,7 @@ var (
 type jaeger struct {
 	cfg Config
 	t   *tempo // the URL's reads: its HTTP client and Authorization
+	own bool   // a cluster's own store Service: its service list is not the install's per-cluster list
 }
 
 func newJaeger(cfg Config, t *tempo) *jaeger { return &jaeger{cfg: cfg, t: t} }
@@ -427,7 +428,7 @@ func (j *jaeger) tags(ctx context.Context, p jaegerProxy, tag, namespace string)
 	if namespace != "" {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no namespace: a grant limited to namespaces cannot list them: %w", ErrNotServed)
 	}
-	if !j.byPath() {
+	if !j.byPath() || j.own {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a store at a URL may name another cluster's services: %w", ErrNotServed)
 	}
 	answers, err := j.read(ctx, p, "/api/v3/services", nil)

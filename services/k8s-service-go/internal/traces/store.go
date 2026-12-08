@@ -150,6 +150,7 @@ func (s *Store) readerOf(p Place) reader {
 			t.service = nil
 		}
 		r.jaeger = newJaeger(cfg, t)
+		r.jaeger.own = p.Service != nil
 	}
 	return r
 }
