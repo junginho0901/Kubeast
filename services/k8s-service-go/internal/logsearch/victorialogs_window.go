@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
 // WindowRequest is the narrowing's read of a namespace's (or workload's) log lines over a window and the one before:
@@ -39,14 +40,14 @@ func ifWindow(w [2]time.Time) string {
 
 // windowRows runs the selection of w with tail on both windows' range and reads its rows.
 func (s *Searcher) windowRows(ctx context.Context, w WindowRequest, tail func(sel string) string) ([]map[string]string, string, error) {
-	if s.vl == nil {
-		return nil, "", ErrNotServed
-	}
 	store, value, ok := s.resolve(ctx, w.Cluster)
 	if !ok {
 		return nil, "", ErrNotConfigured
 	}
-	sel := s.cfg.Selection(Request{Namespace: w.Namespace, WorkloadKind: w.WorkloadKind, WorkloadName: w.WorkloadName}, value)
+	if store.Kind != cluster.LogStoreKindVictoriaLogs {
+		return nil, "", ErrNotServed
+	}
+	sel := s.vl.cfg.Selection(Request{Namespace: w.Namespace, WorkloadKind: w.WorkloadKind, WorkloadName: w.WorkloadName}, value)
 	query := tail(sel.LogsQL())
 	eff := vlEffective(sel.Stream, query)
 	rows, err := s.vl.rows(ctx, store, query, sel.Stream, w.Before[0], w.Now[1])
@@ -100,7 +101,7 @@ func (s *Searcher) WindowShapes(ctx context.Context, w WindowRequest) ([]ShapeCo
 
 // WindowCounts counts each container's error lines in both windows.
 func (s *Searcher) WindowCounts(ctx context.Context, w WindowRequest) (now, prev map[string]float64, effective string, err error) {
-	field := s.cfg.Labels.Container
+	field := s.vl.cfg.Labels.Container
 	rows, eff, err := s.windowRows(ctx, w, func(sel string) string {
 		return sel + " " + errorFilter(w) + " | stats by (" + strconv.Quote(field) + ") count() " + ifWindow(w.Now) + " now, count() " +
 			ifWindow(w.Before) + " prev | limit 101"

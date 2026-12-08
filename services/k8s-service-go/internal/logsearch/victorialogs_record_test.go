@@ -162,6 +162,17 @@ func vlRecordCase(t *testing.T, name, tenant string, ignoreRange bool, edit func
 		var gv, wv interface{}
 		_ = json.Unmarshal(g, &gv)
 		_ = json.Unmarshal(w, &wv)
+		// the answer names its store's kind since the deployment's default is VictoriaLogs; the recordings predate that
+		if m, ok := gv.(map[string]interface{}); ok {
+			_, isResult := m["truncated"]
+			if isResult && m["backend"] != "victorialogs" {
+				t.Errorf("the answer does not name its VictoriaLogs store: %s", g)
+			}
+			delete(m, "backend")
+		}
+		if m, ok := wv.(map[string]interface{}); ok {
+			delete(m, "backend")
+		}
 		if !reflect.DeepEqual(gv, wv) || got.Error != recorded.Error {
 			t.Errorf("result differs from the recording:\n got: %s (%q)\nwant: %s (%q)", g, got.Error, w, recorded.Error)
 		}

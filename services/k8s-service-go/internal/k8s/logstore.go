@@ -16,21 +16,39 @@ import (
 // logStoreFromInfo reads the log store a cluster names for itself, its URL
 // before its Service; nil when it names none (the deployment's store applies)
 // or its Service cannot be read, which is logged.
+//
+// Either value may start with "loki+" or "victorialogs+", the kind of that
+// store (Store.Kind); without one the deployment's backend reads it. A prefix
+// with nothing after it, or a second prefix, is no store: it is logged and the
+// deployment's store applies, as for a Service that cannot be read.
 func logStoreFromInfo(info cluster.Info) *logsearch.Store {
 	tenant, label := strings.TrimSpace(info.LogSearchTenant), strings.TrimSpace(info.LogSearchClusterLabel)
-	if u := strings.TrimRight(strings.TrimSpace(info.LogSearchURL), "/"); u != "" {
-		return &logsearch.Store{Registered: true, URL: u, AuthHeader: info.LogSearchAuthHeader, Tenant: tenant, ClusterLabel: label}
+	if raw := strings.TrimSpace(info.LogSearchURL); raw != "" {
+		kind, rest := cluster.SplitLogStoreKind(raw)
+		u := strings.TrimRight(rest, "/")
+		if again, _ := cluster.SplitLogStoreKind(u); (u == "" && kind != "") || again != "" {
+			slog.Warn("cluster log store address ignored: empty or repeated kind prefix", "cluster", info.ID)
+			return nil
+		}
+		if u != "" {
+			return &logsearch.Store{Registered: true, Kind: kind, URL: u, AuthHeader: info.LogSearchAuthHeader, Tenant: tenant, ClusterLabel: label}
+		}
 	}
 	ref := strings.TrimSpace(info.LogSearchService)
 	if ref == "" {
 		return nil
 	}
-	svc, err := logsearch.ParseService(ref)
+	kind, rest := cluster.SplitLogStoreKind(ref)
+	if again, _ := cluster.SplitLogStoreKind(rest); again != "" {
+		slog.Warn("cluster log store Service ignored: repeated kind prefix", "cluster", info.ID)
+		return nil
+	}
+	svc, err := logsearch.ParseService(rest)
 	if err != nil {
 		slog.Warn("cluster log store Service ignored", "cluster", info.ID, "err", err)
 		return nil
 	}
-	return &logsearch.Store{Service: &svc, Tenant: tenant, ClusterLabel: label}
+	return &logsearch.Store{Service: &svc, Kind: kind, Tenant: tenant, ClusterLabel: label}
 }
 
 // LogStore returns the log store cluster id names for itself, nil for none

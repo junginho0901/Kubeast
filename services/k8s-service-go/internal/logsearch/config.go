@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
@@ -47,6 +48,9 @@ type Store struct {
 	// ClusterLabel is the value of Labels.Cluster the cluster's streams carry
 	// in this store; "" = the store holds this cluster only, so no matcher.
 	ClusterLabel string
+	// Kind is the store's kind ("loki" or "victorialogs"), from the prefix of a
+	// registered address or Service; "" = the deployment's Backend.
+	Kind string
 	// Service, when set, is a Loki Service in the cluster, read through its
 	// API server's services/proxy as the person asking; URL, AuthHeader and
 	// Registered are then not used.
@@ -203,6 +207,21 @@ var tenantForm = regexp.MustCompile(`^[0-9]{1,10}(:[0-9]{1,10})?$`)
 
 // VictoriaLogs is whether the store is VictoriaLogs (LOG_SEARCH_BACKEND), else Loki.
 func (c Config) VictoriaLogs() bool { return c.Backend == "victorialogs" }
+
+// asKind is c as it reads a store of kind k: c itself when its Backend is k, else a copy with that kind's default
+// label names and no tenant, pod-in-metadata or byte estimate of the other kind.
+func (c Config) asKind(k string) Config {
+	if c.Backend == k {
+		return c
+	}
+	c.Backend, c.Tenant, c.QueryMaxBytes = k, "", 0
+	if k == cluster.LogStoreKindVictoriaLogs {
+		c.Labels = Labels{Cluster: "k8s.cluster.name", Namespace: "k8s.namespace.name", Pod: "k8s.pod.name", Container: "k8s.container.name", Service: "service.name"}
+	} else {
+		c.Labels = Labels{Cluster: "k8s_cluster_name", Namespace: "k8s_namespace_name", Pod: "k8s_pod_name", Container: "k8s_container_name", Service: "service_name"}
+	}
+	return c
+}
 
 // CheckLabelName refuses a label (field) name the store would not take ("" = none asked).
 func (c Config) CheckLabelName(name string) error {

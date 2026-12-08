@@ -32,6 +32,8 @@ type LabelsResult struct {
 	Values    []string `json:"values"`
 	Truncated bool     `json:"truncated"`
 	Selector  string   `json:"selector"`
+	// Backend as Result.Backend.
+	Backend string `json:"backend,omitempty"`
 }
 
 // Pattern is one log pattern Loki's pattern ingester found: the line shape
@@ -51,6 +53,8 @@ type PatternsResult struct {
 	Total          int       `json:"total"`
 	Truncated      bool      `json:"truncated"`
 	EffectiveQuery string    `json:"effectiveQuery"`
+	// Backend as Result.Backend.
+	Backend string `json:"backend,omitempty"`
 }
 
 type matrixResponse struct {

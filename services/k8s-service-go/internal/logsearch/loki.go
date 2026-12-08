@@ -53,6 +53,8 @@ type Result struct {
 	EstimatedBytes *int64 `json:"estimatedBytes,omitempty"`
 	// SeriesTotal is how many series the store answered a metric query with, Series' length or more when Truncated.
 	SeriesTotal int `json:"seriesTotal,omitempty"`
+	// Backend is the kind of the store that answered, set only where the cluster's store is VictoriaLogs or the deployment's default is.
+	Backend string `json:"backend,omitempty"`
 }
 
 // Series is one series of a metric query, in the shape of a Prometheus range

@@ -257,8 +257,12 @@ func (h *Handler) logSearchFeature(ctx context.Context) map[string]interface{} {
 		"maxRangeMinutes":     int(c.MaxRange.Minutes()),
 		"maxLines":            c.MaxLines,
 	}
+	id, _ := cluster.FromContext(ctx)
+	if kind := h.logSearch.BackendOf(ctx, string(id)); kind != "" {
+		out["backend"] = kind
+	}
 	if c.VictoriaLogs() {
-		out["backend"] = "victorialogs"
+		out["defaultBackend"] = "victorialogs"
 	}
 	return out
 }
