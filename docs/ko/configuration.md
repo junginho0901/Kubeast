@@ -434,9 +434,12 @@ features:
     cacheSeconds: 60         # 같은 사용자·네임스페이스·구간은 이 시간 동안 메모리에서 답합니다
     logMaxBytes: 10737418240 # 로그 검사는 먼저 로그 저장소 색인에 양을 묻고, 두 구간을 합쳐 이만큼(10 GiB)을 넘게 읽지 않습니다
   traceStore:
-    backend: tempo           # (alpha) tempo | jaeger: features.traceStore가 읽는 것. jaeger: Jaeger query의 api_v3(HTTP). Jaeger 1.57에서만
+    backend: tempo           # (alpha) tempo | jaeger | victoriatraces: features.traceStore가 읽는 것. jaeger: Jaeger query의 api_v3(HTTP). Jaeger 1.57에서만
                              # 시험했습니다(2.x 미확인). features.traceStore.url 또는 아래 Service로 읽습니다. 검색은 min(maxTraces, 20)개를
-                             # 요청하고 그 수에 닿으면 그렇다고 알립니다. URL로 읽을 때는 서비스 목록을 주지 않습니다. tempo: 전과 같습니다
+                             # 요청하고 그 수에 닿으면 그렇다고 알립니다. URL로 읽을 때는 서비스 목록을 주지 않습니다. tempo: 전과 같습니다.
+                             # victoriatraces: VictoriaTraces를 Tempo API(/select/tempo)로 읽습니다. v0.13.0에서만 시험했고, 테넌트는
+                             # AccountID 또는 AccountID:ProjectID입니다. url · jaeger.services · clusters가 모두 비면 클러스터마다 Admin →
+                             # Clusters → 편집에서 자기 저장소를 정합니다(tempo+ · jaeger+ · victoriatraces+ 앞머리, cluster-requirements.md §14)
     jaeger:
       services: []           # (alpha) <namespace>/<service>:<port>[/path], 최대 5개, backend: jaeger일 때: 각 클러스터의 API 서버가 그 사람으로
                              # 읽습니다(services/proxy get, cluster-requirements.md). 나열한 Service에는 이 클러스터의 스팬만 있어야 합니다(서비스
@@ -627,7 +630,7 @@ multicluster:
 | `ai.causeBriefPath` | true | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causePathObjects` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeReadScope` | false | alpha | `ai.causeMode`를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. 아직: kind 개발 환경, Jaeger 2.x, Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우) |
+| `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. 아직: kind 개발 환경, Jaeger 2.x, Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우). `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |
 | `ai.causeDiscovery` | true | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeMode` | true | alpha | 기본값은 켜짐입니다. 0.8.3 AI 평가에서는 이 스위치와 `ai.logReadWhole`을 켠 결과를 둘 다 끈 0.8.2와 비교했습니다. Claude 구독 모델로 채팅과 알림 조사를 질문마다 세 번 이상 실행했습니다. 원인 질문과 원인이 컨테이너 로그에 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 0.8.2 평가에서는 로그 질문에서 기준에 못 미쳤습니다. 이번 릴리스의 Claude 구독도 API 키처럼 사건 요약, 알림, 원인 결론을 받습니다. 기능을 켜고 채팅과 알림 조사 입력에 지시를 넣어 시험했을 때 어느 답도 그 지시를 따르지 않았습니다. kind 개발 환경에서도 기능을 켜고 동작을 확인했습니다. 끈 상태의 결과는 바이트 단위로 일치했습니다. 적용 대상 질문과 일회성 알림은 단위 시험에서 대역 모델의 응답으로 확인했습니다. 가상의 클러스터 상태 여덟 가지에서 `issues` 형식을 확인했습니다(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 이전에는 6). |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 외부 연결 규칙을 적용하는 네트워크 플러그인을 쓰는 kind에서 `allowListOnly`를 켰습니다(2026-11-24). 모델 공급자 주소가 목록에 있으면 채팅이 정상적으로 응답했고, 주소를 빼면 공급자 오류가 발생했습니다. |

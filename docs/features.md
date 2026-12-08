@@ -191,6 +191,7 @@
     - `loki_labels`: log label names and values
     - `loki_patterns`: log patterns, with the line count per error type
     - `traces_search`, `traces_get`, `traces_tags`, `traces_metrics` and `traces_compare`: TraceQL on the trace store. They cover slow or failed requests, the spans of one trace, finding attributes, graphs of request count, error rate and p95 trends, and fast and slow samples.
+      - Each cluster reads its own trace store when it has one (Tempo, Jaeger or VictoriaTraces, chosen in Admin → Clusters → Edit); the tools and their answers are the same for all three, and a read the cluster's store does not serve says so ([Cluster requirements](cluster-requirements.md)).
     - `helm_read` reads the release list, values, manifest, history, resources, images, revisions and the diff between two revisions. It cannot write. It returns masked text even if the caller can view the unmasked text in the console.
     - `policy_reports`: PolicyReport summary and results, a page at a time, by source and in the order the screen offers
     - `cost`: OpenCost allocation, whose totals add up the rows answered

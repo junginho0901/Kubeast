@@ -1,0 +1,58 @@
+# A Jaeger 1.57 all-in-one in the second cluster (kubeast-b) for the mixed trace store kind test
+# (scripts/kind-tracestore-mix.sh up): the store a cluster registers as `jaeger+tracing-b/jaeger-query:16686`.
+# 1.57 is the version the Go reader is tested with (docs/cluster-requirements.md §14); the Jaeger 2.23 of
+# deploy/kind/tracing-jaeger.yaml stays the one the trace links open. In-memory storage (traces go with the pod),
+# query API (api_v3 included) on 16686, OTLP/HTTP intake on 4318 for the seed jobs. Reached through kubeast-b's
+# API server (services/proxy), so it has no NodePort.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tracing-b
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger157
+  namespace: tracing-b
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: jaeger157}
+  template:
+    metadata:
+      labels: {app: jaeger157}
+    spec:
+      containers:
+        - name: jaeger
+          image: jaegertracing/all-in-one:1.57
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: COLLECTOR_OTLP_ENABLED, value: "true"}
+          ports:
+            - {name: query, containerPort: 16686}
+            - {name: otlp-http, containerPort: 4318}
+          readinessProbe:
+            httpGet: {path: /, port: 16686}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger-query
+  namespace: tracing-b
+spec:
+  selector: {app: jaeger157}
+  ports:
+    - {name: query, port: 16686, targetPort: query}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger-otlp
+  namespace: tracing-b
+spec:
+  selector: {app: jaeger157}
+  ports:
+    - {name: otlp-http, port: 4318, targetPort: otlp-http}

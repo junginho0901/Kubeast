@@ -406,8 +406,8 @@ data:
 {{- if .enabled }}
 {{- $backend := .backend | default "tempo" }}
 {{- $jaegerServices := (.jaeger | default dict).services | default list }}
-{{- if not (has $backend (list "tempo" "jaeger")) }}
-  {{- fail "features.traceStore.backend must be tempo or jaeger" }}
+{{- if not (has $backend (list "tempo" "jaeger" "victoriatraces")) }}
+  {{- fail "features.traceStore.backend must be tempo, jaeger or victoriatraces" }}
 {{- end }}
 {{- if and (ne $backend "jaeger") (not (empty $jaegerServices)) }}
   {{- fail "features.traceStore.jaeger.services is read only with backend jaeger" }}
@@ -415,7 +415,9 @@ data:
 {{- if gt (len $jaegerServices) 5 }}
   {{- fail "features.traceStore.jaeger.services holds at most 5 Services" }}
 {{- end }}
-{{- if and (eq $backend "jaeger") (not (empty $jaegerServices)) }}
+{{- if and (empty .url) (empty $jaegerServices) (empty .clusters) }}
+{{- /* nothing set: every cluster names its own trace store in Admin → Clusters */ -}}
+{{- else if and (eq $backend "jaeger") (not (empty $jaegerServices)) }}
 {{- if .url }}
   {{- fail "features.traceStore: set url or jaeger.services, not both" }}
 {{- end }}
@@ -433,12 +435,24 @@ data:
 {{- if and (eq $backend "jaeger") .tenant }}
   {{- fail "features.traceStore.tenant must be empty with backend jaeger: Jaeger is read without a tenant header" }}
 {{- end }}
+{{- if and (eq $backend "victoriatraces") .tenant }}
+{{- if not (regexMatch "^[0-9]{1,10}(:[0-9]{1,10})?$" (toString .tenant)) }}
+  {{- fail "features.traceStore.tenant must be AccountID or AccountID:ProjectID with backend victoriatraces" }}
+{{- end }}
+{{- range $part := splitList ":" (toString .tenant) }}
+{{- if gt (int64 $part) 4294967295 }}
+  {{- fail "features.traceStore.tenant: AccountID and ProjectID must be at most 4294967295 with backend victoriatraces" }}
+{{- end }}
+{{- end }}
+{{- end }}
   TRACE_STORE_URL: {{ .url | quote }}
 {{- if eq $backend "jaeger" }}
   TRACE_STORE_BACKEND: "jaeger"
 {{- with $jaegerServices }}
   TRACE_STORE_JAEGER_SERVICES: {{ join "," . | quote }}
 {{- end }}
+{{- else if eq $backend "victoriatraces" }}
+  TRACE_STORE_BACKEND: "victoriatraces"
 {{- end }}
   TRACE_STORE_TENANT: {{ .tenant | quote }}
   TRACE_STORE_ATTRIBUTE_CLUSTER: {{ .attributes.cluster | quote }}

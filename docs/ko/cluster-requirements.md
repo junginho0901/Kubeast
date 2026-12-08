@@ -34,7 +34,7 @@ Kubeast가 등록한 클러스터에 설치하는 것은 노드 셸 파드 하�
 | 컨테이너 안 로그 파일 | 이미지 안의 `ls`·`tail`, exec 권한 — §10 | `features.logFiles.enabled`(끔) | 422 "볼 수 없음" |
 | 로그 검색 | 로그를 Loki로 보내는 수집기, `pods/log` 읽기 권한. Loki Service를 API 서버를 거쳐 조회할 때는 해당 `services/proxy`의 `get` 권한도 필요 — §14 | `features.logSearch.enabled`(끔) | 검색이 보이지 않고 API는 404 |
 | AI 알림 읽기 | 알림에 클러스터 레이블(기본 `cluster`)을 붙이는 Alertmanager 또는 Grafana 알림 — §14 끝 | `features.alertStore.enabled`(끔) | `alerts_list` 도구가 빠지고 API는 404 |
-| AI 트레이스 읽기 | 스팬을 Tempo로 보내는 수집기(리소스 속성 `k8s.cluster.name`·`k8s.namespace.name`), `pods/log` 읽기 권한 — §14 끝 | `features.traceStore.enabled`(끔) | `traces_*` 도구가 빠지고 API는 404 |
+| AI 트레이스 읽기 | 스팬을 Tempo · Jaeger · VictoriaTraces로 보내는 수집기(리소스 속성 `k8s.cluster.name`·`k8s.namespace.name`), `pods/log` 읽기 권한 — §14 끝 | `features.traceStore.enabled`(끔) | `traces_*` 도구가 빠지고 API는 404 |
 | 위생·업그레이드 점검의 폐기 API 항목 | API 서버 `/metrics` 읽기 권한 — §11 | `features.hygiene.enabled`(켬) | 폐기 API 항목만 "수집 실패"로 표시 |
 | Argo CD 가드 | Argo CD 추적 어노테이션 — §12 | `gitops.argocd.enabled`(끔) | 배지·경고 없음 |
 | AI `timeline`의 `view: "changes"`. 모델에 이 보기를 제공하려면 `ai.timelineChanges`를 켜야 합니다. 기본값이 켜짐인 `ai.causeMode`를 켜 두면 사건 요약에서도 변경 내역을 읽으므로 k8s-service가 changes 경로의 요청을 처리합니다. 이 경로는 요청한 사용자의 권한으로 읽고 시각·관리자·이름·이미지·필드와 키 이름만 반환합니다. 값은 반환하지 않습니다. | 사용자의 ReplicaSet·ControllerRevision·ConfigMap·Secret(메타데이터만 요청, `as=PartialObjectMetadataList`)·HPA·파드·노드 `list`, Argo CD가 돌아가는 곳이면 `applications.argoproj.io` `list` — §1. 특정 네임스페이스의 변경 내역을 조회할 때는 두 경우에 추가 권한이 필요합니다. `ai.timelineChangesMore`를 켰거나 `ai.causeMode`의 사건 요약에서 조회하는 경우에는 해당 네임스페이스에서 Job·NetworkPolicy·Service·Deployment·StatefulSet의 `list` 권한도 필요합니다. 이때는 모두 메타데이터만 요청하며 필요한 권한은 `view`에 있습니다. `view`에는 Secret이 없어 Read는 Secret과 Helm 릴리스를 못 읽습니다. 네임스페이스 없이 부르면 전체 네임스페이스의 재시작에는 클러스터 전체 파드 `list`가 필요합니다(접근 검토로 확인) | — | 목록 조회가 거부된 출처는 `summary.not_read`(전체 재시작은 `summary.skipped`)에 표시하고 개수는 null로 반환합니다. 일부 네임스페이스에만 권한이 없으면 허용된 범위만 집계하고 해당 출처의 이름을 `summary.not_read_in`에 표시합니다. 다른 출처는 정상적으로 반환합니다 |
@@ -603,6 +603,10 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
     URL로 읽을 때 스팬에는 Tempo와 같이 클러스터 속성이 있어야 합니다. TraceQL 지표와 속성 값은 제공하지 않으며, anomaly 순위의 트레이스 검사는 돌지 않음으로 표시됩니다.
     URL로 읽으면 서비스 이름 목록은 제공하지 않습니다. Jaeger의 목록에는 클러스터가 없기 때문입니다.
     검색은 저장소에 `min(features.traceStore.maxTraces, 20)`개를 요청하고, 그 수에 닿으면 답에 그렇다고 적습니다. `features.traceStore.jaeger.services`에 나열한 Service에는 그 클러스터의 스팬만 있어야 합니다(서비스 목록은 클러스터로 한정되지 않습니다).
+  - **VictoriaTraces**(`features.traceStore.backend: victoriatraces` 또는 클러스터의 `victoriatraces+` 값, 알파, v0.13.0에서만 시험함): Kubeast는 VictoriaTraces의 Tempo 호환 API(VictoriaTraces에서는 실험 기능)로 읽습니다. Tempo와 같은 GET 경로 다섯 개를 `/select/tempo` 아래에서 읽습니다. 바탕 주소(`http://victoria-traces:10428`)를 적으면 경로는 붙습니다.
+    테넌트는 `AccountID` 또는 `AccountID:ProjectID`(숫자, 4294967295 이하)이고 `AccountID` · `ProjectID` 머리글로 보내며 `X-Scope-OrgID`는 보내지 않습니다. VictoriaTraces는 테넌트별 권한 검사를 하지 않으므로 테넌트는 울타리가 아니고, 울타리는 TraceQL 질의 안의 클러스터 · 네임스페이스 거름입니다.
+    `||`가 든 TraceQL 질의는 저장소에 보내지 않고 400으로 거절합니다(v0.13.0은 `||` 결과가 틀립니다). 조건마다 검색을 따로 하세요. 저장소가 어떤 TraceQL 함수를 받는지는 저장소에 달렸고, 저장소가 거절한 지표 질의는 미리 좁히기의 트레이스 검사에서 저장소의 글과 함께 못 함으로 적힙니다.
+    스팬에는 Tempo와 같이 클러스터와 네임스페이스가 리소스 속성으로 있어야 합니다. 검색 답은 다시 확인합니다: 클러스터나 네임스페이스 속성이 요청한 값과 다른 스팬은 버리고 숨김으로 셉니다.
 - AI 알림 읽기(`features.alertStore`를 쓸 때): Kubeast는 알림 저장소의 `/api/v2/alerts`(매처 `filter`)와 `/api/v2/silences`를 GET으로 읽습니다.
   - 무음 쓰기를 켜면 아래 항목의 요청이 더해집니다.
   - 읽을 수 있는 저장소는 다음과 같습니다.
@@ -611,7 +615,7 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
     - Grafana 알림의 Alertmanager 호환 API(`/api/alertmanager/grafana/api/v2/…`). Grafana 13.2.4와 13.3.0에서 Viewer로 200 응답을 확인했고, `…/status`는 Viewer에게 403이라 쓰지 않습니다.
   - 여러 클러스터가 함께 쓰는 저장소라면, 알림마다 **클러스터 레이블**(기본 `cluster` — Prometheus `external_labels` 또는 Grafana 알림 규칙 레이블)이 있어야 그 클러스터의 알림만 골라낼 수 있습니다(값 = `features.alertStore.clusters`).
   - 확인: `curl -G <url>/api/v2/alerts --data-urlencode 'filter=cluster="<값>"'`.
-- 트레이스 저장소·알림 저장소: 설치 하나에서 모든 등록 클러스터가 트레이스 주소(`features.traceStore.url`) 하나와 알림 주소(`features.alertStore.url`) 하나를 공유합니다. 로그 저장소처럼 Admin → Clusters → 편집에서 클러스터별 주소를 지정할 수는 없습니다. 다른 저장소를 사용하는 클러스터에서 AI 트레이스·알림 조회를 사용하려면 스팬이나 알림에 클러스터 값을 붙여 공용 저장소로 보내고 해당 클러스터를 `clusters`에 등록하세요.
+- 클러스터마다 트레이스 저장소, 알림 저장소는 설치 하나: 클러스터는 Admin → Clusters → 편집 → 트레이스 저장소에서 자기 트레이스 저장소를 정할 수 있습니다. 종류(Tempo · Jaeger · VictoriaTraces), URL 또는 Service(`<네임스페이스>/[https:]<서비스>:<포트>[/경로]`, 클러스터의 API 서버를 거쳐 사용자로 읽으며 `services/proxy` `get` 필요), 인증(URL만), 테넌트, 클러스터 값(필수)입니다. 값은 종류를 앞머리(`tempo+` · `jaeger+` · `victoriatraces+`)로 붙여 저장되며 앞머리는 꼭 있어야 합니다. 이 칸이 모두 빈 클러스터는 `clusters`에 든 경우 `features.traceStore`를 읽고, 자기 저장소가 있으면 그것만 읽습니다. `features.traceStore.url`은 그런 클러스터들이 공유하는 주소 하나입니다. 알림 주소(`features.alertStore.url`)는 모든 등록 클러스터가 공유하는 하나이며 클러스터별 알림 저장소는 지정할 수 없습니다. 다른 저장소로 알림이 가는 클러스터는 알림에 클러스터 값을 붙여 이 저장소로 보내고 해당 클러스터를 `clusters`에 등록해야 AI 알림 조회를 쓸 수 있습니다.
 - 무음 쓰기(`features.alertStore.silences: true`를 쓸 때): `resource.alert.silence` 권한이 있는 사람이 Alerts 화면에서 무음을 만들거나 끝내면 Kubeast가 다음 요청을 보냅니다.
   - 만들 때: `POST /api/v2/silences`
   - 끝낼 때: `DELETE /api/v2/silence/<id>`

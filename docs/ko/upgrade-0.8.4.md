@@ -14,7 +14,7 @@
 - `features.sharedWatch.firstRows` · `features.sharedWatch.firstRowsCheck`는 새 값이고 0.8.3에서 가져온 값(`--reset-then-reuse-values`)에서도 꺼져 있습니다. 끄면 차트는 이 둘에 대해 0.8.3과 같게 렌더합니다. k8s-service에 새 변수가 없고, `GET /api/v1/cluster/features`에 `sharedWatch` 키가 없으며, 실시간 목록의 모든 프레임이 전과 같은 바이트입니다([1](#1-저절로-바뀌는-것)).
 - k8s-service의 `/metrics`에 첫 행을 끈 동안 0인 counter 두 무리가 새로 생깁니다: `kubeast_shared_first_rows_total` · `kubeast_shared_first_rows_check_total`([메트릭](metrics.md)). counter `kubeast_k8s_access_answers_dropped_total`과 gauge `kubeast_grant_watch_up`도 새로 생깁니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - `PUT /api/v1/sharedwatch/off`의 끄기 목록이 `firstRows` · `checkFirstRows`를 받습니다([운영](operations.md)).
-- 데이터베이스 스키마는 37 그대로이고 이주는 없습니다.
+- 데이터베이스 스키마가 37에서 38로 올라갑니다. 이주 `00038_cluster_trace_store.sql`이 `clusters`에 빈 칸 다섯 개를 더하고, 그 뒤 클러스터별 트레이스 저장소를 Admin → Clusters → 편집에서 고를 수 있습니다([1.14](#114-클러스터마다-트레이스-저장소)).
 - `images.postgres`가 `postgres:18.7-alpine3.24`라서 차트에 든 PostgreSQL 파드가 업그레이드 중 한 번 다시 뜹니다([1.6](#16-차트에-든-postgresql-이미지)).
 - 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
@@ -149,6 +149,17 @@ VictoriaLogs(v1.55.0 이상, alpha)를 대신 읽으려면 값 셋을 함께 바
 
 일부 클러스터만 다른 종류로 읽으려면 클러스터를 편집(관리 → 클러스터 → 편집)해 **저장소 종류**를 고르거나, 주소나 Service 값 앞머리를 직접 적습니다: `victorialogs+https://…`, `loki+loki/loki:3100`([cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)). 앞머리 없는 값은 설치의 종류를 읽고, 이 버전 이전에 저장된 값에는 앞머리가 없으므로 이주는 없으며 앞머리를 쓰지 않는 설치는 전처럼 읽습니다. 테넌트 · 레이블 이름 · `queryMaxBytes`는 그 페이지대로 클러스터 저장소의 종류를 따릅니다.
 
+### 1.14 클러스터마다 트레이스 저장소
+
+이주 38(`00038_cluster_trace_store.sql`)은 `clusters`에 널 허용 `VARCHAR` 칸 다섯 개를 더합니다: `trace_store_url`, `trace_store_service`, `trace_store_auth_secret_name`, `trace_store_tenant`, `trace_store_cluster_value`. 기본값 · 제약 · 색인이 없고, 업그레이드 뒤 모든 행이 NULL입니다. 37을 적용하던 같은 `auth-service` 시작 또는 이주 Job이 적용하고, 다른 서비스는 38을 기다립니다.
+
+- 다섯 칸이 빈 클러스터는 0.8.3처럼 설치의 `features.traceStore`를 읽습니다. 저장소로 가는 요청, k8s-service의 답, AI 도구의 글과 결과가 바이트 그대로입니다. Tempo 하나나 Jaeger 하나를 쓰는 설치는 할 일이 없습니다.
+- 클러스터에 자기 저장소를 주려면 클러스터를 편집(Admin → Clusters → 편집 → 트레이스 저장소, `features.traceStore.enabled`가 켜져 있을 때 보임)하고 Tempo, Jaeger, VictoriaTraces 중 하나를 고릅니다. 값은 종류를 앞머리로 붙여 저장됩니다: `tempo+http://…`, `jaeger+<네임스페이스>/<서비스>:<포트>`, `victoriatraces+http://…`. 앞머리는 꼭 있어야 합니다. 클러스터 값도 꼭 필요합니다. 그 클러스터 자기 값이 들어가지 않은 검색은 만들지 않기 때문입니다([cluster-requirements.md §14](cluster-requirements.md)).
+- 클러스터 자기 저장소가 설치 것보다 먼저입니다. 둘을 합치지 않으며, 설치 `features.traceStore.clusters`의 값이 아니라 그 클러스터의 `trace_store_cluster_value`를 씁니다.
+- VictoriaTraces(v0.13.0에서 시험, 알파)는 Tempo API(`/select/tempo`)로 읽습니다. 테넌트는 `AccountID` 또는 `AccountID:ProjectID`(숫자, 4294967295 이하)이고 `AccountID` · `ProjectID` 머리글로 보냅니다. `||`가 든 TraceQL 질의는 이 저장소에 거절됩니다.
+- 차트는 `features.traceStore.backend: victoriatraces`를 받고, `url` · `jaeger.services` · `clusters`가 모두 비어도 받습니다(클러스터마다 자기 저장소). `url`이나 `jaeger.services`만 있고 `clusters`가 비면 지금처럼 거절합니다.
+- 클러스터 트레이스 저장소의 인증은 Kubeast 네임스페이스의 Secret `cluster-tracestore-<id>`(열쇠 `authorization`)입니다.
+
 ## 2. 첫 행 켜기
 
 `firstRows`를 켜면 목록 읽기를 나눠 쓰는 종류의 실시간 목록이, 화면이 목록을 직접 읽는 대신 `listReads`가 하는 `kubeast:cache` 목록 읽기 한 번에서 이미 열린 WebSocket으로 첫 행을 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고, 그 사람의 목록이 물은 뒤에 시작한 읽기만 그 사람에게 갑니다. 첫 행을 받을 수 없는 목록은 `ROWS_NONE`을 받고 화면은 전처럼 목록을 읽습니다([설정](configuration.md)). 화면은 `GET /api/v1/cluster/features`가 답한 뒤에만 첫 행을 묻습니다([3](#3-파드가-바뀌는-동안)). 그래서 페이지와 함께 열리는 목록(새로 고침, 또는 주소를 바로 열 때)은 직접 읽지만, 그 응답이 먼저 오면 첫 행을 받을 수도 있습니다. 어느 쪽이든 보이는 행은 같습니다. 그 뒤 콘솔 안에서 연 목록과 소켓이 다시 붙을 때 다시 묻는 목록은 첫 행을 받습니다.
@@ -195,7 +206,8 @@ helm history kubeast -n kubeast                        # 0.8.3의 revision
 helm rollback kubeast <revision> -n kubeast
 ```
 
-- **데이터베이스**: 옮기거나 되돌릴 것이 없습니다. 스키마는 양쪽 모두 37입니다.
+- **데이터베이스**: 되돌릴 것이 없습니다. 이주 38의 다섯 칸은 `clusters`에 남고 스키마는 38 그대로입니다. 0.8.3은 요구하는 판(37)보다 DB가 앞서 있으면 아무것도 적용하지 않고 떠오르며, `clusters`를 칸 이름으로 읽으므로 새 칸을 무시합니다. 클러스터 목록과 표시 이름 고침은 0.8.3에서도 되고, 저장해 둔 트레이스 저장소 값은 칸에 그대로 남습니다. 다시 올리면 그 클러스터가 자기 저장소를 다시 읽습니다.
+- **트레이스 저장소 인증 Secret**: 0.8.3이 도는 동안 지운 클러스터는 `cluster-tracestore-<id>` Secret을 남깁니다(0.8.3은 그 이름을 모릅니다). 손으로 지우세요(`kubectl -n kubeast delete secret cluster-tracestore-<id>`). 0.8.4에서 자기 트레이스 저장소를 받은 클러스터는 0.8.3에서 설치의 `features.traceStore`를 다시 읽고, 설치에 없으면 트레이스 조회가 없습니다.
 - **차트에 든 PostgreSQL**은 `postgres:18-alpine`으로 돌아가므로 파드가 한 번 더 다시 뜹니다. 데이터는 볼륨에 그대로 있습니다.
 - **공유 실시간 목록**: 0.8.3은 화면이 보내는 `rows` 칸을 없는 것으로 읽고, `firstRows`나 `checkFirstRows`가 든 끄기 목록은 그 칸 없이 읽습니다. 파드가 바뀌고 나면 화면은 0.8.3처럼 목록을 읽습니다([3](#3-파드가-바뀌는-동안)).
 - **Restart 키**는 다시 아무것도 열지 않습니다. 키만으로 재시작하던 역할은 단추와 AI 모두에서 재시작을 잃습니다.
