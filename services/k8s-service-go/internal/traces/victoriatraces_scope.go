@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"strings"
 )
@@ -72,11 +73,11 @@ func resourceOfSpans(body []byte) (map[string]map[string]string, error) {
 			}
 			id := padHex(s.SpanID, 16)
 			if prev, ok := out[id]; ok {
-				for k, v := range attrs {
-					put(prev, k, v)
-				}
-				for k, v := range prev {
-					if av, in := attrs[k]; !in || av != v {
+				if !maps.Equal(prev, attrs) {
+					for k := range attrs {
+						prev[k] = conflictValue
+					}
+					for k := range prev {
 						prev[k] = conflictValue
 					}
 				}
@@ -105,9 +106,10 @@ func inScopeStrict(attrs, scope map[string]string) bool {
 //
 // One request per trace, one after another (no goroutine), at most limit traces
 // of the answer, each trace ID once, all within one deadline of the store's
-// timeout: a trace whose answer is over jaegerMaxBody bytes, unreadable, a 404,
-// or not reached before the deadline is counted in Hidden; any other failure
-// fails the search and returns no spans.
+// timeout: a trace whose answer is over jaegerMaxBody bytes (by URL or by Service),
+// unreadable, a 404, or not reached before the deadline is counted in Hidden;
+// when the deadline left no trace to return the search is ErrTimeout; any other
+// failure fails the search and returns no spans.
 func (t *tempo) keepScopedSpans(ctx context.Context, res SearchResult, scope map[string]string, limit int) (SearchResult, error) {
 	jt := *t
 	jt.jaegerV1 = true
@@ -129,7 +131,7 @@ func (t *tempo) keepScopedSpans(ctx context.Context, res SearchResult, scope map
 				if r, perr := resourceOfSpans(body); perr == nil {
 					resources = r
 				}
-			case err == nil, errors.Is(err, ErrNotServed):
+			case err == nil, errors.Is(err, ErrNotServed), errors.Is(err, errJaegerTooLarge):
 			case ctx.Err() == nil && (errors.Is(err, ErrTimeout) || vctx.Err() != nil):
 				outOfTime = true
 			default:
@@ -151,6 +153,9 @@ func (t *tempo) keepScopedSpans(ctx context.Context, res SearchResult, scope map
 		tr.Matched = max(tr.Matched-(len(tr.Spans)-len(spans)), len(spans))
 		tr.Spans = spans
 		kept = append(kept, tr)
+	}
+	if outOfTime && len(kept) == 0 {
+		return empty, ErrTimeout
 	}
 	res.Traces = kept
 	return res, nil

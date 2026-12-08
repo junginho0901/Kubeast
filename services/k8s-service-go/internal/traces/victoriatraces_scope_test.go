@@ -2,6 +2,7 @@ package traces
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
@@ -160,8 +162,77 @@ func TestVictoriaTracesTracesNotCheckedInTimeAreHidden(t *testing.T) {
 		atomic.AddInt32(&asked, 1)
 		time.Sleep(400 * time.Millisecond)
 	})
+	// nothing was checked in time: the search timed out, it is not an empty answer
 	res, err := searchScope(s, 5)
-	if err != nil || len(res.Traces) != 0 || res.Hidden != 2 || atomic.LoadInt32(&asked) != 1 {
+	if !errors.Is(err, ErrTimeout) || len(res.Traces) != 0 || atomic.LoadInt32(&asked) != 1 {
 		t.Fatalf("%v %+v asked=%d", err, res, asked)
+	}
+	// one trace checked, the other not reached: the checked one comes back and the other is hidden
+	part := scopeStore(t, func(c *Config) { c.Timeout = 300 * time.Millisecond }, search, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "aa") {
+			_, _ = w.Write([]byte(`{"data":[{"spans":[{"spanID":"01","processID":"p1"}],"processes":{"p1":{"tags":[{"key":"k8s.cluster.name","value":"x"},{"key":"k8s.namespace.name","value":"shop"}]}}}]}`))
+			return
+		}
+		time.Sleep(700 * time.Millisecond)
+	})
+	res, err = searchScope(part, 5)
+	if err != nil || len(res.Traces) != 1 || res.Traces[0].Spans[0].Name != "a" || res.Hidden != 1 {
+		t.Fatalf("%v %+v", err, res)
+	}
+}
+
+func TestVictoriaTracesSameSpanIDWhereOneResourceLacksAScopeKeyIsHiddenInEitherOrder(t *testing.T) {
+	procs := `"pin":{"tags":[{"key":"k8s.cluster.name","value":"x"},{"key":"k8s.namespace.name","value":"shop"}]},
+		"nocluster":{"tags":[{"key":"k8s.namespace.name","value":"shop"}]},
+		"empty":{"tags":[]}`
+	for name, spans := range map[string]string{
+		"nocluster-first":   `{"spanID":"01","processID":"nocluster"},{"spanID":"01","processID":"pin"}`,
+		"nocluster-last":    `{"spanID":"01","processID":"pin"},{"spanID":"01","processID":"nocluster"}`,
+		"emptyproc-first":   `{"spanID":"01","processID":"empty"},{"spanID":"01","processID":"pin"}`,
+		"missingproc-first": `{"spanID":"01","processID":"p404"},{"spanID":"01","processID":"pin"}`,
+		"missingproc-last":  `{"spanID":"01","processID":"pin"},{"spanID":"01","processID":"p404"}`,
+	} {
+		s := scopeStore(t, nil, scopeSearchOne, jaegerBody(`{"data":[{"spans":[`+spans+`],"processes":{`+procs+`}}]}`))
+		res, err := searchScope(s, 5)
+		if err != nil || len(res.Traces) != 0 || res.Hidden != 1 {
+			t.Errorf("%s: %v %+v", name, err, res)
+		}
+	}
+}
+
+func TestVictoriaTracesAnAnswerOverTheLimitThroughAServiceHidesThatTrace(t *testing.T) {
+	pad := strings.Repeat("a", jaegerMaxBody+(1<<20))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/select/jaeger/") {
+			_, _ = w.Write([]byte(`{"data":[{"spans":[{"spanID":"01","processID":"p1","operationName":"` + pad + `"}],"processes":{"p1":{"tags":[{"key":"k8s.cluster.name","value":"x"}]}}}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(scopeSearchOne))
+	}))
+	t.Cleanup(srv.Close)
+	ref, err := logsearch.ParseService("obs/store:3200/base")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := ownStoreWith(t, installConfig("http://install.invalid"), map[string]*Place{"svc": {Kind: BackendVictoriaTraces, Service: &ref, ClusterValue: "x"}})
+	s.ProxyClient = func(context.Context) (string, *http.Client, error) { return srv.URL, srv.Client(), nil }
+	s.ProxyAllowed = func(context.Context, string, string) (bool, error) { return true, nil }
+	res, err := s.Search(context.Background(), Scope{Cluster: "svc"}, `{}`, winStart, winEnd, 5, 2)
+	if err != nil || len(res.Traces) != 0 || res.Hidden != 1 {
+		t.Fatalf("%v %+v", err, res)
+	}
+}
+
+func TestVictoriaTracesTheResourceReadCarriesTheTenant(t *testing.T) {
+	var got http.Header
+	s := scopeStore(t, nil, scopeSearchOne, func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		_, _ = w.Write([]byte(`{"data":[]}`))
+	})
+	if _, err := searchScope(s, 5); err != nil {
+		t.Fatal(err)
+	}
+	if got.Get("AccountID") != "12" || got.Get("ProjectID") != "34" || got.Get("X-Scope-OrgID") != "" {
+		t.Fatalf("%v", got)
 	}
 }
