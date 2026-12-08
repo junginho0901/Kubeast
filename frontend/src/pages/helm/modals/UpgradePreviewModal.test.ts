@@ -72,8 +72,8 @@ describe('a values preview that failed', () => {
     const snapshot = aiContext.mock.calls.at(-1)![0] as { summary: string; data: Record<string, unknown> }
     expect(snapshot.data.preview_error).toBe('Values: yaml: line 3: mapping values are not allowed')
     expect(snapshot.data.diff).toBe('')
-    expect(snapshot.summary).toContain('미리보기 실패')
-    expect(snapshot.summary).not.toContain('manifest 차이 있음')
+    expect(snapshot.summary).toContain('upgrade preview failed')
+    expect(snapshot.summary).not.toContain('manifest diff present')
   })
 
   it('says the server\'s refusal as it came, in both languages, with Apply off, and tells the assistant why', () => {
@@ -87,7 +87,7 @@ describe('a values preview that failed', () => {
       expect(html).not.toContain((lng === 'en' ? en : ko).helmReleaseDetail.upgrade.noChange)
       const snapshot = aiContext.mock.calls.at(-1)![0] as { summary: string; data: Record<string, unknown> }
       expect(snapshot.data.preview_error).toBe(refusal)
-      expect(snapshot.summary).toContain('미리보기 실패')
+      expect(snapshot.summary).toContain('upgrade preview failed')
       expect(snapshot.summary).toContain(refusal)
     }
   })
@@ -129,7 +129,7 @@ describe('the values upgrade preview', () => {
     render({ diff: '', values_changed: true })
     const snapshot = aiContext.mock.calls[0][0] as { summary: string; data: Record<string, unknown> }
     expect(snapshot.data.values_changed).toBe(true)
-    expect(snapshot.summary).not.toContain('바뀌는 것 없음')
+    expect(snapshot.summary).not.toContain('no change')
     expect(snapshot.summary).toContain('values')
   })
 
@@ -138,7 +138,7 @@ describe('the values upgrade preview', () => {
     const snapshot = aiContext.mock.calls[0][0] as { summary: string; data: Record<string, unknown> }
     expect(snapshot.data.changed_masked).toEqual(['adminPassword'])
     expect(snapshot.data.kept_masked).toEqual(['dbPassword'])
-    expect(snapshot.summary).not.toContain('바뀌는 것 없음')
+    expect(snapshot.summary).not.toContain('no change')
     expect(snapshot.summary).toContain('adminPassword')
   })
 
@@ -162,7 +162,7 @@ describe('the values upgrade preview', () => {
     expect(html).toContain(en.helmReleaseDetail.upgrade.noChange)
     expect(named(html)).toBeUndefined()
     const snapshot = aiContext.mock.calls[0][0] as { summary: string }
-    expect(snapshot.summary).toContain('바뀌는 것 없음')
+    expect(snapshot.summary).toContain('no change')
   })
 
   it('leaves a diff with no hidden change as it was', () => {

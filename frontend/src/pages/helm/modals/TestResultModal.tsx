@@ -46,7 +46,7 @@ export default function TestResultModal({
 
   useAIContext({
     source: 'HelmTestResult',
-    summary: `Helm 릴리스 ${namespace}/${name} 테스트 — ${running ? '실행 중' : result ? (result.success ? '성공' : '실패') : error ? '실패' : '대기'}`,
+    summary: `Helm release ${namespace}/${name} test — ${running ? 'running' : result ? (result.success ? 'succeeded' : 'failed') : error ? 'failed' : 'waiting'}`,
     data: {
       release: name, namespace, running, success: result?.success, error: error ?? result?.error ?? undefined,
       hooks: result?.hooks.map((h) => ({ name: h.name, phase: h.phase, failed: h.failed, logs: h.logs?.slice(-1500) })),

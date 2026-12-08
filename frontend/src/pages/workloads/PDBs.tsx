@@ -142,13 +142,13 @@ export default function PDBs() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(pdbs)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = pdbs.length
     const unhealthy = pdbs.filter((p) => p.current_healthy < p.desired_healthy).length
     const prefix = unhealthy > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} PDB ${total}개${unhealthy ? ` (미달 ${unhealthy})` : ''}`,
+      summary: `${prefix}${nsLabel} PDB: ${total}${unhealthy ? ` (below target ${unhealthy})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, unhealthy },

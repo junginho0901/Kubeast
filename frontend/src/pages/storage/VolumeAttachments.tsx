@@ -176,7 +176,7 @@ export default function VolumeAttachments() {
     const prefix = withError > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}VolumeAttachment ${total}개${withError ? `, 오류 ${withError}` : ''}`,
+      summary: `${prefix}VolumeAttachment: ${total}${withError ? `, errors ${withError}` : ''}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total, with_error: withError },

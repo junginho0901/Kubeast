@@ -26,7 +26,7 @@ export default function UninstallModal({
   const [error, setError] = useState<string | null>(null)
   useAIContext({
     source: 'HelmUninstallModal',
-    summary: `언인스톨 확인 창 — Helm 릴리스 ${namespace}/${name}`,
+    summary: `uninstall confirm window — Helm release ${namespace}/${name}`,
     data: { action: 'uninstall', release: name, namespace, keep_history: keepHistory, error: error ?? undefined },
   }, [namespace, name, keepHistory, error])
 

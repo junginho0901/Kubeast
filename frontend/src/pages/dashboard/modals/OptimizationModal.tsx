@@ -179,7 +179,7 @@ export function OptimizationModal({
 
   useAIContext(open && table ? {
     source: 'OptimizationModal',
-    summary: `리소스 최적화 — ${table.namespace} 네임스페이스, ${table.rows.length}개 컨테이너 (관측 ${table.window_hours}시간, ${table.source})`,
+    summary: `resource optimization — ${table.namespace} namespace, ${table.rows.length} containers (observed ${table.window_hours}h, ${table.source})`,
     data: {
       totals: table.totals,
       resize_kinds: table.resize_kinds,

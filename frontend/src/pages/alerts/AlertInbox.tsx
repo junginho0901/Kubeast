@@ -167,10 +167,10 @@ export default function AlertInbox() {
   }
 
   useAIContext(inboxOff ? {
-    summary: `알림 수신함 없음 — ${inbox === 'aiOff' ? 'AI(ai.enabled)' : '알림 조사(features.alertInvestigation.enabled)'}가 꺼져 있어 들어오는 알림이 없음`,
+    summary: `no alert inbox — ${inbox === 'aiOff' ? 'AI(ai.enabled)' : 'alert investigation (features.alertInvestigation.enabled)'} is off, so no alerts come in`,
     data: { cluster: currentCluster, inbox_off: inbox === 'aiOff' ? 'ai.enabled' : 'features.alertInvestigation.enabled' },
   } : data ? {
-    summary: `알림 ${total}건 (울리는 중 ${counts.firing}, 상태 확인 안 됨 ${counts.stale}, 해결됨 ${counts.resolved})${shown.status ? ` — ${shown.status}만` : ''}`,
+    summary: `alerts ${total} (firing ${counts.firing}, stale ${counts.stale}, resolved ${counts.resolved})${shown.status ? ` — ${shown.status} only` : ''}`,
     data: {
       cluster: currentCluster,
       refused: refusedReason ?? undefined,
@@ -481,7 +481,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
 
   useAIContext(data ? {
     source: 'AlertDetailModal',
-    summary: `알림 — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
+    summary: `alerts — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
     data: {
       alertname: data.alertname, severity: data.severity, status: data.status, live: liveState ?? undefined,
       // why "live" is missing: the store's list was cut before this alert, not answered yet, failed, or no store

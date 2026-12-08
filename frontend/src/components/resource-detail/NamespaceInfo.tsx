@@ -76,7 +76,7 @@ export default function NamespaceInfo({ name }: Props) {
     const { notRunning, byPhase, byStatus, items: podItems } = namespacePodsLayer(podsArr, name)
     const events = desc?.events ?? []
     const prefix = notRunning > 0 || (desc?.status && !/active/i.test(desc.status)) ? '⚠️ ' : ''
-    const summary = `${prefix}Namespace ${name} — Pod ${podsArr.length}개${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${rqArr.length}, LR ${lrArr.length}, 이벤트 ${events.length}건`
+    const summary = `${prefix}Namespace ${name} — Pod: ${podsArr.length}${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${rqArr.length}, LR ${lrArr.length}, events ${events.length}`
 
     return {
       source: 'NamespaceInfo' as const,

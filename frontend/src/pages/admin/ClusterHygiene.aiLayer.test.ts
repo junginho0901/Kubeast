@@ -70,7 +70,7 @@ describe('Cluster Hygiene, told to the floating chat', () => {
   it('says the first scan with the sentence the page shows, and no count', () => {
     const { html, layer } = open()
     expect(html).toContain('Scanning...')
-    expect(layer?.summary).toBe(`클러스터 정리 점검 — c1: ${ko.clusterHygiene.scanning}`)
+    expect(layer?.summary).toBe('cluster hygiene check — c1: scanning...')
     expect(layer?.data).toEqual({ cluster: 'c1', tab: 'findings', viewing_snapshot: false, scanning: true })
     expect(counted(layer?.data)).toEqual([])
   })
@@ -83,7 +83,7 @@ describe('Cluster Hygiene, told to the floating chat', () => {
     expect(html).toContain('data-testid="hygiene-error"')
     expect(html).toContain('listing pods timed out')
     expect(html).not.toContain('Scanning...')
-    expect(layer?.summary).toBe('클러스터 정리 점검 — c1: listing pods timed out')
+    expect(layer?.summary).toBe('cluster hygiene check — c1: listing pods timed out')
     expect(layer?.data?.report_failed).toEqual({ status: 500, reason: 'listing pods timed out' })
     expect(counted(layer?.data)).toEqual([])
   })
@@ -91,7 +91,7 @@ describe('Cluster Hygiene, told to the floating chat', () => {
   it('says a report with the counts its cards show', () => {
     const { html, layer } = open((qc) => qc.setQueryData(REPORT_KEY, answer))
     expect(html).toContain('data-testid="hygiene-summary"')
-    expect(layer?.summary).toBe('클러스터 정리 점검 — c1: critical 2, warning 1, info 0, 예외 0')
+    expect(layer?.summary).toBe('cluster hygiene check — c1: critical 2, warning 1, info 0, exempt 0')
     expect(layer?.data?.scanning).toBeUndefined()
     expect(layer?.data?.findings_total).toBe(3)
   })

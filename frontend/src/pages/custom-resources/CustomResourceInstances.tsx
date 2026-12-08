@@ -197,7 +197,7 @@ export default function CustomResourceInstances() {
     const failedKinds = instanceList?.failed_kinds ?? []
     return {
       source: 'base' as const,
-      summary: `CustomResource 인스턴스 ${total}개${kindFilter ? ` · ${kindFilter}` : ''}${forbiddenKinds.length ? ` · 볼 권한 없는 종류: ${forbiddenKinds.join(', ')}` : ''}${failedKinds.length ? ` · 불러오지 못한 종류: ${failedKinds.map((f) => f.kind).join(', ')}` : ''}`,
+      summary: `CustomResource instances ${total}${kindFilter ? ` · ${kindFilter}` : ''}${forbiddenKinds.length ? ` · kinds without permission to view: ${forbiddenKinds.join(', ')}` : ''}${failedKinds.length ? ` · kinds that could not be loaded: ${failedKinds.map((f) => f.kind).join(', ')}` : ''}`,
       data: {
         filters: { kind: kindFilter || undefined, search: searchQuery || undefined },
         stats: { total },

@@ -163,10 +163,10 @@ export default function Deployments() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(deployments)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const unhealthy = summary.degraded + summary.unavailable
     const prefix = summary.unavailable > 0 ? '⚠️ ' : ''
-    const summaryText = `${prefix}${nsLabel} Deployment ${summary.total}개 (Healthy ${summary.healthy}${unhealthy ? `, 문제 ${unhealthy}` : ''})`
+    const summaryText = `${prefix}${nsLabel} Deployment: ${summary.total} (Healthy ${summary.healthy}${unhealthy ? `, problem ${unhealthy}` : ''})`
 
     const problematic = (d: DeploymentInfo) => {
       const status = d.status || computeDeploymentStatus(d.replicas || 0, d.ready_replicas || 0)
@@ -198,13 +198,13 @@ export default function Deployments() {
             const out: string[] = []
             const arr = items as unknown as DeploymentInfo[]
             const unavail = arr.filter((d) => classifyDeploymentStatus(d.status || '', d) === 'unavailable').length
-            if (unavail > 0) out.push(`⚠️ ${unavail}개 Deployment 가 Unavailable`)
+            if (unavail > 0) out.push(`⚠️ ${unavail} Deployment(s) Unavailable`)
             const partial = arr.filter((d) => {
               const ready = d.ready_replicas ?? 0
               const total = d.replicas ?? 0
               return total > 0 && ready < total
             }).length
-            if (partial > 0) out.push(`⚠️ ${partial}개 Deployment 가 replica 일부만 ready`)
+            if (partial > 0) out.push(`⚠️ ${partial} Deployment(s) with only some replicas ready`)
             return out
           },
           linkBuilder: (d) => {

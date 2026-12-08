@@ -285,7 +285,7 @@ export default function ResourceGraph() {
 
     return {
       source: 'base' as const,
-      summary: `리소스 그래프 · ${nsArray?.join(', ') ?? '선택 없음'} · 노드 ${totalNodes}개 중 ${shown.nodes}개, 엣지 ${totalEdges}개 중 ${shown.edges}개 표시${problematicCount > 0 ? `, 문제 ${problematicCount}` : ''}${refusedKinds.length ? ` · 볼 권한 없는 종류: ${refusedKinds.join(', ')}` : ''}`,
+      summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · nodes ${shown.nodes} of ${totalNodes}, edges ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
       data: {
         forbidden_kinds: refusedKinds.length ? refusedKinds : undefined,
         filters: {

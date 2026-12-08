@@ -158,7 +158,7 @@ export default function StorageClasses() {
     const total = storageClasses.length
     return {
       source: 'base' as const,
-      summary: `StorageClass ${total}개`,
+      summary: `StorageClass: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

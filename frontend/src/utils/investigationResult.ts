@@ -263,7 +263,7 @@ function withinBudget(data: Record<string, unknown>): Record<string, unknown> {
 export function reportLayer(data: Investigation): AIContextInput {
   return {
     source: 'InvestigationModal',
-    summary: `알림 조사 보고서 — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
+    summary: `alert investigation reports — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
     data: withinBudget({
       alertname: data.alertname, cluster: data.cluster, namespace: data.namespace, severity: data.severity, status: data.status,
       labels: data.labels, received_at: data.received_at, model: data.model, iterations: data.iterations,

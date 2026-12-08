@@ -200,13 +200,13 @@ export default function ClusterHygiene() {
   const scanFailed = !report && !scanning && !viewId && reportError ? reportError : null
   // who signed off and the sign-off notes stay out (people's names, free text)
   useAIContext(scanning ? {
-    summary: `클러스터 정리 점검 — ${cluster}${viewId ? ' (지난 검토 시점 보고서)' : ''}: 점검 중...`,
+    summary: `cluster hygiene check — ${cluster}${viewId ? ' (report as of the last review)' : ''}: scanning...`,
     data: { cluster, tab, viewing_snapshot: !!viewId, scanning: true },
   } : scanFailed ? {
-    summary: `클러스터 정리 점검 — ${cluster}: ${failureText(scanFailed)}`,
+    summary: `cluster hygiene check — ${cluster}: ${failureText(scanFailed)}`,
     data: { cluster, tab, ...failureFields('report', scanFailed) },
   } : report ? {
-    summary: `클러스터 정리 점검 — ${cluster}${viewId ? ' (지난 검토 시점 보고서)' : ''}: critical ${report.counts.critical}, warning ${report.counts.warning}, info ${report.counts.info}, 예외 ${report.counts.exempt}`,
+    summary: `cluster hygiene check — ${cluster}${viewId ? ' (report as of the last review)' : ''}: critical ${report.counts.critical}, warning ${report.counts.warning}, info ${report.counts.info}, exempt ${report.counts.exempt}`,
     data: {
       cluster, tab, viewing_snapshot: !!viewId, generated_at: report.generated_at,
       server_version: report.server_version, target_version: report.target_version,
@@ -229,7 +229,7 @@ export default function ClusterHygiene() {
   const signWindow = signing && !viewId && canSignoff
   useAIContext(signWindow ? {
     source: 'HygieneSignoffWindow',
-    summary: `서명 창 — 클러스터 정리 점검 ${cluster}`,
+    summary: `sign-off window — cluster hygiene check ${cluster}`,
     data: { action: 'sign off', cluster, error: error ?? undefined },
   } : null, [signWindow, cluster, error])
 

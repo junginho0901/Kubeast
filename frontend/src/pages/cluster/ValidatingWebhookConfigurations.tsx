@@ -157,7 +157,7 @@ export default function ValidatingWebhookConfigurations() {
     const total = items.length
     return {
       source: 'base' as const,
-      summary: `ValidatingWebhookConfiguration ${total}개`,
+      summary: `ValidatingWebhookConfiguration: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

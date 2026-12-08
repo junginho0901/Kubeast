@@ -51,7 +51,7 @@ export function useClusterNodesAISnapshot({
     if (highCpu.length > 0) alerts.push(`CPU 85%+ ${highCpu.length}`)
     if (highMem.length > 0) alerts.push(`Mem 85%+ ${highMem.length}`)
     const alertStr = alerts.length ? `, ${alerts.join(', ')}` : ''
-    const summary = `${prefix}노드 ${nodes.length}개 (Ready ${readyCount}${alertStr})`
+    const summary = `${prefix}nodes ${nodes.length} (Ready ${readyCount}${alertStr})`
 
     const nodesWithMetric = pagedNodes.map((n) => {
       const metric = metricsMap.get(n.name)
@@ -89,9 +89,9 @@ export function useClusterNodesAISnapshot({
           },
           interpret: () => {
             const out: string[] = []
-            if (notReadyCount > 0) out.push(`⚠️ ${notReadyCount}개 노드가 Ready 상태 아님`)
-            if (highCpu.length > 0) out.push(`⚠️ ${highCpu.length}개 노드 CPU 85% 초과: ${highCpu.slice(0, 5).join(', ')}`)
-            if (highMem.length > 0) out.push(`⚠️ ${highMem.length}개 노드 메모리 85% 초과: ${highMem.slice(0, 5).join(', ')}`)
+            if (notReadyCount > 0) out.push(`⚠️ ${notReadyCount} nodes not Ready`)
+            if (highCpu.length > 0) out.push(`⚠️ ${highCpu.length} nodes over 85% CPU: ${highCpu.slice(0, 5).join(', ')}`)
+            if (highMem.length > 0) out.push(`⚠️ ${highMem.length} nodes over 85% memory: ${highMem.slice(0, 5).join(', ')}`)
             return out
           },
           linkBuilder: (n) => {

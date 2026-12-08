@@ -159,7 +159,7 @@ export default function RuntimeClasses() {
     const total = runtimeClasses.length
     return {
       source: 'base' as const,
-      summary: `RuntimeClass ${total}개`,
+      summary: `RuntimeClass: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

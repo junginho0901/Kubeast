@@ -150,7 +150,7 @@ export default function GatewayClasses() {
     const total = gatewayClasses.length
     return {
       source: 'base' as const,
-      summary: `GatewayClass ${total}개`,
+      summary: `GatewayClass: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

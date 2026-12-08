@@ -125,7 +125,7 @@ export function useGPUNodesData({ searchQuery, sortKey, sortDir, currentPage }: 
     const prefix = notReady > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}GPU 노드 ${total}개 (capacity ${totalCapacity}, allocatable ${totalAlloc}${notReady ? `, NotReady ${notReady}` : ''})`,
+      summary: `${prefix}GPU nodes ${total} (capacity ${totalCapacity}, allocatable ${totalAlloc}${notReady ? `, NotReady ${notReady}` : ''})`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: {

@@ -171,7 +171,7 @@ export default function PriorityClasses() {
     const defaults = priorityClasses.filter((p) => p.global_default).length
     return {
       source: 'base' as const,
-      summary: `PriorityClass ${total}개 (기본 ${defaults}개)`,
+      summary: `PriorityClass: ${total} (default ${defaults})`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total, defaults },

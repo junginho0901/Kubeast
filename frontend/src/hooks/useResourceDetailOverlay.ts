@@ -34,7 +34,7 @@ export function useResourceDetailOverlay(params: {
       ? (describe as Record<string, unknown>)
       : undefined)
     const link = buildResourceLink(kind, namespace, name)
-    const summary = customSummary ?? `${kind} ${name}${namespace ? ` (${namespace})` : ''} 상세`
+    const summary = customSummary ?? `${kind} ${name}${namespace ? ` (${namespace})` : ''} detail`
     return {
       source: `${kind}Info`,
       summary,

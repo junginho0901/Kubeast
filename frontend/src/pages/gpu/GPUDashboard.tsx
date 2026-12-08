@@ -52,23 +52,23 @@ export default function GPUDashboard() {
     const unhealthy = plugins.filter((p) => devicePluginState(p) === 'unhealthy')
     const freeCount = Math.max(0, data.total_gpu_allocatable - data.total_gpu_used)
     const prefix = unhealthy.length > 0 || allocationRate >= 90 ? '⚠️ ' : ''
-    const summary = `${prefix}GPU ${data.total_gpu_used}/${data.total_gpu_allocatable} 할당 (${allocationRate}%), 노드 ${data.gpu_nodes.length}개, Pod ${data.gpu_pods.length}개`
+    const summary = `${prefix}GPU ${data.total_gpu_used}/${data.total_gpu_allocatable} allocated (${allocationRate}%), nodes ${data.gpu_nodes.length}, Pod: ${data.gpu_pods.length}`
 
     const interpretations: string[] = []
     for (const p of unhealthy) {
-      interpretations.push(`⚠️ ${p.vendor} device plugin 비정상 (ready ${p.ready}/${p.desired})`)
+      interpretations.push(`⚠️ ${p.vendor} device plugin unhealthy (ready ${p.ready}/${p.desired})`)
     }
     if (allocationRate >= 90) {
-      interpretations.push(`⚠️ GPU 할당률 ${allocationRate}% — 여유 ${freeCount}개`)
+      interpretations.push(`⚠️ GPU allocation ${allocationRate}% — ${freeCount} free`)
     }
     if (data.total_gpu_waiting > 0) {
-      interpretations.push(`노드 배정을 기다리는 Pod의 GPU 요청 ${data.total_gpu_waiting}개 (할당에 미포함)`)
+      interpretations.push(`GPU requested by Pods waiting for a node: ${data.total_gpu_waiting} (not counted as allocated)`)
     }
     const hotNodes = data.gpu_nodes
       .filter((n) => n.gpu_capacity > 0 && nodeReadiness(n.status) !== 'Ready')
       .map((n) => n.name)
     if (hotNodes.length > 0) {
-      interpretations.push(`⚠️ NotReady GPU 노드 ${hotNodes.length}개: ${hotNodes.slice(0, 5).join(', ')}`)
+      interpretations.push(`⚠️ ${hotNodes.length} NotReady GPU nodes: ${hotNodes.slice(0, 5).join(', ')}`)
     }
 
     const kpi = summarizeKPI<

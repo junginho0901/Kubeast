@@ -164,13 +164,13 @@ export default function CronJobs() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(cronjobs)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = cronjobs.length
     const suspended = cronjobs.filter((c) => c.suspend).length
     const active = cronjobs.filter((c) => c.active > 0).length
     return {
       source: 'base' as const,
-      summary: `${nsLabel} CronJob ${total}개 (실행중 ${active}, 일시중지 ${suspended})`,
+      summary: `${nsLabel} CronJob: ${total} (running ${active}, suspended ${suspended})`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, active, suspended },

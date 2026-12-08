@@ -46,7 +46,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
 
   useAIContext(data ? {
     source: 'SilenceList',
-    summary: `이 클러스터 알림에 걸린 무음 ${silences.length}건 (이 클러스터 것 ${own}, 다른 범위 ${silences.length - own})`,
+    summary: `silences on this cluster's alerts ${silences.length} (this cluster's ${own}, other scopes ${silences.length - own})`,
     data: {
       silences: silences.map((s) => ({
         state: s.state, scope: scopeOf(s), matchers: s.matchers, created_by: s.createdBy || undefined, comment: s.comment || undefined,

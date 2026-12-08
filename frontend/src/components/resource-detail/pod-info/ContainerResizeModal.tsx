@@ -53,7 +53,7 @@ export default function ContainerResizeModal({ namespace, pod, container, reques
   const errorText = (resize.error as any)?.response?.data?.detail ?? (resize.error as any)?.response?.data?.error ?? (resize.error as Error | null)?.message
   useAIContext({
     source: 'ContainerResizeModal',
-    summary: `리소스 조정 창 — Pod ${namespace}/${pod}, 컨테이너 ${container}`,
+    summary: `resource resize window — Pod ${namespace}/${pod}, containers ${container}`,
     data: { action: 'resize', kind: 'Pod', namespace, name: pod, container, requests, result: row ? { result: row.result, reason: row.reason } : undefined, error: errorText },
   }, [namespace, pod, container, requests, row, errorText])
 

@@ -151,11 +151,11 @@ const notReadyText = (status?: string) => (status && status !== 'Ready' ? ` (${s
 export function boxPageLayer(page: number, totalPages: number, total: number, boxes: readonly BoxShown[], search: string): AIContextInput | null {
   if (boxes.length === 0) return null
   const { start, end } = cellsOfPage(page, total)
-  const searched = search ? ` · 검색 '${search}'` : ''
-  const each = boxes.map((b) => `${b.node}${notReadyText(b.status)} ${b.shown < b.total ? `Pod ${b.total}개 중 ${b.shown}개` : `Pod ${b.total}개`}`)
+  const searched = search ? ` · search '${search}'` : ''
+  const each = boxes.map((b) => `${b.node}${notReadyText(b.status)} ${b.shown < b.total ? `Pod ${b.shown} of ${b.total}` : `Pod ${b.total}`}`)
   return {
     source: 'ClusterViewNodeBoxes',
-    summary: `클러스터 뷰 Node 박스 ${page}/${totalPages}쪽 — Node ${total}개 중 ${start + 1}-${end}번째${searched}: ${each.join(', ')}`,
+    summary: `cluster view Node boxes page ${page}/${totalPages} — Node ${total} in all, ${start + 1}-${end}${searched}: ${each.join(', ')}`,
     data: {
       node_boxes: {
         pagination: { current_page: page, total_pages: totalPages, page_size: NODE_BOXES_PER_PAGE, total_count: total, showing_count: boxes.length },
@@ -187,16 +187,16 @@ export interface NodeViewShown {
 // What the floating chat is told of the node's own view: the node, the page, the range of its pods shown, whether only
 // problem pods are shown, the search and how many pods it matches there, and the pods on the page.
 export function nodeViewLayer(v: NodeViewShown): AIContextInput {
-  const only = v.problemsOnly ? ' · 문제 Pod만' : ''
-  const searched = v.search ? ` · 검색 '${v.search}' 맞는 Pod ${v.matches}개` : ''
-  const range = v.total === 0 ? 'Pod 0개' : `Pod ${v.total}개 중 ${v.start + 1}-${v.end}번째`
+  const only = v.problemsOnly ? ' · problem Pods only' : ''
+  const searched = v.search ? ` · search '${v.search}' matching Pod ${v.matches}` : ''
+  const range = v.total === 0 ? 'Pod 0' : `Pod ${v.start + 1}-${v.end} of ${v.total}`
   const focus = v.focus === null ? ''
-    : v.gone === 'gone' ? ` · 검색으로 연 Pod ${v.focus}: 이 Node에 더 없음`
-      : v.gone === 'filtered' ? ` · 검색으로 연 Pod ${v.focus}: Namespace 필터 밖`
-        : ` · 검색으로 연 Pod ${v.focus}`
+    : v.gone === 'gone' ? ` · Pod ${v.focus} opened by search: no longer on this Node`
+      : v.gone === 'filtered' ? ` · Pod ${v.focus} opened by search: outside the Namespace filter`
+        : ` · Pod ${v.focus} opened by search`
   return {
     source: 'ClusterViewNodePods',
-    summary: `클러스터 뷰 Node ${v.node}${notReadyText(v.status)}만 보기 ${v.page}/${v.totalPages}쪽${only} — ${range}${searched}${focus}`,
+    summary: `cluster view only Node ${v.node}${notReadyText(v.status)} page ${v.page}/${v.totalPages}${only} — ${range}${searched}${focus}`,
     data: {
       node_view: {
         node: v.node,
@@ -215,7 +215,7 @@ export function nodeViewLayer(v: NodeViewShown): AIContextInput {
 export function nodeMissingLayer(node: string): AIContextInput {
   return {
     source: 'ClusterViewNodePods',
-    summary: `클러스터 뷰 Node ${node}만 보기 — 이 클러스터에 그 Node가 없음`,
+    summary: `cluster view only Node ${node} — this cluster has no such Node`,
     data: { node_view: { node, missing: true } },
   }
 }

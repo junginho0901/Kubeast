@@ -149,11 +149,11 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
 
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(policies)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = policies.length
     return {
       source: 'base' as const,
-      summary: `${nsLabel} ${config.aiSummaryLabel} ${total}개`,
+      summary: `${nsLabel} ${config.aiSummaryLabel} ${total}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total },

@@ -155,7 +155,7 @@ function HelmReleaseDetail() {
 
     return {
       source: 'base' as const,
-      summary: `${prefix}Helm Release ${rel.name} (${rel.namespace}) · rev ${rel.revision} · ${status} · 탭: ${tab}`,
+      summary: `${prefix}Helm Release ${rel.name} (${rel.namespace}) · rev ${rel.revision} · ${status} · tab: ${tab}`,
       data: {
         kind: 'HelmRelease',
         name: rel.name,

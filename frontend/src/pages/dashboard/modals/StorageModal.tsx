@@ -87,7 +87,7 @@ export function StorageModal({
   const pvTab = activeTab === 'pvs'
   useAIContext(open && !isLoading ? {
     source: 'StorageModal',
-    summary: `스토리지 분석 — PVC ${sortedPVCs.length}개, PV ${sortedPVs.length}개 (${activeTab} 탭${namespaceFilter !== 'all' ? `, ${namespaceFilter}` : ''})`,
+    summary: `storage analysis — PVC: ${sortedPVCs.length}, PV: ${sortedPVs.length} (${activeTab} tab${namespaceFilter !== 'all' ? `, ${namespaceFilter}` : ''})`,
     data: {
       filters: { tab: activeTab, namespace: namespaceFilter, search: searchQuery || undefined },
       pvc_status_counts: pvcStatusCounts,

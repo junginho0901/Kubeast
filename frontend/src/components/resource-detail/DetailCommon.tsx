@@ -35,7 +35,7 @@ export function ObjectUnreadable({ kind, name, namespace, notFound = false }: { 
   const { t } = useTranslation()
   useAIContext({
     source: 'DetailUnreadable',
-    summary: `${kind} ${namespace ? `${namespace}/` : ''}${name} — ${notFound ? '없음(삭제됐을 수 있음)' : '볼 권한 없음'}`,
+    summary: `${kind} ${namespace ? `${namespace}/` : ''}${name} — ${notFound ? 'not found (may have been deleted)' : 'no permission to view'}`,
     data: { kind, name, namespace, unreadable: notFound ? 'not_found' : 'forbidden' },
   }, [kind, name, namespace, notFound])
   return (

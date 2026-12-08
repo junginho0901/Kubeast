@@ -45,7 +45,7 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
   // the drain confirmation and the node shell window: which node, not the terminal's output
   useAIContext(drainDialogOpen || showNodeShell ? {
     source: 'NodeActions',
-    summary: drainDialogOpen ? `드레인 확인 창 — Node ${name}` : `노드 셸 창 — Node ${name}`,
+    summary: drainDialogOpen ? `drain confirm window — Node ${name}` : `node shell window — Node ${name}`,
     data: { action: drainDialogOpen ? 'drain' : 'node shell', kind: 'Node', name, error: drainDialogOpen ? drainError || undefined : undefined },
   } : null, [drainDialogOpen, showNodeShell, name, drainError])
 

@@ -99,7 +99,7 @@ describe('the Helm test window', () => {
     aiContext.mockClear()
     render(failing(500, { detail: REASON }))
     const last = aiContext.mock.calls.at(-1)?.[0]
-    expect(last.summary).toContain('실패')
+    expect(last.summary).toContain('failed')
     expect(last.data.error).toBe(REASON)
   })
 })

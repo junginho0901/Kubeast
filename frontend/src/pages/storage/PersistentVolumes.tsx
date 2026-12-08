@@ -174,7 +174,7 @@ export default function PersistentVolumes() {
     const prefix = released > 0 || failed > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}PV ${total}개${released ? `, Released ${released}` : ''}${failed ? `, Failed ${failed}` : ''}`,
+      summary: `${prefix}PV: ${total}${released ? `, Released ${released}` : ''}${failed ? `, Failed ${failed}` : ''}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total, released, failed },

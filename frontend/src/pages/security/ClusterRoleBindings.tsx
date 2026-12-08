@@ -133,7 +133,7 @@ export default function ClusterRoleBindings() {
     const total = clusterRoleBindings.length
     return {
       source: 'base' as const,
-      summary: `ClusterRoleBinding ${total}개`,
+      summary: `ClusterRoleBinding: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

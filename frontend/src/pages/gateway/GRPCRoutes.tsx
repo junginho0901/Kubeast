@@ -167,13 +167,13 @@ export default function GRPCRoutes() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(grpcRoutes)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = grpcRoutes.length
     const unresolved = grpcRoutes.filter((r) => r.resolved_refs === false).length
     const prefix = unresolved > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} GRPCRoute ${total}개${unresolved ? ` (참조 해결 실패 ${unresolved})` : ''}`,
+      summary: `${prefix}${nsLabel} GRPCRoute: ${total}${unresolved ? ` (unresolved references ${unresolved})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, unresolved_refs: unresolved },

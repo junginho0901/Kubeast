@@ -32,7 +32,7 @@ export function PodDeleteModal({ pod, force, error, isDeleting, onForceChange, o
   const questionId = useId()
   useAIContext(pod ? {
     source: 'PodDeleteModal',
-    summary: `삭제 확인 창 — Pod ${pod.namespace}/${pod.name}`,
+    summary: `delete confirm window — Pod ${pod.namespace}/${pod.name}`,
     data: { action: 'delete', kind: 'Pod', namespace: pod.namespace, name: pod.name, force, error: error ?? undefined },
   } : null, [pod, force, error])
   if (!pod) return null

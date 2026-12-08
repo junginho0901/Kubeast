@@ -130,7 +130,7 @@ export default function ClusterRoles() {
     const total = clusterRoles.length
     return {
       source: 'base' as const,
-      summary: `ClusterRole ${total}개`,
+      summary: `ClusterRole: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

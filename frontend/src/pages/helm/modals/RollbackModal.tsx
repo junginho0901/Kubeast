@@ -38,7 +38,7 @@ export default function RollbackModal({
   const [error, setError] = useState<string | null>(null)
   useAIContext({
     source: 'HelmRollbackModal',
-    summary: `롤백 확인 창 — Helm 릴리스 ${namespace}/${name}, 리비전 ${targetRevision}으로`,
+    summary: `rollback confirm window — Helm release ${namespace}/${name}, to revision ${targetRevision}`,
     data: { action: 'rollback', release: name, namespace, target_revision: targetRevision, error: error ?? undefined },
   }, [namespace, name, targetRevision, error])
 

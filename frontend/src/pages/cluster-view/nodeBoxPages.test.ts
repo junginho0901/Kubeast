@@ -268,7 +268,7 @@ describe('the overview: ten node boxes a page, each of at most twelve cards', ()
   it('tells the floating chat the page shown and how many of each box\'s pods it draws', () => {
     const html = render(summaryOf(reversed, (n) => (n === 'node-002' ? 110 : 3)))
     const layer = chat.layers.get('ClusterViewNodeBoxes')
-    expect(layer?.summary).toBe(`클러스터 뷰 Node 박스 1/100쪽 — Node 1000개 중 1-10번째: ${boxes(html).map((n) => (n === 'node-002' ? 'node-002 Pod 110개 중 12개' : `${n} Pod 3개`)).join(', ')}`)
+    expect(layer?.summary).toBe(`cluster view Node boxes page 1/100 — Node 1000 in all, 1-10: ${boxes(html).map((n) => (n === 'node-002' ? 'node-002 Pod 12 of 110' : `${n} Pod 3`)).join(', ')}`)
     expect(layer?.data).toEqual({
       node_boxes: {
         pagination: { current_page: 1, total_pages: 100, page_size: NODE_BOXES_PER_PAGE, total_count: 1000, showing_count: 10 },
@@ -276,11 +276,11 @@ describe('the overview: ten node boxes a page, each of at most twelve cards', ()
         boxes: boxes(html).map((node) => ({ node, pods_shown: node === 'node-002' ? 12 : 3, pods_total: node === 'node-002' ? 110 : 3 })),
       },
     })
-    expect(boxPageLayer(2, 3, 25, [{ node: 'x', shown: 5, total: 5 }], 'web')?.summary).toBe("클러스터 뷰 Node 박스 2/3쪽 — Node 25개 중 11-20번째 · 검색 'web': x Pod 5개")
+    expect(boxPageLayer(2, 3, 25, [{ node: 'x', shown: 5, total: 5 }], 'web')?.summary).toBe("cluster view Node boxes page 2/3 — Node 25 in all, 11-20 · search 'web': x Pod 5")
     // a node not Ready says so, in the summary and the box's data
     const marked = boxPageLayer(1, 1, 2, [{ node: 'x', shown: 3, total: 3, status: 'NotReady,SchedulingDisabled' }, { node: 'y', shown: 3, total: 3, status: 'Ready' }], '')
     expect({ summary: marked?.summary, boxes: (marked?.data?.node_boxes as { boxes: unknown[] }).boxes }).toEqual({
-      summary: '클러스터 뷰 Node 박스 1/1쪽 — Node 2개 중 1-2번째: x (NotReady,SchedulingDisabled) Pod 3개, y Pod 3개',
+      summary: 'cluster view Node boxes page 1/1 — Node 2 in all, 1-2: x (NotReady,SchedulingDisabled) Pod 3, y Pod 3',
       boxes: [{ node: 'x', status: 'NotReady,SchedulingDisabled', pods_shown: 3, pods_total: 3 }, { node: 'y', pods_shown: 3, pods_total: 3 }],
     })
   })
@@ -288,7 +288,7 @@ describe('the overview: ten node boxes a page, each of at most twelve cards', ()
   it('draws a small cluster as one page, nothing outlined, its layer kept while the overview shows', () => {
     const html = render(summaryOf(['cp-0', 'node-001', 'node-002', 'node-003']))
     // the layer stays while the overview is on screen, so it never comes back as the newest (top) window
-    expect(chat.layers.get('ClusterViewNodeBoxes')?.summary).toBe('클러스터 뷰 Node 박스 1/1쪽 — Node 4개 중 1-4번째: cp-0 Pod 3개, node-001 Pod 3개, node-002 Pod 3개, node-003 Pod 3개')
+    expect(chat.layers.get('ClusterViewNodeBoxes')?.summary).toBe('cluster view Node boxes page 1/1 — Node 4 in all, 1-4: cp-0 Pod 3, node-001 Pod 3, node-002 Pod 3, node-003 Pod 3')
     expect({ boxes: boxes(html), footer: footer(html), outlined: attr(html, 'data-page-cells') ?? null }).toEqual({
       boxes: ['cp-0', 'node-001', 'node-002', 'node-003'], footer: 'Showing 1-4 of 4', outlined: null,
     })
@@ -462,17 +462,17 @@ describe('the node\'s own view: its pods by name, sixty a page', () => {
   it('tells the floating chat the node, the page, the range, problems only, the search and the pod it opened on', () => {
     render(summaryOf(NAMES), { searchQuery: 'p13', nodeView: { node: 'node-002', page: 3, pod: 'a/node-002-p135' }, pods: { 'node-002': podsFor('node-002', 250) } })
     const layer = chat.layers.get('ClusterViewNodePods')
-    expect(layer?.summary).toBe("클러스터 뷰 Node node-002만 보기 3/5쪽 — Pod 250개 중 121-180번째 · 검색 'p13' 맞는 Pod 10개 · 검색으로 연 Pod a/node-002-p135")
+    expect(layer?.summary).toBe("cluster view only Node node-002 page 3/5 — Pod 121-180 of 250 · search 'p13' matching Pod 10 · Pod a/node-002-p135 opened by search")
     expect(layer?.data?.node_view).toMatchObject({
       node: 'node-002', problems_only: false, search: 'p13', matching_pods: 10, opened_on_pod: 'a/node-002-p135', opened_pod_gone: false,
       pagination: { current_page: 3, total_pages: 5, page_size: NODE_PODS_PER_PAGE, total_count: 250, showing_count: 60 },
     })
     expect(chat.layers.has('ClusterViewNodeBoxes')).toBe(false)
     expect(nodeViewLayer({ node: 'n', page: 1, totalPages: 1, start: 0, end: 4, total: 4, problemsOnly: true, search: '', matches: 0, pods: [], focus: 'a/x', gone: 'gone' }).summary)
-      .toBe('클러스터 뷰 Node n만 보기 1/1쪽 · 문제 Pod만 — Pod 4개 중 1-4번째 · 검색으로 연 Pod a/x: 이 Node에 더 없음')
+      .toBe('cluster view only Node n page 1/1 · problem Pods only — Pod 1-4 of 4 · Pod a/x opened by search: no longer on this Node')
     const notReady = nodeViewLayer({ node: 'n', page: 1, totalPages: 1, start: 0, end: 4, total: 4, problemsOnly: false, search: '', matches: 0, pods: [], focus: 'b/x', gone: 'filtered', status: 'NotReady' })
     expect({ summary: notReady.summary, data: notReady.data?.node_view }).toMatchObject({
-      summary: '클러스터 뷰 Node n (NotReady)만 보기 1/1쪽 — Pod 4개 중 1-4번째 · 검색으로 연 Pod b/x: Namespace 필터 밖',
+      summary: 'cluster view only Node n (NotReady) page 1/1 — Pod 1-4 of 4 · Pod b/x opened by search: outside the Namespace filter',
       data: { node: 'n', status: 'NotReady', opened_on_pod: 'b/x', opened_pod_gone: false, opened_pod_filtered_out: true },
     })
   })

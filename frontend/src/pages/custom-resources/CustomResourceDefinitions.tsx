@@ -142,7 +142,7 @@ export default function CustomResourceDefinitions() {
     const total = crds.length
     return {
       source: 'base' as const,
-      summary: `CustomResourceDefinition ${total}개`,
+      summary: `CustomResourceDefinition: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

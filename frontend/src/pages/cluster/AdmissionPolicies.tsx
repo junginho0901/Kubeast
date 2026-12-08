@@ -145,7 +145,7 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
     if (!Array.isArray(items)) return null
     return {
       source: 'base' as const,
-      summary: `${kind} ${items.length}개`,
+      summary: `${kind} ${items.length}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total: items.length, bindings: items.reduce((n, item) => n + item.bindings_count, 0) },

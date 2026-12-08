@@ -71,16 +71,16 @@ export function useDashboardAIContext({ overview, overviewError, nodes, topResou
     const unhealthy = total - running
     const prefix = unhealthy > 0 ? '⚠️ ' : ''
     const nodeLabel = typeof overview.node_count === 'number'
-      ? `노드 ${overview.node_count}개`
-      : '노드 정보 없음'
+      ? `nodes ${overview.node_count}`
+      : 'no node information'
     // pods the caller's identity may not list are not counted (null), not "0 pods"
-    const podLabel = overview.total_pods === null ? 'Pod 목록 볼 권한 없음' : `Pod ${running}/${total} Running${unhealthy > 0 ? `, 문제 ${unhealthy}` : ''}`
-    const summary = `${prefix}클러스터 — ${nodeLabel}, ${podLabel}`
+    const podLabel = overview.total_pods === null ? 'no permission to list Pods' : `Pod ${running}/${total} Running${unhealthy > 0 ? `, problem ${unhealthy}` : ''}`
+    const summary = `${prefix}cluster — ${nodeLabel}, ${podLabel}`
 
     const interpretations: string[] = []
     for (const [phase, count] of Object.entries(podStatus)) {
       if (phase !== 'Running' && phase !== 'Succeeded' && (count as number) > 0) {
-        interpretations.push(`⚠️ Pod ${count}개가 ${phase} 상태`)
+        interpretations.push(`⚠️ ${count} Pod(s) in ${phase}`)
       }
     }
 
@@ -114,8 +114,8 @@ export function useDashboardAIContext({ overview, overviewError, nodes, topResou
 export function overviewNotRead(err: unknown): { summary: string; fields: Record<string, unknown> } {
   const status = (err as { response?: { status?: unknown } } | null | undefined)?.response?.status
   const reason = failureText(err)
-  if (status === 403) return { summary: `클러스터 요약 — 볼 권한 없음: ${reason}`, fields: { cluster_refused: reason } }
-  return { summary: `클러스터 요약 — 불러오지 못함: ${reason}`, fields: { cluster_failed: typeof status === 'number' ? { status, reason } : { reason } } }
+  if (status === 403) return { summary: `cluster summary — no permission to view: ${reason}`, fields: { cluster_refused: reason } }
+  return { summary: `cluster summary — could not load: ${reason}`, fields: { cluster_failed: typeof status === 'number' ? { status, reason } : { reason } } }
 }
 
 // One of the top widgets as its card shows it: its rows, else the cluster's refusal (`<key>_refused`) or the read's

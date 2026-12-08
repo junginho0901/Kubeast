@@ -167,13 +167,13 @@ export default function Gateways() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(gateways)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = gateways.length
     const notProgrammed = gateways.filter((g) => g.programmed === false).length
     const prefix = notProgrammed > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} Gateway ${total}개${notProgrammed ? ` (Not Programmed ${notProgrammed})` : ''}`,
+      summary: `${prefix}${nsLabel} Gateway: ${total}${notProgrammed ? ` (Not Programmed ${notProgrammed})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, not_programmed: notProgrammed },

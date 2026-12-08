@@ -36,7 +36,7 @@ export function ConfirmDialog({ options, onDone }: { options: ConfirmOptions; on
   const ready = !options.typeToConfirm || typed === options.typeToConfirm
   useAIContext({
     source: 'ConfirmDialog',
-    summary: `확인 창 — ${options.title}`,
+    summary: `confirm window — ${options.title}`,
     data: { title: options.title, message: options.message, warning: options.warning, confirm_label: options.confirmLabel, type_to_confirm: options.typeToConfirm },
   }, [options])
   return (

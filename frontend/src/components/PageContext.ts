@@ -10,7 +10,7 @@ import type { RouteContextMeta } from '@/utils/aiContext/routeMatcher'
  */
 export interface VisibleDataLayer {
   source: string // "base" | "ResourceDetailDrawer" | ...
-  summary: string // 한 줄 요약 (LLM 이 먼저 읽음)
+  summary: string // one-line summary, read first by the model
   data?: Record<string, unknown> // 집계/top N/차트 통계 등
 }
 

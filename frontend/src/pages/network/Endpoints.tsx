@@ -169,13 +169,13 @@ export default function Endpoints() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(endpoints)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = endpoints.length
     const notReady = endpoints.filter((e) => e.not_ready_count > 0).length
     const prefix = notReady > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} Endpoints ${total}개${notReady ? ` (NotReady ${notReady})` : ''}`,
+      summary: `${prefix}${nsLabel} Endpoints: ${total}${notReady ? ` (NotReady ${notReady})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, with_not_ready: notReady },

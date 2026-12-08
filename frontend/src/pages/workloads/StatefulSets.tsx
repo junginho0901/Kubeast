@@ -145,12 +145,12 @@ export default function StatefulSets() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(statefulsets)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const unhealthy = summary.degraded + summary.unavailable
     const prefix = summary.unavailable > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} StatefulSet ${summary.total}개 (Healthy ${summary.healthy}${unhealthy ? `, 문제 ${unhealthy}` : ''})`,
+      summary: `${prefix}${nsLabel} StatefulSet: ${summary.total} (Healthy ${summary.healthy}${unhealthy ? `, problem ${unhealthy}` : ''})`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: summary,

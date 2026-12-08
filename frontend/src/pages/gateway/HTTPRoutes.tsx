@@ -170,13 +170,13 @@ export default function HTTPRoutes() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(httpRoutes)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = httpRoutes.length
     const unresolved = httpRoutes.filter((r) => r.resolved_refs === false).length
     const prefix = unresolved > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} HTTPRoute ${total}개${unresolved ? ` (참조 해결 실패 ${unresolved})` : ''}`,
+      summary: `${prefix}${nsLabel} HTTPRoute: ${total}${unresolved ? ` (unresolved references ${unresolved})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, unresolved_refs: unresolved },

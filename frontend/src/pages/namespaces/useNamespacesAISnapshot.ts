@@ -29,7 +29,7 @@ export function useNamespacesAISnapshot({
     const prefix = inactive > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}Namespace ${total}개${inactive ? ` (Inactive ${inactive})` : ''}`,
+      summary: `${prefix}Namespace: ${total}${inactive ? ` (Inactive ${inactive})` : ''}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total, inactive },

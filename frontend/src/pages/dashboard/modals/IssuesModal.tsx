@@ -66,7 +66,7 @@ export function IssuesModal({
 
   useAIContext(open && !isLoading ? {
     source: 'IssuesModal',
-    summary: `클러스터 문제 목록 — 전체 ${issuesSummary.all}건${issuesSummary.total !== issuesSummary.all ? `, 검색으로 ${issuesSummary.total}건` : ''} (critical ${issuesSummary.critical}, warning ${issuesSummary.warning}, info ${issuesSummary.info})`,
+    summary: `cluster problem list — all ${issuesSummary.all}${issuesSummary.total !== issuesSummary.all ? `, by search ${issuesSummary.total}` : ''} (critical ${issuesSummary.critical}, warning ${issuesSummary.warning}, info ${issuesSummary.info})`,
     data: {
       filters: { search: searchQuery || undefined, window_minutes: windowMinutes ?? defaultWindowMinutes, include_restart_history: includeRestartHistory },
       generated_at: generatedAt,

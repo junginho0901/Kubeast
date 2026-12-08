@@ -26,7 +26,7 @@ export function searchReadGaps(read: Partial<SearchRead> | undefined): Record<st
 export function searchReadGapsText(read: Partial<SearchRead> | undefined): string {
   const errors = read?.errors ?? []
   const cut = read?.cut ?? []
-  return `${errors.length ? ` · ${errors.length}개 종류 실패: ${errors.map((e) => e.type).join(', ')}` : ''}${
-    cut.length ? ` · 처음 ${cut[0].limit}개만 읽은 종류: ${cut.map((c) => c.type).join(', ')}` : ''
+  return `${errors.length ? ` · ${errors.length} kinds failed: ${errors.map((e) => e.type).join(', ')}` : ''}${
+    cut.length ? ` · kinds read only up to the first ${cut[0].limit}: ${cut.map((c) => c.type).join(', ')}` : ''
   }`
 }

@@ -136,10 +136,10 @@ export function useNodeData(name: string) {
     const visibleEnd = visibleStart + PAGE_SIZE
     const visiblePods = filteredForView.slice(visibleStart, visibleEnd)
     const visibleSummary = filteredForView.length === 0
-      ? '없음'
+      ? 'none'
       : `${visibleStart + 1}-${Math.min(visibleEnd, filteredForView.length)} / ${filteredForView.length}`
 
-    const summary = `${prefix}Node ${name} — Pod ${podsArr.length}개${notRunning ? ` (NotRunning ${notRunning})` : ''}, 화면 ${visibleSummary}, 이벤트 ${eventsArr.length}건${unschedulable ? ', cordoned' : ''}`
+    const summary = `${prefix}Node ${name} — Pod: ${podsArr.length}${notRunning ? ` (NotRunning ${notRunning})` : ''}, on screen ${visibleSummary}, events ${eventsArr.length}${unschedulable ? ', cordoned' : ''}`
 
     return {
       source: 'NodeInfo' as const,
