@@ -408,6 +408,13 @@ scene_t() {
   say INFO TM-2t "per-trace q0.97=$q s, 20xq=$(awk -v q="$q" 'BEGIN {print 20 * q}') s, count diff=${cnt:-?}, ntraces=20 x5, wall max=$max s (judged from this line by hand, PLAN-TRACE:148; the five-minute summary may hold scene b's reads of the same path)"
 }
 
+tm8_clean() { # also on EXIT: what tm8 put on the store cluster (ns a only when tm8 made it)
+  store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy kubeast-tm8-scoped --ignore-not-found >/dev/null 2>&1 || true
+  store_kubectl -n a delete rolebinding,role kubeast-tm8-scoped --ignore-not-found >/dev/null 2>&1 || true
+  [ -z "${TM8_MADE:-}" ] || store_kubectl delete namespace a --ignore-not-found >/dev/null 2>&1 || true
+  TM8_MADE=""
+}
+
 # TM-8: a reader of the Read role needs `get` on services/proxy of the store's Service (checked before the read)
 tm8() {
   store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy --ignore-not-found >/dev/null
@@ -426,8 +433,8 @@ tm8() {
   TOK="$scoped" get b-sc-all "/api/v1/cluster/traces/search?cluster=$OTHER&$SINCE&q=$(enc "$MATCH")"
   { [ "$CODE" -ge 400 ] && [ "$CODE" -lt 500 ]; } && say PASS TM-8 "b: a namespace-limited grant is refused the whole-cluster read ($CODE)" || say FAIL TM-8 "b: a namespace-limited grant answered $CODE on the whole cluster"
   # a namespace-limited Read is the group kubeast:role:read, bound by nothing until the cluster does (docs/cluster-requirements.md:529)
-  local made=""
-  store_kubectl get namespace a >/dev/null 2>&1 || { store_kubectl create namespace a >/dev/null && made=1; }
+  TM8_MADE=""
+  store_kubectl get namespace a >/dev/null 2>&1 || { store_kubectl create namespace a >/dev/null && TM8_MADE=1; }
   store_kubectl apply -f - >/dev/null <<'RBAC'
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -443,7 +450,7 @@ subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "kubeast:rol
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: kubeast-tm8-scoped, namespace: victoriatraces}
-rules: [{apiGroups: [""], resources: [services/proxy], resourceNames: [victoria-traces], verbs: [get]}]
+rules: [{apiGroups: [""], resources: [services/proxy], resourceNames: ["victoria-traces:10428"], verbs: [get]}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -453,10 +460,8 @@ subjects: [{apiGroup: rbac.authorization.k8s.io, kind: Group, name: "kubeast:rol
 RBAC
   sleep 3
   TOK="$scoped" get b-sc-ns "/api/v1/namespaces/a/traces/search?cluster=$OTHER&$SINCE&q=$(enc "$MATCH")"
-  [ "$CODE" = 200 ] && say PASS TM-8 "b: the same grant reads its namespace (200)" || say FAIL TM-8 "b: the same grant answered $CODE in its namespace"
-  store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy kubeast-tm8-scoped --ignore-not-found >/dev/null
-  store_kubectl -n a delete rolebinding,role kubeast-tm8-scoped --ignore-not-found >/dev/null
-  [ -z "$made" ] || store_kubectl delete namespace a --ignore-not-found >/dev/null
+  { [ "$CODE" = 200 ] && has b-sc-ns 'tm-vt-cb-a' && lacks b-sc-ns "$FOREIGN_B|tm-vt-cb-b"; } && say PASS TM-8 "b: the same grant reads its namespace, own spans only (200)" || say FAIL TM-8 "b: the same grant answered $CODE in its namespace, empty or foreign"
+  tm8_clean
 }
 
 # scene c: the first cluster reads the Tempo by a registered URL
@@ -540,7 +545,7 @@ check() {
     echo "kit: the TM-S window ends at $TMS_END, still in the future: wait until it has passed" >&2
     exit 3
   fi
-  trap 'clear_regs; drop_users' EXIT
+  trap 'clear_regs; drop_users; tm8_clean' EXIT
   case "$which" in
     a) scene_a ;;
     b) scene_b ;;
