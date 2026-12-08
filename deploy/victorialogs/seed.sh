@@ -27,6 +27,12 @@ trap cleanup EXIT
 
 kind get kubeconfig --name "$STORE" > "$TMP/kubeconfig"
 
+if [ "$WHAT" = anomaly ]; then
+  # the new error shape lines (S11) go into both stores on top of the seed already there: same BASE, same file, no tenant lines
+  WHAT=both
+  SEED_FILE=seed-anomaly.jsonl
+  SEED_BASE="$(cat "$HERE/.seed-base")"
+fi
 BASE="${SEED_BASE:-$(( $(date +%s) / 60 * 60 ))}"
 echo "$BASE" > "$HERE/.seed-base"
 
