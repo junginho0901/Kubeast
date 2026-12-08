@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
 	"strings"
 )
@@ -46,8 +45,8 @@ const conflictValue = "\x00conflict"
 // resourceOfSpans reads a Jaeger v1 trace answer into span id -> the resource
 // attributes of the span's process (and the span's own tags under the same names, which must agree).
 // An attribute named twice with different values, or a span id listed twice with
-// different resources, is a conflict: it equals no scope value.
-func resourceOfSpans(body []byte) (map[string]map[string]string, error) {
+// different values for a scope key, is a conflict: it equals no scope value.
+func resourceOfSpans(body []byte, scope map[string]string) (map[string]map[string]string, error) {
 	var tr jaegerV1Trace
 	if err := json.Unmarshal(body, &tr); err != nil {
 		return nil, fmt.Errorf("trace store: unreadable answer: %w", err)
@@ -73,11 +72,10 @@ func resourceOfSpans(body []byte) (map[string]map[string]string, error) {
 			}
 			id := padHex(s.SpanID, 16)
 			if prev, ok := out[id]; ok {
-				if !maps.Equal(prev, attrs) {
-					for k := range attrs {
-						prev[k] = conflictValue
-					}
-					for k := range prev {
+				for k := range scope {
+					pv, pok := prev[k]
+					av, aok := attrs[k]
+					if pok != aok || pv != av {
 						prev[k] = conflictValue
 					}
 				}
@@ -128,7 +126,7 @@ func (t *tempo) keepScopedSpans(ctx context.Context, res SearchResult, scope map
 			body, err := jt.getUpTo(vctx, "/api/traces/"+url.PathEscape(tr.TraceID), nil, jaegerMaxBody+1)
 			switch {
 			case err == nil && len(body) <= jaegerMaxBody:
-				if r, perr := resourceOfSpans(body); perr == nil {
+				if r, perr := resourceOfSpans(body, scope); perr == nil {
 					resources = r
 				}
 			case err == nil, errors.Is(err, ErrNotServed), errors.Is(err, errJaegerTooLarge):

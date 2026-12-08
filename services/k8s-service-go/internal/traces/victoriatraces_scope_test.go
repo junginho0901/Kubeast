@@ -200,6 +200,25 @@ func TestVictoriaTracesSameSpanIDWhereOneResourceLacksAScopeKeyIsHiddenInEitherO
 	}
 }
 
+func TestVictoriaTracesSameSpanIDDifferingOnlyOutsideTheScopeKeysIsKept(t *testing.T) {
+	procs := `"a":{"tags":[{"key":"k8s.cluster.name","value":"x"},{"key":"k8s.namespace.name","value":"shop"},{"key":"k8s.pod.name","value":"a"}]},
+		"b":{"tags":[{"key":"k8s.cluster.name","value":"x"},{"key":"k8s.namespace.name","value":"shop"},{"key":"k8s.pod.name","value":"b"}]},
+		"c":{"tags":[{"key":"k8s.cluster.name","value":"x"},{"key":"k8s.namespace.name","value":"other"},{"key":"k8s.pod.name","value":"a"}]}`
+	for name, tc := range map[string]struct {
+		spans string
+		kept  int
+	}{
+		"pod-differs":       {`{"spanID":"01","processID":"a"},{"spanID":"01","processID":"b"}`, 1},
+		"namespace-differs": {`{"spanID":"01","processID":"a"},{"spanID":"01","processID":"c"}`, 0},
+	} {
+		s := scopeStore(t, nil, scopeSearchOne, jaegerBody(`{"data":[{"spans":[`+tc.spans+`],"processes":{`+procs+`}}]}`))
+		res, err := searchScope(s, 5)
+		if err != nil || len(res.Traces) != tc.kept || res.Hidden != 1-tc.kept {
+			t.Errorf("%s: %v %+v", name, err, res)
+		}
+	}
+}
+
 func TestVictoriaTracesAnAnswerOverTheLimitThroughAServiceHidesThatTrace(t *testing.T) {
 	pad := strings.Repeat("a", jaegerMaxBody+(1<<20))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
