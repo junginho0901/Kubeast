@@ -3,8 +3,11 @@ package handler
 import (
 	"encoding/base64"
 	"errors"
+	"math"
 	"net/url"
+	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
@@ -76,8 +79,34 @@ func validateLogSearchService(req model.UpdateClusterRequest) error {
 	return nil
 }
 
-// validateLogSearchTenant checks a Loki tenant ID.
+// vlogsTenant is what VictoriaLogs takes as a tenant: AccountID or AccountID:ProjectID, each a uint32.
+var vlogsTenant = regexp.MustCompile(`^[0-9]{1,10}(:[0-9]{1,10})?$`)
+
+// logSearchVictoriaLogs is true when the installation's log store is VictoriaLogs (LOG_SEARCH_BACKEND, read once).
+var logSearchVictoriaLogs = strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_SEARCH_BACKEND")), "victorialogs")
+
+// validateVictoriaLogsTenant checks AccountID or AccountID:ProjectID; the value is not trimmed, so a newline fails.
+func validateVictoriaLogsTenant(raw string) error {
+	bad := errors.New("log_search_tenant: VictoriaLogs takes AccountID or AccountID:ProjectID (numbers up to 4294967295)")
+	if raw == "" {
+		return nil
+	}
+	if !vlogsTenant.MatchString(raw) {
+		return bad
+	}
+	for _, part := range strings.Split(raw, ":") {
+		if n, err := strconv.ParseUint(part, 10, 64); err != nil || n > math.MaxUint32 {
+			return bad
+		}
+	}
+	return nil
+}
+
+// validateLogSearchTenant checks a log store tenant: a Loki tenant ID, or for VictoriaLogs AccountID[:ProjectID].
 func validateLogSearchTenant(raw string) error {
+	if logSearchVictoriaLogs {
+		return validateVictoriaLogsTenant(raw)
+	}
 	t := strings.TrimSpace(raw)
 	if t == "." || t == ".." || !lokiTenant.MatchString(t) {
 		return errors.New("log_search_tenant: at most 150 characters of letters, digits and ! - _ . * ' ( ), not . or ..")
