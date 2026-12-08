@@ -82,8 +82,9 @@ func validateLogSearchService(req model.UpdateClusterRequest) error {
 // vlogsTenant is what VictoriaLogs takes as a tenant: AccountID or AccountID:ProjectID, each a uint32.
 var vlogsTenant = regexp.MustCompile(`^[0-9]{1,10}(:[0-9]{1,10})?$`)
 
-// logSearchVictoriaLogs is true when the installation's log store is VictoriaLogs (LOG_SEARCH_BACKEND, read once).
-var logSearchVictoriaLogs = strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_SEARCH_BACKEND")), "victorialogs")
+// logSearchVictoriaLogs is true when the installation's log store is VictoriaLogs (LOG_SEARCH_BACKEND, read once,
+// exactly "victorialogs"; config.Validate stops the service on any value but loki and victorialogs).
+var logSearchVictoriaLogs = os.Getenv("LOG_SEARCH_BACKEND") == "victorialogs"
 
 // validateVictoriaLogsTenant checks AccountID or AccountID:ProjectID; the value is not trimmed, so a newline fails.
 func validateVictoriaLogsTenant(raw string) error {

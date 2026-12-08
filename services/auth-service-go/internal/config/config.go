@@ -72,6 +72,10 @@ type Config struct {
 	// provider made never signs in with a password, DefaultAdminEmail's aside.
 	PasswordLogin string
 
+	// LogSearchBackend is LOG_SEARCH_BACKEND, exactly "loki" (default) or "victorialogs"; it decides which tenant
+	// shape a cluster's log_search_tenant may take.
+	LogSearchBackend string
+
 	// OIDC login (one provider, chosen by configuration: Keycloak, Google, …).
 	OIDC OIDCConfig
 
@@ -283,7 +287,8 @@ func parseRoleMapping(s string) map[string]string {
 func Load() Config {
 	debug := pkgconfig.GetEnvBool("DEBUG", false)
 	return Config{
-		PasswordLogin: pkgconfig.GetEnv("PASSWORD_LOGIN", "on"),
+		PasswordLogin:    pkgconfig.GetEnv("PASSWORD_LOGIN", "on"),
+		LogSearchBackend: pkgconfig.GetEnv("LOG_SEARCH_BACKEND", "loki"),
 		OIDC: OIDCConfig{
 			Enabled:             pkgconfig.GetEnvBool("OIDC_ENABLED", false),
 			IssuerURL:           pkgconfig.GetEnv("OIDC_ISSUER_URL", ""),

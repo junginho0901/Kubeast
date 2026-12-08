@@ -16,6 +16,11 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("PASSWORD_LOGIN must be on, admin-only or off (got %q)", c.PasswordLogin)
 	}
+	switch c.LogSearchBackend {
+	case "", "loki", "victorialogs":
+	default:
+		return fmt.Errorf("LOG_SEARCH_BACKEND must be loki or victorialogs, in lower case (got %q)", c.LogSearchBackend)
+	}
 	if c.APIKeys.Enabled && c.APIKeys.MaxDays < 1 {
 		return fmt.Errorf("API_KEYS_MAX_DAYS must be at least 1 (got %d)", c.APIKeys.MaxDays)
 	}
