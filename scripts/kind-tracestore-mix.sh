@@ -23,7 +23,8 @@
 #
 # TR-1 can fix: this kit was written from the documents and the Go code, no kind was started. What may be wrong is
 # marked here, and the fix goes into this file:
-#  - telemetrygen v0.166.0 flags: --otlp-http-url-path, --otlp-header, --trace-id (the trace that sits in two clusters)
+#  - telemetrygen v0.166.0 flags: --otlp-http-url-path, --otlp-header (it has no --trace-id: the trace that sits in two
+#    clusters is posted by curl as OTLP/HTTP JSON, straddle_job)
 #  - VictoriaTraces flags (-storageDataPath, -retentionPeriod) and its request counter in /metrics (vt_search_count)
 #  - the field names of k8s-service answers read here: "hidden", the JSON of /cluster/features, the MCP tools/list of TM-10
 #  - the body fields of PATCH /api/v1/clusters/<id>: trace_store_url, trace_store_service, trace_store_tenant, trace_store_cluster_value
@@ -41,6 +42,7 @@ TEMPO_IMAGE="grafana/tempo:3.1.1"
 JAEGER_IMAGE="jaegertracing/all-in-one:1.57"
 VT_IMAGE="victoriametrics/victoria-traces:v0.13.0"
 GEN_IMAGE="ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0"
+CURL_IMAGE="curlimages/curl:8.23.0"
 SEED_NS="tracestore-seed"
 SEED_STAMP="${TMS_SEED_STAMP:-$ROOT/.tracestore-seed-at}"
 OWN="${TRACESTORE_OWN_CLUSTER:-self}"      # Kubeast id of the first cluster, its value kubeast (the installation's Tempo)
@@ -79,6 +81,30 @@ seed_job() {
     store_kubectl apply -f - >/dev/null
 }
 
+# telemetrygen v0.166.0 has no --trace-id, so a trace that sits in two clusters is one OTLP/HTTP JSON span with a fixed
+# traceId, posted by curl. straddle_job <job> <service> <endpoint> <url path or ""> <cluster value> <namespace> <trace id>
+# <span id> [curl --header values...]; the times are those of the pod's start.
+straddle_job() {
+  local job="$1" svc="$2" ep="$3" path="${4:-/v1/traces}" cl="$5" ns="$6" tid="$7" sid="$8"; shift 8
+  local tmpl h cmd
+  tmpl=$(jq -nc --arg svc "$svc" --arg cl "$cl" --arg ns "$ns" --arg tid "$tid" --arg sid "$sid" '
+    {resourceSpans: [{resource: {attributes: [
+        {key: "service.name", value: {stringValue: $svc}},
+        {key: "k8s.cluster.name", value: {stringValue: $cl}},
+        {key: "k8s.namespace.name", value: {stringValue: $ns}}]},
+      scopeSpans: [{scope: {name: "tracestore-mix"}, spans: [{traceId: $tid, spanId: $sid, name: "straddle", kind: 3,
+        startTimeUnixNano: "%s000000000", endTimeUnixNano: "%s000000000",
+        attributes: [{key: "k8s.cluster.name", value: {stringValue: $cl}}, {key: "k8s.namespace.name", value: {stringValue: $ns}}]}]}]}]}')
+  cmd="S=\$(date +%s); E=\$((S + 1)); curl -sS --fail-with-body -X POST -H 'Content-Type: application/json'"
+  for h in "$@"; do cmd+=" -H '$h'"; done
+  cmd+=" --data \"\$(printf '%s' '$tmpl' | sed \"s/%s000000000/\${S}000000000/; s/%s000000000/\${E}000000000/\")\" 'http://$ep$path'"
+  jq -n --arg job "$job" --arg ns "$SEED_NS" --arg image "$CURL_IMAGE" --arg cmd "$cmd" '
+    {apiVersion: "batch/v1", kind: "Job", metadata: {name: $job, namespace: $ns},
+      spec: {backoffLimit: 0, template: {spec: {restartPolicy: "Never",
+        containers: [{name: "gen", image: $image, imagePullPolicy: "IfNotPresent", command: ["/bin/sh", "-c", $cmd]}]}}}}' |
+    store_kubectl apply -f - >/dev/null
+}
+
 seed() {
   store_kubectl create namespace "$SEED_NS" --dry-run=client -o yaml | store_kubectl apply -f - >/dev/null
   store_kubectl -n "$SEED_NS" delete job --all --ignore-not-found --wait >/dev/null
@@ -88,20 +114,20 @@ seed() {
   seed_job tp-ck-a tm-tp-ck-a "$tp" "" kubeast a 4
   seed_job tp-ck-b tm-tp-ck-b "$tp" "" kubeast b 4
   seed_job tp-cb-a tm-tp-cb-a "$tp" "" kubeast-b a 4
-  seed_job tp-x-ck tm-tp-ck-a "$tp" "" kubeast a 1 --trace-id "$STRADDLE_TP"
-  seed_job tp-x-cb tm-tp-cb-a "$tp" "" kubeast-b a 1 --trace-id "$STRADDLE_TP"
+  straddle_job tp-x-ck tm-tp-ck-a "$tp" "" kubeast a "$STRADDLE_TP" 5b5b000000000011
+  straddle_job tp-x-cb tm-tp-cb-a "$tp" "" kubeast-b a "$STRADDLE_TP" 5b5b000000000012
   # Jaeger: kubeast-b in a and b, kubeast (another cluster) in a; one trace in both clusters
   seed_job jg-cb-a tm-jg-cb-a "$jg" "" kubeast-b a 4
   seed_job jg-cb-b tm-jg-cb-b "$jg" "" kubeast-b b 4
   seed_job jg-ck-a tm-jg-ck-a "$jg" "" kubeast a 4
-  seed_job jg-x-cb tm-jg-cb-a "$jg" "" kubeast-b a 1 --trace-id "$STRADDLE_JG"
-  seed_job jg-x-ck tm-jg-ck-a "$jg" "" kubeast a 1 --trace-id "$STRADDLE_JG"
+  straddle_job jg-x-cb tm-jg-cb-a "$jg" "" kubeast-b a "$STRADDLE_JG" 5b5b000000000021
+  straddle_job jg-x-ck tm-jg-ck-a "$jg" "" kubeast a "$STRADDLE_JG" 5b5b000000000022
   # VictoriaTraces: tenant 12:34 holds kubeast-b in a and b and the value `other` in a; tenant 0 holds kubeast-b in a
   seed_job vt-cb-a tm-vt-cb-a "$vt" "$vtp" kubeast-b a 4 --otlp-header 'AccountID="12"' --otlp-header 'ProjectID="34"'
   seed_job vt-cb-b tm-vt-cb-b "$vt" "$vtp" kubeast-b b 4 --otlp-header 'AccountID="12"' --otlp-header 'ProjectID="34"'
   seed_job vt-co-a tm-vt-co-a "$vt" "$vtp" other a 4 --otlp-header 'AccountID="12"' --otlp-header 'ProjectID="34"'
-  seed_job vt-x-cb tm-vt-cb-a "$vt" "$vtp" kubeast-b a 1 --trace-id "$STRADDLE_VT" --otlp-header 'AccountID="12"' --otlp-header 'ProjectID="34"'
-  seed_job vt-x-co tm-vt-co-a "$vt" "$vtp" other a 1 --trace-id "$STRADDLE_VT" --otlp-header 'AccountID="12"' --otlp-header 'ProjectID="34"'
+  straddle_job vt-x-cb tm-vt-cb-a "$vt" "$vtp" kubeast-b a "$STRADDLE_VT" 5b5b000000000031 'AccountID: 12' 'ProjectID: 34'
+  straddle_job vt-x-co tm-vt-co-a "$vt" "$vtp" other a "$STRADDLE_VT" 5b5b000000000032 'AccountID: 12' 'ProjectID: 34'
   seed_job v0-cb-a tm-v0-cb-a "$vt" "$vtp" kubeast-b a 4
   store_kubectl -n "$SEED_NS" wait --for=condition=complete job --all --timeout=240s
   date -u +%Y-%m-%dT%H:%M:%SZ > "$SEED_STAMP"
@@ -396,6 +422,7 @@ case "${1:-}" in
     import_image "$STORE" "$JAEGER_IMAGE"
     import_image "$STORE" "$VT_IMAGE"
     import_image "$STORE" "$GEN_IMAGE"
+    import_image "$STORE" "$CURL_IMAGE"
     echo "═══ stores in $STORE ═══"
     store_kubectl apply -f "$ROOT/deploy/kind/tracing-tempo.yaml"
     store_kubectl apply -f "$ROOT/deploy/kind/tracing-jaeger157.yaml"
