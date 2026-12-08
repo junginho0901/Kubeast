@@ -23,6 +23,18 @@ from app.services.tool_whitelists import WRITE_TOOL_NAMES
 log = logging.getLogger(__name__)
 
 TTL_SECONDS = 60.0
+# a store that can be registered here but is not yet: kept short so a store added in the edit dialog is seen at once
+TTL_MISSING_STORE_SECONDS = 5.0
+
+
+def _store_registrable(features: Dict[str, Any], cluster: str) -> bool:
+    if not cluster:
+        return False
+    for key in ("logSearch", "traceStore"):
+        f = features.get(key) or {}
+        if f.get("enabled") and cluster not in (f.get("clusters") or []):
+            return True
+    return False
 
 
 def _prometheus_on(features: Dict[str, Any], cluster: str) -> bool:
@@ -191,7 +203,8 @@ async def fetch_features(k8s_client, cluster: Optional[str]) -> Optional[Dict[st
         return None
     if not isinstance(features, dict):
         features = {}
-    _cache[key] = (now + TTL_SECONDS, features)
+    ttl = TTL_MISSING_STORE_SECONDS if _store_registrable(features, key) else TTL_SECONDS
+    _cache[key] = (now + ttl, features)
     return features
 
 
