@@ -122,8 +122,18 @@ func (l *loki) get(ctx context.Context, store Store, path string, params url.Val
 // send is get; a Service store's read goes through its cluster's API server,
 // and without wait it is answered busy at once when that cluster has no free place.
 func (l *loki) send(ctx context.Context, store Store, path string, params url.Values, wait bool) (*http.Response, error) {
+	var headers map[string]string
+	if store.Tenant != "" {
+		headers = map[string]string{"X-Scope-OrgID": store.Tenant}
+	}
+	return l.sendWith(ctx, store, path, params, wait, headers)
+}
+
+// sendWith is send with the store's tenant headers given by the caller: Loki's send gives X-Scope-OrgID, a
+// VictoriaLogs read AccountID and ProjectID.
+func (l *loki) sendWith(ctx context.Context, store Store, path string, params url.Values, wait bool, headers map[string]string) (*http.Response, error) {
 	if store.Service != nil {
-		return store.through.get(ctx, *store.Service, store.Tenant, path, params, wait)
+		return store.through.getWith(ctx, *store.Service, headers, path, params, wait)
 	}
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodGet, store.URL+path+"?"+params.Encode(), nil)
 	if err != nil {
@@ -133,8 +143,8 @@ func (l *loki) send(ctx context.Context, store Store, path string, params url.Va
 	if store.AuthHeader != "" {
 		hreq.Header.Set("Authorization", store.AuthHeader)
 	}
-	if store.Tenant != "" {
-		hreq.Header.Set("X-Scope-OrgID", store.Tenant)
+	for k, v := range headers {
+		hreq.Header.Set(k, v)
 	}
 	client := l.http
 	if store.Registered {
