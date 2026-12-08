@@ -98,6 +98,7 @@ seed_loki() {
       sleep 2
     done
     echo "Loki: the anomaly lines did not answer within 60 s" >&2
+    return 1
   fi
 }
 
