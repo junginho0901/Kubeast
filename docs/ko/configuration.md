@@ -435,10 +435,12 @@ features:
     logMaxBytes: 10737418240 # 로그 검사는 먼저 로그 저장소 색인에 양을 묻고, 두 구간을 합쳐 이만큼(10 GiB)을 넘게 읽지 않습니다
   traceStore:
     backend: tempo           # (alpha) tempo | jaeger: features.traceStore가 읽는 것. jaeger: Jaeger query의 api_v3(HTTP). Jaeger 1.57에서만
-                             # 시험했습니다(2.x 미확인). features.traceStore.url 또는 아래 Service로 읽습니다. tempo: 전과 같습니다
+                             # 시험했습니다(2.x 미확인). features.traceStore.url 또는 아래 Service로 읽습니다. 검색은 min(maxTraces, 20)개를
+                             # 요청하고 그 수에 닿으면 그렇다고 알립니다. URL로 읽을 때는 서비스 목록을 주지 않습니다. tempo: 전과 같습니다
     jaeger:
       services: []           # (alpha) <namespace>/<service>:<port>[/path], 최대 5개, backend: jaeger일 때: 각 클러스터의 API 서버가 그 사람으로
-                             # 읽습니다(services/proxy get, cluster-requirements.md). 비면 features.traceStore.url을 읽고, 둘 다 있으면 거절합니다
+                             # 읽습니다(services/proxy get, cluster-requirements.md). 나열한 Service에는 이 클러스터의 스팬만 있어야 합니다(서비스
+                             # 목록은 클러스터로 한정되지 않습니다). 비면 features.traceStore.url을 읽고, 둘 다 있거나 tempo와 함께 쓰면 거절합니다
   nodeNeighbors:
     enabled: false           # (alpha) true면 AI 도구 get_node_metrics가 노드를 받고 GET /nodes/{name}/neighbors가 답합니다 — 그 노드의 CPU를
                              # 앞 구간 대비 누가 썼고 누구를 의심할지(cluster-requirements.md). 끄면 그 경로는 404입니다

@@ -453,10 +453,12 @@ features:
     logMaxBytes: 10737418240 # the log checks ask the log store's index first and read no more than this over both windows (10 GiB)
   traceStore:
     backend: tempo           # (alpha) tempo | jaeger: what features.traceStore reads. jaeger: Jaeger's query api_v3 over HTTP, tested with Jaeger
-                             # 1.57 only (2.x unconfirmed), at features.traceStore.url or through the Services below; tempo: as before
+                             # 1.57 only (2.x unconfirmed), at features.traceStore.url or through the Services below; a search asks for
+                             # min(maxTraces, 20) traces and says so when that number is reached; at a URL no service list is given; tempo: as before
     jaeger:
       services: []           # (alpha) <namespace>/<service>:<port>[/path], at most 5, with backend: jaeger: each cluster's API server reads them
-                             # as the person (services/proxy get, cluster-requirements.md); empty: features.traceStore.url is read; both: refused
+                             # as the person (services/proxy get, cluster-requirements.md); a listed Service must hold only this cluster's spans,
+                             # since the service list is not scoped; empty: features.traceStore.url is read; both, or with tempo: refused
   nodeNeighbors:
     enabled: false           # (alpha) true: the AI tool get_node_metrics takes a node and GET /nodes/{name}/neighbors answers, what used that
                              # node's CPU from the window before and whom to suspect (cluster-requirements.md); off: the route answers 404
