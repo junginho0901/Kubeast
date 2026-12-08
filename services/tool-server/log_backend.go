@@ -18,6 +18,9 @@ const (
 	victoriaLogsCutHint             = "The result is cut: do not answer from it. Aggregate (| stats by (…) count() n, | first 10 by (n desc)), add filters or narrow the window, then query again."
 	victoriaLogsNoPatternsHint      = "No patterns in the window: no line matched. Widen since, or count lines with loki_query."
 	victoriaLogsPatternsAlternative = "This log store keeps no patterns. Count line shapes with loki_query instead, e.g. {k8s.namespace.name=\"<ns>\"} error | collapse_nums | stats by (_msg) count() lines."
+	victoriaLogsNoSeriesHint        = "No series: no line matched. Check the field names and values with loki_labels, or widen the window."
+	victoriaLogsNoLineHint          = "No line matched. Check the field names and values with loki_labels, loosen the line filter, or widen the window."
+	victoriaLogsValuesCutHint       = "More values than listed: match the ones you need with a regex filter (field:~\"web-.*\") instead of listing them."
 	victoriaLogsPastReadsFilter     = ` ~"(?i)error|refused|timeout" (loki_labels has the field names)`
 )
 

@@ -13,6 +13,9 @@ func TestLogWords_VictoriaLogs(t *testing.T) {
 	got := logWordsSnapshot(t)
 	want := map[string]string{
 		"query_cut":            "The result is cut: do not answer from it. Aggregate (| stats by (…) count() n, | first 10 by (n desc)), add filters or narrow the window, then query again.",
+		"query_no_series":      "No series: no line matched. Check the field names and values with loki_labels, or widen the window.",
+		"query_no_line":        "No line matched. Check the field names and values with loki_labels, loosen the line filter, or widen the window.",
+		"labels_cut":           "More values than listed: match the ones you need with a regex filter (field:~\"web-.*\") instead of listing them.",
 		"patterns_none":        "No patterns in the window: no line matched. Widen since, or count lines with loki_query.",
 		"patterns_alternative": "This log store keeps no patterns. Count line shapes with loki_query instead, e.g. {k8s.namespace.name=\"<ns>\"} error | collapse_nums | stats by (_msg) count() lines.",
 		"mcp_logsearch":        "Search the cluster's log store (VictoriaLogs) through Kubeast — also pods that no longer exist",

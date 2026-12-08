@@ -120,7 +120,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		result["kind"], result["range"], result["series"], result["results"], result["step_seconds"] = "metric", true, len(reply.Series), results, step
 		switch {
 		case len(reply.Series) == 0:
-			result["hint"] = "No series: no line matched. Check the label names and values with loki_labels, or widen the window."
+			result["hint"] = logWords("No series: no line matched. Check the label names and values with loki_labels, or widen the window.", victoriaLogsNoSeriesHint)
 		case !truncated:
 			result["note"] = "A step has no point when no line matched there (a count or rate of 0) or when its value is not a number (a division by zero); a ratio's missing point is not 0."
 		}
@@ -137,7 +137,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 			result["oldest"], result["newest"] = reply.Oldest, reply.Newest
 		}
 		if len(lines) == 0 {
-			result["hint"] = "No line matched. Check the label names and values with loki_labels, loosen the line filter, or widen the window."
+			result["hint"] = logWords("No line matched. Check the label names and values with loki_labels, loosen the line filter, or widen the window.", victoriaLogsNoLineHint)
 		}
 		if causeDiscovery() && len(lines) > 0 {
 			addLogShapes(ctx, headers, result, lines, end)
@@ -177,7 +177,7 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 	switch {
 	case reply.Truncated:
 		result["truncated"] = true
-		result["hint"] = "More values than listed: match the ones you need with a regex matcher (label=~\"web-.*\") instead of listing them."
+		result["hint"] = logWords("More values than listed: match the ones you need with a regex matcher (label=~\"web-.*\") instead of listing them.", victoriaLogsValuesCutHint)
 	case len(reply.Values) == 0:
 		result["hint"] = "Nothing in the window: widen since, or check the namespace."
 	}
