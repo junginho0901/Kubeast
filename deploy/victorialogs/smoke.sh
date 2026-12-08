@@ -135,8 +135,8 @@ s5_probe() {
   pw="$(openssl rand -hex 16)Aa1!"
   for id in $(probe_user_ids); do adm -o /dev/null -X DELETE "$GATEWAY/api/v1/auth/admin/users/$id" || true; done
   role=$(adm "$GATEWAY/api/v1/auth/roles" | jq -r '(if type == "array" then . else (.roles // .items // []) end) | map(select(.name | ascii_downcase == "member")) | .[0].id')
-  uid=$(adm -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" --arg r "$role" '{name:"vl1 probe",email:$e,password:$p,role_id:$r}')" "$GATEWAY/api/v1/auth/admin/users" | jq -r '.id // empty')
-  if [ -z "$uid" ] || [ -z "$role" ]; then say FAIL S5 "probe user not created (Member role id '${role:-none}')"; return 0; fi
+  uid=$(adm -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" --argjson r "${role:-null}" '{name:"vl1 probe",email:$e,password:$p,role_id:$r}')" "$GATEWAY/api/v1/auth/admin/users" | jq -r '.id // empty')
+  if [ -z "$uid" ] || [ -z "$role" ] || [ "$role" = null ]; then say FAIL S5 "probe user not created (Member role id '${role:-none}')"; return 0; fi
   adm -o /dev/null -X PUT -H 'Content-Type: application/json' -d '{"role":"Read"}' "$GATEWAY/api/v1/auth/admin/users/$uid/cluster-roles/$CL"
   tok=$(curl -s -o /dev/null -D - -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg e "$PROBE_EMAIL" --arg p "$pw" '{email:$e,password:$p}')" "$GATEWAY/api/v1/auth/login" | awk -f "$ROOT/scripts/session-token.awk")
   if [ -n "$tok" ]; then
