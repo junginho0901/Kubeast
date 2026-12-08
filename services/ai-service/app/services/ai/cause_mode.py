@@ -634,6 +634,20 @@ class Turn:
         self._count(name, args, ok=ok, step=step, text=text,
                     number=sum(1 for c in self.calls if c.number) + 1)
 
+    def recut(self, name: str, text: Any, limit: Optional[int]) -> None:
+        """The call just made, when ai.toolResultsJSON cuts its result again to the model's length (tool_results.for_model):
+        the read-scope section then says only a part reached the model."""
+        try:
+            from app.services.ai import tool_results
+
+            if self.scope and self.calls and self.calls[-1].tool == str(name or "") and isinstance(text, str) \
+                    and tool_results.recut(str(name or ""), text, limit):
+                self.calls[-1].recut = True
+        except Exception as e:  # noqa: BLE001 - the section without the mark
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's re-cut mark could not be made: %s", safe_error(e))
+
     def brief_read(self, name: str, args: Any, *, ok: bool, text: Any = "") -> None:
         """A read of the incident brief (cause_brief), made before the first model call: its axes count as a call's, and
         the checks read it as call 0, the number the model reads the brief under, so the model's own calls keep theirs."""
@@ -775,10 +789,10 @@ class Turn:
         """How much of the text being written may be shown now (cause_ledger.visible): all of it without the ledger."""
         return cause_ledger.visible(text) if self.ledger else len(text)
 
-    def shown(self, text: Optional[str], *, final: bool = True, scope: bool = True) -> str:
+    def shown(self, text: Optional[str], *, final: bool = True, scope: bool = True, sent: int = 0) -> str:
         """The text as the chat shows and saves it (cause_ledger.shown): as it is without the ledger. With
         ai.causeReadScope the answer (`final`) ends with what its calls read, unless `scope` says it is not the one the
-        loop ends with."""
+        loop ends with; `sent` is how much of the shown text the screen has sent already, which stays as it is."""
         if not self.ledger or not text:
             return text or ""
         try:
@@ -789,17 +803,16 @@ class Turn:
             log.warning("the cause mode's ruled-out part could not be made: %s", safe_error(e))
             out = text[:cause_ledger.visible(text)]
         if final and scope and self.scope:
-            out = self._with_scope(text, out)
+            out = self._with_scope(text, out, sent)
         return out
 
-    def _with_scope(self, text: str, out: str) -> str:
-        """`out` with the read-scope section under it, once; as it is when the section cannot be made."""
+    def _with_scope(self, text: str, out: str, sent: int = 0) -> str:
+        """`out` with the read-scope section under it: the server's own, always, after the lines of the model's text that
+        are the section's head in either language are taken out (past what was sent); as it is when it cannot be made."""
         try:
             from app.services.ai import read_scope
 
-            head = read_scope.HEADS[0 if self.korean else 1]
-            if re.search("^" + re.escape(head), out, re.M):
-                return out
+            out = out[:sent] + read_scope.without_heads(out[sent:])
             got = self._read_ledger(text)
             cited = set() if got is None or got.status != "ok" else {
                 c["call"] for h in got.hypotheses for side in ("for", "against") for c in h[side]}
@@ -914,7 +927,7 @@ class Screen:
     def end(self, *, final: bool, scope: bool = True) -> str:
         """What is left to show of the text since the last tool call: the answer's (`final`) with its ruled-out part
         (`scope` as in Turn.shown)."""
-        rest = self.turn.shown(self.text, final=final, scope=scope)[self.at:]
+        rest = self.turn.shown(self.text, final=final, scope=scope, sent=self.at)[self.at:]
         self.text, self.at = "", 0
         return self._first(rest)
 
@@ -977,9 +990,14 @@ def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[
     if turn.ledger:
         out["cause_ledger"] = turn.record_ledger()
     if turn.scope:  # ai.causeReadScope (ai/read_scope.py)
-        from app.services.ai import read_scope
+        try:
+            from app.services.ai import read_scope
 
-        out["cause_read_scope"] = read_scope.usage(turn._ledger_calls())
+            out["cause_read_scope"] = read_scope.usage(turn._ledger_calls())
+        except Exception as e:  # noqa: BLE001 - the record without it
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's read-scope record could not be made: %s", safe_error(e))
     if turn.brief is not None:
         out["cause_brief"] = turn.brief
     if turn.counter:  # ai.causeCounterCheck (ai/cause_counter.py)

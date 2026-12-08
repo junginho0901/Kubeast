@@ -39,6 +39,11 @@ def _wrapped(tool: str, text: str, budget: int) -> str:
     return as_json(tool, formatters._truncate_tool_result_for_llm(text, budget, tool=tool))
 
 
+def recut(tool: str, text: str, limit: Optional[int]) -> bool:
+    """Whether for_model cuts the answer again: its object does not fit in limit."""
+    return enabled() and limit is not None and len(as_json(tool, text)) > limit
+
+
 def for_model(tool: str, text: str, limit: Optional[int] = None) -> str:
     """The text, or with the switch its object, cut so the object stays within limit (the model's tool_result_chars):
     escaping adds characters, so the answer inside keeps the most of it whose object fits."""

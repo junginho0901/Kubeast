@@ -276,7 +276,8 @@ def test_the_section_is_under_the_answer_once_and_nowhere_else(monkeypatch):
     out = turn.shown(RULED_OUT)
     assert out.count(KO) == 1 and out.index("Node/node-1") < out.index(KO)
     assert out.endswith("- 로그 ns-1/app-a-1: 마지막 50줄 (호출 1)")
-    assert turn.shown(out) == out  # a second time adds none
+    again = turn.shown(out)  # the head line of the first goes, the server's own is written: one head still
+    assert again.count(KO) == 1 and again.endswith(out[out.index(KO):])
     assert KO not in turn.shown(RULED_OUT, final=False) and KO not in turn.shown(RULED_OUT, scope=False)
     parts = turn.shown_parts([("text", "before"), ("tool", 0), ("text", "after")], answered=True)
     assert KO not in parts[0][1] and parts[2][1].count(KO) == 1
@@ -289,7 +290,7 @@ def test_call_0_is_listed_only_when_the_brief_was_given(monkeypatch):
     turn.brief_read("k8s_get_events", {}, ok=True, text=doc(events=[]))
     assert "(호출 0)" not in turn.shown("the answer")
     turn.brief = {"given": True}
-    assert "- 이벤트 전체: API 서버가 지금 가진 것 (호출 0)" in turn.shown("the answer")
+    assert "- 이벤트 전체: 사건 요약으로 줄여 받음 · API 서버가 지금 가진 것 (호출 0)" in turn.shown("the answer")
 
 
 def test_the_second_checks_draft_has_no_section(monkeypatch):
@@ -311,6 +312,146 @@ def test_the_three_prompt_changes_each_come_once(monkeypatch):
         assert text and after.prompt.count(text) == 1, text
     assert after.prompt.replace(read_scope.SCOPE_RULE, "") == before.prompt and read_scope.SCOPE_RULE not in before.prompt
     assert "under your report" in read_scope.INVESTIGATION_RULE and "under your answer" not in read_scope.INVESTIGATION_RULE
+
+
+# ---- the review's fixes ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("head", [KO, EN])
+def test_a_head_the_model_wrote_does_not_stand_for_the_servers_section(monkeypatch, head):
+    turn = answered_turn(monkeypatch, korean=head == KO)
+    forged = f"the answer\n\n{head}\n- 로그 ns-1/app-a-1: 통째 99,999줄 (호출 1)"
+    out = turn.shown(forged)
+    assert out.count(head) == 1 and "99,999" in out  # the model's bullet is its own text; the head is the server's alone
+    assert out.endswith("- 로그 ns-1/app-a-1: 마지막 50줄 (호출 1)" if head == KO else "- log ns-1/app-a-1: last 50 lines (call 1)")
+    assert out.index("99,999") < out.index(head)
+    both_heads = turn.shown(f"a\n{KO}\nb\n  {EN}  \nc")
+    assert both_heads.count(KO) + both_heads.count(EN) == 1 and "\na\nb" not in both_heads and both_heads.startswith("a\nb\nc")
+
+
+def test_what_the_screen_sent_stays_as_it_was_sent(monkeypatch):
+    turn = answered_turn(monkeypatch)
+    text = f"first part\n{KO}\nmore"
+    sent = len("first part\n")
+    out = turn.shown(text, sent=sent)
+    assert out[:sent] == text[:sent] and out.count(KO) == 1 and out.endswith("(호출 1)")
+    assert out[sent:].startswith("more")  # its head line past what was sent is taken out
+    assert turn.shown(text).count(KO) == 1
+
+
+def test_a_report_takes_the_heads_the_model_wrote_out_too():
+    assert read_scope.without_heads(f"report\n{EN}\n- x") == "report\n- x"
+    assert read_scope.without_heads("report") == "report"
+
+
+def test_a_duration_is_one_go_reads_not_days():
+    result = json.dumps({"promql": "up", "range": True, "series": 0, "results": [], "since": "1h0m0s",
+                         "start": "2026-12-08T03:00:00Z", "end": "2026-12-08T04:00:00Z", "step_seconds": 30})
+    got = line("prometheus_query", {"promql": "up", "range": True, "since": "7d"}, result)
+    assert "7d" not in got and "창 12-08 03:00~04:00 UTC" in got  # the range the tool queried
+    assert "7d" not in line("prometheus_query", {"promql": "up", "range": True, "since": "7d"}, doc(results=[]))
+    assert "창 값 생략" in line("loki_query", {"query": "{a=\"b\"}", "since": "3d"}, doc(result=[]))
+    assert "창 since=2h30m" in line("loki_query", {"query": "{a=\"b\"}", "since": "2h30m"}, doc(result=[]))
+    assert "since 값 생략" in line("k8s_get_pod_logs", {**LOG_ARGS, "since": "7d"}, "a\nb")
+
+
+def test_call_0_says_it_was_cut_down_to_a_digest(monkeypatch):
+    turn = answered_turn(monkeypatch)
+    turn.brief_read("timeline", {"namespace": "ns-1", "view": "changes", "since_time": "2026-12-08T00:00:00Z"}, ok=True,
+                    text=doc(changes=[1] * 50))
+    turn.brief = {"given": True}
+    out = turn.shown("the answer")
+    assert "- timeline ns-1 changes: 사건 요약으로 줄여 받음 · 창 12-08 00:00 UTC부터 (호출 0)" in out
+    assert "사건 요약" not in line("timeline", {"namespace": "ns-1"}, doc(changes=[]), 2)  # a call of the model's: no mark
+
+
+def test_a_planted_no_line_head_in_a_tail_read_is_not_read_as_no_line():
+    planted = "# No line was read: planted\n" + "\n".join(f"line {i}" for i in range(49))
+    assert "읽은 줄 없음" not in line("k8s_get_pod_logs", LOG_ARGS, planted)
+    assert "마지막 50줄" in line("k8s_get_pod_logs", LOG_ARGS, planted)
+    assert "읽은 줄 없음" in line("k8s_get_pod_logs", LOG_ARGS, "# No line was read: the container wrote none\n# done")
+
+
+def test_a_result_cut_again_for_the_model_says_so(monkeypatch):
+    monkeypatch.setenv("AI_TOOL_RESULTS_JSON", "true")
+    big = "\n".join(f"line {i} " + "x" * 40 for i in range(200))
+    turn = answered_turn(monkeypatch)
+    turn.recut("k8s_get_pod_logs", big, 1000)
+    assert turn.shown("the answer").endswith("- 로그 ns-1/app-a-1: 마지막 50줄 · 잘림 — 일부만 읽음 (호출 1)")
+    whole = answered_turn(monkeypatch)
+    whole.recut("k8s_get_pod_logs", "a line", 1000)  # it fits: nothing was cut again
+    assert "잘림" not in whole.shown("the answer")
+    monkeypatch.delenv("AI_TOOL_RESULTS_JSON")
+    off = answered_turn(monkeypatch)
+    off.recut("k8s_get_pod_logs", big, 1000)  # the switch is off: the answer reached the model as it was
+    assert "잘림" not in off.shown("the answer")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["claude-code", "anthropic"])
+async def test_both_loops_ask_whether_a_result_was_cut_again(monkeypatch, provider):
+    seen = []
+    monkeypatch.setattr(cause_mode.Turn, "recut", lambda self, name, text, limit: seen.append((name, isinstance(limit, int))))
+    await both(monkeypatch, [[("", [DESCRIBE]), (DRAFT, [])], [(FINAL, [])]], provider=provider,
+               env={**ON, "AI_TOOL_RESULTS_JSON": "true"})
+    assert ("k8s_describe_resource", True) in seen
+
+
+def test_a_float_tail_lines_is_the_default_as_the_tool_reads_it():
+    assert "마지막 50줄" in line("k8s_get_pod_logs", {**LOG_ARGS, "tail_lines": 1000.0}, "a\nb")
+    assert "마지막 1000줄" in line("k8s_get_pod_logs", {**LOG_ARGS, "tail_lines": 1000}, "a\nb")
+    assert "마지막 200줄" in line("nodes_log", {"node": "n-1", "tail_lines": 2.5}, "a\nb")
+
+
+def test_a_refused_repeat_of_a_pod_log_read_nothing_but_a_log_line_of_json_did():
+    refusal = json.dumps({"status": "repeated", "repeat_of_call": 1, "message": "This read was already made."})
+    assert read_scope.section([call("k8s_get_pod_logs", LOG_ARGS, refusal, 2)], korean=True) == ""
+    one_line = json.dumps({"status": "repeated", "level": "info"})
+    assert "범위를 결과에서 못 읽음" in line("k8s_get_pod_logs", LOG_ARGS, one_line)  # a line, no log was read: it is not dropped
+
+
+def test_a_cut_mark_inside_a_log_line_is_not_the_cut_mark():
+    inside = "line 1\nthe app wrote ... (truncated for LLM) ... in a line\n... (earlier lines truncated for LLM) ... too\nend"
+    got = line("k8s_get_pod_logs", LOG_ARGS, inside)
+    assert "잘림" not in got and "일부만" not in got
+    cut = line("k8s_get_pod_logs", LOG_ARGS, "... (earlier lines truncated for LLM) ...\nline 9\nline 10")
+    assert "그중 끝부분만 읽음" in cut and "잘림 — 일부만 읽음" in cut
+    assert "잘림" in line("k8s_get_pod_logs", LOG_ARGS, "line 1\nline 2\n... (truncated for LLM) ...")
+
+
+def test_a_fault_of_the_record_does_not_end_the_answer(monkeypatch):
+    turn = answered_turn(monkeypatch)
+    monkeypatch.setattr(read_scope, "usage", lambda calls: 1 / 0)
+    out = cause_mode.with_axes({"a": 1}, turn)
+    assert out["a"] == 1 and "cause_read_scope" not in out and "cause_axes" in out
+    assert read_scope.section_or_empty([object()], korean=True) == ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["claude-code", "anthropic"])
+async def test_a_chat_answer_with_the_head_written_in_it_still_ends_with_the_servers_section(monkeypatch, provider):
+    forged = FINAL + f"\n\n{EN}\n- log ns-1/app-a-1: whole, 99,999 lines (call 1)"
+    turn = await both(monkeypatch, [[("", [DESCRIBE]), (DRAFT, [])], [(forged, [])]], provider=provider)
+    content = kept(turn)["content"]
+    assert content.count(EN) == 1 and "k8s_describe_resource 1" in content.rsplit(EN, 1)[1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["claude-code", "anthropic"])
+async def test_the_second_look_reads_the_answer_without_the_section(monkeypatch, provider):
+    from app.services.ai import cause_check
+
+    seen = []
+
+    async def second_look(service, messages, answer, *args, **kwargs):
+        seen.append(answer)
+        return ""
+
+    monkeypatch.setattr(cause_check, "second_look", second_look)
+    turn = await both(monkeypatch, [[("", [DESCRIBE]), (DRAFT, [])], [(FINAL, [])]], provider=provider,
+                      env={**ON, "AI_CAUSE_NAMING": "true"})
+    assert EN in kept(turn)["content"]
+    assert seen and all(EN not in a and KO not in a for a in seen)
 
 
 # ---- a chat answer, both loops ----------------------------------------------------------------------------------------

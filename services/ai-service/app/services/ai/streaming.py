@@ -1122,6 +1122,8 @@ async def session_chat_stream(
                     cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=step, text=llm_text)
                     llm_text = cause.tagged(llm_text)  # its call number first, as the hypotheses name it
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
+                if cause is not None:
+                    cause.recut(name, llm_text, limits.tool_result_chars(service))
                 return events, tool_results.for_model(name, llm_text, limits.tool_result_chars(service))
 
             while True:
@@ -1499,6 +1501,7 @@ async def session_chat_stream(
                         cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration,
                                      text=tool_message_content)
                         tool_message_content = cause.tagged(tool_message_content)  # its call number first (cause_ledger)
+                        cause.recut(function_name, tool_message_content, limits.tool_result_chars(service))
                     parts.append(("tool", call_id))
 
                     messages.append({
@@ -1572,7 +1575,7 @@ async def session_chat_stream(
                 # read before the answer's rest is shown: an answer asked about once more is not the one the loop ends with
                 again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
                                              steps_left=max_steps - iteration) if asking else None
-                if cause is not None and not concluding and (rest := cause.shown(assistant_content, scope=again is None)[shown:]):
+                if cause is not None and not concluding and (rest := cause.shown(assistant_content, scope=again is None, sent=shown)[shown:]):
                     # ai.causeMode: the answer has ended: the ruled-out hypotheses in its block's place (cause_ledger);
                     # one the conclusion is to take the place of waits (below)
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
@@ -1604,11 +1607,13 @@ async def session_chat_stream(
             if written:
                 assistant_content = written
                 turn_finish_reason = conclusion.finish_reason or turn_finish_reason
+        looked = assistant_content
         if cause is not None:
             cause.keep(assistant_content)  # ai.causeMode: the checks the answer the loop ended with still fails, its hypotheses
             written, assistant_content = assistant_content, cause.shown(assistant_content)
-            if written != assistant_content and messages and messages[-1].get("content") == written:
-                messages[-1] = {**messages[-1], "content": assistant_content}  # as causeNaming's second look reads it
+            looked = cause.shown(written, scope=False)  # as causeNaming's second look reads it: no section under its block
+            if written != looked and messages and messages[-1].get("content") == written:
+                messages[-1] = {**messages[-1], "content": looked}
         if concluding and assistant_content:
             # the conclusion's answer, or the reading model's, which waited for it, as the chat shows it (cause_ledger)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
@@ -1622,7 +1627,7 @@ async def session_chat_stream(
             # of the model that wrote the answer
             wrote = conclusion is not None and conclusion.wrote
             before = dict(turn_usage)
-            more = await cause_check.second_look(service, conclusion.sent if wrote else messages, assistant_content,
+            more = await cause_check.second_look(service, conclusion.sent if wrote else messages, looked,
                                                  tool_calls_log, tools, turn_usage,
                                                  earlier=cc_results if delegated and not wrote else None,
                                                  writer=conclusion.writer if wrote else None)

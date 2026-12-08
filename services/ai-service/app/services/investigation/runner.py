@@ -602,15 +602,17 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
             extra["result"]["cause_axes"] = cause.record()  # ai.causeMode: the axes read, tried and left
             extra["result"]["cause_checks"] = cause.record_checks()  # and the checks the notes named and the report fails
             if read_scope.on():
-                extra["result"]["cause_read_scope"] = read_scope.usage(cause.calls)
+                extra["result"]["cause_read_scope"] = read_scope.usage_or_none(cause.calls)
     if conclusion is not None:
         progress["cause_conclusion"] = conclusion.record(usage)
         if isinstance(extra.get("result"), dict):
             extra["result"]["cause_conclusion"] = progress["cause_conclusion"]
-    scope = read_scope.section(cause.calls, korean=inv_prompt.LANGUAGES.get(cfg.language, cfg.language) == "Korean") \
+    scope = read_scope.section_or_empty(cause.calls, korean=inv_prompt.LANGUAGES.get(cfg.language, cfg.language) == "Korean") \
         if cause is not None and read_scope.on() else ""
+    if scope:  # the section is the server's alone: the report's own lines of its head are taken out
+        answer = read_scope.without_heads(answer)
     return {
-        "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
+        "report": answer +(inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
         + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else "")
         + ("\n\n" + scope if scope else ""),
         "tool_calls": inv_verdict.writable(tool_log) if verdict_on else tool_log,

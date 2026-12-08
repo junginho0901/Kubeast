@@ -52,6 +52,7 @@ NOW_VALUE = _w("지금 값(최신 표본)", "value now (latest sample)")
 CUT = _w("잘림", "cut")
 CUT_PART = _w("잘림 — 일부만 읽음", "cut — only a part read")
 NOT_ALL = _w("일부 못 읽음", "a part not read")
+DIGEST = _w("사건 요약으로 줄여 받음", "received cut down to the incident digest")
 STATE = "state"
 
 
@@ -72,7 +73,7 @@ _NAME = re.compile(r"[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?")
 _PLACEHOLDER = re.compile(r"<(?:REDACTED:[A-Za-z0-9_.-]{1,40}|(?:EMAIL|PHONE|RRN|CARD)_\d{1,6})>")
 _KIND = re.compile(r"[A-Za-z][A-Za-z0-9]{0,62}")
 _TOOL = re.compile(r"[a-z][a-z0-9_]{0,63}")
-_DURATION = re.compile(r"(\d{1,5}[smhd]){1,3}")
+_DURATION = re.compile(r"(\d{1,5}[smh]){1,3}")  # as Go's time.ParseDuration reads one (no days)
 _RFC3339 = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})")
 _SERVER_WORDS = re.compile(r"[\w .,;:()/<>=+-]{1,100}", re.ASCII)
 
@@ -93,13 +94,10 @@ def _bool(args: dict, key: str) -> bool:
 def _int(args: dict, key: str, default: int) -> int:
     """As tool-server's argInt."""
     value = args.get(key)
-    if isinstance(value, bool):
+    if isinstance(value, bool) or isinstance(value, float):  # tool-server reads a number with Atoi: 1000.0 is no integer
         return default
-    if isinstance(value, (int, float)):
-        try:
-            return int(value)
-        except (ValueError, OverflowError):
-            return default
+    if isinstance(value, int):
+        return value
     if isinstance(value, str) and re.fullmatch(r"[+-]?\d{1,18}", value):
         return int(value)
     return default
@@ -146,7 +144,7 @@ def _server_words(value: Any) -> str:
 
 _TAG = re.compile(r"\A\[call \d+\]\n")
 _EARLIER_CUT = "... (earlier lines truncated for LLM) ..."  # formatters._cut_log_answer
-_OLDER_CUT = "… [older lines cut by tool-server"  # tool-server handlers_read.go logsCutNotice
+_OLDER_CUT = re.compile(r"^… \[older lines cut by tool-server: [^\n]+\]$", re.M)  # tool-server handlers_read.go logsCutNotice
 
 
 def _body(text: str) -> str:
@@ -167,8 +165,9 @@ def _marked(body: str, doc: Optional[dict]) -> tuple[bool, bool]:
     """(a mark or a field says only a part reached the model, and that part is the end)."""
     from app.services.ai.formatters import _CUT_MARK
 
-    end = _EARLIER_CUT in body or _OLDER_CUT in body or bool(doc and doc.get("truncated_for_llm"))
-    return end or _CUT_MARK in body, end
+    # where the cut writes its mark: the first line, the end, a line of its own (a log may hold the same words)
+    end = body.startswith(_EARLIER_CUT) or bool(_OLDER_CUT.search(body)) or bool(doc and doc.get("truncated_for_llm"))
+    return end or body.endswith(_CUT_MARK), end
 
 
 def _cut(body: str, doc: Optional[dict]) -> tuple:
@@ -324,7 +323,8 @@ def _pod_log(args: dict, body: str) -> Item:
         if first.startswith("# Pod log of "):
             m = whole.match(first)
             return (m and _whole_read(m, args, body)) or unknown
-    if body.startswith("# No line was read:"):
+    # the tail read writes this only as its whole answer: every line of it is a `# ` line (a log line may start with the words)
+    if body.startswith("# No line was read:") and all(ln.startswith("# ") for ln in body.split("\n") if ln.strip()):
         return Item("log", target, NO_LINE, _NONE, 0)
     count = _int(args, "tail_lines", _TAIL_DEFAULT)
     count = _TAIL_DEFAULT if count <= 0 else min(count, _TAIL_MAX)
@@ -490,7 +490,11 @@ def _read(name: str, args: dict, body: str) -> Optional[Item]:
         # as tool-server: a range with range=true or either end of one (handlers_feature.go isRange)
         if not (_bool(args, "range") or _str(args, "since_time") or _str(args, "until_time")):
             return Item(name, _NONE, _w("순간값(조회 시각)", "instant value (when asked)"), cut, 0)
-        words, known = _window(args, doc, _ALL_WINDOWS)
+        t1, t2 = (_time(doc.get("start")), _time(doc.get("end"))) if doc is not None else (None, None)
+        if t1 is not None and t2 is not None:  # the range the tool queried, whatever the arguments said
+            words, known = _w(f"창 {_span(t1, t2)}", f"window {_span(t1, t2)}"), True
+        else:
+            words, known = _window(args, doc, _ALL_WINDOWS)
         return Item(name, _NONE, _join((_w("범위", "range"), words), " "), cut, 0, known)
     words, known = _window(args, doc, _WINDOWED.get(name, _ALL_WINDOWS))
     return Item(name, target, words, cut, 0, known)
@@ -504,21 +508,34 @@ def scope_of(call: Any) -> Optional[Item]:
         from app.services.ai import repeats
 
         body = _body(call.text)
-        doc = _doc(body) if call.tool != "k8s_get_pod_logs" else None
+        doc = _doc(body)
         if doc is not None and doc.get("status") == repeats.STATUS:
-            return None
+            # a log may be one JSON line of the app's own: only the server's refusal has all of these keys
+            if call.tool != "k8s_get_pod_logs" or ("message" in doc and any(k in doc for k in ("repeat_of", "repeat_of_call"))):
+                return None
         item = _read(call.tool, call.args if isinstance(call.args, dict) else {}, body)
     except Exception as e:  # noqa: BLE001 - a fault of the reading says the range was not read
         from app.services.ai.debug_dump import log, safe_error
 
         log.warning("the range a call read could not be told: %s", safe_error(e))
         item = Item(call.tool, _NONE, UNKNOWN, _NONE, 0, False)
-    return None if item is None else item._replace(number=call.number)
+    if item is None:
+        return None
+    if call.number == 0 and item.group != STATE:  # call 0, the brief: the model got the read cut down to a digest
+        item = item._replace(words=_join((DIGEST, item.words)))
+    if getattr(call, "recut", False) and not item.cut[0]:  # ai.toolResultsJSON cut the result again for the model
+        item = item._replace(cut=CUT_PART)
+    return item._replace(number=call.number)
 
 
 # ---- the section -----------------------------------------------------------------------------------------------------
 
 _LABELS = {"log": ("로그", "log"), "events": ("이벤트", "events")}
+
+
+def without_heads(text: str) -> str:
+    """`text` without its lines that are the section's head in either language: the section is the server's alone."""
+    return "\n".join(ln for ln in text.split("\n") if ln.strip() not in HEADS)
 
 
 def _line(item: Item, i: int) -> str:
@@ -574,6 +591,28 @@ def section(calls: Sequence[Any], *, korean: bool, cited: Collection[int] = ()) 
         left = len(ranged) - MAX_LINES
         lines.append((f"- 외 {left}건", f"- and {left} more")[i])
     return "\n".join(lines)
+
+
+def section_or_empty(calls: Sequence[Any], *, korean: bool) -> str:
+    """section(), "" where it cannot be made: a fault of it never ends a report."""
+    try:
+        return section(calls, korean=korean)
+    except Exception as e:  # noqa: BLE001
+        from app.services.ai.debug_dump import log, safe_error
+
+        log.warning("the read-scope section could not be made: %s", safe_error(e))
+        return ""
+
+
+def usage_or_none(calls: Sequence[Any]) -> Optional[dict]:
+    """usage(), None where it cannot be made."""
+    try:
+        return usage(calls)
+    except Exception as e:  # noqa: BLE001
+        from app.services.ai.debug_dump import log, safe_error
+
+        log.warning("the read-scope record could not be made: %s", safe_error(e))
+        return None
 
 
 def usage(calls: Sequence[Any]) -> dict:
