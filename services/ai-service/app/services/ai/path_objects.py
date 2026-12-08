@@ -250,10 +250,10 @@ def _subject(asked: tuple, calls: Sequence[Call], path: Optional[dict]) -> tuple
 
 def _differs_call(workload: Ref, calls: Sequence[Call]) -> Optional[int]:
     """The first YAML read of the workload or one of its pods whose last line lists fields that differ from what kubectl
-    apply last set."""
+    apply last set; the brief's read (call 0) shows the model no such line."""
     if not workload.name:
         return None
-    return next((c.number for c in calls if c.ok and c.tool == "k8s_get_resource_yaml"
+    return next((c.number for c in calls if c.number > 0 and c.ok and c.tool == "k8s_get_resource_yaml"
                  and _reads_of_workload(c, workload) and cause_object.differs_entries(c.text)), None)
 
 

@@ -704,12 +704,9 @@ class Turn:
             return []
 
     def unread(self) -> list:
-        """The axes left: one that holds objects of the way by whether each was opened, any other by its calls."""
-        state = self._path_state()
-        held = {o.axis for o, _ in state}
-        left = {o.axis for o, how in state if how is None}
-        return [a for a in self.relevant
-                if (a in left if a in held else a not in self.read and a not in self.tried)]
+        """The axes left: one with an object of the way not opened, or that no call read as it was counted before."""
+        left = {o.axis for o, how in self._path_state() if how is None}
+        return [a for a in self.relevant if a in left or (a not in self.read and a not in self.tried)]
 
     def failing(self) -> bool:
         """The last round's calls all failed."""
@@ -807,7 +804,7 @@ class Turn:
             unread = [a for a in unread if a not in PAST_A_LOG]
             # but admission can have changed what it runs with (P2)
             objects = [o for o in objects if o.rule == "P2" or o.axis not in PAST_A_LOG]
-        held = {o.axis for o, _ in state}  # an axis with objects is named by them, not by its words
+        held = {o.axis for o, how in state if how is None}  # an axis with an object not opened is named by it, not by its words
         unread = [a for a in unread if a not in held]
         got = None if self.checked or draft is None else self._read_ledger(draft)
         found = [] if self.checked or draft is None else self.check(draft, got)
