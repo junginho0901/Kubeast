@@ -638,6 +638,20 @@ func (r *PostgresRegistry) LogSearchAuthSecretName(ctx context.Context, id ID) (
 	return *name, nil
 }
 
+// TraceStoreAuthSecretName returns the name of the Secret holding cluster id's
+// trace store Authorization header, or "" when none is set.
+func (r *PostgresRegistry) TraceStoreAuthSecretName(ctx context.Context, id ID) (string, error) {
+	var name *string
+	err := r.pool.QueryRow(ctx, `SELECT trace_store_auth_secret_name FROM clusters WHERE id = $1`, id).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil || name == nil {
+		return "", err
+	}
+	return *name, nil
+}
+
 // PrometheusAuthSecretName returns the name of the Secret holding cluster id's
 // Prometheus Authorization header, or "" when none is set.
 func (r *PostgresRegistry) PrometheusAuthSecretName(ctx context.Context, id ID) (string, error) {

@@ -344,6 +344,12 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		PrometheusURL: req.PrometheusURL, PrometheusClusterLabel: req.PrometheusClusterLabel, PrometheusService: req.PrometheusService,
 		PrometheusTenant: req.PrometheusTenant, LogSearchURL: req.LogSearchURL, LogSearchTenant: req.LogSearchTenant, LogSearchClusterLabel: req.LogSearchClusterLabel,
 		LogSearchService: req.LogSearchService,
+		TraceStoreURL:    req.TraceStoreURL, TraceStoreService: req.TraceStoreService, TraceStoreTenant: req.TraceStoreTenant,
+		TraceStoreClusterValue: req.TraceStoreClusterValue,
+	}
+	if verr := checkTraceStoreAfter(req, before); verr != nil {
+		response.Error(w, http.StatusBadRequest, verr.Error())
+		return
 	}
 	if verr := validateLogSearchService(req); verr != nil {
 		response.Error(w, http.StatusBadRequest, verr.Error())
@@ -442,14 +448,40 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			logSearchAuthChange = "set"
 		}
 	}
+	// The trace store's header goes to cluster-tracestore-<id> the same way.
+	traceStoreAuthChange := ""
+	if req.TraceStoreAuth != nil {
+		header, verr := traceStoreAuthHeader(*req.TraceStoreAuth)
+		if verr != nil {
+			response.Error(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+		if header == "" {
+			if name, _ := h.registry.TraceStoreAuthSecretName(r.Context(), id); name != "" && h.secrets != nil {
+				unnamed = append(unnamed, name)
+			}
+			cleared := ""
+			patch.TraceStoreAuthSecretName = &cleared
+			traceStoreAuthChange = "cleared"
+		} else {
+			if h.secrets == nil {
+				response.Error(w, http.StatusBadRequest, "no secret store configured for this deployment mode")
+				return
+			}
+			name := cluster.TraceStoreSecretName(id)
+			staged = append(staged, h.stageValue("trace store auth", name, cluster.TraceStoreAuthKey, header))
+			patch.TraceStoreAuthSecretName = &name
+			traceStoreAuthChange = "set"
+		}
+	}
 
 	// A patch that changes the connection sets a new config_version in the
 	// same row change, which commits only when the header Secrets are written.
 	meta, err := h.registry.UpdateMetaStoring(r.Context(), id, patch, secretWrites(staged))
 	if err != nil {
 		var asked interface{}
-		if promAuthChange != "" || logSearchAuthChange != "" {
-			asked = map[string]string{"prometheus_auth": promAuthChange, "log_search_auth": logSearchAuthChange}
+		if promAuthChange != "" || logSearchAuthChange != "" || traceStoreAuthChange != "" {
+			asked = map[string]string{"prometheus_auth": promAuthChange, "log_search_auth": logSearchAuthChange, "trace_store_auth": traceStoreAuthChange}
 		}
 		h.failClusterChange(w, r, payload, id, before, asked, staged, err)
 		return
@@ -465,14 +497,16 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	// tells one of them at once.
 	if req.PrometheusURL != nil || req.PrometheusClusterLabel != nil || req.PrometheusAuth != nil || req.PrometheusService != nil ||
 		req.PrometheusTenant != nil || req.LogSearchURL != nil || req.LogSearchTenant != nil || req.LogSearchClusterLabel != nil || req.LogSearchAuth != nil ||
-		req.LogSearchService != nil {
+		req.LogSearchService != nil || req.TraceStoreURL != nil || req.TraceStoreService != nil || req.TraceStoreAuth != nil ||
+		req.TraceStoreTenant != nil || req.TraceStoreClusterValue != nil {
 		h.invalidateK8sBundle(r, id)
 	}
 	after := struct {
 		*cluster.Meta
 		PrometheusAuthChange string `json:"prometheus_auth_change,omitempty"`
 		LogSearchAuthChange  string `json:"log_search_auth_change,omitempty"`
-	}{meta, promAuthChange, logSearchAuthChange}
+		TraceStoreAuthChange string `json:"trace_store_auth_change,omitempty"`
+	}{meta, promAuthChange, logSearchAuthChange, traceStoreAuthChange}
 	h.audit(r, "admin.cluster.update", payload, string(id), before, after, nil)
 	response.JSON(w, http.StatusOK, meta)
 }
