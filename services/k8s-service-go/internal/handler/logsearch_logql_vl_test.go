@@ -11,7 +11,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 )
 
-// A VictoriaLogs store that did not run the query is the caller's to fix: 400, as the structured reads answer it.
+// A VictoriaLogs store that did not run the query is the caller's to fix: 400, as /logsearch/logql answers it.
 func TestLogQLOnAVictoriaLogsClusterAnswers400WhenTheStoreDidNotRunIt(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)

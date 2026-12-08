@@ -267,11 +267,11 @@ func TestStoreAnswersAreWrapped(t *testing.T) {
 	s := v.searcher(t, nil)
 	_, err := s.Query(context.Background(), QueryRequest{Cluster: "self", Query: "boom", Start: time.Now().Add(-time.Hour), End: time.Now(), Limit: 5})
 	var se *StoreError
-	if !errors.As(err, &se) || se.Status != 400 || !strings.HasPrefix(se.Body, "VictoriaLogs could not run the LogsQL: eee") || len(se.Body) != len("VictoriaLogs could not run the LogsQL: ")+300 {
+	if !errors.As(err, &se) || se.Status != 400 || !strings.HasPrefix(se.Body, "VictoriaLogs could not run the LogsQL: eee") || len(se.Body) != len("VictoriaLogs could not run the LogsQL: ")+300 || !se.NotRun {
 		t.Fatalf("%v", err)
 	}
 	_, err = s.Query(context.Background(), QueryRequest{Cluster: "self", Query: "fine", Start: time.Now().Add(-time.Hour), End: time.Now(), Limit: 5})
-	if !errors.As(err, &se) || se.Status != 503 || se.Body != "down" {
+	if !errors.As(err, &se) || se.Status != 503 || se.Body != "down" || se.NotRun {
 		t.Fatalf("%v", err)
 	}
 }
