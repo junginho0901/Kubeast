@@ -11,6 +11,7 @@ import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
 import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
 import { ListPager } from '@/components/ListPager'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { useForbidden } from '@/services/forbiddenStore'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
@@ -44,6 +45,7 @@ export default function CustomResourceDefinitions() {
     queryKey: ['custom-resources', 'crds'],
     queryFn: rowsFirst(() => api.getCRDs(false)),
   })
+  const crdsRefused = useForbidden('crds')
   const canCreate = useCanCreate('resource.crd.create', { group: 'apiextensions.k8s.io', resource: 'customresourcedefinitions' })
 
   useKubeWatchList({
@@ -292,7 +294,7 @@ spec:
               )}
 
               {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={6} resource="custom-resources" searching={!!searchQuery.trim()} error={Array.isArray(crds) ? undefined : crdsError} onRetry={() => void readAgain()} />
+                <TableEmptyRow colSpan={6} resource="crds" searching={!!searchQuery.trim()} error={Array.isArray(crds) || crdsRefused ? undefined : crdsError} onRetry={() => void readAgain()} />
               )}
             </tbody>
               <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={6} />

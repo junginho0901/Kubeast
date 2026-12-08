@@ -14,12 +14,12 @@ export type EditChecks = {
 // The first field the edit window is refusing, in the order the fields are on the page: Save is off for it, and the footer says which.
 export function editBlock(c: EditChecks): EditBlock | null {
   if (!c.nameFilled) return 'name'
-  if (!c.authComplete) return 'promAuth'
   if (!c.serviceValid) return 'promService'
   if (c.promUrlProblem) return 'promUrl'
-  if (!c.lsAuthComplete) return 'lsAuth'
+  if (!c.authComplete) return 'promAuth'
   if (c.lsUrlProblem) return 'lsUrl'
   if (c.lsServiceProblem) return 'lsService'
+  if (!c.lsAuthComplete) return 'lsAuth'
   if (!c.traceValid) return 'trace'
   return null
 }
