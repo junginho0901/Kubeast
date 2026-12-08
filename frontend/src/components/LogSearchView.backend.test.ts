@@ -57,8 +57,8 @@ describe('EditClusterDialog log store fields', () => {
     const html = dialog()
     expect(html).toContain('https://loki.example.com')
     expect(html).toContain('loki/loki:3100')
-    expect(html).toContain('Tenant (X-Scope-OrgID)')
     expect(html).toContain('For a multi-tenant Loki.')
+    expect(html).not.toContain('AccountID')
     expect(html).not.toContain('victorialogs')
   })
 
@@ -69,7 +69,8 @@ describe('EditClusterDialog log store fields', () => {
     expect(html).toContain('Tenant (AccountID[:ProjectID])')
     expect(html).toContain('AccountID:ProjectID (numbers). Empty = 0:0.')
     expect(html).not.toContain('https://loki.example.com')
-    expect(html).not.toContain('X-Scope-OrgID')
+    expect(html).not.toContain('For a multi-tenant Loki.')
+    expect(html).not.toContain('loki/loki:3100')
   })
 })
 
