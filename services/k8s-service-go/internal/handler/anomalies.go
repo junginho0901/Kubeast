@@ -536,6 +536,8 @@ func (h *Handler) traceChecksRefusal(r *http.Request, namespace string, win anom
 		return "no trace store for this cluster (features.traceStore)"
 	case !payload.HasPermissionForCluster("resource.pod.read", string(id)):
 		return "reading traces needs resource.pod.read on this cluster"
+	case h.jaegerTraces():
+		return "this trace store (Jaeger) does not provide the trace checks"
 	}
 	if both := 2 * win.Length(); both > h.traceStore.Config().MaxRange {
 		return fmt.Sprintf("the window and the one before (%s) are longer than the trace store reads at once (features.traceStore.maxRange %s)", both, h.traceStore.Config().MaxRange)

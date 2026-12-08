@@ -321,6 +321,70 @@ func TestJaegerTagsAndMetrics(t *testing.T) {
 	}
 }
 
+// A store several clusters share lists every cluster's services: not served at a URL, where the
+// scope cannot be put on the list; by Service each cluster has its own store.
+func TestJaegerServiceListOfAStoreSeveralClustersUseIsNotServed(t *testing.T) {
+	f := newFakeJaeger(t, answering(recorded(t, "services")))
+	cfg := jaegerConfig()
+	cfg.URL = f.srv.URL
+	cfg.Clusters = map[string]string{"self": "demo", "other": "other-demo"}
+	s, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []string{"self", "other"} {
+		_, err := s.Tags(context.Background(), Scope{Cluster: c}, "", "service.name", winStart, winEnd)
+		if !errors.Is(err, ErrNotServed) || !strings.Contains(err.Error(), "another cluster's") || len(f.requests) != 0 {
+			t.Fatalf("%s: %v, %d requests", c, err, len(f.requests))
+		}
+	}
+	// the names a filter may use are no cluster's, and a search still keeps to the cluster
+	if res, err := s.Tags(context.Background(), self, "", "", winStart, winEnd); err != nil || len(res.Scopes) != 2 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if res, err := search(s, self, `{ resource.service.name = "basket-api" }`, 20, 3); err != nil || len(res.Traces) != 0 {
+		// the recorded answer is the services list, which holds no spans
+		t.Fatalf("%+v %v", res, err)
+	}
+	// by Service the list stays
+	cfg.URL = ""
+	cfg.JaegerServices = serviceStore(t, f, nil, "a/jaeger:16686").cfg.JaegerServices
+	by, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by.ProxyClient = func(context.Context) (string, *http.Client, error) { return f.srv.URL, f.srv.Client(), nil }
+	by.ProxyAllowed = func(context.Context, string, string) (bool, error) { return true, nil }
+	if res, err := by.Tags(context.Background(), self, "", "service.name", winStart, winEnd); err != nil || len(res.Values) != 3 {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+func TestJaegerResultsLeaveOutItsConversionMarker(t *testing.T) {
+	f := newFakeJaeger(t, answering(recorded(t, "search_basket")))
+	s := urlStore(t, f)
+	if !strings.Contains(string(recorded(t, "search_basket")), "internal.span.format") {
+		t.Fatal("the recording has no marker")
+	}
+	res, err := s.Trace(context.Background(), self, traceA, time.Time{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sp := range res.Spans {
+		if _, ok := sp.Attributes["internal.span.format"]; ok {
+			t.Fatalf("%+v", sp)
+		}
+	}
+	if res.Spans[0].Attributes["http.status_code"] == "" && res.Spans[1].Attributes["http.status_code"] == "" {
+		t.Fatalf("the span's own attributes went too: %+v", res.Spans)
+	}
+	// a condition on it matches nothing
+	found, err := search(s, self, `{ resource.service.name = "basket-api" && span.internal.span.format = "otlp" }`, 20, 3)
+	if err != nil || len(found.Traces) != 0 {
+		t.Fatalf("%+v %v", found, err)
+	}
+}
+
 func TestJaegerServicePath(t *testing.T) {
 	ctx := context.Background()
 	q := `{ resource.service.name = "basket-api" }`

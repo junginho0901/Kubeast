@@ -12,8 +12,7 @@
       "status": "ERROR",
       "attributes": {
         "http.route": "/basket",
-        "http.status_code": "502",
-        "internal.span.format": "otlp"
+        "http.status_code": "502"
       }
     },
     {
@@ -29,7 +28,6 @@
       "statusMessage": "upstream refused",
       "attributes": {
         "http.status_code": "500",
-        "internal.span.format": "otlp",
         "retry": "false"
       }
     },
@@ -41,10 +39,7 @@
       "name": "call basket",
       "kind": "CLIENT",
       "start": "2026-12-08T00:40:00.1Z",
-      "durationMs": 750,
-      "attributes": {
-        "internal.span.format": "otlp"
-      }
+      "durationMs": 750
     }
   ],
   "total": 3,

@@ -275,3 +275,4 @@ async def test_a_jaeger_trace_store_changes_the_trace_tools_words_and_has_no_met
     assert json.dumps(await _gated({"traceStore": store})) == was
     assert features.JAEGER_SEARCH.startswith("Search the cluster's trace store (Jaeger): ")
     assert "{ resource.service.name = \"<service>\" }" in features.JAEGER_SEARCH
+    assert "Look for errors with status = error, not span.error." in features.JAEGER_SEARCH

@@ -5,16 +5,16 @@
    {"key":"k8s.namespace.name","value":{"stringValue":"shop"}}]},
   "scopeSpans":[{"spans":[
    {"spanId":"AKGhoaGhoQE=","name":"GET /basket","kind":"SPAN_KIND_SERVER","startTimeUnixNano":"1796690400000000000","endTimeUnixNano":"1796690400900000000",
-    "attributes":[{"key":"http.route","value":{"stringValue":"/basket"}},{"key":"http.status_code","value":{"intValue":"502"}},{"key":"internal.span.format","value":{"stringValue":"otlp"}}],
+    "attributes":[{"key":"http.route","value":{"stringValue":"/basket"}},{"key":"http.status_code","value":{"intValue":"502"}}],
     "status":{"code":"STATUS_CODE_ERROR"}},
    {"spanId":"AKGhoaGhoQI=","parentSpanId":"AKGhoaGhoQE=","name":"call basket","kind":"SPAN_KIND_CLIENT","startTimeUnixNano":"1796690400100000000","endTimeUnixNano":"1796690400850000000",
-    "attributes":[{"key":"internal.span.format","value":{"stringValue":"otlp"}}],"status":{}}]}]},
+    "status":{}}]}]},
  {"resource":{"attributes":[
    {"key":"service.name","value":{"stringValue":"basket-api"}},
    {"key":"k8s.cluster.name","value":{"stringValue":"demo"}},
    {"key":"k8s.namespace.name","value":{"stringValue":"shop"}}]},
   "scopeSpans":[{"spans":[
    {"spanId":"AKGhoaGhoQM=","parentSpanId":"AKGhoaGhoQI=","name":"POST /items","kind":"SPAN_KIND_SERVER","startTimeUnixNano":"1796690400120000000","endTimeUnixNano":"1796690400820000000",
-    "attributes":[{"key":"http.status_code","value":{"intValue":"500"}},{"key":"retry","value":{"boolValue":false}},{"key":"internal.span.format","value":{"stringValue":"otlp"}}],
+    "attributes":[{"key":"http.status_code","value":{"intValue":"500"}},{"key":"retry","value":{"boolValue":false}}],
     "status":{"message":"upstream refused","code":"STATUS_CODE_ERROR"}}]}]}
 ]}}

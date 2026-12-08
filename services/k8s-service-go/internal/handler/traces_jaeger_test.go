@@ -9,9 +9,41 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
 )
+
+func TestAnomalyTraceChecksSayAJaegerStoreDoesNotProvideThem(t *testing.T) {
+	f, _ := newJaegerFixture(t, func(http.ResponseWriter, *http.Request) {})
+	f.h.cfg = config.Config{AnomalyRankEnabled: true}
+	f.h.anomalySrc = &fakeAnomalies{}
+	f.h.anomalyNow = func() time.Time { return anomalyNow }
+	w := httptest.NewRecorder()
+	f.h.GetNamespaceAnomalies(w, logSearchRequestAs("/api/v1/namespaces/shop/anomalies", "self", "shop", podReader))
+	var res anomaly.Result
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("%d %v %s", w.Code, err, w.Body)
+	}
+	for _, check := range anomaly.TraceChecks {
+		found := false
+		for _, n := range res.NotRun {
+			if n.Check == check {
+				found = true
+				if n.Reason != "this trace store (Jaeger) does not provide the trace checks" || strings.Contains(n.Reason, "Tempo") {
+					t.Errorf("%s: %q", check, n.Reason)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s was not listed as not run", check)
+		}
+	}
+	if len(f.requests) != 0 {
+		t.Fatalf("the store was asked %d times", len(f.requests))
+	}
+}
 
 // newJaegerFixture is newTraceFixture over a Jaeger store: at a URL, or with
 // refs through an API server as the person.

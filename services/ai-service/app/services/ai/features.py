@@ -237,7 +237,7 @@ JAEGER_SEARCH = (
     "Search the cluster's trace store (Jaeger): the newest traces (limit, max 20) with the spans that matched. Write one "
     "filter { resource.service.name = \"<service>\" } with optional && name = \"<operation>\", && status = error, "
     "&& duration > 500ms (or >=, <, <=), && span.<attribute> = <value>, && resource.<attribute> = <value>; nothing else "
-    "is served (no ||, >>, !=, =~, | or metrics). Find service names with traces_tags(tag=\"service.name\") instead of "
+    "is served (no ||, >>, !=, =~, | or metrics). Look for errors with status = error, not span.error. Find service names with traces_tags(tag=\"service.name\") instead of "
     "guessing. For \"slow\" requests do not guess a threshold: get the distribution with traces_compare first. Kubeast "
     "keeps only your cluster's and namespace's spans (effective_query shows what ran). {\"status\":\"unavailable\"} = no "
     "trace store for this cluster. Only offered where the cluster has a trace store."

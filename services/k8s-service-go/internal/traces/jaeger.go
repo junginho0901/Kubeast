@@ -187,6 +187,17 @@ func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client,
 	return resp.StatusCode, body, nil
 }
 
+// withoutJaegerMarker leaves out the attribute Jaeger puts on every span it
+// converts from OTLP: it says nothing about the span.
+func withoutJaegerMarker(attrs []keyValue) []keyValue {
+	for i, kv := range attrs {
+		if kv.Key == "internal.span.format" {
+			return append(append([]keyValue{}, attrs[:i]...), attrs[i+1:]...)
+		}
+	}
+	return attrs
+}
+
 // jaegerBatches are the answers' resource spans, a span two Services both hold
 // kept once.
 func jaegerBatches(bodies [][]byte) ([]resourceSpans, error) {
@@ -206,6 +217,7 @@ func jaegerBatches(bodies [][]byte) ([]resourceSpans, error) {
 			for i := range rs.ScopeSpans {
 				kept := rs.ScopeSpans[i].Spans[:0]
 				for _, s := range rs.ScopeSpans[i].Spans {
+					s.Attributes = withoutJaegerMarker(s.Attributes)
 					key := hexID(s.TraceID) + "/" + hexID(s.SpanID)
 					if !seen[key] {
 						kept = append(kept, s)
@@ -400,6 +412,9 @@ func (j *jaeger) tags(ctx context.Context, p jaegerProxy, tag, namespace string)
 	}
 	if namespace != "" {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no namespace: a grant limited to namespaces cannot list them: %w", ErrNotServed)
+	}
+	if !j.byPath() && len(j.cfg.Clusters) > 1 {
+		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a store several clusters use would show another cluster's: %w", ErrNotServed)
 	}
 	answers, err := j.read(ctx, p, "/api/v3/services", nil)
 	if err != nil {
