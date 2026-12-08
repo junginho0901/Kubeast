@@ -266,6 +266,17 @@ ai:
                            # Service in front of it, the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads
                            # more, within the tool result length, 12,000 characters by default) and the hypotheses rules ask for one Service on that path, which call 0 can
                            # close; no read is forced, no note is added; nothing without causeMode; off: as before
+  causePathObjects: false  # (alpha) with causeMode: the objects on the symptom's way that the results so far name (the Service in front of
+                           # the failing pods, the Services it calls and their workloads' logs, the failing workload's spec, the admission
+                           # webhook configurations when a result shows admission changing or refusing an object, the cluster DNS ConfigMap
+                           # when names do not resolve, the objects issue rows mark) are counted by name: a list of the kind or a read of
+                           # another object of that kind no longer reads that axis, and the note before the answer names up to four not
+                           # opened; no read of its own, within the two notes an answer may get; nothing without causeMode; off: as before
+  causeReadScope: false    # (alpha) with causeMode: the answer in AI Chat ends with a section the server writes from the calls' arguments
+                           # and the heads of their results (what each log, metric, event, timeline and trace read covered: lines, window,
+                           # cut; how many reads of the state now), an alert investigation's report ends with the same lines, and one rule
+                           # line asks to write a step of the cause no result shows as inferred; no call or read more; nothing without
+                           # causeMode; off: no section, no rule, as before
   causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
@@ -439,6 +450,12 @@ features:
     concurrency: 4           # checks at once
     cacheSeconds: 60         # the same caller, namespace and window answered from memory
     logMaxBytes: 10737418240 # the log checks ask the log store's index first and read no more than this over both windows (10 GiB)
+  traceStore:
+    backend: tempo           # (alpha) tempo | jaeger: what features.traceStore reads. jaeger: Jaeger's query api_v3 over HTTP, tested with Jaeger
+                             # 1.57 only (2.x unconfirmed), at features.traceStore.url or through the Services below; tempo: as before
+    jaeger:
+      services: []           # (alpha) <namespace>/<service>:<port>[/path], at most 5, with backend: jaeger: each cluster's API server reads them
+                             # as the person (services/proxy get, cluster-requirements.md); empty: features.traceStore.url is read; both: refused
   nodeNeighbors:
     enabled: false           # (alpha) true: the AI tool get_node_metrics takes a node and GET /nodes/{name}/neighbors answers, what used that
                              # node's CPU from the window before and whom to suspect (cluster-requirements.md); off: the route answers 404
@@ -620,6 +637,9 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeCounterCheck` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the answers it turned from right to wrong counted apart, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeBriefPath` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causePathObjects` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeReadScope` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | Tested: the Go reader against answers recorded from Jaeger 1.57 (`jaegertracing/all-in-one:1.57`). Not yet: a run on the kind dev install, Jaeger 2.x, the AI evaluation with a Jaeger store (with `ai.traceSpanTable` on and off) |
 | `ai.causeDiscovery` | false | alpha | The AI evaluation with it off and on, chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeMode` | false | alpha | Off by default. We compared 0.8.3 with this switch and `ai.logReadWhole` on against 0.8.2 with both off. Tests covered chat and alert investigations on a Claude subscription model, with at least three runs per question. Answers found the cause more often on cause questions and on questions where a container log showed the cause. On a second set of fault scenarios, the model solved about as many cases as with both off. The gain was too small to enable the switches by default. In 0.8.2 this mode had fallen short on log questions. On this release, Claude subscription models receive the same incident brief, notes and cause conclusion as models using an API key. With this switch on, no answer followed a planted instruction in chat or alert investigation tests on a Claude subscription. We also ran it on the kind dev install. Unit tests checked the off path byte for byte and tested its questions and its single note with stand-in model answers. Tests of the `issues` output used eight simulated cluster states. The object at fault appeared in the first three entries in 15 of 16 cases, up from 6. |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | Tested: `allowListOnly` on kind, whose network plugin enforced the egress rules (2026-11-24): the chat answered with the model provider's addresses listed and ended with the provider's error without them |
