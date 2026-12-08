@@ -1,0 +1,8 @@
+# Kubeast on the Loki of scripts/kind-logsearch.sh with the seed lines readable as Kubeast cluster "default"
+# (cluster value kind-dev), so deploy/victorialogs/smoke.sh sends the same requests to Loki and to VictoriaLogs.
+# scripts/kind-victorialogs.sh loki puts the cluster value back to kubeast-b.
+features:
+  logSearch:
+    clusters:
+      self: kubeast
+      default: kind-dev

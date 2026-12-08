@@ -1,0 +1,12 @@
+# Kubeast back on the Loki of scripts/kind-logsearch.sh after kubeast-values.yaml: the backend and the label names that
+# file changed are set to the chart's defaults again (deploy/kind/logsearch-values.yaml sets neither).
+features:
+  logSearch:
+    backend: loki
+    queryMaxBytes: 0
+    labels:
+      cluster: k8s_cluster_name
+      namespace: k8s_namespace_name
+      pod: k8s_pod_name
+      container: k8s_container_name
+      service: service_name

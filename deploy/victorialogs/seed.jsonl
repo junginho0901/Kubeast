@@ -1,0 +1,15 @@
+{"_time": "@M110@", "_msg": "error: upstream timeout after 5000ms", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M100@", "_msg": "info: started listening on 8080", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M90@", "_msg": "error: db failed code 57", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "worker-a-1", "k8s.container.name": "worker", "service.name": "worker"}
+{"_time": "@M80@", "_msg": "ERROR connection refused to 10.0.0.7", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-b", "k8s.pod.name": "web-b-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M70@", "_msg": "error: must not be read through kind-dev", "k8s.cluster.name": "other", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M60@", "_msg": "error: boundary line at the end of the first window", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M50@", "_msg": "error: upstream timeout after 4800ms", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M45@", "_msg": "error: hidden shell line", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "kubeast-node-shell", "k8s.pod.name": "shell-1", "k8s.container.name": "shell", "service.name": "shell"}
+{"_time": "@M40@", "_msg": "error: new shape never seen before 91", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "worker-a-1", "k8s.container.name": "worker", "service.name": "worker"}
+{"_time": "@M35@", "_msg": "error: node stream line without a namespace", "k8s.cluster.name": "kind-dev", "k8s.pod.name": "node-1", "k8s.container.name": "kubelet", "service.name": "kubelet"}
+{"_time": "@M30@", "_msg": "warn: slow request 123ms", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-b", "k8s.pod.name": "web-b-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M25@", "_msg": "said \"quoted\" and 'single' and `tick`", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M24@", "_msg": "path C:\\temp\\x and a\\\"b", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M23@", "_msg": "오류 발생: 한글 ✓ naïve", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M20@", "_msg": "other cluster only line", "k8s.cluster.name": "other", "k8s.namespace.name": "vl-b", "k8s.pod.name": "web-b-1", "k8s.container.name": "api", "service.name": "web", "only.other.field": "x"}
