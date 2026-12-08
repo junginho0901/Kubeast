@@ -772,6 +772,8 @@ export interface ClusterFeatures {
   logFiles?: { enabled: boolean; maxLines: number; namespaces: string[] }
   // Log store search (Loki): the clusters it is configured for, and its limits.
   logSearch?: { enabled: boolean; clusters: string[]; logql?: boolean; backend?: 'loki' | 'victorialogs'; defaultBackend?: 'victorialogs'; defaultRangeMinutes?: number; maxRangeMinutes?: number; maxLines?: number }
+  // Trace store reads (Tempo, Jaeger, VictoriaTraces): the clusters it is configured for; backend only for a cluster whose store is not Tempo.
+  traceStore?: { enabled: boolean; clusters: string[]; backend?: 'jaeger' | 'victoriatraces' }
   // Trace links: URL templates with {{traceId}} {{cluster}} {{namespace}} {{pod}} {{container}} {{service}}.
   tracing?: { enabled: boolean; traceUrl?: string; searchUrl?: string }
   // Optimization → apply without restart (pod resize subresource, server 1.35+).

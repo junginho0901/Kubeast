@@ -4464,6 +4464,30 @@
           "discover_off": "no URL registered for this cluster, and discovery is off (features.prometheus.discover=false)"
         }
       },
+      "traceStore": {
+        "title": "Trace store",
+        "hint": "Leave everything empty to read the deployment's trace store (features.traceStore). Pick a kind and enter an address when this cluster's traces live in another Tempo, Jaeger or VictoriaTraces — it is used for this cluster only.",
+        "kind": "Trace store kind",
+        "kindNone": "Deployment's store",
+        "kindTempo": "Tempo",
+        "kindJaeger": "Jaeger",
+        "kindVt": "VictoriaTraces",
+        "url": "URL",
+        "service": "Or a Service in the cluster",
+        "serviceHint": "namespace/service:port, https: before the name for TLS, read through the cluster's API server as the person reading, who needs get on that Service's services/proxy.",
+        "serviceInvalid": "Use namespace/[https:]service:port[/path], for example tracing/tempo:3200.",
+        "serviceWithUrl": "Name the store by its URL or by its Service, not both: clear one of them.",
+        "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none.",
+        "problemKind": "Pick the kind of trace store.",
+        "tenant": "Tenant",
+        "tenantHintTempo": "For a multi-tenant Tempo (X-Scope-OrgID). Leave empty otherwise.",
+        "tenantHintJaeger": "Jaeger takes no tenant: leave it empty.",
+        "tenantHintVt": "For VictoriaTraces: AccountID, or AccountID:ProjectID (numbers). Empty = 0:0.",
+        "value": "Cluster attribute value",
+        "valueHint": "The value of the cluster attribute (k8s.cluster.name) this cluster's spans carry in that store — every read is limited to it.",
+        "valueRequired": "Enter the cluster attribute value: every read of this cluster is limited to it.",
+        "auth": "Authentication"
+      },
       "logSearch": {
         "title": "Log search",
         "hint": "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another Loki — it is used for this cluster only.",

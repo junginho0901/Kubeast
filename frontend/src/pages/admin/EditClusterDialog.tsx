@@ -13,7 +13,9 @@ import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/servi
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
-import { effectiveLogStoreKind, initialLogStore, logStorePatch, logStoreServiceProblem, type LogStoreKind } from './logStoreService'
+import TraceStoreFields from './TraceStoreFields'
+import { useTraceStoreForm } from './traceStoreService'
+import { effectiveLogStoreKind,initialLogStore, logStorePatch, logStoreServiceProblem, type LogStoreKind } from './logStoreService'
 
 // Edit a registered cluster: rename, (external only) rotate its kubeconfig
 // when credentials change, and name an external Prometheus source and the
@@ -45,6 +47,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const { data: features } = useQuery<ClusterFeatures>({ queryKey: ['cluster-features', currentCluster], queryFn: () => api.getClusterFeatures(), enabled: false })
   const initialLs = initialLogStore(cluster.log_search_url ?? '', cluster.log_search_service ?? '')
   const [lsKind, setLsKind] = useState<LogStoreKind>(initialLs.kind)
+  const trace = useTraceStoreForm(cluster)
   const defaultKind = features?.logSearch?.defaultBackend ?? 'loki'
   const vl = effectiveLogStoreKind(lsKind, features?.logSearch?.defaultBackend) === 'victorialogs'
 
@@ -102,9 +105,10 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     Object.keys(lsStorePatch).length > 0 ||
     lsTenant.trim() !== (cluster.log_search_tenant ?? '') ||
     lsLabel.trim() !== (cluster.log_search_cluster_label ?? '') ||
-    lsAuthChanged
+    lsAuthChanged ||
+    trace.dirty
   const canSave =
-    displayName.trim() !== '' && dirty && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && !saving
+    displayName.trim() !== '' && dirty && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && trace.valid && !saving
 
   const save = async () => {
     setSaving(true)
@@ -120,7 +124,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (authType === 'none' && cluster.prometheus_auth) patch.prometheus_auth = { type: 'none' }
       if (authType === 'bearer') patch.prometheus_auth = { type: 'bearer', token: token.trim() }
       if (authType === 'basic') patch.prometheus_auth = { type: 'basic', username, password }
-      Object.assign(patch, lsStorePatch)
+      Object.assign(patch, lsStorePatch, trace.patch)
       if (lsTenant.trim() !== (cluster.log_search_tenant ?? '')) patch.log_search_tenant = lsTenant.trim()
       if (lsLabel.trim() !== (cluster.log_search_cluster_label ?? '')) patch.log_search_cluster_label = lsLabel.trim()
       if (lsAuthType === 'none' && cluster.log_search_auth) patch.log_search_auth = { type: 'none' }
@@ -441,6 +445,8 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             </p>
           )}
         </div>
+
+        {features?.traceStore?.enabled && <TraceStoreFields form={trace} />}
 
         {error && (
           <div className="mt-3 rounded-lg border border-red-700/60 bg-red-900/30 px-3 py-2 text-xs text-red-300">
