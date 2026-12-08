@@ -390,7 +390,8 @@ ai:
   # ModelConfig controller (and no CRD on a fresh install — an existing CRD and
   # its ModelConfigs are kept), the gateway answers /api/v1/ai with 503, and the
   # screens hide the AI chat, the floating assistant, the AI admin pages and the
-  # MCP section.
+  # MCP section. k8s-service's timeline changes routes and Service selectors
+  # stay off too: timelineChanges, timelineChangesMore and quietChanges render false.
   enabled: true
   openaiApiKey: ""
   anthropicApiKey: ""

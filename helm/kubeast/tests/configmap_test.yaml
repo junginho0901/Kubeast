@@ -1670,3 +1670,37 @@ tests:
       - equal:
           path: data.MODULES_ON
           value: deploy
+
+  - it: leaves k8s-service's timeline changes and quiet changes off when the AI is off, whatever their values say
+    set:
+      ai.enabled: false
+      ai.timelineChanges: true
+      ai.timelineChangesMore: true
+      ai.quietChanges: true
+    asserts:
+      - equal:
+          path: data.AI_TIMELINE_CHANGES
+          value: "false"
+      - equal:
+          path: data.AI_TIMELINE_CHANGES_MORE
+          value: "false"
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "false"
+
+  - it: renders the same three keys as set when the AI is on
+    set:
+      ai.enabled: true
+      ai.timelineChanges: true
+      ai.timelineChangesMore: true
+      ai.quietChanges: true
+    asserts:
+      - equal:
+          path: data.AI_TIMELINE_CHANGES
+          value: "true"
+      - equal:
+          path: data.AI_TIMELINE_CHANGES_MORE
+          value: "true"
+      - equal:
+          path: data.AI_QUIET_CHANGES
+          value: "true"

@@ -151,9 +151,9 @@ data:
   AI_TOOL_RESULTS_JSON: {{ dig "toolResultsJSON" false .Values.ai | quote }}
   AI_TRACE_SPAN_TABLE: {{ dig "traceSpanTable" false .Values.ai | quote }}
   AI_YAML_SPEC_FIRST: {{ dig "yamlSpecFirst" true .Values.ai | quote }}
-  AI_TIMELINE_CHANGES: {{ .Values.ai.timelineChanges | quote }}
-  AI_TIMELINE_CHANGES_MORE: {{ dig "timelineChangesMore" true .Values.ai | quote }}
-  AI_QUIET_CHANGES: {{ dig "quietChanges" true .Values.ai | quote }}
+  AI_TIMELINE_CHANGES: {{ and .Values.ai.enabled .Values.ai.timelineChanges | quote }}
+  AI_TIMELINE_CHANGES_MORE: {{ and .Values.ai.enabled (dig "timelineChangesMore" true .Values.ai) | quote }}
+  AI_QUIET_CHANGES: {{ and .Values.ai.enabled (dig "quietChanges" true .Values.ai) | quote }}
   AI_CAUSE_QUESTIONS: {{ dig "causeQuestions" false .Values.ai | quote }}
   AI_FAULT_ONSET: {{ dig "faultOnset" true .Values.ai | quote }}
   {{- if dig "causeCounterCheck" true .Values.ai }}
