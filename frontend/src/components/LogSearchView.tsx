@@ -44,6 +44,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
   const { currentCluster } = useCluster()
   const { data: features } = useClusterFeatures()
   const logqlAllowed = !!features?.logSearch?.logql
+  const vl = features?.logSearch?.backend === 'victorialogs'
   const maxMinutes = features?.logSearch?.maxRangeMinutes || 1440
   const traceUrl = traceTemplates(features)?.traceUrl
   const traceHref = (l: LogSearchLine) =>
@@ -179,8 +180,8 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
             maxLength={4096}
             rows={sm ? 2 : 3}
             spellCheck={false}
-            placeholder={t('clusterView.logSearch.logqlPlaceholder', '{} |= "error" | json | level="error"')}
-            aria-label={t('clusterView.logSearch.logqlLabel', 'LogQL query')}
+            placeholder={vl ? t('clusterView.logSearch.logsqlPlaceholder', '{k8s.container.name="api"} error') : t('clusterView.logSearch.logqlPlaceholder', '{} |= "error" | json | level="error"')}
+            aria-label={vl ? t('clusterView.logSearch.logsqlLabel', 'LogsQL query') : t('clusterView.logSearch.logqlLabel', 'LogQL query')}
             className={`${sm ? 'text-xs min-w-[140px]' : 'text-sm min-w-[260px]'} flex-1 rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-ink placeholder:text-slate-500 focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400`}
           />
         ) : (
@@ -209,11 +210,13 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
               type="button"
               data-testid="logsearch-logql"
               aria-pressed={logql}
-              title={t('clusterView.logSearch.logqlTitle', 'Write the query yourself. The cluster and namespace matchers are added to every selector.')}
+              title={vl
+                ? t('clusterView.logSearch.logsqlTitle', 'Write the query yourself in LogsQL (VictoriaLogs). The cluster and namespace filter is added to the query and its subqueries.')
+                : t('clusterView.logSearch.logqlTitle', 'Write the query yourself. The cluster and namespace matchers are added to every selector.')}
               onClick={() => setLogql((v) => !v)}
               className={`${sm ? 'h-8 px-2 text-xs' : 'h-10 px-3 text-sm'} rounded-lg border font-mono transition-colors ${logql ? toggleOn : toggleOff}`}
             >
-              {t('clusterView.logSearch.logql', 'LogQL')}
+              {vl ? t('clusterView.logSearch.logsql', 'LogsQL') : t('clusterView.logSearch.logql', 'LogQL')}
             </button>
           )}
           {!logql && (
@@ -255,11 +258,16 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
       </form>
       <p className={`text-xs text-slate-500 ${sm ? '' : 'mt-3'}`} data-testid="logsearch-summary">
         {submitted && !busy && !error
-          ? t('clusterView.logSearch.summary', '{{count}} lines from the last {{range}} · {{bytes}} scanned.', {
-              count: lines.length,
-              range: rangeLabel(minutes),
-              bytes: formatBytes(bytes),
-            }) + ' '
+          ? (vl
+              ? t('clusterView.logSearch.summaryNoBytes', '{{count}} lines from the last {{range}}.', {
+                  count: lines.length,
+                  range: rangeLabel(minutes),
+                })
+              : t('clusterView.logSearch.summary', '{{count}} lines from the last {{range}} · {{bytes}} scanned.', {
+                  count: lines.length,
+                  range: rangeLabel(minutes),
+                  bytes: formatBytes(bytes),
+                })) + ' '
           : ''}
         {t('clusterView.logSearch.notice', 'Lines come from the log store, including pods that are gone. Each search is recorded in the audit log.')}
       </p>

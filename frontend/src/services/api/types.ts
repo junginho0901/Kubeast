@@ -771,7 +771,7 @@ export interface ClusterFeatures {
   // Log files inside containers; namespaces empty = every namespace.
   logFiles?: { enabled: boolean; maxLines: number; namespaces: string[] }
   // Log store search (Loki): the clusters it is configured for, and its limits.
-  logSearch?: { enabled: boolean; clusters: string[]; logql?: boolean; defaultRangeMinutes?: number; maxRangeMinutes?: number; maxLines?: number }
+  logSearch?: { enabled: boolean; clusters: string[]; logql?: boolean; backend?: 'victorialogs'; defaultRangeMinutes?: number; maxRangeMinutes?: number; maxLines?: number }
   // Trace links: URL templates with {{traceId}} {{cluster}} {{namespace}} {{pod}} {{container}} {{service}}.
   tracing?: { enabled: boolean; traceUrl?: string; searchUrl?: string }
   // Optimization → apply without restart (pod resize subresource, server 1.35+).

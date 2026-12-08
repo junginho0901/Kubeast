@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Upload, Loader2, Activity } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { useCluster } from '@/contexts/ClusterContext'
 
 import { ModalFrame } from '@/components/ModalFrame'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import { modalButton } from '@/components/modalStyles'
 import { clustersApi, type ClusterMeta, type ClusterPatch } from '@/services/api/clusters'
 import { api } from '@/services/api'
-import type { LogSearchStatus, PrometheusStatus } from '@/services/api/types'
+import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/services/api/types'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
@@ -38,6 +40,10 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const { t } = useTranslation()
   const tr = (k: string, d: string, opts?: Record<string, unknown>) => t(k, { defaultValue: d, ...opts })
   const isSelf = cluster.is_self_cluster || cluster.mode === 'in_cluster'
+  // Reads the features the app already holds (Layout asks for them); enabled: false, so the dialog sends no request of its own.
+  const { currentCluster } = useCluster()
+  const { data: features } = useQuery<ClusterFeatures>({ queryKey: ['cluster-features', currentCluster], queryFn: () => api.getClusterFeatures(), enabled: false })
+  const vl = features?.logSearch?.backend === 'victorialogs'
 
   const [displayName, setDisplayName] = useState(cluster.display_name)
   const [kubeconfig, setKubeconfig] = useState('')
@@ -332,14 +338,16 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
         <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-logsearch">
           <p className="text-sm font-semibold text-ink">{tr('cluster.edit.logSearch.title', 'Log search')}</p>
           <p className="mt-1 text-[11px] text-slate-500">
-            {tr('cluster.edit.logSearch.hint', "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another Loki — it is used for this cluster only.")}
+            {vl
+              ? tr('cluster.edit.logSearch.hintVl', "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another VictoriaLogs — it is used for this cluster only.")
+              : tr('cluster.edit.logSearch.hint', "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another Loki — it is used for this cluster only.")}
           </p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.url', 'URL')}</label>
           <input
             data-testid="edit-logsearch-url"
             value={lsUrl}
             onChange={(e) => setLsUrl(e.target.value)}
-            placeholder={tr('cluster.edit.logSearch.urlPlaceholder', 'https://loki.example.com')}
+            placeholder={vl ? tr('cluster.edit.logSearch.urlPlaceholderVl', 'https://victorialogs.example.com') : tr('cluster.edit.logSearch.urlPlaceholder', 'https://loki.example.com')}
             className={inputClass}
           />
           <UrlFieldProblem problem={lsUrlProblem} testId="edit-logsearch-url-problem" />
@@ -348,21 +356,25 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             data-testid="edit-logsearch-service"
             value={lsService}
             onChange={(e) => setLsService(e.target.value)}
-            placeholder="loki/loki:3100"
+            placeholder={vl ? tr('cluster.edit.logSearch.servicePlaceholderVl', 'victorialogs/victorialogs:9428') : 'loki/loki:3100'}
             className={inputClass}
           />
           <p className={`mt-1 text-[11px] ${lsServiceProblem ? 'text-red-400' : 'text-slate-500'}`} data-testid="edit-logsearch-service-hint">
             {lsServiceProblem === 'invalid'
-              ? tr('cluster.edit.logSearch.serviceInvalid', 'Use namespace/[https:]service:port[/path], for example loki/loki:3100.')
+              ? (vl
+                ? tr('cluster.edit.logSearch.serviceInvalidVl', 'Use namespace/[https:]service:port[/path], for example victorialogs/victorialogs:9428.')
+                : tr('cluster.edit.logSearch.serviceInvalid', 'Use namespace/[https:]service:port[/path], for example loki/loki:3100.'))
               : lsServiceProblem === 'withUrl'
                 ? tr('cluster.edit.logSearch.serviceWithUrl', 'Name the store by its URL or by its Service, not both: clear one of them.')
                 : lsServiceProblem === 'withAuth'
                   ? tr('cluster.edit.logSearch.serviceWithAuth', "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none.")
-                  : tr('cluster.edit.logSearch.serviceHint', "namespace/service:port, https: before the name for TLS (loki/https:loki-gateway:443), read through the cluster's API server as the person searching, who needs get on that Service's services/proxy. Its Loki holds this cluster's logs.")}
+                  : vl
+                    ? tr('cluster.edit.logSearch.serviceHintVl', "namespace/service:port, https: before the name for TLS (victorialogs/https:victorialogs:9428), read through the cluster's API server as the person searching, who needs get on that Service's services/proxy. Its VictoriaLogs holds this cluster's logs.")
+                    : tr('cluster.edit.logSearch.serviceHint', "namespace/service:port, https: before the name for TLS (loki/https:loki-gateway:443), read through the cluster's API server as the person searching, who needs get on that Service's services/proxy. Its Loki holds this cluster's logs.")}
           </p>
-          <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.tenant', 'Tenant (X-Scope-OrgID)')}</label>
+          <label className={`${labelClass} mt-3`}>{vl ? tr('cluster.edit.logSearch.tenantVl', 'Tenant (AccountID[:ProjectID])') : tr('cluster.edit.logSearch.tenant', 'Tenant (X-Scope-OrgID)')}</label>
           <input data-testid="edit-logsearch-tenant" value={lsTenant} onChange={(e) => setLsTenant(e.target.value)} className={inputClass} />
-          <p className="mt-1 text-[11px] text-slate-500">{tr('cluster.edit.logSearch.tenantHint', 'For a multi-tenant Loki. Leave empty otherwise.')}</p>
+          <p className="mt-1 text-[11px] text-slate-500">{vl ? tr('cluster.edit.logSearch.tenantHintVl', 'For VictoriaLogs with tenants: AccountID, or AccountID:ProjectID (numbers). Empty = 0:0.') : tr('cluster.edit.logSearch.tenantHint', 'For a multi-tenant Loki. Leave empty otherwise.')}</p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.label', 'Cluster label value')}</label>
           <input data-testid="edit-logsearch-label" value={lsLabel} onChange={(e) => setLsLabel(e.target.value)} className={inputClass} />
           <p className="mt-1 text-[11px] text-slate-500">
