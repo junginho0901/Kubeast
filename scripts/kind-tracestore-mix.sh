@@ -47,9 +47,14 @@ SEED_NS="tracestore-seed"
 SEED_STAMP="${TMS_SEED_STAMP:-$ROOT/.tracestore-seed-at}"
 OWN="${TRACESTORE_OWN_CLUSTER:-self}"      # Kubeast id of the first cluster, its value kubeast (the installation's Tempo)
 OTHER="${TRACESTORE_OTHER_CLUSTER:-default}" # Kubeast id of the second cluster, its value kubeast-b
-STRADDLE_TP="${STRADDLE_TP:-5a5a0000000000000000000000000001}"
-STRADDLE_JG="${STRADDLE_JG:-5a5a0000000000000000000000000002}"
-STRADDLE_VT="${STRADDLE_VT:-5a5a0000000000000000000000000003}"
+# The straddle trace IDs carry a nonce that `seed` writes to STRADDLE_NONCE_FILE, so a second seed makes new traces and never a
+# second span with the same traceId and spanId (the store would return either). No file = the old fixed IDs (nonce 000000000000).
+STRADDLE_NONCE_FILE="${TMS_STRADDLE_NONCE:-$ROOT/.tracestore-straddle-nonce}"
+STRADDLE_NONCE="$(head -n 1 "$STRADDLE_NONCE_FILE" 2>/dev/null || true)"
+STRADDLE_NONCE="${STRADDLE_NONCE:-000000000000}"
+STRADDLE_TP="${STRADDLE_TP:-5a5a${STRADDLE_NONCE}0000000000000001}"
+STRADDLE_JG="${STRADDLE_JG:-5a5a${STRADDLE_NONCE}0000000000000002}"
+STRADDLE_VT="${STRADDLE_VT:-5a5a${STRADDLE_NONCE}0000000000000003}"
 
 main_kubectl() { kubectl --kubeconfig "$KUBECONFIG_PATH" --context "kind-$MAIN" "$@"; }
 store_kubectl() { kubectl --kubeconfig <(kind get kubeconfig --name "$STORE") "$@"; }
@@ -105,6 +110,12 @@ straddle_job() {
 }
 
 seed() {
+  local nonce
+  nonce="$(printf '%012x' "$(date +%s)")"
+  [ "$nonce" != "$STRADDLE_NONCE" ] || { echo "kit: a seed ran in this second already (nonce $nonce)" >&2; exit 1; }
+  echo "$nonce" >"$STRADDLE_NONCE_FILE"
+  STRADDLE_NONCE="$nonce"
+  STRADDLE_TP="5a5a${nonce}0000000000000001"; STRADDLE_JG="5a5a${nonce}0000000000000002"; STRADDLE_VT="5a5a${nonce}0000000000000003"
   store_kubectl create namespace "$SEED_NS" --dry-run=client -o yaml | store_kubectl apply -f - >/dev/null
   store_kubectl -n "$SEED_NS" delete job --all --ignore-not-found --wait >/dev/null
   local tp="tempo.tempo.svc:4318" jg="jaeger-otlp.tracing-b.svc:4318" vt="victoria-traces.victoriatraces.svc:10428"
@@ -404,7 +415,9 @@ check() {
     local seed_at=""
     [ -f "$SEED_STAMP" ] && seed_at="$(head -n 1 "$SEED_STAMP")"
     if [ -n "$seed_at" ]; then
-      TMS_START="$(date -u -j -v-1H -f %Y-%m-%dT%H:%M:%SZ "$seed_at" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "$seed_at - 1 hour" +%Y-%m-%dT%H:%M:%SZ)"
+      # start 15 minutes before the stamp (the stamp is written when the seed ends, its jobs ran in the 5 minutes before): spans of
+      # earlier seeds in the store are outside the window; a seed less than 15 minutes after another still has them inside
+      TMS_START="$(date -u -j -v-15M -f %Y-%m-%dT%H:%M:%SZ "$seed_at" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "$seed_at - 15 minutes" +%Y-%m-%dT%H:%M:%SZ)"
       TMS_END="$(date -u -j -v+1H -f %Y-%m-%dT%H:%M:%SZ "$seed_at" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "$seed_at + 1 hour" +%Y-%m-%dT%H:%M:%SZ)"
     else
       echo "no seed stamp ($SEED_STAMP): the TM-S window is the clock's, two runs will differ" >&2
