@@ -12,6 +12,9 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 // ErrNotConfigured is a read on a cluster with no trace store entry.
@@ -30,6 +33,8 @@ type Store struct {
 	cfg    Config
 	tempo  *tempo
 	jaeger *jaeger // set with the jaeger backend
+	// registered reads the URL a cluster registered (storeurl's address rule).
+	registered *http.Client
 
 	// ProxyClient and ProxyAllowed read a store Service as the person: the
 	// cluster's API server and their client, and their get on its
@@ -37,8 +42,29 @@ type Store struct {
 	ProxyClient  func(ctx context.Context) (string, *http.Client, error)
 	ProxyAllowed func(ctx context.Context, namespace, name string) (bool, error)
 
+	// OwnStore is the trace store cluster id names for itself, nil for none;
+	// OwnStoreClusters lists the clusters that name one.
+	OwnStore         func(ctx context.Context, id string) *Place
+	OwnStoreClusters func(ctx context.Context) []string
+
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
+}
+
+// Place is a trace store a cluster registered for itself.
+type Place struct {
+	// Kind is tempo, jaeger or victoriatraces.
+	Kind       string
+	URL        string
+	AuthHeader string
+	Tenant     string
+	// Service is read through the cluster's API server as the person; URL,
+	// AuthHeader and Registered are then not used.
+	Service *logsearch.ServiceRef
+	// Registered: the URL came from a cluster's registration, not the chart.
+	Registered bool
+	// ClusterValue is the value of the cluster attribute this cluster's spans carry there.
+	ClusterValue string
 }
 
 // New validates cfg and returns a store.
@@ -47,7 +73,8 @@ func New(cfg Config) (*Store, error) {
 		return nil, err
 	}
 	t := newTempo(cfg)
-	s := &Store{cfg: cfg, tempo: t, users: map[string]*rate.Limiter{}}
+	t.vt = cfg.Backend == BackendVictoriaTraces
+	s := &Store{cfg: cfg, tempo: t, registered: storeurl.Client(cfg.Timeout), users: map[string]*rate.Limiter{}}
 	if cfg.Backend == BackendJaeger {
 		s.jaeger = newJaeger(cfg, t)
 	}
@@ -61,13 +88,124 @@ func (s *Store) proxy() jaegerProxy {
 // Config returns the configuration the store was built with.
 func (s *Store) Config() Config { return s.cfg }
 
+// reader is the store one cluster's reads go to and the value of the cluster
+// attribute its spans carry there.
+type reader struct {
+	kind   string
+	tempo  *tempo
+	jaeger *jaeger // set for a Jaeger store
+	value  string
+}
+
+// own is the store cluster id names for itself, when it names one with a cluster value.
+func (s *Store) own(ctx context.Context, id string) *Place {
+	if s.OwnStore == nil {
+		return nil
+	}
+	if p := s.OwnStore(ctx, id); p != nil && p.ClusterValue != "" {
+		return p
+	}
+	return nil
+}
+
+// at picks cluster id's store: its own, else the install's when it lists the cluster.
+func (s *Store) at(ctx context.Context, id string) (reader, error) {
+	if p := s.own(ctx, id); p != nil {
+		switch p.Kind {
+		case BackendTempo, BackendJaeger, BackendVictoriaTraces:
+			return s.readerOf(*p), nil
+		}
+		return reader{}, ErrNotConfigured
+	}
+	value, ok := s.cfg.Clusters[id]
+	if !ok {
+		return reader{}, ErrNotConfigured
+	}
+	return reader{kind: s.installKind(), tempo: s.tempo, jaeger: s.jaeger, value: value}, nil
+}
+
+func (s *Store) installKind() string {
+	if s.cfg.Backend == "" {
+		return BackendTempo
+	}
+	return s.cfg.Backend
+}
+
+// readerOf builds the readers of a registered store: structs only, the HTTP client is the Store's.
+func (s *Store) readerOf(p Place) reader {
+	cfg := s.cfg
+	cfg.Backend, cfg.AuthHeader, cfg.Tenant = p.Kind, p.AuthHeader, p.Tenant
+	cfg.URL, cfg.JaegerServices = strings.TrimRight(p.URL, "/"), nil
+	t := &tempo{cfg: cfg, http: s.registered, vt: p.Kind == BackendVictoriaTraces}
+	if p.Service != nil {
+		cfg.URL, cfg.AuthHeader = "", ""
+		if p.Kind == BackendJaeger {
+			cfg.JaegerServices = []logsearch.ServiceRef{*p.Service}
+		}
+		t.cfg, t.service, t.proxy = cfg, p.Service, s.proxy()
+	}
+	r := reader{kind: p.Kind, tempo: t, value: p.ClusterValue}
+	if p.Kind == BackendJaeger {
+		if p.Service != nil {
+			t.service = nil
+		}
+		r.jaeger = newJaeger(cfg, t)
+	}
+	return r
+}
+
+// scoped is at with the scope's matchers and resource attributes.
+func (s *Store) scoped(ctx context.Context, sc Scope) (reader, []Matcher, map[string]string, error) {
+	rd, err := s.at(ctx, sc.Cluster)
+	if err != nil {
+		return reader{}, nil, nil, err
+	}
+	m := []Matcher{{Attribute: "resource." + s.cfg.ClusterAttribute, Value: rd.value}}
+	attrs := map[string]string{s.cfg.ClusterAttribute: rd.value}
+	if sc.Namespace != "" {
+		m = append(m, Matcher{Attribute: "resource." + s.cfg.NamespaceAttribute, Value: sc.Namespace})
+		attrs[s.cfg.NamespaceAttribute] = sc.Namespace
+	}
+	return rd, m, attrs, nil
+}
+
 // Configured reports whether cluster id has trace reads.
-func (s *Store) Configured(_ context.Context, id string) bool {
+func (s *Store) Configured(ctx context.Context, id string) bool {
 	if s == nil {
 		return false
 	}
+	if s.own(ctx, id) != nil {
+		return true
+	}
 	_, ok := s.cfg.Clusters[id]
 	return ok
+}
+
+// Kind is the kind of store cluster id reads: its own, else the install's.
+func (s *Store) Kind(ctx context.Context, id string) string {
+	if p := s.own(ctx, id); p != nil {
+		return p.Kind
+	}
+	return s.installKind()
+}
+
+// ClusterIDs lists the clusters with trace reads, sorted: the install's and those that name a store of their own.
+func (s *Store) ClusterIDs(ctx context.Context) []string {
+	set := map[string]bool{}
+	for id := range s.cfg.Clusters {
+		set[id] = true
+	}
+	if s.OwnStoreClusters != nil {
+		for _, id := range s.OwnStoreClusters(ctx) {
+			set[id] = true
+		}
+	}
+	ids := make([]string, 0, len(set))
+	for id := range set {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 // Allow takes one read from user's budget.
@@ -90,29 +228,6 @@ type Scope struct {
 	Namespace string
 }
 
-func (s *Store) matchers(sc Scope) ([]Matcher, map[string]string, error) {
-	value, ok := s.cfg.Clusters[sc.Cluster]
-	if !ok {
-		return nil, nil, ErrNotConfigured
-	}
-	m := []Matcher{{Attribute: "resource." + s.cfg.ClusterAttribute, Value: value}}
-	attrs := map[string]string{s.cfg.ClusterAttribute: value}
-	if sc.Namespace != "" {
-		m = append(m, Matcher{Attribute: "resource." + s.cfg.NamespaceAttribute, Value: sc.Namespace})
-		attrs[s.cfg.NamespaceAttribute] = sc.Namespace
-	}
-	return m, attrs, nil
-}
-
-// scopedQuery is query with the scope in every spanset filter.
-func (s *Store) scopedQuery(sc Scope, query string) (string, error) {
-	m, _, err := s.matchers(sc)
-	if err != nil {
-		return "", err
-	}
-	return InjectScope(query, m)
-}
-
 // Search runs a TraceQL search on the scope's spans.
 func (s *Store) Search(ctx context.Context, sc Scope, query string, start, end time.Time, limit, spss int) (SearchResult, error) {
 	if limit < 1 || limit > s.cfg.MaxTraces {
@@ -121,30 +236,41 @@ func (s *Store) Search(ctx context.Context, sc Scope, query string, start, end t
 	if spss < 1 || spss > 10 {
 		spss = 3
 	}
-	if s.jaeger != nil {
-		_, attrs, err := s.matchers(sc)
-		if err != nil {
-			return SearchResult{}, err
-		}
-		return s.jaeger.search(ctx, s.proxy(), query, attrs, start, end, limit, spss)
-	}
-	q, err := s.scopedQuery(sc, query)
+	rd, m, attrs, err := s.scoped(ctx, sc)
 	if err != nil {
 		return SearchResult{}, err
 	}
-	return s.tempo.search(ctx, q, start, end, limit, spss)
+	if rd.jaeger != nil {
+		return rd.jaeger.search(ctx, s.proxy(), query, attrs, start, end, limit, spss)
+	}
+	if rd.kind == BackendVictoriaTraces && containsOr(query) {
+		return SearchResult{}, orRefused{}
+	}
+	q, err := InjectScope(query, m)
+	if err != nil {
+		return SearchResult{}, err
+	}
+	res, err := rd.tempo.search(ctx, q, start, end, limit, spss)
+	if rd.kind == BackendVictoriaTraces && err == nil {
+		res, res.Hidden = dropForeignSpans(res, attrs)
+	}
+	return res, err
 }
 
 // Metrics runs a TraceQL metrics query (rate(), quantile_over_time() …) on
 // the scope's spans.
 func (s *Store) Metrics(ctx context.Context, sc Scope, query string, start, end time.Time, step time.Duration) (MetricsResult, error) {
-	if s.jaeger != nil {
-		if _, _, err := s.matchers(sc); err != nil {
-			return MetricsResult{}, err
-		}
+	rd, m, _, err := s.scoped(ctx, sc)
+	if err != nil {
+		return MetricsResult{}, err
+	}
+	if rd.jaeger != nil {
 		return MetricsResult{Series: []Series{}}, ErrNotServed
 	}
-	q, err := s.scopedQuery(sc, query)
+	if rd.kind == BackendVictoriaTraces && containsOr(query) {
+		return MetricsResult{}, orRefused{}
+	}
+	q, err := InjectScope(query, m)
 	if err != nil {
 		return MetricsResult{}, err
 	}
@@ -154,7 +280,7 @@ func (s *Store) Metrics(ctx context.Context, sc Scope, query string, start, end 
 	if step < 15*time.Second {
 		step = 15 * time.Second
 	}
-	return s.tempo.metrics(ctx, q, start, end, step.Truncate(time.Second))
+	return rd.tempo.metrics(ctx, q, start, end, step.Truncate(time.Second))
 }
 
 var traceIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{1,32}$`)
@@ -183,15 +309,15 @@ func (s *Store) Trace(ctx context.Context, sc Scope, traceID string, start, end 
 	if err := CheckTraceID(traceID); err != nil {
 		return TraceResult{}, err
 	}
-	_, attrs, err := s.matchers(sc)
+	rd, _, attrs, err := s.scoped(ctx, sc)
 	if err != nil {
 		return TraceResult{}, err
 	}
 	var res TraceResult
-	if s.jaeger != nil {
-		res, err = s.jaeger.trace(ctx, s.proxy(), padHex(traceID, 32), attrs)
+	if rd.jaeger != nil {
+		res, err = rd.jaeger.trace(ctx, s.proxy(), padHex(traceID, 32), attrs)
 	} else {
-		res, err = s.tempo.trace(ctx, padHex(traceID, 32), start, end, attrs)
+		res, err = rd.tempo.trace(ctx, padHex(traceID, 32), start, end, attrs)
 	}
 	if err == nil && len(res.Spans) == 0 {
 		return res, ErrNotFound // the trace has no span in the scope: as if it were not there
@@ -212,20 +338,21 @@ func (s *Store) Tags(ctx context.Context, sc Scope, scopeName, tag string, start
 	if tag != "" && !tagName.MatchString(tag) {
 		return TagsResult{}, fmt.Errorf("%w: tag %q", ErrInvalidRequest, tag)
 	}
-	if s.jaeger != nil {
-		if _, _, err := s.matchers(sc); err != nil {
-			return TagsResult{}, err
-		}
-		return s.jaeger.tags(ctx, s.proxy(), tag, sc.Namespace)
+	rd, m, _, err := s.scoped(ctx, sc)
+	if err != nil {
+		return TagsResult{}, err
 	}
-	q, err := s.scopedQuery(sc, "{}")
+	if rd.jaeger != nil {
+		return rd.jaeger.tags(ctx, s.proxy(), tag, sc.Namespace)
+	}
+	q, err := InjectScope("{}", m)
 	if err != nil {
 		return TagsResult{}, err
 	}
 	if tag != "" {
-		return s.tempo.tagValues(ctx, tag, q, start, end)
+		return rd.tempo.tagValues(ctx, tag, q, start, end)
 	}
-	res, err := s.tempo.tags(ctx, scopeName, q, start, end)
+	res, err := rd.tempo.tags(ctx, scopeName, q, start, end)
 	if names, ok := res.Scopes["intrinsic"]; ok {
 		kept := names[:0]
 		for _, n := range names {

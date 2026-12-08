@@ -111,7 +111,7 @@ func (j *jaeger) read(ctx context.Context, p jaegerProxy, path string, params ur
 	}
 	notServed := false
 	for _, svc := range may {
-		status, body, err := j.proxyGet(ctx, host, client, svc, path, params, left)
+		status, body, err := proxyGet(ctx, host, client, svc, path, params, left, nil)
 		if err != nil {
 			return out, err
 		}
@@ -150,12 +150,12 @@ func (j *jaeger) read(ctx context.Context, p jaegerProxy, path string, params ur
 	return out, errNoJaeger
 }
 
-// proxyGet reads path of svc through the cluster's API server on the person's
+// proxyGet (also the Tempo and VictoriaTraces reader's way through a Service) reads path of svc through the cluster's API server on the person's
 // client, following a redirect only under that Service's proxy path. The
 // store's own Authorization header is not sent: it would replace the person's.
 // The answer may be up to limit bytes: what the Services before it left of the
 // answers' size.
-func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client, svc logsearch.ServiceRef, path string, params url.Values, limit int64) (int, []byte, error) {
+func proxyGet(ctx context.Context, host string, client *http.Client, svc logsearch.ServiceRef, path string, params url.Values, limit int64, headers map[string]string) (int, []byte, error) {
 	host = strings.TrimRight(host, "/")
 	if !strings.Contains(host, "://") {
 		host = "https://" + host
@@ -169,6 +169,9 @@ func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client,
 		return 0, nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 	c := *client // a copy: rest.HTTPClientFor can give http.DefaultClient
 	c.CheckRedirect = proxypath.Follow
 	failed := func(err error) (int, []byte, error) {

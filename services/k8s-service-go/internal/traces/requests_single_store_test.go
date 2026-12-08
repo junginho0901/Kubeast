@@ -66,7 +66,9 @@ func TestSingleStoreRequestsAreTheBytesTheyWere(t *testing.T) {
 		ctx := context.Background()
 		sc := Scope{Cluster: "self", Namespace: "shop"}
 		reads := map[string]func(){
-			"1_search":  func() { _, _ = s.Search(ctx, sc, `{ resource.service.name = "basket-api" && duration >= 500ms }`, winStart, winEnd, 7, 2) },
+			"1_search": func() {
+				_, _ = s.Search(ctx, sc, `{ resource.service.name = "basket-api" && duration >= 500ms }`, winStart, winEnd, 7, 2)
+			},
 			"2_metrics": func() { _, _ = s.Metrics(ctx, sc, `{ } | rate()`, winStart, winEnd, time.Minute) },
 			"3_trace":   func() { _, _ = s.Trace(ctx, sc, traceA, winStart, winEnd) },
 			"4_names":   func() { _, _ = s.Tags(ctx, sc, "", "", winStart, winEnd) },

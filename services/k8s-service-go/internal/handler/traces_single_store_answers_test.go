@@ -106,13 +106,13 @@ func TestSingleStoreAnswersAreTheBytesTheyWere(t *testing.T) {
 		const q = "&since=30m"
 		search := `{ resource.service.name = "basket-api" }`
 		out := map[string]interface{}{
-			"1_search": answer(h.TraceSearchNamespace, logSearchRequestAs(traceTarget("/api/v1/namespaces/shop/traces/search", search)+q, "self", "shop", podReader)),
+			"1_search":  answer(h.TraceSearchNamespace, logSearchRequestAs(traceTarget("/api/v1/namespaces/shop/traces/search", search)+q, "self", "shop", podReader)),
 			"2_metrics": answer(h.TraceMetricsNamespace, logSearchRequestAs(traceTarget("/api/v1/namespaces/shop/traces/metrics", `{ } | rate()`)+q, "self", "shop", podReader)),
-			"3_trace": answer(h.TraceGetNamespace, withTraceID(logSearchRequestAs("/api/v1/namespaces/shop/traces/trace/"+singleTraceID, "self", "shop", podReader), singleTraceID)),
-			"4_names": answer(h.TraceTagsAll, logSearchRequestAs("/api/v1/traces/tags?since=30m", "self", "", podReader)),
-			"5_values": answer(h.TraceTagsAll, logSearchRequestAs("/api/v1/traces/tags?since=30m&tag=resource.service.name", "self", "", podReader)),
+			"3_trace":   answer(h.TraceGetNamespace, withTraceID(logSearchRequestAs("/api/v1/namespaces/shop/traces/trace/"+singleTraceID, "self", "shop", podReader), singleTraceID)),
+			"4_names":   answer(h.TraceTagsAll, logSearchRequestAs("/api/v1/traces/tags?since=30m", "self", "", podReader)),
+			"5_values":  answer(h.TraceTagsAll, logSearchRequestAs("/api/v1/traces/tags?since=30m&tag=resource.service.name", "self", "", podReader)),
 		}
-		feature, _ := json.Marshal(h.traceStoreFeature())
+		feature, _ := json.Marshal(h.traceStoreFeature(context.Background()))
 		out["6_features"] = json.RawMessage(feature)
 		got[name] = out
 		srv.Close()

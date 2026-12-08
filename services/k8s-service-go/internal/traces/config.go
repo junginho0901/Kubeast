@@ -23,15 +23,16 @@ import (
 
 // The backends a trace store is read as, and the most Jaeger Services listed.
 const (
-	BackendTempo      = "tempo"
-	BackendJaeger     = "jaeger"
-	maxJaegerServices = 5
+	BackendTempo          = "tempo"
+	BackendJaeger         = "jaeger"
+	BackendVictoriaTraces = "victoriatraces"
+	maxJaegerServices     = 5
 )
 
 // Config is the trace store configuration (chart features.traceStore).
 type Config struct {
 	Enabled bool
-	// Backend is what answers: tempo ("" too) or jaeger.
+	// Backend is what answers: tempo ("" too), jaeger or victoriatraces.
 	Backend string
 	// JaegerServices are Jaeger query Services read through each cluster's API
 	// server as the person; empty reads URL.
@@ -126,9 +127,9 @@ var attributeName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.\-]*$`)
 // one cluster's spans. Only called when Enabled.
 func (c Config) Validate() error {
 	switch c.Backend {
-	case "", BackendTempo, BackendJaeger:
+	case "", BackendTempo, BackendJaeger, BackendVictoriaTraces:
 	default:
-		return fmt.Errorf("TRACE_STORE_BACKEND must be tempo or jaeger, not %q", c.Backend)
+		return fmt.Errorf("TRACE_STORE_BACKEND must be tempo, jaeger or victoriatraces, not %q", c.Backend)
 	}
 	if c.jaegerServicesErr != nil {
 		return c.jaegerServicesErr
@@ -142,20 +143,27 @@ func (c Config) Validate() error {
 	if c.Backend == BackendJaeger && c.Tenant != "" {
 		return fmt.Errorf("TRACE_STORE_TENANT: Jaeger is read without a tenant header")
 	}
-	switch {
-	case len(c.JaegerServices) > 0:
-		if c.URL != "" {
-			return fmt.Errorf("TRACE_STORE_URL and TRACE_STORE_JAEGER_SERVICES are two ways to one store: set one")
+	if c.Backend == BackendVictoriaTraces && c.Tenant != "" && !ValidVictoriaTracesTenant(c.Tenant) {
+		return fmt.Errorf("TRACE_STORE_TENANT: VictoriaTraces takes AccountID or AccountID:ProjectID, numbers up to 4294967295")
+	}
+	// no URL, no Services and no clusters: every cluster names its own store
+	installStore := c.URL != "" || len(c.JaegerServices) > 0 || len(c.Clusters) > 0
+	if installStore {
+		switch {
+		case len(c.JaegerServices) > 0:
+			if c.URL != "" {
+				return fmt.Errorf("TRACE_STORE_URL and TRACE_STORE_JAEGER_SERVICES are two ways to one store: set one")
+			}
+		case !strings.HasPrefix(c.URL, "http://") && !strings.HasPrefix(c.URL, "https://"):
+			return fmt.Errorf("TRACE_STORE_URL must be an http(s) URL")
 		}
-	case !strings.HasPrefix(c.URL, "http://") && !strings.HasPrefix(c.URL, "https://"):
-		return fmt.Errorf("TRACE_STORE_URL must be an http(s) URL")
 	}
 	for name, v := range map[string]string{"cluster": c.ClusterAttribute, "namespace": c.NamespaceAttribute} {
 		if !attributeName.MatchString(v) {
 			return fmt.Errorf("trace store %s attribute %q is not an attribute name", name, v)
 		}
 	}
-	if len(c.Clusters) == 0 {
+	if installStore && len(c.Clusters) == 0 {
 		return fmt.Errorf("TRACE_STORE_CLUSTERS lists no cluster (Kubeast cluster ID → value of the cluster attribute)")
 	}
 	for id, v := range c.Clusters {

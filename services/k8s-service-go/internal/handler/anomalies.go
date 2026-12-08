@@ -536,7 +536,7 @@ func (h *Handler) traceChecksRefusal(r *http.Request, namespace string, win anom
 		return "no trace store for this cluster (features.traceStore)"
 	case !payload.HasPermissionForCluster("resource.pod.read", string(id)):
 		return "reading traces needs resource.pod.read on this cluster"
-	case h.jaegerTraces():
+	case h.traceKind(ctx, string(id)) == traces.BackendJaeger:
 		return "this trace store (Jaeger) does not provide the trace checks"
 	}
 	if both := 2 * win.Length(); both > h.traceStore.Config().MaxRange {
@@ -731,6 +731,8 @@ func (h *Handler) traceChecks(r *http.Request, run func(func(context.Context)), 
 				mu.Lock()
 				defer mu.Unlock()
 				switch {
+				case errors.Is(err, traces.ErrNotServed) && h.traceKind(c, string(id)) == traces.BackendVictoriaTraces:
+					failed[q.Signal] = "VictoriaTraces does not serve this TraceQL metrics query"
 				case errors.Is(err, traces.ErrNotServed):
 					failed[q.Signal] = "the trace store does not serve TraceQL metrics (Tempo's metrics-generator with the local-blocks processor)"
 				case err != nil:
