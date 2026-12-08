@@ -738,7 +738,7 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
     theirs for its hypotheses (cause_ledger), within the length less that number; on a Claude subscription it goes to
     `results` instead, the results its turn's requests carry (tool_turn.with_results). One that cannot be built leaves the
     messages as they were. Yields the reads' SSE events and sets cause.brief, which the answer's usage keeps."""
-    from app.services.ai import cause_brief
+    from app.services.ai import cause_brief, path_objects
     from app.services.ai.tools import brief_changes_view_on, brief_reads
 
     # the changes view with the mode itself, as an investigation's step 0 reads it with its own switch; the model's
@@ -767,6 +767,8 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
         cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
         return
     cause.brief = brief.record
+    if path_objects.on():  # ai.causePathObjects reads the path's Services from the brief the model gets
+        cause.brief_path = path_objects.brief_path(brief.text)
     if brief.text and results is not None:
         results.append(tool_turn.result_text(cause_brief.CALL_TOOL, plan.call_args(), cause.tagged(brief.text, number=0)))
     elif brief.text:

@@ -23,6 +23,8 @@ investigated in AI Chat as every alert investigation is:
 - in AI Chat the model weighs 2 to 4 hypotheses and ends its answer with them as a block, each tool result carrying its
   call number (ai/cause_ledger.py); before the answer is kept code holds the block to the calls, and what is not closed
   goes in the checks' lines of the same note; the block is not shown or saved, the hypotheses ruled out are in its place;
+- with ai.causePathObjects (ai/path_objects.py), an axis that holds objects of the symptom's way the results name is
+  counted by whether each was opened by name, and the note names those not opened;
 - a grant limited to namespaces none of which is where cluster DNS runs (DNS_NAMESPACES) leaves the DNS axis out of
   the note and of what is left (outside_grant), and the prompt says to call no tool for it and say so in one line;
 - the answer keeps which axes were read, tried and left (Turn.record), which checks the note named and which the answer
@@ -208,6 +210,12 @@ PATH_RULE = (
     "\n- When the incident brief has a path section, make one of the hypotheses a Service on it other than the workload "
     "the question names. If the path shows that Service healthy (its pods ready, no Warning events, no change near the "
     "start), close it as ruled_out with call 0 under \"against\"; do not make a call only for it."
+)
+# PATH_RULE's place with ai.causePathObjects (ai/path_objects.py): a Service of the path is closed only with a read of it.
+PATH_RULE_OPEN = (
+    "\n- When the incident brief has a path section, make one of the hypotheses a Service on it other than the workload "
+    "the question names. Close it as ruled_out only with a read of that Service by name (k8s_check_service_connectivity "
+    "or its YAML) under \"against\"; call 0 shows its pods and events, not its ports and selector."
 )
 # An investigation's, in place of its line on a few targeted calls (investigation/prompt.py).
 INVESTIGATION_RULES = "- Reads change nothing: read widely before you conclude.\n" + RULES
@@ -539,10 +547,11 @@ CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call al
 
 
 def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "",
-              logged: Sequence[int] = ()) -> str:
+              logged: Sequence[int] = (), objects: Sequence[Any] = ()) -> str:
     """What the model is told before its answer: the axes no call read, with tools it is offered for them, and `checks`,
     the lines of the checks the answer failed (cause_verify), each part only when it has something; `logged`: the calls
-    whose log read shows error lines, to read further before those axes. It says it is the server's note."""
+    whose log read shows error lines, to read further before those axes; `objects`: the objects of the symptom's way not
+    opened by name (path_objects.PathObject), after the axes. It says it is the server's note."""
     parts = []
     for axis in unread:
         tools = [t for t in SUGGEST[axis] if t in offered][:2]
@@ -556,12 +565,23 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
     if axes and logged:
         axes += (f" A log read already shows error lines (call {', '.join(str(n) for n in logged[:3])}): read further "
                  "there before these.")
+    if objects:
+        from app.services.ai import path_objects
+
+        part = path_objects.note_part(objects, offered)
+        axes = f"{axes} Also, {part}" if axes else part
     if not checks:
         return f"{held} Before you answer: {axes} {end}"
     found = f"{CHECKS_LEAD}\n{checks}\n{CHECKS_ASK}"
     if not axes:
         return f"{held} Before you answer: {found} {end}"
     return f"{held} Before you answer: {axes} Also, {found} {end}"
+
+
+def _path_objects_on() -> bool:
+    from app.services.ai import path_objects
+
+    return path_objects.on()
 
 
 def answered(result: Any) -> bool:
@@ -595,6 +615,10 @@ class Turn:
     tools: list = field(default_factory=list)
     prompt: str = ""
     read: set = field(default_factory=set)
+    path_objects: bool = field(default_factory=_path_objects_on)  # ai.causePathObjects (ai/path_objects.py)
+    limited: bool = False  # a grant limited to namespaces: no object of the cluster is named
+    brief_path: Optional[dict] = None  # the Services of the incident brief's path section (path_objects.brief_path)
+    objects_noted: list = field(default_factory=list)  # the rules of the objects a note named
     tried: set = field(default_factory=set)
     noted: bool = False
     start: Optional[datetime] = None
@@ -661,8 +685,31 @@ class Turn:
         self.calls.append(cause_verify.Call(number, str(name or ""), args if isinstance(args, dict) else {},
                                             bool(ok), text if ok and isinstance(text, str) else ""))
 
+    def _path_state(self) -> list:
+        """(object, "read", "tried" or None) of the objects of the symptom's way in the axes this answer can read, with
+        ai.causePathObjects; none without it or when finding them fails, which never ends the answer."""
+        if not self.path_objects:
+            return []
+        try:
+            from app.services.ai import path_objects
+
+            found = path_objects.found(self.calls, asked=self.asked, limited=self.limited, outside=self.outside,
+                                       brief_path=self.brief_path)
+            relevant = self.relevant
+            return [(o, path_objects.opened(o, self.calls)) for o in found if o.axis in relevant]
+        except Exception as e:  # noqa: BLE001 - a fault here leaves the axes counted by kind
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's path objects could not be read: %s", safe_error(e))
+            return []
+
     def unread(self) -> list:
-        return [a for a in self.relevant if a not in self.read and a not in self.tried]
+        """The axes left: one that holds objects of the way by whether each was opened, any other by its calls."""
+        state = self._path_state()
+        held = {o.axis for o, _ in state}
+        left = {o.axis for o, how in state if how is None}
+        return [a for a in self.relevant
+                if (a in left if a in held else a not in self.read and a not in self.tried)]
 
     def failing(self) -> bool:
         """The last round's calls all failed."""
@@ -752,21 +799,33 @@ class Turn:
         if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
             return None
         unread = [] if self.noted else self.unread()
-        logged = self._asked_logs_with_errors() if unread else []
+        # the objects of the way not opened, once in an answer, in the first note or the one after it
+        state = self._path_state()
+        objects = [] if self.objects_noted else [o for o, how in state if how is None]
+        logged = self._asked_logs_with_errors() if unread or objects else []
         if logged:  # its container ran: what admitted and scheduled it is behind it
             unread = [a for a in unread if a not in PAST_A_LOG]
+            # but admission can have changed what it runs with (P2)
+            objects = [o for o in objects if o.rule == "P2" or o.axis not in PAST_A_LOG]
+        held = {o.axis for o, _ in state}  # an axis with objects is named by them, not by its words
+        unread = [a for a in unread if a not in held]
         got = None if self.checked or draft is None else self._read_ledger(draft)
         found = [] if self.checked or draft is None else self.check(draft, got)
         open_lines = cause_ledger.note_lines(got) if got is not None else []
-        if not unread and not found and not open_lines:
+        if not unread and not objects and not found and not open_lines:
             return None
         self.notes += 1
-        self.noted = self.noted or bool(unread)
+        self.noted = self.noted or bool(unread or objects)
+        if objects:
+            from app.services.ai.path_objects import MAX_SHOWN
+
+            self.objects_noted = [o.rule for o in objects[:MAX_SHOWN]]
         if found or open_lines:
             self.checked, self.noted_checks = True, [f.check for f in found]
             self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
         return note_text(unread, self.offered, report=self.report,
-                         checks="\n".join([f.line for f in found] + open_lines), logged=logged)
+                         checks="\n".join([f.line for f in found] + open_lines), logged=logged if unread else (),
+                         objects=objects)
 
     def keep(self, answer: Optional[str]) -> None:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
@@ -849,6 +908,12 @@ class Turn:
                "unread": self.unread(), "noted": self.noted}
         if self.outside:  # a grant limited to namespaces that leaves these out: not asked for, not counted as unread
             out["outside_grant"] = [a for a in AXES if a in self.outside]
+        if self.path_objects:  # kinds of state and counts only, no name
+            state = self._path_state()
+            left = {o.axis for o, how in state if how is None}
+            out["path_objects"] = {"found": len(state), "read": sum(1 for _, how in state if how == "read"),
+                                   "tried": sum(1 for _, how in state if how == "tried"),
+                                   "left": [a for a in AXES if a in left], "noted": list(self.objects_noted)}
         return out
 
     def outside_rule(self) -> str:
@@ -960,11 +1025,14 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
 
     path = path_on()
     if path:  # ai.causeBriefPath: one hypothesis on the request path, closable from call 0
-        prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + PATH_RULE, 1)
-    return Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
+        rule = PATH_RULE_OPEN if _path_objects_on() else PATH_RULE
+        prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + rule, 1)
+    turn = Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
                 ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
                 language=detect_response_language(message),
                 asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path)
+    turn.limited = bool(grant)
+    return turn
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
@@ -975,8 +1043,10 @@ def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = Non
     `grant`: the namespaces the run's token is limited to (grant_of), whose axes outside it are neither noted nor counted
     (Turn.outside_rule goes into the prompt)."""
     picked = pick_tools(tools, first=("prometheus_rules",))
-    return Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
+    turn = Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
                 naming_after=naming_after, outside=outside_grant(grant), language=language)
+    turn.limited = bool(grant)
+    return turn
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[dict] = None) -> Optional[dict]:
