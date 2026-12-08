@@ -139,13 +139,15 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 
 `features.logSearch.backend`는 새 값이고 기본은 `loki`이며, 0.8.3에서 이어 온 값에도 그렇습니다. Loki를 읽는 설치는 할 일이 없습니다. 화면 · 요청 · 답 · 테넌트 검사가 0.8.3과 같습니다.
 
-VictoriaLogs(v1.55.0 이상, alpha)를 대신 읽으려면 값 셋을 함께 바꿉니다. 한 설치는 한 종류의 저장소만 읽으므로 설치 전체에 적용됩니다.
+VictoriaLogs(v1.55.0 이상, alpha)를 대신 읽으려면 값 셋을 함께 바꿉니다. 이 값들은 설치의 종류를 정하고, 자체 저장소 값에 앞머리가 없는 모든 클러스터가 그 종류를 읽습니다(클러스터가 자기 종류를 적을 수도 있습니다. 아래).
 
 - `features.logSearch.backend: victorialogs`
 - `features.logSearch.labels`를 수집기가 보내는 점 든 이름으로: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name`(클러스터와 네임스페이스 칸은 스트림 칸이어야 합니다. [cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha))
 - 테넌트(`features.logSearch.tenant`와 클러스터마다의 값)를 `AccountID` 또는 `AccountID:ProjectID`(숫자)로, 또는 비움. `features.logSearch.queryMaxBytes`는 0 그대로
 
-그다음 `--reset-then-reuse-values`로 업그레이드합니다. 이주는 없습니다. 등록한 클러스터의 주소 · Service · 클러스터 레이블 값은 그대로입니다. Loki 이름으로 저장된 테넌트는 설치가 VictoriaLogs를 읽는 동안 다음 저장 때 거절되므로 먼저 바꿉니다.
+그다음 `--reset-then-reuse-values`로 업그레이드합니다. 이주는 없습니다. 등록한 클러스터의 주소 · Service · 클러스터 레이블 값은 그대로입니다. Loki 이름으로 저장된 테넌트는 VictoriaLogs를 읽는 클러스터의 다음 저장 때 거절되므로 먼저 바꿉니다.
+
+일부 클러스터만 다른 종류로 읽으려면 클러스터를 편집(관리 → 클러스터 → 편집)해 **저장소 종류**를 고르거나, 주소나 Service 값 앞머리를 직접 적습니다: `victorialogs+https://…`, `loki+loki/loki:3100`([cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)). 앞머리 없는 값은 설치의 종류를 읽고, 이 버전 이전에 저장된 값에는 앞머리가 없으므로 이주는 없으며 앞머리를 쓰지 않는 설치는 전처럼 읽습니다. 테넌트 · 레이블 이름 · `queryMaxBytes`는 그 페이지대로 클러스터 저장소의 종류를 따릅니다.
 
 ## 2. 첫 행 켜기
 

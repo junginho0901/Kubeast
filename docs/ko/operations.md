@@ -332,6 +332,11 @@ features:
 - `log_search_tenant: VictoriaLogs takes AccountID or AccountID:ProjectID`: 테넌트는 숫자(4294967295까지)만이고 `12`나 `12:34` 꼴입니다. 설치가 VictoriaLogs를 읽는 동안 Loki의 테넌트 이름은 거절됩니다. 비우면 `0:0`을 읽습니다.
 - 검색이나 이상 신호 확인이 `timeout`으로 끝남: VictoriaLogs가 시간 상한에서 읽기를 멈춘 것입니다. 범위나 거름을 좁힙니다. 이상 신호 확인은 못 돌았다고 말하고 신호를 내지 않습니다.
 - Service 저장소와 테넌트: Service로 적은 클러스터 로그 저장소는 그 클러스터 API 서버를 거쳐 읽습니다. 테넌트를 넣고 그 테넌트의 줄만 오는지 확인합니다. API 서버 프록시가 테넌트 머리글을 넘기지 않으면 주소(URL)로 적습니다.
+- 클러스터 하나만 다른 종류: 클러스터의 주소나 Service는 설치가 어느 종류를 읽든 `victorialogs+` 또는 `loki+`로 시작할 수 있습니다([cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)). 앞머리 없는 값은 설치의 종류입니다.
+  - 종류를 바꾼 뒤 저장한 테넌트가 거절됨: 테넌트는 저장 뒤 그 클러스터 저장소의 종류로 검사합니다. `victorialogs+`면 `AccountID[:ProjectID]`, `loki+`면 테넌트 이름으로 하거나 비우되, 앞머리를 바꾸는 같은 저장에서 함께 바꿉니다.
+  - 검색이 다른 저장소의 오류와 함께 400: 질의가 다른 종류의 언어입니다. 예를 들어 저장소가 VictoriaLogs인 클러스터에 LogQL을 썼습니다. 그 클러스터의 질의 칸이 말하는 언어로 쓰거나 클러스터의 종류를 바꿉니다. 바꾼 뒤 화면과 AI가 따라오기까지 1분 안팎은 저장소가 옛 언어를 거절합니다.
+  - 한 종류에서만 줄이 비어 보임: 다른 종류 클러스터의 레이블 이름은 `features.logSearch.labels`가 아니라 VictoriaLogs면 점 든 OpenTelemetry 이름, Loki면 밑줄 이름입니다. 수집기가 다른 이름을 보내면 그 종류가 설치 종류일 때만 이름으로 읽힙니다.
+  - 두 클러스터가 같은 주소에 앞머리를 다르게 적음: 저장소는 자기가 읽는 언어로 답하므로 둘 중 하나가 400을 받습니다. 둘에 같은 앞머리를 적습니다.
 
 ## 트레이스 링크
 

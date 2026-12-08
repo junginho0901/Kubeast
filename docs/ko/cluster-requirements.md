@@ -650,8 +650,19 @@ service:
 ### VictoriaLogs (Stage: alpha)
 
 `features.logSearch.backend: victorialogs`로 Loki 대신 VictoriaLogs를 읽습니다.
-기본은 꺼짐(기본값 `loki`)이고, 한 설치는 한 종류의 저장소만 읽습니다. 그 설치에 등록한 모든 클러스터가 같은 종류를 씁니다.
+기본은 꺼짐(기본값 `loki`)이고, 이 값은 설치의 종류를 정합니다. 클러스터 자체 저장소 값에 앞머리(아래)가 없으면 전처럼 그 종류를 읽습니다.
+클러스터가 자기 저장소에 다른 종류를 적을 수 있으므로, 한 설치가 어떤 클러스터는 Loki로, 어떤 클러스터는 VictoriaLogs로 읽을 수 있습니다.
 지원 하한은 v1.55.0입니다.
+
+- 클러스터마다 종류 고르기: 관리 → 클러스터 → 편집에서 주소와 Service 옆의 **저장소 종류**가 "설치 기본값(Loki 또는 VictoriaLogs)", "Loki", "VictoriaLogs"입니다. 값 앞머리 `loki+` 또는 `victorialogs+`로 저장됩니다.
+  - 주소: `victorialogs+https://vl.example.com`, `loki+https://loki.example.com`(`log_search_url`).
+  - Service: `victorialogs+victorialogs/https:vl-server:9428`, `loki+loki/loki:3100`(`log_search_service`).
+  - 앞머리는 소문자 `loki+` 또는 `victorialogs+` 정확히 둘뿐이고, 그 뒤 글은 앞머리 없는 값이 통과하는 검사를 그대로 통과해야 합니다. 앞머리 뒤가 비었거나 앞머리가 두 번이면 거절합니다. 편집 창은 앞머리를 뗀 값과 옆의 고르기 칸을 보입니다.
+  - 앞머리 없는 값은 설치의 종류(`features.logSearch.backend`)입니다. 지금 저장된 값에는 앞머리가 없으므로 이주는 없고, 앞머리를 쓰지 않는 설치는 읽기 · 요청 · 답이 전과 같습니다.
+  - 앞머리는 쓰이는 값에서 셉니다. 클러스터의 주소, 없으면 그 Service, 없으면 설치 자체 값(`features.logSearch.url`, `features.logSearch.service`)이며, 설치 자체 값은 `features.logSearch.backend`의 종류를 따르고 앞머리를 달 수 없습니다.
+  - 칸의 뜻은 설치가 아니라 그 클러스터 저장소의 종류를 따릅니다. VictoriaLogs 클러스터의 테넌트는 `AccountID` 또는 `AccountID:ProjectID`이고 Loki 클러스터의 테넌트는 테넌트 이름입니다. 클러스터를 검색하는 레이블 이름은 VictoriaLogs면 점 든 OpenTelemetry 이름, Loki면 `k8s_cluster_name`, `k8s_namespace_name`, `k8s_pod_name`, `k8s_container_name`, `service_name`이고, `features.logSearch.labels`는 설치 자체 종류의 이름일 뿐입니다(다른 종류의 이름은 기본값이므로, 수집기가 다른 이름을 보내면 이름으로 읽지 못합니다. 그 종류를 설치 종류로 두십시오). `queryMaxBytes`는 저장소가 Loki인 클러스터에만 묻습니다. 주소 · Service · 테넌트 저장은 저장 뒤의 값 종류로 검사하므로, 클러스터를 `loki+`로 바꾸면서 `12:34` 같은 테넌트가 남아 있으면 테넌트를 바꾸기 전까지 거절됩니다.
+  - 직접 쓴 질의는 그 클러스터 저장소의 언어입니다. 검색 화면의 질의 칸은 고른 클러스터에 따라 LogQL 또는 LogsQL이라 적고, 다른 언어 질의는 저장소가 오류로 답합니다. 두 언어는 서로 번역하지 않으며, 여러 클러스터를 한 번에 읽는 검색은 없습니다.
+  - 종류를 바꾸면 다음 검색부터 읽고, 화면과 AI 도구 설명은 1분 안팎에 따라옵니다.
 
 - 수집기: 컨테이너 로그를 OTLP HTTP로 `/insert/opentelemetry/v1/logs`(또는 `/insert/jsonline`)에 보냅니다.
   - 레이블 이름은 VictoriaLogs가 그대로 두는 점 든 OpenTelemetry 이름입니다: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name`. `features.logSearch.labels`를 이 이름으로 맞춥니다.

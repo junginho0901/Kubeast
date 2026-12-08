@@ -337,6 +337,11 @@ With `features.logSearch.backend: victorialogs` (v1.55.0 or later, [cluster-requ
 - **`log_search_tenant: VictoriaLogs takes AccountID or AccountID:ProjectID`**: the tenant is numbers only, up to 4294967295, such as `12` or `12:34`. A Loki tenant name is refused while the installation reads VictoriaLogs. Empty reads `0:0`.
 - **A search or an anomaly check ends with `timeout`**: VictoriaLogs stopped the read at its time limit. Narrow the range or the filters. The anomaly checks then say they did not run, and give no signal.
 - **Service store and tenant**: a cluster's log store named as a Service is read through its API server. Check with the tenant set that only that tenant's lines come back. If the API server proxy does not pass the tenant headers, name the store by its URL instead.
+- **One cluster on the other kind**: a cluster's URL or Service can start with `victorialogs+` or `loki+` ([cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)), whichever kind the installation reads. A value with no prefix is the installation's kind.
+  - **A saved tenant is refused after the kind changed**: the tenant is checked as the kind of the cluster's store after the save. Set it to an `AccountID[:ProjectID]` for `victorialogs+` or to a tenant name for `loki+`, or clear it, in the same save as the prefix.
+  - **A search answers 400 with the other store's error**: the query is in the other kind's language, for example LogQL on a cluster whose store is VictoriaLogs. Write it in the language the query box names for that cluster, or change the cluster's kind. After a change the screen and the AI follow within about a minute, and the store refuses the old language until then.
+  - **Lines are missing on one kind only**: the label names of a cluster of the other kind are the OpenTelemetry names with dots for VictoriaLogs and the underscore names for Loki, not `features.logSearch.labels`. A collector that sends other names to it is read by name only when that kind is the installation's.
+  - **Two clusters name the same address with different prefixes**: the store answers the language it reads, and one of the two gets 400. Give both the same prefix.
 
 ## Trace links
 

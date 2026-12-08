@@ -598,8 +598,19 @@ service:
 ### VictoriaLogs (Stage: alpha)
 
 `features.logSearch.backend: victorialogs` reads VictoriaLogs instead of Loki.
-It is off by default (the default is `loki`), and an installation reads one kind of store: every cluster registered in it uses the same one.
+It is off by default (the default is `loki`), and it sets the kind of the installation: a cluster whose own store value has no prefix (below) reads that kind, as before.
+A cluster can name the other kind for its own store, so one installation can read Loki for some clusters and VictoriaLogs for others.
 The lowest version is v1.55.0.
+
+- **Choosing the kind per cluster**: in Admin → Clusters → Edit, **Store kind** beside the URL and the Service is "Installation default (Loki or VictoriaLogs)", "Loki" or "VictoriaLogs". It is saved as a prefix of the value, `loki+` or `victorialogs+`:
+  - URL: `victorialogs+https://vl.example.com`, `loki+https://loki.example.com` (`log_search_url`).
+  - Service: `victorialogs+victorialogs/https:vl-server:9428`, `loki+loki/loki:3100` (`log_search_service`).
+  - The prefix is exactly lower case `loki+` or `victorialogs+`, and what follows must pass the check a value without a prefix passes. A value with nothing after the prefix, or with two prefixes, is refused. The edit dialog shows the value without the prefix and the choice beside it.
+  - A value without a prefix is the installation's kind (`features.logSearch.backend`). The values already saved have none, so nothing is migrated and an installation that sets no prefix reads, sends and answers as before.
+  - The prefix counts on the value that is used: the cluster's URL, else its Service, else the installation's own (`features.logSearch.url`, `features.logSearch.service`), which takes the kind of `features.logSearch.backend` and cannot carry a prefix.
+  - What a field means follows the kind of the cluster's store, not the installation's: the tenant of a VictoriaLogs cluster is `AccountID` or `AccountID:ProjectID` and that of a Loki cluster is a tenant name; the label names a cluster is searched by are the OpenTelemetry names with dots for VictoriaLogs and `k8s_cluster_name`, `k8s_namespace_name`, `k8s_pod_name`, `k8s_container_name`, `service_name` for Loki, whatever `features.logSearch.labels` holds for the installation's own kind (the other kind's names are the defaults: a collector that sends other names to it is not read by name, so set that kind as the installation's); `queryMaxBytes` asks only the clusters whose store is Loki. Saving a URL, a Service or a tenant is checked as the kind of the value after the save: changing a cluster to `loki+` while it keeps a tenant such as `12:34` is refused until the tenant is changed.
+  - A hand-written query is in the language of the cluster's store: the query box of the search screen says LogQL or LogsQL by the cluster chosen, and a query in the other language is answered by the store as an error. The two languages are not translated into each other, and no search reads several clusters at once.
+  - A change of the kind is read by the next search; the screen and the AI's tool descriptions follow within about a minute.
 
 - **Collector**: sends the container logs to `/insert/opentelemetry/v1/logs` over OTLP HTTP (or `/insert/jsonline`).
   - The label names are the OpenTelemetry names with dots, which VictoriaLogs keeps: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` and `service.name`. Set `features.logSearch.labels` to them.

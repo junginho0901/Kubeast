@@ -139,13 +139,15 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 
 `features.logSearch.backend` is new, `loki` by default, also with values kept from 0.8.3. An installation that reads Loki has nothing to do: its screens, requests, answers and tenant checks are as in 0.8.3.
 
-To read VictoriaLogs (v1.55.0 or later, alpha) instead, three values change together, for the whole installation, since one installation reads one kind of store:
+To read VictoriaLogs (v1.55.0 or later, alpha) instead, three values change together. They set the kind of the installation, which every cluster whose own store value has no prefix reads (a cluster can also name its own kind, below):
 
 - `features.logSearch.backend: victorialogs`
 - `features.logSearch.labels`, to the dotted names the collector sends: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name` (the cluster and namespace fields must be stream fields, [cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha))
 - the tenant, `features.logSearch.tenant` and each cluster's own, as `AccountID` or `AccountID:ProjectID` (numbers), or empty; `features.logSearch.queryMaxBytes` stays 0
 
-Then upgrade with `--reset-then-reuse-values`. There is no migration: the registered clusters' URLs, Services and cluster label values stay as they are. A tenant saved as a Loki name is refused on the next save while the installation reads VictoriaLogs, so change it first.
+Then upgrade with `--reset-then-reuse-values`. There is no migration: the registered clusters' URLs, Services and cluster label values stay as they are. A tenant saved as a Loki name is refused on the next save of a cluster that reads VictoriaLogs, so change it first.
+
+To read the other kind for some clusters only, edit the cluster (Admin → Clusters → Edit) and choose **Store kind**, or write the prefix of its URL or Service value yourself: `victorialogs+https://…`, `loki+loki/loki:3100` ([cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)). A value with no prefix reads the installation's kind, and no value saved before this release has a prefix, so nothing is migrated and an installation that sets none reads as before. The tenant, the label names and `queryMaxBytes` follow the kind of the cluster's store, as that page says.
 
 ## 2. Turning the first rows on
 
