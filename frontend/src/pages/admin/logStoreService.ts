@@ -30,11 +30,23 @@ export function logStorePatch(
   stored: { url: string; service: string },
   form: { kind: LogStoreKind; url: string; service: string },
 ): { log_search_url?: string; log_search_service?: string } {
-  const url = joinLogStoreKind(form.kind, form.url.trim())
-  const service = joinLogStoreKind(form.kind, form.service.trim())
+  const initial = initialLogStore(stored.url, stored.service)
+  const su = splitLogStoreKind(stored.url)
+  const ss = splitLogStoreKind(stored.service)
+  const kindTouched = form.kind !== initial.kind
+  // A field whose text and kind the person left alone stays as stored, whatever kind its own prefix has.
+  const kindFor = (own: LogStoreKind) => (kindTouched || own === '' ? form.kind : own)
   const out: { log_search_url?: string; log_search_service?: string } = {}
-  if (url !== stored.url) out.log_search_url = url
-  if (service !== stored.service) out.log_search_service = service
+  const urlText = form.url.trim()
+  const serviceText = form.service.trim()
+  if (kindTouched || urlText !== su.rest) {
+    const url = joinLogStoreKind(kindFor(su.kind), urlText)
+    if (url !== stored.url) out.log_search_url = url
+  }
+  if (kindTouched || serviceText !== ss.rest) {
+    const service = joinLogStoreKind(kindFor(ss.kind), serviceText)
+    if (service !== stored.service) out.log_search_service = service
+  }
   return out
 }
 

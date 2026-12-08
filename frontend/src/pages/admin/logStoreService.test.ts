@@ -31,6 +31,18 @@ describe('log store kind prefix', () => {
     expect(logStorePatch({ url: 'victorialogs+https://v.example.com', service: '' }, { kind: '', url: 'https://v.example.com', service: '' })).toEqual({ log_search_url: 'https://v.example.com' })
   })
 
+  it('leaves the other field alone when URL and Service are stored with different prefixes', () => {
+    const stored = { url: 'victorialogs+https://v.example.com', service: 'loki+ns/svc:1' }
+    const f = initialLogStore(stored.url, stored.service)
+    expect(logStorePatch(stored, f)).toEqual({})
+    // only the URL text changes: the Service keeps its own prefix and is not in the PATCH
+    expect(logStorePatch(stored, { ...f, url: 'https://w.example.com' })).toEqual({ log_search_url: 'victorialogs+https://w.example.com' })
+    // only the Service text changes: it keeps its own prefix, the URL is not in the PATCH
+    expect(logStorePatch(stored, { ...f, service: 'ns/other:1' })).toEqual({ log_search_service: 'loki+ns/other:1' })
+    // the kind select is touched: both take it
+    expect(logStorePatch(stored, { ...f, kind: 'loki' })).toEqual({ log_search_url: 'loki+https://v.example.com' })
+  })
+
   it('reads the tenant text as the kind picked, else the deployment default', () => {
     expect(effectiveLogStoreKind('victorialogs', undefined)).toBe('victorialogs')
     expect(effectiveLogStoreKind('loki', 'victorialogs')).toBe('loki')

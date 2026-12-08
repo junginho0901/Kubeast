@@ -309,7 +309,11 @@ func (v *vlogs) patterns(ctx context.Context, store Store, req QueryRequest, val
 	if err := checkLogsQL(selector); err != nil {
 		return PatternsResult{}, err
 	}
-	query := selector + " | collapse_nums prettify | stats by (_msg) count() hits, min(_time) first, max(_time) last | sort by (hits desc) | limit 500"
+	sep := " "
+	if strings.Contains(selector, "#") {
+		sep = "\n " // a comment at the selector's end must not take the pipes after it
+	}
+	query := selector + sep + "| collapse_nums prettify | stats by (_msg) count() hits, min(_time) first, max(_time) last | sort by (hits desc) | limit 500"
 	eff := vlEffective(scope, query)
 	rows, err := v.rows(ctx, store, query, scope, req.Start, req.End)
 	if err != nil {
@@ -455,146 +459,14 @@ func checkLogsQL(q string) error {
 	if strings.TrimSpace(q) == "" {
 		return fmt.Errorf("%w: empty query", ErrInvalidLogQL)
 	}
-	if hasOptions(q) {
+	toks, ok := vlTokens(q)
+	if !ok {
+		return fmt.Errorf("%w: a quote that does not end, or a byte the store's lexer cannot read", ErrInvalidLogQL)
+	}
+	if optionsIn(toks) {
 		return fmt.Errorf("%w: options(...) is not allowed here: the console sets the time range and the scope", ErrInvalidLogQL)
 	}
 	return nil
-}
-
-// codeDepth marks each byte of q: -1 inside a string ("…" or '…' with backslash escapes, `…` raw) or a # comment (to the
-// line's end), else the depth of the parentheses it is in.
-func codeDepth(q string) []int {
-	out := make([]int, len(q))
-	depth := 0
-	for i := 0; i < len(q); {
-		c := q[i]
-		switch {
-		case c == '#':
-			j := strings.IndexByte(q[i:], '\n')
-			if j < 0 {
-				j = len(q) - i
-			}
-			for k := i; k < i+j; k++ {
-				out[k] = -1
-			}
-			i += j
-		case c == '"' || c == '\'' || c == '`':
-			j := i + 1
-			for j < len(q) && q[j] != c {
-				if q[j] == '\\' && c != '`' {
-					j++
-				}
-				j++
-			}
-			if j >= len(q) {
-				j = len(q) - 1
-			}
-			for k := i; k <= j; k++ {
-				out[k] = -1
-			}
-			i = j + 1
-		default:
-			if c == '(' {
-				out[i] = depth
-				depth++
-			} else if c == ')' {
-				if depth > 0 {
-					depth--
-				}
-				out[i] = depth
-			} else {
-				out[i] = depth
-			}
-			i++
-		}
-	}
-	return out
-}
-
-func isWordByte(c byte) bool {
-	return c == '_' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
-}
-
-// asciiLower lowercases A-Z only: the store reads pipe and function names in any case of those letters.
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 'a' - 'A'
-		}
-	}
-	return string(b)
-}
-
-// hasOptions is whether the word options (in any case), then (, stands outside a string and a comment.
-func hasOptions(q string) bool {
-	d := codeDepth(q)
-	for i := 0; i+7 <= len(q); i++ {
-		if d[i] < 0 || asciiLower(q[i:i+7]) != "options" || (i > 0 && d[i-1] >= 0 && isWordByte(q[i-1])) {
-			continue
-		}
-		j := i + 7
-		if j < len(q) && d[j] >= 0 && isWordByte(q[j]) {
-			continue
-		}
-		for j < len(q) && d[j] >= 0 && (q[j] == ' ' || q[j] == '\t' || q[j] == '\n' || q[j] == '\r') {
-			j++
-		}
-		if j < len(q) && d[j] >= 0 && q[j] == '(' {
-			return true
-		}
-	}
-	return false
-}
-
-// hasPipe is whether a | stands outside a string and a comment.
-func hasPipe(q string) bool {
-	d := codeDepth(q)
-	for i := 0; i < len(q); i++ {
-		if d[i] >= 0 && q[i] == '|' {
-			return true
-		}
-	}
-	return false
-}
-
-// statsFunctions are the stats pipe functions of LogsQL as the documentation of VictoriaLogs v1.55.0 lists them
-// (docs/victorialogs/logsql.md, "Stats pipe functions").
-var statsFunctions = map[string]bool{
-	"any": true, "avg": true, "count": true, "count_empty": true, "count_uniq": true, "count_uniq_hash": true,
-	"field_max": true, "field_min": true, "histogram": true, "json_values": true, "max": true, "median": true,
-	"min": true, "quantile": true, "rate": true, "rate_sum": true, "row_any": true, "row_max": true, "row_min": true,
-	"stddev": true, "sum": true, "sum_len": true, "uniq_values": true, "values": true,
-}
-
-// isStats is whether the query has a pipe, outside strings, comments and parentheses, that starts with stats, by, or a
-// stats function and its (: its answer is numbers per group, not lines.
-func isStats(q string) bool {
-	d := codeDepth(q)
-	for i := 0; i < len(q); i++ {
-		if d[i] != 0 || q[i] != '|' {
-			continue
-		}
-		j := i + 1
-		for j < len(q) && d[j] >= 0 && (q[j] == ' ' || q[j] == '\t' || q[j] == '\n' || q[j] == '\r') {
-			j++
-		}
-		k := j
-		for k < len(q) && d[k] >= 0 && isWordByte(q[k]) {
-			k++
-		}
-		word := asciiLower(q[j:k])
-		if word == "stats" || word == "by" {
-			return true
-		}
-		for k < len(q) && d[k] >= 0 && (q[k] == ' ' || q[k] == '\t') {
-			k++
-		}
-		if statsFunctions[word] && k < len(q) && d[k] == 0 && q[k] == '(' {
-			return true
-		}
-	}
-	return false
 }
 
 // vlExtraFilter is the stream filter as extra_stream_filters takes it: LogsQL, as _stream:{...} (a value that starts

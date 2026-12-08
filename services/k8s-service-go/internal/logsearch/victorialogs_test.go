@@ -83,6 +83,13 @@ func TestIsStats(t *testing.T) {
 		"* | BY (a) count() c":                   true,
 		"* | by (a) COUNT() c":                   true,
 		"* | FIELDS a":                           false,
+		"* | mİn(_time) x":                       true,
+		"* | #c\nstats count() n":                true,
+		"* | \vstats count() n":                  true,
+		"* | by (a) count() n":              true,
+		"* | sum\n(x)":                           true,
+		`* | "stats" count()`:                    false,
+		`* | stats "a`:                           false,
 	} {
 		if got := isStats(q); got != want {
 			t.Errorf("isStats(%q) = %v, want %v", q, got, want)
@@ -109,6 +116,23 @@ func TestOptionsGuard(t *testing.T) {
 		"options":                         false,
 		"options x":                       false,
 		"error | stats count() options()": true,
+		"optİons(ignore_global_time_filter=true) *":          true,
+		"OPTİONS (x) *":                                      true,
+		"_time:5m | union (optİons(time_offset=3h) *)":       true,
+		"options #c\n(ignore_global_time_filter=true) *":     true,
+		"options\v(ignore_global_time_filter=true) *":        true,
+		"options (ignore_global_time_filter=true) *":    true,
+		"options (x) *":                                 true,
+		"options#c\n(x) *":                                   true,
+		"options # a\n# b\n(x) *":                            true,
+		"*":                                                  false,
+		`"options" (x)`:                                      false,
+		`'options'(x)`:                                       false,
+		`options:x`:                                          false,
+		`error options_x(y)`:                                 false,
+		`options = (x)`:                                      false,
+		`"abc options(x)`:                                    false, // refused as a quote that does not end, not as options
+		`error "a\q" options(x)`:                             false,
 	} {
 		err := checkLogsQL(q)
 		if got := errors.Is(err, ErrInvalidLogQL) && strings.Contains(err.Error(), "options(...)"); got != want {
@@ -389,6 +413,23 @@ func TestPatternsAreGroupedAndCut(t *testing.T) {
 	}
 	if _, err := s.Patterns(context.Background(), QueryRequest{Cluster: "self", Query: `"a | b"`, Start: now.Add(-time.Hour), End: now}); err != nil {
 		t.Errorf("a pipe in a string: %v", err)
+	}
+	// a comment at the selector's end must not take the pipes after it
+	if _, err := s.Patterns(context.Background(), QueryRequest{Cluster: "self", Query: `error # x`, Start: now.Add(-time.Hour), End: now}); err != nil {
+		t.Errorf("a comment: %v", err)
+	}
+	rs := v.requests()
+	if q := rs[len(rs)-1].URL.Query().Get("query"); q != "error # x\n | collapse_nums prettify | stats by (_msg) count() hits, min(_time) first, max(_time) last | sort by (hits desc) | limit 500" {
+		t.Errorf("%q", q)
+	}
+	// a query the store's lexer cannot split is refused whole, so what follows a bad quote is never read as plain tokens
+	for _, sel := range []string{`"abc options(x)`, "`a", `'a\q' options(x)`, "a\xffb"} {
+		if err := checkLogsQL(sel); !errors.Is(err, ErrInvalidLogQL) {
+			t.Errorf("%q: %v", sel, err)
+		}
+		if !hasOptions(sel) && sel != "a\xffb" {
+			t.Errorf("hasOptions(%q) must fail closed", sel)
+		}
 	}
 }
 

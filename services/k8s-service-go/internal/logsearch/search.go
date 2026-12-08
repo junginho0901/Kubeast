@@ -399,6 +399,9 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 		"cluster_label": value,
 		"label_name":    s.lcfg.Labels.Cluster,
 	}
+	if t := s.backendTag(store.Kind); t != "" {
+		out["backend"] = t
+	}
 	if store.Service != nil {
 		out["via"] = "service"
 		out["endpoint"] = store.Service.String()

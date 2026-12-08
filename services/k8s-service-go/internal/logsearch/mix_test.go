@@ -258,3 +258,20 @@ func TestALokiClusterOfAMixedInstallSendsTheBytesOfAPlainLokiInstall(t *testing.
 		t.Errorf("mixed %+v, plain %+v", mixed, want)
 	}
 }
+
+// The status of a Loki cluster names its kind where the deployment's default is VictoriaLogs, as every other answer does,
+// and names nothing where the deployment is Loki's alone (the golden bytes).
+func TestStatusNamesTheBackendOfALokiClusterInAVictoriaLogsInstall(t *testing.T) {
+	ctx := context.Background()
+	f := vlDefault(t)
+	if st := f.s.Status(ctx, f.lokiID); st["backend"] != "loki" {
+		t.Errorf("loki cluster in a victorialogs install: %v", st["backend"])
+	}
+	if st := f.s.Status(ctx, f.vlID); st["backend"] != "victorialogs" {
+		t.Errorf("victorialogs cluster: %v", st["backend"])
+	}
+	g := lokiDefault(t)
+	if st := g.s.Status(ctx, g.lokiID); st["backend"] != nil {
+		t.Errorf("loki-only status names a backend: %v", st["backend"])
+	}
+}
