@@ -586,6 +586,25 @@ type TagsResult struct {
 	Truncated bool                `json:"truncated"`
 }
 
+// MarshalJSON keeps "values" when a tag was asked for even if it is empty (the caller's hint for an empty window
+// reads it), and leaves it out of the list of names.
+func (r TagsResult) MarshalJSON() ([]byte, error) {
+	out := struct {
+		Scopes    map[string][]string `json:"scopes,omitempty"`
+		Tag       string              `json:"tag,omitempty"`
+		Values    *[]string           `json:"values,omitempty"`
+		Truncated bool                `json:"truncated"`
+	}{Scopes: r.Scopes, Tag: r.Tag, Truncated: r.Truncated}
+	if r.Tag != "" {
+		v := r.Values
+		if v == nil {
+			v = []string{}
+		}
+		out.Values = &v
+	}
+	return json.Marshal(out)
+}
+
 func (t *tempo) tags(ctx context.Context, scopeName, query string, start, end time.Time) (TagsResult, error) {
 	params := url.Values{"q": {query}}
 	if scopeName != "" {
