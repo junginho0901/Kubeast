@@ -1689,7 +1689,7 @@ features:
     perUserPerMinute: 20
     backend: tempo         # tempo | jaeger (Jaeger query api_v3 over HTTP; tested with Jaeger 1.57)
     jaeger:
-      services: []         # <namespace>/<service>:<port>[/path]: read through each listed cluster's API server as the person (services/proxy get); empty = url
+      services: []         # <namespace>/<service>:<port>[/path], at most 5: read through each listed cluster's API server as the person (services/proxy get); empty = url. A listed Service must hold only this cluster's spans (the service list is not scoped)
     egressCIDRs: []        # {cidr, port} past 443/6443; a Service of this cluster: its ClusterIP on EKS VPC CNI (§15)
   # Network flows from each cluster's Hubble Relay (off by default): Cilium,
   # or Microsoft Retina's Hubble control plane. Shown in the Pod and workload

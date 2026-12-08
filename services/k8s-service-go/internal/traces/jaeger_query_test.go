@@ -90,10 +90,4 @@ func TestJaegerFilterMatchesOneSpanAgainstEveryCondition(t *testing.T) {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
-	if !q.filtersAfter() {
-		t.Error("filtersAfter")
-	}
-	if plain, _ := parseJaegerFilter(`{ resource.service.name = "a" && duration >= 1s }`); plain.filtersAfter() {
-		t.Error("an inclusive bound is the store's")
-	}
 }

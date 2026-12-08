@@ -397,6 +397,12 @@ data:
 {{- if not (has $backend (list "tempo" "jaeger")) }}
   {{- fail "features.traceStore.backend must be tempo or jaeger" }}
 {{- end }}
+{{- if and (ne $backend "jaeger") (not (empty $jaegerServices)) }}
+  {{- fail "features.traceStore.jaeger.services is read only with backend jaeger" }}
+{{- end }}
+{{- if gt (len $jaegerServices) 5 }}
+  {{- fail "features.traceStore.jaeger.services holds at most 5 Services" }}
+{{- end }}
 {{- if and (eq $backend "jaeger") (not (empty $jaegerServices)) }}
 {{- if .url }}
   {{- fail "features.traceStore: set url or jaeger.services, not both" }}

@@ -83,9 +83,16 @@ func (j *jaeger) read(ctx context.Context, p jaegerProxy, path string, params ur
 	if p.client == nil || p.allowed == nil {
 		return out, errors.New("trace store Service reads are not set up in this k8s-service")
 	}
+	// the whole read of the Services has one deadline, and the answers one size
+	ctx, cancel := context.WithTimeout(ctx, j.cfg.Timeout)
+	defer cancel()
+	left := int64(jaegerMaxBody)
 	var may []logsearch.ServiceRef
 	for _, svc := range j.cfg.JaegerServices {
 		ok, err := p.allowed(ctx, svc.Namespace, svc.ProxyName())
+		if timedOut(err) {
+			return out, ErrTimeout
+		}
 		if err != nil {
 			return out, fmt.Errorf("access check on the trace store's Service: %w", err)
 		}
@@ -104,10 +111,11 @@ func (j *jaeger) read(ctx context.Context, p jaegerProxy, path string, params ur
 	}
 	notServed := false
 	for _, svc := range may {
-		status, body, err := j.proxyGet(ctx, host, client, svc, path, params)
+		status, body, err := j.proxyGet(ctx, host, client, svc, path, params, left)
 		if err != nil {
 			return out, err
 		}
+		left -= int64(len(body))
 		name := svc.Namespace + "/" + svc.Name
 		if status == http.StatusOK {
 			out.read = append(out.read, name)
@@ -145,7 +153,9 @@ func (j *jaeger) read(ctx context.Context, p jaegerProxy, path string, params ur
 // proxyGet reads path of svc through the cluster's API server on the person's
 // client, following a redirect only under that Service's proxy path. The
 // store's own Authorization header is not sent: it would replace the person's.
-func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client, svc logsearch.ServiceRef, path string, params url.Values) (int, []byte, error) {
+// The answer may be up to limit bytes: what the Services before it left of the
+// answers' size.
+func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client, svc logsearch.ServiceRef, path string, params url.Values, limit int64) (int, []byte, error) {
 	host = strings.TrimRight(host, "/")
 	if !strings.Contains(host, "://") {
 		host = "https://" + host
@@ -154,9 +164,7 @@ func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client,
 	if len(params) > 0 {
 		target += "?" + params.Encode()
 	}
-	rctx, cancel := context.WithTimeout(ctx, j.cfg.Timeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(rctx, http.MethodGet, target, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -177,11 +185,11 @@ func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client,
 		return failed(err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, jaegerMaxBody+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return failed(err)
 	}
-	if len(body) > jaegerMaxBody {
+	if int64(len(body)) > limit {
 		return 0, nil, errJaegerTooLarge
 	}
 	return resp.StatusCode, body, nil
@@ -199,9 +207,8 @@ func withoutJaegerMarker(attrs []keyValue) []keyValue {
 }
 
 // jaegerBatches are the answers' resource spans, a span two Services both hold
-// kept once.
-func jaegerBatches(bodies [][]byte) ([]resourceSpans, error) {
-	var out []resourceSpans
+// kept once. most is the most traces one answer held, the scope's or not.
+func jaegerBatches(bodies [][]byte) (out []resourceSpans, most int, err error) {
 	seen := map[string]bool{}
 	for _, body := range bodies {
 		var a struct {
@@ -210,14 +217,16 @@ func jaegerBatches(bodies [][]byte) ([]resourceSpans, error) {
 			} `json:"result"`
 		}
 		if err := json.Unmarshal(body, &a); err != nil {
-			return nil, fmt.Errorf("trace store: unreadable answer: %w", err)
+			return nil, 0, fmt.Errorf("trace store: unreadable answer: %w", err)
 		}
 		here := map[string]bool{}
+		traces := map[string]bool{}
 		for _, rs := range a.Result.ResourceSpans {
 			for i := range rs.ScopeSpans {
 				kept := rs.ScopeSpans[i].Spans[:0]
 				for _, s := range rs.ScopeSpans[i].Spans {
 					s.Attributes = withoutJaegerMarker(s.Attributes)
+					traces[hexID(s.TraceID)] = true
 					key := hexID(s.TraceID) + "/" + hexID(s.SpanID)
 					if !seen[key] {
 						kept = append(kept, s)
@@ -231,8 +240,9 @@ func jaegerBatches(bodies [][]byte) ([]resourceSpans, error) {
 		for k := range here {
 			seen[k] = true
 		}
+		most = max(most, len(traces))
 	}
-	return out, nil
+	return out, most, nil
 }
 
 // asked is the effective query without where it was read.
@@ -271,10 +281,8 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 	if err != nil {
 		return SearchResult{}, err
 	}
-	n := min(limit, jaegerMaxTraces)
-	if q.filtersAfter() {
-		n = min(j.cfg.MaxTraces, jaegerMaxTraces)
-	}
+	// The store cuts to num_traces before the scope is applied here, so it is always the most it gives.
+	n := min(j.cfg.MaxTraces, jaegerMaxTraces)
 	params := url.Values{
 		"query.service_name":   {q.service},
 		"query.start_time_min": {start.UTC().Format(time.RFC3339Nano)},
@@ -297,9 +305,12 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 	if err != nil {
 		return res, err
 	}
-	batches, err := jaegerBatches(answers.bodies)
+	batches, most, err := jaegerBatches(answers.bodies)
 	if err != nil {
 		return res, err
+	}
+	if most >= n {
+		res.EffectiveQuery += fmt.Sprintf("; the store's limit of %d traces was reached: older traces were not read, narrow with name, duration or a shorter window", n)
 	}
 	type found struct {
 		first time.Time // the earliest span of the scope
@@ -388,7 +399,7 @@ func (j *jaeger) trace(ctx context.Context, p jaegerProxy, traceID string, scope
 	if err != nil {
 		return res, err
 	}
-	batches, err := jaegerBatches(answers.bodies)
+	batches, _, err := jaegerBatches(answers.bodies)
 	if err != nil {
 		return res, err
 	}
@@ -413,8 +424,8 @@ func (j *jaeger) tags(ctx context.Context, p jaegerProxy, tag, namespace string)
 	if namespace != "" {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no namespace: a grant limited to namespaces cannot list them: %w", ErrNotServed)
 	}
-	if !j.byPath() && len(j.cfg.Clusters) > 1 {
-		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a store several clusters use would show another cluster's: %w", ErrNotServed)
+	if !j.byPath() {
+		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a store at a URL may name another cluster's services: %w", ErrNotServed)
 	}
 	answers, err := j.read(ctx, p, "/api/v3/services", nil)
 	if err != nil {

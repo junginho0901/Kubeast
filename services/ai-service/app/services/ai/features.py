@@ -243,7 +243,10 @@ JAEGER_SEARCH = (
     "trace store for this cluster. Only offered where the cluster has a trace store."
 )
 JAEGER_QUERY_LINE = " This trace store is Jaeger: traceql takes only the filter traces_search describes."
-JAEGER_TAGS_LINE = " This trace store is Jaeger: only tag=\"service.name\" has values; other names list what a filter may use."
+JAEGER_TAGS_LINE = (
+    " This trace store is Jaeger: only tag=\"service.name\" has values; other names list what a filter may use."
+    " A store at a URL does not serve even that list: \"unavailable\" here is not \"no trace store\", search with a service name you know."
+)
 
 
 def offer_jaeger_store(tools: List[Dict], features: Optional[Dict[str, Any]]) -> List[Dict]:

@@ -227,20 +227,6 @@ func (q jaegerFilter) bounds() (min, max *time.Duration) {
 	return min, max
 }
 
-// filtersAfter reports whether spans are dropped after the read, so more
-// traces than the caller's limit are asked for.
-func (q jaegerFilter) filtersAfter() bool {
-	if q.errorOnly || len(q.attrs) > 0 {
-		return true
-	}
-	for _, c := range q.durations {
-		if c.op == ">" || c.op == "<" {
-			return true
-		}
-	}
-	return false
-}
-
 // matches reports whether one span meets every condition.
 func (q jaegerFilter) matches(resource, span map[string]string, name, status string, duration time.Duration) bool {
 	if resource["service.name"] != q.service || (q.hasOp && name != q.operation) {

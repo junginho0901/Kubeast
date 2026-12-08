@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -143,12 +145,12 @@ func TestJaegerSearchRequestAndResult(t *testing.T) {
 		t.Fatalf("effective %s", res.EffectiveQuery)
 	}
 
-	// with nothing filtered here the caller's limit is the store's
+	// the limit is not the store's: the scope drops traces after it
 	if _, err := search(s, self, `{ resource.service.name = "basket-api" && name = "POST /items" }`, 7, 0); err != nil {
 		t.Fatal(err)
 	}
 	q := f.requests[1].URL.Query()
-	if q.Get("query.num_traces") != "7" || q.Get("query.operation_name") != "POST /items" {
+	if q.Get("query.num_traces") != "20" || q.Get("query.operation_name") != "POST /items" {
 		t.Fatalf("query %v", q)
 	}
 }
@@ -295,14 +297,14 @@ func TestJaegerOneNameForClusterAndNamespaceExcusesNothing(t *testing.T) {
 func TestJaegerTagsAndMetrics(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeJaeger(t, answering(recorded(t, "services")))
-	s := urlStore(t, f)
+	s := serviceStore(t, f, nil, "a/jaeger:16686")
 	for _, tag := range []string{"service.name", "resource.service.name"} {
 		res, err := s.Tags(ctx, self, "", tag, winStart, winEnd)
 		if err != nil || !reflect.DeepEqual(res.Values, []string{"basket-api", "stock-db", "web-front"}) || res.Tag != tag {
 			t.Fatalf("%+v %v", res, err)
 		}
 	}
-	if f.requests[0].URL.Path != "/jaeger/api/v3/services" {
+	if f.requests[0].URL.Path != "/api/v1/namespaces/a/services/jaeger:16686/proxy/api/v3/services" {
 		t.Fatalf("path %s", f.requests[0].URL.Path)
 	}
 	n := len(f.requests)
@@ -321,23 +323,30 @@ func TestJaegerTagsAndMetrics(t *testing.T) {
 	}
 }
 
-// A store several clusters share lists every cluster's services: not served at a URL, where the
-// scope cannot be put on the list; by Service each cluster has its own store.
-func TestJaegerServiceListOfAStoreSeveralClustersUseIsNotServed(t *testing.T) {
+// A store at a URL may hold another cluster's services, with one cluster too: the list cannot
+// carry the scope, so it is not served; by Service each cluster has its own store.
+func TestJaegerServiceListAtAURLIsNotServed(t *testing.T) {
 	f := newFakeJaeger(t, answering(recorded(t, "services")))
 	cfg := jaegerConfig()
 	cfg.URL = f.srv.URL
-	cfg.Clusters = map[string]string{"self": "demo", "other": "other-demo"}
 	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []string{"self", "other"} {
-		_, err := s.Tags(context.Background(), Scope{Cluster: c}, "", "service.name", winStart, winEnd)
-		if !errors.Is(err, ErrNotServed) || !strings.Contains(err.Error(), "another cluster's") || len(f.requests) != 0 {
-			t.Fatalf("%s: %v, %d requests", c, err, len(f.requests))
+	cfg.Clusters = map[string]string{"self": "demo", "other": "other-demo"}
+	several, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, st := range map[string]*Store{"one cluster": s, "several": several} {
+		for _, c := range []string{"self"} {
+			_, err := st.Tags(context.Background(), Scope{Cluster: c}, "", "service.name", winStart, winEnd)
+			if !errors.Is(err, ErrNotServed) || !strings.Contains(err.Error(), "another cluster's") || len(f.requests) != 0 {
+				t.Fatalf("%s %s: %v, %d requests", name, c, err, len(f.requests))
+			}
 		}
 	}
+	s = several
 	// the names a filter may use are no cluster's, and a search still keeps to the cluster
 	if res, err := s.Tags(context.Background(), self, "", "", winStart, winEnd); err != nil || len(res.Scopes) != 2 {
 		t.Fatalf("%+v %v", res, err)
@@ -485,6 +494,70 @@ func TestJaegerServicePath(t *testing.T) {
 	s.ProxyAllowed = nil
 	if _, err := search(s, self, q, 20, 3); err == nil {
 		t.Fatal("read without an access check")
+	}
+}
+
+// oneTrace is a basket-api span of one trace in one cluster; a larger i is newer.
+func oneTrace(i int, cluster string) string {
+	return fmt.Sprintf(`{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"basket-api"}},{"key":"k8s.cluster.name","value":{"stringValue":%q}},{"key":"k8s.namespace.name","value":{"stringValue":"shop"}}]},"scopeSpans":[{"spans":[{"traceId":"%032x","spanId":"%016x","name":"POST /items","kind":2,"startTimeUnixNano":"%d","endTimeUnixNano":"%d","status":{}}]}]}`,
+		cluster, i, i, 1000+i, 2000+i)
+}
+
+// The store cuts to num_traces before the scope is applied here, so the limit is not the caller's:
+// newer traces of another cluster would push the caller's out.
+func TestJaegerAsksAsManyTracesAsItMayWhateverTheLimit(t *testing.T) {
+	var asked []string
+	// newest first: others', then the caller's
+	list := []string{oneTrace(9, "other-demo"), oneTrace(8, "other-demo"), oneTrace(7, "other-demo"), oneTrace(1, "demo")}
+	f := newFakeJaeger(t, func(w http.ResponseWriter, r *http.Request) {
+		n, _ := strconv.Atoi(r.URL.Query().Get("query.num_traces"))
+		asked = append(asked, r.URL.Query().Get("query.num_traces"))
+		_, _ = w.Write([]byte(`{"result":{"resourceSpans":[` + strings.Join(list[:min(n, len(list))], ",") + `]}}`))
+	})
+	s := urlStore(t, f)
+	res, err := search(s, self, `{ resource.service.name = "basket-api" }`, 1, 3)
+	if err != nil || len(res.Traces) != 1 || asked[0] != "20" || strings.Contains(res.EffectiveQuery, "limit of") {
+		t.Fatalf("asked %v: %+v %v", asked, res, err)
+	}
+
+	// the store's cap reached: said, whatever the scope kept
+	list = nil
+	for i := 100; i > 80; i-- {
+		list = append(list, oneTrace(i, "other-demo"))
+	}
+	res, err = search(s, self, `{ resource.service.name = "basket-api" }`, 20, 3)
+	if err != nil || len(res.Traces) != 0 || !strings.Contains(res.EffectiveQuery, "limit of 20 traces was reached") {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+// Each Service had its own Timeout: five of them took five times it.
+func TestJaegerServicePathHasOneDeadline(t *testing.T) {
+	f := newFakeJaeger(t, func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(400 * time.Millisecond): // under the 500 ms Timeout
+		}
+		_, _ = w.Write([]byte(`{"result":{"resourceSpans":[]}}`))
+	})
+	s := serviceStore(t, f, nil, "a/j:1", "b/j:1", "c/j:1", "d/j:1", "e/j:1")
+	began := time.Now()
+	_, err := search(s, self, `{ resource.service.name = "basket-api" }`, 20, 3)
+	if !errors.Is(err, ErrTimeout) || time.Since(began) > 1200*time.Millisecond {
+		t.Fatalf("%v after %s", err, time.Since(began))
+	}
+}
+
+// 8 MiB is the total over the Services, not each.
+func TestJaegerServicePathSizeIsATotal(t *testing.T) {
+	pad := `{"result":{"resourceSpans":[]},"pad":"` + strings.Repeat("x", 3<<20) + `"}`
+	f := newFakeJaeger(t, answering([]byte(pad)))
+	q := `{ resource.service.name = "basket-api" }`
+	if _, err := search(serviceStore(t, f, nil, "a/j:1", "b/j:1"), self, q, 20, 3); err != nil {
+		t.Fatalf("two of 3 MiB: %v", err)
+	}
+	if _, err := search(serviceStore(t, f, nil, "a/j:1", "b/j:1", "c/j:1"), self, q, 20, 3); !errors.Is(err, errJaegerTooLarge) {
+		t.Fatalf("three of 3 MiB: %v", err)
 	}
 }
 

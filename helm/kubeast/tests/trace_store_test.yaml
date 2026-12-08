@@ -144,6 +144,26 @@ tests:
       - failedTemplate:
           errorPattern: set url or jaeger.services, not both
         template: deployment-tool-server.yaml
+  - it: refuses Jaeger Services with Tempo
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+      features.traceStore.jaeger.services: [obs/jaeger-query:16686]
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: read only with backend jaeger
+        template: deployment-tool-server.yaml
+  - it: refuses more than 5 Jaeger Services
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: jaeger
+      features.traceStore.jaeger.services: [a/j:1, b/j:1, c/j:1, d/j:1, e/j:1, f/j:1]
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: at most 5 Services
+        template: deployment-tool-server.yaml
   - it: refuses Jaeger Services without clusters
     set:
       features.traceStore.enabled: true

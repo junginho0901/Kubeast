@@ -269,6 +269,7 @@ async def test_a_jaeger_trace_store_changes_the_trace_tools_words_and_has_no_met
     assert jaeger["traces_search"]["description"] == features.JAEGER_SEARCH
     assert jaeger["traces_compare"]["description"] == before["traces_compare"]["description"] + features.JAEGER_QUERY_LINE
     assert jaeger["traces_tags"]["description"] == before["traces_tags"]["description"] + features.JAEGER_TAGS_LINE
+    assert "not \"no trace store\"" in features.JAEGER_TAGS_LINE
     assert jaeger["traces_get"] == before["traces_get"]
     assert {n: f["parameters"] for n, f in jaeger.items()} == {n: before[n]["parameters"] for n in jaeger}
     # the static definitions are left as they were
