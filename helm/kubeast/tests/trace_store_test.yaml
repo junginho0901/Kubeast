@@ -85,6 +85,38 @@ tests:
           path: data.TRACE_STORE_JAEGER_SERVICES
         template: configmap.yaml
         documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders a Tempo store when jaeger is null
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.jaeger: null
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_URL
+          value: http://tempo:3200
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.TRACE_STORE_BACKEND
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders a Tempo store when jaeger.services is null
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.jaeger.services: null
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_URL
+          value: http://tempo:3200
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.TRACE_STORE_BACKEND
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
   - it: renders Jaeger Services without a URL
     set:
       features.traceStore.enabled: true

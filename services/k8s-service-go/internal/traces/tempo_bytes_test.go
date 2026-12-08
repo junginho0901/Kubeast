@@ -49,9 +49,9 @@ func TestTempoReadsNumericEnums(t *testing.T) {
 	}
 }
 
-// testdata/tempo_trace_result.json is what Tempo's recorded answer read as
-// before the span collection was shared with the Jaeger reader: the bytes of a
-// Tempo read are held to it.
+// testdata/tempo_trace_result.json is what testdata/tempo_trace.json, a body made by hand
+// in Tempo's shape (not recorded from Tempo), read as before the span collection was
+// shared with the Jaeger reader: the bytes of a Tempo read are held to it.
 func TestTempoTraceResultBytes(t *testing.T) {
 	body, err := os.ReadFile("testdata/tempo_trace.json")
 	if err != nil {

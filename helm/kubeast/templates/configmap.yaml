@@ -393,7 +393,7 @@ data:
   TRACE_STORE_ENABLED: {{ .enabled | quote }}
 {{- if .enabled }}
 {{- $backend := .backend | default "tempo" }}
-{{- $jaegerServices := (.jaeger | default dict).services }}
+{{- $jaegerServices := (.jaeger | default dict).services | default list }}
 {{- if not (has $backend (list "tempo" "jaeger")) }}
   {{- fail "features.traceStore.backend must be tempo or jaeger" }}
 {{- end }}
