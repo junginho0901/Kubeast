@@ -55,20 +55,20 @@ trap mix_restore EXIT
 P=""
 [ "$SCENE" = 2 ] && P="M10/"
 
-M6_PROBE="${MIX_M6_PROBE:-$HERE/results/m6-probe.json}"
+M6_PROBE="$OUT/m6-probe.json"   # the pre-step writes it into its own run folder; MIX_QMB=1 reads the newest one of this seed (below)
 if [ "${MIX_M6_PRE:-}" = 1 ]; then
   # Before M6, under scripts/kind-victorialogs.sh mix-qmb-probe (a limit no query reaches; with no limit the answer holds no estimate): find a LogQL metric query whose estimatedBytes is above 1 (lines flushed to Loki's store,
   # real pod logs of the last 6 hours or the seed range) and keep it in $M6_PROBE for MIX_QMB=1 to send again
-  now="$(date +%s)"; rm -f "$M6_PROBE"
+  now="$(date +%s)"
   for win in "$(iso $((now - 21600))) $(iso "$now")" "$W0 $W2"; do
     for ns in kube-system kubeast otel mix-a; do
-      q="count_over_time({k8s_namespace_name=\"$ns\"}[5m])"
+      q="sum(count_over_time({k8s_namespace_name=\"$ns\"}[5m]))"   # one series, so the store's series cap does not refuse it
       pre="m6-pre-$ns-${win%% *}"
       get "$pre" "/api/v1/cluster/logsearch/logql?cluster=$LOKI_CL&start=${win% *}&end=${win#* }&step=300&q=$(enc "$q")"
       est="$(jq -r '.estimatedBytes // 0' "$OUT/$pre.json" 2>/dev/null || echo 0)"
       echo "M6 pre: ns=$ns window=$win status=$CODE estimatedBytes=$est" | tee -a "$OUT/summary.txt"
       if [ "$CODE" = 200 ] && [ "$est" -gt 1 ] 2>/dev/null && [ ! -s "$M6_PROBE" ]; then
-        jq -nc --arg q "$q" --arg s "${win% *}" --arg e "${win#* }" --argjson b "$est" '{q:$q,start:$s,end:$e,estimatedBytes:$b}' > "$M6_PROBE"
+        jq -nc --arg q "$q" --arg s "${win% *}" --arg e "${win#* }" --argjson b "$est" --arg c "$LOKI_CL" --arg base "$BASE" --argjson at "$now" '{q:$q,start:$s,end:$e,estimatedBytes:$b,cluster:$c,base:$base,at:$at}' > "$M6_PROBE"
       fi
     done
   done
@@ -144,16 +144,22 @@ anomaly_bytes() { jq -e '[.items[]? | (.After | if type == "string" then fromjso
 
 # M6 byte limit (queryMaxBytes: 1, scripts/kind-victorialogs.sh mix-qmb)
 if [ "${MIX_QMB:-}" = 1 ]; then
-  # the query is the one MIX_M6_PRE=1 chose while no limit was set: Loki's estimate for it was above 1 byte
-  if [ ! -s "$M6_PROBE" ]; then
-    say SKIP M6 "$LOKI_CL: no probe file $M6_PROBE; run MIX_SCENE=1 MIX_M6_PRE=1 smoke.sh mix before mix-qmb"
+  # the query is the one MIX_M6_PRE=1 chose under mix-qmb-probe: the newest probe of this cluster and seed, at most an hour old
+  M6_PROBE="$(ls -t "$HERE"/results/*-mix/m6-probe.json 2>/dev/null | head -1 || true)"
+  if [ -z "$M6_PROBE" ] || ! jq -e --arg c "$LOKI_CL" --arg b "$BASE" --argjson n "$(date +%s)" '.cluster == $c and .base == $b and ($n - .at) < 3600' "$M6_PROBE" >/dev/null 2>&1; then
+    say SKIP M6 "$LOKI_CL: no probe of this seed within the hour (${M6_PROBE:-none}); run MIX_SCENE=1 MIX_M6_PRE=1 smoke.sh mix under mix-qmb-probe first"
   else
     p_est="$(jq -r '.estimatedBytes' "$M6_PROBE")"
-    if [ "$p_est" -gt 1 ] 2>/dev/null; then
-      get m6-loki-m "/api/v1/cluster/logsearch/logql?cluster=$LOKI_CL&start=$(jq -r .start "$M6_PROBE")&end=$(jq -r .end "$M6_PROBE")&step=300&q=$(enc "$(jq -r .q "$M6_PROBE")")"
-      [ "$CODE" != 200 ] && say PASS M6 "$LOKI_CL: LogQL refused past the byte limit (estimate $p_est, status $CODE)" || say FAIL M6 "$LOKI_CL: LogQL ran past queryMaxBytes 1 (estimate $p_est, status $CODE)"
+    get m6-loki-m "/api/v1/cluster/logsearch/logql?cluster=$LOKI_CL&start=$(jq -r .start "$M6_PROBE")&end=$(jq -r .end "$M6_PROBE")&step=300&q=$(enc "$(jq -r .q "$M6_PROBE")")"
+    m6_detail="$(jq -r '.detail // ""' "$OUT/m6-loki-m.json" 2>/dev/null | cut -c1-160)"
+    if [ "$CODE" = 400 ] && printf '%s' "$m6_detail" | grep -q 'past features.logSearch.queryMaxBytes'; then
+      say PASS M6 "$LOKI_CL: LogQL refused past the byte limit (probe estimate $p_est, status 400, $M6_PROBE)"
+    elif [ "$CODE" = 200 ]; then
+      now_est="$(jq -r '.estimatedBytes // 0' "$OUT/m6-loki-m.json" 2>/dev/null || echo 0)"
+      if [ "$now_est" -gt 1 ] 2>/dev/null; then say FAIL M6 "$LOKI_CL: LogQL ran past queryMaxBytes 1 (estimate now $now_est, status 200)"
+      else say SKIP M6 "$LOKI_CL: Loki's estimate for the probe query is now $now_est (probe said $p_est), so the limit has nothing to refuse"; fi
     else
-      say SKIP M6 "$LOKI_CL: Loki's estimate for the probe query is $p_est (not above 1), so the limit has nothing to refuse"
+      say FAIL M6 "$LOKI_CL: not the byte-limit refusal (status $CODE, detail: ${m6_detail:-none})"
     fi
   fi
   get m6-vl "/api/v1/cluster/logsearch/query?cluster=$VL_CL&$QRANGE&q=$(enc "$LOGSQL")"
