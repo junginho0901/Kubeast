@@ -501,7 +501,21 @@ def _read(name: str, args: dict, body: str, recut: bool = False) -> Optional[Ite
             words, known = _window(args, doc, _ALL_WINDOWS)
         return Item(name, _NONE, _join((_w("범위", "range"), words), " "), cut, 0, known)
     words, known = _window(args, doc, _WINDOWED.get(name, _ALL_WINDOWS))
+    if name == "traces_search" and doc is not None and _limit_reached(args, doc):
+        cut = PART
     return Item(name, target, words, cut, 0, known)
+
+
+_STORE_LIMIT = re.compile(r"the store's limit of \d+ traces was reached")
+
+
+def _limit_reached(args: dict, doc: dict) -> bool:
+    """A trace search that stopped at its limit: the store's own words (Jaeger), or as many traces as the limit asked (Tempo)."""
+    said = doc.get("effective_query")
+    if isinstance(said, str) and _STORE_LIMIT.search(said):
+        return True
+    returned, asked = doc.get("returned"), args.get("limit", 20)
+    return type(returned) is int and type(asked) is int and returned == asked
 
 
 def scope_of(call: Any) -> Optional[Item]:

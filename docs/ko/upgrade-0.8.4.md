@@ -130,7 +130,7 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - `ai.causePathObjects`는 `ai.causeMode`를 켠 때만 동작합니다. 지금까지의 결과가 이름으로 댄 증상 길 위 객체(고장 난 파드 앞의 Service, 그것이 부르는 Service와 그 워크로드의 로그, 고장 난 워크로드의 스펙, 어드미션 웹훅 설정, 클러스터 DNS ConfigMap, issue 행이 표시한 객체)를 이름으로 셉니다. 그 종류의 목록 읽기나 같은 종류 다른 객체의 읽기로는 그 축이 읽힌 것이 되지 않고, 답 앞의 알림이 안 연 것을 최대 넷까지 적습니다. 읽기를 따로 더하지 않고 답이 받을 수 있는 알림 두 번 안에 듭니다.
 - `ai.causeReadScope`는 `ai.causeMode`를 켠 때만 동작합니다. AI Chat의 답이 서버가 호출 인자와 결과 머리에서 쓴 절(로그·메트릭·이벤트·타임라인·트레이스 읽기마다 무엇을 덮었는지, 지금 상태 읽기의 횟수)로 끝나고, 알림 조사 보고서도 같은 줄로 끝납니다. 규칙 한 줄이 어떤 결과에도 안 보이는 원인 단계는 추정이라고 쓰게 합니다. 호출이나 읽기를 더하지 않습니다.
 - `features.traceStore.backend: jaeger`는 Tempo API 대신 Jaeger query의 api_v3(HTTP)를 트레이스 저장소로 읽습니다. Jaeger 1.57에서만 시험했고 2.x는 확인하지 못했습니다. `features.traceStore.url`로 읽거나, `features.traceStore.jaeger.services`(`<namespace>/<service>:<port>[/path]` 최대 5개)를 쓰면 각 클러스터의 API 서버를 거쳐 그 사람으로 읽습니다(`services/proxy`의 `get`, [대상 클러스터 요구 사항](cluster-requirements.md)). `url`과 `jaeger.services`를 같이 쓰거나 tenant를 주면 거절합니다. `features.traceStore.enabled`는 켜기 전까지 끔이고 tool-server는 바뀌지 않습니다.
-- 여러 클러스터가 같은 URL의 Jaeger 하나를 쓰면 서비스 이름 목록(`service.name`의 `traces_tags`)은 막힙니다. Jaeger의 서비스 목록에는 클러스터가 없기 때문입니다. 검색과 ID로 읽는 트레이스는 이전처럼 클러스터 속성으로 한정됩니다.
+- URL로 읽으면 서비스 이름 목록(`service.name`의 `traces_tags`)은 제공하지 않습니다. Jaeger의 목록에는 클러스터가 없기 때문입니다. 검색과 ID로 읽는 트레이스는 이전처럼 클러스터 속성으로 한정됩니다.
 - Jaeger일 때 anomaly 순위의 트레이스 검사는 돌지 않습니다. "Jaeger 저장소는 이 검사를 제공하지 않는다"는 글과 함께 돌지 않음으로 적히고, 그것을 위해 저장소를 읽지도 않습니다.
 - `ai.traceSpanTable`은 바뀌지 않았고 기본은 끔입니다.
 - 써 보려면 `--set ai.causeMode=true --set ai.causePathObjects=true --set ai.causeReadScope=true`, 그리고 다른 `features.traceStore` 값과 함께 `--set features.traceStore.backend=jaeger`. [설정](configuration.md)에 있습니다.

@@ -29,6 +29,7 @@ from app.services.ai import formatters
 from app.services.ai import history as history_mod
 from app.services.ai import limits
 from app.services.ai import once_more
+from app.services.ai import read_scope
 from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import repeats as repeats_mod
@@ -1635,6 +1636,8 @@ async def session_chat_stream(
                                                  writer=conclusion.writer if wrote else None)
             if wrote:
                 conclusion.took(before, turn_usage)
+            if more and cause is not None and cause.scope:
+                more = read_scope.without_heads(more)  # the section is the server's alone
             if more:
                 iteration += 1
                 yield f"data: {json.dumps({'content': more}, ensure_ascii=False)}\n\n"

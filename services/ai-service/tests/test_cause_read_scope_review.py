@@ -113,3 +113,39 @@ async def test_a_report_loses_a_head_the_model_wrote_when_every_call_failed(monk
     inv = await inv_tests.investigation(monkeypatch, cc=cc, answer_of=failed, max_steps=3, language="ko")
     report = inv.out["report"]
     assert KO not in report and FAKE in report
+
+
+@pytest.mark.asyncio
+async def test_the_causeNaming_paragraph_after_the_section_holds_no_head_the_model_wrote(monkeypatch):
+    from app.services.ai import cause_check
+    from tests.test_cause_mode_subscription import DESCRIBE, DRAFT, FINAL, kept, shown
+    from tests.test_cause_read_scope import ON, both
+
+    async def second_look(service, messages, answer, *args, **kwargs):
+        return "\n\n---\n\nnamed\n" + EN + "\n" + FAKE
+
+    monkeypatch.setattr(cause_check, "second_look", second_look)
+    turn = await both(monkeypatch, [[("", [DESCRIBE]), (DRAFT, [])], [(FINAL, [])]], env={**ON, "AI_CAUSE_NAMING": "true"})
+    for text in (shown(turn), kept(turn)["content"]):
+        assert text.count(EN) == 1 and "named" in text and FAKE in text
+
+
+def _search(effective, returned, **extra):
+    return json.dumps({"traces": [], "effective_query": effective, "returned": returned, **extra})
+
+
+def _search_line(body, args=None):
+    c = call("traces_search", args or {"since": "1h"}, body)
+    return read_scope.section([c], korean=False).split("\n")[1]
+
+
+def test_a_jaeger_search_that_reached_the_stores_limit_says_only_a_part_was_read():
+    said = "{ x }; the store's limit of 20 traces was reached: older traces were not read, narrow with name"
+    assert "only a part read" in _search_line(_search(said, 3))
+    assert "only a part read" not in _search_line(_search("{ x }", 3))
+
+
+def test_a_tempo_search_with_as_many_traces_as_its_limit_says_only_a_part_was_read():
+    assert "only a part read" in _search_line(_search("q", 20))
+    assert "only a part read" in _search_line(_search("q", 5), {"since": "1h", "limit": 5})
+    assert "only a part read" not in _search_line(_search("q", 5))
