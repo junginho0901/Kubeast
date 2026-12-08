@@ -27,6 +27,7 @@ test.describe('multi-cluster cluster edit', () => {
     await name.fill('test2-edited')
     await page.getByTestId('edit-submit').click()
     await expect(page.getByTestId('clusters-table')).toContainText('test2-edited', { timeout: 10000 })
+    await expect(page.getByTestId('done-notice'), 'what was saved, under the new name').toHaveText('Saved test2-edited: display name')
 
     // restore
     await page.getByTestId('edit-cluster-test2').click()

@@ -132,7 +132,7 @@ describe('choosing another namespace on the Pods tab', () => {
     const html = render(qc)
     expect(html).toContain('front-0')
     expect(html).not.toContain('web-0')
-    expect(chat.current?.summary).toContain('web 1개 Pod')
+    expect(chat.current?.summary).toContain('web 1 Pod(s)')
     expect(JSON.stringify(chat.current?.data)).toContain('front-0')
     expect(JSON.stringify(chat.current?.data)).not.toContain('web-0')
     stop()
@@ -180,7 +180,7 @@ describe('numbers a refresh of the Pods tab could not replace', () => {
 
   it('tell the floating chat they are old, and from when', () => {
     render(client(ROWS, httpError(503)))
-    expect(chat.current?.summary).not.toContain('실시간')
+    expect(chat.current?.summary).not.toContain('live usage')
     expect(chat.current?.data?.refresh_failed).toEqual({ values_from: '2026-11-07T03:59:18.000Z' })
   })
 
@@ -188,7 +188,7 @@ describe('numbers a refresh of the Pods tab could not replace', () => {
     const html = render(client(ROWS, null))
     expect(html).toContain('123m')
     expect(html).not.toContain('pod-metrics-refresh-failed')
-    expect(chat.current?.summary).toContain('실시간')
+    expect(chat.current?.summary).toContain('live usage')
     expect(chat.current?.data).not.toHaveProperty('refresh_failed')
   })
 
@@ -253,7 +253,7 @@ describe('a pod metrics read the cluster refused', () => {
     expect(html).not.toContain('123m')
     expect(html).not.toContain('pod-metrics-refresh-failed')
     // the floating chat is told the refusal with the cluster's reason, and none of the old numbers
-    expect(chat.current?.summary).toBe('Pod 모니터링 — shop 메트릭 볼 권한 없음')
+    expect(chat.current?.summary).toBe('Pod monitoring — shop: no permission to view metrics')
     expect(chat.current?.data).toEqual({ tab: 'pods', filters: { namespace: 'shop' }, metrics_refused: { reason: REFUSED } })
   })
 
@@ -357,7 +357,7 @@ describe('what the Pods tab tells the floating chat in place of rows', () => {
     const parts = (chat.current?.summary ?? '').split(' — ').filter((p) => !skip.includes(p))
     expect(parts.length).toBeGreaterThan(1)
     for (const part of parts) expect(textOf(html)).toContain(part)
-    expect(chat.current?.summary).not.toContain('실시간')
+    expect(chat.current?.summary).not.toContain('live usage')
   }
   beforeEach(() => { chat.current = null })
   afterEach(() => { picked.namespace = 'shop' })
