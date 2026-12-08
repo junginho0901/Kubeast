@@ -131,7 +131,7 @@ export default function MonitoringNodes({
 
   // 플로팅 AI 위젯용 스냅샷 — 노드 메트릭 요약
   const aiSnapshot = useMemo(() => {
-    if (view === 'refused') return { source: 'base' as const, summary: '노드 모니터링 — 메트릭 볼 권한 없음', data: { tab: 'nodes', metrics_refused: refusal } }
+    if (view === 'refused') return { source: 'base' as const, summary: 'Node monitoring — no permission to view metrics', data: { tab: 'nodes', metrics_refused: refusal } }
     if (view !== 'rows') return metricsNotShownLayer(t, 'nodes', view, { error, notice: pageNotice })
     const items = [...allNodes].sort(
       (a, b) => (parsePercent(b.cpu_percent) ?? 0) - (parsePercent(a.cpu_percent) ?? 0),
@@ -139,7 +139,7 @@ export default function MonitoringNodes({
     const highCpu = items.filter((n) => (parsePercent(n.cpu_percent) ?? 0) > 85)
     const highMem = items.filter((n) => (parsePercent(n.memory_percent) ?? 0) > 85)
     const prefix = highCpu.length > 0 || highMem.length > 0 ? '⚠️ ' : ''
-    const summary = `${prefix}노드 모니터링 — ${items.length}개 노드 ${refreshFailure ? '사용량, 새로고침 실패로 옛 값' : '실시간 사용량'}`
+    const summary = `${prefix}Node monitoring — ${items.length} node(s) ${refreshFailure ? 'usage, old values after a failed refresh' : 'live usage'}`
     return {
       source: 'base' as const,
       summary,

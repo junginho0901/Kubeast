@@ -5115,7 +5115,7 @@
       "affected": "Alerts it would mute now",
       "affectedCount": "{{count}} alert(s)",
       "previewFailed": "The conditions could not be checked.",
-      "failed": "The silence was not made.",
+      "failedWith": "The silence was not made: {{reason}}",
       "create": "Silence",
       "by": "By",
       "ends": "Ends at",

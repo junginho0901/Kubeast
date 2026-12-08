@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { BellOff, Plus, X } from 'lucide-react'
 
 import { api } from '@/services/api'
+import { SaveFailure } from '@/components/SaveFailure'
+import { announceCreated } from '@/services/createdNoticeStore'
+import { failureText } from '@/utils/failureText'
 import type { SilenceMatcher, SilencePreview } from '@/services/api/alertInbox'
 import { ModalFrame } from '@/components/ModalFrame'
 import { modalButton } from '@/components/modalStyles'
@@ -57,14 +60,14 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
   })
   const create = useMutation({
     mutationFn: () => api.createAlertSilence({ matchers, durationMinutes: Number(duration) * 60, comment: comment.trim() }),
-    onSuccess: () => {
+    onSuccess: ({ silenceID }) => {
       queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
+      announceCreated(window.location.pathname, [{ kind: 'Silence', name: silenceID }])
       onClose()
     },
   })
   const serverMessage = (e: unknown) => (e as { response?: { data?: { detail?: string } } })?.response?.data
   const previewError = preview.error ? serverMessage(preview.error) : null
-  const createError = create.error ? serverMessage(create.error) : null
   const set = (i: number, patch: Partial<Row>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)))
 
   return (
@@ -77,9 +80,10 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
       onClose={onClose}
       busy={create.isPending}
       testId="silence-modal"
+      footerStart={create.error ? <SaveFailure text={tr('alertInbox.silence.failedWith', 'The silence was not made: {{reason}}', { reason: failureText(create.error) })} /> : undefined}
       footer={
         <>
-          <button type="button" onClick={onClose} className={modalButton.cancel}>{tr('common.cancel', 'Cancel')}</button>
+          <button type="button" onClick={onClose} disabled={create.isPending} className={modalButton.cancel}>{tr('common.cancel', 'Cancel')}</button>
           <button
             type="button"
             onClick={() => create.mutate()}
@@ -145,12 +149,6 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
             <p className="text-sm text-slate-500">-</p>
           )}
         </section>
-
-        {createError && (
-          <div className="rounded-lg border border-red-800/60 bg-red-900/20 px-3 py-2 text-sm text-red-200" data-testid="silence-error">
-            {createError.detail || tr('alertInbox.silence.failed', 'The silence was not made.')}
-          </div>
-        )}
       </div>
     </ModalFrame>
   )

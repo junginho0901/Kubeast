@@ -5,6 +5,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { api } from '@/services/api'
 import { isValidNsName } from './namespaceHelpers'
 import { failureText } from '@/utils/failureText'
+import { announceCreated } from '@/services/createdNoticeStore'
 
 interface Props {
   onClose: () => void
@@ -19,7 +20,7 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
 
   useAIContext({
     source: 'NamespaceCreateDialog',
-    summary: '생성 창 — Namespace',
+    summary: 'Create window — Namespace',
     data: { action: 'create', kind: 'Namespace', error: createError ?? undefined },
   }, [createError])
 
@@ -29,6 +30,7 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
     setCreateError(null)
     try {
       await api.createNamespace(newNsName)
+      announceCreated(window.location.pathname, [{ kind: 'Namespace', name: newNsName }])
       onCreated()
       onClose()
     } catch (err: any) {

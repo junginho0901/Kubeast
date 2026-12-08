@@ -136,7 +136,7 @@ describe('the Monitoring Nodes tab', () => {
       expect(html).not.toContain('100m')
       expect(html).not.toContain('node-metrics-refresh-failed')
       // the floating chat is told the refusal with the cluster's reason, and none of the old numbers
-      expect(chat.current?.summary).toBe('노드 모니터링 — 메트릭 볼 권한 없음')
+      expect(chat.current?.summary).toBe('Node monitoring — no permission to view metrics')
       expect(chat.current?.data).toEqual({ tab: 'nodes', metrics_refused: { reason: REFUSED } })
     })
 
@@ -208,7 +208,7 @@ describe('the Monitoring Nodes tab', () => {
 
     it('tell the floating chat they are old, and from when', () => {
       render(aged(httpError(502, { detail: 'the metrics API did not answer' })))
-      expect(chat.current?.summary).not.toContain('실시간')
+      expect(chat.current?.summary).not.toContain('live usage')
       expect(chat.current?.data?.refresh_failed).toEqual({ values_from: '2026-11-07T03:59:18.000Z', reason: 'the metrics API did not answer' })
     })
 
@@ -216,7 +216,7 @@ describe('the Monitoring Nodes tab', () => {
       const html = render(aged(null))
       expect(html).not.toContain('node-metrics-refresh-failed')
       expect(html).not.toContain('Refresh failed')
-      expect(chat.current?.summary).toContain('실시간')
+      expect(chat.current?.summary).toContain('live usage')
       expect(chat.current?.data).not.toHaveProperty('refresh_failed')
     })
   })
@@ -285,7 +285,7 @@ describe('what the Nodes tab tells the floating chat in place of rows', () => {
     const parts = (chat.current?.summary ?? '').split(' — ').filter((p) => !skip.includes(p))
     expect(parts.length).toBeGreaterThan(1)
     for (const part of parts) expect(textOf(html)).toContain(part)
-    expect(chat.current?.summary).not.toContain('실시간')
+    expect(chat.current?.summary).not.toContain('live usage')
   }
   beforeEach(() => { chat.current = null })
 
@@ -351,6 +351,6 @@ describe('what the Nodes tab tells the floating chat in place of rows', () => {
     const qc = seeded()
     qc.setQueryData(KEY, [{ name: 'n1', cpu: '100m', cpu_percent: '5%', memory: '10Mi', memory_percent: '1%' }])
     renderWith(qc)
-    expect(chat.current?.summary).toBe('노드 모니터링 — 1개 노드 실시간 사용량')
+    expect(chat.current?.summary).toBe('Node monitoring — 1 node(s) live usage')
   })
 })

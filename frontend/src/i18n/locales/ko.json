@@ -5727,7 +5727,7 @@
       "affected": "지금 무음이 걸릴 알림",
       "affectedCount": "{{count}}건",
       "previewFailed": "조건을 확인할 수 없습니다.",
-      "failed": "무음을 만들지 못했습니다.",
+      "failedWith": "무음을 만들지 못했습니다: {{reason}}",
       "create": "무음",
       "by": "만든 사람",
       "ends": "끝나는 시각",
