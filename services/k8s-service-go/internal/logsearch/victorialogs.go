@@ -515,11 +515,22 @@ func isWordByte(c byte) bool {
 	return c == '_' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
-// hasOptions is whether the word options, then (, stands outside a string and a comment.
+// asciiLower lowercases A-Z only: the store reads pipe and function names in any case of those letters.
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
+}
+
+// hasOptions is whether the word options (in any case), then (, stands outside a string and a comment.
 func hasOptions(q string) bool {
 	d := codeDepth(q)
 	for i := 0; i+7 <= len(q); i++ {
-		if d[i] < 0 || q[i:i+7] != "options" || (i > 0 && d[i-1] >= 0 && isWordByte(q[i-1])) {
+		if d[i] < 0 || asciiLower(q[i:i+7]) != "options" || (i > 0 && d[i-1] >= 0 && isWordByte(q[i-1])) {
 			continue
 		}
 		j := i + 7
@@ -572,7 +583,7 @@ func isStats(q string) bool {
 		for k < len(q) && d[k] >= 0 && isWordByte(q[k]) {
 			k++
 		}
-		word := q[j:k]
+		word := asciiLower(q[j:k])
 		if word == "stats" || word == "by" {
 			return true
 		}

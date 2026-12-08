@@ -77,6 +77,12 @@ func TestIsStats(t *testing.T) {
 		"error | sort by (_time) | limit 5":      false,
 		`error | extract "x<y>" | stats count()`: true,
 		"error | 'x' | by":                       true,
+		"* | STATS count() c":                    true,
+		"* | Stats count() c":                    true,
+		"* | COUNT() c":                          true,
+		"* | BY (a) count() c":                   true,
+		"* | by (a) COUNT() c":                   true,
+		"* | FIELDS a":                           false,
 	} {
 		if got := isStats(q); got != want {
 			t.Errorf("isStats(%q) = %v, want %v", q, got, want)
@@ -86,14 +92,20 @@ func TestIsStats(t *testing.T) {
 
 func TestOptionsGuard(t *testing.T) {
 	for q, want := range map[string]bool{
-		"options(concurrency=1) error":    true,
-		"error | options ( x )":           true,
-		"error options (x)":               true,
-		`"options(x)"`:                    false,
-		"`options(x)`":                    false,
-		"# options(x)":                    false,
-		"# c\noptions(x)":                 true,
-		"myoptions(x)":                    false,
+		"options(concurrency=1) error": true,
+		"error | options ( x )":        true,
+		"error options (x)":            true,
+		`"options(x)"`:                 false,
+		"`options(x)`":                 false,
+		"# options(x)":                 false,
+		"# c\noptions(x)":              true,
+		"myoptions(x)":                 false,
+		"OPTIONS(ignore_global_time_filter=true) *": true,
+		"Options(ignore_global_time_filter=true) *": true,
+		"oPtIoNs (x) *":                   true,
+		`"OPTIONS(x)"`:                    false,
+		"# OPTIONS(x)":                    false,
+		"MYOPTIONS(x)":                    false,
 		"options":                         false,
 		"options x":                       false,
 		"error | stats count() options()": true,
