@@ -1215,7 +1215,7 @@ async def session_chat_stream(
                 answer_apart = waited and note is None and again is None and concluding
                 drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
                 if note is None and not answer_apart and screen is not None and (
-                        rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
+                        rest := screen.end(final=cc_turn.finish_reason != "max_turns", scope=again is None)):
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
                 usage_acct.add_usage(turn_usage, cc_turn.usage, prompt_chars=cc_prompt_chars)
                 turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
@@ -1229,7 +1229,8 @@ async def session_chat_stream(
                 else:
                     # ai.askOnceMore: the answer stays as shown; one more run reads with the tools, told nothing was read yet
                     asked_more = True
-                    parts = parts + (list(cc_turn.parts) if cause is None else cause.shown_parts(cc_turn.parts, answered=True))
+                    parts = parts + (list(cc_turn.parts) if cause is None
+                                     else cause.shown_parts(cc_turn.parts, answered=True, scope=False))
                     yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
                 again_run, told = note is None, note if note is not None else again
                 transcript += [{"role": "assistant", "content": cc_turn.text}, {"role": "user", "content": told}]
@@ -1567,17 +1568,19 @@ async def session_chat_stream(
                         if cont_finish_reason != "length":
                             break
 
-                if cause is not None and not concluding and (rest := cause.shown(assistant_content)[shown:]):
+                asking = ask_again and not asked_again and bool(assistant_content.strip())
+                # read before the answer's rest is shown: an answer asked about once more is not the one the loop ends with
+                again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
+                                             steps_left=max_steps - iteration) if asking else None
+                if cause is not None and not concluding and (rest := cause.shown(assistant_content, scope=again is None)[shown:]):
                     # ai.causeMode: the answer has ended: the ruled-out hypotheses in its block's place (cause_ledger);
                     # one the conclusion is to take the place of waits (below)
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
-                if ask_again and not asked_again and assistant_content.strip():
+                if asking:
                     asked_again = True
-                    again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
-                                                 steps_left=max_steps - iteration)
                     if again is not None:  # no tool was called: the loop goes on once, told so
                         asked_more = True
-                        kept_text = assistant_content if cause is None else cause.shown(assistant_content)
+                        kept_text = assistant_content if cause is None else cause.shown(assistant_content, scope=False)
                         parts.append(("text", kept_text))
                         if concluding:  # it waited for the conclusion: shown now, as it stays in the answer
                             yield f"data: {json.dumps({'content': kept_text}, ensure_ascii=False)}\n\n"

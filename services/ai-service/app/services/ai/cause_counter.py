@@ -402,7 +402,7 @@ def settle(turn: Any, got: Any) -> None:
     if record.get("turn_given"):
         record["turn_calls"] = sum(1 for c in turn.calls[base["calls"]:] if c.number)
     if record["main_changed"] is not False:
-        text = turn.shown(base["draft"], final=True)
+        text = turn.shown(base["draft"], final=True, scope=False)  # a draft: no read-scope section (ai/read_scope.py)
         record["draft"], record["draft_cut"] = text[:DRAFT_CHARS], len(text) > DRAFT_CHARS
 
 

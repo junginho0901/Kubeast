@@ -534,6 +534,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
             first.append(await narrow_first(windows))
     if cards:
         first.append(cards)
+    from app.services.ai import read_scope  # ai.causeReadScope: its rule, its record and the report's last lines
+
     system = inv_prompt.system_prompt(cluster=row.cluster, namespace=row.namespace, language=cfg.language, rules=cfg.rules,
                                       call_paths=cfg.call_paths, verdict=verdict_on, fault_onset=cfg.fault_onset,
                                       go_on=verdict_on or cfg.tool_result_details,
@@ -543,7 +545,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                       # the token holds what its screen asks only with the switch (auth-service)
                                       network_policies=cfg.network_policy and inv_prompt.NETWORK_POLICY_TOOL in
                                       {(t.get("function") or {}).get("name") for t in tools},
-                                      **({"cause_mode": True, "cause_rules": cause.outside_rule()} if cause is not None
+                                      **({"cause_mode": True, "cause_rules": cause.outside_rule()
+                                          + (read_scope.INVESTIGATION_RULE if read_scope.on() else "")} if cause is not None
                                          else {}))
     if rca.on(cfg):
         tail = rca.instruction(evidence=cfg.evidence_check, hypotheses=cfg.ledger, verdict=verdict_on, naming=cfg.cause_naming,
@@ -598,13 +601,18 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         if cause is not None and isinstance(extra["result"], dict):
             extra["result"]["cause_axes"] = cause.record()  # ai.causeMode: the axes read, tried and left
             extra["result"]["cause_checks"] = cause.record_checks()  # and the checks the notes named and the report fails
+            if read_scope.on():
+                extra["result"]["cause_read_scope"] = read_scope.usage(cause.calls)
     if conclusion is not None:
         progress["cause_conclusion"] = conclusion.record(usage)
         if isinstance(extra.get("result"), dict):
             extra["result"]["cause_conclusion"] = progress["cause_conclusion"]
+    scope = read_scope.section(cause.calls, korean=inv_prompt.LANGUAGES.get(cfg.language, cfg.language) == "Korean") \
+        if cause is not None and read_scope.on() else ""
     return {
         "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
-        + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else ""),
+        + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else "")
+        + ("\n\n" + scope if scope else ""),
         "tool_calls": inv_verdict.writable(tool_log) if verdict_on else tool_log,
         "iterations": steps,
         "provider": service.provider or "",

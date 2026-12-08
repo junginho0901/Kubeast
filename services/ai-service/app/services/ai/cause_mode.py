@@ -577,6 +577,13 @@ def answered(result: Any) -> bool:
     return tool_outcome(result)[0] == "success"
 
 
+def _read_scope_on() -> bool:
+    """ai.causeReadScope, read when a turn is made (ai/read_scope.py)."""
+    from app.services.ai import read_scope
+
+    return read_scope.on()
+
+
 @dataclass
 class Turn:
     """One answer in the mode: the tools offered, the axes they can read (relevant), what the calls read and returned, and
@@ -606,6 +613,7 @@ class Turn:
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
     asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
     path_rule: bool = False  # ai.causeBriefPath: PATH_RULE is in the prompt; the ledger's record counts its Service hypotheses
+    scope: bool = field(default_factory=_read_scope_on)  # ai.causeReadScope: the answer ends with what its calls read
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
     counter: bool = False  # ai.causeCounterCheck: one check of the main cause in a fresh context (ai/cause_counter.py)
     countered: bool = False  # that check was asked (or could not be put together) in this answer
@@ -767,26 +775,50 @@ class Turn:
         """How much of the text being written may be shown now (cause_ledger.visible): all of it without the ledger."""
         return cause_ledger.visible(text) if self.ledger else len(text)
 
-    def shown(self, text: Optional[str], *, final: bool = True) -> str:
-        """The text as the chat shows and saves it (cause_ledger.shown): as it is without the ledger."""
+    def shown(self, text: Optional[str], *, final: bool = True, scope: bool = True) -> str:
+        """The text as the chat shows and saves it (cause_ledger.shown): as it is without the ledger. With
+        ai.causeReadScope the answer (`final`) ends with what its calls read, unless `scope` says it is not the one the
+        loop ends with."""
         if not self.ledger or not text:
             return text or ""
         try:
-            return cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final)
+            out = cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final)
         except Exception as e:  # noqa: BLE001 - the text without its block, no ruled-out part
             from app.services.ai.debug_dump import log, safe_error
 
             log.warning("the cause mode's ruled-out part could not be made: %s", safe_error(e))
-            return text[:cause_ledger.visible(text)]
+            out = text[:cause_ledger.visible(text)]
+        if final and scope and self.scope:
+            out = self._with_scope(text, out)
+        return out
 
-    def shown_parts(self, parts: Sequence[tuple], *, answered: bool) -> list:
+    def _with_scope(self, text: str, out: str) -> str:
+        """`out` with the read-scope section under it, once; as it is when the section cannot be made."""
+        try:
+            from app.services.ai import read_scope
+
+            head = read_scope.HEADS[0 if self.korean else 1]
+            if re.search("^" + re.escape(head), out, re.M):
+                return out
+            got = self._read_ledger(text)
+            cited = set() if got is None or got.status != "ok" else {
+                c["call"] for h in got.hypotheses for side in ("for", "against") for c in h[side]}
+            part = read_scope.section(self._ledger_calls(), korean=self.korean, cited=cited)
+        except Exception as e:  # noqa: BLE001 - the answer without the section
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's read-scope section could not be made: %s", safe_error(e))
+            return out
+        return out + "\n\n" + part if part else out
+
+    def shown_parts(self, parts: Sequence[tuple], *, answered: bool, scope: bool = True) -> list:
         """A turn's parts (("text", str) / ("tool", id)) as the chat saves them: each text shown, the last one as the
-        answer when `answered` and nothing follows it."""
+        answer when `answered` and nothing follows it (`scope` as in shown, for that one)."""
         out = list(parts)
         last = len(out) - 1
         for i, (kind, value) in enumerate(out):
             if kind == "text":
-                out[i] = (kind, self.shown(str(value), final=answered and i == last))
+                out[i] = (kind, self.shown(str(value), final=answered and i == last, scope=scope))
         return out
 
     def tagged(self, text: Any, number: Optional[int] = None) -> Any:
@@ -879,9 +911,10 @@ class Screen:
         out, self.at = self.text[self.at:upto], upto
         return [self._sse(self._first(out))]
 
-    def end(self, *, final: bool) -> str:
-        """What is left to show of the text since the last tool call: the answer's (`final`) with its ruled-out part."""
-        rest = self.turn.shown(self.text, final=final)[self.at:]
+    def end(self, *, final: bool, scope: bool = True) -> str:
+        """What is left to show of the text since the last tool call: the answer's (`final`) with its ruled-out part
+        (`scope` as in Turn.shown)."""
+        rest = self.turn.shown(self.text, final=final, scope=scope)[self.at:]
         self.text, self.at = "", 0
         return self._first(rest)
 
@@ -905,6 +938,10 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     prompt = prompts.cause_mode_message(offered)
     if outside:
         prompt = prompt.replace(RULES, RULES + outside_rule(outside), 1)
+    if _read_scope_on():  # ai.causeReadScope: what a result does not show is written as inferred
+        from app.services.ai import read_scope
+
+        prompt = prompt.replace(ANSWER_RULE, ANSWER_RULE + read_scope.SCOPE_RULE, 1)
     # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
     from app.services.ai.cause_brief import path_on, question_names
 
@@ -939,6 +976,10 @@ def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[
     out = {**(usage or {}), "cause_axes": turn.record(), "cause_checks": turn.record_checks()}
     if turn.ledger:
         out["cause_ledger"] = turn.record_ledger()
+    if turn.scope:  # ai.causeReadScope (ai/read_scope.py)
+        from app.services.ai import read_scope
+
+        out["cause_read_scope"] = read_scope.usage(turn._ledger_calls())
     if turn.brief is not None:
         out["cause_brief"] = turn.brief
     if turn.counter:  # ai.causeCounterCheck (ai/cause_counter.py)
