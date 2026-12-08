@@ -32,18 +32,26 @@ export function announceDeleted(path: string, object: CreatedObject): void {
   emit()
 }
 
-// One line of what a Save or an action did (not a create or a delete), already worded: the next one replaces it.
-let doneCurrent: { path: string; text: string } | null = null
+// One line of what a Save or an action did (not a create or a delete): the key and its values are kept and worded
+// when drawn, so a change of language changes it; the next one replaces it. `groups` (Edit cluster) is worded per item.
+export type DoneLine = { path: string; key: string; fallback: string; values: Record<string, unknown> }
+let doneCurrent: DoneLine | null = null
 
-export function announceDone(path: string, text: string): void {
-  doneCurrent = { path, text }
+export function announceDone(path: string, key: string, fallback: string, values: Record<string, unknown> = {}): void {
+  doneCurrent = { path, key, fallback, values }
   emit()
 }
 
-export const doneNoticeNow = (): { path: string; text: string } | null => doneCurrent
+export const doneNoticeNow = (): DoneLine | null => doneCurrent
 
-export function useDoneNotice(): { path: string; text: string } | null {
+export function useDoneNotice(): DoneLine | null {
   return useSyncExternalStore(subscribe, doneNoticeNow, () => null)
+}
+
+export function doneText(t: (key: string, opts: Record<string, unknown>) => string, d: DoneLine): string {
+  const values = { ...d.values }
+  if (Array.isArray(values.groups)) values.what = (values.groups as string[]).map((g) => t(`cluster.admin.savedGroup.${g}`, { defaultValue: g })).join(', ')
+  return t(d.key, { defaultValue: d.fallback, ...values })
 }
 
 export function clearCreated(): void {

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { clearCreated, createdText, placeNotice, useCreatedNotice, useDoneNotice, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
+import { clearCreated, createdText, placeNotice, useCreatedNotice, useDoneNotice, doneText, useNoticePlaced, type CreatedObject } from '@/services/createdNoticeStore'
 
 const SHOWN = 5
 
@@ -26,7 +26,7 @@ export function CreatedNotice({ fallback = false, pathname: path }: { fallback?:
   return (
     <div role="status" data-testid="yaml-created" className={`shrink-0 flex items-start gap-3 text-sm text-notice-text-succeeded${fallback ? ' mb-4' : ''}`}>
       <div className="min-w-0">
-        {done && <p className="break-words" data-testid="done-notice">{done.text}</p>}
+        {done && <p className="break-words" data-testid="done-notice">{doneText(t, done)}</p>}
         {here && here.objects.length > 0 && (
           <p className="break-words" data-testid="created-objects" title={here.objects.map(createdText).join('\n')}>
             {t('yamlCreate.created', { defaultValue: 'Created: {{objects}}', objects: names(here.objects) })}

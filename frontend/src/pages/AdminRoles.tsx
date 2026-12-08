@@ -122,7 +122,7 @@ export default function AdminRoles() {
     onSuccess: (_, req) => {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
       closeModal()
-      announceDone(window.location.pathname, tr('adminRoles.saved', 'Saved role {{name}}', { name: req.name }))
+      announceDone(window.location.pathname, 'adminRoles.saved', 'Saved role {{name}}', { name: req.name })
     },
     onError: (err: any) => setFormError(serverRefusal(err, tr('adminRoles.updateError', 'Failed to update role'))),
   })

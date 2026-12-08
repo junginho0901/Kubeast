@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Upload, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 
 import { ModalFrame } from '@/components/ModalFrame'
+import { clearCreated } from '@/services/createdNoticeStore'
 import { SaveFailure } from '@/components/SaveFailure'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import { modalButton } from '@/components/modalStyles'
@@ -72,6 +73,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
   const register = async () => {
     setSubmitting(true)
     setError(null)
+    clearCreated()
     try {
       const made = await clustersApi.registerCluster(
         tab === 'self'

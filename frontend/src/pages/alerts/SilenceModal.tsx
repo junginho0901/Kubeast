@@ -5,7 +5,7 @@ import { BellOff, Plus, X } from 'lucide-react'
 
 import { api } from '@/services/api'
 import { SaveFailure } from '@/components/SaveFailure'
-import { announceCreated } from '@/services/createdNoticeStore'
+import { announceCreated, clearCreated } from '@/services/createdNoticeStore'
 import { failureText } from '@/utils/failureText'
 import type { SilenceMatcher, SilencePreview } from '@/services/api/alertInbox'
 import { ModalFrame } from '@/components/ModalFrame'
@@ -86,7 +86,7 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
           <button type="button" onClick={onClose} disabled={create.isPending} className={modalButton.cancel}>{tr('common.cancel', 'Cancel')}</button>
           <button
             type="button"
-            onClick={() => create.mutate()}
+            onClick={() => { clearCreated(); create.mutate() }}
             disabled={create.isPending || matchers.length === 0 || !comment.trim()}
             className={modalButton.primary}
             data-testid="silence-create"

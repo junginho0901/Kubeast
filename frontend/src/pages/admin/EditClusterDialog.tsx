@@ -13,6 +13,7 @@ import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/servi
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
+import { clearCreated } from '@/services/createdNoticeStore'
 import { SaveFailure } from '@/components/SaveFailure'
 import { savedGroups, type SavedGroup } from './savedGroups'
 import TraceStoreFields from './TraceStoreFields'
@@ -115,6 +116,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const save = async () => {
     setSaving(true)
     setError(null)
+    clearCreated()
     try {
       const patch: ClusterPatch = {}
       if (displayName.trim() !== cluster.display_name) patch.display_name = displayName.trim()

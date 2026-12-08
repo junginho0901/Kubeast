@@ -10,8 +10,8 @@ import en from '../../i18n/locales/en.json'
 import ko from '../../i18n/locales/ko.json'
 import type { ClusterMeta } from '@/services/api/clusters'
 import { SaveFailure } from '@/components/SaveFailure'
-import { announceDone, clearCreated, doneNoticeNow } from '@/services/createdNoticeStore'
-import { savedGroups, savedLine } from './savedGroups'
+import { announceDone, clearCreated, doneNoticeNow, doneText } from '@/services/createdNoticeStore'
+import { savedGroups } from './savedGroups'
 import TraceStoreFields from './TraceStoreFields'
 import type { TraceStoreForm } from './traceStoreService'
 import AdminClusters from './Clusters'
@@ -40,23 +40,24 @@ describe('Edit cluster: Save refused', () => {
 describe('Edit cluster: Save went through', () => {
   it('names the cluster and what was saved, in en and ko, and the page that holds it keeps it until closed', () => {
     expect(savedGroups({ display_name: 'x', log_search_url: 'a', log_search_tenant: 'b', trace_store_url: 'c', prometheus_auth: { type: 'none' } })).toEqual(['name', 'logSearch', 'traceStore', 'prometheus'])
-    const line = savedLine((k, o) => i18n.t(k, o) as string, 'prod-a', ['logSearch', 'traceStore'])
-    expect(line).toBe('Saved prod-a: log search, trace store')
-    announceDone('/admin/clusters', line)
-    expect(doneNoticeNow()).toEqual({ path: '/admin/clusters', text: 'Saved prod-a: log search, trace store' })
-    announceDone('/admin/clusters', 'Saved prod-b: name')
-    expect(doneNoticeNow()?.text).toBe('Saved prod-b: name')
+    announceDone('/admin/clusters', 'cluster.admin.saved', 'Saved {{name}}: {{what}}', { name: 'prod-a', groups: ['logSearch', 'traceStore'] })
+    const d = doneNoticeNow()!
+    expect(doneText((k, o) => i18n.t(k, o) as string, d)).toBe('Saved prod-a: log search, trace store')
+    // kept as key and values, so the other language words it too
+    const ko2 = i18n.getFixedT('ko')
+    expect(doneText((k, o) => ko2(k, o) as string, d)).toBe('prod-a 저장됨: 로그 검색, 트레이스 저장소')
+    announceDone('/admin/clusters', 'adminRoles.saved', 'Saved role {{name}}', { name: 'prod-b' })
+    expect(doneNoticeNow()?.key).toBe('adminRoles.saved')
     const notice = readFileSync(join(__dirname, '../../components/CreatedNotice.tsx'), 'utf8')
     expect(notice).toContain('data-testid="done-notice"')
     expect(notice).toContain('data-testid="yaml-created-close"')
     clearCreated()
-    const ko2 = i18n.getFixedT('ko')
-    expect(savedLine((k, o) => ko2(k, o) as string, 'prod-a', ['logSearch'])).toBe('prod-a 저장됨: 로그 검색')
+    expect(doneNoticeNow()).toBeNull()
   })
 
   it('the page announces the saved name, not the old one, and the dialog hands over the new name', () => {
     const page = readFileSync(join(__dirname, 'Clusters.tsx'), 'utf8')
-    expect(page).toMatch(/onSaved=\{\(name, groups\) => \{\s*announceDone\(window\.location\.pathname, savedLine\(t, name, groups\)\)/)
+    expect(page).toMatch(/onSaved=\{\(name, groups\) => \{\s*announceDone\(window\.location\.pathname, 'cluster\.admin\.saved'/)
     const dlg = readFileSync(join(__dirname, 'EditClusterDialog.tsx'), 'utf8')
     expect(dlg).toContain('onSaved(patch.display_name ?? cluster.display_name, savedGroups(patch))')
     expect(dlg).toMatch(/&& !saving\n/)
@@ -95,5 +96,6 @@ describe('Clusters list: badges', () => {
     expect(out).toMatch(/<span class="block truncate" title="https:\/\/a+\.example:6443">[^<]*<\/span><span class="mt-1 flex min-h-5 flex-wrap gap-1" data-testid="cluster-badges-c1">/)
     expect(out).toContain('title="https://l.example" data-testid="cluster-logsearch-own"')
     expect(out).not.toMatch(/<td class="[^"]*truncate/)
+    expect(out).toContain('max-w-[320px]')
   })
 })

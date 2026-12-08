@@ -13,8 +13,3 @@ export function savedGroups(patch: ClusterPatch): SavedGroup[] {
   }
   return [...groups]
 }
-
-export function savedLine(t: (key: string, opts: Record<string, unknown>) => string, name: string, groups: SavedGroup[]): string {
-  const what = groups.map((g) => t(`cluster.admin.savedGroup.${g}`, { defaultValue: g })).join(', ')
-  return t('cluster.admin.saved', { defaultValue: 'Saved {{name}}: {{what}}', name, what })
-}
