@@ -127,6 +127,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
 
       <InfoSection title="Basic info" actions={isRollbackKind && mayRollback && !writesBlocked ? (
         <button
+          data-testid="workload-rollback"
           onClick={() => { rollbackMut.reset(); setRollbackDialogOpen(true) }}
           className="btn-row"
         >

@@ -78,6 +78,7 @@ export default function WorkloadDialogs({
                 className="btn btn-secondary"
               >{tr('rollback.cancel', 'Cancel')}</button>
               <button
+                data-testid="cronjob-run-now-confirm"
                 onClick={() => triggerMut.mutate()}
                 disabled={triggerMut.isPending}
                 className="btn btn-primary disabled:opacity-50"
@@ -136,6 +137,7 @@ export default function WorkloadDialogs({
                 className="btn btn-secondary"
               >{tr('rollback.cancel', 'Cancel')}</button>
               <button
+                data-testid="workload-rollback-confirm"
                 onClick={() => { if (selectedRevision != null) rollbackMut.mutate(selectedRevision) }}
                 disabled={rollbackMut.isPending || selectedRevision == null}
                 className="btn bg-amber-700 hover-shade text-white disabled:opacity-50"

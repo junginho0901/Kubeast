@@ -81,6 +81,7 @@ export default function WorkloadKindInfo({
               )}
               {canTrigger && (
                 <button
+                  data-testid="cronjob-run-now"
                   onClick={() => setTriggerDialogOpen(true)}
                   className="btn-row"
                 >
