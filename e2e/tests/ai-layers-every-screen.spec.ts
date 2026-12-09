@@ -126,12 +126,25 @@ async function readsOfTheApp(page: Page): Promise<Set<string>> {
 // a key that says how many of something there are (not a page number or a page size)
 const COUNT_KEY = /^(total|count|shown)$|_(count|total)$|^total_(?!pages$)/
 
+// the counts of a summary object that no COUNT_KEY names (Pods' stats, the Cluster View's summary)
+const SUMMARY_COUNT_KEY = /^(all|ready|pending|running|succeeded|failed|unknown|errors|warnings)$/
+
 // the cluster's answer with nothing in it: every list empty and every count 0
 function emptied(v: unknown): unknown {
   if (Array.isArray(v)) return []
   if (!v || typeof v !== 'object') return v
-  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'number' && COUNT_KEY.test(k) ? 0 : emptied(x)]))
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'number' && (COUNT_KEY.test(k) || SUMMARY_COUNT_KEY.test(k)) ? 0 : emptied(x)]))
 }
+
+// the screens' own empty sentences ("No GPU resources detected in this cluster."), which show a zero as the list's empty row does
+const EMPTY_SENTENCES: string[] = []
+;(function walk(o: unknown) {
+  if (!o || typeof o !== 'object') return
+  for (const [k, v] of Object.entries(o)) {
+    if (k === 'empty' && typeof v === 'string' && v.length >= 8) EMPTY_SENTENCES.push(v)
+    else walk(v)
+  }
+})(EN)
 
 // The list reads k8s-service answers "not installed" for (handler/served.go ListIfServed in routes/gateway.go,
 // configuration.go, cluster.go and gpu.go): the read's list segment and the resource the header names. The Gateway API,
@@ -274,7 +287,7 @@ function entries(data: unknown, at: string, out: [string, unknown, string][] = [
 const readLayers = (ctx: PageContext) => [ctx.base, ...ctx.overlays].filter((l): l is Layer => !!l && l.source !== 'WatchProblemNotice')
 
 const saying = (ctx: PageContext, meaning: Meaning) => readLayers(ctx).filter((l) =>
-  entries(l.data, l.source).some(([k, v]) => (MEANING[meaning].key.test(k) && present(v)) || (typeof v === 'string' && MEANING[meaning].value.test(v))))
+  entries(l.data, l.source).some(([k, v]) => (MEANING[meaning].key.test(k) && typeof v !== 'number' && present(v)) || (typeof v === 'string' && MEANING[meaning].value.test(v))))
 
 function countsSaid(ctx: PageContext): { where: string; value: number }[] {
   const out: { where: string; value: number }[] = []
@@ -348,7 +361,7 @@ function judge(state: State, shown: Shown, ctx: PageContext): string[] {
   if (state !== 'real' && state !== 'refresh' && shown.rows === 0) {
     const numbers = numbersOn(shown)
     for (const c of countsSaid(ctx)) {
-      if (!numbers.has(c.value) && !(c.value === 0 && shown.emptyRow)) out.push(`a layer says ${c.where} = ${c.value}; the screen shows no ${c.value}`)
+      if (!numbers.has(c.value) && !(c.value === 0 && (shown.emptyRow || EMPTY_SENTENCES.some((t) => shown.text.includes(t))))) out.push(`a layer says ${c.where} = ${c.value}; the screen shows no ${c.value}`)
     }
   }
   if (state === 'real' && !notice && !ctx.base?.summary) out.push('the screen shows its data and no notice; the layers have no screen data (base)')

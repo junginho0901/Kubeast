@@ -56,7 +56,8 @@ test.describe('external Prometheus source', () => {
     test.skip(before.source === 'external', `the self cluster already names an external store (${before.endpoint})`)
     let nodeIP = ''
     try {
-      nodeIP = kubectlSecond(`get node -o 'jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
+      // the node's name, not its IP: an install's clusterStoreAllowedHosts names the host (kubeast-b-control-plane, as deploy/kind/tracing-mix-values.yaml does)
+      nodeIP = process.env.E2E_PROMETHEUS_HOST || kubectlSecond(`get node -o 'jsonpath={.items[0].metadata.name}'`)
       kubectlSecond('-n monitoring get svc prometheus-nodeport prometheus-auth -o name')
     } catch {
       test.skip(true, 'the second kind cluster has no Prometheus NodePorts (deploy/kind/second-cluster.yaml)')
