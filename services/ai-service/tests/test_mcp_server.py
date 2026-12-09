@@ -303,6 +303,43 @@ async def test_a_failed_tool_is_masked_for_the_agent_and_the_audit_row(fakes):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("order", [["default", "self"], ["self", "default"]])
+async def test_list_clusters_features_are_per_cluster_in_either_order(fakes, monkeypatch, order):
+    import json
+
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    rows = {"self": {"id": "self", "display_name": "self", "mode": "self"}, "default": {"id": "default", "display_name": "kind-b", "mode": "external"}}
+
+    class Res:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"items": [rows[c] for c in order]}
+
+    async def get(url, **kwargs):
+        return Res()
+
+    monkeypatch.setattr(server._clusters, "get", get)
+    jaeger = {"prometheus": {"enabled": True}, "traceStore": {"enabled": True, "clusters": ["self"], "backend": "jaeger"},
+              "logSearch": {"enabled": True, "clusters": ["self"], "backend": "victorialogs"}}
+
+    async def fetch_features(k8s_client, cluster):
+        return jaeger
+
+    monkeypatch.setattr(mcp_server.feature_gate, "fetch_features", fetch_features)
+    async with running_app(server) as client:
+        res = await call(client, "tok-write", "tools/call", {"name": "list_clusters", "arguments": {}})
+        data = json.loads(res.json()["result"]["content"][0]["text"])
+    assert [c["id"] for c in data["clusters"]] == order
+    by_id = {c["id"]: c for c in data["clusters"]}
+    assert by_id["default"]["tools"] == [] and not {"trace_store", "log_store", "tool_descriptions"} & set(by_id["default"])
+    assert by_id["self"]["trace_store"] == "jaeger" and by_id["self"]["log_store"] == "victorialogs"
+
+
+@pytest.mark.asyncio
 async def test_list_clusters_names_the_tools_allowed_in_each(fakes, monkeypatch):
     server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
 

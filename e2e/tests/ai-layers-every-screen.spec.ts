@@ -361,7 +361,7 @@ function judge(state: State, shown: Shown, ctx: PageContext): string[] {
   if (state !== 'real' && state !== 'refresh' && shown.rows === 0) {
     const numbers = numbersOn(shown)
     for (const c of countsSaid(ctx)) {
-      if (!numbers.has(c.value) && !(c.value === 0 && (shown.emptyRow || EMPTY_SENTENCES.some((t) => shown.text.includes(t))))) out.push(`a layer says ${c.where} = ${c.value}; the screen shows no ${c.value}`)
+      if (!numbers.has(c.value) && !(c.value === 0 && (shown.emptyRow || (state === 'empty' && EMPTY_SENTENCES.some((t) => shown.text.includes(t)))))) out.push(`a layer says ${c.where} = ${c.value}; the screen shows no ${c.value}`)
     }
   }
   if (state === 'real' && !notice && !ctx.base?.summary) out.push('the screen shows its data and no notice; the layers have no screen data (base)')

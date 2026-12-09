@@ -53,7 +53,7 @@ function truncateData(
   }
   for (const key of arrays) {
     const len = (data[key] as unknown[]).length
-    sendOnly(key, Math.max(1, Math.floor(len / 2)))
+    sendOnly(key, Math.min(len, Math.max(1, Math.floor(len / 2))))
     if (fits()) return { ...result, cut }
   }
   for (const key of [...arrays].sort((a, b) => size(result[b]) - size(result[a]))) {

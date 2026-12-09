@@ -562,10 +562,10 @@ class KubeastMCPServer(MCPServer):
             if not cid:
                 continue
             tools = _tools_allowed_in(payload, cid)
+            features = None
             if any(feature_gate.gated(name) for name in tools):
                 # Feature tools only where that cluster serves them (k8s-service /features, as the caller)
                 # and where the caller holds what k8s-service will ask for.
-                features = None
                 if any(name in feature_gate.GATES and feature_gate.permitted(name, payload, cid) for name in tools):
                     features = await feature_gate.fetch_features(K8sServiceClient(authorization=f"Bearer {token.token}", cluster_name=cid), cid)
                 tools = feature_gate.gated_names(tools, features, cid, payload)

@@ -61,4 +61,10 @@ describe('enforceTokenBudget on a list screen layer', () => {
     expect(out.cut.rows.of).toBe(3)
     expect(out.cut.rows.sent).toBe(out.rows.length)
   })
+
+  it('an empty array sends none of none, never one of none', () => {
+    const big = { a: [], rows: Array.from({ length: 40 }, () => 'x'.repeat(300)) }
+    const out = enforceTokenBudget({ source: 'X', summary: 's', data: big }).data as Record<string, any>
+    expect(out.cut.a).toEqual({ sent: 0, of: 0 })
+  })
 })
