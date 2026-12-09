@@ -131,9 +131,9 @@ if [ "$MODE" = s5 ]; then
   exit $((FAILS > 0))
 fi
 
-# s16_premise <registration json>: S16 assumes the cluster has no store of its own; a value in log_search_service or log_search_tenant breaks it
+# s16_premise <registration json>: S16 assumes the cluster has no store of its own; a value in log_search_service, log_search_url or log_search_tenant breaks it
 s16_premise() {
-  jq -r '[(.log_search_service // ""), (.log_search_tenant // "")] | if .[0] != "" or .[1] != "" then "service=\(.[0]) tenant=\(.[1])" else "" end' "$1" 2>/dev/null
+  jq -r '[(.log_search_service // ""), (.log_search_url // ""), (.log_search_tenant // "")] | if any(. != "") then "service=\(.[0]) url=\(.[1]) tenant=\(.[2])" else "" end' "$1" 2>/dev/null
 }
 
 if [ "$MODE" = loki ]; then
