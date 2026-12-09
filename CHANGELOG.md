@@ -78,6 +78,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 ### Security
 
 - `images.postgres` is `postgres:18.7-alpine3.24` (see Changed). Its `gosu` binary contains no `crypto/tls` code, so the Go standard library advisories trivy reports for it (CVE-2025-68121, critical) do not apply, and govulncheck finds none of them reachable. The chart runs PostgreSQL as uid 70; Docker Compose starts it as root, and the image's entrypoint drops to the `postgres` user through `gosu`.
+- The console's lockfile takes `dompurify` 3.5.1 (the HTML sanitizer inside the Monaco editor, GHSA-hrxw-jjj6-2g2j and GHSA-qm7q-q8h9-jg8q), and its development tools take `minimatch` 11.0.12 and `cross-spawn` 7.1.2 (GHSA-cf2h-pxjq-68xw, GHSA-ghv9-86vm-4v8m); the end-to-end suite's lockfile takes `cross-spawn` 7.1.2. No source or API changed.
 
 ## [0.8.3] - 2026-12-03
 
