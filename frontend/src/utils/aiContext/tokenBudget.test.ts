@@ -54,6 +54,25 @@ describe('enforceTokenBudget on a list screen layer', () => {
     expect([50, 25, 12, 6, 3, 1]).toContain(out.visible_items.length)
   })
 
+  it.each([
+    ['a, b', ['a', 'b']],
+    ['b, a', ['b', 'a']],
+  ])('one array too big for even one row does not take the others down with it (%s)', (_n, order) => {
+    const parts: Record<string, unknown> = {
+      a: Array.from({ length: 100 }, (_, i) => `row-${String(i).padStart(4, '0')}-xxxxxxxxxxxxxxxxxxxxxxx`),
+      b: ['x'.repeat(9000), 'x'.repeat(9000)],
+    }
+    const data: Record<string, unknown> = { stats: { total: 100 } }
+    for (const k of order) data[k] = parts[k]
+    const out = enforceTokenBudget({ source: 'X', summary: 's', data }).data as Record<string, any>
+    expect(bytes(out)).toBeLessThanOrEqual(MAX_LAYER_BYTES)
+    expect(out.stats).toEqual({ total: 100 })
+    expect(out.cut.b).toEqual({ sent: 0, of: 2 })
+    expect(out.a.length).toBeGreaterThanOrEqual(50)
+    if (out.a.length < 100) expect(out.cut.a).toEqual({ sent: out.a.length, of: 100 })
+    else expect(out.cut.a).toBeUndefined()
+  })
+
   it('a layer that fits is untouched and has no cut', () => {
     const layer = podsLayer(5, 5)
     const out = enforceTokenBudget(layer).data as Record<string, any>

@@ -56,6 +56,23 @@ function truncateData(
     sent[key] = (data[key] as unknown[]).length
     if (sent[key] === 0) sendOnly(key, 0)
   }
+  // An array whose first row alone is over the budget (everything else sent as none) is cut to none now, so halving the others is not undone by it.
+  const bare: Record<string, unknown> = { ...data }
+  const bareCut: Cut = {}
+  for (const key of arrays) {
+    bare[key] = []
+    bareCut[key] = { sent: 0, of: (data[key] as unknown[]).length }
+  }
+  let zeroed = false
+  for (const key of arrays) {
+    if (sent[key] === 0) continue
+    if (size({ ...bare, [key]: (data[key] as unknown[]).slice(0, 1), cut: bareCut }) > maxBytes) {
+      sent[key] = 0
+      sendOnly(key, 0)
+      zeroed = true
+    }
+  }
+  if (zeroed && fits()) return { ...result, cut }
   let halved = true
   while (halved) {
     halved = false
