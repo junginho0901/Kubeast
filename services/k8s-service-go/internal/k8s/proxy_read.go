@@ -68,6 +68,11 @@ func proxyGet(ctx context.Context, req *rest.Request) proxyAnswer {
 	if err == nil {
 		return proxyAnswer{body: body}
 	}
+	return failedProxyAnswer(body, err)
+}
+
+// failedProxyAnswer classifies a read that failed with err and body (the failed answer's start, nil for none).
+func failedProxyAnswer(body []byte, err error) proxyAnswer {
 	a := proxyAnswer{body: body, err: err}
 	var st apierrors.APIStatus
 	if errors.As(err, &st) {

@@ -123,13 +123,13 @@ describe('the label values of a drawer\'s Prometheus queries', () => {
 
   it('Deployment: each workload query names the namespace as it is and matches the pods named <name>-<suffix> only', () => {
     const queries = queriesOf(createElement(Workload, { name: 'web.v2', namespace: NAMESPACE }), [], 'workload-detail')
-    expect(queries).toHaveLength(5)
+    expect(queries).toHaveLength(4)
     for (const q of queries) {
       expect(labelValue(q, 'namespace'), q).toBe(NAMESPACE)
       expect(podsMatched(q, ['web.v2-7d9f-a1b2c', 'web.v2-0', 'webxv2-0', 'web.v2-', 'web.v2x-0']), q).toEqual(['web.v2-7d9f-a1b2c', 'web.v2-0'])
     }
     const odd = queriesOf(createElement(Workload, { name: NAME, namespace: NAMESPACE }), [], 'workload-detail')
-    expect(odd).toHaveLength(5)
+    expect(odd).toHaveLength(4)
     for (const q of odd) {
       expect(labelValue(q, 'namespace'), q).toBe(NAMESPACE)
       expect(podsMatched(q, [`${NAME}-0`, 'web"} or vector(1) #-0', `${NAME}-`]), q).toEqual([`${NAME}-0`])

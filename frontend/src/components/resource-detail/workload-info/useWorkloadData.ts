@@ -10,6 +10,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { replicaSetOwnerRow } from '../netstoreDetail'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useDrawerFollowsObject } from '../useDrawerFollowsObject'
+import { perPodCpuQuery } from './perPodCpuQuery'
 import { useOwnedWatchedResources } from './useOwnedWatchedResources'
 import { workloadDaemonSetStatus, workloadLayer, workloadReplicaView, workloadStrategy } from './workloadLayer'
 
@@ -108,8 +109,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
     [
       { name: 'cpu', promql: `sum(rate(container_cpu_usage_seconds_total{${nsFilter},${podMatch},container!="",container!="POD"}[5m])) * 1000` },
       { name: 'memory', promql: `sum(container_memory_working_set_bytes{${nsFilter},${podMatch},container!="",container!="POD"})` },
-      { name: 'cpu_per_pod', promql: `sum by(pod)(rate(container_cpu_usage_seconds_total{${nsFilter},${podMatch},container!="",container!="POD"}[5m])) * 1000` },
-      { name: 'mem_per_pod', promql: `sum by(pod)(container_memory_working_set_bytes{${nsFilter},${podMatch},container!="",container!="POD"})` },
+      { name: 'cpu_per_pod', promql: perPodCpuQuery(nsFilter, podMatch) },
       { name: 'restarts', promql: `sum(kube_pod_container_status_restarts_total{${nsFilter},${podMatch}})` },
     ],
     { enabled: !!name && !!namespace && !isJob && !isCronJob },

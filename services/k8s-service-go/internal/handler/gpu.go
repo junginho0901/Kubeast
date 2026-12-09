@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"math"
 	"net/http"
 	"strconv"
@@ -86,26 +87,20 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	results, err := h.svc.PrometheusQuery(ctx, query)
+	cut, err := h.svc.PrometheusInstantCut(ctx, query, consolePromMaxSeries)
 	if err != nil {
-		h.handleError(w, err)
+		h.promCutError(w, err)
 		return
 	}
 
 	// Convert to serializable format
-	items := make([]map[string]interface{}, 0, len(results))
-	for _, r := range results {
+	items := make([]map[string]interface{}, 0, len(cut.Series))
+	for _, r := range cut.Series {
 		item := map[string]interface{}{"metric": r.Metric, "value": promJSONValue(r.Value)}
 		if r.Points != nil {
 			// a range-vector expression: its samples in query_range's shape, no single value
 			item["value"] = nil
-			points := make([]map[string]interface{}, 0, len(r.Points))
-			for _, p := range r.Points {
-				if v := promJSONValue(p.V); v != nil {
-					points = append(points, map[string]interface{}{"t": p.T, "v": v})
-				}
-			}
-			item["points"] = points
+			item["points"] = withoutNonFinite(r.Points)
 		}
 		if r.Text != nil {
 			item["value"] = nil
@@ -114,10 +109,46 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 		items = append(items, item)
 	}
 
-	response.JSON(w, http.StatusOK, map[string]interface{}{
-		"available": true,
-		"results":   items,
-	})
+	answer := map[string]interface{}{"available": true, "results": items}
+	if cut.More > 0 {
+		answer["more"] = cut.More
+	}
+	response.JSON(w, http.StatusOK, answer)
+}
+
+// consolePromMaxSeries is how many series the console's Prometheus reads keep; the rest are counted as "more".
+const consolePromMaxSeries = 200
+
+// promCutError answers a failed cut read: an answer holding too many samples is a 422 saying so, any other error is
+// handleError's.
+func (h *Handler) promCutError(w http.ResponseWriter, err error) {
+	if errors.Is(err, k8s.ErrAnswerTooManySamples) {
+		response.JSON(w, http.StatusUnprocessableEntity, map[string]string{"detail": err.Error()})
+		return
+	}
+	h.handleError(w, err)
+}
+
+// withoutNonFinite is points without the samples whose value is NaN or an infinity (a range answer leaves them out).
+// The slice is the answer's own, which others may hold: it is returned as it is when there is nothing to leave out.
+func withoutNonFinite(points []k8s.PrometheusRangePoint) []k8s.PrometheusRangePoint {
+	for i, p := range points {
+		if promJSONValue(p.V) != nil {
+			continue
+		}
+		out := make([]k8s.PrometheusRangePoint, i, len(points))
+		copy(out, points[:i])
+		for _, q := range points[i+1:] {
+			if promJSONValue(q.V) != nil {
+				out = append(out, q)
+			}
+		}
+		return out
+	}
+	if points == nil {
+		return []k8s.PrometheusRangePoint{}
+	}
+	return points
 }
 
 // promJSONValue is v as JSON holds it: nil (null) for the NaN or infinity Prometheus answers for 0/0, x/0 or a quantile
@@ -173,31 +204,25 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	results, err := h.svc.PrometheusQueryRange(ctx, q, start, end, stepSec)
+	cut, err := h.svc.PrometheusQueryRangeCut(ctx, q, start, end, stepSec, consolePromMaxSeries)
 	if err != nil {
-		h.handleError(w, err)
+		h.promCutError(w, err)
 		return
 	}
 
-	items := make([]map[string]interface{}, 0, len(results))
-	for _, r := range results {
-		pts := make([]map[string]float64, 0, len(r.Points))
-		for _, p := range r.Points {
-			if promJSONValue(p.V) == nil {
-				continue
-			}
-			pts = append(pts, map[string]float64{"t": p.T, "v": p.V})
-		}
+	items := make([]map[string]interface{}, 0, len(cut.Series))
+	for _, r := range cut.Series {
 		items = append(items, map[string]interface{}{
 			"metric": r.Metric,
-			"points": pts,
+			"points": withoutNonFinite(r.Points),
 		})
 	}
 
-	response.JSON(w, http.StatusOK, map[string]interface{}{
-		"available": true,
-		"results":   items,
-	})
+	answer := map[string]interface{}{"available": true, "results": items}
+	if cut.More > 0 {
+		answer["more"] = cut.More
+	}
+	response.JSON(w, http.StatusOK, answer)
 }
 
 // GetClusterFeatures backs GET /api/v1/cluster/features. Returns the set of

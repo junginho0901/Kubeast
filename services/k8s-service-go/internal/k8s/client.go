@@ -161,6 +161,8 @@ type Service struct {
 	healthRead healthReading
 	// promQ coalesces + caches Prometheus queries per cluster (step 15).
 	promQ *promQueryCache
+	// promCut is promQ for the answers the console's reads cut at some series (prometheus_cut.go); nil reads only.
+	promCut *promCutCache
 	// limiters holds per-cluster rate limiters + circuit breakers (step 15).
 	limiters *clusterLimiters
 	// accessChecks is one access question to the cluster at a time per identity and question; accessAnswers its answers.
@@ -290,6 +292,7 @@ func NewService(ctx context.Context, registry cluster.Registry, watchEnabled boo
 		maxClusters:       opts.MaxClusters,
 		health:            newClusterHealth(opts.BreakerFails, opts.BreakerOpen),
 		promQ:             newPromQueryCache(opts.QueryCacheTTL),
+		promCut:           newPromCutCache(opts.QueryCacheTTL),
 		limiters:          newClusterLimiters(opts.RateLimitQPS, opts.RateLimitBurst),
 		resolveCache:      map[string]resolvedEntry{},
 		apiResourcesCache: map[cluster.ID][]metav1.APIResourceList{},
@@ -667,6 +670,7 @@ func (s *Service) dropDerivedCaches() {
 	s.forgetHealthRead()
 
 	s.promQ.clear()
+	s.promCut.clear()
 	s.accessAnswers.clear()
 }
 
