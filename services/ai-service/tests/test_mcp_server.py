@@ -340,6 +340,38 @@ async def test_list_clusters_features_are_per_cluster_in_either_order(fakes, mon
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("nulled", [{"traceStore": None}, {"logSearch": None}, {"traceStore": None, "logSearch": None}])
+async def test_list_clusters_survives_a_null_store_block(fakes, monkeypatch, nulled):
+    import json
+
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+
+    class Res:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"items": [{"id": "self", "display_name": "self", "mode": "self"}]}
+
+    async def get(url, **kwargs):
+        return Res()
+
+    monkeypatch.setattr(server._clusters, "get", get)
+
+    async def fetch_features(k8s_client, cluster):
+        return {"prometheus": {"enabled": True}, **nulled}
+
+    monkeypatch.setattr(mcp_server.feature_gate, "fetch_features", fetch_features)
+    async with running_app(server) as client:
+        res = await call(client, "tok-write", "tools/call", {"name": "list_clusters", "arguments": {}})
+        data = json.loads(res.json()["result"]["content"][0]["text"])
+    assert [c["id"] for c in data["clusters"]] == ["self"]
+    assert not {"trace_store", "log_store"} & set(data["clusters"][0])
+
+
+@pytest.mark.asyncio
 async def test_list_clusters_names_the_tools_allowed_in_each(fakes, monkeypatch):
     server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
 

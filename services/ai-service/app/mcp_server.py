@@ -314,9 +314,9 @@ def _store_view(names: List[str], features: Optional[Dict[str, Any]]) -> Dict[st
     changed = {n: d for n, d in words.items() if d != READ_TOOLS[n].description}
     if changed:
         out["descriptions"] = changed
-    if (features or {}).get("traceStore", {}).get("backend") == "jaeger":
+    if ((features or {}).get("traceStore") or {}).get("backend") == "jaeger":
         out["trace_store"] = "jaeger"
-    if (features or {}).get("logSearch", {}).get("backend") == "victorialogs":
+    if ((features or {}).get("logSearch") or {}).get("backend") == "victorialogs":
         out["log_store"] = "victorialogs"
     return out
 

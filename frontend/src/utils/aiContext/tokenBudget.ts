@@ -51,10 +51,21 @@ function truncateData(
     result[key] = arr.slice(0, n)
     cut[key] = { sent: n, of: arr.length }
   }
+  const sent: Record<string, number> = {}
   for (const key of arrays) {
-    const len = (data[key] as unknown[]).length
-    sendOnly(key, Math.min(len, Math.max(1, Math.floor(len / 2))))
-    if (fits()) return { ...result, cut }
+    sent[key] = (data[key] as unknown[]).length
+    if (sent[key] === 0) sendOnly(key, 0)
+  }
+  let halved = true
+  while (halved) {
+    halved = false
+    for (const key of arrays) {
+      if (sent[key] <= 1) continue
+      sent[key] = Math.max(1, Math.floor(sent[key] / 2))
+      sendOnly(key, sent[key])
+      halved = true
+      if (fits()) return { ...result, cut }
+    }
   }
   for (const key of [...arrays].sort((a, b) => size(result[b]) - size(result[a]))) {
     sendOnly(key, 0)

@@ -46,6 +46,14 @@ describe('enforceTokenBudget on a list screen layer', () => {
     expect(out.cut.visible_items.of).toBe(100)
   })
 
+  it('100 rows that fit at a quarter are sent as a quarter, not none', () => {
+    const layer = podsLayer(100, 100)
+    const out = enforceTokenBudget(layer).data as Record<string, any>
+    expect(out.visible_items.length).toBeGreaterThan(0)
+    expect(out.cut.visible_items).toEqual({ sent: out.visible_items.length, of: 100 })
+    expect([50, 25, 12, 6, 3, 1]).toContain(out.visible_items.length)
+  })
+
   it('a layer that fits is untouched and has no cut', () => {
     const layer = podsLayer(5, 5)
     const out = enforceTokenBudget(layer).data as Record<string, any>
