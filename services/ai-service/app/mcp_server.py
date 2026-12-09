@@ -314,6 +314,16 @@ def _store_view(names: List[str], features: Optional[Dict[str, Any]]) -> Dict[st
     changed = {n: d for n, d in words.items() if d != READ_TOOLS[n].description}
     if changed:
         out["descriptions"] = changed
+    # the words of an argument that differ from the tool's own (VictoriaLogs' logql and selector), per tool and argument
+    args: Dict[str, Dict[str, str]] = {}
+    for n, fn in left.items():
+        own = (READ_ENTRIES[n]["function"].get("parameters") or {}).get("properties") or {}
+        for arg, spec in ((fn.get("parameters") or {}).get("properties") or {}).items():
+            was = (own.get(arg) or {}).get("description")
+            if isinstance(spec, dict) and spec.get("description") != was:
+                args.setdefault(n, {})[arg] = " ".join(str(spec.get("description", "")).split())
+    if args:
+        out["parameters"] = args
     if ((features or {}).get("traceStore") or {}).get("backend") == "jaeger":
         out["trace_store"] = "jaeger"
     if ((features or {}).get("logSearch") or {}).get("backend") == "victorialogs":
@@ -583,6 +593,8 @@ class KubeastMCPServer(MCPServer):
                     entry[key] = stores[key]
             if "descriptions" in stores:
                 entry["tool_descriptions"] = stores["descriptions"]
+            if "parameters" in stores:
+                entry["tool_parameters"] = stores["parameters"]
             out.append(entry)
         return _text(json.dumps({"clusters": out}, ensure_ascii=False))
 
