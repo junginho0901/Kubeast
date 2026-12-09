@@ -73,6 +73,16 @@ describe('enforceTokenBudget on a list screen layer', () => {
     else expect(out.cut.a).toBeUndefined()
   })
 
+  it('an array whose first row fits is measured against small other arrays at their own size, not each with a cut entry', () => {
+    const data: Record<string, unknown> = { stats: { total: 1 } }
+    for (let i = 1; i <= 5; i++) data[`t${i}`] = Array.from({ length: i }, (_, j) => j)
+    data.X = ['x'.repeat(8000), 'y'.repeat(400)]
+    const out = enforceTokenBudget({ source: 'X', summary: 's', data }).data as Record<string, any>
+    expect(bytes(out)).toBeLessThanOrEqual(MAX_LAYER_BYTES)
+    expect(out.X).toHaveLength(1)
+    expect(out.cut.X).toEqual({ sent: 1, of: 2 })
+  })
+
   it('a layer that fits is untouched and has no cut', () => {
     const layer = podsLayer(5, 5)
     const out = enforceTokenBudget(layer).data as Record<string, any>
