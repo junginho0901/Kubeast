@@ -8,6 +8,7 @@ import { api } from '@/services/api'
 import type { InvestigationSummary } from '@/services/api/investigations'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { useAIContext } from '@/hooks/useAIContext'
+import { useFailedHold } from '../alerts/useFailedHold'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { alertInvestigationEnabled } from '@/utils/features'
 import CustomDropdown from '@/components/CustomDropdown'
@@ -45,7 +46,8 @@ export default function Investigations() {
 
   // the first row's height is measured once rows have come (recalculationKey)
   const [rowsIn, setRowsIn] = useState(false)
-  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage, fit } = useAdaptiveTable({ rowHeight: 57, recalculationKey: String(rowsIn) })
+  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage: fitted, fit } = useAdaptiveTable({ rowHeight: 57, recalculationKey: String(rowsIn) })
+  const { perPage: rowsPerPage, settle } = useFailedHold(fitted)
   const page = Math.floor(firstRow / rowsPerPage) + 1
   // with Fit the first page is one block cut at the rows that fit (utils/fitServerPage), so opening the list is one read
   const read = serverPageRead(page, rowsPerPage, fit)
@@ -63,6 +65,7 @@ export default function Investigations() {
     // while something is queued or running, follow it
     refetchInterval: (q) => unlessRefused(q.state.error, (q.state.data?.items ?? []).some((r) => r.status === 'queued' || r.status === 'running') ? 5_000 : 30_000),
   })
+  settle(!!listError, isFetching)
   const view = investigationsView(data, page, rowsPerPage)
   const { rows, total, shownPage, shownFilter } = view
   const hasRows = rows.length > 0

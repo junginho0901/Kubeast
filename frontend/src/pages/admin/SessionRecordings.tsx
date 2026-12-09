@@ -9,6 +9,7 @@ import CustomDropdown from '@/components/CustomDropdown'
 import { ListPager } from '@/components/ListPager'
 import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
 import RecordingPlayerModal from '@/components/RecordingPlayerModal'
+import { useFailedHold } from '../alerts/useFailedHold'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { formatWhen } from './accessRequestFormat'
 import { utcTitle } from '@/utils/time'
@@ -52,7 +53,8 @@ export default function SessionRecordings() {
 
   // the first row's height is measured once rows have come (recalculationKey)
   const [rowsIn, setRowsIn] = useState(false)
-  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage, fit } = useAdaptiveTable({ rowHeight: 41, recalculationKey: String(rowsIn) })
+  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage: fitted, fit } = useAdaptiveTable({ rowHeight: 41, recalculationKey: String(rowsIn) })
+  const { perPage: rowsPerPage, settle } = useFailedHold(fitted)
   const page = Math.floor(firstRow / rowsPerPage) + 1
   // with Fit the first page is one block cut at the rows that fit (utils/fitServerPage), so opening the list is one read
   const read = serverPageRead(page, rowsPerPage, fit)
@@ -67,6 +69,7 @@ export default function SessionRecordings() {
     placeholderData: keepSameRead(listKey, [3, 4]),
     refetchInterval: everyUntilRefused(15_000),
   })
+  settle(!!listError, isFetching)
   const total = data?.total ?? 0
   const shownPage = data?.page ?? page
   // the answer's page size: a first-page block is cut at the rows that fit
