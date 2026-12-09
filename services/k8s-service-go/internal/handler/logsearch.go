@@ -186,6 +186,7 @@ func logSearchRequest(r *http.Request, clusterID, namespace string) (logsearch.R
 		end := req.End
 		if end.IsZero() {
 			end = time.Now()
+			req.End = end
 		}
 		req.Start = end.Add(-d)
 	}

@@ -155,6 +155,16 @@ func TestLogSearchRefusals(t *testing.T) {
 	}
 }
 
+func TestLogSearchSinceTheMaximumRangeIsServedAndPastItRefused(t *testing.T) {
+	for since, status := range map[string]int{"24h": 200, "25h": 400} {
+		f := newLogSearchFixture(t, lokiAnswers("x"))
+		w := f.do(logSearchRequestAs("/api/v1/namespaces/apps/logsearch?q=x&since="+since, "self", "apps", podReader), "apps")
+		if w.Code != status {
+			t.Errorf("since=%s: status %d, want %d (%s)", since, w.Code, status, w.Body)
+		}
+	}
+}
+
 func TestLogSearchEveryNamespaceForAnUnscopedGrant(t *testing.T) {
 	f := newLogSearchFixture(t, lokiAnswers("x"))
 	w := f.do(logSearchRequestAs("/api/v1/logsearch?q=x", "self", "", podReader), "")
