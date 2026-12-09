@@ -626,7 +626,7 @@ test.describe('number check — AMD and Intel GPUs on the GPU screens', () => {
       const data = await ask()
       return { vendors: data?.cluster_gpu?.vendors, capacity: data?.cluster_gpu?.total_capacity, notReady: (data?.interpretations ?? []).find((s: string) => s.includes('NotReady GPU')) }
     }, { timeout: 30_000, message: 'GPU Dashboard' }).toEqual({
-      vendors: vendorTotals(c), capacity: c.nodes.reduce((s, n) => s + n.capacity, 0), notReady: expect.stringContaining(`NotReady GPU 노드 ${notReady}개`),
+      vendors: vendorTotals(c), capacity: c.nodes.reduce((s, n) => s + n.capacity, 0), notReady: expect.stringContaining(`${notReady} NotReady GPU nodes`),
     })
 
     await page.goto(url('/gpu/nodes'))

@@ -470,7 +470,16 @@ test.describe('AI tools: what a screen computes', () => {
         const route = await routeOf(request, limited.token, '/api/v1/cluster/issues', { window: 60 })
         const answer = await answerOf(request, limited.token, 'issues', { window_minutes: 60 })
         expect(answer.namespace).toEqual([own])
-        expect(ids(answer.issues)).toEqual(ids(route.issues))
+        // ai.causeDiscovery (on by default): the tool asks for the changes near each issue, which are read in a named namespace
+        // only: this call names none, so one more row, Collector/changes_near, says so, which the screen's route does not ask for
+        const discovery = kubectl(['-n', 'kubeast', 'get', 'configmap', 'kubeast-config', '-o', 'jsonpath={.data.AI_CAUSE_DISCOVERY}']) === 'true'
+        if (discovery) {
+          expect(ids(answer.issues)).toEqual([...ids(route.issues), 'Collector/changes_near'].sort())
+          const near = (answer.issues as Obj[]).find((i) => i.id === 'Collector/changes_near')!
+          expect(near.message, 'says the changes near are partial, read in a named namespace only').toContain('named namespace only')
+        } else {
+          expect(ids(answer.issues)).toEqual(ids(route.issues))
+        }
         expect(ids(answer.issues)).toContain(`ConfigMap/${own}/web-config-${own}`)
         // The list the grant cannot read is said, as on the screen.
         expect(ids(answer.issues)).toContain('Collector/nodes')

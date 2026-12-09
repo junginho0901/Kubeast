@@ -48,7 +48,8 @@ const OFF = 'anomaly ranking is off (features.anomalyRank.enabled)'
 // What kubectl prints of a container that keeps exiting
 const CRASHED = /^(CrashLoopBackOff|Error)$/
 
-type Finding = { check: string; target: string; verdict: string; summary: string; before?: number; now?: number; ratio?: number; new?: boolean; examples?: string[] }
+type Finding = { check: string; target: string; verdict: string; summary: string; before?: number; now?: number; ratio?: number; new?: boolean; examples?: string[]
+  first_seen?: string; since?: string; timing?: { still?: string; count?: number; first?: string; last?: string; after_start_seconds?: number } }
 type Answer = {
   namespace: string; window: { start: string; end: string }; compared_with: { start: string; end: string }
   findings: Finding[]; findings_total: number; normal: string[]; not_run: { check: string; reason: string }[]; store_queries: number
@@ -128,6 +129,46 @@ function terminations(pods: Pod[], start: number, end: number): Record<string, n
   }
   return out
 }
+// the earliest of those terminations, by reason, in ms
+function firstTermination(pods: Pod[], start: number, end: number): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const p of pods) {
+    for (const c of [...(p.status.containerStatuses ?? []), ...(p.status.initContainerStatuses ?? [])]) {
+      for (const t of [c.state?.terminated, c.lastState?.terminated]) {
+        if (!t?.reason || t.reason === 'Completed' || !t.finishedAt) continue
+        const at = Date.parse(t.finishedAt)
+        if (at >= start && at < end) out[t.reason] = Math.min(out[t.reason] ?? at, at)
+      }
+    }
+  }
+  return out
+}
+// the answer without what the onset switches add to each finding
+// (first_seen and since come with ai.faultOnset, timing with ai.causeDiscovery)
+function withoutOnset(a: Answer, faultOnset: boolean, causeDiscovery: boolean): Answer {
+  return {
+    ...a,
+    findings: a.findings.map(({ first_seen, since, timing, ...f }) => ({
+      ...f,
+      ...(faultOnset ? {} : { first_seen, since }),
+      ...(causeDiscovery ? {} : { timing }),
+    })),
+  }
+}
+// with ai.causeDiscovery every failing object's finding (not a Collector row) says when and how often it happened, and a
+// crash pod's says when it began (no later than the window's end) and that it is still failing; a finding of another
+// kind has a first time only where an event gave one
+function checkTiming(a: Answer, endMs: number) {
+  const issues = found(a, 'issues').filter((f) => !f.target.startsWith('Collector/'))
+  expect(issues.length, 'failing objects found').toBeGreaterThan(0)
+  for (const f of issues) {
+    expect(f.timing, `timing of ${f.target}`).toBeTruthy()
+    const crash = f.target.startsWith('Pod/crash-')
+    if (crash) expect(f.timing!.first, `timing.first of ${f.target}`).toBeTruthy()
+    if (f.timing!.first) expect(Date.parse(f.timing!.first), `timing.first of ${f.target}`).toBeLessThanOrEqual(endMs)
+    if (crash) expect(f.timing!.still, `timing.still of ${f.target}`).toBe('yes')
+  }
+}
 // the termination times and restart counts, to see that the cluster held still around a read
 const podState = (pods: Pod[]) => JSON.stringify(pods.map((p) => [p.metadata.name, (p.status.containerStatuses ?? []).map((c) =>
   [c.restartCount, c.state?.terminated?.finishedAt, c.lastState?.terminated?.finishedAt])]))
@@ -169,6 +210,12 @@ test.describe('AI tool anomaly_rank', () => {
   let secondReady = false
   let features: Record<string, { enabled?: boolean; clusters?: string[] }> = {}
 
+  // ai.faultOnset and ai.causeDiscovery (both on by default): the tool's findings also say since when (first_seen, since) and,
+  // for a failing object, when and how often it happened (timing); the screen's route asks for none of it
+  const switchOf = (key: string) => self!(`-n kubeast get configmap kubeast-config -o jsonpath={.data.${key}}`) === 'true'
+  const faultOnsetOn = () => switchOf('AI_FAULT_ONSET')
+  const causeDiscoveryOn = () => switchOf('AI_CAUSE_DISCOVERY')
+  const withoutSwitchFields = (a: Answer) => withoutOnset(a, faultOnsetOn(), causeDiscoveryOn())
   const selfPods = () => (JSON.parse(self!(`get pods -n ${NS} -o json`)).items as Pod[])
   const secondPods = () => (JSON.parse(second!(`get pods -n ${NS} -o json`)).items as Pod[])
   const secondPod = (name: string) => JSON.parse(second!(`get pod ${name} -n ${NS} -o json`)) as Pod
@@ -305,7 +352,8 @@ test.describe('AI tool anomaly_rank', () => {
       expect(Object.keys(want).length, 'a termination in the window').toBeGreaterThan(0)
 
       expect(tool.examples_note ?? tool.findings_note, 'the answer was not cut').toBeUndefined()
-      expect(tool).toEqual(route)
+      expect(withoutSwitchFields(tool)).toEqual(route)
+      if (causeDiscoveryOn()) checkTiming(tool, end)
       expect(tool.window).toEqual({ start: stamp(start), end: stamp(end) })
       expect(tool.compared_with).toEqual({ start: stamp(start - WINDOW_S * 1000), end: stamp(start) })
       eachCheckOnce(tool)
@@ -318,6 +366,8 @@ test.describe('AI tool anomaly_rank', () => {
         expect(f.verdict).toBe('anomalous')
         expect([f.new, f.before]).toEqual([undefined, undefined])
         expect(f.summary).toContain(`${want[f.target]} container terminations with reason ${f.target} in the window, no earlier data`)
+        // with ai.faultOnset, the earliest time the record shows the reason: the earliest termination of it in the window
+        if (faultOnsetOn()) expect(Date.parse(f.first_seen!), `first_seen of ${f.target}`).toBe(firstTermination(before, start, end)[f.target])
       }
       // failing now: the issues the Dashboard reads for this namespace, the crashing pod among them
       expect(found(tool, 'issues').map((f) => f.target).sort()).toEqual(issues)
@@ -375,7 +425,8 @@ test.describe('AI tool anomaly_rank', () => {
     expect(podState(secondPods()), 'the pods held still').toBe(podState(before))
 
     expect(tool.examples_note ?? tool.findings_note, 'the answer was not cut').toBeUndefined()
-    expect(tool).toEqual(route)
+    expect(withoutSwitchFields(tool)).toEqual(route)
+    if (causeDiscoveryOn()) checkTiming(tool, end)
     expect(tool.window).toEqual({ start: stamp(start), end: stamp(end) })
     eachCheckOnce(tool)
 

@@ -865,7 +865,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       return { gpu: data?.cluster_gpu, notReady: (data?.interpretations ?? []).find((s: string) => s.includes('NotReady GPU')) }
     }, { timeout: 30_000 }).toMatchObject({
       gpu: { total_capacity: cap, total_allocatable: alloc, total_used: c.used, total_waiting: c.waiting, allocation_rate: pct(c.used, alloc), ready_nodes: 2 },
-      notReady: expect.stringContaining('NotReady GPU 노드 3개'),
+      notReady: expect.stringContaining('3 NotReady GPU nodes'),
     })
 
     await page.goto(url('/gpu/nodes'))
