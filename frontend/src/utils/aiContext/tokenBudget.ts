@@ -32,21 +32,38 @@ export function enforceTokenBudget(layer: VisibleDataLayer): VisibleDataLayer {
   return { ...layer, summary, data }
 }
 
+type Cut = Record<string, { sent: number; of: number }>
+
+const size = (v: unknown) => new Blob([JSON.stringify(v)]).size
+
+// Rows go first, in halves, and `cut` says per array how many were sent of how many there were. The numbers beside them
+// (stats, pagination, totals) stay: past the rows, every array goes to none before a number is touched.
 function truncateData(
   data: Record<string, unknown>,
   maxBytes: number,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = { ...data }
-  // 배열 필드를 반씩 줄여가며 크기 축소
-  for (const key of Object.keys(result)) {
-    const value = result[key]
-    if (Array.isArray(value)) {
-      const arr = value
-      result[key] = arr.slice(0, Math.max(1, Math.floor(arr.length / 2)))
-      const bytes = new Blob([JSON.stringify(result)]).size
-      if (bytes <= maxBytes) return result
-    }
+  const cut: Cut = {}
+  const arrays = Object.keys(result).filter((k) => Array.isArray(result[k]))
+  const fits = () => size({ ...result, cut }) <= maxBytes
+  const sendOnly = (key: string, n: number) => {
+    const arr = data[key] as unknown[]
+    result[key] = arr.slice(0, n)
+    cut[key] = { sent: n, of: arr.length }
   }
-  // 그래도 초과면 요약본만 남김
-  return { __truncated__: true, summary: (data.summary as unknown) ?? null }
+  for (const key of arrays) {
+    const len = (data[key] as unknown[]).length
+    sendOnly(key, Math.max(1, Math.floor(len / 2)))
+    if (fits()) return { ...result, cut }
+  }
+  for (const key of [...arrays].sort((a, b) => size(result[b]) - size(result[a]))) {
+    sendOnly(key, 0)
+    if (fits()) return { ...result, cut }
+  }
+  // Still over: the small fields stay, whatever is big goes.
+  const kept: Record<string, unknown> = { __truncated__: true, summary: data.summary ?? null, cut }
+  for (const [key, value] of Object.entries(result)) {
+    if (!(key in kept) && size(value) <= 512) kept[key] = value
+  }
+  return kept
 }

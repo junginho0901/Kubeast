@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { enforceTokenBudget, MAX_LAYER_BYTES } from './tokenBudget'
+import { summarizeList } from './summarizeList'
+
+const pod = (i: number) => ({
+  name: `web-${i}-7d9f8c6b5-abcde`,
+  namespace: 'shop',
+  phase: 'Running',
+  status: 'Running',
+  ready: '1/1',
+  restart_count: 0,
+  node_name: `ip-10-0-${i}-12.ap-northeast-2.compute.internal`,
+})
+const bytes = (v: unknown) => new Blob([JSON.stringify(v)]).size
+
+function podsLayer(n: number, pageSize: number) {
+  const items = Array.from({ length: n }, (_, i) => pod(i))
+  const list = summarizeList(items, {
+    pageSize,
+    topN: pageSize,
+    linkBuilder: (p) => `kubest://pod/shop/${p.name}`,
+  })
+  const data = { ...list, stats: { total: n, ready: n, pending: 0 } }
+  return { source: 'Pods', summary: 'pods', data: data as Record<string, any> }
+}
+
+describe('enforceTokenBudget on a list screen layer', () => {
+  it('50 rows over the limit: the rows sent and the rows there were are both said', () => {
+    const layer = podsLayer(50, 50)
+    expect(bytes(layer.data)).toBeGreaterThan(MAX_LAYER_BYTES)
+    const out = enforceTokenBudget(layer).data as Record<string, any>
+    expect(bytes(out)).toBeLessThanOrEqual(MAX_LAYER_BYTES)
+    expect(out.visible_items.length).toBeLessThan(50)
+    expect(out.cut.visible_items).toEqual({ sent: out.visible_items.length, of: 50 })
+    expect(out.pagination.showing_count).toBe(50)
+    expect(out.stats.total).toBe(50)
+  })
+
+  it('100 rows: stats and pagination stay, and cut matches what was sent', () => {
+    const layer = podsLayer(100, 100)
+    const out = enforceTokenBudget(layer).data as Record<string, any>
+    expect(bytes(out)).toBeLessThanOrEqual(MAX_LAYER_BYTES)
+    expect(out.stats).toEqual({ total: 100, ready: 100, pending: 0 })
+    expect(out.pagination.total_count).toBe(100)
+    expect(out.cut.visible_items.sent).toBe(out.visible_items.length)
+    expect(out.cut.visible_items.of).toBe(100)
+  })
+
+  it('a layer that fits is untouched and has no cut', () => {
+    const layer = podsLayer(5, 5)
+    const out = enforceTokenBudget(layer).data as Record<string, any>
+    expect(out.cut).toBeUndefined()
+    expect(out.visible_items).toHaveLength(5)
+  })
+
+  it('rows that cannot fit even halved go to none, numbers kept, and cut says so', () => {
+    const big = { stats: { total: 3 }, rows: Array.from({ length: 3 }, () => 'x'.repeat(5000)) }
+    const out = enforceTokenBudget({ source: 'X', summary: 's', data: big }).data as Record<string, any>
+    expect(bytes(out)).toBeLessThanOrEqual(MAX_LAYER_BYTES)
+    expect(out.stats).toEqual({ total: 3 })
+    expect(out.cut.rows.of).toBe(3)
+    expect(out.cut.rows.sent).toBe(out.rows.length)
+  })
+})
