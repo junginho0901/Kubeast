@@ -17,6 +17,61 @@ from app import mcp_server
 from app.security import TokenPayload
 from app.services.audit_writer import AuditUnavailable
 
+@pytest.mark.asyncio
+async def test_list_clusters_says_the_trace_and_log_store_as_the_chat_does(fakes, monkeypatch):
+    from app.services.ai import features as feature_gate
+    from app.services.ai.tools import K8S_READONLY_TOOLS
+
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+
+    class Res:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"items": [{"id": "self", "display_name": "self", "mode": "self"}]}
+
+    async def get(url, **kwargs):
+        return Res()
+
+    monkeypatch.setattr(server._clusters, "get", get)
+    base = {"prometheus": {"enabled": True}, "logSearch": {"enabled": True, "clusters": ["self"]},
+            "traceStore": {"enabled": True, "clusters": ["self"]}}
+    state = {"features": base}
+
+    async def fetch_features(k8s_client, cluster):
+        return state["features"]
+
+    monkeypatch.setattr(mcp_server.feature_gate, "fetch_features", fetch_features)
+
+    async def listed():
+        import json
+
+        async with running_app(server) as client:
+            res = await call(client, "tok-write", "tools/call", {"name": "list_clusters", "arguments": {}})
+            return {c["id"]: c for c in json.loads(res.json()["result"]["content"][0]["text"])["clusters"]}["self"]
+
+    plain = await listed()
+    assert "traces_metrics" in plain["tools"] and not {"tool_descriptions", "trace_store", "log_store"} & set(plain)
+
+    state["features"] = {**base, "traceStore": {"enabled": True, "clusters": ["self"], "backend": "jaeger"}}
+    jaeger = await listed()
+    assert "traces_metrics" not in jaeger["tools"] and jaeger["trace_store"] == "jaeger"
+    assert jaeger["tool_descriptions"]["traces_search"] == " ".join(feature_gate.JAEGER_SEARCH.split())
+
+    state["features"] = {**base, "logSearch": {"enabled": True, "clusters": ["self"], "backend": "victorialogs"}}
+    vl = await listed()
+    chat = {t["function"]["name"]: " ".join(t["function"]["description"].split())
+            for t in feature_gate.offer_victorialogs_store(
+                [mcp_server.READ_ENTRIES[n] for n in ("logsearch", "loki_query", "loki_labels", "loki_patterns")],
+                state["features"])}
+    assert vl["log_store"] == "victorialogs" and "traces_metrics" in vl["tools"]
+    assert vl["tool_descriptions"] == chat and "LogsQL" in chat["loki_query"]
+    assert K8S_READONLY_TOOLS  # the chat's own list is not touched by this
+
+
 MATRIX_WRITE = {"self": ("ai.tool.*", "ai.mcp.use", "resource.*.read", "resource.*.create", "resource.*.delete", "resource.pod.logfile",
                          "resource.deployment.edit", "resource.configmap.edit", "resource.secret.edit", "resource.cronjob.suspend", "resource.cronjob.trigger"),
                 "default": ("resource.*.read",)}
