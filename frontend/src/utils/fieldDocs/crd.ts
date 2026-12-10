@@ -1,20 +1,26 @@
 // Field descriptions of a custom resource, from the openAPIV3Schema of its CustomResourceDefinition as the console's
-// user may read it (the object the generic JSON read gives). Nothing is shown when the definition cannot be read, holds
-// no schema, or the field has no description.
+// user may read it (the object the generic JSON read gives). The object is turned into a map of field path to text as
+// soon as it is read and dropped; nothing is shown when the definition cannot be read, holds no schema, or the field
+// has no description.
 
 import type { FieldDoc } from './resolve'
+
+// field path (keys joined by SEP; a map's keys are '*', a list's items add no key) -> description, '' for a field with none
+export type DocMap = Map<string, string>
 
 export interface CrdSource {
   // the definition's name for a group and kind; null when it is not known or not readable
   nameOf(group: string, kind: string): Promise<string | null>
-  // the definition object; null when it cannot be read
-  get(name: string): Promise<unknown | null>
+  // the descriptions of one served version of a definition; null when it cannot be read or holds no schema
+  docs(name: string, version: string): Promise<DocMap | null>
 }
 
 type Node = Record<string, unknown>
 const isNode = (v: unknown): v is Node => !!v && typeof v === 'object' && !Array.isArray(v)
 
-const MAX_TEXT = 2000
+const SEP = '\u0001'
+export const MAX_TEXT = 2000
+export const MAX_ENTRIES = 2000
 
 // the schema of one served version of a definition, or null
 export function schemaOf(crd: unknown, version: string): Node | null {
@@ -25,19 +31,38 @@ export function schemaOf(crd: unknown, version: string): Node | null {
   return isNode(schema) ? schema : null
 }
 
-// the description at `path` (keys only; a list's items are stepped through, a map's key is a key of the map), or of the
-// kind itself for an empty path
-export function describeSchemaPath(schema: Node, path: string[]): string | null {
-  let node: Node = schema
-  for (const key of path) {
+// every field of the schema in document order, cut after `max` fields
+export function docMapOf(schema: Node, max: number = MAX_ENTRIES): DocMap {
+  const out: DocMap = new Map()
+  const walk = (node: Node, path: string) => {
+    if (out.size >= max) return
     while (isNode(node.items)) node = node.items
+    const text = typeof node.description === 'string' ? node.description.trim() : ''
+    out.set(path, text.slice(0, MAX_TEXT))
     const props = node.properties
-    if (isNode(props) && isNode(props[key])) node = props[key] as Node
-    else if (isNode(node.additionalProperties)) node = node.additionalProperties
-    else return null
+    if (isNode(props)) {
+      for (const [key, child] of Object.entries(props)) if (isNode(child)) walk(child, path ? path + SEP + key : key)
+    }
+    if (isNode(node.additionalProperties)) walk(node.additionalProperties, path ? path + SEP + '*' : '*')
   }
-  const text = typeof node.description === 'string' ? node.description.trim() : ''
-  return text ? text.slice(0, MAX_TEXT) : null
+  walk(schema, '')
+  return out
+}
+
+// the description at `path` (keys only), or of the kind itself for an empty path; a key of a map matches its '*'
+export function describeInMap(map: DocMap, path: string[]): string | null {
+  const find = (i: number, prefix: string): string | null => {
+    if (i === path.length) return map.get(prefix) || null
+    for (const seg of [path[i], '*']) {
+      const key = prefix ? prefix + SEP + seg : seg
+      if (map.has(key)) {
+        const r = find(i + 1, key)
+        if (r) return r
+      }
+    }
+    return null
+  }
+  return find(0, '')
 }
 
 export async function describeCrdField(src: CrdSource, apiVersion: string, kind: string, path: string[], crdName?: string): Promise<FieldDoc | null> {
@@ -47,16 +72,15 @@ export async function describeCrdField(src: CrdSource, apiVersion: string, kind:
   const version = apiVersion.slice(slash + 1)
   const name = crdName || (await src.nameOf(group, kind))
   if (!name) return null
-  const schema = schemaOf(await src.get(name), version)
-  if (!schema) return null
-  const text = describeSchemaPath(schema, path)
+  const map = await src.docs(name, version)
+  const text = map ? describeInMap(map, path) : null
   return text ? { text, crd: name } : null
 }
 
-// a source that reads through two functions, each answer kept for the page's life, a failed one asked again next time
+// a source that reads through two functions, keeping each CRD's descriptions (never the object) for the page's life, a failed read asked again next time
 export function cachedCrdSource(list: () => Promise<{ name: string; group: string; kind: string }[]>, read: (name: string) => Promise<unknown>): CrdSource {
   let rows: Promise<{ name: string; group: string; kind: string }[] | null> | undefined
-  const objects = new Map<string, Promise<unknown | null>>()
+  const maps = new Map<string, Promise<DocMap | null>>()
   return {
     async nameOf(group, kind) {
       if (!rows) {
@@ -66,12 +90,16 @@ export function cachedCrdSource(list: () => Promise<{ name: string; group: strin
       const r = await rows
       return r?.find((x) => x.group === group && x.kind === kind)?.name ?? null
     },
-    get(name) {
-      let p = objects.get(name)
+    docs(name, version) {
+      const key = `${name}\u0000${version}`
+      let p = maps.get(key)
       if (!p) {
-        p = read(name).catch(() => null)
-        objects.set(name, p)
-        void p.then((o) => { if (o === null) objects.delete(name) })
+        p = read(name).then((crd) => {
+          const schema = schemaOf(crd, version)
+          return schema ? docMapOf(schema) : null
+        }, () => null)
+        maps.set(key, p)
+        void p.then((m) => { if (m === null) maps.delete(key) })
       }
       return p
     },

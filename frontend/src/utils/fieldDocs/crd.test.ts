@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cachedCrdSource, describeCrdField, describeSchemaPath, schemaOf, type CrdSource } from './crd'
+import { cachedCrdSource, describeCrdField, describeInMap, docMapOf, schemaOf, type CrdSource } from './crd'
 
 const crd = {
   spec: {
@@ -28,10 +28,26 @@ const crd = {
   },
 }
 
-const source = (obj: unknown, name: string | null = 'widgets.a.example.com'): CrdSource => ({ nameOf: async () => name, get: async () => obj })
+const source = (obj: unknown, name: string | null = 'widgets.a.example.com'): CrdSource => ({
+  nameOf: async () => name,
+  docs: async (_n, v) => {
+    const s = schemaOf(obj, v)
+    return s ? docMapOf(s) : null
+  },
+})
+
+const describeSchemaPath = (schema: Record<string, unknown>, path: string[]) => describeInMap(docMapOf(schema), path)
 
 describe('describeSchemaPath', () => {
   const schema = schemaOf(crd, 'v1')!
+  it('keeps at most the cap of fields, the first ones', () => {
+    const properties = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`f${i}`, { description: `d${i}` }]))
+    const map = docMapOf({ description: 'root', properties }, 10)
+    expect(map.size).toBe(10)
+    expect(describeInMap(map, [])).toBe('root')
+    expect(describeInMap(map, ['f0'])).toBe('d0')
+    expect(describeInMap(map, ['f49'])).toBeNull()
+  })
   it('reads the kind, a field, a list item field and a map value', () => {
     expect(describeSchemaPath(schema, [])).toBe('A widget.')
     expect(describeSchemaPath(schema, ['spec', 'size'])).toBe('How big.')
@@ -68,7 +84,7 @@ describe('describeCrdField', () => {
     expect(await describeCrdField(source(crd), 'v1', 'Widget', ['spec'])).toBeNull()
   })
   it('uses a given CRD name without looking the kind up', async () => {
-    const src = { nameOf: vi.fn(async () => null), get: vi.fn(async () => crd) }
+    const src = { nameOf: vi.fn(async () => null), docs: vi.fn(async (_n: string, v: string) => docMapOf(schemaOf(crd, v)!)) }
     expect((await describeCrdField(src, 'a.example.com/v1', 'Widget', ['spec', 'size'], 'w.a'))?.crd).toBe('w.a')
     expect(src.nameOf).not.toHaveBeenCalled()
   })
@@ -82,9 +98,12 @@ describe('cachedCrdSource', () => {
     expect(await s.nameOf('a.example.com', 'Widget')).toBe('widgets.a.example.com')
     expect(await s.nameOf('a.example.com', 'Other')).toBeNull()
     expect(list).toHaveBeenCalledTimes(1)
-    expect(await s.get('w')).toBeNull()
-    expect(await s.get('w')).toBe(crd)
-    expect(await s.get('w')).toBe(crd)
+    expect(await s.docs('w', 'v1')).toBeNull()
+    const kept = await s.docs('w', 'v1')
+    expect(describeInMap(kept!, ['spec', 'size'])).toBe('How big.')
+    expect(await s.docs('w', 'v1')).toBe(kept)
     expect(read).toHaveBeenCalledTimes(2)
+    // the object itself is not kept: the map holds strings only
+    expect([...kept!.values()].every((v) => typeof v === 'string')).toBe(true)
   })
 })
