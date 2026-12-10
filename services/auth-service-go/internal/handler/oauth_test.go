@@ -338,7 +338,7 @@ func TestConsentNeverGoesToAnAddressTheClientDidNotRegister(t *testing.T) {
 	}
 }
 
-func TestClipAuditKeepsAnAttackersLongNameOutOfTheRow(t *testing.T) {
+func TestClipAuditKeepsAHostileLongNameOutOfTheRow(t *testing.T) {
 	long := strings.Repeat("x", 5000)
 	if got := clipAudit(long); len([]rune(got)) > oauth.MaxClientName {
 		t.Errorf("clipped to %d runes", len([]rune(got)))

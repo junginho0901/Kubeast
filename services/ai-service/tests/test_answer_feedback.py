@@ -89,7 +89,7 @@ async def test_a_mark_is_kept_changed_and_taken_back_with_a_row_each_time(db, ro
 async def test_a_note_belongs_to_a_bad_mark_only_and_a_credential_in_it_is_masked(db):
     mid = await _answer(db)
     assert (await _mark(mid, AnswerFeedbackRequest(value="up", note="nice")))["note"] == ""
-    kept = await _mark(mid, AnswerFeedbackRequest(value="down", note="key AKIAIOSFODNN7EXAMPLE leaked"))
+    kept = await _mark(mid, AnswerFeedbackRequest(value="down", note="key AKIAIOSFODNN7EXAMPLE exposed"))
     assert "AKIAIOSFODNN7EXAMPLE" not in kept["note"]
 
 
