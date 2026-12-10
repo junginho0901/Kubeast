@@ -10,7 +10,7 @@ import (
 )
 
 // The changes view's ConfigMap and Secret writes with the running pods that use them (chart ai.quietChanges,
-// AI_QUIET_CHANGES, on in the chart, off without the env). Nothing more is listed: the writes come from the metadata lists of ConfigMaps and
+// AI_QUIET_CHANGES, off by default). Nothing more is listed: the writes come from the metadata lists of ConfigMaps and
 // Secrets the view reads anyway, and their users from the pages of pods its restarts walk anyway. Of a write only its
 // time, its field manager, the data keys that manager sets (managedFields) and the managers that wrote it before are kept,
 // never a value; of a Secret its key names only, which its readers see on its screen too. An object edited in place starts

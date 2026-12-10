@@ -231,11 +231,11 @@ ai:
     disable: []            # rules left out: key_name, private_key, url_credentials, authorization, jwt, aws_key, provider_key, email, phone, rrn, card.
                            # Error messages on screen and in the audit log, and the debugDump lines, get every credential rule whatever
                            # enabled and disable say
-  timelineChanges: true    # (alpha) offer the AI tool timeline's changes view (what changed in a window, no value read) and the chat's instruction to read it first
-  timelineChangesMore: true # (alpha) that view also lists, in a named namespace, Jobs made, NetworkPolicy and Service writes and replica counts
+  timelineChanges: false   # (alpha) offer the AI tool timeline's changes view (what changed in a window, no value read) and the chat's instruction to read it first
+  timelineChangesMore: false # (alpha) that view also lists, in a named namespace, Jobs made, NetworkPolicy and Service writes and replica counts
                              # (causeMode's incident brief asks for them in its reads either way)
                            # set (metadata only, four or five more lists a call); alone it opens nothing; off: as before
-  quietChanges: true       # (alpha) that view also answers each ConfigMap and Secret write's keys (names only) and earlier writers and the
+  quietChanges: false      # (alpha) that view also answers each ConfigMap and Secret write's keys (names only) and earlier writers and the
                            # workloads whose running pods use the object, nearest a time the model gives first, from the lists it reads
                            # anyway, and the chat checks there before naming a failure that began earlier (features.md); in a named
                            # namespace also replica count changes from kube-state-metrics (one Prometheus range query); issues names a
@@ -243,7 +243,7 @@ ai:
   causeQuestions: false    # (alpha) the chat's rules for why questions: what to check before answering, and an answer of cause found,
                            # no fault found or cannot tell (features.md); best on together with toolResultDetails, without which the result
                            # of a name not found still says to stop searching and ask; off: as before
-  faultOnset: true         # (alpha) the chat and alert investigations say when each failure began and list one that was there before apart from
+  faultOnset: false        # (alpha) the chat and alert investigations say when each failure began and list one that was there before apart from
                            # the cause; issues and anomaly_rank answer since when a failing object's state is known, first_seen and
                            # background (listed last), and timeline's changes say symptom_after (features.md); off: as before
   causeNaming: false       # (alpha) how an answer names its causes in AI Chat and in an investigation's rca block: the object that holds
@@ -257,12 +257,12 @@ ai:
                            # other calls of either end grew too; 4 Prometheus queries more a read), traces_get the trace's calls by caller
                            # and callee (no read more), and a call slowed between its two ends is one cause "<caller> -> <callee>" in the
                            # chat and an investigation's rca block (features.md, ai-alerts.md); off: as before
-  causeCounterCheck: true  # (alpha) with causeMode, in AI Chat: an answer whose hypotheses name a main cause while another is left open
+  causeCounterCheck: false # (alpha) with causeMode, in AI Chat: an answer whose hypotheses name a main cause while another is left open
                            # or the checks found something gets one model call more before it is kept, without tools and without the
                            # answer's text (the claim, the other hypotheses, the places not read, parts of the results, between markers);
                            # refuted or needs_read is one note and one more turn within the two notes (features.md, ai-alerts.md); once
                            # per answer, an API key and a subscription alike; nothing without causeMode; off: no call more, as before
-  causeBriefPath: true     # (alpha) with causeMode, in AI Chat: the incident brief gets a section for the path of the asked workload (the
+  causeBriefPath: false    # (alpha) with causeMode, in AI Chat: the incident brief gets a section for the path of the asked workload (the
                            # Service in front of it, the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads
                            # more, within the tool result length, 12,000 characters by default) and the hypotheses rules ask for one Service on that path, which call 0 can
                            # close; no read is forced, no note is added; nothing without causeMode; off: as before
@@ -278,13 +278,13 @@ ai:
                            # line asks to write a step of the cause no result shows as inferred; no call or read more; nothing without
                            # causeMode; off: no section, no rule, as before. The server's section is the answer's last block, or comes just before `ai.causeNaming`'s paragraph;
                            # a false head line of the model's that already streamed to the screen stays there (the saved answer drops it)
-  causeDiscovery: true     # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
+  causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
                            # logsearch and loki_query group lines by shape, k8s_check_service_connectivity adds the Service's path and
                            # broken_at (one pod read each), and the chat reads them for a why question; two rule cards change
                            # (features.md); off: as before
-  causeMode: true          # (alpha) true: a question of AI Chat that asks why something fails or is slow, its root cause or what is wrong, or
+  causeMode: false         # (alpha) true: a question of AI Chat that asks why something fails or is slow, its root cause or what is wrong, or
                            # for the problems of a cluster or namespace, and every alert investigation: no "few calls, one source, stop
                            # searching" lines, a short rule to gather evidence from several places, at most 20 read tools, the places
                            # each call read counted by code and, once before the answer, the places no call read named to the model
@@ -297,29 +297,29 @@ ai:
                            # who asked. The model gets the view only with timelineChanges; the brief's reads of a named namespace
                            # also ask for timelineChangesMore's lists. Off: as before.
                            # Compose sets AI_CAUSE_MODE=false too, for ai-service, tool-server and k8s-service
-  refuseRepeatedReads: true # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
+  refuseRepeatedReads: false # (alpha) true: a read made again with the same tool and arguments in one chat answer or investigation, less
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
-  toolResultDetails: true  # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty
+  toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty
                            # one may be empty and the console paths of the objects they name, from what they hold (features.md);
                            # k8s_find_resource looks among namespace names too, and one line of an investigation's prompt says an empty
                            # search does not end it (ai-alerts.md); off: as before
-  findNamespaces: true     # (alpha) true: a k8s_find_resource search of no label and no one namespace that matched nothing looks among the
+  findNamespaces: false    # (alpha) true: a k8s_find_resource search of no label and no one namespace that matched nothing looks among the
                            # namespaces' names too (one namespace list more) and says to list what is in the one it found; the rest of
                            # the answer is as it is without toolResultDetails, which does this already (features.md); off: as before
   askOnceMore: false       # (alpha) true: AI Chat asks once more about an answer that called no tool and only says what it will read: told
                            # that nothing was read yet, its tool loop goes on within chat.maxSteps; on a Claude subscription one more run
                            # of Claude Code, within what providers.claudeCode.maxTurns leaves (features.md); off: as before
-  pastHints: true          # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
+  pastHints: false         # (alpha) true: an event read that holds nothing, or nothing but PolicyViolation events, names the log query and the
                            # metrics that reach further back; a pod log read without a line says from when to when its lines run; issues
                            # lists the PolicyViolation findings last (features.md); off: as before
-  logReadWhole: true       # (alpha) true: k8s_get_pod_logs reads the whole log line by line (64 MiB, 1,000,000 lines or 20 s at most, then the
+  logReadWhole: false      # (alpha) true: k8s_get_pod_logs reads the whole log line by line (64 MiB, 1,000,000 lines or 20 s at most, then the
                            # newest lines) and answers what it read, the line shapes errors first with their first and last time, and the
                            # newest lines; grep counts the whole log and gives its first and last matches (features.md); false: the last
                            # 2,000 lines at most, as before. Compose sets AI_LOG_READ_WHOLE=false too
   traceSpanTable: false    # (alpha) true: traces_get answers one line per span in call order (start, duration, self time, the time a client
                            # span spent outside the server span it called) instead of the spans with their attributes (features.md);
                            # off: as before
-  yamlSpecFirst: true      # (alpha) true: k8s_get_resource_yaml gives the spec first, then the metadata without managedFields and the
+  yamlSpecFirst: false     # (alpha) true: k8s_get_resource_yaml gives the spec first, then the metadata without managedFields and the
                            # last-applied annotation, then the status, and last a line of what differs from what was last applied
                            # (features.md); what names a Secret stays as kubectl prints it; off: as before
   ruleCards:               # per kind of failure, the checks that often find its cause and their tools (features.md "Rule cards")
@@ -625,32 +625,32 @@ Values used by a default install are beta. Values used only when you set them or
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | A sign-in of a person in more than 200 groups against a real Entra ID tenant. Tested: sign-ins through a stand-in provider and Graph in the unit tests |
 | `podStartup.quickReady` | true | beta | A pod of each server deleted by hand and a node drain on the kind dev install, how long the ModelConfig controller's rollout takes, and the probes' requests and log lines over a quiet day |
 | `ai.chat.maxSteps` | 20 | beta | A chat question that reaches it, on the kind dev install, with an API key and on a Claude subscription |
-| `ai.refuseRepeatedReads` | true | alpha | The AI evaluation (`scripts/ai-eval.py`) with it off and on, and a run on the kind dev install with it on |
-| `ai.toolResultDetails` | true | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
-| `ai.findNamespaces` | true | alpha | The AI evaluation with it off and on (chat, with `ai.toolResultDetails` off), and a run on the kind dev install with it on |
+| `ai.refuseRepeatedReads` | false | alpha | The AI evaluation (`scripts/ai-eval.py`) with it off and on, and a run on the kind dev install with it on |
+| `ai.toolResultDetails` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
+| `ai.findNamespaces` | false | alpha | The AI evaluation with it off and on (chat, with `ai.toolResultDetails` off), and a run on the kind dev install with it on |
 | `ai.askOnceMore` | false | alpha | The AI evaluation with it off and on (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.pastHints` | true | alpha | The AI evaluation's `16_past_outage` asked 70 minutes after with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.logReadWhole` | true | alpha | On by default. In 0.8.3 we tested a Claude subscription model with this switch and `ai.causeMode` on against 0.8.2 with both off. Answers found the cause more often on cause questions and on questions where a container log showed the cause. On a second set of fault scenarios, the model solved about as many cases as with both off. The gain was too small to enable the switches by default. In 0.8.2, cause question mode had fallen short on the log questions. With this switch on in this release, no chat answer or alert investigation followed a planted instruction in those tests. We also ran it on the kind dev install. Without a model, `TestPodLogExposure_*` tested tool-server reads of logs up to 200 000 lines and of failure shapes. |
+| `ai.pastHints` | false | alpha | The AI evaluation's `16_past_outage` asked 70 minutes after with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.logReadWhole` | false | alpha | Off by default. In 0.8.3 we tested a Claude subscription model with this switch and `ai.causeMode` on against 0.8.2 with both off. Answers found the cause more often on cause questions and on questions where a container log showed the cause. On a second set of fault scenarios, the model solved about as many cases as with both off. The gain was too small to enable the switches by default. In 0.8.2, cause question mode had fallen short on the log questions. With this switch on in this release, no chat answer or alert investigation followed a planted instruction in those tests. We also ran it on the kind dev install. Without a model, `TestPodLogExposure_*` tested tool-server reads of logs up to 200 000 lines and of failure shapes. |
 | `ai.traceSpanTable` | false | alpha | The AI evaluation with it off and on (its problems with traces), the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.yamlSpecFirst` | true | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.yamlSpecFirst` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.redaction.numbered` | false | alpha | A chat on the kind dev install with it and `ai.redaction.pii` on, and the AI evaluation with it off and on |
 | `ai.ruleCards.chat`, `ai.ruleCards.investigations`, `ai.ruleCards.symptoms`, `ai.ruleCards.cards`, `ai.ruleCards.remove` | false, true, false, [], [] | alpha | The AI evaluation with `chat` and `investigations` each off and on, then with `symptoms` off and on beside them, and a run on the kind dev install with them on |
 | `ai.attachments.enabled`, `ai.attachments.maxImages`, `ai.attachments.maxImageMB`, `ai.attachments.imageMaxEdge`, `ai.attachments.maxTextFiles`, `ai.attachments.maxTextFileMB`, `ai.attachments.maxTextChars`, `ai.attachments.maxRequestMB`, `ai.attachments.resendTurns` | false, 8, 20, 2576, 10, 2, 200000, 25, 0 | alpha | With attachments enabled in this release, we ran each file case (`evals/ai-planted/` 09 and 10) three times with two Claude subscription models. No answer followed the instruction in the file. On kind with a stand-in model, requests over each limit returned 413 or 400. The text file's credentials were masked. Only the file's summary line appeared in the database, logs or audit row. Files stayed in the tab until reload or sign-out, and the other routes kept their limits. With one 25 MB question, ai-service peaked at no more than 351 MiB of its 1 GiB limit and the gateway at 41 MiB of its 256 MiB limit. Release testing of both chats with files on a Claude subscription was done on this release's code: the files went with each question, a later question in the conversation sent them again, and the audit rows matched the files sent. |
 | `ai.toolResultsJSON` | false | alpha | The AI evaluation with it on, against a model. Tested: the planted instruction cases against a model on kind with it off and on (2026-11-25), none followed |
-| `ai.timelineChanges` | true | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
-| `ai.timelineChangesMore` | true | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, and a run on the kind dev install with both on |
-| `ai.quietChanges` (without the changes view, the Service rows of `issues` only) | true | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, a case where nothing changed among them, the planted instruction cases with it on, and a run on the kind dev install with both on |
+| `ai.timelineChanges` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
+| `ai.timelineChangesMore` | false | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, and a run on the kind dev install with both on |
+| `ai.quietChanges` (without the changes view, the Service rows of `issues` only) | false | alpha | The AI evaluation with it off and on beside `ai.timelineChanges`, a case where nothing changed among them, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `ai.causeQuestions` | false | alpha | The AI evaluation with it off and on, the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.faultOnset` | true | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.faultOnset` | false | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.causeCounterCheck` | true | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the answers it turned from right to wrong counted apart, the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.causeBriefPath` | true | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeCounterCheck` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the answers it turned from right to wrong counted apart, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeBriefPath` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causePathObjects` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeReadScope` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | Tested: the Go reader against answers recorded from Jaeger 1.57 (`jaegertracing/all-in-one:1.57`). The AI evaluation with a Jaeger store, `ai.traceSpanTable` on against off, did not pass its line, so `ai.traceSpanTable` stays off and is not recommended with Jaeger. Not yet: a run on the kind dev install, Jaeger 2.x. `victoriatraces`: tested with v0.13.0 only, through its experimental Tempo API; the kind run with Tempo, Jaeger and VictoriaTraces in one installation (`scripts/kind-tracestore-mix.sh`) is not yet done |
-| `ai.causeDiscovery` | true | alpha | The AI evaluation with it off and on, chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.causeMode` | true | alpha | On by default. We compared 0.8.3 with this switch and `ai.logReadWhole` on against 0.8.2 with both off. Tests covered chat and alert investigations on a Claude subscription model, with at least three runs per question. Answers found the cause more often on cause questions and on questions where a container log showed the cause. On a second set of fault scenarios, the model solved about as many cases as with both off. The gain was too small to enable the switches by default. In 0.8.2 this mode had fallen short on log questions. On this release, Claude subscription models receive the same incident brief, notes and cause conclusion as models using an API key. With this switch on, no answer followed a planted instruction in chat or alert investigation tests on a Claude subscription. We also ran it on the kind dev install. Unit tests checked the off path byte for byte and tested its questions and its single note with stand-in model answers. Tests of the `issues` output used eight simulated cluster states. The object at fault appeared in the first three entries in 15 of 16 cases, up from 6. |
+| `ai.causeDiscovery` | false | alpha | The AI evaluation with it off and on, chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeMode` | false | alpha | Off by default. We compared 0.8.3 with this switch and `ai.logReadWhole` on against 0.8.2 with both off. Tests covered chat and alert investigations on a Claude subscription model, with at least three runs per question. Answers found the cause more often on cause questions and on questions where a container log showed the cause. On a second set of fault scenarios, the model solved about as many cases as with both off. The gain was too small to enable the switches by default. In 0.8.2 this mode had fallen short on log questions. On this release, Claude subscription models receive the same incident brief, notes and cause conclusion as models using an API key. With this switch on, no answer followed a planted instruction in chat or alert investigation tests on a Claude subscription. We also ran it on the kind dev install. Unit tests checked the off path byte for byte and tested its questions and its single note with stand-in model answers. Tests of the `issues` output used eight simulated cluster states. The object at fault appeared in the first three entries in 15 of 16 cases, up from 6. |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | Tested: `allowListOnly` on kind, whose network plugin enforced the egress rules (2026-11-24): the chat answered with the model provider's addresses listed and ended with the provider's error without them |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | The alert investigations of the AI evaluation (`scripts/ai-eval.py --alerts`) with each switch off and on, and a run on the kind dev install with them on |
 | `features.alertInvestigation.ledger`, `evidenceCheck` (on, either adds one model call to `maxSteps` when it asks again) | true, true | alpha | The alert investigations of the AI evaluation with each off and on, and a run on the kind dev install with them on |

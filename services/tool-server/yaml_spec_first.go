@@ -1,4 +1,4 @@
-// k8s_get_resource_yaml's answer with AI_YAML_SPEC_FIRST (chart ai.yamlSpecFirst, on in the chart, off without the env) or AI_CAUSE_NAMING
+// k8s_get_resource_yaml's answer with AI_YAML_SPEC_FIRST (chart ai.yamlSpecFirst, off by default) or AI_CAUSE_NAMING
 // (chart ai.causeNaming, off by default). kubectl prints an
 // object's keys by name, so an object kubectl apply made starts with the last-applied-configuration annotation, a copy of
 // older values, and what the model reads of a long one (its first 6,000 characters unless its config says another) ends

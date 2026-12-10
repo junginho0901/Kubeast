@@ -1,4 +1,4 @@
-"""ai.causeCounterCheck (AI_CAUSE_COUNTER_CHECK, chart ai.causeCounterCheck, on in the chart, off without the env, nothing without ai.causeMode):
+"""ai.causeCounterCheck (AI_CAUSE_COUNTER_CHECK, chart ai.causeCounterCheck, off by default, nothing without ai.causeMode):
 in AI Chat, one check of an answer's main cause in a fresh context before the answer is kept.
 
 When (due): the answer the loop would keep names a main cause in its hypotheses block (cause_ledger), and another

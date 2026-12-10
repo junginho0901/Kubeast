@@ -49,7 +49,7 @@ NODE_DESCRIPTION = (
     "Prometheus it gives current values only and no role."
 )
 
-# timeline's changes view, offered to the model only with AI_TIMELINE_CHANGES (chart ai.timelineChanges, on in the chart, off without the env):
+# timeline's changes view, offered to the model only with AI_TIMELINE_CHANGES (chart ai.timelineChanges, off by default):
 # off, timeline is offered without the view parameter and without these words (offer_timeline_changes).
 TIMELINE_CHANGES_PARAM = "view"
 # What the view does not read (k8s-service's timelineChangeSources): an answer without a change is not "nothing changed".
@@ -59,7 +59,7 @@ TIMELINE_CHANGES_NOT_LISTED = (
     "them is not \"nothing changed\": read the events view too."
 )
 # The view's further sources (k8s-service's timelineMoreChangeSources), said only with AI_TIMELINE_CHANGES_MORE too (chart
-# ai.timelineChangesMore, on in the chart, off without the env): in the place of TIMELINE_CHANGES_NOT_LISTED (_timeline_with_more_changes).
+# ai.timelineChangesMore, off by default): in the place of TIMELINE_CHANGES_NOT_LISTED (_timeline_with_more_changes).
 TIMELINE_CHANGES_MORE = (
     " In a named namespace it also lists the Jobs made (by which CronJob, other controller or field manager), NetworkPolicy writes, Service writes by a manager "
     "that sets its selector or ports, and replica counts set on a Deployment (kubectl scale or an autoscaler, at the time its ReplicaSet's count was set, or a write; "
@@ -79,7 +79,7 @@ TIMELINE_CHANGES_DESCRIPTION = (
 )
 
 # The view's ConfigMap and Secret writes with the running pods that use them, said only with AI_QUIET_CHANGES (chart
-# ai.quietChanges, on in the chart, off without the env) where the view is offered (offer_quiet_changes): these words after the view's, and
+# ai.quietChanges, off by default) where the view is offered (offer_quiet_changes): these words after the view's, and
 # near_time, which tool-server ranks the writes from.
 CONFIG_CHANGES_PARAM = "near_time"
 CONFIG_CHANGES_DESCRIPTION = (
@@ -2063,18 +2063,18 @@ def get_tools_definition(service) -> List[Dict]:
 
 
 def timeline_changes_on() -> bool:
-    """AI_TIMELINE_CHANGES (chart ai.timelineChanges, on in the chart, off without the env): the model is offered timeline's changes view."""
+    """AI_TIMELINE_CHANGES (chart ai.timelineChanges, default off): the model is offered timeline's changes view."""
     return switch.env_on("AI_TIMELINE_CHANGES")
 
 
 def timeline_changes_more_on() -> bool:
-    """AI_TIMELINE_CHANGES_MORE (chart ai.timelineChangesMore, on in the chart, off without the env): k8s-service's changes view has its further
+    """AI_TIMELINE_CHANGES_MORE (chart ai.timelineChangesMore, default off): k8s-service's changes view has its further
     sources, and the view, where it is offered, says so."""
     return switch.env_on("AI_TIMELINE_CHANGES_MORE")
 
 
 def quiet_changes_on() -> bool:
-    """AI_QUIET_CHANGES (chart ai.quietChanges, on in the chart, off without the env; in the ConfigMap every service reads): k8s-service's changes
+    """AI_QUIET_CHANGES (chart ai.quietChanges, default off; in the ConfigMap every service reads): k8s-service's changes
     view answers the users of ConfigMap and Secret writes and the replica counts, and where the view is offered
     (AI_TIMELINE_CHANGES) the model is told so and offered near_time; issues answers the Services with no ready endpoint and
     says so."""
@@ -2098,7 +2098,7 @@ def brief_reads() -> Iterator[None]:
 
 def brief_changes_view_on() -> bool:
     """Whether the incident brief reads the changes view: with AI_TIMELINE_CHANGES or AI_CAUSE_MODE (chart ai.causeMode,
-    on in the chart, off without the env, whose brief it is), as an alert investigation's step 0 reads it with its own switch. The model is offered the view
+    off by default, whose brief it is), as an alert investigation's step 0 reads it with its own switch. The model is offered the view
     only with AI_TIMELINE_CHANGES (offer_timeline_changes)."""
     return timeline_changes_on() or switch.env_on("AI_CAUSE_MODE")
 
@@ -2217,7 +2217,7 @@ _RESULT_DETAILS = {"k8s_find_resource": (FIND_ONCE, FIND_ONCE_DETAILS), "issues"
 
 
 def offer_result_details(tools: List[Dict]) -> List[Dict]:
-    """tools as the model is offered them: with AI_TOOL_RESULT_DETAILS on (chart ai.toolResultDetails, on in the chart, off without the env), the
+    """tools as the model is offered them: with AI_TOOL_RESULT_DETAILS on (chart ai.toolResultDetails, default off), the
     tools of _RESULT_DETAILS with the words of the answers they then give (issues names a list it could not read in
     not_read whatever the switch)."""
     if not switch.env_on("AI_TOOL_RESULT_DETAILS"):
@@ -2234,7 +2234,7 @@ _FAULT_ONSET = {"issues": (ISSUES_NUMBERS, ISSUES_SINCE), "anomaly_rank": (ANOMA
 
 
 def fault_onset_on() -> bool:
-    """AI_FAULT_ONSET (chart ai.faultOnset, on in the chart, off without the env; in the ConfigMap every service reads), read with the one switch
+    """AI_FAULT_ONSET (chart ai.faultOnset, default off; in the ConfigMap every service reads), read with the one switch
     rule (app/services/switch.py)."""
     return switch.env_on("AI_FAULT_ONSET")
 
@@ -2258,7 +2258,7 @@ def offer_fault_onset(tools: List[Dict]) -> List[Dict]:
     return out
 
 
-# Words of the tools whose answers carry more with AI_CAUSE_DISCOVERY on (chart ai.causeDiscovery, on in the chart, off without the env), after
+# Words of the tools whose answers carry more with AI_CAUSE_DISCOVERY on (chart ai.causeDiscovery, off by default), after
 # each one's own (offer_cause_discovery): tool-server then asks k8s-service for the Services' wiring.
 ISSUES_WIRING = (
     " Service rows say where traffic goes wrong while the pods look healthy: MixedBackends (its selector matches the pods of several apps; two "
@@ -2302,7 +2302,7 @@ _CAUSE_DISCOVERY = {
 
 
 def cause_discovery_on() -> bool:
-    """AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, on in the chart, off without the env; in the ConfigMap every service reads), read with the one
+    """AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, default off; in the ConfigMap every service reads), read with the one
     switch rule (app/services/switch.py)."""
     return switch.env_on("AI_CAUSE_DISCOVERY")
 
@@ -2329,7 +2329,7 @@ _RESULT_SHAPES = {
 
 def offer_result_shapes(tools: List[Dict]) -> List[Dict]:
     """tools as the model is offered them: with AI_TRACE_SPAN_TABLE (chart ai.traceSpanTable) and AI_YAML_SPEC_FIRST (chart
-    ai.yamlSpecFirst, or ai.causeNaming, which turns that answer on too: cause_naming.yaml_spec_first), all off without the env,
+    ai.yamlSpecFirst, or ai.causeNaming, which turns that answer on too: cause_naming.yaml_spec_first), all off by default,
     traces_get and k8s_get_resource_yaml say the shape of the answers they then give."""
     on = {name: words for name, (env, *words) in _RESULT_SHAPES.items()
           if (cause_naming.yaml_spec_first() if env == "AI_YAML_SPEC_FIRST" else switch.env_on(env))}
@@ -2392,7 +2392,7 @@ POD_LOGS_WHOLE_PARAMS = {
 
 
 def log_read_whole_on() -> bool:
-    """AI_LOG_READ_WHOLE (chart ai.logReadWhole, on in the chart, off without the env; in the ConfigMap every service reads), read with the one
+    """AI_LOG_READ_WHOLE (chart ai.logReadWhole, off by default; in the ConfigMap every service reads), read with the one
     switch rule (app/services/switch.py)."""
     return switch.env_on(LOG_READ_WHOLE)
 

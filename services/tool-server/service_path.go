@@ -1,5 +1,5 @@
 // A Service's path to its pods in k8s_check_service_connectivity's answer, with AI_CAUSE_DISCOVERY (chart
-// ai.causeDiscovery, on in the chart, off without the env): the pods its selector matches, read once with kubectl as the caller, grouped by app
+// ai.causeDiscovery, off by default): the pods its selector matches, read once with kubectl as the caller, grouped by app
 // (services/pkg/wiring) with how many are ready, the ports some of them do not declare, and each hop from the Service to
 // its endpoints with the first one that is broken (broken_at). Static only: nothing is sent to the pods. Off, nothing more
 // is read and the answer is as it was.

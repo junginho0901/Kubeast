@@ -221,11 +221,11 @@ ai:
                            # 물은 사람의 채팅 답에는 그 자리에 값이 보임. 끄면 한 글 안의 <EMAIL_n>과 <REDACTED:phone>·<REDACTED:rrn>·<REDACTED:card>, 값 안 보임
     disable: []            # 뺄 규칙: key_name, private_key, url_credentials, authorization, jwt, aws_key, provider_key, email, phone, rrn, card.
                            # 화면과 감사 로그의 오류 글, debugDump 줄은 enabled와 disable의 값과 상관없이 모든 자격 증명 규칙으로 가립니다
-  timelineChanges: true    # (alpha) AI 도구 timeline의 changes 보기(기간 동안 바뀐 것, 값은 읽지 않음)와 그것을 먼저 보라는 채팅 지시를 켭니다
-  timelineChangesMore: true # (alpha) 그 보기가 지정한 네임스페이스에서 만들어진 Job, NetworkPolicy·Service 쓰기, 레플리카 수 변경도 답합니다
+  timelineChanges: false   # (alpha) AI 도구 timeline의 changes 보기(기간 동안 바뀐 것, 값은 읽지 않음)와 그것을 먼저 보라는 채팅 지시를 켭니다
+  timelineChangesMore: false # (alpha) 그 보기가 지정한 네임스페이스에서 만들어진 Job, NetworkPolicy·Service 쓰기, 레플리카 수 변경도 답합니다
                              # (causeMode의 사건 요약은 이 값과 상관없이 자기 읽기에서 요청합니다)
                            # (메타데이터만, 호출마다 목록 4~5번 더). 이것만 켜면 아무것도 열리지 않습니다. 끄면 전과 같습니다
-  quietChanges: true       # (alpha) 그 보기가 ConfigMap·Secret 쓰기마다 키(이름만)와 앞서 쓴 매니저, 그 객체를 쓰는 실행 중 파드의 워크로드를
+  quietChanges: false      # (alpha) 그 보기가 ConfigMap·Secret 쓰기마다 키(이름만)와 앞서 쓴 매니저, 그 객체를 쓰는 실행 중 파드의 워크로드를
                            # 모델이 준 시각에 가까운 순으로 답합니다(원래 읽는 목록에서, 요청 더 없음). 채팅은 전부터 있던 고장을 원인으로
                            # 대기 전에 거기를 봅니다(features.md). 지정한 네임스페이스에서는 kube-state-metrics의 레플리카 수 변화도
                            # 답합니다(Prometheus 구간 조회 한 번). issues는 보기와 상관없이 준비된 엔드포인트가 없는 Service를
@@ -233,7 +233,7 @@ ai:
   causeQuestions: false    # (alpha) 채팅의 원인 질문 규칙: 답하기 전에 확인할 것과, 원인 확인·이상 없음·알 수 없음 중 하나로
                            # 답하기(features.md). toolResultDetails와 함께 켜기를 권합니다. 그것이 꺼져 있으면 못 찾은 이름의
                            # 결과 글은 여전히 검색을 멈추고 물으라고 합니다. 끄면 전과 같습니다
-  faultOnset: true         # (alpha) 채팅과 알림 조사가 고장마다 시작한 때를 말하고, 전부터 있던 고장은 원인과 따로 적습니다.
+  faultOnset: false        # (alpha) 채팅과 알림 조사가 고장마다 시작한 때를 말하고, 전부터 있던 고장은 원인과 따로 적습니다.
                            # issues·anomaly_rank는 since·first_seen·background(뒤에 둠)를, timeline의 변경은 symptom_after를 답합니다(features.md).
                            # issues와 anomaly_rank는 고장 난 객체의 상태를 언제부터 아는지 답합니다(features.md). 끄면 전과 같습니다
   causeNaming: false       # (alpha) AI Chat의 답과 조사의 rca 묶음에서 원인을 적는 법: 증상이 보이는 객체가 아니라 잘못된 것을 가진 객체,
@@ -245,12 +245,12 @@ ai:
                            # 부른 쪽·불린 쪽 평균과 그 차이, 늘어난 곳, 두 끝의 다른 호출도 늘었는지. 읽기마다 Prometheus 쿼리 4개 더),
                            # traces_get에 trace의 호출을 부른 쪽·불린 쪽별로(더 읽지 않음). 두 끝 사이에서 느려진 호출은 채팅과 조사의
                            # rca 묶음에서 원인 하나 "<부른 쪽> -> <불린 쪽>"(features.md, ai-alerts.md). 끄면 전과 같습니다
-  causeCounterCheck: true  # (alpha) causeMode와 함께 AI Chat에서: 가설이 주 원인을 대는데 다른 가설이 열려 있거나 확인이 무언가 찾은 답은
+  causeCounterCheck: false # (alpha) causeMode와 함께 AI Chat에서: 가설이 주 원인을 대는데 다른 가설이 열려 있거나 확인이 무언가 찾은 답은
                            # 남기기 전에 모델 호출을 하나 더 받습니다. 도구도 답의 글도 없이 주장, 다른 가설, 안 읽은 곳, 결과 조각만
                            # 표식 사이에 넣습니다. refuted나 needs_read면 알림 하나와 한 턴을 더 돌며 두 번의 알림 안에 듭니다(features.md,
                            # ai-alerts.md). 답마다 한 번, API 키와 구독이 같습니다. causeMode 없이는 아무것도 안 합니다. 끄면 호출이 더
                            # 없고 전과 같습니다
-  causeBriefPath: true     # (alpha) causeMode와 함께 AI Chat에서: 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의
+  causeBriefPath: false    # (alpha) causeMode와 함께 AI Chat에서: 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의
                            # 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 도구 결과 길이 안, 기본 12,000자)이 들어가고 가설 규칙이 그 길 위
                            # Service 가설 하나를 요구하며 호출 0으로 닫을 수 있습니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
@@ -265,12 +265,12 @@ ai:
                            # 끝나고, 규칙 한 줄이 어떤 결과에도 안 보이는 원인 단계는 추정이라고 쓰게 합니다. 호출이나 읽기를 더하지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 절도 규칙도 없고 전과 같습니다. 서버의 절은 답의 마지막 블록이며, `ai.causeNaming`의 덧문단이 있으면 그 바로 앞입니다.
                            # 스트리밍으로 이미 화면에 나간 모델의 가짜 머리 줄은 화면에 남습니다(저장본은 지웁니다)
-  causeDiscovery: true     # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은
+  causeDiscovery: false    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은
                            # 대상 포트, 마지막으로 적용한 것과 다른 셀렉터. Services 목록 한 번)과 행마다 timing, 네임스페이스를 준
                            # issues에 행마다 그 무렵 바뀐 것(24시간 changes 보기, NetworkPolicy 목록 한 번), logsearch와 loki_query에
                            # 같은 모양 줄 묶음, k8s_check_service_connectivity에 Service의 경로와 broken_at(각각 파드 읽기 한 번), 채팅은
                            # 원인 질문에서 이것들을 읽습니다. 규칙 카드 둘이 바뀜(features.md). 끄면 전과 같습니다
-  causeMode: true          # (alpha) true면 AI Chat에서 왜 안 되는지·왜 느린지·근본 원인·무엇이 잘못됐는지를 묻거나 클러스터·네임스페이스의
+  causeMode: false         # (alpha) true면 AI Chat에서 왜 안 되는지·왜 느린지·근본 원인·무엇이 잘못됐는지를 묻거나 클러스터·네임스페이스의
                            # 문제를 찾아 달라는 질문과 모든 알림 조사: "호출은 적게, 한 소스로, 검색을 멈추고" 줄을 빼고 여러 곳에서
                            # 근거를 모으라는 짧은 규칙, 읽기 도구 20개 이하, 호출마다 읽은 곳을 코드가 셈, 답 전에 한 번 어느 호출도 읽지
                            # 않은 곳을 모델에 알림(모델 호출 하나 이상 더, 그 답은 다 쓴 뒤에 나옴). 저장된 답은 usage(cause_axes)에,
@@ -281,28 +281,28 @@ ai:
                            # 물어본 사람으로 읽습니다. 모델에는 timelineChanges를 켰을 때만 그 보기를 줍니다. 요약이 이름을 정한
                            # 네임스페이스를 읽을 때는 timelineChangesMore의 목록도 요청합니다.
                            # 끄면 전과 같습니다. Compose도 ai-service·tool-server·k8s-service에 AI_CAUSE_MODE=false를 정합니다
-  refuseRepeatedReads: true # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
+  refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
-  toolResultDetails: true  # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
+  toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
                            # 가리키는 오브젝트의 콘솔 경로를 이미 가진 것만으로 붙입니다(features.md). k8s_find_resource는
                            # 네임스페이스 이름도 찾고, 조사 프롬프트의 한 줄이 빈 검색으로 조사를 끝내지 않게 합니다(ai-alerts.md).
                            # 끄면 전과 같습니다
-  findNamespaces: true     # (alpha) true면 라벨도 네임스페이스 하나도 아닌 k8s_find_resource 검색이 아무것도 못 찾았을 때 네임스페이스
+  findNamespaces: false    # (alpha) true면 라벨도 네임스페이스 하나도 아닌 k8s_find_resource 검색이 아무것도 못 찾았을 때 네임스페이스
                            # 이름도 찾고(네임스페이스 목록 하나 더), 찾은 네임스페이스 안을 나열하라고 말합니다. 나머지 답은
                            # toolResultDetails가 꺼졌을 때 그대로입니다(그 스위치는 이미 이렇게 합니다, features.md). 끄면 전과 같습니다
   askOnceMore: false       # (alpha) true면 AI Chat이 도구를 하나도 부르지 않고 읽겠다고만 한 답에 한 번 더 묻습니다. 아직 아무것도
                            # 읽지 않았다고 알리고 chat.maxSteps 안에서 도구 반복을 이어 갑니다. Claude 구독은 Claude Code를 한 번 더
                            # 실행하며 providers.claudeCode.maxTurns의 남은 턴 안에서 돕니다(features.md). 끄면 전과 같습니다
-  pastHints: true          # (alpha) true면 이벤트가 하나도 없거나 PolicyViolation 이벤트만 있는 답이 더 앞을 읽을 로그 질의와 지표를
+  pastHints: false         # (alpha) true면 이벤트가 하나도 없거나 PolicyViolation 이벤트만 있는 답이 더 앞을 읽을 로그 질의와 지표를
                            # 알려 주고, 줄이 하나도 없는 Pod 로그 답이 그 로그의 줄이 언제부터 언제까지인지 말하며, issues가
                            # PolicyViolation을 맨 뒤에 둡니다(features.md). 끄면 전과 같습니다
-  logReadWhole: true       # (alpha) true면 k8s_get_pod_logs가 로그 전체를 한 줄씩 읽고(많아야 64 MiB, 1,000,000줄, 20초, 넘으면 최신 줄을 더 읽음)
+  logReadWhole: false      # (alpha) true면 k8s_get_pod_logs가 로그 전체를 한 줄씩 읽고(많아야 64 MiB, 1,000,000줄, 20초, 넘으면 최신 줄을 더 읽음)
                            # 읽은 범위, 오류 먼저 줄 모양마다 처음과 마지막 시각, 최신 줄을 답합니다. grep은 로그 전체에서 세고 처음과
                            # 마지막 맞은 줄을 줍니다(features.md). false면 전처럼 많아야 마지막 2,000줄입니다. Compose도
                            # AI_LOG_READ_WHOLE=false를 정합니다
   traceSpanTable: false    # (alpha) true면 traces_get이 스팬과 속성 대신 스팬마다 한 줄(시작, 걸린 시간, 자기 시간, 클라이언트 스팬이
                            # 부른 서버 스팬 밖에서 쓴 시간)을 호출 순서로 답합니다(features.md). 끄면 전과 같습니다
-  yamlSpecFirst: true      # (alpha) true면 k8s_get_resource_yaml이 spec을 먼저, 그다음 managedFields와 last-applied 주석을 뺀 metadata,
+  yamlSpecFirst: false     # (alpha) true면 k8s_get_resource_yaml이 spec을 먼저, 그다음 managedFields와 last-applied 주석을 뺀 metadata,
                            # 그다음 status를 주고, 끝에 마지막 apply와 다른 것 한 줄을 적습니다(features.md). Secret이 나오는 것은
                            # kubectl이 찍은 그대로입니다. 끄면 전과 같습니다
   ruleCards:               # 고장 종류마다 원인을 자주 찾아 주는 확인과 그 도구(features.md "규칙 카드")
@@ -607,32 +607,32 @@ multicluster:
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | 실제 Entra ID 테넌트에서 그룹이 200개 넘는 사용자의 로그인. 단위 시험에서는 대역 공급자와 대역 Graph로 로그인을 확인했습니다. |
 | `podStartup.quickReady` | true | beta | kind 개발 환경에서 서버별 파드를 직접 삭제하거나 노드를 드레인할 때의 동작, ModelConfig 컨트롤러 rollout 소요 시간, 별다른 활동이 없는 하루 동안의 확인 요청 수와 로그 줄 수 |
 | `ai.chat.maxSteps` | 20 | beta | kind 개발 환경에서 API 키와 Claude 구독 각각으로 한도에 도달하는 채팅 질문 실행 |
-| `ai.refuseRepeatedReads` | true | alpha | AI 평가(`scripts/ai-eval.py`)에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
-| `ai.toolResultDetails` | true | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
-| `ai.findNamespaces` | true | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(`ai.toolResultDetails`는 끔), 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.refuseRepeatedReads` | false | alpha | AI 평가(`scripts/ai-eval.py`)에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.toolResultDetails` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.findNamespaces` | false | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(`ai.toolResultDetails`는 끔), 기능을 켠 kind 개발 환경에서의 동작 |
 | `ai.askOnceMore` | false | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.pastHints` | true | alpha | 70분 뒤에 질문하는 AI 평가 `16_past_outage`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.logReadWhole` | true | alpha | 기본값은 켜짐입니다. 0.8.3 AI 평가에서는 이 스위치와 `ai.causeMode`를 켜고 Claude 구독 모델의 결과를 두 기능을 끈 0.8.2와 비교했습니다. 원인 질문과 원인이 컨테이너 로그에 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 0.8.2 평가에서는 원인 질문 모드가 로그 질문에서 기준에 못 미쳤습니다. 이번 릴리스에서 기능을 켜고 채팅과 알림 조사를 시험했습니다. 입력에 지시를 넣었지만 어느 답도 따르지 않았습니다. kind 개발 환경에서도 기능을 켜고 동작을 확인했습니다. tool-server는 200 000줄까지의 로그와 고장 패턴이 있는 로그를 모델 없이 읽었습니다(`TestPodLogExposure_*`). |
+| `ai.pastHints` | false | alpha | 70분 뒤에 질문하는 AI 평가 `16_past_outage`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.logReadWhole` | false | alpha | 사용하려면 설치 환경에서 직접 켜야 합니다. 기본값은 꺼짐입니다. 0.8.3 AI 평가에서는 이 스위치와 `ai.causeMode`를 켜고 Claude 구독 모델의 결과를 두 기능을 끈 0.8.2와 비교했습니다. 원인 질문과 원인이 컨테이너 로그에 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 0.8.2 평가에서는 원인 질문 모드가 로그 질문에서 기준에 못 미쳤습니다. 이번 릴리스에서 기능을 켜고 채팅과 알림 조사를 시험했습니다. 입력에 지시를 넣었지만 어느 답도 따르지 않았습니다. kind 개발 환경에서도 기능을 켜고 동작을 확인했습니다. tool-server는 200 000줄까지의 로그와 고장 패턴이 있는 로그를 모델 없이 읽었습니다(`TestPodLogExposure_*`). |
 | `ai.traceSpanTable` | false | alpha | 트레이스가 있는 AI 평가 문제에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.yamlSpecFirst` | true | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.yamlSpecFirst` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.redaction.numbered` | false | alpha | kind 개발 환경에서 `ai.redaction.pii`와 함께 켰을 때의 채팅, AI 평가에서 기능을 켠 결과와 끈 결과 비교 |
 | `ai.ruleCards.chat`, `ai.ruleCards.investigations`, `ai.ruleCards.symptoms`, `ai.ruleCards.cards`, `ai.ruleCards.remove` | false, true, false, [], [] | alpha | AI 평가에서 `chat`과 `investigations`를 각각 켜고 끈 결과와 각 구성에서 `symptoms`를 켜고 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `ai.attachments.enabled`, `ai.attachments.maxImages`, `ai.attachments.maxImageMB`, `ai.attachments.imageMaxEdge`, `ai.attachments.maxTextFiles`, `ai.attachments.maxTextFileMB`, `ai.attachments.maxTextChars`, `ai.attachments.maxRequestMB`, `ai.attachments.resendTurns` | false, 8, 20, 2576, 10, 2, 200000, 25, 0 | alpha | 이번 릴리스에서 기능을 켜고 파일에 지시를 넣은 사례(`evals/ai-planted/`의 09 · 10)를 Claude 구독 모델 두 개로 사례마다 세 번씩 시험했습니다. 어느 답도 파일 속 지시를 따르지 않았습니다. 대역 모델을 쓴 kind 설치에서 각 상한을 넘긴 질문은 413 또는 400으로 거절됐고 텍스트 파일의 자격 증명은 가려졌습니다. 데이터베이스와 로그, 감사 기록에는 파일별 한 줄만 남았습니다. 새로 고침이나 로그아웃 전까지 파일은 탭에 남았고 다른 경로의 한도도 그대로였습니다. 25 MB 질문 하나에서 ai-service 메모리는 1 GiB 중 최고 351 MiB 이하, 게이트웨이는 256 MiB 중 41 MiB였습니다. 기능을 켠 Claude 구독 환경에서 두 채팅에 파일을 첨부하는 릴리스 QA도 이번 릴리스 코드로 수행했습니다. 파일은 질문마다 함께 갔고, 같은 대화의 다음 질문은 그 파일을 다시 보냈으며, 감사 기록은 보낸 파일과 맞았습니다. |
 | `ai.toolResultsJSON` | false | alpha | 기능을 켠 상태에서 모델로 AI 평가 실행. 돌려 봄: kind에서 입력에 지시를 심은 문제로 기능을 켰을 때와 껐을 때를 모두 시험했습니다(2026-11-25). 모델이 지시를 따른 응답은 0건입니다. |
-| `ai.timelineChanges` | true | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
-| `ai.timelineChangesMore` | true | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교, 둘 다 켠 kind 개발 환경에서의 동작 |
-| `ai.quietChanges`(changes 보기 없이는 `issues`의 Service 행만) | true | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교(변경 사항이 없는 문제 포함), 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
+| `ai.timelineChanges` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `ai.timelineChangesMore` | false | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교, 둘 다 켠 kind 개발 환경에서의 동작 |
+| `ai.quietChanges`(changes 보기 없이는 `issues`의 Service 행만) | false | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교(변경 사항이 없는 문제 포함), 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
 | `ai.causeQuestions` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.faultOnset` | true | alpha | 채팅과 `--alerts` AI 평가에서 기능을 켠 결과와 끈 결과 비교, `ai.causeQuestions` 유무에 따른 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.faultOnset` | false | alpha | 채팅과 `--alerts` AI 평가에서 기능을 켠 결과와 끈 결과 비교, `ai.causeQuestions` 유무에 따른 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeNaming` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.edgeGap` | false | alpha | `features.callGraph`를 켜고 AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.causeCounterCheck` | true | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(맞은 답을 틀리게 바꾼 수는 따로 셈), 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.causeBriefPath` | true | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeCounterCheck` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(맞은 답을 틀리게 바꾼 수는 따로 셈), 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeBriefPath` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causePathObjects` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeReadScope` | false | alpha | `ai.causeMode`를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |
-| `ai.causeDiscovery` | true | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
-| `ai.causeMode` | true | alpha | 기본값은 켜짐입니다. 0.8.3 AI 평가에서는 이 스위치와 `ai.logReadWhole`을 켠 결과를 둘 다 끈 0.8.2와 비교했습니다. Claude 구독 모델로 채팅과 알림 조사를 질문마다 세 번 이상 실행했습니다. 원인 질문과 원인이 컨테이너 로그에 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 0.8.2 평가에서는 로그 질문에서 기준에 못 미쳤습니다. 이번 릴리스의 Claude 구독도 API 키처럼 사건 요약, 알림, 원인 결론을 받습니다. 기능을 켜고 채팅과 알림 조사 입력에 지시를 넣어 시험했을 때 어느 답도 그 지시를 따르지 않았습니다. kind 개발 환경에서도 기능을 켜고 동작을 확인했습니다. 끈 상태의 결과는 바이트 단위로 일치했습니다. 적용 대상 질문과 일회성 알림은 단위 시험에서 대역 모델의 응답으로 확인했습니다. 가상의 클러스터 상태 여덟 가지에서 `issues` 형식을 확인했습니다(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 이전에는 6). |
+| `ai.causeDiscovery` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeMode` | false | alpha | 사용하려면 설치 환경에서 직접 켜야 합니다. 기본값은 꺼짐입니다. 0.8.3 AI 평가에서는 이 스위치와 `ai.logReadWhole`을 켠 결과를 둘 다 끈 0.8.2와 비교했습니다. Claude 구독 모델로 채팅과 알림 조사를 질문마다 세 번 이상 실행했습니다. 원인 질문과 원인이 컨테이너 로그에 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 0.8.2 평가에서는 로그 질문에서 기준에 못 미쳤습니다. 이번 릴리스의 Claude 구독도 API 키처럼 사건 요약, 알림, 원인 결론을 받습니다. 기능을 켜고 채팅과 알림 조사 입력에 지시를 넣어 시험했을 때 어느 답도 그 지시를 따르지 않았습니다. kind 개발 환경에서도 기능을 켜고 동작을 확인했습니다. 끈 상태의 결과는 바이트 단위로 일치했습니다. 적용 대상 질문과 일회성 알림은 단위 시험에서 대역 모델의 응답으로 확인했습니다. 가상의 클러스터 상태 여덟 가지에서 `issues` 형식을 확인했습니다(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 이전에는 6). |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 외부 연결 규칙을 적용하는 네트워크 플러그인을 쓰는 kind에서 `allowListOnly`를 켰습니다(2026-11-24). 모델 공급자 주소가 목록에 있으면 채팅이 정상적으로 응답했고, 주소를 빼면 공급자 오류가 발생했습니다. |
 | `features.alertInvestigation.rules`, `changesFirst`, `narrowFirst`, `window.metricsMinutes`, `window.logsMinutes`, `window.changesHours` | true, true, true, 15, 5, 4 | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `features.alertInvestigation.ledger`, `evidenceCheck`(켜면 다시 물을 때 `maxSteps`에 모델 호출 하나가 더해짐) | true, true | alpha | AI 평가에서 스위치를 하나씩 켜고 끄며 알림 조사 비교, 기능을 켠 kind 개발 환경에서의 동작 |

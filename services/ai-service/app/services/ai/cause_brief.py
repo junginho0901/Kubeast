@@ -26,7 +26,7 @@ refused or failed) leaves the turn as without it. On a Claude subscription, wher
 its own calls, the same tool result follows the question in the request Claude Code starts from, between the markers of
 tool_turn.tool_results_text (tool_turn.with_results).
 
-With ai.causeBriefPath (AI_CAUSE_BRIEF_PATH, on in the chart, off without the env) the brief also gives the request path of the workload the
+With ai.causeBriefPath (AI_CAUSE_BRIEF_PATH, off by default) the brief also gives the request path of the workload the
 question names, else of the first candidate (Plan._path): the Services in front of it, and the Services its environment
 names as hosts it calls (scheme://host, host:port), each with the pods it selects and how many are ready, the
 NetworkPolicies that select them, their recent Warning events and the changes near the start, and a DNS candidate when the
@@ -169,7 +169,7 @@ def _now() -> datetime:
 
 
 def path_on() -> bool:
-    """AI_CAUSE_BRIEF_PATH (chart ai.causeBriefPath, on in the chart, off without the env, nothing without ai.causeMode), read with the one switch
+    """AI_CAUSE_BRIEF_PATH (chart ai.causeBriefPath, off by default, nothing without ai.causeMode), read with the one switch
     rule (app/services/switch.py)."""
     from app.services import switch
 
