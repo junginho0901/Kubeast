@@ -155,6 +155,7 @@ func consoleActions() ActionDeclaration {
 		"alert.silence.create",
 		"alert.silence.expire",
 		"alert.inbox.update",
+		"alert.incident.update",
 		"ai.model_config.create",
 		"ai.model_config.update",
 		"ai.model_config.delete",

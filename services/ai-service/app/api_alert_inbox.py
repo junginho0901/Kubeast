@@ -20,7 +20,7 @@ from app.api_investigations import detail_of as investigation_detail
 from app.database import get_db_service, utcnow
 from app.security import TokenPayload, require_auth
 from app.services.audit_writer import AuditUnavailable, require_audit_ready, write_audit
-from app.services.investigation import inbox, skip_reasons, store
+from app.services.investigation import inbox, incidents, skip_reasons, store
 from app.services.investigation import past as inv_past
 from app.services.investigation import settings as inv_settings
 from app.services.investigation import webhook
@@ -106,6 +106,8 @@ def item_of(row, status: str, investigation=None) -> dict[str, Any]:
         "done_by": row.done_by,
         "done_at": _iso(row.done_at),
         "investigation": investigation_of(investigation),
+        # only an alert that is in an incident, or was suggested to one, says so
+        **({"incident_id": row.incident_id, "incident_state": row.incident_state} if row.incident_id or row.incident_state else {}),
     }
 
 
@@ -333,3 +335,187 @@ async def get_inbox_investigation(item_id: str, request: Request, past: str = Qu
     if not stored:
         raise HTTPException(status_code=503, detail="audit unavailable")
     return investigation_detail(investigation)
+
+
+# ---------- incidents (alerts grouped as one problem; services/investigation/incidents.py) ----------
+
+INCIDENT_TITLE_SEEN = 200
+
+
+async def _readable_incident(incident_id: str, payload: TokenPayload):
+    db = await get_db_service()
+    found = await incidents.get(db, incident_id)
+    if found is None or not may_read(payload, found[0].cluster):
+        raise HTTPException(status_code=404, detail="incident not found")  # one answer for missing and not yours
+    return db, found[0], found[1]
+
+
+async def _incident_window(db, cfg, payload: TokenPayload, incident, rows) -> dict[str, Any]:
+    now = utcnow()
+    stale_before = inbox.stale_cutoff(now, cfg.inbox_stale_hours)
+    members = [r for r in rows if r.incident_state in incidents.MEMBER_STATES]
+    suggested = [r for r in rows if r.incident_state == "suggested"]
+    found = await inbox.investigations_for(db, members + suggested)
+    out = incidents.summary_of(incident, rows)
+    out["alerts"] = [item_of(r, inbox.status_of(r, stale_before), found.get(r.id)) for r in members]
+    out["suggested"] = [item_of(r, inbox.status_of(r, stale_before), found.get(r.id)) for r in suggested]
+    investigation = await incidents.investigation_of(db, incident.id)
+    out["investigation"] = investigation_of(investigation)
+    state = await investigate_now_of(db, cfg, payload, incident, investigation, now)
+    if not members and state["reason"] == "":
+        state["allowed"], state["reason"] = False, "no_alerts"
+    out["investigate_now"] = state
+    return out
+
+
+@router.get("/incidents")
+async def list_incidents(
+    cluster: str = Query(..., min_length=1, max_length=128),
+    state: str = Query("", max_length=16),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    payload: TokenPayload = Depends(require_auth),
+) -> dict[str, Any]:
+    _settings()
+    if state and state not in (incidents.OPEN, incidents.RESOLVED):
+        raise HTTPException(status_code=400, detail=f"state must be one of {[incidents.OPEN, incidents.RESOLVED]}")
+    if not may_read(payload, cluster):
+        raise HTTPException(status_code=403, detail=f"the alert inbox needs {READ_PERMISSION} on the whole cluster")
+    db = await get_db_service()
+    found, total = await incidents.list_incidents(db, cluster, state, limit, offset)
+    return {"items": [incidents.summary_of(i, rows) for i, rows in found], "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/incidents/{incident_id}")
+async def get_incident(incident_id: str, payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
+    cfg = _settings()
+    db, incident, rows = await _readable_incident(incident_id, payload)
+    return await _incident_window(db, cfg, payload, incident, rows)
+
+
+async def _incident_change(request: Request, payload: TokenPayload, cfg, incident_id: str, apply) -> dict[str, Any]:
+    """One change of an incident or of an alert's place in it: refused with 503 before it runs when the audit store is
+    down, and put back when its audit row could not be stored. `apply(db, now)` returns (what changed, after, snapshot)."""
+    db, incident, rows = await _readable_incident(incident_id, payload)
+    try:
+        await require_audit_ready()
+    except AuditUnavailable as e:
+        raise HTTPException(status_code=503, detail="audit unavailable") from e
+    try:
+        result = await apply(db, utcnow())
+    except incidents.Refused as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    if result is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    _, after, snapshot = result
+    stored = await write_audit(
+        action="alert.incident.update", actor_user_id=payload.user_id, actor_email=payload.email,
+        target_type="incident", target_id=incident.id, cluster=incident.cluster, after=after, **_http(request),
+    )
+    if not stored:
+        await incidents.restore(db, snapshot)
+        raise HTTPException(status_code=503, detail="audit unavailable")
+    found = await incidents.get(db, incident.id)
+    return await _incident_window(db, cfg, payload, found[0], found[1])
+
+
+class IncidentAlertIn(BaseModel):
+    op: str = Field(pattern=r"^(accept|reject|remove)$")
+
+
+@router.post("/inbox/{item_id}/incident")
+async def set_alert_incident(item_id: str, body: IncidentAlertIn, request: Request,
+                             payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
+    """Accepts or refuses an alert suggested to an incident, or takes an alert out of its incident; answers the incident."""
+    cfg = _settings()
+    db, row = await _readable_row(item_id, payload)
+    if not row.incident_id:
+        raise HTTPException(status_code=409, detail="the alert is not in an incident")
+    return await _incident_change(request, payload, cfg, row.incident_id, lambda d, now: incidents.decide(d, item_id, body.op, now))
+
+
+@router.post("/incidents/{incident_id}/close")
+async def close_incident(incident_id: str, request: Request, payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
+    cfg = _settings()
+    return await _incident_change(request, payload, cfg, incident_id, lambda d, now: incidents.close(d, incident_id, now))
+
+
+@router.post("/incidents/{incident_id}/reopen")
+async def reopen_incident(incident_id: str, request: Request, payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
+    cfg = _settings()
+    return await _incident_change(request, payload, cfg, incident_id, lambda d, now: incidents.close(d, incident_id, now, reopen=True))
+
+
+class IncidentMergeIn(BaseModel):
+    into: str = Field(min_length=1, max_length=128)
+
+
+@router.post("/incidents/{incident_id}/merge")
+async def merge_incident(incident_id: str, body: IncidentMergeIn, request: Request,
+                         payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
+    """Moves this incident's alerts into another open incident of the cluster (which must be readable too); answers that one."""
+    cfg = _settings()
+    await _readable_incident(body.into, payload)
+    await _incident_change(request, payload, cfg, incident_id, lambda d, now: incidents.merge(d, incident_id, body.into, now))
+    db, incident, rows = await _readable_incident(body.into, payload)
+    return await _incident_window(db, cfg, payload, incident, rows)
+
+
+@router.post("/incidents/{incident_id}/investigate")
+async def investigate_incident(incident_id: str, request: Request, payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
+    """One investigation of the incident's alerts together, queued as "Investigate now" queues one (same permission, same
+    refusals); nothing new when the incident's investigation is queued, running or done (started false)."""
+    cfg = _settings()
+
+    async def audit(incident, *, result: str = "success", error: Optional[str] = None, **after) -> bool:
+        return await write_audit(
+            action="ai.investigation.request", actor_user_id=payload.user_id, actor_email=payload.email,
+            target_type="incident", target_id=incident.id if incident is not None else incident_id,
+            cluster=incident.cluster if incident is not None else None, result=result, error=error,
+            after={"incident": True, **after}, **_http(request),
+        )
+
+    try:
+        db, incident, rows = await _readable_incident(incident_id, payload)
+    except HTTPException as e:
+        await audit(None, result="failure", error=str(e.detail), code="not_found")
+        raise
+    now = utcnow()
+    investigation = await incidents.investigation_of(db, incident.id)
+    state = await investigate_now_of(db, cfg, payload, incident, investigation, now)
+    if not any(r.incident_state in incidents.MEMBER_STATES for r in rows):
+        state["reason"] = "no_alerts"
+        await audit(incident, result="failure", error="the incident has no alerts", code="no_alerts")
+        raise HTTPException(status_code=409, detail="the incident has no alerts")
+    if state["reason"] in _REFUSALS:
+        status, message = _REFUSALS[state["reason"]]
+        await audit(incident, result="failure", error=message, code=state["reason"], until=state["until"])
+        headers = None
+        if state["until"]:
+            wait = datetime.fromisoformat(state["until"].removesuffix("Z")) - now
+            headers = {"Retry-After": str(max(1, int(wait.total_seconds())))}
+        raise HTTPException(status_code=status, headers=headers, detail={
+            "code": state["reason"], "message": message, "until": state["until"], "budget": state["budget"], "used": state["used"]})
+    try:
+        await require_audit_ready()
+    except AuditUnavailable as e:
+        raise HTTPException(status_code=503, detail="audit unavailable") from e
+    started = False
+    if state["allowed"]:
+        async def record(inv_id: str) -> bool:
+            return await audit(incident, investigation_id=inv_id, started=True, status="queued", alerts=len(rows))
+
+        inv_id, started = await incidents.queue_investigation(
+            db, incident, rows, requested_by=payload.email or payload.user_id, now=now, record=record)
+        if inv_id is None:
+            raise HTTPException(status_code=503, detail="audit unavailable")
+        if started:
+            webhook.wake.set()
+    else:
+        found = investigation
+        if found is None or not await audit(incident, investigation_id=found.id, started=False, status=found.status):
+            raise HTTPException(status_code=503, detail="audit unavailable")
+    db, incident, rows = await _readable_incident(incident_id, payload)
+    out = await _incident_window(db, cfg, payload, incident, rows)
+    out["started"] = started
+    return out

@@ -63,7 +63,7 @@ from app.services.investigation import answers
 from app.services.investigation import evidence
 from app.services.investigation import prompt as inv_prompt
 from app.services.investigation import settings as inv_settings
-from app.services.investigation import inbox, skip_reasons, store
+from app.services.investigation import inbox, incidents, skip_reasons, store
 from app.services.investigation import ledger
 from app.services.investigation import numbers
 from app.services.investigation import past as inv_past
@@ -559,11 +559,20 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                edges=cfg.edge_gap)
     else:
         tail = numbers.NOTE if numbered else ""
+    if incidents.is_incident_investigation(row):  # a person's "Investigate incident": the alerts grouped, not one alert
+        _, grouped = await incidents.members_of_investigation(await get_db_service(), row)
+        if not grouped:
+            raise InvestigationError("the incident has no alerts left")
+        first_message = inv_prompt.incident_message(
+            cluster=row.cluster, alerts=[alert_view(m) for m in grouped], total=len(grouped), context="\n\n".join(first),
+            numbers=getattr(service.tool_server, "numbers", None))
+    else:
+        first_message = inv_prompt.alert_message(
+            cluster=row.cluster, alert=alert_view(row), context="\n\n".join(first),
+            numbers=getattr(service.tool_server, "numbers", None))
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system + tail},
-        {"role": "user", "content": inv_prompt.alert_message(
-            cluster=row.cluster, alert=alert_view(row), context="\n\n".join(first),
-            numbers=getattr(service.tool_server, "numbers", None))},
+        {"role": "user", "content": first_message},
         *server_calls(service, step_zero),
     ]
     final_message = inv_prompt.final_step_message(cfg.rules) + (rca.FINAL_NOTE if rca.on(cfg) else "")
