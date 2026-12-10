@@ -161,6 +161,8 @@ func consoleActions() ActionDeclaration {
 		"ai.model_config.test",
 		"ai.model_config.models",
 		"ai.model_config.use",
+		"ai.model_config.fallbacks",
+		"ai.model.fallback",
 		"ai.model_config.sync",
 		"admin.retention.purge",
 	}}
