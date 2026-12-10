@@ -359,6 +359,7 @@
   "/api/v1/ai/investigations": {"tool": "investigations", "args": {}},
   "/api/v1/ai/investigations/{inv_id}": {"tool": "investigations", "args": {"investigation_id": "y"}},
   "/api/v1/ai/suggest-optimization/stream": {"excluded": "The AI explanation on the Optimization screen, a model's answer as it streams, which spends tokens: not a read of data. The optimization tool reads the table it explains."},
+  "/api/v1/ai/sessions/{session_id}/answer-notes": {"excluded": "The caller's own good and bad marks on this conversation's answers and where its summary of older messages ends, which the chat reads to draw its buttons and its divider. A mark is a person's opinion of an answer, kept for the operator's usage screen and never given to a model, and a tool does not give it."},
   "/api/v1/ai/tool-approvals": {"excluded": "The approval cards waiting in the caller's own conversation, which the chat draws while it runs. An approval is a person's answer to this same chat, and a tool does not give it."},
   "/api/v1/ai/tool-approvals/{approval_id}": {"excluded": "One approval card of the caller's own conversation, which the chat reads to draw it. An approval is a person's answer to this same chat, and a tool does not give it."},
   "/api/v1/alerts/inbox": {"tool": "alerts_inbox", "args": {}},

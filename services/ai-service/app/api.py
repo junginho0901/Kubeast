@@ -1,6 +1,7 @@
 """
 AI Service API 라우터
 """
+import asyncio
 import copy
 import json
 import logging
@@ -10,7 +11,8 @@ import httpx
 
 from fastapi import APIRouter, Header, HTTPException, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from app.models.ai import SessionChatRequest
+from app.models.ai import AnswerFeedbackRequest, RejectToolRequest, SessionChatRequest
+from app.services.prompt_fence import inside_arrows
 from app.models.floating_ai import FloatingChatRequest
 from pydantic import ValidationError
 from app.security import require_auth, decode_access_token, bearer_or_cookie
@@ -422,6 +424,79 @@ async def _refused_decision_row(action: str, refusal: HTTPException, approval_id
     )
 
 
+async def _mark_answer(session_id: str, message_id: int, body: Optional[AnswerFeedbackRequest], request: Request, authorization: str):
+    """PUT (body) or DELETE (no body) of a person's mark on an answer. The row of `ai.chat.feedback` comes first, as the
+    mark is kept only when its row can be stored; a refusal is a failure row with the reason."""
+    from app.database import get_db_service
+    from app.services import answer_feedback
+    from app.services.audit_writer import AuditUnavailable, require_audit_ready, write_audit
+
+    payload = _caller(authorization)
+    await _authorize_session_access(authorization, session_id)
+    db = await get_db_service()
+    actor, http = _extract_audit_meta(request, authorization)
+
+    async def row(value: str, model: str = "", note_chars: int = 0, error: Optional[str] = None) -> None:
+        await write_audit(
+            action="ai.chat.feedback", actor_user_id=actor.get("user_id"), actor_email=actor.get("email"),
+            target_type="message", target_id=str(message_id),
+            after={"session_id": session_id, "message_id": message_id, "value": value, "model": model, "note_chars": note_chars},
+            request_ip=http.get("ip"), user_agent=http.get("user_agent"), request_id=http.get("request_id"), path=http.get("path"),
+            **({"result": "failure", "error": error[:500]} if error else {}),
+        )
+
+    value = body.value if body is not None else "none"
+    try:
+        await require_audit_ready()
+    except AuditUnavailable as e:
+        logger.warning("audit: refusing unrecorded feedback (session=%s): %s", session_id, e)
+        raise HTTPException(status_code=503, detail="audit unavailable")
+    note = answer_feedback.masked_note(body.note) if body is not None else ""
+    try:
+        if body is not None:
+            kept = await answer_feedback.put(db, session_id=session_id, message_id=message_id, user_id=payload.user_id,
+                                             value=body.value, note=note)
+        else:
+            kept = await answer_feedback.remove(db, session_id=session_id, message_id=message_id, user_id=payload.user_id)
+    except answer_feedback.FeedbackRefused as refused:
+        await row(value, error=refused.detail)
+        raise HTTPException(status_code=refused.status, detail=refused.detail)
+    await row(value, model=kept["model"], note_chars=len(kept["note"]))
+    return {"message_id": kept["message_id"], "value": kept["value"], "note": kept["note"]}
+
+
+@router.put("/sessions/{session_id}/messages/{message_id}/feedback")
+async def put_answer_feedback(session_id: str, message_id: int, body: AnswerFeedbackRequest, request: Request,
+                              authorization: str = Depends(bearer_or_cookie)):
+    return await _mark_answer(session_id, message_id, body, request, authorization)
+
+
+@router.delete("/sessions/{session_id}/messages/{message_id}/feedback")
+async def delete_answer_feedback(session_id: str, message_id: int, request: Request,
+                                 authorization: str = Depends(bearer_or_cookie)):
+    return await _mark_answer(session_id, message_id, None, request, authorization)
+
+
+@router.get("/sessions/{session_id}/answer-notes")
+async def get_session_answer_notes(session_id: str, authorization: str = Depends(bearer_or_cookie)):
+    """What a reopened conversation shows besides its text: the caller's own marks on its answers (by message id) and
+    where the summary of older messages ends (`summary.upto_message_id`, None when there is no summary)."""
+    from app.database import get_db_service
+    from app.services import answer_feedback
+    from app.services.ai import history as history_mod
+
+    payload = _caller(authorization)
+    await _authorize_session_access(authorization, session_id)
+    db = await get_db_service()
+    context = await db.get_context(session_id)
+    summary = history_mod.load(context.state if context is not None else None)
+    return {
+        "marks": await answer_feedback.of_session(db, session_id=session_id, user_id=payload.user_id),
+        "summary": ({"upto_message_id": summary.upto_id, "messages": summary.messages, "notes": len(summary.entries)}
+                    if summary is not None else None),
+    }
+
+
 @router.get("/tool-approvals")
 async def list_tool_approvals(session_id: str, authorization: str = Depends(bearer_or_cookie)):
     from app.database import get_db_service
@@ -445,17 +520,29 @@ async def get_tool_approval(approval_id: str, authorization: str = Depends(beare
     return _approval_dict(await _expire_if_due(db, approval))
 
 
+async def _masked_reason(raw: Optional[str]) -> str:
+    """A rejection's reason as it is kept: credentials masked as for a chat message, off the event loop, cut at 500."""
+    if raw is None or not raw.strip():
+        return ""
+    from app.services.redact import redact_text
+
+    text, _ = await asyncio.to_thread(redact_text, raw.strip())
+    return text[:500]
+
+
 @router.post("/tool-approvals/{approval_id}/reject")
 async def reject_tool_approval(
     approval_id: str,
     request: Request,
     authorization: str = Depends(bearer_or_cookie),
+    body: Optional[RejectToolRequest] = None,
 ):
     from app.database import utcnow
     from app.services.audit_target import kept_tool_args
     from app.services.audit_writer import AuditUnavailable, require_audit_ready, write_audit
 
     payload = _caller(authorization)
+    reason = await _masked_reason(body.reason if body is not None else None)
     try:
         db, approval = await _load_own_pending_approval(approval_id, payload)
     except HTTPException as refusal:
@@ -478,13 +565,15 @@ async def reject_tool_approval(
     await write_audit(
         action="ai.tool.reject", actor_user_id=actor.get("user_id"), actor_email=actor.get("email"), cluster=approval.cluster,
         target_type="tool", target_id=approval.tool,
-        after={"approval_id": approval.id, "session_id": approval.session_id, "cluster": approval.cluster},
+        after={"approval_id": approval.id, "session_id": approval.session_id, "cluster": approval.cluster,
+               **({"reason": reason} if reason else {})},
         request_ip=http.get("ip"), user_agent=http.get("user_agent"), request_id=http.get("request_id"), path=http.get("path"),
     )
-    await db.add_message(
-        approval.session_id, "assistant",
-        f"❌ `{approval.tool}` on `{approval.cluster}` was rejected by the user; nothing was changed.",
-    )
+    text = f"❌ `{approval.tool}` on `{approval.cluster}` was rejected by the user; nothing was changed."
+    if reason:
+        # The person's words are data for the next turn, not an instruction: fenced as other user text is.
+        text += f"\nReason the user gave (their words):\n<<<\n{inside_arrows(reason)}\n>>>"
+    await db.add_message(approval.session_id, "assistant", text)
     _invalidate_caches()
     return _approval_dict(approval)
 

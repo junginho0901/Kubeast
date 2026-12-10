@@ -38,6 +38,7 @@ from app.services.ai import thought_signatures
 from app.services.ai import tool_calls
 from app.services.ai import tool_dispatch
 from app.services.ai import tool_replay
+from app.services.ai import context_note
 from app.services.ai import tool_results
 from app.services.ai import tool_turn
 from app.services.ai import usage as usage_acct
@@ -1079,6 +1080,7 @@ async def session_chat_stream(
                 usage_acct.add_usage(turn_usage, _usage, prompt_chars=_chars)
         turn_tool_calls = 0
         turn_finish_reason = None
+        last_input_tokens = None  # the input of the turn's last model call, for the screen's context meter (not sent to a model)
         # One guard for the turn, which both loops below reach through _call_tool.
         repeats = repeats_mod.RepeatGuard() if repeats_mod.enabled() else None
 
@@ -1396,6 +1398,7 @@ async def session_chat_stream(
                 # usage 로그 + 턴 합계
                 usage_acct.add_usage(turn_usage, stream_usage, prompt_chars=call_prompt_chars)
                 if stream_usage is not None:
+                    last_input_tokens = getattr(stream_usage, "prompt_tokens", None)
                     log.debug("[TOKENS][session_chat iteration %s] prompt=%s, completion=%s, total=%s, prompt_chars=%s", iteration, stream_usage.prompt_tokens, stream_usage.completion_tokens, stream_usage.total_tokens, call_prompt_chars)
                     yield (
                         "data: "
@@ -1700,6 +1703,8 @@ async def session_chat_stream(
                 event['message_id'] = saved_answer.id
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             answer_numbers.values = {}
+        if (ctx_note := context_note.build(summary_outcome, last_input_tokens, service)) is not None:
+            yield f"data: {json.dumps({'context_note': ctx_note}, ensure_ascii=False)}\n\n"
         log.debug("[DEBUG] Message saved to DB")
 
         await _audit_chat_complete(

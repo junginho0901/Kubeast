@@ -138,6 +138,7 @@ func consoleActions() ActionDeclaration {
 		"ai.chat.complete",
 		"ai.chat.budget_exceeded",
 		"ai.chat.summarize",
+		"ai.chat.feedback",
 		"ai.session.rename",
 		"ai.session.delete",
 		"ai.tool.call",

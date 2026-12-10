@@ -3,7 +3,18 @@ AI 서비스 모델
 """
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class RejectToolRequest(BaseModel):
+    """POST /tool-approvals/{id}/reject body: the reason is optional; no body at all is a rejection without one."""
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+
+class AnswerFeedbackRequest(BaseModel):
+    """PUT /sessions/{id}/messages/{message_id}/feedback body: value is 'up' or 'down'; the note is kept for 'down' only."""
+    value: str = Field(pattern="^(up|down)$")
+    note: Optional[str] = Field(default=None, max_length=500)
 
 
 class SessionChatRequest(BaseModel):
