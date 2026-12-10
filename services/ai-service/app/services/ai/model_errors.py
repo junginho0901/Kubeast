@@ -23,6 +23,11 @@ from app.services.model_config_policy import refused_address
 
 CREDIT, RATE, AUTH, UNAVAILABLE, ADDRESS, BUSY, OTHER = "credit", "rate", "auth", "unavailable", "address", "busy", "other"
 
+# The refusals after which the next config of an administrator's fallback list is tried (model_fallback.py). Not
+# ADDRESS (nothing was sent, the address rule would refuse it for the others too) and not OTHER (a bad request: the next
+# model refuses it for the same reason).
+FALLBACK_KINDS = frozenset({RATE, UNAVAILABLE, CREDIT, AUTH, BUSY})
+
 # Catalog keys the screen translates (aiChat.error.<key>).
 ERROR_KEYS = {
     CREDIT: "modelCredit", RATE: "modelRateLimit", AUTH: "modelAuth", UNAVAILABLE: "modelUnavailable",

@@ -125,14 +125,24 @@ def _invalidate_caches():
 
 def _config_hash(resolved) -> str:
     """A cheap identity for a resolved config: the LLM client is rebuilt only when it changes."""
-    return (
+    own = (
         f"{resolved.provider}|{resolved.model}|{resolved.base_url}|"
         f"{resolved.api_key[:8] if resolved.api_key else ''}|"
         f"{resolved.tls_verify}|{bool(resolved.ca_cert)}|{resolved.options}|{resolved.installer_base_url}"
     )
+    fallbacks = getattr(resolved, "fallbacks", ())
+    # a config with no list hashes as it did before lists existed
+    return own + "".join(f"|fallback:{getattr(f, 'name', '')}:{_config_hash(f)}" for f in fallbacks)
 
 
 def _new_ai_service(resolved):
+    from app.services.ai import model_fallback
+    service =_new_ai_service_plain(resolved)
+    service.client = model_fallback.for_resolved(service.client, resolved)
+    return service
+
+
+def _new_ai_service_plain(resolved):
     from app.services.ai_service import AIService
     return AIService(
         provider=resolved.provider,
@@ -871,7 +881,9 @@ async def list_model_configs(
     db = await get_db_service()
     configs = await db.list_model_configs(enabled_only=enabled_only)
     used = await usage(db)
-    return [ModelConfigResponse.model_validate(c).model_copy(update={"used_for": used.get(c.id, [])}) for c in configs]
+    lists = await db.list_model_fallback_ids()
+    return [ModelConfigResponse.model_validate(c).model_copy(update={"used_for": used.get(c.id, []), "fallbacks": lists.get(c.id, [])})
+            for c in configs]
 
 
 @router.get("/model-configs/active")

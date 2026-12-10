@@ -14,7 +14,9 @@ are the config's own (is_default, tier). Here are the uses that run on another u
 
 A use with no choice runs as it did before there was one, and so does a use whose chosen config is disabled; deleting a
 config takes its choices with it. An enabled config that cannot run (no key in ai-service, a refused address) is not
-replaced by another one: the use stops with the reason, since the choice also says where its data goes. The cause
+replaced by another one: the use stops with the reason, since the choice also says where its data goes. The one
+exception is the configs an administrator listed as that config's fallbacks, tried in order after its provider refuses a
+call with rate, unavailable, credit, auth or busy (app/services/ai/model_fallback.py). The cause
 conclusion keeps the answer of the model that read instead and says why (it has one to keep)."""
 
 from __future__ import annotations

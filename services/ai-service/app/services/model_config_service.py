@@ -5,6 +5,7 @@ Resolves the active model config from DB and caches the result for
 `_CACHE_TTL` seconds so that repeated requests don't hit the database.
 """
 
+import dataclasses
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, Tuple
 from urllib.parse import urlsplit
@@ -76,6 +77,11 @@ class ResolvedModelConfig:
     options: Optional[Dict[str, Any]] = None
     # base_url is the chart's value (no stored config), which the address rule does not read.
     installer_base_url: bool = False
+    # The config's name, and the configs of its fallback list that can run (with_fallbacks), in order.
+    name: str = ""
+    fallbacks: Tuple["ResolvedModelConfig", ...] = ()
+    # Size of the model's context window in tokens, None when not set.
+    context_tokens: Optional[int] = None
 
 
 def _key_variables(config: ModelConfig) -> list:
@@ -186,7 +192,26 @@ def _build_resolved(config: Optional[ModelConfig], what: str = _ACTIVE) -> Resol
         tls_verify=True if config.tls_verify is None else bool(config.tls_verify),
         ca_cert=(getattr(config, "ca_cert", None) or None),
         options=(getattr(config, "options", None) or None),
+        name=getattr(config, "name", "") or "",
+        context_tokens=getattr(config, "context_tokens", None),
     )
+
+
+async def with_fallbacks(db, config: Optional[ModelConfig], resolved: "ResolvedModelConfig") -> "ResolvedModelConfig":
+    """`resolved` with the configs of the stored config's fallback list that are enabled and can run, in the list's order;
+    `resolved` itself without any (no list, none usable), which is a config with no list (model_fallback.for_resolved)."""
+    if config is None:
+        return resolved
+    usable = []
+    for fallback in await db.get_model_fallbacks(config.id):
+        if not fallback.enabled:
+            continue
+        try:
+            usable.append(_build_resolved(fallback, named(fallback)))
+        except ValueError as e:  # no key in ai-service, a refused address: skipped, never another config in its place
+            logger.warning("fallback config %s of %s is not usable: %s", getattr(fallback, "id", "?"), config.id,
+                           getattr(e, "detail", e))
+    return dataclasses.replace(resolved, fallbacks=tuple(usable)) if usable else resolved
 
 
 async def resolve_model_config(config_id: Optional[int] = None) -> ResolvedModelConfig:
@@ -204,7 +229,7 @@ async def resolve_model_config(config_id: Optional[int] = None) -> ResolvedModel
         config = await db.get_model_config(config_id)
         if config is None:
             raise ValueError("Model config not found")
-        return _build_resolved(config, named(config))
+        return await with_fallbacks(db, config, _build_resolved(config, named(config)))
 
     # ── cached path for active config ──
     now = time.monotonic()
@@ -220,7 +245,7 @@ async def resolve_model_config(config_id: Optional[int] = None) -> ResolvedModel
 
         db = await get_db_service()
         config = await db.get_active_model_config()
-        resolved = _build_resolved(config)
+        resolved = await with_fallbacks(db, config, _build_resolved(config))
 
         _cached_resolved = resolved
         _cached_at = time.monotonic()
@@ -246,7 +271,7 @@ async def resolve_economy_model_config() -> Optional[ResolvedModelConfig]:
     resolved: Optional[ResolvedModelConfig] = None
     if config is not None:
         try:
-            resolved = _build_resolved(config)
+            resolved = await with_fallbacks(db, config, _build_resolved(config))
         except ValueError as e:
             logger.warning("economy model config %s is not usable, using the active one: %s", getattr(config, "id", "?"), getattr(e, "detail", e))
     _cached_economy, _cached_economy_found, _cached_economy_at = resolved, True, time.monotonic()
@@ -266,8 +291,9 @@ async def resolve_use_model_config(use: str) -> Optional[ResolvedModelConfig]:
         return cached[0]
     from app.services import model_uses
 
-    config = (await model_uses.chosen(await get_db_service())).get(use)
-    resolved = None if config is None else _build_resolved(config, named(config))
+    db = await get_db_service()
+    config = (await model_uses.chosen(db)).get(use)
+    resolved = None if config is None else await with_fallbacks(db, config, _build_resolved(config, named(config)))
     _cached_uses[use] = (resolved, time.monotonic())
     return resolved
 
