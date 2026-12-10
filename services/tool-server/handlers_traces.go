@@ -75,9 +75,6 @@ func trimMatched(traces []map[string]interface{}) {
 // handleTracesSearch runs a TraceQL search: the newest matching traces with
 // the spans that matched.
 func handleTracesSearch(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
-	if traceInsights() && argString(args, "group", "") == "exceptions" {
-		return handleTraceExceptions(ctx, args, headers)
-	}
 	traceql := strings.TrimSpace(argString(args, "traceql", ""))
 	if traceql == "" {
 		return "", wrapBadRequest("traceql parameter is required, e.g. { resource.service.name = \"cart\" && status = error }")
@@ -283,9 +280,6 @@ func lastPointTime(series []map[string]interface{}) float64 {
 // handleTracesCompare sums up how long matching spans took over the newest
 // matching traces, with the fastest, typical and slowest samples.
 func handleTracesCompare(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
-	if traceInsights() && (argString(args, "slow_trace_id", "") != "" || argString(args, "base_trace_id", "") != "") {
-		return handleTracesDiff(ctx, args, headers)
-	}
 	traceql := strings.TrimSpace(argString(args, "traceql", ""))
 	if traceql == "" {
 		return "", wrapBadRequest("traceql parameter is required, e.g. { resource.service.name = \"cart\" && kind = server }")

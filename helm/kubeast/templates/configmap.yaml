@@ -177,9 +177,6 @@ data:
   {{- if dig "causeTraceFirst" false .Values.ai }}
   AI_CAUSE_TRACE_FIRST: "true"
   {{- end }}
-  {{- if dig "traceInsights" false .Values.ai }}
-  AI_TRACE_INSIGHTS: "true"
-  {{- end }}
   AI_CAUSE_NAMING: {{ dig "causeNaming" false .Values.ai | quote }}
   AI_EDGE_GAP: {{ dig "edgeGap" false .Values.ai | quote }}
   AI_CAUSE_DISCOVERY: {{ dig "causeDiscovery" false .Values.ai | quote }}

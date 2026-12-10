@@ -289,10 +289,6 @@ ai:
                            # (traces_tags for the service names, traces_search or traces_compare on the failing service, traces_get for one
                            # trace, then the logs and state of the service it points at) and traces_tags is offered inside the 20 tools;
                            # nothing without causeMode or a trace store; off: as before
-  traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
-                           # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID) and
-                           # traces_compare takes slow_trace_id and base_trace_id (two traces compared by service and span name); read as the
-                           # person and masked, no new tool; nothing without a trace store; off: as before
   causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
@@ -665,7 +661,6 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.decisiveLines` | false | alpha | The AI evaluation with it off and on (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeReadScope` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNoiseGuard` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.traceInsights` | false | alpha | The AI evaluation with it off and on where a trace store exists (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeTraceFirst` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` and a trace store (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | Tested: the Go reader against answers recorded from Jaeger 1.57 (`jaegertracing/all-in-one:1.57`). The AI evaluation with a Jaeger store, `ai.traceSpanTable` on against off, did not pass its line, so `ai.traceSpanTable` stays off and is not recommended with Jaeger. Not yet: a run on the kind dev install, Jaeger 2.x. `victoriatraces`: tested with v0.13.0 only, through its experimental Tempo API; the kind run with Tempo, Jaeger and VictoriaTraces in one installation (`scripts/kind-tracestore-mix.sh`) is not yet done |
 | `ai.causeDiscovery` | false | alpha | The AI evaluation with it off and on, chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |

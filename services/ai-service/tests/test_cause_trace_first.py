@@ -77,24 +77,22 @@ def test_without_a_trace_store_nothing_shows(monkeypatch):
     ('{ name = "x == y" }', '{ name = "x == y" }'),
     ('{ resource.service.name = "a" } | rate()', '{ resource.service.name = "a" } | rate()'),
     ("rate()", "rate()"),
+    # a single quote inside a double-quoted string stays, whatever else is in the query
+    ('{ name = "can\'t reach \'db\'" }', '{ name = "can\'t reach \'db\'" }'),
+    ('name = "can\'t reach \'db\'"', '{ name = "can\'t reach \'db\'" }'),
+    ("{ name = 'db' && message = \"it's down\" }", '{ name = "db" && message = "it\'s down" }'),
+    # status = "error" is the status only when nothing dotted stands before it
+    ('{ span.payment.status = "error" }', '{ span.payment.status = "error" }'),
+    ('{ span.payment.status = "error" && status = "error" }', '{ span.payment.status = "error" && status = error }'),
+    ('{ status = "error" }', '{ status = error }'),
+    ('{ name = "status = \\"error\\"" }', '{ name = "status = \\"error\\"" }'),
+    # braces are never added to a query that has a | or || outside its strings
+    ('resource.service.name = "a" || resource.service.name = "b"', 'resource.service.name = "a" || resource.service.name = "b"'),
+    ('{ resource.service.name = "a" } || { resource.service.name = "b" }', '{ resource.service.name = "a" } || { resource.service.name = "b" }'),
+    ('name = "a||b"', '{ name = "a||b" }'),
 ])
 def test_tidy_puts_common_slips_right_and_leaves_the_rest(written, put_right):
     assert trace_first.tidy(written) == put_right
-
-
-def test_insights_are_offered_only_with_the_switch_and_only_on_the_trace_tools(monkeypatch):
-    tools = ALL_TOOLS
-    monkeypatch.delenv("AI_TRACE_INSIGHTS", raising=False)
-    assert trace_first.offer_insights(tools) is tools
-    monkeypatch.setenv("AI_TRACE_INSIGHTS", "true")
-    on = {t["function"]["name"]: t["function"] for t in trace_first.offer_insights(tools)}
-    assert "group" in on["traces_search"]["parameters"]["properties"]
-    assert {"slow_trace_id", "base_trace_id"} <= set(on["traces_compare"]["parameters"]["properties"])
-    assert on["traces_compare"]["parameters"]["required"] == []
-    assert on["traces_search"]["parameters"]["required"] == ["traceql"]
-    assert "group" not in {t["function"]["name"]: t["function"] for t in tools}["traces_search"]["parameters"]["properties"]
-    without_store = without(tools, TRACE_TOOLS)
-    assert names(trace_first.offer_insights(without_store)) == names(without_store)
 
 
 def test_an_investigation_picks_the_same_way(monkeypatch):

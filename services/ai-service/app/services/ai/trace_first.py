@@ -33,64 +33,43 @@ def rule_for(offered: Collection[str]) -> str:
     return RULE if on() and "traces_search" in offered else ""
 
 
-def insights_on() -> bool:
-    """AI_TRACE_INSIGHTS (chart ai.traceInsights, off by default), read at each use."""
-    return switch.env_on("AI_TRACE_INSIGHTS")
+# A double-quoted string, else a single-quoted one that holds no double quote or backslash, else any other text.
+_PIECES = re.compile(r'''("(?:[^"\\]|\\.)*")|('[^'"\\]*')''')
+_EQ2 = re.compile(r"(?<![=!<>~])==(?!=)")
+_BARE_SERVICE = re.compile(r"(?<![\w.])service\.name")
+_STATUS_HEAD = re.compile(r"(?<![\w.])(status\s*=\s*)$")
 
 
-INSIGHT_ARGS = {"traces_search": ("group",), "traces_compare": ("slow_trace_id", "base_trace_id")}
-_SEARCH_WORDS = (
-    " With group=\"exceptions\" it opens the newest matching traces (up to 10) and counts their failed spans by service, span "
-    "name and what failed (error.type, exception.type, status code or message), each with a sample trace ID, instead of "
-    "listing the traces."
-)
-_COMPARE_WORDS = (
-    " With slow_trace_id and base_trace_id (two trace IDs, traceql not needed) it compares the two traces by service and span "
-    "name: the ms each takes in each, the largest differences first, and the spans only one of them has."
-)
-
-
-def offer_insights(tools: list) -> list:
-    """tools as the model is offered them: with AI_TRACE_INSIGHTS on, traces_search with `group` and traces_compare with
-    two trace IDs, with their words, where those tools are offered at all (so after the trace store's gate); else as they are."""
-    if not insights_on():
-        return tools
-    out = []
-    for t in tools:
-        fn = (t or {}).get("function") or {}
-        name = fn.get("name")
-        if name not in INSIGHT_ARGS:
-            out.append(t)
-            continue
-        params = dict(fn.get("parameters") or {})
-        props = dict(params.get("properties") or {})
-        if name == "traces_search":
-            props["group"] = {"type": "string", "enum": ["exceptions"], "description": "exceptions: count the failed spans of the matching traces by what failed"}
-        else:
-            props["slow_trace_id"] = {"type": "string", "description": "The slower trace's ID, to compare with base_trace_id"}
-            props["base_trace_id"] = {"type": "string", "description": "The ordinary trace's ID"}
-            params["required"] = []
-        params["properties"] = props
-        words = _SEARCH_WORDS if name == "traces_search" else _COMPARE_WORDS
-        out.append({**t, "function": {**fn, "description": (fn.get("description") or "") + words, "parameters": params}})
+def _pieces(text: str) -> list:
+    """text cut into [kind, text] pairs: "s" for a quoted string (either kind), "o" for what is between them."""
+    out, at = [], 0
+    for m in _PIECES.finditer(text):
+        if m.start() > at:
+            out.append(["o", text[at:m.start()]])
+        out.append(["s", m.group(0)])
+        at = m.end()
+    if at < len(text):
+        out.append(["o", text[at:]])
     return out
 
 
-_QUOTED = re.compile(r'("(?:[^"\\]|\\.)*")')
-_SINGLE = re.compile(r"'([^'\"\\]*)'")
-_STATUS = re.compile(r'(status\s*=\s*)"error"', re.I)
-_BARE_SERVICE = re.compile(r"(?<![\w.])service\.name")
-
-
 def tidy(traceql: str) -> str:
-    """The filter a model wrote with the slips that no trace store reads as meant put right: single quotes, `==`,
-    `status = "error"`, `service.name` without `resource.`, and the braces left out. Text inside double quotes is
-    never touched; a query with `{` or `|` keeps its braces."""
-    text = _SINGLE.sub(r'"\1"', traceql.strip())
-    parts = _QUOTED.split(text)
-    for i in range(0, len(parts), 2):
-        parts[i] = _BARE_SERVICE.sub("resource.service.name", re.sub(r"(?<![=!<>~])==(?!=)", "=", parts[i]))
-    text = _STATUS.sub(r"\1error", "".join(parts))
-    if "{" not in text and "|" not in text and "=" in text:
+    """The filter a model wrote with the slips that no trace store reads as meant put right: single quotes around a
+    value, `==`, `status = "error"` as the status itself, `service.name` without `resource.`, and the braces left out.
+    A string in double quotes is never touched (a single quote inside it stays), a dotted `...status = "error"` is an
+    attribute and stays, and a query with `{` or `|` outside its strings keeps its braces. Where a rule does not
+    clearly apply the query is left as it is."""
+    pieces = _pieces(traceql.strip())
+    for p in pieces:
+        if p[0] == "s" and p[1][0] == "'":
+            p[1] = '"' + p[1][1:-1] + '"'
+        elif p[0] == "o":
+            p[1] = _BARE_SERVICE.sub("resource.service.name", _EQ2.sub("=", p[1]))
+    for i in range(1, len(pieces)):
+        if pieces[i][0] == "s" and pieces[i][1].lower() == '"error"' and pieces[i - 1][0] == "o" and _STATUS_HEAD.search(pieces[i - 1][1]):
+            pieces[i][1] = "error"
+    text = "".join(p[1] for p in pieces)
+    outside = "".join(p[1] for p in pieces if p[0] == "o")
+    if "{" not in outside and "|" not in outside and "=" in outside:
         text = "{ " + text + " }"
     return text

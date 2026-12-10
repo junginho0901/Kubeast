@@ -73,12 +73,11 @@ FEATURE_TOOL_ARGS = {
     "loki_query": ({"logql", "namespace", "since", "since_time", "until_time"}, set(), {"step", "limit"}),
     "loki_labels": ({"label", "namespace", "since"}, set(), set()),
     "loki_patterns": ({"selector", "namespace", "since", "since_time", "until_time"}, set(), set()),
-    # group, slow_trace_id and base_trace_id are offered with AI_TRACE_INSIGHTS only (trace_first.offer_insights) and dropped without it
-    "traces_search": ({"traceql", "namespace", "since", "since_time", "until_time", "group"}, set(), {"limit"}),
+    "traces_search": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"limit"}),
     "traces_get": ({"trace_id", "namespace"}, set(), set()),
     "traces_tags": ({"scope", "tag", "namespace", "since"}, set(), set()),
     "traces_metrics": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"step"}),
-    "traces_compare": ({"traceql", "namespace", "since", "since_time", "until_time", "slow_trace_id", "base_trace_id"}, set(), {"limit"}),
+    "traces_compare": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"limit"}),
     "alerts_list": ({"state", "alertname"}, {"silences"}, set()),
     "clusters_list": (set(), set(), set()),
     "alert_investigate": ({"alert_id", "alertname", "namespace"}, {"status_only"}, set()),
@@ -482,9 +481,6 @@ async def execute_function_with_context(
                 tool_args["more"] = True  # the brief's read of a named namespace asks for the further sources
             if function_name == "timeline" and not (quiet_changes_on() and tool_args.get("view") == "changes"):
                 tool_args.pop(CONFIG_CHANGES_PARAM, None)  # near_time reaches tool-server only with its switch, beside the view
-            if function_name in trace_first.INSIGHT_ARGS and not trace_first.insights_on():
-                for key in trace_first.INSIGHT_ARGS[function_name]:
-                    tool_args.pop(key, None)  # offered and read with AI_TRACE_INSIGHTS only
             if function_name in ("traces_search", "traces_compare") and tool_args.get("traceql") and trace_first.on():
                 tool_args["traceql"] = trace_first.tidy(tool_args["traceql"])  # ai.causeTraceFirst: common slips put right
             if function_name == "resource_graph" and not call_graph_on():
