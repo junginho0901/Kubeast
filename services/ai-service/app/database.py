@@ -610,6 +610,8 @@ class DatabaseService:
         async with self.async_session() as db:
             from sqlalchemy import delete, select
             from sqlalchemy.exc import IntegrityError
+            if config_id in fallback_ids:  # the table's check constraint says so too; a database made without it must not differ
+                return False
             wanted = {config_id, *fallback_ids}
             found = (await db.execute(select(ModelConfig.id).where(ModelConfig.id.in_(wanted)))).scalars().all()
             if len(set(found)) != len(wanted):

@@ -26,8 +26,11 @@ def active(monkeypatch):
     async def get_active():
         return holder["row"]
 
+    async def no_fallbacks(_id):
+        return []
+
     async def database():
-        return SimpleNamespace(get_active_model_config=get_active)
+        return SimpleNamespace(get_active_model_config=get_active, get_model_fallbacks=no_fallbacks)
 
     monkeypatch.setattr(mcs, "get_db_service", database)
     monkeypatch.setattr(mcs.settings, "OPENAI_API_KEY", "")

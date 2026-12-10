@@ -276,6 +276,9 @@ async def test_a_stored_config_of_another_provider_is_listed_and_used_only_with_
         async def list_model_configs(self, enabled_only=False):
             return [stored]
 
+        async def list_model_fallback_ids(self):
+            return {}
+
         async def get_active_model_config(self):
             return stored
 
