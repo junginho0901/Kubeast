@@ -4,7 +4,7 @@
       "title": "Let {{name}} use Kubeast as you?",
       "returnsTo": "After you choose, your browser goes back to {{host}}.",
       "loopback": "This is a program on the computer you are using. Allow it only if you just started it yourself.",
-      "body": "It gets an access token for Kubeast on the clusters you pick, with your permissions or less: it can use the MCP tools and any other Kubeast API call that token allows, and every call is audited under your name. You can take this back on your account page.",
+      "body": "It gets an access token that works at the MCP address only, on the clusters you pick and with your permissions or less, and every call is audited under your name. You can take this back on your account page.",
       "clusters": "Clusters it may reach (pick at least one)",
       "noClusters": "You have no cluster to hand over.",
       "ceiling": "Most it may do",

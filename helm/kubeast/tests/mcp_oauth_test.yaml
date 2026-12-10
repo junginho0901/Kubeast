@@ -87,6 +87,43 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
+  - it: sends a token made for an OAuth grant to the MCP address only
+    set:
+      mcp.enabled: true
+      mcp.oauth.enabled: true
+      mcp.oauth.issuer: https://kubeast.example.com
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'map \$http_authorization \$oauth_token_in_header \{ default 0; "~\*\^Bearer\\s\+eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; \}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'kubeast\\\.token=eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'map \$uri \$oauth_mcp_address \{ default 0; "~\^/api/v1/ai/mcp\(/\|\$\)" 1; \}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'if \(\$oauth_token_refused\) \{\n            return 401;'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: has no trace of the token rule while the sign-in is off
+    set:
+      mcp.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'oauth_token'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: takes an http issuer on a loopback address only
     set:
       mcp.enabled: true

@@ -787,6 +787,17 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
        token, the token ones at the sign-in rate. Off, none of this is in the file. */}}
 {{- $oauth := `        # MCP OAuth sign-in (mcp.oauth.enabled): the authorization server's metadata (auth-service), the MCP resource's (ai-service)
         # and the endpoints that take no token, at the sign-in rate.
+        # A token made for an OAuth grant (its JWT header starts with the marked characters, in the Authorization header or
+        # the sign-in cookie) goes to the MCP address only; every other address answers 401. ai-service's own calls on to
+        # tool-server and k8s-service do not pass the gateway.
+        if ($oauth_token_refused) {
+            return 401;
+        }
+        error_page 401 @oauth-token-not-for-this-address;
+        location @oauth-token-not-for-this-address {
+            default_type application/json;
+            return 401 '{"detail":"A token made for an AI agent sign-in works at the MCP address only"}';
+        }
         location = /.well-known/oauth-authorization-server {
             proxy_pass http://auth-service;
             proxy_http_version 1.1;
@@ -837,7 +848,12 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 {{- if not (contains $zone $conf) -}}
 {{- fail "mcp.oauth: files/nginx.conf has no auth_signin limit_req_zone line to put the registration zone after" -}}
 {{- end -}}
-{{- $conf = replace $zone (print $zone "    limit_req_zone $binary_remote_addr zone=oauth_register:1m rate=6r/m;\n") $conf -}}
+{{- $maps := `    map $http_authorization $oauth_token_in_header { default 0; "~*^Bearer\s+eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
+    map $http_cookie $oauth_token_in_cookie { default 0; "~(^|;\s*)kubeast\.token=eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
+    map $uri $oauth_mcp_address { default 0; "~^/api/v1/ai/mcp(/|$)" 1; }
+    map "$oauth_token_in_header$oauth_token_in_cookie$oauth_mcp_address" $oauth_token_refused { default 0; 100 1; 010 1; 110 1; }
+` -}}
+{{- $conf = replace $zone (print $zone "    limit_req_zone $binary_remote_addr zone=oauth_register:1m rate=6r/m;\n" $maps) $conf -}}
 {{- end -}}
 {{- $moduleLocations := include "kubeast.moduleLocations" . -}}
 {{- if $moduleLocations -}}
