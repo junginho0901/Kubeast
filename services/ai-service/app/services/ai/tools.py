@@ -2421,6 +2421,44 @@ def offer_log_read_whole(tools: List[Dict]) -> List[Dict]:
     return out
 
 
+ALERT_ROUTING = "AI_ALERT_ROUTING"
+
+# What alerts_list says and takes with AI_ALERT_ROUTING on (tool-server handlers_alert_routing.go), after its own words.
+ALERT_ROUTING_DESCRIPTION = (
+    " routing=true answers where the alert store sends alerts instead of the alerts: the route tree (matchers, group_by, continue, "
+    "time interval names), the receivers by name and kind (slack, webhook, email, pagerduty; never an address, URL or token). "
+    "With alertname and alert_labels it adds explain: the routes such an alert takes and the "
+    "receivers it reaches, matched with the cluster label; give every label the alert carries (from alerts_list) for a sure answer. "
+    "Use it for \"where does this alert go\" and \"why did it not reach Slack\"."
+)
+ALERT_ROUTING_PARAMS = {
+    "routing": {"type": "boolean", "description": "true: read the alert store's routing (route tree, receivers by name and kind) and, with alertname and alert_labels, where such an alert goes; state and silences do not apply"},
+}
+
+
+def alert_routing_on() -> bool:
+    """AI_ALERT_ROUTING (chart ai.alertRouting, off by default; in the ConfigMap every service reads), read with the one
+    switch rule (app/services/switch.py)."""
+    return switch.env_on(ALERT_ROUTING)
+
+
+def offer_alert_routing(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_ALERT_ROUTING on, alerts_list takes routing and says what it answers;
+    off, the tools as they are."""
+    if not alert_routing_on():
+        return tools
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        if fn.get("name") != "alerts_list":
+            out.append(t)
+            continue
+        parameters = dict(fn.get("parameters") or {})
+        parameters["properties"] = {**(parameters.get("properties") or {}), **ALERT_ROUTING_PARAMS}
+        out.append({**t, "function": {**fn, "description": fn["description"] + ALERT_ROUTING_DESCRIPTION, "parameters": parameters}})
+    return out
+
+
 def without_params(tool: Dict, params: tuple, words: str) -> Dict:
     """tool without these parameters and the words of its description about them."""
     fn = dict(tool.get("function") or {})

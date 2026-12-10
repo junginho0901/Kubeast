@@ -20,7 +20,7 @@
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from app.services.ai import console_links, limits, permissions, resolvers, trace_first, trace_insights
-from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
+from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, alert_routing_on, anomaly_rank_on, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
 from app.services.ai.debug_dump import log, safe_error
 
 if TYPE_CHECKING:
@@ -79,7 +79,7 @@ FEATURE_TOOL_ARGS = {
     "traces_tags": ({"scope", "tag", "namespace", "since"}, set(), set()),
     "traces_metrics": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"step"}),
     "traces_compare": ({"traceql", "namespace", "since", "since_time", "until_time", "slow_trace_id", "base_trace_id"}, set(), {"limit"}),
-    "alerts_list": ({"state", "alertname"}, {"silences"}, set()),
+    "alerts_list": ({"state", "alertname"}, {"silences", "routing"}, set()),
     "clusters_list": (set(), set(), set()),
     "alert_investigate": ({"alert_id", "alertname", "namespace"}, {"status_only"}, set()),
     "alerts_inbox": ({"alert_id", "status", "alert_severity", "search"}, {"mine", "open_only", "with_report"}, {"limit", "offset"}),
@@ -490,6 +490,8 @@ async def execute_function_with_context(
             if function_name == "resource_graph" and not call_graph_on():
                 for key in CALLS_PARAMS:  # the calls arguments reach tool-server only with the switch, as before them
                     tool_args.pop(key, None)
+            if function_name == "alerts_list" and not alert_routing_on():
+                tool_args.pop("routing", None)  # the routing read reaches tool-server only with its switch
             labels = function_args.get("alert_labels")
             if function_name in ("alerts_list", "alert_investigate") and isinstance(labels, dict):
                 tool_args["alert_labels"] = {str(k): str(v) for k, v in list(labels.items())[:10] if isinstance(v, (str, int, float))}

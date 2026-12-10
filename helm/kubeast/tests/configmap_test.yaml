@@ -1479,6 +1479,26 @@ tests:
       - notExists:
           path: data.AI_CAUSE_TRACE_FIRST
 
+  - it: renders no key for the alert routing read by default
+    asserts:
+      - notExists:
+          path: data.AI_ALERT_ROUTING
+
+  - it: turns the alert routing read on from ai.alertRouting
+    set:
+      ai.alertRouting: true
+    asserts:
+      - equal:
+          path: data.AI_ALERT_ROUTING
+          value: "true"
+
+  - it: renders no key for the alert routing read when it is set off or missing
+    set:
+      ai.alertRouting: null
+    asserts:
+      - notExists:
+          path: data.AI_ALERT_ROUTING
+
   - it: keeps the trace span table and the YAML with the spec first off by default
     asserts:
       - equal:

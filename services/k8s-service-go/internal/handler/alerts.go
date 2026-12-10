@@ -117,6 +117,39 @@ func (h *Handler) AlertStoreAlerts(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, res)
 }
 
+// AlertStoreRouting handles GET /api/v1/alertstore/routing?alertname=&label=name=value…: the store's route tree, its
+// receivers by name and kind (never a setting of one) and, for an alert name or labels, the routes such an alert
+// takes. A plain read: no audit row.
+func (h *Handler) AlertStoreRouting(w http.ResponseWriter, r *http.Request) {
+	id, payload, ok := h.alertStoreGate(w, r, "resource.pod.read", "")
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	query := alerts.Query{AlertName: strings.TrimSpace(q.Get("alertname")), Labels: map[string]string{}}
+	for _, pair := range q["label"] {
+		name, value, ok := strings.Cut(pair, "=")
+		if !ok {
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("label %q: name=value", pair))
+			return
+		}
+		query.Labels[strings.TrimSpace(name)] = value
+	}
+	if err := query.Check(); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !h.allowAlertRead(w, payload) {
+		return
+	}
+	res, err := h.alertStore.Routing(r.Context(), id, query)
+	if err != nil {
+		alertStoreError(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, res)
+}
+
 // AlertStoreSilences handles GET /api/v1/alertstore/silences: the active and pending silences that mute the cluster's
 // alerts, its own and the store's others, each with its scope. A plain read.
 func (h *Handler) AlertStoreSilences(w http.ResponseWriter, r *http.Request) {

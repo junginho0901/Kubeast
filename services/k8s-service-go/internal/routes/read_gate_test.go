@@ -35,6 +35,7 @@ var routesThatReadNoObject = []string{
 // The reads whose handlers ask a permission of their own. Written out by hand: resource.objects.read opens none of them.
 var routesThatAskTheirOwn = map[string]string{
 	"GET /api/v1/alertstore/alerts":                                               "resource.pod.read",
+	"GET /api/v1/alertstore/routing":                                              "resource.pod.read",
 	"GET /api/v1/alertstore/silences":                                             "resource.pod.read",
 	"GET /api/v1/alertstore/silences/preview":                                     "resource.pod.read",
 	"GET /api/v1/cost":                                                            "resource.cost.read",

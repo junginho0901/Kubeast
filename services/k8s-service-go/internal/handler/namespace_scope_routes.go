@@ -116,6 +116,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/prometheus/rules":                   scopeSelfChecked,
 	"GET /api/v1/prometheus/targets":                 scopeSelfChecked,
 	"GET /api/v1/alertstore/alerts":                  scopeSelfChecked,
+	"GET /api/v1/alertstore/routing":                 scopeSelfChecked,
 	"GET /api/v1/alertstore/silences":                scopeSelfChecked,
 	"GET /api/v1/alertstore/silences/preview":        scopeSelfChecked,
 	"POST /api/v1/alertstore/silences":               scopeSelfChecked,

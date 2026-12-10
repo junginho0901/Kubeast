@@ -787,6 +787,15 @@ ai:
   # Nothing without a trace store. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   traceInsights: false
+  # With an alert store (features.alertStore): alerts_list takes routing=true,
+  # which reads where the store sends alerts: its route tree (matchers,
+  # group_by, continue, time interval names), the receivers by name and kind
+  # (slack, webhook, email; never an address, URL or token) and, for an alert
+  # name and labels, the routes such an alert takes. One read of the store's
+  # status as the person, within the alert read budget. Without the store the
+  # tool is not offered. Off: the tool and its requests are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  alertRouting: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one

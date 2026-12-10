@@ -27,6 +27,7 @@ var readsNoObject = map[string]bool{
 // read them today.
 var readsAskTheirOwn = map[string]string{
 	"/api/v1/alertstore/alerts":           "resource.pod.read",
+	"/api/v1/alertstore/routing":          "resource.pod.read",
 	"/api/v1/alertstore/silences":         "resource.pod.read",
 	"/api/v1/alertstore/silences/preview": "resource.pod.read",
 

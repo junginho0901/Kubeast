@@ -56,6 +56,9 @@ func handleSilencesList(ctx context.Context, headers http.Header) (string, error
 // handleAlertsList lists the cluster's alerts (firing first, then by severity)
 // with counts by state and name, and the silences on the silenced ones.
 func handleAlertsList(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	if argBool(args, "routing") && alertRouting() {
+		return handleAlertRouting(ctx, args, headers)
+	}
 	if argBool(args, "silences") {
 		return handleSilencesList(ctx, headers)
 	}

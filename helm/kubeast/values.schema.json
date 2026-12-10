@@ -345,6 +345,7 @@
         "decisiveLines": {"$ref": "#/definitions/switch"},
         "causeTraceFirst": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
+        "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
         "causeMode": {"$ref": "#/definitions/switch"},
         "providers": {

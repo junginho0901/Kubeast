@@ -338,6 +338,7 @@ AI가 원인을 찾았는지는 e2e와 별도로 평가 스크립트에서 측�
   - 알림: 이름, 심각도, 상태(울림/무음/억제), 시작 시각, 요약, 레이블, 받는 곳
   - 무음: 누가, 왜, 언제까지
   - `silences=true`: Silences 탭의 목록. 이 클러스터의 알림에 걸리는 활성·대기 무음 전체와 그 범위, 지금 걸린 알림이 없는 무음까지 포함합니다.
+  - `routing=true`(`ai.alertRouting`, alpha, 기본 꺼짐): 저장소가 알림을 어디로 보내는지. 라우팅 트리(매처, `group_by`, `continue`, 음소거·활성 시간 구간의 이름)와 리시버의 이름·종류(slack, webhook, email, pagerduty), 그리고 `alertname`과 `alert_labels`를 주면 그런 알림이 타는 라우트를 Alertmanager의 매칭 규칙대로, 이 클러스터의 레이블을 더해 풀어 줍니다. 저장소 상태를 한 번 읽습니다. 구조만 남기며 리시버의 주소·URL·토큰·채널은 답에 들어오지 않고, 답은 256 KiB에서 잘립니다. 시간 구간은 이름만 알려 주고 지금 걸렸는지는 계산하지 않습니다. Grafana 알림 API도 같은 상태를 내놓으며, 못 내놓는 저장소는 쓸 수 없다고 답합니다.
 - 저장소 주소는 다음 중 하나이며, Grafana라면 Viewer 서비스 계정 토큰을 씁니다.
   - Alertmanager API v2(`http://alertmanager.monitoring:9093`)
   - Grafana 데이터소스 프록시를 거치는 Alertmanager(`…/api/datasources/proxy/uid/<Alertmanager UID>`)

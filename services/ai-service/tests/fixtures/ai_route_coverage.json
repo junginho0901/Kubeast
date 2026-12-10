@@ -7,6 +7,7 @@
   "/readyz": {"excluded": "The kubelet's readiness probe of this service: whether it takes new requests now, and no screen reads it."},
   "/metrics": {"excluded": "Prometheus scraping this service's own request counters, not what a screen shows of a cluster."},
   "/api/v1/alertstore/alerts": {"tool": "alerts_list", "args": {}},
+  "/api/v1/alertstore/routing": {"tool": "alerts_list", "args": {"routing": true}},
   "/api/v1/alertstore/silences": {"tool": "alerts_list", "args": {"silences": true}},
   "/api/v1/alertstore/silences/preview": {"excluded": "A step of the silence form, which alerts its matchers would catch. Silences are made on the screen, and a tool does not make them."},
   "/api/v1/api-resources": {"tool": "k8s_get_available_api_resources", "args": {}, "note": "kubectl api-resources, the same list of what the cluster serves.", "reads": "kubectl api-resources"},

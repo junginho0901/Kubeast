@@ -43,7 +43,7 @@ from app.services.ai.permissions import app_permission_error, missing_permission
 from app.services.ai import features as feature_gate
 from app.services.ai.access import with_mode
 from app.services.ai.debug_dump import safe_error
-from app.services.ai.tools import anomaly_rank_on, module_tools, offer_call_graph, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
+from app.services.ai.tools import anomaly_rank_on, module_tools, offer_alert_routing, offer_call_graph, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
 from app.services.k8s_client import K8sServiceClient
 from app.services.approval_token import ApprovalTokenUnavailable, sign as sign_approval
 from app.services.audit_target import EXEC_TOOL, pod_exec_row, tool_target, write_tool_input
@@ -89,8 +89,8 @@ READ_ENTRIES: Dict[str, Dict[str, Any]] = {}  # the chat-shaped entry of each re
 
 def _read_tools(entries: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
-    for entry in offer_log_read_whole(offer_cause_discovery(offer_edge_gap(offer_node_neighbors(offer_client_latency(offer_call_graph(offer_fault_onset(offer_result_shapes(
-            offer_result_details(offer_quiet_changes(offer_timeline_changes(module_tools("metrics", "reads", "admin_reads", "previews")))))))))))):
+    for entry in offer_alert_routing(offer_log_read_whole(offer_cause_discovery(offer_edge_gap(offer_node_neighbors(offer_client_latency(offer_call_graph(offer_fault_onset(offer_result_shapes(
+            offer_result_details(offer_quiet_changes(offer_timeline_changes(module_tools("metrics", "reads", "admin_reads", "previews"))))))))))))):
         fn = entry["function"]
         if fn["name"] == "anomaly_rank" and not anomaly_rank_on():
             continue  # listed only where it is turned on (ANOMALY_RANK_ENABLED)
