@@ -1793,6 +1793,10 @@
       "approve": "승인하고 실행",
       "reject": "거부",
       "hint": "위에 보이는 인자 그대로, 본인 권한으로 실행됩니다.",
+      "reasonLabel": "거절하는 이유(선택, AI가 다음 턴에 읽습니다)",
+      "reasonPlaceholder": "거절하는 이유(선택)",
+      "rejectConfirm": "거절",
+      "rejectBack": "뒤로",
       "requestFailed": "요청을 처리하지 못했습니다.",
       "status": {
         "pending": "승인 대기",
@@ -1889,6 +1893,37 @@
       "stoppedTitle": "공급자가 토큰 수를 알려 주기 전에 답을 멈췄습니다.",
       "failed": "오류로 끝남",
       "failedTitle": "오류로 여기서 끝난 답입니다. 그때까지 온 내용을 남겼습니다."
+    },
+    "feedback": {
+      "good": "좋은 답변",
+      "bad": "나쁜 답변",
+      "addNote": "메모 추가",
+      "editNote": "메모 고치기",
+      "noteLabel": "답변의 어떤 점이 잘못됐나요(선택)",
+      "notePlaceholder": "어떤 점이 잘못됐나요? (선택)",
+      "saveNote": "메모 저장"
+    },
+    "fallback": {
+      "line": "{{to}}이(가) 답했습니다 — {{from}} 실패({{reason}})",
+      "kind": {
+        "rate": "요청 한도 초과",
+        "unavailable": "응답 없음",
+        "credit": "크레딧 부족",
+        "auth": "키 거부됨",
+        "busy": "과부하"
+      }
+    },
+    "context": {
+      "meter": "문맥 {{pct}}% 사용",
+      "meterTitle": "마지막 모델 호출에 {{limit}} 토큰 중 {{used}} 토큰을 썼습니다.",
+      "compacted": "자리를 만들려고 이전 메시지를 요약했습니다. {{count}}개를 접었고 메모는 {{notes}}개입니다.",
+      "merged": "오래된 메모는 하나로 합쳤습니다.",
+      "divider": "이 위의 메시지는 모델에게 요약으로 전달됩니다"
+    },
+    "toolResults": {
+      "wrap": "줄바꿈",
+      "noWrap": "줄바꿈 끄기",
+      "keyHint": "] 또는 [ 키로 도구 호출 사이를 옮기고 Enter로 엽니다."
     },
     "jumpToLatest": "맨 아래로"
   },
@@ -5060,6 +5095,7 @@
     }
   },
   "adminAIUsage": {
+    "feedback": "모델별 답변 표시(좋음 +, 나쁨 −)",
     "title": "AI Usage",
     "subtitle": "채팅 턴, Optimization의 AI 설명, 알림 조사마다 남는 감사 기록을 모아 요청·토큰·툴 호출을 보여 줍니다. 알림 조사는 채팅 행에 더하지 않고 따로 된 행으로 보입니다. 한도는 없고, 누가 얼마나 썼는지 봅니다.",
     "since": "시작일",

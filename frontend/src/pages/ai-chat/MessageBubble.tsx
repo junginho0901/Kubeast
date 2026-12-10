@@ -1,6 +1,7 @@
 import { memo, useState } from 'react'
 import { User, Check, Copy } from 'lucide-react'
-import { turnUsageText } from '@/utils/turnUsage'
+import { fallbackText, turnUsageText } from '@/utils/turnUsage'
+import { AnswerFeedback } from '@/components/AnswerFeedback'
 import type { TFunction } from 'i18next'
 import type { Message } from './types'
 import type { ExportOutcome } from './exportToolCalls'
@@ -24,14 +25,18 @@ interface Props {
   onCopy: (message: Message, key: string) => void
   onDownloadJson: (message: Message) => Promise<ExportOutcome>
   t: TFunction
+  // the saved conversation this answer is in: with it a saved answer gets the good and bad marks
+  sessionId?: string | null
 }
 
 // memo: while an answer comes the list is drawn every few milliseconds, and the bubbles above it have not changed.
-export const MessageBubble = memo(function MessageBubble({ message, idx, copyResult, onCopy, onDownloadJson, t }: Props) {
+export const MessageBubble = memo(function MessageBubble({ message, idx, copyResult, onCopy, onDownloadJson, t, sessionId }: Props) {
   const messageKey = message.id != null ? `db-${message.id}` : `tmp-${idx}`
   const settled = message.role === 'assistant' && !message.isTemporary
   const showCopyButton = settled && Boolean(message.content)
   const usage = message.role === 'assistant' && !message.isTemporary ? turnUsageText(t, message.usage) : null
+  const fallback = settled ? fallbackText(t, message.usage) : null
+  const markable = settled && typeof message.id === 'number' && !!sessionId && !sessionId.startsWith('temp:')
   const isCopied = copyResult?.key === messageKey && copyResult.ok
   const notCopied = copyResult?.key === messageKey && !copyResult.ok
   // the ZIP being made, then what came of it until the next press: why none was made, or that some results are cut
@@ -131,8 +136,11 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
             data-testid="message-actions-row"
           >
             <div className="min-h-0 overflow-hidden">
+              {fallback && (
+                <p className="mt-2 text-[11px] text-slate-400" data-testid="turn-fallback">{fallback}</p>
+              )}
               <div
-                className={`mt-3 flex h-7 justify-end gap-2 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+                className={`mt-3 flex min-h-7 flex-wrap justify-end gap-2 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
                   settled ? 'opacity-100 delay-200 motion-reduce:delay-0' : 'opacity-0'
                 }`}
                 inert={!settled}
@@ -143,6 +151,7 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
                     {usage.text}
                   </span>
                 )}
+                {markable && <AnswerFeedback sessionId={sessionId!} messageId={message.id!} />}
                 {showCopyButton && (
                   <button
                     type="button"

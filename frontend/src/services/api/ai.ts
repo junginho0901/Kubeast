@@ -26,6 +26,16 @@ export interface ToolApproval {
   decided_at: string | null
 }
 
+export type AnswerMarkValue = 'up' | 'down'
+export interface AnswerMark {
+  value: AnswerMarkValue
+  note: string
+}
+export interface AnswerNotes {
+  marks: Record<string, AnswerMark>
+  summary: { upto_message_id: number; messages: number; notes: number } | null
+}
+
 export const aiApi = {
   // MCP server for external AI agents (chart mcp.enabled): the Settings page shows how to connect.
   getMCPConfig: async (): Promise<{ enabled: boolean; path: string; write_tools: boolean }> => {
@@ -46,9 +56,27 @@ export const aiApi = {
     const { data } = await client.post(`/ai/tool-approvals/${id}/approve`, null, { timeout: 90000 })
     return data
   },
-  rejectToolCall: async (id: string): Promise<ToolApproval> => {
-    const { data } = await client.post(`/ai/tool-approvals/${id}/reject`)
+  // With a reason the next turn reads it as the person's words; without one the request has no body, as before.
+  rejectToolCall: async (id: string, reason?: string): Promise<ToolApproval> => {
+    const text = reason?.trim()
+    const { data } = text
+      ? await client.post(`/ai/tool-approvals/${id}/reject`, { reason: text })
+      : await client.post(`/ai/tool-approvals/${id}/reject`)
     return data
+  },
+
+  // A person's good (up) or bad (down) mark on an answer; kept for the operator's usage screen, never sent to a model.
+  markAnswer: async (sessionId: string, messageId: number, value: AnswerMarkValue, note?: string): Promise<AnswerMark> => {
+    const { data } = await client.put(`/ai/sessions/${encodeURIComponent(sessionId)}/messages/${messageId}/feedback`, { value, ...(note ? { note } : {}) })
+    return data
+  },
+  unmarkAnswer: async (sessionId: string, messageId: number): Promise<void> => {
+    await client.delete(`/ai/sessions/${encodeURIComponent(sessionId)}/messages/${messageId}/feedback`)
+  },
+  // The caller's marks on a conversation's answers (by message id) and where its summary of older messages ends.
+  getAnswerNotes: async (sessionId: string): Promise<AnswerNotes> => {
+    const { data } = await client.get(`/ai/sessions/${encodeURIComponent(sessionId)}/answer-notes`)
+    return { marks: data?.marks ?? {}, summary: data?.summary ?? null }
   },
 
   suggestOptimizationStream: async (namespace: string, handlers: OptimizationStreamHandlers = {}): Promise<void> => {

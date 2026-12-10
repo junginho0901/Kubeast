@@ -2437,6 +2437,8 @@ export interface AIUsageResponse {
   limit: number | null
   truncated: boolean
   totals: { chat: AIUsageTotals; investigation: AIUsageTotals; all: AIUsageTotals } | null
+  // people's good and bad marks on answers by model, sent only when grouped by model and only when there are marks
+  feedback?: Array<{ model: string; up: number; down: number }>
 }
 
 export interface AuthResponse {

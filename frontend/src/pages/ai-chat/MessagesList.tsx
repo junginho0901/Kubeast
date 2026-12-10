@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useAnswerNotes } from '@/hooks/useAnswerNotes'
+import { summaryDividerBefore } from '@/utils/answerNotes'
 import type { TFunction } from 'i18next'
 import type { Message } from './types'
 import type { ExportOutcome } from './exportToolCalls'
@@ -28,6 +30,9 @@ interface Props {
 export function MessagesList({ sessionDetail, copyResult, onCopy, onDownloadJson, t }: Props) {
   const { messages, setMessages, messagesEndRef, selectedSessionId } = useAIChat()
   const { ref, atBottom, scrollToBottom } = useStickToBottom<HTMLDivElement>([messages])
+  // where the summary of older messages ends: a line above the first message it does not cover (nothing without one)
+  const { data: notes } = useAnswerNotes(selectedSessionId)
+  const dividerAt = summaryDividerBefore(messages.map((m) => m.id), notes?.summary?.upto_message_id)
 
   // a bubble's key counts from the first page read, so a page read above it moves no bubble to another key
   const [above, setAbove] = useState(0)
@@ -58,15 +63,24 @@ export function MessagesList({ sessionDetail, copyResult, onCopy, onDownloadJson
       <div ref={ref} className="flex-1 overflow-y-auto" data-testid="chat-messages">
         <EarlierMessages hidden={hiddenEarlier(sessionDetail, messages)} loading={earlier.loading} error={earlier.error} onLoad={earlier.load} />
         {messages.map((message, idx) => (
-          <MessageBubble
-            key={`${selectedSessionId ?? 'new'}:${idx - above}`}
-            message={message}
-            idx={idx}
-            copyResult={copyResult}
-            onCopy={onCopy}
-            onDownloadJson={onDownloadJson}
-            t={t}
-          />
+          <Fragment key={`${selectedSessionId ?? 'new'}:${idx - above}`}>
+            {idx === dividerAt && (
+              <div role="separator" className="flex items-center gap-3 px-5 py-1 text-[11px] text-slate-400" data-testid="chat-summary-divider">
+                <span className="h-px flex-1 bg-hairline" />
+                <span>{t('aiChat.context.divider')}</span>
+                <span className="h-px flex-1 bg-hairline" />
+              </div>
+            )}
+            <MessageBubble
+              message={message}
+              idx={idx}
+              copyResult={copyResult}
+              onCopy={onCopy}
+              onDownloadJson={onDownloadJson}
+              t={t}
+              sessionId={selectedSessionId}
+            />
+          </Fragment>
         ))}
         <div ref={messagesEndRef} />
       </div>

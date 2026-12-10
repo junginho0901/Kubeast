@@ -1794,6 +1794,10 @@
       "approve": "Approve and run",
       "reject": "Reject",
       "hint": "Runs as you, with the arguments shown above.",
+      "reasonLabel": "Why reject? (optional, the AI reads it on the next turn)",
+      "reasonPlaceholder": "Why reject? (optional)",
+      "rejectConfirm": "Reject",
+      "rejectBack": "Back",
       "requestFailed": "request failed",
       "status": {
         "pending": "awaiting approval",
@@ -1893,6 +1897,37 @@
       "stoppedTitle": "The answer was stopped before the provider reported its tokens.",
       "failed": "Ended by an error",
       "failedTitle": "The answer ended here because of an error. What came before it is kept."
+    },
+    "feedback": {
+      "good": "Good answer",
+      "bad": "Bad answer",
+      "addNote": "Add a note",
+      "editNote": "Edit note",
+      "noteLabel": "What was wrong with the answer (optional)",
+      "notePlaceholder": "What was wrong? (optional)",
+      "saveNote": "Save note"
+    },
+    "fallback": {
+      "line": "Answered by {{to}} — {{from}} failed ({{reason}})",
+      "kind": {
+        "rate": "rate limited",
+        "unavailable": "unavailable",
+        "credit": "out of credit",
+        "auth": "key refused",
+        "busy": "busy"
+      }
+    },
+    "context": {
+      "meter": "Context {{pct}}% full",
+      "meterTitle": "The last model call took {{used}} of {{limit}} tokens.",
+      "compacted": "Older messages were summarized to make room: {{count}} folded, {{notes}} notes kept.",
+      "merged": "Older notes were merged.",
+      "divider": "Messages above are summarized for the model"
+    },
+    "toolResults": {
+      "wrap": "Wrap lines",
+      "noWrap": "Do not wrap",
+      "keyHint": "Press ] or [ to move between tool calls, Enter to open one."
     },
     "jumpToLatest": "Jump to latest"
   },
@@ -4960,6 +4995,7 @@
     "title": "ResourceSlices"
   },
   "adminAIUsage": {
+    "feedback": "Marks on answers by model (good +, bad −)",
     "title": "AI Usage",
     "subtitle": "The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up — requests, tokens, tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.",
     "since": "From",
