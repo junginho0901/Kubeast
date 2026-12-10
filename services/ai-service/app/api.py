@@ -130,6 +130,10 @@ def _config_hash(resolved) -> str:
         f"{resolved.api_key[:8] if resolved.api_key else ''}|"
         f"{resolved.tls_verify}|{bool(resolved.ca_cert)}|{resolved.options}|{resolved.installer_base_url}"
     )
+    context_tokens = getattr(resolved, "context_tokens", None)
+    if context_tokens:
+        # a value saved on the model setting rebuilds the service; a config without one hashes as before
+        own += f"|context:{context_tokens}"
     fallbacks = getattr(resolved, "fallbacks", ())
     # a config with no list hashes as it did before lists existed
     return own + "".join(f"|fallback:{getattr(f, 'name', '')}:{_config_hash(f)}" for f in fallbacks)
@@ -144,7 +148,7 @@ def _new_ai_service(resolved):
 
 def _new_ai_service_plain(resolved):
     from app.services.ai_service import AIService
-    return AIService(
+    service = AIService(
         provider=resolved.provider,
         model=resolved.model,
         base_url=resolved.base_url,
@@ -155,6 +159,9 @@ def _new_ai_service_plain(resolved):
         options=resolved.options,
         installer_base_url=resolved.installer_base_url,
     )
+    # the context size saved on the model setting: the screen's context meter reads it (context_note.limit_of)
+    service.context_tokens = getattr(resolved, "context_tokens", None)
+    return service
 
 
 async def _usable(resolving, what: str):

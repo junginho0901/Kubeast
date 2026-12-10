@@ -5461,7 +5461,7 @@
   "notFound": {
     "title": "Page not found",
     "body": "There is no screen at {{path}}.",
-    "home": "Go to the dashboard"
+    "home": "Go to Overview"
   },
   "workloadStatus": {
     "Healthy": "Healthy",

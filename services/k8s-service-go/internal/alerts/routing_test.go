@@ -168,6 +168,39 @@ func TestRoutingServed(t *testing.T) {
 	}
 }
 
+func TestRoutingServed_AReaderDuringAProbeDoesNotWaitForIt(t *testing.T) {
+	release := make(chan struct{})
+	started := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started <- struct{}{}
+		<-release
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+	s, err := New(Config{Enabled: true, URL: srv.URL, ClusterLabel: "cluster", Clusters: map[string]string{"a": "x"},
+		MaxAlerts: 100, Timeout: time.Second, PerUserPerMinute: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan bool, 1)
+	go func() { done <- s.RoutingServed() }()
+	<-started
+	second := make(chan bool, 1)
+	go func() { second <- s.RoutingServed() }()
+	select {
+	case got := <-second:
+		if got {
+			t.Fatal("no answer yet reads as not served")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("a reader waited for the probe that was running")
+	}
+	close(release)
+	if <-done {
+		t.Fatal("a store answering 404 does not serve routing")
+	}
+}
+
 func TestRouting_RefusesWhatItIsNotAsked(t *testing.T) {
 	s := fakeStatus(t, routingConfig)
 	if _, err := s.Routing(context.Background(), "nope", Query{}); err != ErrNotConfigured {
