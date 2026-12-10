@@ -173,6 +173,10 @@ func authorizeToolCall(v tokenValidator, headers http.Header, tool, clusterID st
 	if token == "" {
 		return auth.TokenPayload{}, http.StatusUnauthorized, errNoToken
 	}
+	// A token made for an OAuth grant is taken only from a caller holding the services' internal token.
+	if auth.IsOAuthMarked(token) && !auth.MarkedTokenHopAllowedHeader(headers) {
+		return auth.TokenPayload{}, http.StatusUnauthorized, errors.New("invalid token")
+	}
 	payload, err := v.Validate(token)
 	if errors.Is(err, auth.ErrSessionUnreadable) {
 		return auth.TokenPayload{}, http.StatusServiceUnavailable, err

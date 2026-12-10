@@ -15,11 +15,16 @@ import (
 // server calling on the agent's behalf; a pod that merely reaches the service with a stolen token is refused. An unset
 // secret refuses every marked token. The comparison takes the same time for any value of the same length.
 func MarkedTokenHopAllowed(r *http.Request) bool {
+	return MarkedTokenHopAllowedHeader(r.Header)
+}
+
+// MarkedTokenHopAllowedHeader is MarkedTokenHopAllowed for a caller that holds the request headers only.
+func MarkedTokenHopAllowedHeader(h http.Header) bool {
 	want := strings.TrimSpace(os.Getenv(internalauth.Env))
 	if want == "" {
 		return false
 	}
-	got := strings.TrimSpace(r.Header.Get(internalauth.Header))
+	got := strings.TrimSpace(h.Get(internalauth.Header))
 	return got != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 

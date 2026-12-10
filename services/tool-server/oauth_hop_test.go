@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
 // A token made for an OAuth grant, forwarded to another service, goes with the internal token; any other credential
@@ -86,5 +88,36 @@ func TestTheServiceCallsDoNotFollowARedirectWithTheInternalToken(t *testing.T) {
 	}
 	if got := elsewhere.last(); got != "<no request>" {
 		t.Errorf("the host the redirect named got a request carrying X-Internal-Token %q", got)
+	}
+}
+
+func TestAuthorizeToolCall_TakesAMarkedTokenOnlyWithTheInternalToken(t *testing.T) {
+	v := fakeValidator{payload: auth.TokenPayload{Perms: auth.PermissionMatrix{"alpha": {"ai.tool.*", "resource.objects.read"}}}}
+	call := func(authorization, internal string) int {
+		h := http.Header{"Authorization": {authorization}}
+		if internal != "" {
+			h.Set("X-Internal-Token", internal)
+		}
+		_, status, _ := authorizeToolCall(v, h, "k8s_get_resources", "alpha", nil)
+		return status
+	}
+	t.Setenv("INTERNAL_API_TOKEN", hopSecret)
+	if got := call(hopMarkedAuth, ""); got != http.StatusUnauthorized {
+		t.Errorf("marked token without the internal token: status %d, want 401", got)
+	}
+	if got := call(hopMarkedAuth, "wrong-"+hopSecret); got != http.StatusUnauthorized {
+		t.Errorf("marked token with a wrong internal token: status %d, want 401", got)
+	}
+	if got := call(hopMarkedAuth, hopSecret); got != 0 {
+		t.Errorf("marked token with the internal token: status %d, want it taken", got)
+	}
+	for _, internal := range []string{"", "wrong", hopSecret} {
+		if got := call(hopPlainAuth, internal); got != 0 {
+			t.Errorf("another token with internal token %q: status %d, want it taken as before", internal, got)
+		}
+	}
+	t.Setenv("INTERNAL_API_TOKEN", "")
+	if got := call(hopMarkedAuth, ""); got != http.StatusUnauthorized {
+		t.Errorf("marked token with no secret set: status %d, want 401", got)
 	}
 }
