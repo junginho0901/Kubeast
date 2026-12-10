@@ -2,6 +2,7 @@ import type { ReactNode, ThHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useHoverTip } from '@/hooks/useHoverTip'
+import { FieldDocHint } from '@/components/FieldDocHint'
 import type { LabelValues } from './detailLabel'
 import { fmtRel } from './detailFormat'
 import { usePagination } from './usePagination'
@@ -65,11 +66,13 @@ export function InfoSection({ title, titleValues, children, actions }: { title: 
 const isYesNo = (v: unknown): v is 'Yes' | 'No' => v === 'Yes' || v === 'No'
 
 // asIs keeps a label someone else named (a CRD's printer column) as written, untranslated.
-export function InfoRow({ label, value, asIs }: { label: string; value: ReactNode; asIs?: boolean }) {
+// field: where Kubernetes documents the row's field (a built-in kind's apiVersion and kind, the dotted path in its
+// object); its text shows beside the label only when it was read.
+export function InfoRow({ label, value, asIs, field }: { label: string; value: ReactNode; asIs?: boolean; field?: { apiVersion: string; kind: string; path: string } }) {
   const dl = useDetailLabel()
   return (
     <div data-detail-row="" className="grid grid-cols-1 md:grid-cols-[140px_minmax(0,1fr)] gap-1 text-sm text-slate-200">
-      <span className="text-xs text-slate-400 shrink-0 break-words">{asIs ? label : dl(label)}</span>
+      <span className="text-xs text-slate-400 shrink-0 break-words">{asIs ? label : dl(label)}{field && <FieldDocHint {...field} />}</span>
       <span className="min-w-0 text-ink font-medium break-all">{isYesNo(value) ? dl(value) : typeof value === 'string' ? value.trim() || '-' : typeof value === 'number' ? value : value ?? '-'}</span>
     </div>
   )

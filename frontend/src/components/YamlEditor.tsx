@@ -6,6 +6,8 @@ import { isMacPlatform } from '@/hooks/useChatShortcut'
 import { copyText } from '@/utils/clipboard'
 import { refocusIfDropped } from '@/utils/focusDrop'
 import { tabFocusKeyNames } from '@/utils/terminalTabFocus'
+import { defaultSource, describeField } from '@/utils/fieldDocs/resolve'
+import { placeOf } from '@/utils/fieldDocs/yamlPath'
 
 // Where the focus goes once the buttons have changed: the editor after Edit, Edit after a save or Cancel, Apply when
 // nothing was saved.
@@ -79,6 +81,7 @@ export default function YamlEditor({
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
   const editButtonRef = useRef<HTMLButtonElement>(null)
   const applyButtonRef = useRef<HTMLButtonElement>(null)
+  const hoverRef = useRef<{ dispose(): void } | null>(null)
   const isReady = !isLoading && !error && value !== undefined
   const editorOptions = useMemo(
     () => ({
@@ -134,7 +137,23 @@ export default function YamlEditor({
     editorRef.current = editor
     setEditorMounted(true)
     followTabMovesFocus(editor, monaco.editor.EditorOption.tabFocusMode, setTabMovesFocus)
+    // what Kubernetes says of the field under the pointer, for a built-in kind and only once the text is read
+    hoverRef.current?.dispose()
+    // a fake Monaco without languages (the tests') has none to register with
+    if (typeof monaco.languages?.registerHoverProvider !== 'function') return
+    hoverRef.current = monaco.languages.registerHoverProvider('yaml', {
+      provideHover: async (model: { uri: { toString(): string }; getValue(): string }, position: { lineNumber: number; column: number }) => {
+        if (model.uri.toString() !== editor.getModel()?.uri.toString()) return null
+        const place = placeOf(model.getValue(), position.lineNumber)
+        if (!place) return null
+        if (position.column < place.keyFrom || position.column > place.keyTo) return null
+        const doc = await describeField(defaultSource(), place.apiVersion, place.kind, place.path)
+        if (!doc) return null
+        return { contents: [{ value: doc.text }, { value: `Kubernetes v${doc.version}` }] }
+      },
+    })
   }
+  useEffect(() => () => hoverRef.current?.dispose(), [])
 
   const handleCopy = async () => {
     if (!draft) return

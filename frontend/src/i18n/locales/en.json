@@ -3363,6 +3363,10 @@
       "noToolCalling": "This model does not support tool calling (Function Calling)."
     }
   },
+  "fieldDocs": {
+    "about": "About {{field}}",
+    "version": "Kubernetes v{{version}} documentation"
+  },
   "resourceGraph": {
     "namespacesChosen": "{{first}} +{{more}}",
     "title": "Resource Graph",

@@ -255,18 +255,18 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="Type" value={describe?.type ?? String(spec?.type ?? 'ClusterIP')} />
-          <InfoRow label="Cluster IP" value={describe?.cluster_ip ?? String(spec?.clusterIP ?? '-')} />
+          <InfoRow label="Type" value={describe?.type ?? String(spec?.type ?? 'ClusterIP')} field={{ apiVersion: 'v1', kind: 'Service', path: 'spec.type' }} />
+          <InfoRow label="Cluster IP" value={describe?.cluster_ip ?? String(spec?.clusterIP ?? '-')} field={{ apiVersion: 'v1', kind: 'Service', path: 'spec.clusterIP' }} />
           <InfoRow label="Cluster IPs" value={(describe?.cluster_ips || []).join(', ') || '-'} />
           <InfoRow label="External IPs" value={externalIps.join(', ') || '-'} />
           <InfoRow label="LoadBalancer" value={formatIngress(lbIngress)} />
-          <InfoRow label="Session affinity" value={describe?.session_affinity || String(spec?.sessionAffinity ?? 'None')} />
+          <InfoRow label="Session affinity" value={describe?.session_affinity || String(spec?.sessionAffinity ?? 'None')} field={{ apiVersion: 'v1', kind: 'Service', path: 'spec.sessionAffinity' }} />
           <InfoRow label="Session timeout" value={describe?.session_affinity_timeout_seconds ?? '-'} />
-          <InfoRow label="Internal traffic policy" value={describe?.internal_traffic_policy || '-'} />
-          <InfoRow label="External traffic policy" value={describe?.external_traffic_policy || '-'} />
+          <InfoRow label="Internal traffic policy" value={describe?.internal_traffic_policy || '-'} field={{ apiVersion: 'v1', kind: 'Service', path: 'spec.internalTrafficPolicy' }} />
+          <InfoRow label="External traffic policy" value={describe?.external_traffic_policy || '-'} field={{ apiVersion: 'v1', kind: 'Service', path: 'spec.externalTrafficPolicy' }} />
           <InfoRow label="IP families" value={(describe?.ip_families || []).join(', ') || '-'} />
-          <InfoRow label="IP family policy" value={describe?.ip_family_policy || '-'} />
-          <InfoRow label="External name" value={describe?.external_name || '-'} />
+          <InfoRow label="IP family policy" value={describe?.ip_family_policy || '-'} field={{ apiVersion: 'v1', kind: 'Service', path: 'spec.ipFamilyPolicy' }} />
+          <InfoRow label="External name" value={describe?.external_name || '-'} field={{ apiVersion: 'v1', kind: 'Service', path: 'spec.externalName' }} />
           <InfoRow label="Publish not ready" value={describe?.publish_not_ready_addresses == null ? '-' : describe.publish_not_ready_addresses ? 'Yes' : 'No'} />
           {(() => {
             // topology-aware-routing — annotation 또는 spec.topologyKeys 로 어느 zone 우선

@@ -3502,6 +3502,10 @@
       "saving": "저장 중..."
     }
   },
+  "fieldDocs": {
+    "about": "{{field}} 설명",
+    "version": "Kubernetes v{{version}} 문서"
+  },
   "resourceGraph": {
     "title": "Resource Graph",
     "allNamespaces": "전체 Namespace",
