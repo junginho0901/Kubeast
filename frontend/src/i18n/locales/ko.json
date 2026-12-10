@@ -5744,6 +5744,7 @@
     "accept": "추가",
     "reject": "관련 없음",
     "investigate": "인시던트 조사",
+    "investigateAgain": "다시 조사",
     "investigation": "조사: {{status}}",
     "close": "인시던트 닫기",
     "reopen": "다시 열기",

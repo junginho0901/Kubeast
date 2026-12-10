@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AlertIncidentSummary, InvestigateNowState } from '@/services/api/alertInbox'
-import { investigateIncidentView, mergeTargets, severityRank, sortIncidents } from './alertIncidents'
+import { canInvestigateAgain, investigateIncidentView, mergeTargets, severityRank, sortIncidents } from './alertIncidents'
 
 const tr = (_key: string, fallback: string) => fallback
 
@@ -36,6 +36,16 @@ describe('merge targets', () => {
   it('lists the other open incidents only', () => {
     const items = [incident('a'), incident('b'), incident('c', { state: 'resolved' })]
     expect(mergeTargets(items, 'a').map((i) => i.id)).toEqual(['b'])
+  })
+})
+
+describe('investigate again', () => {
+  it('shows only for a done investigation of a user who may investigate', () => {
+    expect(canInvestigateAgain(state({ allowed: false, reason: 'investigated' }), 'done')).toBe(true)
+    expect(canInvestigateAgain(state({ allowed: false, reason: 'investigating' }), 'queued')).toBe(false)
+    expect(canInvestigateAgain(state({ allowed: false, reason: 'forbidden' }), 'done')).toBe(false)
+    expect(canInvestigateAgain(state(), undefined)).toBe(false)
+    expect(canInvestigateAgain(undefined, 'done')).toBe(false)
   })
 })
 

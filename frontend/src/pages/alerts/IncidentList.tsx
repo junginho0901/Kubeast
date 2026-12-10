@@ -6,7 +6,7 @@ import { Bot, Loader2 } from 'lucide-react'
 import { api } from '@/services/api'
 import type { AlertIncidentDetail, AlertIncidentSummary, AlertInboxItem } from '@/services/api/alertInbox'
 import { useAIContext } from '@/hooks/useAIContext'
-import { investigateIncidentView, mergeTargets, sortIncidents } from '@/utils/alertIncidents'
+import { canInvestigateAgain, investigateIncidentView, mergeTargets, sortIncidents } from '@/utils/alertIncidents'
 import { investigateErrorText } from '@/utils/investigateNow'
 import { severityClass } from '@/utils/investigationFormat'
 import { failureText } from '@/utils/failureText'
@@ -148,7 +148,7 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
     onSuccess: () => { setProblem(''); onChanged() }, onError: failed,
   })
   const investigate = useMutation({
-    mutationFn: () => api.investigateAlertIncident(id),
+    mutationFn: (again: boolean) => api.investigateAlertIncident(id, again),
     onSuccess: done, onError: (e) => setProblem(investigateErrorText(e, tr)),
   })
   if (!data) return <span className="text-slate-400">{error ? failureText(error) : tr('common.loading', 'Loading…')}</span>
@@ -189,12 +189,19 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
       <div className="flex flex-wrap items-center gap-2">
         {view.show && (
           <button type="button" className="btn-row inline-flex items-center gap-1" disabled={!view.enabled || busy} data-testid="incident-investigate"
-            onClick={() => investigate.mutate()}>
+            onClick={() => investigate.mutate(false)}>
             {investigate.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
             {tr('alertIncidents.investigate', 'Investigate incident')}
           </button>
         )}
-        {view.show && view.note && <span className="text-xs text-slate-400">{view.note}</span>}
+        {canInvestigateAgain(data.investigate_now, data.investigation?.status) && (
+          <button type="button" className="btn-row inline-flex items-center gap-1" disabled={busy} data-testid="incident-investigate-again"
+            onClick={() => investigate.mutate(true)}>
+            {investigate.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+            {tr('alertIncidents.investigateAgain', 'Investigate again')}
+          </button>
+        )}
+        {view.show && view.note &&<span className="text-xs text-slate-400">{view.note}</span>}
         {data.investigation && (
           <span className="text-xs text-slate-300" data-testid="incident-investigation-status">
             {tr('alertIncidents.investigation', 'Investigation: {{status}}', { status: tr(`investigations.status.${data.investigation.status}`, data.investigation.status) })}

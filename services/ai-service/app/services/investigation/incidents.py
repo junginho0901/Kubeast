@@ -15,10 +15,11 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, select, text
 
 from app.database import AlertIncident, AlertInboxItem, AlertInvestigation
 from app.services.investigation import inbox
+from app.services.investigation.store import _postgres
 
 WINDOW = timedelta(minutes=10)
 MEMBER_STATES = ("auto", "accepted")
@@ -91,6 +92,8 @@ async def group_new(db, cluster: str, fingerprint: str, starts_at: Optional[date
         if row is None or row.incident_id or row.incident_state or row.state != inbox.FIRING:
             return ""
         if row.group_key:
+            if _postgres(db):  # alerts of one group at once, on any replica, take turns: one incident for them
+                await s.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"incident:{cluster}:{row.group_key}"})
             incident = await _open_incident_of_group(s, row)
             if incident is None:
                 mates = list((await s.execute(
@@ -298,7 +301,7 @@ async def members_of_investigation(db, inv, limit: int = 100) -> tuple[Optional[
 
 
 async def queue_investigation(db, incident: AlertIncident, rows: list[AlertInboxItem], *, requested_by: str, now: datetime,
-                              record) -> tuple[Optional[str], bool]:
+                              record, again: bool = False) -> tuple[Optional[str], bool]:
     """A person's "Investigate incident": (the id of the incident's investigation, False) when one is queued, running or
     done, else (a new queued row's id, True) kept only when record(id) stored its audit row ((None, False) when not).
     The incident row stays locked meanwhile, so two presses at once queue one."""
@@ -314,7 +317,8 @@ async def queue_investigation(db, incident: AlertIncident, rows: list[AlertInbox
             select(AlertInvestigation).where(and_(AlertInvestigation.fingerprint == fingerprint_of(incident.id)))
             .order_by(AlertInvestigation.received_at.desc()).limit(1)
         )).scalars().first()
-        if current is not None and current.status in BUSY_STATUSES:
+        # `again`: a person asks for a new one after the last is done; a queued or running one still stands
+        if current is not None and current.status in (("queued", "running") if again else BUSY_STATUSES):
             return current.id, False
         inv_id = f"inv-{uuid.uuid4().hex[:16]}"
         s.add(AlertInvestigation(

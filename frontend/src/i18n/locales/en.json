@@ -5132,6 +5132,7 @@
     "accept": "Add",
     "reject": "Not related",
     "investigate": "Investigate incident",
+    "investigateAgain": "Investigate again",
     "investigation": "Investigation: {{status}}",
     "close": "Close incident",
     "reopen": "Reopen",

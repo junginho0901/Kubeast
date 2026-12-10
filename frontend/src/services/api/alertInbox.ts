@@ -256,8 +256,8 @@ export const alertInboxApi = {
   },
 
   // "Investigate incident": one investigation of the grouped alerts (audited ai.investigation.request)
-  investigateAlertIncident: async (id: string): Promise<AlertIncidentDetail & { started: boolean }> => {
-    const { data } = await client.post(`/alerts/incidents/${encodeURIComponent(id)}/investigate`)
+  investigateAlertIncident: async (id: string, again = false): Promise<AlertIncidentDetail & { started: boolean }> => {
+    const { data } = await client.post(`/alerts/incidents/${encodeURIComponent(id)}/investigate`, undefined, again ? { params: { again: 'true' } } : undefined)
     return data
   },
 }

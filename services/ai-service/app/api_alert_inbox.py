@@ -462,7 +462,8 @@ async def merge_incident(incident_id: str, body: IncidentMergeIn, request: Reque
 
 
 @router.post("/incidents/{incident_id}/investigate")
-async def investigate_incident(incident_id: str, request: Request, payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
+async def investigate_incident(incident_id: str, request: Request, again: bool = Query(False),
+                               payload: TokenPayload = Depends(require_auth)) -> dict[str, Any]:
     """One investigation of the incident's alerts together, queued as "Investigate now" queues one (same permission, same
     refusals); nothing new when the incident's investigation is queued, running or done (started false)."""
     cfg = _settings()
@@ -482,6 +483,8 @@ async def investigate_incident(incident_id: str, request: Request, payload: Toke
         raise
     now = utcnow()
     investigation = await incidents.investigation_of(db, incident.id)
+    if again and investigation is not None and investigation.status == "done":
+        investigation = None  # asked for again after the last one is done: judged as with no investigation
     state = await investigate_now_of(db, cfg, payload, incident, investigation, now)
     if not any(r.incident_state in incidents.MEMBER_STATES for r in rows):
         state["reason"] = "no_alerts"
@@ -506,7 +509,7 @@ async def investigate_incident(incident_id: str, request: Request, payload: Toke
             return await audit(incident, investigation_id=inv_id, started=True, status="queued", alerts=len(rows))
 
         inv_id, started = await incidents.queue_investigation(
-            db, incident, rows, requested_by=payload.email or payload.user_id, now=now, record=record)
+            db, incident, rows, requested_by=payload.email or payload.user_id, now=now, record=record, again=again)
         if inv_id is None:
             raise HTTPException(status_code=503, detail="audit unavailable")
         if started:

@@ -73,6 +73,21 @@ async def test_alerts_of_one_group_are_one_incident_and_two_presses_queue_one_in
     assert results[0][0] == results[1][0]  # the one that did not start was given the id of the one that did
 
 
+async def test_alerts_of_one_group_arriving_at_once_on_two_replicas_make_one_incident(dbs):
+    db, other = dbs
+    names = [f"fp{i}" for i in range(6)]
+    for i, fp in enumerate(names):  # stored first, grouped together below
+        starts = NOW - timedelta(minutes=5)
+        await inbox.record(
+            (db, other)[i % 2], cluster="self", fingerprint=fp, firing=True, starts_at=starts, ends_at=None,
+            labels={"alertname": "A", "severity": "critical", "namespace": "apps"}, annotations={}, generator_url="",
+            alertmanager_url="", receiver="kubeast", group_key="same", now=NOW,
+        )
+    await asyncio.gather(*(incidents.group_new((db, other)[i % 2], "self", fp, NOW - timedelta(minutes=5), NOW) for i, fp in enumerate(names)))
+    found, total = await incidents.list_incidents(db, "self", "", 50, 0)
+    assert total == 1 and len(found[0][1]) == 6
+
+
 async def test_deleting_an_incident_leaves_its_alerts_ungrouped(dbs):
     from app.database import AlertIncident, AlertInboxItem
 

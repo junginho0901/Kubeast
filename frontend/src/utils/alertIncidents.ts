@@ -30,6 +30,12 @@ export function investigateIncidentView(state: InvestigateNowState | undefined, 
   return investigateNowView(state, tr)
 }
 
+// "Investigate again": the incident's investigation is done, and the user may investigate (the server says
+// `investigated` only after `forbidden`). A queued or running one has no button; a press queues one new one.
+export function canInvestigateAgain(state: InvestigateNowState | undefined, investigationStatus: string | undefined): boolean {
+  return !!state && state.reason === 'investigated' && investigationStatus === 'done'
+}
+
 // The ids of the other open incidents a given incident can be merged into (the same cluster is the list's own).
 export function mergeTargets(items: AlertIncidentSummary[], id: string): AlertIncidentSummary[] {
   return items.filter((i) => i.id !== id && i.state === 'open')

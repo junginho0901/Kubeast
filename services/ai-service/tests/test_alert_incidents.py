@@ -202,6 +202,29 @@ async def test_the_investigation_of_an_incident_is_queued_once_per_press_and_aud
     assert plain.post(f"/api/v1/alerts/incidents/{incident_id}/investigate").status_code == 403
 
 
+@pytest.mark.asyncio
+async def test_investigate_again_queues_one_new_after_done_and_never_beside_a_queued_one(monkeypatch, sqlite_db):
+    db = sqlite_db
+    for fp in ("a", "b"):
+        await put(db, fp)
+    incident_id = (await incidents.list_incidents(db, "self", "", 50, 0))[0][0][0].id
+    api, audits = client(monkeypatch, db, matrix={"self": ("resource.pod.read", "resource.alert.investigate")}, manual=True)
+    url = f"/api/v1/alerts/incidents/{incident_id}/investigate"
+    first = api.post(url).json()
+    assert first["started"] is True
+    # queued: neither a plain press nor "again" queues another
+    assert api.post(url + "?again=true").json()["started"] is False
+    inv = await incidents.investigation_of(db, incident_id)
+    await store.finish(db, inv.id, status="done", report="r")
+    assert api.get(f"/api/v1/alerts/incidents/{incident_id}").json()["investigate_now"]["reason"] == "investigated"
+    assert api.post(url).json()["started"] is False  # a plain press does not start a done one again
+    again = api.post(url + "?again=true").json()
+    assert again["started"] is True and again["investigation"]["status"] == "queued" and again["investigation"]["id"] != inv.id
+    assert api.post(url + "?again=true").json()["started"] is False  # the new one is queued
+    plain, _ = client(monkeypatch, db, manual=True)  # no permission: refused, nothing queued
+    assert plain.post(url + "?again=true").status_code == 403
+
+
 def test_the_first_message_of_an_incident_holds_its_alerts_and_a_single_alerts_message_is_as_before():
     alert = {"alertname": "A", "severity": "critical", "namespace": "apps", "labels": {}, "annotations": {}}
     text = prompt.incident_message(cluster="self", alerts=[alert] * 3, total=3)
