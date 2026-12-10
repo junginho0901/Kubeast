@@ -1,5 +1,6 @@
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
+import { MODULES, enabledModules, moduleRoutes } from '@/modules/registry'
 import { useModulesOn } from '@/modules/useModulesOn'
 import { dashboardLinkOn } from '@/utils/dashboardLink'
 
@@ -9,5 +10,6 @@ export function useDashboardLink(): boolean {
   const features = useClusterFeatures()
   const modules = useModulesOn()
   const { has } = usePermission()
-  return dashboardLinkOn(modules.names, features.isPlaceholderData ? undefined : features.data, has('resource.pod.read'))
+  const routes = moduleRoutes(enabledModules(MODULES, modules.names)).map((r) => r.path)
+  return dashboardLinkOn(modules.names, features.isPlaceholderData ? undefined : features.data, has('resource.pod.read'), routes)
 }

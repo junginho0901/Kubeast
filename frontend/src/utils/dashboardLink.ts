@@ -8,8 +8,9 @@ import { prometheusReadable } from '@/hooks/usePrometheusQuery'
 export const DASHBOARDS_MODULE = 'dashboards'
 export const METRICS_PATH = '/metrics'
 
-export function dashboardLinkOn(modules: readonly string[], features: ClusterFeatures | undefined, mayRead: boolean): boolean {
-  return mayRead && modules.includes(DASHBOARDS_MODULE) && features?.prometheus?.enabled === true && prometheusReadable(features)
+// routes: the addresses (without the leading slash) the modules on serve; the link needs the Metrics screen among them.
+export function dashboardLinkOn(modules: readonly string[], features: ClusterFeatures | undefined, mayRead: boolean, routes: readonly string[]): boolean {
+  return mayRead && routes.includes(METRICS_PATH.slice(1)) && modules.includes(DASHBOARDS_MODULE) && features?.prometheus?.enabled === true && prometheusReadable(features)
 }
 
 // The span an alert is looked at over: from an hour before it started to when it resolved (or now while it fires),
