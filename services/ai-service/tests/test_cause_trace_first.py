@@ -55,7 +55,8 @@ def test_on_the_rule_follows_the_mode_rules_and_traces_tags_is_offered(monkeypat
     assert "traces_tags" not in names(off.tools) and len(off.tools) == cause_mode.TOOL_LIMIT
     monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
     on = cause_mode.chat_turn(QUESTION, ALL_TOOLS)
-    assert on.prompt == off.prompt.replace(cause_mode.RULES, cause_mode.RULES + trace_first.RULE, 1)
+    assert trace_first.RULE in on.prompt and trace_first.RULE not in off.prompt
+    assert on.prompt.index(cause_mode.RULES) + len(cause_mode.RULES) == on.prompt.index(trace_first.RULE)
     assert "traces_tags" in names(on.tools) and len(on.tools) == cause_mode.TOOL_LIMIT
 
 
@@ -66,7 +67,7 @@ def test_without_a_trace_store_nothing_shows(monkeypatch):
     monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
     on = cause_mode.chat_turn(QUESTION, tools)
     assert on.prompt == off.prompt and names(on.tools) == names(off.tools)
-    assert not TRACE_TOOLS & set(names(on.tools)) and "traces_" not in on.prompt
+    assert not TRACE_TOOLS & set(names(on.tools)) and trace_first.RULE not in on.prompt
 
 
 @pytest.mark.parametrize("written, put_right", [

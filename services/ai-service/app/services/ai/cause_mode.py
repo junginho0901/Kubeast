@@ -525,7 +525,7 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
         from app.services.ai import trace_first
 
         if trace_first.on():  # ai.causeTraceFirst: traces_tags beside the trace tools, inside the limit
-            at = order.index("traces_compare") + 1
+            at = order.index("traces_search") + 1
             order = (*order[:at], "traces_tags", *(n for n in order[at:] if n != "traces_tags"))
     for name in (*first, *order):
         if name in offered and name not in chosen and len(chosen) < TOOL_LIMIT:
