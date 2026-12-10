@@ -23,7 +23,7 @@ import { utcTitle } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
-import { serverPageRead } from '@/utils/fitServerPage'
+import { answerPageSize, serverPageRead } from '@/utils/fitServerPage'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { ActionFailure } from '@/components/ActionFailure'
@@ -115,15 +115,16 @@ export default function ClusterHygiene() {
     queryKey: historyKey,
     queryFn: async () => ({
       ...(await api.listHygieneReviews(cluster, historyRead)),
-      page: historyPage, limit: historyTable.rowsPerPage,
+      page: historyPage, limit: historyRead.limit,
     }),
     enabled: !!cluster && (tab === 'history' || !!viewId),
     placeholderData: keepSameRead(historyKey, [3, 4]),
   })
-  const history = (historyAnswer?.items ?? []).slice(0, historyTable.rowsPerPage)
   const historyTotal = historyAnswer?.total ?? 0
   const historyShownPage = historyAnswer?.page ?? historyPage
-  const historyLimit = historyAnswer?.limit ?? historyTable.rowsPerPage
+  // the answer's page size: a first-page block is cut at the rows that fit now
+  const historyLimit = historyAnswer ? answerPageSize({ offset: (historyAnswer.page - 1) * historyAnswer.limit, limit: historyAnswer.limit }, historyTable.rowsPerPage) : historyTable.rowsPerPage
+  const history = (historyAnswer?.items ?? []).slice(0, historyLimit)
   const historyHasRows = history.length > 0
   useEffect(() => { if (historyHasRows) setHistoryRowsIn(true) }, [historyHasRows])
   const { data: viewed } = useQuery({
