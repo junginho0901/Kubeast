@@ -1,7 +1,11 @@
 import { useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { api } from '@/services/api'
+import { useDashboardLink } from '@/hooks/useDashboardLink'
+import { metricsHref } from '@/utils/dashboardLink'
 import MonitoringNodes from './monitoring/MonitoringNodes'
 import MonitoringPods from './monitoring/MonitoringPods'
 
@@ -11,6 +15,7 @@ import MonitoringPods from './monitoring/MonitoringPods'
 // tab switches without a refetch.
 export default function Monitoring() {
   const { t } = useTranslation()
+  const moreInMetrics = useDashboardLink()
   const [activeTab, setActiveTab] = useState<'nodes' | 'pods'>('nodes')
   // a tab's last answer says the cluster serves no metrics.k8s.io: the notice, while the tab asks again each minute
   const [notServed, setNotServed] = useState(false)
@@ -63,6 +68,14 @@ export default function Monitoring() {
           </div>
         </div>
       </div>
+
+      {moreInMetrics && (
+        <div className="shrink-0 -mt-2 text-sm">
+          <Link to={metricsHref()} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="monitoring-more-in-metrics">
+            {t('monitoring.moreInMetrics')} <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
 
       {notServed && (
         <div className="shrink-0 rounded-lg border border-slate-700 bg-slate-900/60 p-4 text-sm text-slate-300">

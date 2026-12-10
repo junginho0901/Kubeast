@@ -2148,6 +2148,7 @@
     "title": "Monitoring",
     "subtitle": "Node와 Pod의 실시간 리소스 사용량을 봅니다.",
     "metricsUnavailable": "이 클러스터에 메트릭 서버가 없습니다",
+    "moreInMetrics": "지표에서 더 보기",
     "tabs": {
       "nodes": "Node 리소스",
       "pods": "Pod 리소스"

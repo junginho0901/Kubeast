@@ -1,0 +1,36 @@
+import type { ClusterFeatures } from '@/services/api'
+import { prometheusReadable } from '@/hooks/usePrometheusQuery'
+
+// The links from console screens into the dashboards module's screens. A link is drawn only while all of these hold:
+// the module is on, the cluster's Prometheus is on and open to the caller, and the caller may read pods. Anything
+// else draws nothing.
+
+export const DASHBOARDS_MODULE = 'dashboards'
+export const METRICS_PATH = '/metrics'
+
+export function dashboardLinkOn(modules: readonly string[], features: ClusterFeatures | undefined, mayRead: boolean): boolean {
+  return mayRead && modules.includes(DASHBOARDS_MODULE) && features?.prometheus?.enabled === true && prometheusReadable(features)
+}
+
+// The span an alert is looked at over: from an hour before it started to when it resolved (or now while it fires),
+// in epoch milliseconds. A start that does not parse gives no range.
+const LEAD_MS = 60 * 60 * 1000
+
+export function alertRange(startsAt: string, resolvedAt: string | null, now: number): { from: number; to: number } | null {
+  const start = Date.parse(startsAt)
+  if (Number.isNaN(start)) return null
+  const end = resolvedAt ? Date.parse(resolvedAt) : now
+  const to = Number.isNaN(end) || end < start ? now : end
+  return { from: start - LEAD_MS, to }
+}
+
+export function metricsHref(range?: { from: number; to: number } | null, namespace?: string): string {
+  const q = new URLSearchParams()
+  if (range) {
+    q.set('from', String(range.from))
+    q.set('to', String(range.to))
+  }
+  if (namespace) q.set('namespace', namespace)
+  const s = q.toString()
+  return s ? `${METRICS_PATH}?${s}` : METRICS_PATH
+}

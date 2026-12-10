@@ -2156,6 +2156,7 @@
     "title": "Monitoring",
     "subtitle": "Monitor real-time resource usage for nodes and pods.",
     "metricsUnavailable": "Metrics server not available for this cluster",
+    "moreInMetrics": "More in Metrics",
     "tabs": {
       "nodes": "Node resources",
       "pods": "Pod resources"
