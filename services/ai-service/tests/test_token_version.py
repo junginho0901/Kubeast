@@ -129,6 +129,18 @@ def test_a_failed_lookup_is_not_made_again_within_the_pause(lookup, monkeypatch)
     assert len(lookup.calls) == 4, "asked again once the pause is over"
 
 
+def test_an_oauth_grant_token_is_refused_within_the_pause_too(lookup, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(security.time, "monotonic", lambda: clock[0])
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == (200, None), "a version is held for it"
+    clock[0] += security.TOKEN_VERSION_CACHE_SECONDS + 1
+    lookup.error = urllib.error.URLError("connection refused")
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == UNREADABLE, "the failure starts the pause"
+    calls = len(lookup.calls)
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == UNREADABLE, "inside the pause the held version is not used"
+    assert len(lookup.calls) == calls, "the answer came from the pause"
+
+
 def test_deleted_user_is_revoked_not_bridged(lookup):
     security.check_token_version("tok", "u1", 3)
     lookup.error = security.TokenRevokedError("auth-service 404")

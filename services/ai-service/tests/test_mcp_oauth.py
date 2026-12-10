@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from starlette.applications import Starlette
 from starlette.routing import Route
 
@@ -48,6 +49,40 @@ async def test_401_is_the_plain_one_when_oauth_is_off(monkeypatch):
     # on without an issuer is off as well
     res = await unauthenticated(monkeypatch, MCP_ENABLED="true", MCP_OAUTH_ENABLED="true")
     assert "resource_metadata" not in res.headers["www-authenticate"]
+
+
+async def post_with(monkeypatch, verifier, token="Bearer oauth-token"):
+    for k in ("MCP_ENABLED", "MCP_OAUTH_ENABLED", "MCP_OAUTH_ISSUER"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("MCP_ENABLED", "true")
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    app = Starlette(routes=[Route(mcp_server.MCP_PATH, mcp_server.build_mcp_app(server, verifier))])
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://kubeast") as client:
+        return await client.post(mcp_server.MCP_PATH, json=BODY, headers={**HEADERS, "Authorization": token})
+
+
+def _lookup_fails(monkeypatch, status):
+    def decode(_token):
+        raise HTTPException(status_code=status, detail="x", headers={"Retry-After": "5"} if status == 503 else None)
+
+    monkeypatch.setattr(mcp_server, "decode_access_token", decode)
+
+
+@pytest.mark.asyncio
+async def test_a_token_that_cannot_be_checked_now_gets_503_with_retry_after(monkeypatch):
+    _lookup_fails(monkeypatch, 503)
+    res = await post_with(monkeypatch, mcp_server.KubeastTokenVerifier("http://auth.test"))
+    assert res.status_code == 503
+    assert res.headers["retry-after"] == "5"
+    assert "www-authenticate" not in res.headers
+
+
+@pytest.mark.asyncio
+async def test_a_wrong_token_still_gets_401_invalid_token(monkeypatch):
+    _lookup_fails(monkeypatch, 401)
+    res = await post_with(monkeypatch, mcp_server.KubeastTokenVerifier("http://auth.test"))
+    assert res.status_code == 401
+    assert 'error="invalid_token"' in res.headers["www-authenticate"]
 
 
 def test_issuer_is_empty_unless_mcp_and_oauth_are_both_on(monkeypatch):

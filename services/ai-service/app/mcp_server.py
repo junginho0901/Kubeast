@@ -35,8 +35,11 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
+from starlette.authentication import AuthenticationError
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.authentication import AuthenticationMiddleware
+from starlette.requests import HTTPConnection
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.security import TokenPayload, decode_access_token, hop_headers
@@ -213,6 +216,25 @@ def payload_of(token: AccessToken) -> TokenPayload:
     )
 
 
+class TokenUnverifiable(AuthenticationError):
+    """The token could not be checked right now (auth-service cannot answer): not a verdict on the token. The app answers it
+    with 503 and Retry-After, where an unknown or wrong token gets the SDK's 401."""
+
+    def __init__(self, retry_after: str):
+        super().__init__("Session could not be checked; try again")
+        self.retry_after = retry_after
+
+
+def _unverifiable_answer(conn: HTTPConnection, exc: Exception) -> Response:
+    if isinstance(exc, TokenUnverifiable):
+        return JSONResponse(
+            {"error": "temporarily_unavailable", "error_description": str(exc)},
+            status_code=503,
+            headers={"Retry-After": exc.retry_after},
+        )
+    return JSONResponse({"error": "invalid_token"}, status_code=400)
+
+
 class KubeastTokenVerifier:
     """TokenVerifier for the SDK's bearer middleware.
 
@@ -240,7 +262,9 @@ class KubeastTokenVerifier:
             try:
                 payload = await anyio.to_thread.run_sync(decode_access_token, jwt_token)
                 break
-            except HTTPException:
+            except HTTPException as e:
+                if e.status_code == 503:
+                    raise TokenUnverifiable((e.headers or {}).get("Retry-After", "5")) from e
                 # A cached exchange goes stale when auth-service revokes the user's
                 # tokens (a role change, an approved access request): exchange once
                 # more so the new permissions apply now, not after the cache TTL.
@@ -626,6 +650,7 @@ def build_mcp_app(server: KubeastMCPServer, verifier: Optional[KubeastTokenVerif
     return AuthenticationMiddleware(
         AuthContextMiddleware(RequireAuthMiddleware(_as_the_chat_streams(inner), required_scopes=[], resource_metadata_url=metadata_url)),
         backend=BearerAuthBackend(verifier),
+        on_error=_unverifiable_answer,
     )
 
 

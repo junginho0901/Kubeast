@@ -21,7 +21,7 @@ async function rpc(request: APIRequestContext, token: string, method: string, pa
 }
 
 test.describe('MCP OAuth sign-in', () => {
-  test('a client registers, is consented to one cluster, and its code works once with its verifier', async ({ request }) => {
+  test('a client registers, is consented to one cluster, and a wrong verifier gets no token and spends its code', async ({ request }) => {
     test.setTimeout(120_000)
     const meta = await request.get('/.well-known/oauth-authorization-server', { failOnStatusCode: false })
     test.skip(meta.status() !== 200, 'mcp.oauth.enabled is off')
@@ -66,12 +66,13 @@ test.describe('MCP OAuth sign-in', () => {
     const code = back.searchParams.get('code') as string
     expect(code).toBeTruthy()
 
-    // A wrong verifier gets nothing; the right one gets the pair; the code works once.
+    // A wrong verifier gets nothing and uses the code up; the right verifier on the same code is then refused too.
     const form = (extra: Record<string, string>) => ({ form: { client_id: clientId, redirect_uri: REDIRECT, resource, ...extra }, failOnStatusCode: false })
     const wrong = await request.post('/api/v1/auth/oauth/token', form({ grant_type: 'authorization_code', code, code_verifier: b64url(crypto.randomBytes(32)) }))
     expect(wrong.status()).toBe(400)
     const again = await request.post('/api/v1/auth/oauth/token', form({ grant_type: 'authorization_code', code, code_verifier: verifier }))
-    expect(again.status(), 'the code was spent by the failed try or works once').toBeGreaterThanOrEqual(200)
+    expect(again.status(), 'the code was spent by the failed try').toBe(400)
+    expect((await again.json()).access_token).toBeUndefined()
   })
 
   test('with a fresh code the token lists tools with the chosen cluster and a revoked grant stops it', async ({ request }) => {
