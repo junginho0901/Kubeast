@@ -126,7 +126,7 @@ test.describe('A delete says what it deleted', () => {
     await expect.poll(gone('pod/e2e-ds-pod'), { timeout: 20_000 }).toBe(true)
     await expect(notice.locator('p')).toHaveText([`Deleted: Pod/e2e-ds-pod (${NS})`])
 
-    await page.getByRole('link', { name: 'Dashboard', exact: true }).first().click()
+    await page.getByRole('link', { name: 'Overview', exact: true }).first().click()
     await expect(page).toHaveURL(/\/(\?|$)/)
     await expect(notice).toHaveCount(0)
   })

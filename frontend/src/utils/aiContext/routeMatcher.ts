@@ -30,7 +30,7 @@ type StaticEntry = {
 
 // App.tsx 기준 정적 경로 매핑
 const STATIC_MAP: Record<string, StaticEntry> = {
-  '/':                                    { pageType: 'dashboard',     titleKey: 'nav.dashboard',         pageTitle: '대시보드' },
+  '/':                                    { pageType: 'dashboard',     titleKey: 'nav.dashboard',         pageTitle: '개요'},
   '/cluster/namespaces':                  { pageType: 'resource-list', resourceKind: 'Namespace',       titleKey: 'nav.namespaces',        pageTitle: '네임스페이스' },
   '/cluster/nodes':                       { pageType: 'resource-list', resourceKind: 'Node',            titleKey: 'nav.nodes',             pageTitle: '노드' },
   '/cluster/search':                      { pageType: 'search',                                         titleKey: 'nav.advancedSearch',    pageTitle: '고급 검색' },

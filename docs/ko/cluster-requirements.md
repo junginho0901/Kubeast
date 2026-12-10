@@ -23,7 +23,7 @@ Kubeast가 등록한 클러스터에 설치하는 것은 노드 셸 파드 하�
 | --- | --- | --- | --- |
 | 전체 | Kubeast 권한(RBAC) — §1 | `auth.impersonation.enabled`(켬) | 클러스터가 사용자 요청을 403으로 거부 |
 | 알림 → AI 조사 | 조사 신원 RBAC — §1, Kubeast로 웹훅을 보내는 Alertmanager 또는 Grafana 알림 — §13 | `features.alertInvestigation.enabled`(끔) | 알림이 오지 않거나, 조사용 읽기 도구가 클러스터에서 403 |
-| 노드·파드 사용량, Monitoring, 최적화(대체 수단) | metrics-server — §2 | — | 대시보드 상위 리소스, Monitoring, 노드 페이지 상단 카드가 모든 사용자에게 "이 클러스터에 메트릭 서버가 없습니다"를 표시(클러스터의 API discovery로 판정, §2), 노드 드로어의 사용량은 비고, 최적화는 "없음" |
+| 노드·파드 사용량, Monitoring, 최적화(대체 수단) | metrics-server — §2 | — | 개요 상위 리소스, Monitoring, 노드 페이지 상단 카드가 모든 사용자에게 "이 클러스터에 메트릭 서버가 없습니다"를 표시(클러스터의 API discovery로 판정, §2), 노드 드로어의 사용량은 비고, 최적화는 "없음" |
 | 드로어·대시보드 그래프, 최적화, 스토리지 분석 | Prometheus + 지표 수집기 — §3 | `features.prometheus.enabled`(**끔**) | 그래프 영역이 숨겨지고, 최적화는 metrics-server 순간값 사용 |
 | 비용(Cost), 최적화 비용 열 | OpenCost — §4 | `features.cost.enabled`(켬) | "OpenCost 없음" 안내, 비용 열 없음 |
 | 정책 보고서 | PolicyReport CRD와 보고서를 만드는 도구 — §5 | `features.policyReports.enabled`(켬) | "설치 안 됨" 안내 |
@@ -147,7 +147,7 @@ kubectl --context <cluster> auth can-i get secrets -A --as=kubeast:investigator 
 
 그룹별 읽기 권한 확인 (`auth.impersonation.sharedReadChecks.enabled`, 기본 꺼짐. compose에서는 `SHARED_READ_CHECKS`).
 
-대시보드의 개수, 네임스페이스와 노드 목록, 부여의 네임스페이스, Pods 페이지, Cluster View의 노드는 `kubeast:cache`가 수집한 데이터를 표시합니다. Kubeast는 표시할 데이터를 사용자가 list 또는 get할 수 있는지 클러스터에 확인하고(SelfSubjectAccessReview) 결과를 최대 1분 동안 기억하고, 클러스터의 RBAC 객체가 그 결과를 바꾸면 즉시 지웁니다(위 목록의 RBAC watch 참고).
+개요의 개수, 네임스페이스와 노드 목록, 부여의 네임스페이스, Pods 페이지, Cluster View의 노드는 `kubeast:cache`가 수집한 데이터를 표시합니다. Kubeast는 표시할 데이터를 사용자가 list 또는 get할 수 있는지 클러스터에 확인하고(SelfSubjectAccessReview) 결과를 최대 1분 동안 기억하고, 클러스터의 RBAC 객체가 그 결과를 바꾸면 즉시 지웁니다(위 목록의 RBAC watch 참고).
 
 이 설정을 켜면 그룹 구성이 같은 사용자들의 읽기 권한을 한 번에 확인합니다. 사용자 이름은 `kubeast:group-check:<16진수 여덟 자리>`로 보내고 그룹은 실제 사용자와 동일하게 보냅니다. 사용자 본인으로 확인했을 때와 마찬가지로 허용 결과는 남은 1분 이내에서 재사용하며, 그룹 구성이 같은 사용자에게만 적용합니다.
 
@@ -275,8 +275,8 @@ VictoriaMetrics는 Prometheus 질의 API를 제공하므로 화면과 AI 도구�
 | 지표 | 내는 곳 | 쓰는 화면 |
 | --- | --- | --- |
 | `container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`(라벨 `namespace`·`pod`·`container`) | kubelet의 cAdvisor(`/metrics/cadvisor`) | 최적화 표, Pod·워크로드·Service·Namespace 드로어 |
-| `node_cpu_seconds_total`, `node_memory_MemAvailable_bytes`·`MemTotal_bytes`, `node_filesystem_avail_bytes`·`size_bytes`(`mountpoint="/"`), `node_load1`, `node_network_*_bytes_total`, `node_disk_*_bytes_total` — 또는 아래 hostmetrics 이름 | node-exporter 또는 OpenTelemetry Collector `hostmetrics` | 대시보드, 노드 드로어 |
-| `kube_pod_info`, `kube_pod_container_status_restarts_total`, `kube_horizontalpodautoscaler_status_current_replicas` | kube-state-metrics | 대시보드, Namespace·워크로드·HPA 드로어 |
+| `node_cpu_seconds_total`, `node_memory_MemAvailable_bytes`·`MemTotal_bytes`, `node_filesystem_avail_bytes`·`size_bytes`(`mountpoint="/"`), `node_load1`, `node_network_*_bytes_total`, `node_disk_*_bytes_total` — 또는 아래 hostmetrics 이름 | node-exporter 또는 OpenTelemetry Collector `hostmetrics` | 개요, 노드 드로어 |
+| `kube_pod_info`, `kube_pod_container_status_restarts_total`, `kube_horizontalpodautoscaler_status_current_replicas` | kube-state-metrics | 개요, Namespace·워크로드·HPA 드로어 |
 | `kube_deployment_spec_replicas`, `kube_statefulset_replicas`(라벨 `namespace`와 `deployment` 또는 `statefulset`) | kube-state-metrics | `ai.quietChanges`를 켠 AI 도구 `timeline`의 changes 보기: 지정한 네임스페이스에서 워크로드마다 기간 동안의 레플리카 수. 없으면 `summary.notes.replica_history`가 그렇게 말하고 보기의 나머지는 그대로입니다. 확인: Prometheus 화면에서 `kube_deployment_spec_replicas{namespace="<ns>"}` |
 | kube-state-metrics의 `kube_pod_container_status_restarts_total`, `kube_pod_container_resource_limits`(`resource="memory"`), cAdvisor의 `container_cpu_cfs_periods_total`, `container_cpu_cfs_throttled_periods_total`, `container_memory_working_set_bytes`(라벨 `namespace`·`pod`·`container`) | kube-state-metrics, kubelet의 cAdvisor | AI의 미리 좁히기(`anomaly_rank`): 재시작, CPU 걸림, limit 대비 메모리 |
 | `container_cpu_usage_seconds_total`, `container_cpu_cfs_periods_total`, `container_cpu_cfs_throttled_periods_total`, kubelet이 내면 `container_pressure_cpu_waiting_seconds_total`(라벨 `namespace`·`pod`·`container`와, 노드를 담은 `node` 또는 `instance`), `node_cpu_seconds_total` 또는 `system_cpu_time_seconds_total{cpu,state}`, `node_pressure_cpu_waiting_seconds_total` | kubelet의 cAdvisor, node-exporter 또는 hostmetrics | AI의 노드 이웃(`get_node_metrics`의 `node`): 코어, CPU 걸림, CPU를 기다린 시간, CPU별 사용 비율 |

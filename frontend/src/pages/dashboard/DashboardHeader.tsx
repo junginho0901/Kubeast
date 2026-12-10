@@ -19,7 +19,7 @@ export function DashboardHeader({ clusterVersion, isRefreshing, onRefresh }: Pro
   return (
     <div className="page-head items-start">
       <div>
-        <h1 className="text-3xl font-semibold text-ink">{tr('dashboard.title', 'Cluster Dashboard')}</h1>
+        <h1 className="text-3xl font-semibold text-ink">{tr('dashboard.title', 'Overview')}</h1>
         <p className="mt-2 text-slate-400">
           {tr('dashboard.subtitle', 'Get a quick overview of your Kubernetes cluster.')}
         </p>

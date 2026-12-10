@@ -436,11 +436,11 @@
     - 둘 다 없는 커스텀 역할은 클러스터에서 무엇을 바인딩했는지와 관계없이 목록을 읽지 못하고, 권한 없음 안내에 필요한 권한이 표시됩니다. 역할 화면에서 만드는 새 역할은 만든 사람이 부여할 수 있으면 `resource.objects.read`를 선택한 상태로 시작하고, API로 만드는 역할은 입력한 내용 그대로 만듭니다.
     - v0.7.6으로 올리면 권한은 있지만 위 와일드카드가 없는 커스텀 역할에 `resource.objects.read`가 추가됩니다(마이그레이션 22). 기존에 읽을 수 있던 항목은 그대로 읽고 로그·Helm·Cost는 새로 열리지 않습니다. `admin.*` 키만 있는 역할은 클러스터에 부여된 경우에만 추가됩니다. 이 키는 클러스터가 아니라 페이지를 열기 때문입니다. 추가된 역할을 클러스터에서 받은 사람은 한 번 다시 로그인해야 합니다. 기존 토큰에는 이 권한이 없기 때문입니다.
   - `menu.*`는 사이드바 그룹별 메뉴 표시만 제어합니다. 역할 창에도 이 범위가 표시됩니다. 메뉴가 숨겨져도 주소로 화면을 열거나 AI로 읽을 수 있으며, 실제 접근은 앞서 설명한 읽기 권한과 클러스터가 허용하는 범위로 제한됩니다. 기본 역할은 모두 `menu.*`를 가지므로 메뉴 그룹을 숨길 수 있는 대상은 커스텀 역할뿐입니다.
-    - Core(대시보드·Cluster View·Monitoring·Alerts·Cost·AI Chat·Resource Graph·Change History·Advanced Search)는 `menu.dashboard`입니다. Alerts·Cost·AI Chat은 해당 기능을 켰을 때만 나타납니다.
+    - Core(개요·Cluster View·Monitoring·Alerts·Cost·AI Chat·Resource Graph·Change History·Advanced Search)는 `menu.dashboard`입니다. Alerts·Cost·AI Chat은 해당 기능을 켰을 때만 나타납니다.
     - Cluster와 Custom resources에는 `menu.cluster`가 필요합니다.
     - Workloads·Storage·Network·Gateway·GPU·Security·Configuration·Helm에는 각각 같은 이름의 키가 필요합니다.
     - Admin은 각 관리 화면의 권한이 있는 사람에게 표시됩니다(`frontend/src/utils/adminAccess.ts`: User Management `admin.users.read`, Audit Logs `admin.audit.read`, Role Management `admin.roles.create/update/delete` 중 하나 …). 따라서 관리 권한 일부만 가진 커스텀 역할은 해당 화면만 보고 엽니다. 관리 권한은 화면만 열고 클러스터는 열지 않습니다. 모든 클러스터에 접근하는 권한은 `*`뿐입니다. 권한이 없는 클러스터에서 전역 관리 키로 열리는 것은 해당 화면이 읽는 내용뿐입니다. `admin.hygiene.*`는 Cluster Hygiene, `admin.clusters.create`·`.update`는 클러스터 편집 창의 저장소 상태와 `/cluster/features`를 엽니다. 세션 녹화는 클러스터를 넘는 예외입니다([자세히](security-audit.md#세션-기록-exec--노드-셸)).
-- **대시보드 개수**(네임스페이스·파드·노드 …)는 클러스터별 informer 캐시(`kubeast:cache` 신원)에서 셉니다.
+- **개요 개수**(네임스페이스·파드·노드 …)는 클러스터별 informer 캐시(`kubeast:cache` 신원)에서 셉니다.
   사용자 신원이 네임스페이스를 list할 수 있는지(SelfSubjectAccessReview, 60초 캐시) 먼저 확인하고, 불가능하면 403을 반환합니다.
   그룹에 아직 바인딩되지 않은 커스텀 역할이나 네임스페이스 하나에만 묶인 사용자가 클러스터 전체 개수를 보지 못하게 하기 위해서입니다.
 - **Pods 목록**은 같은 캐시에서 서버가 페이지 단위로 보냅니다. 캐시는 파드마다 작은 줄 하나(약 0.4KB)를 저장하므로, 파드 10만 개 클러스터에서도 브라우저는 전체 파드가 아니라 한 페이지만 받습니다.
@@ -457,7 +457,7 @@
   - 창의 "그래프에 이 묶음 펼치기"나 "모두 펼치기"를 누르면 이전처럼 파드를 하나씩 그립니다. 파드가 2,000개를 넘으면 모두 펼치기 전에 한 번 확인합니다.
   - 파드는 500개씩 받아 짧은 줄로 저장하므로 파드가 많은 네임스페이스도 통째로 저장하지 않습니다.
   - 키보드 포커스가 있는 상자에서 Enter를 누르면 클릭과 같은 동작을 합니다. 상자의 상세 창을 열고, 묶음이면 파드 목록을 엽니다. Space는 이전처럼 선택만 합니다. 상세 창이나 목록을 닫으면 포커스가 상자로 돌아갑니다.
-- **그 밖의 파드 목록**도 같은 서버 페이지에서 표시할 항목만 받습니다. RuntimeClass·PriorityClass·ClusterRoleBinding 상세 창은 해당 리소스를 사용하는 파드를 10개씩 받습니다. Dashboard의 Pods 창은 그림에서 고른 phase와 검색 조건을 서버가 거른 파드를 50개씩 받습니다. Monitoring Pods는 사용량과 함께 파드마다 limit을 받습니다. Cluster Hygiene는 파드를 500개씩 받는 대로 점검하고 결과만 남깁니다. 네트워크 흐름에는 모든 파드의 워크로드 이름을 붙입니다(전에는 네임스페이스당 5,000개까지).
+- **그 밖의 파드 목록**도 같은 서버 페이지에서 표시할 항목만 받습니다. RuntimeClass·PriorityClass·ClusterRoleBinding 상세 창은 해당 리소스를 사용하는 파드를 10개씩 받습니다. 개요의 Pods 창은 그림에서 고른 phase와 검색 조건을 서버가 거른 파드를 50개씩 받습니다. Monitoring Pods는 사용량과 함께 파드마다 limit을 받습니다. Cluster Hygiene는 파드를 500개씩 받는 대로 점검하고 결과만 남깁니다. 네트워크 흐름에는 모든 파드의 워크로드 이름을 붙입니다(전에는 네임스페이스당 5,000개까지).
 - **파드 상세 창**의 Status 항목에는 Pods 목록·kubectl과 같은 글자를 표시합니다. Reason·Message에는 파드 자체의 값(`Evicted`와 그 까닭)을, Last state에는 컨테이너별로 직전 종료 이유와 종료 코드·시각을 표시합니다. 모든 상세 창의 파드 표도 phase가 아닌 같은 Status를 표시합니다.
 - **노드 상세 창**의 Allocated resources는 로그인한 사용자가 조회할 수 있는 파드를 기준으로 계산하며 `kubectl describe node`와 값이 같습니다. 권한이 특정 네임스페이스로 제한되면 해당 범위의 파드만 집계하고 화면에 범위를 표시합니다. 파드를 읽을 수 없으면 0 대신 이유를 보여 줍니다. "Ready 변경 후"는 Ready 조건이 마지막으로 바뀐 뒤 경과한 시간입니다. API에는 가동 시간 필드가 없습니다.
 - **초기화 중인 파드**는 Pods 목록·다른 파드 목록·상세 창에서 kubectl과 같은 STATUS·READY·RESTARTS로 표시합니다. `Init:Error`·`Init:CrashLoopBackOff`·`Init:1/2`와 init 컨테이너의 재시작 수를 표시하며, `PodInitializing`·0으로 표시하지 않습니다. 네이티브 사이드카(`restartPolicy: Always`인 init 컨테이너)도 kubectl처럼 READY에 셉니다.
@@ -484,11 +484,11 @@
       - 노드 drain
       - 노드 셸
       - Hygiene 보고
-    - 요약 화면은 부여된 네임스페이스의 항목을 보여 주고, 그 밖에서 클러스터가 거절한 항목은 이름을 알립니다. 대시보드와 Cluster View는 네임스페이스의 객체를 세고 Node를 표시합니다. Monitoring의 Nodes 탭은 Node와 metrics를 표시하고, Pods 탭은 네임스페이스의 파드를 표시합니다. Custom resource 인스턴스는 CRD 목록을 읽지 못하면 그 이름을 알립니다. Timeline·GPU Pods·리소스 그래프는 읽을 수 있는 항목을 거절하지 않습니다. GPU Dashboard와 GPU Nodes(숫자가 노드의 것)와 Alerts(라벨을 네임스페이스로 가를 수 없음)는 이런 부여에서 닫혀 있으며 그렇게 알립니다.
+    - 요약 화면은 부여된 네임스페이스의 항목을 보여 주고, 그 밖에서 클러스터가 거절한 항목은 이름을 알립니다. 개요와 Cluster View는 네임스페이스의 객체를 세고 Node를 표시합니다. Monitoring의 Nodes 탭은 Node와 metrics를 표시하고, Pods 탭은 네임스페이스의 파드를 표시합니다. Custom resource 인스턴스는 CRD 목록을 읽지 못하면 그 이름을 알립니다. Timeline·GPU Pods·리소스 그래프는 읽을 수 있는 항목을 거절하지 않습니다. GPU Dashboard와 GPU Nodes(숫자가 노드의 것)와 Alerts(라벨을 네임스페이스로 가를 수 없음)는 이런 부여에서 닫혀 있으며 그렇게 알립니다.
     - 네임스페이스에 속하지 않는 객체(Node, PV, ClusterRole, CRD)는 지금처럼 클러스터 RBAC이 답합니다. `/cluster/can-i`는 범위 밖의 네임스페이스에 묻지 않고 no를 반환합니다.
     - 네임스페이스 목록은 부여 목록 그대로 표시합니다.
     - "전체 네임스페이스" 조회는 목록의 네임스페이스를 하나씩 조회한 뒤 합칩니다.
-    - 대시보드 개수도 해당 범위 안에서만 셉니다(`scoped: true`, 노드·PV는 0).
+    - 개요 개수도 해당 범위 안에서만 셉니다(`scoped: true`, 노드·PV는 0).
   - AI 도구와 MCP는 `namespace`를 반드시 받아야 합니다. 부여된 네임스페이스와 함께 주어도 `all_namespaces`는 거절하며, 클러스터 전체 도구(노드 메트릭·apply·create·API 목록·클러스터 설정)도 거절합니다.
     - 다음 여덟 도구는 화면처럼 스스로 범위 안에서만 읽으므로 네임스페이스 없이도 됩니다: `issues`, `cost`, `k8s_find_resource`, `gitops_status`, `storage_summary`, `timeline`, `gpu`, `get_cluster_overview`. `get_cluster_overview`는 대시보드 개수를 답하고, 노드·PV는 세지 않은 값(null)을 반환합니다. `k8s_explain`과 `clusters_list`는 객체 데이터를 읽지 않습니다.
   - 클러스터 쪽 신원은 `kubeast:role:<slug>` 그룹이므로 **각 네임스페이스에 RoleBinding을 묶기 전에는 클러스터가 거부합니다**.

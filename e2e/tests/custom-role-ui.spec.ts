@@ -106,7 +106,7 @@ test.describe('custom role in the UI', () => {
       await page.waitForFunction(() => !document.querySelector('input[autocomplete="email"]'), { timeout: 20_000 })
       const nav = page.getByTestId('sidebar-nav')
       await expect(nav).toBeVisible()
-      await expect(nav.getByRole('link', { name: /^Dashboard$|^대시보드$/ })).toBeVisible()
+      await expect(nav.getByRole('link', { name: /^Overview$|^개요$/ })).toBeVisible()
       const groupText = (await nav.innerText()).toUpperCase()
       expect(groupText).toContain('CORE')
       expect(groupText).toContain('WORKLOADS')

@@ -414,7 +414,7 @@
     "customResources": "Custom resources",
     "helm": "Helm",
     "admin": "Admin",
-    "dashboard": "Dashboard",
+    "dashboard": "Overview",
     "clusterView": "Cluster View",
     "monitoring": "Monitoring",
     "alerts": "Alerts",
@@ -2450,7 +2450,7 @@
       "openHint": "Open details"
     },
     "metricsServerHint": "metrics-server is missing or not answering.",
-    "title": "Dashboard",
+    "title": "Overview",
     "subtitle": "Get a quick overview of your Kubernetes cluster.",
     "clusterVersion": "Cluster version: {{version}}",
     "refreshTitle": "Force refresh",
@@ -4001,7 +4001,7 @@
       "permission": {
         "all": "All permissions",
         "menu_all": "All menus",
-        "menu_dashboard": "Core menus (Dashboard, Cluster View, Monitoring, Alerts, Cost, AI Chat …)",
+        "menu_dashboard": "Core menus (Overview, Cluster View, Monitoring, Alerts, Cost, AI Chat …)",
         "menu_workloads": "Workloads",
         "menu_network": "Network",
         "menu_storage": "Storage",
@@ -4314,7 +4314,7 @@
       "dashboard": [
         "What looks the most dangerous on this screen right now?",
         "Based on the Pod status distribution shown here, is the cluster healthy?",
-        "Is there anything on this dashboard I need to act on immediately?"
+        "Is there anything on this screen I need to act on immediately?"
       ],
       "resourceList": [
         "Which item in this list looks the most problematic?",
