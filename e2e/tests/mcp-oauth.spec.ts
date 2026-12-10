@@ -16,6 +16,11 @@ const REDIRECT = 'http://127.0.0.1:8976/callback'
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 const b64url = (b: Buffer) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
+// Off is the answer a gateway without the OAuth locations gives: not found, or the web app's page in place of the document.
+// Any other status (a 5xx, a 401) is a failure, not a skip.
+const oauthIsOff = (res: { status(): number; headers(): Record<string, string> }) =>
+  res.status() === 404 || (res.status() === 200 && !(res.headers()['content-type'] ?? '').includes('json'))
+
 async function rpc(request: APIRequestContext, token: string, method: string, params?: object) {
   return request.post(MCP, { headers: { ...RPC, Authorization: `Bearer ${token}` }, data: { jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }, failOnStatusCode: false })
 }
@@ -24,7 +29,8 @@ test.describe('MCP OAuth sign-in', () => {
   test('a client registers, is consented to one cluster, and a wrong verifier gets no token and spends its code', async ({ request }) => {
     test.setTimeout(120_000)
     const meta = await request.get('/.well-known/oauth-authorization-server', { failOnStatusCode: false })
-    test.skip(meta.status() !== 200, 'mcp.oauth.enabled is off')
+    test.skip(oauthIsOff(meta), 'mcp.oauth.enabled is off')
+    expect(meta.status(), 'the discovery document is served when mcp.oauth.enabled is on').toBe(200)
     const as = await meta.json()
     expect(as.code_challenge_methods_supported).toEqual(['S256'])
     expect(as.client_id_metadata_document_supported).toBe(false)
@@ -78,7 +84,8 @@ test.describe('MCP OAuth sign-in', () => {
   test('with a fresh code the token lists tools with the chosen cluster and a revoked grant stops it', async ({ request }) => {
     test.setTimeout(120_000)
     const meta = await request.get('/.well-known/oauth-authorization-server', { failOnStatusCode: false })
-    test.skip(meta.status() !== 200, 'mcp.oauth.enabled is off')
+    test.skip(oauthIsOff(meta), 'mcp.oauth.enabled is off')
+    expect(meta.status(), 'the discovery document is served when mcp.oauth.enabled is on').toBe(200)
     const prm = await request.get(`/.well-known/oauth-protected-resource${MCP}`)
     const resource = (await prm.json()).resource as string
     const reg = await request.post('/api/v1/auth/oauth/register', { data: { client_name: 'e2e fake agent 2', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none' } })
