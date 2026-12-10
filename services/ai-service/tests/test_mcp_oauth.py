@@ -65,4 +65,9 @@ def test_protected_resource_metadata_names_the_mcp_address_and_one_server():
     assert doc["resource"] == ISSUER + "/api/v1/ai/mcp"
     assert doc["authorization_servers"] == [ISSUER]
     assert doc["bearer_methods_supported"] == ["header"]
-    assert "mcp:read" in doc["scopes_supported"]
+    assert doc["scopes_supported"] == ["mcp:read"]
+
+
+def test_protected_resource_metadata_offers_write_only_with_the_write_tools(monkeypatch):
+    monkeypatch.setenv("MCP_WRITE_TOOLS", "true")
+    assert mcp_flags.protected_resource_metadata(ISSUER)["scopes_supported"] == ["mcp:read", "mcp:write"]

@@ -179,6 +179,7 @@ func protectedAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, roleHan
 		r.With(sessionOnly("user.oauth.consent")).Post("/oauth/consent", authHandler.OAuthConsent)
 		r.Get("/oauth/grants", authHandler.OAuthListGrants)
 		r.With(sessionOnly("user.oauth.revoke")).Delete("/oauth/grants/{id}", authHandler.OAuthRevokeGrant)
+		r.Delete("/admin/oauth/clients/{id}", authHandler.OAuthAdminDeleteClient)
 	}
 	r.Get("/admin/users/{user_id}/api-keys", authHandler.AdminListUserAPIKeys)
 	r.Delete("/admin/users/{user_id}/api-keys/{id}", authHandler.AdminDeleteUserAPIKey)

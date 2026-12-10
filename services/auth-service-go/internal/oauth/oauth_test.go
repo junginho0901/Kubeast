@@ -35,7 +35,56 @@ func newMem() *memStore {
 	return &memStore{clients: map[string]Client{}, grants: map[string]*Grant{}, codes: map[string]*memCode{}, refresh: map[string]*memRefresh{}}
 }
 
-func (m *memStore) CountClients(context.Context) (int, error) { return len(m.clients), nil }
+func (m *memStore) CountUnusedClients(_ context.Context, since time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for id, c := range m.clients {
+		if c.CreatedAt.Before(since) || m.clientUsed(id) {
+			continue
+		}
+		n++
+	}
+	return n, nil
+}
+
+func (m *memStore) clientUsed(id string) bool {
+	for _, g := range m.grants {
+		if g.ClientID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *memStore) DeleteClient(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.clients[id]; !ok {
+		return ErrNotFound
+	}
+	delete(m.clients, id)
+	return nil
+}
+
+func (m *memStore) DeleteStale(_ context.Context, unusedBefore, endedBefore time.Time, _ int) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var n int64
+	for id, c := range m.clients {
+		if c.CreatedAt.Before(unusedBefore) && !m.clientUsed(id) {
+			delete(m.clients, id)
+			n++
+		}
+	}
+	for id, g := range m.grants {
+		if g.RevokedAt != nil && g.RevokedAt.Before(endedBefore) {
+			delete(m.grants, id)
+			n++
+		}
+	}
+	return n, nil
+}
 func (m *memStore) CreateClient(_ context.Context, c Client) error {
 	m.clients[c.ID] = c
 	return nil
@@ -156,7 +205,7 @@ func newFixture(t *testing.T) *fixture {
 
 func (f *fixture) approve(t *testing.T, redirect, challenge string) string {
 	t.Helper()
-	to, err := f.svc.Approve(context.Background(), Approval{UserID: "u1", Client: f.client, RedirectURI: redirect, CodeChallenge: challenge,
+	_, to, err := f.svc.Approve(context.Background(), Approval{UserID: "u1", Client: f.client, RedirectURI: redirect, CodeChallenge: challenge,
 		State: "st", Resource: testResource, ClusterIDs: []string{"c1"}, RoleCeiling: "Read", ExpiresAt: f.clock.Add(24 * time.Hour)})
 	if err != nil {
 		t.Fatal(err)
@@ -375,9 +424,67 @@ func TestRegisterRules(t *testing.T) {
 		t.Error("plain http off loopback")
 	}
 	for i := len(f.store.clients); i < MaxClients; i++ {
-		f.store.clients[string(rune('a'+i%26))+time.Duration(i).String()] = Client{}
+		f.store.clients["kbo_fill"+time.Duration(i).String()] = Client{ID: "kbo_fill" + time.Duration(i).String(), CreatedAt: *f.clock}
 	}
 	if _, err := f.svc.Register(ctx, "x", []string{"https://a.example.com/cb"}); !errors.Is(err, ErrTooManyClients) {
 		t.Errorf("the registry is capped: %v", err)
+	}
+}
+
+func TestTheCapIsNotAPermanentLockOut(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	for i := 0; i < MaxClients; i++ {
+		id := "kbo_fill" + time.Duration(i).String()
+		f.store.clients[id] = Client{ID: id, CreatedAt: *f.clock}
+	}
+	if _, err := f.svc.Register(ctx, "x", []string{"https://a.example.com/cb"}); !errors.Is(err, ErrTooManyClients) {
+		t.Fatalf("full: %v", err)
+	}
+	*f.clock = f.clock.Add(UnusedClientTTL + time.Minute)
+	if _, err := f.svc.Register(ctx, "x", []string{"https://a.example.com/cb"}); err != nil {
+		t.Errorf("registrations nobody used stop counting after a day: %v", err)
+	}
+}
+
+func TestSweepRemovesUnusedClientsAndKeepsUsedOnes(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	_, ch := verifierAndChallenge()
+	f.approve(t, "https://app.example.com/cb", ch)
+	f.store.clients["kbo_old"] = Client{ID: "kbo_old", CreatedAt: f.clock.Add(-2 * UnusedClientTTL)}
+	f.store.clients["kbo_new"] = Client{ID: "kbo_new", CreatedAt: *f.clock}
+	n, err := f.svc.Sweep(ctx)
+	if err != nil || n != 1 {
+		t.Fatalf("swept %d, %v", n, err)
+	}
+	if _, ok := f.store.clients["kbo_old"]; ok {
+		t.Error("an old unused client is removed")
+	}
+	if _, ok := f.store.clients["kbo_new"]; !ok {
+		t.Error("a new client stays")
+	}
+	if _, ok := f.store.clients[f.client.ID]; !ok {
+		t.Error("a client with a grant stays")
+	}
+}
+
+func TestAdministratorDeleteClient(t *testing.T) {
+	f := newFixture(t)
+	if err := f.svc.DeleteClient(context.Background(), f.client.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.DeleteClient(context.Background(), f.client.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a second delete: %v", err)
+	}
+}
+
+func TestWriteIsNotOfferedOrGrantedWithTheWriteToolsOff(t *testing.T) {
+	f := newFixture(t)
+	_, ch := verifierAndChallenge()
+	_, _, err := f.svc.Approve(context.Background(), Approval{UserID: "u1", Client: f.client, RedirectURI: "https://app.example.com/cb", CodeChallenge: ch,
+		State: "st", Resource: testResource, ClusterIDs: []string{"c1"}, RoleCeiling: "Write", ExpiresAt: f.clock.Add(time.Hour)})
+	if err == nil {
+		t.Error("Write is refused while the MCP write tools are off")
 	}
 }

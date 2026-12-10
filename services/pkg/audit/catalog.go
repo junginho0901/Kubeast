@@ -64,6 +64,7 @@ func coreActions() ActionDeclaration {
 		"user.oauth.token",
 		"user.oauth.refresh",
 		"user.oauth.revoke",
+		"admin.oauth.client.delete",
 		"admin.oidc.groups.read",
 		"admin.roles.create",
 		"admin.roles.update",

@@ -600,7 +600,7 @@ mcp:
     issuer: https://kubeast.example.com # 게이트웨이의 공개 주소(사람들이 접속하는 그대로, 경로 없음)
 ```
 
-API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 게이트웨이 위치 `/.well-known/oauth-authorization-server`와 `/.well-known/oauth-protected-resource`, 토큰·등록·회수 경로의 요청 제한, 동의 화면과 계정 화면의 허가 목록을 더합니다. 꺼져 있으면 이 중 아무것도 없고 렌더도 이전과 같습니다. `mcp.enabled`가 없거나 `issuer`에 경로가 있으면 렌더가 멈춥니다. 에이전트 쪽 사용법은 [AI 알림](ai-alerts.md#브라우저로-로그인-oauth)에 있습니다. Compose에는 OAuth가 없고 차트에서만 씁니다.
+API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 게이트웨이 위치 `/.well-known/oauth-authorization-server`와 `/.well-known/oauth-protected-resource`, 토큰·등록·회수 경로의 요청 제한, 동의 화면과 계정 화면의 허가 목록을 더합니다. 꺼져 있으면 이 중 아무것도 없고 렌더도 이전과 같습니다. 게이트웨이는 등록에 따로 요청 제한(주소당 분당 6회, 버스트 5)을 두고, auth-service는 하루 동안 아무도 로그인에 쓰지 않은 등록을 지우므로 등록 목록은 스스로 비워집니다. `mcp.enabled`가 없거나 `issuer`에 경로가 있거나 일반 `http`이면 렌더가 멈춥니다(개발용으로 `localhost`, `127.0.0.1`, `[::1]`만 `http`를 쓸 수 있습니다). 동의 화면은 `mcp.writeTools: true`일 때만 쓰기를 내놓고, 꺼져 있으면 모든 허가가 읽기입니다. 에이전트 쪽 사용법은 [AI 알림](ai-alerts.md#브라우저로-로그인-oauth)에 있습니다. Compose에는 OAuth가 없고 차트에서만 씁니다.
 
 ## 새 값의 단계
 

@@ -76,7 +76,7 @@ func fieldsAuthAPI(t *testing.T) (http.Handler, *authAPI, chi.Routes) {
 	registry := cluster.NewPostgresRegistry(api.pool, nil)
 	authHandler := handler.NewAuthHandler(repo, api.mgr, cfg, api.store)
 	authHandler.SetAuditChain(&handler.AuditChain{})
-	authHandler.SetOAuth(handler.OAuthServiceFor(repo, "https://kubeast.example.com"))
+	authHandler.SetOAuth(handler.OAuthServiceFor(repo, "https://kubeast.example.com", true))
 	roleHandler := handler.NewRoleHandler(repo, api.store, nil)
 	setupHandler := handler.NewSetupHandler(cfg, registry, nil, api.store)
 	authMiddleware := security.AuthMiddleware(api.mgr, repo.SessionStateFor, "kubeast.token")

@@ -273,6 +273,8 @@ type APIKeysConfig struct {
 type OAuthConfig struct {
 	Enabled bool
 	Issuer  string
+	// WriteTools is the MCP server's own switch (MCP_WRITE_TOOLS, chart mcp.writeTools): off, no grant above Read.
+	WriteTools bool
 }
 
 // parseRoleMapping reads "group=Role,group2=Role".
@@ -361,6 +363,8 @@ func Load() Config {
 		OAuth: OAuthConfig{
 			Enabled: pkgconfig.GetEnvBool("MCP_OAUTH_ENABLED", false),
 			Issuer:  strings.TrimRight(strings.TrimSpace(pkgconfig.GetEnv("MCP_OAUTH_ISSUER", "")), "/"),
+			// the same one-switch rule ai-service reads it by
+			WriteTools: pkgconfig.EnvSwitch("MCP_WRITE_TOOLS"),
 		},
 		Port:  pkgconfig.GetEnvInt("PORT", 8004),
 		Debug: debug,

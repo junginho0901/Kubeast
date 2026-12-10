@@ -48,12 +48,18 @@ const (
 	ScopeRead  = "mcp:read"
 	ScopeWrite = "mcp:write"
 
-	CodeTTL        = 60 * time.Second
-	MaxClients     = 500
-	MaxRedirects   = 5
-	MaxClientName  = 64
-	MaxRedirectLen = 512
-	MaxStateLen    = 512
+	CodeTTL = 60 * time.Second
+	// MaxClients is how many registrations that no grant has been made for, made in the last UnusedClientTTL, are
+	// taken. A client nobody signed in with is deleted once it is older than UnusedClientTTL, so the number is a rate
+	// and never a permanent fill.
+	MaxClients      = 500
+	UnusedClientTTL = 24 * time.Hour
+	EndedGrantKeep  = 30 * 24 * time.Hour
+	sweepBatch      = 500
+	MaxRedirects    = 5
+	MaxClientName   = 64
+	MaxRedirectLen  = 512
+	MaxStateLen     = 512
 )
 
 // Client is a registered MCP client (public: it holds no secret).
@@ -103,8 +109,15 @@ type Code struct {
 
 // Store keeps the state. Codes and refresh tokens are stored as SHA-256 hashes only.
 type Store interface {
-	CountClients(ctx context.Context) (int, error)
+	// CountUnusedClients counts the clients registered since a time that no grant has been made for.
+	CountUnusedClients(ctx context.Context, since time.Time) (int, error)
 	CreateClient(ctx context.Context, c Client) error
+	// DeleteClient removes a client with its grants, codes and refresh tokens; an unknown id is ErrNotFound.
+	DeleteClient(ctx context.Context, id string) error
+	// DeleteStale removes, at most batch rows a statement, the clients registered before unusedBefore that no grant was
+	// made for, the grants that ended (revoked or expired) before endedBefore, and the codes that expired before
+	// endedBefore. It returns how many rows went.
+	DeleteStale(ctx context.Context, unusedBefore, endedBefore time.Time, batch int) (int64, error)
 	GetClient(ctx context.Context, id string) (*Client, error)
 	// CreateGrantWithCode stores the grant and its one-use code together.
 	CreateGrantWithCode(ctx context.Context, g Grant, codeHash, challenge, redirectURI string, codeExpires time.Time) error
@@ -131,6 +144,9 @@ type Config struct {
 	Issuer string
 	// Resource is the MCP server's canonical address, Issuer + "/api/v1/ai/mcp".
 	Resource string
+	// WriteTools: the MCP server offers write tools (chart mcp.writeTools). Off, no grant is made above Read and the
+	// write scope is not offered, since a Write token reaches more than the MCP tools.
+	WriteTools bool
 }
 
 // Service is the state machine.
@@ -245,7 +261,7 @@ func (s *Service) Register(ctx context.Context, name string, redirectURIs []stri
 			uris = append(uris, r)
 		}
 	}
-	n, err := s.store.CountClients(ctx)
+	n, err := s.store.CountUnusedClients(ctx, s.now().UTC().Add(-UnusedClientTTL))
 	if err != nil {
 		return nil, err
 	}
@@ -338,6 +354,9 @@ func (s *Service) CheckAuthorize(p AuthorizeParams) (resource, scope string, err
 	if err != nil {
 		return "", "", &RedirectError{"invalid_scope", "scope is mcp:read or mcp:write"}
 	}
+	if scope == ScopeWrite && !s.cfg.WriteTools {
+		return "", "", &RedirectError{"invalid_scope", "the write scope is not offered by this server"}
+	}
 	return resource, scope, nil
 }
 
@@ -380,25 +399,52 @@ type Approval struct {
 	ExpiresAt     time.Time
 }
 
-// Approve stores the grant and a code and returns the address to send the person's browser to.
-func (s *Service) Approve(ctx context.Context, a Approval) (string, error) {
+// Approve stores the grant and a code and returns the grant's id and the address to send the person's browser to.
+func (s *Service) Approve(ctx context.Context, a Approval) (grantID, to string, err error) {
 	if len(a.ClusterIDs) == 0 {
-		return "", fmt.Errorf("%w: pick at least one cluster", ErrInvalidRequest)
+		return "", "", fmt.Errorf("%w: pick at least one cluster", ErrInvalidRequest)
 	}
 	if a.RoleCeiling != "Read" && a.RoleCeiling != "Write" {
-		return "", fmt.Errorf("%w: role_ceiling is Read or Write", ErrInvalidRequest)
+		return "", "", fmt.Errorf("%w: role_ceiling is Read or Write", ErrInvalidRequest)
+	}
+	if a.RoleCeiling == "Write" && !s.cfg.WriteTools {
+		return "", "", fmt.Errorf("%w: this server grants Read only", ErrInvalidRequest)
 	}
 	code, err := newSecret("kbc_")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	now := s.now().UTC()
 	g := Grant{ID: uuid.NewString(), ClientID: a.Client.ID, UserID: a.UserID, Resource: a.Resource,
 		ClusterIDs: a.ClusterIDs, RoleCeiling: a.RoleCeiling, ExpiresAt: a.ExpiresAt.UTC(), CreatedAt: now}
 	if err := s.store.CreateGrantWithCode(ctx, g, HashSecret(code), a.CodeChallenge, a.RedirectURI, now.Add(CodeTTL)); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return s.callback(a.RedirectURI, url.Values{"code": {code}}, a.State)
+	to, err = s.callback(a.RedirectURI, url.Values{"code": {code}}, a.State)
+	return g.ID, to, err
+}
+
+// Sweep deletes what no one can use any more: clients nobody signed in with for UnusedClientTTL, grants that ended
+// EndedGrantKeep ago (their codes and refresh tokens go with them) and expired codes. It returns how many rows went.
+func (s *Service) Sweep(ctx context.Context) (int64, error) {
+	now := s.now().UTC()
+	var total int64
+	for ctx.Err() == nil {
+		n, err := s.store.DeleteStale(ctx, now.Add(-UnusedClientTTL), now.Add(-EndedGrantKeep), sweepBatch)
+		total += n
+		if err != nil {
+			return total, err
+		}
+		if n < sweepBatch {
+			break
+		}
+	}
+	return total, ctx.Err()
+}
+
+// DeleteClient removes a client and everything made for it (an administrator's way to empty the registry).
+func (s *Service) DeleteClient(ctx context.Context, id string) error {
+	return s.store.DeleteClient(ctx, id)
 }
 
 // DenyURL is the address a refusal sends the browser to.

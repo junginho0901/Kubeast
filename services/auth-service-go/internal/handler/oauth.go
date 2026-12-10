@@ -47,6 +47,8 @@ const (
 	auditOAuthRefresh  = "user.oauth.refresh"
 	auditOAuthRevoke   = "user.oauth.revoke"
 
+	auditOAuthClientDelete = "admin.oauth.client.delete"
+
 	// consentPath is the console page the browser is sent to.
 	consentPath = "/oauth/consent"
 
@@ -61,8 +63,29 @@ func (h *AuthHandler) SetOAuth(s *oauth.Service) { h.oauth = s }
 func (h *AuthHandler) OAuthEnabled() bool { return h.oauth != nil }
 
 // OAuthConfigFor builds the service the chart's settings describe.
-func OAuthServiceFor(repo *repository.Repository, issuer string) *oauth.Service {
-	return oauth.New(oauth.Config{Issuer: issuer, Resource: issuer + "/api/v1/ai/mcp"}, repo.OAuth(), nil)
+func OAuthServiceFor(repo *repository.Repository, issuer string, writeTools bool) *oauth.Service {
+	return oauth.New(oauth.Config{Issuer: issuer, Resource: issuer + "/api/v1/ai/mcp", WriteTools: writeTools}, repo.OAuth(), nil)
+}
+
+// OAuthSweepEvery is how often the stale clients, grants and codes are deleted.
+const OAuthSweepEvery = time.Hour
+
+// RunOAuthSweep deletes what nobody can use any more, now and then every OAuthSweepEvery, until ctx is done.
+func (h *AuthHandler) RunOAuthSweep(ctx context.Context) {
+	t := time.NewTicker(OAuthSweepEvery)
+	defer t.Stop()
+	for {
+		if n, err := h.oauth.Sweep(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("oauth: cleanup failed", "error", err)
+		} else if n > 0 {
+			slog.Info("oauth: cleanup", "rows", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 func noStore(w http.ResponseWriter) {
@@ -74,6 +97,10 @@ func noStore(w http.ResponseWriter) {
 // OAuthMetadata is the authorization server metadata (RFC 8414).
 func (h *AuthHandler) OAuthMetadata(w http.ResponseWriter, r *http.Request) {
 	iss := h.oauth.Config().Issuer
+	scopes := []string{oauth.ScopeRead}
+	if h.oauth.Config().WriteTools {
+		scopes = append(scopes, oauth.ScopeWrite)
+	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	response.JSON(w, http.StatusOK, map[string]any{
 		"issuer":                                         iss,
@@ -86,7 +113,7 @@ func (h *AuthHandler) OAuthMetadata(w http.ResponseWriter, r *http.Request) {
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none"},
 		"revocation_endpoint_auth_methods_supported":     []string{"none"},
-		"scopes_supported":                               []string{oauth.ScopeRead, oauth.ScopeWrite},
+		"scopes_supported":                               scopes,
 		"authorization_response_iss_parameter_supported": true,
 		"client_id_metadata_document_supported":          false,
 	})
@@ -98,7 +125,7 @@ func oauthError(w http.ResponseWriter, status int, code, desc string) {
 }
 
 // OAuthAuthorize checks an authorization request and hands the browser to the consent page. A fault in the client or
-// the address is shown, never redirected to; any other goes back to the client with its error.
+// the address, or any other fault of the request, is shown and never redirected to.
 func (h *AuthHandler) OAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	q := r.URL.Query()
@@ -118,12 +145,10 @@ func (h *AuthHandler) OAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	if _, _, err := h.oauth.CheckAuthorize(p); err != nil {
 		var re *oauth.RedirectError
 		if errors.As(err, &re) {
-			to, uerr := h.oauth.ErrorURL(p.RedirectURI, p.State, re)
-			if uerr != nil {
-				response.Error(w, http.StatusBadRequest, "Invalid request")
-				return
-			}
-			http.Redirect(w, r, to, http.StatusFound)
+			// Anyone can register a return address, so a bad request is shown here and never sent on to it: an
+			// automatic redirect to an address nobody checked would make this server an open redirector
+			// (RFC 9700 4.11.2; MCP authorization, Open Redirection).
+			response.Error(w, http.StatusBadRequest, "This sign-in request is not valid ("+re.Code+": "+re.Description+")")
 			return
 		}
 		response.InternalError(w, r, err)
@@ -151,11 +176,22 @@ type oauthRegisterRequest struct {
 	LogoURI                 string   `json:"logo_uri"`
 }
 
+// clipAudit shortens text an unauthenticated caller wrote before it goes into an audit row.
+func clipAudit(s string) string {
+	if r := []rune(s); len(r) > oauth.MaxClientName {
+		return string(r[:oauth.MaxClientName])
+	}
+	return s
+}
+
 func redirectHosts(uris []string) []string {
 	var out []string
 	for _, s := range uris {
+		if len(out) >= oauth.MaxRedirects {
+			break
+		}
 		if u, err := url.Parse(s); err == nil {
-			out = append(out, u.Host)
+			out = append(out, clipAudit(u.Host))
 		}
 	}
 	return out
@@ -176,7 +212,7 @@ func (h *AuthHandler) OAuthRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := h.oauth.Register(r.Context(), req.ClientName, req.RedirectURIs)
 	if err != nil {
-		h.auditOAuth(r, auditOAuthRegister, auth.TokenPayload{}, "oauth_client", "", map[string]any{"client_name": req.ClientName, "redirect_hosts": redirectHosts(req.RedirectURIs)}, err)
+		h.auditOAuth(r, auditOAuthRegister, auth.TokenPayload{}, "oauth_client", "", map[string]any{"client_name": clipAudit(req.ClientName), "redirect_hosts": redirectHosts(req.RedirectURIs)}, err)
 		switch {
 		case errors.Is(err, oauth.ErrInvalidRequest):
 			oauthError(w, http.StatusBadRequest, "invalid_redirect_uri", strings.TrimPrefix(err.Error(), oauth.ErrInvalidRequest.Error()+": "))
@@ -253,20 +289,24 @@ func (h *AuthHandler) refuseOAuthToken(w http.ResponseWriter, r *http.Request, a
 		if reused.Refresh {
 			reason = "refresh token reused"
 		}
-		h.auditOAuthFor(r, action, "", "oauth_grant", reused.GrantID, map[string]any{"client_id": clientID}, errors.New(reason))
-		h.auditOAuthFor(r, auditOAuthRevoke, "", "oauth_grant", reused.GrantID, map[string]any{"client_id": clientID, "by": "reuse"}, nil)
+		owner := ""
+		if g, _, gerr := h.oauth.MayMint(r.Context(), reused.GrantID); gerr == nil && g != nil {
+			owner = g.UserID
+		}
+		h.auditOAuthFor(r, action, owner, "oauth_grant", reused.GrantID, map[string]any{"client_id": clipAudit(clientID)}, errors.New(reason))
+		h.auditOAuthFor(r, auditOAuthRevoke, owner, "oauth_grant", reused.GrantID, map[string]any{"client_id": clipAudit(clientID), "by": "reuse"}, nil)
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "The code or refresh token is not valid")
 		return
 	}
 	switch {
 	case errors.Is(err, oauth.ErrInvalidGrant), errors.Is(err, errOAuthOwnerGone):
-		h.auditOAuthFor(r, action, "", "oauth_client", clientID, nil, err)
+		h.auditOAuthFor(r, action, "", "oauth_client", clipAudit(clientID), nil, err)
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "The code or refresh token is not valid")
 	case errors.Is(err, oauth.ErrInvalidTarget):
-		h.auditOAuthFor(r, action, "", "oauth_client", clientID, nil, err)
+		h.auditOAuthFor(r, action, "", "oauth_client", clipAudit(clientID), nil, err)
 		oauthError(w, http.StatusBadRequest, "invalid_target", "resource is not this server's MCP address")
 	case errors.Is(err, oauth.ErrInvalidScope):
-		h.auditOAuthFor(r, action, "", "oauth_client", clientID, nil, err)
+		h.auditOAuthFor(r, action, "", "oauth_client", clipAudit(clientID), nil, err)
 		oauthError(w, http.StatusBadRequest, "invalid_scope", "scope is not within the grant")
 	default:
 		slog.ErrorContext(r.Context(), "oauth token", "err", err)
@@ -391,7 +431,7 @@ func (h *AuthHandler) OAuthConsentInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := url.Parse(q.Get("redirect_uri"))
 	maxRole := "Read"
-	if rank >= roleRank["Write"] {
+	if rank >= roleRank["Write"] && h.oauth.Config().WriteTools {
 		maxRole = "Write"
 	}
 	days := h.cfg.APIKeys.MaxDays
@@ -492,9 +532,13 @@ func (h *AuthHandler) OAuthConsent(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "role_ceiling must be Read or Write")
 		return
 	}
-	if ceiling == "Write" && scope == oauth.ScopeRead && strings.TrimSpace(req.Scope) != "" {
-		// the client asked for read only; a person may still grant less than asked, never more
+	if ceiling == "Write" && scope == oauth.ScopeRead {
+		// the client asked for read only (no scope asks for read); a person may still grant less than asked, never more
 		fail(http.StatusBadRequest, "role_ceiling is above what the client asked for")
+		return
+	}
+	if ceiling == "Write" && !h.oauth.Config().WriteTools {
+		fail(http.StatusBadRequest, "this server grants Read only (the MCP write tools are off)")
 		return
 	}
 	user, err := h.repo.GetUserByID(r.Context(), payload.UserID)
@@ -539,13 +583,13 @@ func (h *AuthHandler) OAuthConsent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	expires := time.Now().Add(time.Duration(req.ExpiresInDays) * 24 * time.Hour)
-	to, err := h.oauth.Approve(r.Context(), oauth.Approval{UserID: user.ID, Client: client, RedirectURI: req.RedirectURI, CodeChallenge: req.CodeChallenge,
+	grantID, to, err := h.oauth.Approve(r.Context(), oauth.Approval{UserID: user.ID, Client: client, RedirectURI: req.RedirectURI, CodeChallenge: req.CodeChallenge,
 		State: req.State, Resource: resource, ClusterIDs: clusters, RoleCeiling: ceiling, ExpiresAt: expires})
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
 	}
-	h.auditOAuth(r, auditOAuthConsent, payload, "oauth_client", client.ID, map[string]any{
+	h.auditOAuth(r, auditOAuthConsent, payload, "oauth_grant", grantID, map[string]any{
 		"client_id": client.ID, "client_name": client.Name, "redirect_host": host,
 		"cluster_ids": clusters, "role_ceiling": ceiling, "expires_at": expires.UTC().Format(time.RFC3339),
 	}, nil)
@@ -566,6 +610,27 @@ func (h *AuthHandler) OAuthListGrants(w http.ResponseWriter, r *http.Request) {
 	}
 	noStore(w)
 	response.JSON(w, http.StatusOK, grants)
+}
+
+// OAuthAdminDeleteClient is an administrator's way to empty the registry of registered clients: the client goes with its
+// grants, codes and refresh tokens, so every token made for it stops at the next check.
+func (h *AuthHandler) OAuthAdminDeleteClient(w http.ResponseWriter, r *http.Request) {
+	actor, ok := requirePerm(h.auditStore, w, r, "admin.users.update")
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	err := h.oauth.DeleteClient(r.Context(), id)
+	if errors.Is(err, oauth.ErrNotFound) {
+		response.Error(w, http.StatusNotFound, "Client not found")
+		return
+	}
+	h.auditOAuth(r, auditOAuthClientDelete, actor, "oauth_client", clipAudit(id), nil, err)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // OAuthRevokeGrant ends one of the person's own grants.

@@ -49,7 +49,7 @@ test.describe('MCP OAuth sign-in', () => {
 
     const verifier = b64url(crypto.randomBytes(32))
     const challenge = b64url(crypto.createHash('sha256').update(verifier).digest())
-    const consentBody = (clusters: string[], decision = 'approve') => ({
+    const consentBody = (clusters: string[], decision = 'allow') => ({
       client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: 'S256', state: 'st-1',
       resource, scope: 'mcp:read', decision, cluster_ids: clusters, role_ceiling: 'Read', expires_in_days: 1,
     })
@@ -89,7 +89,7 @@ test.describe('MCP OAuth sign-in', () => {
     const challenge = b64url(crypto.createHash('sha256').update(verifier).digest())
     const consent = await request.post('/api/v1/auth/oauth/consent', {
       headers: bearer(session),
-      data: { client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: 'S256', state: 's', resource, scope: 'mcp:read', decision: 'approve', cluster_ids: ['self'], role_ceiling: 'Read', expires_in_days: 1 },
+      data: { client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: 'S256', state: 's', resource, scope: 'mcp:read', decision: 'allow', cluster_ids: ['self'], role_ceiling: 'Read', expires_in_days: 1 },
     })
     expect(consent.status(), await consent.text()).toBe(200)
     const code = new URL((await consent.json()).redirect_to as string).searchParams.get('code') as string

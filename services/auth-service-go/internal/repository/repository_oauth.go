@@ -23,10 +23,47 @@ var _ oauth.Store = (*OAuthStore)(nil)
 // session check reads the grant where it reads an API key for any other value.
 const OAuthGrantTokenPrefix = "oauth:"
 
-func (s *OAuthStore) CountClients(ctx context.Context) (int, error) {
+func (s *OAuthStore) CountUnusedClients(ctx context.Context, since time.Time) (int, error) {
 	var n int
-	err := s.r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM oauth_clients`).Scan(&n)
+	err := s.r.pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM oauth_clients c WHERE c.created_at >= $1
+		 AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.client_id)`, since.UTC()).Scan(&n)
 	return n, err
+}
+
+// DeleteClient removes a client; its grants, codes and refresh tokens go with it (ON DELETE CASCADE).
+func (s *OAuthStore) DeleteClient(ctx context.Context, id string) error {
+	tag, err := s.r.pool.Exec(ctx, `DELETE FROM oauth_clients WHERE client_id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return oauth.ErrNotFound
+	}
+	return nil
+}
+
+// DeleteStale deletes what nobody can use any more, at most batch rows a statement (see oauth.Store).
+func (s *OAuthStore) DeleteStale(ctx context.Context, unusedBefore, endedBefore time.Time, batch int) (int64, error) {
+	var total int64
+	for _, q := range []struct {
+		sql  string
+		when time.Time
+	}{
+		{`DELETE FROM oauth_clients WHERE client_id IN (
+			SELECT c.client_id FROM oauth_clients c WHERE c.created_at < $1
+			AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.client_id) LIMIT $2)`, unusedBefore},
+		{`DELETE FROM oauth_grants WHERE id IN (
+			SELECT id FROM oauth_grants WHERE revoked_at < $1 OR expires_at < $1 LIMIT $2)`, endedBefore},
+		{`DELETE FROM oauth_codes WHERE code_hash IN (SELECT code_hash FROM oauth_codes WHERE expires_at < $1 LIMIT $2)`, endedBefore},
+	} {
+		tag, err := s.r.pool.Exec(ctx, q.sql, q.when.UTC(), batch)
+		if err != nil {
+			return total, err
+		}
+		total += tag.RowsAffected()
+	}
+	return total, nil
 }
 
 func (s *OAuthStore) CreateClient(ctx context.Context, c oauth.Client) error {

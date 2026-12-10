@@ -803,7 +803,20 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $forwarded_proto;
         }
-        location ~ ^/api/v1/auth/oauth/(token|register|revoke)$ {
+        location = /api/v1/auth/oauth/register {
+            limit_req zone=auth_signin burst=20 nodelay;
+            limit_req zone=oauth_register burst=5 nodelay;
+            limit_req_status 429;
+            client_max_body_size 1m;
+            error_page 413 @body-too-large-1m;
+            proxy_pass http://auth-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+        location ~ ^/api/v1/auth/oauth/(token|revoke)$ {
             limit_req zone=auth_signin burst=20 nodelay;
             limit_req_status 429;
             client_max_body_size 1m;
@@ -820,6 +833,11 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 {{- fail "mcp.oauth: files/nginx.conf has no \"location /api/v1/ai {\" line to put the OAuth locations before" -}}
 {{- end -}}
 {{- $conf = replace "        location /api/v1/ai {\n" (print $oauth "        location /api/v1/ai {\n") $conf -}}
+{{- $zone := "    limit_req_zone $binary_remote_addr zone=auth_signin:1m rate=10r/s;\n" -}}
+{{- if not (contains $zone $conf) -}}
+{{- fail "mcp.oauth: files/nginx.conf has no auth_signin limit_req_zone line to put the registration zone after" -}}
+{{- end -}}
+{{- $conf = replace $zone (print $zone "    limit_req_zone $binary_remote_addr zone=oauth_register:1m rate=6r/m;\n") $conf -}}
 {{- end -}}
 {{- $moduleLocations := include "kubeast.moduleLocations" . -}}
 {{- if $moduleLocations -}}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/oauth"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
 // clientsOnly is the part of the store the endpoints before a grant exists read: a client, and codes and refresh
@@ -97,7 +98,7 @@ func TestAuthorizeNeverRedirectsToAnAddressTheClientDidNotRegister(t *testing.T)
 	}
 }
 
-func TestAuthorizeSendsRequestFaultsBackToTheClientWithState(t *testing.T) {
+func TestAuthorizeAnswersRequestFaultsOnItsOwnScreenAndNeverRedirects(t *testing.T) {
 	h, _ := oauthTestHandler()
 	for name, mut := range map[string]func(url.Values){
 		"plain PKCE": func(q url.Values) { q.Set("code_challenge_method", "plain") },
@@ -108,12 +109,8 @@ func TestAuthorizeSendsRequestFaultsBackToTheClientWithState(t *testing.T) {
 		q := goodQuery()
 		mut(q)
 		w := authorize(h, q)
-		loc, _ := url.Parse(w.Header().Get("Location"))
-		if w.Code != http.StatusFound || loc.Host != "app.example.com" || loc.Query().Get("error") == "" || loc.Query().Get("state") != "xyz" || loc.Query().Get("iss") != testIssuer {
-			t.Errorf("%s: status %d, location %s", name, w.Code, loc)
-		}
-		if loc.Query().Get("code") != "" {
-			t.Errorf("%s: no code goes with an error", name)
+		if w.Code != http.StatusBadRequest || w.Header().Get("Location") != "" {
+			t.Errorf("%s: status %d, location %q (a request fault is an error screen, never a redirect)", name, w.Code, w.Header().Get("Location"))
 		}
 	}
 }
@@ -209,5 +206,91 @@ func TestRegisterTakesPublicClientsOnly(t *testing.T) {
 	h.OAuthRegister(w, req)
 	if w.Code != http.StatusBadRequest || oauthErrorOf(t, w) != "invalid_client_metadata" {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func consent(h *AuthHandler, body map[string]any) *httptest.ResponseRecorder {
+	raw, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/oauth/consent", strings.NewReader(string(raw)))
+	req = req.WithContext(auth.WithPayload(req.Context(), auth.TokenPayload{UserID: "u1", Email: "u1@example.com"}))
+	w := httptest.NewRecorder()
+	h.OAuthConsent(w, req)
+	return w
+}
+
+func consentBody(mut func(map[string]any)) map[string]any {
+	b := map[string]any{"client_id": "kbo_1", "redirect_uri": "https://app.example.com/cb", "code_challenge": goodChall, "code_challenge_method": "S256",
+		"state": "xyz", "resource": testIssuer + "/api/v1/ai/mcp", "scope": "mcp:read", "decision": "allow", "cluster_ids": []string{"c1"},
+		"role_ceiling": "Read", "expires_in_days": 7}
+	if mut != nil {
+		mut(b)
+	}
+	return b
+}
+
+func TestConsentRefusesWhatTheServerDoesNotGrantAndSaysSoInTheAudit(t *testing.T) {
+	cases := map[string]func(map[string]any){
+		"a lifetime of zero days":                 func(b map[string]any) { b["expires_in_days"] = 0 },
+		"a lifetime above the cap":                func(b map[string]any) { b["expires_in_days"] = 9999 },
+		"a ceiling that is neither":               func(b map[string]any) { b["role_ceiling"] = "Admin" },
+		"Write when the client asked for Read":    func(b map[string]any) { b["role_ceiling"] = "Write" },
+		"Write when the client asked for nothing": func(b map[string]any) { b["role_ceiling"] = "Write"; b["scope"] = "" },
+	}
+	for name, mut := range cases {
+		h, store := oauthTestHandler()
+		w := consent(h, consentBody(mut))
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d: %s", name, w.Code, w.Body.String())
+		}
+		if len(store.written) != 1 || store.written[0].Action != "user.oauth.consent" || store.written[0].Result != "failure" {
+			t.Errorf("%s: audit rows %+v", name, store.written)
+		}
+	}
+}
+
+func TestConsentRefusesTheWriteScopeWhileTheWriteToolsAreOff(t *testing.T) {
+	h, _ := oauthTestHandler()
+	w := consent(h, consentBody(func(b map[string]any) { b["role_ceiling"] = "Write"; b["scope"] = "mcp:read mcp:write" }))
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status %d: %s", w.Code, w.Body.String())
+	}
+	if q := authorize(h, func() url.Values { q := goodQuery(); q.Set("scope", "mcp:read mcp:write"); return q }()); q.Code != http.StatusBadRequest {
+		t.Errorf("the authorization request for Write is refused too: %d", q.Code)
+	}
+}
+
+func TestConsentDenyGoesBackToTheClientWithAccessDenied(t *testing.T) {
+	h, store := oauthTestHandler()
+	w := consent(h, consentBody(func(b map[string]any) { b["decision"] = "deny" }))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	var ans struct {
+		RedirectTo string `json:"redirect_to"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &ans); err != nil {
+		t.Fatal(err)
+	}
+	loc, _ := url.Parse(ans.RedirectTo)
+	if loc.Host != "app.example.com" || loc.Query().Get("error") != "access_denied" || loc.Query().Get("state") != "xyz" || loc.Query().Get("code") != "" {
+		t.Errorf("deny goes to %s", ans.RedirectTo)
+	}
+	if len(store.written) != 1 || store.written[0].Action != "user.oauth.deny" {
+		t.Errorf("audit rows %+v", store.written)
+	}
+}
+
+func TestConsentNeverGoesToAnAddressTheClientDidNotRegister(t *testing.T) {
+	h, _ := oauthTestHandler()
+	w := consent(h, consentBody(func(b map[string]any) { b["redirect_uri"] = "https://evil.example.com/cb"; b["decision"] = "deny" }))
+	if w.Code != http.StatusBadRequest || strings.Contains(w.Body.String(), "evil.example.com") {
+		t.Errorf("status %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestClipAuditKeepsAnAttackersLongNameOutOfTheRow(t *testing.T) {
+	long := strings.Repeat("x", 5000)
+	if got := clipAudit(long); len([]rune(got)) > oauth.MaxClientName {
+		t.Errorf("clipped to %d runes", len([]rune(got)))
 	}
 }

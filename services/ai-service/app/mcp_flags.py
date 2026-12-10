@@ -33,7 +33,7 @@ def protected_resource_metadata(issuer: str) -> dict:
         "resource": f"{issuer}{MCP_PATH}",
         "authorization_servers": [issuer],
         "bearer_methods_supported": ["header"],
-        "scopes_supported": ["mcp:read", "mcp:write"],
+        "scopes_supported": ["mcp:read", "mcp:write"] if mcp_write_tools_enabled() else ["mcp:read"],
         "resource_name": "Kubeast MCP",
     }
 

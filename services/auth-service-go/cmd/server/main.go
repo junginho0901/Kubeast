@@ -293,7 +293,8 @@ func main() {
 	// Handlers
 	authHandler := handler.NewAuthHandler(repo, jwtMgr, cfg, auditStore)
 	if cfg.OAuth.Enabled {
-		authHandler.SetOAuth(handler.OAuthServiceFor(repo, cfg.OAuth.Issuer))
+		authHandler.SetOAuth(handler.OAuthServiceFor(repo, cfg.OAuth.Issuer, cfg.OAuth.WriteTools))
+		go authHandler.RunOAuthSweep(ctx)
 	}
 	authHandler.SetDormantSweeper(&dormantSweeper)
 	authHandler.SetAuditChain(auditChain)

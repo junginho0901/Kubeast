@@ -94,7 +94,7 @@ export default function OAuthConsent() {
       </div>
 
       <p className="mt-4 text-sm text-slate-400">
-        {tr('oauth.consent.body', 'It gets the tools of the AI assistant on the clusters you pick, with your permissions or less, and every call is audited under your name. You can take this back on your account page.')}
+        {tr('oauth.consent.body', 'It gets an access token for Kubeast on the clusters you pick, with your permissions or less: it can use the MCP tools and any other Kubeast API call that token allows, and every call is audited under your name. You can take this back on your account page.')}
       </p>
 
       <fieldset className="mt-4" disabled={busy}>
