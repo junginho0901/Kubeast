@@ -261,6 +261,7 @@ ai:
                            # 종류의 목록 읽기나 같은 종류 다른 객체의 읽기로는 그 축이 읽힌 것이 되지 않고, 답 앞의 알림이 안 연 것을 최대 넷까지
                            # 적습니다. 읽기를 따로 더하지 않으며 답이 받을 수 있는 알림 두 번 안에 듭니다. causeMode 없이는 아무것도 안 합니다.
                            # 끄면 전과 같습니다
+  decisiveLines: false     # (alpha) AI Chat이 무엇이 실패했는지 말하는 로그 줄을 쓰인 시각이나 횟수만(컨테이너 첫 1분, 한 번) 보고 제쳐 두지 않습니다. 그 객체가 지금 잘 돈다는 결과나 줄을 설명하는 다른 결과만 그 줄을 제칩니다.
   causeReadScope: false    # (alpha) causeMode와 함께: AI Chat의 답이 서버가 호출 인자와 결과 머리에서 쓴 절로 끝납니다(로그·메트릭·이벤트·
                            # 타임라인·트레이스 읽기마다 무엇을 덮었는지(줄, 구간, 잘림)와 지금 상태 읽기의 횟수). 알림 조사 보고서도 같은 줄로
                            # 끝나고, 규칙 한 줄이 어떤 결과에도 안 보이는 원인 단계는 추정이라고 쓰게 합니다. 호출이나 읽기를 더하지 않습니다.
@@ -635,6 +636,7 @@ multicluster:
 | `ai.causeCounterCheck` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(맞은 답을 틀리게 바꾼 수는 따로 셈), 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeBriefPath` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causePathObjects` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.decisiveLines` | false | alpha | 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 kind 개발 환경에서의 동작 |
 | `ai.causeReadScope` | false | alpha | `ai.causeMode`를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeNoiseGuard` | false | alpha | `ai.causeMode`를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |

@@ -16,7 +16,7 @@ from typing import Collection
 
 from app.services import cause_naming, edge_gap, switch
 from app.services.ai import cause_mode
-from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
+from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, decisive_lines_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
 
@@ -558,6 +558,17 @@ DISCOVERY_LINES = {
 }
 
 
+# Weighing a line that names the failure (AI_DECISIVE_LINES, chart ai.decisiveLines, off by default): a section right before the
+# naming rules, after "Before naming a cause" and when a failure began where those are on, whose words about start-up give way
+# to it for a line that names a failure. It names no tool, object or outcome.
+DECISIVE_SECTION = """### Weighing a line that names a failure
+When a log result has a line that says what failed, do not set it aside for when it was written or how often it came alone. Read these together with the rules on start-up errors and on how often an error came.
+- **Time and count alone do not settle it**: an error in a container's first minute, or one that came once, is start-up noise only when a later result shows the object works now. Lines with the same time are in the order they were written; read them in that order and follow what each one led to.
+- **Set a line aside only for a reason a result shows**: a later read of the same object showing that it works now, a result of another object that explains it, or a symptom that does not match it. Say which result it is. If no result shows one, the line stays a candidate, with what is left to check.
+- **Check it against the rest**: if the object still fails or still lacks what the line names, or the symptom asked about is that object not working, the line is the lead.
+- **The other way too**: an error that keeps coming is not start-up because it was also there at the start."""
+
+
 # ConfigMap and Secret writes edited in place (AI_QUIET_CHANGES, chart ai.quietChanges, off by default), where the changes
 # view is offered: a line after the rule for state questions (and after the one order rule where it is on), since that rule
 # reads only what issues names. What was failing before is a cause on the same terms as in ONSET_SECTION.
@@ -599,6 +610,9 @@ def system_message() -> str:
     if discovery:
         heading = lines.get(_NAMESPACE_HEADING, _NAMESPACE_HEADING)
         lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, DISCOVERY_SECTION + "\n\n" + _NAMESPACE_HEADING)
+    if decisive_lines_on():
+        heading = lines.get(_NAMESPACE_HEADING, _NAMESPACE_HEADING)
+        lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, DECISIVE_SECTION + "\n\n" + _NAMESPACE_HEADING)
     if cause_naming.on():
         lines.update(CAUSE_NAMING_LINES)
     if edge_gap.on():

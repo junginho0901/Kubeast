@@ -342,6 +342,7 @@
         "causeBriefPath": {"$ref": "#/definitions/switch"},
         "causeReadScope": {"$ref": "#/definitions/switch"},
         "causeNoiseGuard": {"$ref": "#/definitions/switch"},
+        "decisiveLines": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
         "causeMode": {"$ref": "#/definitions/switch"},
         "providers": {

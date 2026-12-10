@@ -2307,6 +2307,12 @@ def cause_discovery_on() -> bool:
     return switch.env_on("AI_CAUSE_DISCOVERY")
 
 
+def decisive_lines_on() -> bool:
+    """AI_DECISIVE_LINES (chart ai.decisiveLines, default off; in the ConfigMap every service reads), read with the one
+    switch rule (app/services/switch.py). It changes the chat's prompt only."""
+    return switch.env_on("AI_DECISIVE_LINES")
+
+
 def offer_cause_discovery(tools: List[Dict]) -> List[Dict]:
     """tools as the model is offered them: with AI_CAUSE_DISCOVERY on, the tools of _CAUSE_DISCOVERY with the words of
     what their answers then carry; otherwise as they are."""

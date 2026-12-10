@@ -165,6 +165,9 @@ data:
   {{- if dig "causeBriefPath" false .Values.ai }}
   AI_CAUSE_BRIEF_PATH: "true"
   {{- end }}
+  {{- if dig "decisiveLines" false .Values.ai }}
+  AI_DECISIVE_LINES: "true"
+  {{- end }}
   {{- if dig "causeReadScope" false .Values.ai }}
   AI_CAUSE_READ_SCOPE: "true"
   {{- end }}

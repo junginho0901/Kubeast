@@ -30,6 +30,7 @@ V079_SWITCHES = (
     "AI_CAUSE_READ_SCOPE",
     "AI_CAUSE_NOISE_GUARD",
     "AI_CAUSE_MODE", "AI_LOG_READ_WHOLE", "AI_ATTACHMENTS_ENABLED",
+    "AI_DECISIVE_LINES",
 )
 
 # The cluster's features with every 0.7.8 feature on and none of 0.7.9's (anomalyRank, callGraph): the most tools 0.7.8 offered.

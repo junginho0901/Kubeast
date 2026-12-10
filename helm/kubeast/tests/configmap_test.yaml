@@ -1444,6 +1444,26 @@ tests:
       - notExists:
           path: data.AI_CAUSE_NOISE_GUARD
 
+  - it: turns the decisive lines section on from ai.decisiveLines
+    set:
+      ai.decisiveLines: true
+    asserts:
+      - equal:
+          path: data.AI_DECISIVE_LINES
+          value: "true"
+
+  - it: renders no key for the decisive lines section by default
+    asserts:
+      - notExists:
+          path: data.AI_DECISIVE_LINES
+
+  - it: values without ai.decisiveLines, as an earlier chart's --reuse-values keeps them, render no key
+    set:
+      ai.decisiveLines: null
+    asserts:
+      - notExists:
+          path: data.AI_DECISIVE_LINES
+
   - it: keeps the trace span table and the YAML with the spec first off by default
     asserts:
       - equal:

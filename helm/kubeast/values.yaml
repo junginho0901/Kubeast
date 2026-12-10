@@ -760,6 +760,15 @@ ai:
   # Off: no lines, as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoiseGuard: false
+  # In AI Chat's instructions, a line of a log result that says what failed is
+  # not set aside for when it was written or how often it came alone (a
+  # container's first minute, one time). It is set aside only for a result that
+  # shows the object works now or another result explains it, and the line stays
+  # a lead while the object still fails. About 1,300 characters more in the
+  # chat's instructions. No call or read more.
+  # Off: the instructions are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  decisiveLines: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one
