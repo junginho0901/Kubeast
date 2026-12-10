@@ -1,41 +1,51 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ClusterFeatures } from '@/services/api'
+import type { ClusterFeatures, PrometheusStatus } from '@/services/api'
 import { MODULES, enabledModules, moduleRoutes } from '@/modules/registry'
 import { alertRange, dashboardLinkOn, metricsHref } from '@/utils/dashboardLink'
 
 const on = { prometheus: { enabled: true } } as ClusterFeatures
 const withMetrics = ['', 'monitoring', 'metrics']
+const here: PrometheusStatus = { available: true }
 
 describe('dashboardLinkOn', () => {
-  it('draws the link only with the module on, Prometheus open to the caller, the read key and the Metrics route', () => {
-    expect(dashboardLinkOn(['console', 'dashboards'], on, true, withMetrics)).toBe(true)
+  it('draws the link only with the module on, Prometheus open to the caller, a source on this cluster, the read key and the Metrics route', () => {
+    expect(dashboardLinkOn(['console', 'dashboards'], on, true, withMetrics, here)).toBe(true)
   })
 
   it('draws nothing when no module on serves the Metrics route', () => {
-    expect(dashboardLinkOn(['console', 'dashboards'], on, true, ['', 'monitoring'])).toBe(false)
-    expect(dashboardLinkOn(['console', 'dashboards'], on, true, [])).toBe(false)
+    expect(dashboardLinkOn(['console', 'dashboards'], on, true, ['', 'monitoring'], here)).toBe(false)
+    expect(dashboardLinkOn(['console', 'dashboards'], on, true, [], here)).toBe(false)
   })
 
   it('draws nothing in an install whose registry has no Metrics route, whatever the chart turns on', () => {
     const routes = moduleRoutes(enabledModules(MODULES, ['console', 'dashboards'])).map((r) => r.path)
     expect(routes).not.toContain('metrics')
-    expect(dashboardLinkOn(['console', 'dashboards'], on, true, routes)).toBe(false)
+    expect(dashboardLinkOn(['console', 'dashboards'], on, true, routes, here)).toBe(false)
   })
 
   it('draws nothing with the module off', () => {
-    expect(dashboardLinkOn(['console'], on, true, withMetrics)).toBe(false)
-    expect(dashboardLinkOn([], on, true, withMetrics)).toBe(false)
+    expect(dashboardLinkOn(['console'], on, true, withMetrics, here)).toBe(false)
+    expect(dashboardLinkOn([], on, true, withMetrics, here)).toBe(false)
   })
 
   it('draws nothing without a Prometheus, with one closed to a namespace grant, or before the features answer', () => {
-    expect(dashboardLinkOn(['dashboards'], { prometheus: { enabled: false } } as ClusterFeatures, true, withMetrics)).toBe(false)
-    expect(dashboardLinkOn(['dashboards'], { prometheus: { enabled: true, namespaceLimited: true } } as ClusterFeatures, true, withMetrics)).toBe(false)
-    expect(dashboardLinkOn(['dashboards'], undefined, true, withMetrics)).toBe(false)
+    expect(dashboardLinkOn(['dashboards'], { prometheus: { enabled: false } } as ClusterFeatures, true, withMetrics, here)).toBe(false)
+    expect(dashboardLinkOn(['dashboards'], { prometheus: { enabled: true, namespaceLimited: true } } as ClusterFeatures, true, withMetrics, here)).toBe(false)
+    expect(dashboardLinkOn(['dashboards'], undefined, true, withMetrics, here)).toBe(false)
   })
 
   it('draws nothing without the key', () => {
-    expect(dashboardLinkOn(['dashboards'], on, false, withMetrics)).toBe(false)
+    expect(dashboardLinkOn(['dashboards'], on, false, withMetrics, here)).toBe(false)
+  })
+
+  it('draws nothing on a cluster whose status says no metrics source', () => {
+    expect(dashboardLinkOn(['dashboards'], on, true, withMetrics, { available: false, source: 'none' })).toBe(false)
+    expect(dashboardLinkOn(['dashboards'], on, true, withMetrics, { available: false })).toBe(false)
+  })
+
+  it('draws nothing while the status has not answered, or failed', () => {
+    expect(dashboardLinkOn(['dashboards'], on, true, withMetrics, undefined)).toBe(false)
   })
 })
 
