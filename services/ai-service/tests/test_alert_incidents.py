@@ -218,9 +218,11 @@ async def test_investigate_again_queues_one_new_after_done_and_never_beside_a_qu
     await store.finish(db, inv.id, status="done", report="r")
     assert api.get(f"/api/v1/alerts/incidents/{incident_id}").json()["investigate_now"]["reason"] == "investigated"
     assert api.post(url).json()["started"] is False  # a plain press does not start a done one again
-    again = api.post(url + "?again=true").json()
+    later, _ = client(monkeypatch, db, matrix={"self": ("resource.pod.read", "resource.alert.investigate")}, manual=True,
+                      at=NOW + timedelta(hours=1))  # the new one is received later than the done one
+    again = later.post(url + "?again=true").json()
     assert again["started"] is True and again["investigation"]["status"] == "queued" and again["investigation"]["id"] != inv.id
-    assert api.post(url + "?again=true").json()["started"] is False  # the new one is queued
+    assert later.post(url + "?again=true").json()["started"] is False  # the new one is queued
     plain, _ = client(monkeypatch, db, manual=True)  # no permission: refused, nothing queued
     assert plain.post(url + "?again=true").status_code == 403
 
