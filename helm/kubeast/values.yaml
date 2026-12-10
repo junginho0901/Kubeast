@@ -751,9 +751,8 @@ ai:
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeReadScope: false
   # Three rule lines in the cause question mode's prompt (chat and alert
-  # investigations): a start-up race or the noise of the machine the cluster
-  # runs on is set beside what still happens now before it is named the main
-  # cause, a line is set aside as unrelated only with a call that shows it, and
+  # investigations): a start-up race or a node-level fault is set beside what
+  # still happens now before it is named the main cause, a line is set aside as unrelated only with a call that shows it, and
   # a main cause no call tried to refute is said to be a guess. With
   # causeCounterCheck on too, the last two model calls of an answer are kept
   # for that check. No read more. Nothing without causeMode.

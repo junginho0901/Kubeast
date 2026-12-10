@@ -118,3 +118,49 @@ def test_the_reserve_is_zero_without_a_counter_check_or_tools(monkeypatch):
     assert noise_guard.reserve(cause_mode.Turn(offered=frozenset({"timeline"}), counter=False)) == 0
     assert noise_guard.reserve(cause_mode.Turn(offered=frozenset(), counter=True)) == 0
     assert noise_guard.reserve(cause_mode.Turn(offered=frozenset({"timeline"}), counter=True)) == noise_guard.RESERVE
+
+
+# ---- the chat's own loops (streaming.session_chat_stream), an API key and a Claude subscription ------------------------
+
+from app.services.ai import tool_turn
+from tests.test_cause_counter_check import LEDGER_DRAFT
+from tests.test_cause_mode_subscription import DESCRIBE, DESCRIBE_2, FINAL, ClaudeCode, api_replies, chat, notes_of
+
+GUARD = {"AI_CAUSE_COUNTER_CHECK": "true", "AI_CAUSE_NOISE_GUARD": "true"}
+
+
+def _refute(monkeypatch):
+    async def answer_once(service, messages, **kw):
+        return '{"verdict": "refuted", "call": 1}', ""
+
+    monkeypatch.setattr(tool_turn, "answer_once", answer_once)
+
+
+@pytest.mark.asyncio
+async def test_chat_api_loop_withholds_the_tools_two_calls_early_and_the_check_runs(monkeypatch):
+    _refute(monkeypatch)
+    replies = api_replies(("", [DESCRIBE]), ("", [DESCRIBE_2]), (LEDGER_DRAFT, []), (FINAL, []), (FINAL, []))
+    turn = await chat(monkeypatch, provider="anthropic", replies=replies, env=GUARD, limit=5)
+    assert [r.get("tool_choice") for r in turn.sent[:3]] == ["auto", "auto", "none"]
+    assert notes_of(turn.sent[3]["messages"]) and turn.sent[3].get("tool_choice") == "auto"  # the draft got its note, reads follow
+
+
+@pytest.mark.asyncio
+async def test_chat_subscription_run_stopped_at_the_kept_limit_is_drafted_checked_and_run_again(monkeypatch):
+    _refute(monkeypatch)
+    cc = ClaudeCode([("", [DESCRIBE]), "max_turns"], [(LEDGER_DRAFT, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc, env=GUARD, limit=5)  # no reply for a closing call: one would fail the turn
+    first, draft, again = cc.requests
+    assert first["kw"]["turn_limit"] == 5 - noise_guard.RESERVE and first["tools"]
+    assert draft["tools"] == [] and draft["kw"]["turn_limit"] == 1
+    assert again["kw"]["turn_limit"] == noise_guard.RESERVE and again["tools"]
+    assert notes_of(again["messages"])  # the draft written by the draft run got its note, as an API-key draft does
+    assert turn.sent == [] and FINAL in "".join(e.get("content", "") for e in turn.events if isinstance(e, dict))
+
+
+@pytest.mark.asyncio
+async def test_chat_subscription_off_the_first_run_has_no_limit_and_the_closing_call_writes(monkeypatch):
+    cc = ClaudeCode([("", [DESCRIBE]), "max_turns"])
+    turn = await chat(monkeypatch, cc=cc, env={"AI_CAUSE_COUNTER_CHECK": "true"}, limit=5, replies=api_replies((FINAL, [])))
+    assert len(cc.requests) == 1 and "turn_limit" not in cc.requests[0]["kw"]
+    assert len(turn.sent) == 1

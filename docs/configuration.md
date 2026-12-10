@@ -280,7 +280,7 @@ ai:
                            # causeMode; off: no section, no rule, as before. The server's section is the answer's last block, or comes just before `ai.causeNaming`'s paragraph;
                            # a false head line of the model's that already streamed to the screen stays there (the saved answer drops it)
   causeNoiseGuard: false   # (alpha) with causeMode: three rule lines after the cause rules in AI Chat and in alert investigations. A start-up
-                           # race or the noise of the machine the cluster runs on is set beside what still happens now before it is named the
+                           # race or a node-level fault is set beside what still happens now before it is named the
                            # main cause, a line is set aside as unrelated only with a call that shows it, and a main cause no call tried to
                            # refute is said to be a guess. With causeCounterCheck on too, the last two model calls of an AI Chat answer are
                            # kept for it: the loop offers no tool one call earlier. No read more; nothing without causeMode; off: as before
