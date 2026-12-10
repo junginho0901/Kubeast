@@ -3504,6 +3504,7 @@
   },
   "fieldDocs": {
     "about": "{{field}} 설명",
+    "crd": "CRD {{name}}의 설명",
     "version": "Kubernetes v{{version}} 문서"
   },
   "resourceGraph": {

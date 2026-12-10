@@ -21,7 +21,10 @@ export interface DocsSource {
 
 export interface FieldDoc {
   text: string
-  version: string
+  // the Kubernetes version of a built-in kind's text
+  version?: string
+  // the CustomResourceDefinition a custom resource's text comes from
+  crd?: string
 }
 
 export function fetchSource(base: string = `${import.meta.env.BASE_URL}field-docs/`): DocsSource {

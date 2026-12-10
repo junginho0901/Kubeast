@@ -68,7 +68,7 @@ const isYesNo = (v: unknown): v is 'Yes' | 'No' => v === 'Yes' || v === 'No'
 // asIs keeps a label someone else named (a CRD's printer column) as written, untranslated.
 // field: where Kubernetes documents the row's field (a built-in kind's apiVersion and kind, the dotted path in its
 // object); its text shows beside the label only when it was read.
-export function InfoRow({ label, value, asIs, field }: { label: string; value: ReactNode; asIs?: boolean; field?: { apiVersion: string; kind: string; path: string } }) {
+export function InfoRow({ label, value, asIs, field }: { label: string; value: ReactNode; asIs?: boolean; field?: { apiVersion: string; kind: string; path: string; crd?: string } }) {
   const dl = useDetailLabel()
   return (
     <div data-detail-row="" className="grid grid-cols-1 md:grid-cols-[140px_minmax(0,1fr)] gap-1 text-sm text-slate-200">

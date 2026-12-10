@@ -6,7 +6,7 @@ import { isMacPlatform } from '@/hooks/useChatShortcut'
 import { copyText } from '@/utils/clipboard'
 import { refocusIfDropped } from '@/utils/focusDrop'
 import { tabFocusKeyNames } from '@/utils/terminalTabFocus'
-import { defaultSource, describeField } from '@/utils/fieldDocs/resolve'
+import { lookupFieldDoc } from '@/utils/fieldDocs/lookup'
 import { placeOf } from '@/utils/fieldDocs/yamlPath'
 
 // Where the focus goes once the buttons have changed: the editor after Edit, Edit after a save or Cancel, Apply when
@@ -147,9 +147,9 @@ export default function YamlEditor({
         const place = placeOf(model.getValue(), position.lineNumber)
         if (!place) return null
         if (position.column < place.keyFrom || position.column > place.keyTo) return null
-        const doc = await describeField(defaultSource(), place.apiVersion, place.kind, place.path)
+        const doc = await lookupFieldDoc(place.apiVersion, place.kind, place.path)
         if (!doc) return null
-        return { contents: [{ value: doc.text }, { value: `Kubernetes v${doc.version}` }] }
+        return { contents: [{ value: doc.text }, { value: doc.crd ? `CRD ${doc.crd}` : `Kubernetes v${doc.version}` }] }
       },
     })
   }

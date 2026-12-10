@@ -3365,6 +3365,7 @@
   },
   "fieldDocs": {
     "about": "About {{field}}",
+    "crd": "From the CRD {{name}}",
     "version": "Kubernetes v{{version}} documentation"
   },
   "resourceGraph": {
