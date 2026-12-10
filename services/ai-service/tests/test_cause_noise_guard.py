@@ -107,8 +107,9 @@ def _steps_with_tools(monkeypatch, guard, max_steps=6):
 
 
 def test_the_loop_withholds_the_tools_two_calls_early_only_with_the_switch(monkeypatch):
-    assert _steps_with_tools(monkeypatch, False) == [True] * 5 + [False]
-    assert _steps_with_tools(monkeypatch, True) == [True] * 3 + [False]
+    assert _steps_with_tools(monkeypatch, False, max_steps=8) == [True] * 7 + [False]
+    assert _steps_with_tools(monkeypatch, True, max_steps=8) == [True] * 3 + [False]
+    assert _steps_with_tools(monkeypatch, True, max_steps=5) == [True] * 4 + [False]  # too few calls to keep any
 
 
 def test_the_reserve_is_zero_without_a_counter_check_or_tools(monkeypatch):
@@ -118,14 +119,20 @@ def test_the_reserve_is_zero_without_a_counter_check_or_tools(monkeypatch):
     assert noise_guard.reserve(cause_mode.Turn(offered=frozenset({"timeline"}), counter=False)) == 0
     assert noise_guard.reserve(cause_mode.Turn(offered=frozenset(), counter=True)) == 0
     assert noise_guard.reserve(cause_mode.Turn(offered=frozenset({"timeline"}), counter=True)) == noise_guard.RESERVE
+    asked = cause_mode.Turn(offered=frozenset({"timeline"}), counter=True, countered=True)
+    assert noise_guard.reserve(asked) == 0  # the check was asked: nothing more to keep
+    spent = cause_mode.Turn(offered=frozenset({"timeline"}), counter=True, notes=cause_mode.MAX_NOTES)
+    assert noise_guard.reserve(spent) == 0 and not noise_guard.withheld(spent, 4, 8)
 
 
 # ---- the chat's own loops (streaming.session_chat_stream), an API key and a Claude subscription ------------------------
 
 from app.services.ai import tool_turn
-from tests.test_cause_counter_check import LEDGER_DRAFT
-from tests.test_cause_mode_subscription import DESCRIBE, DESCRIBE_2, FINAL, ClaudeCode, api_replies, chat, notes_of
+from tests.test_cause_counter_check import COUNTER_NOTE, LEDGER_DRAFT
+from tests.test_cause_mode_subscription import DESCRIBE, DESCRIBE_2, FINAL, ClaudeCode, api_replies, chat, kept, notes_of
 
+DESCRIBE_3 = ("k8s_describe_resource", {"resource_type": "service", "resource_name": "ordering-api", "namespace": "ordering"})
+DESCRIBE_4 = ("k8s_describe_resource", {"resource_type": "service", "resource_name": "ordering-db", "namespace": "ordering"})
 GUARD = {"AI_CAUSE_COUNTER_CHECK": "true", "AI_CAUSE_NOISE_GUARD": "true"}
 
 
@@ -137,25 +144,32 @@ def _refute(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_chat_api_loop_withholds_the_tools_two_calls_early_and_the_check_runs(monkeypatch):
+async def test_chat_api_loop_keeps_a_note_and_then_the_check_its_calls_and_the_check_is_asked(monkeypatch):
     _refute(monkeypatch)
-    replies = api_replies(("", [DESCRIBE]), ("", [DESCRIBE_2]), (LEDGER_DRAFT, []), (FINAL, []), (FINAL, []))
-    turn = await chat(monkeypatch, provider="anthropic", replies=replies, env=GUARD, limit=5)
-    assert [r.get("tool_choice") for r in turn.sent[:3]] == ["auto", "auto", "none"]
-    assert notes_of(turn.sent[3]["messages"]) and turn.sent[3].get("tool_choice") == "auto"  # the draft got its note, reads follow
+    replies = api_replies(("", [DESCRIBE]), ("", [DESCRIBE_2]), ("", [DESCRIBE_3]), (LEDGER_DRAFT, []), ("", [DESCRIBE_4]),
+                          (LEDGER_DRAFT, []), (FINAL, []))
+    turn = await chat(monkeypatch, provider="anthropic", replies=replies, env=GUARD, limit=8)
+    assert [r.get("tool_choice") for r in turn.sent] == ["auto", "auto", "auto", "none", "auto", "none", "auto"]
+    assert notes_of(turn.sent[4]["messages"]) and COUNTER_NOTE not in json.dumps(turn.sent[4]["messages"])  # the first draft: a note
+    assert COUNTER_NOTE in json.dumps(turn.sent[6]["messages"])  # the second draft: the check, which refuted
+    record = kept(turn)["usage"]["cause_counter"]
+    assert record["asked"] is True and record["verdict"] == "refuted"
 
 
 @pytest.mark.asyncio
-async def test_chat_subscription_run_stopped_at_the_kept_limit_is_drafted_checked_and_run_again(monkeypatch):
+async def test_chat_subscription_runs_stopped_at_the_kept_limits_are_drafted_noted_and_checked(monkeypatch):
     _refute(monkeypatch)
-    cc = ClaudeCode([("", [DESCRIBE]), "max_turns"], [(LEDGER_DRAFT, [])], [(FINAL, [])])
-    turn = await chat(monkeypatch, cc=cc, env=GUARD, limit=5)  # no reply for a closing call: one would fail the turn
-    first, draft, again = cc.requests
-    assert first["kw"]["turn_limit"] == 5 - noise_guard.RESERVE and first["tools"]
-    assert draft["tools"] == [] and draft["kw"]["turn_limit"] == 1
-    assert again["kw"]["turn_limit"] == noise_guard.RESERVE and again["tools"]
-    assert notes_of(again["messages"])  # the draft written by the draft run got its note, as an API-key draft does
-    assert turn.sent == [] and FINAL in "".join(e.get("content", "") for e in turn.events if isinstance(e, dict))
+    cc = ClaudeCode([("", [DESCRIBE]), "max_turns"], [(LEDGER_DRAFT, [])], [("", [DESCRIBE_2]), "max_turns"],
+                    [(LEDGER_DRAFT, [])], [(FINAL, [])])
+    turn = await chat(monkeypatch, cc=cc, env=GUARD, limit=8)  # no reply for a closing call: one would fail the turn
+    first, draft, noted, draft_2, last = cc.requests
+    assert [r["kw"]["turn_limit"] for r in cc.requests] == [4, 1, 2, 1, 2]
+    assert [bool(r["tools"]) for r in cc.requests] == [True, False, True, False, True]
+    assert notes_of(noted["messages"]) and COUNTER_NOTE not in json.dumps(noted["messages"])  # the first draft: a note
+    assert COUNTER_NOTE in json.dumps(last["messages"])  # the second draft: the check, which refuted
+    record = kept(turn)["usage"]["cause_counter"]
+    assert record["asked"] is True and record["verdict"] == "refuted"
+    assert turn.sent == []  # no closing call: every draft came from a run of Claude Code
 
 
 @pytest.mark.asyncio

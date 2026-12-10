@@ -6,7 +6,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
-- `ai.causeNoiseGuard` (alpha, off by default, nothing without `ai.causeMode`): three rule lines after the cause rules in AI Chat and in alert investigations. A start-up race or a node-level fault is set beside what still happens now before it is named the main cause, a line is set aside as unrelated only with a call that shows it, and a main cause no call tried to refute is said to be a guess. With `ai.causeCounterCheck` on too, the last two model calls of an answer are kept for that check, so the loop offers no tool one call earlier.
+- `ai.causeNoiseGuard` (alpha, off by default, nothing without `ai.causeMode`): three rule lines after the cause rules in AI Chat and in alert investigations. A start-up race or a node-level fault is set beside what still happens now before it is named the main cause, a line is set aside as unrelated only with a call that shows it, and a main cause no call tried to refute is said to be a guess. With `ai.causeCounterCheck` on too, the last four model calls of an answer are kept for a note's run and that check's run, so the loop offers no tool at the two calls that write a draft (the first at four calls from the end, the second at two).
 
 ### Changed
 

@@ -1109,10 +1109,12 @@ async def session_chat_stream(
             cc_turn = TurnResult(tool_calls=first_call)
             request = tool_turn.with_results(messages, cc_results) if cc_results else messages
             turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
-            kept = noise_guard.reserve(cause)  # ai.causeNoiseGuard: the turns the counter check needs, 0 off
+            # ai.causeNoiseGuard: the turns the counter check needs (a note's run and the check's), 0 off or with too few turns
+            kept = noise_guard.reserve(cause) if max_turns() - noise_guard.RESERVE >= 2 else 0
+            kept_run = bool(kept)  # the run's limit is one of those kept: where it stops, a draft run writes the draft
             if kept:
-                run_limit = max(1, max_turns() - kept)
-            draft_run = False  # the run after the first one stopped at that limit: it writes the draft, with no tool
+                run_limit = max_turns() - kept
+            draft_run = False  # the run after one that stopped at such a limit: it writes the draft, with no tool
             again_run = False  # the run is the one after ai.askOnceMore's question, not after a note
 
             async def _cc_tool(name, args, turn_no, call_id=None):
@@ -1232,15 +1234,16 @@ async def session_chat_stream(
                 turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
                 if cc_turn.usage is not None:
                     yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
-                if (note is None and again is None and kept and not draft_run and not transcript and turns_before == 0
-                        and cc_turn.finish_reason == "max_turns" and cause.counter and cause.offered and cause.may_note()):
-                    # ai.causeNoiseGuard: the first run stopped at the limit that keeps the check its turns, with no answer;
-                    # one run with no tool writes the draft from what was read, and the check and a note go on from it
+                if (note is None and again is None and kept_run and not draft_run and cc_turn.finish_reason == "max_turns"
+                        and cause.may_note() and noise_guard.reserve(cause)):
+                    # ai.causeNoiseGuard: a run stopped at a limit that keeps the check its turns, with no answer; one run
+                    # with no tool writes the draft from what was read, and the note and the check go on from it
                     draft_run = True
                     parts = parts + cause.shown_parts(cc_turn.parts, answered=False)
                     read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
-                    request = messages + [{"role": "user", "content": read + chat_steps.final_message(message)}]
-                    turns_before, run_limit = run_limit, 1
+                    request = messages + transcript + [{"role": "user", "content": read + chat_steps.final_message(message)}]
+                    turns_before += run_limit
+                    run_limit = 1
                     cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
                     continue
                 if note is None and again is None:
@@ -1261,7 +1264,9 @@ async def session_chat_stream(
                     cause.language_line() if note is not None else "") + told}]
                 turns_before += used
                 draft_run = False
-                run_limit = max_turns() - turns_before
+                # the check still ahead keeps the turns of its own run: the note's run stops PART turns before the end
+                kept_run = bool(kept and noise_guard.reserve(cause)) and max_turns() - turns_before - noise_guard.PART >= 1
+                run_limit = max_turns() - turns_before - (noise_guard.PART if kept_run else 0)
                 cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
                 iteration, turn_tool_calls = turns_before, cc_turn.tool_calls - first_call  # what a cancel records
             iteration = max(1, turns_before + cc_turn.turns)
@@ -1283,8 +1288,8 @@ async def session_chat_stream(
             iteration += 1
             log.debug("[DEBUG] Iteration %s/%s", iteration, max_steps)
             final = iteration == max_steps
-            # ai.causeNoiseGuard: the call before the last two offers no tool, so the counter check keeps its calls
-            withheld = final or (bool(noise_guard.reserve(cause)) and iteration == max_steps - noise_guard.RESERVE)
+            # ai.causeNoiseGuard: the two calls that write a draft offer no tool, so a note and the counter check keep their calls
+            withheld = final or noise_guard.withheld(cause, iteration, max_steps)
             if final:
                 messages.append({"role": "user", "content": read_so_far + chat_steps.final_message(message)})
 

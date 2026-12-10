@@ -43,17 +43,31 @@ RULES = (
 )
 
 
-RESERVE = 2  # the model calls the loop keeps for the counter check: one to read what it asks for, one to answer
+PART = 2  # the model calls one note's run or the check's run takes: one to read what it asks for, one to answer
+RESERVE = 2 * PART  # a draft's note (when one comes before the check) and then the check: each a draft, then PART calls
 
 
 def reserve(cause) -> int:
     """The last RESERVE model calls of a loop are kept for the check of the main cause (ai.causeCounterCheck, whose
-    cause_counter._room gives no_call_left under two): the loop withholds the tools one call earlier, at
-    max_steps - RESERVE, so the draft's note and the check's turn have the calls they need. 0 (the loop as it was) with
-    the switch or the cause mode off, for no counter check, and for no tool offered."""
+    cause_counter._room gives no_call_left under two) while it may still be asked: the first draft is written at
+    max_steps - RESERVE with no tool, a note given for it is followed by PART calls and the second draft, written at
+    max_steps - PART with no tool, meets the check with PART calls left. 0 (the loop as it was) with the switch or the
+    cause mode off, for no counter check, once it was asked or the notes are used, and for no tool offered."""
+    from app.services.ai import cause_mode
+
     if cause is None or not on() or not getattr(cause, "counter", False) or not getattr(cause, "offered", None):
         return 0
+    if getattr(cause, "countered", False) or getattr(cause, "notes", 0) >= cause_mode.MAX_NOTES:
+        return 0
     return RESERVE
+
+
+def withheld(cause, step: int, max_steps: int) -> bool:
+    """Whether the tools are withheld from call `step` of `max_steps` (the API-key loops): at the two draft calls of
+    reserve(), when the loop has a reading call before the first."""
+    if not reserve(cause) or max_steps - RESERVE < 2:
+        return False
+    return step in (max_steps - RESERVE, max_steps - PART)
 
 
 def rules() -> str:

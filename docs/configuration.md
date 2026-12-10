@@ -282,8 +282,8 @@ ai:
   causeNoiseGuard: false   # (alpha) with causeMode: three rule lines after the cause rules in AI Chat and in alert investigations. A start-up
                            # race or a node-level fault is set beside what still happens now before it is named the
                            # main cause, a line is set aside as unrelated only with a call that shows it, and a main cause no call tried to
-                           # refute is said to be a guess. With causeCounterCheck on too, the last two model calls of an AI Chat answer are
-                           # kept for it: the loop offers no tool one call earlier. No read more; nothing without causeMode; off: as before
+                           # refute is said to be a guess. With causeCounterCheck on too, the last four model calls of an AI Chat answer are
+                           # kept for a note's run and for it: the loop offers no tool at the two calls that write a draft. No read more; nothing without causeMode; off: as before
   causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
