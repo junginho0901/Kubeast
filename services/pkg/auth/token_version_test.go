@@ -324,6 +324,45 @@ func TestValidate_AnOAuthGrantTokenIsNotServedFromTheCache(t *testing.T) {
 	}
 }
 
+func TestValidate_AnOAuthGrantTokenIsNotBridgedOverAnOutage(t *testing.T) {
+	j := newJWKSServer(t, "k1")
+	down := atomic.Bool{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write([]byte(`{"tv":3}`))
+	}))
+	t.Cleanup(srv.Close)
+	v := NewJWTValidator(JWKSConfig{JWKSURL: j.srv.URL, Issuer: "iss", Audience: "aud", TokenVersionURL: srv.URL,
+		TokenVersionCacheTTL: time.Millisecond, TokenVersionStaleTTL: time.Minute, TokenVersionFailurePause: -1})
+	mint := func(akid string) string {
+		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+			"sub": "u1", "email": "u1@example.com", "role": "admin", "akid": akid,
+			"permissions": map[string][]string{"*": {"*"}}, "iss": "iss", "aud": "aud", "tv": 3,
+			"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(),
+		})
+		tok.Header["kid"] = "k1"
+		s, _ := tok.SignedString(j.key)
+		return s
+	}
+	grantTok, keyTok := mint("oauth:g1"), mint("key-1")
+	for _, tok := range []string{grantTok, keyTok} {
+		if _, err := v.Validate(tok); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(5 * time.Millisecond)
+	down.Store(true)
+	if _, err := v.Validate(grantTok); !errors.Is(err, ErrSessionUnreadable) || errors.Is(err, ErrTokenRevoked) {
+		t.Fatalf("a grant token with no answer from auth-service is refused as unreadable, got %v", err)
+	}
+	if _, err := v.Validate(keyTok); err != nil {
+		t.Fatalf("a key token keeps the stale window: %v", err)
+	}
+}
+
 // slowTVServer answers the token-version lookup after a pause, refusing the tokens refuse names, and counts the asks
 // per token.
 func slowTVServer(t *testing.T, pause time.Duration, refuse func(token string) bool) (*httptest.Server, func(token string) int) {

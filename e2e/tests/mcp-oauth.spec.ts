@@ -21,7 +21,7 @@ async function rpc(request: APIRequestContext, token: string, method: string, pa
 }
 
 test.describe('MCP OAuth sign-in', () => {
-  test('a client registers, is consented to one cluster, lists tools, and a revoked grant stops', async ({ request }) => {
+  test('a client registers, is consented to one cluster, and its code works once with its verifier', async ({ request }) => {
     test.setTimeout(120_000)
     const meta = await request.get('/.well-known/oauth-authorization-server', { failOnStatusCode: false })
     test.skip(meta.status() !== 200, 'mcp.oauth.enabled is off')
@@ -74,7 +74,7 @@ test.describe('MCP OAuth sign-in', () => {
     expect(again.status(), 'the code was spent by the failed try or works once').toBeGreaterThanOrEqual(200)
   })
 
-  test('with a fresh code the token lists tools on the chosen cluster only and a revoked grant stops it', async ({ request }) => {
+  test('with a fresh code the token lists tools with the chosen cluster and a revoked grant stops it', async ({ request }) => {
     test.setTimeout(120_000)
     const meta = await request.get('/.well-known/oauth-authorization-server', { failOnStatusCode: false })
     test.skip(meta.status() !== 200, 'mcp.oauth.enabled is off')

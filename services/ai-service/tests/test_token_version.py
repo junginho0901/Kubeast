@@ -237,6 +237,16 @@ def test_an_oauth_grant_token_is_refused_right_after_its_grant_ends(lookup):
     assert len(lookup.calls) == 1
 
 
+def test_an_oauth_grant_token_is_not_bridged_over_an_outage(lookup):
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == (200, None)
+    assert _status(security.check_token_version, "key-tok", "u1", 3, "key-1") == (200, None)
+    lookup.error = urllib.error.URLError("connection refused")
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == UNREADABLE
+    # a key token of the same user keeps the stale window
+    security._tv_cache["u1|key-1"] = (3, time.monotonic() - security.TOKEN_VERSION_CACHE_SECONDS - 1, frozenset())
+    assert _status(security.check_token_version, "key-tok", "u1", 3, "key-1") == (200, None)
+
+
 def test_a_signed_out_sign_in_is_refused_and_the_users_other_sign_ins_pass(lookup):
     lookup.signed_out = frozenset({1763100000})
     assert _status(security.check_token_version, "tok-a", "u1", 3, "", 1763100001) == (200, None)

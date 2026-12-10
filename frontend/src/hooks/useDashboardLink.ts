@@ -6,7 +6,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { MODULES, enabledModules, moduleRoutes } from '@/modules/registry'
 import { useModulesOn } from '@/modules/useModulesOn'
 import { api } from '@/services/api'
-import { DASHBOARDS_MODULE, dashboardLinkOn } from '@/utils/dashboardLink'
+import { DASHBOARDS_MODULE, METRICS_PATH, dashboardLinkOn } from '@/utils/dashboardLink'
 
 // Whether a console screen may link into the dashboards module's screens. Reads what the shell already holds
 // (/cluster/features, /auth/me) and this cluster's metrics status, under the key the Resource Graph uses, so the
@@ -22,7 +22,12 @@ export function useDashboardLink(): boolean {
   const status = useQuery({
     queryKey: ['prometheus-status', currentCluster],
     queryFn: () => api.getPrometheusStatus(),
-    enabled: mayRead && modules.names.includes(DASHBOARDS_MODULE) && f?.prometheus?.enabled === true && prometheusReadable(f),
+    enabled:
+      mayRead &&
+      routes.includes(METRICS_PATH.slice(1)) &&
+      modules.names.includes(DASHBOARDS_MODULE) &&
+      f?.prometheus?.enabled === true &&
+      prometheusReadable(f),
     staleTime: 60_000,
     retry: false,
   })

@@ -13,7 +13,8 @@ import (
 
 // OAuthGrantAkidPrefix starts the "akid" of a token made for an OAuth grant. Its answer is not served from the cache:
 // a grant ended by a reused refresh token or by its person must stop its access token at the next request, so each
-// request of such a token asks auth-service (one lookup per MCP request; other tokens keep the cache).
+// request of such a token asks auth-service (one lookup per MCP request; other tokens keep the cache). When
+// auth-service cannot answer, such a token is refused as unreadable instead of being bridged for the stale TTL.
 const OAuthGrantAkidPrefix = "oauth:"
 
 // Token revocation. auth-service keeps a token_version per user and bumps it
@@ -88,9 +89,11 @@ func (v *JWTValidator) checkTokenVersion(tokenStr, userID, akid string, claimed 
 	if cached && !strings.HasPrefix(akid, OAuthGrantAkidPrefix) && now.Sub(entry.fetched) < v.cfg.TokenVersionCacheTTL && claimed <= entry.version {
 		return compareSession(claimed, signIn, entry.state())
 	}
+	// A token made for an OAuth grant is not bridged over an outage: with no answer from auth-service it is refused.
+	bridgeable := cached && !strings.HasPrefix(akid, OAuthGrantAkidPrefix)
 	if now.Before(pausedUntil) {
 		// auth-service could not read this user's version a moment ago: answered as that failure, not asked again yet.
-		return v.outageVerdict(claimed, signIn, entry, cached, now, errLookupPaused)
+		return v.outageVerdict(claimed, signIn, entry, bridgeable, now, errLookupPaused)
 	}
 
 	current, fetched, err := v.fetchTokenVersionShared(tokenStr, userID, now)
@@ -113,7 +116,7 @@ func (v *JWTValidator) checkTokenVersion(tokenStr, userID, akid string, claimed 
 		return fmt.Errorf("%w: token version unavailable: %w", ErrSessionUnreadable, err)
 	default:
 		v.pauseAfterFailure(key)
-		return v.outageVerdict(claimed, signIn, entry, cached, now, err)
+		return v.outageVerdict(claimed, signIn, entry, bridgeable, now, err)
 	}
 }
 

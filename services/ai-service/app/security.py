@@ -144,9 +144,11 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
     if cached and not akid.startswith(OAUTH_GRANT_AKID_PREFIX) and now - cached[1] < TOKEN_VERSION_CACHE_SECONDS and claimed <= cached[0]:
         _compare_token_version(claimed, cached[0], sign_in, cached[2])
         return
+    # A token made for an OAuth grant is not bridged over an outage: with no answer from auth-service it is refused (503).
+    bridgeable = None if akid.startswith(OAUTH_GRANT_AKID_PREFIX) else cached
     if now < paused_until:
         # auth-service could not read this user's version a moment ago: answered as that failure, not asked again yet.
-        _outage_verdict(claimed, sign_in, cached, now)
+        _outage_verdict(claimed, sign_in, bridgeable, now)
         return
     try:
         current, signed_out = _fetch_token_version(token, user_id)
@@ -162,7 +164,7 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
         return
     except Exception:
         _pause_after_failure(key)
-        _outage_verdict(claimed, sign_in, cached, now)
+        _outage_verdict(claimed, sign_in, bridgeable, now)
         return
     with _tv_lock:
         _tv_cache[key] = (current, now, signed_out)
