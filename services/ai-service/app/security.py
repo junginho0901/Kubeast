@@ -51,6 +51,7 @@ AUTH_TOKEN_VERSION_URL = os.getenv(
 )
 TOKEN_VERSION_CACHE_SECONDS = 30.0
 TOKEN_VERSION_STALE_SECONDS = 300.0
+OAUTH_GRANT_AKID_PREFIX = "oauth:"
 SESSION_UNREADABLE_RETRY_AFTER = 5
 # A user whose version auth-service could not read is answered from that failure for this long without asking again
 # (pkg/auth TokenVersionFailurePause), so an outage does not send each of the user's requests to auth-service.
@@ -138,7 +139,9 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
     with _tv_lock:
         cached = _tv_cache.get(key)
         paused_until = _tv_paused.get(key, 0.0)
-    if cached and now - cached[1] < TOKEN_VERSION_CACHE_SECONDS and claimed <= cached[0]:
+    # A token made for an OAuth grant is never answered from the cache: a grant ended by a reused refresh token or by
+    # its person stops its access token at the next request (one lookup per request of such a token).
+    if cached and not akid.startswith(OAUTH_GRANT_AKID_PREFIX) and now - cached[1] < TOKEN_VERSION_CACHE_SECONDS and claimed <= cached[0]:
         _compare_token_version(claimed, cached[0], sign_in, cached[2])
         return
     if now < paused_until:

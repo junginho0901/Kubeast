@@ -222,6 +222,21 @@ def test_a_key_token_is_cached_apart_from_the_users_sign_in(lookup):
     assert _status(security.check_token_version, "key-tok", "u1", 3, "key-1") == (401, "Token revoked")
 
 
+def test_an_oauth_grant_token_is_refused_right_after_its_grant_ends(lookup):
+    """A grant ended by a reused refresh token stops its access token at the next request, not after the cache window."""
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == (200, None)
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == (200, None)
+    assert len(lookup.calls) == 2, "each request of a grant token asks auth-service"
+    lookup.error = security.TokenRevokedError()
+    assert _status(security.check_token_version, "oauth-tok", "u1", 3, "oauth:g1") == (401, "Token revoked")
+    # a key token of the same user keeps the cache window
+    lookup.error = None
+    lookup.calls.clear()
+    assert _status(security.check_token_version, "key-tok", "u1", 3, "key-1") == (200, None)
+    assert _status(security.check_token_version, "key-tok", "u1", 3, "key-1") == (200, None)
+    assert len(lookup.calls) == 1
+
+
 def test_a_signed_out_sign_in_is_refused_and_the_users_other_sign_ins_pass(lookup):
     lookup.signed_out = frozenset({1763100000})
     assert _status(security.check_token_version, "tok-a", "u1", 3, "", 1763100001) == (200, None)

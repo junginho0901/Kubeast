@@ -273,6 +273,57 @@ func TestValidate_TokenVersionKeyTokenCachedApart(t *testing.T) {
 	}
 }
 
+// A token made for an OAuth grant is asked of auth-service at every request, so an ended grant stops it at once.
+func TestValidate_AnOAuthGrantTokenIsNotServedFromTheCache(t *testing.T) {
+	j := newJWKSServer(t, "k1")
+	grantEnded := atomic.Bool{}
+	asks := atomic.Int32{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asks.Add(1)
+		tok, _ := jwt.Parse(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), func(*jwt.Token) (any, error) { return &j.key.PublicKey, nil })
+		if claims, ok := tok.Claims.(jwt.MapClaims); ok && claims["akid"] != nil && grantEnded.Load() {
+			AnswerSubjectGone(w, "grant ended")
+			return
+		}
+		_, _ = w.Write([]byte(`{"tv":3}`))
+	}))
+	t.Cleanup(srv.Close)
+	v := NewJWTValidator(JWKSConfig{JWKSURL: j.srv.URL, Issuer: "iss", Audience: "aud", TokenVersionURL: srv.URL,
+		TokenVersionCacheTTL: time.Minute, TokenVersionStaleTTL: time.Minute})
+	mint := func(akid string) string {
+		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+			"sub": "u1", "email": "u1@example.com", "role": "admin", "akid": akid,
+			"permissions": map[string][]string{"*": {"*"}}, "iss": "iss", "aud": "aud", "tv": 3,
+			"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(),
+		})
+		tok.Header["kid"] = "k1"
+		s, _ := tok.SignedString(j.key)
+		return s
+	}
+	grantTok, keyTok := mint("oauth:g1"), mint("key-1")
+	for i := 0; i < 2; i++ {
+		if _, err := v.Validate(keyTok); err != nil {
+			t.Fatalf("key token: %v", err)
+		}
+	}
+	if asks.Load() != 1 {
+		t.Fatalf("a key token inside the cache window asks once, asked %d", asks.Load())
+	}
+	asks.Store(0)
+	for i := 0; i < 2; i++ {
+		if _, err := v.Validate(grantTok); err != nil {
+			t.Fatalf("grant token: %v", err)
+		}
+	}
+	if asks.Load() != 2 {
+		t.Fatalf("a grant token asks at every request, asked %d", asks.Load())
+	}
+	grantEnded.Store(true)
+	if _, err := v.Validate(grantTok); !errors.Is(err, ErrTokenRevoked) {
+		t.Fatalf("grant token right after its grant ended must be refused, got %v", err)
+	}
+}
+
 // slowTVServer answers the token-version lookup after a pause, refusing the tokens refuse names, and counts the asks
 // per token.
 func slowTVServer(t *testing.T, pause time.Duration, refuse func(token string) bool) (*httptest.Server, func(token string) int) {

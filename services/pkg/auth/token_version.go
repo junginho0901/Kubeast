@@ -7,8 +7,14 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 )
+
+// OAuthGrantAkidPrefix starts the "akid" of a token made for an OAuth grant. Its answer is not served from the cache:
+// a grant ended by a reused refresh token or by its person must stop its access token at the next request, so each
+// request of such a token asks auth-service (one lookup per MCP request; other tokens keep the cache).
+const OAuthGrantAkidPrefix = "oauth:"
 
 // Token revocation. auth-service keeps a token_version per user and bumps it
 // when a role or cluster grant changes, a password is reset or the user
@@ -79,7 +85,7 @@ func (v *JWTValidator) checkTokenVersion(tokenStr, userID, akid string, claimed 
 	entry, cached := v.tv[key]
 	pausedUntil := v.tvPaused[key]
 	v.tvMu.Unlock()
-	if cached && now.Sub(entry.fetched) < v.cfg.TokenVersionCacheTTL && claimed <= entry.version {
+	if cached && !strings.HasPrefix(akid, OAuthGrantAkidPrefix) && now.Sub(entry.fetched) < v.cfg.TokenVersionCacheTTL && claimed <= entry.version {
 		return compareSession(claimed, signIn, entry.state())
 	}
 	if now.Before(pausedUntil) {
