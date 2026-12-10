@@ -5725,6 +5725,31 @@
       "loadFailed": "재생기를 불러오지 못했습니다."
     }
   },
+  "alertIncidents": {
+    "tab": "인시던트",
+    "subtitle": "하나의 문제에 속한 알림을 묶어 보여 줍니다. 같은 Alertmanager 그룹이면 묶고, 같은 워크로드에서 가까운 시각에 시작했으면 묶자고 제안합니다.",
+    "showClosed": "닫은 것도 보기",
+    "col": {
+      "incident": "인시던트",
+      "alerts": "알림",
+      "severity": "심각도",
+      "first": "처음",
+      "last": "마지막"
+    },
+    "empty": "인시던트가 없습니다. 묶인 알림이 없습니다.",
+    "closed": "닫힘",
+    "suggestedChip": "제안 {{count}}건",
+    "suggestedHead": "제안: 같은 워크로드에서 이 알림들과 가까운 시각에 시작했습니다. 수락하기 전에는 인시던트에 속하지 않습니다.",
+    "remove": "빼기",
+    "accept": "추가",
+    "reject": "관련 없음",
+    "investigate": "인시던트 조사",
+    "investigation": "조사: {{status}}",
+    "close": "인시던트 닫기",
+    "reopen": "다시 열기",
+    "mergeInto": "합칠 인시던트",
+    "merge": "합치기"
+  },
   "alertInbox": {
     "openInDashboards": "대시보드에서 열기",
     "tab": {

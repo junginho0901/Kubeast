@@ -5113,6 +5113,31 @@
       "loadFailed": "player failed to load"
     }
   },
+  "alertIncidents": {
+    "tab": "Incidents",
+    "subtitle": "Alerts that belong to one problem, grouped by the same Alertmanager group, or suggested when they start close together on the same workload.",
+    "showClosed": "Show closed",
+    "col": {
+      "incident": "Incident",
+      "alerts": "Alerts",
+      "severity": "Severity",
+      "first": "First",
+      "last": "Last"
+    },
+    "empty": "No incidents: no alerts have been grouped.",
+    "closed": "Closed",
+    "suggestedChip": "{{count}} suggested",
+    "suggestedHead": "Suggested: started close to these, on the same workload. Not part of the incident until accepted.",
+    "remove": "Take out",
+    "accept": "Add",
+    "reject": "Not related",
+    "investigate": "Investigate incident",
+    "investigation": "Investigation: {{status}}",
+    "close": "Close incident",
+    "reopen": "Reopen",
+    "mergeInto": "Merge into",
+    "merge": "Merge"
+  },
   "alertInbox": {
     "openInDashboards": "Open in dashboards",
     "tab": {
