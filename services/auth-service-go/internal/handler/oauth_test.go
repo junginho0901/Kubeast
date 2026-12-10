@@ -272,16 +272,17 @@ func TestAnOldWriteGrantGetsATokenAtReadWhileTheWriteToolsAreOff(t *testing.T) {
 		}
 	}
 	// What the token then holds, for a person who still holds Write: the Read part only.
+	readOnly := []string{"helm.releases.read", "k8s.deployments.read", "k8s.pods.read"}
 	matrix := auth.PermissionMatrix{"c1": writePerms}
 	roles := map[string]string{"c1": "Write"}
 	narrowed, narrowedRoles := narrowForAPIKey(matrix, roles, []string{"c1"}, oauthMintCeiling("Write", false), readPerms)
-	if !reflect.DeepEqual(narrowed["c1"], readPerms) || narrowedRoles["c1"] != "Read" {
+	if !reflect.DeepEqual(narrowed["c1"], readOnly) || narrowedRoles["c1"] != "Read" {
 		t.Errorf("the token holds %v as %q", narrowed["c1"], narrowedRoles["c1"])
 	}
 	// A person whose role was lowered after consent: the mint keeps the lower of the two.
 	lowered := auth.PermissionMatrix{"c1": readPerms}
 	narrowed, narrowedRoles = narrowForAPIKey(lowered, map[string]string{"c1": "Read"}, []string{"c1"}, oauthMintCeiling("Write", true), writePerms)
-	if !reflect.DeepEqual(narrowed["c1"], readPerms) || narrowedRoles["c1"] != "Read" {
+	if !reflect.DeepEqual(narrowed["c1"], readOnly) || narrowedRoles["c1"] != "Read" {
 		t.Errorf("a lowered role keeps its lower ceiling: %v as %q", narrowed["c1"], narrowedRoles["c1"])
 	}
 }
