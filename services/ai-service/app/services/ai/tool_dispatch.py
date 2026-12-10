@@ -19,7 +19,7 @@
 
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from app.services.ai import console_links, limits, permissions, resolvers, trace_first
+from app.services.ai import console_links, limits, permissions, resolvers, trace_first, trace_insights
 from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, anomaly_rank_on, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
 from app.services.ai.debug_dump import log, safe_error
 
@@ -73,11 +73,12 @@ FEATURE_TOOL_ARGS = {
     "loki_query": ({"logql", "namespace", "since", "since_time", "until_time"}, set(), {"step", "limit"}),
     "loki_labels": ({"label", "namespace", "since"}, set(), set()),
     "loki_patterns": ({"selector", "namespace", "since", "since_time", "until_time"}, set(), set()),
-    "traces_search": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"limit"}),
+    # group, slow_trace_id and base_trace_id are offered with AI_TRACE_INSIGHTS only (trace_insights.offer_insights) and dropped without it
+    "traces_search": ({"traceql", "namespace", "since", "since_time", "until_time", "group"}, set(), {"limit"}),
     "traces_get": ({"trace_id", "namespace"}, set(), set()),
     "traces_tags": ({"scope", "tag", "namespace", "since"}, set(), set()),
     "traces_metrics": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"step"}),
-    "traces_compare": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"limit"}),
+    "traces_compare": ({"traceql", "namespace", "since", "since_time", "until_time", "slow_trace_id", "base_trace_id"}, set(), {"limit"}),
     "alerts_list": ({"state", "alertname"}, {"silences"}, set()),
     "clusters_list": (set(), set(), set()),
     "alert_investigate": ({"alert_id", "alertname", "namespace"}, {"status_only"}, set()),
@@ -483,6 +484,9 @@ async def execute_function_with_context(
                 tool_args.pop(CONFIG_CHANGES_PARAM, None)  # near_time reaches tool-server only with its switch, beside the view
             if function_name in ("traces_search", "traces_compare") and tool_args.get("traceql") and trace_first.on():
                 tool_args["traceql"] = trace_first.tidy(tool_args["traceql"])  # ai.causeTraceFirst: common slips put right
+            if function_name in trace_insights.INSIGHT_ARGS and not trace_insights.on():
+                for key in trace_insights.INSIGHT_ARGS[function_name]:
+                    tool_args.pop(key, None)  # offered and read with AI_TRACE_INSIGHTS only
             if function_name == "resource_graph" and not call_graph_on():
                 for key in CALLS_PARAMS:  # the calls arguments reach tool-server only with the switch, as before them
                     tool_args.pop(key, None)

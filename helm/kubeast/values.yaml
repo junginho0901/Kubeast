@@ -778,6 +778,15 @@ ai:
   # inside the 20 tools. Nothing without causeMode or a trace store. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeTraceFirst: false
+  # Where the cluster has a trace store: traces_search takes group "exceptions"
+  # (the failed spans of the newest matching traces, up to 10 opened, counted by
+  # service, span name and what failed, with a sample trace ID; a trace that
+  # cannot be read is left out and counted in traces_unread) and
+  # traces_compare takes slow_trace_id and base_trace_id (two traces compared by
+  # service and span name). Read as the person, masked, no new tool or route.
+  # Nothing without a trace store. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  traceInsights: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one

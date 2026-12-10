@@ -1743,3 +1743,18 @@ tests:
       - equal:
           path: data.AI_QUIET_CHANGES
           value: "true"
+
+  - it: turns the trace insights on from ai.traceInsights
+    set:
+      ai.traceInsights: true
+    asserts:
+      - equal:
+          path: data.AI_TRACE_INSIGHTS
+          value: "true"
+
+  - it: renders no key for the trace insights by default or when null
+    set:
+      ai.traceInsights: null
+    asserts:
+      - notExists:
+          path: data.AI_TRACE_INSIGHTS
