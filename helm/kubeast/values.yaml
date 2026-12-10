@@ -896,6 +896,14 @@ ai:
 mcp:
   enabled: false
   writeTools: false
+  # A second way in beside the API key: an agent signs in through the browser (OAuth 2.1, authorization code with PKCE).
+  # It registers itself, the person picks clusters, a role ceiling and an expiry on a consent page, and the agent gets
+  # a short access token (the kind an API key is exchanged for, cut to that choice) and a refresh token it uses once.
+  # People take a grant back on their account page. Needs mcp.enabled and the public origin of the gateway.
+  oauth:
+    enabled: false
+    # The gateway's public address with no path, as people reach it: https://kubeast.example.com
+    issuer: ""
 
 # --- PostgreSQL ---
 audit:

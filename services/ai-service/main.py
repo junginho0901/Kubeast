@@ -175,6 +175,23 @@ if _mcp is not None:
     # One exact path, so a client never meets a trailing-slash redirect.
     app.router.routes.append(Route(mcp_flags.MCP_PATH, mcp_server.build_mcp_app(_mcp)))
 
+    # OAuth sign-in for MCP clients (MCP_OAUTH_ENABLED): the resource's metadata, at the address its 401 names and at
+    # the root. Without it no such route exists.
+    _oauth_issuer = mcp_flags.mcp_oauth_issuer()
+    if _oauth_issuer:
+
+        async def _protected_resource(request):
+            return JSONResponse(
+                mcp_flags.protected_resource_metadata(_oauth_issuer),
+                headers={"Cache-Control": "public, max-age=300"},
+            )
+
+        for _path in (
+            mcp_flags.PROTECTED_RESOURCE_WELL_KNOWN + mcp_flags.MCP_PATH,
+            mcp_flags.PROTECTED_RESOURCE_WELL_KNOWN,
+        ):
+            app.router.routes.append(Route(_path, _protected_resource, methods=["GET"]))
+
 # Console metrics (app/metrics.py): the shared kubeast_http_* instruments at
 # /metrics on this port. METRICS_ENABLED=false leaves it unmounted.
 _metrics_enabled = getattr(settings, "METRICS_ENABLED", None)

@@ -1,4 +1,36 @@
 {
+  "oauth": {
+    "consent": {
+      "title": "Let {{name}} use Kubeast as you?",
+      "returnsTo": "After you choose, your browser goes back to {{host}}.",
+      "loopback": "This is a program on the computer you are using. Allow it only if you just started it yourself.",
+      "body": "It gets the tools of the AI assistant on the clusters you pick, with your permissions or less, and every call is audited under your name. You can take this back on your account page.",
+      "clusters": "Clusters it may reach (pick at least one)",
+      "noClusters": "You have no cluster to hand over.",
+      "ceiling": "Most it may do",
+      "read": "Read only",
+      "write": "Read and change",
+      "days": "Allowed for (days, up to {{max}})",
+      "allow": "Allow",
+      "deny": "Deny",
+      "invalid": "This sign-in request is not valid. Start it again from the agent.",
+      "configFailed": "Could not read whether agents can sign in: {{reason}}",
+      "badReturn": "The return address is not one this page goes to."
+    },
+    "grants": {
+      "title": "AI agents signed in",
+      "subtitle": "Agents you allowed in the browser. Each holds only the clusters and the role you picked, and stops at its expiry or when you revoke it.",
+      "command": "Registration command (the agent opens your browser to ask)",
+      "readFailed": "Could not read the list: {{reason}}",
+      "empty": "No agent is signed in.",
+      "expires": "expires {{time}}",
+      "lastUsed": "last used {{time}}",
+      "never": "never used",
+      "revoke": "Revoke",
+      "confirmRevoke": "Revoke now",
+      "cancel": "Cancel"
+    }
+  },
   "apiKeys": {
     "title": "API keys",
     "subtitle": "For scripts and CI. A key is exchanged for a short access token and never grants more than you hold.",

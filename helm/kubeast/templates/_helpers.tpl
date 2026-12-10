@@ -671,6 +671,17 @@ renders a contract with an api.
 {{- end -}}
 
 {{/*
+kubeast.mcpOAuth: "true" while mcp.enabled and mcp.oauth.enabled are both on, empty otherwise; nothing of the OAuth sign-in
+renders (no env value, no gateway location) while it is empty.
+*/}}
+{{- define "kubeast.mcpOAuth" -}}
+{{- $oauth := dig "oauth" (dict) (.Values.mcp | default dict) -}}
+{{- if and (eq (toString (dig "enabled" false (.Values.mcp | default dict))) "true") (eq (toString (dig "enabled" false $oauth)) "true") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 ai.attachments with ai.enabled and ai.attachments.enabled on: its values as YAML, each read with dig so values an earlier
 chart's --reuse-values lacks render as this chart's defaults; empty otherwise, so nothing of it renders. The ConfigMap's
 AI_ATTACHMENTS_* and the gateway's chat location (kubeast.gatewayNginxConf) read it.
@@ -770,6 +781,45 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 {{- fail "ai.attachments: files/nginx.conf has no \"location /api/v1/ai {\" line to put the chat routes' location before" -}}
 {{- end -}}
 {{- $conf = replace "        location /api/v1/ai {\n" (print $chat "        location /api/v1/ai {\n") $conf -}}
+{{- end -}}
+{{- if eq (include "kubeast.mcpOAuth" .) "true" -}}
+{{- /* mcp.oauth.enabled: the discovery documents at the gateway's root and the OAuth endpoints a client reaches without a
+       token, the token ones at the sign-in rate. Off, none of this is in the file. */}}
+{{- $oauth := `        # MCP OAuth sign-in (mcp.oauth.enabled): the authorization server's metadata (auth-service), the MCP resource's (ai-service)
+        # and the endpoints that take no token, at the sign-in rate.
+        location = /.well-known/oauth-authorization-server {
+            proxy_pass http://auth-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+        location ^~ /.well-known/oauth-protected-resource {
+            proxy_pass http://ai-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+        location ~ ^/api/v1/auth/oauth/(token|register|revoke)$ {
+            limit_req zone=auth_signin burst=20 nodelay;
+            limit_req_status 429;
+            client_max_body_size 1m;
+            error_page 413 @body-too-large-1m;
+            proxy_pass http://auth-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+` -}}
+{{- if not (contains "        location /api/v1/ai {\n" $conf) -}}
+{{- fail "mcp.oauth: files/nginx.conf has no \"location /api/v1/ai {\" line to put the OAuth locations before" -}}
+{{- end -}}
+{{- $conf = replace "        location /api/v1/ai {\n" (print $oauth "        location /api/v1/ai {\n") $conf -}}
 {{- end -}}
 {{- $moduleLocations := include "kubeast.moduleLocations" . -}}
 {{- if $moduleLocations -}}

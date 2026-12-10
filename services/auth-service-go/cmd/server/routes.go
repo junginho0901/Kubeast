@@ -38,6 +38,8 @@ var writeBodies = map[string]bool{
 	"POST /api/v1/auth/admin/access-requests/{id}/approve":              true,
 	"POST /api/v1/auth/admin/access-requests/{id}/reject":               true,
 	"POST /api/v1/auth/api-keys":                                        true,
+	"POST /api/v1/auth/oauth/consent":                                   true,
+	"POST /api/v1/auth/oauth/register":                                  true,
 	"POST /api/v1/auth/admin/access-review/signoff":                     true,
 	"POST /api/v1/auth/admin/audit/integrity/verify":                    true,
 }
@@ -65,6 +67,13 @@ func publicAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, setupHandl
 	// API key → access token (Authorization: Bearer kbk_…); the gateway
 	// rate-limits it like sign-in.
 	r.With(jsonbody.NoFields).Post("/token", authHandler.ExchangeAPIKey)
+	// MCP OAuth (mcp.oauth.enabled): no route exists while it is off.
+	if authHandler.OAuthEnabled() {
+		r.Get("/oauth/authorize", authHandler.OAuthAuthorize)
+		r.Post("/oauth/token", authHandler.OAuthToken)
+		r.With(handler.RequireJSON).Post("/oauth/register", authHandler.OAuthRegister)
+		r.Post("/oauth/revoke", authHandler.OAuthRevoke)
+	}
 
 	// Setup: only "is a cluster registered yet" is public (login page routing).
 	r.Get("/setup", setupHandler.GetSetupPublic)
@@ -163,6 +172,14 @@ func protectedAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, roleHan
 	r.Get("/api-keys", authHandler.ListMyAPIKeys)
 	r.With(sessionOnly("user.apikey.create")).Post("/api-keys", authHandler.CreateAPIKey)
 	r.With(sessionOnly("user.apikey.delete")).Delete("/api-keys/{id}", authHandler.DeleteMyAPIKey)
+	if authHandler.OAuthEnabled() {
+		// What a person agreed to for MCP clients: the consent page's two calls, the list and the revocation. A token an
+		// API key or a grant was made for is refused (sessionOnly).
+		r.With(sessionOnly("user.oauth.consent")).Get("/oauth/consent-info", authHandler.OAuthConsentInfo)
+		r.With(sessionOnly("user.oauth.consent")).Post("/oauth/consent", authHandler.OAuthConsent)
+		r.Get("/oauth/grants", authHandler.OAuthListGrants)
+		r.With(sessionOnly("user.oauth.revoke")).Delete("/oauth/grants/{id}", authHandler.OAuthRevokeGrant)
+	}
 	r.Get("/admin/users/{user_id}/api-keys", authHandler.AdminListUserAPIKeys)
 	r.Delete("/admin/users/{user_id}/api-keys/{id}", authHandler.AdminDeleteUserAPIKey)
 

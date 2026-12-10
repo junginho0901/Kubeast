@@ -38,7 +38,25 @@ For Cursor, put the server in `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a p
 }
 ```
 
-Keep the config file out of shared repositories because it contains the key. Kubeast accepts the key only in the `Authorization` header. MCP clients can't use OAuth sign-in. If a client offers to sign in after a 401, check for a missing or incorrect key.
+Keep the config file out of shared repositories because it contains the key. Kubeast accepts the key only in the `Authorization` header. Unless the operator turned on `mcp.oauth.enabled` ([below](#signing-in-through-the-browser-oauth)), MCP clients can't use OAuth sign-in. If a client offers to sign in after a 401, check for a missing or incorrect key.
+
+### Signing in through the browser (OAuth)
+
+With `mcp.oauth.enabled: true` an agent can sign in without a key. The operator sets it with `mcp.oauth.issuer`, the gateway's public address ([configuration](configuration.md#mcp-sign-in-in-the-browser-mcpoauth)). It is off by default, and when it is off none of the addresses below exist.
+
+```bash
+# No key and no header: the agent opens your browser and asks
+claude mcp add --transport http kubeast https://console.example.com/api/v1/ai/mcp
+```
+
+1. The agent calls the MCP address without a token and gets a 401 whose `WWW-Authenticate` header names the resource metadata (`/.well-known/oauth-protected-resource/api/v1/ai/mcp`). From it the agent finds the authorization server (`/.well-known/oauth-authorization-server`), registers itself (dynamic client registration) and opens `/api/v1/auth/oauth/authorize` in your browser.
+2. Sign in to Kubeast if you are not signed in. The consent page names the agent and the host your browser returns to. You pick the clusters it may reach (at least one), the most it may do (Read, or Write when the agent asked for it and your role on those clusters is Write or higher), and for how many days (up to `auth.apiKeys.maxDays`, at most 90).
+3. The agent trades the code for an access token and a refresh token at `/api/v1/auth/oauth/token`. The access token is the same kind an API key is exchanged for: your permissions of that moment cut to the clusters and the role you chose, so a role lowered later lowers it too. It lasts as long as other access tokens (`auth.jwtExpireMinutes`). The refresh token works once; each use gives a new one.
+4. Under Settings → AI agents signed in you see each agent you allowed, when it was last used and when it expires, and you can revoke it. A revoked or expired grant stops the agent's tokens at the next check, as a revoked API key does.
+
+What the server holds to: the sign-in uses the authorization code with PKCE (S256 only); the return address must be one the agent registered (`https`, or `http` on `localhost`, `127.0.0.1` or `[::1]`, where only the port may differ); a code works once for 60 seconds; a refresh token presented a second time ends the whole grant; the access token never reaches routes only a session may use (creating API keys, changing a password). Registration, consent, refusal, each token issue and refresh, and each revocation are audit rows (`user.oauth.*`).
+
+Kubeast does not fetch the agent's Client ID Metadata Document: an agent registers through dynamic client registration. The authorization server metadata says so (`client_id_metadata_document_supported: false`).
 
 - Turning it on: `mcp.enabled: true` (`MCP_ENABLED` in compose). Off by default; when off, the path does not exist.
 - Permissions:

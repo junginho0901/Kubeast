@@ -590,6 +590,18 @@ multicluster:
 
 `ai.apiKeysSecret`이 있으면 ai-service는 그 Secret을 통째로 받고 모델 키를 주 Secret에서 읽지 않습니다. 그 Secret에는 모델 키만 두며, 모델 설정이 이름으로 가리키는 `KUBEAST_AI_KEY_<이름>`도 거기에 둡니다. 읽는 서비스는 ai-service 하나입니다.
 
+## 브라우저로 하는 MCP 로그인 (`mcp.oauth`)
+
+```yaml
+mcp:
+  enabled: true
+  oauth:
+    enabled: false                      # 꺼짐. 켜면 에이전트가 API 키를 붙여 넣는 대신 브라우저로 로그인할 수 있음
+    issuer: https://kubeast.example.com # 게이트웨이의 공개 주소(사람들이 접속하는 그대로, 경로 없음)
+```
+
+API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 게이트웨이 위치 `/.well-known/oauth-authorization-server`와 `/.well-known/oauth-protected-resource`, 토큰·등록·회수 경로의 요청 제한, 동의 화면과 계정 화면의 허가 목록을 더합니다. 꺼져 있으면 이 중 아무것도 없고 렌더도 이전과 같습니다. `mcp.enabled`가 없거나 `issuer`에 경로가 있으면 렌더가 멈춥니다. 에이전트 쪽 사용법은 [AI 알림](ai-alerts.md#브라우저로-로그인-oauth)에 있습니다. Compose에는 OAuth가 없고 차트에서만 씁니다.
+
 ## 새 값의 단계
 
 0.7.8부터는 릴리스에서 값을 추가하거나 기존 값의 뜻을 바꿀 때 그 값의 단계를 아래 표와 `values.yaml` 주석에 표시합니다.

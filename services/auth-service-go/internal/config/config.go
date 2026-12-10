@@ -94,6 +94,8 @@ type Config struct {
 	// APIKeys: long-lived credentials a user issues for automation, exchanged
 	// for short access tokens (handler/api_keys.go).
 	APIKeys APIKeysConfig
+	// OAuth: the MCP clients' sign-in (off by default).
+	OAuth OAuthConfig
 
 	// Audit sinks (internal/auditsink): the sinks file the chart renders from
 	// audit.sinks (empty = none) and where each sink's Secret is mounted.
@@ -265,6 +267,14 @@ type APIKeysConfig struct {
 	MaxDays int
 }
 
+// OAuthConfig: the authorization server MCP clients sign in through (chart
+// mcp.oauth.enabled, which needs mcp.enabled). Issuer is the gateway's public
+// origin, "https://host", with no path.
+type OAuthConfig struct {
+	Enabled bool
+	Issuer  string
+}
+
 // parseRoleMapping reads "group=Role,group2=Role".
 func parseRoleMapping(s string) map[string]string {
 	out := map[string]string{}
@@ -347,6 +357,10 @@ func Load() Config {
 		APIKeys: APIKeysConfig{
 			Enabled: pkgconfig.GetEnvBool("API_KEYS_ENABLED", true),
 			MaxDays: pkgconfig.GetEnvInt("API_KEYS_MAX_DAYS", 90),
+		},
+		OAuth: OAuthConfig{
+			Enabled: pkgconfig.GetEnvBool("MCP_OAUTH_ENABLED", false),
+			Issuer:  strings.TrimRight(strings.TrimSpace(pkgconfig.GetEnv("MCP_OAUTH_ISSUER", "")), "/"),
 		},
 		Port:  pkgconfig.GetEnvInt("PORT", 8004),
 		Debug: debug,

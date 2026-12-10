@@ -1,0 +1,96 @@
+suite: mcp.oauth — the agents' browser sign-in has no trace in the render while it is off
+templates:
+  - configmap.yaml
+  - gateway.yaml
+  - checks/mcp-oauth.yaml
+tests:
+  - it: leaves the env values and the gateway locations out by default
+    asserts:
+      - notExists:
+          path: data.MCP_OAUTH_ENABLED
+        template: configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-config
+      - notExists:
+          path: data.MCP_OAUTH_ISSUER
+        template: configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-config
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'oauth'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: leaves them out with the MCP server on and the sign-in off
+    set:
+      mcp.enabled: true
+      mcp.oauth.issuer: https://kubeast.example.com
+    asserts:
+      - notExists:
+          path: data.MCP_OAUTH_ENABLED
+        template: configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-config
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'well-known'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: gives the services the switch and the origin, and the gateway the discovery and token locations, when on
+    set:
+      mcp.enabled: true
+      mcp.oauth.enabled: true
+      mcp.oauth.issuer: https://kubeast.example.com/
+    asserts:
+      - equal:
+          path: data.MCP_OAUTH_ENABLED
+          value: "true"
+        template: configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-config
+      - equal:
+          path: data.MCP_OAUTH_ISSUER
+          value: https://kubeast.example.com
+        template: configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-config
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location = /.well-known/oauth-authorization-server \{\n            proxy_pass http://auth-service;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location \^~ /.well-known/oauth-protected-resource \{\n            proxy_pass http://ai-service;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location ~ \^/api/v1/auth/oauth/\(token\|register\|revoke\)\$ \{\n            limit_req zone=auth_signin'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: stops a render that turns the sign-in on without the MCP server
+    set:
+      mcp.oauth.enabled: true
+      mcp.oauth.issuer: https://kubeast.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: mcp.oauth.enabled needs mcp.enabled
+        template: checks/mcp-oauth.yaml
+
+  - it: stops a render whose issuer is not an origin
+    set:
+      mcp.enabled: true
+      mcp.oauth.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: mcp.oauth.issuer must be the gateway's public origin
+        template: checks/mcp-oauth.yaml
