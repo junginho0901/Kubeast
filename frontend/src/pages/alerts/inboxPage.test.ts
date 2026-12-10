@@ -28,7 +28,7 @@ describe('the Alerts inbox page drawn from an answer', () => {
 
   it('is what the page draws: its rows, the range and the pages', () => {
     expect(source).toContain('const { rows, limit: shownLimit } = inboxPage(data, rowsPerPage)')
-    expect(source).toContain('const shown = data ? { ...data.filter, limit: shownLimit, page: data.page } : { ...filter, page }')
+    expect(source).toContain('const shown = data ? { ...data.filter, limit: shownLimit, page: data.page } : { ...filter, limit: shownLimit, page }')
     expect(source).toContain('rowsPerPage={shown.limit}')
     expect(source).not.toContain('data?.items')
   })
