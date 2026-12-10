@@ -3,6 +3,8 @@
 // nothing in a text field, with a modifier held, or when the answer has no tool call, so typing and the console's
 // other keys are as they were.
 
+import type { KeyboardEvent } from 'react'
+
 export const NEXT_KEY = ']'
 export const PREVIOUS_KEY = '['
 
@@ -23,6 +25,16 @@ export function inTextField(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   if (!el || !el.tagName) return false
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable === true
+}
+
+// The key handler of the element that holds an answer (AI Chat's bubble, the floating chat's answer box).
+export function onToolBlockKey(e: KeyboardEvent<HTMLElement>): void {
+  if (!isToolBlockKey(e) || inTextField(e.target)) return
+  const buttons = visibleToolButtons(e.currentTarget)
+  const target = nextToolBlock(buttons.length, buttons.findIndex((b) => b === document.activeElement), e.key === NEXT_KEY ? 1 : -1)
+  if (target === null) return
+  e.preventDefault()
+  buttons[target].focus()
 }
 
 // The buttons that can take focus now: a closed block's inner buttons sit in an inert region and are left out.

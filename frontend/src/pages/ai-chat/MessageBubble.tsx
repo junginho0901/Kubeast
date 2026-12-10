@@ -2,6 +2,7 @@ import { memo, useState } from 'react'
 import { User, Check, Copy } from 'lucide-react'
 import { fallbackText, turnUsageText } from '@/utils/turnUsage'
 import { AnswerFeedback } from '@/components/AnswerFeedback'
+import { onToolBlockKey } from '@/utils/toolBlockKeys'
 import type { TFunction } from 'i18next'
 import type { Message } from './types'
 import type { ExportOutcome } from './exportToolCalls'
@@ -51,6 +52,7 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
         <img src="/icon.svg" alt="" className="shrink-0 w-8 h-8" data-testid="assistant-avatar" />
       )}
       <div
+        onKeyDown={onToolBlockKey}
         className={`min-w-0 flex-1 p-4 rounded-lg prose prose-invert prose-sm max-w-3xl overflow-x-auto ${
           message.role === 'user'
             ? 'bg-slate-700 text-ink'

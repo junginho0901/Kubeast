@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { stripToolDetails } from '@/services/chatTextUtils'
 import { ChatCharts } from '@/components/ChatChart'
 import { AnswerFeedback } from '@/components/AnswerFeedback'
+import { onToolBlockKey } from '@/utils/toolBlockKeys'
 import { fallbackText, type TurnUsage } from '@/utils/turnUsage'
 import { ChatAnswerMarkdown } from '@/components/ChatAnswerMarkdown'
 import { maskValuesOf, type MaskValues } from '@/services/maskValues'
@@ -117,7 +118,7 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
       <img src="/icon.svg" alt="" className="mb-auto mt-1 h-5 w-5 shrink-0" data-testid="floating-assistant-avatar" />
       <div className={`min-w-0 max-w-[80%] rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-100 ${pending ? 'opacity-90' : ''}`}>
         {content ? (
-          <div className="chat-md floating-md prose prose-invert prose-sm max-w-none wrap-break-word">
+          <div onKeyDown={onToolBlockKey} className="chat-md floating-md prose prose-invert prose-sm max-w-none wrap-break-word">
             <ChatAnswerMarkdown content={content} values={values} />
             <ChatCharts toolCalls={toolCalls} />
             {!pending && fallbackText(t, usage) && (

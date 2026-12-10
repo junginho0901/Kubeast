@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest'
 import i18next from 'i18next'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
-import { MessageBubble } from '@/pages/ai-chat/MessageBubble'
-import { contextNoteLines } from '@/pages/ai-chat/ContextNoteLine'
 import { contextNoteFrom } from '@/services/chatStreamManager'
-import { contextPercent, fallbackText, type TurnUsage } from './turnUsage'
+import { contextPercent, fallbackText, type TurnUsage } from '@/utils/turnUsage'
+import { MessageBubble } from './MessageBubble'
+import { contextNoteLines } from './contextNoteLines'
 
 async function tFor(lng: 'en' | 'ko') {
   const inst = i18next.createInstance()
