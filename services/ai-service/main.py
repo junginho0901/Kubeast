@@ -183,7 +183,7 @@ if _mcp is not None:
         async def _protected_resource(request):
             return JSONResponse(
                 mcp_flags.protected_resource_metadata(_oauth_issuer),
-                headers={"Cache-Control": "public, max-age=300"},
+                headers={"Cache-Control": "no-store"},
             )
 
         for _path in (

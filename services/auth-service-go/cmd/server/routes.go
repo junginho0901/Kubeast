@@ -70,9 +70,9 @@ func publicAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, setupHandl
 	// MCP OAuth (mcp.oauth.enabled): no route exists while it is off.
 	if authHandler.OAuthEnabled() {
 		r.Get("/oauth/authorize", authHandler.OAuthAuthorize)
-		r.Post("/oauth/token", authHandler.OAuthToken)
+		r.With(jsonbody.NoFields).Post("/oauth/token", authHandler.OAuthToken)
 		r.With(handler.RequireJSON).Post("/oauth/register", authHandler.OAuthRegister)
-		r.Post("/oauth/revoke", authHandler.OAuthRevoke)
+		r.With(jsonbody.NoFields).Post("/oauth/revoke", authHandler.OAuthRevoke)
 	}
 
 	// Setup: only "is a cluster registered yet" is public (login page routing).
