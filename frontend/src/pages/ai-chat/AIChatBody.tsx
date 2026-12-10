@@ -219,6 +219,7 @@ export function AIChatBody() {
         stopSaveFailure={stopSaveFailure}
         notSentReason={notSentReason}
         attachments={attachments}
+        contextNote={streamState.sessionId === selectedSessionId ? streamState.contextNote : null}
         t={t}
       />
     </ChatColumns>
