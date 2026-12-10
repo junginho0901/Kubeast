@@ -50,6 +50,26 @@ def test_cookie_write_with_header_passes():
     assert r.json()["cred"] == "Bearer tok"
 
 
+def test_an_oauth_token_in_a_cookie_is_refused_in_every_spelling_starlette_reads():
+    from app.security import OAUTH_TOKEN_MARKER
+
+    token = OAUTH_TOKEN_MARKER + ".payload.signature"
+    octal = "\\145" + token[1:]  # a quoted value's octal escape reads back as the first letter
+    spellings = {
+        "plain": f"{AUTH_COOKIE_NAME}={token}",
+        "in quotes": f'{AUTH_COOKIE_NAME}="{token}"',
+        "space after the name": f"{AUTH_COOKIE_NAME} ={token}",
+        "octal escape": f'{AUTH_COOKIE_NAME}="{octal}"',
+    }
+    c = _client()
+    for name, header in spellings.items():
+        assert c.get("/r", headers={"Cookie": header}).status_code == 401, name
+        assert c.post("/w", headers={"Cookie": header, **CSRF}).status_code == 401, name
+    # the same token in the Authorization header is the MCP hops' way and is still handed on
+    r = c.post("/w", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200
+
+
 def test_bearer_write_is_exempt_and_wins_over_cookie():
     r = _client("cookie-tok").post("/w", headers={"Authorization": "Bearer api-tok"})
     assert r.status_code == 200

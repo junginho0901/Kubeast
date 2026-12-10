@@ -351,6 +351,8 @@ AUTH_COOKIE_NAME = os.getenv("AUTH_COOKIE_NAME", "kubeast.token")
 CSRF_HEADER = "x-requested-with"
 CSRF_HEADER_VALUE = "XMLHttpRequest"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# The start of the JWT header of a token made for an OAuth grant; such a token travels in the Authorization header only.
+OAUTH_TOKEN_MARKER = "eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn"
 
 
 def bearer_or_cookie(request: Request) -> str:
@@ -367,6 +369,8 @@ def bearer_or_cookie(request: Request) -> str:
     token = request.cookies.get(AUTH_COOKIE_NAME, "")
     if not token:
         raise HTTPException(status_code=401, detail="Missing Authorization header")
+    if OAUTH_TOKEN_MARKER in token:
+        raise HTTPException(status_code=401, detail="Invalid token")
     if request.method.upper() not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != CSRF_HEADER_VALUE:
         raise HTTPException(status_code=403, detail="Missing X-Requested-With header")
     return f"Bearer {token}"

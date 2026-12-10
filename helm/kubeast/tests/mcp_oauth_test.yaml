@@ -95,17 +95,17 @@ tests:
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'map \$http_authorization \$oauth_token_in_header \{ default 0; "~\*\^Bearer\\s\+eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; \}'
+          pattern: 'map \$http_authorization \$oauth_token_in_header \{ default 0; "~eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; \}'
         template: gateway.yaml
         documentIndex: 0
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'kubeast\\\.token=eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn'
+          pattern: 'map \$http_cookie \$oauth_token_in_cookie \{ default 0; "~eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; \}'
         template: gateway.yaml
         documentIndex: 0
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'map \$uri \$oauth_mcp_address \{ default 0; "~\^/api/v1/ai/mcp\(/\|\$\)" 1; \}'
+          pattern: 'map \$uri \$oauth_mcp_address \{ default 0; "~\^/api/v1/ai/mcp/\?\$" 1; \}'
         template: gateway.yaml
         documentIndex: 0
       - matchRegex:

@@ -848,9 +848,9 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 {{- if not (contains $zone $conf) -}}
 {{- fail "mcp.oauth: files/nginx.conf has no auth_signin limit_req_zone line to put the registration zone after" -}}
 {{- end -}}
-{{- $maps := `    map $http_authorization $oauth_token_in_header { default 0; "~*^Bearer\s+eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
-    map $http_cookie $oauth_token_in_cookie { default 0; "~(^|;\s*)kubeast\.token=eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
-    map $uri $oauth_mcp_address { default 0; "~^/api/v1/ai/mcp(/|$)" 1; }
+{{- $maps := `    map $http_authorization $oauth_token_in_header { default 0; "~eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
+    map $http_cookie $oauth_token_in_cookie { default 0; "~eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
+    map $uri $oauth_mcp_address { default 0; "~^/api/v1/ai/mcp/?$" 1; }
     map "$oauth_token_in_header$oauth_token_in_cookie$oauth_mcp_address" $oauth_token_refused { default 0; 100 1; 010 1; 110 1; }
 ` -}}
 {{- $conf = replace $zone (print $zone "    limit_req_zone $binary_remote_addr zone=oauth_register:1m rate=6r/m;\n" $maps) $conf -}}

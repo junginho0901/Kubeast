@@ -441,9 +441,18 @@ func TestTheCapIsNotAPermanentLockOut(t *testing.T) {
 	if _, err := f.svc.Register(ctx, "x", []string{"https://a.example.com/cb"}); !errors.Is(err, ErrTooManyClients) {
 		t.Fatalf("full: %v", err)
 	}
-	*f.clock = f.clock.Add(UnusedClientTTL + time.Minute)
+	*f.clock = f.clock.Add(RegisterWindow + time.Minute)
 	if _, err := f.svc.Register(ctx, "x", []string{"https://a.example.com/cb"}); err != nil {
-		t.Errorf("registrations nobody used stop counting after a day: %v", err)
+		t.Errorf("registrations nobody used stop counting after the window: %v", err)
+	}
+}
+
+// One address at the gateway's registration rate (6 a minute, burst 5) makes fewer than the cap in the window, so it
+// cannot keep the registry full alone.
+func TestOneAddressAtTheGatewayRateStaysUnderTheCap(t *testing.T) {
+	const perMinute, burst = 6, 5
+	if got := burst + perMinute*60; got >= MaxClients {
+		t.Errorf("one address makes %d registrations in %v, the cap is %d", got, RegisterWindow, MaxClients)
 	}
 }
 

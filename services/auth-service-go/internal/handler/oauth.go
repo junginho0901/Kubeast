@@ -332,6 +332,15 @@ func (h *AuthHandler) OAuthRevoke(w http.ResponseWriter, r *http.Request) {
 
 var errOAuthOwnerGone = errors.New("oauth: the grant's person cannot sign in")
 
+// oauthMintCeiling is the role ceiling a token is made at: a Write grant made while the write tools were on is Read
+// while they are off.
+func oauthMintCeiling(grantCeiling string, writeTools bool) string {
+	if grantCeiling == "Write" && !writeTools {
+		return "Read"
+	}
+	return grantCeiling
+}
+
 // mintOAuthToken makes the access token of a grant: the person's permissions as they are now, cut to the grant's
 // clusters and role ceiling. A person whose role was lowered gets the lower ceiling; a person gone, Pending or
 // dormant gets none.
@@ -355,11 +364,12 @@ func (h *AuthHandler) mintOAuthToken(ctx context.Context, g *oauth.Grant) (strin
 	if err != nil {
 		return "", 0, err
 	}
-	ceiling, err := h.repo.GetRoleByName(ctx, g.RoleCeiling)
+	ceilingName := oauthMintCeiling(g.RoleCeiling, h.oauth.Config().WriteTools)
+	ceiling, err := h.repo.GetRoleByName(ctx, ceilingName)
 	if err != nil || ceiling == nil {
-		return "", 0, fmt.Errorf("oauth grant ceiling role %q: %w", g.RoleCeiling, err)
+		return "", 0, fmt.Errorf("oauth grant ceiling role %q: %w", ceilingName, err)
 	}
-	narrowed, narrowedRoles := narrowForAPIKey(matrix, roles, g.ClusterIDs, g.RoleCeiling, ceiling.Permissions)
+	narrowed, narrowedRoles := narrowForAPIKey(matrix, roles, g.ClusterIDs, ceilingName, ceiling.Permissions)
 	allNamespaces, err := h.repo.ListUserClusterNamespaces(ctx, user.ID)
 	if err != nil {
 		return "", 0, err

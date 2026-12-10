@@ -168,7 +168,7 @@ func (m *JWTManager) CreateAPIKeyToken(userID, email, roleName string, permissio
 const (
 	OAuthTokenHeader        = "Kubeast-Token-Use"
 	OAuthTokenHeaderValue   = "oauth"
-	OAuthTokenGatewayPrefix = "eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn"
+	OAuthTokenGatewayPrefix = auth.OAuthTokenMarker
 )
 
 // CreateInvestigatorToken signs the alert investigator's token for one

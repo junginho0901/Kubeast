@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -256,6 +257,32 @@ func TestConsentRefusesTheWriteScopeWhileTheWriteToolsAreOff(t *testing.T) {
 	}
 	if q := authorize(h, func() url.Values { q := goodQuery(); q.Set("scope", "mcp:read mcp:write"); return q }()); q.Code != http.StatusBadRequest {
 		t.Errorf("the authorization request for Write is refused too: %d", q.Code)
+	}
+}
+
+func TestAnOldWriteGrantGetsATokenAtReadWhileTheWriteToolsAreOff(t *testing.T) {
+	cases := []struct {
+		ceiling string
+		write   bool
+		want    string
+	}{{"Write", false, "Read"}, {"Write", true, "Write"}, {"Read", false, "Read"}, {"Read", true, "Read"}}
+	for _, c := range cases {
+		if got := oauthMintCeiling(c.ceiling, c.write); got != c.want {
+			t.Errorf("oauthMintCeiling(%q, %v) = %q, want %q", c.ceiling, c.write, got, c.want)
+		}
+	}
+	// What the token then holds, for a person who still holds Write: the Read part only.
+	matrix := auth.PermissionMatrix{"c1": writePerms}
+	roles := map[string]string{"c1": "Write"}
+	narrowed, narrowedRoles := narrowForAPIKey(matrix, roles, []string{"c1"}, oauthMintCeiling("Write", false), readPerms)
+	if !reflect.DeepEqual(narrowed["c1"], readPerms) || narrowedRoles["c1"] != "Read" {
+		t.Errorf("the token holds %v as %q", narrowed["c1"], narrowedRoles["c1"])
+	}
+	// A person whose role was lowered after consent: the mint keeps the lower of the two.
+	lowered := auth.PermissionMatrix{"c1": readPerms}
+	narrowed, narrowedRoles = narrowForAPIKey(lowered, map[string]string{"c1": "Read"}, []string{"c1"}, oauthMintCeiling("Write", true), writePerms)
+	if !reflect.DeepEqual(narrowed["c1"], readPerms) || narrowedRoles["c1"] != "Read" {
+		t.Errorf("a lowered role keeps its lower ceiling: %v as %q", narrowed["c1"], narrowedRoles["c1"])
 	}
 }
 

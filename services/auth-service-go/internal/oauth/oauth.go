@@ -49,10 +49,12 @@ const (
 	ScopeWrite = "mcp:write"
 
 	CodeTTL = 60 * time.Second
-	// MaxClients is how many registrations that no grant has been made for, made in the last UnusedClientTTL, are
-	// taken. A client nobody signed in with is deleted once it is older than UnusedClientTTL, so the number is a rate
-	// and never a permanent fill.
+	// MaxClients is how many registrations that no grant has been made for, made in the last RegisterWindow, are
+	// taken. The gateway lets one address register 6 a minute (burst 5), 365 in the first hour, so one address cannot
+	// fill it, and the window is short so a few addresses cannot keep it full for long: the number is a rate, never a
+	// permanent fill. A client nobody signed in with is deleted once it is older than UnusedClientTTL.
 	MaxClients      = 500
+	RegisterWindow  = time.Hour
 	UnusedClientTTL = 24 * time.Hour
 	EndedGrantKeep  = 30 * 24 * time.Hour
 	sweepBatch      = 500
@@ -261,7 +263,7 @@ func (s *Service) Register(ctx context.Context, name string, redirectURIs []stri
 			uris = append(uris, r)
 		}
 	}
-	n, err := s.store.CountUnusedClients(ctx, s.now().UTC().Add(-UnusedClientTTL))
+	n, err := s.store.CountUnusedClients(ctx, s.now().UTC().Add(-RegisterWindow))
 	if err != nil {
 		return nil, err
 	}
