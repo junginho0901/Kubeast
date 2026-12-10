@@ -105,7 +105,9 @@ test.describe('AI write tools need approval (H2)', () => {
       expect(await replicas(request, admin), 'nothing runs before approval').toBe(1)
 
       // 2) Reject → status rejected, replicas still 1.
-      await card.getByRole('button', { name: /거부|reject/i }).click()
+      await card.getByTestId('approval-reject').click()
+      await card.getByTestId('approval-reject-reason').fill('wrong replica count')
+      await card.getByTestId('approval-reject').click()
       await expect(card).toHaveAttribute('data-approval-status', 'rejected', { timeout: 15_000 })
       expect(await replicas(request, admin), 'reject changes nothing').toBe(1)
 
