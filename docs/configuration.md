@@ -269,7 +269,8 @@ ai:
   causePathObjects: false  # (alpha) with causeMode: the objects on the symptom's way that the results so far name (the Service in front of
                            # the failing pods, the Services it calls and their workloads' logs, the failing workload's spec, the admission
                            # webhook configurations when a result shows admission changing or refusing an object, the cluster DNS ConfigMap
-                           # when names do not resolve, the objects issue rows mark) are counted by name: a list of the kind or a read of
+                           # when names do not resolve, the objects issue rows mark, the spec of the other workloads on the way, the
+                           # ConfigMaps the failing workload's spec reads) are counted by name: a list of the kind or a read of
                            # another object of that kind no longer reads that axis, and the note before the answer names up to four not
                            # opened; no read of its own, within the two notes an answer may get; nothing without causeMode; off: as before
   causeReadScope: false    # (alpha) with causeMode: the answer in AI Chat ends with a section the server writes from the calls' arguments
