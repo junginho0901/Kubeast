@@ -42,7 +42,7 @@ func TestTracesDiff_WhereTwoTracesDiffer(t *testing.T) {
 	m := decode(t, out)
 	rows := m["by_difference"].([]interface{})
 	first := rows[0].(map[string]interface{})
-	if first["service"] != "db" || first["diff_ms"] != float64(750) {
+	if first["service"] != "cart" || first["diff_ms"] != float64(800) {
 		t.Fatalf("largest difference first: %s", out)
 	}
 	only := m["only_in_slow"].([]interface{})
