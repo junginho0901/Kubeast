@@ -1947,6 +1947,7 @@
     "window": "최근 {{w}}",
     "all": "전체",
     "droppedOnly": "차단만",
+    "auditOnly": "감사만",
     "refresh": "새로고침",
     "verdict": "판정",
     "peer": "상대",
@@ -3566,6 +3567,12 @@
       "namespace": "Namespace",
       "node": "Node",
       "instance": "인스턴스"
+    },
+    "flowFilter": {
+      "label": "선 거르기",
+      "input": "선 필터 추가",
+      "remove": "{{chip}} 지우기",
+      "placeholder": "ns/이름, ns/, 10.0.0.1, label:app=web, !from:ns/이름"
     },
     "traffic": {
       "peerGroup": "이 그래프 밖",

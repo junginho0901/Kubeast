@@ -57,14 +57,14 @@ export default function NetworkFlows({ kind, namespace, name }: { kind: string; 
   const { has } = usePermission()
   const [asked, setAsked] = useState(false)
   const [since, setSince] = useState('15m')
-  const [dropsOnly, setDropsOnly] = useState(false)
+  const [verdict, setVerdict] = useState<'all' | 'dropped' | 'audit'>('all')
   const [why, setWhy] = useState<NetpolCheckInitial | null>(null)
   const on = networkFlowsEnabledFor(features, currentCluster) && has('resource.networkflow.read')
   const calico = features?.networkFlows?.providers?.[currentCluster] === 'calico'
   const self: FlowSelf = { kind, namespace, name }
   const flows = useQuery({
-    queryKey: ['cluster', 'networkflows', namespace, kind, name, since, dropsOnly],
-    queryFn: () => api.getNetworkFlows(namespace, { kind, name, since, verdict: dropsOnly ? 'DROPPED' : undefined }),
+    queryKey: ['cluster', 'networkflows', namespace, kind, name, since, verdict],
+    queryFn: () => api.getNetworkFlows(namespace, { kind, name, since, verdict: verdict === 'all' ? undefined : verdict.toUpperCase() }),
     enabled: on && asked,
     retry: false,
     staleTime: 15_000,
@@ -87,11 +87,13 @@ export default function NetworkFlows({ kind, namespace, name }: { kind: string; 
           />
           <CustomDropdown
             size="sm"
-            value={dropsOnly ? 'dropped' : 'all'}
-            onChange={(v) => setDropsOnly(v === 'dropped')}
+            value={verdict}
+            onChange={(v) => setVerdict(v === 'dropped' || v === 'audit' ? v : 'all')}
             options={[
               { value: 'all', label: tr('netflows.all', 'All'), testId: 'netflow-verdict-opt-all' },
               { value: 'dropped', label: tr('netflows.droppedOnly', 'Dropped only'), testId: 'netflow-verdict-opt-dropped' },
+              // Audit is a Hubble verdict: offered for a Relay, not for Calico's Whisker
+              ...(calico ? [] : [{ value: 'audit', label: tr('netflows.auditOnly', 'Audit only'), testId: 'netflow-verdict-opt-audit' }]),
             ]}
             testId="netflow-verdict-filter"
           />

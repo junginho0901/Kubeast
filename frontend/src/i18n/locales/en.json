@@ -1952,6 +1952,7 @@
     "window": "last {{w}}",
     "all": "All",
     "droppedOnly": "Dropped only",
+    "auditOnly": "Audit only",
     "refresh": "Refresh",
     "verdict": "Verdict",
     "peer": "Peer",
@@ -3408,6 +3409,12 @@
       "namespace": "Namespace",
       "node": "Node",
       "instance": "Instance"
+    },
+    "flowFilter": {
+      "label": "Filter lines",
+      "input": "Add a line filter",
+      "remove": "Remove {{chip}}",
+      "placeholder": "ns/name, ns/, 10.0.0.1, label:app=web, !from:ns/name"
     },
     "traffic": {
       "peerGroup": "outside this view",
