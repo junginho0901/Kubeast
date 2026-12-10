@@ -363,6 +363,37 @@ func TestValidate_AnOAuthGrantTokenIsNotBridgedOverAnOutage(t *testing.T) {
 	}
 }
 
+// A grant token is not bridged inside the pause that follows a failed lookup either: the second request is answered
+// without asking, as unreadable, while a key token of the same user keeps its stale window.
+func TestValidate_AnOAuthGrantTokenIsNotBridgedInsideTheFailurePause(t *testing.T) {
+	j := newJWKSServer(t, "k1")
+	tv := newTVServer(t, 3)
+	v := NewJWTValidator(JWKSConfig{JWKSURL: j.srv.URL, Issuer: "iss", Audience: "aud", TokenVersionURL: tv.srv.URL,
+		TokenVersionCacheTTL: time.Millisecond, TokenVersionStaleTTL: time.Minute, TokenVersionFailurePause: time.Minute})
+	grantTok := signInToken(t, j, 3, 0, "oauth:g1")
+	keyTok := signInToken(t, j, 3, 0, "key-1")
+	for _, tok := range []string{grantTok, keyTok} {
+		if _, err := v.Validate(tok); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(5 * time.Millisecond)
+	tv.status.Store(http.StatusBadGateway)
+	for i := 0; i < 2; i++ {
+		if _, err := v.Validate(grantTok); !errors.Is(err, ErrSessionUnreadable) || errors.Is(err, ErrTokenRevoked) {
+			t.Fatalf("grant token, request %d of the outage: %v, want unreadable", i+1, err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := v.Validate(keyTok); err != nil {
+			t.Fatalf("key token, request %d of the outage keeps the stale window: %v", i+1, err)
+		}
+	}
+	if got := tv.calls.Load(); got != 4 {
+		t.Fatalf("auth-service was asked %d times, want 4 (2 primes, one failed ask each, the pause answers the rest)", got)
+	}
+}
+
 // slowTVServer answers the token-version lookup after a pause, refusing the tokens refuse names, and counts the asks
 // per token.
 func slowTVServer(t *testing.T, pause time.Duration, refuse func(token string) bool) (*httptest.Server, func(token string) int) {
