@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -345,6 +346,34 @@ func (e *explainer) walk(r amRoute, parent string, path []string, depth int) []R
 			GroupBy: clipNames(r.GroupBy), ActiveTimeIntervals: clipNames(r.Active), MuteTimeIntervals: clipNames(r.Mute)})
 	}
 	return all
+}
+
+// routingProbeEvery is how long an answer of RoutingServed stands; routingProbeWait is the longest one probe takes.
+const (
+	routingProbeEvery = time.Minute
+	routingProbeWait  = 2 * time.Second
+)
+
+// RoutingServed reports whether the store serves its status with a configuration, which Routing reads. The answer
+// (a failure too) stands a minute, so the cluster features ask the store once in that time whoever asks.
+func (s *Store) RoutingServed() bool {
+	if s == nil {
+		return false
+	}
+	s.routeMu.Lock()
+	defer s.routeMu.Unlock()
+	if !s.routeAt.IsZero() && time.Since(s.routeAt) < routingProbeEvery {
+		return s.routeOK
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), routingProbeWait)
+	defer cancel()
+	ok := false
+	if body, err := s.get(ctx, "/api/v2/status", nil); err == nil {
+		var st statusAnswer
+		ok = json.Unmarshal(body, &st) == nil && strings.TrimSpace(st.Config.Original) != ""
+	}
+	s.routeAt, s.routeOK = time.Now(), ok
+	return ok
 }
 
 // Routing reads cluster id's store routing. With an alert name or label values in q it also says which routes such an

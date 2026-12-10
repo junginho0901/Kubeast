@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from app.services.ai import screen_permissions
 from app.services.ai.log_store_words import vl_tools
-from app.services.ai.tools import CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_alert_routing, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
+from app.services.ai.tools import ALERT_ROUTING_DESCRIPTION, ALERT_ROUTING_PARAMS, CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_alert_routing, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
 from app.services.investigation import settings as investigation_settings
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
 
@@ -61,6 +61,11 @@ def _alert_store_on(features: Dict[str, Any], cluster: str) -> bool:
     if not al.get("enabled"):
         return False
     return not cluster or cluster in (al.get("clusters") or [])
+
+
+def _alert_routing_served(features: Dict[str, Any], cluster: str) -> bool:
+    """The alert store serves its status (k8s-service names routing only with AI_ALERT_ROUTING and a store that does)."""
+    return _alert_store_on(features, cluster) and bool((features.get("alertStore") or {}).get("routing"))
 
 
 def _network_flows_on(features: Dict[str, Any], cluster: str) -> bool:
@@ -142,6 +147,7 @@ GATES: Dict[str, Callable[[Dict[str, Any], str], bool]] = {
 PARAM_GATES: Dict[str, tuple[tuple[str, ...], str, Callable[[Dict[str, Any], str], bool]]] = {
     "resource_graph": (CALLS_PARAMS, CALLS_DESCRIPTION, _call_graph_on),
     "get_node_metrics": (NODE_PARAMS, NODE_DESCRIPTION, _node_neighbors_on),
+    "alerts_list": (tuple(ALERT_ROUTING_PARAMS), ALERT_ROUTING_DESCRIPTION, _alert_routing_served),
 }
 
 # tool name → (scope, the permission that names it) of the screen's route. Without what the route asks the call could

@@ -16,6 +16,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
@@ -30,8 +31,13 @@ func (h *Handler) alertStoreFeature() map[string]interface{} {
 		return map[string]interface{}{"enabled": false, "clusters": []string{}, "silences": false}
 	}
 	cfg := h.alertStore.Config()
-	return map[string]interface{}{"enabled": true, "clusters": cfg.ClusterIDs(), "clusterLabel": cfg.ClusterLabel,
+	out := map[string]interface{}{"enabled": true, "clusters": cfg.ClusterIDs(), "clusterLabel": cfg.ClusterLabel,
 		"silences": cfg.SilencesEnabled, "silenceMaxHours": int(cfg.SilenceMaxDuration.Hours())}
+	// routing: the store serves its status, so the AI's routing read can answer (AI_ALERT_ROUTING only; off, the entry is as it was)
+	if config.EnvSwitch("AI_ALERT_ROUTING") {
+		out["routing"] = h.alertStore.RoutingServed()
+	}
+	return out
 }
 
 // alertStoreGate passes a caller who holds perm on the request's cluster as a whole (alerts and silences cover

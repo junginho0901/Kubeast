@@ -142,6 +142,32 @@ func TestRouting_ExplainFollowsAlertmanagersMatching(t *testing.T) {
 	}
 }
 
+func TestRoutingServed(t *testing.T) {
+	if !fakeStatus(t, routingConfig).RoutingServed() {
+		t.Fatal("a store with a status configuration serves routing")
+	}
+	if fakeStatus(t, "").RoutingServed() {
+		t.Fatal("a status with no configuration does not")
+	}
+	if (*Store)(nil).RoutingServed() {
+		t.Fatal("no store does not")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNotFound) }))
+	defer srv.Close()
+	s, err := New(Config{Enabled: true, URL: srv.URL, ClusterLabel: "cluster", Clusters: map[string]string{"a": "x"},
+		MaxAlerts: 100, Timeout: time.Second, PerUserPerMinute: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.RoutingServed() {
+		t.Fatal("a store answering 404 does not")
+	}
+	srv.Close()
+	if s.RoutingServed() { // the answer stands a minute: closed server, no new probe
+		t.Fatal("the cached answer")
+	}
+}
+
 func TestRouting_RefusesWhatItIsNotAsked(t *testing.T) {
 	s := fakeStatus(t, routingConfig)
 	if _, err := s.Routing(context.Background(), "nope", Query{}); err != ErrNotConfigured {

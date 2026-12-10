@@ -157,6 +157,10 @@ type Store struct {
 
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
+
+	routeMu sync.Mutex
+	routeAt time.Time
+	routeOK bool
 }
 
 // New validates cfg and returns a store.

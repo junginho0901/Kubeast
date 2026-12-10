@@ -48,8 +48,28 @@ def test_without_an_alert_store_the_tool_is_not_offered_with_the_switch_on(monke
     monkeypatch.setenv(SWITCH, "true")
     none = features.filter_tools(tools.offer_alert_routing(CATALOGUE), {"alertStore": {"enabled": False}}, "c1")
     assert "alerts_list" not in [t["function"]["name"] for t in none]
-    some = features.filter_tools(tools.offer_alert_routing(CATALOGUE), {"alertStore": {"enabled": True, "clusters": ["c1"]}}, "c1")
-    assert "routing" in _alerts(some)["parameters"]["properties"]
+    served = features.filter_tools(tools.offer_alert_routing(CATALOGUE), {"alertStore": {"enabled": True, "clusters": ["c1"], "routing": True}}, "c1")
+    assert "routing" in _alerts(served)["parameters"]["properties"]
+    assert "routing=true" in _alerts(served)["description"]
+
+
+@pytest.mark.parametrize("store", [{"enabled": True, "clusters": ["c1"]}, {"enabled": True, "clusters": ["c1"], "routing": False}])
+def test_a_store_that_does_not_serve_its_status_hides_routing(monkeypatch, store):
+    monkeypatch.setenv(SWITCH, "true")
+    unserved = _alerts(features.filter_tools(tools.offer_alert_routing(CATALOGUE), {"alertStore": store}, "c1"))
+    plain = _alerts(features.filter_tools(CATALOGUE, {"alertStore": store}, "c1"))
+    assert unserved == plain  # the definition the model gets is the one without the switch
+    assert "routing" not in json.dumps(unserved)
+    unknown = features.filter_tools(tools.offer_alert_routing(CATALOGUE), None, "c1")
+    assert "alerts_list" not in [t["function"]["name"] for t in unknown]  # features unknown keep the gated tool out
+
+
+def test_off_the_filtered_definition_is_the_one_it_was(monkeypatch):
+    store = {"alertStore": {"enabled": True, "clusters": ["c1"]}}
+    before = json.dumps(_alerts(features.filter_tools(CATALOGUE, store, "c1")), sort_keys=False)
+    monkeypatch.setenv(SWITCH, "false")
+    after = json.dumps(_alerts(features.filter_tools(tools.offer_alert_routing(CATALOGUE), store, "c1")), sort_keys=False)
+    assert before == after and "routing" not in after
 
 
 def _service():
