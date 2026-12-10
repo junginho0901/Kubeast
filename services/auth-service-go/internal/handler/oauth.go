@@ -90,8 +90,6 @@ func (h *AuthHandler) RunOAuthSweep(ctx context.Context) {
 
 func noStore(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Pragma", "no-cache")
-	w.Header().Set("Referrer-Policy", "no-referrer")
 }
 
 // OAuthMetadata is the authorization server metadata (RFC 8414).
@@ -101,7 +99,6 @@ func (h *AuthHandler) OAuthMetadata(w http.ResponseWriter, r *http.Request) {
 	if h.oauth.Config().WriteTools {
 		scopes = append(scopes, oauth.ScopeWrite)
 	}
-	w.Header().Set("Cache-Control", "public, max-age=300")
 	response.JSON(w, http.StatusOK, map[string]any{
 		"issuer":                                         iss,
 		"authorization_endpoint":                         iss + "/api/v1/auth/oauth/authorize",
