@@ -233,7 +233,7 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
   - 저장소의 리다이렉트는 같은 호스트 안에서만 따라갑니다(http에서 https로, 프록시 뒤의 경로). 다른 호스트로 가는 리다이렉트는 거부하므로 저장소가 실제로 답하는 주소를 적으세요. 저장소에 인증을 설정했다면 https에서 http로 가는 리다이렉트도 거부합니다. 인증 값이 암호화 없이 가기 때문입니다. 인증이 없으면 따라갑니다.
   - `features.prometheus.url`과 `features.logSearch.url`은 설치자가 정하는 값이라 이 제한을 받지 않습니다.
   - 저장소가 일부 데이터만 반환하면 누락 사유를 `warnings`에 포함합니다. 예를 들어 Thanos Query는 뒤에 연결된 저장소 하나가 응답하지 않을 때 기본값(`partial_response`)으로 부분 결과를 반환합니다. 화면과 AI 도구는 응답에 포함된 시리즈를 사용합니다. k8s-service는 클러스터별로 1분에 한 줄씩 API 경로·경고 수·첫 경고를 기록합니다.
-  - 참고: [운영 기능 — 대시보드 빠른 작업의 "Prometheus 소스"](operations.md#대시보드-빠른-작업-이슈--최적화--스토리지)
+  - 참고: [운영 기능 — 대시보드 빠른 작업의 "Prometheus 소스"](operations.md#개요-빠른-작업-이슈--최적화--스토리지)
   - 이때 아래 지표에는 그 클러스터 레이블이 붙어 있어야 합니다.
   - Grafana Mimir: Mimir 주소 뒤에 Prometheus 접두사(기본 `/prometheus`)를 붙이세요(`http://<mimir>/prometheus`). Mimir는 기본적으로 멀티테넌시를 사용합니다. 이때 테넌트 헤더(`X-Scope-OrgID`)가 없으면 401을 반환해 저장소 상태가 unhealthy로 표시되고 그래프도 비어 있습니다. 설치 전체에서 쓰는 저장소(`features.prometheus.url`)라면 `features.prometheus.tenant`에 테넌트를 지정하세요. 개별 클러스터에 등록한 저장소라면 Admin → Clusters → 편집에서 주소 옆에 테넌트(`prometheus_tenant`)를 지정하세요. 테넌트 없이 등록한 저장소에는 테넌트 헤더를 보내지 않고, 설치 전체의 테넌트도 쓰지 않습니다.
 - Grafana 경유: 저장소 조회 API를 외부에 공개하지 않고 Grafana 데이터소스로만 접근하는 환경에서는 아래 주소와 인증 정보를 사용하세요.

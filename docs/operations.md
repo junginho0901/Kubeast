@@ -105,7 +105,7 @@ The annotation counts only when it points to the object itself; annotations copi
 Installations that still use the label method (`app.kubernetes.io/instance` or `application.instanceLabelKey` in `argocd-cm`) set that key in `instanceLabel`.
 Helm release operations and creating new objects are not covered. A node's cordon, uncordon and drain are refused like any other write when Argo CD manages that Node.
 
-## Dashboard quick actions (issues · optimization · storage)
+## Overview quick actions (issues · optimization · storage)
 
 All three cards show read-only results computed by k8s-service (the same numbers as the AI tools).
 

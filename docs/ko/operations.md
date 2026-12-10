@@ -111,7 +111,7 @@ Argo CD가 배포한 객체에는 추적 어노테이션(`argocd.argoproj.io/tra
 라벨로 추적하는 설치에서는 `instanceLabel`에 추적 키를 지정하세요. `app.kubernetes.io/instance` 또는 `argocd-cm`의 `application.instanceLabelKey`가 설정한 키를 사용합니다.
 Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노드의 cordon, uncordon, drain은 Argo CD가 그 Node를 관리하면 다른 쓰기처럼 거절됩니다.
 
-## 대시보드 빠른 작업 (이슈 · 최적화 · 스토리지)
+## 개요 빠른 작업 (이슈 · 최적화 · 스토리지)
 
 세 카드에서 보는 수치는 k8s-service가 계산한 읽기 전용 결과입니다. AI 도구도 같은 수치를 봅니다.
 
