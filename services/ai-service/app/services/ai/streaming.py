@@ -1241,7 +1241,8 @@ async def session_chat_stream(
                     draft_run = True
                     parts = parts + cause.shown_parts(cc_turn.parts, answered=False)
                     read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
-                    request = messages + transcript + [{"role": "user", "content": read + chat_steps.final_message(message)}]
+                    request = messages + transcript + [{"role": "user", "content": read + cause.language_line()
+                                                        + chat_steps.final_message(message)}]
                     turns_before += run_limit
                     run_limit = 1
                     cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)

@@ -173,6 +173,18 @@ async def test_chat_subscription_runs_stopped_at_the_kept_limits_are_drafted_not
 
 
 @pytest.mark.asyncio
+async def test_chat_subscription_draft_runs_are_told_the_questions_language(monkeypatch):
+    _refute(monkeypatch)
+    cc = ClaudeCode([("", [DESCRIBE]), "max_turns"], [(LEDGER_DRAFT, [])], [("", [DESCRIBE_2]), "max_turns"],
+                    [(LEDGER_DRAFT, [])], [(FINAL, [])])
+    await chat(monkeypatch, cc=cc, env=GUARD, limit=8, question="ordering-api가 왜 실패하나요?")
+    line = "Write the answer in Korean, the language of the question."
+    for draft in (cc.requests[1], cc.requests[3]):
+        assert draft["tools"] == [] and line in draft["messages"][-1]["content"]
+    assert line not in cc.requests[0]["messages"][-1]["content"]
+
+
+@pytest.mark.asyncio
 async def test_chat_subscription_off_the_first_run_has_no_limit_and_the_closing_call_writes(monkeypatch):
     cc = ClaudeCode([("", [DESCRIBE]), "max_turns"])
     turn = await chat(monkeypatch, cc=cc, env={"AI_CAUSE_COUNTER_CHECK": "true"}, limit=5, replies=api_replies((FINAL, [])))
