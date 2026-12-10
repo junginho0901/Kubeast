@@ -1,0 +1,84 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+const insightSlow = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const insightBase = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+func insightTrace(path string) string {
+	span := func(id, parent, service, name string, ms int, status string) string {
+		return fmt.Sprintf(`{"spanId":%q,"parentSpanId":%q,"service":%q,"name":%q,"kind":"SERVER","status":%q,"durationMs":%d,`+
+			`"start":"2026-12-10T00:00:00Z","attributes":{"error.type":"Timeout"}}`, id, parent, service, name, status, ms)
+	}
+	if strings.HasSuffix(path, insightSlow) {
+		return `{"total":3,"hidden":0,"errors":1,"spans":[` + span("s1", "", "cart", "GET /cart", 900, "OK") + `,` +
+			span("s2", "s1", "db", "SELECT", 800, "ERROR") + `,` + span("s3", "s1", "cache", "GET key", 5, "OK") + `]}`
+	}
+	return `{"total":2,"hidden":0,"errors":0,"spans":[` + span("b1", "", "cart", "GET /cart", 100, "OK") + `,` +
+		span("b2", "b1", "db", "SELECT", 50, "OK") + `]}`
+}
+
+func TestTracesDiff_OffTheArgumentsAreIgnored(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "")
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"traces":10,"p50Ms":1}` })
+	out, err := handleTracesCompare(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "slow_trace_id": insightSlow, "base_trace_id": insightBase}, bearer())
+	if err != nil || (*seen)[0].URL.Path != "/api/v1/traces/compare" || strings.Contains(out, "by_difference") {
+		t.Fatalf("%s %v %s", (*seen)[0].URL.Path, err, out)
+	}
+}
+
+func TestTracesDiff_WhereTwoTracesDiffer(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) { return 200, insightTrace(r.URL.Path) })
+	out, err := handleTracesCompare(ctxFor("c1"), map[string]interface{}{"slow_trace_id": insightSlow, "base_trace_id": insightBase, "namespace": "shop"}, bearer())
+	if err != nil || len(*seen) != 2 || !strings.HasPrefix((*seen)[0].URL.Path, "/api/v1/namespaces/shop/traces/trace/") {
+		t.Fatalf("%v %d %s", err, len(*seen), out)
+	}
+	m := decode(t, out)
+	rows := m["by_difference"].([]interface{})
+	first := rows[0].(map[string]interface{})
+	if first["service"] != "db" || first["diff_ms"] != float64(750) {
+		t.Fatalf("largest difference first: %s", out)
+	}
+	only := m["only_in_slow"].([]interface{})
+	if len(only) != 1 || !strings.Contains(only[0].(string), "cache") {
+		t.Fatalf("only in slow: %s", out)
+	}
+	if _, err := handleTracesCompare(ctxFor("c1"), map[string]interface{}{"slow_trace_id": insightSlow}, bearer()); err == nil {
+		t.Fatal("both ids are required")
+	}
+}
+
+func TestTraceExceptions_CountsFailedSpansByWhatFailed(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/traces/search") {
+			return 200, `{"effectiveQuery":"q","traces":[{"traceId":"` + insightSlow + `"},{"traceId":"` + insightSlow + `"}]}`
+		}
+		return 200, insightTrace(r.URL.Path)
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "group": "exceptions"}, bearer())
+	if err != nil || (*seen)[0].URL.Query().Get("limit") != "20" {
+		t.Fatalf("%v %s", err, out)
+	}
+	m := decode(t, out)
+	rows := m["by_count"].([]interface{})
+	g := rows[0].(map[string]interface{})
+	if m["failed_spans"] != float64(2) || len(rows) != 1 || g["service"] != "db" || g["failure"] != "Timeout" || g["traces"] != float64(1) || g["spans"] != float64(2) {
+		t.Fatalf("groups: %s", out)
+	}
+}
+
+func TestTraceExceptions_OffGroupIsIgnored(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "false")
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"traces":[]}` })
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{}", "group": "exceptions"}, bearer())
+	if err != nil || strings.Contains(out, "by_count") {
+		t.Fatalf("%v %s", err, out)
+	}
+}

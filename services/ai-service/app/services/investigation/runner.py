@@ -539,6 +539,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     if cards:
         first.append(cards)
     from app.services.ai import read_scope  # ai.causeReadScope: its rule, its record and the report's last lines
+    from app.services.ai import trace_first  # ai.causeTraceFirst: its rule where a trace search is offered
 
     system = inv_prompt.system_prompt(cluster=row.cluster, namespace=row.namespace, language=cfg.language, rules=cfg.rules,
                                       call_paths=cfg.call_paths, verdict=verdict_on, fault_onset=cfg.fault_onset,
@@ -550,6 +551,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                       network_policies=cfg.network_policy and inv_prompt.NETWORK_POLICY_TOOL in
                                       {(t.get("function") or {}).get("name") for t in tools},
                                       **({"cause_mode": True, "cause_rules": cause.outside_rule()
+                                          + trace_first.rule_for(cause.offered)
                                           + (read_scope.INVESTIGATION_RULE if read_scope.on() else "")} if cause is not None
                                          else {}))
     if rca.on(cfg):

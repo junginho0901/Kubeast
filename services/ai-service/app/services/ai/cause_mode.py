@@ -520,7 +520,14 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
 
     offered = {tool_name(t) for t in tools}
     chosen: list[str] = []
-    for name in (*first, *TOOL_ORDER):
+    order = TOOL_ORDER
+    if "traces_search" in offered and "traces_tags" in offered:
+        from app.services.ai import trace_first
+
+        if trace_first.on():  # ai.causeTraceFirst: traces_tags beside the trace tools, inside the limit
+            at = order.index("traces_compare") + 1
+            order = (*order[:at], "traces_tags", *(n for n in order[at:] if n != "traces_tags"))
+    for name in (*first, *order):
         if name in offered and name not in chosen and len(chosen) < TOOL_LIMIT:
             chosen.append(name)
     out = []
@@ -1016,6 +1023,10 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     from app.services.ai import noise_guard  # ai.causeNoiseGuard: three lines after the rules, "" off
 
     prompt = prompt.replace(RULES, RULES + noise_guard.rules(), 1)
+    from app.services.ai import trace_first
+
+    if trace_rule := trace_first.rule_for(offered):  # ai.causeTraceFirst
+        prompt = prompt.replace(RULES, RULES + trace_rule, 1)
     if _read_scope_on():  # ai.causeReadScope: what a result does not show is written as inferred
         from app.services.ai import read_scope
 
