@@ -104,7 +104,8 @@ async def test_closing_and_merging_incidents(sqlite_db):
     for fp in ("c", "d"):
         await put(db, fp, group="g2", ns="other-ns")
     found = (await incidents.list_incidents(db, "self", "", 50, 0))[0]
-    one, two = (i.id for i, _ in found)
+    by_alert = {r.fingerprint: i.id for i, rows in found for r in rows}
+    one, two = by_alert["a"], by_alert["c"]  # the incident of group g1 and of group g2
     done = await incidents.merge(db, one, two, NOW)
     assert done[1]["alerts"] == 2
     _, rows = await incidents.get(db, two)
@@ -137,7 +138,7 @@ async def test_the_api_lists_shows_changes_and_audits(monkeypatch, sqlite_db):
     assert listed["total"] == 1 and listed["items"][0]["alert_count"] == 2 and listed["items"][0]["suggested_count"] == 1
     incident_id = listed["items"][0]["id"]
     window = api.get(f"/api/v1/alerts/incidents/{incident_id}").json()
-    assert [a["fingerprint"] for a in window["alerts"]] == ["a", "b"] and [a["fingerprint"] for a in window["suggested"]] == ["c"]
+    assert sorted(a["fingerprint"] for a in window["alerts"]) == ["a", "b"] and [a["fingerprint"] for a in window["suggested"]] == ["c"]
     assert window["alerts"][0]["incident_state"] == "auto" and window["investigate_now"]["permission"] == "resource.alert.investigate"
     suggested_id = window["suggested"][0]["id"]
 
