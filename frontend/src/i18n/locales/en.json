@@ -4632,6 +4632,23 @@
       "maxTokensSubscription": "Empty: Claude Code's own length for the model. A number is each Claude Code run's output limit, lowered to the model's own cap.",
       "toolResultChars": "Tool result length (characters)",
       "toolResultCharsHint": "Empty: 6,000. A longer tool result is cut to this before the model reads it (1,000 to 200,000).",
+      "contextTokens": "Context window (tokens)",
+      "contextTokensHint": "Empty: not set. The size of this model's context window, which an answer's context share is measured against; nothing is sent to the model with it (1 to 100,000,000).",
+      "contextTokensError": "The context window is a whole number from 1 to 100,000,000.",
+      "fallbacks": {
+        "title": "When a model fails",
+        "intro": "If a model's provider refuses a call (rate limit, unavailable, no credit, key refused), the call goes to the next model of its list, in order. A request the provider refuses for what it holds is not sent on. A model that failed rests for 30 seconds to 5 minutes; each server learns that for itself. With no list a model fails as it does without this.",
+        "none": "No next model: a refused call fails.",
+        "add": "Add a next model",
+        "choose": "Choose a model",
+        "up": "Earlier",
+        "down": "Later",
+        "remove": "Remove",
+        "confirmTitle": "Add a next model",
+        "confirmAdd": "When \"{{name}}\" refuses a call, send it to \"{{next}}\"? What the call holds then goes to that model, at that model's price.",
+        "confirm": "Add",
+        "saved": "{{model}}: next models updated"
+      },
       "limitsError": {
         "max_tokens": "Enter the answer length as a whole number from 1 to 1,000,000.",
         "tool_result_chars": "Enter the tool result length as a whole number from 1,000 to 200,000.",

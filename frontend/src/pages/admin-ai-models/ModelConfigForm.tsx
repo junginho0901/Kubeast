@@ -44,6 +44,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
     formOptionsError,
     formMaxTokens, setFormMaxTokens,
     formToolResultChars, setFormToolResultChars,
+    formContextTokens, setFormContextTokens, formContextError,
     formLimitsError,
     testing,
     testResult,
@@ -267,6 +268,26 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         {formLimitsError && (
           <p className="text-xs text-red-400 flex items-center gap-1 sm:col-span-2" data-testid="limits-error">
             <AlertCircle className="h-3 w-3" /> {tr(`admin.aiModels.limitsError.${formLimitsError}`, formLimitsError)}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('admin.aiModels.contextTokens', 'Context window (tokens)')}</label>
+        <input
+          type="text"
+          inputMode="numeric"
+          value={formContextTokens}
+          onChange={(e) => setFormContextTokens(e.target.value)}
+          data-testid="context-tokens-input"
+          className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          {tr('admin.aiModels.contextTokensHint', "Empty: not set. The size of this model's context window, which an answer's context share is measured against; nothing is sent to the model with it (1 to 100,000,000).")}
+        </p>
+        {formContextError && (
+          <p className="mt-1 text-xs text-red-400 flex items-center gap-1" data-testid="context-tokens-error">
+            <AlertCircle className="h-3 w-3" /> {tr('admin.aiModels.contextTokensError', 'The context window is a whole number from 1 to 100,000,000.')}
           </p>
         )}
       </div>

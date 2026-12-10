@@ -74,6 +74,12 @@ export const modelConfigApi = {
     return data.uses
   },
 
+  // Replaces the list of configs tried, in order, when this config's provider fails; an empty list takes it away.
+  setModelFallbacks: async (id: number, fallbackIds: number[]): Promise<number[]> => {
+    const { data } = await client.put(`/ai/model-configs/${id}/fallbacks`, { fallback_ids: fallbackIds })
+    return data.fallback_ids
+  },
+
   // Providers this install cannot run (the Claude subscription without its image or switch), with the reason.
   providerAvailability: async (): Promise<{ providers: Record<string, { available: boolean; reason?: string | null }> }> => {
     const { data } = await client.get('/ai/model-configs/providers')

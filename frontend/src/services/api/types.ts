@@ -14,6 +14,7 @@ export interface ModelConfigCreate {
   enabled?: boolean
   is_default?: boolean
   tier?: 'default' | 'economy'        // economy: history summaries and the floating assistant
+  context_tokens?: number | null      // the model's context window; null takes it away
 }
 
 /** The uses an administrator may choose a model for; the others follow the active and the economy model. */
@@ -54,6 +55,10 @@ export interface ModelConfigResponse {
   enabled: boolean
   is_default: boolean
   tier: 'default' | 'economy'
+  /** the model's context window in tokens, null when not set */
+  context_tokens?: number | null
+  /** the ids of the configs tried, in order, when this one's provider fails */
+  fallbacks?: number[]
   /** what ai-service runs on this config now, by its own rules */
   used_for?: ModelUse[]
   created_at: string
