@@ -5661,6 +5661,10 @@
     }
   },
   "alertInbox": {
+    "openInDashboards": "대시보드에서 열기",
+    "tab": {
+      "details": "상세"
+    },
     "title": "Alerts",
     "subtitle": "Alertmanager가 이 클러스터에 대해 보낸 알림을 울리는 중·해결됨 모두 보여 줍니다. 해결은 알림 규칙이 정하고, 여기의 처리 표시는 Kubeast 안에만 남습니다.",
     "refresh": "새로고침",

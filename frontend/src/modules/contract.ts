@@ -77,6 +77,22 @@ export type DrawerTab = {
   order: number
 }
 
+// What the alert window hands the panel of a module's tab: the alert as the window read it.
+export type AlertTabProps = {
+  alert: { id: string; cluster: string; namespace: string; alertname: string; labels: Record<string, string>; starts_at: string; resolved_at: string | null }
+}
+
+// A tab of the alert window, in a row above its content. No module on registers one, so the window draws no row.
+export type AlertTab = {
+  id: string
+  label?: string
+  defaultLabel: string
+  // the place among the tabs, smallest first
+  order: number
+  // the tab's content, loaded when the tab is first opened
+  panel: LazyExoticComponent<ComponentType<AlertTabProps>>
+}
+
 // What a route's own check reads of the person: their keys on the selected cluster, and the namespaces a grant limits
 // them to there (usePermission).
 export type RouteAccess = {
@@ -98,4 +114,5 @@ export type ModuleContract = {
   routes: ModuleRoute[]
   redirects?: ModuleRedirect[]
   drawerTabs?: DrawerTab[]
+  alertTabs?: AlertTab[]
 }

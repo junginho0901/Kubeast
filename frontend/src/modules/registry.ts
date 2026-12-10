@@ -1,4 +1,4 @@
-import type { DrawerTab, MenuGroup, MenuSwitch, ModuleContract, ModuleRedirect, ModuleRoute } from '@/modules/contract'
+import type { AlertTab, DrawerTab, MenuGroup, MenuSwitch, ModuleContract, ModuleRedirect, ModuleRoute } from '@/modules/contract'
 import { consoleModule } from '@/modules/console/contract'
 import { movedAddress } from '@/utils/movedScreens'
 
@@ -33,6 +33,11 @@ export function moduleRedirects(modules: readonly ModuleContract[] = enabledModu
 // The resource drawer's tabs, those of the modules on, by their order.
 export function drawerTabs(modules: readonly ModuleContract[] = enabledModules()): DrawerTab[] {
   return modules.flatMap((m) => m.drawerTabs ?? []).sort((a, b) => a.order - b.order)
+}
+
+// The alert window's tabs, those of the modules on, by their order. None is registered yet, so the window draws none.
+export function alertTabs(modules: readonly ModuleContract[] = enabledModules()): AlertTab[] {
+  return modules.flatMap((m) => m.alertTabs ?? []).sort((a, b) => a.order - b.order)
 }
 
 // Where an old address sends the browser, from its parts, its query and its hash.

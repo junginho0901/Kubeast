@@ -5049,6 +5049,10 @@
     }
   },
   "alertInbox": {
+    "openInDashboards": "Open in dashboards",
+    "tab": {
+      "details": "Details"
+    },
     "title": "Alerts",
     "subtitle": "Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.",
     "refresh": "Refresh",
