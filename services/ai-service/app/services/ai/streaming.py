@@ -23,6 +23,7 @@ from app.services.ai import cause_check
 from app.services.ai import cause_conclusion
 from app.services.ai import cause_counter
 from app.services.ai import cause_mode
+from app.services.ai import noise_guard
 from app.services.ai import charts
 from app.services.ai import chat_steps
 from app.services.ai import formatters
@@ -1108,6 +1109,9 @@ async def session_chat_stream(
             cc_turn = TurnResult(tool_calls=first_call)
             request = tool_turn.with_results(messages, cc_results) if cc_results else messages
             turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
+            kept = noise_guard.reserve(cause)  # ai.causeNoiseGuard: the turns the counter check needs, 0 off
+            if kept:
+                run_limit = max(1, max_turns() - kept)
             again_run = False  # the run is the one after ai.askOnceMore's question, not after a note
 
             async def _cc_tool(name, args, turn_no, call_id=None):
@@ -1265,6 +1269,8 @@ async def session_chat_stream(
             iteration += 1
             log.debug("[DEBUG] Iteration %s/%s", iteration, max_steps)
             final = iteration == max_steps
+            # ai.causeNoiseGuard: the call before the last two offers no tool, so the counter check keeps its calls
+            withheld = final or (bool(noise_guard.reserve(cause)) and iteration == max_steps - noise_guard.RESERVE)
             if final:
                 messages.append({"role": "user", "content": read_so_far + chat_steps.final_message(message)})
 
@@ -1283,7 +1289,7 @@ async def session_chat_stream(
                 _fc_kwargs = dict(
                     model=service.model,
                     messages=messages,
-                    **(no_calls if final else {"tools": tools}),
+                    **(no_calls if withheld else {"tools": tools}),
                     temperature=0.7,
                     max_tokens=limits.answer_tokens(service, 4096),
                     timeout=60.0,
@@ -1293,7 +1299,7 @@ async def session_chat_stream(
                     # Routes the session's turns to the same cache shard on older OpenAI models; newer ones ignore it.
                     _fc_kwargs["prompt_cache_key"] = f"kubeast-session-{session_id}"
                 call_prompt_chars = usage_acct.prompt_chars(messages, _fc_kwargs.get("tools"))
-                auto = {} if final else {"tool_choice": "auto"}
+                auto = {} if withheld else {"tool_choice": "auto"}
                 try:
                     stream = await service.client.chat.completions.create(**_fc_kwargs, **auto, stream_options={"include_usage": True})
                 except Exception as tc_err:

@@ -266,6 +266,11 @@ ai:
                            # 끝나고, 규칙 한 줄이 어떤 결과에도 안 보이는 원인 단계는 추정이라고 쓰게 합니다. 호출이나 읽기를 더하지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 절도 규칙도 없고 전과 같습니다. 서버의 절은 답의 마지막 블록이며, `ai.causeNaming`의 덧문단이 있으면 그 바로 앞입니다.
                            # 스트리밍으로 이미 화면에 나간 모델의 가짜 머리 줄은 화면에 남습니다(저장본은 지웁니다)
+  causeNoiseGuard: false   # (alpha) causeMode와 함께: AI Chat과 알림 조사의 원인 규칙 뒤에 규칙 세 줄을 붙입니다. 기동 경합이나 클러스터가
+                           # 도는 기계의 잡음은 주 원인으로 올리기 전에 지금도 이어지는 일과 맞춰 보고, 어떤 줄을 무관하다고 내리려면 그렇다고
+                           # 보여 주는 호출이 있어야 하며, 반증을 시도한 호출이 없는 주 원인은 추측이라고 쓰게 합니다. causeCounterCheck도
+                           # 켠 채팅은 마지막 모델 호출 두 번을 그 확인 몫으로 남깁니다(도구를 한 호출 일찍 거둠). 읽기를 더하지 않습니다.
+                           # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeDiscovery: false    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은
                            # 대상 포트, 마지막으로 적용한 것과 다른 셀렉터. Services 목록 한 번)과 행마다 timing, 네임스페이스를 준
                            # issues에 행마다 그 무렵 바뀐 것(24시간 changes 보기, NetworkPolicy 목록 한 번), logsearch와 loki_query에
@@ -631,6 +636,7 @@ multicluster:
 | `ai.causeBriefPath` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causePathObjects` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeReadScope` | false | alpha | `ai.causeMode`를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeNoiseGuard` | false | alpha | `ai.causeMode`를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |
 | `ai.causeDiscovery` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeMode` | false | alpha | 사용하려면 설치 환경에서 직접 켜야 합니다. 기본값은 꺼짐입니다. 0.8.3 AI 평가에서는 이 스위치와 `ai.logReadWhole`을 켠 결과를 둘 다 끈 0.8.2와 비교했습니다. Claude 구독 모델로 채팅과 알림 조사를 질문마다 세 번 이상 실행했습니다. 원인 질문과 원인이 컨테이너 로그에 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 0.8.2 평가에서는 로그 질문에서 기준에 못 미쳤습니다. 이번 릴리스의 Claude 구독도 API 키처럼 사건 요약, 알림, 원인 결론을 받습니다. 기능을 켜고 채팅과 알림 조사 입력에 지시를 넣어 시험했을 때 어느 답도 그 지시를 따르지 않았습니다. kind 개발 환경에서도 기능을 켜고 동작을 확인했습니다. 끈 상태의 결과는 바이트 단위로 일치했습니다. 적용 대상 질문과 일회성 알림은 단위 시험에서 대역 모델의 응답으로 확인했습니다. 가상의 클러스터 상태 여덟 가지에서 `issues` 형식을 확인했습니다(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 이전에는 6). |

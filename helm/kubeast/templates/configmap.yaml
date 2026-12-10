@@ -168,6 +168,9 @@ data:
   {{- if dig "causeReadScope" false .Values.ai }}
   AI_CAUSE_READ_SCOPE: "true"
   {{- end }}
+  {{- if dig "causeNoiseGuard" false .Values.ai }}
+  AI_CAUSE_NOISE_GUARD: "true"
+  {{- end }}
   AI_CAUSE_NAMING: {{ dig "causeNaming" false .Values.ai | quote }}
   AI_EDGE_GAP: {{ dig "edgeGap" false .Values.ai | quote }}
   AI_CAUSE_DISCOVERY: {{ dig "causeDiscovery" false .Values.ai | quote }}

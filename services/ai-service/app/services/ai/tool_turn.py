@@ -128,6 +128,9 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
     if getattr(service, "provider", None) == "claude-code":
         return await _claude_code_turn(service, messages, tools, run_tool, max_steps=max_steps,
                                        final_message=final_message, remaining=remaining, lane=lane, out=out, cause=cause)
+    from app.services.ai import noise_guard
+
+    kept = noise_guard.reserve(cause)  # ai.causeNoiseGuard: the calls the counter check needs, 0 off
     for step in range(1, max_steps + 1):
         out.steps = step
         final = step == max_steps
@@ -135,7 +138,7 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
             messages.append({"role": "user", "content": final_message})
         kwargs: dict[str, Any] = dict(model=service.model, messages=messages, temperature=0.2,
                                  max_tokens=limits.answer_tokens(service, answer_tokens))
-        if final:
+        if final or (kept and step == max_steps - kept):
             kwargs.update(no_more_calls(service, tools))
         elif tools:
             kwargs.update(tools=tools, tool_choice="auto")
@@ -222,6 +225,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     call after such a run stopped at its limit, leaves the report the note was given for (`cause.note_run_failed` says how
     it failed), and the messages are those the model had when it wrote that report. Otherwise they end with each report
     and its note, as the API-key path's do."""
+    from app.services.ai import noise_guard
     from app.services.claude_code import TurnResult
 
     out, cc = out if out is not None else ToolTurn(), TurnResult()
@@ -253,7 +257,9 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         try:
             async with asyncio.timeout(remaining()):
                 async for _event in service.client.claude_code.turn(messages=request, tools=tools, run_tool=cc_tool, out=cc,
-                                                                    turn_limit=limit - turns_before, lane=lane):
+                                                                    turn_limit=max(1, limit - turns_before
+                                                                                   - (0 if transcript else noise_guard.reserve(cause))),
+                                                                    lane=lane):
                     pass  # the events are the chat's SSE; this caller keeps only the result
         except Exception as err:  # the run's row keeps what its responses had used (claude_code._with_spent)
             usage_acct.add_failed_run(out.usage, err, prompt_chars=prompt_chars)

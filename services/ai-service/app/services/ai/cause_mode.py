@@ -1013,6 +1013,9 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     prompt = prompts.cause_mode_message(offered)
     if outside:
         prompt = prompt.replace(RULES, RULES + outside_rule(outside), 1)
+    from app.services.ai import noise_guard  # ai.causeNoiseGuard: three lines after the rules, "" off
+
+    prompt = prompt.replace(RULES, RULES + noise_guard.rules(), 1)
     if _read_scope_on():  # ai.causeReadScope: what a result does not show is written as inferred
         from app.services.ai import read_scope
 

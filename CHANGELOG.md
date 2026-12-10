@@ -4,6 +4,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- `ai.causeNoiseGuard` (alpha, off by default, nothing without `ai.causeMode`): three rule lines after the cause rules in AI Chat and in alert investigations. A start-up race or the noise of the machine the cluster runs on is set beside what still happens now before it is named the main cause, a line is set aside as unrelated only with a call that shows it, and a main cause no call tried to refute is said to be a guess. With `ai.causeCounterCheck` on too, the last two model calls of an answer are kept for that check, so the loop offers no tool one call earlier.
+
 ### Changed
 
 - With `ai.causePathObjects` (alpha, off by default; needs `ai.causeMode`) the objects counted by name now also include the spec of the other workloads on the symptom's way and the ConfigMaps the failing workload's spec reads (never a Secret), so the note before the answer can name a setting the answer has not opened. Off, as before.

@@ -1422,6 +1422,28 @@ tests:
       - notExists:
           path: data.AI_CAUSE_READ_SCOPE
 
+  - it: turns the noise guard lines on from ai.causeNoiseGuard
+    set:
+      ai.causeNoiseGuard: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOISE_GUARD
+          value: "true"
+
+  - it: renders no key for the noise guard lines when it is set off
+    set:
+      ai.causeNoiseGuard: false
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOISE_GUARD
+
+  - it: values without ai.causeNoiseGuard, as an earlier chart's --reuse-values keeps them, render no key
+    set:
+      ai.causeNoiseGuard: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOISE_GUARD
+
   - it: keeps the trace span table and the YAML with the spec first off by default
     asserts:
       - equal:
