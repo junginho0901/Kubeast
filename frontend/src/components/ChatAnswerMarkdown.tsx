@@ -1,4 +1,5 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, type KeyboardEvent } from 'react'
+import { inTextField, isToolBlockKey, NEXT_KEY, nextToolBlock, visibleToolButtons } from '@/utils/toolBlockKeys'
 import ReactMarkdown, { type Options } from 'react-markdown'
 import { useTranslation } from 'react-i18next'
 import { CHAT_MARKDOWN, revealPlaceholders, ruledOutHeadings } from '@/components/chatMarkdown'
@@ -25,5 +26,18 @@ export const AnswerChunk = memo(function AnswerChunk({ text, values }: { text: s
 export function ChatAnswerMarkdown({ content, values }: { content: string; values?: MaskValues | null }) {
   const chunks = useMemo(() => answerChunks(content), [content])
   // the blank lines under a piece end it as what follows does in the whole, where an open fence would not take them in
-  return <>{chunks.map((text, position) => <AnswerChunk key={position} text={position < chunks.length - 1 ? text.trimEnd() : text} values={values} />)}</>
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!isToolBlockKey(e) || inTextField(e.target)) return
+    const buttons = visibleToolButtons(e.currentTarget)
+    const target = nextToolBlock(buttons.length, buttons.findIndex((b) => b === document.activeElement), e.key === NEXT_KEY ? 1 : -1)
+    if (target === null) return
+    e.preventDefault()
+    buttons[target].focus()
+  }
+  // display: contents keeps the answer's layout as it was; the wrapper is only where the keys are heard
+  return (
+    <div className="contents" onKeyDown={onKeyDown}>
+      {chunks.map((text, position) => <AnswerChunk key={position} text={position < chunks.length - 1 ? text.trimEnd() : text} values={values} />)}
+    </div>
+  )
 }
