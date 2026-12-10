@@ -37,12 +37,33 @@ def test_on_beside_another_switch_keeps_both(monkeypatch, other):
     alone = _prompt(monkeypatch, other)
     both = _prompt(monkeypatch, other, SWITCH)
     assert both.count(prompts.DECISIVE_SECTION) == 1
-    assert both.replace(prompts.DECISIVE_SECTION + "\n\n", "") == alone
+    swapped = alone.replace(prompts._ONSET_START_LINE, prompts._ONSET_START_LINE_COND).replace(
+        prompts._DISCOVERY_TIMING_LINE, prompts._DISCOVERY_TIMING_LINE_COND)
+    assert both.replace(prompts.DECISIVE_SECTION + "\n\n", "") == swapped
+
+
+def test_the_start_up_lines_are_conditional_only_with_the_switch(monkeypatch):
+    off = _prompt(monkeypatch, "AI_FAULT_ONSET", "AI_CAUSE_DISCOVERY")
+    on = _prompt(monkeypatch, "AI_FAULT_ONSET", "AI_CAUSE_DISCOVERY", SWITCH)
+    for plain, cond in ((prompts._ONSET_START_LINE, prompts._ONSET_START_LINE_COND),
+                        (prompts._DISCOVERY_TIMING_LINE, prompts._DISCOVERY_TIMING_LINE_COND)):
+        assert plain in off and cond not in off
+        assert cond in on and plain not in on
+    # an error that did not come back counts as start-up only with a result that shows the object works now
+    assert "only when a result shows the object works now" in prompts._DISCOVERY_TIMING_LINE_COND
+    assert prompts._ONSET_START_LINE_COND != prompts._ONSET_START_LINE and "readiness" in prompts._ONSET_START_LINE_COND
+
+
+def test_the_conditional_lines_name_no_log_shape():
+    for word in ("script", "generated", "template", "filler"):
+        assert word not in prompts._ONSET_START_LINE_COND + prompts._DISCOVERY_TIMING_LINE_COND
 
 
 def test_it_comes_after_the_start_up_rules_it_gives_way_to_nothing_for(monkeypatch):
     text = _prompt(monkeypatch, "AI_FAULT_ONSET", "AI_CAUSE_DISCOVERY", SWITCH)
-    assert text.index(prompts.ONSET_SECTION) < text.index(prompts.DISCOVERY_SECTION) < text.index(prompts.DECISIVE_SECTION)
+    onset_head = prompts.ONSET_SECTION.split("\n")[0]
+    discovery_head = prompts.DISCOVERY_SECTION.split("\n")[0]
+    assert text.index(onset_head) < text.index(discovery_head) < text.index(prompts.DECISIVE_SECTION)
 
 
 def test_the_section_names_no_tool_object_or_outcome():

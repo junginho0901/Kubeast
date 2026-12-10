@@ -559,14 +559,24 @@ DISCOVERY_LINES = {
 
 
 # Weighing a line that names the failure (AI_DECISIVE_LINES, chart ai.decisiveLines, off by default): a section right before the
-# naming rules, after "Before naming a cause" and when a failure began where those are on, whose words about start-up give way
-# to it for a line that names a failure. It names no tool, object or outcome.
+# naming rules, after "Before naming a cause" and when a failure began where those are on; with it on, their two lines on
+# start-up errors are swapped for the conditional ones below. It names no tool, object or outcome.
 DECISIVE_SECTION = """### Weighing a line that names a failure
 When a log result has a line that says what failed, do not set it aside for when it was written or how often it came alone. Read these together with the rules on start-up errors and on how often an error came.
 - **Time and count alone do not settle it**: an error in a container's first minute, or one that came once, is start-up noise only when a later result shows the object works now. Lines with the same time are in the order they were written; read them in that order and follow what each one led to.
 - **Set a line aside only for a reason a result shows**: a later read of the same object showing that it works now, a result of another object that explains it, or a symptom that does not match it. Say which result it is. If no result shows one, the line stays a candidate, with what is left to check.
 - **Check it against the rest**: if the object still fails or still lacks what the line names, or the symptom asked about is that object not working, the line is the lead.
 - **The other way too**: an error that keeps coming is not start-up because it was also there at the start."""
+# With AI_DECISIVE_LINES on, the two lines of the sections above that call an error of a container's first minute not the
+# cause say it on the same terms as DECISIVE_SECTION (system_message swaps them); with it off they are as they were.
+_ONSET_START_LINE = next(line for line in ONSET_SECTION.split("\n") if line.startswith("- **기동 직후 한때의 오류는"))
+_ONSET_START_LINE_COND = ("- **기동 직후 한때의 오류**: 파드가 뜬 뒤 몇 초~1분 안에 난 연결 거부·readiness 실패가 그 뒤 다시 나지 않았고 그 객체가 지금 잘 "
+                          "돈다는 결과가 있으면 기동 중에 지나간 일이니 원인 목록에 넣지 마세요. 그 객체가 지금도 안 되거나 그렇다는 결과가 없으면 "
+                          "원인 후보로 두세요 — 질문이 그때를 묻거나 지금도 이어질 때도 원인입니다.")
+_DISCOVERY_TIMING_LINE = next(line for line in DISCOVERY_SECTION.split("\n") if line.startswith("- **When and how often**"))
+_DISCOVERY_TIMING_LINE_COND = ("- **When and how often**: read `timing` on a row and `shapes` in a log result. An error that came once or a few times "
+                               "within a minute of its pod's or container's start and not again (`at_start_only`, `still: \"no\"`) is start-up, not "
+                               "the cause, only when a result shows the object works now; a pod whose restarts keep coming (`still: \"yes\"`) fails now.")
 
 
 # ConfigMap and Secret writes edited in place (AI_QUIET_CHANGES, chart ai.quietChanges, off by default), where the changes
@@ -632,7 +642,10 @@ def system_message() -> str:
         lines[_STATE_RULE] = lines.get(_STATE_RULE, _STATE_RULE) + "\n" + CONFIG_CHANGE_RULE
     if not lines:
         return SYSTEM_MESSAGE
-    return "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
+    text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
+    if decisive_lines_on():
+        text = text.replace(_ONSET_START_LINE, _ONSET_START_LINE_COND).replace(_DISCOVERY_TIMING_LINE, _DISCOVERY_TIMING_LINE_COND)
+    return text
 
 
 # A cause question with ai.causeMode on (app/services/ai/cause_mode.py): system_message() with the lines that end the
