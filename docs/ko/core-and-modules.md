@@ -56,16 +56,23 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `cluster_setup` | 코어 | auth-service | — |
 | `clusters` | 코어 | auth-service(레지스트리, `services/pkg/cluster`). k8s-service가 `health_status`와 해당 클러스터의 UID를 기록합니다 | — |
 | `ended_sign_ins` | 코어 | auth-service | auth-service(토큰 수명과 10분이 지나면) |
+| `oauth_clients` | 코어 | auth-service | — |
+| `oauth_codes` | 코어 | auth-service | — |
+| `oauth_grants` | 코어 | auth-service | — |
+| `oauth_refresh_tokens` | 코어 | auth-service | — |
 | `organizations` | 코어 | auth-service | — |
 | `role_permissions` | 코어 | auth-service | — |
 | `roles` | 코어 | auth-service | — |
 | `user_cluster_roles` | 코어 | auth-service | — |
+| `ai_answer_feedback` | console | ai-service | 해당 메시지(`messages`)와 함께 |
 | `alert_inbox` | console | ai-service | auth-service(`retention.investigationDays`) |
+| `alert_incidents` | console | ai-service | — |
 | `alert_investigations` | console | ai-service | auth-service(`retention.investigationDays`) |
 | `claude_code_slots` | console | ai-service | — |
 | `hygiene_reviews` | console | k8s-service | auth-service(`retention.reviewDays`) |
 | `messages` | console | session-service, ai-service | session-service(`retention.chatDays`) |
 | `model_configs` | console | ai-service, ModelConfig 컨트롤러 | — |
+| `model_fallbacks` | console | ai-service | 해당 설정(`model_configs`)과 함께 |
 | `model_uses` | console | ai-service | — |
 | `node_drains` | console | k8s-service | k8s-service(드레인이 끝난 뒤) |
 | `node_shells` | console | k8s-service | — |

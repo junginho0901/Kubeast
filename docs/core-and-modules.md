@@ -54,16 +54,23 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `cluster_setup` | core | auth-service | — |
 | `clusters` | core | auth-service writes the registry (`services/pkg/cluster`). k8s-service writes `health_status` and the self cluster's UID. | — |
 | `ended_sign_ins` | core | auth-service | auth-service, past the token lifetime and 10 minutes |
+| `oauth_clients` | core | auth-service | — |
+| `oauth_codes` | core | auth-service | — |
+| `oauth_grants` | core | auth-service | — |
+| `oauth_refresh_tokens` | core | auth-service | — |
 | `organizations` | core | auth-service | — |
 | `role_permissions` | core | auth-service | — |
 | `roles` | core | auth-service | — |
 | `user_cluster_roles` | core | auth-service | — |
+| `ai_answer_feedback` | console | ai-service | with its message (`messages`) |
 | `alert_inbox` | console | ai-service | auth-service (`retention.investigationDays`) |
+| `alert_incidents` | console | ai-service | — |
 | `alert_investigations` | console | ai-service | auth-service (`retention.investigationDays`) |
 | `claude_code_slots` | console | ai-service | — |
 | `hygiene_reviews` | console | k8s-service | auth-service (`retention.reviewDays`) |
 | `messages` | console | session-service, ai-service | session-service (`retention.chatDays`) |
 | `model_configs` | console | ai-service, the ModelConfig controller | — |
+| `model_fallbacks` | console | ai-service | with its config (`model_configs`) |
 | `model_uses` | console | ai-service | — |
 | `node_drains` | console | k8s-service | k8s-service after the drain finishes |
 | `node_shells` | console | k8s-service | — |

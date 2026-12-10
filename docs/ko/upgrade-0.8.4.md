@@ -14,7 +14,7 @@
 - `features.sharedWatch.firstRows` · `features.sharedWatch.firstRowsCheck`는 새 값이고 0.8.3에서 가져온 값(`--reset-then-reuse-values`)에서도 꺼져 있습니다. 끄면 차트는 이 둘에 대해 0.8.3과 같게 렌더합니다. k8s-service에 새 변수가 없고, `GET /api/v1/cluster/features`에 `sharedWatch` 키가 없으며, 실시간 목록의 모든 프레임이 전과 같은 바이트입니다([1](#1-저절로-바뀌는-것)).
 - k8s-service의 `/metrics`에 첫 행을 끈 동안 0인 counter 두 무리가 새로 생깁니다: `kubeast_shared_first_rows_total` · `kubeast_shared_first_rows_check_total`([메트릭](metrics.md)). counter `kubeast_k8s_access_answers_dropped_total`과 gauge `kubeast_grant_watch_up`도 새로 생깁니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - `PUT /api/v1/sharedwatch/off`의 끄기 목록이 `firstRows` · `checkFirstRows`를 받습니다([운영](operations.md)).
-- 데이터베이스 스키마가 37에서 38로 올라갑니다. 이주 `00038_cluster_trace_store.sql`이 `clusters`에 빈 칸 다섯 개를 더하고, 그 뒤 클러스터별 트레이스 저장소를 Admin → Clusters → 편집에서 고를 수 있습니다([1.14](#114-클러스터마다-트레이스-저장소)).
+- 데이터베이스 스키마가 37에서 42로 올라갑니다. 이주 `00038_cluster_trace_store.sql`이 `clusters`에 빈 칸 다섯 개를 더하고, 그 뒤 클러스터별 트레이스 저장소를 Admin → Clusters → 편집에서 고를 수 있습니다([1.14](#114-클러스터마다-트레이스-저장소)). 이주 39~42는 빈 테이블과 칸만 더합니다(`ai_answer_feedback`, `alert_inbox`의 칸 둘과 `alert_incidents`, `model_configs.context_tokens`와 `model_fallbacks`, `oauth_*` 테이블 넷). 행을 쓰지 않고, 이를 쓰는 기능을 켜기 전에는 읽는 화면도 없습니다.
 - `images.postgres`가 `postgres:18.7-alpine3.24`라서 차트에 든 PostgreSQL 파드가 업그레이드 중 한 번 다시 뜹니다([1.6](#16-차트에-든-postgresql-이미지)).
 - 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
@@ -206,7 +206,7 @@ helm history kubeast -n kubeast                        # 0.8.3의 revision
 helm rollback kubeast <revision> -n kubeast
 ```
 
-- **데이터베이스**: 되돌릴 것이 없습니다. 이주 38의 다섯 칸은 `clusters`에 남고 스키마는 38 그대로입니다. 0.8.3은 요구하는 판(37)보다 DB가 앞서 있으면 아무것도 적용하지 않고 떠오르며, `clusters`를 칸 이름으로 읽으므로 새 칸을 무시합니다. 클러스터 목록과 표시 이름 고침은 0.8.3에서도 되고, 저장해 둔 트레이스 저장소 값은 칸에 그대로 남습니다. 다시 올리면 그 클러스터가 자기 저장소를 다시 읽습니다.
+- **데이터베이스**: 되돌릴 것이 없습니다. 이주 38의 다섯 칸은 `clusters`에 남고, 이주 39~42의 테이블과 칸도 남으며, 스키마는 42 그대로입니다. 0.8.3은 요구하는 판(37)보다 DB가 앞서 있으면 아무것도 적용하지 않고 떠오르며, `clusters`를 칸 이름으로 읽으므로 새 칸을 무시합니다. 클러스터 목록과 표시 이름 고침은 0.8.3에서도 되고, 저장해 둔 트레이스 저장소 값은 칸에 그대로 남습니다. 다시 올리면 그 클러스터가 자기 저장소를 다시 읽습니다.
 - **트레이스 저장소 인증 Secret**: 0.8.3이 도는 동안 지운 클러스터는 `cluster-tracestore-<id>` Secret을 남깁니다(0.8.3은 그 이름을 모릅니다). 손으로 지우세요(`kubectl -n kubeast delete secret cluster-tracestore-<id>`). 0.8.4에서 자기 트레이스 저장소를 받은 클러스터는 0.8.3에서 설치의 `features.traceStore`를 다시 읽고, 설치에 없으면 트레이스 조회가 없습니다.
 - **차트에 든 PostgreSQL**은 `postgres:18-alpine`으로 돌아가므로 파드가 한 번 더 다시 뜹니다. 데이터는 볼륨에 그대로 있습니다.
 - **공유 실시간 목록**: 0.8.3은 화면이 보내는 `rows` 칸을 없는 것으로 읽고, `firstRows`나 `checkFirstRows`가 든 끄기 목록은 그 칸 없이 읽습니다. 파드가 바뀌고 나면 화면은 0.8.3처럼 목록을 읽습니다([3](#3-파드가-바뀌는-동안)).
