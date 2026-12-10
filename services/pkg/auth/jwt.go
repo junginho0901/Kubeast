@@ -519,6 +519,10 @@ func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler
 			response.Error(w, http.StatusUnauthorized, "Missing Authorization header")
 			return
 		}
+		if !fromCookie && IsOAuthMarked(tokenStr) && !MarkedTokenHopAllowed(r) {
+			response.Error(w, http.StatusUnauthorized, "Invalid token")
+			return
+		}
 		if !CSRFSafe(r, fromCookie) {
 			response.Error(w, http.StatusForbidden, "Missing X-Requested-With header")
 			return

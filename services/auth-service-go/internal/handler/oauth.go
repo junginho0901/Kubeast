@@ -266,7 +266,8 @@ func (h *AuthHandler) OAuthToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := issued.Grant
-	token, expires, err := h.mintOAuthToken(r.Context(), g)
+	ceiling, scope := oauthTokenTerms(g, h.oauth.Config().WriteTools)
+	token, expires, err := h.mintOAuthToken(r.Context(), g, ceiling)
 	if err != nil {
 		h.refuseOAuthToken(w, r, action, clientID, err)
 		return
@@ -274,9 +275,9 @@ func (h *AuthHandler) OAuthToken(w http.ResponseWriter, r *http.Request) {
 	if terr := h.oauth.Touch(r.Context(), g.ID); terr != nil {
 		slog.Warn("oauth: record last use", "grant", g.ID, "err", terr)
 	}
-	h.auditOAuthFor(r, action, g.UserID, "oauth_grant", g.ID, map[string]any{"client_id": g.ClientID, "akid": repository.OAuthGrantTokenPrefix + g.ID, "clusters": g.ClusterIDs}, nil)
+	h.auditOAuthFor(r, action, g.UserID, "oauth_grant", g.ID, map[string]any{"client_id": g.ClientID, "akid": repository.OAuthGrantTokenPrefix + g.ID, "clusters": g.ClusterIDs, "ceiling": ceiling}, nil)
 	noStore(w)
-	response.JSON(w, http.StatusOK, tokenResponse{AccessToken: token, TokenType: "Bearer", ExpiresIn: expires, RefreshToken: issued.RefreshToken, Scope: g.Scope()})
+	response.JSON(w, http.StatusOK, tokenResponse{AccessToken: token, TokenType: "Bearer", ExpiresIn: expires, RefreshToken: issued.RefreshToken, Scope: scope})
 }
 
 func (h *AuthHandler) refuseOAuthToken(w http.ResponseWriter, r *http.Request, action, clientID string, err error) {
@@ -341,10 +342,17 @@ func oauthMintCeiling(grantCeiling string, writeTools bool) string {
 	return grantCeiling
 }
 
+// oauthTokenTerms is what the token endpoint makes a token at, worked out once: the role ceiling the token is cut to and
+// the scope the answer states, which is that ceiling's, so the answer never says more than the token holds.
+func oauthTokenTerms(g *oauth.Grant, writeTools bool) (ceiling, scope string) {
+	ceiling = oauthMintCeiling(g.RoleCeiling, writeTools)
+	return ceiling, oauth.ScopeForCeiling(ceiling)
+}
+
 // mintOAuthToken makes the access token of a grant: the person's permissions as they are now, cut to the grant's
-// clusters and role ceiling. A person whose role was lowered gets the lower ceiling; a person gone, Pending or
-// dormant gets none.
-func (h *AuthHandler) mintOAuthToken(ctx context.Context, g *oauth.Grant) (string, int, error) {
+// clusters and the role ceiling it is given (oauthTokenTerms). A person whose role was lowered gets the lower ceiling; a
+// person gone, Pending or dormant gets none.
+func (h *AuthHandler) mintOAuthToken(ctx context.Context, g *oauth.Grant, ceilingName string) (string, int, error) {
 	user, err := h.repo.GetUserByID(ctx, g.UserID)
 	if err != nil {
 		return "", 0, err
@@ -364,7 +372,6 @@ func (h *AuthHandler) mintOAuthToken(ctx context.Context, g *oauth.Grant) (strin
 	if err != nil {
 		return "", 0, err
 	}
-	ceilingName := oauthMintCeiling(g.RoleCeiling, h.oauth.Config().WriteTools)
 	ceiling, err := h.repo.GetRoleByName(ctx, ceilingName)
 	if err != nil || ceiling == nil {
 		return "", 0, fmt.Errorf("oauth grant ceiling role %q: %w", ceilingName, err)

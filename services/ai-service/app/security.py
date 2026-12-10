@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 import os
@@ -353,6 +354,27 @@ CSRF_HEADER_VALUE = "XMLHttpRequest"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # The start of the JWT header of a token made for an OAuth grant; such a token travels in the Authorization header only.
 OAUTH_TOKEN_MARKER = "eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn"
+INTERNAL_TOKEN_HEADER = "X-Internal-Token"
+
+
+def is_oauth_marked(value: str) -> bool:
+    return OAUTH_TOKEN_MARKER in (value or "")
+
+
+def hop_headers(authorization: str) -> Dict[str, str]:
+    """The header a call to another service adds when it forwards a token made for an OAuth grant: the services' internal
+    token, which a service asks for with such a token. Any other credential goes out with no header added."""
+    if not is_oauth_marked(authorization):
+        return {}
+    token = os.getenv("INTERNAL_API_TOKEN", "").strip()
+    return {INTERNAL_TOKEN_HEADER: token} if token else {}
+
+
+def marked_token_hop_allowed(request: Request) -> bool:
+    """True when the request carries the services' internal token, compared in constant time; an unset secret allows none."""
+    want = os.getenv("INTERNAL_API_TOKEN", "").strip()
+    got = request.headers.get(INTERNAL_TOKEN_HEADER, "").strip()
+    return bool(want) and bool(got) and hmac.compare_digest(got.encode(), want.encode())
 
 
 def bearer_or_cookie(request: Request) -> str:
@@ -365,11 +387,13 @@ def bearer_or_cookie(request: Request) -> str:
     """
     authorization = request.headers.get("authorization")
     if authorization:
+        if is_oauth_marked(authorization) and not marked_token_hop_allowed(request):
+            raise HTTPException(status_code=401, detail="Invalid token")
         return authorization
     token = request.cookies.get(AUTH_COOKIE_NAME, "")
     if not token:
         raise HTTPException(status_code=401, detail="Missing Authorization header")
-    if OAUTH_TOKEN_MARKER in token:
+    if is_oauth_marked(token):
         raise HTTPException(status_code=401, detail="Invalid token")
     if request.method.upper() not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != CSRF_HEADER_VALUE:
         raise HTTPException(status_code=403, detail="Missing X-Requested-With header")

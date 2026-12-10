@@ -70,7 +70,7 @@ var (
 	k8sServiceURL = envOrDefault("K8S_SERVICE_URL", "http://k8s-service:8002")
 	// Shared service token for k8s-service's /internal routes (services/pkg/internalauth).
 	internalAPIToken = os.Getenv(internalauth.Env)
-	kcHTTP           = &http.Client{Timeout: 10 * time.Second}
+	kcHTTP           = &http.Client{Timeout: 10 * time.Second, CheckRedirect: noRedirect}
 )
 
 // kubeconfigTTL is how long a fetched kubeconfig is reused for one person and cluster. auth-service tells one

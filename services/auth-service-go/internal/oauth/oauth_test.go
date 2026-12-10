@@ -6,6 +6,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
+	"os"
+	"regexp"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -447,11 +450,21 @@ func TestTheCapIsNotAPermanentLockOut(t *testing.T) {
 	}
 }
 
-// One address at the gateway's registration rate (6 a minute, burst 5) makes fewer than the cap in the window, so it
-// cannot keep the registry full alone.
+// One address at the gateway's registration rate makes fewer than the cap in the window, so it cannot keep the registry
+// full alone. The rate and the burst are read from the chart's gateway template, so a change there is held to the cap.
 func TestOneAddressAtTheGatewayRateStaysUnderTheCap(t *testing.T) {
-	const perMinute, burst = 6, 5
-	if got := burst + perMinute*60; got >= MaxClients {
+	chart, err := os.ReadFile("../../../../helm/kubeast/templates/_helpers.tpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rate := regexp.MustCompile(`zone=oauth_register:\w+ rate=(\d+)r/m`).FindSubmatch(chart)
+	burst := regexp.MustCompile(`limit_req zone=oauth_register burst=(\d+)`).FindSubmatch(chart)
+	if rate == nil || burst == nil {
+		t.Fatal("the chart's gateway has no oauth_register rate and burst to read")
+	}
+	perMinute, _ := strconv.Atoi(string(rate[1]))
+	extra, _ := strconv.Atoi(string(burst[1]))
+	if got := extra + perMinute*int(RegisterWindow/time.Minute); got >= MaxClients {
 		t.Errorf("one address makes %d registrations in %v, the cap is %d", got, RegisterWindow, MaxClients)
 	}
 }

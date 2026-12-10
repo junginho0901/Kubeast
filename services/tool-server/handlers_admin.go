@@ -101,8 +101,9 @@ func authServiceReadUpTo(ctx context.Context, headers http.Header, path string, 
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	if auth := headers.Get("Authorization"); auth != "" {
-		req.Header.Set("Authorization", auth)
+	if authorization := headers.Get("Authorization"); authorization != "" {
+		req.Header.Set("Authorization", authorization)
+		setMarkedHop(req, authorization)
 	}
 	resp, err := featureHTTP.Do(req)
 	if err != nil {

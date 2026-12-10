@@ -4,6 +4,7 @@ Tool server HTTP client (kubectl-based tools)
 import os
 from typing import Optional, Dict, Any
 
+from app.security import hop_headers
 from app.services.ai.access import trail as tool_trail
 from app.services.http_shared import ScopedClient
 from app.services.redact import Numbers, numbered_on
@@ -16,6 +17,7 @@ class ToolServerClient:
         headers: Dict[str, str] = {}
         if authorization and authorization.strip():
             headers["Authorization"] = authorization.strip()
+            headers.update(hop_headers(authorization))
         resolved = (base_url or DEFAULT_TOOL_SERVER_URL).rstrip("/")
         # Shared connection pool per tool-server URL; this instance only carries
         # the user's Authorization header.

@@ -664,6 +664,9 @@ renders a contract with an api.
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $forwarded_proto;
+{{- if eq (include "kubeast.mcpOAuth" $) "true" }}
+            proxy_set_header X-Internal-Token "";
+{{- end }}
         }
 {{ end -}}
 {{- end -}}
@@ -787,9 +790,9 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
        token, the token ones at the sign-in rate. Off, none of this is in the file. */}}
 {{- $oauth := `        # MCP OAuth sign-in (mcp.oauth.enabled): the authorization server's metadata (auth-service), the MCP resource's (ai-service)
         # and the endpoints that take no token, at the sign-in rate.
-        # A token made for an OAuth grant (its JWT header starts with the marked characters, in the Authorization header or
-        # the sign-in cookie) goes to the MCP address only; every other address answers 401. ai-service's own calls on to
-        # tool-server and k8s-service do not pass the gateway.
+        # A token made for an OAuth grant (its JWT header starts with the marked characters, anywhere in the Authorization
+        # header or the Cookie header) goes to the MCP address only; every other address answers 401. The services' calls
+        # between themselves do not pass the gateway, and no location sends on an X-Internal-Token a client sent.
         if ($oauth_token_refused) {
             return 401;
         }
@@ -854,6 +857,9 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
     map "$oauth_token_in_header$oauth_token_in_cookie$oauth_mcp_address" $oauth_token_refused { default 0; 100 1; 010 1; 110 1; }
 ` -}}
 {{- $conf = replace $zone (print $zone "    limit_req_zone $binary_remote_addr zone=oauth_register:1m rate=6r/m;\n" $maps) $conf -}}
+{{- /* A service takes a token made for an OAuth grant, in the Authorization header, only with the services' internal token
+       beside it, so no location passes an X-Internal-Token a client sent: each gets an empty one, which nginx does not send. */}}
+{{- $conf = regexReplaceAll `(?m)^([ \t]*)(proxy_set_header X-Forwarded-Proto \$forwarded_proto;\n)` $conf "${1}${2}${1}proxy_set_header X-Internal-Token \"\";\n" -}}
 {{- end -}}
 {{- $moduleLocations := include "kubeast.moduleLocations" . -}}
 {{- if $moduleLocations -}}

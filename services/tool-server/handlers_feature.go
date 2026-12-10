@@ -20,9 +20,20 @@ import (
 	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
-var featureHTTP = &http.Client{Timeout: 45 * time.Second}
+// featureHTTP follows no redirect: a call that forwards a token made for an OAuth grant adds the internal token, which
+// Go would otherwise send on to the host a redirect names.
+var featureHTTP = &http.Client{Timeout: 45 * time.Second, CheckRedirect: noRedirect}
+
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+// setMarkedHop adds the internal token to a call to another service when the caller's Authorization is a token made for
+// an OAuth grant.
+func setMarkedHop(req *http.Request, authorization string) {
+	auth.SetMarkedTokenHop(req, authorization, internalAPIToken)
+}
 
 const (
 	promSeriesCap     = 100
@@ -54,8 +65,9 @@ func k8sServiceRead(ctx context.Context, headers http.Header, path string, q url
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	if auth := headers.Get("Authorization"); auth != "" {
-		req.Header.Set("Authorization", auth)
+	if authorization := headers.Get("Authorization"); authorization != "" {
+		req.Header.Set("Authorization", authorization)
+		setMarkedHop(req, authorization)
 	}
 	resp, err := doTraced(featureHTTP, req)
 	if err != nil {

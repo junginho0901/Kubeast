@@ -39,7 +39,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.security import TokenPayload, decode_access_token
+from app.security import TokenPayload, decode_access_token, hop_headers
 from app.services.ai.permissions import app_permission_error, missing_permissions, namespace_scope_error, token_may_call
 from app.services.ai import features as feature_gate
 from app.services.ai.access import with_mode
@@ -543,7 +543,7 @@ class KubeastMCPServer(MCPServer):
             res = await self._clusters.post(
                 "/api/v1/auth/access-requests",
                 json={"cluster_id": cluster, "role": args["role"], "duration_minutes": int(args["duration_minutes"]), "reason": str(args["reason"])},
-                headers={"Authorization": f"Bearer {token.token}", "X-Requested-With": "XMLHttpRequest"},
+                headers={"Authorization": f"Bearer {token.token}", "X-Requested-With": "XMLHttpRequest", **hop_headers(token.token)},
             )
             body = res.json() if res.content else {}
             if res.status_code >= 400:
@@ -562,7 +562,7 @@ class KubeastMCPServer(MCPServer):
             # accessibleOnly: the clusters the caller holds a grant on (the admin-only
             # listing without it answers 403 for everyone else).
             res = await self._clusters.get(
-                "/api/v1/clusters", params={"accessibleOnly": "true"}, headers={"Authorization": f"Bearer {token.token}"}
+                "/api/v1/clusters", params={"accessibleOnly": "true"}, headers={"Authorization": f"Bearer {token.token}", **hop_headers(token.token)}
             )
             res.raise_for_status()
             items = (res.json() or {}).get("items") or []

@@ -167,6 +167,10 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 				response.Error(w, http.StatusUnauthorized, "Missing Authorization header")
 				return
 			}
+			if !fromCookie && auth.IsOAuthMarked(tokenStr) && !auth.MarkedTokenHopAllowed(r) {
+				response.Error(w, http.StatusUnauthorized, "Invalid token")
+				return
+			}
 			if !auth.CSRFSafe(r, fromCookie) {
 				response.Error(w, http.StatusForbidden, "Missing X-Requested-With header")
 				return

@@ -114,6 +114,33 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
+  - it: sends on no X-Internal-Token a client sent, from any location, while the sign-in is on
+    set:
+      mcp.enabled: true
+      mcp.oauth.enabled: true
+      mcp.oauth.issuer: https://kubeast.example.com
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'X-Forwarded-Proto \$forwarded_proto;\n *proxy_set_header X-Internal-Token "";'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'X-Forwarded-Proto \$forwarded_proto;\n\s*\}'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: leaves X-Internal-Token alone while the sign-in is off
+    set:
+      mcp.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'X-Internal-Token'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: has no trace of the token rule while the sign-in is off
     set:
       mcp.enabled: true

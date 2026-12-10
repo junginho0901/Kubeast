@@ -287,6 +287,28 @@ func TestAnOldWriteGrantGetsATokenAtReadWhileTheWriteToolsAreOff(t *testing.T) {
 	}
 }
 
+// The token endpoint makes the token at one ceiling and states that ceiling's scope: a Write grant made while the write
+// tools were on gets a Read token and the scope mcp:read once they are off, so the answer never says more than the token.
+func TestTheTokenAnswerStatesTheScopeOfTheCeilingTheTokenIsMadeAt(t *testing.T) {
+	cases := []struct {
+		ceiling     string
+		writeTools  bool
+		wantCeiling string
+		wantScope   string
+	}{
+		{"Write", true, "Write", "mcp:read mcp:write"},
+		{"Write", false, "Read", "mcp:read"},
+		{"Read", true, "Read", "mcp:read"},
+		{"Read", false, "Read", "mcp:read"},
+	}
+	for _, c := range cases {
+		ceiling, scope := oauthTokenTerms(&oauth.Grant{RoleCeiling: c.ceiling}, c.writeTools)
+		if ceiling != c.wantCeiling || scope != c.wantScope {
+			t.Errorf("grant %s, write tools %v: ceiling %q scope %q, want %q and %q", c.ceiling, c.writeTools, ceiling, scope, c.wantCeiling, c.wantScope)
+		}
+	}
+}
+
 func TestConsentDenyGoesBackToTheClientWithAccessDenied(t *testing.T) {
 	h, store := oauthTestHandler()
 	w := consent(h, consentBody(func(b map[string]any) { b["decision"] = "deny" }))

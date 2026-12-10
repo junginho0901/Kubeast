@@ -50,8 +50,10 @@ def test_cookie_write_with_header_passes():
     assert r.json()["cred"] == "Bearer tok"
 
 
-def test_an_oauth_token_in_a_cookie_is_refused_in_every_spelling_starlette_reads():
+def test_an_oauth_token_in_a_cookie_is_refused_in_every_spelling_starlette_reads(monkeypatch):
     from app.security import OAUTH_TOKEN_MARKER
+
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "0123456789abcdef0123456789abcdef")
 
     token = OAUTH_TOKEN_MARKER + ".payload.signature"
     octal = "\\145" + token[1:]  # a quoted value's octal escape reads back as the first letter
@@ -66,7 +68,7 @@ def test_an_oauth_token_in_a_cookie_is_refused_in_every_spelling_starlette_reads
         assert c.get("/r", headers={"Cookie": header}).status_code == 401, name
         assert c.post("/w", headers={"Cookie": header, **CSRF}).status_code == 401, name
     # the same token in the Authorization header is the MCP hops' way and is still handed on
-    r = c.post("/w", headers={"Authorization": f"Bearer {token}"})
+    r = c.post("/w", headers={"Authorization": f"Bearer {token}", "X-Internal-Token": "0123456789abcdef0123456789abcdef"})
     assert r.status_code == 200
 
 

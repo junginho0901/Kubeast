@@ -36,6 +36,8 @@ func TestMiddleware_RefusesAnOAuthTokenFromACookie(t *testing.T) {
 		t.Fatal("a session token is not marked")
 	}
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	const hopSecret = "0123456789abcdef0123456789abcdef"
+	t.Setenv("INTERNAL_API_TOKEN", hopSecret)
 	mw := v.MiddlewareWithCookie("kubeast.token", ok)
 	call := func(cookie, authorization string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/namespaces", nil)
@@ -45,6 +47,7 @@ func TestMiddleware_RefusesAnOAuthTokenFromACookie(t *testing.T) {
 		}
 		if authorization != "" {
 			req.Header["Authorization"] = []string{authorization}
+			req.Header.Set("X-Internal-Token", hopSecret)
 		}
 		rec := httptest.NewRecorder()
 		mw.ServeHTTP(rec, req)

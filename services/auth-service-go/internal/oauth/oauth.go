@@ -90,7 +90,12 @@ type Grant struct {
 
 // Scope is the grant's scope string, from its role ceiling.
 func (g *Grant) Scope() string {
-	if g.RoleCeiling == "Read" {
+	return ScopeForCeiling(g.RoleCeiling)
+}
+
+// ScopeForCeiling is the scope string of a role ceiling: Read is mcp:read, anything higher also mcp:write.
+func ScopeForCeiling(ceiling string) string {
+	if ceiling == "Read" {
 		return ScopeRead
 	}
 	return ScopeRead + " " + ScopeWrite

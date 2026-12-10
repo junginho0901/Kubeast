@@ -22,6 +22,8 @@ func TestAnOAuthTokenInACookieIsRefusedInEverySpellingTheServiceReads(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	const hopSecret = "0123456789abcdef0123456789abcdef"
+	t.Setenv("INTERNAL_API_TOKEN", hopSecret)
 	mw := AuthMiddleware(m, nil, "kubeast.token")
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	call := func(cookieHeader, authorization string) int {
@@ -32,6 +34,7 @@ func TestAnOAuthTokenInACookieIsRefusedInEverySpellingTheServiceReads(t *testing
 		}
 		if authorization != "" {
 			req.Header["Authorization"] = []string{authorization}
+			req.Header.Set("X-Internal-Token", hopSecret)
 		}
 		rec := httptest.NewRecorder()
 		mw(ok).ServeHTTP(rec, req)
