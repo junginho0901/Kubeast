@@ -5,8 +5,9 @@
 //
 //   node scripts/field-docs.mjs --swagger <swagger.json> --version 1.37 [--out <dir>]
 //
-// The document is the one kubectl's tests ship (k8s.io/kubectl testdata/openapi/swagger.json, the Go module of the
-// Kubernetes release in services/k8s-service-go/go.mod). Only descriptions and the type each field refers to are kept.
+// The document is the OpenAPI v2 document of a Kubernetes API server of that release (kubectl get --raw /openapi/v2).
+// Only the upstream definitions (io.k8s.*) are kept, so a custom resource installed in that cluster is left out.
+// Only descriptions and the type each field refers to are kept.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -46,6 +47,7 @@ export function build(swagger, version) {
   const packages = new Map()
   const kinds = {}
   for (const [id, def] of Object.entries(defs)) {
+    if (!id.startsWith('io.k8s.')) continue
     const dot = id.lastIndexOf('.')
     const pkg = id.slice(0, dot)
     const name = id.slice(dot + 1)

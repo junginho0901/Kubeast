@@ -30,6 +30,11 @@ describe('the generated field descriptions', () => {
     expect((await describeField(generated, 'apps/v1', 'Deployment', ['metadata', 'name']))?.text).toBeTruthy()
     expect((await describeField(generated, 'apps/v1', 'Deployment', ['spec', 'replicas']))?.version).toBe('1.37')
   })
+  it('come from the 1.37 API: fields added since 1.22 are held, removed ones are not', async () => {
+    expect((await describeField(generated, 'v1', 'Service', ['spec', 'internalTrafficPolicy']))?.text).toBeTruthy()
+    expect((await describeField(generated, 'v1', 'Pod', ['spec', 'hostUsers']))?.text).toBeTruthy()
+    expect(await describeField(generated, 'v1', 'Service', ['spec', 'topologyKeys'])).toBeNull()
+  })
   it('say what the kind is for an empty path', async () => {
     expect((await describeField(generated, 'v1', 'Service', []))?.text).toMatch(/Service is a named abstraction/)
   })
