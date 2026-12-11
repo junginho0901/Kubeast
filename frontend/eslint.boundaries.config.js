@@ -32,6 +32,7 @@ const shared = [
   'src/testing/**',
   'src/vite-env.d.ts',
   'src/modules/contract.ts',
+  'src/modules/ModuleSlotsContext.ts',
 ]
 const modules = {
   console: ['src/pages/**', 'src/components/resource-detail/**', 'src/components/ResourceDetailDrawer.tsx', 'src/modules/console/**'],
