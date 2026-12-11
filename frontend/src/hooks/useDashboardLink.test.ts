@@ -23,11 +23,7 @@ vi.mock('@/hooks/usePrometheusQuery', () => ({
   useClusterFeatures: () => ({ isPlaceholderData: false, data: { prometheus: { enabled: true } } }),
   prometheusReadable: () => true,
 }))
-vi.mock('@/modules/registry', () => ({
-  MODULES: [],
-  enabledModules: () => [],
-  moduleRoutes: () => state.routes.map((path) => ({ path })),
-}))
+vi.mock('@/modules/ModuleSlotsContext', () => ({ useModuleSlots: () => ({ routes: state.routes, alertTabs: [] }) }))
 vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: ['console', 'dashboards'] }) }))
 vi.mock('@/services/api', () => ({
   api: {

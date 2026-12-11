@@ -27,8 +27,7 @@ import SilenceModal from './SilenceModal'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
 import { useDashboardLink } from '@/hooks/useDashboardLink'
-import { useModulesOn } from '@/modules/useModulesOn'
-import { MODULES, alertTabs, enabledModules } from '@/modules/registry'
+import { useModuleSlots } from '@/modules/ModuleSlotsContext'
 import { alertRange, metricsHref } from '@/utils/dashboardLink'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
@@ -462,9 +461,8 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   const [pastOpen, setPastOpen] = useState<string | null>(null)
   const [silenceOpen, setSilenceOpen] = useState(false)
   const dashboardLinkShown = useDashboardLink()
-  const modulesOn = useModulesOn()
   // tabs a module on registers for this window; none is registered yet, so the window draws no tab row
-  const extraTabs = alertTabs(enabledModules(MODULES, modulesOn.names))
+  const extraTabs = useModuleSlots().alertTabs
   const [tab, setTab] = useState('')
   const activeExtra = extraTabs.find((x) => x.id === tab)
   const activeTab = activeExtra ? tab : ''

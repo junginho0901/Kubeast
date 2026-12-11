@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterFeatures, prometheusReadable } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
-import { MODULES, enabledModules, moduleRoutes } from '@/modules/registry'
+import { useModuleSlots } from '@/modules/ModuleSlotsContext'
 import { useModulesOn } from '@/modules/useModulesOn'
 import { api } from '@/services/api'
 import { DASHBOARDS_MODULE, METRICS_PATH, dashboardLinkOn } from '@/utils/dashboardLink'
@@ -16,7 +16,7 @@ export function useDashboardLink(): boolean {
   const modules = useModulesOn()
   const { has } = usePermission()
   const { currentCluster } = useCluster()
-  const routes = moduleRoutes(enabledModules(MODULES, modules.names)).map((r) => r.path)
+  const { routes } = useModuleSlots()
   const f = features.isPlaceholderData ? undefined : features.data
   const mayRead = has('resource.pod.read')
   const status = useQuery({
