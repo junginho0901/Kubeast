@@ -165,7 +165,7 @@ VictoriaLogs(v1.55.0 이상, alpha)를 대신 읽으려면 값 셋을 함께 바
 ### 1.15 AI 트레이스 답의 GenAI 내용
 
 트레이스 도구(`traces_search` · `traces_get` · `traces_tags` · `traces_metrics` · `traces_compare`와 트레이스 인사이트)는 스팬의 내용을 AI 컨텍스트에 넣지 않습니다.
-GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 답한 글(예: `gen_ai.input.messages` · `gen_ai.output.messages` · `input.value` · `output.value` · `traceloop.entity.input`)은 속성 값 · 태그 값 · 시리즈 라벨에서 `[redacted: gen_ai content]`로 바뀝니다.
+GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 답한 글(예: `gen_ai.input.messages` · `gen_ai.output.messages` · `input.value` · `output.value` · `traceloop.entity.input`)은 속성 값 · 태그 값 · 시리즈 레이블에서 `[redacted: gen_ai content]`로 바뀝니다.
 모델 이름 · 토큰 수 · 시간 · 역할은 그대로입니다. 정할 값은 없습니다.
 
 - 그런 속성이 없는 답은 클러스터 전용 트레이스 저장소를 써도 0.8.3과 같은 바이트입니다([1.14](#114-클러스터마다-트레이스-저장소)).

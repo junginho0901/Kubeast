@@ -304,7 +304,7 @@ Grafana 데이터소스 프록시 `…/api/datasources/proxy/uid/<Tempo UID>`를
   - OpenTelemetry GenAI 규약 v0.1.0: `gen_ai.input.messages` · `gen_ai.output.messages` · `gen_ai.system_instructions` · `gen_ai.tool.definitions` · `gen_ai.tool.call.arguments` · `gen_ai.tool.call.result` · `gen_ai.retrieval.query.text` · `gen_ai.retrieval.documents` · `gen_ai.memory.query.text` · `gen_ai.memory.records` · `gen_ai.evaluation.explanation` · `gen_ai.prompt.variables`, 그리고 `gen_ai.prompt.N.*` · `gen_ai.completion.N.*`(`role` · `finish_reason` 제외)
   - OpenInference: `input.value` · `output.value`, `llm.input_messages.*` · `llm.output_messages.*` 아래의 `message.content` · `message.contents` · 도구 호출 인자, `llm.prompts`, `llm.prompt_template.*`, `document.content`, `embedding.text`, `reranker.query`, `tool.parameters`
   - OpenLLMetry: `traceloop.entity.input` · `traceloop.entity.output` · `traceloop.prompt.template*` · `gen_ai.task.input` · `gen_ai.task.output` · `mcp.request.argument` · `mcp.response.value`
-  - 트레이스 저장소의 모든 응답이 `traces_*` 도구나 트레이스 인사이트에 쓰이기 전에 tool-server의 필터 한 곳을 지나며, 속성 값 · 태그 값 · 시리즈 라벨에는 `[redacted: gen_ai content]`가 대신 나옵니다.
+  - 트레이스 저장소의 모든 응답이 `traces_*` 도구나 트레이스 인사이트에 쓰이기 전에 tool-server의 필터 한 곳을 지나며, 속성 값 · 태그 값 · 시리즈 레이블에는 `[redacted: gen_ai content]`가 대신 나옵니다.
   - 모델 이름 · 작업 · 토큰 수 · 역할 · 프롬프트 이름과 버전 · 출력 형식 · 시간은 그대로 남습니다. 항상 켜져 있고 설정은 없습니다.
   - 이 속성에 거는 TraceQL 조건은 그대로 맞고, 그때 AI는 글이 아니라 트레이스가 맞았다는 사실만 봅니다.
   - 로그 레코드로 보내는 GenAI 이벤트는 대상이 아닙니다. 키 목록은 `services/tool-server/trace_genai.go`에 있습니다.
