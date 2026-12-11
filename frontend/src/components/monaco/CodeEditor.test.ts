@@ -16,7 +16,7 @@ const monaco = vi.hoisted(() => {
   type Change = { isFlush: boolean }
   type Options = { model: { text: string }; readOnly?: boolean }
   // written: the texts the library set
-  type Made = { written: string[]; type: (keys: string) => void; insert: (text: string) => void; listeners: () => number; getValue: () => string }
+  type Made = { options: Record<string, unknown>; written: string[]; type: (keys: string) => void; insert: (text: string) => void; listeners: () => number; getValue: () => string }
   const made: Made[] = []
   const create = (_node: unknown, options: Options) => {
     const { model } = options
@@ -31,6 +31,7 @@ const monaco = vi.hoisted(() => {
       tell(change)
     }
     const editor = {
+      options: options as unknown as Record<string, unknown>,
       written,
       type: (keys: string) => set(model.text + keys, { isFlush: false }),
       // an input method, dictation: an event for each character, all after the last of them is in
@@ -256,5 +257,11 @@ describe('an editor that keeps its own text', () => {
     expect(shown).toEqual(['a', 'ab'])
     expect(editor.getValue()).toBe('ab')
     expect(editor.written).toEqual([])
+  })
+
+  it('draws its hovers and suggestions from the page, so a drawer does not cut or cover them', async () => {
+    const editor = await open(createElement(Page, { start: 'a', editor: { options: { readOnly: true } } }))
+    expect(editor.options.fixedOverflowWidgets).toBe(true)
+    expect(editor.options.readOnly).toBe(true)
   })
 })

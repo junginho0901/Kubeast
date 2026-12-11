@@ -22,12 +22,15 @@ export default function CodeEditor(props: EditorProps) {
   const colorMode = useColorMode()
   const theme = colorMode === 'light' && props.theme === 'vs-dark' ? 'vs' : props.theme
   const { value, onChange } = props
+  // A field help, a suggestion list: drawn from the page, not inside the editor's box, so a drawer's scroll area or its
+  // top bar does not cut or cover it. A page may still set the option itself.
+  const options = { fixedOverflowWidgets: true, ...props.options }
   const fallback = props.loading ?? (
     <div className="p-3 text-xs text-slate-400"><Trans i18nKey="common.loadingEditor" defaults="Loading editor..." /></div>
   )
   return (
     <Suspense fallback={fallback}>
-      <MonacoEditor {...props} theme={theme} onChange={value !== undefined && onChange ? renderedAtOnce(onChange) : onChange} />
+      <MonacoEditor {...props} options={options} theme={theme} onChange={value !== undefined && onChange ? renderedAtOnce(onChange) : onChange} />
     </Suspense>
   )
 }
