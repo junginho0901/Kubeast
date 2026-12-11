@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { describeField, type DocsSource, type DocsIndex, type TypeDoc } from './resolve'
 import { placeOf } from './yamlPath'
+// @ts-expect-error the generator is a plain script with no types
+import { build } from '../../../scripts/field-docs.mjs'
 
 const dir = join(__dirname, '..', '..', '..', 'public', 'field-docs')
 const file = <T,>(name: string): T | null => {
@@ -34,6 +36,12 @@ describe('the generated field descriptions', () => {
     expect((await describeField(generated, 'v1', 'Service', ['spec', 'internalTrafficPolicy']))?.text).toBeTruthy()
     expect((await describeField(generated, 'v1', 'Pod', ['spec', 'hostUsers']))?.text).toBeTruthy()
     expect(await describeField(generated, 'v1', 'Service', ['spec', 'topologyKeys'])).toBeNull()
+  })
+  it('are written from the upstream packages only, not from a custom resource of the cluster read, a *.k8s.io group included', () => {
+    const def = { description: 'd', properties: { spec: { description: 's' } }, 'x-kubernetes-group-version-kind': [{ group: 'gateway.networking.k8s.io', version: 'v1', kind: 'Gateway' }] }
+    const { index, packages } = build({ definitions: { 'io.k8s.api.core.v1.Pod': { description: 'p' }, 'io.k8s.networking.gateway.v1.Gateway': def, 'io.kubeast.ai.v1alpha1.ModelConfig': def } }, '1.37')
+    expect([...packages.keys()]).toEqual(['io.k8s.api.core.v1'])
+    expect(Object.keys(index.kinds)).not.toContain('gateway.networking.k8s.io/v1/Gateway')
   })
   it('say what the kind is for an empty path', async () => {
     expect((await describeField(generated, 'v1', 'Service', []))?.text).toMatch(/Service is a named abstraction/)
