@@ -4,11 +4,15 @@
 // The model name, the operation, the token counts and the times stay. A removed value becomes genAIRedacted, so the
 // AI knows there was content. Always on, no switch.
 //
-// Keys: OpenTelemetry GenAI semantic conventions v1.41.0
-//   https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/
-//   https://github.com/open-telemetry/semantic-conventions-genai (the conventions moved there)
+// Keys, by what each project's own documentation says holds content:
+//   OpenTelemetry GenAI conventions v0.1.0 (2026-11-21), docs/registry/attributes/gen-ai.md
+//   https://github.com/open-telemetry/semantic-conventions-genai/blob/v0.1.0/docs/registry/attributes/gen-ai.md
+//   (earlier home https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/, v1.41.0)
+//   OpenInference https://openinf.dev/spec/attributes/semantic-conventions.html
+//   OpenLLMetry (Traceloop) packages/opentelemetry-semantic-conventions-ai/opentelemetry/semconv_ai/__init__.py (main, 2026-12-11)
 // Events (gen_ai.*.message, gen_ai.choice): semantic-conventions v1.36.0 docs/gen-ai/gen-ai-events.md
 //   https://github.com/open-telemetry/semantic-conventions/blob/v1.36.0/docs/gen-ai/gen-ai-events.md
+// GenAI events sent as log records are not read here: only the trace tools are covered.
 
 package main
 
@@ -20,18 +24,33 @@ import (
 
 const genAIRedacted = "[redacted: gen_ai content]"
 
-// genAIContentKeys are attribute keys (also as a prefix: gen_ai.prompt.0.content) that hold content.
+// genAIContentKeys are attribute keys (also as a prefix: gen_ai.prompt.0.content) that hold content. A key ending in
+// _ref (an address of stored content) is held back too, on purpose: it can be a signed address.
 var genAIContentKeys = []string{
-	// current
+	// OpenTelemetry GenAI v0.1.0
 	"gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions", "gen_ai.tool.definitions",
 	"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "gen_ai.retrieval.query.text", "gen_ai.retrieval.documents",
-	// older (deprecated) and earlier drafts
+	"gen_ai.memory.query.text", "gen_ai.memory.records", "gen_ai.evaluation.explanation", "gen_ai.prompt.variables",
+	// older (deprecated) and earlier drafts, and OpenLLMetry's gen_ai.prompt.N.* and gen_ai.completion.N.*
 	"gen_ai.prompt", "gen_ai.completion", "gen_ai.request.messages", "gen_ai.response.messages",
-	"gen_ai.input.", "gen_ai.output.",
+	// OpenLLMetry
+	"traceloop.entity.input", "traceloop.entity.output", "traceloop.prompt.template", "traceloop.prompt.template_variables",
+	"gen_ai.task.input", "gen_ai.task.output", "mcp.request.argument", "mcp.response.value",
+	// OpenInference
+	"input.value", "output.value", "llm.prompts", "llm.choices", "llm.prompt_template.template", "llm.prompt_template.variables",
+	"llm.function_call", "tool.parameters", "document.content", "embedding.text", "reranker.query",
 }
 
 // genAINotContent are keys under those names that only name something.
-var genAINotContent = []string{"gen_ai.prompt.name"}
+var genAINotContent = []string{"gen_ai.prompt.name", "gen_ai.prompt.version", "gen_ai.output.type"}
+
+// genAIMessageRoots hold message lists whose leaves are mixed (OpenInference: llm.input_messages.0.message.role stays,
+// llm.input_messages.0.message.content goes; OpenLLMetry: gen_ai.prompt.0.role stays, gen_ai.prompt.0.content goes).
+var genAIMessageRoots = []string{"llm.input_messages.", "llm.output_messages."}
+var genAIMessageMeta = []string{".role", ".finish_reason"}
+
+// genAIMessageContent are the leaves of those lists that hold content.
+var genAIMessageContent = []string{".message.content", ".message.contents", "message_content.", "function_call_arguments_json", "function.arguments"}
 
 // genAIContentEvents carry the content in their body or attributes.
 var genAIContentEvents = []string{
@@ -56,12 +75,39 @@ func genAIContentKey(key string) bool {
 			return false
 		}
 	}
-	for _, p := range genAIContentKeys {
-		if strings.HasSuffix(p, ".") {
-			if strings.HasPrefix(k, p) {
-				return true
+	for _, r := range genAIMessageRoots {
+		if strings.HasPrefix(k, r) {
+			for _, c := range genAIMessageContent {
+				if strings.Contains(k, c) {
+					return true
+				}
 			}
-		} else if k == p || strings.HasPrefix(k, p+".") || strings.HasPrefix(k, p+"[") || strings.HasPrefix(k, p+"_") {
+			return false
+		}
+	}
+	for _, x := range genAIContentSuffixes {
+		if strings.HasSuffix(k, x) {
+			return true
+		}
+	}
+	for _, p := range genAIContentKeys {
+		if k == p || strings.HasPrefix(k, p+".") || strings.HasPrefix(k, p+"[") || strings.HasPrefix(k, p+"_") {
+			if (p == "gen_ai.prompt" || p == "gen_ai.completion") && genAIMetaLeaf(k) {
+				return false
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// genAIContentSuffixes are OpenInference leaves under a numbered list (retrieval.documents.0.document.content).
+var genAIContentSuffixes = []string{".document.content", ".embedding.text", ".message.content", ".tool.parameters", ".tool.json_schema",
+	".message_content.text", ".prompt.text", ".completion.text", ".tool_call.function.arguments", ".message.function_call_arguments_json"}
+
+func genAIMetaLeaf(k string) bool {
+	for _, m := range genAIMessageMeta {
+		if strings.HasSuffix(k, m) {
 			return true
 		}
 	}

@@ -26,6 +26,7 @@
 - 아무것도 오지 않는 실시간 목록 소켓은 60초가 아니라 30초 뒤에 놓고, 20초 안에 열리지 않은 소켓도 놓습니다. 파드가 바뀌는 동안 릴리스가 다른 콘솔과 k8s-service는 60초를 그대로 씁니다([1.3](#13-실시간-목록-소켓), [3](#3-파드가-바뀌는-동안)).
 - 쓰기 요청의 JSON 본문에 경로가 읽지 않는 필드가 있으면, 그 필드 없이 실행하던 것을 이제 그 필드를 적은 400으로 거절합니다([1.7](#17-쓰기-요청이-읽지-않는-필드)).
 - ai-service · auth-service · session-service · tool-server · ModelConfig 컨트롤러 · 이주 Job은 주 Secret을 통째로 받던 것을 쓰는 키만 이름으로 읽습니다. ai-service는 `ai.apiKeysSecret`이 있으면 모델 키를 거기서만 읽습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
+- AI는 이제 트레이스 스팬에 담긴, 모델에게 묻고 모델이 답한 글(GenAI 프롬프트 · 답 · 메시지 · 도구 인자와 결과)을 읽지 않습니다. 트레이스 도구는 그 자리에 `[redacted: gen_ai content]`를 보여 줍니다. 항상 켜져 있고 값은 없으며, 그런 속성이 없는 트레이스는 0.8.3과 같게 답합니다([1.15](#115-ai-트레이스-답의-genai-내용)).
 
 ## 1. 저절로 바뀌는 것
 
@@ -160,6 +161,16 @@ VictoriaLogs(v1.55.0 이상, alpha)를 대신 읽으려면 값 셋을 함께 바
 - VictoriaTraces(v0.13.0에서 시험, 알파)는 Tempo API(`/select/tempo`)로 읽습니다. 테넌트는 `AccountID` 또는 `AccountID:ProjectID`(숫자, 4294967295 이하)이고 `AccountID` · `ProjectID` 머리글로 보냅니다. `||`가 든 TraceQL 질의는 이 저장소에 거절됩니다.
 - 차트는 `features.traceStore.backend: victoriatraces`를 받고, `url` · `jaeger.services` · `clusters`가 모두 비어도 받습니다(클러스터마다 자기 저장소). `url`이나 `jaeger.services`만 있고 `clusters`가 비면 지금처럼 거절합니다.
 - 클러스터 트레이스 저장소의 인증은 Kubeast 네임스페이스의 Secret `cluster-tracestore-<id>`(열쇠 `authorization`)입니다.
+
+### 1.15 AI 트레이스 답의 GenAI 내용
+
+트레이스 도구(`traces_search` · `traces_get` · `traces_tags` · `traces_metrics` · `traces_compare`와 트레이스 인사이트)는 스팬의 내용을 AI 컨텍스트에 넣지 않습니다.
+GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 답한 글(예: `gen_ai.input.messages` · `gen_ai.output.messages` · `input.value` · `output.value` · `traceloop.entity.input`)은 속성 값 · 태그 값 · 시리즈 라벨에서 `[redacted: gen_ai content]`로 바뀝니다.
+모델 이름 · 토큰 수 · 시간 · 역할은 그대로입니다. 정할 값은 없습니다.
+
+- 그런 속성이 없는 답은 클러스터 전용 트레이스 저장소를 써도 0.8.3과 같은 바이트입니다([1.14](#114-클러스터마다-트레이스-저장소)).
+- 이 속성에 거는 TraceQL 조건은 그대로 맞고, 그때 AI는 글이 아니라 트레이스가 맞았다는 사실만 봅니다.
+- 업그레이드 전에 저장된 대화는 저장된 도구 결과를 그대로 갖습니다.
 
 ## 2. 첫 행 켜기
 
