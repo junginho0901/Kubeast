@@ -51,7 +51,7 @@ func tracesGet(ctx context.Context, headers http.Header, namespace, path string,
 		}
 		return "", true, ferr
 	}
-	if err := json.Unmarshal(body, into); err != nil {
+	if err := json.Unmarshal(redactGenAIBody(body), into); err != nil {
 		return "", true, fmt.Errorf("trace store: unreadable reply: %w", err)
 	}
 	return "", false, nil

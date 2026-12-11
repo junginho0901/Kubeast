@@ -300,6 +300,9 @@ Grafana 데이터소스 프록시 `…/api/datasources/proxy/uid/<Tempo UID>`를
 - 최근 데이터: 새 스팬은 몇십 초 뒤에 Tempo 검색 결과에 나타납니다. 개발 Tempo에서는 약 25초 걸렸습니다.
   - TraceQL 지표는 조회 종료 시각을 현재보다 `query_end_cutoff`(기본 30초)만큼 앞당긴 뒤 단계 단위로 내림합니다. 하루 창에서는 단계가 12분이므로 마지막 몇 분은 지표에 나오지 않습니다.
   - 점이 창 끝보다 2분 넘게 일찍 끝나면 `traces_metrics`가 해당 시각과 함께 "최근 몇 분은 `traces_search`로" 확인하라는 안내를 붙입니다.
+- GenAI 내용: 스팬에서 모델에게 묻고 모델이 답한 내용(`gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.system_instructions`, `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result`, `gen_ai.tool.definitions`, `gen_ai.retrieval.query.text`, `gen_ai.retrieval.documents`, 이전 방식의 `gen_ai.prompt*`·`gen_ai.completion*`, `gen_ai.*.message`·`gen_ai.choice` 이벤트)은 AI 컨텍스트에 들어가지 않습니다.
+  트레이스 저장소의 모든 응답이 `traces_*` 도구나 트레이스 인사이트에 쓰이기 전에 tool-server의 필터 한 곳을 지나며, 값·시리즈 라벨·속성 값·샘플에는 `[redacted: gen_ai content]`가 대신 나옵니다.
+  모델 이름, 작업, 토큰 수, 시간은 그대로 남습니다. 항상 켜져 있고 설정은 없습니다. 키 목록은 OpenTelemetry GenAI 규약 v1.41.0을 따르며 `services/tool-server/trace_genai.go`에 있습니다.
 - 감사: `k8s.traces.query`는 조회 유형인 `kind`(search·metrics·compare·trace), AI가 작성한 질의, 실제 전송한 질의와 결과 건수를 기록합니다. 스팬 내용은 저장하지 않습니다. 속성 목록 조회는 감사 로그에 기록하지 않습니다.
 - API:
   - `GET /api/v1/[cluster/namespaces/{ns}/]traces/{search,metrics,compare}?q=&since=`
