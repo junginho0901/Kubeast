@@ -18,7 +18,7 @@
       "badReturn": "돌아갈 주소가 이 화면이 이동하는 주소가 아닙니다."
     },
     "grants": {
-      "title": "로그인한 AI 에이전트",
+      "title": "AI agents signed in",
       "subtitle": "브라우저에서 허용한 에이전트입니다. 각각 고른 클러스터와 역할만 가지며, 만료되거나 회수하면 멈춥니다.",
       "command": "등록 명령 (에이전트가 브라우저를 열어 묻습니다)",
       "readFailed": "목록을 읽지 못했습니다: {{reason}}",
@@ -32,7 +32,7 @@
     }
   },
   "apiKeys": {
-    "title": "API 키",
+    "title": "API keys",
     "subtitle": "스크립트·CI용 자격입니다. 키는 짧은 액세스 토큰으로 교환해 쓰며, 내 권한을 넘는 일은 할 수 없습니다.",
     "create": "키 발급",
     "name": "이름",
@@ -64,11 +64,11 @@
       "empty": "API 키가 없습니다."
     },
     "mcp": {
-      "title": "AI 에이전트 연결 (MCP)",
+      "title": "Connect an AI agent (MCP)",
       "body": "Claude Code·Cursor 같은 AI 에이전트는 kubeconfig 대신 이 API 키로 연결합니다. 내 권한만큼의 읽기 도구만 쓰고, 호출마다 감사 로그에 남습니다.",
       "writeBody": "상한이 Write인 키는 쓰기 도구도 씁니다 — 승인 단계 없이 내 권한·임시 권한(접근 요청) 그대로, Argo CD 관리 객체는 가드가 막거나 경고합니다.",
       "command": "등록 명령 (키 값은 발급 때 보인 값으로 바꾸세요)",
-      "aiOff": "AI 에이전트 연결(MCP)에는 AI가 필요한데, 이 설치에서는 AI가 꺼져 있습니다(ai.enabled).",
+      "aiOff": "Connect an AI agent (MCP)에는 AI가 필요한데, 이 설치에서는 AI가 꺼져 있습니다(ai.enabled).",
       "readFailed": "AI 에이전트(MCP)를 연결할 수 있는지 읽지 못했습니다: {{reason}}"
     }
   },
@@ -398,7 +398,7 @@
       "rejected": "거절함: {{who}}"
     },
     "mine": {
-      "title": "클러스터 권한",
+      "title": "Cluster access",
       "subtitle": "클러스터별 내 역할입니다. 필요할 때 더 높은 역할을 정해진 시간만 요청하면 관리자가 승인합니다.",
       "globalAdmin": "전체 관리자 — 모든 클러스터에 이미 접근할 수 있어 요청할 것이 없습니다.",
       "noClusters": "아직 접근 가능한 클러스터가 없습니다. 먼저 관리자에게 권한을 요청하세요.",
@@ -527,7 +527,7 @@
     "account": "Settings",
     "logout": "로그아웃",
     "forbidden": {
-      "title": "권한 없음",
+      "title": "No permission",
       "body": "{{resources}}: 이 클러스터에서 볼 권한이 없습니다. 관리자에게 해당 권한이 포함된 역할을 요청하세요.",
       "customRole": "역할 \"{{role}}\"은(는) 이 클러스터에서 Kubernetes 그룹 {{group}}(으)로 동작합니다. 모든 페이지에 이 안내가 뜬다면 클러스터가 아직 이 그룹을 허용·바인딩하지 않은 것입니다(차트 auth.impersonation.customRoles).",
       "builtinName": "역할 \"{{role}}\"의 이름은 대소문자나 공백만 빼면 기본 역할의 이름과 같아서, 이 클러스터에서 어떤 역할 그룹으로도 동작하지 않고 클러스터가 읽기를 거부합니다. 관리자에게 이 클러스터의 기본 역할을 받거나 이 역할의 이름을 바꿔 달라고 요청하세요.",
@@ -2081,7 +2081,7 @@
   },
   "netpolCheck": {
     "open": "연결 확인",
-    "title": "연결 확인",
+    "title": "Check a connection",
     "subtitle": "NetworkPolicy가 이 연결을 허용하는지와 어느 정책·규칙이 정하는지 봅니다.",
     "incoming": "들어오는 연결",
     "outgoing": "나가는 연결",
@@ -2222,14 +2222,14 @@
       "pods": "Pod 리소스"
     },
     "nodes": {
-      "title": "Node 리소스 사용량",
+      "title": "Node resource usage",
       "total": "총 {{count}}개 Node",
       "unavailable": "Node 메트릭을 사용할 수 없습니다",
       "errorTitle": "Node 메트릭을 불러오는 중 오류가 발생했습니다",
       "searchPlaceholder": "Node 이름 검색..."
     },
     "pods": {
-      "title": "Pod 리소스 사용량",
+      "title": "Pod resource usage",
       "subtitle": "Namespace별로 걸러 볼 수 있습니다.",
       "totalPods": "지표가 있는 Pod",
       "totalCpu": "총 CPU 사용량",
@@ -3351,14 +3351,14 @@
   },
   "account": {
     "language": {
-      "title": "언어",
+      "title": "Language",
       "subtitle": "화면 표시 언어를 선택하세요.",
       "english": "영어",
       "korean": "한국어",
       "hint": "변경 사항은 즉시 적용됩니다."
     },
     "colorMode": {
-      "title": "색 모드",
+      "title": "Color mode",
       "subtitle": "콘솔 색을 고르세요. 고른 값은 이 브라우저에 저장됩니다.",
       "default": "기본",
       "dark": "다크",
@@ -3393,7 +3393,7 @@
     "title": "Settings",
     "subtitle": "프로필, 비밀번호, 언어, 색 모드를 관리합니다.",
     "profile": {
-      "title": "내 정보",
+      "title": "Profile",
       "subtitle": "로그인한 계정의 정보입니다.",
       "name": "이름",
       "email": "이메일",
@@ -3454,7 +3454,7 @@
     }
   },
   "pending": {
-    "title": "승인 대기 중",
+    "title": "Waiting for approval",
     "description": "계정이 생성되었습니다. 관리자가 계정을 승인해야 서비스를 이용할 수 있습니다.",
     "hint": "관리자에게 계정 승인을 요청해 주세요.",
     "ssoHint": "SSO로 로그인한 계정입니다. 관리자가 역할을 부여하면 로그아웃 후 다시 로그인하세요.",
@@ -3530,7 +3530,7 @@
   },
   "setup": {
     "badge": "초기 클러스터 설정",
-    "title": "Kubernetes 클러스터 연결",
+    "title": "Connect a Kubernetes cluster",
     "subtitle": "관리할 클러스터를 선택하세요.",
     "option": {
       "incluster": {
@@ -3573,7 +3573,7 @@
     },
     "ai": {
       "badge": "AI 설정",
-      "title": "AI 모델 설정",
+      "title": "Configure AI model",
       "subtitle": "AI 어시스턴트에 사용할 LLM 프로바이더를 선택하세요. 나중에 변경할 수 있습니다.",
       "model": "모델",
       "apiKey": "API 키 환경변수 이름",
@@ -6144,7 +6144,7 @@
     }
   },
   "notFound": {
-    "title": "페이지를 찾을 수 없습니다",
+    "title": "Page not found",
     "body": "{{path}} 주소에 해당하는 화면이 없습니다.",
     "home": "Overview로 가기"
   },
