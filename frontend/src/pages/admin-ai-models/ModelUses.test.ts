@@ -338,7 +338,7 @@ describe('the cause conclusion', () => {
     await open()
     expect(textOf('model-use-cause_conclusion')).toBe(`${NOTE}"old" is disabled, so it does not answer.Answers now: the model that read, the chat's or the investigation'sOff on this install`)
     await act(async () => { root?.unmount() })
-    const reason = 'a Claude subscription cannot write the cause conclusion: Claude Code reads no tool result it did not call itself'
+    const reason = 'base_url host is not allowed'
     uses = [...USES, state({ use: 'cause_conclusion', choice: { id: 5, name: 'sub', enabled: true }, answers: { id: 5, name: 'sub' }, by: 'choice', problem: reason })]
     await open()
     expect(textOf('model-use-cause_conclusion')).toBe(`${NOTE}Does not run now: ${reason}`)

@@ -13,7 +13,9 @@ Every run is isolated: a temporary HOME and config directory, only that tool ser
 settings files, and every variable this service inherited blanked except PATH, locale and proxy settings,
 so the model keys and the database URL never reach it. The token reaches it only as
 ``CLAUDE_CODE_OAUTH_TOKEN``, and every prompt goes to it as written (``verbatim_prompts``), a chat question's
-images as image blocks of its one user message (``prompt_of``).
+images as image blocks of its one user message (``prompt_of``). A model setting's answer length (``max_tokens`` in its
+options, app/services/ai/limits.py) goes to every run of that setting as ``CLAUDE_CODE_MAX_OUTPUT_TOKENS``, which Claude
+Code lowers to the model's own cap (code.claude.com/docs/en/env-vars); without one Claude Code keeps its own length.
 Off by default (``AI_CLAUDE_CODE_ENABLED``, chart
 ``ai.providers.claudeCode.enabled``) and meant for an install one person uses with their own subscription:
 Anthropic's terms keep subscriptions to individual use. Runs wait for a free slot: the investigator's own one per
@@ -48,6 +50,7 @@ log = logging.getLogger(__name__)
 
 PROVIDER = "claude-code"
 TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
+MAX_OUTPUT_ENV = "CLAUDE_CODE_MAX_OUTPUT_TOKENS"  # "the maximum number of output tokens for most requests"
 TOOL_SERVER = "kubeast"
 TOOL_PREFIX = f"mcp__{TOOL_SERVER}__"
 STDERR_LINES = 20
@@ -378,9 +381,10 @@ def _ca_bundle(workdir: str) -> Optional[str]:
     return path
 
 
-def child_env(token: str, workdir: str) -> dict[str, str]:
+def child_env(token: str, workdir: str, answer_tokens: Optional[int] = None) -> dict[str, str]:
     """The CLI's environment. The SDK starts from this process's environment and lays this over it, so
-    every inherited variable outside KEEP_ENV is set empty here (an empty ANTHROPIC_API_KEY counts as unset)."""
+    every inherited variable outside KEEP_ENV is set empty here (an empty ANTHROPIC_API_KEY counts as unset).
+    `answer_tokens`: the model setting's answer length, as Claude Code's output limit."""
     env = {k: "" for k in os.environ if k not in KEEP_ENV}
     env.update({
         "HOME": workdir,
@@ -394,12 +398,14 @@ def child_env(token: str, workdir: str) -> dict[str, str]:
     ca = _ca_bundle(workdir)
     if ca:
         env["NODE_EXTRA_CA_CERTS"] = ca
+    if answer_tokens:
+        env[MAX_OUTPUT_ENV] = str(answer_tokens)
     return env
 
 
 def _options(sdk, *, model: str, system_prompt: str, token: str, workdir: str, server=None,
              allowed: Sequence[str] = (), turns: int = 1, stderr: Optional[Callable[[str], None]] = None,
-             partial: bool = False):
+             partial: bool = False, answer_tokens: Optional[int] = None):
     return sdk.ClaudeAgentOptions(
         include_partial_messages=partial,  # StreamEvents: the answer as it is written
         model=model,
@@ -412,7 +418,7 @@ def _options(sdk, *, model: str, system_prompt: str, token: str, workdir: str, s
         allowed_tools=list(allowed),
         max_turns=turns,
         cwd=workdir,
-        env=child_env(token, workdir),
+        env=child_env(token, workdir, answer_tokens),
         stderr=stderr,
         # no session transcript (the prompt with its files and images, the tool results) on the pod's disk while it runs
         extra_args={NO_SESSION_FILE: None},
@@ -428,6 +434,61 @@ def usage_of(usage: Optional[dict]) -> dict[str, Any]:
     completion = int(u.get("output_tokens") or 0)
     return {"prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": prompt + completion,
             "prompt_tokens_details": {"cached_tokens": cached}, "cache_creation_input_tokens": created}
+
+
+USAGE_KEYS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+
+
+class _Spent:
+    """The tokens a run's model responses reported as they came, for a run that fails before its result says them
+    (code.claude.com/docs/en/agent-sdk/cost-tracking, "Recover totals after a session crash"): each response once, by its
+    message ID — its input and cache tokens from its message_start event or AssistantMessage, its output tokens from its
+    message_delta event (with partial messages; an AssistantMessage's output_tokens is the placeholder message_start had)."""
+
+    def __init__(self):
+        self.responses: dict[str, dict[str, int]] = {}
+        self._last: Optional[str] = None
+
+    def feed(self, sdk, message) -> None:
+        stream_event = getattr(sdk, "StreamEvent", None)
+        if stream_event is not None and isinstance(message, stream_event):
+            event = message.event or {}
+            if event.get("type") == "message_start":
+                started = event.get("message") or {}
+                self._last = started.get("id")
+                self._take(self._last, started.get("usage"))
+            elif event.get("type") == "message_delta" and self._last in self.responses:
+                out = (event.get("usage") or {}).get("output_tokens")
+                if isinstance(out, int) and not isinstance(out, bool):
+                    self.responses[self._last]["output_tokens"] = out
+        elif isinstance(message, sdk.AssistantMessage):
+            self._take(getattr(message, "message_id", None), getattr(message, "usage", None))
+
+    def _take(self, message_id: Optional[str], usage: Any) -> None:
+        if not message_id or not isinstance(usage, dict) or message_id in self.responses:
+            return
+        self.responses[message_id] = {k: int(usage.get(k) or 0) for k in USAGE_KEYS}
+
+    def total(self) -> Optional[dict[str, int]]:
+        if not self.responses:
+            return None
+        return {k: sum(r[k] for r in self.responses.values()) for k in USAGE_KEYS}
+
+
+def _tokens(usage: Any) -> int:
+    return sum(int(usage.get(k) or 0) for k in USAGE_KEYS) if isinstance(usage, dict) else 0
+
+
+def _with_spent(err: ClaudeCodeError, spent: _Spent, result=None) -> ClaudeCodeError:
+    """The failed run's tokens on its error, when any were reported: `run_usage` (as usage_of gives a run's) and
+    `run_calls` (its model responses). An error result's own usage first, as it carries the run's total (agent-sdk/
+    agent-loop "Handle the result"), unless it is zeroed (a session crash), then what the responses reported."""
+    own = getattr(result, "usage", None)
+    usage = own if _tokens(own) else spent.total()
+    if usage is not None and _tokens(usage):
+        err.run_usage = usage_of(usage)
+        err.run_calls = max(1, len(spent.responses))
+    return err
 
 
 def _note_refusal(sdk, message, seen: dict) -> None:
@@ -461,9 +522,62 @@ def _ended(stderr: deque, seen: dict, unsent: str = "") -> ClaudeCodeError:
     return ClaudeCodeError(text, **seen)
 
 
-def _result_error(result, seen: Optional[dict] = None) -> Optional[ClaudeCodeError]:
-    """An error result as an exception; None for a successful one or a run cut off at max turns."""
+# What Claude Code calls an answer cut at its output limit (AssistantMessage.error; agent-sdk/python "AssistantMessage").
+MAX_OUTPUT_ERROR = "max_output_tokens"
+
+
+def _goes_on(sdk, message) -> bool:
+    """Whether the message is Claude Code's own word to go on with an answer cut at its length: a user message that holds
+    no tool result (Claude Code 2.1.330 sends "Output token limit hit. Resume directly …" after a response that stopped at
+    max_tokens, three times at most, and then ends the run with the MAX_OUTPUT_ERROR message)."""
+    user = getattr(sdk, "UserMessage", None)
+    if user is None or not isinstance(message, user) or getattr(message, "parent_tool_use_id", None) \
+            or getattr(message, "tool_use_result", None) is not None:
+        return False
+    content = getattr(message, "content", None)
+    return not (isinstance(content, list) and any(getattr(b, "tool_use_id", None) for b in content))
+
+
+class _Stop:
+    """Whether a run ended on a model response that stopped at its length and that Claude Code did not go on with: its
+    message_delta's stop_reason (with partial messages) or its AssistantMessage's, or the message Claude Code writes in
+    place of the rest once it has gone on three times (MAX_OUTPUT_ERROR, "Claude's response exceeded the … output token
+    maximum", whose result is an error result with stop_reason stop_sequence). The result's stop_reason (max_tokens: "hit
+    the output token limit", agent-sdk/agent-loop) says it too (cut). Claude Code's word to go on (_goes_on), and another
+    error after it, end what an earlier cut said."""
+
+    def __init__(self):
+        self.last = False
+
+    def feed(self, sdk, message) -> None:
+        if _goes_on(sdk, message):
+            self.last = False
+            return
+        stream_event = getattr(sdk, "StreamEvent", None)
+        if stream_event is not None and isinstance(message, stream_event):
+            event = message.event or {}
+            if event.get("type") == "message_start":
+                self.last = False
+            elif event.get("type") == "message_delta":
+                self.last = (event.get("delta") or {}).get("stop_reason") == "max_tokens"
+        elif isinstance(message, sdk.AssistantMessage):
+            error = getattr(message, "error", None)
+            if error == MAX_OUTPUT_ERROR or getattr(message, "stop_reason", None) == "max_tokens":
+                self.last = True
+            elif error:
+                self.last = False
+
+    def cut(self, result) -> bool:
+        return self.last or getattr(result, "stop_reason", None) == "max_tokens"
+
+
+def _result_error(result, seen: Optional[dict] = None, stop: Optional[_Stop] = None) -> Optional[ClaudeCodeError]:
+    """An error result as an exception; None for a successful one, a run cut off at max turns or one whose answer stopped
+    at its length after Claude Code went on with it, which stands as the API-key path's does after its continuations
+    (finish reason "length")."""
     if not getattr(result, "is_error", False) or result.subtype == "error_max_turns":
+        return None
+    if stop is not None and stop.cut(result):
         return None
     from app.services.redact import redact_text
     detail = result.result or "; ".join(result.errors or []) or result.subtype
@@ -473,12 +587,12 @@ def _result_error(result, seen: Optional[dict] = None) -> Optional[ClaudeCodeErr
 
 
 async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
-               on_wait: Optional[Callable[[bool], None]] = None):
+               on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None):
     """_run_once, counted in kubeast_ai_model_requests_total: ok, or the refusal kind (a busy run is not counted)."""
     from app.services.ai import model_requests
 
     try:
-        result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait)
+        result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)
     except Exception as e:
         model_requests.failed(e)
         raise
@@ -487,11 +601,14 @@ async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any
 
 
 async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
-                    on_wait: Optional[Callable[[bool], None]] = None):
+                    on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None):
     """One Claude Code run within its lane's concurrency limits and the turn timeout; returns its result message.
-    on_wait hears when the run waits for a slot and when it starts (_slot)."""
+    on_wait hears when the run waits for a slot and when it starts (_slot); `stop` whether its last answer was cut. A run
+    that fails after it started carries the tokens its responses reported (_with_spent)."""
     result = None
     seen: dict = {}
+    spent = _Spent()
+    stop = stop if stop is not None else _Stop()
     async with _slot(lane, on_wait):
         try:
             async with asyncio.timeout(turn_timeout()):
@@ -500,19 +617,21 @@ async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable
                         result = message
                     else:
                         _note_refusal(sdk, message, seen)
+                        spent.feed(sdk, message)
+                        stop.feed(sdk, message)
                     on_message(message)
         except TimeoutError:
-            raise ClaudeCodeError(f"Claude Code did not finish within {int(turn_timeout())} s") from None
+            raise _with_spent(ClaudeCodeError(f"Claude Code did not finish within {int(turn_timeout())} s"), spent) from None
         except ClaudeCodeError:
             raise
         except Exception as e:
             if result is None:  # after an error result the SDK raises too: the result says more
-                raise _failure(e, stderr, seen, _not_taken(prompt)) from None
+                raise _with_spent(_failure(e, stderr, seen, _not_taken(prompt)), spent) from None
     if result is None:
-        raise _ended(stderr, seen, _not_taken(prompt))
-    error = _result_error(result, seen)
+        raise _with_spent(_ended(stderr, seen, _not_taken(prompt)), spent)
+    error = _result_error(result, seen, stop)
     if error:
-        raise error
+        raise _with_spent(error, spent, result)
     return result
 
 
@@ -520,6 +639,7 @@ async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable
 class Completion:
     text: str = ""
     usage: Optional[dict] = None
+    finish_reason: str = "stop"  # "length": the answer stopped at its length (_Stop)
 
 
 @dataclass
@@ -528,7 +648,8 @@ class Queued:
     waiting: bool
 
 
-async def complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat") -> Completion:
+async def complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat",
+                   answer_tokens: Optional[int] = None) -> Completion:
     """One plain completion: no tools."""
     reason = unavailable_reason()
     if reason:
@@ -536,26 +657,37 @@ async def complete(messages: Sequence[dict], *, model: str, token: str, lane: st
     sdk = _sdk()
     system_prompt, prompt = prompt_of(messages)
     stderr: deque = deque(maxlen=STDERR_LINES)
+    stop, pieces, written = _Stop(), _TextPieces(sdk), []
     with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
         options = _options(sdk, model=model, system_prompt=system_prompt, token=token, workdir=workdir,
-                           stderr=stderr.append)
-        result = await _run(sdk, prompt, options, lambda _m: None, stderr, lane)
+                           stderr=stderr.append, answer_tokens=answer_tokens)
+        result = await _run(sdk, prompt, options, lambda m: written.extend(pieces.feed(m)), stderr, lane, stop=stop)
+    if stop.cut(result) or pieces.went_on:  # the whole answer, not the last part or the error Claude Code put in its place
+        return Completion(text="".join(written), usage=usage_of(result.usage),
+                          finish_reason="length" if stop.cut(result) else "stop")
     return Completion(text=str(result.result or ""), usage=usage_of(result.usage))
 
 
 class _TextPieces:
     """The answer's text as it is written: each text_delta StreamEvent as it comes, with a blank line where a
     text block starts after earlier text (the paragraphs the API-key path shows). An assistant message whose text
-    came as deltas is not sent again; one without deltas is sent whole."""
+    came as deltas is not sent again; one without deltas is sent whole. The text Claude Code goes on with after an answer
+    cut at its length (_goes_on) follows that answer with no blank line, as the API-key path's continuation does."""
 
     def __init__(self, sdk):
         self._sdk = sdk
         self._sent = False       # some text went out
         self._new_block = False  # the next piece opens a text block
         self._deltas = False     # text deltas since the last assistant message
+        self._joins = False      # the next piece goes on with the text before it
+        self.went_on = 0         # the times Claude Code went on with a cut answer
 
     def feed(self, message) -> list[str]:
         sdk = self._sdk
+        if _goes_on(sdk, message):
+            self._joins = True
+            self.went_on += 1
+            return []
         if isinstance(message, sdk.StreamEvent):
             event = message.event or {}
             kind = event.get("type")
@@ -567,8 +699,8 @@ class _TextPieces:
                     self._deltas = True
                     return [self._piece(text)]
             return []
-        if not isinstance(message, sdk.AssistantMessage):
-            return []
+        if not isinstance(message, sdk.AssistantMessage) or getattr(message, "error", None) == MAX_OUTPUT_ERROR:
+            return []  # Claude Code's words in place of the rest of an answer cut at its length are no part of it
         pieces = []
         if not self._deltas:
             for block in message.content:
@@ -579,12 +711,13 @@ class _TextPieces:
         return pieces
 
     def _piece(self, text: str) -> str:
-        sep = "\n\n" if self._new_block and self._sent else ""
-        self._new_block, self._sent = False, True
+        sep = "\n\n" if self._new_block and self._sent and not self._joins else ""
+        self._new_block, self._sent, self._joins = False, True, False
         return sep + text
 
 
-async def stream_complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat") -> AsyncIterator[Any]:
+async def stream_complete(messages: Sequence[dict], *, model: str, token: str, lane: str = "chat",
+                          answer_tokens: Optional[int] = None) -> AsyncIterator[Any]:
     """One plain completion as it is written: yields the text pieces (str) and, while its run has no slot, Queued; then the
     Completion. A run's error says in `started` whether Claude Code had sent anything."""
     reason = unavailable_reason()
@@ -593,6 +726,7 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
     sdk = _sdk()
     system_prompt, prompt = prompt_of(messages)
     pieces = _TextPieces(sdk)
+    stop = _Stop()
     queue: asyncio.Queue = asyncio.Queue()
     done = object()
     started = False
@@ -611,8 +745,8 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
         try:
             with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
                 options = _options(sdk, model=model, system_prompt=system_prompt, token=token, workdir=workdir,
-                                   stderr=stderr.append, partial=True)
-                queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait)))
+                                   stderr=stderr.append, partial=True, answer_tokens=answer_tokens)
+                queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)))
         except Exception as e:  # handed to the consumer; cancellation is not caught
             queue.put_nowait((done, e))
 
@@ -625,6 +759,10 @@ async def stream_complete(messages: Sequence[dict], *, model: str, token: str, l
                 if isinstance(value, Exception):
                     value.started = started
                     raise value
+                if stop.cut(value) or pieces.went_on:  # the whole answer as it was sent (Completion.finish_reason)
+                    yield Completion(text="".join(sent), usage=usage_of(value.usage),
+                                     finish_reason="length" if stop.cut(value) else "stop")
+                    return
                 text = str(value.result or "".join(sent))
                 if not sent and text:
                     yield text  # nothing came in pieces
@@ -648,26 +786,30 @@ class _Completions:
     """chat.completions for the provider adapter: plain completions only. A turn with tools goes through
     ClaudeCodeChat.turn (the chat, app.services.ai.tool_turn); a caller that sends tools here is refused."""
 
-    def __init__(self, model: str, token: str):
-        self._model, self._token = model, token
+    def __init__(self, model: str, token: str, answer_tokens: Optional[int] = None):
+        self._model, self._token, self._answer_tokens = model, token, answer_tokens
 
     async def create(self, *, messages, model: Optional[str] = None, tools=None, stream: bool = False, **_ignored):
+        """A call's own max_tokens is the chat's default when the setting names none (limits.answer_tokens): the
+        setting's answer length, given at construction, is what reaches Claude Code."""
         if tools:
             raise ClaudeCodeError("the Claude subscription provider runs tools only in the AI chat")
         if not stream:
-            done = await complete(messages, model=model or self._model, token=self._token)
+            done = await complete(messages, model=model or self._model, token=self._token, answer_tokens=self._answer_tokens)
             message = SimpleNamespace(content=done.text, tool_calls=None, role="assistant")
-            return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop", index=0)],
+            return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason=done.finish_reason, index=0)],
                                    usage=_usage_ns(done.usage), model=model or self._model)
 
         async def chunks():  # the text as it is written, then the end and the usage, as an API stream ends
-            async for item in stream_complete(messages, model=model or self._model, token=self._token):
+            async for item in stream_complete(messages, model=model or self._model, token=self._token,
+                                              answer_tokens=self._answer_tokens):
                 if isinstance(item, Queued):
                     yield SimpleNamespace(choices=[], usage=None, queued=item.waiting)
                     continue
-                if isinstance(item, Completion):
+                if isinstance(item, Completion):  # "length": cut after Claude Code went on with it (_Stop)
                     end = SimpleNamespace(content=None, tool_calls=None, role=None)
-                    yield SimpleNamespace(choices=[SimpleNamespace(delta=end, finish_reason="stop", index=0)], usage=None)
+                    yield SimpleNamespace(choices=[SimpleNamespace(delta=end, finish_reason=item.finish_reason, index=0)],
+                                          usage=None)
                     yield SimpleNamespace(choices=[], usage=_usage_ns(item.usage))
                     return
                 delta = SimpleNamespace(content=item, tool_calls=None, role="assistant")
@@ -681,7 +823,7 @@ class TurnResult:
     parts: list = field(default_factory=list)  # the turn in order: ("text", str) / ("tool", call_id) — the saved answer
     tool_calls: int = 0
     turns: int = 0                 # the model responses seen: a response's tool calls share its number
-    finish_reason: Optional[str] = None
+    finish_reason: Optional[str] = None  # stop, max_turns, or length: the last answer stopped at its length (_Stop)
     usage: Optional[dict] = None
 
 
@@ -699,12 +841,13 @@ def _sse(payload: dict) -> str:
 
 
 class ClaudeCodeChat:
-    def __init__(self, model: str, token: str):
-        self.model, self._token = model, token
-        self.chat = SimpleNamespace(completions=_Completions(model, token))
+    def __init__(self, model: str, token: str, answer_tokens: Optional[int] = None):
+        """`answer_tokens`: the model setting's own answer length (limits.own_answer_tokens), for every run."""
+        self.model, self._token, self._answer_tokens = model, token, answer_tokens
+        self.chat = SimpleNamespace(completions=_Completions(model, token, answer_tokens))
 
     async def complete(self, messages: Sequence[dict], *, lane: str = "chat") -> Completion:
-        return await complete(messages, model=self.model, token=self._token, lane=lane)
+        return await complete(messages, model=self.model, token=self._token, lane=lane, answer_tokens=self._answer_tokens)
 
     async def turn(self, *, messages: Sequence[dict], tools: Sequence[dict], run_tool: ToolRunner,
                    out: TurnResult, model: Optional[str] = None, turn_limit: Optional[int] = None,
@@ -749,9 +892,12 @@ class ClaudeCodeChat:
             sdk_tools.append(sdk.tool(name, fn.get("description") or "", tool_schema(fn.get("parameters")))(handler_for(name)))
         server = sdk.create_sdk_mcp_server(TOOL_SERVER, "1.0.0", sdk_tools) if sdk_tools else None
         pieces = _TextPieces(sdk)
+        stop = _Stop()
 
         def on_message(message) -> None:
-            if isinstance(message, sdk.AssistantMessage) and state["fresh"]:
+            if _goes_on(sdk, message):
+                state["fresh"] = True  # the response that goes on with a cut answer is a model call, as num_turns counts it
+            elif isinstance(message, sdk.AssistantMessage) and state["fresh"]:
                 state["turn"], state["fresh"] = state["turn"] + 1, False
             for piece in pieces.feed(message):
                 queue.put_nowait(("text", piece))
@@ -765,8 +911,9 @@ class ClaudeCodeChat:
                 with tempfile.TemporaryDirectory(prefix="kubeast-cc-") as workdir:
                     options = _options(sdk, model=model or self.model, system_prompt=system_prompt, token=self._token,
                                        workdir=workdir, server=server, allowed=[TOOL_PREFIX + n for n in names],
-                                       turns=turn_limit or max_turns(), stderr=stderr.append, partial=True)
-                    queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait)))
+                                       turns=turn_limit or max_turns(), stderr=stderr.append, partial=True,
+                                       answer_tokens=self._answer_tokens)
+                    queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)))
             except Exception as e:  # handed to the consumer; cancellation is not caught
                 queue.put_nowait((done, e))
 
@@ -785,9 +932,11 @@ class ClaudeCodeChat:
                     out.turns = state["turn"]  # Claude Code's num_turns counts one more on a run cut at max_turns
                     if value.subtype == "error_max_turns":
                         out.finish_reason, out.text = "max_turns", ""
-                    else:
+                    elif stop.cut(value):  # what it wrote after its last call, not the error Claude Code put after it
+                        out.finish_reason, out.text = "length", answer
+                    else:  # the result holds the last response's text alone: an answer Claude Code went on with is `answer`
                         out.finish_reason = "stop"
-                        out.text = str(value.result or answer)
+                        out.text = answer if pieces.went_on else str(value.result or answer)
                     return
                 if kind == "text":  # a piece carries its paragraph break; the saved answer starts without one
                     answer = answer + value if answer else value.lstrip("\n")
@@ -807,10 +956,11 @@ class ClaudeCodeChat:
                 task.cancel()  # the SDK stops the CLI when its query is cancelled
 
 
-async def test_connection(model: str, token: str) -> dict:
-    """Admin → AI Models "Test": one tiny completion through Claude Code."""
+async def test_connection(model: str, token: str, answer_tokens: Optional[int] = None) -> dict:
+    """Admin → AI Models "Test": one tiny completion through Claude Code, with the answer length the setting would save."""
     try:
-        done = await complete([{"role": "user", "content": "Reply with exactly the word: ok"}], model=model, token=token)
+        done = await complete([{"role": "user", "content": "Reply with exactly the word: ok"}], model=model, token=token,
+                              answer_tokens=answer_tokens)
     except ClaudeCodeError as e:
         return {"success": False, "message": str(e)}
     return {"success": True, "model": model, "message": f"Connection successful ({done.text.strip()[:20]})"}

@@ -1110,6 +1110,7 @@ async def session_chat_stream(
                 nonlocal run_turns
                 run_turns = max(run_turns, turn_no)
                 step = turns_before + turn_no
+                dump(f"[DUMP] Calling function {name} with args", args)  # ai.debugDump: as the API-key loop logs each call
                 events, entry, llm_text = await _call_tool(
                     service, db, session, session_id, tools, tool_context, name, args,
                     iteration=step, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
@@ -1140,6 +1141,8 @@ async def session_chat_stream(
                             for shown_event in screen.event(event):
                                 yield shown_event
                 except Exception as cc_error:
+                    # the tokens of the responses the failed run had, as the API-key loop has counted each call that answered
+                    usage_acct.add_failed_run(turn_usage, cc_error, prompt_chars=cc_prompt_chars)
                     if transcript and not again_run:
                         # ai.causeMode: a note's run that fails takes nothing away: the answer the note was given for stands
                         from app.services.ai.model_errors import classify
@@ -1174,9 +1177,11 @@ async def session_chat_stream(
                     turn_completed = True
                     yield "data: [DONE]\n\n"
                     return
-                waited = hold and cc_turn.finish_reason == "stop"
+                # an answer cut at its length after Claude Code went on with it gets no note, as with an API key
+                cut = cc_turn.finish_reason == "length"
+                waited = hold and (cc_turn.finish_reason == "stop" or cut)
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
-                        if waited and cc_turn.text.strip() else None)
+                        if waited and not cut and cc_turn.text.strip() else None)
                 again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
                 if note is None and ask_again and not asked_again and cc_turn.text.strip():
                     asked_again = True
@@ -1375,6 +1380,8 @@ async def session_chat_stream(
                         yield _QUEUED_OFF
                     break
                 log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
+                if getattr(api_error, "run_usage", None) is not None:  # a subscription's closing run that failed
+                    usage_acct.add_failed_run(turn_usage, api_error, prompt_chars=call_prompt_chars)
                 written = stream_content if cause is None else cause.shown(stream_content, final=False)
                 await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
                 failed = model_error(service, api_error)
@@ -1473,7 +1480,7 @@ async def session_chat_stream(
                 log.debug("[DEBUG] Streaming completed. finish_reason=%s, length=%d", last_finish_reason, len(assistant_content))
 
                 # 길이 제한으로 잘렸다면 이어서 최대 3회까지 추가 스트리밍
-                if last_finish_reason == "length":
+                if last_finish_reason == "length" and not read_so_far:  # a subscription's closing run went on in Claude Code
                     max_continuations = 3
                     for continuation_index in range(1, max_continuations + 1):
                         log.debug("[DEBUG] Continuation %s/%s", continuation_index, max_continuations)

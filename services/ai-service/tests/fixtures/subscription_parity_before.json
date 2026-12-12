@@ -1,0 +1,12 @@
+{
+  "chat answer": "c5595499f19dcad2f57895e392fab6e4f3b385ce3b76a2c639d8afa427d4b797",
+  "chat closed at the limit": "b5c102fe8831357811a94a7bfcef94e72722c84f5eb7528bba4639994891f3f8",
+  "chat run failed": "9d84b4fff8eafbe4b61834f90fc430f7d4e518f534e93fc1af418b0ed2ddc9ea",
+  "completion streamed=False": "9b4805a1d24263fc724878cdd7925df23b3919b8cc0a4cdad68e98fc9de00248",
+  "completion streamed=True": "7f961883616d67e213772532350928b40f38e32ce1fbdca5053d51cee2c66a97",
+  "failed run error result": "3a0ab2e175f85279f63801d44c382951f6c09e6710ddd863c6d55099878bb671",
+  "failed run raised": "996ef9107b3d46e34e9b29684d12cda3c6b45234a595d10b7ffb103e8cf02b87",
+  "failed run timed out": "75079430aa62c1a75150a5aaf8d98f1c73afa1d6acaa61bbb4597658b0dca355",
+  "investigation turn": "82d61738eba3c5bdb07f6f52b53150db32861468b2c83d5b9f845450a5e15054",
+  "turn": "376d2b26187adc2fdc1e43b05a6209dc972d223c7d5490fd01d8bef7a58f2a9d"
+}

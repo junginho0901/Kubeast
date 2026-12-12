@@ -191,10 +191,15 @@ async def answer_once(service, messages: list[dict[str, Any]], *, remaining: Cal
     API-key path's call, or Claude Code's plain completion on a subscription. Its tokens are added to `usage`.
     `tools`: the turn's (no_more_calls). (the answer, the provider's finish reason or "")."""
     if getattr(service, "provider", None) == "claude-code":
-        done = await asyncio.wait_for(service.client.claude_code.complete(messages, lane=lane), timeout=remaining())
+        try:
+            done = await asyncio.wait_for(service.client.claude_code.complete(messages, lane=lane), timeout=remaining())
+        except Exception as e:
+            if usage is not None:  # what the failed run's responses had used (claude_code._with_spent)
+                usage_acct.add_failed_run(usage, e, prompt_chars=usage_acct.prompt_chars(messages, None))
+            raise
         if usage is not None:
             usage_acct.add_usage(usage, done.usage, prompt_chars=usage_acct.prompt_chars(messages, None))
-        return (done.text or "").strip(), ""
+        return (done.text or "").strip(), _cut(getattr(done, "finish_reason", None))
     kept = no_more_calls(service, tools)
     resp = await asyncio.wait_for(
         service.client.chat.completions.create(model=service.model, messages=messages, temperature=0.2,
@@ -246,7 +251,8 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
                 async for _event in service.client.claude_code.turn(messages=request, tools=tools, run_tool=cc_tool, out=cc,
                                                                     turn_limit=limit - turns_before, lane=lane):
                     pass  # the events are the chat's SSE; this caller keeps only the result
-        except Exception as err:
+        except Exception as err:  # the run's row keeps what its responses had used (claude_code._with_spent)
+            usage_acct.add_failed_run(out.usage, err, prompt_chars=prompt_chars)
             if not transcript:
                 raise
             out.steps = turns_before + max(cc.turns, run_turns)
@@ -255,9 +261,11 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         out.usage["model_calls"] += max(0, cc.turns - 1)  # one run, cc.turns model calls
         out.steps = max(1, turns_before + cc.turns)
         out.answer = cc.text.strip() if cc.finish_reason != "max_turns" else ""
-        # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them
+        out.finish_reason = _cut(getattr(cc, "finish_reason", None))
+        # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them;
+        # a report cut at its length gets no note, as with an API key
         note = (cause.note_before_answer(steps_left=max_steps - turns_before - cc.turns, draft=out.answer)
-                if cause is not None and out.answer else None)
+                if cause is not None and out.answer and out.finish_reason != "length" else None)
         if note is None:
             break
         transcript += [{"role": "assistant", "content": out.answer}, {"role": "user", "content": note}]
@@ -273,6 +281,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     try:
         done = await asyncio.wait_for(service.client.claude_code.complete(closing, lane=lane), timeout=remaining())
     except Exception as err:
+        usage_acct.add_failed_run(out.usage, err, prompt_chars=usage_acct.prompt_chars(closing, None))
         if not transcript:
             raise
         return report_before_note(err, "closing call")
@@ -280,4 +289,11 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     usage_acct.add_usage(out.usage, done.usage, prompt_chars=usage_acct.prompt_chars(closing, None))
     out.steps += 1
     out.answer = done.text.strip()
+    out.finish_reason = _cut(getattr(done, "finish_reason", None))
     return out
+
+
+def _cut(finish_reason: Optional[str]) -> str:
+    """A subscription's run's finish reason as the investigator reads an API-key call's: "length" when its answer stopped
+    at its length (claude_code._Stop), else "", as before."""
+    return "length" if finish_reason == "length" else ""

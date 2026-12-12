@@ -239,14 +239,13 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             inputMode="numeric"
             value={formMaxTokens}
             onChange={(e) => setFormMaxTokens(e.target.value)}
-            disabled={formProvider === 'claude-code'}
-            placeholder="4096"
+            placeholder={formProvider === 'claude-code' ? '' : '4096'}
             data-testid="max-tokens-input"
             className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600 disabled:opacity-50"
           />
           <p className="mt-1 text-xs text-slate-500">
             {formProvider === 'claude-code'
-              ? tr('admin.aiModels.maxTokensSubscription', 'Claude Code sets the answer length for the subscription; this is not used.')
+              ? tr('admin.aiModels.maxTokensSubscription', "Empty: Claude Code's own length for the model. A number is each Claude Code run's output limit, lowered to the model's own cap.")
               : tr('admin.aiModels.maxTokensHint', 'Empty: 4,096 for chat answers, 2,048 for each alert investigation step. A reasoning model counts its reasoning in it.')}
           </p>
         </div>

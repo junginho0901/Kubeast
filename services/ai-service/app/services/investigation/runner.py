@@ -573,7 +573,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         read = tool_results_text(turn.results) + "\n\n" if on_subscription and turn.results else ""
         text = await conclusion.write(messages, closing=read + final_message, tools=tools, usage=usage,
                                       answer_tokens=longer.get("answer_tokens", ANSWER_TOKENS), remaining=remaining,
-                                      draft=answer, turn=cause)
+                                      draft=answer, turn=cause, lane="investigation")
         steps += 1
         if text:
             answer, finish_reason, writer, written_from = text, conclusion.finish_reason, conclusion.writer, conclusion.sent

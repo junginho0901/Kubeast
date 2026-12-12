@@ -311,10 +311,12 @@ class ProviderAdapter:
         self._default_options = options or None
 
         if self.provider == "claude-code":
+            from app.services.ai.limits import own_answer_tokens
             from app.services.claude_code import ClaudeCodeChat
 
             self._openai_client = None
-            self.claude_code = ClaudeCodeChat(model=model, token=api_key)
+            # the setting's answer length, which an API-key provider is sent with every call, goes to every run
+            self.claude_code = ClaudeCodeChat(model=model, token=api_key, answer_tokens=own_answer_tokens(options))
             self.chat = self.claude_code.chat
             print(f"[Provider Adapter] provider=claude-code (Claude subscription), model={model}", flush=True)
             return

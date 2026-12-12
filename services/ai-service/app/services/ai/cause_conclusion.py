@@ -17,7 +17,9 @@ provider binds to the reading model's own turn (a call's `extra_content`, Gemini
 model's reasoning on an assistant message). Then comes the loop's last instruction, that no tool can be called and the
 answer is due, as a user message unless it is the last one already. No tool is offered (on Anthropic the loop's tools with
 tool_choice "none", which it needs beside tool results): it is one call, one answer of the chosen model, and a model that
-wants more reads says what is left to check, as the mode's rules tell it.
+wants more reads says what is left to check, as the mode's rules tell it. A chosen Claude subscription writes it in one
+plain completion of Claude Code, which reads no tool result it did not call itself: the calls leave its messages and their
+results go between markers in front of that last instruction (for_subscription), as a subscription's closing call has them.
 
 With no choice nothing here runs and the loops are as before to the byte. A choice that is disabled or cannot run, a call
 that fails or answers nothing, or a reading model on a Claude subscription whose caller does not give the call the turn's
@@ -62,7 +64,7 @@ ERROR_CHARS = 300
 
 # Why the reading model's answer was kept (`fallback`).
 DISABLED = "disabled"  # the chosen config is disabled
-UNUSABLE = "unusable"  # it cannot run (no key in ai-service, a refused address, a Claude subscription): `error` says why
+UNUSABLE = "unusable"  # it cannot run (no key in ai-service, a refused address): `error` says why
 UNREAD = "unread"  # the choice could not be read
 SUBSCRIPTION = "subscription"  # the reading model is a Claude subscription's
 NOT_DUE = "not_due"  # TRIGGER did not ask for it
@@ -126,6 +128,54 @@ def request(messages: Sequence[Any], closing: str) -> list:
     return out
 
 
+def on_subscription(service: Any) -> bool:
+    """Whether the service's model is a Claude subscription's (provider claude-code)."""
+    from app.services.model_config_policy import SUBSCRIPTION_PROVIDER, provider_id
+
+    return provider_id(getattr(service, "provider", None) or "") == SUBSCRIPTION_PROVIDER
+
+
+def for_subscription(sent: Sequence[Any]) -> list:
+    """The call's messages (request) for a Claude subscription's model, which reads no tool result it did not call itself:
+    each assistant message's calls and their tool messages leave them, the text such a message carried stays as the
+    assistant's, and the results, in their order, go between tool_turn.tool_results_text's markers in front of the last
+    message, the loop's last instruction, as a subscription's closing call has them (with ai.toolResultsJSON each the object
+    the model read). Messages without a call are as they were."""
+    import json
+
+    from app.services.ai import tool_results
+    from app.services.ai.tool_turn import result_text, tool_results_text
+
+    calls: dict = {}
+    results: list[str] = []
+    out: list = []
+    for message in sent:
+        role = message.get("role") if isinstance(message, dict) else None
+        if role == "assistant" and message.get("tool_calls"):
+            for call in message["tool_calls"]:
+                fn = (call or {}).get("function") or {}
+                calls[(call or {}).get("id")] = (fn.get("name") or "", fn.get("arguments") or "{}")
+            if message.get("content"):
+                out.append({"role": "assistant", "content": message["content"]})
+            continue
+        if role == "tool":
+            name, raw = calls.get(message.get("tool_call_id"), (message.get("name") or "", "{}"))
+            text = message.get("content") if isinstance(message.get("content"), str) else json.dumps(message.get("content"))
+            if tool_results.enabled():
+                results.append(text)  # already the object the model read (tool_results.for_model)
+            else:
+                try:
+                    args = json.loads(raw)
+                except (TypeError, ValueError):
+                    args = {}
+                results.append(result_text(name, args if isinstance(args, dict) else {}, text))
+            continue
+        out.append(message)
+    if results and out and isinstance(out[-1], dict) and isinstance(out[-1].get("content"), str):
+        out[-1] = {**out[-1], "content": tool_results_text(results) + "\n\n" + out[-1]["content"]}
+    return out
+
+
 def _short(err: Exception) -> str:
     from app.services.investigation.runner import clean_error  # a provider's error can echo a key
 
@@ -158,10 +208,10 @@ class Conclusion:
 
     async def write(self, messages: Sequence[Any], *, closing: str, tools: Sequence[dict], usage: dict,
                     answer_tokens: int, remaining: Callable[[], float], draft: Optional[str] = None,
-                    turn: Any = None) -> str:
+                    turn: Any = None, lane: str = "chat") -> str:
         """The chosen model's answer, or "" with `fallback` said: one call from `messages` (what the reading model had when
         it wrote `draft`). Its tokens go to `usage` (the turn's totals) and to its share. `turn` (cause_mode.Turn) reads
-        `draft` for the record."""
+        `draft` for the record. `lane`: a chosen subscription's Claude Code run's (claude_code._slot), the caller's."""
         from app.services.ai.tool_turn import no_more_calls
 
         self.asked = True
@@ -169,6 +219,8 @@ class Conclusion:
             self.draft_checks = turn.checks_of(draft)  # with the chat's hypotheses, as the note reads a draft
         service = self.choice.service
         self.sent = request(messages, closing)
+        if on_subscription(service):
+            return await self._write_on_subscription(service, usage, remaining, lane)
         kwargs = dict(model=service.model, messages=self.sent, temperature=TEMPERATURE,
                       max_tokens=limits.answer_tokens(service, answer_tokens))
         before = dict(usage)
@@ -184,6 +236,31 @@ class Conclusion:
         answers = getattr(resp, "choices", None) or []
         text = openai_compatible.text(answers[0].message.content).strip() if answers else ""
         self.finish_reason = str(getattr(answers[0], "finish_reason", None) or "") if answers else ""
+        if not text:
+            self.fallback = EMPTY
+            return ""
+        self.wrote = True
+        return text
+
+    async def _write_on_subscription(self, service: Any, usage: dict, remaining: Callable[[], float], lane: str) -> str:
+        """A chosen Claude subscription's answer: one plain completion of Claude Code (no tool, its own length unless the
+        setting names one) from the messages with the results between markers (for_subscription)."""
+        self.sent = for_subscription(self.sent)
+        before = dict(usage)
+        try:
+            done = await asyncio.wait_for(service.client.claude_code.complete(self.sent, lane=lane),
+                                          timeout=min(SECONDS, remaining()))
+        except Exception as e:  # Claude Code busy, refused or out of time: the reading model's answer stands
+            if usage_acct.add_failed_run(usage, e, prompt_chars=usage_acct.prompt_chars(self.sent, None)):
+                self.took(before, usage)  # what the failed run's responses had used (claude_code._with_spent)
+            log.warning("the cause conclusion's Claude Code run (%s) failed; the answer of the model that read stands: %s",
+                        getattr(service, "model", "?"), safe_error(e))
+            self.fallback, self.error = FAILED, _short(e)
+            return ""
+        usage_acct.add_usage(usage, done.usage, prompt_chars=usage_acct.prompt_chars(self.sent, None))
+        self.took(before, usage)
+        text = (done.text or "").strip()
+        self.finish_reason = str(getattr(done, "finish_reason", None) or "stop")
         if not text:
             self.fallback = EMPTY
             return ""

@@ -306,7 +306,7 @@ async def _test_model_connection(request: dict) -> dict:
     judged = bool(user_base_url)
     try:
         if provider == claude_code.PROVIDER:
-            return await claude_code.test_connection(model, api_key)
+            return await claude_code.test_connection(model, api_key, answer_tokens=limits.own_answer_tokens(options))
 
         elif provider == "anthropic":
             base = user_base_url or model_config_policy.default_base_url(provider)
