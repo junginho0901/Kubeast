@@ -1,4 +1,4 @@
-// Log lines of one shape, with AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, on in the chart, off without the env): the log answers of logsearch
+// Log lines of one shape, with AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, off by default): the log answers of logsearch
 // and loki_query say ahead of their lines which lines have the same shape (numbers, IDs and addresses masked), how many,
 // the first and last time, the pods, how many seconds after its container started the first came and whether it still
 // comes. One that came within a minute of its container's start and not after its first two minutes, and not near the

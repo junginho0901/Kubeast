@@ -16,6 +16,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
@@ -30,8 +31,13 @@ func (h *Handler) alertStoreFeature() map[string]interface{} {
 		return map[string]interface{}{"enabled": false, "clusters": []string{}, "silences": false}
 	}
 	cfg := h.alertStore.Config()
-	return map[string]interface{}{"enabled": true, "clusters": cfg.ClusterIDs(), "clusterLabel": cfg.ClusterLabel,
+	out := map[string]interface{}{"enabled": true, "clusters": cfg.ClusterIDs(), "clusterLabel": cfg.ClusterLabel,
 		"silences": cfg.SilencesEnabled, "silenceMaxHours": int(cfg.SilenceMaxDuration.Hours())}
+	// routing: the store serves its status, so the AI's routing read can answer (AI_ALERT_ROUTING only; off, the entry is as it was)
+	if config.EnvSwitch("AI_ALERT_ROUTING") {
+		out["routing"] = h.alertStore.RoutingServed()
+	}
+	return out
 }
 
 // alertStoreGate passes a caller who holds perm on the request's cluster as a whole (alerts and silences cover
@@ -110,6 +116,39 @@ func (h *Handler) AlertStoreAlerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := h.alertStore.List(r.Context(), id, query)
+	if err != nil {
+		alertStoreError(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, res)
+}
+
+// AlertStoreRouting handles GET /api/v1/alertstore/routing?alertname=&label=name=value…: the store's route tree, its
+// receivers by name and kind (never a setting of one) and, for an alert name or labels, the routes such an alert
+// takes. A plain read: no audit row.
+func (h *Handler) AlertStoreRouting(w http.ResponseWriter, r *http.Request) {
+	id, payload, ok := h.alertStoreGate(w, r, "resource.pod.read", "")
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	query := alerts.Query{AlertName: strings.TrimSpace(q.Get("alertname")), Labels: map[string]string{}}
+	for _, pair := range q["label"] {
+		name, value, ok := strings.Cut(pair, "=")
+		if !ok {
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("label %q: name=value", pair))
+			return
+		}
+		query.Labels[strings.TrimSpace(name)] = value
+	}
+	if err := query.Check(); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !h.allowAlertRead(w, payload) {
+		return
+	}
+	res, err := h.alertStore.Routing(r.Context(), id, query)
 	if err != nil {
 		alertStoreError(w, err)
 		return

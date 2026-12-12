@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from app.services.ai import screen_permissions
 from app.services.ai.log_store_words import vl_tools
-from app.services.ai.tools import CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
+from app.services.ai.tools import ALERT_ROUTING_DESCRIPTION, ALERT_ROUTING_PARAMS, CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_alert_routing, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
 from app.services.investigation import settings as investigation_settings
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
 
@@ -61,6 +61,11 @@ def _alert_store_on(features: Dict[str, Any], cluster: str) -> bool:
     if not al.get("enabled"):
         return False
     return not cluster or cluster in (al.get("clusters") or [])
+
+
+def _alert_routing_served(features: Dict[str, Any], cluster: str) -> bool:
+    """The alert store serves its status (k8s-service names routing only with AI_ALERT_ROUTING and a store that does)."""
+    return _alert_store_on(features, cluster) and bool((features.get("alertStore") or {}).get("routing"))
 
 
 def _network_flows_on(features: Dict[str, Any], cluster: str) -> bool:
@@ -142,6 +147,7 @@ GATES: Dict[str, Callable[[Dict[str, Any], str], bool]] = {
 PARAM_GATES: Dict[str, tuple[tuple[str, ...], str, Callable[[Dict[str, Any], str], bool]]] = {
     "resource_graph": (CALLS_PARAMS, CALLS_DESCRIPTION, _call_graph_on),
     "get_node_metrics": (NODE_PARAMS, NODE_DESCRIPTION, _node_neighbors_on),
+    "alerts_list": (tuple(ALERT_ROUTING_PARAMS), ALERT_ROUTING_DESCRIPTION, _alert_routing_served),
 }
 
 # tool name → (scope, the permission that names it) of the screen's route. Without what the route asks the call could
@@ -296,7 +302,7 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     AI_QUIET_CHANGES, AI_TOOL_RESULT_DETAILS, AI_TRACE_SPAN_TABLE, AI_YAML_SPEC_FIRST, AI_FAULT_ONSET,
     CALL_GRAPH_CLIENT_LATENCY, AI_EDGE_GAP, AI_CAUSE_DISCOVERY and AI_LOG_READ_WHOLE only with their switches, and the
     words of a Jaeger trace store only where it is one."""
-    tools = offer_log_read_whole(offer_cause_discovery(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(tools)))))))
+    tools = offer_alert_routing(offer_log_read_whole(offer_cause_discovery(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(tools))))))))
     names = _names(tools)
     if not any(gated(n) or n in PARAM_GATES for n in names):
         return tools
@@ -306,4 +312,6 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     if any(n in GATES or n in PARAM_GATES for n in names if permitted(n, token, cluster)):
         k8s = getattr(service, "k8s_service", None)
         features = await fetch_features(k8s, cluster) if k8s is not None else None
-    return offer_victorialogs_store(offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features), features)
+    from app.services.ai import trace_insights
+
+    return trace_insights.offer_insights(offer_victorialogs_store(offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features), features))

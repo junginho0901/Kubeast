@@ -17,12 +17,12 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
-// findNamespaces is AI_FIND_NAMESPACES (chart ai.findNamespaces, on in the chart, off without the env) by the one switch rule, read at each
+// findNamespaces is AI_FIND_NAMESPACES (chart ai.findNamespaces, off by default) by the one switch rule, read at each
 // answer: a search of no label and no one namespace that matched nothing looks among the namespaces' names, one list
 // more, the rest of the answer as it is without AI_TOOL_RESULT_DETAILS.
 func findNamespaces() bool { return config.EnvSwitch("AI_FIND_NAMESPACES") }
 
-// causeMode is AI_CAUSE_MODE (chart ai.causeMode, on in the chart, off without the env) by the one switch rule, read at each answer: a search
+// causeMode is AI_CAUSE_MODE (chart ai.causeMode, off by default) by the one switch rule, read at each answer: a search
 // that matched nothing answers findNothingHint, as with AI_TOOL_RESULT_DETAILS, and not findStopHint — the end of the
 // search for that name, not of the work it was part of, for every question (the hint keeps asking when the object itself
 // was asked for); the rest of the answer is as it is without AI_TOOL_RESULT_DETAILS. ai-service's cause mode

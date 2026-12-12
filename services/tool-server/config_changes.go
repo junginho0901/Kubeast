@@ -1,5 +1,5 @@
 // The changes view's ConfigMap and Secret writes with the running pods that use them, with AI_QUIET_CHANGES (chart
-// ai.quietChanges, on in the chart, off without the env): k8s-service answers them from the lists the view reads anyway, and this keeps the
+// ai.quietChanges, off by default): k8s-service answers them from the lists the view reads anyway, and this keeps the
 // few nearest the time the model gives (near_time, by default the window's end), those in use first, ahead of the list
 // of changes so a cut answer keeps them. Off, near_time is not read and the answer is as it was.
 

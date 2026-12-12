@@ -1,0 +1,103 @@
+"""ai.causeTraceFirst (AI_CAUSE_TRACE_FIRST, nothing without ai.causeMode): the rule that asks for the requests before the
+objects, and traces_tags inside the mode's tool limit (app/services/ai/trace_first.py). Off, the prompt and the tools are
+what they were. No model call, no cluster."""
+import pytest
+
+from app.services.ai import cause_mode, trace_first
+from app.services.ai import tools as catalog
+from tests.test_cause_mode import ALL_TOOLS
+
+QUESTION = "Why is ordering-api failing?"
+TRACE_TOOLS = {"traces_search", "traces_get", "traces_tags", "traces_metrics", "traces_compare"}
+
+
+@pytest.fixture(autouse=True)
+def switches(monkeypatch):
+    for name in ("AI_CAUSE_MODE", "AI_CAUSE_TRACE_FIRST"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def names(tools):
+    return [t["function"]["name"] for t in tools]
+
+
+def without(tools, dropped):
+    return [t for t in tools if t["function"]["name"] not in dropped]
+
+
+@pytest.mark.parametrize("flag, mode, on", [("true", "true", True), ("true", "false", False), ("false", "true", False),
+                                            ("", "true", False)])
+def test_on_only_beside_the_cause_mode(monkeypatch, flag, mode, on):
+    monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", flag)
+    monkeypatch.setenv("AI_CAUSE_MODE", mode)
+    assert trace_first.on() is on
+
+
+def test_the_rule_is_written_only_where_a_trace_search_is_offered(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
+    assert trace_first.rule_for({"traces_search", "issues"}) == trace_first.RULE
+    assert trace_first.rule_for({"issues", "k8s_get_pod_logs"}) == ""
+
+
+def test_off_the_prompt_and_the_tools_are_as_before(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    before = cause_mode.chat_turn(QUESTION, ALL_TOOLS)
+    monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "false")
+    off = cause_mode.chat_turn(QUESTION, ALL_TOOLS)
+    assert off.prompt == before.prompt and names(off.tools) == names(before.tools)
+    assert trace_first.RULE not in off.prompt
+
+
+def test_on_the_rule_follows_the_mode_rules_and_traces_tags_is_offered(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    off = cause_mode.chat_turn(QUESTION, ALL_TOOLS)
+    assert "traces_tags" not in names(off.tools) and len(off.tools) == cause_mode.TOOL_LIMIT
+    monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
+    on = cause_mode.chat_turn(QUESTION, ALL_TOOLS)
+    assert trace_first.RULE in on.prompt and trace_first.RULE not in off.prompt
+    assert on.prompt.index(cause_mode.RULES) + len(cause_mode.RULES) == on.prompt.index(trace_first.RULE)
+    assert "traces_tags" in names(on.tools) and len(on.tools) == cause_mode.TOOL_LIMIT
+
+
+def test_without_a_trace_store_nothing_shows(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    tools = without(ALL_TOOLS, TRACE_TOOLS)
+    off = cause_mode.chat_turn(QUESTION, tools)
+    monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
+    on = cause_mode.chat_turn(QUESTION, tools)
+    assert on.prompt == off.prompt and names(on.tools) == names(off.tools)
+    assert not TRACE_TOOLS & set(names(on.tools)) and trace_first.RULE not in on.prompt
+
+
+@pytest.mark.parametrize("written, put_right", [
+    ('{ resource.service.name = "a" && status = error }', '{ resource.service.name = "a" && status = error }'),
+    ("service.name == 'cart' && status = \"error\"", '{ resource.service.name = "cart" && status = error }'),
+    ('{ .service.name = "a" }', '{ .service.name = "a" }'),
+    ('{ name = "x == y" }', '{ name = "x == y" }'),
+    ('{ resource.service.name = "a" } | rate()', '{ resource.service.name = "a" } | rate()'),
+    ("rate()", "rate()"),
+    # a single quote inside a double-quoted string stays, whatever else is in the query
+    ('{ name = "can\'t reach \'db\'" }', '{ name = "can\'t reach \'db\'" }'),
+    ('name = "can\'t reach \'db\'"', '{ name = "can\'t reach \'db\'" }'),
+    ("{ name = 'db' && message = \"it's down\" }", '{ name = "db" && message = "it\'s down" }'),
+    # status = "error" is the status only when nothing dotted stands before it
+    ('{ span.payment.status = "error" }', '{ span.payment.status = "error" }'),
+    ('{ span.payment.status = "error" && status = "error" }', '{ span.payment.status = "error" && status = error }'),
+    ('{ status = "error" }', '{ status = error }'),
+    ('{ name = "status = \\"error\\"" }', '{ name = "status = \\"error\\"" }'),
+    # braces are never added to a query that has a | or || outside its strings
+    ('resource.service.name = "a" || resource.service.name = "b"', 'resource.service.name = "a" || resource.service.name = "b"'),
+    ('{ resource.service.name = "a" } || { resource.service.name = "b" }', '{ resource.service.name = "a" } || { resource.service.name = "b" }'),
+    ('name = "a||b"', '{ name = "a||b" }'),
+])
+def test_tidy_puts_common_slips_right_and_leaves_the_rest(written, put_right):
+    assert trace_first.tidy(written) == put_right
+
+
+def test_an_investigation_picks_the_same_way(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    assert "traces_tags" not in names(cause_mode.investigation_turn(ALL_TOOLS).tools)
+    monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
+    assert "traces_tags" in names(cause_mode.investigation_turn(ALL_TOOLS).tools)
+    assert catalog is not None

@@ -16,7 +16,7 @@ from typing import Collection
 
 from app.services import cause_naming, edge_gap, switch
 from app.services.ai import cause_mode
-from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
+from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, decisive_lines_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
 
@@ -345,7 +345,7 @@ def _line(prefix: str) -> str:
 
 
 # timeline's changes view in the prompt only while the model is offered it (AI_TIMELINE_CHANGES, chart
-# ai.timelineChanges, on in the chart, off without the env): a line of SYSTEM_MESSAGE → what it reads with the view.
+# ai.timelineChanges, off by default): a line of SYSTEM_MESSAGE → what it reads with the view.
 _TIMELINE_GUIDE = _line("- `timeline`: ")
 _TIME_RULE = _line("- **시각으로 이으세요**")
 _TIMELINE_SIGNATURE = _line("- `timeline(")
@@ -362,7 +362,7 @@ TIMELINE_CHANGES_LINES = {
 }
 
 # The view's further sources in the prompt too, with AI_TIMELINE_CHANGES_MORE on beside it (chart ai.timelineChangesMore,
-# on in the chart, off without the env): these lines in the place of the two above.
+# off by default): these lines in the place of the two above.
 TIMELINE_CHANGES_MORE_LINES = {
     _TIMELINE_GUIDE: _TIMELINE_GUIDE + '. `view: "changes"`는 기간 동안 바뀐 것만 시간순으로(롤아웃의 이미지·바뀐 필드·env 키, ConfigMap·Secret 마지막 쓰기, '
     'Helm 리비전, HPA 크기, 노드 상태, Argo CD 동기화, 재시작, 그리고 `namespace`를 주면 Job 생성(만든 CronJob 이름), NetworkPolicy 쓰기, Service의 selector·port 쓰기, '
@@ -524,7 +524,7 @@ CAUSE_NAMING_LINES = {_LANGUAGE_HEADING: cause_naming.CHAT_SECTION + "\n\n" + _L
 EDGE_GAP_SECTION = edge_gap.CHAT_SECTION
 
 
-# When a failure began (AI_FAULT_ONSET, chart ai.faultOnset, on in the chart, off without the env): a section right before the naming rules
+# When a failure began (AI_FAULT_ONSET, chart ai.faultOnset, off by default): a section right before the naming rules
 # (_NAMESPACE_HEADING), after the rules for why questions where they are on. It names no tool to call first and no outcome.
 ONSET_SECTION = """### 전부터 있던 고장과 물은 고장
 왜 고장 났는지·왜 느린지 묻거나 증상을 말하며 봐 달라는 질문에서, 먼저 눈에 띄는 고장이 물은 고장이라고 여기지 마세요(호출 수를 줄이라는 규칙과 `issues`에 나온 객체만 보라는 규칙보다 먼저입니다).
@@ -536,7 +536,7 @@ ONSET_SECTION = """### 전부터 있던 고장과 물은 고장
 - **새로 시작된 것을 못 찾았으면** 어디까지 보았는지와 함께 그렇게 말하고, 전부터 있던 것은 가능성으로만 적으세요."""
 
 
-# Finding a cause past the first failure (AI_CAUSE_DISCOVERY, chart ai.causeDiscovery, on in the chart, off without the env): for a question that asks
+# Finding a cause past the first failure (AI_CAUSE_DISCOVERY, chart ai.causeDiscovery, off by default): for a question that asks
 # why, the lines that end the reading early give way as they do for the rules for why questions (CAUSE_QUESTION_LINES, which
 # keep theirs where both are on), and a section right before the naming rules, after when a failure began where that is on,
 # says what the tools then answer: where requests go, when and how often, what changed around then. It names no tool to call
@@ -558,7 +558,28 @@ DISCOVERY_LINES = {
 }
 
 
-# ConfigMap and Secret writes edited in place (AI_QUIET_CHANGES, chart ai.quietChanges, on in the chart, off without the env), where the changes
+# Weighing a line that names the failure (AI_DECISIVE_LINES, chart ai.decisiveLines, off by default): a section right before the
+# naming rules, after "Before naming a cause" and when a failure began where those are on; with it on, their two lines on
+# start-up errors are swapped for the conditional ones below. It names no tool, object or outcome.
+DECISIVE_SECTION = """### Weighing a line that names a failure
+When a log result has a line that says what failed, do not set it aside for when it was written or how often it came alone. Read these together with the rules on start-up errors and on how often an error came.
+- **Time and count alone do not settle it**: an error in a container's first minute, or one that came once, is start-up noise only when a later result shows the object works now. Lines with the same time are in the order they were written; read them in that order and follow what each one led to.
+- **Set a line aside only for a reason a result shows**: a later read of the same object showing that it works now, a result of another object that explains it, or a symptom that does not match it. Say which result it is. If no result shows one, the line stays a candidate, with what is left to check.
+- **Check it against the rest**: if the object still fails or still lacks what the line names, or the symptom asked about is that object not working, the line is the lead.
+- **The other way too**: an error that keeps coming is not start-up because it was also there at the start."""
+# With AI_DECISIVE_LINES on, the two lines of the sections above that call an error of a container's first minute not the
+# cause say it on the same terms as DECISIVE_SECTION (system_message swaps them); with it off they are as they were.
+_ONSET_START_LINE = next(line for line in ONSET_SECTION.split("\n") if line.startswith("- **기동 직후 한때의 오류는"))
+_ONSET_START_LINE_COND = ("- **기동 직후 한때의 오류**: 파드가 뜬 뒤 몇 초~1분 안에 난 연결 거부·readiness 실패가 그 뒤 다시 나지 않았고 그 객체가 지금 잘 "
+                          "돈다는 결과가 있으면 기동 중에 지나간 일이니 원인 목록에 넣지 마세요. 그 객체가 지금도 안 되거나 그렇다는 결과가 없으면 "
+                          "원인 후보로 두세요 — 질문이 그때를 묻거나 지금도 이어질 때도 원인입니다.")
+_DISCOVERY_TIMING_LINE = next(line for line in DISCOVERY_SECTION.split("\n") if line.startswith("- **When and how often**"))
+_DISCOVERY_TIMING_LINE_COND = ("- **When and how often**: read `timing` on a row and `shapes` in a log result. An error that came once or a few times "
+                               "within a minute of its pod's or container's start and not again (`at_start_only`, `still: \"no\"`) is start-up, not "
+                               "the cause, only when a result shows the object works now; a pod whose restarts keep coming (`still: \"yes\"`) fails now.")
+
+
+# ConfigMap and Secret writes edited in place (AI_QUIET_CHANGES, chart ai.quietChanges, off by default), where the changes
 # view is offered: a line after the rule for state questions (and after the one order rule where it is on), since that rule
 # reads only what issues names. What was failing before is a cause on the same terms as in ONSET_SECTION.
 CONFIG_CHANGE_RULE = (
@@ -599,6 +620,9 @@ def system_message() -> str:
     if discovery:
         heading = lines.get(_NAMESPACE_HEADING, _NAMESPACE_HEADING)
         lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, DISCOVERY_SECTION + "\n\n" + _NAMESPACE_HEADING)
+    if decisive_lines_on():
+        heading = lines.get(_NAMESPACE_HEADING, _NAMESPACE_HEADING)
+        lines[_NAMESPACE_HEADING] = _swapped(heading, _NAMESPACE_HEADING, DECISIVE_SECTION + "\n\n" + _NAMESPACE_HEADING)
     if cause_naming.on():
         lines.update(CAUSE_NAMING_LINES)
     if edge_gap.on():
@@ -618,7 +642,10 @@ def system_message() -> str:
         lines[_STATE_RULE] = lines.get(_STATE_RULE, _STATE_RULE) + "\n" + CONFIG_CHANGE_RULE
     if not lines:
         return SYSTEM_MESSAGE
-    return "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
+    text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
+    if decisive_lines_on():
+        text = text.replace(_ONSET_START_LINE, _ONSET_START_LINE_COND).replace(_DISCOVERY_TIMING_LINE, _DISCOVERY_TIMING_LINE_COND)
+    return text
 
 
 # A cause question with ai.causeMode on (app/services/ai/cause_mode.py): system_message() with the lines that end the

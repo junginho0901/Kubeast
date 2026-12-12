@@ -49,6 +49,7 @@ DELETE /api/v1/storageclasses/{name} cluster-object
 DELETE /api/v1/validatingwebhookconfigurations/{name} cluster-object
 DELETE /api/v1/volumeattachments/{name} cluster-object
 GET /api/v1/alertstore/alerts self-checked
+GET /api/v1/alertstore/routing self-checked
 GET /api/v1/alertstore/silences self-checked
 GET /api/v1/alertstore/silences/preview self-checked
 GET /api/v1/api-resources no-objects

@@ -196,7 +196,24 @@ def test_p5_only_names_a_result_shows_as_a_service_and_p6_their_logs():
     from_brief = found([failing], brief_path=PATH)
     assert [o for o in short(from_brief) if o[0] in ("P5", "P6")] == [
         ("P5", "service", "Service/ns-1/svc-b", 0), ("P6", "logs", "the log of Deployment/ns-1/app-c", 0)]
-    assert [o.rule for o in from_brief] == ["P1", "P7", "P4", "P5", "P6"]
+    assert [o.rule for o in from_brief] == ["P1", "P7", "P4", "P5", "P6", "P8"]
+    assert [o.said() for o in from_brief if o.rule == "P8"] == ["Deployment/ns-1/app-c"]  # app-a is the failing one
+
+
+CONFIG_ENV = ("kind: Deployment\nmetadata:\n  name: app-a\n  namespace: ns-1\nspec:\n  template:\n    spec:\n      containers:\n"
+              "      - envFrom:\n        - configMapRef:\n            name: app-a-config\n"
+              "        - secretRef:\n            name: app-a-secret\n")
+
+
+def test_p9_names_the_configmaps_the_failing_spec_reads_never_a_secret():
+    failing = issues(row("Deployment", "app-a"))
+    spec = yaml_of("Deployment", "app-a", text=CONFIG_ENV)
+    got = [o for o in found([failing, spec]) if o.rule == "P9"]
+    assert [(o.axis, o.said()) for o in got] == [("config", "ConfigMap/ns-1/app-a-config")]
+    assert not [o for o in found([spec]) if o.rule == "P9"]  # no result shows it failing
+    assert path_objects.opened(got[0], [failing, spec]) is None
+    read = yaml_of("ConfigMap", "app-a-config", number=3)
+    assert path_objects.opened(got[0], [failing, spec, read]) == "read"
 
 
 def test_the_earlier_rule_keeps_an_object_two_rules_find():
@@ -494,9 +511,11 @@ def test_a_pod_describe_that_opens_the_workload_spec_leaves_the_config_axis_in_t
     turn.called("k8s_describe_resource", {"resource_type": "pod", "resource_name": "app-a-5d-x", "namespace": "ns-1"},
                 ok=True, step=2, text=POD_DESCRIBE)
     note = turn.note_before_answer(steps_left=5)
-    # the switch only adds to what the base note says
-    assert ("config" in turn.unread()) is True and cause_mode.DESCRIBE["config"] in note
-    if switch == "true":
+    if switch == "false":
+        assert ("config" in turn.unread()) is True and cause_mode.DESCRIBE["config"] in note
+    else:
+        # the config axis is now held by the ConfigMap the spec reads and nobody opened: the note names it
+        assert "ConfigMap/ns-1/cfg-c" in note
         assert turn.record()["path_objects"]["read"] == 2
 
 

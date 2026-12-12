@@ -9,7 +9,8 @@ words only: the text of a log, an event or a message decides whether a rule appl
 
 P1 the Services in front of the failing pods; P7 the objects issue rows mark; P2 the admission webhook configurations and
 policies when a result shows admission changing or refusing an object; P3 the cluster DNS ConfigMap when names do not
-resolve; P4 the failing workload's spec; P5 the Services it calls; P6 the logs of the workloads behind those.
+resolve; P4 the failing workload's spec; P5 the Services it calls; P6 the logs of the workloads behind those; P8 the spec
+of the other workloads on the way; P9 the ConfigMaps the failing workload's spec reads (never a Secret).
 """
 from __future__ import annotations
 
@@ -25,6 +26,9 @@ from app.services.ai.cause_verify import Call, Ref
 MAX_SHOWN = 4  # objects one note names
 MAX_MARKED = 2  # P7
 MAX_ADMISSION = 3  # P2
+MAX_SPECS = 2  # P8
+MAX_CONFIGMAPS = 3  # P9
+_ROOT_CA = "kube-root-ca.crt"  # every namespace has it; no app's setting
 
 _ADMISSION_EVIDENCE = re.compile(
     r"admission webhook|mutating ?webhook|validating ?webhook|failed calling webhook|denied the request|"
@@ -57,6 +61,8 @@ WHY = {
     "P4": "the failing workload's spec and environment",
     "P5": "a Service it calls",
     "P6": "a workload it calls",
+    "P8": "a workload on the way, other than the failing one",
+    "P9": "the failing workload's spec reads it",
 }
 
 
@@ -388,6 +394,25 @@ def found(calls: Sequence[Call], *, asked: tuple, limited: bool, outside: Collec
             workload = cause_verify.parse_ref(said)
             if workload.kind in _OWNED or workload.kind == "pod":
                 add("P6", cause_mode.LOGS, workload, 0, "log")
+    if failing is not None:
+        # P8: the spec of the other workloads on the way (the ones behind a Service in front or called, not the failing one)
+        specs = 0
+        for _ref, workloads in [h for side in ("in_front", "calls") for h in hops(side)]:
+            for said in workloads:
+                workload = cause_verify.parse_ref(said)
+                if workload.kind in _OWNED and workload.key() != subject.key() and specs < MAX_SPECS:
+                    specs += 1
+                    add("P8", cause_mode.CONFIG, workload, 0, "spec")
+        # P9: the ConfigMaps the failing workload's spec reads (a Secret is never named)
+        configs = 0
+        for call in calls:
+            if not call.ok or not _reads_of_workload(call, subject):
+                continue
+            for kind, name in cause_object.refs_of(call.tool, call.args, call.text):
+                if kind == "ConfigMap" and name != _ROOT_CA and configs < MAX_CONFIGMAPS:
+                    if ("", ("configmap", subject.namespace or call.ns(), name)) not in out:
+                        configs += 1
+                    add("P9", cause_mode.CONFIG, Ref("configmap", subject.namespace or call.ns(), name), call.number)
     return list(out.values())
 
 

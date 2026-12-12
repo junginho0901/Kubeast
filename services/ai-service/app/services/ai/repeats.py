@@ -1,5 +1,5 @@
 """The same read twice in one chat answer or one alert investigation (AI_REFUSE_REPEATED_READS, chart
-ai.refuseRepeatedReads, on in the chart, off without the env).
+ai.refuseRepeatedReads, off by default).
 
 A read tool called again with the same arguments less than REPEAT_SECONDS after the first call of that turn (chat) or
 run (investigation) answered is not run: the model is told where it already has the answer and that other arguments

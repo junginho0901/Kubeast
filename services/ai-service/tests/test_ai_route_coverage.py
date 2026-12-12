@@ -15,8 +15,13 @@ ROWS = [(service, route, row) for service, rows in TABLE.items() for route, row 
 COVERED = [(service, route, row) for service, route, row in ROWS if "tool" in row]
 
 
+@pytest.fixture(autouse=True)
+def _switches_on(monkeypatch):
+    monkeypatch.setenv("AI_ALERT_ROUTING", "true")  # the rows are the tools' arguments with every feature on
+
+
 def _definitions() -> dict:
-    tools = catalog.get_tools_definition(SimpleNamespace(_filter_tools_by_role=lambda tools: tools))
+    tools = catalog.offer_alert_routing(catalog.get_tools_definition(SimpleNamespace(_filter_tools_by_role=lambda tools: tools)))
     return {tool["function"]["name"]: tool["function"].get("parameters", {}) for tool in tools}
 
 

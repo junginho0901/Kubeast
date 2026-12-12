@@ -128,6 +128,8 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
     if getattr(service, "provider", None) == "claude-code":
         return await _claude_code_turn(service, messages, tools, run_tool, max_steps=max_steps,
                                        final_message=final_message, remaining=remaining, lane=lane, out=out, cause=cause)
+    from app.services.ai import noise_guard
+
     for step in range(1, max_steps + 1):
         out.steps = step
         final = step == max_steps
@@ -135,7 +137,7 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
             messages.append({"role": "user", "content": final_message})
         kwargs: dict[str, Any] = dict(model=service.model, messages=messages, temperature=0.2,
                                  max_tokens=limits.answer_tokens(service, answer_tokens))
-        if final:
+        if final or noise_guard.withheld(cause, step, max_steps):  # ai.causeNoiseGuard: the counter check's calls, off: none
             kwargs.update(no_more_calls(service, tools))
         elif tools:
             kwargs.update(tools=tools, tool_choice="auto")
