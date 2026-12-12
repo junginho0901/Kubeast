@@ -1,4 +1,4 @@
-import { Suspense, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { Suspense, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Send, Square } from 'lucide-react'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
@@ -17,15 +17,23 @@ interface InputAreaProps {
   disabled?: boolean
   /** 대화가 있으면 입력칸 왼쪽에 "새 대화" — 닫기(X)와 떨어진 자리 */
   onNewChat?: () => void
+  /** a question sent without the box (a suggestion) that was not sent: each new object puts its text in an empty box */
+  back?: { text: string } | null
 }
 
 /**
  * 질문 입력 영역. 엔터로 전송, Shift+Enter 줄바꿈, 스트리밍 중엔 중지 버튼 표시.
  */
-export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabled, onNewChat, attachments }: InputAreaProps) {
+export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabled, onNewChat, attachments, back }: InputAreaProps) {
   const { t } = useTranslation()
   const [value, setValue] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  // one given before this input was drawn is not put back again
+  const backSeen = useRef(back)
+  useEffect(() => {
+    if (back && back !== backSeen.current) setValue((now) => now || back.text)
+    backSeen.current = back
+  }, [back])
   // files still being read: the question waits for them
   const reading = attachments?.state.reading ?? false
   useAutoGrowTextarea(ref, value, 128)

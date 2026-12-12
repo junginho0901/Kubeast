@@ -33,7 +33,8 @@ export function AccessReviewRolePermissions({ role }: { role: AccessReviewRoleRo
         <button
           type="button"
           aria-haspopup="dialog"
-          className="btn-row whitespace-nowrap tabular-nums"
+          // relative: the sr-only role name is placed against this button, not the page, so the table's scroll box holds it
+          className="btn-row relative whitespace-nowrap tabular-nums"
           onClick={() => { setPage(1); setOpen(true) }}
         >
           {count}<span className="sr-only"> — {role.name}</span>

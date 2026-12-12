@@ -1,14 +1,14 @@
 import { useWorkloadActions } from './useWorkloadActions'
 import { WORKLOAD_ACTION_ICONS, useWorkloadActionLabel } from './workloadActionLabels'
-import { workloadActionsOf } from './workloadActions'
+import { workloadActionsOf, type WorkloadAction } from './workloadActions'
 
 // The drawer header's buttons of a Deployment, StatefulSet or DaemonSet. The drawer shows them where it would show its
 // YAML editor's Apply: the person may edit the object (app permission and the cluster's answer) and Argo CD's guard
-// does not refuse it.
-export function WorkloadActionButtons({ kind, namespace, name }: { kind: string; namespace: string; name: string }) {
+// does not refuse it; with the Restart key and not the edit permission, Restart alone (`actions`).
+export function WorkloadActionButtons({ kind, namespace, name, actions: shown }: { kind: string; namespace: string; name: string; actions?: readonly WorkloadAction[] }) {
   const label = useWorkloadActionLabel()
   const { open, element } = useWorkloadActions()
-  const actions = workloadActionsOf(kind)
+  const actions = shown ?? workloadActionsOf(kind)
   if (actions.length === 0) return null
   return (
     <>

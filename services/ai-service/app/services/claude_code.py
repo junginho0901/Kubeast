@@ -51,6 +51,8 @@ TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
 TOOL_SERVER = "kubeast"
 TOOL_PREFIX = f"mcp__{TOOL_SERVER}__"
 STDERR_LINES = 20
+# The CLI flag (Claude Code 2.1.330 of the pinned SDK) that writes no session transcript; the SDK has no option for it.
+NO_SESSION_FILE = "no-session-persistence"
 # What the CLI keeps from this service's environment (paths and network settings); everything else is blanked.
 KEEP_ENV = frozenset({"PATH", "LANG", "LC_ALL", "TZ", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
                       "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"})
@@ -316,6 +318,9 @@ class UserTurn:
 
     def __init__(self, content: list):
         self.content = content
+        # whether Claude Code took the message: the SDK asks for the next one only once its write of this one went through,
+        # and a write that failed it only logs (_internal/query.py stream_input)
+        self.taken = False
 
     @property
     def text(self) -> str:
@@ -326,7 +331,17 @@ class UserTurn:
                 "parent_tool_use_id": None}
 
     async def __aiter__(self):
+        self.taken = False
         yield self.message()
+        self.taken = True
+
+
+def _not_taken(prompt: "str | UserTurn") -> str:
+    """What a failed run adds when its question with images never reached Claude Code, with the size of the line it is."""
+    if not isinstance(prompt, UserTurn) or prompt.taken:
+        return ""
+    size = len(json.dumps(prompt.message())) / (1024 * 1024)
+    return f"the question ({size:.1f} MiB written as one line) did not reach Claude Code"
 
 
 def prompt_of(messages: Sequence[dict]) -> tuple[str, Any]:
@@ -399,6 +414,8 @@ def _options(sdk, *, model: str, system_prompt: str, token: str, workdir: str, s
         cwd=workdir,
         env=child_env(token, workdir),
         stderr=stderr,
+        # no session transcript (the prompt with its files and images, the tool results) on the pod's disk while it runs
+        extra_args={NO_SESSION_FILE: None},
     )
 
 
@@ -424,12 +441,24 @@ def _note_refusal(sdk, message, seen: dict) -> None:
             seen["resets_at"] = info.resets_at
 
 
-def _failure(err: Exception, stderr: deque, seen: Optional[dict] = None) -> ClaudeCodeError:
+def _failure(err: Exception, stderr: deque, seen: Optional[dict] = None, unsent: str = "") -> ClaudeCodeError:
     from app.services.redact import redact_text
     text = str(err) or type(err).__name__
     tail = " | ".join(stderr)
     message, _ = redact_text(f"{text}: {tail}" if tail else text)
-    return ClaudeCodeError(f"Claude Code failed: {message.strip()[:600]}", **(seen or {}))
+    head = f"Claude Code failed ({unsent})" if unsent else "Claude Code failed"
+    return ClaudeCodeError(f"{head}: {message.strip()[:600]}", **(seen or {}))
+
+
+def _ended(stderr: deque, seen: dict, unsent: str = "") -> ClaudeCodeError:
+    """A run that gave no result message: why, where known (a question that did not reach it), and the CLI's last lines."""
+    from app.services.redact import redact_text
+    text = "Claude Code ended without a result" + (f": {unsent}" if unsent else "")
+    tail = " | ".join(stderr)
+    if tail:
+        message, _ = redact_text(tail)
+        text += f" | {message.strip()[:600]}"
+    return ClaudeCodeError(text, **seen)
 
 
 def _result_error(result, seen: Optional[dict] = None) -> Optional[ClaudeCodeError]:
@@ -478,9 +507,9 @@ async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable
             raise
         except Exception as e:
             if result is None:  # after an error result the SDK raises too: the result says more
-                raise _failure(e, stderr, seen) from None
+                raise _failure(e, stderr, seen, _not_taken(prompt)) from None
     if result is None:
-        raise ClaudeCodeError("Claude Code ended without a result", **seen)
+        raise _ended(stderr, seen, _not_taken(prompt))
     error = _result_error(result, seen)
     if error:
         raise error

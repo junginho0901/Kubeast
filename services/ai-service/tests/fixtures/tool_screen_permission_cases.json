@@ -2107,7 +2107,7 @@
     "resource_type": "statefulsets.apps"
    },
    "want": [
-    "resource.statefulset.edit"
+    "resource.statefulset.edit|resource.workload.restart"
    ],
    "write": true,
    "read": false

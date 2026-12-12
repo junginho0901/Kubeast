@@ -175,7 +175,7 @@ export function DeploymentTable({
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(dep.created_at)}</td>
                 {rowActions.column && (
                   <td className="py-2 px-4 text-right">
-                    {rowActions.rowHasMenu(dep.namespace) && <WorkloadRowMenu kind="Deployment" name={dep.name} onPick={rowActions.pick(dep.namespace, dep.name)} />}
+                    {rowActions.rowHasMenu(dep.namespace) && <WorkloadRowMenu kind="Deployment" name={dep.name} actions={rowActions.actions} onPick={rowActions.pick(dep.namespace, dep.name)} />}
                   </td>
                 )}
               </tr>
