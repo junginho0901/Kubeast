@@ -23,6 +23,18 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "/features/cost/enabled"
+  - it: stops a quoted "false" for the shared live lists' first rows, which the chart reads as on
+    set:
+      features.sharedWatch.firstRows: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/features/sharedWatch/firstRows"
+  - it: stops a quoted "false" for the first rows' compare mode
+    set:
+      features.sharedWatch.firstRowsCheck: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/features/sharedWatch/firstRowsCheck"
   - it: stops a quoted "false" for a module's switch before the modules check
     set:
       modules.console.enabled: "false"

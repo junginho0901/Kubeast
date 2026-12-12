@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
@@ -138,21 +139,13 @@ func (h *Handler) SharedList(share ListShare, next http.HandlerFunc) http.Handle
 		}
 		own := r.Clone(withOwnRoute(r.Context()))
 		own.Body = http.NoBody
-		answer, joined, err := h.sharedLists.DoOr(own.Context(), string(id)+"|"+r.URL.Path+"?"+query.Encode(),
+		answer, joined, err := h.sharedLists.DoOr(own.Context(), h.sharedListKey(id, r.URL.Path, query),
 			func() (*sharedAnswer, error) {
 				countListRead(listPersonPath, listAlone)
 				readAsPerson()
 				return nil, nil
 			},
-			func(ctx context.Context) (*sharedAnswer, error) {
-				a := &sharedAnswer{header: http.Header{}}
-				next(a, own.WithContext(h.svc.SharedListReader(ctx)))
-				a.WriteHeader(http.StatusOK)
-				if a.status != http.StatusOK {
-					return nil, errListReadFailed
-				}
-				return a, nil
-			})
+			h.readShared(own, next))
 		switch {
 		case err != nil && r.Context().Err() != nil:
 			// the person left while waiting
@@ -168,5 +161,36 @@ func (h *Handler) SharedList(share ListShare, next http.HandlerFunc) http.Handle
 			accesstrail.Cached(r.Context(), "the list read once as kubeast:cache for everyone who may list it")
 			answer.writeTo(w, r)
 		}
+	}
+}
+
+// sharedListKey is the one read's key: the cluster, the list's path and, with the first rows off, the query. A plain
+// list holds no parameter but cluster, which the key holds as the cluster ClusterMiddleware resolved, and force_refresh,
+// which no list handler reads; with the first rows on the key leaves the query out, so the screens' reads of a list and
+// the live lists' first rows of it (firstRowsReader, which has no query) wait for one read.
+func (h *Handler) sharedListKey(id cluster.ID, path string, query url.Values) string {
+	if h.firstRowsOn {
+		return string(id) + "|" + path
+	}
+	return string(id) + "|" + path + "?" + query.Encode()
+}
+
+// readShared is the one read of a list as kubeast:cache that those asking it at one moment are answered by: next run once
+// on req as SharedListReader reads, its route its own (the route req holds, set on the read's context, whoever's context
+// that is). started is when it began. A run that does not answer 200 is errListReadFailed, which leaves each who waited
+// to read as themselves.
+func (h *Handler) readShared(req *http.Request, next http.HandlerFunc) func(context.Context) (*sharedAnswer, error) {
+	route := chi.RouteContext(req.Context())
+	return func(ctx context.Context) (*sharedAnswer, error) {
+		a := &sharedAnswer{header: http.Header{}, started: time.Now()}
+		if route != nil {
+			ctx = context.WithValue(ctx, chi.RouteCtxKey, route)
+		}
+		next(a, req.WithContext(h.svc.SharedListReader(ctx)))
+		a.WriteHeader(http.StatusOK)
+		if a.status != http.StatusOK {
+			return nil, errListReadFailed
+		}
+		return a, nil
 	}
 }

@@ -106,6 +106,10 @@ type Handler struct {
 	// features.sharedWatch.listReads off).
 	sharedLists flight.Group[*sharedAnswer]
 	listReads   SharedListSwitch
+	// firstRowsTable are the list routes the live lists' first rows read (shared_first_rows.go), filled as the routes are
+	// registered; firstRowsOn says the first rows are on (SetFirstRows).
+	firstRowsTable map[firstRowsKey]firstRowsRoute
+	firstRowsOn    bool
 	// watchLimits are the sockets' limits of live watches and watch starts, which the Helm releases' stream keeps to
 	// too (nil in tests: none).
 	watchLimits *ws.Multiplexer

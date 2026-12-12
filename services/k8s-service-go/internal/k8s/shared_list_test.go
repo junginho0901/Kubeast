@@ -308,7 +308,9 @@ func TestOnlyTheSharedListReadsReadAsKubeastCache(t *testing.T) {
 			callers[dir][where] += n
 		}
 	}
-	want := map[string]map[string]int{"../handler": {"SharedList": 1}}
+	// readShared is the one read as kubeast:cache that both the list screens' reads (SharedList) and the live lists'
+	// first rows wait for.
+	want := map[string]map[string]int{"../handler": {"readShared": 1}}
 	if len(callers) != len(want) || !maps.Equal(callers["../handler"], want["../handler"]) {
 		t.Errorf("SharedListReader is called in %v, want %v", callers, want)
 	}

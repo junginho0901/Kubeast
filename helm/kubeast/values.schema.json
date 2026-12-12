@@ -1109,7 +1109,9 @@
             "namespaced": {"$ref": "#/definitions/switch"},
             "excludeKinds": {"$ref": "#/definitions/listOrText"},
             "excludeClusters": {"$ref": "#/definitions/listOrText"},
-            "listReads": {"$ref": "#/definitions/switch"}
+            "listReads": {"$ref": "#/definitions/switch"},
+            "firstRows": {"$ref": "#/definitions/switch"},
+            "firstRowsCheck": {"$ref": "#/definitions/switch"}
           }
         }
       }

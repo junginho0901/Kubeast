@@ -159,6 +159,8 @@ services:
       - SHARED_WATCH_EXCLUDE_KINDS=${SHARED_WATCH_EXCLUDE_KINDS:-}
       - SHARED_WATCH_EXCLUDE_CLUSTERS=${SHARED_WATCH_EXCLUDE_CLUSTERS:-}
       - SHARED_WATCH_LIST_READS=${SHARED_WATCH_LIST_READS:-false}
+      - SHARED_WATCH_FIRST_ROWS=${SHARED_WATCH_FIRST_ROWS:-false}
+      - SHARED_WATCH_FIRST_ROWS_CHECK=${SHARED_WATCH_FIRST_ROWS_CHECK:-false}
       # the cause question mode (chart ai.causeMode): its incident brief reads the timeline's changes view; the same
       # value as ai-service's and tool-server's
       - AI_CAUSE_MODE=${AI_CAUSE_MODE:-false}

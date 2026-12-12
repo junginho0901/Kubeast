@@ -6,7 +6,17 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Upgrading from 0.8.3
 
+No value has to change:
+
+- `features.sharedWatch.firstRows` and `features.sharedWatch.firstRowsCheck` are new and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, the chart renders what 0.8.3 rendered for them and k8s-service gains no variable; `GET /api/v1/cluster/features` has no `sharedWatch` key and every frame of the live lists is the bytes it was.
+- k8s-service's `/metrics` has two new counter families, every series at 0 while the first rows are off: `kubeast_shared_first_rows_total` and `kubeast_shared_first_rows_check_total` ([Metrics](docs/metrics.md)).
+- The database schema stays at 37, and the target clusters need nothing new.
 - A Claude subscription model setting whose options already hold an answer length (`max_tokens`, a `ModelConfig`'s `spec.maxTokens`) now limits each Claude Code run's output to it (see Changed). Clear it to keep Claude Code's own length.
+
+### Added
+
+- `features.sharedWatch.firstRows` (alpha, off by default; needs `listReads`): a live list of a kind whose list reads are shared gets its first rows over the WebSocket it already has open, from the one list read as `kubeast:cache` (`ROWS`, then `ROWS_END` with the row count, after a RESYNC that opens the list's turn), and its screen reads the list neither when it opens nor after a RESYNC. Each person passes the shared list read's checks first, and only a read started after their turn opened reaches them. A list with a selector or a parameter but `watch`, a list on a watch of its own, the kinds with no shared list read, a check that does not pass and a read that fails get `ROWS_NONE` with a reason, and the screen reads the list as before; so does a screen that hears nothing within 15 s or no end of the rows within 20 s. The screens ask only where `GET /api/v1/cluster/features` says `sharedWatch.firstRows`. `kubeast_shared_first_rows_total` counts each turn by result and reason, and `{"off": {"firstRows": true}}` on `PUT /api/v1/sharedwatch/off` turns them off alone while the servers run ([Configuration](docs/configuration.md), [Metrics](docs/metrics.md), [Operations](docs/operations.md)).
+- `features.sharedWatch.firstRowsCheck` (alpha, off by default; needs `firstRows`), or `checkFirstRows` in the off list: before first rows go, the same list is read again as the person, and they go only when the two reads are the same bytes; otherwise `ROWS_NONE` and one log line without a row. `kubeast_shared_first_rows_check_total` counts `same`, `differ` and `skipped`. It reads each list twice, for a first try of `firstRows` ([Configuration](docs/configuration.md)).
 
 ### Changed
 

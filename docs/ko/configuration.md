@@ -475,6 +475,21 @@ features:
                              # 실패한 읽기는 사람마다 자기 신원으로 다시 읽습니다. 종류의 watch를 사람마다로 되돌리는 것(excludeKinds,
                              # excludeClusters, 끄기 목록)은 그 읽기도 되돌리고, 끄기 목록의 listReads는 서버가 도는 중 이 읽기만 끕니다
                              # (operations.md)
+    firstRows: false         # (alpha) listReads를 켠 채로만(아니면 차트가 멈춤): 읽기를 나눠 쓰는 종류의 실시간 목록이 화면이 목록을
+                             # 직접 읽는 대신(첫 읽기와 RESYNC 뒤 다시 읽기) 그 kubeast:cache 읽기 한 번에서 첫 행을 이미 열린
+                             # WebSocket으로 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고(그 사람의 Kubeast 권한이
+                             # 목록 전체에 닿는지, 그 사람으로 물어 클러스터가 그곳에서 그 종류를 list · watch해도 된다고 답하는지),
+                             # 그 사람의 차례를 연 RESYNC 뒤에 시작한 읽기만 그 사람에게 갑니다. 셀렉터나 watch 밖의 매개변수가 붙은
+                             # 목록, 자기 watch로 도는 목록, 공유 목록 읽기가 없는 종류(pods, events, namespaces, nodes, dynamic
+                             # client로 읽는 종류), 통과하지 못한 확인, 실패한 읽기는 모두 ROWS_NONE을 받고 화면은 전처럼 목록을
+                             # 읽습니다. 화면이 15초 안에 아무것도 못 받거나 첫 행이 시작된 뒤 20초 안에 끝을 못 받아도 같습니다.
+                             # 화면은 /api/v1/cluster/features가 firstRows라고 할 때만 묻고, 끄면 k8s-service는 그 물음을 무시하며
+                             # 모든 프레임이 전과 같은 바이트입니다. 종류의 목록 읽기를 사람마다로 되돌리는 것은 첫 행도 되돌리고,
+                             # 끄기 목록의 firstRows는 서버가 도는 중 첫 행만 끕니다(operations.md)
+    firstRowsCheck: false    # (alpha) firstRows를 켠 채로만(아니면 차트가 멈춤): 첫 행을 보내기 전에 같은 목록을 그 사람으로 한 번
+                             # 더 읽어 두 읽기가 같은 바이트일 때만 보냅니다. 다르면 ROWS_NONE과 로그 한 줄(두 길이 · 행 수 · 처음
+                             # 다른 자리, 행 내용은 없음). 목록마다 두 번 읽으므로 firstRows가 아끼는 메모리를 다시 씁니다. firstRows를
+                             # 처음 켜 볼 때 쓰는 값입니다. 끄기 목록의 checkFirstRows는 서버가 도는 중 이 값을 켭니다
 
 # 멀티클러스터 부하/장애 격리 튜닝
 multicluster:
@@ -580,6 +595,7 @@ multicluster:
 | `features.sharedWatch.enabled`, `features.sharedWatch.nodes`, `features.sharedWatch.excludeClusters` | false, false, [] | alpha | 0.8.2 코드로 모의 노드 1,000개 클러스터에서 기능을 켜고 시험했습니다. 아래 두 행의 시험도 이 설정을 켜야 실행할 수 있습니다. 700명이 노드와 클러스터 범위 리소스 목록을 열어 둔 상태에서 k8s-service를 다시 시작하자 690개 화면은 다시 연결됐고, 10개 화면은 새로 고친 뒤에야 첫 업데이트를 받았습니다. 아직 기능을 켠 상태에서 확인하지 않은 경우는 세 가지입니다. 권한이 다른 계정의 Nodes 화면을 e2e로 비교하는 경우, 여러 사용자가 동시에 Nodes 화면을 여는 경우, 화면을 열어 둔 채 바인딩을 삭제하는 경우입니다. |
 | `features.sharedWatch.clusterScoped`, `features.sharedWatch.excludeKinds` | false, [] | alpha | 0.8.2 코드로 모의 노드 1,000개 클러스터에 기능을 켜고 100명이 클러스터 범위 목록(PersistentVolume, StorageClass, CRD, ClusterRole, Namespace)을 동시에 열었습니다. API 서버는 429를 반환하지 않았습니다. API 서버 watch는 공유 목록마다 하나로 줄었고 초당 전송 이벤트 수도 줄었습니다. 최고 메모리 사용량은 기능을 껐을 때보다 30 MiB 높았으며, 이는 반복 시험 사이의 편차와 비슷했습니다. StorageClass · PersistentVolume 권한을 비교하니 각 사용자에게는 `kubectl auth can-i`가 허용한 데이터만 표시됐습니다. 목록을 열어 둔 채 ClusterRole 바인딩을 삭제하자 22초 안에 데이터 수신이 멈췄습니다. 700명이 목록을 연 상태에서 k8s-service를 재시작한 결과는 위 행에 있습니다. |
 | `features.sharedWatch.listReads` | false | alpha | 이번 릴리스에서 이 기능을 끄면 다른 공유 스위치를 끄든 켜든 46종의 목록 GET이 0.8.2와 바이트 단위로 동일한 응답을 반환합니다. 기능을 켠 시험에서는 권한이 서로 다른 아홉 계정(한 네임스페이스, 모든 네임스페이스, 네임스페이스 한정 포함)이 k8s-service 파드 하나와 둘에서 이 종류들의 목록 경로 170개를 조회했습니다. 모든 응답은 각 계정으로 직접 조회한 결과와 바이트 단위로 일치했고 다른 네임스페이스의 행은 0이었습니다. e2e `shared-list-reads.spec.ts`도 파드 하나와 둘에서 통과했습니다. 노드 1,000개를 모의한 클러스터에서 100명과 700명이 동시에 목록을 열었을 때, 각 사용자 신원으로 보내는 요청 수는 watch 공유만 켰을 때보다 22~61 % 적었습니다. 모든 목록이 열리기까지 걸린 시간은 늘지 않았고 최고 메모리는 700명에서 watch 공유만 켰을 때보다 3~8 MiB 낮았습니다. 목록을 읽는 중 바인딩을 지우면 7.5초 안에 해당 사용자의 조회가 거절됐고 이후 전달된 응답은 0건이었습니다. 실행 중 목록 읽기를 끄면 이후 공유 조회는 0건이었습니다. kubeast:cache가 list하지 못하는 종류는 사람마다 직접 읽었습니다. 보호 네임스페이스 규칙은 k8s-service 단위 시험으로만 확인했습니다. 현재 공유 대상인 종류에는 이 규칙이 적용되지 않습니다. |
+| `features.sharedWatch.firstRows`, `features.sharedWatch.firstRowsCheck` | false, false | alpha | 아직 켜고 실행하지 않았습니다. 남은 시험은 부여된 권한이 다른 계정(한 네임스페이스, 모든 네임스페이스, 네임스페이스 한정, 이름만)과 무작위 권한에서 목록마다 첫 행을 그 사람 자기 조회와 바이트 단위로 비교하기, 목록을 연 채 바인딩을 삭제했다가 다시 부여하기, 사용자 신원으로 조회해야 하는 목록, 첫 행을 읽는 동안 바뀌는 목록, 첫 행을 받는 중 끊긴 소켓, 700명이 목록을 연 채 k8s-service 재시작, 몰림 속에서 몇 시간 동안 대조 모드 실행, 700명이 목록을 열 때 `listReads`만 켰을 때와 나란히 잰 메모리입니다. 단위 시험도 작성했지만 아직 실행하지 않았습니다. |
 | `features.sharedWatch.namespaced` | false | alpha | 0.8.2 코드로 모의 노드 1,000개 클러스터에서 기능을 켜고, 네임스페이스 범위로 제한된 계정을 포함해 100명과 700명이 각각 목록을 동시에 열었습니다. 대상은 모든 네임스페이스 · 한 네임스페이스의 Deployment, PVC, ConfigMap 목록과 네임스페이스 파드 표였습니다. 두 시험 모두 API 서버의 429 응답은 없었고 다른 네임스페이스의 행도 표시되지 않았습니다. API 서버 watch는 공유 목록마다 하나로 줄었고 서버가 초당 보내는 이벤트 수도 줄었습니다. 700명일 때 최고 메모리 사용량의 중앙값은 기능을 껐을 때 353 MiB에서 켰을 때 295 MiB로 낮아졌습니다. OOM 종료나 재시작은 없었습니다. 100명일 때는 5 MiB 낮아져 반복 시험 사이의 편차와 비슷했습니다. 네임스페이스 셋에서 Deployment 권한을 비교하니 각 계정에는 `kubectl auth can-i`가 허용한 데이터만 표시됐습니다. 두 네임스페이스의 목록을 연 상태에서 한쪽 RoleBinding을 삭제하자 해당 네임스페이스의 데이터 수신은 17초 안에 멈췄고 다른 쪽은 계속 갱신됐습니다. 700명이 이 목록을 열어 둔 상태에서 k8s-service를 재시작하는 시험은 아직 기능을 켜고 실행하지 않았습니다. |
 | `gateway.servedByHeader` | false | alpha | 기능을 켠 상태에서 미검증 |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 기능을 켠 kind 개발 환경에서 100명이 동시에 화면을 여는 부하 시험(API 서버 대기와 거부를 FlowSchema별로 집계), EKS 클러스터에서 같은 부하로 시험 |

@@ -50,6 +50,22 @@ jobs:
       - name: test
         working-directory: ${{ matrix.module }}
         run: go test ./...
+      # The first rows' test faults (internal/ws/shared_first_rows_hooks.go, build tag firstrows_testhooks) are in a test
+      # build alone: the server built without the tag holds none of their names, and one built with it holds them, so
+      # the check does not pass for a name it cannot see.
+      - name: first rows' test faults outside the default build
+        if: matrix.module == 'services/k8s-service-go'
+        working-directory: ${{ matrix.module }}
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go vet -tags firstrows_testhooks ./internal/ws/
+          go build -o "$RUNNER_TEMP/server" ./cmd/server
+          go build -tags firstrows_testhooks -o "$RUNNER_TEMP/server-hooks" ./cmd/server
+          test "$(go tool nm "$RUNNER_TEMP/server" | grep -c firstRowsTestHook)" = 0
+          test "$(grep -a -c KUBEAST_TEST_FIRST_ROWS_ "$RUNNER_TEMP/server")" = 0
+          test "$(go tool nm "$RUNNER_TEMP/server-hooks" | grep -c firstRowsTestHook)" -gt 0
+          test "$(grep -a -c KUBEAST_TEST_FIRST_ROWS_ "$RUNNER_TEMP/server-hooks")" -gt 0
       # The image builds tool-server without cgo, where the jq child's address space limit is set (jq_limit_linux.go).
       - name: jq tests without cgo
         if: matrix.module == 'services/tool-server'
@@ -87,10 +103,11 @@ jobs:
       - name: internal/handler
         working-directory: services/k8s-service-go
         run: go test -race ./internal/handler/
-      # the crowds of the shared list reads (handler.SharedList), whose waiters a read of another request answers
+      # the crowds of the shared list reads (handler.SharedList), whose waiters a read of another request answers, and
+      # the live lists' first rows read in the same one read
       - name: internal/routes shared list reads
         working-directory: services/k8s-service-go
-        run: go test -race -run 'SharedList' ./internal/routes/
+        run: go test -race -run 'SharedList|FirstRows' ./internal/routes/
       - name: internal/nodeshells and internal/drains
         working-directory: services/k8s-service-go
         run: go test -race ./internal/nodeshells/ ./internal/drains/

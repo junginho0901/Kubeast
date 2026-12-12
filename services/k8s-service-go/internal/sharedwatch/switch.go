@@ -59,6 +59,12 @@ type Limits struct {
 	// ListReads is features.sharedWatch.listReads: a list screen's read of a kind whose live lists share a watch is
 	// read once as kubeast:cache for everyone asking it at one moment who may list it (SharesListReads).
 	ListReads bool
+	// FirstRows is features.sharedWatch.firstRows: a live list on a hub that asked for them gets its first rows over
+	// its socket from the list read once as kubeast:cache, instead of reading the list itself (SharesFirstRows).
+	FirstRows bool
+	// FirstRowsCheck is features.sharedWatch.firstRowsCheck: before first rows go, the list is read again as the
+	// person and they go only when the two are the same bytes (ChecksFirstRows).
+	FirstRowsCheck bool
 }
 
 func (l Limits) groupOn(group string) bool {
@@ -98,6 +104,12 @@ type Off struct {
 	// ListReads turns off the list reads read once for everyone (Limits.ListReads) alone, the watches still shared. A
 	// list stored before it reads false; a server before it reads the list without it.
 	ListReads bool `json:"listReads,omitempty"`
+	// FirstRows turns off the live lists' first rows (Limits.FirstRows) alone, the list reads and the watches still
+	// shared. A list stored before it reads false; a server before it reads the list without it.
+	FirstRows bool `json:"firstRows,omitempty"`
+	// CheckFirstRows turns on the first rows' compare mode (ChecksFirstRows), which only sends fewer of them: a list
+	// stored before it reads false; a server before it reads the list without it.
+	CheckFirstRows bool `json:"checkFirstRows,omitempty"`
 }
 
 // errNotAGroup and errNotAKind refuse an off list naming what no group holds: a reader keeps the switch it had.
@@ -177,6 +189,23 @@ func (s *Snapshot) SharesListReads(cluster, kind string) bool {
 		return false
 	}
 	return s.SharesKind(cluster, Kinds[kind], kind)
+}
+
+// SharesFirstRows says whether a live list of kind (a resource of Kinds) on cluster may get its first rows from the list
+// read once as kubeast:cache: the chart's firstRows is on, the off list does not turn them off, and the kind's list
+// reads are shared (SharesListReads), so every switch that turns a kind's reads back to each person turns its first
+// rows back too.
+func (s *Snapshot) SharesFirstRows(cluster, kind string) bool {
+	if s == nil || !s.limits.FirstRows || s.off.FirstRows {
+		return false
+	}
+	return s.SharesListReads(cluster, kind)
+}
+
+// ChecksFirstRows says whether first rows are compared with the person's own read before they go: the chart's
+// firstRowsCheck or the off list's checkFirstRows.
+func (s *Snapshot) ChecksFirstRows() bool {
+	return s != nil && (s.limits.FirstRowsCheck || s.off.CheckFirstRows)
 }
 
 // Any says whether anything may be shared under this reading's limits, read or not: off, the server makes no hub.
