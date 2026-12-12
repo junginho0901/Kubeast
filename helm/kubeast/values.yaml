@@ -1807,8 +1807,9 @@ features:
   # whose watch is shared gets its first rows over its open WebSocket, from
   # that one read of the list, after its person passes the same checks as
   # for the list read; the screen then does not read the list itself. Any
-  # check that does not pass, or a read that fails, and the screen reads it
-  # as before. The off list's firstRows turns them off alone.
+  # check that does not pass, a read that fails, or a list past 2 MiB, and the
+  # screen reads it as before; a list past 256 KiB comes in several frames.
+  # The off list's firstRows turns them off alone.
   # firstRowsCheck, with firstRows on: before first rows go, the list is read
   # again as the person, and they go only when the two are the same bytes —
   # for a first try of firstRows; it reads each list twice.

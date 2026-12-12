@@ -1,6 +1,8 @@
-# Upgrading from 0.8.3
+**English** | [한국어](ko/upgrade-0.8.4.md)
 
-**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change.
+# Upgrading from 0.8.3 to 0.8.4
+
+**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)).
 
 This page is for an install of 0.8.3: what changes by itself, which values are new, how to turn the first rows on and off, what happens while the pods roll, and how to go back.
 The upgrade command is the one in [Getting started](getting-started.md#upgrade), with this release's `--version`.
@@ -14,10 +16,49 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - The off list of `PUT /api/v1/sharedwatch/off` takes `firstRows` and `checkFirstRows` ([Operations](operations.md)).
 - The database schema stays at 37; there is no migration.
 - The target clusters need nothing new ([Target cluster requirements](cluster-requirements.md)).
+- The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
+- On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
+- A live list's socket that carries nothing is let go after 30 s instead of 60 s, and one that has not opened after 20 s; while the pods roll, a console and a k8s-service of different releases keep the 60 s ([1.3](#13-live-list-sockets), [3](#3-while-the-pods-roll)).
 
 ## 1. What changes by itself
 
-- Nothing a person sees: with `firstRows` off a list screen reads its list and reads it again after a RESYNC, as in 0.8.3.
+With the first rows off, the default, a list screen reads its list and reads it again after a RESYNC, as in 0.8.3. What follows changes without a new value, once the pods run 0.8.4.
+
+### 1.1 The Restart key
+
+- The role editor's Restart key (`resource.workload.restart`) opens the restart of a Deployment, StatefulSet or DaemonSet in the cluster it is held for, as `resource.<kind>.edit` does: Restart in the row menu and drawer header, `POST …/{kind}/{name}/restart`, and the AI's `k8s_rollout` with restart. In 0.8.3 the key was in the role editor and opened nothing.
+- It opens nothing else. Scale, Set image and the AI's pause, resume and undo ask what they asked.
+- Write and Admin restart as before, and Read holds neither. A custom role that holds the key without the kind's edit gets Restart after the upgrade. Take the key out of a role that should not restart.
+- The drawer still shows Restart only where the cluster lets the person patch the object. The restart still goes to the cluster as the person, with its `k8s.<kind>.restart` audit row, and Argo CD's guard asks the key as it asks the edit.
+- A refusal names both: `requires resource.deployment.edit permission in cluster "c", or resource.workload.restart` on the route, and `needs the permission resource.deployment.edit or resource.workload.restart` through the AI. A script that reads the refusal's text sees these words.
+
+### 1.2 Claude subscription runs
+
+- **Answer length**: a model setting whose options hold an answer length (`max_tokens`, Admin → AI Models "Answer length", a `ModelConfig`'s `spec.maxTokens`) limits the output of each Claude Code run of that setting and of its Test (`CLAUDE_CODE_MAX_OUTPUT_TOKENS`). Claude Code lowers a number above the model's own cap to that cap. In 0.8.3 the field was off for a subscription and a value the options held was not used. Clear it to keep Claude Code's own length: with a small limit, Claude Code 2.1.330, which the image runs, can compact a conversation or say "Prompt is too long" after a response cut before it wrote any text ([Features](features.md)).
+- **A cut answer**: Claude Code goes on with an answer cut at its length itself, up to 3 times. Kubeast now shows, saves and checks the parts as one answer, where each part started a new paragraph and the cause question mode's checks, `ai.causeNaming`, the answer kept for the cause conclusion and an alert investigation's report read the last part alone. An answer still cut after that stands as written with the finish reason `length`, as with an API key, and an alert investigation's report is marked as cut. In 0.8.3 it was a failed answer showing `API Error: Claude's response exceeded the … output token maximum`.
+- **Tokens of a failed run**: a Claude Code run that fails (an error result, a run that stops or runs out of time) counts what its model responses had used, so AI Usage and the chat token budgets count it. In 0.8.3 a failed run counted none. A run's tokens are still not known when Claude Code was busy, when the client leaves or when an investigation's own time ends during the run.
+- **Session file**: each run is started with `--no-session-persistence`, so Claude Code writes no session transcript (the prompt with a question's files and images, the tool results) into the run's temporary directory on ai-service's `/tmp` volume. In 0.8.3 it wrote one for each run, deleted with the directory when the run ended. The console shows nothing new. Claude Code 2.1.330 in this release's `-claude-code` image takes the flag. If you run ai-service from an image of your own (`images.aiService`, `ai.providers.claudeCode.imageTagSuffix`), check that its `claude --help` lists `--no-session-persistence` before you upgrade.
+- **A question that did not reach Claude Code**: a question with images whose one line the SDK could not write to Claude Code fails saying `the question (N MiB written as one line) did not reach Claude Code`, where it said only `Claude Code ended without a result`. A run that ends without a result also gives the last lines Claude Code wrote to stderr, masked.
+- **`ai.debugDump`**: with it on, AI Chat's tool calls on a subscription are logged with their arguments, masked, as with an API key, so the log has more lines.
+- **Cause conclusion**: with `ai.causeMode`, Admin → AI Models "Which model answers" also takes a Claude subscription setting for the cause conclusion, which 0.8.3 refused with 400. Nothing changes until you choose one.
+
+### 1.3 Live list sockets
+
+- k8s-service sends a live list socket that asks for them (the console asks, with `alive=1`) an ALIVE frame first and then one every 10 s, where it sent one with each 25 s ping. The frame names that beat: `{"type":"ALIVE","path":"","query":"","everyMs":10000}`. A socket that does not ask gets the frames it got before.
+- The console lets a socket go and opens another when three beats pass with no frame (30 s), where it waited 60 s. It does the same when a socket has not opened within 20 s, whatever release its k8s-service runs, without an error on the page.
+- For a k8s-service whose frame names no beat, or a beat outside 1 to 25 s, the console keeps the 60 s ([3](#3-while-the-pods-roll)).
+
+### 1.4 Screens
+
+- AI Chat: a question the server refused while you were in another conversation comes back in the input with its files when you open its conversation again, with a "Not sent" line giving the reason. A question refused in the open conversation gets its files back too, unless the input already holds other files, where 0.8.3 asked you to attach them again. The floating chat still asks you to attach them again.
+- The floating chat: a question sent from a suggestion button that the server refused goes back to the input, unless something was typed there meanwhile.
+- A long file name in a chat chip is cut in the middle, so its extension stays in view.
+- The heading of a cause answer's ruled-out hypotheses shows in the console's language, whatever language the question was in.
+- Cluster View's pod menu closes on a scroll of the page or of a box holding its pod card, not on any scroll.
+- On Access review, a roles table wider than its box no longer widens the page.
+
+### 1.5 Metrics and the off list
+
 - `/metrics` of each k8s-service pod lists the two new families with every series at 0. A dashboard or an alert that counts a service's series sees them.
 - An off list written by this release keeps the two new fields only when they are `true`, so a list that does not set them is the bytes 0.8.3 wrote.
 
@@ -41,13 +82,17 @@ With `firstRows` on, a live list of a kind whose list reads are shared gets its 
 
 2. Upgrade with `--reset-then-reuse-values`. k8s-service gains `SHARED_WATCH_FIRST_ROWS` and `SHARED_WATCH_FIRST_ROWS_CHECK`, so its pods roll once.
 3. With `firstRowsCheck` on, first rows go only when the person's own read gives the same bytes. `kubeast_shared_first_rows_check_total{result="differ"}` should stay at 0; a `differ` writes one log line with the lengths, the row counts and where the two reads first differ, never a row. Compare mode reads each list twice, so turn `firstRowsCheck` off once it has run under your crowds.
-4. `kubeast_shared_first_rows_total{result="sent"}` grows while people open lists. Its `none` and `dropped` reasons say which lists still read as before and why ([Metrics](metrics.md)).
+4. `kubeast_shared_first_rows_total{result="sent"}` grows while people open lists. Its `none` and `dropped` reasons say which lists still read as before and why ([Metrics](metrics.md)). A list longer than 2 MiB always reads as before (`big`), and one longer than 256 KiB comes in several frames.
 
 ## 3. While the pods roll
 
 - The screens ask for first rows only once `GET /api/v1/cluster/features` has said `firstRows`. While pods with it on and pods with it off serve together (turning it on or off, or going back to 0.8.3), a screen that asks a pod that does not send them reads the list itself: at once on a shared watch, whose pod sends a RESYNC without first rows, and after up to 15 s on a list with a watch of its own that has no update yet.
 - A screen of 0.8.3 asks for no first rows, so it reads its lists as before on any pod.
 - In every case the rows a screen shows come from the person's own read or from first rows that passed that person's checks.
+- **Live list sockets**: each socket takes its wait from the first frame of the k8s-service it reached, so a socket that reconnects to a pod of the other release takes that pod's.
+  - A console of 0.8.3 (a tab loaded before the upgrade, until it reloads) in front of a k8s-service of 0.8.4 reads the ALIVE frames by their type and leaves `everyMs` alone. It keeps its 60 s wait and its 10 s wait for the first frame, and has no 20 s wait for the open: a socket whose upgrade never comes waits for the gateway's 75 s, as in 0.8.3.
+  - A console of 0.8.4 in front of a k8s-service of 0.8.3 (a pod not rolled yet, or after a rollback) gets frames that name no beat, so it keeps the 60 s for that socket. The 20 s wait for the open holds whatever the server.
+- **The Restart key**: until every k8s-service, tool-server and ai-service pod runs 0.8.4, a restart with the key alone can reach a pod of 0.8.3, which refuses it with 403 and asks the kind's edit. A console of 0.8.3 does not show Restart for the key alone.
 
 ## 4. Turning them off
 
@@ -63,3 +108,6 @@ helm rollback kubeast <revision> -n kubeast
 
 - **Database**: nothing to move or undo; the schema is 37 on both sides.
 - **Shared live lists**: 0.8.3 reads the `rows` field a screen sends as nothing, and an off list holding `firstRows` or `checkFirstRows` without them. The screens read their lists as in 0.8.3 once the pods have rolled ([3](#3-while-the-pods-roll)).
+- **The Restart key** opens nothing again: a role that restarted with the key alone loses Restart, on its button and through the AI.
+- **Claude subscription**: 0.8.3 does not use a setting's answer length, writes a session transcript for each run in its temporary directory, counts no tokens for a failed run and shows an answer Claude Code stopped going on with as failed. A Claude subscription chosen for the cause conclusion stays chosen, and 0.8.3 keeps the reading model's answer, its record saying `unusable`.
+- **Live list sockets**: the console of 0.8.3 waits 60 s again ([3](#3-while-the-pods-roll)).

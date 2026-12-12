@@ -24,11 +24,12 @@ type sharedAnswer struct {
 	status int
 	body   bytes.Buffer
 	// started is when the run began, for the live lists' first rows (FirstRowsBody.Started); rowsOnce counts, once for
-	// every socket they are sent on, the items of the JSON array the body is (firstRows).
+	// every socket they are sent on, the items of the JSON array the body is and cuts a long one into parts (firstRows).
 	started   time.Time
 	rowsOnce  sync.Once
 	rowsCount int
 	rowsArray bool
+	rowsParts [][2]int
 }
 
 func (a *sharedAnswer) Header() http.Header { return a.header }
