@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type NetworkPolicyInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -52,11 +53,11 @@ export default function NetworkPolicies() {
 
   const { data: policies, isLoading } = useQuery({
     queryKey: ['network', 'networkpolicies', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllNetworkPolicies(false)
         : api.getNetworkPolicies(selectedNamespace, false)
-    ),
+    )),
   })
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()

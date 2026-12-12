@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation, Trans } from 'react-i18next'
 import { api, type RuntimeClassInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -55,7 +56,7 @@ export default function RuntimeClasses() {
 
   const { data: runtimeClasses, isLoading } = useQuery({
     queryKey: ['cluster', 'runtimeclasses'],
-    queryFn: () => api.getRuntimeClasses(false),
+    queryFn: rowsFirst(() => api.getRuntimeClasses(false)),
   })
   const canCreate = useCanCreate('resource.runtimeclass.create', { group: 'node.k8s.io', resource: 'runtimeclasses' })
 

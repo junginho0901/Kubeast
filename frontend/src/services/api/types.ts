@@ -795,6 +795,8 @@ export interface ClusterFeatures {
   networkFlowMonitor?: { enabled: boolean; clusters: string[] }
   // Chart modules.<name>.enabled: the modules on, console first, the same on every cluster (modules/useModulesOn).
   modules?: { enabled?: string[] }
+  // Chart features.sharedWatch.firstRows (with listReads): a shared list's first rows come over its watch's socket (services/firstRows).
+  sharedWatch?: { firstRows?: boolean }
 }
 
 // Policy reports (wgpolicyk8s.io/v1alpha2 PolicyReport / ClusterPolicyReport as Kyverno and others write them).

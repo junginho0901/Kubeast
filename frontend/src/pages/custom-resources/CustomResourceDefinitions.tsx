@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation, Trans } from 'react-i18next'
 import { api, type CRDInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -41,7 +42,7 @@ export default function CustomResourceDefinitions() {
 
   const { data: crds, isLoading } = useQuery({
     queryKey: ['custom-resources', 'crds'],
-    queryFn: () => api.getCRDs(false),
+    queryFn: rowsFirst(() => api.getCRDs(false)),
   })
   const canCreate = useCanCreate('resource.crd.create', { group: 'apiextensions.k8s.io', resource: 'customresourcedefinitions' })
 

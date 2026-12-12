@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type PVCInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -47,7 +48,7 @@ export default function PersistentVolumeClaims() {
 
   const { data: pvcs, isLoading } = useQuery({
     queryKey: ['storage', 'pvcs', selectedNamespace],
-    queryFn: () => api.getPVCs(selectedNamespace === 'all' ? undefined : selectedNamespace, false),
+    queryFn: rowsFirst(() => api.getPVCs(selectedNamespace === 'all' ? undefined : selectedNamespace, false)),
   })
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()

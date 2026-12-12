@@ -380,6 +380,31 @@ describe('WebSocketMultiplexer', () => {
     expect(onB).toHaveBeenCalledTimes(2)
   })
 
+  it('a list that asked for its first rows asks for them on the next socket too, saying it missed the gap', async () => {
+    const mux = new WebSocketMultiplexer()
+    const withRows = { type: 'REQUEST' as const, clusterId: 'self', path: '/apis/apps/v1/namespaces/demo/deployments', query: 'watch=1', rows: true }
+    const listener = vi.fn()
+    const p = mux.subscribe(withRows, listener)
+    await flush()
+    const ws = MockWebSocket.instances[0]
+    ws.simulateOpen()
+    await p
+    expect(ws.sent.map((m) => JSON.parse(m))).toEqual([withRows])
+    // a frame of its first rows answers the watch
+    ws.simulateMessage({ type: 'ROWS_NONE', clusterId: 'self', path: withRows.path, query: withRows.query, n: 1, data: { reason: 'off' } })
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(mux.answers('self', withRows.path, withRows.query)).toBe(true)
+
+    ws.simulateServerClose()
+    await vi.advanceTimersByTimeAsync(1000)
+    await flush()
+    const ws2 = MockWebSocket.instances[1]
+    ws2.simulateOpen()
+    await flush()
+    expect(ws2.sent.map((m) => JSON.parse(m))).toEqual([{ ...withRows, resync: true }])
+    mux.close()
+  })
+
   // During an upgrade a new screen can talk to a server that does not name the cluster yet.
   it('a frame naming no cluster still reaches the subscription of its path and query', async () => {
     const mux = new WebSocketMultiplexer()
@@ -905,6 +930,25 @@ describe('WebSocketMultiplexer', () => {
       await vi.advanceTimersByTimeAsync(60_000)
       expect(requests(ws).length).toBeGreaterThanOrEqual(2)
       expect(requests(ws)[1]).toEqual({ ...msg, resync: true })
+    })
+
+    it('a list that asked for its first rows asks for them again when it asks for its place again', async () => {
+      resetWatchProblems()
+      const mux = new WebSocketMultiplexer()
+      const withRows = { ...msg, rows: true }
+      const p = mux.subscribe(withRows, vi.fn())
+      await flush()
+      const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1]
+      ws.simulateOpen()
+      await p
+      ws.simulateMessage(refusal)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(requests(ws)[0]).toEqual(withRows)
+      expect(requests(ws)[1]).toEqual({ ...withRows, resync: true })
+      // the place: its turn of first rows opens
+      ws.simulateMessage({ type: 'RESYNC', clusterId: msg.clusterId, path: msg.path, query: msg.query, n: 1, data: { rows: true } })
+      expect(getWatchProblem()).toBeUndefined()
+      expect(mux.answers(msg.clusterId, msg.path, msg.query)).toBe(true)
     })
 
     it('asks no sooner than half its first wait and at a time of its own, so a crowd refused together does not ask together', async () => {

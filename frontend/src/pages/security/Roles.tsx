@@ -4,6 +4,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { api, type RoleInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -53,10 +54,10 @@ export default function Roles() {
 
   const { data: roles, isLoading } = useQuery({
     queryKey: ['security', 'roles', selectedNamespace],
-    queryFn: () =>
+    queryFn: rowsFirst(() =>
       selectedNamespace === 'all'
         ? api.getAllRoles(false)
-        : api.getRoles(selectedNamespace, false),
+        : api.getRoles(selectedNamespace, false)),
   })
   const canCreate = useCanCreate('resource.role.create', { group: 'rbac.authorization.k8s.io', resource: 'roles', namespace: selectedNamespace })
 

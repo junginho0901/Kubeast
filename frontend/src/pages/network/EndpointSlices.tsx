@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type EndpointSliceInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { rowsFirst } from '@/services/firstRows'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -50,11 +51,11 @@ export default function EndpointSlices() {
 
   const { data: endpointSlices, isLoading } = useQuery({
     queryKey: ['network', 'endpointslices', selectedNamespace],
-    queryFn: () => (
+    queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
         ? api.getAllEndpointSlices(false)
         : api.getEndpointSlices(selectedNamespace, false)
-    ),
+    )),
   })
   const canCreate = useCanCreate('resource.endpointslice.create', { group: 'discovery.k8s.io', resource: 'endpointslices', namespace: selectedNamespace })
 
