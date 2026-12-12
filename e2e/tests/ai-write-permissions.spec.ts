@@ -8,9 +8,11 @@ import { sessionToken } from './session-token'
 
 // Pod exec and a rollout undo ask for the screens' permissions through the AI too (resource.pod.exec,
 // resource.workload.rollback, next to ai.tool.*): over MCP and in the chat, Write is not offered exec and is told what
-// is missing, while Admin and a custom role holding them go on. Every write tool's audit row says what it was asked to
-// do, credentials masked; a read tool's row stays metadata only; an AI exec is also a k8s.pod.exec row. What is held is
-// what the cluster shows (kubectl) and what the audit API returns, never only that a call answered.
+// is missing, while Admin and a custom role holding them go on. A workload's restart takes the role editor's Restart key
+// (resource.workload.restart) as well as the kind's edit, and the key opens nothing else. Every write tool's audit row
+// says what it was asked to do, credentials masked; a read tool's row stays metadata only; an AI exec is also a
+// k8s.pod.exec row. What is held is what the cluster shows (kubectl) and what the audit API returns, never only that a
+// call answered.
 
 const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
@@ -332,6 +334,80 @@ test.describe('AI write tools ask for the screens permissions', () => {
     } finally {
       for (const id of users) await request.delete(`/api/v1/auth/admin/users/${id}`, { headers: bearer(admin), failOnStatusCode: false })
       for (const id of roles) await request.delete(`/api/v1/auth/admin/roles/${id}`, { headers: bearer(admin), failOnStatusCode: false })
+      tryKubectl(`delete namespace ${ns} --wait=false`)
+    }
+  })
+
+  test('a custom role with the Restart key restarts a Deployment through the AI and nothing more; the same role without it is refused with both permissions named', async ({ request }) => {
+    test.setTimeout(240_000)
+    const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
+    await mcpWriteOn(request, admin)
+    const s = stamp()
+    const ns = `e2e-aiw-r-${s}`
+    const users: string[] = []
+    const roles = withUndo<number[]>([], async (ids) => { for (const id of ids) await request.delete(`/api/v1/auth/admin/roles/${id}`, { headers: bearer(admin), failOnStatusCode: false }) })
+    const bindings = withUndo<string[]>([], (names) => { for (const name of names) { tryKubectl(`delete clusterrolebinding ${name} --ignore-not-found`); tryKubectl(`delete clusterrole ${name} --ignore-not-found`) } })
+    // The cluster lets both roles' groups edit in the namespace, as auth.impersonation.customRoles and a RoleBinding
+    // would, so what differs between them is the app's answer alone.
+    async function role(name: string, permissions: string[]) {
+      const res = await request.post('/api/v1/auth/admin/roles', { headers: bearer(admin), data: { name, description: 'e2e', permissions } })
+      expect(res.status(), await res.text()).toBeLessThan(300)
+      roles.push((await res.json()).id)
+      bindings.push(`${name}-imp`)
+      kubectl(`create clusterrole ${name}-imp --verb=impersonate --resource=groups --resource-name=kubeast:role:${name}`)
+      kubectl(`create clusterrolebinding ${name}-imp --clusterrole=${name}-imp --serviceaccount=kubeast:k8s-service --serviceaccount=kubeast:tool-server`)
+      kubectl(`-n ${ns} create rolebinding ${name} --clusterrole=edit --group=kubeast:role:${name}`)
+    }
+    async function person(tag: string, grant: string) {
+      const email = `e2e-aiw-${tag}-${s}@kubeast.local`
+      users.push(await createUser(request, admin, email, grant))
+      return { token: await login(request, email, PW), email }
+    }
+    const restart = { action: 'restart', resource_type: 'deployment', resource_name: 'web', namespace: ns }
+    try {
+      fixture(ns)
+      const withKey = `e2e-aiw-restart-${s}`
+      const withoutKey = `e2e-aiw-norestart-${s}`
+      await role(withKey, ['ai.mcp.use', 'ai.tool.*', 'resource.*.read', 'resource.workload.restart'])
+      await role(withoutKey, ['ai.mcp.use', 'ai.tool.*', 'resource.*.read'])
+      const holder = await person('rkey', withKey)
+      const other = await person('rnone', withoutKey)
+      expect(kubectl(`-n ${ns} auth can-i patch deployments --as=e2e --as-group=kubeast:role:${withoutKey}`), 'the cluster would let it').toBe('yes')
+
+      // Without the key: refused before kubectl, the kind's edit and the key both named, the Deployment as it was.
+      const refused = await callTool(request, other.token, 'k8s_rollout', restart)
+      expect(refused.isError).toBe(true)
+      expect(refused.content[0].text).toContain('needs the permission resource.deployment.edit or resource.workload.restart in cluster')
+      expect(restartedAt(ns), 'no restart').toBe('')
+
+      // With it: the restart goes, and the cluster shows it.
+      const ran = await callTool(request, holder.token, 'k8s_rollout', restart)
+      expect(ran.isError, ran.content[0].text).toBeFalsy()
+      await expect.poll(() => restartedAt(ns), { timeout: 30_000 }).not.toBe('')
+
+      // It opens nothing more: a pause and a scale ask the kind's edit alone.
+      const pause = await callTool(request, holder.token, 'k8s_rollout', { ...restart, action: 'pause' })
+      expect(pause.isError).toBe(true)
+      expect(pause.content[0].text).toContain('needs the permission resource.deployment.edit in cluster')
+      expect(kubectl(`-n ${ns} get deployment web -o jsonpath={.spec.paused}`), 'not paused').toBe('')
+      const scale = await callTool(request, holder.token, 'k8s_scale', { resource_type: 'deployment', resource_name: 'web', namespace: ns, replicas: 2 })
+      expect(scale.isError).toBe(true)
+      expect(scale.content[0].text).toContain('needs the permission resource.deployment.edit in cluster')
+      expect(kubectl(`-n ${ns} get deployment web -o jsonpath={.spec.replicas}`), 'not scaled').toBe('1')
+
+      const refusedRow = (await auditRows(request, admin, 'ai.mcp.call', other.email)).find((r) => r.after.rollout_action === 'restart')
+      expect(refusedRow?.result).toBe('failure')
+      expect(refusedRow?.error).toContain('resource.workload.restart')
+      const rows = await auditRows(request, admin, 'ai.mcp.call', holder.email)
+      expect(rows.find((r) => r.after.rollout_action === 'restart')?.result).toBe('success')
+      expect(rows.find((r) => r.after.rollout_action === 'pause')?.result).toBe('failure')
+    } finally {
+      for (const id of users) await request.delete(`/api/v1/auth/admin/users/${id}`, { headers: bearer(admin), failOnStatusCode: false })
+      for (const id of roles) await request.delete(`/api/v1/auth/admin/roles/${id}`, { headers: bearer(admin), failOnStatusCode: false })
+      for (const name of bindings) {
+        tryKubectl(`delete clusterrolebinding ${name} --ignore-not-found`)
+        tryKubectl(`delete clusterrole ${name} --ignore-not-found`)
+      }
       tryKubectl(`delete namespace ${ns} --wait=false`)
     }
   })

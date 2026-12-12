@@ -1813,10 +1813,12 @@ features:
   # firstRowsCheck, with firstRows on: before first rows go, the list is read
   # again as the person, and they go only when the two are the same bytes —
   # for a first try of firstRows; it reads each list twice.
-  # Stage: alpha, tested on 0.8.2's code on a 1,000-node simulated cluster: enabled, nodes, clusterScoped and
-  # namespaced on, 100 and 700 people opening the lists and a k8s-service restart under 700; not run yet: listReads
-  # beyond the unit tests, firstRows and firstRowsCheck, and the runs docs/configuration.md "Stages of new values"
-  # lists as not run.
+  # Stage: alpha, every switch off by default. On a 1,000-node simulated cluster: enabled, nodes, clusterScoped and
+  # namespaced on 0.8.2's code (100 and 700 people opening the lists, a k8s-service restart under 700), and listReads
+  # (100 and 700 people); listReads was also read by nine accounts and compared byte for byte with their own reads.
+  # firstRows (needs listReads) and firstRowsCheck (needs firstRows), as the chart checks: their unit and e2e tests
+  # run, and their first rows were compared byte for byte with each person's own read on earlier code of 0.8.4.
+  # docs/configuration.md "Stages of new values" lists what each has not run yet.
   sharedWatch:
     enabled: false
     nodes: false
