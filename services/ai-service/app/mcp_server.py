@@ -28,17 +28,21 @@ from typing import Any, Dict, Iterable, List, Optional
 import anyio
 import jsonschema
 from fastapi import HTTPException
+from pydantic import AnyHttpUrl
 from mcp.server.auth.middleware.auth_context import AuthContextMiddleware, get_access_token
 from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend, RequireAuthMiddleware
 from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
+from starlette.authentication import AuthenticationError
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.authentication import AuthenticationMiddleware
+from starlette.requests import HTTPConnection
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.security import TokenPayload, decode_access_token
+from app.security import TokenPayload, decode_access_token, hop_headers
 from app.services.ai.permissions import app_permission_error, missing_permissions, namespace_scope_error, token_may_call
 from app.services.ai import features as feature_gate
 from app.services.ai.access import with_mode
@@ -55,7 +59,7 @@ from app.services.tool_server_client import ToolServerClient
 
 logger = logging.getLogger(__name__)
 
-from app.mcp_flags import MCP_PATH, mcp_enabled, mcp_write_tools_enabled  # noqa: F401 — re-exported for callers and tests
+from app.mcp_flags import MCP_PATH, mcp_enabled, mcp_oauth_issuer, mcp_write_tools_enabled, resource_metadata_url  # noqa: F401 — re-exported for callers and tests
 
 MCP_PERMISSION = "ai.mcp.use"
 AUDIT_ACTION = "ai.mcp.call"
@@ -212,6 +216,25 @@ def payload_of(token: AccessToken) -> TokenPayload:
     )
 
 
+class TokenUnverifiable(AuthenticationError):
+    """The token could not be checked right now (auth-service cannot answer): not a verdict on the token. The app answers it
+    with 503 and Retry-After, where an unknown or wrong token gets the SDK's 401."""
+
+    def __init__(self, retry_after: str):
+        super().__init__("Session could not be checked; try again")
+        self.retry_after = retry_after
+
+
+def _unverifiable_answer(conn: HTTPConnection, exc: Exception) -> Response:
+    if isinstance(exc, TokenUnverifiable):
+        return JSONResponse(
+            {"error": "temporarily_unavailable", "error_description": str(exc)},
+            status_code=503,
+            headers={"Retry-After": exc.retry_after},
+        )
+    return JSONResponse({"error": "invalid_token"}, status_code=400)
+
+
 class KubeastTokenVerifier:
     """TokenVerifier for the SDK's bearer middleware.
 
@@ -239,7 +262,9 @@ class KubeastTokenVerifier:
             try:
                 payload = await anyio.to_thread.run_sync(decode_access_token, jwt_token)
                 break
-            except HTTPException:
+            except HTTPException as e:
+                if e.status_code == 503:
+                    raise TokenUnverifiable((e.headers or {}).get("Retry-After", "5")) from e
                 # A cached exchange goes stale when auth-service revokes the user's
                 # tokens (a role change, an approved access request): exchange once
                 # more so the new permissions apply now, not after the cache TTL.
@@ -542,7 +567,7 @@ class KubeastMCPServer(MCPServer):
             res = await self._clusters.post(
                 "/api/v1/auth/access-requests",
                 json={"cluster_id": cluster, "role": args["role"], "duration_minutes": int(args["duration_minutes"]), "reason": str(args["reason"])},
-                headers={"Authorization": f"Bearer {token.token}", "X-Requested-With": "XMLHttpRequest"},
+                headers={"Authorization": f"Bearer {token.token}", "X-Requested-With": "XMLHttpRequest", **hop_headers(token.token)},
             )
             body = res.json() if res.content else {}
             if res.status_code >= 400:
@@ -561,7 +586,7 @@ class KubeastMCPServer(MCPServer):
             # accessibleOnly: the clusters the caller holds a grant on (the admin-only
             # listing without it answers 403 for everyone else).
             res = await self._clusters.get(
-                "/api/v1/clusters", params={"accessibleOnly": "true"}, headers={"Authorization": f"Bearer {token.token}"}
+                "/api/v1/clusters", params={"accessibleOnly": "true"}, headers={"Authorization": f"Bearer {token.token}", **hop_headers(token.token)}
             )
             res.raise_for_status()
             items = (res.json() or {}).get("items") or []
@@ -604,8 +629,10 @@ def build_mcp_app(server: KubeastMCPServer, verifier: Optional[KubeastTokenVerif
     """The ASGI app for MCP_PATH: bearer auth around the SDK's Streamable HTTP app.
 
     The SDK's own auth setup also advertises an OAuth authorization server
-    (RFC 9728 metadata); Kubeast has none, so the same middleware is stacked
-    here without it — a missing or invalid token gets a plain 401.
+    (RFC 9728 metadata); the same middleware is stacked here without it. A
+    missing or invalid token gets a plain 401, unless the chart's
+    mcp.oauth.enabled is on: then the 401 carries resource_metadata, and
+    main.py serves that document (auth-service is the authorization server).
     """
     inner = server.streamable_http_app(
         streamable_http_path=MCP_PATH,
@@ -616,9 +643,14 @@ def build_mcp_app(server: KubeastMCPServer, verifier: Optional[KubeastTokenVerif
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
     verifier = verifier or KubeastTokenVerifier()
+    # With OAuth sign-in on, the 401 names the resource metadata (RFC 9728 §5.1) so a client can find the
+    # authorization server; with it off the 401 is the plain one as before.
+    issuer = mcp_oauth_issuer()
+    metadata_url = AnyHttpUrl(resource_metadata_url(issuer)) if issuer else None
     return AuthenticationMiddleware(
-        AuthContextMiddleware(RequireAuthMiddleware(_as_the_chat_streams(inner), required_scopes=[])),
+        AuthContextMiddleware(RequireAuthMiddleware(_as_the_chat_streams(inner), required_scopes=[], resource_metadata_url=metadata_url)),
         backend=BearerAuthBackend(verifier),
+        on_error=_unverifiable_answer,
     )
 
 

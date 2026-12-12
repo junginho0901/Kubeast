@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 import os
@@ -50,6 +51,7 @@ AUTH_TOKEN_VERSION_URL = os.getenv(
 )
 TOKEN_VERSION_CACHE_SECONDS = 30.0
 TOKEN_VERSION_STALE_SECONDS = 300.0
+OAUTH_GRANT_AKID_PREFIX = "oauth:"
 SESSION_UNREADABLE_RETRY_AFTER = 5
 # A user whose version auth-service could not read is answered from that failure for this long without asking again
 # (pkg/auth TokenVersionFailurePause), so an outage does not send each of the user's requests to auth-service.
@@ -137,12 +139,16 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
     with _tv_lock:
         cached = _tv_cache.get(key)
         paused_until = _tv_paused.get(key, 0.0)
-    if cached and now - cached[1] < TOKEN_VERSION_CACHE_SECONDS and claimed <= cached[0]:
+    # A token made for an OAuth grant is never answered from the cache: a grant ended by a reused refresh token or by
+    # its person stops its access token at the next request (one lookup per request of such a token).
+    if cached and not akid.startswith(OAUTH_GRANT_AKID_PREFIX) and now - cached[1] < TOKEN_VERSION_CACHE_SECONDS and claimed <= cached[0]:
         _compare_token_version(claimed, cached[0], sign_in, cached[2])
         return
+    # A token made for an OAuth grant is not bridged over an outage: with no answer from auth-service it is refused (503).
+    bridgeable = None if akid.startswith(OAUTH_GRANT_AKID_PREFIX) else cached
     if now < paused_until:
         # auth-service could not read this user's version a moment ago: answered as that failure, not asked again yet.
-        _outage_verdict(claimed, sign_in, cached, now)
+        _outage_verdict(claimed, sign_in, bridgeable, now)
         return
     try:
         current, signed_out = _fetch_token_version(token, user_id)
@@ -158,7 +164,7 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
         return
     except Exception:
         _pause_after_failure(key)
-        _outage_verdict(claimed, sign_in, cached, now)
+        _outage_verdict(claimed, sign_in, bridgeable, now)
         return
     with _tv_lock:
         _tv_cache[key] = (current, now, signed_out)
@@ -351,6 +357,29 @@ AUTH_COOKIE_NAME = os.getenv("AUTH_COOKIE_NAME", "kubeast.token")
 CSRF_HEADER = "x-requested-with"
 CSRF_HEADER_VALUE = "XMLHttpRequest"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# The start of the JWT header of a token made for an OAuth grant; such a token travels in the Authorization header only.
+OAUTH_TOKEN_MARKER = "eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn"
+INTERNAL_TOKEN_HEADER = "X-Internal-Token"
+
+
+def is_oauth_marked(value: str) -> bool:
+    return OAUTH_TOKEN_MARKER in (value or "")
+
+
+def hop_headers(authorization: str) -> Dict[str, str]:
+    """The header a call to another service adds when it forwards a token made for an OAuth grant: the services' internal
+    token, which a service asks for with such a token. Any other credential goes out with no header added."""
+    if not is_oauth_marked(authorization):
+        return {}
+    token = os.getenv("INTERNAL_API_TOKEN", "").strip()
+    return {INTERNAL_TOKEN_HEADER: token} if token else {}
+
+
+def marked_token_hop_allowed(request: Request) -> bool:
+    """True when the request carries the services' internal token, compared in constant time; an unset secret allows none."""
+    want = os.getenv("INTERNAL_API_TOKEN", "").strip()
+    got = request.headers.get(INTERNAL_TOKEN_HEADER, "").strip()
+    return bool(want) and bool(got) and hmac.compare_digest(got.encode(), want.encode())
 
 
 def bearer_or_cookie(request: Request) -> str:
@@ -363,10 +392,14 @@ def bearer_or_cookie(request: Request) -> str:
     """
     authorization = request.headers.get("authorization")
     if authorization:
+        if is_oauth_marked(authorization) and not marked_token_hop_allowed(request):
+            raise HTTPException(status_code=401, detail="Invalid token")
         return authorization
     token = request.cookies.get(AUTH_COOKIE_NAME, "")
     if not token:
         raise HTTPException(status_code=401, detail="Missing Authorization header")
+    if is_oauth_marked(token):
+        raise HTTPException(status_code=401, detail="Invalid token")
     if request.method.upper() not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != CSRF_HEADER_VALUE:
         raise HTTPException(status_code=403, detail="Missing X-Requested-With header")
     return f"Bearer {token}"

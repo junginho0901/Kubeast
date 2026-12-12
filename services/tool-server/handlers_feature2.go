@@ -67,8 +67,9 @@ func k8sServiceWithBody(ctx context.Context, headers http.Header, method, path s
 	if userAgent != "" {
 		req.Header.Set("User-Agent", userAgent)
 	}
-	if auth := headers.Get("Authorization"); auth != "" {
-		req.Header.Set("Authorization", auth)
+	if authorization := headers.Get("Authorization"); authorization != "" {
+		req.Header.Set("Authorization", authorization)
+		setMarkedHop(req, authorization)
 	}
 	resp, err := doTraced(featureHTTP, req)
 	if err != nil {

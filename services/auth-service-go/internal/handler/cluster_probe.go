@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
 )
@@ -32,7 +33,7 @@ func validateKubeconfigStatic(kubeconfig string, execAllow []string) error {
 func forwardCallerCredential(r *http.Request, req *http.Request, cookieName string) {
 	if authz := r.Header.Get("Authorization"); authz != "" {
 		req.Header.Set("Authorization", authz)
-	} else if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
+	} else if c, err := r.Cookie(cookieName); err == nil && c.Value != "" && !auth.IsOAuthMarked(c.Value) {
 		req.Header.Set("Authorization", "Bearer "+c.Value)
 	}
 }

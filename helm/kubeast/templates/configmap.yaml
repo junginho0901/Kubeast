@@ -218,6 +218,10 @@ data:
   AI_CLAUDE_CODE_MAX_TURNS: {{ .Values.ai.providers.claudeCode.maxTurns | quote }}
   MCP_ENABLED: {{ .Values.mcp.enabled | quote }}
   MCP_WRITE_TOOLS: {{ .Values.mcp.writeTools | quote }}
+  {{- if eq (include "kubeast.mcpOAuth" .) "true" }}
+  MCP_OAUTH_ENABLED: "true"
+  MCP_OAUTH_ISSUER: {{ .Values.mcp.oauth.issuer | trimSuffix "/" | quote }}
+  {{- end }}
   AUDIT_STDOUT: {{ .Values.audit.stdout | quote }}
   METRICS_ENABLED: {{ .Values.metrics.enabled | quote }}
   AUDIT_FAIL_CLOSED: {{ .Values.audit.failClosed | quote }}

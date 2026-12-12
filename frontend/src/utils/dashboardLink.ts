@@ -1,16 +1,17 @@
-import type { ClusterFeatures } from '@/services/api'
+import type { ClusterFeatures, PrometheusStatus } from '@/services/api'
 import { prometheusReadable } from '@/hooks/usePrometheusQuery'
 
 // The links from console screens into the dashboards module's screens. A link is drawn only while all of these hold:
-// the module is on, the cluster's Prometheus is on and open to the caller, and the caller may read pods. Anything
-// else draws nothing.
+// the module is on, the cluster's Prometheus is on and open to the caller, this cluster has a metrics source
+// (its status says available), and the caller may read pods. Anything else, including a status not yet answered,
+// draws nothing.
 
 export const DASHBOARDS_MODULE = 'dashboards'
 export const METRICS_PATH = '/metrics'
 
 // routes: the addresses (without the leading slash) the modules on serve; the link needs the Metrics screen among them.
-export function dashboardLinkOn(modules: readonly string[], features: ClusterFeatures | undefined, mayRead: boolean, routes: readonly string[]): boolean {
-  return mayRead && routes.includes(METRICS_PATH.slice(1)) && modules.includes(DASHBOARDS_MODULE) && features?.prometheus?.enabled === true && prometheusReadable(features)
+export function dashboardLinkOn(modules: readonly string[], features: ClusterFeatures | undefined, mayRead: boolean, routes: readonly string[], status: PrometheusStatus | undefined): boolean {
+  return mayRead && routes.includes(METRICS_PATH.slice(1)) && modules.includes(DASHBOARDS_MODULE) && features?.prometheus?.enabled === true && prometheusReadable(features) && status?.available === true
 }
 
 // The span an alert is looked at over: from an hour before it started to when it resolved (or now while it fires),

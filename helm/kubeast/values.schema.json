@@ -372,7 +372,14 @@
       "type": ["object", "null"],
       "properties": {
         "enabled": {"$ref": "#/definitions/switch"},
-        "writeTools": {"$ref": "#/definitions/switch"}
+        "writeTools": {"$ref": "#/definitions/switch"},
+        "oauth": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "issuer": {"$ref": "#/definitions/text"}
+          }
+        }
       }
     },
     "audit": {

@@ -44,7 +44,13 @@ var knownAuthBodies = map[string]string{
 	"POST /api/v1/auth/api-keys":                                        `{"name":"k","expires_in_days":1,"cluster_ids":["c"],"role_ceiling":"Read"}`,
 	"POST /api/v1/auth/admin/access-review/signoff":                     `{"note":"n"}`,
 	"POST /api/v1/auth/admin/audit/integrity/verify":                    `{"from_seq":1,"to_seq":2,"anchors":false}`,
+	"POST /api/v1/auth/oauth/register":                                  `{"client_name":"agent","redirect_uris":["https://agent.example.com/callback"],"token_endpoint_auth_method":"none"}`,
+	"POST /api/v1/auth/oauth/consent":                                   `{"client_id":"c","redirect_uri":"https://agent.example.com/callback","code_challenge":"x","code_challenge_method":"S256","state":"s","resource":"r","scope":"mcp:read","decision":"deny","cluster_ids":["c"],"role_ceiling":"Read","expires_in_days":1}`,
 }
+
+// ignoresUnknownFields are the routes whose standard says to ignore the metadata a client sends that the server does
+// not read: RFC 7591 client registration (software_id, contacts, tos_uri, ...).
+var ignoresUnknownFields = map[string]bool{"POST /api/v1/auth/oauth/register": true}
 
 const strayField = "kubeast_unknown_field"
 
@@ -70,6 +76,7 @@ func fieldsAuthAPI(t *testing.T) (http.Handler, *authAPI, chi.Routes) {
 	registry := cluster.NewPostgresRegistry(api.pool, nil)
 	authHandler := handler.NewAuthHandler(repo, api.mgr, cfg, api.store)
 	authHandler.SetAuditChain(&handler.AuditChain{})
+	authHandler.SetOAuth(handler.OAuthServiceFor(repo, "https://kubeast.example.com", true))
 	roleHandler := handler.NewRoleHandler(repo, api.store, nil)
 	setupHandler := handler.NewSetupHandler(cfg, registry, nil, api.store)
 	authMiddleware := security.AuthMiddleware(api.mgr, repo.SessionStateFor, "kubeast.token")
@@ -171,7 +178,7 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 				return
 			}
 			bodies[key] = true
-			if w := ask(admin, method, path, withStrayField(t, known)); !refusedForTheField(w) {
+			if w := ask(admin, method, path, withStrayField(t, known)); !ignoresUnknownFields[key] && !refusedForTheField(w) {
 				t.Errorf("a field more: %d %s", w.Code, w.Body.String())
 			}
 			if w := ask(admin, method, path, known); refusedForItsBody(w) {

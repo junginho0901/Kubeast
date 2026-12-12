@@ -12,6 +12,7 @@ import { accessReviewApi } from './access_review'
 import { adminApi } from './admin'
 import { aiApi } from './ai'
 import { apiKeysApi } from './api_keys'
+import { oauthApi } from './oauth'
 import { recordingsApi } from './recordings'
 import { authApi } from './auth'
 import { clusterApi } from './cluster'
@@ -43,6 +44,7 @@ export const api = {
   ...accessReviewApi,
   ...hygieneApi,
   ...apiKeysApi,
+  ...oauthApi,
   ...recordingsApi,
   ...investigationsApi,
   ...alertInboxApi,

@@ -24,6 +24,20 @@ func (c Config) Validate() error {
 	if c.APIKeys.Enabled && c.APIKeys.MaxDays < 1 {
 		return fmt.Errorf("API_KEYS_MAX_DAYS must be at least 1 (got %d)", c.APIKeys.MaxDays)
 	}
+	if c.OAuth.Enabled {
+		u, err := url.Parse(c.OAuth.Issuer)
+		if err != nil || u.Host == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+			return fmt.Errorf("MCP_OAUTH_ISSUER must be the gateway's public origin, such as https://kubeast.example.com, with no path (got %q)", c.OAuth.Issuer)
+		}
+		// every endpoint of an authorization server is served over HTTPS (MCP authorization); a loopback address is
+		// the one place plain http is taken, for a developer's own machine
+		switch h := u.Hostname(); {
+		case u.Scheme == "https":
+		case u.Scheme == "http" && (h == "localhost" || h == "127.0.0.1" || h == "::1"):
+		default:
+			return fmt.Errorf("MCP_OAUTH_ISSUER must be an https address (http only for localhost, 127.0.0.1 or [::1]; got %q)", c.OAuth.Issuer)
+		}
+	}
 	if c.AccessReview.Enabled && (c.AccessReview.DormantDays < 1 || c.AccessReview.IntervalDays < 1) {
 		return fmt.Errorf("ACCESS_REVIEW_DORMANT_DAYS and ACCESS_REVIEW_INTERVAL_DAYS must be at least 1 (got %d, %d)", c.AccessReview.DormantDays, c.AccessReview.IntervalDays)
 	}

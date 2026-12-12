@@ -18,6 +18,8 @@ import { MODULES, redirectAddress } from './modules/registry'
 // these here. Login stays in the entry chunk because it is the first screen.
 const Setup = lazy(() => import('./pages/Setup'))
 const Account = lazy(() => import('./pages/Account'))
+// An AI agent's sign-in lands here (chart mcp.oauth.enabled); the page says "not found" while that is off.
+const OAuthConsent = lazy(() => import('./pages/OAuthConsent'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
 // A route's own check of the person (ModuleRoute.allows): anyone it refuses goes where a refused page goes.
@@ -60,6 +62,7 @@ function App() {
           <Routes>
           <Route path="/setup" element={<RequireAuth><RequireAdmin page="/setup"><Setup /></RequireAdmin></RequireAuth>} />
           <Route path="/login" element={<Login />} />
+          <Route path="/oauth/consent" element={<RequireAuth><OAuthConsent /></RequireAuth>} />
           <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
             {/* the screens and the old addresses of the modules (modules/registry), each drawn while its module is on */}
             {MODULES.flatMap((m) => m.routes.map((route) => (route.path

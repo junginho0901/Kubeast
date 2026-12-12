@@ -613,6 +613,18 @@ Use `secrets.existingSecret` and `ai.apiKeysSecret` for Secrets you create yours
 
 With `ai.apiKeysSecret` set, ai-service takes that Secret whole and reads no model key from the main Secret. It holds the model keys only, including any `KUBEAST_AI_KEY_<NAME>` a model setting names, and only ai-service reads it.
 
+## MCP sign-in in the browser (`mcp.oauth`)
+
+```yaml
+mcp:
+  enabled: true
+  oauth:
+    enabled: false                      # off; on, an agent can sign in through the browser instead of pasting an API key
+    issuer: https://kubeast.example.com # the gateway's public origin, no path, as people reach it
+```
+
+The API key flow stays as it is. With `mcp.oauth.enabled` the chart adds the gateway locations `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, the rate limit on the token, registration and revocation routes, and the consent page and the account list of grants. With it off, none of these exist and the render is the same as before. The gateway gives registration a rate limit of its own (6 a minute per address, burst 5), and auth-service deletes registrations nobody signed in with after a day, so the registry empties by itself. The render stops without `mcp.enabled` or with an `issuer` that has a path or is plain `http` (only `localhost`, `127.0.0.1` and `[::1]` may be `http`, for development). The consent page offers Write only with `mcp.writeTools: true`; without it every grant is Read. The agent's side is in [AI alerts](ai-alerts.md#signing-in-through-the-browser-oauth). Compose has no OAuth: it is chart-only.
+
 ## Stages of new values
 
 Starting with 0.7.8, each release assigns a stage to every new value and every value whose meaning changes. The stages appear here and in the `values.yaml` comments.

@@ -158,6 +158,7 @@ func aiServiceDo(ctx context.Context, headers http.Header, method, path string, 
 	}
 	if authorization := headers.Get("Authorization"); authorization != "" {
 		req.Header.Set("Authorization", authorization)
+		setMarkedHop(req, authorization)
 	}
 	// The route's audit row keeps it: this press came from a tool, not the window.
 	req.Header.Set("User-Agent", "kubeast-tool-server")

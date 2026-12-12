@@ -664,9 +664,23 @@ renders a contract with an api.
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $forwarded_proto;
+{{- if eq (include "kubeast.mcpOAuth" $) "true" }}
+            proxy_set_header X-Internal-Token "";
+{{- end }}
         }
 {{ end -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+kubeast.mcpOAuth: "true" while mcp.enabled and mcp.oauth.enabled are both on, empty otherwise; nothing of the OAuth sign-in
+renders (no env value, no gateway location) while it is empty.
+*/}}
+{{- define "kubeast.mcpOAuth" -}}
+{{- $oauth := dig "oauth" (dict) (.Values.mcp | default dict) -}}
+{{- if and (eq (toString (dig "enabled" false (.Values.mcp | default dict))) "true") (eq (toString (dig "enabled" false $oauth)) "true") -}}
+true
 {{- end -}}
 {{- end -}}
 
@@ -770,6 +784,82 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 {{- fail "ai.attachments: files/nginx.conf has no \"location /api/v1/ai {\" line to put the chat routes' location before" -}}
 {{- end -}}
 {{- $conf = replace "        location /api/v1/ai {\n" (print $chat "        location /api/v1/ai {\n") $conf -}}
+{{- end -}}
+{{- if eq (include "kubeast.mcpOAuth" .) "true" -}}
+{{- /* mcp.oauth.enabled: the discovery documents at the gateway's root and the OAuth endpoints a client reaches without a
+       token, the token ones at the sign-in rate. Off, none of this is in the file. */}}
+{{- $oauth := `        # MCP OAuth sign-in (mcp.oauth.enabled): the authorization server's metadata (auth-service), the MCP resource's (ai-service)
+        # and the endpoints that take no token, at the sign-in rate.
+        # A token made for an OAuth grant (its JWT header starts with the marked characters, anywhere in the Authorization
+        # header or the Cookie header) goes to the MCP address only; every other address answers 401. The services' calls
+        # between themselves do not pass the gateway, and no location sends on an X-Internal-Token a client sent.
+        if ($oauth_token_refused) {
+            return 401;
+        }
+        error_page 401 @oauth-token-not-for-this-address;
+        location @oauth-token-not-for-this-address {
+            default_type application/json;
+            return 401 '{"detail":"A token made for an AI agent sign-in works at the MCP address only"}';
+        }
+        location = /.well-known/oauth-authorization-server {
+            proxy_pass http://auth-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+        location ^~ /.well-known/oauth-protected-resource {
+            proxy_pass http://ai-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+        location = /api/v1/auth/oauth/register {
+            limit_req zone=auth_signin burst=20 nodelay;
+            limit_req zone=oauth_register burst=5 nodelay;
+            limit_req_status 429;
+            client_max_body_size 1m;
+            error_page 413 @body-too-large-1m;
+            proxy_pass http://auth-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+        location ~ ^/api/v1/auth/oauth/(token|revoke)$ {
+            limit_req zone=auth_signin burst=20 nodelay;
+            limit_req_status 429;
+            client_max_body_size 1m;
+            error_page 413 @body-too-large-1m;
+            proxy_pass http://auth-service;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+` -}}
+{{- if not (contains "        location /api/v1/ai {\n" $conf) -}}
+{{- fail "mcp.oauth: files/nginx.conf has no \"location /api/v1/ai {\" line to put the OAuth locations before" -}}
+{{- end -}}
+{{- $conf = replace "        location /api/v1/ai {\n" (print $oauth "        location /api/v1/ai {\n") $conf -}}
+{{- $zone := "    limit_req_zone $binary_remote_addr zone=auth_signin:1m rate=10r/s;\n" -}}
+{{- if not (contains $zone $conf) -}}
+{{- fail "mcp.oauth: files/nginx.conf has no auth_signin limit_req_zone line to put the registration zone after" -}}
+{{- end -}}
+{{- $maps := `    map $http_authorization $oauth_token_in_header { default 0; "~eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
+    map $http_cookie $oauth_token_in_cookie { default 0; "~eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn" 1; }
+    map $uri $oauth_mcp_address { default 0; "~^/api/v1/ai/mcp/?$" 1; }
+    map "$oauth_token_in_header$oauth_token_in_cookie$oauth_mcp_address" $oauth_token_refused { default 0; 100 1; 010 1; 110 1; }
+` -}}
+{{- $conf = replace $zone (print $zone "    limit_req_zone $binary_remote_addr zone=oauth_register:1m rate=6r/m;\n" $maps) $conf -}}
+{{- /* A service takes a token made for an OAuth grant, in the Authorization header, only with the services' internal token
+       beside it, so no location passes an X-Internal-Token a client sent: each gets an empty one, which nginx does not send. */}}
+{{- $conf = regexReplaceAll `(?m)^([ \t]*)(proxy_set_header X-Forwarded-Proto \$forwarded_proto;\n)` $conf "${1}${2}${1}proxy_set_header X-Internal-Token \"\";\n" -}}
 {{- end -}}
 {{- $moduleLocations := include "kubeast.moduleLocations" . -}}
 {{- if $moduleLocations -}}

@@ -6,6 +6,7 @@ from typing import List, Optional, Dict
 from urllib.parse import quote
 
 from app.services.ai.access import HEADER as ACCESS_HEADER, RECORD_HEADER, REQUESTS_HEADER, from_header, merge, trail_from_header
+from app.security import hop_headers
 from app.services.http_shared import ScopedClient
 
 K8S_SERVICE_URL = "http://k8s-service:8002/api/v1"
@@ -28,6 +29,7 @@ class K8sServiceClient:
         headers: Dict[str, str] = {}
         if authorization and authorization.strip():
             headers["Authorization"] = authorization.strip()
+            headers.update(hop_headers(authorization))
         # every call is for an AI tool: k8s-service lists the cluster requests it makes, with their Audit-IDs
         headers[RECORD_HEADER] = "1"
         # Multi-cluster (step 14): a client-level param adds ?cluster= to every

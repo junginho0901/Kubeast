@@ -1,0 +1,15 @@
+{{- /*
+mcp.oauth.enabled needs the MCP server it signs people in to, and the gateway's public origin: auth-service names it as
+the issuer in its metadata and in every address it gives a client, and a wrong one sends the browser nowhere. A path, a
+query or a fragment would not be an origin. Off, none of this is read.
+*/}}
+{{- $mcp := .Values.mcp | default dict }}
+{{- $oauth := dig "oauth" (dict) $mcp }}
+{{- if eq (toString (dig "enabled" false $oauth)) "true" }}
+{{- if ne (toString (dig "enabled" false $mcp)) "true" }}
+{{- fail "mcp.oauth.enabled needs mcp.enabled: the sign-in is for the MCP server" }}
+{{- end }}
+{{- if not (regexMatch `^(https://[^/?#@\s]+|http://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?)$` (toString (dig "issuer" "" $oauth) | trimSuffix "/")) }}
+{{- fail (printf "mcp.oauth.issuer must be the gateway's public origin over https with no path, such as https://kubeast.example.com; http is taken only for localhost, 127.0.0.1 or [::1] (got %q)" (toString (dig "issuer" "" $oauth))) }}
+{{- end }}
+{{- end }}

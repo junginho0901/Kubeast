@@ -8,6 +8,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/dormant"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/oauth"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
@@ -28,6 +29,8 @@ type AuthHandler struct {
 	// enumeration). Built once with the configured iteration count.
 	dummyOnce sync.Once
 	dummyHash string
+	// oauth is the MCP clients' authorization server; nil while mcp.oauth.enabled is off.
+	oauth *oauth.Service
 	// listClusterIDs replaces the cluster registry lookup in tests.
 	listClusterIDs func(context.Context) ([]string, error)
 	// verify replaces security.VerifyPassword in tests, which count the hash checks an answer spends.

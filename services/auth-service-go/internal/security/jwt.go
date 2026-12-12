@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -154,8 +155,21 @@ func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions a
 func (m *JWTManager) CreateAPIKeyToken(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, apiKeyID string) (string, error) {
 	claims := m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, time.Time{})
 	claims["akid"] = apiKeyID
+	if strings.HasPrefix(apiKeyID, "oauth:") {
+		return m.signWith(claims, map[string]any{OAuthTokenHeader: OAuthTokenHeaderValue})
+	}
 	return m.sign(claims)
 }
+
+// An access token made for an OAuth grant carries this header field, the first key of its JWT header (it sorts before
+// "alg"), so the gateway can tell it from the first characters of the token without reading a claim and send it to the
+// MCP address only. OAuthTokenGatewayPrefix is those characters: base64url of `{"Kubeast-Token-Use":"oauth","alg"`
+// less its last byte, which the chart's gateway matches (a test holds the two to a minted token).
+const (
+	OAuthTokenHeader        = "Kubeast-Token-Use"
+	OAuthTokenHeaderValue   = "oauth"
+	OAuthTokenGatewayPrefix = auth.OAuthTokenMarker
+)
 
 // CreateInvestigatorToken signs the alert investigator's token for one
 // cluster: no person behind it (sub "system", "sys": "investigator", so every
@@ -188,8 +202,15 @@ const MaxTokenBytes = 3800
 var ErrTokenTooLarge = errors.New("token too large for a browser cookie")
 
 func (m *JWTManager) sign(claims jwt.MapClaims) (string, error) {
+	return m.signWith(claims, nil)
+}
+
+func (m *JWTManager) signWith(claims jwt.MapClaims, header map[string]any) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 	token.Header["kid"] = m.KeyID
+	for k, v := range header {
+		token.Header[k] = v
+	}
 	signed, err := token.SignedString(m.PrivateKey)
 	if err != nil {
 		return "", err

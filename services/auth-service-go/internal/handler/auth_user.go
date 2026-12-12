@@ -454,7 +454,7 @@ func (h *AuthHandler) endSignIn(r *http.Request, userID, email string, signIn in
 // sessionToken returns the raw session token from the cookie or the
 // Authorization header ("" when neither is present).
 func (h *AuthHandler) sessionToken(r *http.Request) string {
-	if c, err := r.Cookie(h.cfg.AuthCookieName); err == nil && c.Value != "" {
+	if c, err := r.Cookie(h.cfg.AuthCookieName); err == nil && c.Value != "" && !auth.IsOAuthMarked(c.Value) {
 		return c.Value
 	}
 	if hdr := r.Header.Get("Authorization"); strings.HasPrefix(hdr, "Bearer ") {

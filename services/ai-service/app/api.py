@@ -1046,4 +1046,8 @@ async def mcp_config(payload=Depends(require_auth)):
     """Whether the MCP server is on and where (the Settings page shows how to connect)."""
     from app import mcp_flags
 
-    return {"enabled": mcp_flags.mcp_enabled(), "path": mcp_flags.MCP_PATH, "write_tools": mcp_flags.mcp_write_tools_enabled()}
+    answer = {"enabled": mcp_flags.mcp_enabled(), "path": mcp_flags.MCP_PATH, "write_tools": mcp_flags.mcp_write_tools_enabled()}
+    if mcp_flags.mcp_oauth_issuer():
+        # Only with sign-in on: an installation without it answers as it did, and the console shows nothing of it.
+        answer["oauth"] = True
+    return answer

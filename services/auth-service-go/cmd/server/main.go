@@ -292,6 +292,10 @@ func main() {
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(repo, jwtMgr, cfg, auditStore)
+	if cfg.OAuth.Enabled {
+		authHandler.SetOAuth(handler.OAuthServiceFor(repo, cfg.OAuth.Issuer, cfg.OAuth.WriteTools))
+		go authHandler.RunOAuthSweep(ctx)
+	}
 	authHandler.SetDormantSweeper(&dormantSweeper)
 	authHandler.SetAuditChain(auditChain)
 	if gg := cfg.OIDC.GoogleGroups; cfg.OIDC.Enabled && gg.Enabled {
@@ -353,6 +357,9 @@ func main() {
 	}
 
 	// Health (no auth)
+	if authHandler.OAuthEnabled() {
+		r.Get("/.well-known/oauth-authorization-server", authHandler.OAuthMetadata)
+	}
 	r.Get("/", healthHandler.Root)
 	r.Get("/health", healthHandler.Health)
 	r.Get("/livez", ready.Live)

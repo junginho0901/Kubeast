@@ -467,6 +467,17 @@ func CSRFSafe(r *http.Request, fromCookie bool) bool {
 	return r.Header.Get(CSRFHeader) == CSRFHeaderValue
 }
 
+// OAuthTokenMarker is the base64url text a token made for an OAuth grant carries at the start of its JWT header (the
+// header's first key is Kubeast-Token-Use). The gateway matches it anywhere in the Authorization header and the Cookie
+// header; a service refuses a token read from a cookie that holds it, since an agent's token travels in the
+// Authorization header only.
+const OAuthTokenMarker = "eyJLdWJlYXN0LVRva2VuLVVzZSI6Im9hdXRoIiwiYWxn"
+
+// IsOAuthMarked reports whether a token read from a cookie is one made for an OAuth grant.
+func IsOAuthMarked(token string) bool {
+	return strings.Contains(token, OAuthTokenMarker)
+}
+
 // Middleware returns an HTTP middleware that validates JWT tokens.
 // It checks the Authorization header first, then falls back to a cookie
 // (needed for browser WebSocket connections which can't set custom headers).
@@ -495,6 +506,10 @@ func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler
 		fromCookie := false
 		if tokenStr == "" && cookieName != "" {
 			if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
+				if IsOAuthMarked(c.Value) {
+					response.Error(w, http.StatusUnauthorized, "Invalid token")
+					return
+				}
 				tokenStr = c.Value
 				fromCookie = true
 			}
@@ -502,6 +517,10 @@ func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler
 
 		if tokenStr == "" {
 			response.Error(w, http.StatusUnauthorized, "Missing Authorization header")
+			return
+		}
+		if !fromCookie && IsOAuthMarked(tokenStr) && !MarkedTokenHopAllowed(r) {
+			response.Error(w, http.StatusUnauthorized, "Invalid token")
 			return
 		}
 		if !CSRFSafe(r, fromCookie) {

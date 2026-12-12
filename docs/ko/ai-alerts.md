@@ -37,7 +37,27 @@ Cursor에서는 `~/.cursor/mcp.json`에 서버를 등록하세요. 프로젝트�
 }
 ```
 
-이 파일에는 키가 들어 있으므로 공유 저장소에 넣지 마세요. Kubeast는 키를 `Authorization` 헤더로만 받습니다. MCP 클라이언트용 OAuth 로그인은 없으므로, 401 응답 뒤에 클라이언트가 로그인을 권한다면 키가 잘못되었거나 누락된 것입니다.
+이 파일에는 키가 들어 있으므로 공유 저장소에 넣지 마세요. Kubeast는 키를 `Authorization` 헤더로만 받습니다. 운영자가 `mcp.oauth.enabled`를 켜지 않았다면([아래](#브라우저로-로그인-oauth)) MCP 클라이언트용 OAuth 로그인은 없으므로, 401 응답 뒤에 클라이언트가 로그인을 권한다면 키가 잘못되었거나 누락된 것입니다.
+
+### 브라우저로 로그인 (OAuth)
+
+`mcp.oauth.enabled: true`이면 에이전트가 키 없이 로그인할 수 있습니다. 운영자가 `mcp.oauth.issuer`에 게이트웨이의 공개 주소를 함께 설정합니다([설정](configuration.md#브라우저로-하는-mcp-로그인-mcpoauth)). 기본은 꺼짐이며, 꺼져 있으면 아래 주소는 존재하지 않습니다.
+
+```bash
+# 키도 헤더도 없이: 에이전트가 브라우저를 열어 묻습니다
+claude mcp add --transport http kubeast https://console.example.com/api/v1/ai/mcp
+```
+
+1. 에이전트가 토큰 없이 MCP 주소를 부르면 401이 오고, `WWW-Authenticate` 헤더에 리소스 메타데이터(`/.well-known/oauth-protected-resource/api/v1/ai/mcp`)가 적혀 있습니다. 에이전트는 여기서 인가 서버(`/.well-known/oauth-authorization-server`)를 찾아 스스로 등록(동적 클라이언트 등록)한 뒤 브라우저에서 `/api/v1/auth/oauth/authorize`를 엽니다.
+2. Kubeast에 로그인하지 않았다면 로그인합니다. 동의 화면은 에이전트 이름과 브라우저가 돌아갈 호스트를 보여 줍니다. 에이전트가 닿을 클러스터(하나 이상), 할 수 있는 최대 범위(읽기, 또는 에이전트가 쓰기를 요청했고 그 클러스터에서 내 역할이 Write 이상일 때 쓰기), 허용 기간(`auth.apiKeys.maxDays`까지, 최대 90일)을 고릅니다.
+3. 에이전트는 `/api/v1/auth/oauth/token`에서 코드를 액세스 토큰과 리프레시 토큰으로 바꿉니다. 액세스 토큰은 API 키를 교환해 받는 것과 같은 종류입니다. 그 시점의 내 권한을 고른 클러스터와 역할로 줄인 것이라, 나중에 역할이 내려가면 토큰도 내려갑니다. 수명은 다른 액세스 토큰과 같습니다(`auth.jwtExpireMinutes`). 리프레시 토큰은 한 번만 쓸 수 있고, 쓸 때마다 새 것이 나옵니다.
+4. 설정 → 로그인한 AI 에이전트에서 허용한 에이전트, 마지막 사용 시각, 만료를 보고 회수할 수 있습니다. 회수되거나 만료된 허가의 토큰은 다음 요청에서 멈춥니다(폐기된 API 키의 토큰은 30초 안에 멈춥니다).
+
+게이트웨이는 액세스 토큰을 MCP 주소(`/api/v1/ai/mcp`, `/api/v1/ai/mcp/config` 화면은 아님)로만 보냅니다. `Authorization`이나 `Cookie` 헤더 어디에든 토큰이 글자 그대로 들어 있으면 다른 모든 주소는 401로 답하므로, 바깥에서는 범용 API 토큰으로 쓸 수 없습니다. 쿠키 파서가 읽는 꼴을 게이트웨이가 다 읽을 수는 없어서, 서비스도 쿠키로 온 이 토큰을 거절합니다. 토큰은 `Authorization` 헤더로만 오갑니다. 서비스는 이 헤더의 토큰을 서비스끼리 쓰는 내부 토큰(`X-Internal-Token`, `INTERNAL_API_TOKEN` 값, 상수 시간 비교)과 함께 올 때만 받습니다. ai-service와 tool-server가 서비스 사이(tool-server·k8s-service·auth-service·ai-service)에 거는 호출은 이 토큰에 대해서만 그 헤더를 붙이고, 리디렉션을 따라가지 않으며, 게이트웨이는 클라이언트가 보낸 `X-Internal-Token`을 넘기지 않습니다. 훔친 토큰을 들고 그 비밀 없이 서비스에 직접 닿는 파드는 401을 받습니다. `mcp.writeTools`가 켜져 있을 때 만든 허가는 그 값을 끄면 읽기 토큰만 받습니다. 요청 자체가 잘못된 경우(에이전트가 등록하지 않은 주소, PKCE 챌린지 없음)는 리디렉션 없이 오류 화면이 나옵니다. 범위를 정하지 않은 요청은 읽기이고, 쓰기는 `mcp.writeTools`가 있어야 합니다.
+
+서버가 지키는 것: 로그인은 PKCE(S256만)가 붙은 인가 코드 방식입니다. 돌아갈 주소는 에이전트가 등록한 것이어야 합니다(`https`, 또는 `localhost`·`127.0.0.1`·`[::1]`의 `http`이며 이 경우 포트만 달라도 됩니다). 코드는 60초 동안 한 번만 쓰입니다. 리프레시 토큰이 두 번째로 오면 허가 전체가 끝납니다. 액세스 토큰은 세션만 쓸 수 있는 경로(API 키 만들기, 비밀번호 바꾸기)에 닿지 못합니다. 등록, 동의, 거절, 토큰 발급과 갱신, 회수는 모두 감사 행(`user.oauth.*`)입니다.
+
+Kubeast는 에이전트의 Client ID Metadata Document를 가져오지 않습니다. 에이전트는 동적 클라이언트 등록으로 등록하며, 인가 서버 메타데이터가 `client_id_metadata_document_supported: false`로 이를 알립니다.
 
 - 켜기: `mcp.enabled: true`(컴포즈는 `MCP_ENABLED`). 기본값은 꺼짐이며, 꺼져 있으면 경로 자체가 없습니다.
 - 권한: 대상 클러스터에서 `ai.mcp.use`와 사용할 도구의 `ai.tool.<이름>` 권한이 모두 필요합니다. 시스템 Read·Write 역할에는 `ai.mcp.use`가 포함되며 Admin은 모든 권한을 가집니다.

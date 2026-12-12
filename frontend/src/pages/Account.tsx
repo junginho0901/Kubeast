@@ -7,6 +7,7 @@ import { ModalFrame } from '@/components/ModalFrame'
 import { modalButton } from '@/components/modalStyles'
 import ClusterAccessSection from './account/ClusterAccessSection'
 import ApiKeysSection from './account/ApiKeysSection'
+import OAuthGrantsSection from './account/OAuthGrantsSection'
 import { useAccountSectionsReady } from './account/accountReady'
 import NodeShellSection from './account/NodeShellSection'
 import { wrongCurrentPassword } from './account/passwordChange'
@@ -137,6 +138,8 @@ export default function Account() {
         <ClusterAccessSection me={me} />
 
         <ApiKeysSection />
+
+        <OAuthGrantsSection />
 
         <div className="card">
           <div className="flex items-center gap-3 mb-4">

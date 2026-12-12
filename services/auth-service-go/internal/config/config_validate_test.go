@@ -72,6 +72,24 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestValidateTakesTheOAuthIssuerOverHTTPSOrOnLoopback(t *testing.T) {
+	for issuer, ok := range map[string]bool{
+		"https://kubeast.example.com":      true,
+		"http://localhost:8000":            true,
+		"http://127.0.0.1:8000":            true,
+		"http://[::1]:8000":                true,
+		"http://kubeast.example.com":       false,
+		"http://localhost.example.com":     false,
+		"https://kubeast.example.com/path": false,
+		"kubeast.example.com":              false,
+	} {
+		c := Config{PasswordLogin: "on", OAuth: OAuthConfig{Enabled: true, Issuer: issuer}}
+		if err := c.Validate(); (err == nil) != ok {
+			t.Errorf("%s: want ok=%v, got %v", issuer, ok, err)
+		}
+	}
+}
+
 func TestValidateRefusesAnInternalTokenUnder32Bytes(t *testing.T) {
 	short := Config{PasswordLogin: "on", InternalAPIToken: strings.Repeat("t", 31)}
 	err := short.Validate()

@@ -70,7 +70,16 @@ func (r *Repository) GetTokenVersion(ctx context.Context, id string) (int, error
 // is gone answers auth.ErrSubjectGone too; any other error is a read that
 // failed (auth.ReadFailed), not a verdict on the token.
 func (r *Repository) SessionStateFor(ctx context.Context, userID, apiKeyID string) (auth.SessionState, error) {
-	if apiKeyID != "" {
+	if grantID, ok := strings.CutPrefix(apiKeyID, OAuthGrantTokenPrefix); ok {
+		// A token an OAuth grant was made for ends with the grant: revoked or past its expiry answers as a deleted key does.
+		stands, err := r.oauthGrantStands(ctx, grantID, userID)
+		if err != nil {
+			return auth.SessionState{}, err
+		}
+		if !stands {
+			return auth.SessionState{}, fmt.Errorf("%w: %w", auth.ErrSubjectGone, ErrAPIKeyNotFound)
+		}
+	} else if apiKeyID != "" {
 		var expires time.Time
 		err := r.pool.QueryRow(ctx, `SELECT expires_at FROM api_keys WHERE id = $1 AND user_id = $2`, apiKeyID, userID).Scan(&expires)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !expires.After(time.Now())) {

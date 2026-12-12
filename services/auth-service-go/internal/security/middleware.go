@@ -155,12 +155,20 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 				tokenStr = strings.TrimSpace(parts[1])
 			} else if cookieName != "" {
 				if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
+					if auth.IsOAuthMarked(c.Value) {
+						response.Error(w, http.StatusUnauthorized, "Invalid token")
+						return
+					}
 					tokenStr = c.Value
 					fromCookie = true
 				}
 			}
 			if tokenStr == "" {
 				response.Error(w, http.StatusUnauthorized, "Missing Authorization header")
+				return
+			}
+			if !fromCookie && auth.IsOAuthMarked(tokenStr) && !auth.MarkedTokenHopAllowed(r) {
+				response.Error(w, http.StatusUnauthorized, "Invalid token")
 				return
 			}
 			if !auth.CSRFSafe(r, fromCookie) {
