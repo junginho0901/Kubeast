@@ -135,9 +135,8 @@ metrics:
 # If you use secrets.existingSecret, put it in that Secret.
 # It, AI_APPROVAL_SECRET and (with the alert investigation on) ALERT_WEBHOOK_TOKEN are 32 bytes or more:
 # a service that reads one stops at start when it is shorter. The chart makes each 40 characters.
-# k8s-service and k8s-service-stream read only these keys of that Secret (kubeast-secrets or secrets.existingSecret):
-# DATABASE_URL, INTERNAL_API_TOKEN, REDIS_PASSWORD while the Redis users are off, and HTTP_PROXY, HTTPS_PROXY and
-# NO_PROXY when it holds them. The other services read it whole as their environment.
+# No service reads that Secret (kubeast-secrets or secrets.existingSecret) whole; each takes the keys it uses by name
+# (the table in "Secrets you keep yourself" below lists them per service). A key a service does not use is not in its environment.
 # A Secret you keep yourself (secrets.existingSecret, ai.apiKeysSecret, auth.signingKey.existingSecret), for example
 # one that External Secrets Operator writes, is read when each pod starts, and the chart's checksum annotation covers
 # only the Secrets the chart renders. A value changed in it reaches a service once its pods start again, for example
@@ -548,6 +547,18 @@ multicluster:
 
 Use `secrets.existingSecret` and `ai.apiKeysSecret` for Secrets you create yourself or manage with External Secrets Operator or sealed-secrets. Pods load the values into their environment at startup. Because the chart can't see an externally managed Secret, changing a value there has no effect on running pods. Restart the Deployments that read it with `kubectl -n <namespace> rollout restart deployment/<name>`, or use a tool such as Stakater Reloader to restart them on change. For the chart's own Secret (`kubeast-secrets`), the chart rolls the pods when a value changes.
 
+**Keys each service reads from the main Secret** (`kubeast-secrets`, or the Secret of `secrets.existingSecret`), by name. No service takes the main Secret whole as environment. A key under "Required" that the Secret lacks keeps that service's pod in `CreateContainerConfigError`; a key under "Optional" may be missing.
+
+| Service | Required | Optional |
+| --- | --- | --- |
+| k8s-service, k8s-service-stream | `DATABASE_URL`, `INTERNAL_API_TOKEN` | `REDIS_PASSWORD` (while the Redis users are off), `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` |
+| auth-service | `DATABASE_URL`, `DEFAULT_ADMIN_PASSWORD`, `INTERNAL_API_TOKEN`, `OIDC_CLIENT_SECRET` (only with `auth.oidc.enabled` and no `auth.oidc.existingSecret`) | the proxy keys |
+| ai-service | `DATABASE_URL`, `INTERNAL_API_TOKEN` | `AI_APPROVAL_SECRET` (without it the AI's write tools are refused with 503), `ALERT_WEBHOOK_TOKEN`, the proxy keys, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
+| tool-server | `INTERNAL_API_TOKEN` | `AI_APPROVAL_SECRET` (same), `REDIS_PASSWORD` (while the Redis users are off), the proxy keys |
+| session-service, ModelConfig controller, migration Job | `DATABASE_URL` | none |
+
+With `ai.apiKeysSecret` set, ai-service takes that Secret whole and reads no model key from the main Secret. It holds the model keys only, including any `KUBEAST_AI_KEY_<NAME>` a model setting names, and only ai-service reads it.
+
 ## Stages of new values
 
 Starting with 0.7.8, each release assigns a stage to every new value and every value whose meaning changes. The stages appear here and in the `values.yaml` comments.
@@ -662,9 +673,9 @@ With `secrets.existingSecret`, all services initially share `REDIS_PASSWORD`. Th
 
 - At install, the chart generates a 32-character password for each user. It stores `REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD` and `REDIS_TOOL_SERVER_PASSWORD` in `kubeast-redis-users`.
 - Like `kubeast-secrets`, this Secret survives upgrades and `helm uninstall`.
-- The redis pod reads the passwords. k8s-service and tool-server each read only their own. Keeping these passwords separate from `kubeast-secrets` matters because every service except k8s-service loads that entire Secret into its environment.
-- When you set both `secrets.existingSecret` and `redis.acl.existingSecretHasKeys: true`, Redis credentials come from the existing Secret. Every backend except k8s-service loads it in full, giving each of those backends every Redis user's password. The install notes flag this.
-- To give each service access only to its own key, store the keys in a separate Secret and point `redis.acl.existingSecret` to it. This enables the users. The redis pod and the services read their respective keys there, and the main Secret doesn't need to contain them.
+- The redis pod reads the passwords. k8s-service and tool-server each read only their own. No service loads `kubeast-secrets` whole into its environment (from 0.8.4), so a service holds only the keys it reads from it.
+- When you set both `secrets.existingSecret` and `redis.acl.existingSecretHasKeys: true`, Redis credentials come from the existing Secret, and each service still reads only its own key from it.
+- To keep the users' keys out of the main Secret, store them in a separate Secret and point `redis.acl.existingSecret` to it. This enables the users. The redis pod and the services read their respective keys there, and the main Secret doesn't need to contain them.
 - To rotate a password, update the Secret, then restart `redis` and the service that uses the password.
 
 **How Valkey reads them.**

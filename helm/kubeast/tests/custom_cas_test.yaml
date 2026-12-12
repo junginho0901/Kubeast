@@ -12,8 +12,10 @@ tests:
           any: true
         template: deployment-k8s-service.yaml
         documentSelector: {path: metadata.name, value: k8s-service}
-      - notExists:
+      - notContains:
           path: spec.template.spec.containers[0].env
+          content: {name: SSL_CERT_DIR, value: /etc/kubeast/ca}
+          any: true
         template: deployment-session-service.yaml
         documentSelector: {path: metadata.name, value: session-service}
       - notExists:

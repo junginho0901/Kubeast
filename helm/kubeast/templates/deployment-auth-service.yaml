@@ -32,8 +32,13 @@ spec:
           {{- include "kubeast.resources" (dict "root" $ "key" "authService") | nindent 10 }}
           ports:
             - containerPort: 8004
-          {{- if or (and .Values.auth.oidc.enabled .Values.auth.oidc.existingSecret) .Values.customCAs }}
           env:
+            {{- /* Only the keys this service reads, not the whole Secret */}}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "DATABASE_URL" "DEFAULT_ADMIN_PASSWORD" "INTERNAL_API_TOKEN") "optional" (list)) | nindent 12 }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY") "optional" (list "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY")) | nindent 12 }}
+            {{- if and .Values.auth.oidc.enabled (not .Values.auth.oidc.existingSecret) }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "OIDC_CLIENT_SECRET") "optional" (list)) | nindent 12 }}
+            {{- end }}
             {{- if and .Values.auth.oidc.enabled .Values.auth.oidc.existingSecret }}
             - name: OIDC_CLIENT_SECRET
               valueFrom:
@@ -42,12 +47,9 @@ spec:
                   key: client_secret
             {{- end }}
             {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
-          {{- end }}
           envFrom:
             - configMapRef:
                 name: kubeast-config
-            - secretRef:
-                name: {{ include "kubeast.secretsName" . }}
           volumeMounts:
             - name: auth-keys
               mountPath: /app/.keys

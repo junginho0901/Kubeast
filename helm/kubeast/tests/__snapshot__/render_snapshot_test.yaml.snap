@@ -231,11 +231,43 @@ AI chats kept 180 days:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -339,11 +371,74 @@ AI chats kept 180 days:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -638,11 +733,15 @@ AI chats kept 180 days:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -831,6 +930,35 @@ AI chats kept 180 days:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -852,8 +980,6 @@ AI chats kept 180 days:
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -973,11 +1099,14 @@ AI chats kept 180 days:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:
@@ -3561,11 +3690,43 @@ AI off:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -3865,11 +4026,15 @@ AI off:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -6165,11 +6330,43 @@ Secrets of your own:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: company-kubeast
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: company-kubeast
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: company-kubeast
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: company-kubeast
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: company-kubeast
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: company-kubeast
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: company-kubeast
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -6273,11 +6470,74 @@ Secrets of your own:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: company-kubeast
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: company-kubeast
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: company-kubeast
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: company-kubeast
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: company-kubeast
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: company-kubeast
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: company-kubeast
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: company-kubeast
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: company-kubeast
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: company-kubeast
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: company-kubeast
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: company-kubeast
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -6570,11 +6830,15 @@ Secrets of your own:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: company-kubeast
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: company-kubeast
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -6763,6 +7027,35 @@ Secrets of your own:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: company-kubeast
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: company-kubeast
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: company-kubeast
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: company-kubeast
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: company-kubeast
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -6773,11 +7066,15 @@ Secrets of your own:
                   value: /tmp/kube-cache
                 - name: TOOL_SERVER_KUBECTL_CONCURRENCY
                   value: "3"
+                - name: REDIS_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: REDIS_PASSWORD
+                      name: company-kubeast
+                      optional: true
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: company-kubeast
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -6897,11 +7194,14 @@ Secrets of your own:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: company-kubeast
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: company-kubeast
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:
@@ -9372,11 +9672,43 @@ ci module on:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -9480,11 +9812,74 @@ ci module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -9779,11 +10174,15 @@ ci module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -9972,6 +10371,35 @@ ci module on:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -9993,8 +10421,6 @@ ci module on:
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -10114,11 +10540,14 @@ ci module on:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:
@@ -12703,11 +13132,43 @@ dashboards module on:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -12811,11 +13272,74 @@ dashboards module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -13110,11 +13634,15 @@ dashboards module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -13303,6 +13831,35 @@ dashboards module on:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -13324,8 +13881,6 @@ dashboards module on:
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -13445,11 +14000,14 @@ dashboards module on:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:
@@ -16033,11 +16591,43 @@ defaults:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -16141,11 +16731,74 @@ defaults:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -16440,11 +17093,15 @@ defaults:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -16633,6 +17290,35 @@ defaults:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -16654,8 +17340,6 @@ defaults:
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -16775,11 +17459,14 @@ defaults:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:
@@ -19364,11 +20051,43 @@ deploy module on:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -19472,11 +20191,74 @@ deploy module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -19771,11 +20553,15 @@ deploy module on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -19964,6 +20750,35 @@ deploy module on:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -19985,8 +20800,6 @@ deploy module on:
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -20106,11 +20919,14 @@ deploy module on:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:
@@ -22694,11 +23510,43 @@ streams on:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -22802,11 +23650,74 @@ streams on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -23299,11 +24210,15 @@ streams on:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -23492,6 +24407,35 @@ streams on:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -23513,8 +24457,6 @@ streams on:
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -23634,11 +24576,14 @@ streams on:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:
@@ -26316,11 +27261,43 @@ two pods of each service:
             app: auth-service
         spec:
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: DEFAULT_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      key: DEFAULT_ADMIN_PASSWORD
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-auth-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -26424,11 +27401,74 @@ two pods of each service:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: ALERT_WEBHOOK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: ALERT_WEBHOOK_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: OPENAI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: ANTHROPIC_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: GEMINI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: GEMINI_API_KEY
+                      name: kubeast-secrets
+                      optional: true
+                - name: CLAUDE_CODE_OAUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: CLAUDE_CODE_OAUTH_TOKEN
+                      name: kubeast-secrets
+                      optional: true
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-ai-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -26723,11 +27763,15 @@ two pods of each service:
         spec:
           automountServiceAccountToken: false
           containers:
-            - envFrom:
+            - env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
+              envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-session-service:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -26916,6 +27960,35 @@ two pods of each service:
         spec:
           containers:
             - env:
+                - name: INTERNAL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      key: INTERNAL_API_TOKEN
+                      name: kubeast-secrets
+                - name: AI_APPROVAL_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: AI_APPROVAL_SECRET
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTP_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: HTTPS_PROXY
+                      name: kubeast-secrets
+                      optional: true
+                - name: NO_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      key: NO_PROXY
+                      name: kubeast-secrets
+                      optional: true
                 - name: K8S_SERVICE_URL
                   value: http://k8s-service:8002
                 - name: AUTH_SERVICE_URL
@@ -26937,8 +28010,6 @@ two pods of each service:
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-tool-server:v0.1.0
               imagePullPolicy: IfNotPresent
               lifecycle:
@@ -27058,11 +28129,14 @@ two pods of each service:
                   value: v1alpha1
                 - name: MODEL_CONFIG_PLURAL
                   value: modelconfigs
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: DATABASE_URL
+                      name: kubeast-secrets
               envFrom:
                 - configMapRef:
                     name: kubeast-config
-                - secretRef:
-                    name: kubeast-secrets
               image: ghcr.io/junginho0901/kubeast-model-config-controller-go:v0.1.0
               imagePullPolicy: IfNotPresent
               livenessProbe:

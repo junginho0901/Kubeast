@@ -40,10 +40,13 @@ tests:
             name: MIGRATE_ONLY
             value: "true"
       - contains:
-          path: spec.template.spec.containers[0].envFrom
+          path: spec.template.spec.containers[0].env
           content:
-            secretRef:
-              name: kubeast-secrets
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: kubeast-secrets
+                key: DATABASE_URL
 
   # auth-service refuses to start with OIDC on and no OIDC_CLIENT_SECRET, before it looks at MIGRATE_ONLY; the Job has none.
   - it: runs with OIDC off whatever auth.oidc says, so it asks for no client secret, with auth.oidc.existingSecret too
@@ -129,10 +132,13 @@ tests:
       secrets.existingSecret: company-kubeast
     asserts:
       - contains:
-          path: spec.template.spec.containers[0].envFrom
+          path: spec.template.spec.containers[0].env
           content:
-            secretRef:
-              name: company-kubeast
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: company-kubeast
+                key: DATABASE_URL
 
   - it: mounts the database CA when sslRootCert is set so the migration connects like the services
     template: migrate-job.yaml

@@ -35,12 +35,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: kubeast-config
-            - secretRef:
-                name: {{ include "kubeast.secretsName" . }}
-          {{- with include "kubeast.customCAGoEnv" . }}
           env:
-            {{- . | trim | nindent 12 }}
-          {{- end }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "DATABASE_URL") "optional" (list)) | nindent 12 }}
+            {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
           {{- include "kubeast.serviceVolumeMountsBlock" . | nindent 10 }}
           {{- include "kubeast.startupProbe" (dict "root" $ "path" "/health" "port" 8003) | nindent 10 }}
           {{- include "kubeast.preStop" . | nindent 10 }}

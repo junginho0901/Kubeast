@@ -132,9 +132,8 @@ metrics:
 # secrets.existingSecret를 쓰면 그 Secret에 넣으세요.
 # 이 토큰과 AI_APPROVAL_SECRET, (알림 조사를 켰다면) ALERT_WEBHOOK_TOKEN은 32바이트 이상이어야 합니다.
 # 더 짧으면 그 값을 읽는 서비스가 시작하지 않고 멈춥니다. 차트는 각각 40자로 만듭니다.
-# k8s-service와 k8s-service-stream은 그 Secret(kubeast-secrets 또는 secrets.existingSecret)에서 이 키만 읽습니다:
-# DATABASE_URL, INTERNAL_API_TOKEN, Redis 사용자가 꺼져 있을 때 REDIS_PASSWORD, 그 Secret에 있으면 HTTP_PROXY, HTTPS_PROXY,
-# NO_PROXY. 다른 서비스는 통째로 환경 변수로 읽습니다.
+# 어떤 서비스도 그 Secret(kubeast-secrets 또는 secrets.existingSecret)을 통째로 읽지 않고, 각자 쓰는 키를 이름으로 받습니다
+# (서비스별 목록은 아래 "직접 관리하는 Secret"의 표). 서비스가 쓰지 않는 키는 그 서비스의 환경 변수에 없습니다.
 # 직접 관리하는 Secret(secrets.existingSecret, ai.apiKeysSecret, auth.signingKey.existingSecret)은, 예를 들어
 # External Secrets Operator가 쓰는 Secret이라도, 파드가 시작할 때 읽고 차트의 checksum 주석은 차트가 그리는 Secret만 셉니다.
 # 그 안의 값을 바꾸면 그 서비스의 파드가 다시 시작해야 새 값을 읽습니다. 예:
@@ -526,6 +525,18 @@ multicluster:
 
 파드는 시작할 때 Secret의 값을 환경 변수로 읽습니다. 차트가 생성한 `kubeast-secrets`의 값이 바뀌면 차트가 파드를 다시 띄웁니다. 외부에서 관리하는 Secret의 변경은 차트가 감지하지 못합니다. 변경한 값을 반영하려면 `kubectl -n <namespace> rollout restart deployment/<이름>`으로 Secret을 사용하는 Deployment를 다시 시작하세요. Stakater Reloader로 재시작을 자동화할 수도 있습니다.
 
+**서비스마다 주 Secret에서 읽는 키**(`kubeast-secrets`, 또는 `secrets.existingSecret`의 Secret)는 이름으로 받습니다. 어떤 서비스도 주 Secret을 통째로 환경 변수로 읽지 않습니다. "필수" 키가 Secret에 없으면 그 서비스의 파드는 `CreateContainerConfigError`에 머뭅니다. "선택" 키는 없어도 됩니다.
+
+| 서비스 | 필수 | 선택 |
+| --- | --- | --- |
+| k8s-service, k8s-service-stream | `DATABASE_URL`, `INTERNAL_API_TOKEN` | `REDIS_PASSWORD`(Redis 사용자가 꺼져 있을 때), `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` |
+| auth-service | `DATABASE_URL`, `DEFAULT_ADMIN_PASSWORD`, `INTERNAL_API_TOKEN`, `OIDC_CLIENT_SECRET`(`auth.oidc.enabled`이고 `auth.oidc.existingSecret`이 없을 때만) | 프록시 키 |
+| ai-service | `DATABASE_URL`, `INTERNAL_API_TOKEN` | `AI_APPROVAL_SECRET`(없으면 AI의 쓰기 도구는 503으로 거절), `ALERT_WEBHOOK_TOKEN`, 프록시 키, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
+| tool-server | `INTERNAL_API_TOKEN` | `AI_APPROVAL_SECRET`(같음), `REDIS_PASSWORD`(Redis 사용자가 꺼져 있을 때), 프록시 키 |
+| session-service, ModelConfig 컨트롤러, 이주 Job | `DATABASE_URL` | 없음 |
+
+`ai.apiKeysSecret`이 있으면 ai-service는 그 Secret을 통째로 받고 모델 키를 주 Secret에서 읽지 않습니다. 그 Secret에는 모델 키만 두며, 모델 설정이 이름으로 가리키는 `KUBEAST_AI_KEY_<이름>`도 거기에 둡니다. 읽는 서비스는 ai-service 하나입니다.
+
 ## 새 값의 단계
 
 0.7.8부터는 릴리스에서 값을 추가하거나 기존 값의 뜻을 바꿀 때 그 값의 단계를 아래 표와 `values.yaml` 주석에 표시합니다.
@@ -655,9 +666,9 @@ multicluster:
 
 - 설치 시 사용자별로 32자 비밀번호를 생성해 Secret `kubeast-redis-users`에 보관합니다(`REDIS_K8S_SERVICE_PASSWORD`, `REDIS_PROBE_PASSWORD`, `REDIS_TOOL_SERVER_PASSWORD`).
 - 이 비밀번호는 업그레이드해도 유지됩니다. Secret은 `kubeast-secrets`와 마찬가지로 `helm uninstall` 후에도 남습니다.
-- 기본 구성에서는 redis 파드가 비밀번호를 읽고 k8s-service와 tool-server는 각자 필요한 비밀번호만 읽습니다. k8s-service를 제외한 모든 서비스가 환경 변수로 통째로 읽는 `kubeast-secrets`에는 비밀번호를 보관하지 않습니다.
-- `secrets.existingSecret`과 `redis.acl.existingSecretHasKeys: true`를 함께 지정하면 기존 Secret에서 키를 읽습니다. k8s-service를 제외한 모든 백엔드가 이 Secret 전체를 환경 변수로 읽기 때문에 각 백엔드에서 모든 Redis 사용자의 비밀번호를 읽을 수 있습니다. 설치 안내(NOTES)에도 이 내용이 표시됩니다.
-- 서비스별로 읽을 수 있는 키를 제한하려면 별도 Secret에 키를 저장하고 `redis.acl.existingSecret`에 이름을 지정하세요. Redis 사용자가 활성화되고 redis 파드와 각 서비스는 별도 Secret에서 필요한 키만 읽습니다. 주 Secret에는 키를 넣지 않아도 됩니다.
+- 기본 구성에서는 redis 파드가 비밀번호를 읽고 k8s-service와 tool-server는 각자 필요한 비밀번호만 읽습니다. 0.8.4부터 어떤 서비스도 `kubeast-secrets`를 통째로 환경 변수로 읽지 않으므로, 서비스는 그 Secret에서 쓰는 키만 가집니다.
+- `secrets.existingSecret`과 `redis.acl.existingSecretHasKeys: true`를 함께 지정하면 기존 Secret에서 키를 읽고, 각 서비스는 그 안에서 자기 키만 읽습니다.
+- 사용자별 키를 주 Secret 밖에 두려면 별도 Secret에 키를 저장하고 `redis.acl.existingSecret`에 이름을 지정하세요. Redis 사용자가 활성화되고 redis 파드와 각 서비스는 별도 Secret에서 필요한 키만 읽습니다. 주 Secret에는 키를 넣지 않아도 됩니다.
 - 비밀번호를 변경할 때는 Secret의 값을 갱신한 뒤 `redis`와 해당 비밀번호를 사용하는 서비스를 다시 시작하세요.
 
 Valkey가 읽는 방법

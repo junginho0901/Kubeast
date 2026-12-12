@@ -36,17 +36,23 @@ spec:
           envFrom:
             - configMapRef:
                 name: kubeast-config
-            - secretRef:
-                name: {{ include "kubeast.secretsName" . }}
+            {{- /* ai.apiKeysSecret holds model keys only and ai-service reads KUBEAST_AI_KEY_* by names set at run time: it is taken whole */}}
             {{- with .Values.ai.apiKeysSecret }}
             - secretRef:
                 name: {{ . }}
             {{- end }}
-          {{- if .Values.customCAs }}
           env:
+            {{- /* Only the keys this service reads, not the whole main Secret */}}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "DATABASE_URL" "INTERNAL_API_TOKEN") "optional" (list)) | nindent 12 }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "AI_APPROVAL_SECRET" "ALERT_WEBHOOK_TOKEN" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY") "optional" (list "AI_APPROVAL_SECRET" "ALERT_WEBHOOK_TOKEN" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY")) | nindent 12 }}
+            {{- if not .Values.ai.apiKeysSecret }}
+            {{- $modelKeys := list "OPENAI_API_KEY" "ANTHROPIC_API_KEY" "GEMINI_API_KEY" "CLAUDE_CODE_OAUTH_TOKEN" }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" $modelKeys "optional" $modelKeys) | nindent 12 }}
+            {{- end }}
+            {{- if .Values.customCAs }}
             - name: CUSTOM_CA_DIR
               value: /etc/kubeast/ca
-          {{- end }}
+            {{- end }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp

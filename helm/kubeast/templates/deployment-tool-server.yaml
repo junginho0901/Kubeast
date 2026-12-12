@@ -36,9 +36,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: kubeast-config
-            - secretRef:
-                name: {{ include "kubeast.secretsName" . }}
           env:
+            {{- /* Only the keys this service reads, not the whole Secret */}}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "INTERNAL_API_TOKEN") "optional" (list)) | nindent 12 }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "AI_APPROVAL_SECRET" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY") "optional" (list "AI_APPROVAL_SECRET" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY")) | nindent 12 }}
             # step 14: tool-server fetches the selected cluster's kubeconfig from
             # k8s-service at runtime (no mounted kubeconfig, rollout-free).
             - name: K8S_SERVICE_URL
@@ -65,6 +66,8 @@ spec:
                   name: {{ include "kubeast.redisUsersSecretName" . }}
                   key: REDIS_TOOL_SERVER_PASSWORD
                   optional: true
+            {{- else }}
+            {{- include "kubeast.secretKeyEnv" (dict "root" $ "keys" (list "REDIS_PASSWORD") "optional" (list "REDIS_PASSWORD")) | nindent 12 }}
             {{- end }}
             {{- with include "kubeast.awsEnv" . }}{{ nindent 12 . }}{{- end }}
             {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
