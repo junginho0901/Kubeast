@@ -73,7 +73,7 @@ func (h *Handler) SuspendCronJob(w http.ResponseWriter, r *http.Request) {
 		Suspend bool `json:"suspend"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
-		h.handleError(w, err)
+		response.Error(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 	err := h.svc.SuspendCronJob(ctx, namespace, name, body.Suspend)

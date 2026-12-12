@@ -2,7 +2,7 @@
 
 # Upgrading from 0.8.3 to 0.8.4
 
-**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)). The bundled PostgreSQL restarts once for its fixed image; if your nodes pull through an image mirror or an allow list, add `postgres:18.7-alpine3.24` there before you upgrade ([1.6](#16-the-bundled-postgresql-image)).
+**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)). The bundled PostgreSQL restarts once for its fixed image; if your nodes pull through an image mirror or an allow list, add `postgres:18.7-alpine3.24` there before you upgrade ([1.6](#16-the-bundled-postgresql-image)). A script that calls Kubeast's API and sends a field a write route does not read now gets 400 naming that field: send only the fields the API documents ([1.7](#17-fields-a-write-request-does-not-read)).
 
 This page is for an install of 0.8.3: what changes by itself, which values are new, how to turn the first rows on and off, what happens while the pods roll, and how to go back.
 The upgrade command is the one in [Getting started](getting-started.md#upgrade), with this release's `--version`.
@@ -20,6 +20,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
 - On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
 - A live list's socket that carries nothing is let go after 30 s instead of 60 s, and one that has not opened after 20 s; while the pods roll, a console and a k8s-service of different releases keep the 60 s ([1.3](#13-live-list-sockets), [3](#3-while-the-pods-roll)).
+- A write request whose JSON body names a field the route does not read is refused with 400 naming the field, where it ran without that field ([1.7](#17-fields-a-write-request-does-not-read)).
 
 ## 1. What changes by itself
 
@@ -74,6 +75,16 @@ The chart now sets `images.postgres` to `postgres:18.7-alpine3.24`, a fixed Post
 - If you set `images.postgres`, your installation keeps that image and the pod does not restart for this. With an external database (`postgresql.enabled: false`) there is no such pod.
 - Docker Compose runs the same image. The first `docker compose up -d` of this release replaces the `postgres` container once, and the data stays on the `postgres_data` volume.
 
+### 1.7 Fields a write request does not read
+
+The write routes (`POST`, `PUT`, `PATCH`, `DELETE`) of auth-service, k8s-service, session-service and tool-server read a JSON body as one value that holds only the fields the route reads. Before, a field a route did not read was dropped and the request ran without it, so a misspelled field (`replica` for `replicas`) or a body sent to the wrong address ran as if that field were not there.
+
+- A body that names a field the route does not read, at the top or in an object inside it, is refused with 400 and nothing runs. The answer names the field after the words the route already used for a body it could not read: `{"detail": "invalid request body: unknown field \"replica\""}` from k8s-service, `Invalid request body: unknown field "…"` from auth-service and session-service, `{"error": "invalid json: unknown field \"…\""}` from tool-server.
+- A route that takes no body (a delete, a restart, a cordon, a sign-out) refuses a body that is a JSON object naming a field: `unknown field "…": this address takes no body`. An empty body and `{}` go on as before.
+- A body that holds a second JSON value after the first is refused with 400 too (`the body holds more than one JSON value`).
+- Fields whose content is free keep any key: a namespace's `labels`, a message's `tool_calls`, a tool call's `arguments`, and the YAML and Helm values texts.
+- What to do: a script that calls these APIs sends only the fields the API documents. [Input rules](input-rules.md) lists what each route takes; drop the field a 400 names, or spell it as documented. The console, the AI tools, the MCP server and the scripts of this repository already send only those fields.
+
 ## 2. Turning the first rows on
 
 With `firstRows` on, a live list of a kind whose list reads are shared gets its first rows over the WebSocket it already has open, from the one list read as `kubeast:cache` that `listReads` makes, instead of the screen reading the list itself. Each person passes the checks of the shared list read first, and only a read started after their list asked reaches them. A list that cannot take them gets `ROWS_NONE` and its screen reads it as before ([Configuration](configuration.md)). The screens ask for first rows only once `GET /api/v1/cluster/features` has answered ([3](#3-while-the-pods-roll)). So a list opened with the page, on a reload or from an address opened directly, reads itself unless that answer comes first, in which case it may take first rows; either way it shows the same rows. The lists opened in the console after that, and the lists asked again when their socket reconnects, take their first rows.
@@ -106,6 +117,7 @@ With `firstRows` on, a live list of a kind whose list reads are shared gets its 
   - A console of 0.8.4 in front of a k8s-service of 0.8.3 (a pod not rolled yet, or after a rollback) gets frames that name no beat, so it keeps the 60 s for that socket. The 20 s wait for the open holds whatever the server.
 - **The Restart key**: until every k8s-service, tool-server and ai-service pod runs 0.8.4, a restart with the key alone can reach a pod of 0.8.3, which refuses it with 403 and asks the kind's edit. A console of 0.8.3 does not show Restart for the key alone.
 - **The bundled PostgreSQL**: its pod is replaced once for the new image, and while the new one starts, requests that need the database fail ([1.6](#16-the-bundled-postgresql-image)).
+- **Fields a write request does not read**: a pod of 0.8.3 runs a request that a pod of 0.8.4 refuses for such a field, so a script that sends one gets 400 from some calls and not from others until every pod runs 0.8.4 ([1.7](#17-fields-a-write-request-does-not-read)).
 
 ## 4. Turning them off
 
@@ -123,5 +135,6 @@ helm rollback kubeast <revision> -n kubeast
 - **The bundled PostgreSQL** goes back to `postgres:18-alpine`, so its pod restarts once more. The data stays on its volume.
 - **Shared live lists**: 0.8.3 reads the `rows` field a screen sends as nothing, and an off list holding `firstRows` or `checkFirstRows` without them. The screens read their lists as in 0.8.3 once the pods have rolled ([3](#3-while-the-pods-roll)).
 - **The Restart key** opens nothing again: a role that restarted with the key alone loses Restart, on its button and through the AI.
+- **Fields a write request does not read** are dropped again, and the request runs without them.
 - **Claude subscription**: 0.8.3 does not use a setting's answer length, writes a session transcript for each run in its temporary directory, counts no tokens for a failed run and shows an answer Claude Code stopped going on with as failed. A Claude subscription chosen for the cause conclusion stays chosen, and 0.8.3 keeps the reading model's answer, its record saying `unusable`.
 - **Live list sockets**: the console of 0.8.3 waits 60 s again ([3](#3-while-the-pods-roll)).

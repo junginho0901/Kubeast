@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/protectedns"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -117,7 +117,12 @@ func (h *Handler) ValidateKubeconfig(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Kubeconfig string `json:"kubeconfig"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Kubeconfig) == "" {
+	err := jsonbody.Decode(r.Body, &req)
+	if jsonbody.Refused(err) {
+		response.Error(w, http.StatusBadRequest, "invalid request body: "+err.Error())
+		return
+	}
+	if err != nil || strings.TrimSpace(req.Kubeconfig) == "" {
 		response.Error(w, http.StatusBadRequest, "kubeconfig required")
 		return
 	}

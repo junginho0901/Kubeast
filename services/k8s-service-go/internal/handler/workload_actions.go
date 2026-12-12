@@ -12,6 +12,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -61,7 +62,7 @@ func (h *Handler) requireRestartPermission(r *http.Request, kind string) error {
 
 // decodeActionBody reads a button's small body; a body past the cap is a 413 naming it.
 func decodeActionBody(w http.ResponseWriter, r *http.Request, into interface{}) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, workloadActionBodyMax)).Decode(into); err != nil {
+	if err := jsonbody.Decode(http.MaxBytesReader(w, r.Body, workloadActionBodyMax), into); err != nil {
 		if limits.TooLarge(err) {
 			response.Error(w, http.StatusRequestEntityTooLarge, limits.TooLargeDetail(workloadActionBodyMax))
 			return false

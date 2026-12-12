@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -12,6 +11,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -50,8 +50,8 @@ func (h *Handler) PutSharedWatchOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req sharedSwitchRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON body")
+	if err := jsonbody.Decode(http.MaxBytesReader(w, r.Body, 64<<10), &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid JSON body", err))
 		return
 	}
 	reason := strings.TrimSpace(req.Reason)

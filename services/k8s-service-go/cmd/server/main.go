@@ -49,6 +49,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
 	"github.com/junginho0901/kubeast/services/pkg/dbsession"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/logger"
 	"github.com/junginho0901/kubeast/services/pkg/memlimit"
@@ -591,6 +592,7 @@ func main() {
 			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
 		})
 		r.Use(handler.PathParams)
+		r.Use(jsonbody.NoFieldsOutside(map[string]bool{"POST /internal/clusters/validate": true}))
 		r.Get("/internal/clusters/{id}/kubeconfig", h.GetClusterKubeconfig)
 		r.Post("/internal/clusters/{id}/invalidate", h.InvalidateCluster)
 		// auth-service delegates connectivity probes here so a kubeconfig's

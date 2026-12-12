@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,6 +20,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -120,8 +120,8 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 	}
 
 	var req model.RegisterClusterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 	if strings.TrimSpace(req.DisplayName) == "" {
@@ -266,8 +266,8 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	id := cluster.ID(chi.URLParam(r, "id"))
 
 	var req model.UpdateClusterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 	if req.DisplayName != nil && strings.TrimSpace(*req.DisplayName) == "" {
@@ -588,8 +588,8 @@ func (h *ClustersHandler) ValidateCluster(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var req model.ValidateClusterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 

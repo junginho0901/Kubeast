@@ -19,6 +19,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
 	"github.com/junginho0901/kubeast/services/pkg/dbsession"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	pkglogger "github.com/junginho0901/kubeast/services/pkg/logger"
 	"github.com/junginho0901/kubeast/services/pkg/memlimit"
@@ -184,7 +185,7 @@ func main() {
 			r.With(audit.RequireWritable(auditStore)).Patch("/sessions/{session_id}", sessionHandler.UpdateSession)
 			r.Get("/sessions/{session_id}/messages", sessionHandler.GetEarlierMessages)
 			r.Post("/sessions/{session_id}/messages", sessionHandler.SaveMessages)
-			r.With(audit.RequireWritable(auditStore)).Delete("/sessions/{session_id}", sessionHandler.DeleteSession)
+			r.With(audit.RequireWritable(auditStore), jsonbody.NoFields).Delete("/sessions/{session_id}", sessionHandler.DeleteSession)
 		})
 	})
 

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +14,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -103,7 +103,12 @@ func (h *AuthHandler) SetUserClusterRole(w http.ResponseWriter, r *http.Request)
 	clusterID := chi.URLParam(r, "cluster_id")
 
 	var req setClusterRoleRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Role == "" {
+	err := jsonbody.Decode(r.Body, &req)
+	if jsonbody.Refused(err) {
+		response.Error(w, http.StatusBadRequest, "Invalid request body: "+err.Error())
+		return
+	}
+	if err != nil || req.Role == "" {
 		response.Error(w, http.StatusBadRequest, "Invalid request body: role required")
 		return
 	}

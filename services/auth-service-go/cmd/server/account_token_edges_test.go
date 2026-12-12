@@ -113,12 +113,18 @@ func accountCreations(t *testing.T) []accountCreation {
 	account := func(email string) map[string]any {
 		return map[string]any{"name": "Someone", "email": email, "password": testPassword, "role_id": 2}
 	}
+	// sign-up reads no role: a body naming role_id is refused for it
+	signUp := func(email string) map[string]any {
+		body := account(email)
+		delete(body, "role_id")
+		return body
+	}
 	refused400 := func(w *httptest.ResponseRecorder) bool { return w.Code == http.StatusBadRequest }
 	return []accountCreation{
 		{
 			name: "self sign-up",
 			call: func(api *authAPI, email string) *httptest.ResponseRecorder {
-				return api.raw("", http.MethodPost, "/api/v1/auth/register", jsonBody(t, account(email)))
+				return api.raw("", http.MethodPost, "/api/v1/auth/register", jsonBody(t, signUp(email)))
 			},
 			action:    "user.register",
 			madeIt:    func(w *httptest.ResponseRecorder) bool { return w.Code == http.StatusOK },

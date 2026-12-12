@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -102,12 +102,12 @@ func (h *AuthHandler) InvestigatorToken(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var req investigatorTokenRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+	if err := jsonbody.Decode(http.MaxBytesReader(w, r.Body, 4096), &req); err != nil {
 		if limits.TooLarge(err) {
 			response.Error(w, http.StatusRequestEntityTooLarge, limits.TooLargeDetail(4096))
 			return
 		}
-		response.Error(w, http.StatusBadRequest, "invalid body")
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("invalid body", err))
 		return
 	}
 	req.ClusterID = strings.TrimSpace(req.ClusterID)

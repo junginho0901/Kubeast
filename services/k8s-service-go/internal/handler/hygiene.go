@@ -19,6 +19,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -196,8 +197,8 @@ func (h *Handler) SignoffHygiene(w http.ResponseWriter, r *http.Request) {
 	}
 	var req hygieneSignoffRequest
 	if r.Body != nil {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-			response.Error(w, http.StatusBadRequest, "Invalid JSON body")
+		if err := jsonbody.Decode(r.Body, &req); err != nil && !errors.Is(err, io.EOF) {
+			response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid JSON body", err))
 			return
 		}
 	}

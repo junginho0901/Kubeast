@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -304,8 +304,8 @@ func (h *RoleHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req model.CreateRoleRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 	if strings.TrimSpace(req.Name) == "" {
@@ -382,8 +382,8 @@ func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req model.UpdateRolePermissionsRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+	if err := jsonbody.Decode(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
 	if msg := changedNameTooLong("name", req.Name, existing.Name, nameMax); msg != "" {
