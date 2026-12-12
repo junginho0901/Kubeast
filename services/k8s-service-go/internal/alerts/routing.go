@@ -361,10 +361,15 @@ func (s *Store) RoutingServed() bool {
 		return false
 	}
 	s.routeMu.Lock()
-	defer s.routeMu.Unlock()
-	if !s.routeAt.IsZero() && time.Since(s.routeAt) < routingProbeEvery {
-		return s.routeOK
+	if (!s.routeAt.IsZero() && time.Since(s.routeAt) < routingProbeEvery) || s.routeBusy {
+		// a probe already running answers later: the last answer stands meanwhile, and nobody waits on the store here
+		ok := s.routeOK
+		s.routeMu.Unlock()
+		return ok
 	}
+	s.routeBusy = true
+	s.routeMu.Unlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), routingProbeWait)
 	defer cancel()
 	ok := false
@@ -372,7 +377,9 @@ func (s *Store) RoutingServed() bool {
 		var st statusAnswer
 		ok = json.Unmarshal(body, &st) == nil && strings.TrimSpace(st.Config.Original) != ""
 	}
-	s.routeAt, s.routeOK = time.Now(), ok
+	s.routeMu.Lock()
+	s.routeAt, s.routeOK, s.routeBusy = time.Now(), ok, false
+	s.routeMu.Unlock()
 	return ok
 }
 

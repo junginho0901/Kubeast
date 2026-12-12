@@ -451,7 +451,8 @@ test.describe('AI write tools ask for the screens permissions', () => {
       const card = page.locator(CARD).last()
       await expect(card).toHaveAttribute('data-approval-status', 'pending', { timeout: 10_000 })
       await expect(card).toContainText('k8s_scale')
-      await card.getByRole('button', { name: /거부|reject/i }).click()
+      await card.getByTestId('approval-reject').click()
+      await card.getByTestId('approval-reject').click()
       await expect(card).toHaveAttribute('data-approval-status', 'rejected', { timeout: 15_000 })
       expect(kubectl(`-n ${ns} get deployment web -o jsonpath={.spec.replicas}`), 'a rejected card changes nothing').toBe('1')
 

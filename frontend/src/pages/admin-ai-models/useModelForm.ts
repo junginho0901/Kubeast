@@ -6,7 +6,7 @@ import { PROVIDER_CATALOG, getDefaultModel, getProvider, keyVariableMissing, typ
 import { urlProblem } from '@/utils/urlField'
 import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useResultFor } from '@/hooks/useResultFor'
-import { buildOptions, listDefault, modelListError, modelOptions, splitLimits, type LimitsError } from './helpers'
+import { buildOptions, contextTokensValue, listDefault, modelListError, modelOptions, splitLimits, type LimitsError } from './helpers'
 
 export function useModelForm() {
   const { t } = useTranslation()
@@ -33,6 +33,9 @@ export function useModelForm() {
   const [formMaxTokens, setFormMaxTokens] = useState('')
   const [formToolResultChars, setFormToolResultChars] = useState('')
   const [formLimitsError, setFormLimitsError] = useState<LimitsError | null>(null)
+  // the model's context window in tokens (the answer's context percentage is drawn only when it is set)
+  const [formContextTokens, setFormContextTokens] = useState('')
+  const [formContextError, setFormContextError] = useState(false)
 
   const [testing, setTesting] = useState(false)
   // the Test answer, of the values it tested (provider, model, base URL, key variable, CA, options): an edit of any drops it
@@ -150,6 +153,8 @@ export function useModelForm() {
     setFormOptionsError(null)
     setFormMaxTokens('')
     setFormToolResultChars('')
+    setFormContextTokens('')
+    setFormContextError(false)
     setFormLimitsError(null)
     setTestResult(null)
   }
@@ -178,6 +183,8 @@ export function useModelForm() {
     setFormMaxTokens(limits.maxTokens)
     setFormToolResultChars(limits.toolResultChars)
     setFormLimitsError(null)
+    setFormContextTokens(cfg.context_tokens == null ? '' : String(cfg.context_tokens))
+    setFormContextError(false)
     setTestResult(null)
   }
 
@@ -256,6 +263,14 @@ export function useModelForm() {
     } else if (editingId) {
       payload.options = null  // 편집 중 비우면 제거
     }
+    const context = contextTokensValue(formContextTokens)
+    setFormContextError(context === null)
+    if (context === null) return
+    if (context !== undefined) {
+      payload.context_tokens = context
+    } else if (editingId) {
+      payload.context_tokens = null  // emptied while editing: take it away
+    }
     if (editingId) {
       updateMutation.mutate({ id: editingId, data: payload })
     } else {
@@ -315,6 +330,7 @@ export function useModelForm() {
     formOptionsError,
     formMaxTokens, setFormMaxTokens,
     formToolResultChars, setFormToolResultChars,
+    formContextTokens, setFormContextTokens, formContextError,
     formLimitsError,
     testing,
     testResult,

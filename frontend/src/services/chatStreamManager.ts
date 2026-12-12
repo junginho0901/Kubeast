@@ -48,7 +48,32 @@ export interface ChatStreamState {
   // The values behind this answer's numbered placeholders, which the server sends once the answer is saved
   // (services/maskValues): drawn in their place, never put into content.
   maskValues: MaskValues | null
+  // What the server said of the conversation's context once the answer was saved: a summary made this turn and how
+  // full the model's context was. Display only; absent until a turn says it, and kept until the next question.
+  contextNote?: ContextNote | null
   updatedAt: number
+}
+
+export interface ContextNote {
+  summary?: { folded_messages: number; notes: number; merged: boolean }
+  used_tokens?: number
+  limit_tokens?: number
+}
+
+// The event's body as a note, or null when it is not one (a number out of place never reaches the screen).
+export function contextNoteFrom(raw: unknown): ContextNote | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, any>
+  const note: ContextNote = {}
+  const s = r.summary
+  if (s && typeof s === 'object' && Number.isFinite(s.folded_messages) && Number.isFinite(s.notes)) {
+    note.summary = { folded_messages: Number(s.folded_messages), notes: Number(s.notes), merged: s.merged === true }
+  }
+  if (Number.isFinite(r.used_tokens) && Number.isFinite(r.limit_tokens) && r.limit_tokens > 0) {
+    note.used_tokens = Number(r.used_tokens)
+    note.limit_tokens = Number(r.limit_tokens)
+  }
+  return note.summary || note.used_tokens !== undefined ? note : null
 }
 
 type Listener = (state: ChatStreamState) => void
@@ -434,6 +459,7 @@ export class ChatStreamManager {
       savedBefore: savedMessages,
       failedTurns: this._failedTurnsBefore(sessionId, savedMessages),
       maskValues: null,
+      contextNote: null,
     })
 
     try {
@@ -543,6 +569,11 @@ export class ChatStreamManager {
               const phase = data.usage_phase ? ` (${String(data.usage_phase)})` : ''
               // console.debug 는 브라우저 설정에 따라 숨겨질 수 있어 info 로 출력
               console.info('[TOKENS]' + phase, data.usage)
+              continue
+            }
+
+            if (data.context_note) {
+              this.setState({ contextNote: contextNoteFrom(data.context_note) })
               continue
             }
 

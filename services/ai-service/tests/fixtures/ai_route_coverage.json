@@ -359,8 +359,11 @@
   "/api/v1/ai/investigations": {"tool": "investigations", "args": {}},
   "/api/v1/ai/investigations/{inv_id}": {"tool": "investigations", "args": {"investigation_id": "y"}},
   "/api/v1/ai/suggest-optimization/stream": {"excluded": "The AI explanation on the Optimization screen, a model's answer as it streams, which spends tokens: not a read of data. The optimization tool reads the table it explains."},
+  "/api/v1/ai/sessions/{session_id}/answer-notes": {"excluded": "The caller's own good and bad marks on this conversation's answers and where its summary of older messages ends, which the chat reads to draw its buttons and its divider. A mark is a person's opinion of an answer, kept for the operator's usage screen and never given to a model, and a tool does not give it."},
   "/api/v1/ai/tool-approvals": {"excluded": "The approval cards waiting in the caller's own conversation, which the chat draws while it runs. An approval is a person's answer to this same chat, and a tool does not give it."},
   "/api/v1/ai/tool-approvals/{approval_id}": {"excluded": "One approval card of the caller's own conversation, which the chat reads to draw it. An approval is a person's answer to this same chat, and a tool does not give it."},
+  "/api/v1/alerts/incidents": {"excluded": "The incidents view of the Alerts inbox: groups of the alerts that alerts_inbox lists, made by a fixed rule of the alert's group key, namespace and workload label. The tool reads each alert; the grouping is a screen's help."},
+  "/api/v1/alerts/incidents/{incident_id}": {"excluded": "One incident of the Alerts inbox with its alerts, which alerts_inbox reads one by one, and the state of a person's request to investigate it, which the model does not make."},
   "/api/v1/alerts/inbox": {"tool": "alerts_inbox", "args": {}},
   "/api/v1/alerts/inbox/{item_id}": {"tool": "alerts_inbox", "args": {"alert_id": "y"}},
   "/api/v1/alerts/inbox/{item_id}/investigation": {"tool": "alerts_inbox", "args": {"alert_id": "y", "with_report": true}}

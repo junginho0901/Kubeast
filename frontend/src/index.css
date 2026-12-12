@@ -944,6 +944,13 @@ body {
   display: block !important;
 }
 
+/* "Wrap lines" on a block that holds a result: the lines break at the box instead of scrolling sideways */
+.prose .md-details[data-wrap] pre,
+.prose .md-details[data-wrap] pre code {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+}
+
 .prose .md-details p {
   @apply my-2 mx-4;
   word-wrap: break-word !important;

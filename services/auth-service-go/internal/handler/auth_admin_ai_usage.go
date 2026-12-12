@@ -70,7 +70,7 @@ func (h *AuthHandler) AdminAIUsage(w http.ResponseWriter, r *http.Request) {
 	rec.After = aiUsageReadAfter(since, until, group, len(report.Rows), report.Truncated)
 	_, _ = h.auditStore.Write(r.Context(), rec)
 
-	response.JSON(w, http.StatusOK, map[string]interface{}{
+	answer := map[string]interface{}{
 		"since":     since.Format(time.RFC3339),
 		"until":     until.Format(time.RFC3339),
 		"group":     group,
@@ -78,7 +78,15 @@ func (h *AuthHandler) AdminAIUsage(w http.ResponseWriter, r *http.Request) {
 		"limit":     report.Limit,
 		"truncated": report.Truncated,
 		"totals":    report.Totals,
-	})
+	}
+	// The marks people gave to answers, by model: only when grouped by model and only when there are any, so the
+	// answer of an install nobody marked on is what it was. A failed read leaves them out; the usage stands.
+	if group == "model" {
+		if marks, err := h.repo.AIFeedbackByModel(r.Context(), since, until, repository.AIUsageLimit); err == nil && len(marks) > 0 {
+			answer["feedback"] = marks
+		}
+	}
+	response.JSON(w, http.StatusOK, answer)
 }
 
 // aiUsageReadAfter is the after of an AI Usage admin.audit.read row: the

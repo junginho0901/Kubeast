@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { answerNotesKey } from '@/hooks/useAnswerNotes'
 import type { TFunction } from 'i18next'
 import type { SessionDetail } from '@/services/api/types'
 import type { Message } from './types'
@@ -6,6 +8,8 @@ import type { ExportOutcome } from './exportToolCalls'
 import { ChatWelcome } from './ChatWelcome'
 import { MessageInput } from './MessageInput'
 import { MessagesList } from './MessagesList'
+import { ContextNoteLine } from './ContextNoteLine'
+import type { ContextNote } from '@/services/chatStreamManager'
 import { ChatHeader } from './ChatHeader'
 import { useAIChat } from './AIChatContext'
 import { ActionFailure } from '@/components/ActionFailure'
@@ -32,6 +36,8 @@ interface Props {
   notSentReason?: string | null
   // chart ai.attachments on: the question's files
   attachments?: { limits: AttachmentLimits; state: AttachmentState }
+  // what the server said of the context after this conversation's last turn (a share of the model's context, a summary made)
+  contextNote?: ContextNote | null
   t: TFunction
 }
 
@@ -46,9 +52,20 @@ export function ChatMain({
   stopSaveFailure = null,
   notSentReason = null,
   attachments,
+  contextNote = null,
   t,
 }: Props) {
   const { messages, input, setInput, selectedSessionId } = useAIChat()
+
+  // an answer just ended: its marks are none yet and the summary may have moved, so the notes are read again
+  const queryClient = useQueryClient()
+  const wasStreaming = useRef(isStreaming)
+  useEffect(() => {
+    if (wasStreaming.current && !isStreaming && selectedSessionId) {
+      void queryClient.invalidateQueries({ queryKey: answerNotesKey(selectedSessionId) })
+    }
+    wasStreaming.current = isStreaming
+  }, [isStreaming, selectedSessionId, queryClient])
 
   const quickQuestions = useMemo(
     () => (t('aiChat.quickQuestions', { returnObjects: true }) as string[]) || [],
@@ -76,6 +93,7 @@ export function ChatMain({
         />
       )}
 
+      <ContextNoteLine note={contextNote} t={t} />
       <ActionFailure error={stopSaveFailure} action="save" testId="chat-stop-save-error" className="px-6 pb-2" />
       {notSentReason && (
         <p role="alert" data-testid="chat-not-sent" className="px-6 pb-2 text-sm text-notice-text-failed break-words">

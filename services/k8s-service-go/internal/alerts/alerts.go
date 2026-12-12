@@ -161,6 +161,8 @@ type Store struct {
 	routeMu sync.Mutex
 	routeAt time.Time
 	routeOK bool
+	// routeBusy is set while one probe of the store's status runs
+	routeBusy bool
 }
 
 // New validates cfg and returns a store.

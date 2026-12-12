@@ -1794,6 +1794,10 @@
       "approve": "Approve and run",
       "reject": "Reject",
       "hint": "Runs as you, with the arguments shown above.",
+      "reasonLabel": "Why reject? (optional, the AI reads it on the next turn)",
+      "reasonPlaceholder": "Why reject? (optional)",
+      "rejectConfirm": "Reject",
+      "rejectBack": "Back",
       "requestFailed": "request failed",
       "status": {
         "pending": "awaiting approval",
@@ -1893,6 +1897,37 @@
       "stoppedTitle": "The answer was stopped before the provider reported its tokens.",
       "failed": "Ended by an error",
       "failedTitle": "The answer ended here because of an error. What came before it is kept."
+    },
+    "feedback": {
+      "good": "Good answer",
+      "bad": "Bad answer",
+      "addNote": "Add a note",
+      "editNote": "Edit note",
+      "noteLabel": "What was wrong with the answer (optional)",
+      "notePlaceholder": "What was wrong? (optional)",
+      "saveNote": "Save note"
+    },
+    "fallback": {
+      "line": "Answered by {{to}} — {{from}} failed ({{reason}})",
+      "kind": {
+        "rate": "rate limited",
+        "unavailable": "unavailable",
+        "credit": "out of credit",
+        "auth": "key refused",
+        "busy": "busy"
+      }
+    },
+    "context": {
+      "meter": "Context {{pct}}% full",
+      "meterTitle": "The last model call took {{used}} of {{limit}} tokens.",
+      "compacted": "Older messages were summarized to make room: {{count}} folded, {{notes}} notes kept.",
+      "merged": "Older notes were merged.",
+      "divider": "Messages above are summarized for the model"
+    },
+    "toolResults": {
+      "wrap": "Wrap lines",
+      "noWrap": "Do not wrap",
+      "keyHint": "Press ] or [ to move between tool calls, Enter to open one."
     },
     "jumpToLatest": "Jump to latest"
   },
@@ -4597,6 +4632,23 @@
       "maxTokensSubscription": "Empty: Claude Code's own length for the model. A number is each Claude Code run's output limit, lowered to the model's own cap.",
       "toolResultChars": "Tool result length (characters)",
       "toolResultCharsHint": "Empty: 6,000. A longer tool result is cut to this before the model reads it (1,000 to 200,000).",
+      "contextTokens": "Context window (tokens)",
+      "contextTokensHint": "Empty: not set. The size of this model's context window, which an answer's context share is measured against; nothing is sent to the model with it (1 to 100,000,000).",
+      "contextTokensError": "The context window is a whole number from 1 to 100,000,000.",
+      "fallbacks": {
+        "title": "When a model fails",
+        "intro": "If a model's provider refuses a call (rate limit, unavailable, no credit, key refused), the call goes to the next model of its list, in order. A request the provider refuses for what it holds is not sent on. A model that failed rests for 30 seconds to 5 minutes; each server learns that for itself. With no list a model fails as it does without this.",
+        "none": "No next model: a refused call fails.",
+        "add": "Add a next model",
+        "choose": "Choose a model",
+        "up": "Earlier",
+        "down": "Later",
+        "remove": "Remove",
+        "confirmTitle": "Add a next model",
+        "confirmAdd": "When \"{{name}}\" refuses a call, send it to \"{{next}}\"? What the call holds then goes to that model, at that model's price.",
+        "confirm": "Add",
+        "saved": "{{model}}: next models updated"
+      },
       "limitsError": {
         "max_tokens": "Enter the answer length as a whole number from 1 to 1,000,000.",
         "tool_result_chars": "Enter the tool result length as a whole number from 1,000 to 200,000.",
@@ -4960,6 +5012,7 @@
     "title": "ResourceSlices"
   },
   "adminAIUsage": {
+    "feedback": "Marks on answers by model (good +, bad −)",
     "title": "AI Usage",
     "subtitle": "The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up — requests, tokens, tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.",
     "since": "From",
@@ -5059,6 +5112,32 @@
       "close": "Close",
       "loadFailed": "player failed to load"
     }
+  },
+  "alertIncidents": {
+    "tab": "Incidents",
+    "subtitle": "Alerts that belong to one problem, grouped by the same Alertmanager group, or suggested when they start close together on the same workload.",
+    "showClosed": "Show closed",
+    "col": {
+      "incident": "Incident",
+      "alerts": "Alerts",
+      "severity": "Severity",
+      "first": "First",
+      "last": "Last"
+    },
+    "empty": "No incidents: no alerts have been grouped.",
+    "closed": "Closed",
+    "suggestedChip": "{{count}} suggested",
+    "suggestedHead": "Suggested: started close to these, on the same workload. Not part of the incident until accepted.",
+    "remove": "Take out",
+    "accept": "Add",
+    "reject": "Not related",
+    "investigate": "Investigate incident",
+    "investigateAgain": "Investigate again",
+    "investigation": "Investigation: {{status}}",
+    "close": "Close incident",
+    "reopen": "Reopen",
+    "mergeInto": "Merge into",
+    "merge": "Merge"
   },
   "alertInbox": {
     "openInDashboards": "Open in dashboards",
@@ -5382,7 +5461,7 @@
   "notFound": {
     "title": "Page not found",
     "body": "There is no screen at {{path}}.",
-    "home": "Go to the dashboard"
+    "home": "Go to Overview"
   },
   "workloadStatus": {
     "Healthy": "Healthy",

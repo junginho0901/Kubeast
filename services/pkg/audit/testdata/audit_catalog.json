@@ -100,6 +100,7 @@
   "ai.chat.complete",
   "ai.chat.budget_exceeded",
   "ai.chat.summarize",
+  "ai.chat.feedback",
   "ai.session.rename",
   "ai.session.delete",
   "ai.tool.call",
@@ -116,11 +117,14 @@
   "alert.silence.create",
   "alert.silence.expire",
   "alert.inbox.update",
+  "alert.incident.update",
   "ai.model_config.create",
   "ai.model_config.update",
   "ai.model_config.delete",
   "ai.model_config.test",
   "ai.model_config.models",
   "ai.model_config.use",
+  "ai.model_config.fallbacks",
+  "ai.model.fallback",
   "ai.model_config.sync"
 ]

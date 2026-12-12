@@ -19,6 +19,9 @@ interface Props {
   initialStatus?: ToolApproval['status']
 }
 
+// a rejection's reason: the server takes 500 characters and masks credentials as for a question
+const REASON_MAX = 500
+
 const statusStyles: Record<ToolApproval['status'], string> = {
   pending: 'border-amber-500/40 bg-amber-500/10',
   approved: 'border-primary-500/40 bg-primary-500/10',
@@ -54,11 +57,14 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
   const shownCluster = approval?.cluster ?? cluster ?? ''
   const result = status === 'executed' || status === 'failed' ? approvalResult(approval, t) : null
 
+  // null while the card asks for nothing; a string once Reject was pressed: the reason field is open
+  const [reason, setReason] = useState<string | null>(null)
+
   const decide = async (kind: 'approve' | 'reject') => {
     setBusy(kind)
     setError(null)
     try {
-      const next = kind === 'approve' ? await aiApi.approveToolCall(approvalId) : await aiApi.rejectToolCall(approvalId)
+      const next = kind === 'approve' ? await aiApi.approveToolCall(approvalId) : await aiApi.rejectToolCall(approvalId, reason ?? undefined)
       setApproval(next)
     } catch (e: any) {
       setError(e?.response?.data?.detail || e?.message || t('aiChat.approval.requestFailed', 'request failed'))
@@ -107,14 +113,35 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
           </button>
           <button
             type="button"
-            onClick={() => decide('reject')}
+            onClick={() => (reason === null ? setReason('') : decide('reject'))}
             disabled={busy !== null}
+            data-testid="approval-reject"
             className="btn-row inline-flex items-center gap-1 px-3 py-1.5 text-xs disabled:opacity-50"
           >
             {busy === 'reject' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
-            {t('aiChat.approval.reject', 'Reject')}
+            {reason === null ? t('aiChat.approval.reject', 'Reject') : t('aiChat.approval.rejectConfirm', 'Reject')}
           </button>
-          <span className="text-[11px] text-slate-400">{t('aiChat.approval.hint', 'Runs as you, with the arguments shown above.')}</span>
+          {reason !== null && (
+            <button type="button" onClick={() => setReason(null)} disabled={busy !== null} className="btn-row px-3 py-1.5 text-xs disabled:opacity-50">
+              {t('aiChat.approval.rejectBack', 'Back')}
+            </button>
+          )}
+          {reason === null && <span className="text-[11px] text-slate-400">{t('aiChat.approval.hint', 'Runs as you, with the arguments shown above.')}</span>}
+          {reason !== null && (
+            <input
+              value={reason}
+              onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))}
+              maxLength={REASON_MAX}
+              autoFocus
+              aria-label={t('aiChat.approval.reasonLabel', 'Why reject? (optional, the AI reads it on the next turn)')}
+              placeholder={t('aiChat.approval.reasonPlaceholder', 'Why reject? (optional)')}
+              data-testid="approval-reject-reason"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && busy === null) decide('reject')
+              }}
+              className="basis-full rounded-lg border border-hairline bg-slate-900 px-2 py-1 text-xs text-ink"
+            />
+          )}
         </div>
       )}
       {result?.sentence && <p className="mt-2 text-xs text-slate-200">{result.text}</p>}

@@ -45,7 +45,7 @@ const recordWait = 5 * time.Second
 // sign-offs with their snapshots: access reviews (access_reviews) and cluster
 // hygiene reviews (hygiene_reviews). InvestigationDays covers the alert
 // investigation reports (alert_investigations), which can quote pod logs, and
-// the alert inbox rows (alert_inbox) by the last notification.
+// the alert inbox rows (alert_inbox) by the last notification, and the incidents (alert_incidents) left without one.
 type Config struct {
 	AuditDays         int
 	ReviewDays        int
@@ -99,6 +99,7 @@ type Result struct {
 	HygieneReviews    int64 `json:"hygiene_reviews"`
 	Investigations    int64 `json:"alert_investigations"`
 	InboxAlerts       int64 `json:"alert_inbox"`
+	Incidents         int64 `json:"alert_incidents"`
 }
 
 // DB is what the purge uses of the database: the service's *pgxpool.Pool.
@@ -152,7 +153,7 @@ func (p Purger) RunOnce(ctx context.Context) Result {
 		slog.Error("retention: purge failed", "error", err, "failed_windows", failed, "deleted", res)
 	} else {
 		slog.Info("retention: purge done", "audit_rows", res.AuditRows, "session_recordings", res.SessionRecordings,
-			"access_reviews", res.AccessReviews, "hygiene_reviews", res.HygieneReviews, "alert_investigations", res.Investigations, "alert_inbox", res.InboxAlerts,
+			"access_reviews", res.AccessReviews, "hygiene_reviews", res.HygieneReviews, "alert_investigations", res.Investigations, "alert_inbox", res.InboxAlerts, "alert_incidents", res.Incidents,
 			"audit_days", p.Cfg.AuditDays, "review_days", p.Cfg.ReviewDays, "investigation_days", p.Cfg.InvestigationDays)
 	}
 	p.record(ctx, now, res, failed, err)
@@ -258,6 +259,12 @@ func (p Purger) purgeInvestigations(ctx context.Context, cutoff time.Time, res *
 	if err != nil {
 		return fmt.Errorf("alert inbox: %w", err)
 	}
+	// an incident goes once none of its alerts is left (the alerts' own rows go by their last notification)
+	res.Incidents, err = deleteBatched(ctx, p.Pool,
+		`DELETE FROM alert_incidents WHERE id IN (SELECT id FROM alert_incidents i WHERE i.updated_at < $1 AND NOT EXISTS (SELECT 1 FROM alert_inbox a WHERE a.incident_id = i.id) ORDER BY i.updated_at LIMIT $2)`, cutoff)
+	if err != nil {
+		return fmt.Errorf("alert incidents: %w", err)
+	}
 	return nil
 }
 
@@ -329,6 +336,7 @@ func (p Purger) record(ctx context.Context, now time.Time, res Result, failed []
 		"investigation_days":   p.Cfg.InvestigationDays,
 		"alert_investigations": res.Investigations,
 		"alert_inbox":          res.InboxAlerts,
+		"alert_incidents":      res.Incidents,
 		"failed_windows":       failed,
 	}
 	after, _ := json.Marshal(fields)

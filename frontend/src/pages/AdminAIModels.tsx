@@ -4,6 +4,7 @@ import { useModelForm } from './admin-ai-models/useModelForm'
 import ModelConfigForm from './admin-ai-models/ModelConfigForm'
 import ModelConfigCard from './admin-ai-models/ModelConfigCard'
 import ModelUses from './admin-ai-models/ModelUses'
+import ModelFallbacks from './admin-ai-models/ModelFallbacks'
 import { ActionFailure } from '@/components/ActionFailure'
 import { SaveFailure } from '@/components/SaveFailure'
 import { failureText } from '@/utils/failureText'
@@ -82,6 +83,9 @@ export default function AdminAIModels() {
 
       {/* ── which model answers which use ── */}
       {!!configs?.length && <ModelUses configs={configs} />}
+
+      {/* ── what a model hands a refused call to ── */}
+      {!!configs?.length && <ModelFallbacks configs={configs} />}
 
       {/* ── model config list ── */}
       {isLoading ? (
