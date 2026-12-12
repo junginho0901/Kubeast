@@ -4,6 +4,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+## [0.8.4] - TBD
+
+Log search and the AI's log tools can read VictoriaLogs (alpha, off by default), and each cluster can name its own log store kind and its own trace store (Tempo, Jaeger or VictoriaTraces). A live list can get its first rows over the WebSocket it already has open (`features.sharedWatch.firstRows`, alpha, off by default). Kubeast now watches RoleBindings and Roles, so a removed binding takes effect at once instead of after up to a minute; this changes the default install. The role editor's Restart key opens workload restarts. On a Claude subscription, runs write no session transcript and failed runs count their tokens. Write routes answer 400 for a field they do not read. The bundled PostgreSQL image is fixed at `postgres:18.7-alpine3.24` and restarts once on upgrade. Migration 00038 adds five columns to `clusters`. You can keep your chart values; read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first.
+
 ### Upgrading from 0.8.3
 
 Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has to change:
@@ -50,9 +54,12 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - The write routes of auth-service, k8s-service, session-service and tool-server read a JSON body as one value holding only the fields the route reads, a field whose content is free (`labels`, `tool_calls`, `arguments`) taking any key (`services/pkg/jsonbody`). A field the route does not read is a 400 naming it, after the route's own words for a body it cannot read, and nothing runs; a route that reads no body refuses a JSON object naming a field, an empty body and `{}` going on as before. A field was dropped and the request ran without it, so a body sent to the wrong address ran as if its fields were not there ([Input rules](docs/input-rules.md)).
 - k8s-service's workload rollback (`POST …/{kind}/{name}/rollback`) and CronJob suspend and resume (`PATCH …/cronjobs/{name}/suspend`) answer 400 `invalid request body: <reason>` for a body they cannot read (not JSON, empty, a field they do not read, a second value), as k8s-service's other write routes do. They answered 500 for a body that was not JSON or was empty. Such a body writes no audit row, as before.
 - For development: the e2e number check (`number-check-lists.spec.ts`) holds every list screen to each column `kubectl get` prints (priority 0, and the wide ones on a screen marked `allColumns`), by name or by the header the screen gives it. A column missing from a screen went unseen but on the VPA screen. The columns the lists leave out are named per screen with the reason (CronJobs' Timezone, HPAs' Targets, Ingresses' Ports, ResourceQuotas' Request and Limit, the VolumeAttributesClass of PVCs and PVs), and a screen that shows one of them fails too.
+- [Audit log plan](docs/audit-log-plan.md) (en, ko) §5-4 names the accounts auth-service creates at start (`bootstrapUsers`: the first admin, and with `bootstrapDemoUsers` the dev demo accounts `read` and `write`) as not recorded: they are only inserted and no audit row is written. `server reset-admin` is the one that records `user.account.recover`.
 
 ### Fixed
 
+- A log search with `since` and no end (`GET /api/v1/logsearch`, the AI's `logsearch`) keeps the end it started from. It took the start from one clock reading and left the end for the range check to fill from a later one, so a `since` equal to the maximum range (`features.logSearch.maxRange`) was refused as longer than it. The trace search already kept its end.
+- The AI's trace tools (`traces_*`) answer a trace store that does not serve the read (404 "not served by this trace store") with an alternative that says so, naming `traces_search` with `traceql` like `{ resource.service.name = "<service>" }`, where they said no trace store is configured. A 404 for a store Service missing from the cluster, or for a Jaeger Service none of the listed ones answered, keeps the "No trace store is configured" text.
 - The console's and the AI's instant Prometheus query (`/prometheus/query`, `prometheus_query`) reads a top-level scalar expression (`scalar(sum(up))`, `time()`) as one series without labels holding its value and a string expression as its `text`, where both were a parse error, and answers a range-vector expression (`up[5m]`) as its `points` with `value: null`, where it was `value: 0`.
 - With `ai.causeMode` on a Claude subscription, the answer after a note no longer runs on from the text shown before it with no break, and the run after a note is told to answer in the language of the question (in an alert investigation, the report's language from the settings), so a Korean answer no longer gets an English or Russian sentence in it. The API-key loop is as it was.
 - ai-service pins `opentelemetry-api==1.45.2`. Without a pin, a fresh image build took opentelemetry-api 1.46.0, and FastAPI's telemetry import failed at start-up with `TypeError: get_logger() takes 1 positional argument but 3 positional arguments were given`.
@@ -74,6 +81,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 ### Security
 
 - `images.postgres` is `postgres:18.7-alpine3.24` (see Changed). Its `gosu` binary contains no `crypto/tls` code, so the Go standard library advisories trivy reports for it (CVE-2025-68121, critical) do not apply, and govulncheck finds none of them reachable. The chart runs PostgreSQL as uid 70; Docker Compose starts it as root, and the image's entrypoint drops to the `postgres` user through `gosu`.
+- The console's lockfile takes `dompurify` 3.5.1 (the HTML sanitizer inside the Monaco editor, GHSA-hrxw-jjj6-2g2j and GHSA-qm7q-q8h9-jg8q), and its development tools take `minimatch` 11.0.12 and `cross-spawn` 7.1.2 (GHSA-cf2h-pxjq-68xw, GHSA-ghv9-86vm-4v8m); the end-to-end suite's lockfile takes `cross-spawn` 7.1.2. No source or API changed.
 
 ## [0.8.3] - 2026-12-03
 
@@ -701,6 +709,7 @@ Read [Upgrading from 0.7.7 to 0.7.8](docs/upgrade-0.7.8.md) first. Some installs
 - A redirect from a Service that Kubeast reads through a cluster's API server is followed only on that API server ([GHSA-2hh4-6h6c-6979](https://github.com/junginho0901/Kubeast/security/advisories/GHSA-2hh4-6h6c-6979)). Up to 0.7.7 such a redirect could carry the cluster's credential to another host: when a Prometheus, OpenCost, Hubble Relay or Calico Whisker Service answered a read with a redirect to another host, Kubeast followed it and sent that host the cluster's credential, when it is a token, and the headers that name the signed-in person. This needed someone who could change what answers behind such a Service, or create a Service and a pod where Kubeast looks for one: for Prometheus when Kubeast finds it itself, and for OpenCost in `opencost`, `kubecost`, `monitoring` or `cost`. Where that was possible, replace the token in that cluster's kubeconfig and revoke the old one; the advisory says which credentials need nothing.
 - `go.opentelemetry.io/otel/trace` 1.47.0 in tool-server's kubectl module (GHSA-q7gw-24fr-5p69).
 
+[0.8.4]: https://github.com/junginho0901/Kubeast/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/junginho0901/Kubeast/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/junginho0901/Kubeast/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/junginho0901/Kubeast/compare/v0.8.0...v0.8.1

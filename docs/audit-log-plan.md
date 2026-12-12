@@ -221,6 +221,7 @@ The constants `admin.clusters.*` (create/list/update/delete) in `services/pkg/au
 - Malformed requests (unreadable body, empty required value, address shape, FastAPI 422). These are input mistakes where nothing was attempted.
   - Record a failure when permissions or policy prevent the operation. Policy failures include directly entered keys, disallowed addresses, disallowed kubeconfig exec commands and disabled TLS verification.
 - The connection test before registration (`POST /api/v1/clusters/validate`) — it only connects with the kubeconfig it received and saves nothing. Registration is `admin.cluster.register`.
+- Accounts the auth-service creates at start (`bootstrapUsers` in `cmd/server/main.go`: the first admin, and with `bootstrapDemoUsers` the dev demo accounts `read` and `write` with their cluster roles) — it only inserts them and writes no audit row. This is not `server reset-admin`, which records `user.account.recover`.
 
 ### 5-3. Adding a new action
 

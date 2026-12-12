@@ -567,11 +567,12 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
 - 클러스터 라벨: Loki 하나에 여러 클러스터의 로그를 넣는다면 클러스터마다 다른 `k8s.cluster.name`(수집기의 resource 프로세서)을 붙이고, 그 값을 `features.logSearch.clusters`에 Kubeast 클러스터 ID와 짝지어 적으세요.
   - 여기에 적지 않은 클러스터에서는 검색을 쓸 수 없습니다.
 - 클러스터별 저장소: 다른 Loki에 로그를 보내는 클러스터는 Admin → Clusters → 편집에서 주소·인증·테넌트·레이블 값을 지정하세요(주소 조건은 §3). 클러스터별 설정이 `features.logSearch.url`보다 우선합니다.
+  - 레이블 값이 없는 저장소에는 해당 클러스터의 로그만 있다고 간주합니다. 클러스터 레이블 값을 지정했을 때만 클러스터 매처를 추가합니다.
+  - 여러 클러스터가 함께 쓰는 저장소에는 클러스터마다 레이블 값이나 테넌트가 있어야 합니다. 없으면 한 클러스터의 검색이 다른 클러스터의 로그 줄까지 읽습니다.
   - 라벨 이름은 설치 전체에서 공유하므로 저장소별 수집기도 같은 라벨 이름을 사용해야 합니다.
   - 아래 네트워크 정책에 저장소의 호스트와 포트도 추가하세요.
 - API 서버 경유: 대상 클러스터 안에 있는 Loki Service는 주소 대신 `namespace/service:port[/path]`로 지정할 수 있습니다. API 서버가 TLS로 연결한다면 이름 앞에 `https:`를 붙이세요(예: `loki/https:loki-gateway:443`). 클러스터 하나에 적용하려면 Admin → Clusters → 편집의 **또는 클러스터 안 Service**(`PATCH`의 `log_search_service`), 저장소를 지정하지 않은 모든 클러스터에 적용하려면 `features.logSearch.service`를 사용하세요. 적용 순서는 클러스터 주소, 클러스터 Service, `features.logSearch.url`(클러스터가 이 설정에 지정된 경우), `features.logSearch.service`입니다.
   - Kubeast는 검색하는 사용자의 신원으로 클러스터 API 서버의 `/api/v1/namespaces/<namespace>/services/<[https:]service:port>/proxy<path>/loki/api/v1/…`를 읽으며 테넌트 헤더(`X-Scope-OrgID`)를 추가합니다. API 서버는 `Authorization` 헤더를 전달하지 않습니다. 인증이 필요한 Loki는 주소를 지정해야 하며 Service와 인증 정보를 함께 지정하면 설정이 거부됩니다.
-  - 이 구성에서는 저장소에 해당 클러스터의 로그만 있다고 간주합니다. 클러스터 레이블 값을 지정했을 때만 클러스터 매처를 추가합니다.
   - 권한: `get pods/log`와 함께 Loki Namespace에서 이름이 `<service>:<port>`(TLS는 `https:<service>:<port>`)인 `services/proxy`의 `get` 권한이 필요합니다. `edit`·`cluster-admin`에는 이미 포함돼 있습니다. Read 그룹에 허용하려면 `viewerProxyServices`에 Service를 지정하고(`{namespace: loki, service: loki, port: 3100}`, TLS면 `https: true`) 대상 클러스터에 템플릿을 렌더해 적용하세요(§1). Namespace 범위 부여에는 이 바인딩이 없어 검색이 거부됩니다. Kubeast는 읽기 전에 클러스터에 권한을 확인하고 k8s-service 파드마다 최대 1분간 결과를 보관합니다. 확인: `kubectl auth can-i get services/loki:3100 --subresource=proxy -n loki --as=<user> --as-group=kubeast:viewer`.
   - 네트워크: API 서버가 Loki 파드의 포트에 닿아야 합니다. kind와 EKS VPC CNI는 닿습니다(EKS는 제어부 보안 그룹 → 파드 포트). 오버레이 CNI는 안 닿을 수 있고, Loki Namespace의 NetworkPolicy가 API 서버를 막으면 읽기마다 시간이 다 됩니다. k8s-service는 API 서버에만 닿으므로 `features.logSearch.egressCIDRs`는 필요 없습니다. `features.clusterStoreAllowedHosts`(§3)는 걸리지 않습니다. API 서버는 그 Service의 파드로만 보냅니다.
   - 동시 요청: API 서버는 이 조회를 장시간 요청으로 처리하므로 자체 요청 수 제한과 60초 시간 제한을 적용하지 않습니다. 대신 Kubeast가 동시 요청을 제한합니다. 클러스터 저장소 하나에 k8s-service 파드 하나가 보내는 조회는 최대 `features.logSearch.proxy.concurrency`개(8)입니다. 클러스터 전체 한도는 이 값에 k8s-service 파드 수를 곱한 수입니다.
@@ -675,7 +676,7 @@ service:
   - 스트림 칸이 아니면 범위 거름이 아무것도 찾지 못해 읽기가 비어 나오고, 로그 검색 상태의 `missing_fields`에 그 칸이 나옵니다.
 - 테넌트: `features.logSearch.tenant` 또는 클러스터 자체 값은 `AccountID` 또는 `AccountID:ProjectID`이고, 숫자(4294967295까지)입니다. 비우면 `0:0`을 읽습니다.
 - 인증: VictoriaLogs에는 자체 인증이 없습니다. vmauth 같은 앞단 프록시를 두고, 그 머리글(Basic 또는 Bearer)을 `features.logSearch.auth`로 Kubeast에 줍니다.
-- 읽기: `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values`, `hits`를 읽고, 모두 범위를 `extra_stream_filters`로 겁니다. 하위 질의에도 걸립니다. 직접 쓴 질의에 `options(`가 있으면 거절합니다.
+- 읽기: `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values`, `hits`를 읽고, 모두 범위를 `extra_stream_filters`로 겁니다. 하위 질의에도 걸립니다. 클러스터 하나만 담은 저장소의 상태 확인에는 범위가 없어 `extra_stream_filters`를 보내지 않습니다. 직접 쓴 질의에 `options(`가 있으면 거절합니다.
 - `features.logSearch.queryMaxBytes`는 VictoriaLogs에서 효과가 없습니다. 물어볼 색인 크기가 없습니다.
 - AI의 로그 도구와 이상 신호의 로그 확인도 읽습니다. 오류 줄 수는 정확한 창으로 셉니다. 패턴에는 수준이 없고 30줄 문턱도 없습니다.
 - 개발용 예시: `scripts/kind-victorialogs.sh`(`deploy/victorialogs/`), `scripts/kind-logsearch.sh` 위에 더합니다.

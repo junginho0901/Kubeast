@@ -233,6 +233,7 @@ ai-service (`ai`): `cluster`에는 요청의 `X-Cluster-Name`을 기록합니다
 - 요청 형식 오류(읽을 수 없는 본문·빈 필수 값·주소 모양·FastAPI 422) — 아무것도 시도하지 않은 입력 실수입니다.
   - 정책이 거부한 값(키 직접 입력·허용 안 된 주소, kubeconfig의 허용 안 된 exec 명령·TLS 검증 끄기)과 권한 거부는 failure로 남깁니다.
 - 등록 전 연결 시험(`POST /api/v1/clusters/validate`) — 받은 kubeconfig로 접속만 해 보고 아무것도 저장하지 않습니다. 등록하면 `admin.cluster.register`로 남습니다.
+- auth-service가 시작할 때 만드는 계정(`cmd/server/main.go`의 `bootstrapUsers`: 처음 설치 관리자, `bootstrapDemoUsers`일 때 dev 데모 계정 `read`·`write`와 그 클러스터 역할) — INSERT만 하고 감사 줄을 쓰지 않습니다. `user.account.recover`를 남기는 `server reset-admin`과는 다릅니다.
 
 ### 5-3. 새 액션 추가 절차
 

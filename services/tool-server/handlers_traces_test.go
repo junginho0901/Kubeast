@@ -151,3 +151,29 @@ func TestTraces_RefusedQueryAndMissingStore(t *testing.T) {
 		t.Fatal("a control character in traceql passed")
 	}
 }
+
+func TestTraces_AlternativeMatchesTheReason(t *testing.T) {
+	for _, c := range []struct{ detail, want, notWant string }{
+		{"trace store not configured for this cluster", "No trace store is configured", "does not serve"},
+		{"Jaeger's services carry no cluster: the list of a cluster's own Service may name another cluster's services: not served by this trace store", "does not serve this read", "No trace store is configured"},
+		{"the trace store's Service tracing/jaeger is not in this cluster: not served by this trace store", "No trace store is configured", "does not serve"},
+		{"no listed Jaeger Service answered: not served by this trace store", "No trace store is configured", "does not serve"},
+	} {
+		fakeK8sService(t, func(r *http.Request) (int, string) { return 404, `{"detail":"` + c.detail + `"}` })
+		out, err := handleTracesTags(ctxFor("c1"), map[string]interface{}{}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := decode(t, out)
+		alt, _ := m["alternative"].(string)
+		if m["status"] != "unavailable" || m["reason"] != c.detail || !strings.Contains(alt, c.want) || strings.Contains(alt, c.notWant) {
+			t.Fatalf("%s: %s", c.detail, out)
+		}
+		if c.want == "No trace store is configured" && alt != tracesAlternative {
+			t.Fatalf("missing-store text changed: %s", alt)
+		}
+		if c.want == "does not serve this read" && !strings.Contains(alt, "resource.service.name") {
+			t.Fatalf("no usable way named: %s", alt)
+		}
+	}
+}

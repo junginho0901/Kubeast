@@ -17,12 +17,13 @@ import (
 )
 
 const (
-	tracesCap          = 20
-	traceSpansCap      = 100
-	matchedSpansCap    = 5
-	tracesAlternative  = "No trace store is configured for this cluster. Use logsearch / loki_query for the logs and k8s_get_events; say traces are not available here."
-	traceScopeNote     = "Spans of this trace outside your scope (another cluster or namespace) are not shown"
-	traceQLRefusedHint = "TraceQL may not read the parent span (parent.), the root span (rootName, rootServiceName, trace:rootService) or the whole trace's duration (traceDuration, trace:duration): they can sit outside your scope. Filter on the spans themselves."
+	tracesCap                    = 20
+	traceSpansCap                = 100
+	matchedSpansCap              = 5
+	tracesAlternative            = "No trace store is configured for this cluster. Use logsearch / loki_query for the logs and k8s_get_events; say traces are not available here."
+	tracesUnsupportedAlternative = "A trace store is configured but does not serve this read. To find the traces of one service, call traces_search with traceql like { resource.service.name = \"<service>\" } (use the service name you already know); otherwise use logsearch / loki_query and k8s_get_events, and say this read is not available from this trace store."
+	traceScopeNote               = "Spans of this trace outside your scope (another cluster or namespace) are not shown"
+	traceQLRefusedHint           = "TraceQL may not read the parent span (parent.), the root span (rootName, rootServiceName, trace:rootService) or the whole trace's duration (traceDuration, trace:duration): they can sit outside your scope. Filter on the spans themselves."
 )
 
 // tracesGet calls a k8s-service trace path (namespaced when namespace is set)
@@ -40,7 +41,11 @@ func tracesGet(ctx context.Context, headers http.Header, namespace, path string,
 		if d := detailOf(body); status == http.StatusBadRequest && (strings.Contains(d, "outside your scope") || strings.Contains(d, "parent.")) {
 			return "", true, wrapBadRequest(d + ". " + traceQLRefusedHint)
 		}
-		out, ok, ferr := featureFailure("traceStore", tracesAlternative, status, body)
+		alt := tracesAlternative
+		if status == http.StatusNotFound && traceStoreServesNotThis(detailOf(body)) {
+			alt = tracesUnsupportedAlternative
+		}
+		out, ok, ferr := featureFailure("traceStore", alt, status, body)
 		if ok {
 			return out, true, nil
 		}
@@ -310,4 +315,10 @@ func handleTracesCompare(ctx context.Context, args map[string]interface{}, heade
 	}
 	addDetails(reply, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(reply)
+}
+
+// traceStoreServesNotThis: a store that answered but does not serve the read; a store Service missing from the cluster says "not served" too, but is the missing-store case.
+func traceStoreServesNotThis(detail string) bool {
+	d := strings.ToLower(detail)
+	return strings.Contains(d, "not served") && !strings.Contains(d, "is not in this cluster") && !strings.Contains(d, "no listed jaeger service answered")
 }

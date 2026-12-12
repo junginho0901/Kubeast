@@ -131,7 +131,18 @@ if [ "$MODE" = s5 ]; then
   exit $((FAILS > 0))
 fi
 
+# s16_premise <registration json>: S16 assumes the cluster has no store of its own; a value in log_search_service, log_search_url or log_search_tenant breaks it
+s16_premise() {
+  jq -r '[(.log_search_service // ""), (.log_search_url // ""), (.log_search_tenant // "")] | if any(. != "") then "service=\(.[0]) url=\(.[1]) tenant=\(.[2])" else "" end' "$1" 2>/dev/null
+}
+
 if [ "$MODE" = loki ]; then
+  get s16reg "/api/v1/clusters/$CL"
+  own=$(s16_premise "$OUT/s16reg.json")
+  if [ "$CODE" = 200 ] && [ -n "$own" ]; then
+    say SKIP S16 "premise broken, not a product failure: cluster $CL has a log store of its own ($own)"
+    exit $((FAILS > 0))
+  fi
   s7; s11
   get s16f "/api/v1/cluster/features?cluster=$CL"
   ok S16 "Loki: /cluster/features has no logSearch.backend field" jq -e '(.logSearch | has("backend")) | not' "$OUT/s16f.json"

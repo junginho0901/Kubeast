@@ -277,3 +277,33 @@ async def test_a_jaeger_trace_store_changes_the_trace_tools_words_and_has_no_met
     assert features.JAEGER_SEARCH.startswith("Search the cluster's trace store (Jaeger): ")
     assert "{ resource.service.name = \"<service>\" }" in features.JAEGER_SEARCH
     assert "Look for errors with status = error, not span.error." in features.JAEGER_SEARCH
+
+
+async def _fetch_twice(monkeypatch, feats, cluster, gap):
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(features.time, "monotonic", lambda: clock["t"])
+    k8s = SimpleNamespace(get_features=AsyncMock(return_value=feats))
+    await features.fetch_features(k8s, cluster)
+    clock["t"] += gap
+    await features.fetch_features(k8s, cluster)
+    return k8s.get_features.await_count
+
+
+@pytest.mark.asyncio
+async def test_a_trace_store_not_yet_registered_is_asked_again_after_five_seconds(monkeypatch):
+    feats = {"traceStore": {"enabled": True, "clusters": ["self"]}}
+    assert await _fetch_twice(monkeypatch, feats, "default", 6) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_registered_trace_store_keeps_the_minute(monkeypatch):
+    feats = {"traceStore": {"enabled": True, "clusters": ["default"]}}
+    assert await _fetch_twice(monkeypatch, feats, "default", 6) == 1
+    features.clear_cache()
+    assert await _fetch_twice(monkeypatch, feats, "default", 61) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_feature_switched_off_keeps_the_minute(monkeypatch):
+    feats = {"traceStore": {"enabled": False, "clusters": []}}
+    assert await _fetch_twice(monkeypatch, feats, "default", 6) == 1

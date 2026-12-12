@@ -1,0 +1,5 @@
+# For the M6 pre-step of smoke.sh mix (MIX_M6_PRE=1): the estimate is asked, and returned as estimatedBytes, only while a byte
+# limit is set, so this sets one no query reaches (1 TiB). scripts/kind-victorialogs.sh mix-qmb-probe sets it, mix-qmb-off puts it back.
+features:
+  logSearch:
+    queryMaxBytes: 1099511627776
