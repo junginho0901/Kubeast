@@ -402,12 +402,20 @@ export function followList(
     // features.sharedWatch.firstRows: the list asks for its first rows when it has one path, a plain watch and a read
     // through rowsFirst (services/firstRows); otherwise its REQUEST is the one it was
     firstRows?: boolean
+    // the path of the list the screen reads, before a grant limited to namespaces parts it (scopedPaths); paths[0] if not given
+    listPath?: string
   },
 ) {
   const { clusterId, paths, query, queryKey, gatherEveryMs, listensOnly } = options
   const firstRows =
     options.firstRows && !listensOnly && paths.length === 1 && query === 'watch=1' && readsFirstRows(queryClient, queryKey)
-      ? followFirstRows(queryKey, { answered: watchMultiplexer.answers(clusterId, paths[0], query), spread: resyncWait })
+      ? followFirstRows(queryKey, {
+          answered: watchMultiplexer.answers(clusterId, paths[0], query),
+          refused: watchMultiplexer.refuses(clusterId, paths[0], query),
+          silent: () => watchMultiplexer.silent(),
+          spread: resyncWait,
+          path: options.listPath ?? paths[0],
+        })
       : undefined
   const resync = resyncReads()
   const poll = limitReads(() => void queryClient.invalidateQueries({ queryKey }))
@@ -470,6 +478,7 @@ export function followList(
     answering(false)
     firstRows?.socketClosed()
   })
+  const stopSilent = firstRows ? watchMultiplexer.onSilent(() => firstRows.socketSilent()) : undefined
 
   return () => {
     holder?.stop()
@@ -478,6 +487,7 @@ export function followList(
     follow?.stop()
     poll.stop()
     stopClosed()
+    stopSilent?.()
     firstRows?.stop()
     answering(false)
     for (const msg of msgs) watchMultiplexer.unsubscribe(msg, handle)
@@ -531,6 +541,7 @@ export function useKubeWatchList(options: {
     return followList(queryClient, {
       clusterId,
       paths: scopedPaths(options.path, (JSON.parse(scopeKey) as string[] | null) ?? undefined),
+      listPath: options.path,
       query,
       // the list this subscription feeds; a later key gets its own subscription
       queryKey: queryKeyRef.current,

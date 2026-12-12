@@ -24,6 +24,14 @@ async function featuresWithFirstRows(page: Page) {
   })
 }
 
+// the address changed in the page, as a link changes it (page.goto would load the app again)
+async function navigate(page: Page, to: string) {
+  await page.evaluate((next) => {
+    window.history.pushState({}, '', next)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, to)
+}
+
 test('a list whose read failed loses its failure note when its first rows come over the socket', async ({ page }) => {
   await featuresWithFirstRows(page)
   let reads = 0
@@ -49,7 +57,12 @@ test('a list whose read failed loses its failure note when its first rows come o
     })
   })
 
-  await page.goto('/cluster/leases?cluster=self')
+  // a list loaded with the page reads itself by GET unless the /cluster/features answer came first, so open it in the app
+  const features = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/cluster/features')
+  await page.goto('/?cluster=self')
+  await features
+  await page.waitForTimeout(500)
+  await navigate(page, '/cluster/leases?cluster=self')
   const note = page.getByTestId('table-load-error')
   await expect(note).toContainText(REASON, { timeout: 30_000 })
   expect(asked, 'the list asked for its first rows').toBeTruthy()

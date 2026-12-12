@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Locator, type Page, type Request } from '@playwright/test'
 
 import { sidebarScreens } from './sidebar-screens'
-import { afterSwitch, arm, disarm, holdAnswers, installSampler, pageNow, recording, rowNames, tellable, type Recording, type Watch } from './switch-guard'
+import { afterSwitch, arm, disarm, holdAnswers, holdRead, installSampler, pageNow, recording, relaySockets, rowNames, tellable, type Recording, type Watch } from './switch-guard'
 import { sessionToken } from './session-token'
 
 // After a condition changes — the cluster, a namespace, a tab, a filter or a search, the object a drawer or window
@@ -22,7 +22,8 @@ import { sessionToken } from './session-token'
 // (403) or failed (500) after the switch; and the live connection and an AI Chat and a floating chat answer on their
 // way across a sign-out and the next sign-in in one tab. Answers are stood in where dev has no fixed data (the inbox,
 // AI usage, the Pods window, the AI streams); the cluster keeps nothing: two CRDs of the run, a throwaway Read account
-// and the two chat conversations are removed after.
+// and the two chat conversations are removed after. Where a list may take its first rows over its socket
+// (features.sharedWatch.firstRows), the frames of its read are held there as its GET is (relaySockets, holdRead).
 
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
 const WINDOW_MS = 1_500
@@ -281,9 +282,11 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
   test('a namespace switch on Deployments, Pods and Helm releases shows no row of the namespace before', async ({ page }) => {
     test.setTimeout(120_000)
     await installSampler(page)
+    // Deployments' list may be read over its socket (features.sharedWatch.firstRows): its frames are held as its GET is
+    const sockets = await relaySockets(page)
     const net = network(page)
-    const cases = [
-      { screen: '/workloads/deployments', from: 'kubeast', to: 'kube-system', read: (ns: string) => `/api/v1/cluster/namespaces/${ns}/deployments?cluster=self`, isRead: (u: URL, ns: string) => u.pathname === `/api/v1/cluster/namespaces/${ns}/deployments` },
+    const cases: { screen: string; from: string; to: string; read: (ns: string) => string; isRead: (u: URL, ns: string) => boolean; earlyRows?: boolean; watch?: (ns: string) => string }[] = [
+      { screen: '/workloads/deployments', from: 'kubeast', to: 'kube-system', read: (ns: string) => `/api/v1/cluster/namespaces/${ns}/deployments?cluster=self`, isRead: (u: URL, ns: string) => u.pathname === `/api/v1/cluster/namespaces/${ns}/deployments`, watch: (ns: string) => `/apis/apps/v1/namespaces/${ns}/deployments` },
       { screen: '/workloads/pods', from: 'kubeast', to: 'kube-system', read: (ns: string) => `/api/v1/cluster/pods/page?namespace=${ns}&offset=0&limit=500&cluster=self`, isRead: (u: URL, ns: string) => u.pathname === '/api/v1/cluster/pods/page' && u.searchParams.get('namespace') === ns },
       // Helm's watch may not draw rows of the new namespace before its list answers either
       { screen: '/helm/releases', from: '', to: 'kube-system', read: (ns: string) => `/api/v1/helm/releases?namespace=${ns}&cluster=self`, isRead: (u: URL, ns: string) => u.pathname === '/api/v1/helm/releases' && u.searchParams.get('namespace') === ns, earlyRows: true },
@@ -298,8 +301,9 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
         const mine = [...new Set((await rowNames(page)).filter(tellable).filter((n) => !theirs.includes(n)))]
         expect(mine.length, `${c.screen}: rows of ${c.from || 'every namespace'} that ${c.to} does not have`).toBeGreaterThan(0)
         const control = await namespaceControl(page, c.from || EN.helmReleases.allNamespaces)
+        const get = holdAnswers(page, (u) => c.isRead(u, c.to))
         const { problems: found } = await watchSwitch(page, {
-          hold: holdAnswers(page, (u) => c.isRead(u, c.to)),
+          hold: c.watch ? holdRead(get, sockets.hold((f) => f.clusterId === 'self' && f.path === c.watch!(c.to))) : get,
           arming: { probes: { ns: '[data-sg-probe="ns"]' } },
           act: () => control.pick(c.to),
           shown: () => showsNew(page, theirs, mine),
@@ -639,10 +643,23 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
   test('a read of the cluster before refused or failed after the switch puts no notice or reason on the new cluster', async ({ page }) => {
     test.setTimeout(120_000)
     await installSampler(page)
+    // self's list may be read over its socket (features.sharedWatch.firstRows): its frames are held as its GET is, and
+    // answered late by a refusal (ERROR) or a failure (ROWS_NONE, then its GET answered the same) in their place
+    const sockets = await relaySockets(page)
+    const selfWatch = '/apis/apps/v1/deployments'
+    const selfList = (u: URL) => u.pathname === '/api/v1/cluster/deployments/all' && u.searchParams.get('cluster') === 'self'
     const problems: string[] = []
     for (const status of [403, 500]) {
       await test.step(`self's list answered ${status} after the switch`, async () => {
-        const late = holdAnswers(page, (u, r) => r.method() === 'GET' && u.pathname === '/api/v1/cluster/deployments/all' && u.searchParams.get('cluster') === 'self')
+        const answer = { status, json: { detail: `switch guard stand-in ${status}` } }
+        const onSocket = { clusterId: 'self', path: selfWatch, query: 'watch=1' }
+        const late = holdRead(
+          holdAnswers(page, (u, r) => r.method() === 'GET' && selfList(u)),
+          sockets.hold((f) => f.clusterId === 'self' && f.path === selfWatch),
+          () => [status === 403
+            ? { ...onSocket, type: 'ERROR', error: { message: `deployments is forbidden: ${answer.json.detail}`, reason: 'forbidden' } }
+            : { ...onSocket, type: 'ROWS_NONE', data: { reason: 'failed' } }],
+        )
         await late.ready
         await page.goto('/workloads/deployments?cluster=self')
         await expect.poll(() => late.held(), { timeout: 15_000, message: 'self\'s list read is held' }).toBeGreaterThan(0)
@@ -650,7 +667,10 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
         await pickCluster(page, 'default')
         const theirs = await (await page.request.get('/api/v1/cluster/deployments/all?force_refresh=false&cluster=default', { headers: XRW })).text()
         const shown = await showsNew(page, theirs, [])
-        await late.release({ status, json: { detail: `switch guard stand-in ${status}` } })
+        await late.release(answer)
+        // a read of self's list after that one is answered the same
+        const sameAgain = (route: import('@playwright/test').Route) => (route.request().method() === 'GET' ? route.fulfill(answer) : route.fallback())
+        await page.route(selfList, sameAgain)
         await page.waitForTimeout(WINDOW_MS)
         // an empty list shows the list's own line: a search that matches nothing
         await page.getByPlaceholder(EN.deployments.searchPlaceholder).fill(`zz-switch-guard-none-${run}`)
@@ -663,6 +683,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
         if (!shown) problems.push(`${status}: default's Deployments did not show`)
         soft(await line.innerText(), `${status}: the empty search's line on default`).toBe(EN.common.noSearchResults)
         soft(await page.getByTestId('forbidden-banner').count(), `${status}: the forbidden notice on default`).toBe(0)
+        await page.unroute(selfList, sameAgain)
       })
     }
     expect(problems, 'frames of default\'s Deployments that showed self\'s refusal or failure').toEqual([])

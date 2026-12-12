@@ -5,10 +5,14 @@ import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
 
+import { readsByGet } from './live-frames'
+
 // Codex QA Q09 and Q11 on ConfigMaps: a namespace the cluster refuses shows the refusal and cards of "-" (a list not
 // read counts nothing), and choosing a namespace the page may read takes the refusal away and the cards count that
 // list. The refusal is the browser's own answer for one made-up namespace — the 403 a grant limited to other
-// namespaces gets — and the rest is `self` as the admin reads it.
+// namespaces gets — and the rest is `self` as the admin reads it. That namespace's list is told on its socket that no
+// first rows come (features.sharedWatch.firstRows), so its screen reads it; the namespace picked after reads as it
+// would, by its first rows where they are on.
 
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
 const REFUSED = 'e2e-refused-namespace'
@@ -26,6 +30,7 @@ const card = (page: Page, label: string) =>
   page.locator('div.grid p').filter({ hasText: new RegExp(`^${label}$`) }).first().locator('xpath=following-sibling::p[1]')
 
 test('a refused namespace shows "-" cards and the refusal; one the page reads, its counts and no refusal', async ({ page }) => {
+  await readsByGet(page, (p) => p === `/api/v1/namespaces/${REFUSED}/configmaps`)
   await page.route(`**/api/v1/cluster/namespaces/${REFUSED}/configmaps**`, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: JSON.stringify({ detail: 'configmaps is forbidden' }),
   }))

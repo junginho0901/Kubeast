@@ -502,7 +502,9 @@ features:
                              # watch, a list on a watch of its own, the kinds with no shared list read (pods, events, namespaces,
                              # nodes, the kinds read through the dynamic client), a check that does not pass, a read that fails and a
                              # list longer than 2 MiB each get ROWS_NONE, and the screen reads the list as before; so does a screen
-                             # that hears nothing within 15 s, or no end of the rows within 20 s of their start. A list longer than
+                             # that hears nothing within 15 s (5 s on a socket that has carried no frame, not even its ALIVE, since it
+                             # opened), or no end of the rows within 20 s of their start. A list whose watch was refused (the limit,
+                             # the grant) reads at once each time, until the server answers its watch otherwise. A list longer than
                              # 256 KiB comes in several ROWS of whole rows, with the socket's ALIVE frames between them, so a slow
                              # link keeps its socket while it comes. The screens ask only where
                              # /api/v1/cluster/features says firstRows; off, k8s-service ignores the ask and every frame is the bytes

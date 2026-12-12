@@ -103,6 +103,35 @@ export function listNamespaceFromUrl(url: string): string | null {
   return parts[0] === 'namespaces' && parts.length >= 3 ? parts[1] : null
 }
 
+// The kinds a watch names otherwise than the REST list it feeds does.
+const LIST_OF_KIND: Record<string, string> = {
+  customresourcedefinitions: 'crds',
+  persistentvolumes: 'pvs',
+  persistentvolumeclaims: 'pvcs',
+  horizontalpodautoscalers: 'hpas',
+  verticalpodautoscalers: 'vpas',
+  poddisruptionbudgets: 'pdbs',
+}
+
+/** The list segment of the kind a watch path follows: /apis/autoscaling/v2/namespaces/web/horizontalpodautoscalers → "hpas". */
+export function listSegmentOfWatchPath(path: string): string {
+  const bare = path.split('?')[0]
+  const kind = bare.slice(bare.lastIndexOf('/') + 1)
+  return LIST_OF_KIND[kind] ?? kind
+}
+
+/**
+ * The address of the list a watch path follows as the list stores key a read of it, its segment and namespace:
+ * /apis/apps/v1/namespaces/web/deployments → /cluster/namespaces/web/deployments, /apis/apps/v1/deployments → /cluster/deployments.
+ */
+export function listUrlOfWatchPath(path: string): string {
+  const parts = path.split('?')[0].split('/').filter(Boolean)
+  const segment = listSegmentOfWatchPath(path)
+  return parts.length >= 3 && parts[parts.length - 3] === 'namespaces'
+    ? `/cluster/namespaces/${parts[parts.length - 2]}/${segment}`
+    : `/cluster/${segment}`
+}
+
 /** Dedupes and sorts resource names for display: "Role, RoleBinding". */
 export function joinResources(names: Iterable<string>): string {
   return Array.from(new Set(names)).sort().join(', ')

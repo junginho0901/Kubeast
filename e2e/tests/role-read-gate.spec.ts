@@ -143,25 +143,36 @@ async function userPage(browser: Browser, email: string) {
   return { ctx, page: await ctx.newPage() }
 }
 
-type Frame = { type: string; error?: { message: string; reason: string }; data?: unknown }
+type Frame = { type: string; n?: number; error?: { message: string; reason: string }; data?: unknown }
 
-// The first frame of a live list, from the app's origin so the session cookie goes along. A static file, so no screen opens its own.
-async function firstFrame(page: Page, ns: string): Promise<Frame> {
+// The frames of a live list that open it, from the app's origin so the session cookie goes along. A static file, so no
+// screen opens its own. The first frame is a refusal (ERROR), a change (DATA: a watch of its own sends every object
+// first) or a RESYNC (a list that joins the server's shared watch, which sends nobody the objects already there). With
+// rows, the REQUEST asks for its first rows as the screens do (features.sharedWatch.firstRows): after a RESYNC that
+// opens a turn the frames go on to its ROWS_END or a ROWS_NONE; a server that sends none ignores the ask.
+async function openingFrames(page: Page, ns: string, rows = false): Promise<Frame[]> {
   await page.goto('/color-mode.js')
   return page.evaluate(
-    ({ ns, cluster }) =>
-      new Promise<Frame>((resolve, reject) => {
+    ({ ns, cluster, rows }) =>
+      new Promise<Frame[]>((resolve, reject) => {
         const base = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`
         const socket = new WebSocket(`${base}/api/v1/cluster/wsMultiplexer?cluster=${cluster}`)
-        const timer = setTimeout(() => reject(new Error('no frame in 30 s')), 30_000)
-        socket.onopen = () => socket.send(JSON.stringify({ type: 'REQUEST', clusterId: cluster, path: `/api/v1/namespaces/${ns}/configmaps`, query: 'watch=1' }))
-        socket.onmessage = (e) => {
+        const frames: Frame[] = []
+        const timer = setTimeout(() => reject(new Error(`no opening frames in 30 s: ${JSON.stringify(frames)}`)), 30_000)
+        const done = () => {
           clearTimeout(timer)
           socket.close()
-          resolve(JSON.parse(e.data))
+          resolve(frames)
+        }
+        socket.onopen = () => socket.send(JSON.stringify({ type: 'REQUEST', clusterId: cluster, path: `/api/v1/namespaces/${ns}/configmaps`, query: 'watch=1', ...(rows ? { rows: true } : {}) }))
+        socket.onmessage = (e) => {
+          const frame = JSON.parse(e.data) as Frame
+          frames.push(frame)
+          const turn = frames[0].type === 'RESYNC' && (frames[0].data as { rows?: boolean } | undefined)?.rows === true
+          if (!turn || frame.type === 'ROWS_END' || frame.type === 'ROWS_NONE') done()
         }
       }),
-    { ns, cluster: CLUSTER },
+    { ns, cluster: CLUSTER, rows },
   )
 }
 
@@ -222,17 +233,23 @@ test.describe('the role screen decides who reads a list', () => {
         expect(answer.status, `${url}: ${answer.body}`).toBe(200)
       }
 
-      // A live list asks when it opens.
+      // A live list asks when it opens: refused without the key, with its first rows too; open with it, its rows the
+      // first change, the first rows, or (a RESYNC of the shared watch with no rows) the list read with the key.
       const noneUser = await userPage(browser, withNone.email)
-      const refused = await firstFrame(noneUser.page, ns)
-      expect(refused.type).toBe('ERROR')
-      expect(refused.error?.reason).toBe('forbidden')
-      expect(refused.error?.message).toContain(KEY)
+      for (const rows of [false, true]) {
+        const [refused] = await openingFrames(noneUser.page, ns, rows)
+        expect(refused.type, `rows ${rows}: ${JSON.stringify(refused)}`).toBe('ERROR')
+        expect(refused.error?.reason).toBe('forbidden')
+        expect(refused.error?.message).toContain(KEY)
+      }
       await noneUser.ctx.close()
       const keyUser = await userPage(browser, withKey.email)
-      const opened = await firstFrame(keyUser.page, ns)
-      expect(opened.type, JSON.stringify(opened)).toBe('DATA')
-      expect(JSON.stringify(opened.data)).toContain('gate-cm')
+      const opening = await openingFrames(keyUser.page, ns, true)
+      const [opened] = opening
+      expect(['DATA', 'RESYNC'], JSON.stringify(opened)).toContain(opened.type)
+      const sent = opening.filter((f) => f.type === 'DATA' || f.type === 'ROWS')
+      const rowsOf = sent.length ? JSON.stringify(sent.map((f) => f.data)) : (await get(request, withKey.token, lists(ns)[0])).body
+      expect(rowsOf, JSON.stringify(opening.map((f) => f.type))).toContain('gate-cm')
       await keyUser.ctx.close()
     } finally {
       await ctx.cleanup()

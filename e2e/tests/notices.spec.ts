@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { kindOf, readsByGet } from './live-frames'
 import { sessionToken } from './session-token'
 
 // Re-QA PR-5: the console says what really happened instead of "no … found"
@@ -102,6 +103,8 @@ async function tempUser(browser: Browser, request: APIRequestContext, admin: Rec
 
 test.describe('notices instead of "nothing here"', () => {
   test('a list that fails on the server says so and retries', async ({ page }) => {
+    // the list reads itself, also where it would take its first rows over its socket (features.sharedWatch.firstRows)
+    await readsByGet(page, (p) => kindOf(p) === 'deployments')
     let fail = true
     await page.route('**/api/v1/cluster/deployments/all**', (route) =>
       fail ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"injected"}' }) : route.continue(),

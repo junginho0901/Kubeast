@@ -74,6 +74,13 @@ export const QUIET_MS = 60_000
 export const ALIVE_BEATS = 3
 export const OPEN_MS = 20_000
 const QUIET_CLOSE_CODE = 4408
+// A socket that has carried no frame at all this long after it opened is silent (silent, onSilent). A server that sends
+// ALIVE frames writes one right after the upgrade, before it reads a REQUEST or checks an access (k8s-service
+// HandleWebSocket), so it comes right behind the open: 700 sockets opening at once after a restart had none wait
+// FIRST_FRAME_MS for it. A socket with none by then has a server that is not answering on it (a proxy that took the
+// upgrade and passes nothing on), and the lists that wait for their first rows on it read themselves (services/firstRows),
+// well before their FIRST_FRAME_WAIT_MS. The socket is not let go for it: its server may be one that sends no ALIVE.
+export const SILENT_OPEN_MS = 5_000
 
 // How long a socket waits for its next frame once its server sent an ALIVE frame: ALIVE_BEATS of the beat that frame
 // names, or QUIET_MS for a beat it does not name or that is outside 1 to 25 s.
@@ -102,7 +109,13 @@ class WebSocketMultiplexer {
   private carried = new Set<string>()
   // the watches a frame has answered on this socket
   private answered = new Set<string>()
+  // the watches whose last frame on this socket was an ERROR
+  private refusedNow = new Set<string>()
   private closeListeners = new Set<() => void>()
+  // whether the open socket has carried no frame for SILENT_OPEN_MS since it opened, and who is told when it has not
+  private silentNow = false
+  private silentTimer: ReturnType<typeof setTimeout> | null = null
+  private silentListeners = new Set<() => void>()
   // whether the server of the last socket that had a frame sends ALIVE frames, and the wait for the next frame
   private serverSendsAlive = false
   private quietMs = QUIET_MS
@@ -124,6 +137,23 @@ class WebSocketMultiplexer {
   private stopQuietTimer() {
     if (this.quietTimer) clearTimeout(this.quietTimer)
     this.quietTimer = null
+  }
+
+  private stopSilentTimer() {
+    if (this.silentTimer) clearTimeout(this.silentTimer)
+    this.silentTimer = null
+    this.silentNow = false
+  }
+
+  // Told once if socket, just open, carries no frame within SILENT_OPEN_MS.
+  private waitForSilence(socket: WebSocket) {
+    this.stopSilentTimer()
+    this.silentTimer = setTimeout(() => {
+      this.silentTimer = null
+      if (this.socket !== socket) return
+      this.silentNow = true
+      this.silentListeners.forEach((listener) => listener())
+    }, SILENT_OPEN_MS)
   }
 
   // Waits ms for socket's next step, its open and then each frame; none lets the socket go.
@@ -153,7 +183,9 @@ class WebSocketMultiplexer {
     this.connecting = null
     this.stopSteadyTimer()
     this.stopQuietTimer()
+    this.stopSilentTimer()
     this.answered.clear()
+    this.refusedNow.clear()
     this.closeListeners.forEach((listener) => listener())
     if (code === SESSION_ENDED_CLOSE_CODE) {
       const lastEnd = this.lastSessionEnd
@@ -200,8 +232,13 @@ class WebSocketMultiplexer {
 
   private noteFrame(key: string, msg: ServerMessage) {
     recordWatchFrame(key, msg)
-    if (msg.type === 'ERROR') this.answered.delete(key)
-    else this.answered.add(key)
+    if (msg.type === 'ERROR') {
+      this.answered.delete(key)
+      this.refusedNow.add(key)
+    } else {
+      this.answered.add(key)
+      this.refusedNow.delete(key)
+    }
     if (msg.type === 'ERROR' && msg.error?.reason === 'limit') {
       this.refused.set(key, (this.refused.get(key) ?? -1) + 1)
       this.scheduleAskingRefused()
@@ -244,6 +281,25 @@ class WebSocketMultiplexer {
   // Whether a frame has come on this socket: who joins such a watch hears nothing until something changes.
   answers(clusterId: string, path: string, query: string): boolean {
     return this.answered.has(makeKey(clusterId, path, query))
+  }
+
+  // Whether the last frame of this watch on this socket was an ERROR: who joins it hears nothing until the server answers
+  // otherwise.
+  refuses(clusterId: string, path: string, query: string): boolean {
+    return this.refusedNow.has(makeKey(clusterId, path, query))
+  }
+
+  // Whether the open socket has carried no frame, ALIVE included, for SILENT_OPEN_MS since it opened.
+  silent(): boolean {
+    return this.silentNow
+  }
+
+  // Told when the open socket has carried no frame for SILENT_OPEN_MS since it opened.
+  onSilent(listener: () => void): () => void {
+    this.silentListeners.add(listener)
+    return () => {
+      this.silentListeners.delete(listener)
+    }
   }
 
   private waitForOpen(socket: WebSocket): Promise<void> {
@@ -306,6 +362,7 @@ class WebSocketMultiplexer {
           if (!framed) {
             this.serverSendsAlive = msg.type === 'ALIVE'
             if (msg.type === 'ALIVE') this.quietMs = quietWait(msg)
+            this.stopSilentTimer()
           }
           if (this.serverSendsAlive) this.waitForFrame(socket, this.quietMs)
           else this.stopQuietTimer()
@@ -325,6 +382,7 @@ class WebSocketMultiplexer {
       if (!framed && this.socket === socket) {
         if (this.serverSendsAlive) this.waitForFrame(socket, FIRST_FRAME_MS)
         else this.stopQuietTimer()
+        this.waitForSilence(socket)
       }
       // 연결 성공: 기존 구독 전부 재전송, and the backoff counter starts over once the socket has stayed open.
       this.stopSteadyTimer()
@@ -363,11 +421,13 @@ class WebSocketMultiplexer {
     this.subscriptions.clear()
     this.carried.clear()
     this.answered.clear()
+    this.refusedNow.clear()
     this.forgetRefused()
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     this.reconnectTimer = null
     this.stopSteadyTimer()
     this.stopQuietTimer()
+    this.stopSilentTimer()
     this.reconnectAttempts = 0
     this.lastSessionEnd = 0
     this.connecting = null
@@ -441,6 +501,7 @@ class WebSocketMultiplexer {
     this.subscriptions.delete(key)
     this.carried.delete(key)
     this.answered.delete(key)
+    this.refusedNow.delete(key)
     const heldAPlace = !this.refused.delete(key)
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify({ ...msg, type: 'CLOSE' }))

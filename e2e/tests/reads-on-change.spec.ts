@@ -5,6 +5,8 @@ import path from 'node:path'
 
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
 
+import { frameOf } from './live-frames'
+
 // What a screen asks of the server while nothing changes, counted request by request on cluster `self` in a namespace of
 // this file's: an open drawer whose watch answers reads its object when it changes and not on the clock, a watch that
 // does not answer goes back to the clock, the pages of pods send the revision they hold, a Pod drawer reads when its own
@@ -282,24 +284,33 @@ test.describe('what a screen asks of the server', () => {
   })
 
   // Nothing tells a list of a delete while its socket is gone, and the watch that opens on the next socket sends the
-  // objects there are: the list says it missed the gap, and the server's RESYNC has it read once.
+  // objects there are: the list says it missed the gap, and the server's RESYNC has it read once. A read of the list is
+  // its GET or, with features.sharedWatch.firstRows, the end of the first rows of a turn the page got (ROWS_END).
   test('a list whose socket came back leaves out a row deleted meanwhile, with one read and no reload', async ({ page }) => {
     test.setTimeout(120_000)
     for (const name of ['gone-meanwhile', 'stays']) kubectl(`-n ${NS} create configmap ${name} --from-literal=a=1`)
+    const watchPath = `/api/v1/namespaces/${NS}/configmaps`
     const sockets: { page: WebSocketRoute; server: WebSocketRoute; relay: boolean }[] = []
+    let rowsEnds = 0
     await page.routeWebSocket(/wsMultiplexer/, (ws) => {
       const server = ws.connectToServer()
       const socket = { page: ws, server, relay: true }
       sockets.push(socket)
       ws.onMessage((message) => server.send(message))
-      server.onMessage((message) => { if (socket.relay) ws.send(message) })
+      server.onMessage((message) => {
+        if (!socket.relay) return
+        const frame = frameOf(message)
+        if (frame?.type === 'ROWS_END' && frame.path === watchPath) rowsEnds += 1
+        ws.send(message)
+      })
     })
     const lists = counter(page, (u) => u.pathname === `/api/v1/cluster/namespaces/${NS}/configmaps`)
+    const listReads = () => lists.count() + rowsEnds
     await page.goto(`/configuration/configmaps?cluster=self&namespace=${NS}`)
     const row = (name: string) => page.locator('main tbody tr').filter({ has: page.getByRole('cell', { name, exact: true }) })
     await expect(row('gone-meanwhile')).toHaveCount(1, { timeout: 20_000 })
     await expect(row('stays')).toHaveCount(1)
-    await expect.poll(lists.count, { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
+    await expect.poll(listReads, { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
 
     // the socket brings nothing more, the object goes, then the socket closes
     const first = sockets[sockets.length - 1]
@@ -307,7 +318,7 @@ test.describe('what a screen asks of the server', () => {
     kubectl(`-n ${NS} delete configmap gone-meanwhile --wait=true`)
     await page.waitForTimeout(2_000)
     await expect(row('gone-meanwhile'), 'nothing told the list').toHaveCount(1)
-    const readsBefore = lists.count()
+    const readsBefore = listReads()
     const socketsBefore = sockets.length
     await first.server.close()
     await first.page.close()
@@ -317,7 +328,7 @@ test.describe('what a screen asks of the server', () => {
     await expect(row('gone-meanwhile')).toHaveCount(0, { timeout: 20_000 })
     await expect(row('stays')).toHaveCount(1)
     await page.waitForTimeout(6_000)
-    expect(lists.count() - readsBefore, 'one read of the list').toBe(1)
+    expect(listReads() - readsBefore, 'one read of the list').toBe(1)
   })
 })
 

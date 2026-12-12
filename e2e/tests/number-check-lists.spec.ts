@@ -9,6 +9,7 @@ import { test, expect, type Page, type WebSocket } from '@playwright/test'
 
 import { GW, ancestor, arg, condition, gatewayFixture, gatewayVersions, routeConds, summary, writeGatewayStatus } from './number-check.gateway-shared'
 import { CR_CRD, GWPOL_CRD, NUM_SVC, VPA17_MISSING, crInstances, numbersPolicies, vpa17, vpaFixture, vpaPrintsWideColumns, waitUntilListed, writeNumbersPolicyStatus, writeVpaStatus, writeWidgetStatus } from './number-check.cr-shared'
+import { closeLiveSockets, frameOf, watchIsOn, watchTurnsOn } from './live-frames'
 
 // Every list screen's numbers are the cluster's: in namespace e2e-numbers of `self`, or of test2 for the Gateway API and VPA
 // (objects whose numbers are not zero and not alike, made here and removed after), each screen's rows are the cluster's objects, each column the
@@ -1063,7 +1064,7 @@ test.describe('number check — list screens', () => {
     test.setTimeout(900_000)
     await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
     const held = await page.context().newPage()
-    await held.routeWebSocket(/wsMultiplexer/, () => {})
+    await closeLiveSockets(held)
     for (const p of [held, page]) await p.setViewportSize({ width: 2560, height: 1200 })
     for (const s of SCREENS) {
       for (const [way, p] of [['list API', held], ['live', page]] as const) await test.step(`${s.path} · ${way}`, () => compareScreen(p, s, way))
@@ -1078,7 +1079,7 @@ test.describe('number check — list screens', () => {
     try {
       await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
       const held = await page.context().newPage()
-      await held.routeWebSocket(/wsMultiplexer/, () => {})
+      await closeLiveSockets(held)
       for (const p of [held, page]) await p.setViewportSize({ width: 2560, height: 1200 })
       for (const s of SCREENS_CLUSTER) {
         for (const [way, p] of [['list API', held], ['live', page]] as const) await test.step(`${s.path} · ${way}`, () => compareScreen(p, s, way))
@@ -1107,7 +1108,7 @@ test.describe('number check — list screens', () => {
       writeGatewayStatus(t2.kubectl, NS)
       await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
       const held = await page.context().newPage()
-      await held.routeWebSocket(/wsMultiplexer/, () => {})
+      await closeLiveSockets(held)
       for (const p of [held, page]) await p.setViewportSize({ width: 2560, height: 1200 })
       for (const s of screens) {
         for (const [way, p] of [['list API', held], ['live', page]] as const) await test.step(`${s.path} · ${way}`, () => compareScreen(p, s, way))
@@ -1117,11 +1118,12 @@ test.describe('number check — list screens', () => {
       for (const change of GATEWAY_LIVE) {
         const s = screens.find((x) => x.path === change.path)!
         await test.step(`${s.path} · a live update that empties ${change.column}`, async () => {
-          // the watch has sent the object (its first events are the objects there are) before the object changes
-          const socket = page.waitForEvent('websocket', (ws) => /wsMultiplexer/.test(ws.url()))
+          // the watch is on before the object changes: its first frame (a watch of its own sends the objects there are,
+          // one that joins the shared watch a RESYNC)
+          const watchOn = watchTurnsOn(page, s.plural)
           await page.goto(screenUrl(s))
-          const sent = await (await socket).waitForEvent('framereceived', { predicate: (f) => String(f.payload).includes(change.name), timeout: 20_000 }).then(() => true, () => false)
-          expect.soft(sent, `${s.path}: the live updates send ${change.name}`).toBe(true)
+          const sent = await watchOn
+          expect.soft(sent, `${s.path}: the live updates of ${s.plural} are on`).toBe(true)
           if (!sent) return
           t2.kubectl(change.change)
           try {
@@ -1164,7 +1166,7 @@ test.describe('number check — list screens', () => {
       const screen: Screen = wide ? VPA_SCREEN : { ...VPA_SCREEN, allColumns: false, skip: { ...VPA_SCREEN.skip, 'Min replicas': VPA17_MISSING, 'OOM seconds': VPA17_MISSING } }
       await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
       const held = await page.context().newPage()
-      await held.routeWebSocket(/wsMultiplexer/, () => {})
+      await closeLiveSockets(held)
       for (const p of [held, page]) await p.setViewportSize({ width: 2560, height: 1200 })
       for (const [way, p] of [['list API', held], ['live', page]] as const) await test.step(`${VPA_SCREEN.path} · ${way}`, () => compareScreen(p, screen, way))
       await held.close()
@@ -1184,10 +1186,11 @@ test.describe('number check — list screens', () => {
       }
 
       await test.step(`${VPA_SCREEN.path} · a live update that empties Provided and the recommendation`, async () => {
-        const socket = page.waitForEvent('websocket', (ws) => /wsMultiplexer/.test(ws.url()))
+        // the watch is on before the object changes (its first frame, a RESYNC where it joins the shared watch)
+        const watchOn = watchTurnsOn(page, VPA_SCREEN.plural)
         await page.goto(screenUrl(VPA_SCREEN))
-        const sent = await (await socket).waitForEvent('framereceived', { predicate: (f) => String(f.payload).includes('num-vpa-a'), timeout: 20_000 }).then(() => true, () => false)
-        expect.soft(sent, 'the live updates send num-vpa-a').toBe(true)
+        const sent = await watchOn
+        expect.soft(sent, 'the live updates of verticalpodautoscalers are on').toBe(true)
         if (!sent) return
         t2.kubectl(`patch verticalpodautoscaler num-vpa-a -n ${NS} --subresource=status --type=merge -p=${arg({ status: { conditions: [], recommendation: null } })}`)
         try {
@@ -1600,7 +1603,7 @@ test.describe('number check — list screens', () => {
 
     await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
     const held = await page.context().newPage()
-    await held.routeWebSocket(/wsMultiplexer/, () => {})
+    await closeLiveSockets(held)
     for (const p of [held, page]) await p.setViewportSize({ width: 2560, height: 1200 })
 
     // what a page shows of one object: the cells by column (no Age, which moves), their hover text as title:<column>, and the cards
@@ -1615,11 +1618,12 @@ test.describe('number check — list screens', () => {
         cards,
       }
     }
-    // the screen, with the watch past its first events
+    // the screen, with its watch on: its first frame (a watch of its own sends the objects there are, one that joins the
+    // shared watch a RESYNC, a list that takes its first rows those)
     const watching = async (s: Screen, name: string) => {
-      const socket = page.waitForEvent('websocket', (ws) => /wsMultiplexer/.test(ws.url()))
+      const watchOn = watchTurnsOn(page, s.plural)
       await page.goto(screenUrl(s))
-      await (await socket).waitForEvent('framereceived', { predicate: (f) => String(f.payload).includes(name), timeout: 20_000 })
+      expect(await watchOn, `${name}: the live updates of ${s.plural} are on`).toBe(true)
     }
     // the changes, then the live row holds the values they should leave and a fresh read of the list API reads the same
     const follows = async (s: Screen, name: string, changes: string[], wants: Record<string, unknown>) => {
@@ -1637,23 +1641,36 @@ test.describe('number check — list screens', () => {
         return shows(held, name)
       }, { timeout: 40_000, message: `${name}: a fresh read of the list API` }).toEqual(after)
     }
-    // what one object's live frames say after a change: the change is made once the watch runs, and the last frame of it
-    // is held to the row the list API gives for the same object
+    // what one object's live frames say after a change: the change is made once the watch runs, and the last change of
+    // it (DATA) is held to the row the list API gives for the same object. Every frame that names it, the first rows that
+    // hold its row too (features.sharedWatch.firstRows), is held to no value. The watch is the screen's list of `s`, or
+    // of listPath on a screen given by its address.
     const frameIsTheListRow = async (s: Screen | string, name: string, listPath: string, change: string, forbidden: string[] = []) => {
+      const kind = typeof s === 'string' ? listPath : s.plural
+      const isOn = watchIsOn(kind)
+      let watchOn = false
       const frames: string[] = []
+      const changes: string[] = []
       const collect = (ws: WebSocket) => {
-        if (/wsMultiplexer/.test(ws.url())) ws.on('framereceived', (f) => { if (String(f.payload).includes(`"${name}"`)) frames.push(String(f.payload)) })
+        if (!/wsMultiplexer/.test(ws.url())) return
+        ws.on('framereceived', (f) => {
+          if (isOn(f)) watchOn = true
+          const text = String(f.payload)
+          if (!text.includes(`"${name}"`)) return
+          frames.push(text)
+          if (frameOf(text)?.type === 'DATA') changes.push(text)
+        })
       }
       page.on('websocket', collect)
       await page.goto(typeof s === 'string' ? s : screenUrl(s))
-      await expect.poll(() => frames.length, { timeout: 20_000, message: `${name}: the watch's first frame` }).toBeGreaterThan(0)
-      const before = frames.length
+      await expect.poll(() => watchOn, { timeout: 20_000, message: `${name}: the watch's first frame` }).toBe(true)
+      const before = changes.length
       kubectl(change)
-      await expect.poll(() => frames.length, { timeout: 20_000, message: `${name}: the frame of the change` }).toBeGreaterThan(before)
+      await expect.poll(() => changes.length, { timeout: 20_000, message: `${name}: the frame of the change` }).toBeGreaterThan(before)
       const listed = async () => (await (await page.request.get(`/api/v1/cluster/namespaces/${NS}/${listPath}?cluster=self&force_refresh=true`)).json()) as Obj[]
       await expect(async () => {
         const row = (await listed()).find((r) => r.name === name)
-        expect(JSON.parse(frames[frames.length - 1]).data.object, `${name}: the live frame is the list row`).toEqual(row)
+        expect(JSON.parse(changes[changes.length - 1]).data.object, `${name}: the live frame is the list row`).toEqual(row)
       }).toPass({ timeout: 20_000 })
       const list = JSON.stringify(await listed())
       for (const value of forbidden) {
@@ -2231,7 +2248,7 @@ test.describe('number check — list screens', () => {
 
     await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
     const held = await page.context().newPage()
-    await held.routeWebSocket(/wsMultiplexer/, () => {})
+    await closeLiveSockets(held)
     for (const p of [held, page]) await p.setViewportSize({ width: 2560, height: 1200 })
 
     // one object's row by column (no Age, which moves), undefined while there is none, and the cards
@@ -2473,7 +2490,7 @@ test.describe('number check — list screens', () => {
     await test.step('from the list API, live updates held back', async () => {
       // a page of its own: a WebSocket route lasts as long as its page (unrouteAll leaves it)
       const held = await page.context().newPage()
-      await held.routeWebSocket(/wsMultiplexer/, () => {})
+      await closeLiveSockets(held)
       await held.goto(list)
       const o = slice()
       await expect(held.locator('main tbody tr').getByRole('cell', { name: 'num-hand', exact: true })).toBeVisible({ timeout: 20_000 })

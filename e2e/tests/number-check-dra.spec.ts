@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { closeLiveSockets, watchTurnsOn } from './live-frames'
 import { sessionToken } from './session-token'
 
 // The DRA screens' numbers are the cluster's, on test2 with the DRA example driver (scripts/kind-gpu.sh up — eight
@@ -416,7 +417,7 @@ test.describe('number check — DRA screens', () => {
     await skipUnlessReady(page)
     await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
     const held = await page.context().newPage()
-    await held.routeWebSocket(/wsMultiplexer/, () => {})
+    await closeLiveSockets(held)
     for (const p of [held, page]) await p.setViewportSize({ width: 2560, height: 1200 })
     for (const s of SCREENS) {
       for (const [way, p] of [['list API', held], ['live', page]] as const) {
@@ -466,11 +467,12 @@ test.describe('number check — DRA screens', () => {
     for (const step of steps) {
       const s = screen(step.path)
       await test.step(`${s.path} · live`, async () => {
-        // the watch has sent the objects there are (its first events) before anything changes
-        const socket = page.waitForEvent('websocket', (ws) => /wsMultiplexer/.test(ws.url()))
+        // the watch is on before anything changes: its first frame (a watch of its own sends the objects there are, one
+        // that joins the shared watch a RESYNC); the screen then shows what the cluster has (step.seen among it)
+        const plural = s.path.split('/').pop() ?? ''
+        const watchOn = watchTurnsOn(page, plural)
         await page.goto(url(s.path))
-        const sent = await (await socket).waitForEvent('framereceived', { predicate: (f) => String(f.payload).includes(step.seen), timeout: 20_000 }).then(() => true, () => false)
-        expect(sent, `${s.path}: the live updates send ${step.seen}`).toBe(true)
+        expect(await watchOn, `${s.path}: the live updates of ${plural} are on`).toBe(true)
         await expect.poll(() => screenDiff(page, s), { timeout: 30_000, message: `${s.path} before the changes` }).toEqual([])
         for (const change of step.changes) {
           change.run()
