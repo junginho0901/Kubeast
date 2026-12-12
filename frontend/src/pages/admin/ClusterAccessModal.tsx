@@ -27,6 +27,8 @@ import { grantsMatching } from './clusterAccessView'
 // offered as a per-cluster grant.
 const ACCOUNT_LEVEL_ROLES = new Set(['Pending', 'Member'])
 
+const showNearest = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' })
+
 export default function ClusterAccessModal({
   cluster,
   onClose,
@@ -54,6 +56,11 @@ export default function ClusterAccessModal({
   const usersRefusal = refusalText(usersError)
   const rolesRefusal = refusalText(rolesError)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [changed, setChanged] = useState<string | null>(null)
+  const userLabel = (userId: string) => {
+    const g = grants.find((x) => x.user_id === userId) ?? allUsers.find((x) => x.id === userId)
+    return g ? `${g.name} (${g.email})` : userId
+  }
 
   const grantRoles = useMemo(() => roles.filter((r) => !ACCOUNT_LEVEL_ROLES.has(r.name)), [roles])
   // a role stored with another role's name in other capitals is not given (auth-service role_same_group): the list says so
@@ -73,14 +80,14 @@ export default function ClusterAccessModal({
   const setMutation = useMutation({
     mutationFn: ({ userId, role, namespaces }: { userId: string; role: string; namespaces?: string[] }) =>
       api.setUserClusterRole(userId, cluster.id, role, namespaces ?? grants.find((g) => g.user_id === userId)?.namespaces),
-    onMutate: () => setRefusal(null),
-    onSuccess: invalidate,
+    onMutate: () => { setRefusal(null); setChanged(null) },
+    onSuccess: (_, v) => { invalidate(); setChanged(tr('cluster.access.roleSet', 'Set {{user}}: {{role}}', { user: userLabel(v.userId), role: v.role })) },
     onError: (err) => setRefusal(grantRefusal(err)),
   })
   const removeMutation = useMutation({
     mutationFn: (userId: string) => api.removeUserClusterRole(userId, cluster.id),
-    onMutate: () => setRefusal(null),
-    onSuccess: invalidate,
+    onMutate: () => { setRefusal(null); setChanged(null) },
+    onSuccess: (_, userId) => { setChanged(tr('cluster.access.removed', 'Removed {{user}}', { user: userLabel(userId) })); invalidate() },
     onError: (err) => setRefusal(refusalText(err)),
   })
   const pending = setMutation.isPending || removeMutation.isPending
@@ -135,6 +142,15 @@ export default function ClusterAccessModal({
             'Users granted a role here can access this cluster (deny-by-default for everyone else). Global admins reach every cluster and are not listed. Changes apply after the user logs in again.',
           )}
         </p>
+
+        {refusal && (
+          <p key={refusal} ref={showNearest} className="mt-3 text-xs break-words text-red-300" role="alert" data-testid="cluster-access-refusal">
+            {tr('cluster.access.changeError', 'Not changed: {{reason}}', { reason: refusal })}
+          </p>
+        )}
+        {changed && (
+          <p key={changed} ref={showNearest} className="mt-3 text-xs break-words text-notice-text-succeeded" role="status" data-testid="cluster-access-changed">{changed}</p>
+        )}
 
         {grants.length > 0 && (
           <div className="relative mt-4">
@@ -224,11 +240,6 @@ export default function ClusterAccessModal({
           )}
         </div>
 
-        {refusal && (
-          <p className="mt-3 text-xs text-red-300" role="alert" data-testid="cluster-access-refusal">
-            {tr('cluster.access.changeError', 'Not changed: {{reason}}', { reason: refusal })}
-          </p>
-        )}
         {usersRefusal && (
           <p className="mt-3 text-xs text-red-300" role="alert" data-testid="cluster-access-error">
             {tr('cluster.access.usersError', 'Could not read the users: {{reason}}', { reason: usersRefusal })}

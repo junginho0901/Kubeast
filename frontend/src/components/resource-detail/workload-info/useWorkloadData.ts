@@ -161,7 +161,6 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
       setTriggerToast({ type: 'success', message: tr('cronjob.runNowSuccess', 'Job {{name}} created', { name: data.job_name }) })
       qc.invalidateQueries({ queryKey: ['cronjob-owned-jobs', namespace, name] })
       qc.invalidateQueries({ queryKey: ['workload-describe', kind, namespace, name] })
-      setTimeout(() => setTriggerToast(null), 3000)
     },
     // a refusal stays until it is closed, with the server's reason
     onError: (err) => {
@@ -184,7 +183,6 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
       setRollbackDialogOpen(false)
       setSelectedRevision(null)
       setTriggerToast({ type: 'success', message: tr('rollback.success', 'Rollback to revision {{revision}} initiated', { revision }) })
-      setTimeout(() => setTriggerToast(null), 5000)
       qc.invalidateQueries({ queryKey: ['workload-describe', kind, namespace, name] })
     },
   })

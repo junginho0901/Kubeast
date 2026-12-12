@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Upload, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 
 import { ModalFrame } from '@/components/ModalFrame'
+import { clearCreated } from '@/services/createdNoticeStore'
+import { SaveFailure } from '@/components/SaveFailure'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import { modalButton } from '@/components/modalStyles'
 import { clustersApi, type ConnectionResult } from '@/services/api/clusters'
@@ -13,7 +15,7 @@ import { NAME_MAX } from '@/utils/nameLimits'
 
 interface Props {
   onClose: () => void
-  onRegistered: () => void
+  onRegistered: (name: string) => void
 }
 
 type Tab = 'external' | 'self'
@@ -71,8 +73,9 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
   const register = async () => {
     setSubmitting(true)
     setError(null)
+    clearCreated()
     try {
-      await clustersApi.registerCluster(
+      const made = await clustersApi.registerCluster(
         tab === 'self'
           ? { mode: 'self', display_name: displayName.trim() }
           : {
@@ -82,7 +85,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
               api_server_url: apiServerURL.trim() || undefined,
             },
       )
-      onRegistered()
+      onRegistered(made?.display_name || displayName.trim())
     } catch (e) {
       setError(failureText(e))
     } finally {
@@ -103,6 +106,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
       onClose={onClose}
       busy={submitting}
       testId="register-cluster-dialog"
+      footerStart={error ? <SaveFailure text={error} /> : undefined}
       footer={
         <>
           <button type="button" onClick={onClose} className={modalButton.cancel} disabled={submitting}>
@@ -218,7 +222,6 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
             </p>
           )}
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
         </div>
     </ModalFrame>
   )

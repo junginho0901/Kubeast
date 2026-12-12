@@ -358,6 +358,7 @@ test.describe('Alerts inbox', () => {
     await modal.getByTestId('silence-comment').fill(`e2e window ${id}`)
     await modal.getByTestId('silence-create').click()
     await expect(modal).toHaveCount(0)
+    await expect(page.getByTestId('created-objects')).toContainText('Silence/')
 
     type AmSilence = { id: string; createdBy: string; comment: string; status: { state: string }; matchers: { name: string; value: string; isEqual: boolean; isRegex: boolean }[] }
     let made: AmSilence | undefined

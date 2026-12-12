@@ -109,7 +109,7 @@ export default function Timeline() {
     const prefix = warnings > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}타임라인 · ${allNamespaces ? '전체 네임스페이스' : namespace} · 최근 ${hours}h · 이벤트 ${totalEvents}, 롤아웃 ${totalRollouts ?? '못 읽음'}${warnings ? `, Warning ${warnings}` : ''}`,
+      summary: `${prefix}timeline · ${allNamespaces ? 'all namespaces' : namespace} · last ${hours}h · events ${totalEvents}, rollouts ${totalRollouts ?? 'not read'}${warnings ? `, Warning ${warnings}` : ''}`,
       data: {
         filters: { namespace: allNamespaces ? '*' : namespace, hours, event_filter: eventFilter },
         stats: {

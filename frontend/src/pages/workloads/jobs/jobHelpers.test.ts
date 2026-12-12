@@ -100,15 +100,15 @@ describe('what the floating chat is told of the Jobs', () => {
   })
 
   it('does not call a retrying Job failed, and says that it retries', () => {
-    expect(jobChatNotes([job('Running', { active: 1, failed: 1 })])).toEqual(['1개 Job 이 실패한 파드를 재시도 중'])
+    expect(jobChatNotes([job('Running', { active: 1, failed: 1 })])).toEqual(['1 Job(s) retrying failed Pods'])
   })
 
   it('calls a Job failed when its Status says so, whatever its pods', () => {
-    expect(jobChatNotes([job('Failed')])).toEqual(['⚠️ 1개 Job 이 실패 상태'])
+    expect(jobChatNotes([job('Failed')])).toEqual(['⚠️ 1 Job(s) failed'])
   })
 
   it('says a Job\'s failure is decided while its pods leave', () => {
-    expect(jobChatNotes([job('FailureTarget', { active: 1, failed: 1 })])).toEqual(['⚠️ 1개 Job 이 실패 확정, 파드 정리 중'])
+    expect(jobChatNotes([job('FailureTarget', { active: 1, failed: 1 })])).toEqual(['⚠️ 1 Job(s) failed for good, Pods being cleaned up'])
   })
 
   it('has nothing to say of a Job that succeeded on a later try', () => {

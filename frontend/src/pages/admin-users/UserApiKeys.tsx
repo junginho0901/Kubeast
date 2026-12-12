@@ -20,9 +20,12 @@ export default function UserApiKeys({ userID, canEdit, tr }: Props) {
   const queryClient = useQueryClient()
   const { data: keys = [], error: keysError } = useQuery({ queryKey: ['api-keys', 'user', userID], queryFn: () => api.adminListUserAPIKeys(userID) })
   const [confirm, setConfirm] = useState<string | null>(null)
+  const [revokedName, setRevokedName] = useState<string | null>(null)
   const revoke = useMutation({
     mutationFn: (id: string) => api.adminDeleteUserAPIKey(userID, id),
-    onSuccess: () => {
+    onMutate: () => setRevokedName(null),
+    onSuccess: (_, id) => {
+      setRevokedName(keys.find((k) => k.id === id)?.name ?? id)
       setConfirm(null)
       queryClient.invalidateQueries({ queryKey: ['api-keys', 'user', userID] })
     },
@@ -32,6 +35,9 @@ export default function UserApiKeys({ userID, canEdit, tr }: Props) {
     <div data-testid="admin-user-api-keys">
       <h3 className="text-xs font-semibold text-slate-400 mb-2">{tr('apiKeys.admin.title', 'API keys')}</h3>
       <div className="border-t border-hairline pt-3 space-y-3">
+        {revokedName && (
+          <p role="status" data-testid="admin-api-key-revoked" className="text-xs break-words text-notice-text-succeeded">{tr('apiKeys.revoked', 'Revoked: {{name}}', { name: revokedName })}</p>
+        )}
         {keys.length === 0 ? (
           keysError
             ? <p role="alert" data-testid="admin-api-keys-read-error" className="text-xs text-red-400 break-words">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(keysError) })}</p>

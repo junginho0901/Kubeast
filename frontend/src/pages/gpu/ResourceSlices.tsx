@@ -167,7 +167,7 @@ export default function ResourceSlices() {
     const total = resourceSlices.length
     return {
       source: 'base' as const,
-      summary: `ResourceSlice ${total}개 (DRA)`,
+      summary: `ResourceSlice: ${total} (DRA)`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

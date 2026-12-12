@@ -19,6 +19,7 @@ import { failureText } from '@/utils/failureText'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { clustersMatching } from './adminListSearch'
+import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
 
 // Admin > Clusters (step 11): list every registered cluster with register /
 // connection-test / delete. Registration & deletion are rollout-free, so the
@@ -61,6 +62,7 @@ export default function AdminClusters() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => clustersApi.deleteCluster(id),
     onSuccess: () => {
+      if (deleteTarget) announceDeleted(window.location.pathname, { kind: 'Cluster', name: deleteTarget.display_name })
       setDeleteTarget(null)
       refresh()
     },
@@ -159,23 +161,25 @@ export default function AdminClusters() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-slate-300" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
-                  <td className="px-4 py-3 text-slate-400 truncate max-w-[220px]" title={c.api_server_url || undefined}>
-                    {shownApiServer(c)}
-                    {c.prometheus_url && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_url} data-testid="cluster-prometheus-external">
-                        {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
-                      </span>
-                    )}
-                    {!c.prometheus_url && c.prometheus_service && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_service} data-testid="cluster-prometheus-service">
-                        {tr('cluster.admin.prometheusService', 'Prometheus: Service set')}
-                      </span>
-                    )}
-                    {(c.log_search_url || c.log_search_service) && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
-                        {tr('cluster.admin.logSearchOwn', 'Log search: own store')}
-                      </span>
-                    )}
+                  <td className="px-4 py-3 text-slate-400 max-w-[320px]">
+                    <span className="block truncate" title={c.api_server_url || undefined}>{shownApiServer(c)}</span>
+                    <span className="mt-1 flex min-h-5 flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
+                      {c.prometheus_url && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_url} data-testid="cluster-prometheus-external">
+                          {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
+                        </span>
+                      )}
+                      {!c.prometheus_url && c.prometheus_service && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_service} data-testid="cluster-prometheus-service">
+                          {tr('cluster.admin.prometheusService', 'Prometheus: Service set')}
+                        </span>
+                      )}
+                      {(c.log_search_url || c.log_search_service) && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
+                          {tr('cluster.admin.logSearchOwn', 'Log search: own store')}
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-2">
@@ -192,7 +196,7 @@ export default function AdminClusters() {
                     <span role="status" className="block" data-testid={`cluster-test-result-${c.id}`}>
                       {tested && (
                         <span
-                          className={`block mt-0.5 text-xs truncate max-w-[260px] ${tested.healthy ? 'text-green-400' : 'text-red-400'}`}
+                          className={`block mt-0.5 text-xs break-words max-w-[260px] ${tested.healthy ? 'text-green-400' : 'text-red-400'}`}
                           title={`${testedText}\n${healthChecked(tested.at)?.text ?? ''}`}
                         >
                           {testedText}
@@ -206,6 +210,7 @@ export default function AdminClusters() {
                     <div className="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
                       <button
                         type="button"
+                        data-testid={`cluster-test-${c.id}`}
                         onClick={() => runTest(c.id)}
                         disabled={testing[c.id]}
                         aria-busy={testing[c.id] || undefined}
@@ -259,7 +264,8 @@ export default function AdminClusters() {
       {registerOpen && (
         <RegisterClusterDialog
           onClose={() => setRegisterOpen(false)}
-          onRegistered={() => {
+          onRegistered={(name) => {
+            announceCreated(window.location.pathname, [{ kind: 'Cluster', name }])
             setRegisterOpen(false)
             refresh()
           }}
@@ -270,7 +276,8 @@ export default function AdminClusters() {
         <EditClusterDialog
           cluster={editTarget}
           onClose={() => setEditTarget(null)}
-          onSaved={() => {
+          onSaved={(name, groups) => {
+            announceDone(window.location.pathname, 'cluster.admin.saved', 'Saved {{name}}: {{what}}', { name, groups })
             setEditTarget(null)
             refresh()
           }}

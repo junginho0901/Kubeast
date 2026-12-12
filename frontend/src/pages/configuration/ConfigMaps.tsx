@@ -162,11 +162,11 @@ export default function ConfigMaps() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(configMaps)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = configMaps.length
     return {
       source: 'base' as const,
-      summary: `${nsLabel} ConfigMap ${total}개`,
+      summary: `${nsLabel} ConfigMap: ${total}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total },

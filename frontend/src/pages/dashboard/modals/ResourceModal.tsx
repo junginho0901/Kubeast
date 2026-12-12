@@ -83,11 +83,11 @@ export function ResourceModal({
 
   useAIContext(selectedResourceType && !isLoading ? (failure ? {
     source: 'ResourceModal',
-    summary: `${selectedStat?.name ?? selectedResourceType} 목록 — ${failure.refused ? '볼 권한 없음' : '불러오지 못함'}: ${failure.reason}`,
+    summary: `${selectedStat?.name ?? selectedResourceType} list — ${failure.refused ? 'no permission to view' : 'could not load'}: ${failure.reason}`,
     data: { kind: KIND_BY_TYPE[selectedResourceType], ...failureFields('', listError) },
   } : {
     source: 'ResourceModal',
-    summary: `${selectedStat?.name ?? selectedResourceType} 목록 — ${resourceCount}개${searchQuery ? ` (검색 "${searchQuery}")` : ''}`,
+    summary: `${selectedStat?.name ?? selectedResourceType} list: ${resourceCount}${searchQuery ? ` (search "${searchQuery}")` : ''}`,
     data: {
       visible_items: filteredResources.slice(0, 30).map((r) => {
         const kind = KIND_BY_TYPE[selectedResourceType]

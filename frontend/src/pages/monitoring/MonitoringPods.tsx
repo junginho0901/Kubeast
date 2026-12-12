@@ -103,7 +103,7 @@ export default function MonitoringPods({
   // 플로팅 AI 위젯용 스냅샷 — Pod 메트릭 요약
   const aiSnapshot = useMemo(() => {
     if (view === 'refused') {
-      return { source: 'base' as const, summary: `Pod 모니터링 — ${selectedNamespace === 'all' ? '전체' : selectedNamespace} 메트릭 볼 권한 없음`, data: { tab: 'pods', filters: { namespace: selectedNamespace }, metrics_refused: refusal } }
+      return { source: 'base' as const, summary: `Pod monitoring — ${selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace}: no permission to view metrics`, data: { tab: 'pods', filters: { namespace: selectedNamespace }, metrics_refused: refusal } }
     }
     if (view !== 'rows' || !podMetrics) return metricsNotShownLayer(t, 'pods', view, { error, namespace: selectedNamespace, limitedTo, notice: pageNotice })
     const items = [...podMetrics].sort((a, b) => {
@@ -111,10 +111,10 @@ export default function MonitoringPods({
       const bCpu = Number(String(b.cpu).replace(/[^0-9.]/g, '')) || 0
       return bCpu - aCpu
     })
-    const nsLabel = selectedNamespace === 'all' ? '전체' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     return {
       source: 'base' as const,
-      summary: `Pod 모니터링 — ${nsLabel} ${items.length}개 Pod ${refreshFailure ? '사용량, 새로고침 실패로 옛 값' : '실시간 사용량'}`,
+      summary: `Pod monitoring — ${nsLabel} Pod: ${items.length} ${refreshFailure ? 'usage, old values after a failed refresh' : 'live usage'}`,
       data: {
         tab: 'pods',
         ...(refreshFailure ? { refresh_failed: refreshFailureForChat(refreshFailure) } : {}),

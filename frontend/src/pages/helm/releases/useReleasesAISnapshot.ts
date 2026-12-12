@@ -30,13 +30,13 @@ export function useReleasesAISnapshot({
   searchQuery,
 }: Params) {
   const aiSnapshot = useMemo(() => {
-    const nsLabel = namespace || '전체 네임스페이스'
+    const nsLabel = namespace || 'all namespaces'
     const filters = { namespace: namespace || undefined, search: searchQuery || undefined }
     if (error) {
       const f = classifyReadFailure(error)
       return {
         source: 'base' as const,
-        summary: `${nsLabel} Helm Release — ${f.refused ? '볼 권한 없음' : '불러오지 못함'}: ${f.reason}`,
+        summary: `${nsLabel} Helm Release — ${f.refused ? 'no permission to view' : 'could not load'}: ${f.reason}`,
         data: { filters, ...failureFields('', error) },
       }
     }
@@ -49,7 +49,7 @@ export function useReleasesAISnapshot({
     }))
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} Helm Release ${stats.total}개 (deployed ${stats.deployed}, pending ${stats.pending}, failed ${stats.failed}, superseded ${stats.superseded})`,
+      summary: `${prefix}${nsLabel} Helm Release: ${stats.total} (deployed ${stats.deployed}, pending ${stats.pending}, failed ${stats.failed}, superseded ${stats.superseded})`,
       data: {
         filters,
         stats,

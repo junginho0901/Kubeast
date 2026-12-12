@@ -158,12 +158,12 @@ export default function Jobs() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(jobs)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const stats = jobChatStats(filteredJobs)
     const prefix = stats.failed > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} Job ${stats.total}개 (완료 ${stats.completed}, 실행중 ${stats.running}, 일시중지 ${stats.suspended}, 실패 ${stats.failed})`,
+      summary: `${prefix}${nsLabel} Job: ${stats.total} (completed ${stats.completed}, running ${stats.running}, suspended ${stats.suspended}, failed ${stats.failed})`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats,

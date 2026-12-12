@@ -155,7 +155,7 @@ function HelmReleaseDetail() {
 
     return {
       source: 'base' as const,
-      summary: `${prefix}Helm Release ${rel.name} (${rel.namespace}) · rev ${rel.revision} · ${status} · 탭: ${tab}`,
+      summary: `${prefix}Helm Release ${rel.name} (${rel.namespace}) · rev ${rel.revision} · ${status} · tab: ${tab}`,
       data: {
         kind: 'HelmRelease',
         name: rel.name,
@@ -238,6 +238,7 @@ function HelmReleaseDetail() {
           {has('resource.helm.test') && (
             <button
               type="button"
+              data-testid="helm-test"
               onClick={() => setTestOpen(true)}
               className="btn btn-primary flex items-center gap-2"
             >
@@ -248,6 +249,7 @@ function HelmReleaseDetail() {
           {has('resource.helm.uninstall') && (
             <button
               type="button"
+              data-testid="helm-uninstall"
               onClick={() => setUninstallOpen(true)}
               className="btn flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white"
             >

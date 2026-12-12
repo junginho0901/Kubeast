@@ -164,14 +164,14 @@ export default function PersistentVolumeClaims() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(pvcs)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = pvcs.length
     const pending = pvcs.filter((p) => /pending/i.test(p.status)).length
     const lost = pvcs.filter((p) => /lost/i.test(p.status)).length
     const prefix = pending > 0 || lost > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} PVC ${total}개${pending ? `, Pending ${pending}` : ''}${lost ? `, Lost ${lost}` : ''}`,
+      summary: `${prefix}${nsLabel} PVC: ${total}${pending ? `, Pending ${pending}` : ''}${lost ? `, Lost ${lost}` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, pending, lost },

@@ -95,6 +95,7 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
           </button>
           <button
             type="button"
+            data-testid="helm-upgrade"
             disabled={draft === current || previewing}
             aria-busy={previewing || undefined}
             onClick={async () => {

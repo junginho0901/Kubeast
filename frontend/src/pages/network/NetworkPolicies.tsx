@@ -185,12 +185,12 @@ export default function NetworkPolicies() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(policies)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = policies.length
     const denyAll = policies.filter((p) => p.default_deny_ingress || p.default_deny_egress).length
     return {
       source: 'base' as const,
-      summary: `${nsLabel} NetworkPolicy ${total}개${denyAll ? ` (default-deny ${denyAll})` : ''}`,
+      summary: `${nsLabel} NetworkPolicy: ${total}${denyAll ? ` (default-deny ${denyAll})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, default_deny: denyAll },

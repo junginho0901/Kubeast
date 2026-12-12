@@ -25,7 +25,7 @@ interface Props extends WorkloadActionTarget {
   onDone: (message: string) => void
 }
 
-const LABEL_KO: Record<WorkloadAction, string> = { restart: '재시작', scale: '스케일', image: '이미지 바꾸기' }
+const LABEL_EN: Record<WorkloadAction, string> = { restart: 'restart', scale: 'scale', image: 'set image' }
 
 // The confirm window of a button. It reads the workload as it is now (the list's row may be old and lacks the
 // annotations Argo CD's guard reads), says what changes and, for a workload an Argo CD Application manages, that the
@@ -93,7 +93,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   const errorText = run.error ? failureText(run.error) : undefined
   useAIContext({
     source: 'WorkloadActionDialog',
-    summary: `${LABEL_KO[action]} 확인 창 — ${kind} ${namespace}/${name}`,
+    summary: `${LABEL_EN[action]} confirm window — ${kind} ${namespace}/${name}`,
     data: {
       action, kind, namespace, name,
       argo_application: argo?.app, argo_blocked: blocked || undefined,

@@ -147,11 +147,11 @@ export default function ResourceClaimTemplates() {
   // 플로팅 AI 위젯용 스냅샷 (DRA)
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(resourceClaimTemplates)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = resourceClaimTemplates.length
     return {
       source: 'base' as const,
-      summary: `${nsLabel} ResourceClaimTemplate ${total}개 (DRA)`,
+      summary: `${nsLabel} ResourceClaimTemplate: ${total} (DRA)`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total },

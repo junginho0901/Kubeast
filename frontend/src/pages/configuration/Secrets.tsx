@@ -175,7 +175,7 @@ export default function Secrets() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(secrets)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = secrets.length
     const byType: Record<string, number> = {}
     for (const s of secrets) {
@@ -183,7 +183,7 @@ export default function Secrets() {
     }
     return {
       source: 'base' as const,
-      summary: `${nsLabel} Secret ${total}개`,
+      summary: `${nsLabel} Secret: ${total}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, by_type: byType },

@@ -115,7 +115,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
     const restarts = containers.reduce((s, c) => s + Number((c.restart_count ?? 0) as number), 0)
     const notReady = containers.filter((c) => c.ready === false).length
     const prefix = notReady > 0 || restarts > 5 ? '⚠️ ' : ''
-    const summary = `${prefix}Pod ${name} (${namespace}) — status ${desc?.status ?? 'Unknown'}, phase ${desc?.phase ?? 'Unknown'}, 컨테이너 ${containers.length}개${notReady ? ` (NotReady ${notReady})` : ''}, restart ${restarts}, 이벤트 ${events.length}건`
+    const summary = `${prefix}Pod ${name} (${namespace}) — status ${desc?.status ?? 'Unknown'}, phase ${desc?.phase ?? 'Unknown'}, containers: ${containers.length}${notReady ? ` (NotReady ${notReady})` : ''}, restart ${restarts}, events ${events.length}`
 
     const tail = typeof logData === 'string' && logData.length > 1500 ? logData.slice(-1500) : logData
 
@@ -926,7 +926,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       </div>
 
       {execTarget && (
-        <ModalOverlay onClose={() => setExecTarget(null)}>
+        <ModalOverlay onClose={() => setExecTarget(null)} label={tr('pod.exec.windowLabel', 'Exec {{name}}', { name })}>
           <div
             className="bg-slate-800 border border-hairline rounded-xl w-full max-w-4xl h-[70vh] overflow-hidden"
             onClick={(e) => e.stopPropagation()}

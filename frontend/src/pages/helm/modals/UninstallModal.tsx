@@ -1,3 +1,4 @@
+import { announceDeleted, clearDone } from '@/services/createdNoticeStore'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -25,7 +26,7 @@ export default function UninstallModal({
   const [error, setError] = useState<string | null>(null)
   useAIContext({
     source: 'HelmUninstallModal',
-    summary: `언인스톨 확인 창 — Helm 릴리스 ${namespace}/${name}`,
+    summary: `uninstall confirm window — Helm release ${namespace}/${name}`,
     data: { action: 'uninstall', release: name, namespace, keep_history: keepHistory, error: error ?? undefined },
   }, [namespace, name, keepHistory, error])
 
@@ -42,6 +43,7 @@ export default function UninstallModal({
   })
 
   const applyMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: () =>
       api.helm.uninstall(namespace, name, { keepHistory, dryRun: false }),
     onSuccess: () => {
@@ -50,6 +52,7 @@ export default function UninstallModal({
       // hide the row on its next tick.
       queryClient.removeQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
+      announceDeleted('/helm/releases', { kind: 'HelmRelease', name, namespace })
       navigate('/helm/releases')
     },
     onError: (err: any) => {
@@ -161,6 +164,7 @@ export default function UninstallModal({
           </button>
           <button
             type="button"
+            data-testid="helm-uninstall-confirm"
             onClick={() => applyMutation.mutate()}
             disabled={!nameMatches || applying || loading}
             className="btn h-9 text-sm bg-red-600 hover:bg-red-700 text-white disabled:opacity-40 inline-flex items-center gap-2"

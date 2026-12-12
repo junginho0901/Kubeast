@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isForbiddenError, isMetricsUnavailableError } from '@/services/api'
@@ -29,6 +30,7 @@ const PAGE_SIZE = 10
 const NOT_RUNNING_TOLD = 20
 
 export function useNodeData(name: string) {
+  const { t } = useTranslation()
   const qc = useQueryClient()
 
   const [podFilter, setPodFilter] = useState('')
@@ -134,10 +136,10 @@ export function useNodeData(name: string) {
     const visibleEnd = visibleStart + PAGE_SIZE
     const visiblePods = filteredForView.slice(visibleStart, visibleEnd)
     const visibleSummary = filteredForView.length === 0
-      ? '없음'
+      ? 'none'
       : `${visibleStart + 1}-${Math.min(visibleEnd, filteredForView.length)} / ${filteredForView.length}`
 
-    const summary = `${prefix}Node ${name} — Pod ${podsArr.length}개${notRunning ? ` (NotRunning ${notRunning})` : ''}, 화면 ${visibleSummary}, 이벤트 ${eventsArr.length}건${unschedulable ? ', cordoned' : ''}`
+    const summary = `${prefix}Node ${name} — Pod: ${podsArr.length}${notRunning ? ` (NotRunning ${notRunning})` : ''}, on screen ${visibleSummary}, events ${eventsArr.length}${unschedulable ? ', cordoned' : ''}`
 
     return {
       source: 'NodeInfo' as const,
@@ -227,7 +229,7 @@ export function useNodeData(name: string) {
   const drainMut = useMutation({
     mutationFn: (n: string) => api.drainNode(n),
     onSuccess: (data) => { setDrainId(data.drain_id); setDrainStatus('draining'); setDrainError(null) },
-    onError: (err: any) => { setDrainStatus('error'); setDrainError(err?.response?.data?.detail || err?.message || 'Failed') },
+    onError: (err: any) => { setDrainStatus('error'); setDrainError(err?.response?.data?.detail || err?.message || t('common.failed.generic', { defaultValue: 'Failed' })) },
   })
   // "Start again" of an interrupted drain: a new drain of the same node through the same route
   const startDrain = () => {

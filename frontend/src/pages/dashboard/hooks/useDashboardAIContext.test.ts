@@ -74,7 +74,7 @@ describe("the Dashboard's summary numbers in the floating chat when their read d
     expect(got?.data?.cluster).toEqual({ version: 'v1.34.1' })
     expect(got?.data).not.toHaveProperty('pod_status')
     expect(got?.data).not.toHaveProperty('interpretations')
-    expect(got?.summary).toBe('클러스터 요약 — 불러오지 못함: listing namespaces timed out')
+    expect(got?.summary).toBe('cluster summary — could not load: listing namespaces timed out')
     expect(got?.data?.top_nodes).toEqual([node])
   })
 
@@ -83,14 +83,14 @@ describe("the Dashboard's summary numbers in the floating chat when their read d
     expect(got?.data?.cluster_refused).toBe(refused.response.data.detail)
     expect(got?.data).not.toHaveProperty('cluster_failed')
     expect(got?.data?.cluster).toEqual({ version: 'v1.34.1' })
-    expect(got?.summary).toBe(`클러스터 요약 — 볼 권한 없음: ${refused.response.data.detail}`)
+    expect(got?.summary).toBe(`cluster summary — no permission to view: ${refused.response.data.detail}`)
   })
 
   it('a first read that failed goes as failed, not as nothing', () => {
     const got = told(undefined, { message: 'Network Error' })
     expect(got?.data?.cluster_failed).toEqual({ reason: 'Network Error' })
     expect(got?.data).not.toHaveProperty('cluster')
-    expect(got?.summary).toBe('클러스터 요약 — 불러오지 못함: Network Error')
+    expect(got?.summary).toBe('cluster summary — could not load: Network Error')
   })
 
   it('nothing while the first read is on its way, and the numbers once it answered', () => {
@@ -99,6 +99,6 @@ describe("the Dashboard's summary numbers in the floating chat when their read d
     expect(got?.data?.cluster).toMatchObject({ total_pods: 42, node_count: 4 })
     expect(got?.data?.pod_status).toEqual({ Running: 40, Pending: 2 })
     expect(got?.data).not.toHaveProperty('cluster_failed')
-    expect(got?.summary).toBe('⚠️ 클러스터 — 노드 4개, Pod 40/42 Running, 문제 2')
+    expect(got?.summary).toBe('⚠️ cluster — nodes: 4, Pod 40/42 Running, problem 2')
   })
 })

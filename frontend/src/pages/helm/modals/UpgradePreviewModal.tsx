@@ -1,3 +1,4 @@
+import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +28,7 @@ export default function UpgradePreviewModal({
   const [error, setError] = useState<string | null>(null)
 
   const applyMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: () =>
       api.helm.upgradeValues(namespace, name, { values, dryRun: false }),
     onSuccess: () => {
@@ -35,6 +37,7 @@ export default function UpgradePreviewModal({
       queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name, 'values'] })
       queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name, 'manifest'] })
       queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
+      announceDone(window.location.pathname, 'helmReleaseDetail.upgrade.done', 'Upgraded {{name}}', { name })
       onApplied()
     },
     onError: (err: any) => {
@@ -47,16 +50,16 @@ export default function UpgradePreviewModal({
   const changedMasked = preview.changed_masked ?? []
   const noChange = noDiff && !preview.values_changed
   const applying = applyMutation.isPending
-  const hiddenPart = changedMasked.length > 0 ? `, 새 값을 쓰거나 지운 가려진 값: ${changedMasked.join(', ')}` : ''
-  const whatChanges = noChange ? '바뀌는 것 없음' : `${noDiff ? 'manifest 차이는 없고 values가 바뀜' : 'manifest 차이 있음'}${hiddenPart}`
+  const hiddenPart = changedMasked.length > 0 ? `, hidden values written or cleared: ${changedMasked.join(', ')}` : ''
+  const whatChanges = noChange ? 'no change' : `${noDiff ? 'no manifest diff, values changed' : 'manifest diff present'}${hiddenPart}`
 
   useAIContext(preview.failed ? {
     source: 'HelmUpgradePreview',
-    summary: `Helm 릴리스 ${namespace}/${name} 업그레이드 미리보기 실패 — 적용할 것 없음: ${preview.failed}`,
+    summary: `Helm release ${namespace}/${name} upgrade preview failed — nothing to apply: ${preview.failed}`,
     data: { release: name, namespace, diff: '', preview_error: preview.failed },
   } : {
     source: 'HelmUpgradePreview',
-    summary: `Helm 릴리스 ${namespace}/${name} 업그레이드 미리보기 — 리비전 ${preview.fromRevision}에서, ${whatChanges}`,
+    summary: `Helm release ${namespace}/${name} upgrade preview — from revision ${preview.fromRevision}, ${whatChanges}`,
     data: { release: name, namespace, from_revision: preview.fromRevision, chart_version: preview.chartVersion, diff: diff.slice(0, 4096), kept_masked: preview.kept_masked, changed_masked: preview.changed_masked, values_changed: preview.values_changed, error: error ?? undefined },
   }, [namespace, name, preview, diff, whatChanges, error])
 
@@ -106,6 +109,7 @@ export default function UpgradePreviewModal({
           </button>
           <button
             type="button"
+            data-testid="helm-upgrade-confirm"
             onClick={() => applyMutation.mutate()}
             disabled={applying || noChange || !!preview.failed}
             className="btn btn-primary h-9 text-sm disabled:opacity-40 inline-flex items-center gap-2"

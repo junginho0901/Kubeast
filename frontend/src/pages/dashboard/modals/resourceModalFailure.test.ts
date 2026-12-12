@@ -53,8 +53,8 @@ describe('the Services window of the Dashboard', () => {
     expect(html).not.toContain('data-testid="resource-modal-total"')
     expect(html).not.toContain('data-testid="resource-modal-pager"')
     expect(chat.current?.data).toEqual({ kind: 'Service', refused: refused.response.data.detail })
-    expect(chat.current?.summary).toBe(`Services 목록 — 볼 권한 없음: ${refused.response.data.detail}`)
-    expect(chat.current?.summary).not.toContain('0개')
+    expect(chat.current?.summary).toBe(`Services list — no permission to view: ${refused.response.data.detail}`)
+    expect(chat.current?.summary).not.toContain('0')
   })
 
   it('says the list failed with the server\'s reason, and tells the chat the status and reason', () => {
@@ -64,7 +64,7 @@ describe('the Services window of the Dashboard', () => {
     expect(html).not.toContain('No services')
     expect(html).not.toContain('Total 0')
     expect(chat.current?.data).toEqual({ kind: 'Service', failed: { status: 500, reason: 'etcdserver: request timed out' } })
-    expect(chat.current?.summary).toBe('Services 목록 — 불러오지 못함: etcdserver: request timed out')
+    expect(chat.current?.summary).toBe('Services list — could not load: etcdserver: request timed out')
   })
 
   it('says it in Korean on a Korean screen', () => {
@@ -81,14 +81,14 @@ describe('the Services window of the Dashboard', () => {
     const html = window({})
     expect(html).toContain('No services')
     expect(html).toContain('Total 0')
-    expect(chat.current?.summary).toBe('Services 목록 — 0개')
+    expect(chat.current?.summary).toBe('Services list: 0')
     expect(chat.current?.data).toEqual({ visible_items: [] })
   })
 
   it('lists the rows of a list that answered', () => {
     const html = window({ resources: [{ name: 'web', namespace: 'shop', type: 'ClusterIP', cluster_ip: '10.0.0.10' }] })
     expect(html).toContain('Total 1')
-    expect(chat.current?.summary).toBe('Services 목록 — 1개')
+    expect(chat.current?.summary).toBe('Services list: 1')
     expect(chat.current?.data?.visible_items).toMatchObject([{ kind: 'Service', name: 'web', namespace: 'shop' }])
   })
 })

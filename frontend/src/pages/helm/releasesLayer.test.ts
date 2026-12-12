@@ -57,7 +57,7 @@ describe('Helm Releases, told to the floating chat', () => {
     const { html, layer } = open(fail(refused))
     expect(html).toContain('data-testid="helm-forbidden"')
     expect(layer?.data).toEqual({ filters: { namespace: undefined, search: undefined }, refused: refused.response.data.detail })
-    expect(layer?.summary).toBe(`전체 네임스페이스 Helm Release — 볼 권한 없음: ${refused.response.data.detail}`)
+    expect(layer?.summary).toBe(`all namespaces Helm Release — no permission to view: ${refused.response.data.detail}`)
   })
 
   it('draws and tells a failed list with its reason, not "No Helm releases" or 0', () => {
@@ -67,7 +67,7 @@ describe('Helm Releases, told to the floating chat', () => {
     expect(html).not.toContain('No Helm releases')
     expect(layer?.data?.failed).toEqual({ status: 500, reason: 'listing the release Secrets timed out' })
     expect(layer?.data?.stats).toBeUndefined()
-    expect(layer?.summary).toBe('전체 네임스페이스 Helm Release — 불러오지 못함: listing the release Secrets timed out')
+    expect(layer?.summary).toBe('all namespaces Helm Release — could not load: listing the release Secrets timed out')
     expect(open(fail(failed), 'ko').html).toContain('목록을 읽지 못했습니다: listing the release Secrets timed out')
   })
 
@@ -89,6 +89,6 @@ describe('Helm Releases, told to the floating chat', () => {
       { name: 'b', namespace: 'apps', revision: 3, status: 'failed', chart: 'podinfo', chart_version: '6.7.0', app_version: '6.7.0', updated: '2026-11-01T00:00:00Z' },
     ])
     expect(layer?.data?.problematic_items?.map((r: { name: string }) => r.name)).toEqual(['b'])
-    expect(layer?.summary).toBe('⚠️ 전체 네임스페이스 Helm Release 5개 (deployed 2, pending 1, failed 1, superseded 1)')
+    expect(layer?.summary).toBe('⚠️ all namespaces Helm Release: 5 (deployed 2, pending 1, failed 1, superseded 1)')
   })
 })

@@ -46,7 +46,7 @@ describe('VolumeAttachments floating chat layer', () => {
   it('counts an error only when it has a message, as the Errors card does', () => {
     const { layer } = open([healthy, failed, noMessage, noDetachMessage, detachFailed])
     expect(layer.data?.stats).toEqual({ total: 5, with_error: 2 })
-    expect(layer.summary).toContain('오류 2')
+    expect(layer.summary).toContain('⚠️ VolumeAttachment: 5, errors 2')
   })
 
   it('lists as a problem what the screen shows as Error', () => {

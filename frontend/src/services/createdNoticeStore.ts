@@ -32,9 +32,51 @@ export function announceDeleted(path: string, object: CreatedObject): void {
   emit()
 }
 
-export function clearCreated(): void {
+// One line of what a Save or an action did (not a create or a delete): the key and its values are kept and worded
+// when drawn, so a change of language changes it; the next one replaces it. `groups` (Edit cluster) is worded per item.
+export type DoneLine = { path: string; key: string; fallback: string; values: Record<string, unknown> }
+let doneCurrent: DoneLine | null = null
+
+export function announceDone(path: string, key: string, fallback: string, values: Record<string, unknown> = {}): void {
+  doneCurrent = { path, key, fallback, values }
+  emit()
+}
+
+export const doneNoticeNow = (): DoneLine | null => doneCurrent
+
+export function useDoneNotice(): DoneLine | null {
+  return useSyncExternalStore(subscribe, doneNoticeNow, () => null)
+}
+
+export function doneText(t: (key: string, opts: Record<string, unknown>) => string, d: DoneLine): string {
+  const values = { ...d.values }
+  if (Array.isArray(values.groups)) values.what = (values.groups as string[]).map((g) => t(`cluster.admin.savedGroup.${g}`, { defaultValue: g })).join(', ')
+  if (typeof values.useKey === 'string') values.use = t(`admin.aiModels.use.${values.useKey}`, { defaultValue: String(values.use) })
+  return t(d.key, { defaultValue: d.fallback, ...values })
+}
+
+// A line goes when the address changes to somewhere else than its own; one told for the page about to open (a delete that
+// goes back to the list) is kept while the address is still the old one.
+export function noticesGone(lastPath: string, pathname: string, paths: (string | undefined)[]): boolean {
+  return lastPath !== pathname && paths.some((p) => p !== undefined && p !== pathname)
+}
+
+export function clearDone(): void {
+  if (!doneCurrent) return
+  doneCurrent = null
+  emit()
+}
+
+export function clearObjects(): void {
   if (!current) return
   current = null
+  emit()
+}
+
+export function clearCreated(): void {
+  if (!current && !doneCurrent) return
+  current = null
+  doneCurrent = null
   emit()
 }
 

@@ -176,7 +176,7 @@ describe('the Jobs a CronJob window lists', () => {
       ],
     })
     expect(got.data?.job_pods).toEqual({ active: 1, succeeded: 2, failed: 3 })
-    expect(got.summary).toContain(', Job 2개 (Pod active 1, succeeded 2, failed 3)')
+    expect(got.summary).toContain(', Job: 2 (Pod active 1, succeeded 2, failed 3)')
   })
 
   it('says nothing of pods before it has read any', () => {

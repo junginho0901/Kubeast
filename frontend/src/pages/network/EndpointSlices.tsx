@@ -188,7 +188,7 @@ export default function EndpointSlices() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(endpointSlices)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = endpointSlices.length
     const notReady = endpointSlices.filter(
       (e) => (e.endpoints_total ?? 0) - (e.endpoints_ready ?? 0) > 0,
@@ -196,7 +196,7 @@ export default function EndpointSlices() {
     const prefix = notReady > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} EndpointSlice ${total}개${notReady ? ` (NotReady 포함 ${notReady})` : ''}`,
+      summary: `${prefix}${nsLabel} EndpointSlice: ${total}${notReady ? ` (including NotReady ${notReady})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, with_not_ready: notReady },

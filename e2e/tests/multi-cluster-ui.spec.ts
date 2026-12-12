@@ -77,7 +77,8 @@ test.describe('multi-cluster UI — picker + admin clusters (step 11)', () => {
     expect((await answered).status()).toBe(409)
 
     // the window stays open with the reason, and the table gets no new row
-    await expect(page.getByText(`This cluster is already registered as '${self!.id}'.`)).toBeVisible()
+    await expect(page.getByTestId('save-failure')).toHaveText(`This cluster is already registered as '${self!.id}'.`)
+    await expect(page.getByTestId('save-failure'), 'the reason is in view in the footer').toBeInViewport({ ratio: 1 })
     await expect(page.getByTestId('register-name')).toHaveValue(name)
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('clusters-table')).not.toContainText(name)

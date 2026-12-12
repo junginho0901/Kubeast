@@ -54,8 +54,8 @@ export function limitRangeViolationsLayer(violations: ViolationRow[] | undefined
 }
 
 export function limitRangeViolationsSummary(name: string, namespace: string, violations: ViolationRow[] | undefined, unread?: ViolationsUnread): string {
-  const head = `LimitRange ${name} (${namespace}) 상세`
-  if (!violations) return unread ? `${head} — 위반 Pod 목록을 읽지 못함` : head
-  if (violations.length === 0) return `${head} — 위반 Pod 0개`
-  return `⚠️ ${head} — 위반 Pod ${violatingPodCount(violations)}개, 위반 행 ${violations.length}개`
+  const head = `LimitRange ${name} (${namespace}) detail`
+  if (!violations) return unread ? `${head} — violating Pod list could not be read` : head
+  if (violations.length === 0) return `${head} — violating Pods: 0`
+  return `⚠️ ${head} — violating Pods: ${violatingPodCount(violations)}, violating rows: ${violations.length}`
 }

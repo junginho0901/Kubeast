@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { usePermission } from '@/hooks/usePermission'
@@ -10,11 +10,6 @@ export function useWorkloadActions(): { open: (action: WorkloadAction, target: W
   const { t } = useTranslation()
   const [opened, setOpened] = useState<{ action: WorkloadAction; target: WorkloadActionTarget } | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  useEffect(() => {
-    if (!done) return
-    const timer = setTimeout(() => setDone(null), 5000)
-    return () => clearTimeout(timer)
-  }, [done])
 
   const element = (
     <>
@@ -30,7 +25,7 @@ export function useWorkloadActions(): { open: (action: WorkloadAction, target: W
         <div
           role="status"
           data-testid="workload-action-done"
-          className="fixed bottom-4 right-4 z-50 max-w-md flex items-start gap-3 px-4 py-2 rounded-lg text-sm shadow-lg bg-emerald-700 text-white"
+          className="fixed bottom-20 right-4 z-50 max-w-md flex items-start gap-3 px-4 py-2 rounded-lg text-sm shadow-lg bg-emerald-700 text-white"
         >
           <span className="break-words">{done}</span>
           <button type="button" onClick={() => setDone(null)} aria-label={t('common.close', { defaultValue: 'Close' })} className="shrink-0 opacity-80 hover:opacity-100 hit-area-40">✕</button>

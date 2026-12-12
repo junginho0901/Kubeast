@@ -5,6 +5,8 @@ import ModelConfigForm from './admin-ai-models/ModelConfigForm'
 import ModelConfigCard from './admin-ai-models/ModelConfigCard'
 import ModelUses from './admin-ai-models/ModelUses'
 import { ActionFailure } from '@/components/ActionFailure'
+import { SaveFailure } from '@/components/SaveFailure'
+import { failureText } from '@/utils/failureText'
 import { ModalFrame } from '@/components/ModalFrame'
 import { modalButton } from '@/components/modalStyles'
 import { useProviderAvailability } from '@/hooks/useProviderAvailability'
@@ -60,6 +62,7 @@ export default function AdminAIModels() {
           onClose={resetForm}
           busy={form.isSaving}
           testId="ai-model-create-dialog"
+          footerStart={form.saveError ? <SaveFailure text={t('common.failed.save', { defaultValue: 'Not saved: {{reason}}', reason: failureText(form.saveError) })} testId="ai-model-save-error" /> : undefined}
           footer={
             <>
               <button type="button" onClick={resetForm} className={modalButton.cancel} disabled={form.isSaving}>

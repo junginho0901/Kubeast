@@ -48,7 +48,7 @@ describe('limitRangeViolationsLayer', () => {
 
   it('says the list was not read, and claims no count, when it failed', () => {
     expect(limitRangeViolationsLayer(undefined, { status: 403, detail: 'pods is forbidden' })).toEqual({ violations_unread: { status: 403, detail: 'pods is forbidden' } })
-    expect(limitRangeViolationsSummary('caps', 'ns', undefined, { status: 403 })).toBe('LimitRange caps (ns) 상세 — 위반 Pod 목록을 읽지 못함')
+    expect(limitRangeViolationsSummary('caps', 'ns', undefined, { status: 403 })).toBe('LimitRange caps (ns) detail — violating Pod list could not be read')
   })
 
   it('claims nothing before the list has answered', () => {
@@ -60,14 +60,14 @@ describe('limitRangeViolationsSummary', () => {
   const row = (pod: string, field = 'cpu max') => ({ pod, namespace: 'ns', container: 'c', field, actual: '2', limit: '1' })
 
   it('names the pods and rows, with a warning when there are any', () => {
-    expect(limitRangeViolationsSummary('caps', 'ns', [row('a'), row('a', 'memory max')])).toBe('⚠️ LimitRange caps (ns) 상세 — 위반 Pod 1개, 위반 행 2개')
+    expect(limitRangeViolationsSummary('caps', 'ns', [row('a'), row('a', 'memory max')])).toBe('⚠️ LimitRange caps (ns) detail — violating Pods: 1, violating rows: 2')
   })
 
   it('says none once the list has answered empty', () => {
-    expect(limitRangeViolationsSummary('caps', 'ns', [])).toBe('LimitRange caps (ns) 상세 — 위반 Pod 0개')
+    expect(limitRangeViolationsSummary('caps', 'ns', [])).toBe('LimitRange caps (ns) detail — violating Pods: 0')
   })
 
   it('claims nothing before the list has answered', () => {
-    expect(limitRangeViolationsSummary('caps', 'ns', undefined)).toBe('LimitRange caps (ns) 상세')
+    expect(limitRangeViolationsSummary('caps', 'ns', undefined)).toBe('LimitRange caps (ns) detail')
   })
 })

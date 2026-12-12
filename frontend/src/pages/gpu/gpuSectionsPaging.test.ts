@@ -87,7 +87,7 @@ describe('GPU Dashboard', () => {
 
   it('tells the floating chat about every node, not the page', () => {
     renderDashboard()
-    expect(chat.current?.summary).toContain('노드 25개')
+    expect(chat.current?.summary).toContain('GPU 25/120 allocated (21%), nodes: 25, Pod: 0')
     expect(chat.current?.data?.cluster_gpu).toMatchObject({ total_capacity: capacity, ready_nodes: 25 })
   })
 })

@@ -43,7 +43,7 @@ export default function ResourceYamlCreateDialog({
   // the action and where it goes, not the YAML being written
   useAIContext({
     source: 'ResourceYamlCreateDialog',
-    summary: `생성 창 — ${title}${namespace ? ` (${namespace})` : ''}`,
+    summary: `Create window — ${title}${namespace ? ` (${namespace})` : ''}`,
     data: { action: 'create', title, namespace, error: error ?? undefined, created_before_error: madeBefore.length ? madeBefore : undefined },
   }, [title, namespace, error, madeBefore])
 

@@ -85,6 +85,18 @@ describe('the address first rows answer a list under', () => {
     }
   })
 
+  it('draws the empty row of every such page under the segment its list is stored by, or a failed list is never told', () => {
+    const rows = new Set(Object.values(pageSources).flatMap((src) => [...src.matchAll(/<TableEmptyRow[^>]*?resource="([^"]+)"/g)].map((m) => m[1])))
+    const missing = PAGES.map((p) => listSegmentFromUrl(listUrlOfWatchPath(p.each))).filter((seg) => !rows.has(seg))
+    expect(missing).toEqual([])
+  })
+
+  it('the CRD list reads its refusal first: a 403 shows the refusal row, only another failure the reason and a retry', () => {
+    const s = pageSources['../pages/custom-resources/CustomResourceDefinitions.tsx']
+    expect(s).toContain("const crdsRefused = useForbidden('crds')")
+    expect(s).toContain('error={Array.isArray(crds) || crdsRefused ? undefined : crdsError}')
+  })
+
   it('reads the namespace and the kind of a path, whatever its group and query', () => {
     expect(listUrlOfWatchPath('/apis/apps/v1/namespaces/web/deployments')).toBe('/cluster/namespaces/web/deployments')
     expect(listUrlOfWatchPath('/api/v1/namespaces/web/configmaps?watch=1')).toBe('/cluster/namespaces/web/configmaps')

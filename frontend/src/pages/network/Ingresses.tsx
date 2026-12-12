@@ -163,13 +163,13 @@ export default function Ingresses() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(ingresses)) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = ingresses.length
     const noAddress = ingresses.filter((i) => !i.addresses || i.addresses.length === 0).length
     const prefix = noAddress > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} Ingress ${total}개${noAddress ? ` (주소 미할당 ${noAddress})` : ''}`,
+      summary: `${prefix}${nsLabel} Ingress: ${total}${noAddress ? ` (address unassigned ${noAddress})` : ''}`,
       data: {
         filters: { namespace: selectedNamespace, search: searchQuery || undefined },
         stats: { total, no_address: noAddress },

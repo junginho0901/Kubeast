@@ -12,7 +12,7 @@ import { buildResourceLink } from '@/utils/resourceLink'
  *
  * 이 훅을 호출하면 자동으로:
  *   - source = `${kind}Info`
- *   - summary = `${kind} ${name}${ns ? ` (${ns})` : ''} 상세`
+ *   - summary = `${kind} ${name}${ns ? ` (${ns})` : ''} detail`
  *   - data = { kind, name, namespace, _link, ...describe, ...extras }
  *
  * 8KB 토큰 한도는 useAIContext 가 자동 적용. raw 와 중복되는 부분이 있어도 무해.
@@ -34,7 +34,7 @@ export function useResourceDetailOverlay(params: {
       ? (describe as Record<string, unknown>)
       : undefined)
     const link = buildResourceLink(kind, namespace, name)
-    const summary = customSummary ?? `${kind} ${name}${namespace ? ` (${namespace})` : ''} 상세`
+    const summary = customSummary ?? `${kind} ${name}${namespace ? ` (${namespace})` : ''} detail`
     return {
       source: `${kind}Info`,
       summary,

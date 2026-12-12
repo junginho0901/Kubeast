@@ -85,7 +85,7 @@ export default function Investigations() {
     r.status === 'skipped' ? skipReason(r, tr).text : undefined
 
   useAIContext(data ? {
-    summary: `알림 조사 보고서 ${total}건${shownFilter.status ? ` (상태 ${shownFilter.status})` : ''}${shownFilter.cluster ? ` (클러스터 ${shownFilter.cluster})` : ''}`,
+    summary: `alert investigation reports: ${total}${shownFilter.status ? ` (status ${shownFilter.status})` : ''}${shownFilter.cluster ? ` (cluster ${shownFilter.cluster})` : ''}`,
     data: {
       filters: { status: shownFilter.status || undefined, cluster: shownFilter.cluster || undefined, page: shownPage },
       items: rows.map((r) => ({

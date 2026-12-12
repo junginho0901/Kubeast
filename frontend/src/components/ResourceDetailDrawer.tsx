@@ -260,14 +260,14 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
       const truncated = yamlText.length > 4096 ? yamlText.slice(0, 4096) + '\n... (truncated) ...' : yamlText
       return {
         source: 'ResourceDetailDrawer' as const,
-        summary: `${kind} ${name}${ns ? ` (${ns})` : ''} 상세 — YAML 탭`,
+        summary: `${kind} ${name}${ns ? ` (${ns})` : ''} detail — YAML tab`,
         data: { ...base, yaml: isSecret ? '(secret data omitted)' : truncated },
       }
     }
     // info tab
     return {
       source: 'ResourceDetailDrawer' as const,
-      summary: `${kind} ${name}${ns ? ` (${ns})` : ''} 상세 — Info 탭`,
+      summary: `${kind} ${name}${ns ? ` (${ns})` : ''} detail — Info tab`,
       data: {
         ...base,
         ...drawerObjectLayer({
@@ -283,7 +283,7 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
   useAIContext(aiSnapshot, [aiSnapshot])
   useAIContext(deleteDialogOpen && target ? {
     source: 'DeleteConfirm',
-    summary: `삭제 확인 창 — ${displayKind} ${ns ? `${ns}/` : ''}${name}`,
+    summary: `delete confirm window — ${displayKind} ${ns ? `${ns}/` : ''}${name}`,
     data: { action: 'delete', kind: displayKind, namespace: ns, name, error: deleteError || undefined },
   } : null, [deleteDialogOpen, target, displayKind, ns, name, deleteError])
 

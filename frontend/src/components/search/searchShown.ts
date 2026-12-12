@@ -45,7 +45,7 @@ export function searchLayer(searched: Searched | null, typed: string, now: { nam
   if (searched && current && searched.unreadable !== undefined) {
     return {
       source: 'base' as const,
-      summary: `고급 검색 — 쿼리: "${typed}" 식을 읽지 못했습니다: ${searched.unreadable}${searchReadGapsText(now.read)}`,
+      summary: `advanced search — query: "${typed}" expression not readable: ${searched.unreadable}${searchReadGapsText(now.read)}`,
       data: { ...asked, expression_unreadable: searched.unreadable, ...searchReadGaps(now.read) },
     }
   }
@@ -53,12 +53,12 @@ export function searchLayer(searched: Searched | null, typed: string, now: { nam
   if (now.read && now.read.items.length === 0) {
     return {
       source: 'base' as const,
-      summary: `고급 검색 0건 — 쿼리: "${typed}"${searchReadGapsText(now.read)}`,
+      summary: `advanced search 0 results — query: "${typed}"${searchReadGapsText(now.read)}`,
       data: { ...asked, total: 0, by_kind: {}, ...searchReadGaps(now.read), top_results: [] },
     }
   }
   if (!searched || searched.unreadable !== undefined) {
-    return { source: 'base' as const, summary: `고급 검색 — 쿼리: "${typed}" 검색 중${searchReadGapsText(now.read)}`, data: { ...asked, searching: true, ...searchReadGaps(now.read) } }
+    return { source: 'base' as const, summary: `advanced search — query: "${typed}" searching${searchReadGapsText(now.read)}`, data: { ...asked, searching: true, ...searchReadGaps(now.read) } }
   }
   const { results } = searched
   const over = searched.over as Partial<SearchRead> | undefined
@@ -66,8 +66,8 @@ export function searchLayer(searched: Searched | null, typed: string, now: { nam
   for (const r of results) byKind[r.kind] = (byKind[r.kind] ?? 0) + 1
   return {
     source: 'base' as const,
-    summary: `고급 검색 ${results.length}건 — 쿼리: "${searched.query}"${searched.namespace ? ` · namespace=${searched.namespace}` : ''}${searchReadGapsText(over)}${
-      current ? '' : ` · 검색 중: "${typed}"${now.namespace ? ` · namespace=${now.namespace}` : ''}`
+    summary: `advanced search ${results.length} — query: "${searched.query}"${searched.namespace ? ` · namespace=${searched.namespace}` : ''}${searchReadGapsText(over)}${
+      current ? '' : ` · searching: "${typed}"${now.namespace ? ` · namespace=${now.namespace}` : ''}`
     }`,
     data: {
       query: searched.query,

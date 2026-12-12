@@ -163,8 +163,7 @@
       "hint": "Stores the report as it stands with your name, the time and your note. Fix or exempt findings first (annotations kubeast.io/hygiene-exempt and kubeast.io/hygiene-exempt-reason).",
       "notePlaceholder": "Findings and actions taken (optional)",
       "button": "Sign off",
-      "saved": "Signed off at {{when}}.",
-      "failed": "The sign-off was not saved."
+      "saved": "Signed off at {{when}}."
     },
     "message": {
       "privileged": "privileged: {{containers}}",
@@ -316,8 +315,7 @@
       "hint": "Stores the report as it stands with your name, the time and your note, so the review can be shown later. Change any access on the Users, Clusters and API keys pages first.",
       "notePlaceholder": "Findings and actions taken (optional)",
       "button": "Sign off",
-      "saved": "Review signed off at {{when}}.",
-      "failed": "The sign-off was not saved."
+      "saved": "Review signed off at {{when}}."
     },
     "auth": {
       "password": "Password",
@@ -366,7 +364,8 @@
       "notePlaceholder": "Note (optional)",
       "own": "Your own request — another admin must decide.",
       "chartBound": "The chart binds this role on the cluster: only a global admin or an Admin of this cluster can approve it.",
-      "failed": "The decision was not saved."
+      "approved": "Approved {{who}}",
+      "rejected": "Rejected {{who}}"
     },
     "mine": {
       "title": "Cluster access",
@@ -378,8 +377,7 @@
       "pendingShort": "Request pending",
       "list": "My requests",
       "cancel": "Cancel",
-      "sent": "Request sent. An admin will review it; once approved you will be signed out and back in with the role.",
-      "failed": "The request was not sent."
+      "sent": "Request sent. An admin will review it; once approved you will be signed out and back in with the role."
     },
     "modal": {
       "title": "Request temporary access",
@@ -1746,7 +1744,8 @@
         "failed": "Could not start the debug Pod: {{detail}}",
         "imageRejected": "Image not allowed: {{detail}}",
         "auditUnavailable": "The audit log is unavailable, so the shell was not opened."
-      }
+      },
+      "windowLabel": "Node shell {{name}}"
     },
     "create": "Create Node",
     "createTitle": "Create Node from YAML"
@@ -2313,7 +2312,8 @@
       "end": "Not ended: {{reason}}",
       "cancel": "Not cancelled: {{reason}}",
       "rollback": "Not rolled back: {{reason}}",
-      "download": "Not downloaded: {{reason}}"
+      "download": "Not downloaded: {{reason}}",
+      "generic": "Failed"
     }
   },
   "dashboard": {
@@ -3000,6 +3000,9 @@
     "sweeping": "Sweeping...",
     "sweepTitle": "Lock accounts with no sign-in or API key use for {{days}} days (runs daily on its own)",
     "sweepDone": "Sweep done: {{count}} account(s) locked.",
+    "unlocked": "Unlocked {{user}}",
+    "roleChanged": "Role of {{user}}: {{role}}",
+    "userSaved": "Saved {{user}}",
     "sweepFailed": "The sweep failed: {{reason}}",
     "actionFailed": "The action failed.",
     "updateFailed": "Failed to update user",
@@ -3119,7 +3122,8 @@
       "noPerms": "No permissions assigned."
     },
     "searchPlaceholder": "Search by name, email or team...",
-    "selfAccount": "Your account"
+    "selfAccount": "Your account",
+    "bulkRoleChanged": "Role of {{count}} account(s): {{role}}"
   },
   "account": {
     "language": {
@@ -3965,6 +3969,7 @@
     "nameTakenGroup": "On a cluster this name acts as the same Kubernetes group as role \"{{role}}\" ({{group}}). Choose another name.",
     "groupHintEncoded": "A character outside ASCII is written as ~ and its Unicode code point (운 → ~c6b4), so Korean names of one length still make different groups.",
     "nameTakenOther": "Another role's name makes the same group. Choose another name.",
+    "saved": "Saved role {{name}}",
     "nameRequired": "Enter a role name.",
     "nameBlank": "Enter a role name: spaces alone are not one.",
     "sameGroupNote": "Its name differs from role \"{{role}}\" only in letter case, spaces or punctuation, so it is not given on a cluster any more. A grant it already has acts as no role group where the other is a built-in role. Rename it.",
@@ -4234,7 +4239,8 @@
       "apply": "Apply rollback",
       "applying": "Rolling back...",
       "dryRunFailed": "dry-run failed",
-      "rollbackFailed": "rollback failed"
+      "rollbackFailed": "rollback failed",
+      "done": "Rolled back {{name}} to revision {{revision}}"
     },
     "upgrade": {
       "edit": "Edit values",
@@ -4250,7 +4256,8 @@
       "maskedNote": "A value shown as <REDACTED:…> stays as it is while its line does. Write over it to change it, or delete the line to remove it.",
       "keptMasked": "Hidden values stay as they are: {{names}}",
       "changedMasked": "Hidden values you wrote over or removed: {{names}}",
-      "noDiffValuesChange": "No difference shows in the manifest, but these values differ from the ones shown and will be saved. What changed may be hidden here, used only by a hook or used by nothing in the chart."
+      "noDiffValuesChange": "No difference shows in the manifest, but these values differ from the ones shown and will be saved. What changed may be hidden here, used only by a hook or used by nothing in the chart.",
+      "done": "Upgraded {{name}}"
     },
     "test": {
       "button": "Run tests",
@@ -4389,7 +4396,15 @@
       },
       "prometheusExternal": "Prometheus: external",
       "prometheusService": "Prometheus: Service set",
-      "logSearchOwn": "Log search: own store"
+      "logSearchOwn": "Log search: own store",
+      "saved": "Saved {{name}}: {{what}}",
+      "savedGroup": {
+        "name": "display name",
+        "kubeconfig": "kubeconfig",
+        "prometheus": "Prometheus",
+        "logSearch": "log search",
+        "traceStore": "trace store"
+      }
     },
     "register": {
       "title": "Register cluster",
@@ -4426,7 +4441,9 @@
       "readError": "Could not read who has access to this cluster: {{reason}}",
       "rolesError": "Could not read the roles: {{reason}}",
       "usersError": "Could not read the users: {{reason}}",
-      "changeError": "Not changed: {{reason}}"
+      "changeError": "Not changed: {{reason}}",
+      "roleSet": "Set {{user}}: {{role}}",
+      "removed": "Removed {{user}}"
     },
     "edit": {
       "prometheus": {
@@ -4519,6 +4536,16 @@
         "serviceInvalid": "Use namespace/[https:]service:port[/path], for example loki/loki:3100.",
         "serviceWithUrl": "Name the store by its URL or by its Service, not both: clear one of them.",
         "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."
+      },
+      "blocked": {
+        "name": "Not saved yet: the display name is empty.",
+        "promAuth": "Not saved yet: the Prometheus authentication has no credentials.",
+        "promService": "Not saved yet: the Prometheus Service is not in namespace/service:port form.",
+        "promUrl": "Not saved yet: the Prometheus URL is not valid.",
+        "lsAuth": "Not saved yet: the log search authentication has no credentials.",
+        "lsUrl": "Not saved yet: the log search URL is not valid.",
+        "lsService": "Not saved yet: the log search Service is wrong (see its hint).",
+        "trace": "Not saved yet: the Trace store needs a fix (see its hint)."
       }
     },
     "noAccess": {
@@ -4539,7 +4566,9 @@
       "readError": "Could not read this user's cluster access: {{reason}}",
       "rolesError": "Could not read the roles, so none can be chosen: {{reason}}",
       "changeError": "Not changed: {{reason}}",
-      "chartBound": "a global admin or this cluster's Admin grants it"
+      "chartBound": "a global admin or this cluster's Admin grants it",
+      "roleSet": "Set {{cluster}}: {{role}}",
+      "removed": "Removed access to {{cluster}}"
     },
     "aiModels": {
       "add": "Add model",
@@ -4616,7 +4645,8 @@
         "confirmTitle": "Change the model",
         "confirmChoose": "Use \"{{name}}\" for {{use}}? What it reads then goes to that model, at that model's price.",
         "confirmClear": "Take away the choice for {{use}}? After that it runs on: {{name}}.",
-        "confirm": "Change"
+        "confirm": "Change",
+        "chosen": "{{use}}: {{model}}"
       },
       "caCert": "CA certificate (PEM)",
       "caCertHint": "Trust a self-signed CA for HTTPS self-hosted endpoints. Leave empty to use system CAs.",
@@ -4643,7 +4673,8 @@
       "tierDefaultHint": "the chat",
       "tierEconomy": "Economy",
       "tierEconomyHint": "history summaries and the floating assistant",
-      "keyEnv": "env: {{name}}"
+      "keyEnv": "env: {{name}}",
+      "saved": "Saved model {{name}}"
     }
   },
   "adminAudit": {
@@ -5107,7 +5138,7 @@
       "affected": "Alerts it would mute now",
       "affectedCount": "{{count}} alert(s)",
       "previewFailed": "The conditions could not be checked.",
-      "failed": "The silence was not made.",
+      "failedWith": "The silence was not made: {{reason}}",
       "create": "Silence",
       "by": "By",
       "ends": "Ends at",
@@ -5128,7 +5159,8 @@
       "scopeHint": {
         "all": "This silence has no cluster condition: it mutes the matching alerts of every cluster on this alert store. It was not made for this cluster, so it is ended where it was made.",
         "pattern": "This silence's cluster condition is a pattern this cluster meets: it mutes the matching alerts here and may mute other clusters' too. It was not made for this cluster, so it is ended where it was made."
-      }
+      },
+      "ended": "Ended silence {{id}}"
     },
     "ackedBy": "Acknowledged by {{who}} · {{when}}",
     "assignee": "Assignee: {{who}}",
@@ -5386,5 +5418,10 @@
     "terminalTabMovesFocus": "Tab moves the focus out of the terminal. Press {{key}} to send Tab to the shell again.",
     "editorTab": "Tab indents. Press {{key}} to move the focus with Tab instead.",
     "editorTabMovesFocus": "Tab moves the focus out of the editor. Press {{key}} to indent with Tab again."
+  },
+  "pod": {
+    "exec": {
+      "windowLabel": "Exec {{name}}"
+    }
   }
 }

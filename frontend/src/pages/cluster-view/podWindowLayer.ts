@@ -35,7 +35,7 @@ export function podWindowLayer(pod: PodDetail, tab: DetailTab, { describe, manif
   const answer = tab === 'describe' ? describe : undefined
   const layer = (health?: { state: string; health: string }, init_containers?: ReturnType<typeof initContainers>) => ({
     source: 'PodDetailModal',
-    summary: `Pod ${pod.name} (${pod.namespace}) 상세 — ${tab} 탭`,
+    summary: `Pod ${pod.name} (${pod.namespace}) detail — ${tab} tab`,
     data: {
       kind: 'Pod', name: pod.name, namespace: pod.namespace,
       _link: buildResourceLink('Pod', pod.namespace, pod.name),

@@ -110,7 +110,7 @@ function SectionPane({
   })
   useAIContext(q.data ? {
     source: 'HelmRevisionDetail',
-    summary: `Helm 릴리스 ${namespace}/${name} 리비전 ${revision} — ${section}`,
+    summary: `Helm release ${namespace}/${name} revision ${revision} — ${section}`,
     data: { release: name, namespace, revision, section, content: (q.data.content ?? '').slice(0, 4096) },
   } : null, [q.data, namespace, name, revision, section])
 
@@ -147,7 +147,7 @@ function DiffPane({
   })
   useAIContext(q.data ? {
     source: 'HelmRevisionDetail',
-    summary: `Helm 릴리스 ${namespace}/${name} 리비전 ${from} → 현재 ${to} manifest 차이`,
+    summary: `Helm release ${namespace}/${name} revision ${from} → current ${to} manifest diff`,
     data: { release: name, namespace, from, to, diff: (q.data.diff ?? '').slice(0, 4096) },
   } : null, [q.data, namespace, name, from, to])
 

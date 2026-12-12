@@ -112,7 +112,7 @@ export function useDeviceClassesData({ searchQuery, sortKey, sortDir, currentPag
     const total = deviceClasses.length
     return {
       source: 'base' as const,
-      summary: `DeviceClass ${total}개 (DRA)`,
+      summary: `DeviceClass: ${total} (DRA)`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

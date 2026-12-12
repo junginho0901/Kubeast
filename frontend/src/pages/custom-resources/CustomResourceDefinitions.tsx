@@ -11,6 +11,7 @@ import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
 import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
 import { ListPager } from '@/components/ListPager'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { useForbidden } from '@/services/forbiddenStore'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
@@ -40,10 +41,11 @@ export default function CustomResourceDefinitions() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: crds, isLoading } = useQuery({
+  const { data: crds, isLoading, error: crdsError, refetch: readAgain } = useQuery({
     queryKey: ['custom-resources', 'crds'],
     queryFn: rowsFirst(() => api.getCRDs(false)),
   })
+  const crdsRefused = useForbidden('crds')
   const canCreate = useCanCreate('resource.crd.create', { group: 'apiextensions.k8s.io', resource: 'customresourcedefinitions' })
 
   useKubeWatchList({
@@ -142,7 +144,7 @@ export default function CustomResourceDefinitions() {
     const total = crds.length
     return {
       source: 'base' as const,
-      summary: `CustomResourceDefinition ${total}개`,
+      summary: `CustomResourceDefinition: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },
@@ -292,7 +294,7 @@ spec:
               )}
 
               {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={6} resource="custom-resources" searching={!!searchQuery.trim()} />
+                <TableEmptyRow colSpan={6} resource="crds" searching={!!searchQuery.trim()} error={Array.isArray(crds) || crdsRefused ? undefined : crdsError} onRetry={() => void readAgain()} />
               )}
             </tbody>
               <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={6} />

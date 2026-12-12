@@ -18,7 +18,7 @@ describe('what a read of Advanced Search left out, told to the floating chat', (
       failed_types: [{ type: 'secrets', reason: 'secrets is forbidden' }, { type: 'pods', reason: 'etcdserver: request timed out', read_before_failure: 500 }],
       cut_types: undefined,
     })
-    expect(searchReadGapsText(read)).toBe(' · 2개 종류 실패: secrets, pods')
+    expect(searchReadGapsText(read)).toBe(' · kinds failed: 2 (secrets, pods)')
   })
 
   it('the types cut at the limit, as the first N of how many when the server counted them', () => {
@@ -28,12 +28,12 @@ describe('what a read of Advanced Search left out, told to the floating chat', (
       failed_types: undefined,
       cut_types: [{ type: 'pods', first: 10_000, of: 12_500 }, { type: 'events', first: 10_000 }],
     })
-    expect(searchReadGapsText(read)).toBe(' · 처음 10000개만 읽은 종류: pods, events')
+    expect(searchReadGapsText(read)).toBe(' · kinds read only up to the first 10000: pods, events')
   })
 
   it('both at once', () => {
     const read = { errors: [{ type: 'secrets', error: 'secrets is forbidden' }], cut: [{ type: 'pods', limit: 100, remaining: 1 }] }
     expect(searchReadGaps(read)).toMatchObject({ complete: false, failed_types: [{ type: 'secrets' }], cut_types: [{ type: 'pods', first: 100, of: 101 }] })
-    expect(searchReadGapsText(read)).toBe(' · 1개 종류 실패: secrets · 처음 100개만 읽은 종류: pods')
+    expect(searchReadGapsText(read)).toBe(' · kinds failed: 1 (secrets) · kinds read only up to the first 100: pods')
   })
 })

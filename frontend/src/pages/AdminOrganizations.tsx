@@ -8,6 +8,7 @@ import { ModalOverlay } from '@/components/ModalOverlay'
 import { ListPager } from '@/components/ListPager'
 import { failureText } from '@/utils/failureText'
 import { RefreshFailure } from '@/components/RefreshFailure'
+import { announceCreated, announceDeleted } from '@/services/createdNoticeStore'
 import { failureOf } from '@/hooks/useRefresh'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
@@ -67,6 +68,7 @@ export default function AdminOrganizations() {
     mutationFn: ({ type, name }: { type: 'team'; name: string }) => api.adminCreateOrganization(type, name),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['organizations', vars.type] })
+      announceCreated(window.location.pathname, [{ kind: 'Team', name: vars.name }])
       setNewTeam('')
     },
   })
@@ -75,6 +77,7 @@ export default function AdminOrganizations() {
     mutationFn: ({ id }: { id: number; type: string }) => api.adminDeleteOrganization(id),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['organizations', vars.type] })
+      announceDeleted(window.location.pathname, { kind: 'Team', name: teams.find((o) => o.id === vars.id)?.name ?? String(vars.id) })
     },
   })
 
@@ -126,6 +129,7 @@ export default function AdminOrganizations() {
           />
           <button
             type="submit"
+            data-testid="team-add"
             disabled={createMutation.isPending}
             className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
           >
@@ -181,6 +185,7 @@ export default function AdminOrganizations() {
           return (
             <tr
               key={item.id}
+              data-testid={`team-row-${item.name}`}
               ref={idx === 0 ? firstRowRef : undefined}
               className="hover:bg-slate-900/60 transition-colors"
             >
@@ -204,6 +209,7 @@ export default function AdminOrganizations() {
               <td className="px-4 py-2.5 text-right">
               <button
                 type="button"
+                data-testid={`team-delete-${item.name}`}
                 onClick={async () => {
                   const ok = await confirm({
                     title: tr('adminOrg.deleteDialogTitle', 'Delete team'),

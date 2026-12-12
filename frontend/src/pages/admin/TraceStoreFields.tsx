@@ -61,7 +61,7 @@ export default function TraceStoreFields({ form }: { form: TraceStoreForm }) {
       <label className={`${labelClass} mt-3`}>{tr('cluster.edit.traceStore.value', 'Cluster attribute value')}</label>
       <input data-testid="edit-tracestore-value" value={form.value} onChange={(e) => form.setValue(e.target.value)} className={inputClass} />
       <p className={`mt-1 text-[11px] ${form.problem === 'value' ? 'text-amber-300' : 'text-slate-500'}`}>
-        {tr('cluster.edit.traceStore.valueHint', 'The value of the cluster attribute (k8s.cluster.name) this cluster\'s spans carry in that store — every read is limited to it.')}
+        {form.problem === 'value' ? problemText.value : tr('cluster.edit.traceStore.valueHint', 'The value of the cluster attribute (k8s.cluster.name) this cluster\'s spans carry in that store — every read is limited to it.')}
       </p>
       <label className={`${labelClass} mt-3`}>{tr('cluster.edit.traceStore.auth', 'Authentication')}</label>
       <select data-testid="edit-tracestore-auth" value={form.authType} onChange={(e) => form.setAuthType(e.target.value as TraceStoreForm['authType'])} className={inputClass}>

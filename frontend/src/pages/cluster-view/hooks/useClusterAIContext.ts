@@ -26,11 +26,11 @@ export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, se
   const warn = summary.nodes.reduce((n, c) => n + c.warn, 0)
   const error = summary.nodes.reduce((n, c) => n + c.error, 0)
   const prefix = error > 0 ? '⚠️ ' : ''
-  const alert = [error ? `오류 ${error}` : '', warn ? `주의 ${warn}` : ''].filter(Boolean).join(', ')
-  const searched = search ? ` · 검색 '${search}' ${summary.total}개` : ''
+  const alert = [error ? `errors ${error}` : '', warn ? `warnings ${warn}` : ''].filter(Boolean).join(', ')
+  const searched = search ? ` · search '${search}' matches: ${summary.total}` : ''
   return {
     source: 'base' as const,
-    summary: `${prefix}클러스터 뷰 · 노드 ${totalNodes}개 (Ready ${nodeReady}${cordoned.length ? `, SchedulingDisabled ${cordoned.length}` : ''}), Pod ${totalPods}개${searched}${alert ? ` (${alert})` : ''}`,
+    summary: `${prefix}cluster view · nodes: ${totalNodes} (Ready ${nodeReady}${cordoned.length ? `, SchedulingDisabled ${cordoned.length}` : ''}), Pod: ${totalPods}${searched}${alert ? ` (${alert})` : ''}`,
     data: {
       filters: search ? { namespace: selectedNamespace, search } : { namespace: selectedNamespace },
       stats: {

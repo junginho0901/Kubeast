@@ -157,7 +157,7 @@ export default function MutatingWebhookConfigurations() {
     const total = items.length
     return {
       source: 'base' as const,
-      summary: `MutatingWebhookConfiguration ${total}개`,
+      summary: `MutatingWebhookConfiguration: ${total}`,
       data: {
         filters: { search: searchQuery || undefined },
         stats: { total },

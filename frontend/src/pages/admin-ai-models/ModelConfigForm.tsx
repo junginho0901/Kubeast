@@ -396,7 +396,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         </div>}
       </div>
 
-      <ActionFailure error={saveError} action="save" testId="ai-model-save-error" />
+      {!inModal && <ActionFailure error={saveError} action="save" testId="ai-model-save-error" />}
 
       {/* A new key in the Secret reaches ai-service only after a restart — only for a new model */}
       {!editingId && testResult && !testResult.success && (

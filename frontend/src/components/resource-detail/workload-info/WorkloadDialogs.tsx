@@ -45,7 +45,7 @@ export default function WorkloadDialogs({
   const action = triggerDialogOpen ? 'run now' : rollbackDialogOpen ? 'rollback' : null
   useAIContext(action ? {
     source: 'WorkloadDialogs',
-    summary: `${action === 'rollback' ? '롤백' : '지금 실행'} 확인 창 — ${target}`,
+    summary: `${action === 'rollback' ? 'rollback' : 'run now'} confirm window — ${target}`,
     data: { action, target, selected_revision: action === 'rollback' ? selectedRevision : undefined },
   } : null, [action, target, selectedRevision])
 
@@ -55,7 +55,7 @@ export default function WorkloadDialogs({
         <div
           role={triggerToast.type === 'error' ? 'alert' : 'status'}
           data-testid="workload-action-toast"
-          className={`fixed bottom-4 right-4 z-50 max-w-md flex items-start gap-3 px-4 py-2 rounded-lg text-sm shadow-lg ${
+          className={`fixed bottom-20 right-4 z-50 max-w-md flex items-start gap-3 px-4 py-2 rounded-lg text-sm shadow-lg ${
             triggerToast.type === 'success' ? 'bg-emerald-700 text-white' : 'bg-red-600 text-white'
           }`}
         >
@@ -78,6 +78,7 @@ export default function WorkloadDialogs({
                 className="btn btn-secondary"
               >{tr('rollback.cancel', 'Cancel')}</button>
               <button
+                data-testid="cronjob-run-now-confirm"
                 onClick={() => triggerMut.mutate()}
                 disabled={triggerMut.isPending}
                 className="btn btn-primary disabled:opacity-50"
@@ -136,6 +137,7 @@ export default function WorkloadDialogs({
                 className="btn btn-secondary"
               >{tr('rollback.cancel', 'Cancel')}</button>
               <button
+                data-testid="workload-rollback-confirm"
                 onClick={() => { if (selectedRevision != null) rollbackMut.mutate(selectedRevision) }}
                 disabled={rollbackMut.isPending || selectedRevision == null}
                 className="btn bg-amber-700 hover-shade text-white disabled:opacity-50"

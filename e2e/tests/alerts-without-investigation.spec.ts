@@ -118,6 +118,7 @@ test.describe('the Alerts page without alert investigation', () => {
     await modal.getByTestId('silence-comment').fill(comment)
     await modal.getByTestId('silence-create').click()
     await expect(modal).toHaveCount(0)
+    await expect(page.getByTestId('created-objects')).toContainText('Silence/')
 
     type Listed = { id: string; comment: string; matchers: string[]; createdBy: string }
     let one: Listed | undefined

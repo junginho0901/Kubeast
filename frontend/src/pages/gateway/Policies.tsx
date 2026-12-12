@@ -170,7 +170,7 @@ export default function Policies() {
     const failedKinds = kinds.filter((k) => k.error && k.error !== 'forbidden').map((k) => ({ kind: kindLabel(k), reason: k.error }))
     return {
       source: 'base' as const,
-      summary: `Gateway 정책 ${items.length}개${kindFilter ? ` · ${kindFilter}` : ''}${forbiddenKinds.length ? ` · 볼 권한 없는 종류: ${forbiddenKinds.join(', ')}` : ''}${failedKinds.length ? ` · 불러오지 못한 종류: ${failedKinds.map((f) => f.kind).join(', ')}` : ''}`,
+      summary: `Gateway policies: ${items.length}${kindFilter ? ` · ${kindFilter}` : ''}${forbiddenKinds.length ? ` · kinds without permission to view: ${forbiddenKinds.join(', ')}` : ''}${failedKinds.length ? ` · kinds that could not be loaded: ${failedKinds.map((f) => f.kind).join(', ')}` : ''}`,
       data: {
         filters: { kind: kindFilter || undefined, namespace: namespaceFilter || undefined, search: searchQuery || undefined },
         stats: { total: items.length, kinds: kinds.map((k) => `${kindLabel(k)} (${k.source}, ${k.error ? (k.error === 'forbidden' ? 'no permission' : 'not read') : k.count})`) },

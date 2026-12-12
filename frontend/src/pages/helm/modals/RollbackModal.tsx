@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
+import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { api, type HelmRollbackResponse } from '@/services/api'
 import DiffView from './DiffView'
 
@@ -37,7 +38,7 @@ export default function RollbackModal({
   const [error, setError] = useState<string | null>(null)
   useAIContext({
     source: 'HelmRollbackModal',
-    summary: `롤백 확인 창 — Helm 릴리스 ${namespace}/${name}, 리비전 ${targetRevision}으로`,
+    summary: `rollback confirm window — Helm release ${namespace}/${name}, to revision ${targetRevision}`,
     data: { action: 'rollback', release: name, namespace, target_revision: targetRevision, error: error ?? undefined },
   }, [namespace, name, targetRevision, error])
 
@@ -57,6 +58,7 @@ export default function RollbackModal({
   })
 
   const applyMutation = useMutation({
+    onMutate: () => clearDone(),
     mutationFn: () =>
       api.helm.rollback(namespace, name, { revision: targetRevision, dryRun: false }),
     onSuccess: () => {
@@ -67,6 +69,7 @@ export default function RollbackModal({
       queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
+      announceDone(window.location.pathname, 'helmReleaseDetail.rollback.done', 'Rolled back {{name}} to revision {{revision}}', { name, revision: targetRevision })
       onClose()
     },
     onError: (err: any) => {
@@ -124,6 +127,7 @@ export default function RollbackModal({
           </button>
           <button
             type="button"
+            data-testid="helm-rollback-confirm"
             onClick={() => applyMutation.mutate()}
             disabled={loading || applying || !!error}
             className="btn h-9 text-sm bg-amber-700 hover-shade text-white disabled:opacity-50 inline-flex items-center gap-2"

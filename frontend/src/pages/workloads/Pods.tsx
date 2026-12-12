@@ -171,15 +171,15 @@ spec:
   // 플로팅 AI 위젯용 스냅샷 — Pod 목록 요약 + 문제 항목 + interpretations
   const aiSnapshot = useMemo(() => {
     if (!page) return null
-    const nsLabel = selectedNamespace === 'all' ? '전체 네임스페이스' : selectedNamespace
+    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const alertParts: string[] = []
-    if (podStats.error > 0) alertParts.push(`오류 ${podStats.error}`)
+    if (podStats.error > 0) alertParts.push(`errors ${podStats.error}`)
     if (podStats.notReady > 0) alertParts.push(`Not Ready ${podStats.notReady}`)
     if (podStats.pending > 0) alertParts.push(`Pending ${podStats.pending}`)
     if (podStats.terminating > 0) alertParts.push(`Terminating ${podStats.terminating}`)
     const prefix = podStats.error > 0 ? '⚠️ ' : ''
     const alert = alertParts.length ? `, ${alertParts.join(', ')}` : ''
-    const summary = `${prefix}${nsLabel} Pod ${podStats.total}개 (Ready ${podStats.ready}${alert})`
+    const summary = `${prefix}${nsLabel} Pod: ${podStats.total} (Ready ${podStats.ready}${alert})`
 
     return {
       source: 'base' as const,
@@ -211,11 +211,11 @@ spec:
             const out: string[] = []
             const podsArr = items as unknown as PodListRow[]
             const crashLoop = podsArr.filter((p) => /crashloop/i.test(p.status)).length
-            if (crashLoop > 0) out.push(`⚠️ ${crashLoop}개 Pod 이 CrashLoopBackOff 상태`)
+            if (crashLoop > 0) out.push(`⚠️ ${crashLoop} Pod(s) in CrashLoopBackOff`)
             const oom = podsArr.filter((p) => /oomkilled/i.test(p.status)).length
-            if (oom > 0) out.push(`⚠️ ${oom}개 Pod 이 OOMKilled`)
+            if (oom > 0) out.push(`⚠️ ${oom} Pod(s) OOMKilled`)
             const highRestart = podsArr.filter((p) => (p.restart_count ?? 0) > 5).length
-            if (highRestart > 0) out.push(`⚠️ ${highRestart}개 Pod 의 재시작 횟수 5회 초과`)
+            if (highRestart > 0) out.push(`⚠️ ${highRestart} Pod(s) with more than 5 restarts`)
             return out
           },
           linkBuilder: (p) => {
