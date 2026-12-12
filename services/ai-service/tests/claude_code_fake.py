@@ -8,7 +8,7 @@ provider registered, as Claude Code asks the in-process tool server, and its ans
 ToolResultBlock. No model is called.
 
 Script items: Response(...) · Raw(message) (any message as it is) · Result(...) · Raise(exception) · ("sleep", seconds) ·
-GoOn() and GiveUp(), what Claude Code 2.1.330 sends after a response cut at its length (probed against a stand-in API:
+Stderr(line) (a line Claude Code writes to stderr, given to the options' stderr reader) · GoOn() and GiveUp(), what Claude Code 2.1.330 sends after a response cut at its length (probed against a stand-in API:
 its word to go on, three times at most, then its message in place of the rest)."""
 from __future__ import annotations
 
@@ -111,6 +111,11 @@ class Raise:
     error: BaseException
 
 
+@dataclass
+class Stderr:
+    line: str
+
+
 def Result(subtype="success", *, is_error=False, num_turns=1, result=None, usage=None, stop_reason=None, errors=None,
            status=None) -> ResultMessage:
     return ResultMessage(subtype=subtype, is_error=is_error, num_turns=num_turns, result=result, usage=usage,
@@ -208,6 +213,8 @@ def make_sdk(script):
                     yield step
                 elif isinstance(step, Raise):
                     raise step.error
+                elif isinstance(step, Stderr):
+                    options.stderr(step.line)
                 elif isinstance(step, tuple) and step[0] == "sleep":
                     await asyncio.sleep(step[1])
         finally:

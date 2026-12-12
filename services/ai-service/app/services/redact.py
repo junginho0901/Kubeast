@@ -10,7 +10,9 @@ loses every value under data/stringData and its last-applied annotation,
 whether redaction is enabled or not.
 
 Beyond the Go list, the provider_key rule also masks the model API keys this
-process uses (``remember_secret``), whatever their shape.
+process uses (``remember_secret``), whatever their shape, and while a call
+holds a credential (``hold_secret``) that one and every run of 12 characters
+or more of it.
 """
 from __future__ import annotations
 
@@ -19,8 +21,9 @@ import hmac
 import os
 import re
 import secrets
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Iterator, Optional, Tuple
 
 from app.services import switch
 
@@ -760,6 +763,65 @@ def remember_secret(value: Optional[str]) -> None:
         _REMEMBERED.add(value)
 
 
+# Credentials a call holds in memory alone while it runs (hold_secret), each with the number of calls holding it. A run of
+# _PIECE characters or more of one is masked, as a line break or a cut can leave a piece too short for the shape rules.
+_HELD: Dict[str, int] = {}
+_PIECE = 12
+
+
+@contextmanager
+def hold_secret(value: Optional[str]) -> Iterator[None]:
+    """Mask this credential, and every run of _PIECE characters or more of it, wherever text repeats it until the block
+    ends: a token a call is given and keeps nowhere else (claude_code._run). Values under _PIECE characters are not held."""
+    if not value or len(value) < _PIECE:
+        yield
+        return
+    _HELD[value] = _HELD.get(value, 0) + 1
+    try:
+        yield
+    finally:
+        if _HELD[value] > 1:
+            _HELD[value] -= 1
+        else:
+            del _HELD[value]
+
+
+def _mask_held(text: str, stats: Stats) -> str:
+    """Each run of _PIECE characters or more of a held credential as <REDACTED:api_key>. Such a run holds one of the
+    credential's parts of _PIECE // 2 characters that start at a multiple of _PIECE // 2: each place text holds one is
+    grown both ways for as long as text goes on as the credential does."""
+    step = _PIECE // 2
+    spans = []
+    for value in tuple(_HELD):
+        for at in range(0, len(value) - step + 1, step):
+            part = value[at:at + step]
+            i = text.find(part)
+            while i != -1:
+                start, v = i, at
+                while start > 0 and v > 0 and text[start - 1] == value[v - 1]:
+                    start, v = start - 1, v - 1
+                end, v = i + step, at + step
+                while end < len(text) and v < len(value) and text[end] == value[v]:
+                    end, v = end + 1, v + 1
+                if end - start >= _PIECE:
+                    spans.append((start, end))
+                i = text.find(part, i + 1)
+    if not spans:
+        return text
+    merged: list = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    out, written = [], 0
+    for start, end in merged:
+        out.append(text[written:start] + "<REDACTED:api_key>")
+        written = end
+    stats.add("provider_key", len(merged))
+    return "".join(out) + text[written:]
+
+
 def _provider_key(m: re.Match) -> str:
     k = m.group(0)
     if k.startswith("sk-") and not _UPPER_AND_DIGIT.match(k):
@@ -1364,6 +1426,8 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             if value in text:
                 stats.add("provider_key", text.count(value))
                 text = text.replace(value, "<REDACTED:api_key>")
+        if _HELD:
+            text = _mask_held(text, stats)
     if o.on("key_name") and _holds_credential_word(text):
         def _pair(m: re.Match) -> str:
             key, value = m.group(2), m.group(4)

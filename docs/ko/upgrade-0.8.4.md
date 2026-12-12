@@ -40,6 +40,7 @@
 - **실패한 실행의 토큰**: 실패한 Claude Code 실행(오류 결과, 멈추거나 시간이 다 된 실행)도 모델 응답이 쓴 만큼 세므로 AI Usage와 채팅 토큰 예산에 들어갑니다. 0.8.3에서는 실패한 실행은 하나도 세지 않았습니다. Claude Code가 바빴을 때, 클라이언트가 떠났을 때, 조사 자체의 시간이 실행 중에 끝났을 때는 여전히 토큰을 알 수 없습니다.
 - **세션 파일**: 실행마다 `--no-session-persistence`로 시작하므로 Claude Code는 ai-service `/tmp` 볼륨의 실행 임시 디렉터리에 세션 기록(질문의 파일·이미지가 든 프롬프트, 도구 결과)을 쓰지 않습니다. 0.8.3에서는 실행마다 하나를 쓰고 실행이 끝나면 디렉터리와 함께 지웠습니다. 콘솔에서 새로 보이는 것은 없습니다. 이 릴리스의 `-claude-code` 이미지에 든 Claude Code 2.1.330은 이 플래그를 받습니다. 직접 만든 이미지로 ai-service를 돌린다면(`images.aiService`, `ai.providers.claudeCode.imageTagSuffix`) 업그레이드 전에 그 `claude --help`에 `--no-session-persistence`가 있는지 확인하세요.
 - **Claude Code에 닿지 않은 질문**: SDK가 한 줄을 Claude Code에 쓰지 못한 이미지 질문은 `Claude Code ended without a result`만이 아니라 `the question (N MiB written as one line) did not reach Claude Code`라고 하며 실패합니다. 결과 없이 끝난 실행에는 Claude Code가 stderr에 쓴 마지막 줄도 가려서 붙습니다.
+- **Claude Code 오류 글의 자격 증명**: 실행 오류에 든 Claude Code 글(stderr 줄, 오류 결과)의 자격 증명은 이제 `ai.redaction.enabled: false`에서도 늘 가립니다. 메일 주소 같은 개인정보는 여전히 가림 설정(`ai.redaction.pii`)대로만 가립니다.
 - **`ai.debugDump`**: 켜 두면 구독의 AI Chat 도구 호출도 API 키처럼 인자를 가려서 로그에 남기므로 로그 줄이 늘어납니다.
 - **원인 결론**: `ai.causeMode`에서 Admin → AI Models "Which model answers"가 원인 결론에 Claude 구독 설정도 받습니다. 0.8.3은 400으로 거절했습니다. 고르기 전에는 아무것도 바뀌지 않습니다.
 
