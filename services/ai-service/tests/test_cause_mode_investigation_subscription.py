@@ -57,7 +57,8 @@ def answers(tool, args):
     return f"{tool} of {args.get('pod_name') or args.get('resource_type')}: NAME READY\npod-1 0/1"
 
 
-async def investigation(monkeypatch, *, cc=None, replies=(), chosen=None, max_steps=6, mode=True, answer_of=answers):
+async def investigation(monkeypatch, *, cc=None, replies=(), chosen=None, max_steps=6, mode=True, answer_of=answers,
+                        language=None):
     """One investigation with the rca block (ledger) and, with `mode`, ai.causeMode: on a subscription with `cc`, else
     with the API-key model's `replies`; `chosen` the config chosen for the cause conclusion."""
     from app.services.investigation import runner
@@ -85,7 +86,8 @@ async def investigation(monkeypatch, *, cc=None, replies=(), chosen=None, max_st
         service.cause_conclusion = chosen.resolver()
     audits, progress = [], {}
     install_loop(monkeypatch, service, audits)
-    out = await runner.investigate(cfg(max_steps=max_steps, cause_mode=mode, ledger=True), row(), progress)
+    out = await runner.investigate(cfg(max_steps=max_steps, cause_mode=mode, ledger=True,
+                                       **({} if language is None else {"language": language})), row(), progress)
     return SimpleNamespace(out=json.loads(json.dumps(out, default=str)), audits=json.loads(json.dumps(audits, default=str)),
                            progress=json.loads(json.dumps(progress, default=str)), cc=cc, chosen=chosen,
                            sent=json.loads(json.dumps(service.completions.calls, default=str)))
@@ -155,11 +157,27 @@ async def test_a_subscriptions_report_gets_its_note_through_one_more_run(monkeyp
     note = again["messages"][-1]["content"]
     assert note.startswith("Tool results so far, between the markers.") and "[call 1]" in note
     assert "\n\nThe report above was not kept." in note and note.endswith("Then write your whole report.")
+    # the run is told the language ahead of the note, the first run is not
+    line = "Write the report in English."  # the settings' language, whose default is en
+    assert line in note and note.index(line) < note.index("The report above was not kept.")
+    assert line not in first["messages"][-1]["content"]
     assert REPORT_1 not in inv.out["report"]
     # the run's calls go on in their steps and their audit rows' iterations
     assert steps(inv)[:2] == [("k8s_get_resources", 1), ("k8s_get_pod_logs", 3)]
     assert tool_rows(inv)[:2] == [("k8s_get_resources", 1, "success"), ("k8s_get_pod_logs", 3, "success")]
     assert inv.out["result"]["cause_axes"]["noted"] is True and inv.out["result"]["cause_checks"]["notes"] >= 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language, line", [("ko", "Write the report in Korean."), ("en", "Write the report in English."),
+                                            ("xx", "Write the report in the language of the report above.")])
+async def test_the_run_after_a_note_is_told_the_settings_language_of_the_report(monkeypatch, language, line):
+    cc = InvestigatorClaudeCode([("", [GET_PODS]), (REPORT_1, [])], [(REPORT_3, [])])
+    await investigation(monkeypatch, cc=cc, language=language)
+    first, again = cc.requests[:2]
+    note = again["messages"][-1]["content"]
+    assert line in note and note.index(line) < note.index("The report above was not kept.")
+    assert line not in first["messages"][-1]["content"]
 
 
 @pytest.mark.asyncio

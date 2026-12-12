@@ -263,6 +263,7 @@ class Call:
     ok: bool
     text: str = ""
     _objects: Optional[list] = field(default=None, repr=False, compare=False)
+    recut: bool = field(default=False, repr=False, compare=False)  # ai.toolResultsJSON cut the result again for the model
 
     def ns(self) -> str:
         value = self.args.get("namespace")

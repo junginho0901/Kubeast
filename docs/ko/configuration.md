@@ -245,6 +245,15 @@ ai:
                            # 부른 쪽·불린 쪽 평균과 그 차이, 늘어난 곳, 두 끝의 다른 호출도 늘었는지. 읽기마다 Prometheus 쿼리 4개 더),
                            # traces_get에 trace의 호출을 부른 쪽·불린 쪽별로(더 읽지 않음). 두 끝 사이에서 느려진 호출은 채팅과 조사의
                            # rca 묶음에서 원인 하나 "<부른 쪽> -> <불린 쪽>"(features.md, ai-alerts.md). 끄면 전과 같습니다
+  causeCounterCheck: false # (alpha) causeMode와 함께 AI Chat에서: 가설이 주 원인을 대는데 다른 가설이 열려 있거나 확인이 무언가 찾은 답은
+                           # 남기기 전에 모델 호출을 하나 더 받습니다. 도구도 답의 글도 없이 주장, 다른 가설, 안 읽은 곳, 결과 조각만
+                           # 표식 사이에 넣습니다. refuted나 needs_read면 알림 하나와 한 턴을 더 돌며 두 번의 알림 안에 듭니다(features.md,
+                           # ai-alerts.md). 답마다 한 번, API 키와 구독이 같습니다. causeMode 없이는 아무것도 안 합니다. 끄면 호출이 더
+                           # 없고 전과 같습니다
+  causeBriefPath: false    # (alpha) causeMode와 함께 AI Chat에서: 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의
+                           # 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 도구 결과 길이 안, 기본 12,000자)이 들어가고 가설 규칙이 그 길 위
+                           # Service 가설 하나를 요구하며 호출 0으로 닫을 수 있습니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
+                           # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeDiscovery: false    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은
                            # 대상 포트, 마지막으로 적용한 것과 다른 셀렉터. Services 목록 한 번)과 행마다 timing, 네임스페이스를 준
                            # issues에 행마다 그 무렵 바뀐 것(24시간 changes 보기, NetworkPolicy 목록 한 번), logsearch와 loki_query에
@@ -592,6 +601,8 @@ multicluster:
 | `ai.faultOnset` | false | alpha | 채팅과 `--alerts` AI 평가에서 기능을 켠 결과와 끈 결과 비교, `ai.causeQuestions` 유무에 따른 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeNaming` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사(`scripts/ai-eval.py --alerts`) 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.edgeGap` | false | alpha | `features.callGraph`를 켜고 AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeCounterCheck` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교(맞은 답을 틀리게 바꾼 수는 따로 셈), 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
+| `ai.causeBriefPath` | false | alpha | `ai.causeMode`를 켠 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeDiscovery` | false | alpha | AI 평가에서 기능을 켰을 때와 껐을 때의 채팅과 알림 조사 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeMode` | false | alpha | 사용하려면 설치 환경에서 직접 켜야 합니다. 기본값은 꺼짐입니다. 0.8.3 AI 평가에서는 이 스위치와 `ai.logReadWhole`을 켠 결과를 둘 다 끈 0.8.2와 비교했습니다. Claude 구독 모델로 채팅과 알림 조사를 질문마다 세 번 이상 실행했습니다. 원인 질문과 원인이 컨테이너 로그에 드러나는 질문에서는 원인을 더 자주 찾았습니다. 다른 고장 시나리오 묶음에서는 해결한 수가 두 기능을 껐을 때와 거의 같아 기본값을 바꿀 기준에 미치지 못했습니다. 0.8.2 평가에서는 로그 질문에서 기준에 못 미쳤습니다. 이번 릴리스의 Claude 구독도 API 키처럼 사건 요약, 알림, 원인 결론을 받습니다. 기능을 켜고 채팅과 알림 조사 입력에 지시를 넣어 시험했을 때 어느 답도 그 지시를 따르지 않았습니다. kind 개발 환경에서도 기능을 켜고 동작을 확인했습니다. 끈 상태의 결과는 바이트 단위로 일치했습니다. 적용 대상 질문과 일회성 알림은 단위 시험에서 대역 모델의 응답으로 확인했습니다. 가상의 클러스터 상태 여덟 가지에서 `issues` 형식을 확인했습니다(고장 객체가 앞 세 항목 안에 드는 경우 16 중 15, 이전에는 6). |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | 돌려 봄: 외부 연결 규칙을 적용하는 네트워크 플러그인을 쓰는 kind에서 `allowListOnly`를 켰습니다(2026-11-24). 모델 공급자 주소가 목록에 있으면 채팅이 정상적으로 응답했고, 주소를 빼면 공급자 오류가 발생했습니다. |

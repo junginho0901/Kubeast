@@ -23,6 +23,8 @@ investigated in AI Chat as every alert investigation is:
 - in AI Chat the model weighs 2 to 4 hypotheses and ends its answer with them as a block, each tool result carrying its
   call number (ai/cause_ledger.py); before the answer is kept code holds the block to the calls, and what is not closed
   goes in the checks' lines of the same note; the block is not shown or saved, the hypotheses ruled out are in its place;
+- with ai.causePathObjects (ai/path_objects.py), an axis that holds objects of the symptom's way the results name is
+  counted by whether each was opened by name, and the note names those not opened;
 - a grant limited to namespaces none of which is where cluster DNS runs (DNS_NAMESPACES) leaves the DNS axis out of
   the note and of what is left (outside_grant), and the prompt says to call no tool for it and say so in one line;
 - the answer keeps which axes were read, tried and left (Turn.record), which checks the note named and which the answer
@@ -201,6 +203,19 @@ CHAT_SECTION = (
     "This question asks why something fails or is slow, or what is wrong. Reads change nothing: read widely before you "
     "answer. These rules come before any rule below about few calls or one source.\n" + RULES + ANSWER_RULE
     + cause_ledger.CHAT_RULES
+)
+# With ai.causeBriefPath, after the hypotheses' lines in AI Chat (chat_turn): one hypothesis on the request path, closable
+# from call 0. It asks for no read and the server answers a missing one with no note.
+PATH_RULE = (
+    "\n- When the incident brief has a path section, make one of the hypotheses a Service on it other than the workload "
+    "the question names. If the path shows that Service healthy (its pods ready, no Warning events, no change near the "
+    "start), close it as ruled_out with call 0 under \"against\"; do not make a call only for it."
+)
+# PATH_RULE's place with ai.causePathObjects (ai/path_objects.py): a Service of the path is closed only with a read of it.
+PATH_RULE_OPEN = (
+    "\n- When the incident brief has a path section, make one of the hypotheses a Service on it other than the workload "
+    "the question names. Close it as ruled_out only with a read of that Service by name (k8s_check_service_connectivity "
+    "or its YAML) under \"against\"; call 0 shows its pods and events, not its ports and selector."
 )
 # An investigation's, in place of its line on a few targeted calls (investigation/prompt.py).
 INVESTIGATION_RULES = "- Reads change nothing: read widely before you conclude.\n" + RULES
@@ -532,10 +547,11 @@ CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call al
 
 
 def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "",
-              logged: Sequence[int] = ()) -> str:
+              logged: Sequence[int] = (), objects: Sequence[Any] = ()) -> str:
     """What the model is told before its answer: the axes no call read, with tools it is offered for them, and `checks`,
     the lines of the checks the answer failed (cause_verify), each part only when it has something; `logged`: the calls
-    whose log read shows error lines, to read further before those axes. It says it is the server's note."""
+    whose log read shows error lines, to read further before those axes; `objects`: the objects of the symptom's way not
+    opened by name (path_objects.PathObject), after the axes. It says it is the server's note."""
     parts = []
     for axis in unread:
         tools = [t for t in SUGGEST[axis] if t in offered][:2]
@@ -549,12 +565,23 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
     if axes and logged:
         axes += (f" A log read already shows error lines (call {', '.join(str(n) for n in logged[:3])}): read further "
                  "there before these.")
+    if objects:
+        from app.services.ai import path_objects
+
+        part = path_objects.note_part(objects, offered)
+        axes = f"{axes} Also, {part}" if axes else part
     if not checks:
         return f"{held} Before you answer: {axes} {end}"
     found = f"{CHECKS_LEAD}\n{checks}\n{CHECKS_ASK}"
     if not axes:
         return f"{held} Before you answer: {found} {end}"
     return f"{held} Before you answer: {axes} Also, {found} {end}"
+
+
+def _path_objects_on() -> bool:
+    from app.services.ai import path_objects
+
+    return path_objects.on()
 
 
 def answered(result: Any) -> bool:
@@ -570,6 +597,13 @@ def answered(result: Any) -> bool:
     return tool_outcome(result)[0] == "success"
 
 
+def _read_scope_on() -> bool:
+    """ai.causeReadScope, read when a turn is made (ai/read_scope.py)."""
+    from app.services.ai import read_scope
+
+    return read_scope.on()
+
+
 @dataclass
 class Turn:
     """One answer in the mode: the tools offered, the axes they can read (relevant), what the calls read and returned, and
@@ -581,6 +615,10 @@ class Turn:
     tools: list = field(default_factory=list)
     prompt: str = ""
     read: set = field(default_factory=set)
+    path_objects: bool = field(default_factory=_path_objects_on)  # ai.causePathObjects (ai/path_objects.py)
+    limited: bool = False  # a grant limited to namespaces: no object of the cluster is named
+    brief_path: Optional[dict] = None  # the Services of the incident brief's path section (path_objects.brief_path)
+    objects_noted: list = field(default_factory=list)  # the rules of the objects a note named
     tried: set = field(default_factory=set)
     noted: bool = False
     start: Optional[datetime] = None
@@ -593,11 +631,20 @@ class Turn:
     brief: Optional[dict] = None  # the incident brief's record (cause_brief.Plan.brief), the chat's only
     ledger: bool = False
     korean: bool = False
+    language: str = ""  # the question's language ("Korean"/"English"), named in `language_line` (AI Chat only)
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
     asked: tuple = ()  # the namespace and the words of the question (cause_brief.question_names), the chat's only
+    path_rule: bool = False  # ai.causeBriefPath: PATH_RULE is in the prompt; the ledger's record counts its Service hypotheses
+    scope: bool = field(default_factory=_read_scope_on)  # ai.causeReadScope: the answer ends with what its calls read
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
+    counter: bool = False  # ai.causeCounterCheck: one check of the main cause in a fresh context (ai/cause_counter.py)
+    countered: bool = False  # that check was asked (or could not be put together) in this answer
+    counter_record: Optional[dict] = None  # what the answer keeps of it (cause_counter)
+    counter_flip: bool = False  # a note followed it: the next draft's main cause is looked at once (cause_counter.after_turn)
+    counter_base: Optional[dict] = None  # the draft it read: its main hypothesis, the calls then, the call it named, its text
+    counter_keep: Optional[str] = None  # the draft that stands in the next draft's place (cause_counter.after_turn)
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -610,6 +657,20 @@ class Turn:
         its result, is kept for the checks."""
         self._count(name, args, ok=ok, step=step, text=text,
                     number=sum(1 for c in self.calls if c.number) + 1)
+
+    def recut(self, name: str, text: Any, limit: Optional[int]) -> None:
+        """The call just made, when ai.toolResultsJSON cuts its result again to the model's length (tool_results.for_model):
+        the read-scope section then says only a part reached the model."""
+        try:
+            from app.services.ai import tool_results
+
+            if self.scope and self.calls and self.calls[-1].tool == str(name or "") and isinstance(text, str) \
+                    and tool_results.recut(str(name or ""), text, limit):
+                self.calls[-1].recut = True
+        except Exception as e:  # noqa: BLE001 - the section without the mark
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's re-cut mark could not be made: %s", safe_error(e))
 
     def brief_read(self, name: str, args: Any, *, ok: bool, text: Any = "") -> None:
         """A read of the incident brief (cause_brief), made before the first model call: its axes count as a call's, and
@@ -624,15 +685,41 @@ class Turn:
         self.calls.append(cause_verify.Call(number, str(name or ""), args if isinstance(args, dict) else {},
                                             bool(ok), text if ok and isinstance(text, str) else ""))
 
+    def _path_state(self) -> list:
+        """(object, "read", "tried" or None) of the objects of the symptom's way in the axes this answer can read, with
+        ai.causePathObjects; none without it or when finding them fails, which never ends the answer."""
+        if not self.path_objects:
+            return []
+        try:
+            from app.services.ai import path_objects
+
+            found = path_objects.found(self.calls, asked=self.asked, limited=self.limited, outside=self.outside,
+                                       brief_path=self.brief_path)
+            relevant = self.relevant
+            return [(o, path_objects.opened(o, self.calls)) for o in found if o.axis in relevant]
+        except Exception as e:  # noqa: BLE001 - a fault here leaves the axes counted by kind
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's path objects could not be read: %s", safe_error(e))
+            return []
+
     def unread(self) -> list:
-        return [a for a in self.relevant if a not in self.read and a not in self.tried]
+        """The axes left: one that holds objects of the way by whether each was opened, any other by its calls."""
+        state = self._path_state()
+        held = {o.axis for o, _ in state}
+        left = {o.axis for o, how in state if how is None}
+        return [a for a in self.relevant
+                if (a in left if a in held else a not in self.read and a not in self.tried)]
 
     def failing(self) -> bool:
         """The last round's calls all failed."""
         return bool(self._last) and not any(self._last)
 
     def may_note(self) -> bool:
-        """Whether a note may still come: the axes' or the checks', MAX_NOTES in all."""
+        """Whether a note may still come: the axes' or the checks', MAX_NOTES in all; with ai.causeCounterCheck also the
+        second check's while it was not asked (cause_counter)."""
+        if self.counter and (not self.countered or self.counter_flip) and self.notes < MAX_NOTES:
+            return True
         return self.notes < MAX_NOTES and not (self.noted and self.checked)
 
     def _ledger_calls(self) -> list:
@@ -694,6 +781,16 @@ class Turn:
                 out.append(c.number)
         return out
 
+    def language_line(self) -> str:
+        """What a Claude subscription's run after a note reads before the note, so the run answers in the language of the
+        question (the chat's) or of the report it has written (an investigation's): Claude Code's runs get the language
+        in their system prompt alone, and a run reading English results and an English note can drift into another."""
+        if self.report:  # the settings' language, else the report as it stands
+            what = self.language or "the language of the report above"
+        else:
+            what = f"{self.language}, the language of the question" if self.language else "the language of the report above"
+        return f"Write the {'report' if self.report else 'answer'} in {what}. Keep command names, code and resource names as they are.\n\n"
+
     def note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
         """The note to give before the answer `draft`, or None: the axes no call read, once, and the checks the draft
         fails with its hypotheses not closed, once, in one note when both come at once, MAX_NOTES in all. None when fewer
@@ -702,26 +799,42 @@ class Turn:
         if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
             return None
         unread = [] if self.noted else self.unread()
-        logged = self._asked_logs_with_errors() if unread else []
+        # the objects of the way not opened, once in an answer, in the first note or the one after it
+        state = self._path_state()
+        objects = [] if self.objects_noted else [o for o, how in state if how is None]
+        logged = self._asked_logs_with_errors() if unread or objects else []
         if logged:  # its container ran: what admitted and scheduled it is behind it
             unread = [a for a in unread if a not in PAST_A_LOG]
+            # but admission can have changed what it runs with (P2)
+            objects = [o for o in objects if o.rule == "P2" or o.axis not in PAST_A_LOG]
+        held = {o.axis for o, _ in state}  # an axis with objects is named by them, not by its words
+        unread = [a for a in unread if a not in held]
         got = None if self.checked or draft is None else self._read_ledger(draft)
         found = [] if self.checked or draft is None else self.check(draft, got)
         open_lines = cause_ledger.note_lines(got) if got is not None else []
-        if not unread and not found and not open_lines:
+        if not unread and not objects and not found and not open_lines:
             return None
         self.notes += 1
-        self.noted = self.noted or bool(unread)
+        self.noted = self.noted or bool(unread or objects)
+        if objects:
+            from app.services.ai.path_objects import MAX_SHOWN, grouped
+
+            self.objects_noted = [o.rule for g in grouped(objects)[:MAX_SHOWN] for o in g]
         if found or open_lines:
             self.checked, self.noted_checks = True, [f.check for f in found]
             self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
         return note_text(unread, self.offered, report=self.report,
-                         checks="\n".join([f.line for f in found] + open_lines), logged=logged)
+                         checks="\n".join([f.line for f in found] + open_lines), logged=logged if unread else (),
+                         objects=objects)
 
     def keep(self, answer: Optional[str]) -> None:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
         note)."""
         got = self._read_ledger(answer)
+        if self.counter and self.counter_base is not None:  # ai.causeCounterCheck: is the main cause the draft's
+            from app.services.ai import cause_counter
+
+            cause_counter.settle(self, got)
         self.kept_checks = [f.check for f in self.check(answer, got)]
         if self.ledger:
             self.kept_ledger = cause_ledger.record(got if got is not None else cause_ledger.Read())
@@ -735,26 +848,49 @@ class Turn:
         """How much of the text being written may be shown now (cause_ledger.visible): all of it without the ledger."""
         return cause_ledger.visible(text) if self.ledger else len(text)
 
-    def shown(self, text: Optional[str], *, final: bool = True) -> str:
-        """The text as the chat shows and saves it (cause_ledger.shown): as it is without the ledger."""
+    def shown(self, text: Optional[str], *, final: bool = True, scope: bool = True, sent: int = 0) -> str:
+        """The text as the chat shows and saves it (cause_ledger.shown): as it is without the ledger. With
+        ai.causeReadScope the answer (`final`) ends with what its calls read, unless `scope` says it is not the one the
+        loop ends with; `sent` is how much of the shown text the screen has sent already, which stays as it is."""
         if not self.ledger or not text:
             return text or ""
         try:
-            return cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final)
+            out = cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final)
         except Exception as e:  # noqa: BLE001 - the text without its block, no ruled-out part
             from app.services.ai.debug_dump import log, safe_error
 
             log.warning("the cause mode's ruled-out part could not be made: %s", safe_error(e))
-            return text[:cause_ledger.visible(text)]
+            out = text[:cause_ledger.visible(text)]
+        if final and scope and self.scope:
+            out = self._with_scope(text, out, sent)
+        return out
 
-    def shown_parts(self, parts: Sequence[tuple], *, answered: bool) -> list:
+    def _with_scope(self, text: str, out: str, sent: int = 0) -> str:
+        """`out` with the read-scope section under it: the server's own, always, after the lines of the model's text that
+        are the section's head in either language are taken out (past what was sent); as it is when it cannot be made."""
+        try:
+            from app.services.ai import read_scope
+
+            out = out[:sent] + read_scope.without_heads(out[sent:])
+            got = self._read_ledger(text)
+            cited = set() if got is None or got.status != "ok" else {
+                c["call"] for h in got.hypotheses for side in ("for", "against") for c in h[side]}
+            part = read_scope.section(self._ledger_calls(), korean=self.korean, cited=cited)
+        except Exception as e:  # noqa: BLE001 - the answer without the section
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's read-scope section could not be made: %s", safe_error(e))
+            return out
+        return out + "\n\n" + part if part else out
+
+    def shown_parts(self, parts: Sequence[tuple], *, answered: bool, scope: bool = True) -> list:
         """A turn's parts (("text", str) / ("tool", id)) as the chat saves them: each text shown, the last one as the
-        answer when `answered` and nothing follows it."""
+        answer when `answered` and nothing follows it (`scope` as in shown, for that one)."""
         out = list(parts)
         last = len(out) - 1
         for i, (kind, value) in enumerate(out):
             if kind == "text":
-                out[i] = (kind, self.shown(str(value), final=answered and i == last))
+                out[i] = (kind, self.shown(str(value), final=answered and i == last, scope=scope))
         return out
 
     def tagged(self, text: Any, number: Optional[int] = None) -> Any:
@@ -772,6 +908,12 @@ class Turn:
                "unread": self.unread(), "noted": self.noted}
         if self.outside:  # a grant limited to namespaces that leaves these out: not asked for, not counted as unread
             out["outside_grant"] = [a for a in AXES if a in self.outside]
+        if self.path_objects:  # kinds of state and counts only, no name
+            state = self._path_state()
+            left = {o.axis for o, how in state if how is None}
+            out["path_objects"] = {"found": len(state), "read": sum(1 for _, how in state if how == "read"),
+                                   "tried": sum(1 for _, how in state if how == "tried"),
+                                   "left": [a for a in AXES if a in left], "noted": list(self.objects_noted)}
         return out
 
     def outside_rule(self) -> str:
@@ -791,7 +933,12 @@ class Turn:
         """What the answer keeps of its hypotheses (cause_ledger.record of the answer the loop ended with) and what of
         them the note named (`noted`, cause_ledger.kinds)."""
         kept = self.kept_ledger if self.kept_ledger is not None else cause_ledger.record(cause_ledger.Read())
-        return {**kept, "noted": list(self.noted_ledger)}
+        out = {**kept, "noted": list(self.noted_ledger)}
+        if self.path_rule:  # usage only: no note is made of a missing one
+            services = [h for h in kept.get("hypotheses") or [] if str(h.get("resource") or "").startswith("Service/")]
+            out["path"] = {"service_hypotheses": len(services),
+                           "closed_by_brief": sum(1 for h in services if h.get("state") == "ruled_out" and h.get("against") == [0])}
+        return out
 
 
 class Screen:
@@ -800,8 +947,15 @@ class Screen:
     out without its block, and at the end (`end`) the answer's rest as Turn.shown makes it. With `hold` (a note may still
     come, as the API-key loop holds a call's text) the text since the last tool call waits for that event or the end."""
 
-    def __init__(self, turn: Turn, *, hold: bool = False):
-        self.turn, self.text, self.at, self.hold = turn, "", 0, hold
+    def __init__(self, turn: Turn, *, hold: bool = False, lead: str = ""):
+        self.turn, self.text, self.at, self.hold, self.lead = turn, "", 0, hold, lead
+
+    def _first(self, text: str) -> str:
+        """`text` with the run's paragraph break in front when it is the run's first text shown (`lead`)."""
+        if text and self.lead:
+            lead, self.lead = self.lead, ""
+            return lead + text.lstrip("\n")
+        return text
 
     @staticmethod
     def _sse(text: str) -> str:
@@ -833,13 +987,14 @@ class Screen:
         if upto <= self.at:
             return []
         out, self.at = self.text[self.at:upto], upto
-        return [self._sse(out)]
+        return [self._sse(self._first(out))]
 
-    def end(self, *, final: bool) -> str:
-        """What is left to show of the text since the last tool call: the answer's (`final`) with its ruled-out part."""
-        rest = self.turn.shown(self.text, final=final)[self.at:]
+    def end(self, *, final: bool, scope: bool = True) -> str:
+        """What is left to show of the text since the last tool call: the answer's (`final`) with its ruled-out part
+        (`scope` as in Turn.shown)."""
+        rest = self.turn.shown(self.text, final=final, scope=scope, sent=self.at)[self.at:]
         self.text, self.at = "", 0
-        return rest
+        return self._first(rest)
 
 
 def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[str] = ()) -> Optional[Turn]:
@@ -853,6 +1008,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     from app.services.ai.language import detect_response_language
 
     from app.services import cause_naming
+    from app.services.ai import cause_counter
 
     picked = pick_tools(tools)
     offered = frozenset(tool_name(t) for t in picked)
@@ -860,23 +1016,37 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     prompt = prompts.cause_mode_message(offered)
     if outside:
         prompt = prompt.replace(RULES, RULES + outside_rule(outside), 1)
-    # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
-    from app.services.ai.cause_brief import question_names
+    if _read_scope_on():  # ai.causeReadScope: what a result does not show is written as inferred
+        from app.services.ai import read_scope
 
-    return Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
+        prompt = prompt.replace(ANSWER_RULE, ANSWER_RULE + read_scope.SCOPE_RULE, 1)
+    # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
+    from app.services.ai.cause_brief import path_on, question_names
+
+    path = path_on()
+    if path:  # ai.causeBriefPath: one hypothesis on the request path, closable from call 0
+        rule = PATH_RULE_OPEN if _path_objects_on() else PATH_RULE
+        prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + rule, 1)
+    turn = Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
                 ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
-                asked=question_names(message or ""))
+                language=detect_response_language(message),
+                asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path)
+    turn.limited = bool(grant)
+    return turn
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
-                       grant: Sequence[str] = ()) -> Turn:
+                       grant: Sequence[str] = (), language: str = "") -> Turn:
     """The mode for one alert investigation: its alert asks why. prometheus_rules first, as its prompt reads it first.
+    `language`: the name of the language the settings give the report ("Korean"), which the run after a note is told.
     `start`: the alert's start; `naming_after`: ai.causeNaming asks about its rca block in the second ask (runner.settle);
     `grant`: the namespaces the run's token is limited to (grant_of), whose axes outside it are neither noted nor counted
     (Turn.outside_rule goes into the prompt)."""
     picked = pick_tools(tools, first=("prometheus_rules",))
-    return Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
-                naming_after=naming_after, outside=outside_grant(grant))
+    turn = Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
+                naming_after=naming_after, outside=outside_grant(grant), language=language)
+    turn.limited = bool(grant)
+    return turn
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[dict] = None) -> Optional[dict]:
@@ -889,8 +1059,19 @@ def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[
     out = {**(usage or {}), "cause_axes": turn.record(), "cause_checks": turn.record_checks()}
     if turn.ledger:
         out["cause_ledger"] = turn.record_ledger()
+    if turn.scope:  # ai.causeReadScope (ai/read_scope.py)
+        try:
+            from app.services.ai import read_scope
+
+            out["cause_read_scope"] = read_scope.usage(turn._ledger_calls())
+        except Exception as e:  # noqa: BLE001 - the record without it
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's read-scope record could not be made: %s", safe_error(e))
     if turn.brief is not None:
         out["cause_brief"] = turn.brief
+    if turn.counter:  # ai.causeCounterCheck (ai/cause_counter.py)
+        out["cause_counter"] = turn.counter_record or {"asked": False, "why": "not_reached"}
     if conclusion is not None:
         out["cause_conclusion"] = conclusion
     return out

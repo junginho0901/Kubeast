@@ -18,6 +18,7 @@
 - `images.postgres`가 `postgres:18.7-alpine3.24`라서 차트에 든 PostgreSQL 파드가 업그레이드 중 한 번 다시 뜹니다([1.6](#16-차트에-든-postgresql-이미지)).
 - 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
+- `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며 `ai.causeMode`를 켠 때만 동작합니다. 올릴 때 할 일은 없습니다([1.11](#111-새-ai-값-둘-끔)).
 - 역할 편집 화면의 Restart 키(`resource.workload.restart`)로 이제 워크로드를 재시작할 수 있습니다. 재시작 단추와 AI 모두 해당합니다([1.1](#11-restart-키)).
 - Claude 구독에서: 모델 설정의 답변 길이를 쓰고, 길이에서 잘린 답을 한 답으로 읽고, 실패한 실행도 토큰을 세며, Claude Code가 파드 디스크에 세션 기록을 남기지 않습니다([1.2](#12-claude-구독-실행)).
 - 아무것도 오지 않는 실시간 목록 소켓은 60초가 아니라 30초 뒤에 놓고, 20초 안에 열리지 않은 소켓도 놓습니다. 파드가 바뀌는 동안 릴리스가 다른 콘솔과 k8s-service는 60초를 그대로 씁니다([1.3](#13-실시간-목록-소켓), [3](#3-파드가-바뀌는-동안)).
@@ -46,6 +47,7 @@
 - **Claude Code 오류 글의 자격 증명**: 실행 오류에 든 Claude Code 글(stderr 줄, 오류 결과)의 자격 증명은 이제 `ai.redaction.enabled: false`에서도 늘 가립니다. 메일 주소 같은 개인정보는 여전히 가림 설정(`ai.redaction.pii`)대로만 가립니다.
 - **`ai.debugDump`**: 켜 두면 구독의 AI Chat 도구 호출도 API 키처럼 인자를 가려서 로그에 남기므로 로그 줄이 늘어납니다.
 - **원인 결론**: `ai.causeMode`에서 Admin → AI Models "Which model answers"가 원인 결론에 Claude 구독 설정도 받습니다. 0.8.3은 400으로 거절했습니다. 고르기 전에는 아무것도 바뀌지 않습니다.
+- **알림 뒤 실행**: `ai.causeMode`에서 구독의 알림 뒤 실행은 AI Chat에서 새 문단에서 글을 시작하고, AI Chat과 알림 조사에서 답할 언어(AI Chat은 질문의 언어, 알림 조사는 설정의 보고서 언어)를 듣습니다. 그래서 한국어 답에 다른 언어 문장이 섞이지 않습니다. API 키 루프는 그대로입니다.
 
 ### 1.3 실시간 목록 소켓
 
@@ -111,6 +113,15 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - Redis 사용자: 사용자별 키가 주 Secret에 있어도(`redis.acl.existingSecretHasKeys: true`) 어떤 백엔드도 남의 비밀번호를 갖지 않게 되어, 설치 안내의 그 경고는 없어졌습니다.
 - 파드는 스펙이 바뀌어 어차피 다시 뜹니다. 파드가 가진 변수 이름은 `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'`으로 봅니다(값은 나오지 않습니다).
 
+### 1.11 새 AI 값 둘, 끔
+
+`ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며, 0.8.3 값을 그대로 이어 받아도(`--reset-then-reuse-values`) 끔입니다. 끄면 이 두 값으로 더해지는 프롬프트·호출·답 동작은 없고, 올릴 때 할 일은 없습니다.
+
+- 둘 다 `ai.causeMode`를 켠 때만 동작합니다. 그것을 끄면 값을 켜도 달라지는 것이 없습니다.
+- `ai.causeCounterCheck`: AI Chat에서 가설이 주 원인을 대는데 다른 가설이 열려 있거나 확인이 무언가 찾은 답은 남기기 전에 모델 호출을 하나 더 받습니다. 도구도 답의 글도 없습니다. 주 원인이 반증됐거나 안 읽은 대상을 읽어야 한다고 하면 알림 하나와 한 턴을 더 돌며 두 번의 알림 안에 듭니다. 답마다 한 번, API 키와 구독이 같습니다.
+- `ai.causeBriefPath`: AI Chat에서 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 도구 결과 길이 안, 기본 12,000자)이 들어가고 가설 규칙이 그 길 위 Service 가설 하나를 요구합니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
+- 써 보려면 `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. 둘 다 [설정](configuration.md)에 있습니다.
+
 ## 2. 첫 행 켜기
 
 `firstRows`를 켜면 목록 읽기를 나눠 쓰는 종류의 실시간 목록이, 화면이 목록을 직접 읽는 대신 `listReads`가 하는 `kubeast:cache` 목록 읽기 한 번에서 이미 열린 WebSocket으로 첫 행을 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고, 그 사람의 목록이 물은 뒤에 시작한 읽기만 그 사람에게 갑니다. 첫 행을 받을 수 없는 목록은 `ROWS_NONE`을 받고 화면은 전처럼 목록을 읽습니다([설정](configuration.md)). 화면은 `GET /api/v1/cluster/features`가 답한 뒤에만 첫 행을 묻습니다([3](#3-파드가-바뀌는-동안)). 그래서 페이지와 함께 열리는 목록(새로 고침, 또는 주소를 바로 열 때)은 직접 읽지만, 그 응답이 먼저 오면 첫 행을 받을 수도 있습니다. 어느 쪽이든 보이는 행은 같습니다. 그 뒤 콘솔 안에서 연 목록과 소켓이 다시 붙을 때 다시 묻는 목록은 첫 행을 받습니다.
@@ -163,5 +174,6 @@ helm rollback kubeast <revision> -n kubeast
 - **Restart 키**는 다시 아무것도 열지 않습니다. 키만으로 재시작하던 역할은 단추와 AI 모두에서 재시작을 잃습니다.
 - **쓰기 요청이 읽지 않는 필드**는 다시 버려지고, 요청은 그 필드 없이 실행됩니다.
 - **Secret 키**: `helm rollback`하면 ai-service · auth-service · session-service · tool-server · ModelConfig 컨트롤러 · 이주 Job이 다시 주 Secret 전체(ai-service는 `ai.apiKeysSecret`도)를 환경 변수로 받습니다.
+- **권한 확인 답**: k8s-service가 RBAC 객체 watch를 멈추므로, 관리자가 지운 바인딩이나 롤이 덮던 권한이 다시 최대 1분 뒤에야 멈춥니다.
 - **Claude 구독**: 0.8.3은 설정의 답변 길이를 쓰지 않고, 실행마다 임시 디렉터리에 세션 기록을 쓰고, 실패한 실행의 토큰을 세지 않으며, Claude Code가 이어 쓰기를 그만둔 답을 실패로 보여 줍니다. 원인 결론에 고른 Claude 구독은 그대로 골라져 있고, 0.8.3은 읽은 모델의 답을 남기며 기록에 `unusable`이라고 적습니다.
 - **실시간 목록 소켓**: 0.8.3 콘솔은 다시 60초를 기다립니다([3](#3-파드가-바뀌는-동안)).

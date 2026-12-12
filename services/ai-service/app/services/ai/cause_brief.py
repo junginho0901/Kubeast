@@ -25,6 +25,15 @@ links and their legend, from_start, the notes) hold none of it; a brief that can
 refused or failed) leaves the turn as without it. On a Claude subscription, where Claude Code fills tool results only for
 its own calls, the same tool result follows the question in the request Claude Code starts from, between the markers of
 tool_turn.tool_results_text (tool_turn.with_results).
+
+With ai.causeBriefPath (AI_CAUSE_BRIEF_PATH, off by default) the brief also gives the request path of the workload the
+question names, else of the first candidate (Plan._path): the Services in front of it, and the Services its environment
+names as hosts it calls (scheme://host, host:port), each with the pods it selects and how many are ready, the
+NetworkPolicies that select them, their recent Warning events and the changes near the start, and a DNS candidate when the
+issue check has one. It reads PATH_READS more at most, within the same time: the workload's spec (k8s_get_resource_yaml,
+else k8s_describe_resource) and the objects of one more namespace a host names when the brief knows that namespace. Only
+names a read listed as a Service go into the path, never a value of the environment; the candidates given are then
+K_WITH_PATH. Off, the brief is what it was to the byte.
 """
 from __future__ import annotations
 
@@ -72,6 +81,18 @@ KEYS_PER_FIELD = 4
 MESSAGE_CHARS = 200
 WARNING_REASONS = 3
 NAMES_PER_LIST = 5
+# ai.causeBriefPath: the reads the path adds (the workload's spec, one more namespace's objects), the candidates given
+# beside it (the path takes about one candidate's room), the Services it lists on each side and its changes and warnings
+# per Service.
+PATH_READS = 2
+K_WITH_PATH = 2
+PATH_HOPS = 4
+PATH_CHANGES = 2
+PATH_HOSTS = 20
+PATH_HEAD = (" path: the request path of the workload the question names (else of the first candidate): the Services in "
+             "front of it and the Services its environment names as hosts it calls, each with the pods it selects, how many "
+             "are ready, the NetworkPolicies that select them, recent Warning events and changes near the start. An error "
+             "spreads back to the workload that calls: a Service it calls that fails is a lead to read, not a cause.")
 
 HEAD = ("The server's incident brief for this question, call 0: read as the user before the first model call, from issues "
         "and the reads after it, each a call of its own in the audit log; issues called again answers in its own shape. "
@@ -145,6 +166,48 @@ def _stamp(t: datetime) -> str:
 
 def _now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def path_on() -> bool:
+    """AI_CAUSE_BRIEF_PATH (chart ai.causeBriefPath, off by default, nothing without ai.causeMode), read with the one switch
+    rule (app/services/switch.py)."""
+    from app.services import switch
+
+    return switch.env_on("AI_CAUSE_BRIEF_PATH")
+
+
+# A host an environment value calls: scheme://host or host:port (cause_object reads the same values for its checks), each
+# label as DNS writes it, so a value is read in time linear in its length.
+_HOST_LABEL = r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?"
+_ENV_HOST = re.compile(r"(?:(?<=://)|(?<![-\w.@:/]))(" + _HOST_LABEL + r"(?:\." + _HOST_LABEL + r")*)(?::\d{2,5}(?!\d)|(?=/))",
+                       re.I)
+_CALLS_OUT = re.compile(r"://|:\d{2,5}(?!\d)")
+
+
+def env_hosts(tool: str, text: str) -> list[tuple[str, str]]:
+    """The hosts a workload's spec read (a YAML or JSON read, or describe's Environment sections) calls in its environment
+    values, each (its first label, its second label but svc or ""), at most PATH_HOSTS, in the order they come."""
+    from app.services import cause_object
+
+    if tool == "k8s_describe_resource":
+        values = cause_object._describe_env(text or "")
+    else:
+        values = [m.group(1) for m in cause_object._YAML_VALUE.finditer(text or "")] + \
+            cause_object._JSON_VALUE.findall(text or "")
+    out: list[tuple[str, str]] = []
+    for value in values:
+        value = value.strip().strip("\"'")[:2000]
+        if not _CALLS_OUT.search(value):
+            continue
+        for m in _ENV_HOST.finditer(value):
+            labels = m.group(1).lower().split(".")
+            host = (labels[0], labels[1] if len(labels) > 1 and labels[1] != "svc" else "")
+            if host[0].isdigit() or host[0] == "localhost" or host in out:
+                continue
+            out.append(host)
+            if len(out) >= PATH_HOSTS:
+                return out
+    return out
 
 
 def _is_name(value: Any) -> bool:
@@ -671,6 +734,24 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
     return out
 
 
+def _texts(value: Any, depth: int = 0) -> list[str]:
+    """The strings of a JSON value, its nested ones too (six levels at most)."""
+    if isinstance(value, str):
+        return [value]
+    if depth > 6:
+        return []
+    items = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
+    return [s for v in items for s in _texts(v, depth + 1)]
+
+
+def _ready(node: dict) -> bool:
+    """Whether a resource graph's pod reads ready: READY n/n with n above 0, else Running where it gives no READY."""
+    m = re.fullmatch(r"(\d+)/(\d+)", str(node.get("ready") or ""))
+    if m:
+        return m.group(1) == m.group(2) and int(m.group(2)) > 0
+    return node.get("status") == "Running"
+
+
 def _pod_of(c: Candidate, key: tuple[str, str, str]) -> bool:
     if key[0] != "Pod" or (c.key[1] and key[1] != c.key[1]):
         return False
@@ -713,17 +794,19 @@ class Brief:
 class Plan:
     """The brief of one cause question. next_read() gives the next read (tool, arguments) or None, took() takes its answer,
     brief() puts the answers together. `offered`: the tools of the answer; `changes_view`: the timeline's changes view is
-    reachable (tools.brief_changes_view_on: with ai.causeMode itself in the chat); `clock`: seconds, for the budget."""
+    reachable (tools.brief_changes_view_on: with ai.causeMode itself in the chat); `clock`: seconds, for the budget;
+    `max_reads`: MAX_READS when not given, PATH_READS more with ai.causeBriefPath (path_on)."""
 
     def __init__(self, question: str, offered: Sequence[str], *, changes_view: bool,
                  clock: Callable[[], float] = time.monotonic, now: Optional[datetime] = None,
-                 max_reads: int = MAX_READS, seconds: float = BRIEF_SECONDS):
+                 max_reads: Optional[int] = None, seconds: float = BRIEF_SECONDS):
         self.question = question or ""
         self.offered = frozenset(offered)
         self.changes_view = changes_view
         self.clock = clock
         self.now = now or _now()
-        self.max_reads = max_reads
+        self.path = path_on()      # ai.causeBriefPath: the request path's reads and section (_plan_path, _path)
+        self.max_reads = max_reads if max_reads is not None else MAX_READS + (PATH_READS if self.path else 0)
         self.seconds = seconds
         self.started = clock()
         self.reads: list[Read] = []
@@ -762,8 +845,10 @@ class Plan:
 
     def next_read(self) -> Optional[tuple[str, dict]]:
         """The next read, in four steps: issues; the changes and events views; the changes view once more in one named
-        namespace; the resource graphs. Each step is planned from what the steps before it read."""
-        while not self.stopped and not self.queue and self.phase < 4:
+        namespace; the resource graphs. With ai.causeBriefPath two more: the path's workload's spec; the objects of a
+        namespace its environment names. Each step is planned from what the steps before it read."""
+        last = 6 if self.path else 4
+        while not self.stopped and not self.queue and self.phase < last:
             self.phase += 1
             self._plan(self.phase)
         if self.stopped or not self.queue:
@@ -776,6 +861,10 @@ class Plan:
             if self.phase < 4:
                 self.phase = 4
                 self._skip_graphs(why)
+            if self.path and self.phase < last:
+                if self.phase < 5:
+                    self.not_read.append({"what": self._what("spec", ""), "why": why})
+                self.phase = last
             return None
         return tool, dict(args)
 
@@ -789,8 +878,12 @@ class Plan:
             self._plan_after_issues()
         elif phase == 3:
             self._plan_follow()
-        else:
+        elif phase == 4:
             self._plan_graphs()
+        elif phase == 5:
+            self._plan_path()
+        else:
+            self._plan_path_graph()
 
     def took(self, tool: str, args: dict, *, ok: bool, text: Any, why: str = "") -> None:
         """The answer of the read next_read gave: `ok` as the chat's call keeps it (cause_mode.answered), `text` the answer
@@ -800,6 +893,8 @@ class Plan:
         q_tool, _q_args, purpose, ns = self.queue.pop(0)
         read = Read(tool, args, purpose, ns, ok=bool(ok))
         data = _parse(text)
+        if purpose == "spec" and data is None and isinstance(text, str):
+            data = text  # ai.causeBriefPath: a YAML or describe read answers text
         if ok and data is None:
             read.ok, why = False, why or "its answer was not JSON"
         read.data = data if read.ok else None
@@ -838,7 +933,8 @@ class Plan:
     def _what(self, purpose: str, ns: str) -> str:
         where = f" of namespace {ns}" if ns else ""
         return {"issues": "the issue check", "changes": "changes with their fields" + where,
-                "events": "Warning events and rollouts" + where, "graph": f"the objects around the candidates{where}"}.get(purpose, purpose)
+                "events": "Warning events and rollouts" + where, "graph": f"the objects around the candidates{where}",
+                "spec": "the request path's workload spec" + where}.get(purpose, purpose)
 
     def _plan_after_issues(self) -> None:
         """The changes and events views of the namespace the question names in so many words, else of every namespace
@@ -925,6 +1021,148 @@ class Plan:
         self._rank()
         for ns in self._graph_namespaces()[0]:
             self.not_read.append({"what": f"the objects around the candidates of namespace {ns}", "why": why})
+
+    # -- ai.causeBriefPath: the request path
+
+    def _path_subject(self) -> Optional[Candidate]:
+        """The candidate whose request path the brief gives: the one the question names, else the first of the candidates
+        given that is a workload or a pod of a namespace."""
+        self._rank()
+        for c in [self._focus_candidate(), *self.candidates[:K_WITH_PATH]]:
+            if c is not None and c.key[1] and (c.key[0] in _WORKLOAD_KINDS or c.key[0] == "Pod"):
+                return c
+        return None
+
+    def _plan_path(self) -> None:
+        """The path's workload's spec, whose environment names the hosts it calls."""
+        subject = self._path_subject()
+        if subject is None:
+            return
+        kind, ns, name = subject.key
+        tool = next((t for t in ("k8s_get_resource_yaml", "k8s_describe_resource") if t in self.offered), "")
+        if not tool:
+            self.not_read.append({"what": self._what("spec", ns),
+                                  "why": "k8s_get_resource_yaml and k8s_describe_resource are not offered in this answer"})
+            return
+        self.queue.append((tool, {"resource_type": kind.lower(), "resource_name": name, "namespace": ns}, "spec", ns))
+
+    def _spec(self) -> Optional[Read]:
+        return next((r for r in self.reads if r.purpose == "spec"), None)
+
+    def _callee_hosts(self) -> list[tuple[str, str]]:
+        """The hosts the path's workload's environment calls (env_hosts of its spec read; [] without one)."""
+        spec = self._spec()
+        if spec is None or not spec.ok:
+            return []
+        if isinstance(spec.data, str):
+            return env_hosts(spec.tool, spec.data)
+        # a JSON answer: the object itself ("value": "..."), and the texts it carries (a YAML or describe text in a field)
+        texts = [s for s in _texts(spec.data) if "\n" in s]
+        return env_hosts(spec.tool, "\n".join([json.dumps(spec.data, ensure_ascii=False), *texts]))
+
+    def _known_namespaces(self) -> set[str]:
+        """The namespaces the brief's reads named: the issue entries', the summary's and those whose objects it read."""
+        known = {e.key[1] for e in self.entries if e.key[1]}
+        known |= set((self.summary or {}).get("namespaces") or {})
+        known |= {r.namespace for r in self.reads if r.purpose == "graph" and r.namespace}
+        return known
+
+    def _plan_path_graph(self) -> None:
+        """The objects of one namespace a host of the environment names (service.namespace) that the graphs did not read,
+        when the brief's reads named that namespace (a host's label alone is never a namespace to read)."""
+        if "resource_graph" not in self.offered:
+            return
+        read = {r.namespace for r in self.reads if r.purpose == "graph"}
+        known = self._known_namespaces()
+        for _name, ns in self._callee_hosts():
+            if ns and ns in known and ns not in read:
+                self.queue.append(("resource_graph", {"namespace": ns}, "graph", ns))
+                return
+
+    def _hop(self, graph: Graph, sid: str, start: Optional[datetime], changes: Sequence[Change],
+             warnings: Sequence[WarningEvent]) -> dict:
+        """One Service of the path: the pods it selects and how many are ready, the workloads they belong to, the
+        NetworkPolicies that select them, their recent Warning events (reason, count, last) and the changes near the
+        start of the objects around it (names only)."""
+        key = graph.key_of(sid)
+        pods = graph.targets("selects", [sid])
+        total = ready = 0
+        for p in pods:
+            n = graph.nodes.get(p) or {}
+            count = n.get("count") if n.get("group") and isinstance(n.get("count"), int) else 1
+            total += count
+            ready += count if n.get("group") or _ready(n) else 0
+        out: dict[str, Any] = {"service": _said(key), "pods_selected": total, "ready_pods": ready}
+        owners = list(dict.fromkeys(_said(graph.key_of(o)) for p in pods if (o := graph.owner_of(p))))
+        if owners:
+            out["workloads"] = owners[:2]
+        if pods:  # an empty list says no NetworkPolicy selects its pods
+            out["network_policies"] = _names(graph, graph.sources("network_policy", pods), "NetworkPolicy")[:NAMES_PER_LIST]
+        pod_keys = {graph.key_of(p) for p in pods}
+        around = {key, *pod_keys, *(graph.key_of(o) for p in pods if (o := graph.owner_of(p))),
+                  *(graph.key_of(m) for m in graph.targets("mounts", pods)),
+                  *(graph.key_of(x) for x in graph.sources("network_policy", pods))}
+        mine = [w for w in warnings if w.key in around]
+        if mine:
+            out["warnings"] = [{k: v for k, v in w.items() if k != "message"} for w in _warning_lines(mine)][:2]
+        near = [ch for ch in changes if ch.key in around and ch.what != _RESTART and ch.when is not None
+                and (start is None or start - NEAR_BEFORE <= ch.when <= start + SLACK)]
+        near.sort(key=lambda ch: abs((start - ch.when).total_seconds()) if start else 0)
+        if near:
+            out["changes"] = [{k: v for k, v in ch.shown(start).items() if k != "note"} for ch in near[:PATH_CHANGES]]
+        return out
+
+    def _path(self) -> Optional[dict]:
+        """The path section (the module's doc), or None when the switch is off or no candidate is a workload or pod."""
+        if not self.path:
+            return None
+        subject = self._path_subject()
+        if subject is None:
+            return None
+        kind, ns, name = subject.key
+        out: dict[str, Any] = {"of": _said(subject.key),
+                               "from": "the workload the question names" if subject.entry is self.focus else "the first candidate"}
+        graph = self._graph(ns)
+        changes, _near = self._changes()
+        warnings = self._warnings()
+        start = subject.start
+        if graph is None:
+            out["in_front"] = "not read"
+        else:
+            node = graph.id_of(subject.key)
+            pods = [node] if kind == "Pod" and node else (graph.pods_of(node) if node else [])
+            fronts = graph.sources("selects", pods)
+            out["in_front"] = [self._hop(graph, s, start, changes, warnings) for s in fronts[:PATH_HOPS]]
+            if pods:
+                out["network_policies"] = _names(graph, graph.sources("network_policy", pods), "NetworkPolicy")[:NAMES_PER_LIST]
+        spec = self._spec()
+        if spec is None or not spec.ok:
+            out["calls"] = "not read"
+        else:
+            calls, unlisted = [], 0
+            front = {h["service"] for h in out["in_front"]} if isinstance(out["in_front"], list) else set()
+            for host, hint in self._callee_hosts():
+                where = hint if hint else ns
+                g = self._graph(where)
+                sid = g.id_of(("Service", where, host)) if g is not None else None
+                if sid is None:
+                    unlisted += 1
+                    continue
+                if _said(("Service", where, host)) in front or len(calls) >= PATH_HOPS:
+                    continue
+                hop = self._hop(g, sid, start, changes, warnings)
+                keys = {("Service", where, host)} | {g.key_of(o) for p in g.targets("selects", [sid]) if (o := g.owner_of(p))}
+                rank = next((i for i, c in enumerate(self.candidates[:K_WITH_PATH], 1) if c.key in keys), None)
+                if rank:
+                    hop["candidate"] = rank  # the rank of a candidate given above that is this Service or its workload
+                calls.append(hop)
+            out["calls"] = calls
+            if unlisted:
+                out["hosts_not_listed"] = unlisted  # hosts its environment names that no read listed as a Service
+        dns = [c.entry.id for c in self.candidates + self.symptoms if c.entry.data.get("why") == "dns"]
+        if dns:
+            out["dns"] = dns[:2]
+        return out
 
     # -- scope and ranking
 
@@ -1059,17 +1297,24 @@ class Plan:
             why = self.stopped or "issues was not read"
             return Brief("", {"given": False, "why": why, "reads": len(self.reads), "seconds": elapsed})
         self._rank()
-        shown = self.candidates[:K]
+        path = self._path()  # ai.causeBriefPath: None when off, then the brief is what it was
+        shown = self.candidates[:K if path is None else K_WITH_PATH]
         focus = self._focus_candidate()
         if focus is not None and focus not in shown:
             shown.append(focus)
         doc = self._doc(shown)
+        if path is not None:
+            doc = _with_path(doc, path)
         text, cut = fit(doc, limit)
         names = [c.entry.id for c in shown[: len(doc.get("candidates") or [])]]
         record = {"given": True, "chars": len(text), "reads": len(self.reads), "candidates": names,
                   "not_read": [n["what"] for n in doc.get("not_read") or []], "seconds": elapsed}
         if cut:
             record["cut"] = cut
+        if path is not None:
+            kept = doc.get("path") if isinstance(doc.get("path"), dict) else {}
+            record["path"] = {"of": path["of"], **{side: len(kept[side]) if isinstance(kept.get(side), list) else kept.get(side)
+                                                   for side in ("in_front", "calls")}}
         return Brief(text, record)
 
     def _doc(self, shown: Sequence[Candidate]) -> dict:
@@ -1161,6 +1406,16 @@ class Plan:
         return out
 
 
+def _with_path(doc: dict, path: dict) -> dict:
+    """The brief with the path section after its candidates and the header's words on it (ai.causeBriefPath)."""
+    out: dict[str, Any] = {}
+    for key, value in doc.items():
+        out[key] = HEAD + PATH_HEAD if key == "brief" else value
+        if key == "candidates":
+            out["path"] = path
+    return out
+
+
 def _why_of(data: Any) -> str:
     if isinstance(data, dict):
         if data.get("status") in ("not_permitted",):
@@ -1231,11 +1486,14 @@ def fit(doc: dict, limit: int) -> tuple[str, str]:
         ("candidates' pods and nodes", lambda d: _strip_context(d, ("pods", "nodes"))),
         ("change notes", lambda d: _strip_changes(d, "note")),
         ("older changes", lambda d: _pop_changes(d, 2)),
+        ("the path's warnings", lambda d: _strip_path(d, "warnings")),
+        ("the path's changes", lambda d: _strip_path(d, "changes")),
         ("warnings", lambda d: _strip_key(d, "warnings")),
         ("the summary's namespaces", lambda d: _strip_summary(d, "namespaces")),
         ("candidates' messages", lambda d: _strip_key(d, "other_message") or _shorten(d, "message", 80)),
         ("candidates' context", lambda d: _strip_context(d, ("services", "config_maps", "secrets", "claims", "used_by"))),
         ("changes", lambda d: _pop_changes(d, 1)),
+        ("the path's Services", lambda d: _pop_path(d)),
         ("candidates", lambda d: _pop_candidate(d)),
         ("the header", lambda d: _set(d, "brief", "Read by the server as the user before the first model call (call 0). "
                                                   "A candidate is a lead, not a cause.")),
@@ -1339,6 +1597,36 @@ def _strip_summary(d: dict, key: str) -> bool:
     if isinstance(d.get("summary"), dict) and key in d["summary"]:
         d["summary"].pop(key)
         return True
+    return False
+
+
+def _path_hops(d: dict) -> list[dict]:
+    """The Services of the path section, those it calls first (False for a brief without one)."""
+    path = d.get("path")
+    if not isinstance(path, dict):
+        return []
+    return [h for side in ("calls", "in_front") for h in (path.get(side) if isinstance(path.get(side), list) else [])
+            if isinstance(h, dict)]
+
+
+def _strip_path(d: dict, key: str) -> bool:
+    for h in reversed(_path_hops(d)):
+        if key in h:
+            h.pop(key)
+            return True
+    return False
+
+
+def _pop_path(d: dict) -> bool:
+    """The last Service of the path section (in front first, then those it calls), keeping one."""
+    path = d.get("path")
+    if not isinstance(path, dict) or len(_path_hops(d)) <= 1:
+        return False
+    for side in ("in_front", "calls"):
+        hops = path.get(side)
+        if isinstance(hops, list) and hops:
+            hops.pop()
+            return True
     return False
 
 

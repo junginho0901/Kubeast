@@ -21,6 +21,7 @@ from app.services.ai import attachments as attachments_mod
 from app.services.ai import budget as budget_mod
 from app.services.ai import cause_check
 from app.services.ai import cause_conclusion
+from app.services.ai import cause_counter
 from app.services.ai import cause_mode
 from app.services.ai import charts
 from app.services.ai import chat_steps
@@ -737,7 +738,7 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
     theirs for its hypotheses (cause_ledger), within the length less that number; on a Claude subscription it goes to
     `results` instead, the results its turn's requests carry (tool_turn.with_results). One that cannot be built leaves the
     messages as they were. Yields the reads' SSE events and sets cause.brief, which the answer's usage keeps."""
-    from app.services.ai import cause_brief
+    from app.services.ai import cause_brief, path_objects
     from app.services.ai.tools import brief_changes_view_on, brief_reads
 
     # the changes view with the mode itself, as an investigation's step 0 reads it with its own switch; the model's
@@ -766,6 +767,8 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
         cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
         return
     cause.brief = brief.record
+    if path_objects.on():  # ai.causePathObjects reads the path's Services from the brief the model gets
+        cause.brief_path = path_objects.brief_path(brief.text)
     if brief.text and results is not None:
         results.append(tool_turn.result_text(cause_brief.CALL_TOOL, plan.call_args(), cause.tagged(brief.text, number=0)))
     elif brief.text:
@@ -1121,13 +1124,19 @@ async def session_chat_stream(
                     cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=step, text=llm_text)
                     llm_text = cause.tagged(llm_text)  # its call number first, as the hypotheses name it
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
+                if cause is not None:
+                    cause.recut(name, llm_text, limits.tool_result_chars(service))
                 return events, tool_results.for_model(name, llm_text, limits.tool_result_chars(service))
 
             while True:
                 cc_prompt_chars = usage_acct.prompt_chars(request, tools)
                 # ai.causeMode: the block is held from its fence on, the answer in a note's run or while a note or conclusion may come
-                hold = cause is not None and bool(tools) and (concluding or bool(transcript) or cause.may_note())
-                screen = cause_mode.Screen(cause, hold=hold) if cause is not None else None
+                hold = cause is not None and bool(tools) and (
+                    concluding or bool(transcript) or cause.may_note() or cause.counter_flip)
+                # a run after a note starts a new paragraph where the answer so far shows text (a run's first piece carries none)
+                lead = "\n\n" if transcript and not again_run and any(
+                    kind == "text" and str(value).strip() for kind, value in parts) else ""
+                screen = cause_mode.Screen(cause, hold=hold, lead=lead) if cause is not None else None
                 run_turns, waiting = 0, False  # a call's latest turn (Claude Code counts turns at a run's end); a wait not ended
                 try:
                     async for event in service.client.claude_code.turn(
@@ -1158,6 +1167,8 @@ async def session_chat_stream(
                         if waiting:  # a run refused after its wait said it waited: the waiting line ends here
                             yield _QUEUED_OFF
                         if not concluding and (shown_draft := cause.shown(draft)):
+                            if any(kind == "text" and str(value).strip() for kind, value in parts):
+                                shown_draft = "\n\n" + shown_draft.lstrip("\n")  # as a run after a note starts (Screen lead)
                             yield f"data: {json.dumps({'content': shown_draft}, ensure_ascii=False)}\n\n"
                         break
                     log.error("Claude Code turn failed: %s", safe_error(cc_error))
@@ -1182,6 +1193,24 @@ async def session_chat_stream(
                 waited = hold and (cc_turn.finish_reason == "stop" or cut)
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - cc_turn.turns, draft=cc_turn.text)
                         if waited and not cut and cc_turn.text.strip() else None)
+                if note is None and waited and cc_turn.text.strip() and cause.counter:
+                    if not cut:
+                        # ai.causeCounterCheck, as the API-key loop asks it (cause_counter.py)
+                        note, counter_usage = await cause_counter.ask(
+                            service, cause, cc_turn.text, steps_left=max_turns() - turns_before - cc_turn.turns,
+                            usage=turn_usage)
+                        if counter_usage is not None:
+                            yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
+                    elif cause.counter_flip:  # an answer cut at its length gets no check; the first draft may still stand
+                        cause_counter.after_turn(cause, cc_turn.text, 0)
+                    if note is None and cause.counter_keep is not None:
+                        # the main cause changed with no call against the first: the first draft is the answer, the run's
+                        # own text is left out and its tool parts stay
+                        kept_text, cause.counter_keep = cause.counter_keep, None
+                        cc_turn.text = kept_text
+                        cc_turn.parts = (cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text"
+                                         else list(cc_turn.parts)) + [("text", kept_text)]
+                        screen.text, screen.at = kept_text, 0
                 again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
                 if note is None and ask_again and not asked_again and cc_turn.text.strip():
                     asked_again = True
@@ -1190,7 +1219,7 @@ async def session_chat_stream(
                 answer_apart = waited and note is None and again is None and concluding
                 drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
                 if note is None and not answer_apart and screen is not None and (
-                        rest := screen.end(final=cc_turn.finish_reason != "max_turns")):
+                        rest := screen.end(final=cc_turn.finish_reason != "max_turns", scope=again is None)):
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
                 usage_acct.add_usage(turn_usage, cc_turn.usage, prompt_chars=cc_prompt_chars)
                 turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
@@ -1204,12 +1233,14 @@ async def session_chat_stream(
                 else:
                     # ai.askOnceMore: the answer stays as shown; one more run reads with the tools, told nothing was read yet
                     asked_more = True
-                    parts = parts + (list(cc_turn.parts) if cause is None else cause.shown_parts(cc_turn.parts, answered=True))
+                    parts = parts + (list(cc_turn.parts) if cause is None
+                                     else cause.shown_parts(cc_turn.parts, answered=True, scope=False))
                     yield f"data: {json.dumps({'content': once_more.PARAGRAPH})}\n\n"  # as the saved answer parts them
                 again_run, told = note is None, note if note is not None else again
                 transcript += [{"role": "assistant", "content": cc_turn.text}, {"role": "user", "content": told}]
                 read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
-                request = messages + transcript[:-1] + [{"role": "user", "content": read + told}]
+                request = messages + transcript[:-1] + [{"role": "user", "content": read + (
+                    cause.language_line() if note is not None else "") + told}]
                 turns_before += cc_turn.turns
                 run_limit = max_turns() - turns_before
                 cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
@@ -1243,8 +1274,8 @@ async def session_chat_stream(
             stream_content = ""
             # ai.causeMode: while a note may still come, a call's text waits until the call has answered — an answer
             # a note is given for is not shown (cause_mode.Turn.note_before_answer)
-            cause_hold = (cause is not None and cause.may_note() and not final and bool(tools)
-                          and max_steps - iteration >= 2)
+            cause_hold = (cause is not None and bool(tools)
+                          and ((cause.may_note() and not final and max_steps - iteration >= 2) or cause.counter_flip))
             held = cause_hold or concluding
             cause_note = None
             try:
@@ -1358,6 +1389,20 @@ async def session_chat_stream(
                         raise openai_compatible.ToolCallAsText()
                     if cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip():
                         cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
+                        if cause_note is None and cause.counter:
+                            # ai.causeCounterCheck: one check of the main cause in a fresh context (cause_counter.py)
+                            cause_note, counter_usage = await cause_counter.ask(
+                                service, cause, stream_content, steps_left=max_steps - iteration, usage=turn_usage)
+                            if counter_usage is not None:
+                                yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
+                            if cause_note is None and cause.counter_keep is not None:
+                                # the main cause changed with no call against the first: the first draft is the answer
+                                stream_content, cause.counter_keep = cause.counter_keep, None
+                    elif cause_hold and not collected_tool_calls and cause.counter_flip and stream_content.strip():
+                        # an answer cut at its length gets no note or check; the first draft may still stand
+                        cause_counter.after_turn(cause, stream_content, 0)
+                        if cause.counter_keep is not None:
+                            stream_content, cause.counter_keep = cause.counter_keep, None
                     if cause_note is None and cause is None:
                         yield f"data: {json.dumps({'content': stream_content[shown:]}, ensure_ascii=False)}\n\n"
                     # an answer the conclusion is to take the place of waits; the text before calls is shown
@@ -1458,6 +1503,7 @@ async def session_chat_stream(
                         cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration,
                                      text=tool_message_content)
                         tool_message_content = cause.tagged(tool_message_content)  # its call number first (cause_ledger)
+                        cause.recut(function_name, tool_message_content, limits.tool_result_chars(service))
                     parts.append(("tool", call_id))
 
                     messages.append({
@@ -1527,17 +1573,19 @@ async def session_chat_stream(
                         if cont_finish_reason != "length":
                             break
 
-                if cause is not None and not concluding and (rest := cause.shown(assistant_content)[shown:]):
+                asking = ask_again and not asked_again and bool(assistant_content.strip())
+                # read before the answer's rest is shown: an answer asked about once more is not the one the loop ends with
+                again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
+                                             steps_left=max_steps - iteration) if asking else None
+                if cause is not None and not concluding and (rest := cause.shown(assistant_content, scope=again is None, sent=shown)[shown:]):
                     # ai.causeMode: the answer has ended: the ruled-out hypotheses in its block's place (cause_ledger);
                     # one the conclusion is to take the place of waits (below)
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
-                if ask_again and not asked_again and assistant_content.strip():
+                if asking:
                     asked_again = True
-                    again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
-                                                 steps_left=max_steps - iteration)
                     if again is not None:  # no tool was called: the loop goes on once, told so
                         asked_more = True
-                        kept_text = assistant_content if cause is None else cause.shown(assistant_content)
+                        kept_text = assistant_content if cause is None else cause.shown(assistant_content, scope=False)
                         parts.append(("text", kept_text))
                         if concluding:  # it waited for the conclusion: shown now, as it stays in the answer
                             yield f"data: {json.dumps({'content': kept_text}, ensure_ascii=False)}\n\n"
@@ -1561,11 +1609,13 @@ async def session_chat_stream(
             if written:
                 assistant_content = written
                 turn_finish_reason = conclusion.finish_reason or turn_finish_reason
+        looked = assistant_content
         if cause is not None:
             cause.keep(assistant_content)  # ai.causeMode: the checks the answer the loop ended with still fails, its hypotheses
             written, assistant_content = assistant_content, cause.shown(assistant_content)
-            if written != assistant_content and messages and messages[-1].get("content") == written:
-                messages[-1] = {**messages[-1], "content": assistant_content}  # as causeNaming's second look reads it
+            looked = cause.shown(written, scope=False)  # as causeNaming's second look reads it: no section under its block
+            if written != looked and messages and messages[-1].get("content") == written:
+                messages[-1] = {**messages[-1], "content": looked}
         if concluding and assistant_content:
             # the conclusion's answer, or the reading model's, which waited for it, as the chat shows it (cause_ledger)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
@@ -1579,7 +1629,7 @@ async def session_chat_stream(
             # of the model that wrote the answer
             wrote = conclusion is not None and conclusion.wrote
             before = dict(turn_usage)
-            more = await cause_check.second_look(service, conclusion.sent if wrote else messages, assistant_content,
+            more = await cause_check.second_look(service, conclusion.sent if wrote else messages, looked,
                                                  tool_calls_log, tools, turn_usage,
                                                  earlier=cc_results if delegated and not wrote else None,
                                                  writer=conclusion.writer if wrote else None)

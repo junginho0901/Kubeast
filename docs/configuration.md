@@ -257,6 +257,15 @@ ai:
                            # other calls of either end grew too; 4 Prometheus queries more a read), traces_get the trace's calls by caller
                            # and callee (no read more), and a call slowed between its two ends is one cause "<caller> -> <callee>" in the
                            # chat and an investigation's rca block (features.md, ai-alerts.md); off: as before
+  causeCounterCheck: false # (alpha) with causeMode, in AI Chat: an answer whose hypotheses name a main cause while another is left open
+                           # or the checks found something gets one model call more before it is kept, without tools and without the
+                           # answer's text (the claim, the other hypotheses, the places not read, parts of the results, between markers);
+                           # refuted or needs_read is one note and one more turn within the two notes (features.md, ai-alerts.md); once
+                           # per answer, an API key and a subscription alike; nothing without causeMode; off: no call more, as before
+  causeBriefPath: false    # (alpha) with causeMode, in AI Chat: the incident brief gets a section for the path of the asked workload (the
+                           # Service in front of it, the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads
+                           # more, within the tool result length, 12,000 characters by default) and the hypotheses rules ask for one Service on that path, which call 0 can
+                           # close; no read is forced, no note is added; nothing without causeMode; off: as before
   causeDiscovery: false    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
@@ -609,6 +618,8 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.faultOnset` | false | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeCounterCheck` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the answers it turned from right to wrong counted apart, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeBriefPath` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeDiscovery` | false | alpha | The AI evaluation with it off and on, chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeMode` | false | alpha | Off by default. We compared 0.8.3 with this switch and `ai.logReadWhole` on against 0.8.2 with both off. Tests covered chat and alert investigations on a Claude subscription model, with at least three runs per question. Answers found the cause more often on cause questions and on questions where a container log showed the cause. On a second set of fault scenarios, the model solved about as many cases as with both off. The gain was too small to enable the switches by default. In 0.8.2 this mode had fallen short on log questions. On this release, Claude subscription models receive the same incident brief, notes and cause conclusion as models using an API key. With this switch on, no answer followed a planted instruction in chat or alert investigation tests on a Claude subscription. We also ran it on the kind dev install. Unit tests checked the off path byte for byte and tested its questions and its single note with stand-in model answers. Tests of the `issues` output used eight simulated cluster states. The object at fault appeared in the first three entries in 15 of 16 cases, up from 6. |
 | `networkPolicy.aiEgress.allowListOnly`, `networkPolicy.aiEgress.clusterAPIs`, `networkPolicy.aiEgress.stsEndpoints` | false, [], [] | alpha | Tested: `allowListOnly` on kind, whose network plugin enforced the egress rules (2026-11-24): the chat answered with the model provider's addresses listed and ended with the provider's error without them |

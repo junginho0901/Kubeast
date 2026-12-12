@@ -180,6 +180,8 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
         })
         for c in calls:
             result = await run_tool(c.function.name, _args(c.function.arguments), step)
+            if cause is not None:
+                cause.recut(c.function.name, result, limits.tool_result_chars(service))
             messages.append({"role": "tool", "tool_call_id": c.id, "content": tool_results.for_model(c.function.name, result, limits.tool_result_chars(service))})
     return out
 
@@ -232,6 +234,8 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         run_turns = max(run_turns, step)  # Claude Code counts a run's turns at its end
         text = await run_tool(name, args, turns_before + step)
         results.append(result_text(name, args, text))
+        if cause is not None:
+            cause.recut(name, text, limits.tool_result_chars(service))
         return [], tool_results.for_model(name, text, limits.tool_result_chars(service))
 
     def report_before_note(err: Exception, what: str) -> ToolTurn:
@@ -270,7 +274,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
             break
         transcript += [{"role": "assistant", "content": out.answer}, {"role": "user", "content": note}]
         read = tool_results_text(results) + "\n\n" if results else ""
-        request = messages + transcript[:-1] + [{"role": "user", "content": read + note}]
+        request = messages + transcript[:-1] + [{"role": "user", "content": read + cause.language_line() + note}]
         turns_before += cc.turns
         cc = TurnResult()
     if out.answer:

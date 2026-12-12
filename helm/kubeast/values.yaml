@@ -423,7 +423,7 @@ ai:
   # investigation with call numbers names the call instead ([call N]) and the
   # row adds repeat_of_call.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  refuseRepeatedReads: false
+  refuseRepeatedReads: true
   # The metrics, log, trace and timeline tools say why an empty answer may be
   # empty where they did not, "M of N" for a cut answer (or that the total is
   # not known), and the window read when the call named none; a read tool's
@@ -435,7 +435,7 @@ ai:
   # One line of an investigation's prompt changes with it: an empty search ends
   # the search for that name, not the investigation.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  toolResultDetails: false
+  toolResultDetails: true
   # That namespace search alone: a k8s_find_resource search that matched
   # nothing, not in one namespace and not by a label, looks among the
   # namespaces' names (one list more) and, when one holds the words, says to
@@ -443,7 +443,7 @@ ai:
   # anywhere included, is as it is with toolResultDetails off; beside it, this
   # adds nothing. Off: the answers and the kubectl runs are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  findNamespaces: false
+  findNamespaces: true
   # AI Chat asks once more about an answer that called no tool and only says
   # what it will read (one short paragraph whose last sentence says it will
   # check or look, read from the answer alone): the model is told that nothing
@@ -461,7 +461,7 @@ ai:
   # issues lists the PolicyViolation findings last. By itself, or beside
   # toolResultDetails, whose own words stay. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation's 16_past_outage asked 70 minutes after, with it off and on (docs/configuration.md "Stages of new values").
-  pastHints: false
+  pastHints: true
   # k8s_get_pod_logs reads a container's whole log line by line as kubectl
   # prints it, from its first line (at most 64 MiB, 1,000,000 lines or 20 s;
   # past that the newest lines are read too and the answer says what was not
@@ -473,7 +473,7 @@ ai:
   # head_lines, summary, since_time and until_time are offered. Off: the last
   # 2,000 lines at most, as before.
   # Stage: alpha: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  logReadWhole: false
+  logReadWhole: true
   # traces_get answers one line per span in call order (start, duration, self
   # time, the time a client span spent outside the server span it called,
   # service, kind, name, error) instead of the spans with their attributes, so
@@ -489,7 +489,7 @@ ai:
   # masked); that line stays when the YAML above it is cut to what the model
   # reads. What names a Secret stays as kubectl prints it. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  yamlSpecFirst: false
+  yamlSpecFirst: true
   # What leaves for the model is masked first: credentials by key name
   # (password, token, api_key, dsn, ...) and by shape (AWS keys, private keys,
   # JWTs, credentials in URLs, Authorization values, API keys with a known
@@ -619,14 +619,14 @@ ai:
   # causeMode is on, whose incident brief reads them; the model's own calls in
   # the chat are still sent without the view.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  timelineChanges: false
+  timelineChanges: true
   # More of that view in a named namespace: Jobs made (with their CronJob), NetworkPolicy writes, Service writes of the
   # selector or ports and replica counts set, read as the user and as metadata only: four lists more a call, five where
   # the namespace may have a StatefulSet, none without a namespace. Adds to the view wherever it is served
   # (timelineChanges, alert investigations' changesFirst, or causeMode's incident brief); alone it opens nothing. Off: the
   # view is as it was; causeMode's incident brief still asks for these in its reads of a named namespace.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  timelineChangesMore: false
+  timelineChangesMore: true
   # ConfigMap and Secret writes edited in place, which start no rollout, no new pod and no event. The changes view answers
   # for each write of the window the data keys its last writer sets (managedFields: key names only, a Secret's too, never a
   # value), the managers that wrote it before and the workloads whose running pods use it (as a volume, through subPath or
@@ -640,7 +640,7 @@ ai:
   # investigations' changesFirst, whose step 0 answer then has it, or causeMode's incident brief); the chat's line and the near_time argument come with
   # timelineChanges only. Off: the view, the issue check, the tools and the instructions are as they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  quietChanges: false
+  quietChanges: true
   # The chat's rules for a question that asks why something is broken: what to
   # check before answering (whether the symptom was there, what changed as a
   # candidate only, the caller's and the callee's logs, a crashing pod's
@@ -673,7 +673,7 @@ ai:
   # is read. The floating chat and the MCP server get those results, not the
   # instructions. Off: the instructions and the results are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  faultOnset: false
+  faultOnset: true
   # How an answer names its causes, in AI Chat (in words, or in a form the
   # question asks for) and in an alert investigation's rca block: the object
   # that holds what is wrong (a changed ConfigMap, Secret, policy, Job, node or
@@ -706,6 +706,49 @@ ai:
   # instruction changes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   edgeGap: false
+  # With causeMode, in AI Chat: before an answer is kept whose hypotheses name
+  # a main cause while another hypothesis is left open or the checks found
+  # something, one model call more checks that cause in a fresh context: no
+  # tools and not the answer's text, only the claim, the other hypotheses, the
+  # places no call read and parts of the calls' results code picks, between
+  # markers. Its answer is read for supported, refuted (with a call) or
+  # needs_read (with a tool and an object); the last two are one note and one
+  # more turn, within the two notes an answer may get. Once per answer at
+  # most, the same with an API key and on a Claude subscription; the saved
+  # answer's usage keeps what it said (cause_counter). Nothing without
+  # causeMode. Off: no call more, as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeCounterCheck: true
+  # With causeMode: the objects on the symptom's way that the results so far
+  # name (the Service in front of the failing pods, the Services it calls and
+  # their workloads' logs, the failing workload's spec, the admission webhook
+  # configurations when a result shows admission changing or refusing an
+  # object, the cluster DNS ConfigMap when names do not resolve, the objects
+  # issue rows mark) are counted by name: a list of the kind or a read of
+  # another object of that kind no longer reads that axis, and the note before
+  # the answer names up to four not opened. With causeBriefPath a Service of
+  # the path is closed only with a read of it. No read of its own, within the
+  # two notes an answer may get. Nothing without causeMode. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causePathObjects: false
+  # With causeMode, in AI Chat: the incident brief gets a section for the path
+  # of the asked workload (the Service in front of it, the Services it calls:
+  # ready pods, NetworkPolicy, Warning events, changes; two reads more, within
+  # the tool result length, 12,000 characters by default) and the hypotheses rules ask for one Service on that
+  # path, which call 0 can close as ruled_out. No read is forced and no note
+  # is added for a missing one. The saved answer's usage keeps a count (path).
+  # Nothing without causeMode. Off: no section, no rule, as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeBriefPath: true
+  # With causeMode: the answer in AI Chat ends with a section the server writes
+  # from the calls' arguments and the heads of their results: what each log,
+  # metric, event, timeline and trace read covered (lines, window, cut), and
+  # how many reads of the state now; an alert investigation's report ends with
+  # the same lines. One rule line asks to write a step of the cause no result
+  # shows as inferred. No call or read more. Nothing without causeMode.
+  # Off: no section, no rule, as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeReadScope: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one
@@ -724,7 +767,7 @@ ai:
   # "few calls, one source" lines there; two rule cards change. Off: no read,
   # answer, card or instruction changes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeDiscovery: false
+  causeDiscovery: true
   # The cause question mode. A question in AI Chat that asks why something
   # fails or is slow, what the root cause is or what is wrong, or asks for the
   # problems of a cluster or namespace (English or Korean, and not one that
@@ -757,7 +800,7 @@ ai:
   # timelineChangesMore's lists. Other questions, the floating chat and the MCP
   # server are as before. Off: everything as before.
   # Stage: alpha: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeMode: false
+  causeMode: true
   # Provider claude-code: the chat with a Claude Pro/Max subscription instead of
   # an API key. Claude Code makes each model call and the chat's own tools answer
   # its tool calls (same tools, approval card for writes, masking and audit).
