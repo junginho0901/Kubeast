@@ -260,22 +260,22 @@ func buildToolRegistry() map[string]ToolDefinition {
 	})
 	register(ToolDefinition{
 		Name:        "logsearch",
-		Description: "Search the cluster's log store (Loki) through Kubeast — also pods that no longer exist",
+		Description: logWords("Search the cluster's log store (Loki) through Kubeast — also pods that no longer exist", victoriaLogsSearchDescription),
 		Handler:     handleLogSearch,
 	})
 	register(ToolDefinition{
 		Name:        "loki_query",
-		Description: "LogQL on the cluster's log store: newest lines, or series for a metric query (count_over_time, rate)",
+		Description: logWords("LogQL on the cluster's log store: newest lines, or series for a metric query (count_over_time, rate)", victoriaLogsQueryDescription),
 		Handler:     handleLokiQuery,
 	})
 	register(ToolDefinition{
 		Name:        "loki_labels",
-		Description: "Label names, or one label's values, on the cluster's log streams",
+		Description: logWords("Label names, or one label's values, on the cluster's log streams", victoriaLogsLabelsDescription),
 		Handler:     handleLokiLabels,
 	})
 	register(ToolDefinition{
 		Name:        "loki_patterns",
-		Description: "Log patterns of the selected streams (Loki's pattern ingester), most lines first",
+		Description: logWords("Log patterns of the selected streams (Loki's pattern ingester), most lines first", victoriaLogsPatternsDescription),
 		Handler:     handleLokiPatterns,
 	})
 	register(ToolDefinition{

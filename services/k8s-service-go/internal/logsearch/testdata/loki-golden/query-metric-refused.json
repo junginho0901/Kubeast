@@ -1,0 +1,45 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/query_range",
+      "query": [
+        [
+          "direction",
+          "backward"
+        ],
+        [
+          "end",
+          "1795136400000000000"
+        ],
+        [
+          "limit",
+          "20"
+        ],
+        [
+          "query",
+          "sum(count_over_time({k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"}[5m]))"
+        ],
+        [
+          "start",
+          "1795132800000000000"
+        ],
+        [
+          "step",
+          "60"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "lines": null,
+    "truncated": false,
+    "oldest": "0001-01-01T00:00:00Z",
+    "newest": "0001-01-01T00:00:00Z",
+    "bytes": 0,
+    "effectiveQuery": "sum(count_over_time({k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"}[5m]))"
+  },
+  "error": "only log queries are run here, not metric queries (the store answered with \"matrix\")"
+}

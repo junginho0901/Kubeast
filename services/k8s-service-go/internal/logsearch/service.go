@@ -128,7 +128,7 @@ type serviceReads struct {
 // queue waiting for it, or not at all without wait. The read has timeout from
 // the place taken, and closing the answer's body ends it and gives the place
 // back. An answer of the API server itself comes back as a ServiceError.
-func (r *serviceReads) get(ctx context.Context, svc ServiceRef, tenant, path string, params url.Values, wait bool) (*http.Response, error) {
+func (r *serviceReads) getWith(ctx context.Context, svc ServiceRef, headers map[string]string, path string, params url.Values, wait bool) (*http.Response, error) {
 	if r == nil || r.client == nil || r.allowed == nil {
 		return nil, errServiceReadsOff
 	}
@@ -145,7 +145,7 @@ func (r *serviceReads) get(ctx context.Context, svc ServiceRef, tenant, path str
 	}
 	rctx, cancel := context.WithTimeout(ctx, r.timeout)
 	done := func() { cancel(); release() }
-	resp, err := r.send(rctx, svc, tenant, path, params)
+	resp, err := r.send(rctx, svc, headers, path, params)
 	if err != nil {
 		done()
 		return nil, err
@@ -168,7 +168,7 @@ func (r *serviceReads) get(ctx context.Context, svc ServiceRef, tenant, path str
 
 // send is get's request on a client of the person in ctx, following a redirect
 // only within svc's path on the same API server.
-func (r *serviceReads) send(ctx context.Context, svc ServiceRef, tenant, path string, params url.Values) (*http.Response, error) {
+func (r *serviceReads) send(ctx context.Context, svc ServiceRef, headers map[string]string, path string, params url.Values) (*http.Response, error) {
 	host, client, err := r.client(ctx)
 	if err != nil {
 		return nil, err
@@ -182,8 +182,8 @@ func (r *serviceReads) send(ctx context.Context, svc ServiceRef, tenant, path st
 		return nil, err
 	}
 	hreq.Header.Set("Accept", "application/json")
-	if tenant != "" {
-		hreq.Header.Set("X-Scope-OrgID", tenant)
+	for k, v := range headers {
+		hreq.Header.Set(k, v)
 	}
 	// a copy: rest.HTTPClientFor can give http.DefaultClient
 	c := *client

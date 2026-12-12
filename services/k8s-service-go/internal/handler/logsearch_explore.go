@@ -153,7 +153,7 @@ func (h *Handler) serveLogLabels(w http.ResponseWriter, r *http.Request, namespa
 	var window logsearch.Request
 	prepare := func() (err error) {
 		if window, err = h.logReadWindow(r, string(id), namespace); err == nil {
-			err = logsearch.CheckLabelName(r.URL.Query().Get("label"))
+			err = h.logSearch.ConfigOf(r.Context(), string(id)).CheckLabelName(r.URL.Query().Get("label"))
 		}
 		return err
 	}
@@ -237,7 +237,7 @@ func (h *Handler) serveLogQLSearch(w http.ResponseWriter, r *http.Request, names
 	}
 	var out logsearch.Result
 	var qerr error
-	if limit := h.logSearch.Config().QueryMaxBytes; limit > 0 {
+	if limit := h.logSearch.ConfigOf(r.Context(), req.Cluster).QueryMaxBytes; limit > 0 {
 		estimated, qerr = h.estimateLogQuery(r, req, limit)
 	}
 	if qerr == nil {

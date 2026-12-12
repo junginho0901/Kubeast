@@ -1,0 +1,45 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/patterns",
+      "query": [
+        [
+          "end",
+          "1795136400000000000"
+        ],
+        [
+          "query",
+          "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"}"
+        ],
+        [
+          "start",
+          "1795132800000000000"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "patterns": [
+      {
+        "pattern": "GET /healthz \u003c_\u003e",
+        "count": 10,
+        "first": "2025-10-14T12:00:00Z",
+        "last": "2025-10-14T12:01:00Z",
+        "level": "info"
+      },
+      {
+        "pattern": "boom \u003c_\u003e",
+        "count": 1,
+        "first": "2025-10-14T12:01:00Z",
+        "last": "2025-10-14T12:01:00Z",
+        "level": "error"
+      }
+    ],
+    "total": 2,
+    "truncated": false,
+    "effectiveQuery": "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"}"
+  }
+}

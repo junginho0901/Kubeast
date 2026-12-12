@@ -1,0 +1,64 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/query_range",
+      "query": [
+        [
+          "direction",
+          "backward"
+        ],
+        [
+          "end",
+          "1795136400000000000"
+        ],
+        [
+          "limit",
+          "20"
+        ],
+        [
+          "query",
+          "sum by (k8s_container_name) (count_over_time({k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"}[5m]))"
+        ],
+        [
+          "start",
+          "1795132800000000000"
+        ],
+        [
+          "step",
+          "60"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "lines": [],
+    "truncated": false,
+    "oldest": "0001-01-01T00:00:00Z",
+    "newest": "0001-01-01T00:00:00Z",
+    "bytes": 0,
+    "effectiveQuery": "sum by (k8s_container_name) (count_over_time({k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"}[5m]))",
+    "resultType": "matrix",
+    "series": [
+      {
+        "metric": {
+          "k8s_container_name": "app"
+        },
+        "points": [
+          {
+            "t": 1760443200,
+            "v": 3
+          },
+          {
+            "t": 1760443260,
+            "v": 5
+          }
+        ]
+      }
+    ],
+    "stepSeconds": 60,
+    "seriesTotal": 1
+  }
+}

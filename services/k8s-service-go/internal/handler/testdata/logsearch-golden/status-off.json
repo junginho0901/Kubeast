@@ -1,0 +1,5 @@
+{
+  "available": false,
+  "message": "log search is off (features.logSearch.enabled=false)",
+  "source": "none"
+}

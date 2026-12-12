@@ -3,7 +3,6 @@ package logsearch
 import (
 	"fmt"
 	"regexp"
-	"strconv"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
@@ -103,34 +102,5 @@ func (c Config) NormalizeRange(start, end *time.Time, limit *int, now time.Time)
 // With Labels.PodInMetadata the pod matcher follows the selector as a label
 // filter, which reads structured metadata: {…} | pod="…".
 func (c Config) LogQL(req Request, clusterValue string) string {
-	m := c.scope(clusterValue, req.Namespace, req.HiddenNamespace)
-	var pod *Matcher
-	switch {
-	case req.Pod != "":
-		pod = &Matcher{Name: c.Labels.Pod, Value: req.Pod}
-	case req.WorkloadKind != "":
-		pod = &Matcher{Name: c.Labels.Pod, Value: (&anomaly.Workload{Kind: req.WorkloadKind, Name: req.WorkloadName}).PodPattern(), Regex: true}
-	}
-	if pod != nil && !c.Labels.PodInMetadata {
-		m = append(m, *pod)
-	}
-	if req.Container != "" {
-		m = append(m, Matcher{Name: c.Labels.Container, Value: req.Container})
-	}
-	q := string(append(appendMatchers([]byte{'{'}, m), '}'))
-	if pod != nil && c.Labels.PodInMetadata {
-		q = string(pod.appendTo([]byte(q + " | ")))
-	}
-	switch {
-	case req.Text == "":
-	case req.Regex && req.IgnoreCase:
-		q += " |~ " + strconv.Quote("(?i)"+req.Text)
-	case req.Regex:
-		q += " |~ " + strconv.Quote(req.Text)
-	case req.IgnoreCase:
-		q += " |~ " + strconv.Quote("(?i)"+regexp.QuoteMeta(req.Text))
-	default:
-		q += " |= " + strconv.Quote(req.Text)
-	}
-	return q
+	return c.Selection(req, clusterValue).LogQL()
 }

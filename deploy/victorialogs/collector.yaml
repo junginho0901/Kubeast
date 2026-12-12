@@ -1,0 +1,75 @@
+# A second OpenTelemetry Collector per kind cluster (namespace otel-vl, beside the Loki kit's `otel`): it tails the same
+# container logs (/var/log/pods) and sends them to VictoriaLogs over OTLP HTTP. The container parser reads the pod,
+# namespace and container from the file path. scripts/kind-victorialogs.sh fills CLUSTER_NAME (k8s.cluster.name) and VL_OTLP.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: otel-vl
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector
+  namespace: otel-vl
+data:
+  config.yaml: |
+    receivers:
+      file_log:
+        include: [/var/log/pods/*/*/*.log]
+        exclude: [/var/log/pods/otel_*/*/*.log, /var/log/pods/otel-vl_*/*/*.log, /var/log/pods/loki_*/*/*.log, /var/log/pods/victorialogs_*/*/*.log]
+        start_at: end
+        include_file_path: true
+        operators:
+          - type: container
+    processors:
+      resource:
+        attributes:
+          - {key: k8s.cluster.name, value: CLUSTER_NAME, action: upsert}
+      batch:
+        timeout: 2s
+    exporters:
+      otlp_http:
+        logs_endpoint: VL_OTLP
+    service:
+      telemetry:
+        logs: {level: warn}
+      pipelines:
+        logs:
+          receivers: [file_log]
+          processors: [resource, batch]
+          exporters: [otlp_http]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: otel-collector
+  namespace: otel-vl
+spec:
+  selector:
+    matchLabels: {app: otel-collector}
+  template:
+    metadata:
+      labels: {app: otel-collector}
+    spec:
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector-contrib:0.166.0
+          imagePullPolicy: IfNotPresent
+          args: ["--config=/etc/otel/config.yaml"]
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            # /var/log/pods is readable by root only on kind nodes.
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL], add: [DAC_READ_SEARCH]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/otel}
+            - {name: pods, mountPath: /var/log/pods, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: otel-collector}
+        - name: pods
+          hostPath: {path: /var/log/pods}

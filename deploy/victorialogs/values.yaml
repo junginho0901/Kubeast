@@ -1,0 +1,16 @@
+# VictoriaLogs for kind (scripts/kind-victorialogs.sh): chart vm/victoria-logs-single 0.13.14, image of the chart
+# (v1.55.0), no disk, no Vector (the collector in deploy/victorialogs/collector.yaml sends the logs over OTLP).
+# A NodePort lets the main kind cluster reach it by the store cluster's container name, as the Loki kit does.
+vector:
+  enabled: false
+server:
+  persistentVolume:
+    enabled: false
+  retentionPeriod: 1d
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  service:
+    type: NodePort
+    servicePort: 9428
+    nodePort: 31428

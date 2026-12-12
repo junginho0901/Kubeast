@@ -1,0 +1,33 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/index/stats",
+      "query": [
+        [
+          "end",
+          "1795136400000000000"
+        ],
+        [
+          "query",
+          "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"}"
+        ],
+        [
+          "start",
+          "1795132800000000000"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "effective": "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_container_name=\"app\"} |= \"x\"",
+    "volume": {
+      "streams": 3,
+      "chunks": 4,
+      "entries": 1000,
+      "bytes": 2048
+    }
+  }
+}

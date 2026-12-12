@@ -1,0 +1,59 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/query",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "limit",
+          "100"
+        ],
+        [
+          "query",
+          "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} _msg:~\"(?i)BOOM\""
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": "{\"_msg\":\"BOOM again 78\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:40:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n{\"_msg\":\"boom happened in handler 77\",\"_stream\":\"{k8s.cluster.name=\\\"kubeast\\\",k8s.container.name=\\\"app\\\",k8s.namespace.name=\\\"apps\\\",k8s.pod.name=\\\"web-0\\\",service.name=\\\"web\\\"}\",\"_stream_id\":\"0000000000000000e41a7975549003b6ce36c90ad0347ead\",\"_time\":\"2026-12-08T01:25:00Z\",\"k8s.cluster.name\":\"kubeast\",\"k8s.container.name\":\"app\",\"k8s.namespace.name\":\"apps\",\"k8s.pod.name\":\"web-0\",\"service.name\":\"web\"}\n"
+    }
+  ],
+  "result": {
+    "lines": [
+      {
+        "ts": "2026-12-08T01:40:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "BOOM again 78",
+        "service": "web"
+      },
+      {
+        "ts": "2026-12-08T01:25:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "boom happened in handler 77",
+        "service": "web"
+      }
+    ],
+    "truncated": false,
+    "oldest": "2026-12-08T01:25:00Z",
+    "newest": "2026-12-08T01:40:00Z",
+    "bytes": 0
+  }
+}

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
@@ -47,6 +48,9 @@ type Store struct {
 	// ClusterLabel is the value of Labels.Cluster the cluster's streams carry
 	// in this store; "" = the store holds this cluster only, so no matcher.
 	ClusterLabel string
+	// Kind is the store's kind ("loki" or "victorialogs"), from the prefix of a
+	// registered address or Service; "" = the deployment's Backend.
+	Kind string
 	// Service, when set, is a Loki Service in the cluster, read through its
 	// API server's services/proxy as the person asking; URL, AuthHeader and
 	// Registered are then not used.
@@ -196,6 +200,63 @@ func parseClusters(raw string) map[string]string {
 
 var labelName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
+// fieldName is a VictoriaLogs field name the console takes: dots allowed (k8s.namespace.name).
+var fieldName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]*$`)
+
+var tenantForm = regexp.MustCompile(`^[0-9]{1,10}(:[0-9]{1,10})?$`)
+
+// VictoriaLogs is whether the store is VictoriaLogs (LOG_SEARCH_BACKEND), else Loki.
+func (c Config) VictoriaLogs() bool { return c.Backend == "victorialogs" }
+
+// asKind is c as it reads a store of kind k: c itself when its Backend is k, else a copy with that kind's default
+// label names and no tenant, pod-in-metadata or byte estimate of the other kind.
+func (c Config) asKind(k string) Config {
+	if c.Backend == k {
+		return c
+	}
+	c.Backend, c.Tenant, c.QueryMaxBytes = k, "", 0
+	if k == cluster.LogStoreKindVictoriaLogs {
+		c.Labels = Labels{Cluster: "k8s.cluster.name", Namespace: "k8s.namespace.name", Pod: "k8s.pod.name", Container: "k8s.container.name", Service: "service.name"}
+	} else {
+		c.Labels = Labels{Cluster: "k8s_cluster_name", Namespace: "k8s_namespace_name", Pod: "k8s_pod_name", Container: "k8s_container_name", Service: "service_name"}
+	}
+	return c
+}
+
+// CheckLabelName refuses a label (field) name the store would not take ("" = none asked).
+func (c Config) CheckLabelName(name string) error {
+	if !c.VictoriaLogs() {
+		return CheckLabelName(name)
+	}
+	if name != "" && !fieldName.MatchString(name) {
+		return fmt.Errorf("%w: field name %q", ErrInvalidLogQL, name)
+	}
+	return nil
+}
+
+// ParseTenant reads a VictoriaLogs tenant, AccountID or AccountID:ProjectID (numbers up to 4294967295): "" is none (no
+// header is sent), a lone AccountID has ProjectID 0.
+func ParseTenant(t string) (account, project string, err error) {
+	if t == "" {
+		return "", "", nil
+	}
+	if !tenantForm.MatchString(t) {
+		return "", "", fmt.Errorf("tenant %q is not AccountID or AccountID:ProjectID", t)
+	}
+	a, p, _ := strings.Cut(t, ":")
+	if p == "" {
+		p = "0"
+	}
+	for _, n := range []*string{&a, &p} {
+		v, err := strconv.ParseUint(*n, 10, 32)
+		if err != nil {
+			return "", "", fmt.Errorf("tenant %q: %s is past 4294967295", t, *n)
+		}
+		*n = strconv.FormatUint(v, 10)
+	}
+	return a, p, nil
+}
+
 // global is the deployment-wide store.
 func (c Config) global() Store { return Store{URL: c.URL, AuthHeader: c.AuthHeader, Tenant: c.Tenant} }
 
@@ -203,8 +264,8 @@ func (c Config) global() Store { return Store{URL: c.URL, AuthHeader: c.AuthHead
 // beyond one cluster's streams. Only called when Enabled. No URL and no
 // clusters is fine: every cluster then names its own store.
 func (c Config) Validate() error {
-	if c.Backend != "loki" {
-		return fmt.Errorf("LOG_SEARCH_BACKEND %q: only \"loki\" is supported", c.Backend)
+	if c.Backend != "loki" && c.Backend != "victorialogs" {
+		return fmt.Errorf("LOG_SEARCH_BACKEND %q: only \"loki\" or \"victorialogs\" is supported", c.Backend)
 	}
 	if c.URL == "" && len(c.Clusters) > 0 {
 		return fmt.Errorf("LOG_SEARCH_CLUSTERS lists clusters but LOG_SEARCH_URL is empty")
@@ -212,16 +273,33 @@ func (c Config) Validate() error {
 	if c.URL != "" && !strings.HasPrefix(c.URL, "http://") && !strings.HasPrefix(c.URL, "https://") {
 		return fmt.Errorf("LOG_SEARCH_URL must be an http(s) URL")
 	}
-	for name, v := range map[string]string{"namespace": c.Labels.Namespace, "pod": c.Labels.Pod, "container": c.Labels.Container} {
-		if !labelName.MatchString(v) {
-			return fmt.Errorf("log search label for %s %q is not a label name", name, v)
+	if c.VictoriaLogs() {
+		for _, f := range []struct {
+			key, name string
+			optional  bool
+		}{{"namespace", c.Labels.Namespace, false}, {"pod", c.Labels.Pod, false}, {"container", c.Labels.Container, false}, {"cluster", c.Labels.Cluster, true}, {"service", c.Labels.Service, true}} {
+			if !(f.optional && f.name == "") && !fieldName.MatchString(f.name) {
+				return fmt.Errorf("features.logSearch.labels.%s %q: VictoriaLogs field names are letters, digits, _ and . (starting with a letter or _)", f.key, f.name)
+			}
 		}
-	}
-	if c.Labels.Cluster != "" && !labelName.MatchString(c.Labels.Cluster) {
-		return fmt.Errorf("log search cluster label %q is not a label name", c.Labels.Cluster)
-	}
-	if c.Labels.Service != "" && !labelName.MatchString(c.Labels.Service) {
-		return fmt.Errorf("log search service label %q is not a label name", c.Labels.Service)
+		if c.QueryMaxBytes > 0 {
+			return fmt.Errorf("features.logSearch.queryMaxBytes reads Loki's index stats, which VictoriaLogs does not have: set it to 0")
+		}
+		if _, _, err := ParseTenant(c.Tenant); err != nil {
+			return fmt.Errorf("features.logSearch.tenant %q: VictoriaLogs takes AccountID or AccountID:ProjectID (numbers up to 4294967295)", c.Tenant)
+		}
+	} else {
+		for name, v := range map[string]string{"namespace": c.Labels.Namespace, "pod": c.Labels.Pod, "container": c.Labels.Container} {
+			if !labelName.MatchString(v) {
+				return fmt.Errorf("log search label for %s %q is not a label name", name, v)
+			}
+		}
+		if c.Labels.Cluster != "" && !labelName.MatchString(c.Labels.Cluster) {
+			return fmt.Errorf("log search cluster label %q is not a label name", c.Labels.Cluster)
+		}
+		if c.Labels.Service != "" && !labelName.MatchString(c.Labels.Service) {
+			return fmt.Errorf("log search service label %q is not a label name", c.Labels.Service)
+		}
 	}
 	if c.URL != "" && len(c.Clusters) == 0 {
 		return fmt.Errorf("LOG_SEARCH_CLUSTERS lists no cluster (Kubeast cluster ID → cluster label value)")

@@ -1,4 +1,4 @@
-// What the read tools add with AI_PAST_HINTS (chart ai.pastHints, off by default) for a question about something that is
+// What the read tools add with AI_PAST_HINTS (chart ai.pastHints, on in the chart, off without the env) for a question about something that is
 // over: an event read that holds nothing, or nothing but PolicyViolation events, names the reads that reach further back;
 // a pod log read without a line says from when to when the lines that exist run (two or three more reads of the log, a
 // line's time each); issues lists the PolicyViolation findings last. Off, the answers are as they were.
@@ -39,8 +39,15 @@ func pastReads(namespace string) string {
 	if dns1123LabelRe.MatchString(namespace) {
 		logs, series = `{k8s_namespace_name="`+namespace+`"}`, `{namespace="`+namespace+`"}`
 	}
+	filter := ` |~ "(?i)error|refused|timeout" (loki_labels has the label names)`
+	if logStoreIsVictoriaLogs() {
+		logs, filter = `{k8s.namespace.name=~".+"}`, victoriaLogsPastReadsFilter
+		if dns1123LabelRe.MatchString(namespace) {
+			logs = `{k8s.namespace.name="` + namespace + `"}`
+		}
+	}
 	return " What reaches further back, over a window that holds that time: loki_query (where offered) " + logs +
-		` |~ "(?i)error|refused|timeout" (loki_labels has the label names); prometheus_query (where offered) with range=true, kube_deployment_spec_replicas` +
+		filter + `; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas` +
 		series + " and kube_statefulset_replicas" + series + ", whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total" +
 		series + "."
 }

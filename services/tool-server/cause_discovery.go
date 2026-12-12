@@ -1,4 +1,4 @@
-// What the AI tools answer with AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, off by default), so a cause that is not the
+// What the AI tools answer with AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, on in the chart, off without the env), so a cause that is not the
 // first or loudest failure is in what the model reads: issues and anomaly_rank ask k8s-service for the Services' wiring
 // (with_discovery: a Service sending to the pods of several apps, to pods that do not declare its target port, or by a
 // selector not as last applied) and say what those rows mean. Off, nothing more is asked and the answers are as they

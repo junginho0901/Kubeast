@@ -1,0 +1,57 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/query_range",
+      "query": [
+        [
+          "direction",
+          "backward"
+        ],
+        [
+          "end",
+          "1795136400000000000"
+        ],
+        [
+          "limit",
+          "10"
+        ],
+        [
+          "query",
+          "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\", k8s_pod_name=\"web-0\", k8s_container_name=\"app\"} |~ \"(?i)boom\""
+        ],
+        [
+          "start",
+          "1795132800000000000"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "lines": [
+      {
+        "ts": "2025-10-14T12:00:00Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "hello trace-id=0af7651916cd43dd8448eb211c80319c",
+        "service": "web",
+        "traceId": "traced"
+      },
+      {
+        "ts": "2025-10-14T11:58:20Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "older",
+        "service": "web"
+      }
+    ],
+    "truncated": false,
+    "oldest": "2025-10-14T11:58:20Z",
+    "newest": "2025-10-14T12:00:00Z",
+    "bytes": 77
+  }
+}

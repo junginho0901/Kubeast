@@ -1,0 +1,24 @@
+# Kubeast values for log search on VictoriaLogs (scripts/kind-victorialogs.sh up prints the helm command).
+# The store is the VictoriaLogs in kubeast-b (deploy/victorialogs/values.yaml), reached by its container name on the kind
+# docker network through the NodePort; k8s-service's NetworkPolicy gets that network on the port. The label names are the
+# OpenTelemetry names with dots, which VictoriaLogs keeps. The hand-written query is LogsQL.
+features:
+  logSearch:
+    enabled: true
+    backend: victorialogs
+    logql: true
+    perUserPerMinute: 600
+    queryMaxBytes: 0
+    url: http://kubeast-b-control-plane:31428
+    labels:
+      cluster: k8s.cluster.name
+      namespace: k8s.namespace.name
+      pod: k8s.pod.name
+      container: k8s.container.name
+      service: service.name
+    # default = the seed lines' cluster value (smoke.sh reads them as Kubeast cluster "default"); self = the real pod logs
+    clusters:
+      self: kubeast
+      default: kind-dev
+    egressCIDRs:
+      - {cidr: 172.18.0.0/16, port: 31428}

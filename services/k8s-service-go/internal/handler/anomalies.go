@@ -568,7 +568,10 @@ const logSpare = 2
 // read of one line of that window, with a spare query, says whether the store has data for it.
 func (h *Handler) logChecks(r *http.Request, run func(func(context.Context)), budget *anomalyBudget, reads *storeReads, namespace string, wl *anomaly.Workload, win anomaly.Window, spare int) []anomaly.CheckResult {
 	id, _ := cluster.FromContext(r.Context())
-	cfg := h.logSearch.Config()
+	cfg := h.logSearch.ConfigOf(r.Context(), string(id))
+	if cfg.VictoriaLogs() {
+		return h.logChecksVL(r, run, budget, reads, namespace, wl, win, spare)
+	}
 	labels := anomaly.LogLabels{Pod: cfg.Labels.Pod, Container: cfg.Labels.Container}
 	selector := anomaly.LogSelector(labels, wl)
 	before := win.Before()

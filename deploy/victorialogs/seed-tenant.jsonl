@@ -1,0 +1,2 @@
+{"_time": "@M15@", "_msg": "tenant 12:34 line error", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-a", "k8s.pod.name": "web-a-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M14@", "_msg": "tenant 12:34 second line", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "vl-b", "k8s.pod.name": "web-b-1", "k8s.container.name": "api", "service.name": "web"}

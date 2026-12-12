@@ -1,0 +1,11 @@
+{
+  "body": {
+    "auth": false,
+    "available": true,
+    "cluster_label": "kubeast",
+    "label_name": "k8s_cluster_name",
+    "source": "global",
+    "tenant": ""
+  },
+  "code": 200
+}

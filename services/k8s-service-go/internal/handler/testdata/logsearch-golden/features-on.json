@@ -1,0 +1,10 @@
+{
+  "clusters": [
+    "self"
+  ],
+  "defaultRangeMinutes": 60,
+  "enabled": true,
+  "logql": false,
+  "maxLines": 100,
+  "maxRangeMinutes": 1440
+}

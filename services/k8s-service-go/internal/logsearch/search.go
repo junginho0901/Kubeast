@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/time/rate"
 
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
@@ -20,8 +21,12 @@ var ErrNotConfigured = errors.New("log search is not configured for this cluster
 // Searcher runs searches for the configured clusters and keeps the per-user
 // rate limit (per k8s-service replica).
 type Searcher struct {
-	cfg   Config
+	cfg Config
+	// lcfg is cfg as a Loki store is read (cfg itself when the deployment's Backend is loki).
+	lcfg Config
+	// store reads a Loki store and vl a VictoriaLogs one; each cluster's store says which (Store.Kind).
 	store *loki
+	vl    *vlogs
 
 	// OwnStore returns the store a cluster names for itself (nil = none) and
 	// OwnStoreClusters lists the clusters that name one; both nil = only the
@@ -58,7 +63,10 @@ func New(cfg Config) (*Searcher, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	s := &Searcher{cfg: cfg, store: newLoki(cfg), users: map[string]*rate.Limiter{}}
+	s := &Searcher{cfg: cfg, users: map[string]*rate.Limiter{}}
+	s.lcfg = cfg.asKind(cluster.LogStoreKindLoki)
+	s.store = newLoki(s.lcfg)
+	s.vl = newVlogs(cfg.asKind(cluster.LogStoreKindVictoriaLogs))
 	if cfg.Service != "" {
 		svc, _ := ParseService(cfg.Service) // Validate read it
 		s.service = &svc
@@ -69,11 +77,49 @@ func New(cfg Config) (*Searcher, error) {
 // Config returns the configuration the searcher was built with.
 func (s *Searcher) Config() Config { return s.cfg }
 
+// Kind is the kind of cluster id's log store; the deployment's Backend when the cluster has none.
+func (s *Searcher) Kind(ctx context.Context, id string) string {
+	if store, _, ok := s.resolve(ctx, id); ok {
+		return store.Kind
+	}
+	return s.cfg.Backend
+}
+
+// ConfigOf is the configuration cluster id's store is read with: its kind's label names.
+func (s *Searcher) ConfigOf(ctx context.Context, id string) Config {
+	if s.Kind(ctx, id) == cluster.LogStoreKindVictoriaLogs {
+		return s.vl.cfg
+	}
+	return s.lcfg
+}
+
+// backendTag is the kind a read's answer names: only where the cluster's store is VictoriaLogs or the deployment's default is.
+func (s *Searcher) backendTag(kind string) string {
+	if kind == cluster.LogStoreKindVictoriaLogs || s.cfg.Backend == cluster.LogStoreKindVictoriaLogs {
+		return kind
+	}
+	return ""
+}
+
+// BackendOf is what cluster id's answers and features name as its store's kind ("" = not named).
+func (s *Searcher) BackendOf(ctx context.Context, id string) string {
+	return s.backendTag(s.Kind(ctx, id))
+}
+
 // resolve picks cluster id's store and the value of the cluster label its
 // streams carry there: the cluster's own store (its URL, else its Service),
 // then the deployment's URL for the clusters it lists, then the deployment's
-// Service, a Loki in each cluster that holds that cluster's logs.
+// Service, a Loki in each cluster that holds that cluster's logs. A store
+// that names no kind is of the deployment's Backend.
 func (s *Searcher) resolve(ctx context.Context, id string) (Store, string, bool) {
+	store, value, ok := s.pick(ctx, id)
+	if ok && store.Kind == "" {
+		store.Kind = s.cfg.Backend
+	}
+	return store, value, ok
+}
+
+func (s *Searcher) pick(ctx context.Context, id string) (Store, string, bool) {
 	if s.OwnStore != nil {
 		if own := s.OwnStore(ctx, id); own != nil {
 			return s.readsOf(id, *own), own.ClusterLabel, true
@@ -185,8 +231,15 @@ func (s *Searcher) Search(ctx context.Context, req Request) (Result, error) {
 	if !ok {
 		return Result{}, ErrNotConfigured
 	}
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		res, err := s.vl.search(ctx, req, store, value)
+		res.HiddenNamespace = req.HiddenNamespace
+		res.Backend = s.backendTag(store.Kind)
+		return res, err
+	}
 	res, err := s.store.search(ctx, req, store, value)
 	res.HiddenNamespace = req.HiddenNamespace
+	res.Backend = s.backendTag(store.Kind)
 	return res, err
 }
 
@@ -216,12 +269,18 @@ func (s *Searcher) Query(ctx context.Context, req QueryRequest) (Result, error) 
 	if !ok {
 		return Result{}, ErrNotConfigured
 	}
-	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		res, err := s.vl.query(ctx, req, store, value)
+		res.Backend = s.backendTag(store.Kind)
+		return res, err
+	}
+	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {
 		return Result{}, err
 	}
 	res, err := s.store.rangeQuery(ctx, store, effective, req.Start, req.End, req.Limit, req.Forward, req.Step, req.Metric)
 	res.EffectiveQuery = effective
+	res.Backend = s.backendTag(store.Kind)
 	return res, err
 }
 
@@ -267,10 +326,20 @@ func (s *Searcher) Labels(ctx context.Context, req LabelsRequest) (LabelsResult,
 	if !ok {
 		return LabelsResult{}, ErrNotConfigured
 	}
-	if err := CheckLabelName(req.Label); err != nil {
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		if err := s.vl.cfg.CheckLabelName(req.Label); err != nil {
+			return LabelsResult{}, err
+		}
+		res, err := s.vl.labels(ctx, store, req, value)
+		res.Backend = s.backendTag(store.Kind)
+		return res, err
+	}
+	if err := s.lcfg.CheckLabelName(req.Label); err != nil {
 		return LabelsResult{}, err
 	}
-	return s.store.labels(ctx, store, req.Label, s.cfg.LogQL(Request{Namespace: req.Namespace, HiddenNamespace: req.HiddenNamespace}, value), req.Start, req.End)
+	res, err := s.store.labels(ctx, store, req.Label, s.lcfg.LogQL(Request{Namespace: req.Namespace, HiddenNamespace: req.HiddenNamespace}, value), req.Start, req.End)
+	res.Backend = s.backendTag(store.Kind)
+	return res, err
 }
 
 // CheckLabelName refuses a label name Loki would not take ("" = none asked).
@@ -288,12 +357,18 @@ func (s *Searcher) Patterns(ctx context.Context, req QueryRequest) (PatternsResu
 	if !ok {
 		return PatternsResult{}, ErrNotConfigured
 	}
-	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		res, err := s.vl.patterns(ctx, store, req, value)
+		res.Backend = s.backendTag(store.Kind)
+		return res, err
+	}
+	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {
 		return PatternsResult{}, err
 	}
 	res, err := s.store.patterns(ctx, store, effective, req.Start, req.End)
 	res.EffectiveQuery = effective
+	res.Backend = s.backendTag(store.Kind)
 	return res, err
 }
 
@@ -311,6 +386,9 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 	if s.OwnStore != nil && s.OwnStore(ctx, id) != nil {
 		source = "cluster"
 	}
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		return s.vl.status(ctx, store, value, source)
+	}
 	err := s.store.health(ctx, store)
 	out := map[string]interface{}{
 		"available":     err == nil,
@@ -319,7 +397,10 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 		"auth":          store.AuthHeader != "",
 		"tenant":        store.Tenant,
 		"cluster_label": value,
-		"label_name":    s.cfg.Labels.Cluster,
+		"label_name":    s.lcfg.Labels.Cluster,
+	}
+	if t := s.backendTag(store.Kind); t != "" {
+		out["backend"] = t
 	}
 	if store.Service != nil {
 		out["via"] = "service"

@@ -1,0 +1,156 @@
+# The M1..M10 checks of the mixed-store kind test (VL-1M), read by `smoke.sh mix` (this file is sourced: it uses the
+# functions and variables of smoke.sh). Two scenes, chosen by MIX_SCENE:
+#   1 (default)  the installation reads Loki (scripts/kind-victorialogs.sh loki-smoke); the cluster "default" (kubeast-b)
+#                is registered with the VictoriaLogs Service `victorialogs+victorialogs/<service>:9428`; "self" (kubeast)
+#                reads the installation's Loki. M1..M9.
+#   2            the installation reads VictoriaLogs (scripts/kind-victorialogs.sh kubeast); "default" is registered with
+#                the Loki Service `loki+loki/loki:3100`; "self" reads the installation's VictoriaLogs. M1..M3 the other
+#                way round (M10).
+# Before: scripts/kind-victorialogs.sh mix-rbac (once), mix-seed (after every seed run). M6 needs
+# scripts/kind-victorialogs.sh mix-qmb and MIX_QMB=1. The lines it reads are those of seed-mix.sh: their text names the
+# store and the cluster value they sit in, so a line of another store or cluster is found by its text.
+# A write route's answer is read from the evidence files in $OUT. The registration is put back when the run ends.
+SCENE="${MIX_SCENE:-1}"
+MIX_SELF="${MIX_SELF:-self}"
+MIX_B="${MIX_B:-default}"
+LABEL_SELF="${MIX_LABEL_SELF:-kubeast}"
+LABEL_B="${MIX_LABEL_B:-kind-dev}"
+VL_SVC_NAME="${VL_SERVICE:-victorialogs-victoria-logs-single-server}"
+MNS="/api/v1/namespaces/mix-a/logsearch"
+MRANGE="start=$W0&end=$W2&limit=500"
+QRANGE="start=$W0&end=$W2"
+case "$SCENE" in
+  1)
+    REG_VAL="victorialogs+victorialogs/$VL_SVC_NAME:9428"
+    LOKI_CL="$MIX_SELF"; VL_CL="$MIX_B"; INSTALL_VL=false ;;
+  2)
+    REG_VAL="loki+loki/loki:3100"
+    LOKI_CL="$MIX_B"; VL_CL="$MIX_SELF"; INSTALL_VL=true ;;
+  *) echo "MIX_SCENE is 1 or 2" >&2; exit 2 ;;
+esac
+label_of() { if [ "$1" = "$MIX_SELF" ]; then echo "$LABEL_SELF"; else echo "$LABEL_B"; fi; }
+store_of() { if [ "$1" = "$LOKI_CL" ]; then echo loki; else echo vl; fi; }
+own_re() { echo "mixmark $(store_of "$1")-store $(label_of "$1")-cluster"; }
+# Line texts of the answer in $OUT/<name>.json that carry the mark
+marked() { jq -r '.lines[]?.line | select(test("mixmark"))' "$OUT/$1.json" 2>/dev/null; }
+only_own() { # only_own <name> <cluster>: at least one marked line, every marked line is the cluster's own
+  jq -e --arg e "$(own_re "$2")" '[.lines[]?.line | select(test("mixmark"))] as $m | ($m | length) > 0 and ($m | all(test($e)))' "$OUT/$1.json" >/dev/null 2>&1
+}
+no_foreign() { # no_foreign <name> <cluster>: no marked line that is not the cluster's own
+  jq -e --arg e "$(own_re "$2")" '[.lines[]?.line | select(test("mixmark")) | select(test($e) | not)] | length == 0' "$OUT/$1.json" >/dev/null 2>&1
+}
+no_store_lines() { # no_store_lines <name> <vl|loki>: no marked line of that store
+  ! jq -e --arg e "mixmark $2-store" '[.lines[]?.line | select(test($e))] | length > 0' "$OUT/$1.json" >/dev/null 2>&1
+}
+patch() { # patch <name> <cluster> <json>
+  get "$1" "/api/v1/clusters/$2" -X PATCH -H 'Content-Type: application/json' -d "$3"
+}
+jbody() { jq -nc "$@"; }
+mix_restore() {
+  curl -sS -o /dev/null -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d '{"log_search_service":"","log_search_tenant":""}' "$GATEWAY/api/v1/clusters/$MIX_B" || true
+}
+trap mix_restore EXIT
+P=""
+[ "$SCENE" = 2 ] && P="M10/"
+
+say SKIP S16+ "off: with no prefix the Loki installation is as before; read it from 'smoke.sh loki' (S16) run on the PRE build"
+
+patch reg "$MIX_B" "$(jbody --arg v "$REG_VAL" '{log_search_service:$v}')"
+[ "$CODE" = 200 ] && say PASS M0 "cluster $MIX_B registered with $REG_VAL" || say FAIL M0 "registering $REG_VAL answered $CODE"
+sleep 2
+
+# M1 features
+get m1-loki "/api/v1/cluster/features?cluster=$LOKI_CL"
+get m1-vl "/api/v1/cluster/features?cluster=$VL_CL"
+if [ "$INSTALL_VL" = false ]; then
+  ok "${P}M1" "Loki cluster $LOKI_CL: no logSearch.backend" jq -e '(.logSearch | has("backend")) | not' "$OUT/m1-loki.json"
+  ok "${P}M1" "VictoriaLogs cluster $VL_CL: logSearch.backend is victorialogs" jq -e '.logSearch.backend == "victorialogs"' "$OUT/m1-vl.json"
+  ok "${P}M1" "no logSearch.defaultBackend (installation reads Loki)" bash -c "jq -e '(.logSearch | has(\"defaultBackend\")) | not' '$OUT/m1-loki.json' && jq -e '(.logSearch | has(\"defaultBackend\")) | not' '$OUT/m1-vl.json'"
+else
+  ok "${P}M1" "Loki cluster $LOKI_CL: logSearch.backend is loki" jq -e '.logSearch.backend == "loki"' "$OUT/m1-loki.json"
+  ok "${P}M1" "VictoriaLogs cluster $VL_CL: logSearch.backend is victorialogs" jq -e '.logSearch.backend == "victorialogs"' "$OUT/m1-vl.json"
+  ok "${P}M1" "logSearch.defaultBackend is victorialogs" bash -c "jq -e '.logSearch.defaultBackend == \"victorialogs\"' '$OUT/m1-loki.json' && jq -e '.logSearch.defaultBackend == \"victorialogs\"' '$OUT/m1-vl.json'"
+fi
+
+# M2 structure search on both clusters, limit=1 too
+for c in "$LOKI_CL" "$VL_CL"; do
+  get "m2-$c" "$MNS?cluster=$c&$MRANGE&q=mixmark"
+  only_own "m2-$c" "$c" && say PASS "${P}M2" "$c: every line is of $(own_re "$c") (status $CODE)" || say FAIL "${P}M2" "$c: lines missing or of another store or cluster (status $CODE, $OUT/m2-$c.json)"
+  get "m2-$c-1" "$MNS?cluster=$c&start=$W0&end=$W2&limit=1&q=mixmark"
+  no_foreign "m2-$c-1" "$c" && say PASS "${P}M2" "$c limit=1: no line of another store or cluster" || say FAIL "${P}M2" "$c limit=1: a line of another store or cluster"
+done
+
+# M3 hand-written query in the other language
+LOGQL='{k8s_namespace_name="mix-a"} |= "mixmark"'
+LOGSQL='mixmark error'
+get m3-logql-loki "/api/v1/cluster/logsearch/query?cluster=$LOKI_CL&$QRANGE&q=$(enc "$LOGQL")"
+only_own m3-logql-loki "$LOKI_CL" && say PASS "${P}M3" "LogQL on $LOKI_CL: lines of its own store (status $CODE)" || say FAIL "${P}M3" "LogQL on $LOKI_CL: status $CODE, no own lines"
+get m3-logql-vl "/api/v1/cluster/logsearch/query?cluster=$VL_CL&$QRANGE&q=$(enc "$LOGQL")"
+{ [ "$CODE" = 400 ] && no_foreign m3-logql-vl "$VL_CL" && no_store_lines m3-logql-vl loki; } && say PASS "${P}M3" "LogQL on $VL_CL: 400, no line of the other store" || say FAIL "${P}M3" "LogQL on $VL_CL: status $CODE (want 400, no line)"
+get m3-logsql-vl "/api/v1/cluster/logsearch/query?cluster=$VL_CL&$QRANGE&q=$(enc "$LOGSQL")"
+only_own m3-logsql-vl "$VL_CL" && say PASS "${P}M3" "LogsQL on $VL_CL: lines of its own store (status $CODE)" || say FAIL "${P}M3" "LogsQL on $VL_CL: status $CODE, no own lines"
+get m3-logsql-loki "/api/v1/cluster/logsearch/query?cluster=$LOKI_CL&$QRANGE&q=$(enc "$LOGSQL")"
+{ [ "$CODE" = 400 ] && no_store_lines m3-logsql-loki vl; } && say PASS "${P}M3" "LogsQL on $LOKI_CL: 400, no line of the other store" || say FAIL "${P}M3" "LogsQL on $LOKI_CL: status $CODE (want 400, no line)"
+
+if [ "$SCENE" = 2 ]; then
+  say SKIP M10 "scene 2 runs M1..M3 the other way round (lines above are tagged M10/); M4..M9 are scene 1 only"
+  echo "FAIL count: $FAILS" | tee -a "$OUT/summary.txt"
+  return 0 2>/dev/null || true
+fi
+
+# M4 label values and names
+get m4-vl "/api/v1/cluster/logsearch/labels?cluster=$VL_CL&label=k8s.namespace.name&$QRANGE"
+{ [ "$CODE" = 200 ] && grep -q 'mix-a' "$OUT/m4-vl.json"; } && say PASS M4 "$VL_CL: values of k8s.namespace.name listed" || say FAIL M4 "$VL_CL: label k8s.namespace.name status $CODE"
+get m4-loki "/api/v1/cluster/logsearch/labels?cluster=$LOKI_CL&label=k8s.namespace.name&$QRANGE"
+[ "$CODE" = 400 ] && say PASS M4 "$LOKI_CL: the dotted name is refused with 400" || say FAIL M4 "$LOKI_CL: dotted name answered $CODE"
+
+# M5 anomalies
+get m5-loki "/api/v1/namespaces/mix-a/anomalies?cluster=$LOKI_CL&start=$W1&end=$W2"
+get m5-vl "/api/v1/namespaces/mix-a/anomalies?cluster=$VL_CL&start=$W1&end=$W2"
+grep -q estimated_bytes "$OUT/m5-loki.json" && say PASS M5 "$LOKI_CL: estimated_bytes present" || say FAIL M5 "$LOKI_CL: no estimated_bytes ($OUT/m5-loki.json)"
+grep -q estimated_bytes "$OUT/m5-vl.json" && say FAIL M5 "$VL_CL: estimated_bytes present" || say PASS M5 "$VL_CL: no estimated_bytes"
+{ ! grep -q "mixmark vl-store" "$OUT/m5-loki.json" && ! grep -q "mixmark loki-store" "$OUT/m5-vl.json"; } && say PASS M5 "no line of the other store in either answer" || say FAIL M5 "a line of the other store in an anomaly answer"
+
+# M6 byte limit (queryMaxBytes: 1, scripts/kind-victorialogs.sh mix-qmb)
+if [ "${MIX_QMB:-}" = 1 ]; then
+  get m6-loki "/api/v1/cluster/logsearch/query?cluster=$LOKI_CL&$QRANGE&q=$(enc "$LOGQL")"
+  c1="$CODE"
+  get m6-loki-m "/api/v1/cluster/logsearch/logql?cluster=$LOKI_CL&$QRANGE&step=300&q=$(enc 'count_over_time({k8s_namespace_name="mix-a"}[5m])')"
+  c2="$CODE"
+  { [ "$c1" != 200 ] || [ "$c2" != 200 ]; } && say PASS M6 "$LOKI_CL: LogQL refused past the byte limit (query $c1, metric $c2)" || say FAIL M6 "$LOKI_CL: LogQL ran past queryMaxBytes 1 (query $c1, metric $c2)"
+  get m6-vl "/api/v1/cluster/logsearch/query?cluster=$VL_CL&$QRANGE&q=$(enc "$LOGSQL")"
+  only_own m6-vl "$VL_CL" && say PASS M6 "$VL_CL: LogsQL runs (no byte limit)" || say FAIL M6 "$VL_CL: LogsQL status $CODE"
+else
+  say SKIP M6 "run scripts/kind-victorialogs.sh mix-qmb, then MIX_QMB=1 smoke.sh mix; mix-qmb-off after"
+fi
+
+# M7 registration checks
+patch m7a "$MIX_B" '{"log_search_tenant":"12:34"}'
+[ "$CODE" = 200 ] && say PASS M7 "$MIX_B (victorialogs+): tenant 12:34 accepted" || say FAIL M7 "$MIX_B tenant 12:34 answered $CODE"
+patch m7b "$MIX_B" '{"log_search_tenant":"team-a"}'
+[ "$CODE" = 400 ] && say PASS M7 "$MIX_B (victorialogs+): tenant team-a refused" || say FAIL M7 "$MIX_B tenant team-a answered $CODE"
+patch m7c "$MIX_SELF" '{"log_search_tenant":"12:34"}'
+[ "$CODE" = 400 ] && say PASS M7 "$MIX_SELF (no prefix, installation Loki): tenant 12:34 refused" || { say FAIL M7 "$MIX_SELF tenant 12:34 answered $CODE"; patch m7c-undo "$MIX_SELF" '{"log_search_tenant":""}'; }
+patch m7d "$MIX_B" '{"log_search_service":"loki+loki/loki:3100"}'
+[ "$CODE" = 400 ] && say PASS M7 "$MIX_B: prefix changed to loki+ with tenant 12:34 left is refused" || say FAIL M7 "$MIX_B prefix change with a stale tenant answered $CODE"
+patch m7e "$MIX_B" '{"log_search_tenant":""}'
+
+# M8 a changed registration is read on the next search
+patch m8a "$MIX_B" "$(jbody --arg v "${REG_VAL#victorialogs+}" '{log_search_service:$v}')"
+get m8a-search "$MNS?cluster=$MIX_B&$MRANGE&q=mixmark"
+no_store_lines m8a-search vl && say PASS M8 "prefix removed: no line of the VictoriaLogs store (patch $CODE, search $CODE)" || say FAIL M8 "prefix removed: a line of the VictoriaLogs store still comes"
+patch m8b "$MIX_B" '{"log_search_service":""}'
+get m8b-search "$MNS?cluster=$MIX_B&$MRANGE&q=mixmark"
+only_own m8b-search "$MIX_B" && say PASS M8 "registration cleared: the installation's Loki is read" || say FAIL M8 "registration cleared: not the installation's Loki lines (status $CODE)"
+
+# M9 the answer tool-server reads its hint words from: backend on the answer of a search with no line
+get m9-vl "$MNS?cluster=$VL_CL&$MRANGE&q=nomatchzzqx"
+get m9-loki "$MNS?cluster=$LOKI_CL&$MRANGE&q=nomatchzzqx"
+patch m9r "$MIX_B" "$(jbody --arg v "$REG_VAL" '{log_search_service:$v}')"
+get m9-vl "$MNS?cluster=$VL_CL&$MRANGE&q=nomatchzzqx"
+jq -e '.backend == "victorialogs"' "$OUT/m9-vl.json" >/dev/null 2>&1 && say PASS M9 "$VL_CL: the answer says backend victorialogs (tool-server picks its VictoriaLogs hint from it)" || say FAIL M9 "$VL_CL: no backend victorialogs on the answer"
+jq -e '(has("backend") | not) or .backend == "loki"' "$OUT/m9-loki.json" >/dev/null 2>&1 && say PASS M9 "$LOKI_CL: the answer has no backend (Loki hint)" || say FAIL M9 "$LOKI_CL: backend on a Loki answer"
+say SKIP M9 "the hint words themselves: call loki_query with a query of no line on each cluster as a person and read result.hint (tool-server needs the person's token; not scripted)"
+
+echo "FAIL count: $FAILS" | tee -a "$OUT/summary.txt"

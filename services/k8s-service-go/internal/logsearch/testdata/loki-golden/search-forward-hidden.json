@@ -1,0 +1,49 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/query_range",
+      "query": [
+        [
+          "direction",
+          "forward"
+        ],
+        [
+          "end",
+          "1795136400000000000"
+        ],
+        [
+          "limit",
+          "1"
+        ],
+        [
+          "query",
+          "{k8s_cluster_name=\"kubeast-b\", k8s_namespace_name=~\".+\", k8s_namespace_name!=\"kubeast-node-shell\"} |~ \"a.b\""
+        ],
+        [
+          "start",
+          "1795132800000000000"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "lines": [
+      {
+        "ts": "2025-10-14T11:58:20Z",
+        "namespace": "apps",
+        "pod": "web-0",
+        "container": "app",
+        "line": "older",
+        "service": "web"
+      }
+    ],
+    "truncated": true,
+    "oldest": "2025-10-14T11:58:20Z",
+    "newest": "2025-10-14T11:58:20Z",
+    "bytes": 77,
+    "hiddenNamespace": "kubeast-node-shell"
+  }
+}

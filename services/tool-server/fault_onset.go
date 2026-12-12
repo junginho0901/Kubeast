@@ -1,5 +1,5 @@
 // From when a failing object's state is known, in the answers of issues and anomaly_rank with AI_FAULT_ONSET (chart
-// ai.faultOnset, off by default): k8s-service works it out of the lists it reads anyway, says when each finding was first
+// ai.faultOnset, on in the chart, off without the env): k8s-service works it out of the lists it reads anyway, says when each finding was first
 // seen and which are background (no longer failing, or failing since well before the symptom's start the tool was given
 // as symptom_start), and lists those last. Off, neither is asked for it and the answers are as they were.
 

@@ -1,0 +1,6 @@
+# For the M6 check of smoke.sh mix (scene 1, installation on Loki): any LogQL query is past the byte limit, so the AI's
+# estimate refuses it, while the cluster on VictoriaLogs has no such limit. scripts/kind-victorialogs.sh mix-qmb sets it,
+# mix-qmb-off puts it back (the same values as loki-smoke).
+features:
+  logSearch:
+    queryMaxBytes: 1

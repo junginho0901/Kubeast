@@ -278,3 +278,60 @@ tests:
       - failedTemplate:
           errorPattern: features.logSearch.proxy.queueSeconds must be a whole number
         template: deployment-tool-server.yaml
+
+  - it: takes victorialogs as the backend
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.backend: victorialogs
+      features.logSearch.service: logs/victoria-logs-single:9428
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_BACKEND
+          value: victorialogs
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: takes a victorialogs tenant of AccountID:ProjectID
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.backend: victorialogs
+      features.logSearch.service: logs/victoria-logs-single:9428
+      features.logSearch.tenant: "12:34"
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_TENANT
+          value: "12:34"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: refuses a backend that is neither loki nor victorialogs
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.backend: opensearch
+      features.logSearch.service: logs/loki:3100
+    asserts:
+      - failedTemplate:
+          errorPattern: features.logSearch.backend must be loki or victorialogs
+        template: deployment-tool-server.yaml
+
+  - it: refuses queryMaxBytes with victorialogs
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.backend: victorialogs
+      features.logSearch.service: logs/victoria-logs-single:9428
+      features.logSearch.queryMaxBytes: 1000
+    asserts:
+      - failedTemplate:
+          errorPattern: features.logSearch.queryMaxBytes reads Loki's index stats
+        template: deployment-tool-server.yaml
+
+  - it: refuses a victorialogs tenant that is not AccountID or AccountID:ProjectID
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.backend: victorialogs
+      features.logSearch.service: logs/victoria-logs-single:9428
+      features.logSearch.tenant: team-a
+    asserts:
+      - failedTemplate:
+          errorPattern: features.logSearch.tenant must be AccountID or AccountID:ProjectID
+        template: deployment-tool-server.yaml

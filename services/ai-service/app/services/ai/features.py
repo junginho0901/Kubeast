@@ -15,6 +15,7 @@ import time
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from app.services.ai import screen_permissions
+from app.services.ai.log_store_words import vl_tools
 from app.services.ai.tools import CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
 from app.services.investigation import settings as investigation_settings
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
@@ -270,6 +271,13 @@ def offer_jaeger_store(tools: List[Dict], features: Optional[Dict[str, Any]]) ->
     return out
 
 
+def offer_victorialogs_store(tools: List[Dict], features: Optional[Dict[str, Any]]) -> List[Dict]:
+    """tools as they are unless the log store is VictoriaLogs (features.logSearch.backend): then the four log tools with its words."""
+    if features is None or (features.get("logSearch") or {}).get("backend") != "victorialogs":
+        return tools
+    return vl_tools(tools)
+
+
 async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     """The chat's tool list for the service's active cluster and token, timeline's changes view and the words of
     AI_QUIET_CHANGES, AI_TOOL_RESULT_DETAILS, AI_TRACE_SPAN_TABLE, AI_YAML_SPEC_FIRST, AI_FAULT_ONSET,
@@ -285,4 +293,4 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     if any(n in GATES or n in PARAM_GATES for n in names if permitted(n, token, cluster)):
         k8s = getattr(service, "k8s_service", None)
         features = await fetch_features(k8s, cluster) if k8s is not None else None
-    return offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features)
+    return offer_victorialogs_store(offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features), features)

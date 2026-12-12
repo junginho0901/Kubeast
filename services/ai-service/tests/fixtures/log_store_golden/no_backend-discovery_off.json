@@ -1,0 +1,200 @@
+{
+ "all_sha256": "c87277e0649f57c90bbd1be8c567f8e35ff933a6c5b6d018d1a446d75cb8b183",
+ "log_tools": {
+  "logsearch": {
+   "function": {
+    "description": "Search the cluster's log store (Loki) through Kubeast — lines from pods that have restarted, been rescheduled or deleted, across many pods at once — filtered by text (case-insensitive substring; regex=true for a pattern), namespace, pod, container or workload (workload_kind + workload_name, e.g. Deployment web), within since (default 1h) and up to limit lines (default 100, max 200). Use it when k8s_get_pod_logs cannot help: the pod is gone, lines predate the last restart, or you need every pod of a workload. Returns lines with ts, namespace, pod, container and line. {\"status\":\"unavailable\"} = no log store for this cluster; {\"status\":\"forbidden\"} = the cluster does not let the user read pod logs there. A grant limited to namespaces must name one of them. Only offered when the cluster has log search.",
+    "name": "logsearch",
+    "parameters": {
+     "properties": {
+      "container": {
+       "description": "Only this container",
+       "type": "string"
+      },
+      "limit": {
+       "description": "Maximum lines (default 100, max 200)",
+       "type": "integer"
+      },
+      "namespace": {
+       "description": "Namespace to search (empty = every namespace, for an unscoped grant)",
+       "type": "string"
+      },
+      "pod": {
+       "description": "Only this pod",
+       "type": "string"
+      },
+      "regex": {
+       "description": "Treat text as a regular expression",
+       "type": "boolean"
+      },
+      "since": {
+       "description": "Window, e.g. 15m, 2h, 24h (default 1h)",
+       "type": "string"
+      },
+      "text": {
+       "description": "Text the line must contain (case-insensitive), or a regex with regex=true",
+       "type": "string"
+      },
+      "workload_kind": {
+       "description": "Only pods of this workload kind (Deployment, StatefulSet, DaemonSet, Job, CronJob)",
+       "type": "string"
+      },
+      "workload_name": {
+       "description": "Only pods of this workload",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  "loki_labels": {
+   "function": {
+    "description": "Label names on the cluster's log streams, or the values of one label (label=…), within since (default 1h) — only the streams of this cluster and of namespace when given. Call it before writing LogQL so the matchers use names and values that exist (stores fed by OpenTelemetry use k8s_namespace_name, k8s_pod_name, k8s_container_name, service_name). Only offered when the cluster has log search.",
+    "name": "loki_labels",
+    "parameters": {
+     "properties": {
+      "label": {
+       "description": "List this label's values (empty = list the label names)",
+       "type": "string"
+      },
+      "namespace": {
+       "description": "Only this namespace's streams (empty = every namespace, for an unscoped grant)",
+       "type": "string"
+      },
+      "since": {
+       "description": "Window, e.g. 1h, 6h, 24h (default 1h)",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  "loki_patterns": {
+   "function": {
+    "description": "Log patterns of the streams a selector picks (Loki's pattern ingester): each line shape with its variable parts as <_>, how many lines had it, and when it was first and last seen — the kinds of errors at a glance, most frequent first (top 20; Loki lists a pattern only once 30 lines in the window have it). selector is a stream selector only, e.g. {k8s_container_name=\"api\"}; Kubeast adds the cluster and namespace matchers. To read the lines of one pattern, run loki_query with a line filter on its fixed text. {\"status\":\"unavailable\"} = this store keeps no patterns: count with loki_query instead. Only offered when the cluster has log search.",
+    "name": "loki_patterns",
+    "parameters": {
+     "properties": {
+      "namespace": {
+       "description": "Namespace the selector is limited to (empty = every namespace, for an unscoped grant)",
+       "type": "string"
+      },
+      "selector": {
+       "description": "Stream selector, e.g. {k8s_pod_name=~\"web-.*\"}",
+       "type": "string"
+      },
+      "since": {
+       "description": "Window, e.g. 1h, 3h (default 1h; the ingester keeps recent lines only)",
+       "type": "string"
+      },
+      "since_time": {
+       "description": "Start of a fixed window: RFC3339 time, or 24h / 2d back from now",
+       "type": "string"
+      },
+      "until_time": {
+       "description": "End of a fixed window, RFC3339 (default now)",
+       "type": "string"
+      }
+     },
+     "required": [
+      "selector"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  "loki_query": {
+   "function": {
+    "description": "LogQL on the cluster's log store. A log query ({…} with line filters |= \"x\", |~ \"re\", parsers | json, | logfmt and label filters | level=\"error\") returns the newest lines (limit, default 100, max 200); a metric query returns one series per label set, e.g. sum by (k8s_pod_name) (count_over_time({k8s_namespace_name=\"shop\"} |= \"error\" [5m])) for errors per pod over time, rate(...) for lines per second, topk(5, ...) to keep the largest. Kubeast adds the cluster and namespace matchers to every selector (effective_query shows what ran). Find label names and values with loki_labels first instead of guessing; a pod name you do not have in full is a regex (k8s_pod_name=~\"web-.*\"), and a full name works for pods that no longer exist. Start with a short window. To show the user a metric query's trend, set chart=true with a short title and unit (same rules as prometheus_query's graph). For simple text search in known pods, logsearch is enough. {\"status\":\"unavailable\"} = no log store for this cluster; {\"status\":\"forbidden\"} = the cluster does not let the user read pod logs there; a cut result says truncated — do not answer from it. A grant limited to namespaces must name one of them. Only offered when the cluster has log search.",
+    "name": "loki_query",
+    "parameters": {
+     "properties": {
+      "chart": {
+       "description": "Metric query: also show the series to the user as a graph under your answer",
+       "type": "boolean"
+      },
+      "limit": {
+       "description": "Log query: maximum lines (default 100, max 200)",
+       "type": "integer"
+      },
+      "logql": {
+       "description": "The LogQL query",
+       "type": "string"
+      },
+      "namespace": {
+       "description": "Namespace the query is limited to (empty = every namespace, for an unscoped grant)",
+       "type": "string"
+      },
+      "since": {
+       "description": "Window back from now, e.g. 15m, 2h, 24h (default 1h)",
+       "type": "string"
+      },
+      "since_time": {
+       "description": "Start of a fixed window: RFC3339 time, or 24h / 2d back from now",
+       "type": "string"
+      },
+      "step": {
+       "description": "Metric query: seconds between points (default: the window / 120, at least 15)",
+       "type": "integer"
+      },
+      "title": {
+       "description": "Short title of that graph, in the user's language",
+       "type": "string"
+      },
+      "unit": {
+       "description": "Unit of the values for the graph: count, rate, bytes, seconds or percent",
+       "type": "string"
+      },
+      "until_time": {
+       "description": "End of a fixed window, RFC3339 (default now)",
+       "type": "string"
+      }
+     },
+     "required": [
+      "logql"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ },
+ "names": [
+  "k8s_get_resources",
+  "k8s_get_resource_yaml",
+  "k8s_get_pod_logs",
+  "k8s_get_events",
+  "k8s_get_available_api_resources",
+  "k8s_get_cluster_configuration",
+  "k8s_check_service_connectivity",
+  "k8s_describe_resource",
+  "k8s_find_resource",
+  "k8s_explain",
+  "issues",
+  "clusters_list",
+  "pod_rbac",
+  "storage_summary",
+  "network_policy_effective",
+  "limit_range_violations",
+  "logsearch",
+  "loki_query",
+  "loki_labels",
+  "loki_patterns",
+  "helm_read",
+  "optimization",
+  "can_i",
+  "network_policy_check",
+  "resource_graph",
+  "timeline",
+  "gpu",
+  "k8s_jq_query",
+  "k8s_tabular_query",
+  "k8s_count",
+  "gitops_status"
+ ]
+}

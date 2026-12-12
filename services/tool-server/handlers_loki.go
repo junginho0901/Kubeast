@@ -93,6 +93,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		SeriesTotal    int                      `json:"seriesTotal"`
 		Oldest         string                   `json:"oldest"`
 		Newest         string                   `json:"newest"`
+		Backend        string                   `json:"backend"`
 	}
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/logql", q, logAlternative, &reply); done {
 		return out, err
@@ -120,7 +121,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		result["kind"], result["range"], result["series"], result["results"], result["step_seconds"] = "metric", true, len(reply.Series), results, step
 		switch {
 		case len(reply.Series) == 0:
-			result["hint"] = "No series: no line matched. Check the label names and values with loki_labels, or widen the window."
+			result["hint"] = logWordsFor(reply.Backend, "No series: no line matched. Check the label names and values with loki_labels, or widen the window.", victoriaLogsNoSeriesHint)
 		case !truncated:
 			result["note"] = "A step has no point when no line matched there (a count or rate of 0) or when its value is not a number (a division by zero); a ratio's missing point is not 0."
 		}
@@ -137,7 +138,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 			result["oldest"], result["newest"] = reply.Oldest, reply.Newest
 		}
 		if len(lines) == 0 {
-			result["hint"] = "No line matched. Check the label names and values with loki_labels, loosen the line filter, or widen the window."
+			result["hint"] = logWordsFor(reply.Backend, "No line matched. Check the label names and values with loki_labels, loosen the line filter, or widen the window.", victoriaLogsNoLineHint)
 		}
 		if causeDiscovery() && len(lines) > 0 {
 			addLogShapes(ctx, headers, result, lines, end)
@@ -145,7 +146,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	}
 	if truncated {
 		result["truncated"] = true
-		result["hint"] = "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again."
+		result["hint"] = logWordsFor(reply.Backend, "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)
 	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return logAnswer(result)
@@ -166,6 +167,7 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 	var reply struct {
 		Values    []string `json:"values"`
 		Truncated bool     `json:"truncated"`
+		Backend   string   `json:"backend"`
 	}
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/labels", q, logAlternative, &reply); done {
 		return out, err
@@ -177,7 +179,7 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 	switch {
 	case reply.Truncated:
 		result["truncated"] = true
-		result["hint"] = "More values than listed: match the ones you need with a regex matcher (label=~\"web-.*\") instead of listing them."
+		result["hint"] = logWordsFor(reply.Backend, "More values than listed: match the ones you need with a regex matcher (label=~\"web-.*\") instead of listing them.", victoriaLogsValuesCutHint)
 	case len(reply.Values) == 0:
 		result["hint"] = "Nothing in the window: widen since, or check the namespace."
 	}
@@ -205,8 +207,9 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 		Patterns       []map[string]interface{} `json:"patterns"`
 		Total          int                      `json:"total"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
+		Backend        string                   `json:"backend"`
 	}
-	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", q, patternsAlternative, &reply); done {
+	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", q, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &reply); done {
 		return out, err
 	}
 	patterns := reply.Patterns
@@ -228,7 +231,7 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	case reply.Total > len(patterns):
 		result["hint"] = fmt.Sprintf("The %d most frequent of %d patterns. To see the lines of one, loki_query with a line filter on its fixed text.", len(patterns), reply.Total)
 	case reply.Total == 0:
-		result["hint"] = "No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with loki_query."
+		result["hint"] = logWordsFor(reply.Backend, "No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with loki_query.", victoriaLogsNoPatternsHint)
 	}
 	addDetails(result, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)

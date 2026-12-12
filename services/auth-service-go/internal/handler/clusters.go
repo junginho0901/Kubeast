@@ -355,11 +355,10 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	if req.LogSearchTenant != nil && *req.LogSearchTenant != "" {
-		if verr := validateLogSearchTenant(*req.LogSearchTenant); verr != nil {
-			response.Error(w, http.StatusBadRequest, verr.Error())
-			return
-		}
+	// The tenant is read as the kind of log store the cluster ends up with, also when only its address changes.
+	if verr := checkLogSearchTenantAfter(req, before); verr != nil {
+		response.Error(w, http.StatusBadRequest, verr.Error())
+		return
 	}
 	if req.LogSearchClusterLabel != nil && *req.LogSearchClusterLabel != "" && !promLabelValue.MatchString(*req.LogSearchClusterLabel) {
 		response.Error(w, http.StatusBadRequest, "log_search_cluster_label: letters, digits, _ . : / - only (max 128)")

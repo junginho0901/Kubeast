@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Puts the seed lines (seed.jsonl, seed-tenant.jsonl) into VictoriaLogs and, for the comparison, the same lines into
+# Loki, both in the store cluster (kubeast-b). Times are filled from "now" rounded down to the minute: @M110@ is 110
+# minutes before it, so the two windows are BASE-2h..BASE-1h and BASE-1h..BASE, with one line exactly on BASE-1h.
+# BASE is written to deploy/victorialogs/.seed-base for smoke.sh. Port-forwards are closed by their PID at the end.
+#
+#   deploy/victorialogs/seed.sh [vl|loki|both]     (default both)
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STORE="${LOGSEARCH_STORE_CLUSTER:-kubeast-b}"
+VL_NS="${VL_NAMESPACE:-victorialogs}"
+VL_SVC="${VL_SERVICE:-victorialogs-victoria-logs-single-server}"
+VL_PORT="${VL_LOCAL_PORT:-19428}"
+LOKI_PORT="${LOKI_LOCAL_PORT:-13100}"
+STREAM_FIELDS='k8s.cluster.name,k8s.namespace.name,k8s.pod.name,k8s.container.name,service.name'
+WHAT="${1:-both}"
+
+TMP="$(mktemp -d)"
+PIDS=""
+cleanup() {
+  local p
+  for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+kind get kubeconfig --name "$STORE" > "$TMP/kubeconfig"
+
+BASE="${SEED_BASE:-$(( $(date +%s) / 60 * 60 ))}"
+echo "$BASE" > "$HERE/.seed-base"
+
+stamp() { # stamp <minutes ago> -> RFC3339 UTC (BSD date, then GNU date)
+  local t=$(( BASE - $1 * 60 ))
+  date -u -r "$t" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$t" +%Y-%m-%dT%H:%M:%SZ
+}
+
+fill() { # fill <file> -> the file with every @M<n>@ replaced
+  local args=() m n
+  for m in $(grep -o '@M[0-9]*@' "$1" | sort -u); do
+    n="${m#@M}"
+    n="${n%@}"
+    args+=(-e "s|$m|$(stamp "$n")|g")
+  done
+  sed "${args[@]}" "$1"
+}
+
+forward() { # forward <service> <local port> <remote port> <namespace>
+  kubectl --kubeconfig "$TMP/kubeconfig" -n "$4" port-forward "svc/$1" "$2:$3" >"$TMP/pf-$2.log" 2>&1 &
+  PIDS="$PIDS $!"
+  local i
+  for i in $(seq 1 30); do
+    curl -sS -o /dev/null "http://localhost:$2/" 2>/dev/null && return 0
+    sleep 1
+  done
+  echo "port-forward $1 did not open" >&2
+  exit 1
+}
+
+seed_vl() {
+  forward "$VL_SVC" "$VL_PORT" 9428 "$VL_NS"
+  local url="http://localhost:$VL_PORT/insert/jsonline?_stream_fields=$STREAM_FIELDS&_time_field=_time&_msg_field=_msg"
+  # curl's default form content type makes VictoriaLogs read the body as form fields and ingest nothing
+  fill "$HERE/${SEED_FILE:-seed.jsonl}" | curl -sS --fail -X POST -H 'Content-Type: application/stream+json' "$url" --data-binary @-
+  [ -n "${SEED_FILE:-}" ] || fill "$HERE/seed-tenant.jsonl" | curl -sS --fail -X POST -H 'Content-Type: application/stream+json' -H 'AccountID: 12' -H 'ProjectID: 34' "$url" --data-binary @-
+  echo "VictoriaLogs: seeded (base $BASE)"
+}
+
+seed_loki() {
+  forward loki "$LOKI_PORT" 3100 loki
+  # the same lines as Loki streams: label names with "_" for ".", one value per line, time in nanoseconds
+  fill "$HERE/${SEED_FILE:-seed.jsonl}" | jq -sc '{streams: [ .[] | {
+      stream: (del(._time, ._msg) | with_entries(.key |= gsub("\\."; "_"))),
+      values: [[ ((._time | fromdateiso8601 | tostring) + "000000000"), ._msg ]] } ]}' \
+    | curl -sS --fail -X POST -H 'Content-Type: application/json' "http://localhost:$LOKI_PORT/loki/api/v1/push" --data-binary @-
+  echo "Loki: seeded (base $BASE)"
+}
+
+case "$WHAT" in
+  vl) seed_vl ;;
+  loki) seed_loki ;;
+  both) seed_vl; seed_loki ;;
+  *) echo "usage: $0 [vl|loki|both]" >&2; exit 2 ;;
+esac

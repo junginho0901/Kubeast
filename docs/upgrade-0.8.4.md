@@ -18,7 +18,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - `images.postgres` is `postgres:18.7-alpine3.24`, so the bundled PostgreSQL pod restarts once during the upgrade ([1.6](#16-the-bundled-postgresql-image)).
 - The default install now watches each cluster's RBAC objects, and a binding or role an administrator removes stops what it covered at once instead of after up to a minute ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The target clusters need nothing new beyond the v0.7.4 RBAC file; a cluster given an older one needs it applied again, and until then answers end by their time ([Target cluster requirements](cluster-requirements.md)).
-- `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, off by default and only effective with `ai.causeMode` on; nothing has to be done when you upgrade ([1.11](#111-two-new-ai-values-off)).
+- `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, on by default and only effective with `ai.causeMode` on; nothing has to be done when you upgrade ([1.11](#111-two-new-ai-values-on)).
 - `ai.causePathObjects`, `ai.causeReadScope` and `features.traceStore.backend: jaeger` are new alpha values, all off by default; nothing has to be done when you upgrade ([1.12](#112-three-new-switches-off)).
 - The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
 - On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
@@ -114,14 +114,14 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 - Redis users: with their keys in the main Secret (`redis.acl.existingSecretHasKeys: true`), no backend holds the others' passwords any more, and the install notes' warning of that is gone.
 - Roll the pods (they roll anyway: their spec changes). To see what a pod holds: `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'` names the variables the Deployment sets, no value.
 
-### 1.11 Two new AI values, off
+### 1.11 Two new AI values, on
 
-`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, these two values add no behavior of their own to ai-service's prompts, calls or answers, and nothing has to be done when you upgrade.
+`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and on by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Set to false, these two values add no behavior of their own to ai-service's prompts, calls or answers, and nothing has to be done when you upgrade.
 
 - Both do something only with `ai.causeMode` on; with it off, setting them changes nothing.
 - `ai.causeCounterCheck`: in AI Chat, an answer whose hypotheses name a main cause while another hypothesis is left open, or whose checks found something, gets one more model call before it is kept, with no tools and without the answer's text. If it finds the main cause refuted or asks for an object not yet read, it becomes one note and one more turn within the two notes. Once per answer, with an API key or a subscription alike.
 - `ai.causeBriefPath`: in AI Chat, the incident brief gets a section for the request path of the asked workload (the Service in front of it and the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads more, within the tool result length, 12,000 characters by default), and the hypotheses rules ask for one Service on that path. No read is forced and no note is added.
-- To try them: `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. Both are listed in [Configuration](configuration.md).
+- To turn them off: `--set ai.causeCounterCheck=false --set ai.causeBriefPath=false`. Both are listed in [Configuration](configuration.md).
 
 ### 1.12 Three new switches, off
 
@@ -134,6 +134,20 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 - With Jaeger, the anomaly rank's trace checks do not run: they are listed as not run, with a text that says the Jaeger store does not provide them, and the store is not read for them.
 - `ai.traceSpanTable` is not changed and stays off by default.
 - To try them: `--set ai.causeMode=true --set ai.causePathObjects=true --set ai.causeReadScope=true`, and `--set features.traceStore.backend=jaeger` beside the other `features.traceStore` values. They are listed in [Configuration](configuration.md).
+
+### 1.13 VictoriaLogs as the log store, off
+
+`features.logSearch.backend` is new, `loki` by default, also with values kept from 0.8.3. An installation that reads Loki has nothing to do: its screens, requests, answers and tenant checks are as in 0.8.3.
+
+To read VictoriaLogs (v1.55.0 or later, alpha) instead, three values change together. They set the kind of the installation, which every cluster whose own store value has no prefix reads (a cluster can also name its own kind, below):
+
+- `features.logSearch.backend: victorialogs`
+- `features.logSearch.labels`, to the dotted names the collector sends: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name` (the cluster and namespace fields must be stream fields, [cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha))
+- the tenant, `features.logSearch.tenant` and each cluster's own, as `AccountID` or `AccountID:ProjectID` (numbers), or empty; `features.logSearch.queryMaxBytes` stays 0
+
+Then upgrade with `--reset-then-reuse-values`. There is no migration: the registered clusters' URLs, Services and cluster label values stay as they are. A tenant saved as a Loki name is refused on the next save of a cluster that reads VictoriaLogs, so change it first.
+
+To read the other kind for some clusters only, edit the cluster (Admin → Clusters → Edit) and choose **Store kind**, or write the prefix of its URL or Service value yourself: `victorialogs+https://…`, `loki+loki/loki:3100` ([cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)). A value with no prefix reads the installation's kind, and no value saved before this release has a prefix, so nothing is migrated and an installation that sets none reads as before. The tenant, the label names and `queryMaxBytes` follow the kind of the cluster's store, as that page says.
 
 ## 2. Turning the first rows on
 

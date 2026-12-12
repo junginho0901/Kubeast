@@ -1,0 +1,60 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/query",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "query",
+          "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} _msg:~\"(?i)(error|exception|fatal|panic)\" | collapse_nums prettify | stats by (_msg) count() if (_time:[2026-12-08T01:00:00Z, 2026-12-08T02:00:00Z)) now, count() if (_time:[2026-12-08T00:00:00Z, 2026-12-08T01:00:00Z)) prev, min(_time) if (_time:[2026-12-08T01:00:00Z, 2026-12-08T02:00:00Z)) first | filter now:\u003e0 | sort by (now desc) | limit 200"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": "{\"now\":\"2\",\"_msg\":\"ERROR dial tcp \\u003cIP4\u003e:\\u003cN\u003e: connection refused\",\"prev\":\"2\",\"first\":\"2026-12-08T01:15:00Z\"}\n{\"now\":\"1\",\"_msg\":\"ERROR timeout after \\u003cN\u003es calling payments\",\"prev\":\"0\",\"first\":\"2026-12-08T01:30:00Z\"}\n{\"now\":\"1\",\"_msg\":\"FATAL password authentication failed for user app\",\"prev\":\"0\",\"first\":\"2026-12-08T01:50:00Z\"}\n{\"now\":\"1\",\"_msg\":\"panic: nil pointer in sidecar\",\"prev\":\"0\",\"first\":\"2026-12-08T01:35:00Z\"}\n"
+    }
+  ],
+  "result": {
+    "effective": "extra_stream_filters=_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} query={\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"} _msg:~\"(?i)(error|exception|fatal|panic)\" | collapse_nums prettify | stats by (_msg) count() if (_time:[2026-12-08T01:00:00Z, 2026-12-08T02:00:00Z)) now, count() if (_time:[2026-12-08T00:00:00Z, 2026-12-08T01:00:00Z)) prev, min(_time) if (_time:[2026-12-08T01:00:00Z, 2026-12-08T02:00:00Z)) first | filter now:\u003e0 | sort by (now desc) | limit 200",
+    "shapes": [
+      {
+        "Shape": "ERROR dial tcp \u003cIP4\u003e:\u003cN\u003e: connection refused",
+        "Now": 2,
+        "Prev": 2,
+        "First": "2026-12-08T01:15:00Z"
+      },
+      {
+        "Shape": "ERROR timeout after \u003cN\u003es calling payments",
+        "Now": 1,
+        "Prev": 0,
+        "First": "2026-12-08T01:30:00Z"
+      },
+      {
+        "Shape": "FATAL password authentication failed for user app",
+        "Now": 1,
+        "Prev": 0,
+        "First": "2026-12-08T01:50:00Z"
+      },
+      {
+        "Shape": "panic: nil pointer in sidecar",
+        "Now": 1,
+        "Prev": 0,
+        "First": "2026-12-08T01:35:00Z"
+      }
+    ]
+  }
+}

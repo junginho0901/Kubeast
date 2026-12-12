@@ -1,0 +1,4 @@
+{"_time": "@M12@", "_msg": "mixmark @STORE@-store kubeast-cluster error first", "k8s.cluster.name": "kubeast", "k8s.namespace.name": "mix-a", "k8s.pod.name": "mix-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M11@", "_msg": "mixmark @STORE@-store kubeast-cluster error second", "k8s.cluster.name": "kubeast", "k8s.namespace.name": "mix-a", "k8s.pod.name": "mix-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M12@", "_msg": "mixmark @STORE@-store kind-dev-cluster error first", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "mix-a", "k8s.pod.name": "mix-1", "k8s.container.name": "api", "service.name": "web"}
+{"_time": "@M11@", "_msg": "mixmark @STORE@-store kind-dev-cluster error second", "k8s.cluster.name": "kind-dev", "k8s.namespace.name": "mix-a", "k8s.pod.name": "mix-1", "k8s.container.name": "api", "service.name": "web"}

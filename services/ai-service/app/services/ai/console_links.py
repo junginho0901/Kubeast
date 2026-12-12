@@ -1,4 +1,4 @@
-"""Console links in a read tool's result (AI_TOOL_RESULT_DETAILS, chart ai.toolResultDetails, off by default).
+"""Console links in a read tool's result (AI_TOOL_RESULT_DETAILS, chart ai.toolResultDetails, on in the chart, off without the env).
 
 The objects a call named in its arguments, and those its result lists with a kind, a namespace and a name, get the path
 of their Kubeast screen: the list page of their kind with the drawer open (``?detail=<Kind>/<namespace>/<name>``,

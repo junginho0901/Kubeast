@@ -1,0 +1,10 @@
+{
+  "exchanges": null,
+  "result": {
+    "patterns": null,
+    "total": 0,
+    "truncated": false,
+    "effectiveQuery": ""
+  },
+  "error": "invalid LogQL: the patterns selector is a LogsQL filter without pipes"
+}

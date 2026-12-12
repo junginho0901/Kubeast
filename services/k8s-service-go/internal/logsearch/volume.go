@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
 // MaxEstimatedSelectors caps the stream selectors of one query whose volume is asked: each is one index read.
@@ -53,7 +55,10 @@ func (s *Searcher) Estimate(ctx context.Context, req QueryRequest) (Volume, stri
 	if !ok {
 		return Volume{}, "", ErrNotConfigured
 	}
-	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		return Volume{}, "", ErrNotServed
+	}
+	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {
 		return Volume{}, "", err
 	}
@@ -107,7 +112,10 @@ func (s *Searcher) PatternSamples(ctx context.Context, req QueryRequest) ([]Patt
 	if !ok {
 		return nil, "", ErrNotConfigured
 	}
-	effective, err := InjectMatchers(req.Query, s.cfg.scope(value, req.Namespace, req.HiddenNamespace))
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		return nil, "", ErrNotServed
+	}
+	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
 	if err != nil {
 		return nil, "", err
 	}

@@ -37,7 +37,7 @@ Kubeast가 등록한 클러스터에 설치하는 것은 노드 셸 파드 하�
 | AI 트레이스 읽기 | 스팬을 Tempo로 보내는 수집기(리소스 속성 `k8s.cluster.name`·`k8s.namespace.name`), `pods/log` 읽기 권한 — §14 끝 | `features.traceStore.enabled`(끔) | `traces_*` 도구가 빠지고 API는 404 |
 | 위생·업그레이드 점검의 폐기 API 항목 | API 서버 `/metrics` 읽기 권한 — §11 | `features.hygiene.enabled`(켬) | 폐기 API 항목만 "수집 실패"로 표시 |
 | Argo CD 가드 | Argo CD 추적 어노테이션 — §12 | `gitops.argocd.enabled`(끔) | 배지·경고 없음 |
-| AI `timeline`의 `view: "changes"`. 모델에 이 보기를 제공하려면 `ai.timelineChanges`를 켜야 합니다. 기본값이 꺼짐인 `ai.causeMode`를 켜면 사건 요약에서도 변경 내역을 읽으므로 k8s-service가 changes 경로의 요청을 처리합니다. 이 경로는 요청한 사용자의 권한으로 읽고 시각·관리자·이름·이미지·필드와 키 이름만 반환합니다. 값은 반환하지 않습니다. | 사용자의 ReplicaSet·ControllerRevision·ConfigMap·Secret(메타데이터만 요청, `as=PartialObjectMetadataList`)·HPA·파드·노드 `list`, Argo CD가 돌아가는 곳이면 `applications.argoproj.io` `list` — §1. 특정 네임스페이스의 변경 내역을 조회할 때는 두 경우에 추가 권한이 필요합니다. `ai.timelineChangesMore`를 켰거나 `ai.causeMode`의 사건 요약에서 조회하는 경우에는 해당 네임스페이스에서 Job·NetworkPolicy·Service·Deployment·StatefulSet의 `list` 권한도 필요합니다. 이때는 모두 메타데이터만 요청하며 필요한 권한은 `view`에 있습니다. `view`에는 Secret이 없어 Read는 Secret과 Helm 릴리스를 못 읽습니다. 네임스페이스 없이 부르면 전체 네임스페이스의 재시작에는 클러스터 전체 파드 `list`가 필요합니다(접근 검토로 확인) | — | 목록 조회가 거부된 출처는 `summary.not_read`(전체 재시작은 `summary.skipped`)에 표시하고 개수는 null로 반환합니다. 일부 네임스페이스에만 권한이 없으면 허용된 범위만 집계하고 해당 출처의 이름을 `summary.not_read_in`에 표시합니다. 다른 출처는 정상적으로 반환합니다 |
+| AI `timeline`의 `view: "changes"`. 모델에 이 보기를 제공하려면 `ai.timelineChanges`를 켜야 합니다. 기본값이 켜짐인 `ai.causeMode`를 켜 두면 사건 요약에서도 변경 내역을 읽으므로 k8s-service가 changes 경로의 요청을 처리합니다. 이 경로는 요청한 사용자의 권한으로 읽고 시각·관리자·이름·이미지·필드와 키 이름만 반환합니다. 값은 반환하지 않습니다. | 사용자의 ReplicaSet·ControllerRevision·ConfigMap·Secret(메타데이터만 요청, `as=PartialObjectMetadataList`)·HPA·파드·노드 `list`, Argo CD가 돌아가는 곳이면 `applications.argoproj.io` `list` — §1. 특정 네임스페이스의 변경 내역을 조회할 때는 두 경우에 추가 권한이 필요합니다. `ai.timelineChangesMore`를 켰거나 `ai.causeMode`의 사건 요약에서 조회하는 경우에는 해당 네임스페이스에서 Job·NetworkPolicy·Service·Deployment·StatefulSet의 `list` 권한도 필요합니다. 이때는 모두 메타데이터만 요청하며 필요한 권한은 `view`에 있습니다. `view`에는 Secret이 없어 Read는 Secret과 Helm 릴리스를 못 읽습니다. 네임스페이스 없이 부르면 전체 네임스페이스의 재시작에는 클러스터 전체 파드 `list`가 필요합니다(접근 검토로 확인) | — | 목록 조회가 거부된 출처는 `summary.not_read`(전체 재시작은 `summary.skipped`)에 표시하고 개수는 null로 반환합니다. 일부 네임스페이스에만 권한이 없으면 허용된 범위만 집계하고 해당 출처의 이름을 `summary.not_read_in`에 표시합니다. 다른 출처는 정상적으로 반환합니다 |
 | `ai.causeDiscovery`(AI `issues`, `anomaly_rank`, `logsearch`, `loki_query`, `k8s_check_service_connectivity`) | `issues`와 `anomaly_rank`: 사용자의 Service `list`(셀렉터·포트·kubectl의 last-applied 주석이 든 객체 전체). 네임스페이스를 준 `issues`: 그 네임스페이스의 NetworkPolicy `list`와, 두 스위치와 상관없이 `ai.timelineChangesMore`를 켠 위 changes 보기가 읽는 것. `logsearch`와 `loki_query`: 줄에 나온 파드의 `get`(네임스페이스마다 kubectl 읽기 한 번, 파드 많아야 3개). `k8s_check_service_connectivity`: Service 셀렉터로 파드 `list` | `ai.causeDiscovery`(꺼짐) | Service: 까닭이 든 `Collector` 행 `service_wiring`(`NotChecked`). NetworkPolicy나 changes 보기의 출처: 그 이름이 든 `Collector` 행 `changes_near`(`NotRead`). 파드: `after_start_seconds` 없는 `shapes_note`, 또는 `path.not_read`. 나머지 결과는 정상적으로 반환합니다 |
 | `ai.quietChanges`(위 changes 보기와 AI `issues`) | changes 보기: 목록을 더 읽지 않습니다(쓰는 파드는 원래 읽는 파드에서). 지정한 네임스페이스에서는 클러스터 Prometheus의 §3 kube-state-metrics 레플리카 시리즈. `issues`: 사용자의 Service `list`(접근 검토로 확인) — 개요 인포머(`kubeast:cache`로 감시)가 답하고, 이 점검을 위해 목록을 따로 읽지 않음 | `ai.quietChanges`(꺼짐) | 레플리카 수: `summary.notes.replica_history`와 null. Service: 까닭(그 클러스터에 인포머가 안 돎, 또는 사용자가 Service를 list할 수 없음)이 든 `Collector` 행 `service_endpoints`(`NotChecked`), 점검의 나머지는 그대로 |
 | NetworkPolicy 보기와 연결 확인 | NetworkPolicy를 강제하는 네트워크 플러그인, 관련 네임스페이스 읽기 권한 — §7 | — | 결과는 정책에 따른 판정입니다. 실제로 규칙을 적용하는지는 클러스터의 네트워크 플러그인에 달려 있습니다. 규칙이 사용자가 읽지 못하는 네임스페이스 레이블을 쓰면 "알 수 없음" |
@@ -646,6 +646,34 @@ service:
 
 - 확인: Loki의 `/loki/api/v1/label/k8s_cluster_name/values`에 그 값이 보이는지, Kubeast에서 그 클러스터의 Pod 로그를 검색했을 때 줄이 나오는지 봅니다.
   - 개발용 전체 예시: `scripts/kind-logsearch.sh`(`deploy/kind/logsearch-*.yaml`)
+
+### VictoriaLogs (Stage: alpha)
+
+`features.logSearch.backend: victorialogs`로 Loki 대신 VictoriaLogs를 읽습니다.
+기본은 꺼짐(기본값 `loki`)이고, 이 값은 설치의 종류를 정합니다. 클러스터 자체 저장소 값에 앞머리(아래)가 없으면 전처럼 그 종류를 읽습니다.
+클러스터가 자기 저장소에 다른 종류를 적을 수 있으므로, 한 설치가 어떤 클러스터는 Loki로, 어떤 클러스터는 VictoriaLogs로 읽을 수 있습니다.
+지원 하한은 v1.55.0입니다.
+
+- 클러스터마다 종류 고르기: 관리 → 클러스터 → 편집에서 주소와 Service 옆의 **저장소 종류**가 "설치 기본값(Loki 또는 VictoriaLogs)", "Loki", "VictoriaLogs"입니다. 값 앞머리 `loki+` 또는 `victorialogs+`로 저장됩니다.
+  - 주소: `victorialogs+https://vl.example.com`, `loki+https://loki.example.com`(`log_search_url`).
+  - Service: `victorialogs+victorialogs/https:vl-server:9428`, `loki+loki/loki:3100`(`log_search_service`).
+  - 앞머리는 소문자 `loki+` 또는 `victorialogs+` 정확히 둘뿐이고, 그 뒤 글은 앞머리 없는 값이 통과하는 검사를 그대로 통과해야 합니다. 앞머리 뒤가 비었거나 앞머리가 두 번이면 거절합니다. 편집 창은 앞머리를 뗀 값과 옆의 고르기 칸을 보입니다.
+  - 앞머리 없는 값은 설치의 종류(`features.logSearch.backend`)입니다. 지금 저장된 값에는 앞머리가 없으므로 이주는 없고, 앞머리를 쓰지 않는 설치는 읽기 · 요청 · 답이 전과 같습니다.
+  - 앞머리는 쓰이는 값에서 셉니다. 클러스터의 주소, 없으면 그 Service, 없으면 설치 자체 값(`features.logSearch.url`, `features.logSearch.service`)이며, 설치 자체 값은 `features.logSearch.backend`의 종류를 따르고 앞머리를 달 수 없습니다.
+  - 칸의 뜻은 설치가 아니라 그 클러스터 저장소의 종류를 따릅니다. VictoriaLogs 클러스터의 테넌트는 `AccountID` 또는 `AccountID:ProjectID`이고 Loki 클러스터의 테넌트는 테넌트 이름입니다. 클러스터를 검색하는 레이블 이름은 VictoriaLogs면 점 든 OpenTelemetry 이름, Loki면 `k8s_cluster_name`, `k8s_namespace_name`, `k8s_pod_name`, `k8s_container_name`, `service_name`이고, `features.logSearch.labels`는 설치 자체 종류의 이름일 뿐입니다(다른 종류의 이름은 기본값이므로, 수집기가 다른 이름을 보내면 이름으로 읽지 못합니다. 그 종류를 설치 종류로 두십시오). `queryMaxBytes`는 저장소가 Loki인 클러스터에만 묻습니다. 주소 · Service · 테넌트 저장은 저장 뒤의 값 종류로 검사하므로, 클러스터를 `loki+`로 바꾸면서 `12:34` 같은 테넌트가 남아 있으면 테넌트를 바꾸기 전까지 거절됩니다.
+  - 직접 쓴 질의는 그 클러스터 저장소의 언어입니다. 검색 화면의 질의 칸은 고른 클러스터에 따라 LogQL 또는 LogsQL이라 적고, 다른 언어 질의는 저장소가 오류로 답합니다. 두 언어는 서로 번역하지 않으며, 여러 클러스터를 한 번에 읽는 검색은 없습니다.
+  - 종류를 바꾸면 다음 검색부터 읽고, 화면과 AI 도구 설명은 1분 안팎에 따라옵니다.
+
+- 수집기: 컨테이너 로그를 OTLP HTTP로 `/insert/opentelemetry/v1/logs`(또는 `/insert/jsonline`)에 보냅니다.
+  - 레이블 이름은 VictoriaLogs가 그대로 두는 점 든 OpenTelemetry 이름입니다: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name`. `features.logSearch.labels`를 이 이름으로 맞춥니다.
+  - 클러스터와 네임스페이스 칸은 스트림 칸이어야 합니다. OTLP로 받으면 리소스 속성이 모두 스트림 칸이 됩니다. `/insert/jsonline`이면 `_stream_fields`에 적습니다.
+  - 스트림 칸이 아니면 범위 거름이 아무것도 찾지 못해 읽기가 비어 나오고, 로그 검색 상태의 `missing_fields`에 그 칸이 나옵니다.
+- 테넌트: `features.logSearch.tenant` 또는 클러스터 자체 값은 `AccountID` 또는 `AccountID:ProjectID`이고, 숫자(4294967295까지)입니다. 비우면 `0:0`을 읽습니다.
+- 인증: VictoriaLogs에는 자체 인증이 없습니다. vmauth 같은 앞단 프록시를 두고, 그 머리글(Basic 또는 Bearer)을 `features.logSearch.auth`로 Kubeast에 줍니다.
+- 읽기: `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values`, `hits`를 읽고, 모두 범위를 `extra_stream_filters`로 겁니다. 하위 질의에도 걸립니다. 직접 쓴 질의에 `options(`가 있으면 거절합니다.
+- `features.logSearch.queryMaxBytes`는 VictoriaLogs에서 효과가 없습니다. 물어볼 색인 크기가 없습니다.
+- AI의 로그 도구와 이상 신호의 로그 확인도 읽습니다. 오류 줄 수는 정확한 창으로 셉니다. 패턴에는 수준이 없고 30줄 문턱도 없습니다.
+- 개발용 예시: `scripts/kind-victorialogs.sh`(`deploy/victorialogs/`), `scripts/kind-logsearch.sh` 위에 더합니다.
 
 ## 15. Kubeast가 설치되는 클러스터
 

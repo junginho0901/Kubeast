@@ -1,4 +1,4 @@
-// k8s_get_pod_logs with AI_LOG_READ_WHOLE (chart ai.logReadWhole, off by default): the whole log of a container is read
+// k8s_get_pod_logs with AI_LOG_READ_WHOLE (chart ai.logReadWhole, on in the chart, off without the env): the whole log of a container is read
 // line by line as kubectl prints it, with times, and only what the answer needs is held — the line shapes with their
 // counts and times, the matches of a search at both ends, the first or the newest lines — so a log of any length takes
 // about the same memory. The read stops at a budget of bytes, lines and time; then the newest lines are read again and

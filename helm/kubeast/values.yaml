@@ -1581,6 +1581,9 @@ features:
   # does so. Another store's host and port need egress too (egressCIDRs).
   logSearch:
     enabled: false
+    # loki (default) or victorialogs (Stage: alpha, VictoriaLogs v1.55.0 or later). With victorialogs, labels are the
+    # store's field names (dots allowed, e.g. k8s.namespace.name), tenant is AccountID or AccountID:ProjectID,
+    # queryMaxBytes stays 0, and the screen's query field and the AI's loki_query take LogsQL.
     backend: loki
     url: ""
     auth:

@@ -1,0 +1,42 @@
+{
+  "exchanges": [
+    {
+      "path": "/select/logsql/field_names",
+      "query": [
+        [
+          "end",
+          "2026-12-08T02:00:00Z"
+        ],
+        [
+          "extra_stream_filters",
+          "_stream:{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "query",
+          "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+        ],
+        [
+          "start",
+          "2026-12-08T00:00:00Z"
+        ],
+        [
+          "timeout",
+          "10s"
+        ]
+      ],
+      "status": 200,
+      "body": "{\"values\":[{\"value\":\"_msg\",\"hits\":18},{\"value\":\"_stream\",\"hits\":18},{\"value\":\"_stream_id\",\"hits\":18},{\"value\":\"_time\",\"hits\":18},{\"value\":\"k8s.cluster.name\",\"hits\":18},{\"value\":\"k8s.container.name\",\"hits\":18},{\"value\":\"k8s.namespace.name\",\"hits\":18},{\"value\":\"k8s.pod.name\",\"hits\":18},{\"value\":\"service.name\",\"hits\":18}]}"
+    }
+  ],
+  "result": {
+    "values": [
+      "k8s.cluster.name",
+      "k8s.container.name",
+      "k8s.namespace.name",
+      "k8s.pod.name",
+      "service.name"
+    ],
+    "truncated": false,
+    "selector": "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=\"apps\"}"
+  }
+}

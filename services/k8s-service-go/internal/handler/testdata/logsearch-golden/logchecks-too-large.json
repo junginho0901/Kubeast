@@ -1,0 +1,107 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/loki/api/v1/index/stats",
+      "query": [
+        [
+          "end",
+          "1794706200000000000"
+        ],
+        [
+          "query",
+          "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"shop\"}"
+        ],
+        [
+          "start",
+          "1794699000000000000"
+        ]
+      ],
+      "xScopeOrgID": "",
+      "authorization": ""
+    }
+  ],
+  "result": {
+    "namespace": "shop",
+    "window": {
+      "start": "2026-11-15T00:30:00Z",
+      "end": "2026-11-15T01:30:00Z"
+    },
+    "compared_with": {
+      "start": "2026-11-14T23:30:00Z",
+      "end": "2026-11-15T00:30:00Z"
+    },
+    "findings": [
+      {
+        "check": "crash_reasons",
+        "target": "OOMKilled",
+        "verdict": "anomalous",
+        "summary": "2 container terminations with reason OOMKilled in the window, 0 in the window before (the last termination of each container)",
+        "before": 0,
+        "now": 2,
+        "new": true,
+        "examples": [
+          "web-1-a/app exit 137 at 2026-11-15T01:25:00Z",
+          "web-1-b/app exit 137 at 2026-11-15T01:15:00Z"
+        ]
+      },
+      {
+        "check": "trace_errors",
+        "target": "service cart",
+        "verdict": "anomalous",
+        "summary": "10.0% of server spans failed (30 of 300) in the window, 0.0% before",
+        "before": 0,
+        "now": 0.1,
+        "new": true
+      },
+      {
+        "check": "issues",
+        "target": "Pod/web-1-a",
+        "verdict": "anomalous",
+        "summary": "critical now (no earlier data): CrashLoopBackOff back-off restarting"
+      },
+      {
+        "check": "trace_latency",
+        "target": "service cart",
+        "verdict": "anomalous",
+        "summary": "p90 of server spans up to 300 ms in the window, 50 ms before",
+        "before": 0.05,
+        "now": 0.3,
+        "ratio": 6
+      },
+      {
+        "check": "node_conditions_not_cpu",
+        "target": "Node/n1",
+        "verdict": "anomalous",
+        "summary": "warning now: MemoryPressure"
+      }
+    ],
+    "findings_total": 5,
+    "normal": [
+      "trace_requests"
+    ],
+    "not_run": [
+      {
+        "check": "restarts",
+        "reason": "no Prometheus reaches this cluster"
+      },
+      {
+        "check": "memory_near_limit",
+        "reason": "no Prometheus reaches this cluster"
+      },
+      {
+        "check": "cpu_throttling",
+        "reason": "no Prometheus reaches this cluster"
+      },
+      {
+        "check": "error_log_patterns",
+        "reason": "too large: the log store's index puts these logs over the window and the one before at 93.1 GiB, past features.anomalyRank.logMaxBytes (10.0 GiB); narrow with workload_kind and workload_name or a shorter window"
+      },
+      {
+        "check": "error_log_counts",
+        "reason": "too large: the log store's index puts these logs over the window and the one before at 93.1 GiB, past features.anomalyRank.logMaxBytes (10.0 GiB); narrow with workload_kind and workload_name or a shorter window"
+      }
+    ],
+    "store_queries": 4
+  }
+}

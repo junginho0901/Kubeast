@@ -438,7 +438,7 @@ func checkPromQL(field, v string) error {
 
 func checkLogQL(field, v string) error {
 	if len(v) > 4096 || strings.IndexFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
-		return badArg(field, v, "a LogQL query of at most 4096 printable characters")
+		return badArg(field, v, logWords("a LogQL query of at most 4096 printable characters", "a LogsQL query of at most 4096 printable characters"))
 	}
 	return nil
 }
