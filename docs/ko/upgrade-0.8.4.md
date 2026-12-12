@@ -93,6 +93,10 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - 등록한 클러스터마다 확인합니다. `kubectl --context <cluster> auth can-i watch rolebindings -A --as=kubeast:cache --as-group=kubeast:viewer`가 `yes`여야 하고 `clusterrolebindings`, `roles`, `clusterroles`도 같습니다. v0.7.4 이전의 `impersonation-rbac.yaml`을 넣은 클러스터나 `auth.impersonation.clusterRoles: false`로 설치한 클러스터는 `no`이므로 현재 파일을 다시 넣으세요(`scripts/render-target-rbac.sh`). 그 전까지는 0.8.3처럼 답이 시간으로 끝나고 `kubeast_grant_watch_up{cluster}`는 0이며 k8s-service가 5분마다 로그 한 줄을 남깁니다.
 - `kubeast_k8s_access_answers_dropped_total{reason}`와 `kubeast_grant_watch_up{cluster}`는 새 메트릭입니다([메트릭](metrics.md)).
 
+### 1.9 Prometheus 즉시 질의 답
+
+`GET /api/v1/cluster/prometheus/query`와 범위 없이 부르는 AI의 `prometheus_query`는 scalar·문자열 식을 오류 대신 값으로, 범위 벡터 식을 `0` 대신 `points`와 `null` 값으로 답합니다. 이런 식의 답을 읽는 스크립트는 `value` 대신 `points`나 `text`를 읽습니다. 벡터 답은 전과 같은 바이트입니다.
+
 ## 2. 첫 행 켜기
 
 `firstRows`를 켜면 목록 읽기를 나눠 쓰는 종류의 실시간 목록이, 화면이 목록을 직접 읽는 대신 `listReads`가 하는 `kubeast:cache` 목록 읽기 한 번에서 이미 열린 WebSocket으로 첫 행을 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고, 그 사람의 목록이 물은 뒤에 시작한 읽기만 그 사람에게 갑니다. 첫 행을 받을 수 없는 목록은 `ROWS_NONE`을 받고 화면은 전처럼 목록을 읽습니다([설정](configuration.md)). 화면은 `GET /api/v1/cluster/features`가 답한 뒤에만 첫 행을 묻습니다([3](#3-파드가-바뀌는-동안)). 그래서 페이지와 함께 열리는 목록(새로 고침, 또는 주소를 바로 열 때)은 직접 읽지만, 그 응답이 먼저 오면 첫 행을 받을 수도 있습니다. 어느 쪽이든 보이는 행은 같습니다. 그 뒤 콘솔 안에서 연 목록과 소켓이 다시 붙을 때 다시 묻는 목록은 첫 행을 받습니다.
@@ -113,7 +117,7 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 
 2. `--reset-then-reuse-values`로 업그레이드합니다. k8s-service에 `SHARED_WATCH_FIRST_ROWS` · `SHARED_WATCH_FIRST_ROWS_CHECK`가 생겨 파드가 한 번 바뀝니다.
 3. `firstRowsCheck`를 켜면 첫 행은 그 사람 자기 읽기가 같은 바이트를 줄 때만 갑니다. `kubeast_shared_first_rows_check_total{result="differ"}`는 0이어야 합니다. `differ`는 두 길이 · 행 수 · 두 읽기가 처음 다른 자리를 적은 로그 한 줄을 남기고 행은 적지 않습니다. 대조 모드는 목록마다 두 번 읽으므로, 자기 설치의 몰림에서 한동안 돌린 뒤 `firstRowsCheck`를 끄세요.
-4. 사람들이 목록을 여는 동안 `kubeast_shared_first_rows_total{result="sent"}`가 늘어납니다. `none` · `dropped`의 까닭은 어느 목록이 왜 아직 전처럼 읽는지 알려 줍니다([메트릭](metrics.md)). 2 MiB보다 긴 목록은 늘 전처럼 읽고(`big`), 256 KiB보다 긴 목록은 프레임 여럿으로 옵니다. watch가 거절된 목록(한도, 권한)은 서버가 그 watch에 다르게 답할 때까지 읽을 때마다 바로 읽고, 열린 뒤 5초 안에 프레임이 하나도 오지 않은 소켓의 목록도 바로 읽습니다. 보이지 않는 탭에서 차례에 첫 행이 오지 않은 목록은 화면의 행을 그대로 두고 탭이 보일 때 한 번 읽습니다. 0.8.3에서 RESYNC 뒤 읽기와 같습니다.
+4. 사람들이 목록을 여는 동안 `kubeast_shared_first_rows_total{result="sent"}`가 늘어납니다. `none` · `dropped`의 까닭은 어느 목록이 왜 아직 전처럼 읽는지 알려 줍니다([메트릭](metrics.md)). 2 MiB보다 긴 목록은 늘 전처럼 읽고(`big`), 256 KiB보다 긴 목록은 프레임 여럿으로 옵니다. watch가 거절된 목록(한도, 권한)은 서버가 그 watch에 다르게 답할 때까지 읽을 때마다 바로 읽고, 열린 뒤 5초 안에 프레임이 하나도 오지 않은 소켓의 목록도 바로 읽습니다. 보이지 않는 탭에서 차례에 첫 행이 오지 않은 목록은 화면의 행을 그대로 두고 탭이 보일 때 한 번 읽습니다. 0.8.3에서 RESYNC 뒤 읽기와 같습니다. 그 뒤 탭이 아직 숨은 채로 뒤 차례에서 첫 행이 오면 그 행을 받고, 탭이 보일 때 읽지 않습니다. 그 사이 바로 읽은 목록(거절)도 탭이 보일 때 다시 읽지 않습니다.
 
 ## 3. 파드가 바뀌는 동안
 

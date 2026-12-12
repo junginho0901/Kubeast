@@ -99,6 +99,45 @@ func TestPrometheusQuery_RangeStepAndThinning(t *testing.T) {
 	}
 }
 
+// An instant query whose expression is a range vector answers points; they are thinned and marked cut as a range
+// answer's are, and an answer within the cap is left as it came.
+func TestPrometheusQuery_InstantRangeVectorPointsAreThinned(t *testing.T) {
+	points := func(n int) string {
+		var p []string
+		for i := 0; i < n; i++ {
+			p = append(p, `{"t":`+strconv.Itoa(i)+`,"v":1}`)
+		}
+		return strings.Join(p, ",")
+	}
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, `{"available":true,"results":[{"metric":{},"points":[` + points(500) + `],"value":null}]}`
+	})
+	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": "up[1d]"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	pts := m["results"].([]interface{})[0].(map[string]interface{})["points"].([]interface{})
+	if len(pts) != promPointsCap || m["truncated"] != true || m["range"] != false {
+		t.Fatalf("thinned to %d points, truncated=%v: %s", len(pts), m["truncated"], out[:200])
+	}
+	if last := pts[len(pts)-1].(map[string]interface{})["t"]; last != float64(499) {
+		t.Fatalf("the last point is kept: %v", last)
+	}
+
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, `{"available":true,"results":[{"metric":{},"points":[` + points(20) + `],"value":null}]}`
+	})
+	out, err = handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": "up[5m]"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = decode(t, out)
+	if got := len(m["results"].([]interface{})[0].(map[string]interface{})["points"].([]interface{})); got != 20 || m["truncated"] != nil {
+		t.Fatalf("an answer within the cap: %d points, truncated=%v", got, m["truncated"])
+	}
+}
+
 func TestPrometheusQuery_UnavailableAndCaps(t *testing.T) {
 	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"available":false,"results":[]}` })
 	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": "up"}, bearer())

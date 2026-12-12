@@ -261,6 +261,8 @@ export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionCon
     const { signal } = context
     const outcome = await follow.wait(signal)
     if (Array.isArray(outcome)) {
+      // rows answered: a read an earlier turn left waiting for the tab to show is not needed
+      follow.stopShowing()
       rowsAnswered(follow.url)
       return outcome as T
     }
@@ -274,6 +276,7 @@ export function rowsFirst<T>(read: () => Promise<T>): (context: QueryFunctionCon
       }
     }
     if (signal.aborted) throw new Error('the list stopped waiting for its rows')
+    follow.stopShowing()
     return read()
   }
   return Object.assign(queryFn, { [READS_FIRST_ROWS]: true })

@@ -221,6 +221,11 @@ func (e *promExternal) healthy(ctx context.Context) (bool, string) {
 // prometheusExternal runs one API call against the external store and
 // returns the result list, like prometheusViaProxyUncached does for the proxy.
 func (s *Service) prometheusExternal(ctx context.Context, e *promExternal, promPath string) ([]map[string]interface{}, error) {
+	return s.prometheusExternalRead(ctx, e, promPath, false)
+}
+
+// prometheusExternalRead is prometheusExternal, reading a scalar or a string answer too with anyType (readPromAnswer).
+func (s *Service) prometheusExternalRead(ctx context.Context, e *promExternal, promPath string, anyType bool) ([]map[string]interface{}, error) {
 	body, code, err := e.do(ctx, promPath)
 	if err != nil {
 		return nil, fmt.Errorf("%w: prometheus request failed: %v", ErrPrometheusUpstream, err)
@@ -228,17 +233,73 @@ func (s *Service) prometheusExternal(ctx context.Context, e *promExternal, promP
 	if code != http.StatusOK {
 		return nil, fmt.Errorf("%w: prometheus request failed (status %d): %s", ErrPrometheusUpstream, code, strings.TrimSpace(string(body[:min(len(body), 200)])))
 	}
-	var resp prometheusResponse
+	rows, warnings, err := readPromAnswer(body, anyType)
+	if err != nil {
+		return nil, err
+	}
+	if len(warnings) > 0 {
+		logStoreWarnings(ctxClusterID(ctx), promPath, warnings, time.Now())
+	}
+	return rows, nil
+}
+
+// prometheusAnyResponse is prometheusResponse with its result left unread until its type is known.
+type prometheusAnyResponse struct {
+	Status string `json:"status"`
+	Data   struct {
+		ResultType string          `json:"resultType"`
+		Result     json.RawMessage `json:"result"`
+	} `json:"data"`
+	Warnings []string `json:"warnings"`
+}
+
+// readPromAnswer reads a query API answer's series and warnings. Without anyType it takes a vector or a matrix only,
+// as every read did before (a scalar or a string answer is the same parse error). With anyType, a scalar answer
+// ([t, "v"]) is one series without labels holding that value, the shape of an instant vector of one sample, and a
+// string answer one series without labels holding the text under "string" ([t, "text"]).
+func readPromAnswer(body []byte, anyType bool) ([]map[string]interface{}, []string, error) {
+	parseError := func(err error) error {
+		return fmt.Errorf("parse prometheus response: %w (body: %s)", err, string(body[:min(len(body), 200)]))
+	}
+	if !anyType {
+		var resp prometheusResponse
+		if err := json.Unmarshal(body, &resp); err != nil {
+			return nil, nil, parseError(err)
+		}
+		if resp.Status != "success" {
+			return nil, nil, fmt.Errorf("prometheus query returned status: %s", resp.Status)
+		}
+		return resp.Data.Result, resp.Warnings, nil
+	}
+	var resp prometheusAnyResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("parse prometheus response: %w (body: %s)", err, string(body[:min(len(body), 200)]))
+		return nil, nil, parseError(err)
 	}
 	if resp.Status != "success" {
-		return nil, fmt.Errorf("prometheus query returned status: %s", resp.Status)
+		return nil, nil, fmt.Errorf("prometheus query returned status: %s", resp.Status)
 	}
-	if len(resp.Warnings) > 0 {
-		logStoreWarnings(ctxClusterID(ctx), promPath, resp.Warnings, time.Now())
+	switch resp.Data.ResultType {
+	case "scalar", "string":
+		var sample []interface{}
+		if err := json.Unmarshal(resp.Data.Result, &sample); err != nil {
+			return nil, nil, parseError(err)
+		}
+		if len(sample) != 2 {
+			return nil, nil, parseError(fmt.Errorf("a %s result of %d elements, not [time, value]", resp.Data.ResultType, len(sample)))
+		}
+		key := "value"
+		if resp.Data.ResultType == "string" {
+			key = "string"
+		}
+		return []map[string]interface{}{{"metric": map[string]interface{}{}, key: sample}}, resp.Warnings, nil
 	}
-	return resp.Data.Result, nil
+	var rows []map[string]interface{}
+	if len(resp.Data.Result) > 0 {
+		if err := json.Unmarshal(resp.Data.Result, &rows); err != nil {
+			return nil, nil, parseError(err)
+		}
+	}
+	return rows, resp.Warnings, nil
 }
 
 // storeWarnLog keeps when each cluster's last warning line was written.
@@ -296,15 +357,32 @@ func (s *Service) getPromSource(ctx context.Context) *promSource {
 // answer to another; an external store answers Kubeast's own credentials alike
 // for everyone holding the permission promExternalRead asks for, before the cache.
 func (s *Service) promFetch(ctx context.Context, src *promSource, promPath string) ([]map[string]interface{}, error) {
+	return s.promFetchRead(ctx, src, promPath, false)
+}
+
+// promFetchAnyType is promFetch for an instant query whose answer may be a scalar or a string too (readPromAnswer).
+// It keeps its answers under a key of its own (promAnyTypeKey), so a read of the same path that refuses those answers
+// never gets one from the cache.
+func (s *Service) promFetchAnyType(ctx context.Context, src *promSource, promPath string) ([]map[string]interface{}, error) {
+	return s.promFetchRead(ctx, src, promPath, true)
+}
+
+// promAnyTypeKey ends the cache key of a read that takes a scalar or a string answer.
+const promAnyTypeKey = "|any-type"
+
+func (s *Service) promFetchRead(ctx context.Context, src *promSource, promPath string, anyType bool) ([]map[string]interface{}, error) {
 	if err := promExternalRead(ctx, src); err != nil {
 		return nil, err
 	}
 	key := promCacheKey(ctx, src, promPath)
+	if anyType {
+		key += promAnyTypeKey
+	}
 	return s.promQ.do(key, func() ([]map[string]interface{}, error) {
 		if src.ext != nil {
-			return s.prometheusExternal(ctx, src.ext, promPath)
+			return s.prometheusExternalRead(ctx, src.ext, promPath, anyType)
 		}
-		return s.prometheusViaProxyUncached(ctx, src.proxy, promPath)
+		return s.prometheusViaProxyRead(ctx, src.proxy, promPath, anyType)
 	})
 }
 

@@ -95,10 +95,23 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 	// Convert to serializable format
 	items := make([]map[string]interface{}, 0, len(results))
 	for _, r := range results {
-		items = append(items, map[string]interface{}{
-			"metric": r.Metric,
-			"value":  promJSONValue(r.Value),
-		})
+		item := map[string]interface{}{"metric": r.Metric, "value": promJSONValue(r.Value)}
+		if r.Points != nil {
+			// a range-vector expression: its samples in query_range's shape, no single value
+			item["value"] = nil
+			points := make([]map[string]interface{}, 0, len(r.Points))
+			for _, p := range r.Points {
+				if v := promJSONValue(p.V); v != nil {
+					points = append(points, map[string]interface{}{"t": p.T, "v": v})
+				}
+			}
+			item["points"] = points
+		}
+		if r.Text != nil {
+			item["value"] = nil
+			item["text"] = *r.Text
+		}
+		items = append(items, item)
 	}
 
 	response.JSON(w, http.StatusOK, map[string]interface{}{

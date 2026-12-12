@@ -171,6 +171,7 @@
     - `prometheus_query`: PromQL instant and range queries, absolute time ranges too. Given `chart=true`, a title and a unit, the result becomes a **graph below the answer**.
       - The graph is the same in AI Chat and floating, holds up to 10 series, has "View larger", and is kept in saved answers.
       - A value Prometheus answers as NaN or ±Inf (0/0, x/0, a quantile over no requests) is `null` in an instant result and left out of a range result; the other values and series stay. A `loki_query` metric query leaves such a point out too.
+      - An instant query whose expression is a scalar (`scalar(sum(up))`, `time()`) answers one series without labels holding its value, a string expression one series holding its `text` with a `null` value, and a range-vector expression (`up[5m]`) each series' `points` with a `null` value.
     - `prometheus_metrics` and `prometheus_labels`: find metric names, types and descriptions, and label names and values, before querying
     - `prometheus_rules`: alerting and recording rules and the alerts firing now. The AI calls it first when investigating an alert.
     - `prometheus_targets`: scrape targets up or down, for when a metric is empty. If the store is shared by multiple clusters or has no targets API, it goes through the `up` metric.

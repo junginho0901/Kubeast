@@ -219,12 +219,10 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		truncated = true
 	}
 	mostPoints := maxPoints(results)
-	if isRange {
-		for _, r := range results {
-			if pts, ok := r["points"].([]interface{}); ok && len(pts) > promPointsCap {
-				r["points"] = thin(pts, promPointsCap)
-				truncated = true
-			}
+	for _, r := range results {
+		if pts, ok := r["points"].([]interface{}); ok && len(pts) > promPointsCap {
+			r["points"] = thin(pts, promPointsCap)
+			truncated = true
 		}
 	}
 	result := map[string]interface{}{
@@ -252,9 +250,6 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 			window = windowDefault(args, time.Hour, "since", "since_time", "until_time")
 		} else if len(reply.Results) == 0 {
 			emptyReason = instantEmptyReason
-		}
-		if !isRange {
-			mostPoints = 0
 		}
 		addDetails(result, seriesCut(len(reply.Results), len(results), false, 0, mostPoints), window, emptyReason)
 	}
