@@ -26,6 +26,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - A live list's socket that carries nothing is let go after 30 s instead of 60 s, and one that has not opened after 20 s; while the pods roll, a console and a k8s-service of different releases keep the 60 s ([1.3](#13-live-list-sockets), [3](#3-while-the-pods-roll)).
 - A write request whose JSON body names a field the route does not read is refused with 400 naming the field, where it ran without that field ([1.7](#17-fields-a-write-request-does-not-read)).
 - ai-service, auth-service, session-service, tool-server, the ModelConfig controller and the migration Job read only the keys they use from the main Secret, by name, where they took it whole; ai-service reads the model keys from `ai.apiKeysSecret` alone when it is set ([1.10](#110-what-each-service-reads-from-the-main-secret)).
+- The AI no longer reads the text a model was asked or answered in a trace span (GenAI prompts, answers, messages, tool arguments and results): the trace tools show `[redacted: gen_ai content]` there. Always on, with no value; a trace without such attributes is answered as in 0.8.3 ([1.15](#115-genai-content-in-the-ais-trace-answers)).
 
 ## 1. What changes by itself
 
@@ -160,6 +161,13 @@ Migration 38 (`00038_cluster_trace_store.sql`) adds five nullable `VARCHAR` colu
 - VictoriaTraces (v0.13.0 tested, alpha) is read through its Tempo API at `/select/tempo`; its tenant is `AccountID` or `AccountID:ProjectID` (numbers, at most 4294967295), sent as the `AccountID` and `ProjectID` headers. A TraceQL query holding `||` is refused for it.
 - The chart takes `features.traceStore.backend: victoriatraces`, and accepts `url`, `jaeger.services` and `clusters` all empty (every cluster names its own store). A `url` or `jaeger.services` without `clusters` is still refused.
 - A cluster's trace store authentication is a Secret `cluster-tracestore-<id>` in Kubeast's namespace (key `authorization`).
+### 1.15 GenAI content in the AI's trace answers
+
+The trace tools (`traces_search`, `traces_get`, `traces_tags`, `traces_metrics`, `traces_compare`, and the trace insights) keep span content out of AI context: the text of what a model was asked and answered in the GenAI, OpenInference and OpenLLMetry attribute conventions (for example `gen_ai.input.messages`, `gen_ai.output.messages`, `input.value`, `output.value`, `traceloop.entity.input`) is replaced by `[redacted: gen_ai content]`, in attribute values, tag values and series labels. The model name, token counts, times and roles stay. There is no value to set.
+
+- An answer without such an attribute is the same bytes as in 0.8.3, with or without a trace store of the cluster's own ([1.14](#114-a-trace-store-for-each-cluster)).
+- A TraceQL condition on one of these attributes still matches, and the AI then sees only that a trace matched, not the text.
+- Conversations stored before the upgrade keep the tool results they saved.
 
 ## 2. Turning the first rows on
 

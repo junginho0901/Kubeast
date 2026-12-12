@@ -5,12 +5,16 @@
 //
 //   node scripts/field-docs.mjs --swagger <swagger.json> --version 1.37 [--out <dir>]
 //
-// The document is the one kubectl's tests ship (k8s.io/kubectl testdata/openapi/swagger.json, the Go module of the
-// Kubernetes release in services/k8s-service-go/go.mod). Only descriptions and the type each field refers to are kept.
+// The document is the OpenAPI v2 document of a Kubernetes API server of that release, run with its default API set
+// and nothing added (kubectl get --raw /openapi/v2; 1.37: a kind node of v1.37.0, sha256 9185521202161502270b45ed3828ba577690953bdddfb743a172a48b4e651ed0).
+// Only the four upstream packages are kept: a custom resource installed in that cluster is left out, also one of a *.k8s.io group.
+// Only descriptions and the type each field refers to are kept.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+const UPSTREAM = ['io.k8s.api.', 'io.k8s.apimachinery.', 'io.k8s.apiextensions-apiserver.', 'io.k8s.kube-aggregator.']
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -46,6 +50,7 @@ export function build(swagger, version) {
   const packages = new Map()
   const kinds = {}
   for (const [id, def] of Object.entries(defs)) {
+    if (!UPSTREAM.some((u) => id.startsWith(u))) continue
     const dot = id.lastIndexOf('.')
     const pkg = id.slice(0, dot)
     const name = id.slice(dot + 1)

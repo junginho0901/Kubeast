@@ -27,9 +27,9 @@ import SilenceModal from './SilenceModal'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
 import { useDashboardLink } from '@/hooks/useDashboardLink'
-import { useModulesOn } from '@/modules/useModulesOn'
-import { MODULES, alertTabs, enabledModules } from '@/modules/registry'
+import { useModuleSlots } from '@/modules/ModuleSlotsContext'
 import { alertRange, metricsHref } from '@/utils/dashboardLink'
+import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
 import { alertResource, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState } from '@/utils/alertInbox'
 import { severityClass, skipReason, statusClass as investigationClass } from '@/utils/investigationFormat'
@@ -91,11 +91,13 @@ export default function AlertInbox() {
   const [paged, setPaged] = useState({ key: pageKey, page: 1 })
   const page = paged.key === pageKey ? paged.page : 1
   const setPage = (p: number) => setPaged({ key: pageKey, page: p })
-  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage: fitted } = useAdaptiveTable({ recalculationKey: status })
+  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage: fitted, fit } = useAdaptiveTable({ recalculationKey: status })
   const { perPage: rowsPerPage, settle } = useFailedHold(fitted)
 
   const inbox = inboxState(features.data, features.isPlaceholderData)
-  const filter = { status, severity, mine, open: openOnly, q: search, limit: rowsPerPage, offset: (page - 1) * rowsPerPage }
+  // with Fit the first page is one block that does not depend on the measured count (utils/fitServerPage), so a row
+  // height that wavers by a row asks the same read again, a refused one included
+  const filter = { status, severity, mine, open: openOnly, q: search, ...serverPageRead(page, rowsPerPage, fit) }
   // The rows on screen stay while another page or page size of them loads; another tab, severity, Mine, Open only,
   // search or cluster waits for its own answer, as on first open. The pager, the counts and the AI context follow the
   // answer's own filter and page.
@@ -158,7 +160,7 @@ export default function AlertInbox() {
   const counts = data?.counts ?? { firing: 0, stale: 0, resolved: 0 }
   // the tabs and the footer count an answer: before one, or after a read that brought none, they say -
   const counted = data !== undefined
-  const shown = data ? { ...data.filter, limit: shownLimit, page: data.page } : { ...filter, page }
+  const shown = data ? { ...data.filter, limit: shownLimit, page: data.page } : { ...filter, limit: shownLimit, page }
   const totalPages = Math.max(1, Math.ceil(total / shown.limit))
   const severities = severityChoices(data?.severities, severity)
   const forbidden = (error as { response?: { status?: number } } | null)?.response?.status === 403
@@ -459,9 +461,8 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   const [pastOpen, setPastOpen] = useState<string | null>(null)
   const [silenceOpen, setSilenceOpen] = useState(false)
   const dashboardLinkShown = useDashboardLink()
-  const modulesOn = useModulesOn()
   // tabs a module on registers for this window; none is registered yet, so the window draws no tab row
-  const extraTabs = alertTabs(enabledModules(MODULES, modulesOn.names))
+  const extraTabs = useModuleSlots().alertTabs
   const [tab, setTab] = useState('')
   const activeExtra = extraTabs.find((x) => x.id === tab)
   const activeTab = activeExtra ? tab : ''

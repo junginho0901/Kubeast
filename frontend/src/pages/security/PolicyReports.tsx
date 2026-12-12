@@ -17,6 +17,7 @@ import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailur
 import { policyResultTarget } from '@/utils/detailTargets'
 import { formatTime, utcTitle } from '@/utils/time'
 import { keepSameRead } from '@/utils/keepSameRead'
+import { serverPageRead } from '@/utils/fitServerPage'
 import { openOnPress } from '@/components/openOnPress'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
@@ -144,7 +145,7 @@ export default function PolicyReports() {
     }
   }), [namespaceRows, sortKey, sortDir]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({
+  const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage, fit } = useAdaptiveTable({
     recalculationKey: tab === 'results' ? tab : `${tab}:${tab === 'policies' ? sortedPolicies.length : sortedNamespaces.length}`,
   })
   // the results tab asks the server for the page on screen, in the order of its header, and searches once typing pauses
@@ -156,7 +157,7 @@ export default function PolicyReports() {
   const resultsSort = sortKey === 'result' || sortKey === 'policy' || sortKey === 'namespace' || sortKey === 'name' ? sortKey : undefined
   const resultsParams = {
     namespace, policy, source: policySource, result: RESULT_PARAM[resultFilter], severity, search: resultsSearch,
-    offset: (currentPage - 1) * rowsPerPage, limit: rowsPerPage, sort: resultsSort, dir: sortDir,
+    ...serverPageRead(currentPage, rowsPerPage, fit), sort: resultsSort, dir: sortDir,
   }
   const resultsKey = ['cluster', 'policyreports', 'results', resultsParams]
   // the rows stay while another page or order of them loads; another filter or search waits for its own answer
@@ -171,7 +172,8 @@ export default function PolicyReports() {
     () => (resultsQuery.data && !Array.isArray(resultsQuery.data) ? (resultsQuery.data as PolicyReportResults) : null),
     [resultsQuery.data],
   )
-  const pagedResults = useMemo<PolicyReportResult[]>(() => results?.rows ?? [], [results])
+  // with Fit the first page is one block cut at the rows that fit (utils/fitServerPage)
+  const pagedResults = useMemo<PolicyReportResult[]>(() => (results?.rows ?? []).slice(0, rowsPerPage), [results, rowsPerPage])
   const clusterReportsError = summary?.cluster_reports_error || results?.cluster_reports_error
 
   const rowCount = tab === 'policies' ? sortedPolicies.length : tab === 'namespaces' ? sortedNamespaces.length : (results?.total ?? 0)

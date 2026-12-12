@@ -29,7 +29,8 @@ import ClusterGate from './ClusterGate'
 import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor, costEnabled, policyReportsEnabled } from '@/utils/features'
 import { resolveRouteMeta } from '@/utils/aiContext/routeMatcher'
 import { ADMIN_PAGE_PERMISSIONS, isGlobalAdmin, readsHygiene } from '@/utils/adminAccess'
-import { MODULES, enabledModules, menuGroups } from '@/modules/registry'
+import { MODULES, alertTabs, enabledModules, menuGroups, moduleRoutes } from '@/modules/registry'
+import { ModuleSlotsContext } from '@/modules/ModuleSlotsContext'
 import { useModulesOn } from '@/modules/useModulesOn'
 
 type NavItem = {
@@ -208,6 +209,10 @@ export default function Layout() {
 
   // The sidebar: the menus of the modules on (modules/registry), each entry whose switch is on.
   const modulesOn = useModulesOn().names
+  const moduleSlots = useMemo(() => {
+    const on = enabledModules(MODULES, modulesOn)
+    return { routes: moduleRoutes(on).map((r) => r.path), alertTabs: alertTabs(on) }
+  }, [modulesOn])
   const navGroups: NavGroup[] = useMemo(() => menuGroups({
     ai: aiOn,
     alerts: alertsOn,
@@ -296,6 +301,7 @@ export default function Layout() {
 
   return (
     <ResourceDetailProvider>
+    <ModuleSlotsContext.Provider value={moduleSlots}>
     <div className="min-h-screen bg-slate-900">
       {/* a drawer, the floating chat or a screen that throws while drawing shows the error in its own place (ScreenBoundary) */}
       {clusterSettled && (
@@ -480,6 +486,7 @@ export default function Layout() {
         </main>
       </div>
     </div>
+    </ModuleSlotsContext.Provider>
     </ResourceDetailProvider>
   )
 }

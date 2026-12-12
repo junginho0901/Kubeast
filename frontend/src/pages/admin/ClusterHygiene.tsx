@@ -23,6 +23,7 @@ import { utcTitle } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
+import { answerPageSize, serverPageRead } from '@/utils/fitServerPage'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { ActionFailure } from '@/components/ActionFailure'
@@ -107,20 +108,23 @@ export default function ClusterHygiene() {
   const [historyRowsIn, setHistoryRowsIn] = useState(false)
   const historyTable = useAdaptiveTable({ rowHeight: 37, recalculationKey: `${tab}:${historyRowsIn}` })
   const historyPage = Math.floor(historyFirst / historyTable.rowsPerPage) + 1
-  const historyKey = ['hygiene', cluster, 'history', historyPage, historyTable.rowsPerPage]
+  // with Fit the first page is one block cut at the rows that fit (utils/fitServerPage), so a count that wavers asks no new read
+  const historyRead = serverPageRead(historyPage, historyTable.rowsPerPage, historyTable.fit)
+  const historyKey = ['hygiene', cluster, 'history', historyPage, historyRead]
   const { data: historyAnswer, isLoading: historyLoading } = useQuery({
     queryKey: historyKey,
     queryFn: async () => ({
-      ...(await api.listHygieneReviews(cluster, { limit: historyTable.rowsPerPage, offset: (historyPage - 1) * historyTable.rowsPerPage })),
-      page: historyPage, limit: historyTable.rowsPerPage,
+      ...(await api.listHygieneReviews(cluster, historyRead)),
+      page: historyPage, limit: historyRead.limit,
     }),
     enabled: !!cluster && (tab === 'history' || !!viewId),
     placeholderData: keepSameRead(historyKey, [3, 4]),
   })
-  const history = historyAnswer?.items ?? []
   const historyTotal = historyAnswer?.total ?? 0
   const historyShownPage = historyAnswer?.page ?? historyPage
-  const historyLimit = historyAnswer?.limit ?? historyTable.rowsPerPage
+  // the answer's page size: a first-page block is cut at the rows that fit now
+  const historyLimit = historyAnswer ? answerPageSize({ offset: (historyAnswer.page - 1) * historyAnswer.limit, limit: historyAnswer.limit }, historyTable.rowsPerPage) : historyTable.rowsPerPage
+  const history = (historyAnswer?.items ?? []).slice(0, historyLimit)
   const historyHasRows = history.length > 0
   useEffect(() => { if (historyHasRows) setHistoryRowsIn(true) }, [historyHasRows])
   const { data: viewed } = useQuery({
