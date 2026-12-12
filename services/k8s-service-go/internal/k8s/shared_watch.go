@@ -245,27 +245,29 @@ func (s *Service) strictAnswer(ctx context.Context, b *clientBundle, attrs autho
 		ctx = askingAgain(ctx)
 	}
 	s.grantWatchFor(ctx, b)
-	who := s.whoOf(ctx, b, attrs)
-	_, err := s.askOnce(ctx, b, key, func(ctx context.Context) (bool, error) {
-		accessReviews.asPerson.Inc()
-		review, err := b.authz.SelfSubjectAccessReviews().Create(ctx, &authorizationv1.SelfSubjectAccessReview{
-			Spec: authorizationv1.SelfSubjectAccessReviewSpec{ResourceAttributes: &attrs},
-		}, metav1.CreateOptions{})
+	// An answer a drop came after is not kept; the question goes out once more, after the drop, and the old answer is not used.
+	for range 2 {
+		who := s.whoOf(ctx, b, attrs)
+		_, err := s.askOnce(ctx, b, key, func(ctx context.Context) (bool, error) {
+			accessReviews.asPerson.Inc()
+			review, err := b.authz.SelfSubjectAccessReviews().Create(ctx, &authorizationv1.SelfSubjectAccessReview{
+				Spec: authorizationv1.SelfSubjectAccessReviewSpec{ResourceAttributes: &attrs},
+			}, metav1.CreateOptions{})
+			if err != nil {
+				return false, err
+			}
+			allowed := review.Status.Allowed && review.Status.EvaluationError == ""
+			end := time.Now().Add(accessCheckTTL())
+			s.accessAnswers.set(key, allowed, end, who)
+			s.answered.answered(key, end)
+			return allowed, nil
+		})
 		if err != nil {
-			return false, err
+			return false, time.Time{}, err
 		}
-		allowed := review.Status.Allowed && review.Status.EvaluationError == ""
-		end := time.Now().Add(accessCheckTTL())
-		s.accessAnswers.set(key, allowed, end, who)
-		s.answered.answered(key, end)
-		return allowed, nil
-	})
-	if err != nil {
-		return false, time.Time{}, err
+		if allowed, end, ok := s.accessAnswers.until(key, time.Now()); ok {
+			return allowed, end, nil
+		}
 	}
-	allowed, end, ok := s.accessAnswers.until(key, time.Now())
-	if !ok {
-		return false, time.Time{}, nil
-	}
-	return allowed, end, nil
+	return false, time.Time{}, nil
 }

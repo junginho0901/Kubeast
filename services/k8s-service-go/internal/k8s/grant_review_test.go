@@ -138,6 +138,9 @@ func TestACallerAfterADropDoesNotJoinAQuestionAskedBeforeIt(t *testing.T) {
 	grantEventually(t, func() bool { return calls.Load() == 2 }, "the second question to go out of its own")
 	close(gate)
 	a, b := <-first, <-second
+	if a.why != ListRefused {
+		t.Errorf("the caller whose question was out across the drop was answered %q, want %q", a.why, ListRefused)
+	}
 	if b.why != ListRefused {
 		t.Errorf("the caller after the drop was answered %q, want %q", b.why, ListRefused)
 	}
