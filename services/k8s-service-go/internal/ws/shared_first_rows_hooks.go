@@ -32,12 +32,14 @@ func firstRowsTestHookInstall(env func(string) string) {
 	}
 	switch fault := env("KUBEAST_TEST_FIRST_ROWS_SSAR"); fault {
 	case "error":
-		firstRowsAccessOf = func(context.Context, FirstRows, string, string, string) string { return firstRowsTestHookUnsure }
+		firstRowsAccessOf = func(context.Context, FirstRows, string, string, string) (string, uint64) {
+			return firstRowsTestHookUnsure, 0
+		}
 		slog.Warn("first rows: a test build fails each cycle's access check", "fault", fault)
 	case "timeout":
-		firstRowsAccessOf = func(ctx context.Context, _ FirstRows, _, _, _ string) string {
+		firstRowsAccessOf = func(ctx context.Context, _ FirstRows, _, _, _ string) (string, uint64) {
 			<-ctx.Done()
-			return firstRowsTestHookUnsure
+			return firstRowsTestHookUnsure, 0
 		}
 		slog.Warn("first rows: a test build leaves each cycle's access check unanswered until the cycle's time is up", "fault", fault)
 	}

@@ -390,6 +390,13 @@ func main() {
 	wsMux.MaxWatchOpenings = cfg.WSWatchOpeningConcurrency
 	wsMux.WatchStreamWindow = cfg.WSWatchStreamWindowKiB << 10
 	h.SetWatchLimits(wsMux)
+	// Where people are asked as themselves, each cluster's RBAC is watched from the first answer kept about access, so a
+	// grant taken away drops the answers kept about it at once, on the default screens and the shared reads alike, and the
+	// live lists of those it names are asked again (internal/k8s grant_watch.go). This is the one place that turns it on.
+	if cfg.ImpersonationEnabled {
+		k8sSvc.EnableGrantWatch()
+		k8sSvc.OnGrantsChanged(wsMux.GrantsChanged)
+	}
 	// The live node lists of a cluster share the overview informer's node watch when the chart turns it on
 	// (features.sharedWatch, alpha), with clusterScoped the lists of each other kind of the cluster share one watch as
 	// kubeast:cache (the namespaces the overview informer's), and with namespaced the lists of each namespaced kind one

@@ -161,6 +161,7 @@ ghcr.io/junginho0901/kubeast-model-config-controller-go
     서버는 시험마다 `cluster breaker: trial ended` 로그에 클러스터, 종료 상태(`answered`, `unreached`, `unanswered`, `began`, `gave_back`), 소요 시간을 기록합니다. 클러스터 호출 없이 1초 안에 끝나면(캐시 응답 등) Debug 수준으로 기록합니다. DB 중단으로 클러스터 목록을 읽지 못하는 동안에는 서버마다 마지막 판정을 유지하고 로그를 한 번만 남깁니다.
   - 콘솔 상단 상태 표시를 띄운 탭은 5초마다 `/health`를 호출합니다. 서버는 모든 호출을 묶어 기본 클러스터의 `/version`을 5초에 한 번만 조회합니다. 클라이언트가 준비되면 사용자 요청 뒤에서 기다리지 않고 1.5초 안에 조회를 끝냅니다. 탭이 늘어도 조회 횟수는 같으며 `kubernetes` 값에는 실제 상태가 최대 약 7초 늦게 반영됩니다. 감사 저장소 상태까지 확인한 응답은 1.5초 안에 반환하므로 auth-service의 2초 제한 안에 도착합니다.
   - 오래 쓰지 않은 클러스터의 informer 캐시 정리
+  - 사용자 본인으로 요청을 보내는 설치(`auth.impersonation.enabled`, 기본값)에서는 레플리카마다, 그 클러스터에 대한 첫 권한 확인 답을 보관할 때부터 클러스터의 RoleBinding, ClusterRoleBinding, Role, ClusterRole을 `kubeast:cache`로 watch하고 10분 동안 쓰지 않으면 멈춥니다. 객체는 주체, 가리키는 롤, 규칙만 남깁니다. 바인딩 5 000개와 롤 2 000개에서 약 5~6 MiB이며(추정치, 아직 측정하지 않음) 클러스터마다 레플리카마다 듭니다. 바인딩이나 롤이 권한을 빼면 그것이 덮는 보관 답을 즉시 지우고, 그런 변경이 없으면 watch가 시작될 때 묻던 답만 한 번 지우고 다시 물으며, 그 밖의 권한 확인은 더 자주 보내지 않습니다. `kubeast:cache`가 RBAC를 읽을 수 없으면 답은 시간으로 끝나고 `kubeast_grant_watch_up`은 0입니다
   - 각 레플리카는 5초(앞뒤 1초)마다 쿼리 하나(`internal/clustersync`)로 DB에서 등록된 클러스터의 `config_version`을 읽습니다. Redis가 있으면 다른 레플리카의 클러스터 변경 알림도 구독합니다.
   - `features.sharedWatch`는 기본으로 꺼져 있습니다. 켜면 API 역할을 맡은 각 레플리카가 5초(앞뒤 1초)마다 공유 대상에서 제외된 목록을 조회합니다. 쿼리 하나(`internal/sharedwatch`)로 한 행만 읽습니다. Redis가 있으면 다른 레플리카가 보내는 변경 알림도 구독합니다.
     - 레플리카마다 고루틴 하나가 5초마다 공유 watch 허브 전체를 점검합니다. 공유 대상에서 제외된 목록을 다시 읽은 직후에도 점검합니다. 권한 확인 결과가 20초 안에 만료되는 목록은 재확인 대기열에 넣고 개요 informer를 사용 중으로 표시합니다.

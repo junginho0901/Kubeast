@@ -701,7 +701,7 @@ func TestARevokedPermissionOfTheGroupsEndsWithItsAnswersMinute(t *testing.T) {
 	if ok, _ := s.mayListShown(wideCaller("bob@example.com"), b, "", "pods", ""); !ok {
 		t.Error("bob refused within the answer's minute, which stands as a person's own does")
 	}
-	s.accessAnswers.set(key, true, time.Now().Add(-time.Millisecond)) // the minute over
+	s.accessAnswers.set(key, true, time.Now().Add(-time.Millisecond), answerWho{}) // the minute over
 	if ok, _ := s.mayListShown(wideCaller("bob@example.com"), b, "", "pods", ""); ok {
 		t.Error("bob allowed after the groups' answer ended")
 	}
@@ -714,7 +714,7 @@ func TestARevokedPermissionOfTheGroupsEndsWithItsAnswersMinute(t *testing.T) {
 		t.Fatal("carol refused while bound by name")
 	}
 	carolBound.Store(false)
-	s.accessAnswers.set(s.clusterCacheKey(carol, what), true, time.Now().Add(-time.Millisecond))
+	s.accessAnswers.set(s.clusterCacheKey(carol, what), true, time.Now().Add(-time.Millisecond), answerWho{})
 	if ok, _ := s.mayListShown(carol, b, "", "pods", ""); ok {
 		t.Error("carol allowed after her binding went and her answer ended")
 	}

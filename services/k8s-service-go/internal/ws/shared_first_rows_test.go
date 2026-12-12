@@ -50,6 +50,10 @@ type fakeRows struct {
 	reads        atomic.Int32
 	personReads  atomic.Int32
 	accesses     atomic.Int32
+	gen          atomic.Uint64 // the grant generation Access gives and GrantChangedSince compares
+	again        string        // what AccessAgain answers
+	forgets      atomic.Int32
+	agains       atomic.Int32
 }
 
 func newFakeRows() *fakeRows {
@@ -68,11 +72,24 @@ func (f *fakeRows) HasRoute(group, kind, namespace string) bool {
 	return !f.noRoute[kind]
 }
 
-func (f *fakeRows) Access(context.Context, string, string, string) string {
+func (f *fakeRows) Access(context.Context, string, string, string) (string, uint64) {
 	f.accesses.Add(1)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.access
+	return f.access, f.gen.Load()
+}
+
+func (f *fakeRows) GrantChangedSince(_ context.Context, since uint64) bool {
+	return f.gen.Load() != since
+}
+
+func (f *fakeRows) Forget(context.Context, string, string, string) { f.forgets.Add(1) }
+
+func (f *fakeRows) AccessAgain(context.Context, string, string, string) string {
+	f.agains.Add(1)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.again
 }
 
 func (f *fakeRows) Read(ctx context.Context, group, kind, namespace string) (FirstRowsBody, string) {

@@ -244,15 +244,22 @@ func TestAScreensListReadAndAListsFirstRowsWaitForOneSharedListRead(t *testing.T
 func TestTheFirstRowsAccessIsTheSharedListReadsAccess(t *testing.T) {
 	_, h := firstRowsServer(t, newListAPI().serve)
 	rows := h.FirstRows()
-	if why := rows.Access(personOn("alice@example.com"), "", "configmaps", "shop"); why != "" {
-		t.Fatalf("alice: %q", why)
+	// the cluster's RBAC watch is not on here (k8s.Service.EnableGrantWatch), so the first rows' access is unsure for
+	// whom the shared list reads let in; the reader's four calls reach the service
+	alice := personOn("alice@example.com")
+	if why, _ := rows.Access(alice, "", "configmaps", "shop"); why != k8s.ListUnsure {
+		t.Fatalf("alice with the RBAC watch off: %q, want %q", why, k8s.ListUnsure)
 	}
-	if why := rows.Access(personOn("alice@example.com"), "", "configmaps", ""); why != "" {
-		t.Fatalf("alice across the cluster: %q", why)
+	if why := rows.AccessAgain(alice, "", "configmaps", "shop"); why != "" {
+		t.Fatalf("alice asked again: %q", why)
+	}
+	rows.Forget(alice, "", "configmaps", "shop")
+	if rows.GrantChangedSince(alice, 0) {
+		t.Fatalf("a grant change reported with no RBAC watch")
 	}
 	scoped := testPerson("bob@example.com")
 	scoped.Namespaces = map[string][]string{"alpha": {"shop"}}
-	if why := rows.Access(auth.WithPayload(cluster.WithID(context.Background(), "alpha"), scoped), "", "configmaps", ""); why != k8s.ListScope {
+	if why, _ := rows.Access(auth.WithPayload(cluster.WithID(context.Background(), "alpha"), scoped), "", "configmaps", ""); why != k8s.ListScope {
 		t.Fatalf("a grant of shop across the cluster: %q, want %q", why, k8s.ListScope)
 	}
 	if _, why := rows.Read(personOn("alice@example.com"), "", "pods", "shop"); why != ws.FirstRowsNoRoute {

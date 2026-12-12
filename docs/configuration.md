@@ -62,7 +62,8 @@ auth:
     userPrefix: ""  # e.g. kubeast:user: — before a person's address; moves User bindings to a new name (cluster-requirements §1)
     # A screen served from kubeast:cache asks whether the person may list or get what it shows. On, that read check
     # goes out once per group set as kubeast:group-check:<made at each start> and its allow stands for everyone with
-    # those groups up to a minute; a refusal is asked again as the person. The cluster's audit log then names that
+    # those groups up to a minute (less when the cluster's RBAC takes the right away: the RBAC watch drops it at once);
+    # a refusal is asked again as the person. The cluster's audit log then names that
     # name for those checks. It relies on every authorizer allowing a person what it allows that name with the
     # person's groups: list a cluster with an authorizer that answers by user name (ahead of RBAC or after it), or
     # that limits the user names Kubeast may act as, and never bind the name (cluster-requirements §1).
@@ -492,7 +493,11 @@ features:
                              # kinds, the DRA kinds, VPAs) read as the person as before; pods, events and namespaces have reads of their
                              # own. A read kubeast:cache is refused, or that fails, leaves each person to read as themselves. Whatever
                              # turns a kind's watch back to each person (excludeKinds, excludeClusters, the off list) turns its reads
-                             # back too, and the off list's listReads turns them off alone while the servers run (operations.md)
+                             # back too, and the off list's listReads turns them off alone while the servers run (operations.md).
+                             # The kept answers are also dropped at once when the cluster's RoleBindings, ClusterRoleBindings, Roles
+                             # or ClusterRoles take the right away (a watch each k8s-service keeps wherever auth.impersonation is on,
+                             # whatever this switch says): a person whose binding is removed is asked again at once; a right
+                             # given outside those objects counts for up to a minute
     firstRows: false         # (alpha) with listReads on (the chart stops it otherwise): a live list of a kind whose reads are shared
                              # gets its first rows over its open WebSocket, from that one read as kubeast:cache, instead of the screen
                              # reading the list itself (its first read, and its read again after a RESYNC). Each person passes the

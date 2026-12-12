@@ -18,7 +18,7 @@ type panickingRows struct {
 	panics atomic.Bool
 }
 
-func (p *panickingRows) Access(ctx context.Context, group, kind, namespace string) string {
+func (p *panickingRows) Access(ctx context.Context, group, kind, namespace string) (string, uint64) {
 	if p.in == "access" && p.panics.Load() {
 		panic("the access check panics")
 	}

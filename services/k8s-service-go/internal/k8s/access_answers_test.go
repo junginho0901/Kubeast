@@ -7,6 +7,7 @@ import (
 	"time"
 
 	authorizationv1 "k8s.io/api/authorization/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
 )
@@ -59,8 +60,8 @@ func TestAccessAnswersComeFromTheClusterNotTheSharedCache(t *testing.T) {
 func TestAccessAnswersEndAndDoNotPileUp(t *testing.T) {
 	var a accessAnswers
 	now := time.Now()
-	a.set("live", true, now.Add(time.Minute))
-	a.set("ended", true, now.Add(-time.Millisecond))
+	a.set("live", true, now.Add(time.Minute), answerWho{})
+	a.set("ended", true, now.Add(-time.Millisecond), answerWho{})
 	if allowed, ok := a.get("live", now); !ok || !allowed {
 		t.Fatalf("live answer = %v %v", allowed, ok)
 	}
@@ -68,7 +69,7 @@ func TestAccessAnswersEndAndDoNotPileUp(t *testing.T) {
 		t.Fatal("an ended answer was given")
 	}
 	for i := range 5000 {
-		a.set(fmt.Sprintf("old-%d", i), false, now.Add(-time.Millisecond))
+		a.set(fmt.Sprintf("old-%d", i), false, now.Add(-time.Millisecond), answerWho{})
 	}
 	a.mu.RLock()
 	n := len(a.kept)
@@ -78,5 +79,65 @@ func TestAccessAnswersEndAndDoNotPileUp(t *testing.T) {
 	}
 	if allowed, ok := a.get("live", time.Now()); !ok || !allowed {
 		t.Fatalf("the live answer went with the ended ones: %v %v", allowed, ok)
+	}
+}
+
+func namesOf(m ...string) map[string]bool {
+	out := map[string]bool{}
+	for _, v := range m {
+		out[v] = true
+	}
+	return out
+}
+
+// forgetAllowsMatching drops the allows of the people a scope names, as a user or by a group they have (a shared answer
+// for groups too), whose question a rule covers, on that cluster only; refusals and other questions stay.
+func TestForgetAllowsMatchingDropsTheCoveredAllowsOfTheNamedPeopleOfOneClusterOnly(t *testing.T) {
+	var a accessAnswers
+	end := time.Now().Add(time.Minute)
+	list := accessQuestion{verb: "list", group: "apps", resource: "deployments", ns: "shop"}
+	pods := accessQuestion{verb: "list", resource: "pods", ns: "shop"}
+	a.set("alice-list", true, end, answerWho{cluster: "a", user: "alice@example.com", groups: []string{"kubeast:viewer"}, q: list})
+	a.set("alice-pods", true, end, answerWho{cluster: "a", user: "alice@example.com", groups: []string{"kubeast:viewer"}, q: pods})
+	a.set("alice-no", false, end, answerWho{cluster: "a", user: "alice@example.com", q: list})
+	a.set("bob-list", true, end, answerWho{cluster: "a", user: "bob@example.com", groups: []string{"kubeast:operator"}, q: list})
+	a.set("alice-b", true, end, answerWho{cluster: "b", user: "alice@example.com", q: list})
+	a.set("shared-op", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:operator"}, byGroups: true, q: list})
+	a.set("shared-view", true, end, answerWho{cluster: "a", groups: []string{"kubeast:authenticated", "kubeast:viewer"}, byGroups: true, q: list})
+	has := func(key string) bool { _, ok := a.get(key, time.Now()); return ok }
+	scopes := grantScopes{"shop": &subjectSet{users: namesOf("alice@example.com"), groups: namesOf("kubeast:operator")}}
+	rule := []rbacv1.PolicyRule{{APIGroups: []string{"apps"}, Resources: []string{"deployments"}, Verbs: []string{"list"}}}
+
+	if n := a.forgetAllowsMatching("a", scopes, rule, false); n != 3 {
+		t.Errorf("dropped %d answers, want 3 (alice's list, bob's by his group, the shared answer of that group)", n)
+	}
+	for key, want := range map[string]bool{"alice-list": false, "bob-list": false, "shared-op": false, "alice-pods": true, "alice-no": true, "shared-view": true, "alice-b": true} {
+		if has(key) != want {
+			t.Errorf("%s kept = %v, want %v", key, has(key), want)
+		}
+	}
+	if n := a.forgetAllowsMatching("a", scopes, nil, true); n != 1 || has("alice-pods") {
+		t.Errorf("with every rule: dropped %d, alice's pods answer kept %v, want her last allow only", n, has("alice-pods"))
+	}
+	if n := a.forgetRefusals("a", scopes); n != 1 || has("alice-no") || !has("alice-b") {
+		t.Errorf("forgetRefusals dropped %d; alice's refusal kept %v", n, has("alice-no"))
+	}
+	if n := a.forgetBefore("b", time.Now().Add(time.Hour)); n != 1 || has("alice-b") || !has("shared-view") {
+		t.Errorf("forgetBefore(b) dropped %d; alice-b kept %v, a's shared answer kept %v", n, has("alice-b"), has("shared-view"))
+	}
+}
+
+// An answer that was asked before answers were dropped and came after is not kept, so no later caller reads it.
+func TestAnAnswerAskedBeforeADropAndSetAfterItIsNotKept(t *testing.T) {
+	var a accessAnswers
+	who := answerWho{cluster: "a", user: "alice@example.com", epoch: a.currentEpoch()}
+	a.forgetBefore("a", time.Now())
+	a.set("late", true, time.Now().Add(time.Minute), who)
+	if _, end, ok := a.until("late", time.Now()); ok {
+		t.Fatalf("a late answer was kept until %v", end)
+	}
+	a.set("fresh", true, time.Now().Add(time.Minute), answerWho{cluster: "a", epoch: a.currentEpoch()})
+	if _, end, ok := a.until("fresh", time.Now()); !ok || time.Until(end) < 30*time.Second {
+		t.Fatalf("an answer asked after the drop = %v %v, want it kept its minute", end, ok)
 	}
 }

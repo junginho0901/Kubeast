@@ -212,6 +212,7 @@ func (s *Service) SharedReadAnswer(ctx context.Context, group, resource, namespa
 	if !impersonationEnabled || b.authz == nil {
 		return false, time.Time{}, nil
 	}
+	s.grantWatchFor(ctx, b)
 	var end time.Time
 	for _, verb := range []string{"list", "watch"} {
 		allowed, until, err := s.strictAnswer(ctx, b, authorizationv1.ResourceAttributes{Verb: verb, Group: group, Resource: resource, Namespace: namespace}, fresh)
@@ -243,6 +244,8 @@ func (s *Service) strictAnswer(ctx context.Context, b *clientBundle, attrs autho
 	if s.answered.askedAgain(key, time.Now()) {
 		ctx = askingAgain(ctx)
 	}
+	s.grantWatchFor(ctx, b)
+	who := s.whoOf(ctx, b, attrs)
 	_, err := s.askOnce(ctx, b, key, func(ctx context.Context) (bool, error) {
 		accessReviews.asPerson.Inc()
 		review, err := b.authz.SelfSubjectAccessReviews().Create(ctx, &authorizationv1.SelfSubjectAccessReview{
@@ -253,7 +256,7 @@ func (s *Service) strictAnswer(ctx context.Context, b *clientBundle, attrs autho
 		}
 		allowed := review.Status.Allowed && review.Status.EvaluationError == ""
 		end := time.Now().Add(accessCheckTTL())
-		s.accessAnswers.set(key, allowed, end)
+		s.accessAnswers.set(key, allowed, end, who)
 		s.answered.answered(key, end)
 		return allowed, nil
 	})

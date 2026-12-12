@@ -805,6 +805,68 @@ func (h *sharedHub) sweepOnce() (ask []*sharedSub) {
 	return ask
 }
 
+// GrantsChanged (k8s.Service.OnGrantsChanged) is told the answers kept about the people a binding names, or about every
+// person of cluster (all), were dropped: the lists of those people on a hub stop receiving events at once and ask the
+// cluster again, a refusal handing the list to a watch of its own. A change that reaches more than sharedAsksAtOnce
+// lists of a hub, or every list, does not stop them: their answers are asked again by the next sweep, within
+// sharedSweepEvery, and events go on meanwhile (the first rows are held by the grant generation).
+func (m *Multiplexer) GrantsChanged(cluster string, users, groups map[string]bool, all bool) {
+	m.hubMu.Lock()
+	hubs := make([]*sharedHub, 0, len(m.hubs))
+	for _, h := range m.hubs {
+		if h.key.cluster == cluster {
+			hubs = append(hubs, h)
+		}
+	}
+	m.hubMu.Unlock()
+	for _, h := range hubs {
+		h.grantsChanged(users, groups, all)
+	}
+}
+
+func (h *sharedHub) grantsChanged(users, groups map[string]bool, all bool) {
+	h.mu.Lock()
+	if h.ended {
+		h.mu.Unlock()
+		return
+	}
+	var hit []*sharedSub
+	for s := range h.subs {
+		if all {
+			hit = append(hit, s)
+			continue
+		}
+		user, of := s.payload.Impersonation(h.key.cluster)
+		if users[user] {
+			hit = append(hit, s)
+			continue
+		}
+		for _, g := range of {
+			if groups[g] {
+				hit = append(hit, s)
+				break
+			}
+		}
+	}
+	now := h.m.sharedClock()
+	var ask []*sharedSub
+	for _, s := range hit {
+		if all || len(hit) > sharedAsksAtOnce {
+			if s.until.After(now.Add(sharedAskAhead)) {
+				s.until = now.Add(sharedAskAhead)
+			}
+			continue
+		}
+		s.until = now
+		s.asking = true
+		ask = append(ask, s)
+	}
+	h.mu.Unlock()
+	for _, s := range ask {
+		h.m.askLater(h, s)
+	}
+}
+
 // endIfIdle stops the hub unless a list joined since the sweep found it empty.
 func (h *sharedHub) endIfIdle() {
 	h.mu.Lock()

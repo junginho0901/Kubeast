@@ -461,8 +461,10 @@ func TestAWaiterOnACheckThatWasNotSentIsNotHeld(t *testing.T) {
 			}
 			waiters := func(n int) {
 				t.Helper()
-				if !eventually(t, 5*time.Second, func() bool { return s.accessChecks.Waiting(s.clusterCacheKey(base, "nodes_list_allowed:")) == n }) {
-					t.Fatalf("%d wait on the check after the one under way, want %d", s.accessChecks.Waiting(s.clusterCacheKey(base, "nodes_list_allowed:")), n)
+				// the question's flight key: its key and the cluster's drop head (askOnce), 0 with no drop
+				flight := s.clusterCacheKey(base, "nodes_list_allowed:") + "\x00" + "0"
+				if !eventually(t, 5*time.Second, func() bool { return s.accessChecks.Waiting(flight) == n }) {
+					t.Fatalf("%d wait on the check after the one under way, want %d", s.accessChecks.Waiting(flight), n)
 				}
 			}
 			first, leave := context.WithCancel(base)

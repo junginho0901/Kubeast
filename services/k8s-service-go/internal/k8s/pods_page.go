@@ -567,6 +567,8 @@ func (s *Service) mayDo(ctx context.Context, b *clientBundle, what string, attrs
 	if s.answered.askedAgain(key, time.Now()) {
 		ctx = askingAgain(ctx)
 	}
+	s.grantWatchFor(ctx, b)
+	who := s.whoOf(ctx, b, attrs)
 	// The key holds the cluster and the identity the review goes out as, all its answer depends on.
 	return s.askOnce(ctx, b, key, func(ctx context.Context) (bool, error) {
 		if known, ok := s.rememberedAccess(ctx, key, what); ok {
@@ -580,7 +582,7 @@ func (s *Service) mayDo(ctx context.Context, b *clientBundle, what string, attrs
 			return false, err
 		}
 		end := time.Now().Add(accessCheckTTL())
-		s.accessAnswers.set(key, review.Status.Allowed, end)
+		s.accessAnswers.set(key, review.Status.Allowed, end, who)
 		s.answered.answered(key, end)
 		return review.Status.Allowed, nil
 	})
@@ -598,8 +600,12 @@ func (s *Service) rememberedAccess(ctx context.Context, key, question string) (b
 
 // askOnce is one access question to b's cluster at a time per key, whoever waits on it. A question the cluster did not
 // answer in time ends the reads of everyone who waited on it (noteNoAnswer), not only of the request whose call it was.
+//
+// The question is one per drop of the cluster's answers too: a caller that comes after the RBAC watch dropped answers
+// does not join a question that went out before it, whose answer the cluster may have given from before the change.
 func (s *Service) askOnce(ctx context.Context, b *clientBundle, key string, ask func(context.Context) (bool, error)) (bool, error) {
-	allowed, joined, err := s.accessChecks.Do(ctx, key, ask)
+	flightKey := key + "\x00" + strconv.FormatUint(s.accessAnswers.clusterHead(clusterKey(ctx, b)), 10)
+	allowed, joined, err := s.accessChecks.Do(ctx, flightKey, ask)
 	if joined && err == nil {
 		accesstrail.Cached(ctx, "the same access question of another request")
 	}
