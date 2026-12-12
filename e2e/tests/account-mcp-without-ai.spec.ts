@@ -37,7 +37,7 @@ test.describe('the API key card when AI is off or does not answer', () => {
     })
     await page.goto(`/account?cluster=${CLUSTER}`)
     await expect(page.getByTestId('api-key-mcp-ai-off')).toHaveText(
-      /^(Connecting an AI agent \(MCP\) needs AI, which is off on this installation \(ai\.enabled\)\.|AI 에이전트 연결\(MCP\)에는 AI가 필요한데, 이 설치에서는 AI가 꺼져 있습니다\(ai\.enabled\)\.)$/,
+      /^(Connecting an AI agent \(MCP\) needs AI, which is off on this installation \(ai\.enabled\)\.|Connect an AI agent \(MCP\)에는 AI가 필요한데, 이 설치에서는 AI가 꺼져 있습니다\(ai\.enabled\)\.)$/,
       { timeout: 20_000 },
     )
     await expect(page.getByTestId('api-key-mcp')).toHaveCount(0)
