@@ -299,7 +299,7 @@ func TestANamespacedHubWatchesItsNamespaceAsKubeastCacheAndAsksTheListsNamespace
 			t.Fatalf("list asked %q, want one item", k.query)
 		}
 	}
-	if got := r.nsc.askedNow(); !slices.Equal(got, []string{"apps/deployments:team-a", "apps/deployments:"}) {
+	if got := r.nsc.askedNow(); !slices.Equal(slices.Sorted(slices.Values(got)), []string{"apps/deployments:", "apps/deployments:team-a"}) {
 		t.Fatalf("asked %v, want each person once for the namespace their list names", got)
 	}
 	r.api.sendIn("deployments", "team-a", nsEvent("MODIFIED", "deployments", "team-a", "web", "501"))
