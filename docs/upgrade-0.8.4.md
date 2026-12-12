@@ -2,7 +2,7 @@
 
 # Upgrading from 0.8.3 to 0.8.4
 
-**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)).
+**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)). The bundled PostgreSQL restarts once for its fixed image; if your nodes pull through an image mirror or an allow list, add `postgres:18.7-alpine3.24` there before you upgrade ([1.6](#16-the-bundled-postgresql-image)).
 
 This page is for an install of 0.8.3: what changes by itself, which values are new, how to turn the first rows on and off, what happens while the pods roll, and how to go back.
 The upgrade command is the one in [Getting started](getting-started.md#upgrade), with this release's `--version`.
@@ -15,6 +15,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - k8s-service's `/metrics` has two new counter families, at 0 while the first rows are off: `kubeast_shared_first_rows_total` and `kubeast_shared_first_rows_check_total` ([Metrics](metrics.md)).
 - The off list of `PUT /api/v1/sharedwatch/off` takes `firstRows` and `checkFirstRows` ([Operations](operations.md)).
 - The database schema stays at 37; there is no migration.
+- `images.postgres` is `postgres:18.7-alpine3.24`, so the bundled PostgreSQL pod restarts once during the upgrade ([1.6](#16-the-bundled-postgresql-image)).
 - The target clusters need nothing new ([Target cluster requirements](cluster-requirements.md)).
 - The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
 - On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
@@ -62,6 +63,16 @@ With the first rows off, the default, a list screen reads its list and reads it 
 - `/metrics` of each k8s-service pod lists the two new families with every series at 0. A dashboard or an alert that counts a service's series sees them.
 - An off list written by this release keeps the two new fields only when they are `true`, so a list that does not set them is the bytes 0.8.3 wrote.
 
+### 1.6 The bundled PostgreSQL image
+
+The chart now sets `images.postgres` to `postgres:18.7-alpine3.24`, a fixed PostgreSQL and Alpine version, as the [0.8.2 page](upgrade-0.8.2.md#17-the-bundled-postgresql-image) said the release after 0.8.2 would. 0.8.3 used `postgres:18-alpine`, a tag that moves to each new PostgreSQL 18 and Alpine build. The pod pulls its image only when the node has none of that name, so each node kept the build it pulled first.
+
+- The tag changes, so the `postgres` pod restarts once during the upgrade. It is replaced, not rolled (`Recreate`): the old pod stops before the new one starts. Until the new pod is ready, requests that need the database fail, such as signing in and every action that writes an audit row, and Kubeast pods that start in that time wait for it.
+- The data stays on its volume. A node that ran an older PostgreSQL 18 under `postgres:18-alpine` starts 18.7 on the same data directory, which every PostgreSQL 18 release reads; there is no dump and no migration.
+- If your nodes use an image mirror or an allow list, add `postgres:18.7-alpine3.24` before you upgrade. Otherwise the new pod cannot start, and the database stays down until it can.
+- If you set `images.postgres`, your installation keeps that image and the pod does not restart for this. With an external database (`postgresql.enabled: false`) there is no such pod.
+- Docker Compose runs the same image. The first `docker compose up -d` of this release replaces the `postgres` container once, and the data stays on the `postgres_data` volume.
+
 ## 2. Turning the first rows on
 
 With `firstRows` on, a live list of a kind whose list reads are shared gets its first rows over the WebSocket it already has open, from the one list read as `kubeast:cache` that `listReads` makes, instead of the screen reading the list itself. Each person passes the checks of the shared list read first, and only a read started after their list asked reaches them. A list that cannot take them gets `ROWS_NONE` and its screen reads it as before ([Configuration](configuration.md)). The screens ask for first rows only once `GET /api/v1/cluster/features` has answered ([3](#3-while-the-pods-roll)). So a list opened with the page, on a reload or from an address opened directly, reads itself unless that answer comes first, in which case it may take first rows; either way it shows the same rows. The lists opened in the console after that, and the lists asked again when their socket reconnects, take their first rows.
@@ -93,6 +104,7 @@ With `firstRows` on, a live list of a kind whose list reads are shared gets its 
   - A console of 0.8.3 (a tab loaded before the upgrade, until it reloads) in front of a k8s-service of 0.8.4 reads the ALIVE frames by their type and leaves `everyMs` alone. It keeps its 60 s wait and its 10 s wait for the first frame, and has no 20 s wait for the open: a socket whose upgrade never comes waits for the gateway's 75 s, as in 0.8.3.
   - A console of 0.8.4 in front of a k8s-service of 0.8.3 (a pod not rolled yet, or after a rollback) gets frames that name no beat, so it keeps the 60 s for that socket. The 20 s wait for the open holds whatever the server.
 - **The Restart key**: until every k8s-service, tool-server and ai-service pod runs 0.8.4, a restart with the key alone can reach a pod of 0.8.3, which refuses it with 403 and asks the kind's edit. A console of 0.8.3 does not show Restart for the key alone.
+- **The bundled PostgreSQL**: its pod is replaced once for the new image, and while the new one starts, requests that need the database fail ([1.6](#16-the-bundled-postgresql-image)).
 
 ## 4. Turning them off
 
@@ -107,6 +119,7 @@ helm rollback kubeast <revision> -n kubeast
 ```
 
 - **Database**: nothing to move or undo; the schema is 37 on both sides.
+- **The bundled PostgreSQL** goes back to `postgres:18-alpine`, so its pod restarts once more. The data stays on its volume.
 - **Shared live lists**: 0.8.3 reads the `rows` field a screen sends as nothing, and an off list holding `firstRows` or `checkFirstRows` without them. The screens read their lists as in 0.8.3 once the pods have rolled ([3](#3-while-the-pods-roll)).
 - **The Restart key** opens nothing again: a role that restarted with the key alone loses Restart, on its button and through the AI.
 - **Claude subscription**: 0.8.3 does not use a setting's answer length, writes a session transcript for each run in its temporary directory, counts no tokens for a failed run and shows an answer Claude Code stopped going on with as failed. A Claude subscription chosen for the cause conclusion stays chosen, and 0.8.3 keeps the reading model's answer, its record saying `unusable`.

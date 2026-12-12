@@ -19,8 +19,9 @@ services:
 
   # PostgreSQL Database
   # PGDATA stays on the volume — the 18 image's default moved to /var/lib/postgresql/18/docker.
+  # The chart's images.postgres tag: a fixed PostgreSQL and Alpine version.
   postgres:
-    image: postgres:18-alpine
+    image: postgres:18.7-alpine3.24
     env_file:
       - .env
     environment:

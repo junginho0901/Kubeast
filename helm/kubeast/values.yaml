@@ -1996,7 +1996,9 @@ images:
   toolServer: ghcr.io/junginho0901/kubeast-tool-server
   modelConfigController: ghcr.io/junginho0901/kubeast-model-config-controller-go
   # In-cluster database. Moving to another major version: docs/database-backup-restore.md.
-  postgres: postgres:18-alpine
+  # A fixed PostgreSQL and Alpine version: the pod pulls its image only when the node
+  # has none of that name, so a tag that moves would keep each node on its first pull.
+  postgres: postgres:18.7-alpine3.24
   # Cache (k8s-service). Valkey, the BSD-licensed fork of Redis 7.2; the redis.*
   # values and REDIS_PASSWORD keep their names. Nothing to carry over: a new
   # pod starts with an empty cache, as on any restart.
