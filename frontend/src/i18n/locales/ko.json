@@ -444,7 +444,7 @@
     "customResources": "Custom resources",
     "helm": "Helm",
     "admin": "Admin",
-    "dashboard": "개요",
+    "dashboard": "Overview",
     "clusterView": "Cluster View",
     "monitoring": "Monitoring",
     "alerts": "Alerts",
@@ -2514,7 +2514,7 @@
       "openHint": "상세 열기"
     },
     "metricsServerHint": "metrics-server가 없거나 응답하지 않습니다.",
-    "title": "개요",
+    "title": "Overview",
     "subtitle": "Kubernetes 클러스터를 한눈에 확인합니다.",
     "clusterVersion": "클러스터 버전: {{version}}",
     "refreshTitle": "강제 새로고침",
@@ -4245,7 +4245,7 @@
       "permission": {
         "all": "전체 권한",
         "menu_all": "모든 메뉴",
-        "menu_dashboard": "Core 메뉴 묶음(개요·Cluster View·Monitoring·Alerts·Cost·AI Chat 등)",
+        "menu_dashboard": "Core 메뉴 묶음(Overview·Cluster View·Monitoring·Alerts·Cost·AI Chat 등)",
         "menu_workloads": "워크로드",
         "menu_network": "네트워크",
         "menu_storage": "스토리지",
@@ -6146,7 +6146,7 @@
   "notFound": {
     "title": "페이지를 찾을 수 없습니다",
     "body": "{{path}} 주소에 해당하는 화면이 없습니다.",
-    "home": "개요로 가기"
+    "home": "Overview로 가기"
   },
   "workloadStatus": {
     "Healthy": "정상",
