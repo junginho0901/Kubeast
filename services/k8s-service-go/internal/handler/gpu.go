@@ -221,7 +221,7 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 		"logFiles":           map[string]interface{}{"enabled": h.cfg.LogFilesEnabled, "maxLines": h.cfg.LogFilesMaxLines, "namespaces": nonNilStrings(h.cfg.LogFilesNamespaces)},
 		"logSearch":          h.logSearchFeature(r.Context()),
 		"tracing":            h.tracingFeature(),
-		"traceStore":         h.traceStoreFeature(),
+		"traceStore":         h.traceStoreFeature(r.Context()),
 		"networkFlows":       h.networkFlowsFeature(),
 		"networkFlowMonitor": h.networkFlowMonitorFeature(),
 		"alertStore":         h.alertStoreFeature(),

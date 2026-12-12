@@ -83,6 +83,8 @@ var ErrNotLogQuery = errors.New("only log queries are run here, not metric queri
 type StoreError struct {
 	Status int
 	Body   string
+	// NotRun is a VictoriaLogs 400: the store said the query was not run, which the caller is to fix.
+	NotRun bool
 }
 
 func (e *StoreError) Error() string {

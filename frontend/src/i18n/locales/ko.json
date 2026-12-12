@@ -4881,6 +4881,30 @@
           "discover_off": "이 클러스터에 등록한 주소가 없고 찾기도 꺼져 있습니다(features.prometheus.discover=false)"
         }
       },
+      "traceStore": {
+        "title": "트레이스 저장소",
+        "hint": "모두 비워 두면 배포 전체의 트레이스 저장소(features.traceStore)를 읽습니다. 이 클러스터의 트레이스가 다른 Tempo·Jaeger·VictoriaTraces에 있으면 종류를 고르고 주소를 적으세요 — 이 클러스터에만 쓰입니다.",
+        "kind": "트레이스 저장소 종류",
+        "kindNone": "배포 전체 저장소",
+        "kindTempo": "Tempo",
+        "kindJaeger": "Jaeger",
+        "kindVt": "VictoriaTraces",
+        "url": "주소 (URL)",
+        "service": "또는 클러스터 안의 Service",
+        "serviceHint": "namespace/service:port, TLS면 이름 앞에 https: 를 붙입니다. 읽는 사람 이름으로 클러스터 API 서버를 거쳐 읽으므로 그 Service의 services/proxy에 get 권한이 있어야 합니다.",
+        "serviceInvalid": "namespace/[https:]service:port[/path] 꼴로 적으세요. 예: tracing/tempo:3200.",
+        "serviceWithUrl": "저장소는 주소나 Service 중 하나로만 적으세요. 둘 중 하나를 비우세요.",
+        "serviceWithAuth": "Service는 클러스터 API 서버를 거쳐 읽는데, API 서버는 인증 정보를 넘기지 않습니다. 인증을 없음으로 두세요.",
+        "problemKind": "트레이스 저장소 종류를 고르세요.",
+        "tenant": "테넌트",
+        "tenantHintTempo": "멀티 테넌트 Tempo용 (X-Scope-OrgID). 아니면 비워 두세요.",
+        "tenantHintJaeger": "Jaeger는 테넌트가 없습니다. 비워 두세요.",
+        "tenantHintVt": "VictoriaTraces용: AccountID 또는 AccountID:ProjectID (숫자). 비우면 0:0.",
+        "value": "클러스터 속성 값",
+        "valueHint": "그 저장소에서 이 클러스터의 span이 가진 클러스터 속성(k8s.cluster.name)의 값입니다. 모든 읽기가 이 값으로 좁혀집니다.",
+        "valueRequired": "클러스터 속성 값을 적으세요. 이 클러스터의 모든 읽기가 이 값으로 좁혀집니다.",
+        "auth": "인증"
+      },
       "logSearch": {
         "title": "로그 검색",
         "hint": "모두 비워 두면 배포 전체의 로그 저장소(features.logSearch)를 검색합니다. 이 클러스터의 로그가 다른 Loki에 있으면 주소를 적으세요 — 이 클러스터에만 쓰입니다.",

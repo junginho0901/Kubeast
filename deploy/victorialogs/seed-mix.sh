@@ -50,7 +50,8 @@ forward() { # forward <service> <local port> <remote port> <namespace>
 }
 
 forward "$VL_SVC" "$VL_PORT" 9428 "$VL_NS"
-fill vl | curl -sS --fail -X POST "http://localhost:$VL_PORT/insert/jsonline?_stream_fields=$STREAM_FIELDS&_time_field=_time&_msg_field=_msg" --data-binary @-
+# curl's default form content type makes VictoriaLogs read the body as form fields and ingest nothing (as in seed.sh)
+fill vl | curl -sS --fail -X POST -H 'Content-Type: application/stream+json' "http://localhost:$VL_PORT/insert/jsonline?_stream_fields=$STREAM_FIELDS&_time_field=_time&_msg_field=_msg" --data-binary @-
 echo "VictoriaLogs: mix lines seeded (base $BASE)"
 
 forward loki "$LOKI_PORT" 3100 loki
@@ -59,3 +60,5 @@ fill loki | jq -sc '{streams: [ .[] | {
     values: [[ ((._time | fromdateiso8601 | tostring) + "000000000"), ._msg ]] } ]}' \
   | curl -sS --fail -X POST -H 'Content-Type: application/json' "http://localhost:$LOKI_PORT/loki/api/v1/push" --data-binary @-
 echo "Loki: mix lines seeded (base $BASE)"
+# index/stats leaves out lines an ingester still holds: flush them to the store so M6 sees a non-zero size
+curl -sS --fail -X POST "http://localhost:$LOKI_PORT/flush" >/dev/null && sleep 5 && echo "Loki: flushed" || echo "Loki: /flush failed (M6 self may see 0 bytes)" >&2

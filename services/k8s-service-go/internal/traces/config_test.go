@@ -31,7 +31,7 @@ func TestJaegerConfig(t *testing.T) {
 		t.Fatalf("url path: %v", err)
 	}
 	for want, set := range map[string]map[string]string{
-		"tempo or jaeger":             {"TRACE_STORE_BACKEND": "zipkin"},
+		"jaeger or victoriatraces":    {"TRACE_STORE_BACKEND": "zipkin"},
 		"without a tenant header":     {"TRACE_STORE_BACKEND": "jaeger", "TRACE_STORE_TENANT": "t"},
 		"two ways to one store":       {"TRACE_STORE_BACKEND": "jaeger", "TRACE_STORE_JAEGER_SERVICES": two},
 		"needs TRACE_STORE_BACKEND":   {"TRACE_STORE_JAEGER_SERVICES": two, "TRACE_STORE_URL": ""},

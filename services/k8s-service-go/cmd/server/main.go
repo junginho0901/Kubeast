@@ -292,6 +292,9 @@ func main() {
 		// the person.
 		store.ProxyClient = k8sSvc.LogStoreProxyClient
 		store.ProxyAllowed = k8sSvc.MayProxyService
+		// A cluster that registered a trace store of its own reads that one.
+		store.OwnStore = k8sSvc.TraceStore
+		store.OwnStoreClusters = k8sSvc.TraceStoreClusters
 		h.SetTraceStore(store)
 		slog.Info("trace store reads enabled", "backend", tsCfg.Backend, "clusters", tsCfg.ClusterIDs(), "max_range", tsCfg.MaxRange.String())
 	}

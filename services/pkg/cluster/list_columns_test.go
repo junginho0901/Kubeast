@@ -11,7 +11,7 @@ import (
 // and api_server_url, which no Info field holds. log_search_url read by Get only left a cluster that names its own
 // log store off features.logSearch.clusters (k8s-service LogStoreClusters reads List).
 func TestListReadsTheColumnsGetReads(t *testing.T) {
-	getOnly := []string{"kubeconfig_secret_name", "api_server_url", "prometheus_auth_secret_name", "log_search_auth_secret_name"}
+	getOnly := []string{"kubeconfig_secret_name", "api_server_url", "prometheus_auth_secret_name", "log_search_auth_secret_name", "trace_store_auth_secret_name"}
 	coalesced := regexp.MustCompile(`COALESCE\((\w+), ''\)`)
 	columns := func(list string) []string {
 		var out []string

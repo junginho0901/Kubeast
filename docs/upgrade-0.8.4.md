@@ -14,7 +14,7 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - `features.sharedWatch.firstRows` and `features.sharedWatch.firstRowsCheck` are new and off, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, the chart renders what 0.8.3 rendered for them: k8s-service gains no variable, `GET /api/v1/cluster/features` has no `sharedWatch` key, and every frame of the live lists is the bytes it was ([1](#1-what-changes-by-itself)).
 - k8s-service's `/metrics` has two new counter families, at 0 while the first rows are off: `kubeast_shared_first_rows_total` and `kubeast_shared_first_rows_check_total` ([Metrics](metrics.md)). A counter, `kubeast_k8s_access_answers_dropped_total`, and a gauge, `kubeast_grant_watch_up`, are new too ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The off list of `PUT /api/v1/sharedwatch/off` takes `firstRows` and `checkFirstRows` ([Operations](operations.md)).
-- The database schema stays at 37; there is no migration.
+- The database schema goes from 37 to 38: migration `00038_cluster_trace_store.sql` adds five empty columns to `clusters`, and the trace store of a cluster can then be chosen in Admin → Clusters → Edit ([1.14](#114-a-trace-store-for-each-cluster)).
 - `images.postgres` is `postgres:18.7-alpine3.24`, so the bundled PostgreSQL pod restarts once during the upgrade ([1.6](#16-the-bundled-postgresql-image)).
 - The default install now watches each cluster's RBAC objects, and a binding or role an administrator removes stops what it covered at once instead of after up to a minute ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The target clusters need nothing new beyond the v0.7.4 RBAC file; a cluster given an older one needs it applied again, and until then answers end by their time ([Target cluster requirements](cluster-requirements.md)).
@@ -149,6 +149,17 @@ Then upgrade with `--reset-then-reuse-values`. There is no migration: the regist
 
 To read the other kind for some clusters only, edit the cluster (Admin → Clusters → Edit) and choose **Store kind**, or write the prefix of its URL or Service value yourself: `victorialogs+https://…`, `loki+loki/loki:3100` ([cluster-requirements.md §14](cluster-requirements.md#victorialogs-stage-alpha)). A value with no prefix reads the installation's kind, and no value saved before this release has a prefix, so nothing is migrated and an installation that sets none reads as before. The tenant, the label names and `queryMaxBytes` follow the kind of the cluster's store, as that page says.
 
+### 1.14 A trace store for each cluster
+
+Migration 38 (`00038_cluster_trace_store.sql`) adds five nullable `VARCHAR` columns to `clusters`: `trace_store_url`, `trace_store_service`, `trace_store_auth_secret_name`, `trace_store_tenant` and `trace_store_cluster_value`. They have no default, no constraint and no index, and every row is NULL after the upgrade. The same `auth-service` start-up or migration Job that applies 37 applies it, and the other services wait for 38.
+
+- A cluster whose five columns are empty reads the installation's `features.traceStore` as in 0.8.3: its requests to the store, the answers of k8s-service and the AI tools' texts and results are the bytes they were. An installation with one Tempo or one Jaeger has nothing to do.
+- To give a cluster its own store, edit the cluster (Admin → Clusters → Edit → Trace store, shown while `features.traceStore.enabled` is on) and choose Tempo, Jaeger or VictoriaTraces. The value is saved with the kind as its prefix, `tempo+http://…`, `jaeger+<namespace>/<service>:<port>` or `victoriatraces+http://…`; the prefix is required. A cluster value is required too, since a search without the cluster's own value in it is not made ([cluster-requirements.md §14](cluster-requirements.md)).
+- A cluster's own store wins over the installation's: the two are not merged. The cluster's `trace_store_cluster_value` is used, not the one in `features.traceStore.clusters`.
+- VictoriaTraces (v0.13.0 tested, alpha) is read through its Tempo API at `/select/tempo`; its tenant is `AccountID` or `AccountID:ProjectID` (numbers, at most 4294967295), sent as the `AccountID` and `ProjectID` headers. A TraceQL query holding `||` is refused for it.
+- The chart takes `features.traceStore.backend: victoriatraces`, and accepts `url`, `jaeger.services` and `clusters` all empty (every cluster names its own store). A `url` or `jaeger.services` without `clusters` is still refused.
+- A cluster's trace store authentication is a Secret `cluster-tracestore-<id>` in Kubeast's namespace (key `authorization`).
+
 ## 2. Turning the first rows on
 
 With `firstRows` on, a live list of a kind whose list reads are shared gets its first rows over the WebSocket it already has open, from the one list read as `kubeast:cache` that `listReads` makes, instead of the screen reading the list itself. Each person passes the checks of the shared list read first, and only a read started after their list asked reaches them. A list that cannot take them gets `ROWS_NONE` and its screen reads it as before ([Configuration](configuration.md)). The screens ask for first rows only once `GET /api/v1/cluster/features` has answered ([3](#3-while-the-pods-roll)). So a list opened with the page, on a reload or from an address opened directly, reads itself unless that answer comes first, in which case it may take first rows; either way it shows the same rows. The lists opened in the console after that, and the lists asked again when their socket reconnects, take their first rows.
@@ -195,7 +206,8 @@ helm history kubeast -n kubeast                        # the revision of 0.8.3
 helm rollback kubeast <revision> -n kubeast
 ```
 
-- **Database**: nothing to move or undo; the schema is 37 on both sides.
+- **Database**: nothing to undo. The five columns of migration 38 stay in `clusters` and the schema stays at 38; 0.8.3 starts on it, since it applies nothing when the database is past the version it requires (37), and it reads `clusters` by column names, so it ignores the new ones. Cluster lists and edits of the display name work in 0.8.3, and the trace store values you saved stay in the columns; after the next upgrade the cluster reads its own store again.
+- **Trace store authentication Secrets**: a cluster deleted while 0.8.3 runs leaves its `cluster-tracestore-<id>` Secret behind, since 0.8.3 does not know the name. Delete it by hand (`kubectl -n kubeast delete secret cluster-tracestore-<id>`). A cluster given its own trace store in 0.8.4 reads the installation's `features.traceStore` again in 0.8.3, or gets no trace reads where the installation has none.
 - **The bundled PostgreSQL** goes back to `postgres:18-alpine`, so its pod restarts once more. The data stays on its volume.
 - **Shared live lists**: 0.8.3 reads the `rows` field a screen sends as nothing, and an off list holding `firstRows` or `checkFirstRows` without them. The screens read their lists as in 0.8.3 once the pods have rolled ([3](#3-while-the-pods-roll)).
 - **The Restart key** opens nothing again: a role that restarted with the key alone loses Restart, on its button and through the AI.

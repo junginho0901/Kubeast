@@ -33,6 +33,7 @@ var (
 type jaeger struct {
 	cfg Config
 	t   *tempo // the URL's reads: its HTTP client and Authorization
+	own bool   // a cluster's own store Service: its service list is not the install's per-cluster list
 }
 
 func newJaeger(cfg Config, t *tempo) *jaeger { return &jaeger{cfg: cfg, t: t} }
@@ -111,7 +112,7 @@ func (j *jaeger) read(ctx context.Context, p jaegerProxy, path string, params ur
 	}
 	notServed := false
 	for _, svc := range may {
-		status, body, err := j.proxyGet(ctx, host, client, svc, path, params, left)
+		status, body, err := proxyGet(ctx, host, client, svc, path, params, left, nil)
 		if err != nil {
 			return out, err
 		}
@@ -150,12 +151,12 @@ func (j *jaeger) read(ctx context.Context, p jaegerProxy, path string, params ur
 	return out, errNoJaeger
 }
 
-// proxyGet reads path of svc through the cluster's API server on the person's
+// proxyGet (also the Tempo and VictoriaTraces reader's way through a Service) reads path of svc through the cluster's API server on the person's
 // client, following a redirect only under that Service's proxy path. The
 // store's own Authorization header is not sent: it would replace the person's.
 // The answer may be up to limit bytes: what the Services before it left of the
 // answers' size.
-func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client, svc logsearch.ServiceRef, path string, params url.Values, limit int64) (int, []byte, error) {
+func proxyGet(ctx context.Context, host string, client *http.Client, svc logsearch.ServiceRef, path string, params url.Values, limit int64, headers map[string]string) (int, []byte, error) {
 	host = strings.TrimRight(host, "/")
 	if !strings.Contains(host, "://") {
 		host = "https://" + host
@@ -169,6 +170,9 @@ func (j *jaeger) proxyGet(ctx context.Context, host string, client *http.Client,
 		return 0, nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 	c := *client // a copy: rest.HTTPClientFor can give http.DefaultClient
 	c.CheckRedirect = proxypath.Follow
 	failed := func(err error) (int, []byte, error) {
@@ -317,7 +321,7 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 		spans []MatchedSpan
 	}
 	byTrace := map[string]*found{}
-	absent := pathAttribute(j.byPath(), j.cfg.ClusterAttribute, j.cfg.NamespaceAttribute)
+	absent := pathAttribute(j.byPath() && !j.own, j.cfg.ClusterAttribute, j.cfg.NamespaceAttribute)
 	for _, rs := range batches {
 		resAttrs := attrMap(rs.Resource.Attributes)
 		if !inScope(resAttrs, scope, absent) {
@@ -403,7 +407,7 @@ func (j *jaeger) trace(ctx context.Context, p jaegerProxy, traceID string, scope
 	if err != nil {
 		return res, err
 	}
-	res = collectSpans(batches, scope, j.cfg.NamespaceAttribute, j.cfg.ClusterAttribute, j.byPath())
+	res = collectSpans(batches, scope, j.cfg.NamespaceAttribute, j.cfg.ClusterAttribute, j.byPath() && !j.own)
 	res.TraceID = traceID
 	if res.Total == 0 {
 		return res, ErrNotFound
@@ -423,6 +427,9 @@ func (j *jaeger) tags(ctx context.Context, p jaegerProxy, tag, namespace string)
 	}
 	if namespace != "" {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no namespace: a grant limited to namespaces cannot list them: %w", ErrNotServed)
+	}
+	if j.own {
+		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a cluster's own Service may name another cluster's services: %w", ErrNotServed)
 	}
 	if !j.byPath() {
 		return TagsResult{}, fmt.Errorf("Jaeger's services carry no cluster: the list of a store at a URL may name another cluster's services: %w", ErrNotServed)

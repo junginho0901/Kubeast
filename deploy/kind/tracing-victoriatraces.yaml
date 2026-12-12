@@ -1,0 +1,56 @@
+# A VictoriaTraces single node in the second cluster (kubeast-b) for the mixed trace store kind test
+# (scripts/kind-tracestore-mix.sh up): the store a cluster registers as
+# `victoriatraces+victoriatraces/victoria-traces:10428`, read through its Tempo API at /select/tempo. v0.13.0 is the
+# version the reader is tested with (docs/cluster-requirements.md §14). One port serves both the OTLP intake
+# (/insert/opentelemetry/v1/traces, the tenant in the AccountID and ProjectID headers) and the queries. Data in an
+# emptyDir (it goes with the pod). Reached through kubeast-b's API server (services/proxy), so it has no NodePort.
+# The flags are those of the VictoriaTraces documentation; scripts/kind-tracestore-mix.sh up fails at the rollout when
+# this version names one differently.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: victoriatraces
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: victoria-traces
+  namespace: victoriatraces
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: victoria-traces}
+  template:
+    metadata:
+      labels: {app: victoria-traces}
+    spec:
+      containers:
+        - name: victoria-traces
+          image: victoriametrics/victoria-traces:v0.13.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - -httpListenAddr=:10428
+            - -storageDataPath=/data
+            - -retentionPeriod=3d
+          ports:
+            - {name: http, containerPort: 10428}
+          readinessProbe:
+            httpGet: {path: /health, port: 10428}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-traces
+  namespace: victoriatraces
+spec:
+  selector: {app: victoria-traces}
+  ports:
+    - {name: http, port: 10428, targetPort: http}

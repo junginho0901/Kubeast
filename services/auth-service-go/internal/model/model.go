@@ -341,6 +341,14 @@ type UpdateClusterRequest struct {
 	// A Loki Service in the cluster, "namespace/[https:]service:port[/path]",
 	// read through the cluster's API server; "" clears it. A URL comes before it.
 	LogSearchService *string `json:"log_search_service,omitempty"`
+	// This cluster's own trace store; URL and Service start with tempo+, jaeger+ or
+	// victoriatraces+. An empty string clears the field; the auth value is written to
+	// the cluster-tracestore-<id> Secret and never read back.
+	TraceStoreURL          *string            `json:"trace_store_url,omitempty"`
+	TraceStoreService      *string            `json:"trace_store_service,omitempty"`
+	TraceStoreAuth         *AuthHeaderRequest `json:"trace_store_auth,omitempty"`
+	TraceStoreTenant       *string            `json:"trace_store_tenant,omitempty"`
+	TraceStoreClusterValue *string            `json:"trace_store_cluster_value,omitempty"`
 }
 
 // AuthHeaderRequest is PrometheusAuthRequest for the other stores a cluster

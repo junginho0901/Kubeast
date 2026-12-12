@@ -28,6 +28,12 @@ export interface ClusterMeta {
   log_search_auth?: boolean
   // a Loki Service in the cluster, namespace/[https:]service:port[/path], read through its API server; a URL comes first
   log_search_service?: string
+  // the cluster's own trace store: the URL or Service starts with tempo+, jaeger+ or victoriatraces+; auth = a header is stored
+  trace_store_url?: string
+  trace_store_service?: string
+  trace_store_auth?: boolean
+  trace_store_tenant?: string
+  trace_store_cluster_value?: string
   health_status: string
   last_healthcheck_at?: string
   created_by: string
@@ -57,6 +63,11 @@ export interface ClusterPatch {
   log_search_cluster_label?: string
   log_search_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
   log_search_service?: string
+  trace_store_url?: string
+  trace_store_service?: string
+  trace_store_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
+  trace_store_tenant?: string
+  trace_store_cluster_value?: string
 }
 
 // model.ClusterConnectionResult: why it failed is `message`; `server` is the API server address the probe saw.

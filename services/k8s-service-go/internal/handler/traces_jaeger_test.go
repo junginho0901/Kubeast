@@ -152,7 +152,7 @@ func TestTempoNotServedWordsAreAsBefore(t *testing.T) {
 
 func TestTraceStoreFeatureNamesTheBackendOnlyForJaeger(t *testing.T) {
 	asJSON := func(h *Handler) string {
-		b, _ := json.Marshal(h.traceStoreFeature())
+		b, _ := json.Marshal(h.traceStoreFeature(context.Background()))
 		return string(b)
 	}
 	tempo := newTraceFixture(t, func(http.ResponseWriter, *http.Request) {})

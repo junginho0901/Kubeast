@@ -48,7 +48,7 @@ patch() { # patch <name> <cluster> <json>
 jbody() { jq -nc "$@"; }
 mix_restore() {
   curl -sS -o /dev/null -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-    -d '{"log_search_service":"","log_search_tenant":""}' "$GATEWAY/api/v1/clusters/$MIX_B" || true
+    -d '{"log_search_service":"","log_search_tenant":"","log_search_cluster_label":""}' "$GATEWAY/api/v1/clusters/$MIX_B" || true
 }
 trap mix_restore EXIT
 P=""
@@ -56,8 +56,8 @@ P=""
 
 say SKIP S16+ "off: with no prefix the Loki installation is as before; read it from 'smoke.sh loki' (S16) run on the PRE build"
 
-patch reg "$MIX_B" "$(jbody --arg v "$REG_VAL" '{log_search_service:$v}')"
-[ "$CODE" = 200 ] && say PASS M0 "cluster $MIX_B registered with $REG_VAL" || say FAIL M0 "registering $REG_VAL answered $CODE"
+patch reg "$MIX_B" "$(jbody --arg v "$REG_VAL" --arg l "$LABEL_B" '{log_search_service:$v, log_search_cluster_label:$l}')"
+[ "$CODE" = 200 ] && say PASS M0 "cluster $MIX_B registered with $REG_VAL, cluster label value $LABEL_B" || say FAIL M0 "registering $REG_VAL answered $CODE"
 sleep 2
 
 # M1 features
@@ -106,10 +106,17 @@ get m4-loki "/api/v1/cluster/logsearch/labels?cluster=$LOKI_CL&label=k8s.namespa
 [ "$CODE" = 400 ] && say PASS M4 "$LOKI_CL: the dotted name is refused with 400" || say FAIL M4 "$LOKI_CL: dotted name answered $CODE"
 
 # M5 anomalies
+# estimated_bytes is not in the answer: the narrowing writes it into the "after" of its k8s.pod.logs.logql audit row (kind anomaly)
+M5_T0="$(date -u -r $(( $(date +%s) - 30 )) +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$(( $(date +%s) - 30 ))" +%Y-%m-%dT%H:%M:%SZ)"
 get m5-loki "/api/v1/namespaces/mix-a/anomalies?cluster=$LOKI_CL&start=$W1&end=$W2"
 get m5-vl "/api/v1/namespaces/mix-a/anomalies?cluster=$VL_CL&start=$W1&end=$W2"
-grep -q estimated_bytes "$OUT/m5-loki.json" && say PASS M5 "$LOKI_CL: estimated_bytes present" || say FAIL M5 "$LOKI_CL: no estimated_bytes ($OUT/m5-loki.json)"
-grep -q estimated_bytes "$OUT/m5-vl.json" && say FAIL M5 "$VL_CL: estimated_bytes present" || say PASS M5 "$VL_CL: no estimated_bytes"
+sleep 2
+get m5-audit-loki "/api/v1/auth/admin/audit-logs?action=k8s.pod.logs.logql&cluster=$LOKI_CL&since=$M5_T0&limit=100"
+get m5-audit-vl "/api/v1/auth/admin/audit-logs?action=k8s.pod.logs.logql&cluster=$VL_CL&since=$M5_T0&limit=100"
+anomaly_rows() { jq -e '[.items[]? | (.After | if type == "string" then fromjson else . end) | select(.kind == "anomaly")] | length > 0' "$OUT/$1.json" >/dev/null 2>&1; }
+anomaly_bytes() { jq -e '[.items[]? | (.After | if type == "string" then fromjson else . end) | select(.kind == "anomaly" and has("estimated_bytes"))] | length > 0' "$OUT/$1.json" >/dev/null 2>&1; }
+{ anomaly_rows m5-audit-loki && anomaly_bytes m5-audit-loki; } && say PASS M5 "$LOKI_CL: estimated_bytes in its anomaly audit row" || say FAIL M5 "$LOKI_CL: no estimated_bytes in an anomaly audit row ($OUT/m5-audit-loki.json)"
+{ anomaly_rows m5-audit-vl && ! anomaly_bytes m5-audit-vl; } && say PASS M5 "$VL_CL: anomaly audit row has no estimated_bytes" || say FAIL M5 "$VL_CL: no anomaly audit row, or estimated_bytes in it ($OUT/m5-audit-vl.json)"
 { ! grep -q "mixmark vl-store" "$OUT/m5-loki.json" && ! grep -q "mixmark loki-store" "$OUT/m5-vl.json"; } && say PASS M5 "no line of the other store in either answer" || say FAIL M5 "a line of the other store in an anomaly answer"
 
 # M6 byte limit (queryMaxBytes: 1, scripts/kind-victorialogs.sh mix-qmb)
@@ -138,19 +145,21 @@ patch m7e "$MIX_B" '{"log_search_tenant":""}'
 
 # M8 a changed registration is read on the next search
 patch m8a "$MIX_B" "$(jbody --arg v "${REG_VAL#victorialogs+}" '{log_search_service:$v}')"
+m8a_patch="$CODE"
 get m8a-search "$MNS?cluster=$MIX_B&$MRANGE&q=mixmark"
-no_store_lines m8a-search vl && say PASS M8 "prefix removed: no line of the VictoriaLogs store (patch $CODE, search $CODE)" || say FAIL M8 "prefix removed: a line of the VictoriaLogs store still comes"
-patch m8b "$MIX_B" '{"log_search_service":""}'
+no_store_lines m8a-search vl && say PASS M8 "prefix removed: no line of the VictoriaLogs store (patch $m8a_patch, search $CODE)" || say FAIL M8 "prefix removed: a line of the VictoriaLogs store still comes (patch $m8a_patch, search $CODE)"
+patch m8b "$MIX_B" '{"log_search_service":"","log_search_cluster_label":""}'
 get m8b-search "$MNS?cluster=$MIX_B&$MRANGE&q=mixmark"
-only_own m8b-search "$MIX_B" && say PASS M8 "registration cleared: the installation's Loki is read" || say FAIL M8 "registration cleared: not the installation's Loki lines (status $CODE)"
+# cleared: the installation's store is read, which in scene 1 is Loki
+jq -e --arg e "mixmark loki-store $(label_of "$MIX_B")-cluster" '[.lines[]?.line | select(test("mixmark"))] as $m | ($m | length) > 0 and ($m | all(test($e)))' "$OUT/m8b-search.json" >/dev/null 2>&1 && say PASS M8 "registration cleared: the installation's Loki is read" || say FAIL M8 "registration cleared: not the installation's Loki lines (status $CODE)"
 
 # M9 the answer tool-server reads its hint words from: backend on the answer of a search with no line
 get m9-vl "$MNS?cluster=$VL_CL&$MRANGE&q=nomatchzzqx"
 get m9-loki "$MNS?cluster=$LOKI_CL&$MRANGE&q=nomatchzzqx"
-patch m9r "$MIX_B" "$(jbody --arg v "$REG_VAL" '{log_search_service:$v}')"
+patch m9r "$MIX_B" "$(jbody --arg v "$REG_VAL" --arg l "$LABEL_B" '{log_search_service:$v, log_search_cluster_label:$l}')"
 get m9-vl "$MNS?cluster=$VL_CL&$MRANGE&q=nomatchzzqx"
 jq -e '.backend == "victorialogs"' "$OUT/m9-vl.json" >/dev/null 2>&1 && say PASS M9 "$VL_CL: the answer says backend victorialogs (tool-server picks its VictoriaLogs hint from it)" || say FAIL M9 "$VL_CL: no backend victorialogs on the answer"
 jq -e '(has("backend") | not) or .backend == "loki"' "$OUT/m9-loki.json" >/dev/null 2>&1 && say PASS M9 "$LOKI_CL: the answer has no backend (Loki hint)" || say FAIL M9 "$LOKI_CL: backend on a Loki answer"
-say SKIP M9 "the hint words themselves: call loki_query with a query of no line on each cluster as a person and read result.hint (tool-server needs the person's token; not scripted)"
+say SKIP M9 "closed by QA chat evidence (Q-4a VictoriaLogs hint, Q-4b Loki hint): the hint words themselves: call loki_query with a query of no line on each cluster as a person and read result.hint (tool-server needs the person's token; not scripted)"
 
 echo "FAIL count: $FAILS" | tee -a "$OUT/summary.txt"

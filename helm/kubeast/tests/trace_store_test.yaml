@@ -163,7 +163,7 @@ tests:
       features.traceStore.clusters: {self: kind}
     asserts:
       - failedTemplate:
-          errorPattern: features.traceStore.backend must be tempo or jaeger
+          errorPattern: features.traceStore.backend must be tempo, jaeger or victoriatraces
         template: deployment-tool-server.yaml
   - it: refuses a URL together with Jaeger Services
     set:
@@ -232,4 +232,76 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: features.traceStore.url must start with http
+        template: deployment-tool-server.yaml
+  - it: renders VictoriaTraces with its backend and a tenant
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: victoriatraces
+      features.traceStore.url: http://victoria-traces:10428
+      features.traceStore.tenant: "12:34"
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_BACKEND
+          value: victoriatraces
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.TRACE_STORE_TENANT
+          value: "12:34"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.TRACE_STORE_URL
+          value: http://victoria-traces:10428
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: refuses a VictoriaTraces tenant that is not AccountID or AccountID:ProjectID
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: victoriatraces
+      features.traceStore.url: http://victoria-traces:10428
+      features.traceStore.tenant: team-a
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: must be AccountID or AccountID:ProjectID with backend victoriatraces
+        template: deployment-tool-server.yaml
+  - it: refuses a VictoriaTraces tenant above 4294967295
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: victoriatraces
+      features.traceStore.url: http://victoria-traces:10428
+      features.traceStore.tenant: "4294967296"
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: at most 4294967295
+        template: deployment-tool-server.yaml
+  - it: accepts no url, no Services and no clusters, each cluster naming its own store
+    set:
+      features.traceStore.enabled: true
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_ENABLED
+          value: "true"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.TRACE_STORE_URL
+          value: ""
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.TRACE_STORE_CLUSTERS
+          value: ""
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: still refuses a url without clusters
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+    asserts:
+      - failedTemplate:
+          errorPattern: features.traceStore needs url and clusters
         template: deployment-tool-server.yaml

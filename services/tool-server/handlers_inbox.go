@@ -44,6 +44,12 @@ var clusterAdminFields = []string{
 	"prometheus_tenant", "log_search_url", "log_search_tenant", "log_search_cluster_label", "log_search_auth", "log_search_service",
 }
 
+// The trace store columns of a cluster that has a store of its own. A row without them is answered as it was; the
+// kind of store is the prefix of the address or the Service.
+var clusterTraceFields = []string{
+	"trace_store_url", "trace_store_service", "trace_store_auth", "trace_store_tenant", "trace_store_cluster_value",
+}
+
 // The alert's fields in the answer: what the alert window opens with.
 var inboxAlertFields = []string{"id", "cluster", "alertname", "severity", "namespace", "status", "summary", "starts_at", "resolved_at", "labels"}
 
@@ -56,6 +62,22 @@ func pick(from map[string]interface{}, fields []string) map[string]interface{} {
 		out[field] = from[field]
 	}
 	return out
+}
+
+// pickSet copies the fields of from that hold a value: a non-empty text or a true flag.
+func pickSet(into, from map[string]interface{}, fields []string) {
+	for _, field := range fields {
+		switch v := from[field].(type) {
+		case string:
+			if v != "" {
+				into[field] = v
+			}
+		case bool:
+			if v {
+				into[field] = v
+			}
+		}
+	}
 }
 
 func clusterRows(ctx context.Context, headers http.Header, q url.Values) ([]map[string]interface{}, string, error) {
@@ -114,6 +136,7 @@ func handleClustersList(ctx context.Context, _ map[string]interface{}, headers h
 					one[field] = value
 				}
 			}
+			pickSet(one, row, clusterTraceFields)
 		}
 		clusters = append(clusters, one)
 	}

@@ -218,6 +218,7 @@
     - `loki_patterns` — 로그 패턴과 에러 유형별 줄 수를 확인합니다.
     - `traces_search`·`traces_get`·`traces_tags`·`traces_metrics`·`traces_compare` — 트레이스 저장소에 TraceQL을 질의합니다.
       - 느리거나 실패한 요청, 한 트레이스의 스팬, 속성을 찾고 요청 수·오류율·p95 추이 그래프와 빠른·느린 표본을 확인합니다.
+      - 클러스터가 자기 트레이스 저장소(Admin → Clusters → 편집에서 고르는 Tempo · Jaeger · VictoriaTraces)를 가지면 그것을 읽습니다. 도구와 답은 셋이 같고, 클러스터 저장소가 하지 못하는 읽기는 그렇다고 알립니다([Cluster requirements](cluster-requirements.md)).
     - `helm_read` — 릴리스 목록·values·manifest·이력·리소스·이미지·리비전·두 리비전 diff를 읽습니다. **읽기 전용**입니다. 화면에서 원문을 볼 수 있는 사람도 언제나 가린 본을 읽습니다.
     - `policy_reports` — PolicyReport 요약·결과를 확인합니다. 결과는 화면처럼 쪽 단위로 읽으며 출처와 정렬을 선택할 수 있습니다.
     - `cost` — OpenCost 배분을 확인합니다. 합계는 답한 행을 더한 값입니다.

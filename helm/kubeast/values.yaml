@@ -1690,7 +1690,7 @@ features:
     maxTraces: 50
     timeout: 15s
     perUserPerMinute: 20
-    backend: tempo         # tempo | jaeger (Jaeger query api_v3 over HTTP; tested with Jaeger 1.57)
+    backend: tempo         # tempo | jaeger | victoriatraces (Jaeger query api_v3 over HTTP, tested with Jaeger 1.57; VictoriaTraces through its Tempo API at /select/tempo, tenant AccountID[:ProjectID]). url, jaeger.services and clusters all empty = every cluster names its own store in Admin → Clusters
     jaeger:
       services: []         # <namespace>/<service>:<port>[/path], at most 5: read through each listed cluster's API server as the person (services/proxy get); empty = url. A listed Service must hold only this cluster's spans (the service list is not scoped)
     egressCIDRs: []        # {cidr, port} past 443/6443; a Service of this cluster: its ClusterIP on EKS VPC CNI (§15)

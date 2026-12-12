@@ -14,6 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
 )
 
 // ErrTimeout marks a read the store did not answer in time; ErrNotServed a
@@ -45,9 +48,82 @@ const (
 type tempo struct {
 	cfg  Config
 	http *http.Client
+	// vt reads VictoriaTraces' Tempo API: its path prefix and its tenant headers.
+	vt bool
+	// jaegerV1 reads VictoriaTraces' Jaeger v1 API instead (a copy used to read one trace's resource attributes).
+	jaegerV1 bool
+	// service, when set, is read through its cluster's API server as the person, by proxy.
+	service *logsearch.ServiceRef
+	proxy   jaegerProxy
 }
 
 func newTempo(cfg Config) *tempo { return &tempo{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}} }
+
+func (t *tempo) prefix() string {
+	if t.vt {
+		if t.jaegerV1 {
+			return victoriaTracesJaegerPrefix
+		}
+		return victoriaTracesPrefix
+	}
+	return ""
+}
+
+// tenantHeaders is the tenant as the store reads it.
+func (t *tempo) tenantHeaders() map[string]string {
+	switch {
+	case t.cfg.Tenant == "":
+		return nil
+	case t.vt:
+		return victoriaTracesHeaders(t.cfg.Tenant)
+	}
+	return map[string]string{"X-Scope-OrgID": t.cfg.Tenant}
+}
+
+// getByService is getUpTo through the Service: the person's own get on its
+// services/proxy first, at most jaegerMaxBody bytes, one deadline.
+func (t *tempo) getByService(ctx context.Context, path string, params url.Values, limit int64) ([]byte, error) {
+	p, svc := t.proxy, *t.service
+	if p.client == nil || p.allowed == nil {
+		return nil, errors.New("trace store Service reads are not set up in this k8s-service")
+	}
+	ctx, cancel := context.WithTimeout(ctx, t.cfg.Timeout)
+	defer cancel()
+	ok, err := p.allowed(ctx, svc.Namespace, svc.ProxyName())
+	if timedOut(err) {
+		return nil, ErrTimeout
+	}
+	if err != nil {
+		return nil, fmt.Errorf("access check on the trace store's Service: %w", err)
+	}
+	if !ok {
+		return nil, ErrServiceRefused
+	}
+	host, client, err := p.client(ctx)
+	if err != nil {
+		return nil, err
+	}
+	status, body, err := proxyGet(ctx, host, client, svc, t.prefix()+path, params, min(limit, jaegerMaxBody), t.tenantHeaders())
+	if err != nil {
+		return nil, err
+	}
+	if status == http.StatusOK {
+		return body, nil
+	}
+	if st, own := proxypath.APIServerAnswer(status, body); own {
+		switch st.ErrStatus.Code {
+		case http.StatusNotFound:
+			return nil, fmt.Errorf("the trace store's Service %s/%s is not in this cluster: %w", svc.Namespace, svc.Name, ErrNotServed)
+		case http.StatusForbidden:
+			return nil, ErrServiceRefused
+		}
+		return nil, fmt.Errorf("the cluster's API server answered %d for the trace store's Service %s/%s: %s", st.ErrStatus.Code, svc.Namespace, svc.Name, st.ErrStatus.Message)
+	}
+	if status == http.StatusNotFound {
+		return body, ErrNotServed
+	}
+	return nil, &StoreError{Status: status, Body: storeMessage(body)}
+}
 
 // get asks the store for path and returns a 200 answer's body.
 func (t *tempo) get(ctx context.Context, path string, params url.Values) ([]byte, error) {
@@ -71,7 +147,10 @@ func storeMessage(body []byte) string {
 
 // getUpTo is get reading at most limit bytes of the answer.
 func (t *tempo) getUpTo(ctx context.Context, path string, params url.Values, limit int64) ([]byte, error) {
-	target := t.cfg.URL + path
+	if t.service != nil {
+		return t.getByService(ctx, path, params, limit)
+	}
+	target := t.cfg.URL + t.prefix() + path
 	if len(params) > 0 {
 		target += "?" + params.Encode()
 	}
@@ -83,8 +162,8 @@ func (t *tempo) getUpTo(ctx context.Context, path string, params url.Values, lim
 	if t.cfg.AuthHeader != "" {
 		req.Header.Set("Authorization", t.cfg.AuthHeader)
 	}
-	if t.cfg.Tenant != "" {
-		req.Header.Set("X-Scope-OrgID", t.cfg.Tenant)
+	for k, v := range t.tenantHeaders() {
+		req.Header.Set(k, v)
 	}
 	resp, err := t.http.Do(req)
 	if err != nil {
@@ -182,6 +261,8 @@ type FoundTrace struct {
 type SearchResult struct {
 	Traces         []FoundTrace `json:"traces"`
 	EffectiveQuery string       `json:"effectiveQuery"`
+	// Hidden counts spans a VictoriaTraces answer held that are not the scope's or could not be shown to be (no resource, another one, no answer in time).
+	Hidden int `json:"hidden,omitempty"`
 }
 
 type searchResponse struct {

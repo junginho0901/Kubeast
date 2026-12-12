@@ -1,0 +1,16 @@
+# Kubeast values for the mixed trace store kind test (scripts/kind-tracestore-mix.sh up), on top of
+# deploy/kind/tracing-values.yaml: the installation reads the Tempo of deploy/kind/tracing-tempo.yaml for the cluster
+# `self` (kubeast) only; the cluster `default` (kubeast-b) is left out of clusters, so its store is the one
+# `check` registers in Admin → Clusters (a Jaeger 1.57 Service in scene A, a VictoriaTraces Service in scene B). Scene C
+# registers `self` with a Tempo URL, which the address rule allows for the host named here.
+features:
+  clusterStoreAllowedHosts:
+    - kubeast-b-control-plane
+  traceStore:
+    enabled: true
+    url: http://kubeast-b-control-plane:31200
+    clusters:
+      self: kubeast
+      default: null
+    egressCIDRs:
+      - {cidr: 172.18.0.0/16, port: 31200}

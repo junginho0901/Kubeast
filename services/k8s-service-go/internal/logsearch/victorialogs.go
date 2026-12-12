@@ -93,7 +93,7 @@ func vlStatus(status int, body []byte) error {
 	}
 	if status == http.StatusBadRequest {
 		msg = "VictoriaLogs could not run the LogsQL: " + msg
-		return &StoreError{Status: status, Body: msg}
+		return &StoreError{Status: status, Body: msg, NotRun: true}
 	}
 	return &StoreError{Status: status, Body: msg}
 }
