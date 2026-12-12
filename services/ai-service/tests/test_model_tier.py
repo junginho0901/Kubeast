@@ -94,6 +94,9 @@ async def test_resolve_economy_uses_the_db_row_caches_and_skips_an_unusable_one(
             calls.append(1)
             return rows["row"]
 
+        async def get_model_fallbacks(self, _id):
+            return []
+
     async def get_db():
         return DB()
 

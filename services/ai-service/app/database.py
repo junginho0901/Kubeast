@@ -583,6 +583,49 @@ class DatabaseService:
                 return False
             return result.rowcount == 1
 
+    async def get_model_fallbacks(self, config_id: int) -> List[ModelConfig]:
+        """The configs tried after this one's provider fails, in order (app/services/ai/model_fallback.py)."""
+        async with self.async_session() as db:
+            from sqlalchemy import select
+            rows = await db.execute(
+                select(ModelConfig).join(ModelFallback, ModelFallback.fallback_id == ModelConfig.id)
+                .where(ModelFallback.config_id == config_id).order_by(ModelFallback.position)
+            )
+            return list(rows.scalars().all())
+
+    async def list_model_fallback_ids(self) -> Dict[int, List[int]]:
+        """Every config's list as ids, in order; a config with no list is not in it."""
+        async with self.async_session() as db:
+            from sqlalchemy import select
+            rows = await db.execute(
+                select(ModelFallback.config_id, ModelFallback.fallback_id).order_by(ModelFallback.config_id, ModelFallback.position)
+            )
+            out: Dict[int, List[int]] = {}
+            for config_id, fallback_id in rows.all():
+                out.setdefault(config_id, []).append(fallback_id)
+            return out
+
+    async def set_model_fallbacks(self, config_id: int, fallback_ids: List[int]) -> bool:
+        """Replaces the config's list in one transaction. False when it or a config of the list is not there (any more)."""
+        async with self.async_session() as db:
+            from sqlalchemy import delete, select
+            from sqlalchemy.exc import IntegrityError
+            if config_id in fallback_ids:  # the table's check constraint says so too; a database made without it must not differ
+                return False
+            wanted = {config_id, *fallback_ids}
+            found = (await db.execute(select(ModelConfig.id).where(ModelConfig.id.in_(wanted)))).scalars().all()
+            if len(set(found)) != len(wanted):
+                return False
+            try:
+                await db.execute(delete(ModelFallback).where(ModelFallback.config_id == config_id))
+                for position, fallback_id in enumerate(fallback_ids):
+                    db.add(ModelFallback(config_id=config_id, position=position, fallback_id=fallback_id))
+                await db.commit()
+            except IntegrityError:  # deleted between the read and the write, or listed twice
+                await db.rollback()
+                return False
+            return True
+
     # ---- tool approvals (H2) ----
 
     async def create_tool_approval(
@@ -887,6 +930,8 @@ class DatabaseService:
                 return False
             # PostgreSQL's foreign key does this too; sqlite does not enforce it and may give the id to the next config
             await db.execute(delete(ModelUse).where(ModelUse.config_id == config_id))
+            await db.execute(delete(ModelFallback).where(
+                (ModelFallback.config_id == config_id) | (ModelFallback.fallback_id == config_id)))
             await db.delete(config)
             await db.commit()
             return True

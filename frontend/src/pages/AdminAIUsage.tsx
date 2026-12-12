@@ -231,6 +231,12 @@ export default function AdminAIUsage() {
             })}
           </span>
         ))}
+        {(data?.feedback?.length ?? 0) > 0 && (
+          <span className="mr-1 block text-slate-300" data-testid="ai-usage-feedback">
+            {tr('adminAIUsage.feedback', 'Marks on answers by model')}:{' '}
+            {data!.feedback!.map((f) => `${f.model || '-'} +${fmtInt(f.up)} −${fmtInt(f.down)}`).join(' · ')}
+          </span>
+        )}
         {partialTokens && <span className="mr-1 text-amber-400" data-testid="ai-usage-partial-legend">* {tr('adminAIUsage.partialLegend', 'Some requests have no token count (the provider sent none, or an alert investigation failed before the end); the row total leaves them out.')}</span>}
         {tr('adminAIUsage.note', 'Token counts are added up only when the provider sends the usage value in its response. The raw records are in the audit log under the actions ai.chat.complete and ai.investigation.run, with CSV export.')}
       </p>

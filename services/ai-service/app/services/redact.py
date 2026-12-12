@@ -287,12 +287,19 @@ _CAMEL_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")
 
 def _normalize_key(key: str) -> str:
     return _CAMEL_BOUNDARY.sub(r"\1_\2", key).replace("-", "_").replace(".", "_").lower()
+# The three line patterns below read a long line in linear time: each run of spaces can be split one way only (possessive
+# quantifiers, lookahead on what follows a space), so a line of 200,000 tabs is read once. tests/test_redact_long_input.py
+# holds the earlier patterns and checks these answer the same.
+_KV_VALUE = r'''(?:[^"\r\n \t,]++|[ \t]*+,(?=[ \t]*+,)|[ \t,]++(?=[^"\r\n \t,])|[ \t,]++(?="))*+'''
 _KEY_VALUE_LINE = re.compile(
-    r'^([ \t]*-?[ \t]*(?:export[ \t]+)?"?([A-Za-z0-9_.\-]+)"?[ \t]*[:=][ \t]*)("?)([^"\r\n]*?)("?[ \t]*,?)[ \t]*$', re.M
+    r'^([ \t]*+(?:-[ \t]*+)?(?:export[ \t]+)?"?([A-Za-z0-9_.\-]++)"?[ \t]*+[:=][ \t]*+)("?)(' + _KV_VALUE + r')("?[ \t]*+,?)[ \t]*+$',
+    re.M,
 )
 _JSON_PAIR = re.compile(r'(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?")((?:[^"\\]|\\[^"]|\\\\")*?)(\\?")')
+_ENV_VALUE = r'''(?:[^"\r\n \t]++|[ \t]++(?=[^\r\n \t]))*+'''
 _ENV_LIST_YAML = re.compile(
-    r'^([ \t]*-?[ \t]*name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?\n[ \t]*value:[ \t]*)("?)([^"\r\n]*?)("?)[ \t]*$', re.M
+    r'^([ \t]*+(?:-[ \t]*+)?name:[ \t]*+"?([A-Za-z0-9_.\-]++)"?[ \t]*+\r?\n[ \t]*+value:[ \t]*+)("?)(' + _ENV_VALUE + r')("?)[ \t]*+$',
+    re.M,
 )
 _ENV_LIST_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t]*"value"[ \t]*:[ \t]*")([^"]*)(")')
 
@@ -473,7 +480,21 @@ def _mask_block_values(text: str, stats: Stats) -> str:
 
 # A key with nothing after it, whose value may be the list on the lines below, and one item of that list.
 _LIST_KEY = re.compile(r"""^([ \t]*(?:-[ \t]+)?)"?([A-Za-z0-9_.\-]+)"?[ \t]*:[ \t]*(?:#.*)?\r?$""")
-_LIST_ITEM = re.compile(r"^([ \t]*-[ \t]+)(.*?)([ \t]*\r?)$")
+_LIST_ITEM_HEAD = re.compile(r"^([ \t]*-)([ \t].*)$", re.S)
+
+
+def _list_item(line: str):
+    """The three parts of a list item line: the indent, the dash and the space after it, the value, and the space and the
+    carriage return after the value. None for a line that is not an item."""
+    m = _LIST_ITEM_HEAD.match(line)
+    if m is None:
+        return None
+    rest = m.group(2)
+    body = rest.lstrip(" \t")
+    cr = "\r" if body.endswith("\r") else ""
+    core = body[:len(body) - len(cr)]
+    value = core.rstrip(" \t")
+    return m.group(1) + rest[:len(rest) - len(body)], value, core[len(value):] + cr
 
 # A key and the bracket of its list, in any quote and any level of escaping, or at the line's start: in a sentence a word
 # before a colon is not one.
@@ -663,15 +684,16 @@ def _mask_list_values(text: str, stats: Stats) -> str:
         if not m or not _key_is_sensitive(m.group(2)):
             continue
         for j in range(i + 1, len(lines)):
-            item = _LIST_ITEM.match(lines[j])
+            item = _list_item(lines[j])
             if not item or _indent_of(lines[j]) < len(m.group(1)):
                 break
-            value, quote = item.group(2), ""
+            head, value, tail = item
+            quote = ""
             if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
                 value, quote = value[1:-1], value[0]
             if (not quote and (": " in value or value.endswith(":"))) or _value_stays(m.group(2), value):
                 continue
-            lines[j] = item.group(1) + quote + "<REDACTED:" + m.group(2) + ">" + quote + item.group(3)
+            lines[j] = head + quote + "<REDACTED:" + m.group(2) + ">" + quote + tail
             stats.add("key_name", 1)
     return "\n".join(lines)
 
@@ -738,8 +760,66 @@ def _mask_inline_quoted(m: re.Match) -> str:
 # starts where it starts. It leaves \s only the ASCII spaces, so the rules name the others too.
 _SPACE_CHARS = r"\s\x1c-\x1f\x85\xa0  -     　"
 _SPACE = "[" + _SPACE_CHARS + "]"
-_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----")
-_URL_CREDENTIALS = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*://[^:/\s@\"']+:)[^@\s\"']+(@)", re.A)
+# A private key block and a URL's password are found by short loops: one regex over "BEGIN ... lazily ... END" or over
+# "scheme://user:password@" re-reads the rest of the text from every start, and a text of 200,000 characters made of
+# starts with no end took minutes.
+_PK_BEGIN = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+_PK_END = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY-----")
+
+
+def _sub_private_key(text: str, stats: Stats) -> str:
+    """Every block from a BEGIN line to the next END line; once a BEGIN has no END after it, no later one has either."""
+    out, at, n = [], 0, 0
+    while True:
+        b = _PK_BEGIN.search(text, at)
+        if not b:
+            break
+        e = _PK_END.search(text, b.end())
+        if not e:
+            break
+        out.append(text[at:b.start()])
+        out.append("<REDACTED:private_key>")
+        at, n = e.end(), n + 1
+    if not n:
+        return text
+    out.append(text[at:])
+    stats.add("private_key", n)
+    return "".join(out)
+
+
+# The scheme is looked for at the start of a run of scheme characters only (digits and signs before the letter are kept
+# as they were), and a password field that ended without an "@" is remembered so it is not read again from the next start.
+_URL_HEAD = re.compile(r"""(?<![A-Za-z0-9+.\-])([0-9+.\-]*+)([A-Za-z][A-Za-z0-9+.\-]*+://[^:/\s@"']++:)""", re.A)
+_URL_STOP = re.compile(r"""[@\s"']""", re.A)
+
+
+def _sub_url_credentials(text: str, stats: Stats) -> str:
+    out, at, n, pos, dead = [], 0, 0, 0, -1
+    while True:
+        h = _URL_HEAD.search(text, pos)
+        if not h:
+            break
+        p = h.end()
+        if p < dead:
+            pos = h.start(2) + 1
+            continue
+        s = _URL_STOP.search(text, p)
+        stop = s.start() if s else len(text)
+        if stop > p and stop < len(text) and text[stop] == "@":
+            out.append(text[at:h.start(2)])
+            out.append(h.group(2) + "<REDACTED:password>@")
+            at = pos = stop + 1
+            n += 1
+        else:
+            dead = stop
+            pos = h.start(2) + 1
+    if not n:
+        return text
+    out.append(text[at:])
+    stats.add("url_credentials", n)
+    return "".join(out)
+
+
 _AUTHORIZATION = re.compile(r"\b(Bearer|Basic)" + _SPACE + r"+([A-Za-z0-9._~+/=\-]{16,})", re.I | re.A)
 _JWT = re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b", re.A)
 _AWS_ACCESS_KEY = re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b", re.A)
@@ -1407,9 +1487,9 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
         return text, stats
     # Each rule first looks for what it cannot match without: most text goes through none of them.
     if o.on("private_key") and "PRIVATE KEY" in text:
-        text = _sub_count(_PRIVATE_KEY, text, lambda m: "<REDACTED:private_key>", stats, "private_key")
+        text = _sub_private_key(text, stats)
     if o.on("url_credentials") and "://" in text and "@" in text:
-        text = _sub_count(_URL_CREDENTIALS, text, lambda m: m.group(1) + "<REDACTED:password>" + m.group(2), stats, "url_credentials")
+        text = _sub_url_credentials(text, stats)
     if o.on("authorization") and _may_read_fold(text, "bearer", "basic"):
         text = _sub_count(_AUTHORIZATION, text, lambda m: m.group(1) + " <REDACTED:token>", stats, "authorization")
     if o.on("jwt") and "eyJ" in text:

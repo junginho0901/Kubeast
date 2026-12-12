@@ -68,6 +68,16 @@ export function splitLimits(options: Record<string, unknown> | null | undefined)
   }
 }
 
+/** The largest context window a model config may name (ai-service CONTEXT_TOKENS_MAX). */
+export const CONTEXT_TOKENS_MAX = 100_000_000
+
+/** The context window field: undefined when empty, null when it is not a whole number from 1 to the largest. */
+export function contextTokensValue(text: string): number | undefined | null {
+  const v = text.replace(/[,_\s]/g, '')
+  if (!v) return undefined
+  return /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= CONTEXT_TOKENS_MAX ? Number(v) : null
+}
+
 function limitValue(key: LimitKey, text: string): number | undefined | null {
   const v = text.replace(/[,_\s]/g, '')
   if (!v) return undefined

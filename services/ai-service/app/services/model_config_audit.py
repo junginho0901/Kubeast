@@ -13,7 +13,7 @@ from fastapi import HTTPException, Request
 logger = logging.getLogger(__name__)
 
 _FIELDS = ("provider", "model", "base_url", "api_key_env", "api_key_secret_name", "api_key_secret_key",
-           "tls_verify", "enabled", "is_default", "tier")
+           "tls_verify", "enabled", "is_default", "tier", "context_tokens")
 
 
 def view(cfg: Any) -> Optional[dict]:

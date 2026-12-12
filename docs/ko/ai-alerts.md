@@ -254,7 +254,9 @@ Cursor에서는 `~/.cursor/mcp.json`에 서버를 등록하세요. 프로젝트�
   - 항목을 열면 라벨, 주석, 알림 보낸 곳 링크, 처리 칸, AI 조사를 표시합니다.
   - 이 창의 "원본 쿼리"와 "알림 보낸 곳"은 보고서 창과 같은 방식으로 표시합니다. http·https 주소만 링크로 만들고 다른 주소는 글자로 표시합니다.
   - API는 `GET /api/v1/alerts/inbox?cluster=`·`/{id}`(`investigate_now`: 가능한지, 불가능하면 `reason`·`until`. `pastReports.window`를 켜고 `?past=true`로 요청하면 `past_investigations`도 반환)·`PATCH /{id}`·`/{id}/investigation`(`?past=<ID>`: 목록에 있는 지난 조사)·`POST /{id}/investigate`(403 `forbidden`·`manual_off`, 429 `provider_paused`·`manual_budget`와 `until`·`Retry-After`, 감사 기록을 남기지 못하면 503)입니다.
-  - 보존 기간은 조사와 같은 `retention.investigationDays`이며, 마지막으로 받은 시각부터 계산합니다.
+  - 보존 기간은 조사와 같은 `retention.investigationDays`이며, 마지막으로 받은 시각부터 계산합니다. 인시던트는 알림이 하나도 남지 않고 그 기간 동안 바뀌지 않으면 지워집니다.
+  - **인시던트** 탭은 알림을 하나의 문제로 묶는데, 정해진 규칙만 쓰고 모델을 부르지 않습니다. 같은 클러스터에서 열린 인시던트의 알림과 Alertmanager 그룹이 같은 알림은 그 인시던트에 들어가고, 한 그룹의 두 번째 알림은 첫 알림과 함께 인시던트를 시작합니다. Namespace와 워크로드 라벨(`deployment`, `statefulset`, `daemonset`, `job_name`, `cronjob`, `workload`)이 같고 첫 알림이 인시던트의 알림과 10분 안에 온 알림은 그 인시던트에 묶자고 제안만 합니다. 사람이 추가하기 전에는 인시던트의 알림이 아니며, 관련 없음으로 표시한 알림은 다시 제안하지 않습니다. 사람은 알림을 빼고, 인시던트를 닫거나 다시 열고, 다른 열린 인시던트에 합칠 수 있습니다(바뀔 때마다 `alert.incident.update`를 남기고, 권한은 처리 표시와 같습니다). 받은편지함이 꺼져 있으면 이 탭은 나오지 않습니다.
+  - **인시던트 조사**(권한 `resource.alert.investigate`, "지금 조사"와 같은 거절 사유와 하루 토큰 예산)는 인시던트의 알림을 함께 보는 조사를 한 건 큐에 넣습니다. 첫 메시지에는 심각도 높은 순으로 20건까지 담습니다. 사람이 단추를 눌렀을 때만, 인시던트당 한 번 돌며, 알림 하나의 조사와 웹훅의 자동 조사는 그대로입니다. 조사가 끝난 뒤에는 **다시 조사**(`POST …/investigate?again=true`, 같은 권한과 거절 사유)를 누를 때만 새 조사를 큐에 넣고, 대기 중이거나 실행 중인 조사가 있으면 또 넣지 않습니다. 같은 그룹의 알림이 여러 복제본에 동시에 와도 데이터베이스 락으로 차례로 처리하므로 인시던트는 하나만 생깁니다. API: `GET /api/v1/alerts/incidents?cluster=`, `/{id}`, `POST /inbox/{id}/incident`(`op`: `accept`, `reject`, `remove`), `POST /incidents/{id}/close`, `/reopen`, `/merge`(`into`), `/investigate`.
 
 ## 트레이스 읽기 (AI, Tempo)
 

@@ -17,10 +17,27 @@ prompt_tokens_details.cached_tokens).
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 from typing import Any, Optional
+
+# The model configs a turn's calls moved from and to (model_fallback.py), as {from, to, kind}. One list per request
+# context, made by the first new_turn_usage there: a list nobody made takes no note.
+_turn_fallbacks: ContextVar[Optional[list]] = ContextVar("turn_fallbacks", default=None)
+
+
+def note_fallback(frm: str, to: str, kind: str) -> None:
+    moved = _turn_fallbacks.get()
+    if moved is not None:
+        moved.append({"from": frm, "to": to, "kind": kind})
+
+
+def turn_fallbacks() -> list[dict[str, str]]:
+    return list(_turn_fallbacks.get() or [])
 
 
 def new_turn_usage() -> dict[str, Any]:
+    if _turn_fallbacks.get() is None:
+        _turn_fallbacks.set([])
     return {
         "prompt_tokens": 0,
         "completion_tokens": 0,
@@ -169,13 +186,17 @@ def message_usage(usage: dict[str, Any], *, model: Optional[str]) -> Optional[di
     when the provider sent no usage."""
     if not usage.get("seen"):
         return None
-    return {
+    out = {
         "prompt_tokens": int(usage["prompt_tokens"]),
         "completion_tokens": int(usage["completion_tokens"]),
         "cached_tokens": int(usage.get("cached_tokens", 0)),
         "model_calls": int(usage.get("model_calls", 0)),
         "model": model,
     }
+    moved = turn_fallbacks()
+    if moved:  # only a turn whose model moved to another config of an administrator's list has this key
+        out["fallback"] = moved
+    return out
 
 
 def chat_complete_payload(

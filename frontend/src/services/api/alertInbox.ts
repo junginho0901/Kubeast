@@ -40,7 +40,7 @@ export interface AlertInboxItem {
 export interface InvestigateNowState {
   permission: string
   allowed: boolean
-  reason: '' | 'forbidden' | 'investigating' | 'investigated' | 'manual_off' | 'provider_paused' | 'manual_budget'
+  reason: '' | 'forbidden' | 'investigating' | 'investigated' | 'manual_off' | 'provider_paused' | 'manual_budget' | 'no_alerts'
   until: string | null
   // whether the webhook investigates by itself (features.alertInvestigation.automatic)
   automatic: boolean
@@ -134,6 +134,28 @@ export interface SilencePreview {
   alerts: { fingerprint: string; alertname: string; severity?: string; state: string; labels: Record<string, string> }[]
 }
 
+export interface AlertIncidentSummary {
+  id: string
+  cluster: string
+  title: string
+  state: 'open' | 'resolved'
+  created_at: string
+  updated_at: string
+  resolved_at: string | null
+  alert_count: number
+  suggested_count: number
+  top_severity: string
+  first_at: string | null
+  last_at: string | null
+}
+
+export interface AlertIncidentDetail extends AlertIncidentSummary {
+  alerts: AlertInboxItem[]
+  suggested: AlertInboxItem[]
+  investigation: AlertInboxItem['investigation'] | null
+  investigate_now: InvestigateNowState
+}
+
 const base = '/alerts/inbox'
 // the alert's window asks for the same alert's earlier investigations too; the server leaves them out with the switch off
 const withPast = { params: { past: 'true' } }
@@ -202,5 +224,40 @@ export const alertInboxApi = {
     // anything but the store's answer (an older gateway serving the page) says nothing about the alerts
     if (!data || typeof data !== 'object' || !Array.isArray(data.alerts)) throw new Error('not an alert store answer')
     return { alerts: data.alerts, total: Number(data.total ?? data.alerts.length), truncated: !!data.truncated }
+  },
+
+  // Incidents: alerts grouped as one problem by a fixed rule (same group key: grouped; close in time, same workload:
+  // suggested until a person accepts). A change is audited server-side as alert.incident.update.
+  listAlertIncidents: async (cluster: string, state = ''): Promise<AlertIncidentSummary[]> => {
+    const { data } = await client.get('/alerts/incidents', { params: { cluster, ...(state ? { state } : {}), limit: 200 } })
+    return Array.isArray(data?.items) ? data.items : []
+  },
+
+  getAlertIncident: async (id: string): Promise<AlertIncidentDetail> => {
+    const { data } = await client.get(`/alerts/incidents/${encodeURIComponent(id)}`)
+    return data
+  },
+
+  // accept or refuse an alert suggested to its incident, or take a member out of it; the answer is the incident
+  setAlertIncidentMembership: async (alertId: string, op: 'accept' | 'reject' | 'remove'): Promise<AlertIncidentDetail> => {
+    const { data } = await client.post(`${base}/${encodeURIComponent(alertId)}/incident`, { op })
+    return data
+  },
+
+  closeAlertIncident: async (id: string, reopen = false): Promise<AlertIncidentDetail> => {
+    const { data } = await client.post(`/alerts/incidents/${encodeURIComponent(id)}/${reopen ? 'reopen' : 'close'}`)
+    return data
+  },
+
+  // moves the incident's alerts into another open one; the answer is that other incident
+  mergeAlertIncident: async (id: string, into: string): Promise<AlertIncidentDetail> => {
+    const { data } = await client.post(`/alerts/incidents/${encodeURIComponent(id)}/merge`, { into })
+    return data
+  },
+
+  // "Investigate incident": one investigation of the grouped alerts (audited ai.investigation.request)
+  investigateAlertIncident: async (id: string, again = false): Promise<AlertIncidentDetail & { started: boolean }> => {
+    const { data } = await client.post(`/alerts/incidents/${encodeURIComponent(id)}/investigate`, undefined, again ? { params: { again: 'true' } } : undefined)
+    return data
   },
 }

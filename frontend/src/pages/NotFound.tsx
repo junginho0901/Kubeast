@@ -17,7 +17,7 @@ export default function NotFound() {
         {t('notFound.body', { path: location.pathname, defaultValue: 'There is no screen at {{path}}.' })}
       </p>
       <Link to="/" className="btn btn-primary mt-4 text-sm" data-testid="not-found-home">
-        {t('notFound.home', { defaultValue: 'Go to the dashboard' })}
+        {t('notFound.home', { defaultValue: 'Go to Overview' })}
       </Link>
     </div>
   )

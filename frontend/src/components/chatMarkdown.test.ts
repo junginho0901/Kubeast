@@ -314,7 +314,7 @@ describe.each(SURFACES)('%s: what an answer keeps', (_name, render) => {
   it('a tool block stays the closed disclosure with all its parts', () => {
     const html = render(TOOL_BLOCK)
     expect(html.match(/class="md-details"/g)).toHaveLength(4)
-    expect(html.match(/<button type="button" class="md-summary" aria-expanded="false">/g)).toHaveLength(4)
+    expect(html.match(/<button type="button" class="md-summary" aria-expanded="false" aria-keyshortcuts="\[ \]"/g)).toHaveLength(4)
     expect(html.match(/data-testid="md-details-body"/g)).toHaveLength(4)
     expect(html).toContain('🔧 <strong>k8s_get_resources</strong>')
     expect(html).toContain('<strong>📋 Arguments</strong>')

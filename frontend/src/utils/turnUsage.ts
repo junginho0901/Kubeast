@@ -12,6 +12,30 @@ export interface TurnUsage {
   stopped?: boolean
   // an answer an error ended part way (saved by ai-service, next to the tokens the provider had reported)
   failed?: boolean
+  // the turn's model calls a fallback model took over, in order (ai-service model_fallback): which setting failed, which
+  // one answered in its place, and why (rate, unavailable, credit, auth, busy). Absent when none was handed over.
+  fallback?: Array<{ from?: string | null; to?: string | null; kind?: string | null }> | null
+}
+
+// "Answered by B — A failed (rate limited)" under the answer, one clause for each hand-over; nothing when the answer
+// came from the model first asked, so a setup with no fallback list draws nothing.
+export function fallbackText(t: TFunction, usage?: TurnUsage | null): string | null {
+  const steps = (usage?.fallback ?? []).filter((s) => s && s.from && s.to)
+  if (steps.length === 0) return null
+  return steps
+    .map((s) => t('aiChat.fallback.line', {
+      from: s.from,
+      to: s.to,
+      reason: t(`aiChat.fallback.kind.${s.kind}`, { defaultValue: String(s.kind || '?') }),
+    }))
+    .join(' · ')
+}
+
+// The meter's share of the model's context, 0 to 100, from the last call's input tokens and the setting's context
+// size; nothing unless both are known and positive (a setting with no context size draws no meter).
+export function contextPercent(used?: number | null, limit?: number | null): number | null {
+  if (typeof used !== 'number' || typeof limit !== 'number' || !(used >= 0) || !(limit > 0)) return null
+  return Math.min(100, Math.round((used / limit) * 100))
 }
 
 // "In 15,041 · out 120 tokens · 99% cached" under the answer; the tooltip names the model calls and the model.

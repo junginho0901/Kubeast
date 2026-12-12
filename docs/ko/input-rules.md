@@ -102,6 +102,7 @@ kubeconfig 거절 조건
 | 채팅 메시지 | JSON 본문에, 비어 있지 않게(422). 본문 상한 밖의 길이 규칙은 없습니다 | `services/ai-service/app/api.py:269-271` |
 | 채팅 세션 제목 | 100 글자까지. 비면 `New Chat` | `services/session-service-go/internal/handler/session.go:27`, `:157-164`, `:311` |
 | Alerts 받은편지함 표시 | `assignee`는 `me`이거나 빈 값, `note`는 2000 글자까지(422) | `services/ai-service/app/api_alert_inbox.py:33`, `:200-201` |
+| Alerts 받은편지함 인시던트 | `cluster` 1~128 글자, `state`는 `open` 또는 `resolved`, `op`는 `accept`·`reject`·`remove`, `into` 1~128 글자(422) | `services/ai-service/app/api_alert_inbox.py` |
 | Alerts 받은편지함 목록 | `cluster` 1~128 글자, `status` 16까지, `severity` 50까지, `q` 200까지(422) | `services/ai-service/app/api_alert_inbox.py:160-166` |
 | 모델 설정 | `name`과 `model`은 비어 있지 않아야 합니다. `api_key_env`는 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`(공급자 `claude-code`만), 또는 대문자 · 숫자 · `_`로 된 `KUBEAST_AI_KEY_`로 시작하는 이름. `base_url`은 호스트가 있는 `http` · `https`이고 사용자 이름 · 비밀번호가 없으며, 클라우드 메타데이터 주소는 절대 안 되고, 호스트가 `ai.baseUrlAllowedHosts`에 없으면 그 호스트가 가리키는 주소가 모두 공인 주소여야 합니다. 주소는 연결할 때마다 다시 검사합니다. `extra_headers`에는 인증 헤더가 없어야 합니다. 공급자는 아는 것이거나 `base_url`이 있어야 하고, Azure OpenAI는 v1 엔드포인트만, `claude-code`는 `base_url`이 없어야 합니다 | `services/ai-service/app/models/model_config.py:49-51`, `app/services/model_config_policy.py:132-141`, `:162-173`, `:185-210`, `:274-301`, `:325-339`, `app/api.py:783-790` |
 | 모델 쓰임 | `config_id`는 1부터 2147483647까지의 정수이거나 null | `services/ai-service/app/api_model_uses.py:24` |

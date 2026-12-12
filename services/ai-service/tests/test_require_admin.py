@@ -32,6 +32,9 @@ class _DB:
     async def list_model_configs(self, enabled_only=False):
         return []
 
+    async def list_model_fallback_ids(self):
+        return {}
+
 
 @pytest.fixture
 def client(monkeypatch):

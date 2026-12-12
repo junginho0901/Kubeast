@@ -249,6 +249,7 @@ export function ChatPanel({
       content: m.content,
       toolCalls: Array.isArray(m.tool_calls) ? m.tool_calls : undefined,
       failed: m.usage?.failed === true,
+      usage: m.usage,
     }))
   }, [heldMessages])
 
@@ -355,6 +356,7 @@ export function ChatPanel({
           <EarlierMessages hidden={hiddenEarlier(sessionDetail, heldMessages)} loading={earlier.loading} error={earlier.error} onLoad={earlier.load} />
           <MessageList
             messages={visibleMessages}
+            sessionId={sessionId}
             emptyExtras={
               <SuggestedQuestions
                 pageType={currentPageType ?? 'default'}

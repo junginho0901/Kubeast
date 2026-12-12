@@ -39,7 +39,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.database import get_db_service, utcnow
 from app.services.audit_writer import write_audit
 from app.services.investigation import settings as inv_settings
-from app.services.investigation import inbox, outcomes, skip_reasons, store
+from app.services.investigation import inbox, incidents, outcomes, skip_reasons, store
 
 log = logging.getLogger(__name__)
 
@@ -144,13 +144,18 @@ async def gate_and_queue(db, cfg: inv_settings.InvestigationSettings, cluster: s
             dropped.setdefault("generatorURL", set()).add(scheme_of(alert.generatorURL))
         status = (alert.status or msg.status or "").lower()
         starts_at = parse_time(alert.startsAt)
-        await inbox.record(
+        stored = await inbox.record(
             db, cluster=cluster, fingerprint=fingerprint_of(alert), firing=status == "firing",
             starts_at=starts_at, ends_at=parse_time(alert.endsAt), labels=alert.labels,
             annotations=alert.annotations, generator_url=source, alertmanager_url=sender,
             receiver=msg.receiver, group_key=msg.groupKey, now=now,
         )
         counts["stored"] += 1
+        if stored == "new" and status == "firing":
+            try:  # grouping is a help to the screen: an alert it fails on stays ungrouped and goes on
+                await incidents.group_new(db, cluster, fingerprint_of(alert), starts_at, now)
+            except Exception:
+                log.exception("alert webhook: cluster=%s grouping into an incident failed", cluster)
         if status != "firing":
             counts["resolved"] += 1
             continue

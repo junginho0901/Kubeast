@@ -236,6 +236,7 @@ export const adminApi = {
       limit: typeof data?.limit === 'number' ? data.limit : null,
       truncated: data?.truncated === true,
       totals: data?.totals ?? null,
+      feedback: Array.isArray(data?.feedback) ? data.feedback : [],
     }
   },
 }

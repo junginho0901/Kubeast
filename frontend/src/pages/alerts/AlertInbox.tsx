@@ -21,6 +21,7 @@ import InvestigationReportModal from '@/components/InvestigationReportModal'
 import { ExternalHttpLink } from '@/components/ExternalHttpLink'
 import { PastInvestigations } from './PastInvestigations'
 import { AlertLabels } from './AlertLabels'
+import IncidentList from './IncidentList'
 import SilenceList from './SilenceList'
 import SilenceModal from './SilenceModal'
 import { inboxPage } from './inboxPage'
@@ -73,6 +74,7 @@ export default function AlertInbox() {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState('')
   const [showSilences, setShowSilences] = useState(false)
+  const [showIncidents, setShowIncidents] = useState(false)
   const [newSilence, setNewSilence] = useState(false)
   const [severity, setSeverity] = useState('')
   const [mine, setMine] = useState(false)
@@ -110,6 +112,9 @@ export default function AlertInbox() {
   // without the inbox the page is the store's silences
   const inboxOff = inbox === 'off' || inbox === 'aiOff'
   const silencesShown = showSilences || inboxOff
+  // the incidents view needs the inbox (and so AI and the webhook) on; with the inbox off it has no button and no view
+  const incidentsShown = showIncidents && !inboxOff && !showSilences
+  const listHidden = silencesShown || incidentsShown
   const silencesFetching = useIsFetching({ queryKey: ['alert-inbox', 'silences'] }) > 0
   // making and ending silences: the store takes writes (features.alertStore.silences) and the user holds resource.alert.silence
   const silenceWith = storeOn && features.data?.alertStore?.silences && has('resource.alert.silence')
@@ -206,11 +211,11 @@ export default function AlertInbox() {
     <button
       key={value || 'all'}
       type="button"
-      onClick={() => { setStatus(value); setShowSilences(false) }}
+      onClick={() => { setStatus(value); setShowSilences(false); setShowIncidents(false) }}
       data-testid={`alert-tab-${value || 'all'}`}
-      className={`h-10 rounded-lg border px-3 text-sm ${!silencesShown && status === value ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+      className={`h-10 rounded-lg border px-3 text-sm ${!listHidden && status === value ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
     >
-      {label}<span className={`ml-2 text-xs ${!silencesShown && status === value ? 'text-white' : 'text-slate-400'}`}>{counted ? count : '-'}</span>
+      {label}<span className={`ml-2 text-xs ${!listHidden && status === value ? 'text-white' : 'text-slate-400'}`}>{counted ? count : '-'}</span>
     </button>
   )
 
@@ -261,7 +266,7 @@ export default function AlertInbox() {
         </div>
       )}
 
-      <div className={`relative shrink-0 ${silencesShown ? 'hidden' : ''}`}>
+      <div className={`relative shrink-0 ${listHidden ? 'hidden' : ''}`}>
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
         <input
           type="text"
@@ -281,19 +286,27 @@ export default function AlertInbox() {
             {tab('stale', statusLabel('stale'), counts.stale)}
             {tab('resolved', statusLabel('resolved'), counts.resolved)}
             {tab('', tr('alertInbox.status.all', 'All'), counts.firing + counts.stale + counts.resolved)}
+            <button
+              type="button"
+              onClick={() => { setShowIncidents(true); setShowSilences(false) }}
+              data-testid="alert-tab-incidents"
+              className={`h-10 rounded-lg border px-3 text-sm ${incidentsShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            >
+              {tr('alertIncidents.tab', 'Incidents')}
+            </button>
           </>
         )}
         {storeOn && (
           <button
             type="button"
-            onClick={() => setShowSilences(true)}
+            onClick={() => { setShowSilences(true); setShowIncidents(false) }}
             data-testid="alert-tab-silences"
             className={`h-10 inline-flex items-center gap-1 rounded-lg border px-3 text-sm ${silencesShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
           >
             <BellOff className="w-4 h-4" /> {tr('alertInbox.silence.tab', 'Silences')}
           </button>
         )}
-        <div className={`w-40 ${silencesShown ? 'hidden' : ''}`}>
+        <div className={`w-40 ${listHidden ? 'hidden' : ''}`}>
           <CustomDropdown
             label={tr('alertInbox.filter.severity', 'Severity')}
             value={severity}
@@ -301,11 +314,11 @@ export default function AlertInbox() {
             options={[{ value: '', label: tr('alertInbox.status.all', 'All') }, ...severities.map((s) => ({ value: s, label: s }))]}
           />
         </div>
-        <label className={`flex h-10 items-center gap-2 text-sm text-slate-300 ${silencesShown ? 'hidden' : ''}`}>
+        <label className={`flex h-10 items-center gap-2 text-sm text-slate-300 ${listHidden ? 'hidden' : ''}`}>
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} data-testid="alert-filter-mine" />
           {tr('alertInbox.filter.mine', 'Assigned to me')}
         </label>
-        <label className={`flex h-10 items-center gap-2 text-sm text-slate-300 ${silencesShown ? 'hidden' : ''}`}>
+        <label className={`flex h-10 items-center gap-2 text-sm text-slate-300 ${listHidden ? 'hidden' : ''}`}>
           <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} data-testid="alert-filter-open" />
           {tr('alertInbox.filter.open', 'Not done')}
         </label>
@@ -317,7 +330,8 @@ export default function AlertInbox() {
       </div>
 
       {silencesShown && storeOn && <SilenceList canExpire={!!silenceWith} />}
-      <div ref={containerRef} className={`card flex-1 min-h-0 flex flex-col ${silencesShown ? 'hidden' : ''}`}>
+      {incidentsShown && <IncidentList cluster={currentCluster} onOpenAlert={open} />}
+      <div ref={containerRef} className={`card flex-1 min-h-0 flex flex-col ${listHidden ? 'hidden' : ''}`}>
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
           <table className="w-full text-sm min-w-[820px] table-fixed" data-testid="alert-inbox-table">
             <thead ref={theadRef} className="text-slate-400">

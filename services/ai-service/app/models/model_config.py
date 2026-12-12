@@ -28,6 +28,8 @@ def _check_limits(options):
 # A name a person reads: up to 100 characters, as auth-service holds a role's, a team's and a cluster's (nameMax), in its
 # words.
 NAME_MAX = 100
+# The largest context window a config may name (tokens); the column is a 32-bit integer.
+CONTEXT_TOKENS_MAX = 100_000_000
 
 
 def _check_name(name):
@@ -67,6 +69,8 @@ class ModelConfigCreate(BaseModel):
     is_default: bool = False
     # "economy": the model chat history summaries and the floating assistant use when one is enabled
     tier: Literal["default", "economy"] = "default"
+    # the model's context window in tokens; the answer's context percentage is drawn only when it is set
+    context_tokens: Optional[int] = Field(default=None, ge=1, le=CONTEXT_TOKENS_MAX)
 
     @model_validator(mode="before")
     @classmethod
@@ -107,6 +111,7 @@ class ModelConfigUpdate(BaseModel):
     enabled: Optional[bool] = None
     is_default: Optional[bool] = None
     tier: Optional[Literal["default", "economy"]] = None
+    context_tokens: Optional[int] = Field(default=None, ge=1, le=CONTEXT_TOKENS_MAX)
 
     @model_validator(mode="before")
     @classmethod
@@ -150,6 +155,9 @@ class ModelConfigResponse(BaseModel):
     enabled: bool
     is_default: bool
     tier: str = "default"
+    context_tokens: Optional[int] = None
+    # the ids of the configs tried, in order, when this one's provider fails (api_model_fallbacks.py)
+    fallbacks: list[int] = Field(default_factory=list)
     # what the server runs on this config now (model_config_service.usage): chat, floating, summary, investigation, and
     # investigate_now and optimization on a config chosen for them
     used_for: list[str] = Field(default_factory=list)

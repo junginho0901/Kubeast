@@ -194,7 +194,7 @@ var windowTables = []struct {
 }{
 	{"audit", []string{"auth_audit_logs", "session_recordings"}},
 	{"review", []string{"access_reviews", "hygiene_reviews"}},
-	{"investigation", []string{"alert_investigations", "alert_inbox"}},
+	{"investigation", []string{"alert_investigations", "alert_inbox", "alert_incidents"}},
 }
 
 // A window that fails is named, and the windows after it still delete.
@@ -231,7 +231,7 @@ func TestRunOnceNamesTheFailedWindowsInItsRecord(t *testing.T) {
 	now := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 	cfg := Config{AuditDays: 365, ReviewDays: 1095, InvestigationDays: 90}
 	fields := slices.Sorted(slices.Values([]string{"audit_days", "audit_cutoff", "audit_rows", "session_recordings",
-		"review_days", "review_cutoff", "access_reviews", "hygiene_reviews", "investigation_days", "alert_investigations", "alert_inbox", "failed_windows"}))
+		"review_days", "review_cutoff", "access_reviews", "hygiene_reviews", "investigation_days", "alert_investigations", "alert_inbox", "alert_incidents", "failed_windows"}))
 	for _, tc := range []struct {
 		name   string
 		fail   map[string]error

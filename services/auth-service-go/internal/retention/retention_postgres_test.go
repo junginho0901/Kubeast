@@ -241,3 +241,27 @@ func TestPostgresPurgeDropsOldInvestigations(t *testing.T) {
 		t.Fatalf("inbox deleted %d, left %d; want 1 and 1", res.InboxAlerts, count(t, pool, "alert_inbox"))
 	}
 }
+
+// An incident goes with the last of its alerts, once it has not changed for the window; one that still has an alert, or
+// that changed within the window, stays.
+func TestPostgresPurgeDropsIncidentsLeftWithoutAlerts(t *testing.T) {
+	pool := freshMigratedDatabase(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	old, recent := now.AddDate(0, 0, -120), now.AddDate(0, 0, -1)
+	for id, at := range map[string]time.Time{"inc-empty-old": old, "inc-kept": old, "inc-empty-recent": recent} {
+		if _, err := pool.Exec(ctx, `INSERT INTO alert_incidents (id, cluster, updated_at) VALUES ($1, 'self', $2)`, id, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO alert_inbox (id, cluster, fingerprint, starts_at, state, last_received_at, incident_id, incident_state) VALUES ('al-1', 'self', 'fp-1', $1, 'firing', $1, 'inc-kept', 'auto')`, recent); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Purger{Pool: pool, Cfg: Config{InvestigationDays: 90}}.Purge(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Incidents != 1 || count(t, pool, "alert_incidents") != 2 {
+		t.Fatalf("incidents deleted %d, left %d; want 1 and 2", res.Incidents, count(t, pool, "alert_incidents"))
+	}
+}
