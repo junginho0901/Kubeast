@@ -93,6 +93,8 @@ WORST = {
     "key value, tabs in the head": lambda: _line("", "!", N),
     "key value, a quote that fails": lambda: _line("password: a", '"x"y', N),
     "key value, commas": lambda: "password: a" + " ," * (N // 2) + "x",
+    "key value, commas at the end": lambda: "password: a" + "," * N,
+    "key value, spaced commas at the end": lambda: "password: a" + " ," * (N // 2),
     "env list, tabs in the head": lambda: _line("", "!", N),
     "env list, tabs inside the value": lambda: _line("name: password\nvalue: a", "b", N),
     "private key, begins with no end": lambda: ("-----BEGIN PRIVATE KEY-----" * (N // 27 + 1))[:N],

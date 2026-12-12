@@ -290,7 +290,7 @@ def _normalize_key(key: str) -> str:
 # The three line patterns below read a long line in linear time: each run of spaces can be split one way only (possessive
 # quantifiers, lookahead on what follows a space), so a line of 200,000 tabs is read once. tests/test_redact_long_input.py
 # holds the earlier patterns and checks these answer the same.
-_KV_VALUE = r'''(?:[^"\r\n \t,]++|[ \t,]++(?=[^"\r\n \t,])|[ \t,]++(?=")|[ \t]*+,(?=[ \t]*+,))*+'''
+_KV_VALUE = r'''(?:[^"\r\n \t,]++|[ \t]*+,(?=[ \t]*+,)|[ \t,]++(?=[^"\r\n \t,])|[ \t,]++(?="))*+'''
 _KEY_VALUE_LINE = re.compile(
     r'^([ \t]*+(?:-[ \t]*+)?(?:export[ \t]+)?"?([A-Za-z0-9_.\-]++)"?[ \t]*+[:=][ \t]*+)("?)(' + _KV_VALUE + r')("?[ \t]*+,?)[ \t]*+$',
     re.M,
