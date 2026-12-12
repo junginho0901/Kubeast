@@ -18,6 +18,24 @@ const elk = new ELK()
 const kindPartition = (n: Node) =>
   String(-(kindWeight[(n.data?.raw as ResourceGraphNode | undefined)?.kind ?? ''] || 0))
 
+// Traffic view: an end outside the cluster's pods that only sends (every line of it leaves it) goes in the first,
+// leftmost column; the other boxes share the next one. Without such an end there is no partition at all, and the
+// layout is the one it was.
+export function flowPartitions(rfNodes: Node[], edges: { source: string; target: string }[]): Map<string, string> | null {
+  const sends = new Set<string>()
+  const receives = new Set<string>()
+  for (const e of edges) {
+    sends.add(e.source)
+    receives.add(e.target)
+  }
+  const first = new Set(rfNodes.filter((n) => {
+    const raw = n.data?.raw as ResourceGraphNode | undefined
+    return !!raw && isPeer(raw) && !!raw.end.outside && sends.has(n.id) && !receives.has(n.id)
+  }).map((n) => n.id))
+  if (first.size === 0) return null
+  return new Map(rfNodes.map((n) => [n.id, first.has(n.id) ? '0' : '1']))
+}
+
 // With traffic lines on screen the layout routes every line (routed): ELK draws right-angled routes between
 // the boxes and places each line's count where it overlaps nothing, and the lines are drawn along those routes
 // (RoutedEdge) instead of as free curves over the boxes. The traffic view lays the nodes out by its lines, left
@@ -132,6 +150,8 @@ export async function applyElkLayout(
   const elkIds = validEdges.map((_, i) => `elk-e-${i}`)
   const withRows = new Set(rfNodes.filter(n => boxLayout(n)).map(n => n.id))
 
+  const columns = byTraffic ? flowPartitions(rfNodes, validEdges) : null
+
   if (groupBy === 'none') {
     // Flat layout
     const graph = {
@@ -142,14 +162,14 @@ export async function applyElkLayout(
         'elk.edgeRouting': 'SPLINES',
         'elk.spacing.nodeNode': '60',
         'elk.layered.spacing.nodeNodeBetweenLayers': byTraffic ? '140' : '80',
-        'partitioning.activate': byTraffic ? 'false' : 'true',
+        'partitioning.activate': byTraffic && !columns ? 'false' : 'true',
         // unrelated workloads side by side; at the default 1.6 they stack and seem to connect
         'elk.aspectRatio': '2',
         'elk.nodeSize.minimum': '(200,60)',
         'elk.nodeSize.constraints': '[MINIMUM_SIZE]',
         ...(routed ? routedOptions : {}),
       },
-      children: rfNodes.map(n => elkNode(n, kindPartition(n))),
+      children: rfNodes.map(n => elkNode(n, columns ? columns.get(n.id) : kindPartition(n))),
       edges: validEdges.map((e, i) => elkEdge(e, elkIds[i], routed, withRows)),
     }
 

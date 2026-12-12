@@ -42,6 +42,8 @@ import { useResourceGraphLayout } from './resource-graph/useResourceGraphLayout'
 import { graphTotals } from './resource-graph/counts'
 import { TrafficControls } from './resource-graph/TrafficControls'
 import { TrafficPanel } from './resource-graph/TrafficPanel'
+import { FlowFilterBar } from './resource-graph/FlowFilterBar'
+import { filterLines, flowFilterContext, parseChips } from './resource-graph/flowFilter'
 import { RoutedEdge } from './resource-graph/RoutedEdge'
 import { isPeer, lineColor, metricsFailure, openableEnd, pickedLine, trafficParams, trafficSources, type GraphView, type LineCheck, type TrafficSource } from './resource-graph/traffic'
 
@@ -90,7 +92,18 @@ export default function ResourceGraph() {
   }), [t])
 
   // State
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // the flow filter chips, kept in the address (?flow=…, one per chip)
+  const flowRaw = searchParams.getAll('flow').join('\n')
+  const flowChips = useMemo(() => parseChips(flowRaw ? flowRaw.split('\n') : []), [flowRaw])
+  const setFlowChips = useCallback((next: string[]) => {
+    setSearchParams((prev) => {
+      const p = new URLSearchParams(prev)
+      p.delete('flow')
+      for (const c of next) p.append('flow', c)
+      return p
+    }, { replace: true })
+  }, [setSearchParams])
   // null until the user picks: then the namespaces in ?namespace= (the old topology links), else `default`.
   const [pickedNamespaces, setPickedNamespaces] = useState<Set<string> | null>(() => {
     const fromUrl = (searchParams.get('namespace') || '').split(',').filter(Boolean)
@@ -211,8 +224,11 @@ export default function ResourceGraph() {
     refetchOnWindowFocus: false,
   })
   const traffic = view !== 'structure' && trafficQuery.data?.available ? trafficQuery.data : undefined
+  // the lines the chips let through (all of them with no chip)
+  const graphNodes = graphData?.nodes
+  const lines = useMemo(() => (traffic ? filterLines(traffic.lines, flowChips, graphNodes ?? []) : undefined), [traffic, flowChips, graphNodes])
   // the line picked, only while the answer on screen holds it
-  const picked = pickedLine(selected, traffic?.lines)
+  const picked = pickedLine(selected, lines)
   const selectedLine = picked?.line ?? null
   const trafficError = trafficQuery.error as { response?: { status?: number; data?: { detail?: string; error?: string } }; message?: string } | null
   const trafficErrorText = trafficError ? trafficError.response?.data?.detail ?? trafficError.response?.data?.error ?? trafficError.message : undefined
@@ -226,7 +242,7 @@ export default function ResourceGraph() {
     statusFilter,
     groupBy,
     view,
-    traffic: traffic?.lines,
+    traffic: lines,
   })
   // the header and the floating chat count the same: the boxes and lines drawn of the graph's (graphTotals)
   const totals = useMemo(() => graphTotals(graphData), [graphData])
@@ -295,6 +311,7 @@ export default function ResourceGraph() {
           search: searchQuery || undefined,
           group_by: groupBy,
           status_filter: statusFilter,
+          ...(traffic ? flowFilterContext(flowChips) : {}),
         },
         stats: { total_nodes: totalNodes, total_edges: totalEdges, shown_nodes: shown.nodes, shown_edges: shown.edges, by_kind: byKind, filtered_total: filteredNodes.length, problematic: problematicCount, pod_groups: podCounts.groups || undefined },
         visible_items: visibleItems,
@@ -304,7 +321,7 @@ export default function ResourceGraph() {
         prometheus_not_answering: metricsDown ?? undefined,
       },
     }
-  }, [graphData, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, traffic, view, source, podCounts, totals, shown, metricsDown])
+  }, [graphData, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
 
   useAIContext(aiSnapshot, [aiSnapshot])
   // the box whose drawer is open keeps its lines lit (a stand-in by the end it stands for)
@@ -429,7 +446,7 @@ export default function ResourceGraph() {
       <ResourceGraphHeader
         shown={shown}
         totals={totals}
-        trafficLineCount={traffic?.lines.length}
+        trafficLineCount={lines?.length}
         namespaces={namespaces}
         selectedNamespaces={selectedNamespaces}
         setSelectedNamespaces={setSelectedNamespaces}
@@ -467,6 +484,10 @@ export default function ResourceGraph() {
           />
         ) : undefined}
       />
+
+      {hasSelection && view !== 'structure' && source && (
+        <FlowFilterBar chips={flowChips.map((c) => c.text)} setChips={setFlowChips} />
+      )}
 
       {/* Graph */}
       <div className="flex-1 relative" style={{ minHeight: 0 }}>

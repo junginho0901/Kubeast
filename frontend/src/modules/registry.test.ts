@@ -3,7 +3,7 @@ import { lazy } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import type { MenuSwitch, ModuleContract } from '@/modules/contract'
-import { MODULES, drawerTabs, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
+import { MODULES, alertTabs, drawerTabs, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
 import { ADMIN_PAGE_PERMISSIONS } from '@/utils/adminAccess'
 
 const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview']
@@ -177,6 +177,14 @@ describe('module registry', () => {
     const tabs = MODULES.flatMap((m) => m.drawerTabs ?? [])
     expect(new Set(tabs.map((t) => t.id)).size).toBe(tabs.length)
     expect(new Set(tabs.map((t) => t.order)).size).toBe(tabs.length)
+  })
+
+  it('gives the alert window the tabs of the modules on by their order, and none today', () => {
+    const panel = lazy(() => Promise.resolve({ default: () => null }))
+    const tabbed = { ...offModule, alertTabs: [{ id: 'graphs', defaultLabel: 'Graphs', order: 20, panel }, { id: 'logs', defaultLabel: 'Logs', order: 10, panel }] }
+    expect(alertTabs()).toEqual([])
+    expect(alertTabs(enabledModules([...MODULES, tabbed])).map((t) => t.id)).toEqual([])
+    expect(alertTabs(enabledModules([...MODULES, tabbed], ['dashboards'])).map((t) => t.id)).toEqual(['logs', 'graphs'])
   })
 
   it('waits for AI on the page of each entry shown only with AI on, and on no other', () => {

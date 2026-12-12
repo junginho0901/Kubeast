@@ -149,6 +149,8 @@ class ModelConfig(Base):
     is_default = Column(Boolean, nullable=False, default=False)
     # "default" or "economy" — the cheaper model history summaries and the floating assistant use (00017)
     tier = Column(String, nullable=False, default="default", server_default="default")
+    # Size of the model's context window in tokens, null when not set (00041)
+    context_tokens = Column(Integer, nullable=True)
 
     created_at = Column(DateTime, nullable=False, default=utcnow)
     updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
@@ -160,6 +162,43 @@ class ModelUse(Base):
 
     use_name = Column(String, primary_key=True)
     config_id = Column(Integer, ForeignKey("model_configs.id", ondelete="CASCADE"), nullable=False)
+
+
+class ModelFallback(Base):
+    """A config tried after another one's provider fails (00041_model_fallbacks.sql); lower position is tried first."""
+    __tablename__ = "model_fallbacks"
+    __table_args__ = (UniqueConstraint("config_id", "fallback_id", name="model_fallbacks_distinct"),)
+
+    config_id = Column(Integer, ForeignKey("model_configs.id", ondelete="CASCADE"), primary_key=True)
+    position = Column(Integer, primary_key=True)
+    fallback_id = Column(Integer, ForeignKey("model_configs.id", ondelete="CASCADE"), nullable=False)
+
+
+class AiAnswerFeedback(Base):
+    """A person's good (up) or bad (down) mark on an answer; never sent to a model (00039_ai_answer_feedback.sql)."""
+    __tablename__ = "ai_answer_feedback"
+
+    message_id = Column(Integer, ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(String, primary_key=True)
+    value = Column(String, nullable=False)
+    note = Column(Text, nullable=False, default="")
+    model = Column(String, nullable=False, default="")
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class AlertIncident(Base):
+    """Alerts of one cluster grouped as one problem (00040_alert_incidents.sql)."""
+    __tablename__ = "alert_incidents"
+
+    id = Column(String, primary_key=True)
+    cluster = Column(String, nullable=False)
+    title = Column(String, nullable=False, default="")
+    state = Column(String, nullable=False, default="open", server_default="open")
+    created_by = Column(String, nullable=False, default="")
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+    resolved_at = Column(DateTime, nullable=True)
 
 
 class AlertInvestigation(Base):
@@ -234,6 +273,9 @@ class AlertInboxItem(Base):
     note_at = Column(DateTime, nullable=True)
     done_by = Column(String, nullable=False, default="")
     done_at = Column(DateTime, nullable=True)
+    # the incident the alert was grouped into, and how: "", "auto", "suggested" or "accepted" (00040)
+    incident_id = Column(String, ForeignKey("alert_incidents.id", ondelete="SET NULL"), nullable=True)
+    incident_state = Column(String, nullable=False, default="", server_default="")
 
 
 class ClaudeCodeSlot(Base):
@@ -248,7 +290,7 @@ class ClaudeCodeSlot(Base):
 
 # Schema version this build needs — the newest file in
 # services/pkg/dbmigrate/migrations (goose records it in goose_db_version).
-REQUIRED_SCHEMA_VERSION = 38
+REQUIRED_SCHEMA_VERSION = 42
 
 
 async def read_schema_version(engine) -> int:

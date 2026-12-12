@@ -391,7 +391,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Message" value={String(podDescribe?.status_message || '-')} />
           <InfoRow label="Last state" value={podLastStateText(lastStates, { exitCode: (n) => dl('exit code {{n}}', { n }), time: fmtTs })} />
           <InfoRow label="Node" value={node && node !== '-' ? <ResourceLink kind="Node" name={node} /> : '-'} />
-          <InfoRow label="Pod IP" value={podIP} />
+          <InfoRow label="Pod IP" value={podIP} field={{ apiVersion: 'v1', kind: 'Pod', path: 'status.podIP' }} />
           {podIPs.length > 0 && <InfoRow label="Pod IPs" value={podIPs.join(', ')} />}
           <InfoRow label="Host IP" value={hostIP} />
           {hostIPs.length > 0 && <InfoRow label="Host IPs" value={hostIPs.join(', ')} />}
@@ -399,7 +399,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {startTime && <InfoRow label="Start time" value={`${fmtTs(startTime)} (${fmtRel(startTime)})`} />}
           <InfoRow label="Restarts" value={String(restartCount)} />
-          {qosClass && <InfoRow label="QoS class" value={qosClass} />}
+          {qosClass && <InfoRow label="QoS class" value={qosClass} field={{ apiVersion: 'v1', kind: 'Pod', path: 'status.qosClass' }} />}
           {priority != null && <InfoRow label="Priority" value={String(priority)} />}
           {priorityClass && <InfoRow label="PriorityClass" value={<ResourceLink kind="PriorityClass" name={priorityClass} />} />}
           {nominatedNode && <InfoRow label="Nominated Node" value={nominatedNode} />}
@@ -410,12 +410,12 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       {/* Spec Details */}
       <InfoSection title="Spec">
         <div className="space-y-2">
-          <InfoRow label="Restart policy" value={restartPolicy || '-'} />
-          {runtimeClassName && <InfoRow label="RuntimeClass" value={runtimeClassName} />}
-          {preemptionPolicy && <InfoRow label="Preemption policy" value={preemptionPolicy} />}
-          <InfoRow label="Host network" value={dl(hostNetwork ? 'Enabled' : 'Disabled')} />
-          <InfoRow label="Host PID" value={dl(hostPID ? 'Enabled' : 'Disabled')} />
-          <InfoRow label="Host IPC" value={dl(hostIPC ? 'Enabled' : 'Disabled')} />
+          <InfoRow label="Restart policy" value={restartPolicy || '-'} field={{ apiVersion: 'v1', kind: 'Pod', path: 'spec.restartPolicy' }} />
+          {runtimeClassName && <InfoRow label="RuntimeClass" value={runtimeClassName} field={{ apiVersion: 'v1', kind: 'Pod', path: 'spec.runtimeClassName' }} />}
+          {preemptionPolicy && <InfoRow label="Preemption policy" value={preemptionPolicy} field={{ apiVersion: 'v1', kind: 'Pod', path: 'spec.preemptionPolicy' }} />}
+          <InfoRow label="Host network" value={dl(hostNetwork ? 'Enabled' : 'Disabled')} field={{ apiVersion: 'v1', kind: 'Pod', path: 'spec.hostNetwork' }} />
+          <InfoRow label="Host PID" value={dl(hostPID ? 'Enabled' : 'Disabled')} field={{ apiVersion: 'v1', kind: 'Pod', path: 'spec.hostPID' }} />
+          <InfoRow label="Host IPC" value={dl(hostIPC ? 'Enabled' : 'Disabled')} field={{ apiVersion: 'v1', kind: 'Pod', path: 'spec.hostIPC' }} />
           {(() => {
             // imagePullSecrets — registry 인증용 Secret list. backend snake_case +
             // raw spec camelCase 둘 다 처리. ResourceLink 로 Secret detail 점프.

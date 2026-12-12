@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Suspense, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BellOff, BellRing, Bot, Check, ExternalLink, FileSearch, Loader2, RefreshCw, Search, UserCheck } from 'lucide-react'
@@ -25,6 +25,10 @@ import SilenceList from './SilenceList'
 import SilenceModal from './SilenceModal'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
+import { useDashboardLink } from '@/hooks/useDashboardLink'
+import { useModulesOn } from '@/modules/useModulesOn'
+import { MODULES, alertTabs, enabledModules } from '@/modules/registry'
+import { alertRange, metricsHref } from '@/utils/dashboardLink'
 import { alertStoreEnabledFor } from '@/utils/features'
 import { alertResource, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState } from '@/utils/alertInbox'
 import { severityClass, skipReason, statusClass as investigationClass } from '@/utils/investigationFormat'
@@ -440,6 +444,13 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   const [reportOpen, setReportOpen] = useState(false)
   const [pastOpen, setPastOpen] = useState<string | null>(null)
   const [silenceOpen, setSilenceOpen] = useState(false)
+  const dashboardLinkShown = useDashboardLink()
+  const modulesOn = useModulesOn()
+  // tabs a module on registers for this window; none is registered yet, so the window draws no tab row
+  const extraTabs = alertTabs(enabledModules(MODULES, modulesOn.names))
+  const [tab, setTab] = useState('')
+  const activeExtra = extraTabs.find((x) => x.id === tab)
+  const activeTab = activeExtra ? tab : ''
   const { data, isLoading, error } = useQuery<AlertInboxDetail>({
     queryKey: ['alert-inbox', 'one', id],
     queryFn: () => api.getAlertInboxItem(id),
@@ -521,8 +532,29 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
             {tr('alertInbox.loadFailed', 'The alert could not be opened.')}
           </div>
         )}
+        {data && extraTabs.length > 0 && (
+          <div className="mb-3 flex gap-1 border-b border-slate-700" role="tablist" data-testid="alert-detail-tabs">
+            {[{ id: '', label: tr('alertInbox.tab.details', 'Details') }, ...extraTabs.map((x) => ({ id: x.id, label: tr(x.label ?? `alertInbox.tab.${x.id}`, x.defaultLabel) }))].map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === x.id}
+                onClick={() => setTab(x.id)}
+                className={`px-3 py-1.5 text-sm ${activeTab === x.id ? 'border-b-2 border-primary-500 text-ink' : 'text-slate-400 hover:text-ink'}`}
+              >
+                {x.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {data && activeExtra && (
+          <Suspense fallback={<div className="py-6 text-center text-slate-500">{tr('common.loading', 'Loading…')}</div>}>
+            <activeExtra.panel alert={data} />
+          </Suspense>
+        )}
         {data && (
-          <div className="space-y-5">
+          <div className={activeExtra ? 'hidden' : 'space-y-5'}>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400" data-testid="alert-detail-meta">
               <span>{tr('alertInbox.col.status', 'Status')}: <span className={`rounded-full border px-1.5 py-0.5 ${statusClass[data.status] ?? ''}`}>{tr(`alertInbox.status.${data.status}`, data.status)}</span></span>
               {liveLine && (
@@ -558,6 +590,11 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
               )}
               {data.generator_url && <ExternalHttpLink url={data.generator_url}>{tr('investigations.link.source', 'Source query')}</ExternalHttpLink>}
               {data.alertmanager_url && <ExternalHttpLink url={data.alertmanager_url}>{tr('investigations.link.sender', 'Alert sender')}</ExternalHttpLink>}
+              {dashboardLinkShown && (
+                <Link to={metricsHref(alertRange(data.starts_at, data.resolved_at, Date.now()), data.namespace)} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="alert-open-in-dashboards">
+                  <ExternalLink className="w-3.5 h-3.5" /> {tr('alertInbox.openInDashboards', 'Open in dashboards')}
+                </Link>
+              )}
             </div>
 
             <section data-testid="alert-handling-section">

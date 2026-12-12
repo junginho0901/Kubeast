@@ -193,6 +193,8 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
   const conditions = Array.isArray(status?.conditions) ? status.conditions : []
   const statusFields = Object.entries(status ?? {}).filter(([k]) => k !== 'conditions')
   const topFields = otherFields(describe?.fields)
+  // the description of a field, from the CRD's schema, once that is read
+  const crdField = (path: string) => (crdName && group && version ? { apiVersion: `${group}/${version}`, kind: crKind, path, crd: crdName } : undefined)
 
   if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
   // refused or gone: the drawers' notice; any other failure draws what it has, as before
@@ -238,7 +240,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title={tr('crInstanceInfo.spec', 'Spec')}>
           <div className="space-y-2">
             {Object.entries(spec).map(([key, value]) => (
-              <InfoRow key={key} label={key} value={renderValue(value)} />
+              <InfoRow key={key} label={key} value={renderValue(value)} field={crdField(`spec.${key}`)} />
             ))}
           </div>
         </InfoSection>
@@ -249,7 +251,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title={tr('crInstanceInfo.status', 'Status')}>
           <div className="space-y-2">
             {statusFields.map(([key, value]) => (
-              <InfoRow key={key} label={key} value={renderValue(value)} />
+              <InfoRow key={key} label={key} value={renderValue(value)} field={crdField(`status.${key}`)} />
             ))}
           </div>
         </InfoSection>
@@ -260,7 +262,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title={tr('crInstanceInfo.otherFields', 'Other fields')}>
           <div className="space-y-2">
             {topFields.map(([key, value]) => (
-              <InfoRow key={key} label={key} value={renderValue(value)} />
+              <InfoRow key={key} label={key} value={renderValue(value)} field={crdField(key)} />
             ))}
           </div>
         </InfoSection>

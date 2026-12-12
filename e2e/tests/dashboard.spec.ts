@@ -14,7 +14,7 @@ test.describe('Dashboard', () => {
     // a skeleton until isLoading flips false.
     await page.waitForLoadState('networkidle')
     // The page title is the screen's one h1.
-    await expect(page.locator('h1.text-3xl').first()).toContainText(/Dashboard/i)
+    await expect(page.locator('h1.text-3xl').first()).toContainText(/Overview|개요/)
 
     // Mask the dynamic data regions: pod-name hashes change on every
     // restart, CPU/Memory percentages refresh every 5s (the Prometheus

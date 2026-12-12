@@ -167,7 +167,7 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.1 \
 - Prometheus 질의 캐시는 k8s-service 파드마다 답 8,192개와 16 MiB까지만 둡니다(#1193).
 - 시간이 다 된 저장소나 클러스터 호출은 화면과 API가 말할 때 "server unreachable" 대신 "server did not answer in time"으로 읽힙니다. "server unreachable"은 연결 거절이나 풀리지 않는 이름에 그대로 남습니다. URL로 읽는 Prometheus가 15초 안에 답하지 않으면(예: 사라진 저장소를 기다리는 Thanos Query) 502 대신 504이고, 로그, 트레이스, 흐름, 알림 저장소가 시간 초과에 답하는 것과 같습니다. API 서버를 거쳐 읽는 Prometheus와 OpenCost는 전의 상태 코드를 그대로 답합니다(#1203).
 - Helm 릴리스 페이지, Helm Releases 목록, Cluster Hygiene의 제거된 API 검사는 릴리스마다 가장 새 리비전을 그 Secret 하나에서 읽습니다. 릴리스 Secret(`owner=helm`)을 메타데이터만 `list`한 뒤 그 Secret 하나를 이름으로 `get`합니다. 전에는 Helm이 모든 리비전을 데이터째 목록으로 받아 하나하나 풀었습니다. History 탭은 Secret을 열 개씩 받고 보여 주는 칸만 풉니다. 답은 Helm의 답과 같고, 이 읽기에 드는 k8s-service의 메모리는 릴리스가 남긴 리비전 수에 따라 늘지 않습니다. 클러스터에서 Secret에 `list`는 되고 `get`은 안 되는 역할의 사람은 전처럼 Helm을 거쳐 같은 답을 읽습니다. Kubeast의 Write와 Admin 그룹(`edit`, `cluster-admin`)은 둘 다 있고, Read 그룹은 전처럼 둘 다 없습니다(#1203).
-- `GET /api/v1/cluster/issues`는 0.8.0이 읽지 않던 `namespace`를 읽습니다. 주면 그 네임스페이스의 파드, 워크로드, PVC, Warning 이벤트와, 주지 않을 때처럼 노드를 읽고, 네임스페이스로 한정된 부여는 그 목록 밖 네임스페이스에 403을 받습니다. 주지 않으면 전처럼 읽습니다([운영 — 대시보드 빠른 작업](operations.md#대시보드-빠른-작업-이슈--최적화--스토리지), #1201).
+- `GET /api/v1/cluster/issues`는 0.8.0이 읽지 않던 `namespace`를 읽습니다. 주면 그 네임스페이스의 파드, 워크로드, PVC, Warning 이벤트와, 주지 않을 때처럼 노드를 읽고, 네임스페이스로 한정된 부여는 그 목록 밖 네임스페이스에 403을 받습니다. 주지 않으면 전처럼 읽습니다([운영 — 개요 빠른 작업](operations.md#개요-빠른-작업-이슈--최적화--스토리지), #1201).
 
 **화면**
 
