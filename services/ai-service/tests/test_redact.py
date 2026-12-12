@@ -310,9 +310,9 @@ def test_a_held_secret_is_masked_whole_and_in_runs_of_12_characters_until_its_la
         out, st = redact_text(text, on())
     assert out == f"sent <REDACTED:api_key>\n<REDACTED:api_key> cut | near {held[5:16]} | <REDACTED:api_key> ok", out
     assert st.kinds.get("provider_key") == 3
-    assert redact._HELD == {} and redact_text(text, on())[0] == text
+    assert redact._HELD_SECRETS == {} and redact_text(text, on())[0] == text
     with redact.hold_secret("ollama"):  # a placeholder, too short to hold
-        assert redact._HELD == {}
+        assert redact._HELD_SECRETS == {}
 
 
 def test_safe_error_masks_whatever_the_redaction_switch(monkeypatch):

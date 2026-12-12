@@ -2273,9 +2273,19 @@ test.describe('number check — list screens', () => {
           }
           kubectl('apply -f -', JSON.stringify(k.object))
 
+          // every frame naming the object, and of them the changes (DATA): with the shared live lists' first rows on, a
+          // ROWS frame holding its row can be the last to name it, and its data is the rows, not one object
           const frames: string[] = []
+          const changes: string[] = []
           const collect = (ws: WebSocket) => {
-            if (/wsMultiplexer/.test(ws.url())) ws.on('framereceived', (f) => { if (String(f.payload).includes(`"${name}"`)) frames.push(String(f.payload)) })
+            if (/wsMultiplexer/.test(ws.url())) {
+              ws.on('framereceived', (f) => {
+                const text = String(f.payload)
+                if (!text.includes(`"${name}"`)) return
+                frames.push(text)
+                if (frameOf(text)?.type === 'DATA') changes.push(text)
+              })
+            }
           }
           page.on('websocket', collect)
           try {
@@ -2283,12 +2293,12 @@ test.describe('number check — list screens', () => {
             await expect.poll(() => frames.length, { timeout: 20_000, message: `${k.kind}: the watch's first frame` }).toBeGreaterThan(0)
             await expect.poll(() => cellsOf(name, k.cells), { timeout: 20_000, message: `${k.kind}: the row as made` }).toEqual(k.cells)
 
-            const before = frames.length
+            const before = changes.length
             kubectl(`patch ${k.kind} ${name} ${inNamespace(k.object)} ${k.change}`)
-            await expect.poll(() => frames.length, { timeout: 20_000, message: `${k.kind}: the frame of the change` }).toBeGreaterThan(before)
+            await expect.poll(() => changes.length, { timeout: 20_000, message: `${k.kind}: the frame of the change` }).toBeGreaterThan(before)
             await expect.poll(() => cellsOf(name, k.changed), { timeout: 20_000, message: `${k.kind}: the row after a live update` }).toEqual(k.changed)
             await expect(async () => {
-              expect(JSON.parse(frames[frames.length - 1]).data.object, `${k.kind}: the live frame is the list row`).toEqual(await listed())
+              expect(JSON.parse(changes[changes.length - 1]).data.object, `${k.kind}: the live frame is the list row`).toEqual(await listed())
             }).toPass({ timeout: 20_000 })
 
             // a fresh read of the list API reads what the update left

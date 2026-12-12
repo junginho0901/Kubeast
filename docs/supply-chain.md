@@ -65,7 +65,7 @@ a check first reports it:
 
 - The first three checks use `scripts/dependency-audit.sh`, as CI does on every pull request. For pull requests, `npm audit` fails on high or higher findings.
 - `scripts/chart-images.sh` reads image references from a values file. Under an `images` key, a string with its own tag or digest identifies an image the chart runs as published (`images.postgres`, `images.redis`, `images.gateway`, `nodeShell.images`). A string with neither refers to a Kubeast image using the file's `global.imageTag`.
-- The job that lists the images (`images to scan`) first runs `scripts/test-chart-images.sh`, which also fails when Docker Compose's `postgres` service (`docker-compose.yml`) runs another image than the chart's `images.postgres`, naming both. A pull request that changes `docker-compose.yml` runs it too.
+- The job that lists the images (`images to scan`) first runs `scripts/test-chart-images.sh`, which also fails when Docker Compose's `postgres` or `redis` service (`docker-compose.yml`) runs another image than the chart's `images.postgres` or `images.redis`, naming both. A pull request that changes `docker-compose.yml` runs it too.
 - After a failed run, one issue stays open under the title "Weekly dependency scan found components to update". It names the failed jobs and links to the run. The job logs list the components and their fixed versions. A later run closes the issue when every job passes. Only the issue-management job has `permissions: issues: write`. The other jobs have read access.
 - A pull request that changes `helm/kubeast/values.yaml` runs the trivy job on
   the images the chart runs as they are, failing on a fixed CRITICAL or HIGH

@@ -765,7 +765,7 @@ def remember_secret(value: Optional[str]) -> None:
 
 # Credentials a call holds in memory alone while it runs (hold_secret), each with the number of calls holding it. A run of
 # _PIECE characters or more of one is masked, as a line break or a cut can leave a piece too short for the shape rules.
-_HELD: Dict[str, int] = {}
+_HELD_SECRETS: Dict[str, int] = {}
 _PIECE = 12
 
 
@@ -776,23 +776,23 @@ def hold_secret(value: Optional[str]) -> Iterator[None]:
     if not value or len(value) < _PIECE:
         yield
         return
-    _HELD[value] = _HELD.get(value, 0) + 1
+    _HELD_SECRETS[value] = _HELD_SECRETS.get(value, 0) + 1
     try:
         yield
     finally:
-        if _HELD[value] > 1:
-            _HELD[value] -= 1
+        if _HELD_SECRETS[value] > 1:
+            _HELD_SECRETS[value] -= 1
         else:
-            del _HELD[value]
+            del _HELD_SECRETS[value]
 
 
-def _mask_held(text: str, stats: Stats) -> str:
+def _mask_held_secrets(text: str, stats: Stats) -> str:
     """Each run of _PIECE characters or more of a held credential as <REDACTED:api_key>. Such a run holds one of the
     credential's parts of _PIECE // 2 characters that start at a multiple of _PIECE // 2: each place text holds one is
     grown both ways for as long as text goes on as the credential does."""
     step = _PIECE // 2
     spans = []
-    for value in tuple(_HELD):
+    for value in tuple(_HELD_SECRETS):
         for at in range(0, len(value) - step + 1, step):
             part = value[at:at + step]
             i = text.find(part)
@@ -1426,8 +1426,8 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             if value in text:
                 stats.add("provider_key", text.count(value))
                 text = text.replace(value, "<REDACTED:api_key>")
-        if _HELD:
-            text = _mask_held(text, stats)
+        if _HELD_SECRETS:
+            text = _mask_held_secrets(text, stats)
     if o.on("key_name") and _holds_credential_word(text):
         def _pair(m: re.Match) -> str:
             key, value = m.group(2), m.group(4)
