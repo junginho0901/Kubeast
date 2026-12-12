@@ -17,7 +17,7 @@ OLD_KEY_VALUE_LINE = re.compile(
 OLD_ENV_LIST_YAML = re.compile(
     r'^([ \t]*-?[ \t]*name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?\n[ \t]*value:[ \t]*)("?)([^"\r\n]*?)("?)[ \t]*$', re.M
 )
-OLD_LIST_ITEM = re.compile(r"^([ \t]*-[ \t]+)(.*?)([ \t]*\r?)$")
+OLD_LIST_ITEM = re.compile(r"^([ \t]*-[ \t]+)((?:[ \t]*(?:[^ \t\r]|\r(?=.)))*)([ \t]*\r?)$")
 OLD_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----")
 OLD_URL_CREDENTIALS = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*://[^:/\s@\"']+:)[^@\s\"']+(@)", re.A)
 
@@ -50,9 +50,41 @@ def _one(p, s):
     return None if m is None else (m.span(), m.groups())
 
 
+def _old_list_item(s):
+    m = OLD_LIST_ITEM.match(s)
+    return None if m is None else m.groups()
+
+
 def test_list_item_same_answer():
     for s in _texts(LIST_PARTS, 14, 1):
-        assert _one(redact._LIST_ITEM, s) == _one(OLD_LIST_ITEM, s), repr(s)
+        assert redact._list_item(s) == _old_list_item(s), repr(s)
+
+
+@pytest.mark.parametrize("line, parts", [
+    ("- a", ("- ", "a", "")),
+    ("\t- \t a b \t", ("\t- \t ", "a b", " \t")),
+    ("- a\r", ("- ", "a", "\r")),
+    ("- a \r", ("- ", "a", " \r")),
+    ("- a\r\r", ("- ", "a\r", "\r")),
+    ("- a\rb", ("- ", "a\rb", "")),
+    ("- \r", ("- ", "", "\r")),
+    ("- \t\t", ("- \t\t", "", "")),
+    ("-\t\t", ("-\t\t", "", "")),
+    ("-", None),
+    ("-a", None),
+    ("a - b", None),
+])
+def test_list_item_parts(line, parts):
+    assert redact._list_item(line) == parts
+    assert _old_list_item(line) == parts
+
+
+def test_list_item_with_newlines_is_read_in_a_second():
+    for n in (1000, 10_000, 100_000):
+        for s in ("-\t" + "\t\t" * n + "\r\n-", "-\t" + "\t\t" * n + "\n", "- " + "a \t" * n + "\r\n- "):
+            t0 = time.perf_counter()
+            redact._list_item(s)
+            assert time.perf_counter() - t0 < 1.0, (n, s[:12])
 
 
 @pytest.mark.parametrize("extra", [(), ("\n", "\r\n")])

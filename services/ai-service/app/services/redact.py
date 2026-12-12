@@ -480,7 +480,21 @@ def _mask_block_values(text: str, stats: Stats) -> str:
 
 # A key with nothing after it, whose value may be the list on the lines below, and one item of that list.
 _LIST_KEY = re.compile(r"""^([ \t]*(?:-[ \t]+)?)"?([A-Za-z0-9_.\-]+)"?[ \t]*:[ \t]*(?:#.*)?\r?$""")
-_LIST_ITEM = re.compile(r"^([ \t]*-[ \t]+)((?:[ \t]*(?:[^ \t\r]|\r(?=.)))*)([ \t]*\r?)$")
+_LIST_ITEM_HEAD = re.compile(r"^([ \t]*-)([ \t].*)$", re.S)
+
+
+def _list_item(line: str):
+    """The three parts of a list item line: the indent, the dash and the space after it, the value, and the space and the
+    carriage return after the value. None for a line that is not an item."""
+    m = _LIST_ITEM_HEAD.match(line)
+    if m is None:
+        return None
+    rest = m.group(2)
+    body = rest.lstrip(" \t")
+    cr = "\r" if body.endswith("\r") else ""
+    core = body[:len(body) - len(cr)]
+    value = core.rstrip(" \t")
+    return m.group(1) + rest[:len(rest) - len(body)], value, core[len(value):] + cr
 
 # A key and the bracket of its list, in any quote and any level of escaping, or at the line's start: in a sentence a word
 # before a colon is not one.
@@ -670,15 +684,16 @@ def _mask_list_values(text: str, stats: Stats) -> str:
         if not m or not _key_is_sensitive(m.group(2)):
             continue
         for j in range(i + 1, len(lines)):
-            item = _LIST_ITEM.match(lines[j])
+            item = _list_item(lines[j])
             if not item or _indent_of(lines[j]) < len(m.group(1)):
                 break
-            value, quote = item.group(2), ""
+            head, value, tail = item
+            quote = ""
             if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
                 value, quote = value[1:-1], value[0]
             if (not quote and (": " in value or value.endswith(":"))) or _value_stays(m.group(2), value):
                 continue
-            lines[j] = item.group(1) + quote + "<REDACTED:" + m.group(2) + ">" + quote + item.group(3)
+            lines[j] = head + quote + "<REDACTED:" + m.group(2) + ">" + quote + tail
             stats.add("key_name", 1)
     return "\n".join(lines)
 
