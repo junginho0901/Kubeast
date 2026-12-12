@@ -37,8 +37,8 @@ type ServerMessage = {
   | { type: 'ROWS_NONE'; data: { reason: string } }
 )
 
-// The frame a server sends first and with every ping to a socket that asks (alive=1); no listener gets it.
-type AliveMessage = { type: 'ALIVE' }
+// The frame a server sends first and then on a beat to a socket that asks (alive=1); no listener gets it.
+type AliveMessage = { type: 'ALIVE'; everyMs?: number }
 
 type Listener = (msg: ServerMessage) => void
 
@@ -63,13 +63,24 @@ const refusedWait = (tries: number) => Math.min(REFUSED_WAIT_MS * 2 ** tries, RE
 
 const tabHidden = () => typeof document !== 'undefined' && document?.visibilityState === 'hidden'
 
-// A server that sends ALIVE frames sends one before anything else and one with each ping (every 25 s), which the browser
-// does not see. A socket of such a server with no frame for QUIET_MS, or none within FIRST_FRAME_MS of opening, stopped
-// carrying what the server sends (the upgrade answered and not a byte after it): it is let go and another opened. A
-// socket whose first frame is something else is of a server that does not send them, and is not watched.
+// A server that sends ALIVE frames sends one before anything else and then one every beat its frame names (everyMs, 10 s),
+// or one with each ping (every 25 s) when it names none. A socket of such a server with no frame for ALIVE_BEATS beats
+// (QUIET_MS for one that names none), or none within FIRST_FRAME_MS of opening, stopped carrying what the server sends
+// (the upgrade answered and not a byte after it): it is let go and another opened. A socket whose first frame is something
+// else is of a server that does not send them, and is not watched. A socket not open within OPEN_MS is let go whatever
+// its server: the gateway answers a request its upstream does not within 75 s.
 export const FIRST_FRAME_MS = 10_000
 export const QUIET_MS = 60_000
+export const ALIVE_BEATS = 3
+export const OPEN_MS = 20_000
 const QUIET_CLOSE_CODE = 4408
+
+// How long a socket waits for its next frame once its server sent an ALIVE frame: ALIVE_BEATS of the beat that frame
+// names, or QUIET_MS for a beat it does not name or that is outside 1 to 25 s.
+const quietWait = (alive: AliveMessage) => {
+  const every: unknown = alive.everyMs
+  return typeof every === 'number' && every >= 1_000 && every <= 25_000 ? every * ALIVE_BEATS : QUIET_MS
+}
 
 class WebSocketMultiplexer {
   private socket: WebSocket | null = null
@@ -94,6 +105,7 @@ class WebSocketMultiplexer {
   private closeListeners = new Set<() => void>()
   // whether the server of the last socket that had a frame sends ALIVE frames, and the wait for the next frame
   private serverSendsAlive = false
+  private quietMs = QUIET_MS
   private quietTimer: ReturnType<typeof setTimeout> | null = null
 
   private getReconnectDelay(): number {
@@ -114,7 +126,7 @@ class WebSocketMultiplexer {
     this.quietTimer = null
   }
 
-  // Waits ms for socket's next frame; none lets the socket go.
+  // Waits ms for socket's next step, its open and then each frame; none lets the socket go.
   private waitForFrame(socket: WebSocket, ms: number) {
     this.stopQuietTimer()
     this.quietTimer = setTimeout(() => {
@@ -283,15 +295,19 @@ class WebSocketMultiplexer {
     const wsUrl = `${getWsBase()}/api/v1/cluster/wsMultiplexer?${cid ? `cluster=${encodeURIComponent(cid)}&` : ''}alive=1`
     const socket = new WebSocket(wsUrl)
     this.socket = socket
+    this.waitForFrame(socket, OPEN_MS)
 
-    // The first frame says whether this server sends ALIVE frames; while it does, each frame waits for the next.
+    // The first frame says whether this server sends ALIVE frames, and its beat; while it does, each frame waits for the next.
     let framed = false
     socket.onmessage = (evt) => {
       try {
         const msg = JSON.parse(evt.data) as ServerMessage | AliveMessage
         if (this.socket === socket) {
-          if (!framed) this.serverSendsAlive = msg.type === 'ALIVE'
-          if (this.serverSendsAlive) this.waitForFrame(socket, QUIET_MS)
+          if (!framed) {
+            this.serverSendsAlive = msg.type === 'ALIVE'
+            if (msg.type === 'ALIVE') this.quietMs = quietWait(msg)
+          }
+          if (this.serverSendsAlive) this.waitForFrame(socket, this.quietMs)
           else this.stopQuietTimer()
         }
         framed = true
@@ -305,8 +321,11 @@ class WebSocketMultiplexer {
 
     this.connecting = (async () => {
       await this.waitForOpen(socket)
-      // a socket of a server that sent ALIVE frames before gets its first within FIRST_FRAME_MS
-      if (this.serverSendsAlive && !framed && this.socket === socket) this.waitForFrame(socket, FIRST_FRAME_MS)
+      // open: a socket of a server that sent ALIVE frames before gets its first within FIRST_FRAME_MS, any other waits no more
+      if (!framed && this.socket === socket) {
+        if (this.serverSendsAlive) this.waitForFrame(socket, FIRST_FRAME_MS)
+        else this.stopQuietTimer()
+      }
       // 연결 성공: 기존 구독 전부 재전송, and the backoff counter starts over once the socket has stayed open.
       this.stopSteadyTimer()
       this.steadyTimer = setTimeout(() => {
@@ -392,10 +411,14 @@ class WebSocketMultiplexer {
       if (socket.readyState !== WebSocket.OPEN) {
         await this.waitForOpen(socket)
       }
-    } catch (err) {
+    } catch {
       // let go of before its socket opened (unsubscribe, close): nothing waits for that socket
       if (!this.listeners.get(key)?.has(onMessage)) return () => undefined
-      throw err
+      // The socket did not open (it failed, or was let go before its open): the watch stays and the next socket asks for
+      // it, and its list hears the close (onSocketClosed). No rejection, which a caller that does not wait would leave
+      // unhandled on the page.
+      this.scheduleReconnect()
+      return () => this.unsubscribe(msg, onMessage)
     }
     // dropped while connecting (unsubscribe ran first): nothing to ask for
     if (wasOpenBefore && wasNewSubscription && this.listeners.get(key)?.has(onMessage)) {

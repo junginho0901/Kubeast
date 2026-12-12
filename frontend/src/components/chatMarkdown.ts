@@ -4,6 +4,8 @@ import rehypeSanitize, { defaultSchema, type Options as SanitizeSchema } from 'r
 import { MarkdownLink } from '@/components/FloatingAIChat/MarkdownLink'
 import { MarkdownDetails, MarkdownSummary } from '@/components/MarkdownDisclosure'
 import { MarkdownTable } from '@/components/MarkdownTable'
+import en from '@/i18n/locales/en.json'
+import ko from '@/i18n/locales/ko.json'
 import { fenceReader } from '@/services/chatTextUtils'
 import { revealText, type MaskValues } from '@/services/maskValues'
 import { aiImageSrc, imagesAsLinks, keepLinksInline, REMARK_PLUGINS } from '@/utils/markdown'
@@ -153,6 +155,38 @@ function revealIn(node: AnswerNode, values: MaskValues) {
 // the answer is drawn, after the sanitizer: nothing a value holds is read as Markdown or HTML, and the answer's text, which
 // Copy and every save use, keeps the placeholders.
 export const revealPlaceholders = (values: MaskValues) => (tree: AnswerNode) => revealIn(tree, values)
+
+// The heading of a cause answer's ruled-out hypotheses: ai-service writes it as a bold line in the question's language,
+// the console's label in that language (cause_ledger._HEAD), and a model may write a heading of its own for them. Either
+// is drawn as a heading in the console's language, `heading`; a heading that is only a hypothesis id (h4) is drawn as the
+// line of text it is. The answer's text, which Copy and every save use, stays as it is.
+const label = (text: string) => text.trim().replace(/:$/, '').replace(/[\s-]+/g, ' ').trim().toLowerCase()
+const RULED_OUT = new Set(
+  [en.aiChat.ruledOut, ko.aiChat.ruledOut, 'ruled out hypotheses', 'excluded hypotheses', 'rejected hypotheses'].map(label),
+)
+const HYPOTHESIS_ID = /^h\d{1,2}$/
+const HEADING = /^h[1-6]$/
+const textOf = (node: AnswerNode): string => (node.type === 'text' ? node.value ?? '' : (node.children ?? []).map(textOf).join(''))
+const labelOf = (node: AnswerNode) => label(textOf(node))
+const elementsOf = (node: AnswerNode) => (node.children ?? []).filter((child) => child.type !== 'text' || child.value?.trim())
+
+function headingsIn(node: AnswerNode, heading: string) {
+  for (const child of node.children ?? []) {
+    if (child.type !== 'element') continue
+    const only = elementsOf(child)
+    const boldLine = child.tagName === 'p' && only.length === 1 && only[0].tagName === 'strong'
+    if ((boldLine || HEADING.test(child.tagName ?? '')) && RULED_OUT.has(labelOf(child))) {
+      if (boldLine) child.tagName = 'h4'
+      child.children = [{ type: 'text', value: heading }]
+    } else if (HEADING.test(child.tagName ?? '') && HYPOTHESIS_ID.test(labelOf(child))) {
+      child.tagName = 'p'
+    } else {
+      headingsIn(child, heading)
+    }
+  }
+}
+
+export const ruledOutHeadings = (heading: string) => (tree: AnswerNode) => headingsIn(tree, heading)
 
 export const CHAT_MARKDOWN = {
   remarkPlugins: [...REMARK_PLUGINS, readOpenHtmlAsWords],

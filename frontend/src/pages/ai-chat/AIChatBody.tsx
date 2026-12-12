@@ -138,6 +138,7 @@ export function AIChatBody() {
   const {
     handleStop,
     stopSaveFailure,
+    notSentReason,
     handleSend,
     handleNewChat,
     handleSelectSession,
@@ -216,6 +217,7 @@ export function AIChatBody() {
         onSend={handleSend}
         onStop={handleStop}
         stopSaveFailure={stopSaveFailure}
+        notSentReason={notSentReason}
         attachments={attachments}
         t={t}
       />

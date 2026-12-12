@@ -4,6 +4,7 @@
 import { useTranslation } from 'react-i18next'
 import { FileText, Image as ImageIcon } from 'lucide-react'
 import { keptFile, type MarkedFile } from '@/services/chatAttachments'
+import { FileName } from './FileName'
 
 export function MessageFiles({ files }: { files: MarkedFile[] }) {
   const { t } = useTranslation()
@@ -26,7 +27,7 @@ export function MessageFiles({ files }: { files: MarkedFile[] }) {
               {f.kind === 'image'
                 ? <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-label={t('aiChat.attachments.image', { defaultValue: 'Image' })} />
                 : <FileText className="h-3.5 w-3.5 shrink-0" aria-label={t('aiChat.attachments.file', { defaultValue: 'File' })} />}
-              <span className="max-w-[16rem] truncate" title={f.name}>{f.name}</span>
+              <FileName name={f.name} />
               {detail && <span className="opacity-75">· {detail}</span>}
             </li>
           )
