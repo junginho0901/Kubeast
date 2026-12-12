@@ -167,11 +167,11 @@ var (
 	registeredPromHTTP = storeurl.Client(15 * time.Second)
 )
 
-// do performs one GET against the store; the body is capped at 32 MiB.
-func (e *promExternal) do(ctx context.Context, promPath string) ([]byte, int, error) {
+// send sends one GET to the store and gives its answer with the body unread (the caller closes it).
+func (e *promExternal) send(ctx context.Context, promPath string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.baseURL+promPath, nil)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
 	if e.authHeader != "" {
@@ -184,7 +184,12 @@ func (e *promExternal) do(ctx context.Context, promPath string) ([]byte, int, er
 	if e.registered {
 		client = registeredPromHTTP
 	}
-	resp, err := client.Do(req)
+	return client.Do(req)
+}
+
+// do performs one GET against the store; the body is capped at 32 MiB.
+func (e *promExternal) do(ctx context.Context, promPath string) ([]byte, int, error) {
+	resp, err := e.send(ctx, promPath)
 	if err != nil {
 		return nil, 0, err
 	}

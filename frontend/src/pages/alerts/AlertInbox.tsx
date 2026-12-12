@@ -24,7 +24,7 @@ import { AlertLabels } from './AlertLabels'
 import SilenceList from './SilenceList'
 import SilenceModal from './SilenceModal'
 import { inboxPage } from './inboxPage'
-import { useRefusedHold } from './useRefusedHold'
+import { useFailedHold } from './useFailedHold'
 import { alertStoreEnabledFor } from '@/utils/features'
 import { alertResource, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState } from '@/utils/alertInbox'
 import { severityClass, skipReason, statusClass as investigationClass } from '@/utils/investigationFormat'
@@ -86,7 +86,7 @@ export default function AlertInbox() {
   const page = paged.key === pageKey ? paged.page : 1
   const setPage = (p: number) => setPaged({ key: pageKey, page: p })
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage: fitted } = useAdaptiveTable({ recalculationKey: status })
-  const { perPage: rowsPerPage, settle } = useRefusedHold(fitted)
+  const { perPage: rowsPerPage, settle } = useFailedHold(fitted)
 
   const inbox = inboxState(features.data, features.isPlaceholderData)
   const filter = { status, severity, mine, open: openOnly, q: search, limit: rowsPerPage, offset: (page - 1) * rowsPerPage }
@@ -157,7 +157,7 @@ export default function AlertInbox() {
   // A refused read is told to the floating chat in the notice's words with the server's reason, and never as a count:
   // with no answer before it that is the whole layer, after one the rows are that answer's.
   const refusedReason = forbidden ? failureText(error) : null
-  settle(forbidden, isFetching)
+  settle(!!error, isFetching)
 
   const open = (id: string | null) => {
     const next = new URLSearchParams(params)

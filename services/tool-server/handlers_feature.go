@@ -205,6 +205,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	var reply struct {
 		Available bool                     `json:"available"`
 		Results   []map[string]interface{} `json:"results"`
+		// More: the series k8s-service left out of Results (it keeps 200)
+		More int `json:"more"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("prometheus: unreadable reply: %w", err)
@@ -228,7 +230,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	result := map[string]interface{}{
 		"promql":  promql,
 		"range":   isRange,
-		"series":  len(reply.Results),
+		"series":  len(reply.Results) + reply.More,
 		"results": results,
 	}
 	if isRange {
@@ -251,7 +253,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		} else if len(reply.Results) == 0 {
 			emptyReason = instantEmptyReason
 		}
-		addDetails(result, seriesCut(len(reply.Results), len(results), false, 0, mostPoints), window, emptyReason)
+		addDetails(result, seriesCut(len(reply.Results)+reply.More, len(results), false, 0, mostPoints), window, emptyReason)
 	}
 	return marshalJSON(result)
 }

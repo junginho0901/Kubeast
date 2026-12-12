@@ -530,3 +530,28 @@ func TestFeatureArgsAndGate(t *testing.T) {
 	}
 	_ = url.Values{}
 }
+
+// k8s-service keeps 200 series of an answer and counts the rest as "more"; the tool says how many series there were in
+// all, and the 100 it gives the model are marked cut.
+func TestPrometheusQuery_SeriesIsTheTotalTheStoreAnswered(t *testing.T) {
+	t.Setenv("AI_TOOL_RESULT_DETAILS", "true")
+	var series []string
+	for i := 0; i < 200; i++ {
+		series = append(series, `{"metric":{"pod":"p`+strconv.Itoa(i)+`"},"value":[1700000000,"1"]}`)
+	}
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, `{"available":true,"more":7295,"results":[` + strings.Join(series, ",") + `]}`
+	})
+	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": "up"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if m["series"] != float64(7495) || len(m["results"].([]interface{})) != promSeriesCap || m["truncated"] != true {
+		t.Fatalf("series %v, %d given, truncated %v", m["series"], len(m["results"].([]interface{})), m["truncated"])
+	}
+	// the cut line of the details says the same total as "series"
+	if !strings.Contains(out, "100 of 7495 series") {
+		t.Fatalf("the details do not say 100 of 7495 series: %s", out)
+	}
+}

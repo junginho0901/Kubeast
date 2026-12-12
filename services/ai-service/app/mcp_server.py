@@ -84,13 +84,18 @@ def _with_cluster(parameters: Dict[str, Any]) -> Dict[str, Any]:
     return schema
 
 
-def _read_tools() -> Dict[str, Tool]:
+READ_ENTRIES: Dict[str, Dict[str, Any]] = {}  # the chat-shaped entry of each read tool, as the store words are applied to it
+
+
+def _read_tools(entries: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
     for entry in offer_log_read_whole(offer_cause_discovery(offer_edge_gap(offer_node_neighbors(offer_client_latency(offer_call_graph(offer_fault_onset(offer_result_shapes(
             offer_result_details(offer_quiet_changes(offer_timeline_changes(module_tools("metrics", "reads", "admin_reads", "previews")))))))))))):
         fn = entry["function"]
         if fn["name"] == "anomaly_rank" and not anomaly_rank_on():
             continue  # listed only where it is turned on (ANOMALY_RANK_ENABLED)
+        if entries is not None:
+            entries[fn["name"]] = entry
         tools[fn["name"]] = Tool(
             name=fn["name"],
             description=" ".join(str(fn.get("description", "")).split()),
@@ -100,7 +105,7 @@ def _read_tools() -> Dict[str, Tool]:
     return tools
 
 
-READ_TOOLS: Dict[str, Tool] = _read_tools()
+READ_TOOLS: Dict[str, Tool] = _read_tools(READ_ENTRIES)
 
 # The chat's write tools (the turned-on modules' writes, app/services/ai/tools.py), offered only
 # when MCP_WRITE_TOOLS is on and the token holds ai.tool.<name> somewhere, and for
@@ -296,6 +301,34 @@ def _tools_allowed_in(payload: TokenPayload, cluster: str) -> List[str]:
     if mcp_write_tools_enabled():
         names += [name for name in WRITE_TOOLS if token_may_call(payload, cluster, name)]
     return names
+
+
+def _store_view(names: List[str], features: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What the chat does for a cluster's trace and log store (features.offer_jaeger_store / offer_victorialogs_store), as list_clusters says it:
+    the names left, the tools whose words differ, and the store kinds. Nothing differs on a cluster with Tempo and Loki."""
+    entries = [READ_ENTRIES[n] for n in names if n in READ_ENTRIES]
+    offered = feature_gate.offer_victorialogs_store(feature_gate.offer_jaeger_store(entries, features), features)
+    left = {e["function"]["name"]: e["function"] for e in offered}
+    words = {n: " ".join(str(fn.get("description", "")).split()) for n, fn in left.items()}
+    out: Dict[str, Any] = {"names": [n for n in names if n not in READ_ENTRIES or n in left]}
+    changed = {n: d for n, d in words.items() if d != READ_TOOLS[n].description}
+    if changed:
+        out["descriptions"] = changed
+    # the words of an argument that differ from the tool's own (VictoriaLogs' logql and selector), per tool and argument
+    args: Dict[str, Dict[str, str]] = {}
+    for n, fn in left.items():
+        own = (READ_ENTRIES[n]["function"].get("parameters") or {}).get("properties") or {}
+        for arg, spec in ((fn.get("parameters") or {}).get("properties") or {}).items():
+            was = (own.get(arg) or {}).get("description")
+            if isinstance(spec, dict) and spec.get("description") != was:
+                args.setdefault(n, {})[arg] = " ".join(str(spec.get("description", "")).split())
+    if args:
+        out["parameters"] = args
+    if ((features or {}).get("traceStore") or {}).get("backend") == "jaeger":
+        out["trace_store"] = "jaeger"
+    if ((features or {}).get("logSearch") or {}).get("backend") == "victorialogs":
+        out["log_store"] = "victorialogs"
+    return out
 
 
 def _callable_anywhere(payload: TokenPayload, names: Iterable[str]) -> List[str]:
@@ -539,23 +572,30 @@ class KubeastMCPServer(MCPServer):
             if not cid:
                 continue
             tools = _tools_allowed_in(payload, cid)
+            features = None
             if any(feature_gate.gated(name) for name in tools):
                 # Feature tools only where that cluster serves them (k8s-service /features, as the caller)
                 # and where the caller holds what k8s-service will ask for.
-                features = None
                 if any(name in feature_gate.GATES and feature_gate.permitted(name, payload, cid) for name in tools):
                     features = await feature_gate.fetch_features(K8sServiceClient(authorization=f"Bearer {token.token}", cluster_name=cid), cid)
                 tools = feature_gate.gated_names(tools, features, cid, payload)
-            out.append(
-                {
-                    "id": cid,
-                    "display_name": item.get("display_name") or cid,
-                    "mode": item.get("mode"),
-                    "mcp": bool(tools),
-                    "tools": tools,
-                    "namespaces": list(payload.namespaces.get(cid, ())) or None,
-                }
-            )
+            stores = _store_view(tools, features) if features is not None else {"names": tools}
+            entry = {
+                "id": cid,
+                "display_name": item.get("display_name") or cid,
+                "mode": item.get("mode"),
+                "mcp": bool(stores["names"]),
+                "tools": stores["names"],
+                "namespaces": list(payload.namespaces.get(cid, ())) or None,
+            }
+            for key in ("trace_store", "log_store"):
+                if key in stores:
+                    entry[key] = stores[key]
+            if "descriptions" in stores:
+                entry["tool_descriptions"] = stores["descriptions"]
+            if "parameters" in stores:
+                entry["tool_parameters"] = stores["parameters"]
+            out.append(entry)
         return _text(json.dumps({"clusters": out}, ensure_ascii=False))
 
 

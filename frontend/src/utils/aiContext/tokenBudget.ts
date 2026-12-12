@@ -32,21 +32,73 @@ export function enforceTokenBudget(layer: VisibleDataLayer): VisibleDataLayer {
   return { ...layer, summary, data }
 }
 
+type Cut = Record<string, { sent: number; of: number }>
+
+const size = (v: unknown) => new Blob([JSON.stringify(v)]).size
+
+// Rows go first, in halves, and `cut` says per array how many were sent of how many there were. The numbers beside them
+// (stats, pagination, totals) stay: past the rows, every array goes to none before a number is touched.
 function truncateData(
   data: Record<string, unknown>,
   maxBytes: number,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = { ...data }
-  // 배열 필드를 반씩 줄여가며 크기 축소
-  for (const key of Object.keys(result)) {
-    const value = result[key]
-    if (Array.isArray(value)) {
-      const arr = value
-      result[key] = arr.slice(0, Math.max(1, Math.floor(arr.length / 2)))
-      const bytes = new Blob([JSON.stringify(result)]).size
-      if (bytes <= maxBytes) return result
+  const cut: Cut = {}
+  const arrays = Object.keys(result).filter((k) => Array.isArray(result[k]))
+  const fits = () => size({ ...result, cut }) <= maxBytes
+  const sendOnly = (key: string, n: number) => {
+    const arr = data[key] as unknown[]
+    result[key] = arr.slice(0, n)
+    cut[key] = { sent: n, of: arr.length }
+  }
+  const sent: Record<string, number> = {}
+  for (const key of arrays) {
+    sent[key] = (data[key] as unknown[]).length
+    if (sent[key] === 0) sendOnly(key, 0)
+  }
+  // An array whose first row alone is over the budget (everything else sent as none) is cut to none now, so halving the others is not undone by it.
+  // The others are counted at the smaller of the whole array and an empty one with its cut entry.
+  const bare: Record<string, unknown> = { ...data }
+  const bareCut: Cut = {}
+  const small = new Set<string>()
+  for (const key of arrays) {
+    const entry = { sent: 0, of: (data[key] as unknown[]).length }
+    if (size(data[key]) <= size([]) + size({ [key]: entry })) {
+      small.add(key)
+      continue
+    }
+    bare[key] = []
+    bareCut[key] = entry
+  }
+  let zeroed = false
+  for (const key of arrays) {
+    if (sent[key] === 0) continue
+    if (size({ ...bare, [key]: (data[key] as unknown[]).slice(0, 1), cut: { ...bareCut, [key]: { sent: 0, of: (data[key] as unknown[]).length } } }) > maxBytes) {
+      sent[key] = 0
+      sendOnly(key, 0)
+      zeroed = true
     }
   }
-  // 그래도 초과면 요약본만 남김
-  return { __truncated__: true, summary: (data.summary as unknown) ?? null }
+  if (zeroed && fits()) return { ...result, cut }
+  let halved = true
+  while (halved) {
+    halved = false
+    for (const key of arrays) {
+      if (sent[key] <= 1 || small.has(key)) continue
+      sent[key] = Math.max(1, Math.floor(sent[key] / 2))
+      sendOnly(key, sent[key])
+      halved = true
+      if (fits()) return { ...result, cut }
+    }
+  }
+  for (const key of [...arrays].sort((a, b) => size(result[b]) - size(result[a]))) {
+    sendOnly(key, 0)
+    if (fits()) return { ...result, cut }
+  }
+  // Still over: the small fields stay, whatever is big goes.
+  const kept: Record<string, unknown> = { __truncated__: true, summary: data.summary ?? null, cut }
+  for (const [key, value] of Object.entries(result)) {
+    if (!(key in kept) && size(value) <= 512) kept[key] = value
+  }
+  return kept
 }

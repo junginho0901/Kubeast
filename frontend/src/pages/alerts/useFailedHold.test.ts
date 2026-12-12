@@ -16,7 +16,7 @@ vi.hoisted(() => {
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { useRefusedHold } from './useRefusedHold'
+import { useFailedHold } from './useFailedHold'
 
 const container = {
   nodeType: 1, nodeName: 'DIV', tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml',
@@ -27,24 +27,24 @@ afterAll(() => {
   vi.unstubAllGlobals()
 })
 
-const refusal = () => Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } })
+const refusal = (status = 403) => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status } })
 
-function inbox(answer: { refuse: boolean; lateMs?: number }) {
+function inbox(answer: { refuse: boolean; status?: number; lateMs?: number }) {
   const asked: number[] = []
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   let shown = 0
   function Screen({ fitted }: { fitted: number }) {
-    const { perPage, settle } = useRefusedHold(fitted)
+    const { perPage, settle } = useFailedHold(fitted)
     const { error, isFetching } = useQuery({
       queryKey: ['alert-inbox', 'list', 'self', { limit: perPage, offset: 0 }],
       queryFn: async () => {
         asked.push(perPage)
         if (answer.lateMs) await new Promise((r) => setTimeout(r, answer.lateMs))
-        if (answer.refuse) throw refusal()
+        if (answer.refuse) throw refusal(answer.status)
         return { items: [] }
       },
     })
-    settle((error as { response?: { status?: number } } | null)?.response?.status === 403, isFetching)
+    settle(!!error, isFetching)
     shown = perPage
     return null
   }
@@ -58,7 +58,16 @@ function inbox(answer: { refuse: boolean; lateMs?: number }) {
   return { asked, show, shown: () => shown, client, stop: () => act(async () => root.unmount()) }
 }
 
-describe('the Alerts inbox read while refused', () => {
+describe('the Alerts inbox read while it fails', () => {
+  it('is not asked again when the row count moves 7, 8, 7 after a 500', async () => {
+    const page = inbox({ refuse: true, status: 500 })
+    for (const rows of [7, 8, 7, 8, 7]) await page.show(rows)
+    expect(page.asked).toEqual([7])
+    expect(page.shown()).toBe(7)
+    await page.stop()
+  })
+
+
   it('is not asked again when the row count moves 7, 8, 7', async () => {
     const answer = { refuse: true }
     const page = inbox(answer)

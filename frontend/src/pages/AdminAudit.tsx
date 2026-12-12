@@ -18,6 +18,7 @@ import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
 import { keepSameRead } from '@/utils/keepSameRead'
+import { useFailedHold } from './alerts/useFailedHold'
 import { useConfirm } from '@/services/confirm'
 import { ActionFailure } from '@/components/ActionFailure'
 import { useDownload } from '@/hooks/useDownload'
@@ -121,9 +122,10 @@ export default function AdminAudit() {
   // Rows per page from the screen's height (Fit) or the footer's choice. Each read writes an audit row, so the first
   // waits until the rows that fit are worked out (before the paint), and the row height is measured once rows came.
   const [rowsIn, setRowsIn] = useState(false)
-  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage, fit } = useAdaptiveTable({ rowHeight: 38, recalculationKey: String(rowsIn) })
+  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage: fitted, fit } = useAdaptiveTable({ rowHeight: 38, recalculationKey: String(rowsIn) })
   const [measured, setMeasured] = useState(false)
   useLayoutEffect(() => setMeasured(true), [])
+  const { perPage: rowsPerPage, settle } = useFailedHold(fitted)
   const request = auditLimitFilter(filter, rowsPerPage, fit)
 
   const queryClient = useQueryClient()
@@ -144,6 +146,8 @@ export default function AdminAudit() {
     refetchOnWindowFocus: false,
     refetchOnMount: true,
   })
+
+  settle(!!listError, isFetching)
 
   // Audit log integrity: the chain state, one verification (since the last
   // anchor, with the digest objects when a sink is set) and "anchor now".

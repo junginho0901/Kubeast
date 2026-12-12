@@ -69,6 +69,9 @@ type Ev = { type: string; lastTimestamp?: string; eventTime?: string; firstTimes
 const lastSeen = (e: Ev) => Date.parse(e.series?.lastObservedTime || e.lastTimestamp || e.eventTime || e.firstTimestamp || e.metadata.creationTimestamp)
 const clusterEvents = () => (JSON.parse(kubectl(`get events -n ${NS} -o json`)).items as Ev[])
 
+// ai.faultOnset (on by default): the tool marks each rollout with what began failing after it (symptom_after), the screen's route does not
+const faultOnsetOn = () => kubectl('-n kubeast get configmap kubeast-config -o jsonpath={.data.AI_FAULT_ONSET}') === 'true'
+
 // a row of the API without the second copy of its object, which the tool leaves out
 const listed = ({ resource: _copy, ...row }: Obj) => row
 // the API's summary without its clock
@@ -149,7 +152,13 @@ test.describe('AI tool timeline', () => {
       expect(tool.summary.total_events).toBe(before.length)
       expect(tool.summary.warning_count).toBe(before.filter((e) => e.type === 'Warning').length)
       expect(tool.events).toEqual(screen.events.map(listed))
-      expect(tool.rollout_history).toEqual(screen.rollout_history)
+      if (faultOnsetOn()) {
+        // each row also says what began failing after it: a list, and none in this namespace (its Warning events came once)
+        for (const row of tool.rollout_history) expect(row.symptom_after, `symptom_after of ${row.kind}/${row.name}`).toEqual([])
+        expect(tool.rollout_history.map(({ symptom_after: _after, ...row }: Obj) => row)).toEqual(screen.rollout_history)
+      } else {
+        expect(tool.rollout_history).toEqual(screen.rollout_history)
+      }
       expect(tool.rollouts_total).toBe(screen.rollout_history.length)
       expect(tool.rollout_history.map((r: Obj) => r.kind).sort()).toEqual(expect.arrayContaining(['Deployment', 'StatefulSet']))
       expect(tool.summary.events_shown, 'the screen\'s list').toBe(500)
