@@ -71,6 +71,151 @@ tests:
             ports: [{protocol: TCP, port: 3200}]
         template: networkpolicy.yaml
         documentSelector: {path: metadata.name, value: RELEASE-NAME-k8s-service}
+  - it: names no backend or Jaeger Service for Tempo
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - notExists:
+          path: data.TRACE_STORE_BACKEND
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.TRACE_STORE_JAEGER_SERVICES
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders a Tempo store when jaeger is null
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.jaeger: null
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_URL
+          value: http://tempo:3200
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.TRACE_STORE_BACKEND
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders a Tempo store when jaeger.services is null
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.jaeger.services: null
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_URL
+          value: http://tempo:3200
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.TRACE_STORE_BACKEND
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders Jaeger Services without a URL
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: jaeger
+      features.traceStore.jaeger.services: [obs/jaeger-query:16686, shop/jaeger:16686/jaeger]
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_BACKEND
+          value: jaeger
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.TRACE_STORE_JAEGER_SERVICES
+          value: obs/jaeger-query:16686,shop/jaeger:16686/jaeger
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.TRACE_STORE_URL
+          value: ""
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders Jaeger at a URL
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: jaeger
+      features.traceStore.url: http://jaeger-query:16686
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_BACKEND
+          value: jaeger
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.TRACE_STORE_JAEGER_SERVICES
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: refuses a backend it does not know
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: zipkin
+      features.traceStore.url: http://zipkin:9411
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: features.traceStore.backend must be tempo or jaeger
+        template: deployment-tool-server.yaml
+  - it: refuses a URL together with Jaeger Services
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: jaeger
+      features.traceStore.url: http://jaeger-query:16686
+      features.traceStore.jaeger.services: [obs/jaeger-query:16686]
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: set url or jaeger.services, not both
+        template: deployment-tool-server.yaml
+  - it: refuses Jaeger Services with Tempo
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo:3200
+      features.traceStore.jaeger.services: [obs/jaeger-query:16686]
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: read only with backend jaeger
+        template: deployment-tool-server.yaml
+  - it: refuses more than 5 Jaeger Services
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: jaeger
+      features.traceStore.jaeger.services: [a/j:1, b/j:1, c/j:1, d/j:1, e/j:1, f/j:1]
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: at most 5 Services
+        template: deployment-tool-server.yaml
+  - it: refuses Jaeger Services without clusters
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: jaeger
+      features.traceStore.jaeger.services: [obs/jaeger-query:16686]
+    asserts:
+      - failedTemplate:
+          errorPattern: features.traceStore needs clusters
+        template: deployment-tool-server.yaml
+  - it: refuses a tenant with Jaeger
+    set:
+      features.traceStore.enabled: true
+      features.traceStore.backend: jaeger
+      features.traceStore.url: http://jaeger-query:16686
+      features.traceStore.tenant: team-a
+      features.traceStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: Jaeger is read without a tenant header
+        template: deployment-tool-server.yaml
   - it: refuses to render when enabled without a store or clusters
     set:
       features.traceStore.enabled: true

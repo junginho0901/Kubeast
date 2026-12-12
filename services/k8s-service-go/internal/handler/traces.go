@@ -18,12 +18,21 @@ import (
 // SetTraceStore turns on trace reads (chart features.traceStore).
 func (h *Handler) SetTraceStore(s *traces.Store) { h.traceStore = s }
 
-// traceStoreFeature is the /cluster/features entry: the clusters with trace reads.
+// traceStoreFeature is the /cluster/features entry: the clusters with trace reads,
+// and the backend when it is not Tempo.
 func (h *Handler) traceStoreFeature() map[string]interface{} {
 	if h.traceStore == nil {
 		return map[string]interface{}{"enabled": false, "clusters": []string{}}
 	}
-	return map[string]interface{}{"enabled": true, "clusters": h.traceStore.Config().ClusterIDs()}
+	out := map[string]interface{}{"enabled": true, "clusters": h.traceStore.Config().ClusterIDs()}
+	if h.jaegerTraces() {
+		out["backend"] = traces.BackendJaeger
+	}
+	return out
+}
+
+func (h *Handler) jaegerTraces() bool {
+	return h.traceStore != nil && h.traceStore.Config().Backend == traces.BackendJaeger
 }
 
 func (h *Handler) openTraceDoor(w http.ResponseWriter, r *http.Request, namespace, action string, prepare func() error, after func() json.RawMessage) bool {
@@ -76,6 +85,8 @@ func traceReadStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.As(err, &se) && se.Status == http.StatusBadRequest:
 		return http.StatusBadRequest // the store could not run the query: the caller's to fix
+	case errors.Is(err, traces.ErrServiceRefused):
+		return http.StatusForbidden
 	case errors.Is(err, traces.ErrNotServed), errors.Is(err, traces.ErrNotFound), errors.Is(err, traces.ErrNotConfigured):
 		return http.StatusNotFound
 	case errors.Is(err, traces.ErrTimeout):
@@ -135,8 +146,12 @@ func (h *Handler) traceRead(w http.ResponseWriter, r *http.Request, namespace, k
 		return
 	}
 	if rerr != nil {
-		if errors.Is(rerr, traces.ErrNotServed) {
+		switch {
+		case !errors.Is(rerr, traces.ErrNotServed):
+		case !h.jaegerTraces():
 			rerr = fmt.Errorf("this %w (Tempo's HTTP API at the configured URL?)", rerr)
+		case rerr == traces.ErrNotServed: // a Jaeger reader's own reason stands as it is
+			rerr = fmt.Errorf("this %w (Jaeger's query API does not serve this read)", rerr)
 		}
 		response.Error(w, traceReadStatus(rerr), response.Public(rerr))
 		return
@@ -233,7 +248,7 @@ func (h *Handler) serveTraceTags(w http.ResponseWriter, r *http.Request, namespa
 	q := r.URL.Query()
 	res, err := h.traceStore.Tags(r.Context(), traces.Scope{Cluster: string(id), Namespace: namespace}, q.Get("scope"), q.Get("tag"), start, end)
 	if err != nil {
-		if errors.Is(err, traces.ErrNotServed) {
+		if errors.Is(err, traces.ErrNotServed) && !h.jaegerTraces() {
 			err = fmt.Errorf("attribute lists %w", err)
 		}
 		response.Error(w, traceReadStatus(err), response.Public(err))

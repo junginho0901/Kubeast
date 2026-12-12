@@ -1032,6 +1032,13 @@
             "maxTraces": {"$ref": "#/definitions/wholeNumber"},
             "timeout": {"$ref": "#/definitions/text"},
             "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
+            "backend": {"$ref": "#/definitions/text"},
+            "jaeger": {
+              "type": ["object", "null"],
+              "properties": {
+                "services": {"$ref": "#/definitions/list"}
+              }
+            },
             "egressCIDRs": {"$ref": "#/definitions/list"}
           }
         },

@@ -551,6 +551,10 @@ The narrowing's log checks (`anomaly_rank`):
     The spans need their span kind and `service.name`; with a workload, `k8s.pod.name` on the resource (the pod names of the log checks, above).
     The step cuts each window into 4 to 120 steps on whole minutes, and the steps on a window's bound are not read.
     Without TraceQL metrics, or past `features.traceStore.maxRange` over both windows, they are listed as not run. Each answer is one `k8s.traces.query` audit row.
+  - **Jaeger** (`features.traceStore.backend: jaeger`, off by default, tested with Jaeger 1.57 only): Kubeast reads Jaeger query's `/api/v3/*` (api_v3, Query JSON over HTTP, GET) at `features.traceStore.url`, or, with `features.traceStore.jaeger.services`, through each cluster's API server: the person needs `get` on `services/proxy` of each listed Service (checked before the read).
+    At a URL, the spans need the cluster attribute as for Tempo. TraceQL metrics and attribute values are not served, and the anomaly rank's trace checks are listed as not run.
+    At a URL, the list of service names is not served, since Jaeger's list carries no cluster.
+    A search asks the store for `min(features.traceStore.maxTraces, 20)` traces and says so in its answer when that number is reached. A Service listed in `features.traceStore.jaeger.services` must hold only that cluster's spans, since the service list is not scoped.
 - **AI alert reading** (`features.alertStore`, when used): Kubeast reads the alert store's `/api/v2/alerts` (matcher `filter`) and `/api/v2/silences` with GET. When silence writing is on, it also writes (next item).
   - The store can be Alertmanager API v2, an Alertmanager through the Grafana data source proxy, or Grafana alerting's Alertmanager-compatible API (`/api/alertmanager/grafana/api/v2/…`).
   - On Grafana 13.2.4 and again on 13.3.0, that API was confirmed to return 200 with Viewer. `…/status` is 403 for Viewer, so it is not used.

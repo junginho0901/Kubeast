@@ -167,6 +167,37 @@ def test_fewer_tools_are_all_offered_and_first_comes_first():
     assert "prometheus_rules" in {cause_mode.tool_name(t) for t in many} and len(many) == 20
 
 
+# TOOL_ORDER before traces_search and traces_get moved up.
+ORDER_BEFORE = (
+    "issues", "anomaly_rank", "k8s_describe_resource", "k8s_get_pod_logs", "k8s_get_events", "k8s_get_resources", "timeline",
+    "k8s_get_resource_yaml", "k8s_find_resource", "k8s_check_service_connectivity", "network_policy_check", "resource_graph",
+    "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_compare", "helm_read", "k8s_jq_query",
+    "loki_query", "traces_get", "network_policy_effective", "prometheus_rules", "gitops_status", "prometheus_metrics",
+    "loki_patterns", "traces_search", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
+    "k8s_count", "storage_summary", "alerts_list", "prometheus_labels", "loki_labels", "traces_tags", "traces_metrics",
+    "logfiles", "k8s_tabular_query", "limit_range_violations", "k8s_explain", "get_cluster_overview", "network_top_flows",
+    "pod_rbac", "can_i", "k8s_get_cluster_configuration", "k8s_get_available_api_resources",
+)
+
+
+def test_the_trace_search_and_read_are_offered_where_there_are_trace_tools(monkeypatch):
+    names = {cause_mode.tool_name(t) for t in cause_mode.pick_tools(ALL_TOOLS)}
+    assert {"traces_search", "traces_get"} <= names and len(names) == 20
+
+    without = [t for t in ALL_TOOLS if not t["function"]["name"].startswith("traces_")]
+    offers = [
+        without,
+        [t for t in without if not t["function"]["name"].startswith("prometheus_")],
+        [t for t in without if t["function"]["name"] not in ("anomaly_rank", "logsearch", "loki_query", "resource_graph")],
+        without[::2],
+        without[:12],
+    ]
+    now = [[cause_mode.tool_name(t) for t in cause_mode.pick_tools(o)] for o in offers]
+    assert set(ORDER_BEFORE) == set(cause_mode.TOOL_ORDER) and len(ORDER_BEFORE) == len(cause_mode.TOOL_ORDER)
+    monkeypatch.setattr(cause_mode, "TOOL_ORDER", ORDER_BEFORE)
+    assert [[cause_mode.tool_name(t) for t in cause_mode.pick_tools(o)] for o in offers] == now
+
+
 def test_the_find_tool_says_to_go_on():
     (find,) = [t for t in cause_mode.pick_tools(ALL_TOOLS) if cause_mode.tool_name(t) == "k8s_find_resource"]
     described = find["function"]["description"]

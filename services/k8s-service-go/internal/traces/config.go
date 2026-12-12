@@ -3,7 +3,10 @@
 // search and metrics, a trace by ID, attribute names and values. Every query
 // gets the cluster's (and, for a namespace-scoped caller, the namespace's)
 // resource attribute in each spanset filter (InjectScope); a trace read by ID
-// keeps only the spans of that cluster and namespace.
+// keeps only the spans of that cluster and namespace. With the jaeger backend
+// it reads Jaeger's query api_v3 over HTTP instead, at a URL or at Services in
+// each cluster: a narrow filter, a trace by ID and the service names, the
+// spans of the scope kept after they are read.
 package traces
 
 import (
@@ -14,12 +17,27 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
+)
+
+// The backends a trace store is read as, and the most Jaeger Services listed.
+const (
+	BackendTempo      = "tempo"
+	BackendJaeger     = "jaeger"
+	maxJaegerServices = 5
 )
 
 // Config is the trace store configuration (chart features.traceStore).
 type Config struct {
-	Enabled    bool
+	Enabled bool
+	// Backend is what answers: tempo ("" too) or jaeger.
+	Backend string
+	// JaegerServices are Jaeger query Services read through each cluster's API
+	// server as the person; empty reads URL.
+	JaegerServices    []logsearch.ServiceRef
+	jaegerServicesErr error
+
 	URL        string
 	AuthHeader string
 	Tenant     string
@@ -39,8 +57,12 @@ type Config struct {
 
 // LoadConfig reads the TRACE_STORE_* environment.
 func LoadConfig() Config {
+	services, servicesErr := parseServices(os.Getenv("TRACE_STORE_JAEGER_SERVICES"))
 	return Config{
 		Enabled:            pkgconfig.GetEnvBool("TRACE_STORE_ENABLED", false),
+		Backend:            pkgconfig.GetEnv("TRACE_STORE_BACKEND", BackendTempo),
+		JaegerServices:     services,
+		jaegerServicesErr:  servicesErr,
 		URL:                strings.TrimRight(strings.TrimSpace(os.Getenv("TRACE_STORE_URL")), "/"),
 		AuthHeader:         os.Getenv("TRACE_STORE_AUTH_HEADER"),
 		Tenant:             strings.TrimSpace(os.Getenv("TRACE_STORE_TENANT")),
@@ -67,6 +89,23 @@ func envDuration(key string, def time.Duration) time.Duration {
 	return d
 }
 
+// parseServices reads "ns/service:port[/path],…".
+func parseServices(raw string) ([]logsearch.ServiceRef, error) {
+	var out []logsearch.ServiceRef
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		ref, err := logsearch.ParseService(part)
+		if err != nil {
+			return nil, fmt.Errorf("TRACE_STORE_JAEGER_SERVICES: want namespace/service:port[/path], got %q", part)
+		}
+		out = append(out, ref)
+	}
+	return out, nil
+}
+
 // parseClusters reads "id=value,id2=value2".
 func parseClusters(raw string) map[string]string {
 	out := map[string]string{}
@@ -86,7 +125,29 @@ var attributeName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.\-]*$`)
 // Validate rejects a configuration that could not read, or could read beyond
 // one cluster's spans. Only called when Enabled.
 func (c Config) Validate() error {
-	if !strings.HasPrefix(c.URL, "http://") && !strings.HasPrefix(c.URL, "https://") {
+	switch c.Backend {
+	case "", BackendTempo, BackendJaeger:
+	default:
+		return fmt.Errorf("TRACE_STORE_BACKEND must be tempo or jaeger, not %q", c.Backend)
+	}
+	if c.jaegerServicesErr != nil {
+		return c.jaegerServicesErr
+	}
+	if c.Backend != BackendJaeger && len(c.JaegerServices) > 0 {
+		return fmt.Errorf("TRACE_STORE_JAEGER_SERVICES needs TRACE_STORE_BACKEND jaeger")
+	}
+	if len(c.JaegerServices) > maxJaegerServices {
+		return fmt.Errorf("TRACE_STORE_JAEGER_SERVICES lists %d Services, at most %d", len(c.JaegerServices), maxJaegerServices)
+	}
+	if c.Backend == BackendJaeger && c.Tenant != "" {
+		return fmt.Errorf("TRACE_STORE_TENANT: Jaeger is read without a tenant header")
+	}
+	switch {
+	case len(c.JaegerServices) > 0:
+		if c.URL != "" {
+			return fmt.Errorf("TRACE_STORE_URL and TRACE_STORE_JAEGER_SERVICES are two ways to one store: set one")
+		}
+	case !strings.HasPrefix(c.URL, "http://") && !strings.HasPrefix(c.URL, "https://"):
 		return fmt.Errorf("TRACE_STORE_URL must be an http(s) URL")
 	}
 	for name, v := range map[string]string{"cluster": c.ClusterAttribute, "namespace": c.NamespaceAttribute} {

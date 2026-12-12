@@ -478,3 +478,63 @@ async def test_the_chat_takes_the_path_of_the_brief(monkeypatch, provider, switc
         assert "Service/ordering/ordering-api (in front of the failing pods, call 0)" in notes
         assert usage["cause_axes"]["path_objects"]["found"] >= 2
         assert "archive-indexer" not in json.dumps(usage["cause_axes"])
+
+
+# --- the second review's findings -------------------------------------------------------------------------------------
+
+POD_DESCRIBE = ("Name: app-a-5d-x\n    Environment:\n      DB_URL:  <set to the key 'url' of config map 'cfg-c'>")
+
+
+@pytest.mark.parametrize("switch", ["false", "true"])
+def test_a_pod_describe_that_opens_the_workload_spec_leaves_the_config_axis_in_the_note(monkeypatch, switch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(SWITCH, switch)
+    turn = turn_of()
+    turn.called("issues", {}, ok=True, step=1, text=issues(row("Pod", "app-a-5d-x", owner="Deployment/ns-1/app-a")).text)
+    turn.called("k8s_describe_resource", {"resource_type": "pod", "resource_name": "app-a-5d-x", "namespace": "ns-1"},
+                ok=True, step=2, text=POD_DESCRIBE)
+    note = turn.note_before_answer(steps_left=5)
+    # the switch only adds to what the base note says
+    assert ("config" in turn.unread()) is True and cause_mode.DESCRIBE["config"] in note
+    if switch == "true":
+        assert turn.record()["path_objects"]["read"] == 2
+
+
+def test_an_axis_whose_objects_are_all_opened_is_named_by_nothing_and_one_with_an_object_left_by_its_object(on):
+    turn = turn_of()
+    turn.called("issues", {}, ok=True, step=1, text=issues(row("Service", "svc-a", severity="warning")).text)
+    assert "service" in turn.unread()
+    note = turn.note_before_answer(steps_left=5)
+    assert "Service/ns-1/svc-a" in note and cause_mode.DESCRIBE["service"] not in note
+
+
+def test_the_brief_path_service_takes_no_place_of_the_two_rows():
+    rows = [row("Service", f"svc-{i}", severity="warning") for i in (9, 1, 2, 3)]
+    got = found([issues(*rows)], brief_path={"in_front": [{"service": "Service/ns-1/svc-9", "workloads": []}], "calls": []})
+    assert [(o.said(), o.why) for o in got] == [
+        ("Service/ns-1/svc-9", "in front of the failing pods"), ("Service/ns-1/svc-1", "an issue row marks it"),
+        ("Service/ns-1/svc-2", "an issue row marks it")]
+
+
+def test_p2_a_name_nested_in_an_item_of_a_kubectl_list_is_no_name():
+    event = call(1, "k8s_get_events", {"namespace": "ns-1"}, "Error creating: admission webhook \"x\" denied the request")
+    listed = call(2, "k8s_get_resources", {"resource_type": "configmaps", "namespace": "ns-1", "output": "json"}, json.dumps(
+        {"items": [{"kind": "ConfigMap", "metadata": {"name": "cfg-c"},
+                    "x": {"kind": "ValidatingWebhookConfiguration", "name": "zz-nested"}}]}))
+    assert [o.form for o in found([event, listed]) if o.rule == "P2"] == ["kinds"]
+
+
+def test_p5_takes_its_namespace_from_the_failing_workload_not_from_a_json_object_in_a_pod_log():
+    calls = [issues(row("Deployment", "app-a")), yaml_of("Deployment", "app-a", text=ENV.replace("svc-b.ns-2", "svc-b")),
+             call(3, "k8s_get_pod_logs", {"pod_name": "app-a-1", "namespace": "ns-1"},
+                  json.dumps({"kind": "Service", "metadata": {"name": "svc-b", "namespace": "ns-x"}}))]
+    # the log's own text names the Service, and the namespace is the failing workload's, not the log's
+    assert [o.said() for o in found(calls) if o.rule == "P5"] == ["Service/ns-1/svc-b"]
+
+
+def test_a_differs_line_in_the_brief_read_is_no_admission_evidence_and_the_same_line_in_a_model_read_is():
+    text = ("kind: Deployment\nmetadata:\n  name: app-a\n  namespace: ns-1\n"
+            "# differs from last-applied: spec.template.spec.containers[app].env[B].value: http://svc-b → http://svc-z\n")
+    pod_row = issues(row("Pod", "app-a-5d-x", owner="Deployment/ns-1/app-a"))
+    assert not [o for o in found([yaml_of("Deployment", "app-a", number=0, text=text), pod_row]) if o.rule == "P2"]
+    assert [o.rule for o in found([yaml_of("Deployment", "app-a", number=2, text=text), pod_row]) if o.rule == "P2"] == ["P2"]

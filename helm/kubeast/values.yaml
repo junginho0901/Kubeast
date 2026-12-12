@@ -390,7 +390,8 @@ ai:
   # ModelConfig controller (and no CRD on a fresh install — an existing CRD and
   # its ModelConfigs are kept), the gateway answers /api/v1/ai with 503, and the
   # screens hide the AI chat, the floating assistant, the AI admin pages and the
-  # MCP section.
+  # MCP section. k8s-service's timeline changes routes and Service selectors
+  # stay off too: timelineChanges, timelineChangesMore and quietChanges render false.
   enabled: true
   openaiApiKey: ""
   anthropicApiKey: ""
@@ -1686,6 +1687,9 @@ features:
     maxTraces: 50
     timeout: 15s
     perUserPerMinute: 20
+    backend: tempo         # tempo | jaeger (Jaeger query api_v3 over HTTP; tested with Jaeger 1.57)
+    jaeger:
+      services: []         # <namespace>/<service>:<port>[/path], at most 5: read through each listed cluster's API server as the person (services/proxy get); empty = url. A listed Service must hold only this cluster's spans (the service list is not scoped)
     egressCIDRs: []        # {cidr, port} past 443/6443; a Service of this cluster: its ClusterIP on EKS VPC CNI (§15)
   # Network flows from each cluster's Hubble Relay (off by default): Cilium,
   # or Microsoft Retina's Hubble control plane. Shown in the Pod and workload

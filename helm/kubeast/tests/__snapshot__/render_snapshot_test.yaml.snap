@@ -3500,15 +3500,15 @@ AI off:
       AI_FIND_NAMESPACES: "true"
       AI_LOG_READ_WHOLE: "true"
       AI_PAST_HINTS: "true"
-      AI_QUIET_CHANGES: "true"
+      AI_QUIET_CHANGES: "false"
       AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "true"
-      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TIMELINE_CHANGES: "false"
+      AI_TIMELINE_CHANGES_MORE: "false"
       AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
       AI_TRACE_SPAN_TABLE: "false"
@@ -3689,7 +3689,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: a806f16f53f61acdd819950076462515d227927d194cceb4e616e80cbcf1a6b7
+            checksum/config: a885db65523b649d68a5eacd11ebcfd3b6f8db0630a16df4c00a34439f418171
           labels:
             app: auth-service
         spec:
@@ -3828,7 +3828,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: a806f16f53f61acdd819950076462515d227927d194cceb4e616e80cbcf1a6b7
+            checksum/config: a885db65523b649d68a5eacd11ebcfd3b6f8db0630a16df4c00a34439f418171
           labels:
             app: k8s-service
         spec:
@@ -4024,7 +4024,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: a806f16f53f61acdd819950076462515d227927d194cceb4e616e80cbcf1a6b7
+            checksum/config: a885db65523b649d68a5eacd11ebcfd3b6f8db0630a16df4c00a34439f418171
           labels:
             app: session-service
         spec:

@@ -288,8 +288,12 @@ func main() {
 			slog.Error("invalid trace store configuration", "err", err)
 			os.Exit(1)
 		}
+		// A Jaeger query Service is read through its cluster's API server as
+		// the person.
+		store.ProxyClient = k8sSvc.LogStoreProxyClient
+		store.ProxyAllowed = k8sSvc.MayProxyService
 		h.SetTraceStore(store)
-		slog.Info("trace store reads enabled", "clusters", tsCfg.ClusterIDs(), "max_range", tsCfg.MaxRange.String())
+		slog.Info("trace store reads enabled", "backend", tsCfg.Backend, "clusters", tsCfg.ClusterIDs(), "max_range", tsCfg.MaxRange.String())
 	}
 
 	// Network flows from each cluster's Hubble Relay (off unless NETWORK_FLOWS_ENABLED).

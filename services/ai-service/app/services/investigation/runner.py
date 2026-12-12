@@ -492,6 +492,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         text = numbers.tag(number_of(entry), text) if numbered else text
         if on_subscription:
             return inv_prompt.changes_block(text, args)
+        if cause is not None:
+            cause.recut(inv_windows.CHANGES_TOOL, text, limits.tool_result_chars(service))
         step_zero.append((inv_windows.CHANGES_TOOL, args, text))
         return inv_prompt.changes_call(args)
 
@@ -519,6 +521,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         text = numbers.tag(number_of(entry), text) if numbered else text
         if on_subscription:
             return inv_prompt.narrowing_block(text, args)
+        if cause is not None:
+            cause.recut(inv_windows.NARROW_TOOL, text, limits.tool_result_chars(service))
         step_zero.append((inv_windows.NARROW_TOOL, args, text))
         return inv_prompt.narrowing_call(args)
 
@@ -609,10 +613,10 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
             extra["result"]["cause_conclusion"] = progress["cause_conclusion"]
     scope = read_scope.section_or_empty(cause.calls, korean=inv_prompt.LANGUAGES.get(cfg.language, cfg.language) == "Korean") \
         if cause is not None and read_scope.on() else ""
-    if scope:  # the section is the server's alone: the report's own lines of its head are taken out
+    if cause is not None and read_scope.on():  # the section is the server's alone: the report's own head lines go, an empty section's too
         answer = read_scope.without_heads(answer)
     return {
-        "report": answer +(inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
+        "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
         + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else "")
         + ("\n\n" + scope if scope else ""),
         "tool_calls": inv_verdict.writable(tool_log) if verdict_on else tool_log,
