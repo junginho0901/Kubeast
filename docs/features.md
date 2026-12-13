@@ -570,6 +570,17 @@ With `features.networkFlows` on for a cluster, the Pod and workload drawers also
 - The AI tool `network_flows` reads the same connections and points to `network_policy_check` for a drop.
 - What the target cluster needs is in [Cluster requirements §16](cluster-requirements.md#16-hubble-relay-network-flows).
 
+### Network Path
+
+The Network Path page (sidebar, under Resource Graph) follows a request through the cluster's objects without sending a packet.
+
+- Start from an Ingress, a Gateway, an HTTPRoute, a GRPCRoute or a Service. Each way out is a leg: Ingress or Gateway, route, Service, EndpointSlice and pods, NetworkPolicy.
+- Each hop is ok, broken, blocked (NetworkPolicy denies), unknown or not visible. The first hop that is not ok is marked, with the reason: a Service or port that does not exist, no ready endpoint, a Gateway that is not programmed, a listener that does not allow the route's namespace or kind, hostnames that do not overlap, a route the Gateway did not accept, a cross-namespace backend without a ReferenceGrant.
+- It reads objects as the signed-in user. An object you cannot read, or one in a namespace outside your grant, is "not visible" and stops that leg as unknown, never as ok.
+- Name the sender pods (From, for example the ingress controller's Deployment) and the last hop decides NetworkPolicy for them, as "Check a connection" does. Without it the hop says whether the backend pods are isolated at all.
+- Gateway API: Gateway, HTTPRoute, GRPCRoute and ReferenceGrant of the version the cluster serves; HTTP and HTTPS listeners; other parents and backend kinds are shown as unknown. Policies of other kinds are listed, not read. It is no proof a request arrives: the network plugin and the controller decide at run time.
+- Needs `resource.networkpolicy.read`; the API is `GET /api/v1/networkpath`.
+
 ### Network drops (Hubble metrics)
 
 Where the cluster's Prometheus has the Hubble drop metric, the Pod and workload drawers have a "Network drops" section.

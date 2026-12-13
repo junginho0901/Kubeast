@@ -260,6 +260,7 @@ GET /api/v1/namespaces/{namespace}/vpas/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/yaml path
 GET /api/v1/networkpolicies/all narrowed
 GET /api/v1/networkpolicies/check self-checked
+GET /api/v1/networkpath self-checked
 GET /api/v1/networktraffic self-checked
 GET /api/v1/nodes cluster-object
 GET /api/v1/nodes/{name}/debug-shell/ws whole-cluster

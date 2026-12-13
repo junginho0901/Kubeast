@@ -2536,3 +2536,33 @@ export interface DrainStatusAnswer {
   pods_done?: number | null
   cordoned_nodes?: string[] | null
 }
+
+// GET /api/v1/cluster/networkpath?start=<kind>/<namespace>/<name>&port=&from= — the static route of a request through
+// the objects the signed-in user can read (Network Path).
+export type PathStatus = 'ok' | 'broken' | 'blocked' | 'unknown' | 'not_visible'
+
+export interface PathHop {
+  kind: string
+  namespace?: string
+  name?: string
+  status: PathStatus
+  code?: string
+  params?: Record<string, string>
+  pods?: string[]
+}
+
+export interface PathLeg {
+  match: string
+  hops: PathHop[]
+  result: 'reachable' | 'broken' | 'unknown'
+  first_issue: number
+}
+
+export interface NetworkPathResult {
+  start: string
+  from?: string
+  legs: PathLeg[]
+  notes: { code: string; params?: Record<string, string> }[]
+  truncated?: boolean
+  unevaluated?: NetpolUnevaluated[]
+}

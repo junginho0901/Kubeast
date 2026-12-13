@@ -76,6 +76,7 @@ var readsAskTheirOwn = map[string]string{
 
 	"/api/v1/namespaces/{namespace}/networkpolicies/effective": "resource.networkpolicy.read",
 	"/api/v1/networkpolicies/check":                            "resource.networkpolicy.read",
+	"/api/v1/networkpath":                                      "resource.networkpolicy.read",
 
 	"/api/v1/namespaces/{namespace}/policyreports/resource": "resource.policyreport.read",
 	"/api/v1/policyreports/resource":                        "resource.policyreport.read",

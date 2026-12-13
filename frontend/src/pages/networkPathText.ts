@@ -1,0 +1,62 @@
+import type { PathHop, PathLeg } from '@/services/api'
+
+export type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => string
+
+// The fixed words the server gives a hop (code) with the sentence each one is shown as.
+const CODES: Record<string, string> = {
+  forbidden: 'You cannot read this object.',
+  outside_grant: 'This namespace is outside your grant.',
+  ingress_class_not_found: 'The IngressClass {{class}} does not exist.',
+  backend_kind_unsupported: 'A backend that is not a Service is not followed.',
+  backend_port_missing: 'The backend names no port.',
+  service_not_found: 'The Service does not exist.',
+  service_port_missing: 'The Service has no port {{port}}.',
+  external_name: 'ExternalName Service: it points to {{external_name}}, not to pods.',
+  no_ready_endpoints: 'No ready endpoint ({{ready}} ready, {{not_ready}} not ready).',
+  gateway_not_found: 'The Gateway does not exist.',
+  gateway_not_accepted: 'The Gateway is not accepted: {{reason}}.',
+  gateway_not_programmed: 'The Gateway is not programmed: {{reason}}.',
+  listener_not_found: 'The Gateway has no listener {{section}}.',
+  listener_protocol_mismatch: 'No HTTP or HTTPS listener takes this route.',
+  route_not_allowed: 'The listener does not allow routes of this namespace or kind.',
+  hostname_no_match: 'The route hostnames do not overlap the listener hostname {{listener_hostname}}.',
+  route_not_accepted: 'The Gateway did not accept the route: {{reason}}.',
+  route_refs_unresolved: 'The route has unresolved references: {{reason}}.',
+  route_status_missing: 'No controller has reported on this route yet.',
+  route_no_parents: 'The route names no parent Gateway.',
+  parent_kind_unsupported: 'A parent that is not a Gateway is not followed.',
+  reference_not_permitted: 'No ReferenceGrant in this namespace lets routes of {{route_namespace}} reach it.',
+  netpol_not_isolated: 'No policy isolates these pods: every sender is allowed.',
+  netpol_isolated_name_sender: 'Isolated by {{policies}}. Name the sender (From) to decide.',
+  netpol_denied: 'NetworkPolicy denies {{from}} to reach this Service.',
+  netpol_denied_some: 'NetworkPolicy denies {{from}} on some ports or pods.',
+  netpol_unknown: 'NetworkPolicy cannot decide it from the objects (the network plugin does).',
+  netpol_no_pods: 'No backend pod to check.',
+  check_failed: 'The check could not be made: {{error}}.',
+}
+
+const NOTES: Record<string, string> = {
+  ingress_no_address: 'The Ingress has no address yet.',
+  routes_unreadable: 'You cannot list {{kind}} objects, so routes of that kind are missing.',
+  no_routes_attached: 'No route you can read is attached to this Gateway.',
+  weight_zero: 'A backend of route {{route}} has weight 0 and gets no traffic: {{backend}}.',
+}
+
+export function hopText(h: PathHop, tr: Tr): string {
+  if (!h.code) return h.params?.allowed_by ? tr('networkPath.code.allowed_by', 'Allowed by {{allowed_by}}.', h.params) : ''
+  return tr(`networkPath.code.${h.code}`, CODES[h.code] ?? h.code, h.params ?? {})
+}
+
+export function noteText(n: { code: string; params?: Record<string, string> }, tr: Tr): string {
+  return tr(`networkPath.note.${n.code}`, NOTES[n.code] ?? n.code, n.params ?? {})
+}
+
+export function hopName(h: PathHop): string {
+  return [h.namespace, h.name].filter(Boolean).join('/')
+}
+
+// What the page and the floating chat say of a leg in one line: where it stops, or that it reaches the pods.
+export function legSummary(l: PathLeg): string {
+  const h = l.first_issue >= 0 ? l.hops[l.first_issue] : undefined
+  return `${l.match}: ${l.result}${h ? ` at ${h.kind} ${hopName(h)} (${h.status}${h.code ? ' ' + h.code : ''})` : ''}`
+}
