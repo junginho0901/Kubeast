@@ -1509,6 +1509,42 @@ tests:
       - notExists:
           path: data.AI_CAUSE_ONE_NOTE
 
+  - it: turns the metrics fallback, reverted, short tail and value light rules on from their values
+    set:
+      ai.causeMetricsFallback: true
+      ai.causeReverted: true
+      ai.causeShortTail: true
+      ai.causeValueLight: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_METRICS_FALLBACK
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_REVERTED
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_SHORT_TAIL
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_VALUE_LIGHT
+          value: "true"
+
+  - it: renders no key for those four rules when they are set off or null
+    set:
+      ai.causeMetricsFallback: null
+      ai.causeReverted: null
+      ai.causeShortTail: null
+      ai.causeValueLight: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_METRICS_FALLBACK
+      - notExists:
+          path: data.AI_CAUSE_REVERTED
+      - notExists:
+          path: data.AI_CAUSE_SHORT_TAIL
+      - notExists:
+          path: data.AI_CAUSE_VALUE_LIGHT
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

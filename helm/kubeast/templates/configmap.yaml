@@ -189,6 +189,18 @@ data:
   {{- if dig "causeOneNote" false .Values.ai }}
   AI_CAUSE_ONE_NOTE: "true"
   {{- end }}
+  {{- if dig "causeMetricsFallback" false .Values.ai }}
+  AI_CAUSE_METRICS_FALLBACK: "true"
+  {{- end }}
+  {{- if dig "causeReverted" false .Values.ai }}
+  AI_CAUSE_REVERTED: "true"
+  {{- end }}
+  {{- if dig "causeShortTail" false .Values.ai }}
+  AI_CAUSE_SHORT_TAIL: "true"
+  {{- end }}
+  {{- if dig "causeValueLight" false .Values.ai }}
+  AI_CAUSE_VALUE_LIGHT: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
