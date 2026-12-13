@@ -268,6 +268,8 @@ data:
 {{- with .Values.features.prometheus.tenant }}
   PROMETHEUS_TENANT: {{ . | quote }}
 {{- end }}
+  {{- /* dig: values an earlier chart's --reuse-values lacks render as this chart's defaults */}}
+  PROMETHEUS_NAMESPACE_SCOPED_READS: {{ dig "namespaceScopedReads" false .Values.features.prometheus | quote }}
   PROMETHEUS_CLUSTER_LABEL: {{ .Values.features.prometheus.clusterLabel | quote }}
   PROMETHEUS_DISCOVER: {{ .Values.features.prometheus.discover | quote }}
 {{- with .Values.features.prometheus.service }}

@@ -854,6 +854,7 @@
               }
             },
             "tenant": {"$ref": "#/definitions/text"},
+            "namespaceScopedReads": {"$ref": "#/definitions/switch"},
             "clusterLabel": {"$ref": "#/definitions/text"},
             "service": {"$ref": "#/definitions/text"},
             "discover": {"$ref": "#/definitions/switch"},

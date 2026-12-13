@@ -1400,6 +1400,15 @@ features:
     # Grafana Mimir with multi-tenancy on (its default; a|b reads several when
     # its tenant federation is on); "" sends none
     tenant: ""
+    # (alpha) true: a person whose grant on a cluster is limited to namespaces
+    # reads that cluster's Prometheus — queries, metric names, label values,
+    # and the AI's prometheus_query, prometheus_metrics, prometheus_labels —
+    # narrowed to those namespaces (k8s-service adds namespace=~"<grant>" to
+    # every selector; series with no namespace label, as a node's, are not
+    # seen). Rules, targets and alerts stay refused to such a grant. false: all
+    # of them are refused to it, as before.
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    namespaceScopedReads: false
     clusterLabel: cluster
     service: ""
     discover: true

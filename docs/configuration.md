@@ -510,6 +510,9 @@ features:
   prometheus:
     tenant: ""               # (alpha) the tenant k8s-service sends as X-Scope-OrgID to features.prometheus.url, for a Grafana Mimir with
                              # multi-tenancy on, its default (cluster-requirements.md §3); "": no header, as before
+    namespaceScopedReads: false  # (alpha) true: a grant limited to namespaces reads the cluster's Prometheus (queries, metric names, label values,
+                             # the AI's prometheus_query, prometheus_metrics, prometheus_labels) narrowed to those namespaces; rules, targets and
+                             # alerts stay refused; off: all refused to it, as before
   logSearch:
     backend: loki            # (alpha) victorialogs: the installation's log store is VictoriaLogs v1.55.0 or later, for every cluster whose own store
                              # value has no loki+ or victorialogs+ prefix (Admin → Clusters → Edit); labels take the dotted
@@ -723,6 +726,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `features.networkPath.enabled` | false | alpha | Go unit tests with a fake cluster (the traces, the switch and the namespace grant); a run on the kind dev install with it on is pending |
 | `features.nodeNeighbors.busiestCPU` (nothing without `enabled`) | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on beside `enabled`, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `features.prometheus.tenant` | "" | alpha | Grafana Mimir with multi-tenancy on as `features.prometheus.url`, without it (its 401) and with it (the screens' numbers), and Mimir with multi-tenancy off without it |
+| `features.prometheus.namespaceScopedReads` | false | alpha | Not run yet: a user limited to two namespaces on the kind dev install, reading series of both and of a third through the console API and the AI tools with it off and on |
 | `features.logSearch.backend` (`victorialogs`) | loki | alpha | VictoriaLogs v1.55.0 on the kind dev install (`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`), the same seed lines read through Loki and through it; `queryMaxBytes` is 0 with it; a cluster's own `loki+` or `victorialogs+` store prefix is run the same way with `smoke.sh mix` (an installation on Loki with one cluster on VictoriaLogs, and the other way round) |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | A `loki_query` on the kind dev install with it set |
 | `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off |
