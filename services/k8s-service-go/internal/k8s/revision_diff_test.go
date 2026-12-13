@@ -190,11 +190,11 @@ func TestRevisionDiffOfCompletelyDifferentBigTemplatesIsNotMade(t *testing.T) {
 func TestRevisionDiffCostBoundary(t *testing.T) {
 	// n lines against n other lines: (2n+1)(4n+1)·8 bytes
 	same := func(n int) (string, string) { return strings.Repeat("a\n", n), strings.Repeat("b\n", n) }
-	if revisionTextsTooLarge(same(1023)) {
-		t.Fatal("1023 + 1023 different lines are within 64 MiB")
+	if revisionTextsTooLarge(same(886)) {
+		t.Fatal("886 + 886 different lines are within 48 MiB")
 	}
-	if !revisionTextsTooLarge(same(1024)) {
-		t.Fatal("1024 + 1024 different lines are past 64 MiB")
+	if !revisionTextsTooLarge(same(887)) {
+		t.Fatal("887 + 887 different lines are past 48 MiB")
 	}
 }
 
@@ -209,10 +209,10 @@ func TestRevisionDiffCostLeavesTheSharedHeadAndTail(t *testing.T) {
 }
 
 func TestRevisionDiffSlotsHoldTwoAtATime(t *testing.T) {
-	slots := make(chan struct{}, 2)
+	slots := make(chan struct{}, cap(revisionDiffSlots))
 	var running, most int32
 	var wg sync.WaitGroup
-	release := make(chan struct{})
+	started, release := make(chan struct{}, 3), make(chan struct{})
 	for i := 0; i < 3; i++ {
 		wg.Add(1)
 		go func() {
@@ -225,19 +225,46 @@ func TestRevisionDiffSlotsHoldTwoAtATime(t *testing.T) {
 						break
 					}
 				}
+				started <- struct{}{}
 				<-release
 				atomic.AddInt32(&running, -1)
 			})
 		}()
 	}
-	time.Sleep(100 * time.Millisecond)
-	if got := atomic.LoadInt32(&running); got != 2 {
-		t.Fatalf("running at once: %d, want 2", got)
+	<-started
+	<-started
+	select {
+	case <-started:
+		t.Fatal("a third diff started while two held the slots")
+	case <-time.After(50 * time.Millisecond):
 	}
 	close(release)
 	wg.Wait()
 	if most != 2 {
 		t.Fatalf("most at once: %d, want 2", most)
+	}
+}
+
+func TestRevisionDiffProcessSlotsAreTwo(t *testing.T) {
+	if cap(revisionDiffSlots) != 2 {
+		t.Fatalf("process slots: %d, want 2", cap(revisionDiffSlots))
+	}
+}
+
+func TestRevisionDiffOfAWorkloadTakesAProcessSlot(t *testing.T) {
+	for i := 0; i < cap(revisionDiffSlots); i++ {
+		revisionDiffSlots <- struct{}{}
+	}
+	t.Cleanup(func() {
+		for i := 0; i < cap(revisionDiffSlots); i++ {
+			<-revisionDiffSlots
+		}
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	d, err := compareRevisionsCtx(ctx, revisionTemplate{revision: 1, template: tmplWith("web:1", "v", "--port=80")}, revisionTemplate{revision: 2, template: tmplWith("web:2", "v", "--port=80")})
+	if err == nil || d != nil {
+		t.Fatalf("a diff was computed with no slot free: %v %v", d, err)
 	}
 }
 

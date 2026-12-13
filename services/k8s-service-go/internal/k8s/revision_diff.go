@@ -32,7 +32,7 @@ import (
 const RevisionDiffMax = 256 * 1024
 
 // RevisionDiffMaxBytes is the most memory Myers may be expected to hold for one diff (revisionDiffCost); no diff is made past it.
-const RevisionDiffMaxBytes = 64 << 20
+const RevisionDiffMaxBytes = 48 << 20
 
 // revisionDiffSlots is how many diffs the process computes at once.
 var revisionDiffSlots = make(chan struct{}, 2)
@@ -256,6 +256,9 @@ func compareRevisionsCtx(ctx context.Context, a, b revisionTemplate) (*RevisionD
 }
 
 func inRevisionDiffSlot(ctx context.Context, slots chan struct{}, fn func()) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	select {
 	case slots <- struct{}{}:
 	case <-ctx.Done():
