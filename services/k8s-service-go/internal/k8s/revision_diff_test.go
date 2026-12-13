@@ -148,8 +148,9 @@ func TestRevisionDiffIsCut(t *testing.T) {
 	big := tmplWith("web:1", "v-big-xxxxxxxx", "--port=80")
 	spec := big["spec"].(map[string]interface{})
 	var lines []interface{}
-	for i := 0; i < 30000; i++ {
-		lines = append(lines, strings.Repeat("x", 20))
+	// long lines, few of them: the diff passes RevisionDiffMax without a line count that makes Myers hold gigabytes
+	for i := 0; i < 1500; i++ {
+		lines = append(lines, strings.Repeat("x", 400))
 	}
 	spec["initContainers"] = []interface{}{map[string]interface{}{"name": "i", "image": "i:1", "args": lines}}
 	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWith("web:1", "v-big-xxxxxxxx", "--port=80")}, revisionTemplate{revision: 2, template: big})
