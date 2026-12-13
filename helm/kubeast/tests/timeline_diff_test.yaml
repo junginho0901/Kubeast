@@ -1,0 +1,28 @@
+suite: Revision diff of a workload's pod templates — features.timelineDiff
+templates:
+  - configmap.yaml
+tests:
+  - it: is off by default
+    asserts:
+      - equal:
+          path: data.TIMELINE_DIFF_ENABLED
+          value: "false"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: takes the switch from features.timelineDiff
+    set:
+      features.timelineDiff.enabled: true
+    asserts:
+      - equal:
+          path: data.TIMELINE_DIFF_ENABLED
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: renders this chart's default on values from a chart without timelineDiff (helm upgrade --reuse-values)
+    set:
+      features.timelineDiff: null
+    asserts:
+      - equal:
+          path: data.TIMELINE_DIFF_ENABLED
+          value: "false"
+        documentSelector: {path: metadata.name, value: kubeast-config}
