@@ -58,23 +58,7 @@ func teamsOf(o config.OIDCConfig, groups []string) (teams []repository.SyncTeam,
 }
 
 func teamsOfCounting(o config.OIDCConfig, groups []string) (teams []repository.SyncTeam, tooMany bool, skipped int) {
-	seen := map[string]bool{}
-	var all []repository.SyncTeam
-	for _, g := range groups {
-		if seen[g] {
-			continue
-		}
-		seen[g] = true
-		name, ok := teamNameOf(o, g)
-		if !ok {
-			continue
-		}
-		if utf8.RuneCountInString(name) > nameMax {
-			skipped++
-			continue
-		}
-		all = append(all, repository.SyncTeam{ExternalID: g, Name: name})
-	}
+	all, skipped := teamCandidates(o, groups)
 	if len(all) > o.TeamSync.MaxGroups {
 		return nil, true, skipped
 	}
@@ -96,6 +80,48 @@ func teamsOfCounting(o config.OIDCConfig, groups []string) (teams []repository.S
 	return teams, false, skipped
 }
 
+// teamCandidates is every group of the list that is a team with a name of at most nameMax characters, once each.
+func teamCandidates(o config.OIDCConfig, groups []string) (all []repository.SyncTeam, skipped int) {
+	seen := map[string]bool{}
+	for _, g := range groups {
+		if seen[g] {
+			continue
+		}
+		seen[g] = true
+		name, ok := teamNameOf(o, g)
+		if !ok {
+			continue
+		}
+		if utf8.RuneCountInString(name) > nameMax {
+			skipped++
+			continue
+		}
+		all = append(all, repository.SyncTeam{ExternalID: g, Name: name})
+	}
+	return all, skipped
+}
+
+func externalIDs(teams []repository.SyncTeam) []string {
+	out := make([]string, 0, len(teams))
+	for _, t := range teams {
+		out = append(out, t.ExternalID)
+	}
+	return out
+}
+
+// auditTeamsMax bounds the team names one audit row lists; the counts beside them give the rest.
+const auditTeamsMax = 20
+
+func auditTeamNames(names []string) []string {
+	if len(names) > auditTeamsMax {
+		return names[:auditTeamsMax]
+	}
+	if names == nil {
+		return []string{}
+	}
+	return names
+}
+
 func teamNames(teams []repository.SyncTeam) []string {
 	out := []string{}
 	for _, t := range teams {
@@ -107,6 +133,7 @@ func teamNames(teams []repository.SyncTeam) []string {
 // teamSyncStore is the repository's SyncUserTeams; a fake in tests.
 type teamSyncStore interface {
 	SyncUserTeams(ctx context.Context, userID string, teams []repository.SyncTeam) (repository.TeamSyncResult, error)
+	PruneUserTeams(ctx context.Context, userID string, keep []string) (repository.TeamSyncResult, error)
 }
 
 // syncTeams makes the person's teams what this sign-in's groups say. It never fails the sign-in: an error leaves the
@@ -119,8 +146,20 @@ func (h *AuthHandler) syncTeams(r *http.Request, user *model.User, claims oidcCl
 	}
 	teams, tooMany, skipped := teamsOfCounting(o, append(append([]string{}, claims.Groups...), claims.TeamGroups...))
 	if tooMany {
-		slog.Warn("team sync skipped: more groups are teams than auth.oidc.teamSync.maxGroups", "email", user.Email, "max", o.TeamSync.MaxGroups)
-		h.writeAuditFailure(r, "user.team.sync", &user.ID, &user.Email, &user.ID, &user.Email, "more groups are teams than teamSync.maxGroups", nil)
+		// No team is made and no membership added, but a membership the provider no longer sends is removed, so that
+		// a person who left a group does not stay a member of its team.
+		all, _ := teamCandidates(o, append(append([]string{}, claims.Groups...), claims.TeamGroups...))
+		after := map[string]any{"via": "oidc", "over_max_groups": true, "max_groups": o.TeamSync.MaxGroups}
+		res, err := h.teams.PruneUserTeams(r.Context(), user.ID, externalIDs(all))
+		if err != nil {
+			slog.Warn("team sync over maxGroups: removing left groups failed", "email", user.Email, "error", err)
+			after["prune_failed"] = true
+		} else {
+			after["removed"] = res.Removed
+			after["removed_teams"] = auditTeamNames(res.RemovedTeams)
+		}
+		slog.Warn("team sync over maxGroups: no team made, no membership added", "email", user.Email, "max", o.TeamSync.MaxGroups)
+		h.writeAuditFailure(r, "user.team.sync", &user.ID, &user.Email, &user.ID, &user.Email, "more groups are teams than teamSync.maxGroups", jsonRaw(after))
 		return
 	}
 	res, err := h.teams.SyncUserTeams(r.Context(), user.ID, teams)
@@ -135,5 +174,6 @@ func (h *AuthHandler) syncTeams(r *http.Request, user *model.User, claims oidcCl
 	}
 	h.writeAuditLog(r, "user.team.sync", &user.ID, &user.Email, &user.ID, &user.Email, nil, jsonRaw(map[string]any{
 		"via": "oidc", "added": res.Added, "removed": res.Removed, "created": res.Created, "renamed": res.Renamed, "skipped": skipped,
+		"added_teams": auditTeamNames(res.AddedTeams), "removed_teams": auditTeamNames(res.RemovedTeams),
 	}))
 }

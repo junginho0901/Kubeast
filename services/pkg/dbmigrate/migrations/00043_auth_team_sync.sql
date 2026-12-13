@@ -17,6 +17,7 @@ CREATE INDEX IF NOT EXISTS auth_user_teams_team ON auth_user_teams (team_id);
 -- +goose StatementEnd
 
 -- +goose Down
+-- Drops the membership table and keeps the external_id column, its index and the synced teams' rows: a build before this
+-- one never reads them, and a later Up finds each team by its group value again (same id)
+-- instead of meeting a row without one that the unique name then refuses to remake.
 DROP TABLE IF EXISTS auth_user_teams;
-DROP INDEX IF EXISTS organizations_oidc_team_external;
-ALTER TABLE organizations DROP COLUMN IF EXISTS external_id;

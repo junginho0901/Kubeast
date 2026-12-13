@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -106,15 +107,23 @@ func TestTeamsOfOffIsNothing(t *testing.T) {
 }
 
 type fakeTeamStore struct {
-	calls int
-	got   []repository.SyncTeam
-	res   repository.TeamSyncResult
-	err   error
+	calls  int
+	pruned int
+	keep   []string
+	got    []repository.SyncTeam
+	res    repository.TeamSyncResult
+	err    error
 }
 
 func (f *fakeTeamStore) SyncUserTeams(_ context.Context, _ string, teams []repository.SyncTeam) (repository.TeamSyncResult, error) {
 	f.calls++
 	f.got = teams
+	return f.res, f.err
+}
+
+func (f *fakeTeamStore) PruneUserTeams(_ context.Context, _ string, keep []string) (repository.TeamSyncResult, error) {
+	f.pruned++
+	f.keep = keep
 	return f.res, f.err
 }
 
@@ -139,8 +148,29 @@ func TestSyncTeamsWritesWhenTheGroupsAreKnown(t *testing.T) {
 	if after["via"] != "oidc" || after["added"] != float64(1) || after["created"] != float64(1) {
 		t.Fatalf("after %v", after)
 	}
-	if strings.Contains(string(store.written[0].After), "platform") {
-		t.Fatal("the audit row names no team")
+	if strings.Contains(string(store.written[0].After), "groups") {
+		t.Fatal("the audit row holds no group list")
+	}
+}
+
+func TestSyncTeamsAuditNamesTheTeamsAddedAndRemovedUpToTwenty(t *testing.T) {
+	many := []string{}
+	for i := 0; i < 25; i++ {
+		many = append(many, fmt.Sprintf("t%02d", i))
+	}
+	fs := &fakeTeamStore{res: repository.TeamSyncResult{Added: 25, Removed: 1, AddedTeams: many, RemovedTeams: []string{"old"}}}
+	h, store, user, r := syncCase(config.TeamSyncConfig{}, fs)
+	h.syncTeams(r, user, oidcClaims{HasGroups: true, Groups: []string{"platform"}})
+	var after struct {
+		Added        int      `json:"added"`
+		AddedTeams   []string `json:"added_teams"`
+		RemovedTeams []string `json:"removed_teams"`
+	}
+	if len(store.written) != 1 || json.Unmarshal(store.written[0].After, &after) != nil {
+		t.Fatalf("audit %+v", store.written)
+	}
+	if after.Added != 25 || len(after.AddedTeams) != 20 || after.AddedTeams[0] != "t00" || !reflect.DeepEqual(after.RemovedTeams, []string{"old"}) {
+		t.Fatalf("%+v", after)
 	}
 }
 
@@ -191,12 +221,31 @@ func TestSyncTeamsFailureLeavesAFailureRowAndNoPanic(t *testing.T) {
 	}
 }
 
-func TestSyncTeamsPastMaxGroupsSkipsWithAFailureRow(t *testing.T) {
-	fs := &fakeTeamStore{}
+func TestSyncTeamsPastMaxGroupsMakesNoTeamButDropsTheGroupsLeft(t *testing.T) {
+	fs := &fakeTeamStore{res: repository.TeamSyncResult{Removed: 1, RemovedTeams: []string{"security"}}}
 	h, store, user, r := syncCase(config.TeamSyncConfig{MaxGroups: 2}, fs)
 	h.syncTeams(r, user, oidcClaims{HasGroups: true, Groups: []string{"a", "b", "c"}})
-	if fs.calls != 0 || len(store.written) != 1 || store.written[0].Result != audit.ResultFailure {
-		t.Fatalf("calls %d audit %+v", fs.calls, store.written)
+	if fs.calls != 0 || fs.pruned != 1 || !reflect.DeepEqual(fs.keep, []string{"a", "b", "c"}) {
+		t.Fatalf("sync %d prune %d keep %v", fs.calls, fs.pruned, fs.keep)
+	}
+	if len(store.written) != 1 || store.written[0].Result != audit.ResultFailure {
+		t.Fatalf("audit %+v", store.written)
+	}
+	var after map[string]any
+	_ = json.Unmarshal(store.written[0].After, &after)
+	if after["over_max_groups"] != true || after["removed"] != float64(1) || !reflect.DeepEqual(after["removed_teams"], []any{"security"}) {
+		t.Fatalf("after %v", after)
+	}
+}
+
+func TestSyncTeamsPastMaxGroupsWhenThePruneFailsStillMarksTheRow(t *testing.T) {
+	fs := &fakeTeamStore{err: errors.New("db down")}
+	h, store, user, r := syncCase(config.TeamSyncConfig{MaxGroups: 2}, fs)
+	h.syncTeams(r, user, oidcClaims{HasGroups: true, Groups: []string{"a", "b", "c"}})
+	var after map[string]any
+	_ = json.Unmarshal(store.written[0].After, &after)
+	if len(store.written) != 1 || after["over_max_groups"] != true || after["prune_failed"] != true {
+		t.Fatalf("audit %+v", store.written)
 	}
 }
 

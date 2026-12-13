@@ -160,6 +160,7 @@ auth:
     # ID or a Google group email). maxGroups: more groups than that are teams at
     # one sign-in and that sign-in's sync is skipped (the sign-in is not).
     # Off, nothing is read or written.
+    # with googleGroups, set prefix or mapping: empty takes every group an employee made
     teamSync:
       enabled: false
       prefix: ""

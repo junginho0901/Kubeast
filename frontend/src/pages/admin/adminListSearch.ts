@@ -1,5 +1,5 @@
 import type { ClusterMeta } from '@/services/api/clusters'
-import type { Member, Organization, RoleWithDetails } from '@/services/api'
+import type { Member, RoleWithDetails } from '@/services/api'
 
 // The searches of the admin lists that page their rows (Teams, Roles, Clusters, Users and its Pending window): a page
 // of them is all the browser's find reaches, so each list has a box whose text names what it reads, and it reads
@@ -14,7 +14,7 @@ function matching<T>(rows: readonly T[], search: string, fields: (row: T) => (st
 }
 
 // Teams: by name
-export const teamsMatching = (teams: readonly Organization[], search: string) => matching(teams, search, (t) => [t.name])
+export const teamsMatching = <T extends { name: string }>(teams: readonly T[], search: string) => matching(teams, search, (t) => [t.name])
 
 // Roles: by name, the description its row shows (a system role's in the viewer's language) or any of its permission
 // keys, the ones past the five the row shows too

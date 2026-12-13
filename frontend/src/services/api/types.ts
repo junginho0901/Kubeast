@@ -2347,6 +2347,24 @@ export interface Organization {
   created_at: string
 }
 
+// A row of the admin Teams list (GET /auth/admin/organizations?type=all): a team made by hand, or an SSO team a
+// sign-in group made (its group's value in external_id, which only this answer carries).
+export interface AdminOrganization {
+  id: number
+  type: 'team' | 'oidc_team'
+  name: string
+  external_id?: string
+  members: number
+  last_synced_at?: string
+  created_at: string
+}
+
+export interface TeamMember {
+  id: string
+  name: string
+  email: string
+}
+
 // Audit log types — mirror services/pkg/audit/types.go Entry & Filter.
 export interface AuditLogEntry {
   ID: number

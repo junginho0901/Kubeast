@@ -70,6 +70,13 @@ tests:
           path: data.OIDC_TEAM_MAX_GROUPS
           value: "50"
         documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: refuses a mapping given as one string (the schema wants a list) instead of a render error from the template
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: "00000000-aaaa=platform"
+    asserts:
+      - failedTemplate:
+          errorPattern: mapping
   - it: stops a render whose prefix overlaps the cluster group prefix
     set:
       auth.oidc.teamSync.enabled: true

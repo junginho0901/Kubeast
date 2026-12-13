@@ -185,7 +185,7 @@ type OIDCConfig struct {
 // and the team is named by the group's value. With either set, only a group that starts with Prefix (the team is the
 // rest of the value) or is named in Mapping, "<group value>=<team name>" (a Google group email, an Entra group ID), is
 // a team. MaxGroups bounds the groups one sign-in brings as teams: past it that sign-in's sync is skipped. Off by
-// default; a team only decides who sees a dashboard shared with it.
+// default; a team only records who belongs together.
 type TeamSyncConfig struct {
 	Enabled   bool
 	Prefix    string

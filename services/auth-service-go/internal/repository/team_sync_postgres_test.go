@@ -30,9 +30,14 @@ func syncedTeamNames(t *testing.T, pool *pgxpool.Pool, user string) []string {
 	return out
 }
 
+// counts is Created, Renamed, Added, Removed, Skipped.
+func counts(r repository.TeamSyncResult) [5]int {
+	return [5]int{r.Created, r.Renamed, r.Added, r.Removed, r.Skipped}
+}
+
 func addUser(t *testing.T, pool *pgxpool.Pool, id string, role int, team *string) {
 	t.Helper()
-	exec(t, pool, `INSERT INTO auth_users (id, name, email, role_id, auth_source, team) VALUES ($1, $1, $2, $3, 'oidc', $4)`, id, id+"@example.com", role, team)
+	exec(t, pool, `INSERT INTO auth_users (id, name, email, role_id, password_hash, auth_source, team) VALUES ($1, $1, $2, $3, '', 'oidc', $4)`, id, id+"@example.com", role, team)
 }
 
 func TestPostgresSyncUserTeams(t *testing.T) {
@@ -47,17 +52,21 @@ func TestPostgresSyncUserTeams(t *testing.T) {
 
 	// made, then found again; a team by hand with the same name lives beside it
 	res, err := repo.SyncUserTeams(ctx, "u1", []repository.SyncTeam{{ExternalID: "g-platform", Name: "platform"}, {ExternalID: "g-dev", Name: "dev"}})
-	if err != nil || res != (repository.TeamSyncResult{Created: 2, Added: 2}) {
+	if err != nil || counts(res) != [5]int{2, 0, 2, 0, 0} {
 		t.Fatalf("first: %+v %v", res, err)
 	}
 	res, err = repo.SyncUserTeams(ctx, "u2", []repository.SyncTeam{{ExternalID: "g-dev", Name: "dev"}})
-	if err != nil || res != (repository.TeamSyncResult{Added: 1}) {
+	if err != nil || counts(res) != [5]int{0, 0, 1, 0, 0} {
 		t.Fatalf("second user, team reused: %+v %v", res, err)
 	}
 	var n int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM organizations WHERE name = 'platform'`).Scan(&n)
 	if n != 2 {
 		t.Fatalf("platform rows %d, want the hand-made and the synced", n)
+	}
+
+	if !reflect.DeepEqual(res.AddedTeams, []string{"dev"}) {
+		t.Fatalf("added names %v", res.AddedTeams)
 	}
 
 	// a rename in the mapping keeps the team's id
@@ -78,7 +87,7 @@ func TestPostgresSyncUserTeams(t *testing.T) {
 
 	// a group left: its membership goes, the team stays, the hand-set team is untouched
 	res, err = repo.SyncUserTeams(ctx, "u1", nil)
-	if err != nil || res.Removed != 1 || len(syncedTeamNames(t, pool, "u1")) != 0 {
+	if err != nil || res.Removed != 1 || !reflect.DeepEqual(res.RemovedTeams, []string{"platform"}) || len(syncedTeamNames(t, pool, "u1")) != 0 {
 		t.Fatalf("emptied: %+v %v %v", res, err, syncedTeamNames(t, pool, "u1"))
 	}
 	var team *string
@@ -190,5 +199,43 @@ func TestPostgresDeletingASyncedTeamClearsItsMembersAndTheNextSyncMakesANewOne(t
 	_ = pool.QueryRow(ctx, `SELECT id FROM organizations WHERE external_id = 'g'`).Scan(&id2)
 	if err != nil || res.Created != 1 || id2 == id {
 		t.Fatalf("again: %+v %v ids %d %d (a deleted team's id is not reused)", res, err, id, id2)
+	}
+}
+
+// Past the group limit nothing is made or added, but a membership whose group the sign-in no longer sends goes.
+func TestPostgresPruneUserTeamsDropsTheGroupsLeftAndMakesNothing(t *testing.T) {
+	pool := migratedDatabase(t)
+	ctx := context.Background()
+	repo := repository.New(pool)
+	role := roleID(t, pool, "Member")
+	hand := "ops"
+	exec(t, pool, `INSERT INTO organizations (type, name) VALUES ('team', 'ops')`)
+	addUser(t, pool, "u1", role, &hand)
+	if _, err := repo.SyncUserTeams(ctx, "u1", []repository.SyncTeam{{ExternalID: "g-sec", Name: "security"}, {ExternalID: "g-dev", Name: "dev"}}); err != nil {
+		t.Fatal(err)
+	}
+	var teamsBefore int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM organizations`).Scan(&teamsBefore)
+
+	res, err := repo.PruneUserTeams(ctx, "u1", []string{"g-dev", "g-new-never-made"})
+	if err != nil || res.Removed != 1 || !reflect.DeepEqual(res.RemovedTeams, []string{"security"}) || res.Added != 0 || res.Created != 0 {
+		t.Fatalf("prune: %+v %v", res, err)
+	}
+	if got := syncedTeamNames(t, pool, "u1"); !reflect.DeepEqual(got, []string{"dev"}) {
+		t.Fatalf("memberships %v", got)
+	}
+	var teamsAfter int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM organizations`).Scan(&teamsAfter)
+	if teamsAfter != teamsBefore {
+		t.Fatalf("a prune made a team: %d -> %d", teamsBefore, teamsAfter)
+	}
+	var team *string
+	_ = pool.QueryRow(ctx, `SELECT team FROM auth_users WHERE id = 'u1'`).Scan(&team)
+	if team == nil || *team != "ops" {
+		t.Fatalf("auth_users.team = %v", team)
+	}
+	// an empty keep drops them all
+	if res, err = repo.PruneUserTeams(ctx, "u1", nil); err != nil || res.Removed != 1 || len(syncedTeamNames(t, pool, "u1")) != 0 {
+		t.Fatalf("prune all: %+v %v", res, err)
 	}
 }

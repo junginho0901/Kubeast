@@ -342,6 +342,8 @@ func TestAPIKeyTokenStaysOutOfAdminRoutes(t *testing.T) {
 	for _, c := range []struct{ method, path string }{
 		{http.MethodGet, "/admin/users"},
 		{http.MethodGet, "/admin/audit-logs"},
+		{http.MethodGet, "/admin/organizations?type=all"},
+		{http.MethodGet, "/admin/organizations/1/members"},
 		{http.MethodPut, "/admin/users/target/cluster-roles/c"},
 		{http.MethodDelete, "/admin/users/owner/api-keys/other-key"},
 		{http.MethodPost, "/admin/access-requests/r1/approve"},

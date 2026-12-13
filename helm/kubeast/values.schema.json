@@ -97,8 +97,8 @@
               "properties": {
                 "enabled": {"$ref": "#/definitions/switch"},
                 "prefix": {"$ref": "#/definitions/text"},
-                "mapping": {"$ref": "#/definitions/listOrText"},
-                "maxGroups": {"type": ["integer", "null"], "minimum": 1}
+                "mapping": {"$ref": "#/definitions/list"},
+                "maxGroups": {"$ref": "#/definitions/wholeNumber"}
               }
             },
             "egress": {"$ref": "#/definitions/list"}
