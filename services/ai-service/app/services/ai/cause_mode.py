@@ -46,7 +46,7 @@ from datetime import datetime
 from typing import Any, Collection, Iterable, Mapping, Optional, Sequence
 
 from app.services import switch
-from app.services.ai import cause_ledger, cause_verify
+from app.services.ai import cause_ledger, cause_verify, trace_first
 from app.services.investigation import numbers
 
 
@@ -239,7 +239,8 @@ CONFIG = "config"
 RESOURCES = "resources"
 ADMISSION = "admission"
 SCHEDULING = "scheduling"
-AXES = (PODS, LOGS, CHANGES, SERVICE, NETWORK_POLICY, DNS, CONFIG, RESOURCES, ADMISSION, SCHEDULING)
+TRACES = "traces"  # only with ai.causeTraceFirst and a symptom on the requests' way (Turn.trace_axis): else the trace tools read LOGS
+AXES = (PODS, LOGS, CHANGES, SERVICE, NETWORK_POLICY, DNS, CONFIG, RESOURCES, ADMISSION, SCHEDULING, TRACES)
 
 # How the note names each axis, and the tools it suggests for it (the first two offered).
 DESCRIBE = {
@@ -253,6 +254,7 @@ DESCRIBE = {
     RESOURCES: "resource use and metrics",
     ADMISSION: "admission webhooks, quotas and LimitRanges",
     SCHEDULING: "scheduling and nodes",
+    TRACES: "the traces of the requests",
 }
 SUGGEST = {
     PODS: ("k8s_describe_resource", "k8s_get_events"),
@@ -265,6 +267,7 @@ SUGGEST = {
     RESOURCES: ("get_pod_metrics", "prometheus_query"),
     ADMISSION: ("k8s_get_resources", "policy_reports"),
     SCHEDULING: ("k8s_describe_resource", "get_node_metrics"),
+    TRACES: ("traces_search", "traces_compare"),
 }
 
 # The kinds the kubectl read tools name (resource_type, kind), by the axis a read of them reads.
@@ -522,8 +525,6 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
     chosen: list[str] = []
     order = TOOL_ORDER
     if "traces_search" in offered and "traces_tags" in offered:
-        from app.services.ai import trace_first
-
         if trace_first.on():  # ai.causeTraceFirst: traces_tags beside the trace tools, inside the limit
             at = order.index("traces_search") + 1
             order = (*order[:at], "traces_tags", *(n for n in order[at:] if n != "traces_tags"))
@@ -653,6 +654,7 @@ class Turn:
     brief: Optional[dict] = None  # the incident brief's record (cause_brief.Plan.brief), the chat's only
     ledger: bool = False
     korean: bool = False
+    trace_axis: bool = False  # ai.causeTraceFirst, a trace search offered and a symptom on the requests' way: traces are TRACES, not LOGS
     language: str = ""  # the question's language ("Korean"/"English"), named in `language_line` (AI Chat only)
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
@@ -672,7 +674,21 @@ class Turn:
 
     @property
     def relevant(self) -> tuple:
-        return tuple(a for a in AXES if a not in self.outside and any(a in can_read(t) for t in self.offered))
+        return tuple(a for a in AXES if a not in self.outside and any(a in self._can_read(t) for t in self.offered))
+
+    def _can_read(self, name: str) -> frozenset:
+        """can_read(name); with trace_axis the trace tools read TRACES, not logs (nor DNS, which a log read adds)."""
+        found = can_read(name)
+        if self.trace_axis and name in trace_first.TRACE_TOOLS:
+            return frozenset({TRACES})
+        return found
+
+    def _axes(self, name: str, args: Any) -> frozenset:
+        """axes_of(name, args); with trace_axis a trace read's logs axis is TRACES."""
+        found = axes_of(name, args)
+        if self.trace_axis and name in trace_first.TRACE_TOOLS and LOGS in found:
+            return (found - {LOGS}) | {TRACES}
+        return found
 
     def called(self, name: str, args: Any, *, ok: bool, step: Any, text: Any = "") -> None:
         """A call of the answer: its axes are read when it answered, tried when it failed; `text`, what the model read of
@@ -700,7 +716,7 @@ class Turn:
         self._count(name, args, ok=ok, step=0, text=text, number=0)
 
     def _count(self, name: str, args: Any, *, ok: bool, step: Any, text: Any, number: int) -> None:
-        (self.read if ok else self.tried).update(axes_of(name, args))
+        (self.read if ok else self.tried).update(self._axes(name, args))
         if step != self._step:
             self._step, self._last = step, []
         self._last.append(bool(ok))
@@ -834,7 +850,7 @@ class Turn:
         if not unread and not objects and not found and not open_lines:
             return None
         lean = _lean_note_on()
-        if lean and not found and not open_lines and draft is not None:
+        if lean and not found and not open_lines and draft is not None and TRACES not in unread:
             from app.services.ai import lean_note
 
             if lean_note.stands(got if got is not None else self._read_ledger(draft)):
@@ -1062,21 +1078,24 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     turn = Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
                 ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
                 language=detect_response_language(message),
-                asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path)
+                asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path,
+                trace_axis=trace_first.axis(offered, message or ""))
     turn.limited = bool(grant)
     return turn
 
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
-                       grant: Sequence[str] = (), language: str = "") -> Turn:
+                       grant: Sequence[str] = (), language: str = "", symptom: str = "") -> Turn:
     """The mode for one alert investigation: its alert asks why. prometheus_rules first, as its prompt reads it first.
     `language`: the name of the language the settings give the report ("Korean"), which the run after a note is told.
     `start`: the alert's start; `naming_after`: ai.causeNaming asks about its rca block in the second ask (runner.settle);
     `grant`: the namespaces the run's token is limited to (grant_of), whose axes outside it are neither noted nor counted
-    (Turn.outside_rule goes into the prompt)."""
+    (Turn.outside_rule goes into the prompt); `symptom`: the alert's name and summary, which with ai.causeTraceFirst tell
+    whether the trace reads are an axis of their own (trace_first.axis)."""
     picked = pick_tools(tools, first=("prometheus_rules",))
     turn = Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
                 naming_after=naming_after, outside=outside_grant(grant), language=language)
+    turn.trace_axis = trace_first.axis(turn.offered, symptom)
     turn.limited = bool(grant)
     return turn
 

@@ -288,7 +288,9 @@ ai:
   causeTraceFirst: false   # (alpha) with causeMode, where the cluster has a trace store: the prompt asks for the requests before the objects
                            # (traces_tags for the service names, traces_search or traces_compare on the failing service, traces_get for one
                            # trace, then the logs and state of the service it points at) and traces_tags is offered inside the 20 tools;
-                           # nothing without causeMode or a trace store; off: as before
+                           # for a symptom on the requests' way (a failing or slow request, a refused or timed-out connection) the reads of
+                           # the trace tools count as an axis of their own, not as logs, so the note before the answer names the traces when
+                           # no call read them; nothing without causeMode or a trace store; off: as before
   causeLeanNote: false     # (alpha) with causeMode, in AI Chat: a note of axes no call read (or objects of the way not opened) alone is not
                            # given when the draft's hypotheses block is closed, its main cause is one of them in the state cause and none is
                            # blocked, so the run after the note, which sends every tool result again, does not come; a note that is given

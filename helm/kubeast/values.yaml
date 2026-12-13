@@ -791,7 +791,11 @@ ai:
   # requests before the objects (traces_tags for the service names, traces_search
   # or traces_compare on the failing service, traces_get for one trace, then the
   # logs and state of the service it points at), and traces_tags is offered
-  # inside the 20 tools. Nothing without causeMode or a trace store. Off: as before.
+  # inside the 20 tools. For a symptom on the requests' way (a failing or slow
+  # request, a refused or timed-out connection) the reads of the trace tools
+  # count as an axis of their own, not as logs, so the note before the answer
+  # names the traces when no call read them.
+  # Nothing without causeMode or a trace store. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeTraceFirst: false
   # With causeMode, in AI Chat: a note of axes no call read (or objects of the way

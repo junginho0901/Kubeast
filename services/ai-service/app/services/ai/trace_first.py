@@ -2,6 +2,9 @@
 cluster has a trace store, the cause question mode asks for the requests before the objects, and offers traces_tags with the
 other trace tools so the names a trace filter needs can be listed.
 
+For a symptom on the requests' way (a failing or slow request, a refused or timed-out connection) the reads of the trace
+tools count as an axis of their own, not as logs, so the note before the answer names the traces when none was read.
+
 Nothing is added where no trace tool is offered: the rule is written only for a set of offered tools that holds
 traces_search, and the order of the tools changes only where traces_tags is among them.
 """
@@ -26,6 +29,26 @@ def on() -> bool:
     from app.services.ai import cause_mode
 
     return switch.env_on("AI_CAUSE_TRACE_FIRST") and cause_mode.on()
+
+
+TRACE_TOOLS = frozenset({"traces_search", "traces_get", "traces_compare"})
+# A symptom on the requests' way: a failing or slow request, a connection that is refused, reset or times out.
+_REQUEST_SYMPTOM = re.compile(
+    r"\b5\d\d\b|5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|\bupstream\b|latenc\w*|\bslow\w*|"
+    r"time[sd]?[ -]?out\w*|\btiming out\b|\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect\w* (?:refused|reset)\b|"
+    r"\brequests?\b|\bresponses?\b|\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|"
+    r"지연|느려|느리|느린|느림|타임\s?아웃|시간\s?초과|응답|요청|연결\s?(?:거부|오류|실패|끊)|접속")
+
+
+def request_symptom(text: str) -> bool:
+    """Whether the text (a question, an alert's name and summary) names a symptom on the requests' way."""
+    return bool(text) and _REQUEST_SYMPTOM.search(text.lower()) is not None
+
+
+def axis(offered: Collection[str], symptom: str) -> bool:
+    """Whether the cause mode counts the trace reads as an axis of their own: ai.causeTraceFirst is on, a trace search is
+    offered and the symptom is on the requests' way (cause_mode.TRACES)."""
+    return on() and "traces_search" in offered and request_symptom(symptom)
 
 
 def rule_for(offered: Collection[str]) -> str:
