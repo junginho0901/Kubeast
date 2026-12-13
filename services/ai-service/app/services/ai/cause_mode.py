@@ -657,6 +657,7 @@ class Turn:
     trace_axis: bool = False  # ai.causeTraceFirst, a trace search offered and a symptom on the requests' way: traces are TRACES, not LOGS
     language: str = ""  # the question's language ("Korean"/"English"), named in `language_line` (AI Chat only)
     lean_skipped: bool = False  # ai.causeLeanNote skipped the note of a draft that stands (recorded only then)
+    lean_traces_only: bool = False  # ai.causeLeanNote gave the note of the traces alone (recorded only then)
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
@@ -858,6 +859,7 @@ class Turn:
                 if TRACES not in unread:
                     self.lean_skipped = True
                     return None  # ai.causeLeanNote: the draft stands; a note of unread axes alone would add a run, not a reading
+                self.lean_traces_only = True
                 unread, objects, logged = [TRACES], [], []  # only the traces are asked for: the other axes were weighed
         self.notes += 1
         self.noted = self.noted or bool(unread or objects)
@@ -953,6 +955,8 @@ class Turn:
                "unread": self.unread(), "noted": self.noted}
         if self.lean_skipped:  # only with ai.causeLeanNote, so the record is as it was with it off
             out["lean_skipped"] = True
+        if self.lean_traces_only:
+            out["lean_traces_only"] = True
         if self.outside:  # a grant limited to namespaces that leaves these out: not asked for, not counted as unread
             out["outside_grant"] = [a for a in AXES if a in self.outside]
         if self.path_objects:  # kinds of state and counts only, no name

@@ -38,14 +38,22 @@ TRACE_TOOLS = frozenset({"traces_search", "traces_get", "traces_compare"})
 # upstream, an HTTP or gRPC call) in the same sentence. A bare "requests" or "timeout" is neither: a pod's resource
 # requests or a mount that timed out are not on the requests' way.
 _STRONG = re.compile(
-    r"\b5\d\d\b|5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|latenc\w*|\bp9\d\b|error[ _-]?rate|"
+    r"\b5\d\d(?:s|['’]s)?\b(?!\s*(?:%|(?:[kmgt]i?b?|bytes?|ms|seconds?|times|restarts?|cores?)\b))|"
+    r"5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|latenc\w*|\bp9\d\b|error[ _-]?rate|"
     r"\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect\w* (?:refused|reset)\b|"
-    r"\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|"
-    r"지연|느려|느리|느린|느림|연결\s?(?:거부|오류|실패|끊)|(?:응답|요청|호출)\s?(?:이\s?|가\s?)?(?:실패|오류|없|거부)|접속\s?(?:불가|실패|오류)")
-_SYMPTOM = re.compile(r"time[sd]?[ -]?out\w*|\btiming out\b|\bslow\w*|\brefus\w*|\breset\b|\bfail\w*|\berror\w*|타임\s?아웃|시간\s?초과")
-_WAY = re.compile(r"\brequests?\b|\bresponses?\b|\bcalls?\b|\bconnections?\b|\bendpoints?\b|\bupstream\b|\bhttps?\b|\bgrpc\b|"
+    r"\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|\bno healthy upstream\b|\beconn(?:refused|reset)\b|"
+    r"\bdeadline[ _]exceeded\b|"
+    r"연결\s?(?:거부|오류|실패|끊)|(?:응답|요청|호출)\s?(?:이\s?|가\s?)?(?:실패|오류|없|거부)|접속\s?(?:불가|실패|오류)|"
+    r"(?:접속|연결|응답)\s?(?:이\s?|가\s?)?안\s?(?:돼|됩|된)")
+_SYMPTOM = re.compile(r"time[sd]?[ -]?out\w*|\btiming out\b|\bslow\w*|\brefus\w*|\breset\b|\bfail\w*|\berror\w*|\bhang\w*|\bhung\b|"
+                      r"타임\s?아웃|시간\s?초과|지연|느려|느리|느린|느림|에러|오류")
+_WAY = re.compile(r"\brequests?\b|\brespon\w*|\bcall\w*|\bconnections?\b|\bendpoints?\b|\bupstream\b|\bhttps?\b|\bgrpc\b|\bpages?\b|"
                   r"\bapi\b|\bingress\b|\bgateway\b|요청|응답|호출|접속|연결")
 _RESOURCE_REQUESTS = re.compile(r"\b(?:cpu|memory|resource|storage)\s+requests?\b|\brequests?\s+and\s+limits?\b")
+# Text that holds a word of the requests' way without being one: an address, the cluster's own API server or etcd, an
+# admission webhook, an image pull and its registry.
+_NOT_REQUESTS = re.compile(r"https?://\S+|\bapi[ -]?server\b|\betcd\b[^.\n]*|\badmission webhooks?\b[^.\n]*|"
+                           r"\bpull\w*\s+(?:the\s+)?image\b[^\n]*|\bfailed to do request\b|\bregistry\b")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
@@ -53,7 +61,7 @@ def request_symptom(text: str) -> bool:
     """Whether the text (a question, an alert's name and summary) names a symptom on the requests' way."""
     if not text:
         return False
-    for part in _SENTENCE.split(_RESOURCE_REQUESTS.sub(" ", text.lower())):
+    for part in _SENTENCE.split(_NOT_REQUESTS.sub(" ", _RESOURCE_REQUESTS.sub(" ", text.lower()))):
         if _STRONG.search(part) or (_SYMPTOM.search(part) and _WAY.search(part)):
             return True
     return False
