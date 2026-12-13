@@ -479,7 +479,7 @@ kube-proxy 설정 점검은 `kube-system`의 ConfigMap `kube-proxy`와 `kube-pro
 - Ingress `list`와 그 Namespace의 Service 메타데이터.
 - `certificates.cert-manager.io`, `applications.argoproj.io`, `gateway.networking.k8s.io`의 `gateways`·`httproutes`, `scaledobjects.keda.sh` `list`. 각각 그 API가 있는 클러스터에서만 읽습니다(없으면 아무것도 더하지 않고, 사람에게 `list` 권한이 없으면 Collection 행에 이름이 나옵니다).
 
-`features.hygiene.reliabilityChecks`를 켜면 Cluster Hygiene 보고서가 Deployment, StatefulSet, DaemonSet을 500개씩 `list`하고 Ingress, PersistentVolume, PersistentVolumeClaim도 `list`합니다. 읽지 못한 목록은 보고서의 수집 목록에 이름이 나오고 그 목록이 필요한 점검은 건너뜁니다.
+`features.hygiene.reliabilityChecks`를 켜면 Cluster Hygiene 보고서가 Deployment, StatefulSet, DaemonSet을 500개씩 `list`하고 CronJob, Ingress, PersistentVolume, PersistentVolumeClaim도 `list`하고, 모든 Namespace의 ConfigMap과 Secret을 **메타데이터만**(이름·라벨·어노테이션, 값 없음) `list`해 어디서도 이름을 부르지 않는 것을 찾습니다. 읽지 못한 목록은 보고서의 수집 목록에 이름이 나오고 그 목록이 필요한 점검은 건너뜁니다.
 
 ## 12. Argo CD 가드
 

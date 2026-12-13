@@ -458,6 +458,19 @@ def cause_questions_on() -> bool:
     return switch.env_on("AI_CAUSE_QUESTIONS")
 
 
+# The wider issue check (ISSUES_WIDER, chart features.issuesWider, off by default): the rows it adds, one line under the
+# `issues` guide line. Added only with the switch on, so with it off the prompt is the bytes it was.
+def issues_wider_on() -> bool:
+    return switch.env_on("ISSUES_WIDER")
+
+
+ISSUES_WIDER_LINE = (
+    "  - `issues` 행에는 `topic`(scheduling, missing_ref, condition, workload, storage, autoscaling, node)이 붙고, Pending 파드의 reason은 스케줄러가 못 놓은 까닭을 노드 수와 함께 말합니다. "
+    "`MissingReference` 행은 시작 못한 파드·HPA·Ingress가 이름으로 부르는데 클러스터에 없는 ConfigMap·Secret·ServiceAccount·PVC·Service·대상 워크로드이고, "
+    "Certificate·Application·Gateway·HTTPRoute·ScaledObject 행은 그 operator가 스스로 알린 실패입니다. 없는 것은 원인 후보이니 그 이름을 부른 객체를 먼저 읽으세요."
+)
+
+
 def _swapped(line: str, old: str, new: str) -> str:
     """line with its one `old` as `new` (a line that no longer holds it once is an error at import)."""
     before, after = line.split(old)
@@ -640,6 +653,8 @@ def system_message() -> str:
             del lines[_TIME_RULE]
     if changes and quiet_changes_on():
         lines[_STATE_RULE] = lines.get(_STATE_RULE, _STATE_RULE) + "\n" + CONFIG_CHANGE_RULE
+    if issues_wider_on():
+        lines[_ISSUES_GUIDE] = lines.get(_ISSUES_GUIDE, _ISSUES_GUIDE) + "\n" + ISSUES_WIDER_LINE
     if not lines:
         return SYSTEM_MESSAGE
     text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
