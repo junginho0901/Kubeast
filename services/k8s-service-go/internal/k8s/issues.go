@@ -633,7 +633,7 @@ func mergeEvents(issues []Issue, events []map[string]interface{}, now time.Time,
 	rank := map[string]int{severityCritical: 0, severityWarning: 1, severityInfo: 2}
 	byObj := map[string]int{}
 	for i, is := range issues {
-		key := issueID(is.Kind, is.Namespace, is.Name)
+		key := issueID(eventObjectKind(is.Kind, is.APIVersion), is.Namespace, is.Name)
 		if j, ok := byObj[key]; !ok || rank[is.Severity] < rank[issues[j].Severity] {
 			byObj[key] = i
 		}

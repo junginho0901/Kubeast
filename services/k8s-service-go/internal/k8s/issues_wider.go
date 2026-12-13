@@ -528,7 +528,8 @@ func operatorIssue(k operatorKind, u *unstructured.Unstructured) (Issue, bool) {
 	if len(message) > 300 {
 		message = message[:300] + "..."
 	}
-	return Issue{ID: issueID(k.kind, u.GetNamespace(), u.GetName()), Kind: k.kind, APIVersion: k.gvr.GroupVersion().String(), Namespace: u.GetNamespace(), Name: u.GetName(),
+	apiVersion := k.gvr.GroupVersion().String()
+	return Issue{ID: issueID(eventObjectKind(k.kind, apiVersion), u.GetNamespace(), u.GetName()), Kind: k.kind, APIVersion: apiVersion, Namespace: u.GetNamespace(), Name: u.GetName(),
 		Severity: severityWarning, Reason: reason, Message: message, Topic: TopicCondition}, true
 }
 

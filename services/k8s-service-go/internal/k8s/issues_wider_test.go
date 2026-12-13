@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -173,6 +174,34 @@ func TestOperatorIssue(t *testing.T) {
 		if bad && (is.Kind != c.kind || is.Topic != TopicCondition || is.APIVersion == "" || is.Severity != severityWarning) {
 			t.Errorf("%s: row = %+v", c.name, is)
 		}
+	}
+}
+
+// An operator row and a Warning event about the same object are one row, not two.
+func TestOperatorRowAndItsWarningEventAreOneRow(t *testing.T) {
+	var cert operatorKind
+	for _, k := range operatorKinds {
+		if k.kind == "Certificate" {
+			cert = k
+		}
+	}
+	u := operatorObj("cert-manager.io/v1", "Certificate", "web", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")})
+	u.SetNamespace("a")
+	row, bad := operatorIssue(cert, u)
+	if !bad {
+		t.Fatal("not bad")
+	}
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	events := []map[string]interface{}{{
+		"type": "Warning", "last_timestamp": now.Add(-time.Minute).Format(time.RFC3339), "reason": "Failed", "message": "issuer not found", "count": 3,
+		"involved_object": map[string]interface{}{"kind": "Certificate", "api_version": "cert-manager.io/v1", "namespace": "a", "name": "web"},
+	}}
+	out := mergeEvents([]Issue{row}, events, now, time.Hour)
+	if len(out) != 1 {
+		t.Fatalf("rows = %d, want 1: %+v", len(out), out)
+	}
+	if out[0].Events != 3 || out[0].LastSeen == "" {
+		t.Errorf("the event was not attached: %+v", out[0])
 	}
 }
 
