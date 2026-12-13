@@ -1,8 +1,12 @@
 package k8s
 
 import (
+	"context"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
@@ -154,46 +158,96 @@ func TestRevisionDiffIsCut(t *testing.T) {
 	}
 	spec["initContainers"] = []interface{}{map[string]interface{}{"name": "i", "image": "i:1", "args": lines}}
 	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWith("web:1", "v-big-xxxxxxxx", "--port=80")}, revisionTemplate{revision: 2, template: big})
-	if !d.Truncated || len(d.Diff) > RevisionDiffMax {
-		t.Fatalf("truncated=%v len=%d", d.Truncated, len(d.Diff))
+	if d.TooLarge || !d.Truncated || d.Diff == "" || len(d.Diff) > RevisionDiffMax {
+		t.Fatalf("truncated=%v toolarge=%v len=%d", d.Truncated, d.TooLarge, len(d.Diff))
 	}
 }
 
-func tmplWithArgLines(n int) map[string]interface{} {
+func tmplWithArgWord(n int, word, image string) map[string]interface{} {
 	t := tmplWith("web:1", "v-lines", "--port=80")
 	var args []interface{}
 	for i := 0; i < n; i++ {
-		args = append(args, "a")
+		args = append(args, word)
 	}
-	t["spec"].(map[string]interface{})["initContainers"] = []interface{}{map[string]interface{}{"name": "i", "image": "i:1", "args": args}}
+	t["spec"].(map[string]interface{})["initContainers"] = []interface{}{map[string]interface{}{"name": "i", "image": image, "args": args}}
 	return t
 }
 
-func TestRevisionDiffTooLargeIsNotMade(t *testing.T) {
-	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWithArgLines(1)}, revisionTemplate{revision: 2, template: tmplWithArgLines(RevisionDiffMaxLines)})
+func TestRevisionDiffOfABigTemplateWithOneLineChangedIsMade(t *testing.T) {
+	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWithArgWord(5000, "a", "i:1")}, revisionTemplate{revision: 2, template: tmplWithArgWord(5000, "a", "i:2")})
+	if d.TooLarge || d.Truncated || !strings.Contains(d.Diff, "-  - image: i:1") && !strings.Contains(d.Diff, "-    image: i:1") {
+		t.Fatalf("one line changed in 5000: toolarge=%v truncated=%v diff=%q", d.TooLarge, d.Truncated, d.Diff)
+	}
+}
+
+func TestRevisionDiffOfCompletelyDifferentBigTemplatesIsNotMade(t *testing.T) {
+	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWithArgWord(2000, "a", "i:1")}, revisionTemplate{revision: 2, template: tmplWithArgWord(2000, "b", "i:1")})
 	if !d.TooLarge || !d.Truncated || d.Diff != "" || d.Identical {
 		t.Fatalf("too large: %+v", d)
 	}
 }
 
-func TestRevisionDiffJustUnderTheLimitIsMade(t *testing.T) {
-	// each template's YAML holds the args lines plus a fixed number of other lines
-	n := RevisionDiffMaxLines / 2
-	for revisionTextsTooLarge(maskedTemplateYAML(tmplWithArgLines(n), nil, false), maskedTemplateYAML(tmplWithArgLines(n+1), nil, true)) {
-		n--
+func TestRevisionDiffCostBoundary(t *testing.T) {
+	// n lines against n other lines: (2n+1)(4n+1)·8 bytes
+	same := func(n int) (string, string) { return strings.Repeat("a\n", n), strings.Repeat("b\n", n) }
+	if revisionTextsTooLarge(same(1023)) {
+		t.Fatal("1023 + 1023 different lines are within 64 MiB")
 	}
-	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWithArgLines(n)}, revisionTemplate{revision: 2, template: tmplWithArgLines(n + 1)})
-	if d.TooLarge || d.Truncated || !strings.Contains(d.Diff, "+") {
-		t.Fatalf("under the limit: toolarge=%v truncated=%v len=%d", d.TooLarge, d.Truncated, len(d.Diff))
+	if !revisionTextsTooLarge(same(1024)) {
+		t.Fatal("1024 + 1024 different lines are past 64 MiB")
 	}
 }
 
-func TestRevisionTextsTooLarge(t *testing.T) {
-	half := strings.Repeat("x\n", RevisionDiffMaxLines/2)
-	if revisionTextsTooLarge(half, half) {
-		t.Fatal("exactly the limit is made")
+func TestRevisionDiffCostLeavesTheSharedHeadAndTail(t *testing.T) {
+	head, tail := strings.Repeat("h\n", 5000), strings.Repeat("t\n", 5000)
+	if got, want := revisionDiffCost(head+"a\n"+tail, head+"b\n"+tail), int64(3)*(2*20002+1)*8; got != want {
+		t.Fatalf("cost %d, want %d", got, want)
 	}
-	if !revisionTextsTooLarge(half, half+"x\n") {
-		t.Fatal("one line over is not made")
+	if got, want := revisionDiffCost("a\n", "a\nb\n"), int64(2)*(2*3+1)*8; got != want {
+		t.Fatalf("cost of an added line %d, want %d", got, want)
+	}
+}
+
+func TestRevisionDiffSlotsHoldTwoAtATime(t *testing.T) {
+	slots := make(chan struct{}, 2)
+	var running, most int32
+	var wg sync.WaitGroup
+	release := make(chan struct{})
+	for i := 0; i < 3; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = inRevisionDiffSlot(context.Background(), slots, func() {
+				n := atomic.AddInt32(&running, 1)
+				for {
+					m := atomic.LoadInt32(&most)
+					if n <= m || atomic.CompareAndSwapInt32(&most, m, n) {
+						break
+					}
+				}
+				<-release
+				atomic.AddInt32(&running, -1)
+			})
+		}()
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := atomic.LoadInt32(&running); got != 2 {
+		t.Fatalf("running at once: %d, want 2", got)
+	}
+	close(release)
+	wg.Wait()
+	if most != 2 {
+		t.Fatalf("most at once: %d, want 2", most)
+	}
+}
+
+func TestRevisionDiffWaitingForASlotEndsWithTheRequest(t *testing.T) {
+	slots := make(chan struct{}, 1)
+	slots <- struct{}{}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	ran := false
+	if err := inRevisionDiffSlot(ctx, slots, func() { ran = true }); err == nil || ran {
+		t.Fatalf("err=%v ran=%v", err, ran)
 	}
 }
