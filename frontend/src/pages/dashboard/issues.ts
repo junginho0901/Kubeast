@@ -15,7 +15,7 @@ export const KIND_ORDER: IssueKind[] = [
 ]
 
 // Rows that name no object the cluster holds, so they open no drawer.
-const NO_DRAWER_KINDS = new Set(['Collector', 'MissingReference'])
+export const NO_DRAWER_KINDS = new Set(['Collector', 'MissingReference'])
 
 export function kindRank(kind: IssueKind): number {
   const i = KIND_ORDER.indexOf(kind)
@@ -37,6 +37,7 @@ export function toIssueItem(issue: ClusterIssue): IssueItem {
     failed: issue.failed,
     events: issue.events,
     apiVersion: issue.api_version,
+    topic: issue.topic,
   }
 }
 
@@ -75,4 +76,16 @@ export function deriveIssues(issues: ClusterIssue[] | undefined, query: string):
     { total: 0, critical: 0, warning: 0, info: 0, all: issues?.length ?? 0 },
   )
   return { sortedIssues, issuesByKind, kinds, issuesSummary }
+}
+
+// Topics in display order; a row the check gave none (the wider check off) is grouped as "other".
+export const TOPIC_ORDER = ['scheduling', 'missing_ref', 'condition', 'workload', 'storage', 'autoscaling', 'node', 'other']
+
+// The same rows grouped by what they are about instead of by kind (the wider check gives each row a topic).
+export function groupByTopic(sorted: IssueItem[]): { topics: string[]; byTopic: Record<string, IssueItem[]> } {
+  const byTopic: Record<string, IssueItem[]> = {}
+  for (const it of sorted) (byTopic[it.topic || 'other'] ??= []).push(it)
+  const rank = (t: string) => { const i = TOPIC_ORDER.indexOf(t); return i === -1 ? TOPIC_ORDER.length : i }
+  const topics = Object.keys(byTopic).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+  return { topics, byTopic }
 }

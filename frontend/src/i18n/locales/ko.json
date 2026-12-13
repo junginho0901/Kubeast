@@ -159,9 +159,13 @@
         "no-readiness-probe": "readiness probe 없이 포트를 여는 컨테이너",
         "terminating-stuck": "종료에서 멈춘 Pod",
         "service-no-endpoints": "고르는 Pod가 없는 Service",
-        "ingress-backend-missing": "없는 Service로 보내는 Ingress"
+        "ingress-backend-missing": "없는 Service로 보내는 Ingress",
+        "no-pdb": "여분 replica가 있는데 PodDisruptionBudget이 없는 워크로드",
+        "no-topology-spread": "replica 3개 이상인데 Node·zone 분산 설정이 없는 워크로드"
       },
       "efficiency": {
+        "orphan-configmap": "어디서도 이름을 부르지 않는 ConfigMap",
+        "orphan-secret": "어디서도 이름을 부르지 않는 Secret",
         "pv-released": "Released 또는 Failed 상태의 PersistentVolume",
         "pvc-unused": "어떤 Pod도 쓰지 않는 Bound PersistentVolumeClaim"
       },
@@ -246,6 +250,10 @@
       "kubeProxyIPVS": "kube-proxy가 ipvs 모드로 동작 (v1.35부터 폐기): 제거되기 전에 nftables(또는 iptables)로 옮기세요",
       "serviceExternalIPs": "spec.externalIPs 사용 ({{ips}}), v1.36 폐기: LoadBalancer나 Ingress를 쓰세요",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 객체: v1.37이 이 버전을 없앱니다 — 업그레이드 전에 v1alpha3/v1beta1로 다시 만드세요",
+      "noPDB": "이 Pod를 고르는 PodDisruptionBudget이 없습니다. drain이 한 번에 모든 replica를 내릴 수 있습니다.",
+      "noTopologySpread": "replica가 3개 이상인데 topology spread constraint도 pod anti-affinity도 없습니다. 한 Node나 한 zone에 몰릴 수 있습니다.",
+      "orphanConfigMap": "어떤 Pod, 워크로드 template, CronJob, Ingress도 이름을 부르지 않습니다.",
+      "orphanSecret": "어떤 Pod, 워크로드 template, CronJob, Ingress도 이름을 부르지 않습니다.",
       "singleReplica": "replica가 하나입니다. drain이나 Node 장애가 나면 워크로드가 내려갑니다.",
       "noReadinessProbe": "포트를 여는 컨테이너에 readinessProbe가 없습니다: {{containers}}",
       "terminatingStuck": "유예 시간이 끝난 뒤 {{after}} 넘게 종료되지 않고 있습니다 ({{node}})",
@@ -2572,6 +2580,17 @@
         "pod": "Pod",
         "missingreference": "Missing references",
         "collector": "수집"
+      },
+      "groupBy": "묶음 기준",
+      "topic": {
+        "scheduling": "Scheduling",
+        "missing_ref": "Missing references",
+        "condition": "Operator conditions",
+        "workload": "Workloads",
+        "storage": "Storage",
+        "autoscaling": "Autoscaling",
+        "node": "Nodes",
+        "other": "기타"
       },
       "severity": {
         "critical": "심각",

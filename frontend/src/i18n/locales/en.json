@@ -159,9 +159,13 @@
         "no-readiness-probe": "Serving containers without a readiness probe",
         "terminating-stuck": "Pods stuck terminating",
         "service-no-endpoints": "Services that select no pod",
-        "ingress-backend-missing": "Ingresses sending to a Service that does not exist"
+        "ingress-backend-missing": "Ingresses sending to a Service that does not exist",
+        "no-pdb": "Workloads with spare replicas and no PodDisruptionBudget",
+        "no-topology-spread": "Three or more replicas with no spread across nodes or zones"
       },
       "efficiency": {
+        "orphan-configmap": "ConfigMaps nothing names",
+        "orphan-secret": "Secrets nothing names",
         "pv-released": "Released or failed PersistentVolumes",
         "pvc-unused": "Bound PersistentVolumeClaims no pod uses"
       },
@@ -246,6 +250,10 @@
       "kubeProxyIPVS": "kube-proxy runs in ipvs mode, deprecated since v1.35: move to nftables (or iptables) before it is removed",
       "serviceExternalIPs": "uses spec.externalIPs ({{ips}}), deprecated in v1.36: prefer a LoadBalancer or Ingress",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 object: v1.37 drops the version — delete or recreate it as v1alpha3/v1beta1 before upgrading",
+      "noPDB": "no PodDisruptionBudget selects its pods: a drain may take every replica at once",
+      "noTopologySpread": "three or more replicas with no topology spread constraint or pod anti-affinity: they may share one node or zone",
+      "orphanConfigMap": "no pod, workload template, CronJob or Ingress names it",
+      "orphanSecret": "no pod, workload template, CronJob or Ingress names it",
       "singleReplica": "one replica: a drain or a node loss takes the workload down",
       "noReadinessProbe": "no readinessProbe on a container that serves a port: {{containers}}",
       "terminatingStuck": "still terminating, more than {{after}} past its grace period ({{node}})",
@@ -2577,6 +2585,17 @@
         "pod": "Pod",
         "missingreference": "Missing references",
         "collector": "Collection"
+      },
+      "groupBy": "Group by",
+      "topic": {
+        "scheduling": "Scheduling",
+        "missing_ref": "Missing references",
+        "condition": "Operator conditions",
+        "workload": "Workloads",
+        "storage": "Storage",
+        "autoscaling": "Autoscaling",
+        "node": "Nodes",
+        "other": "Other"
       },
       "severity": {
         "critical": "CRITICAL",

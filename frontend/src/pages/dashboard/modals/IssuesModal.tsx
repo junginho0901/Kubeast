@@ -15,6 +15,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { buildResourceLink } from '@/utils/resourceLink'
 import type { IssueItem, IssueKind, IssueSeverity } from '../types'
 import { formatAge } from '../utils'
+import { NO_DRAWER_KINDS, groupByTopic } from '../issues'
 import { WINDOW_PAGE, issuesOnPage } from './windowPages'
 
 interface Props {
@@ -80,12 +81,18 @@ export function IssuesModal({
 
   // a new search, window or restart choice, or the window opened again, starts at the first page
   const [page, setPage] = useState(1)
-  useEffect(() => setPage(1), [open, searchQuery, windowMinutes, includeRestartHistory])
-  const shown = issuesOnPage(kinds, issuesByKind, page)
+  // the wider check gives each row a topic: then the rows can be grouped by it instead of by kind
+  const [groupBy, setGroupBy] = useState<'kind' | 'topic'>('kind')
+  useEffect(() => setPage(1), [open, searchQuery, windowMinutes, includeRestartHistory, groupBy])
+  const hasTopics = sortedIssues.some((i) => !!i.topic)
+  const byTopic = groupBy === 'topic' && hasTopics ? groupByTopic(sortedIssues) : null
+  const shown = byTopic ? issuesOnPage(byTopic.topics, byTopic.byTopic, page) : issuesOnPage(kinds, issuesByKind, page)
 
   if (!open) return null
 
-  const kindLabel = (kind: IssueKind) => tr(`dashboard.issues.kind.${kind.toLowerCase()}`, kind)
+  const kindLabel = (kind: IssueKind) => byTopic
+    ? tr(`dashboard.issues.topic.${kind}`, kind)
+    : tr(`dashboard.issues.kind.${kind.toLowerCase()}`, kind)
 
   const issueSeverityLabels: Record<IssueSeverity, string> = {
     critical: tr('dashboard.issues.severity.critical', 'CRITICAL'),
@@ -187,6 +194,24 @@ export function IssuesModal({
             </label>
           </div>
 
+          {hasTopics && (
+            <div className="flex items-center gap-2 mb-3" role="group" aria-label={tr('dashboard.issues.groupBy', 'Group by')}>
+              <span className="text-xs text-slate-400">{tr('dashboard.issues.groupBy', 'Group by')}</span>
+              {(['kind', 'topic'] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  data-testid={`issues-group-${g}`}
+                  aria-pressed={groupBy === g}
+                  onClick={() => setGroupBy(g)}
+                  className={`px-2 py-1 rounded text-xs font-medium transition-colors ${groupBy === g ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
+                >
+                  {g === 'kind' ? 'Kind' : 'Topic'}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -239,7 +264,6 @@ export function IssuesModal({
           ) : (
             <div className="space-y-6">
               {shown.groups.map(({ kind, total: kindTotal, rows: items }) => {
-                const openable = kind !== 'Collector'
                 return (
                   <div key={kind} className="space-y-2" data-testid={`issues-kind-${kind}`}>
                     <div className="flex items-center justify-between">
@@ -249,7 +273,9 @@ export function IssuesModal({
                       </span>
                     </div>
                     <div className="divide-y divide-slate-700 rounded-lg border border-slate-700 overflow-hidden">
-                      {items.map((issue) => (
+                      {items.map((issue) => {
+                        const openable = !NO_DRAWER_KINDS.has(issue.kind)
+                        return (
                         <div
                           key={issue.id}
                           data-testid="issue-row"
@@ -300,7 +326,8 @@ export function IssuesModal({
                             )}
                           </div>
                         </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   </div>
                 )
