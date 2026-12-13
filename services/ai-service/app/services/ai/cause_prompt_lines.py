@@ -32,26 +32,25 @@ def short_tail_on() -> bool:
 
 
 METRICS_FALLBACK = (
-    "- When prometheus_query is not offered, or a call of it is refused or fails, say so in the first line of your answer. "
-    "A latency percentile or a request rate can then come from traces_metrics when it is offered; say that the figure is "
-    "from the traces, not from Prometheus.\n"
+    "- When you need a metric and prometheus_query is not offered, or every call of it was refused or failed, say so in the "
+    "first line of your answer. A latency percentile or a request rate can then come from traces_metrics when it is "
+    "offered; say that the figure is from the traces, not from Prometheus.\n"
 )
 REVERTED = (
-    "- A change that the incident brief or the timeline shows changed again afterwards (changed_again, or a later entry for "
-    "the same object and field) was undone or replaced: it cannot be the cause of a symptom that goes on after that. Look "
-    "at what the later change left in place.\n"
+    "- A change marked changed_again was changed once more after it; one marked reverted had its earlier value put back. "
+    "A reverted change cannot be the cause of a symptom that goes on after that: look at what the later change left in "
+    "place.\n"
 )
 SHORT_TAIL_CALLS = "- Calls that do not depend on one another go out together in one step.\n"
 SHORT_TAIL_BLOCK = (
-    "- Keep the closing block short: one sentence of at most 20 words for each hypothesis, the two calls that settle it "
-    "at most under \"for\" or \"against\", and a few words for \"blocked\". Do not repeat in the text what the server "
-    "lists under your answer.\n"
+    "- Keep the closing block short: one sentence of at most 20 words for each hypothesis and a few words for \"blocked\". "
+    "The main cause's \"for\" holds every call that shows it; each other hypothesis takes two calls at most under \"for\" "
+    "or \"against\". Do not repeat in the text what the server lists under your answer.\n"
 )
 
 
-def rules(*, chat: bool = True) -> str:
-    """The lines of the switches that are on, to go after the mode's rules (cause_mode.RULES); "" with all of them off.
-    `chat`: AI Chat (the closing block is its hypotheses block), else an alert investigation's prompt."""
+def rules() -> str:
+    """The lines of the switches that are on, to go after the mode's rules (cause_mode.RULES); "" with all of them off."""
     out = ""
     if metrics_fallback_on():
         out += METRICS_FALLBACK

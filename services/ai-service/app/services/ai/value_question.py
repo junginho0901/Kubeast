@@ -21,26 +21,31 @@ def on() -> bool:
     return switch.env_on("AI_CAUSE_VALUE_LIGHT") and cause_mode.on()
 
 
+_P = r"(?<![a-z0-9])p ?(?:50|90|95|99)(?!\d)"  # a percentile, not the "p 50" inside "http 500"
 _EN_VALUE = re.compile(
     r"\bhow (?:many|much|long|often|high|low|big|large|slow|fast)\b|"
     r"\bwhich\b[^.?!\n]{0,80}\b(?:most|highest|lowest|least|largest|biggest|smallest|top|slowest|fastest|busiest|worst)\b|"
     r"\b(?:what(?:['’]s| is| are| was| were)?|show|list|give|get|tell|report|rank)\b[^.?!\n]{0,80}"
-    r"\b(?:current|latest|average|avg|mean|median|p ?(?:50|90|95|99)|percentiles?|total|count|number of|rate|ranking|"
+    r"\b(?:current|latest|average|avg|mean|median|percentiles?|total|count|number of|rate|ranking|"
     r"top[ -]?\d+|highest|lowest|most|least|usage|utili[sz]ation)\b|"
-    r"\btop[ -]?\d+\b|\bp ?(?:50|90|95|99)\b|\bpercentiles?\b|\bcount of\b|\bnumber of\b")
+    r"\btop[ -]?\d+\b|\bpercentiles?\b|\bcount of\b|\bnumber of\b|" + _P)
 _KO_VALUE = re.compile(
-    r"몇\s?(?:개|대|번|명|초|분|%|퍼센트)?|얼마(?:나)?|순위|(?:가장|제일)\s?(?:높|낮|많|적|큰|작|느린|빠른|오래)|상위\s?\d*|하위\s?\d*|"
-    r"평균|최대|최소|현재\s?(?:값|수치|사용량|개수)|(?:값|수치|개수|수)(?:은|는|이)?\s?(?:얼마|몇|뭐)|분위|p ?(?:50|90|95|99)")
-# A word of a cause: why, a cause, what is wrong or what happened.
+    r"(?<!지난 )(?<!최근 )몇\s?(?:개|대|번|명|초|분|%|퍼센트)|얼마(?:나)?(?!\s?(?:전|후|뒤|간|동안))|순위|"
+    r"(?:가장|제일)\s?(?:높|낮|많|적|큰|작|느린|빠른|오래)|상위\s?\d+|하위\s?\d+|"
+    r"평균(?!보다)|최대(?!한)|최소(?!한)|현재\s?(?:값|수치|사용량|개수)|(?:값|수치|개수|수)(?:은|는|이)?\s?(?:얼마|몇|뭐)|분위|" + _P)
+# A word of a cause, the same in English and in Korean: why, a cause, what is wrong or what changed, and the words that ask
+# for an inquiry (investigate, diagnose, troubleshoot, debug, a problem, an anomaly, 조사, 진단, 장애, 문제).
 _EN_CAUSE = re.compile(
-    r"\bwhy\b|\broot[ -]?causes?\b|\brca\b|\bcauses? (?:of|for)\b|\bcaused by\b|\bwhat caused\b|\bwhat(?:['’]s| is| was)? causing\b|"
-    r"\bwhat(?:['’]s| is| was)? (?:wrong|broken|going on|the (?:problem|issue|matter|cause))\b|\bwhat went wrong\b|"
-    r"\bwhat happened\b|\banything (?:wrong|broken|failing|unhealthy|off)\b|\bsomething(?:['’]s| is)? (?:wrong|broken|off)\b|"
-    r"\b(?:is|are)\b[^.?!\n]{0,40}\b(?:healthy|wrong|broken)\b|\bunhealthy\b|\b(?:find|figure|work) out why\b")
+    r"\bwhy\b|\broot[ -]?causes?\b|\brca\b|\bcauses?\b|\bcaused\b|\bwhat caused\b|\bwhat(?:['’]s| is| was)? causing\b|"
+    r"\bwhat(?:['’]s| is| was)? (?:wrong|broken|going on|the (?:problem|issue|matter))\b|\bwhat went wrong\b|"
+    r"\bwhat happened\b|\bwhat changed\b|\breasons?\b|\b(?:investigat|diagnos|troubleshoot|debug)\w*|\banomal\w*|"
+    r"\bproblems?\b|\bissues?\b|\banything (?:wrong|broken|failing|unhealthy|off)\b|"
+    r"\bsomething(?:['’]s| is)? (?:wrong|broken|off)\b|\b(?:is|are)\b[^.?!\n]{0,40}\b(?:healthy|wrong|broken)\b|"
+    r"\bunhealthy\b|\b(?:find|figure|work) out why\b")
 _KO_CAUSE = re.compile(
     r"원인|왜|뭐가\s?(?:문제|잘못|이상|깨|고장)|무엇이\s?(?:문제|잘못)|어디가\s?(?:문제|이상|잘못)|무슨\s?문제|뭐\s?때문|때문인지|"
-    r"문제(?:가|는|점이?)?\s?(?:있|없)|이상(?:이|한\s?(?:거|것|곳))?\s?(?:있|없)|건강(?:해|한지|상태)|정상(?:인지|인가|이야)|"
-    r"조사해|진단|트러블\s?슈팅|디버깅|왜\s?이래")
+    r"문제|장애|고장|잘못|비정상|이상(?:이|한\s?(?:거|것|곳))?\s?(?:있|없)|이상\s?징후|건강(?:해|한지|상태)|정상(?:인지|인가|이야)|"
+    r"조사|진단|트러블\s?슈팅|디버깅|뭐가\s?바뀌|무엇이\s?바뀌")
 
 
 def asks_for_a_value(text: Optional[str]) -> bool:
