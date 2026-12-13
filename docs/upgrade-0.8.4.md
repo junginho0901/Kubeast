@@ -67,6 +67,7 @@ With the first rows off, the default, a list screen reads its list and reads it 
 - The heading of a cause answer's ruled-out hypotheses shows in the console's language, whatever language the question was in.
 - Cluster View's pod menu closes on a scroll of the page or of a box holding its pod card, not on any scroll.
 - On Access review, a roles table wider than its box no longer widens the page.
+- Account → Color mode has a fourth choice, High contrast: near-black text on white at 7:1. It is kept in the browser like the other modes and the system's contrast setting does not turn it on. A browser that chose High contrast shows the default colours after a rollback to 0.8.3.
 
 ### 1.5 Metrics and the off list
 

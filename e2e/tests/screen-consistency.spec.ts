@@ -14,13 +14,14 @@ import { sidebarScreens } from './sidebar-screens'
 //   under the sidebar);
 // - the buttons placed in a header row are btn-primary, and buttons with words on them look the same for one job
 //   (a grey Create on the kinds a controller makes, four looks for Delete, three for CSV);
-// - text is readable: axe-core's color-contrast rule (WCAG 2.2 SC 1.4.3, 4.5:1 or 3:1 for large text), on the screens
+// - text is readable: axe-core's color-contrast rule (WCAG 2.2 SC 1.4.3, 4.5:1 or 3:1 for large text; in high contrast
+//   also color-contrast-enhanced, SC 1.4.6, 7:1 or 4.5:1), on the screens
 //   and on a stored AI answer with its tool boxes open (prose-invert was white on the light mode's off-white);
 // - at 1440×900 a table of rows has a list footer in its card and a page with a list footer does not scroll
 //   (list-guard.ts; Access review's tabs once listed 500 accounts down the page and Admin → Users' footer sat two
 //   screens down), also on the Silences tab and test2's GPU screens.
 
-const MODES = ['default', 'dark', 'light'] as const
+const MODES = ['default', 'dark', 'light', 'contrast'] as const
 const XRW = { 'X-Requested-With': 'XMLHttpRequest' }
 const LIST_EXEMPTIONS = readExemptions(JSON.parse(readFileSync(join(__dirname, 'list-guard-exempt.json'), 'utf8')))
 
@@ -48,13 +49,16 @@ async function open(page: Page, path: string, mode: string) {
   expect(await page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')).toBe(mode)
 }
 
-// texts below the contrast WCAG asks for, as "where: text (fg on bg, ratio)"
-async function lowContrast(page: Page, where: string, include?: string) {
-  const builder = new AxeBuilder({ page }).withRules(['color-contrast'])
+// texts below the contrast WCAG asks for, as "where: text (fg on bg, ratio)". High contrast also runs
+// color-contrast-enhanced (7:1, 4.5:1 for large text), which axe leaves off unless a rule id asks for it: `ran` counts
+// the results that name it, so a rule that did not run cannot pass in silence.
+async function lowContrast(page: Page, where: string, include?: string, mode = 'default', ran?: { enhanced: number }) {
+  const builder = new AxeBuilder({ page }).withRules(mode === 'contrast' ? ['color-contrast', 'color-contrast-enhanced'] : ['color-contrast'])
   const result = await (include ? builder.include(include) : builder).analyze()
+  if (ran) ran.enhanced += [...result.passes, ...result.violations, ...result.incomplete].filter((r) => r.id === 'color-contrast-enhanced').length
   return result.violations.flatMap((v) => v.nodes.map((n) => {
     const d = (n.any[0]?.data ?? {}) as { fgColor?: string; bgColor?: string; contrastRatio?: number }
-    return `${where}: ${n.target.join(' ')} (${d.fgColor} on ${d.bgColor}, ${d.contrastRatio}:1)`
+    return `${where}: ${v.id} ${n.target.join(' ')} (${d.fgColor} on ${d.bgColor}, ${d.contrastRatio}:1)`
   }))
 }
 
@@ -211,6 +215,7 @@ test.describe('every screen in every colour mode', () => {
       const headerLooks = new Map<string, string>()
       const jobLooks = new Map<string, Map<string, string>>()
       const unreadable: string[] = []
+      const ran = { enhanced: 0 }
       for (const path of paths) {
         await open(page, path, mode)
         await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
@@ -238,8 +243,9 @@ test.describe('every screen in every colour mode', () => {
           if (!jobLooks.has(job)) jobLooks.set(job, new Map())
           jobLooks.get(job)!.set(b.look, `${path} "${b.text.slice(0, 30)}"`)
         }
-        unreadable.push(...(await lowContrast(page, path)))
+        unreadable.push(...(await lowContrast(page, path, undefined, mode, ran)))
       }
+      if (mode === 'contrast') expect(ran.enhanced, 'color-contrast-enhanced ran on the screens').toBeGreaterThan(0)
       expect(notPrimary, 'header buttons that are not btn-primary').toEqual([])
       expect([...headerLooks.keys()], `header buttons by background / text: ${[...headerLooks.values()].join(', ')}`).toHaveLength(1)
       for (const [job, byLook] of jobLooks) {
@@ -307,7 +313,9 @@ test.describe('every screen in every colour mode', () => {
         await expect(closed).toHaveCount(0)
         await expect(bubble.getByText('NAME READY STATUS')).toBeVisible()
         await expect(bubble.locator('table th').first()).toHaveText('NAME')
-        expect(await lowContrast(page, `${mode} answer`, 'main')).toEqual([])
+        const ran = { enhanced: 0 }
+        expect(await lowContrast(page, `${mode} answer`, 'main', mode, ran)).toEqual([])
+        if (mode === 'contrast') expect(ran.enhanced, 'color-contrast-enhanced ran on the answer').toBeGreaterThan(0)
       } finally {
         await dropSession(page, sessionId)
       }

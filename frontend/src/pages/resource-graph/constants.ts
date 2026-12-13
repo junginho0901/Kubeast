@@ -4,6 +4,7 @@
 // 행동 변화 0 — kind/edge 정의는 그대로 유지.
 
 import type { ResourceGraphEdgeType } from '@/services/api'
+import type { ColorMode } from '@/utils/colorMode'
 
 // Kind → emoji icon
 export const kindIcon: Record<string, string> = {
@@ -42,23 +43,40 @@ export const kindWeight: Record<string, number> = {
 export const pointsUp = (sourceKind: string, targetKind: string) =>
   (kindWeight[sourceKind] || 0) < (kindWeight[targetKind] || 0)
 
-// Status → border color
-export function statusColor(status: string): string {
+// A box's state: the colour it is drawn in and what the Issues filter keeps (warn, error).
+export type NodeState = 'ok' | 'warn' | 'error' | 'other'
+
+const STATE_COLOR: Record<NodeState, string> = { ok: '#22c55e', warn: '#eab308', error: '#ef4444', other: '#64748b' }
+// High contrast: the same states on white, 4:1 or more on the page's grounds (hex, not var(): marker colours and the
+// legend's SVG attributes do not read a variable)
+const STATE_COLOR_CONTRAST: Record<NodeState, string> = { ok: '#15803d', warn: '#a16207', error: '#b91c1c', other: '#475569' }
+
+const stateColors = (mode: ColorMode): Record<NodeState, string> => (mode === 'contrast' ? STATE_COLOR_CONTRAST : STATE_COLOR)
+
+// Status → state
+function statusState(status: string): NodeState {
   const s = status.toLowerCase()
-  if (['running', 'active', 'bound', 'succeeded', 'clusterip', 'nodeport', 'loadbalancer'].some(k => s.includes(k))) return '#22c55e'
-  if (['pending', 'terminating', 'progressing'].some(k => s.includes(k))) return '#eab308'
-  if (['failed', 'error', 'crashloopbackoff', 'imagepullbackoff'].some(k => s.includes(k))) return '#ef4444'
-  return '#64748b'
+  if (['running', 'active', 'bound', 'succeeded', 'clusterip', 'nodeport', 'loadbalancer'].some(k => s.includes(k))) return 'ok'
+  if (['pending', 'terminating', 'progressing'].some(k => s.includes(k))) return 'warn'
+  if (['failed', 'error', 'crashloopbackoff', 'imagepullbackoff'].some(k => s.includes(k))) return 'error'
+  return 'other'
 }
 
-const HEALTH_COLOR: Record<string, string> = { ok: '#22c55e', warn: '#eab308', error: '#ef4444' }
+// Status → border color
+export function statusColor(status: string, mode: ColorMode = 'default'): string {
+  return stateColors(mode)[statusState(status)]
+}
 
-// A box's colour: how the lists draw it (the server's health — a pod's Pods-list colour, a workload's summary
+const HEALTH_STATE: Record<string, NodeState> = { ok: 'ok', warn: 'warn', error: 'error' }
+
+// A box's state: how the lists draw it (the server's health — a pod's Pods-list colour, a workload's summary
 // status), else by its status text (Services, PVCs and the other kinds the lists give no colour).
-export const nodeColor = (n: { status?: string; health?: string }) => HEALTH_COLOR[n.health ?? ''] ?? statusColor(n.status || '')
+export const nodeState = (n: { status?: string; health?: string }): NodeState => HEALTH_STATE[n.health ?? ''] ?? statusState(n.status || '')
+
+export const nodeColor = (n: { status?: string; health?: string }, mode: ColorMode = 'default') => stateColors(mode)[nodeState(n)]
 
 // The Issues filter keeps the boxes drawn yellow or red; the floating chat counts the same ones as problems.
-export const isIssueNode = (n: { status?: string; health?: string }) => ['#eab308', '#ef4444'].includes(nodeColor(n))
+export const isIssueNode = (n: { status?: string; health?: string }) => ['warn', 'error'].includes(nodeState(n))
 
 // Edge type → style
 export const edgeStyles: Record<string, { stroke: string; strokeDasharray?: string; label: string }> = {
@@ -74,6 +92,15 @@ export const edgeStyles: Record<string, { stroke: string; strokeDasharray?: stri
   endpoint_of:    { stroke: '#06b6d4', strokeDasharray: '4 4', label: 'endpoint' },
   sa_used_by:     { stroke: '#f97316', strokeDasharray: '4 4', label: 'uses SA' },
 }
+
+// High contrast lines: Tailwind's 700 (600 for gray) of the same hues, 3:1 or more on white and on #e6eaef
+const EDGE_STROKE_CONTRAST: Record<string, string> = {
+  owns: '#475569', selects: '#1d4ed8', mounts: '#7e22ce', routes: '#15803d', binds: '#c2410c', bound_to: '#a21caf',
+  provisions: '#4b5563', hpa_targets: '#a16207', network_policy: '#b91c1c', endpoint_of: '#0e7490', sa_used_by: '#c2410c',
+}
+
+export const edgeStroke = (type: string, mode: ColorMode = 'default'): string =>
+  (mode === 'contrast' ? EDGE_STROKE_CONTRAST[type] : undefined) ?? (edgeStyles[type] || edgeStyles.owns).stroke
 
 // A line's word on the graph, in the legend and in the filter, in the UI language
 export const edgeLabel = (type: string, tr: (key: string, fallback: string) => string) =>

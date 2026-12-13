@@ -3362,7 +3362,8 @@
       "subtitle": "콘솔 색을 고르세요. 고른 값은 이 브라우저에 저장됩니다.",
       "default": "기본",
       "dark": "다크",
-      "light": "라이트"
+      "light": "라이트",
+      "contrast": "고대비"
     },
     "password": {
       "changed": "비밀번호가 변경되었습니다.",

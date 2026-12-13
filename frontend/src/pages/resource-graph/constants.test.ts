@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { isIssueNode, kindWeight, nodeColor, pointsUp, statusColor } from './constants'
+// @ts-expect-error the checker is a plain script with no types
+import { ratio, tokenColour } from '../../../scripts/token-contrast.mjs'
+import { edgeStroke, edgeStyles, isIssueNode, kindWeight, nodeColor, nodeState, pointsUp, statusColor } from './constants'
+import { lineColorFor } from './traffic'
 
 // Every edge k8s-service draws (internal/k8s/resource_graph*.go), source → target.
 const SERVER_EDGES: Array<[string, string]> = [
@@ -64,5 +67,50 @@ describe('resource graph issues', () => {
     expect(isIssueNode({ status: 'Completed', health: 'ok' })).toBe(false)
     expect(nodeColor({ status: 'Idle' })).toBe('#64748b')
     expect(isIssueNode({ status: 'Idle' })).toBe(false)
+  })
+})
+
+// The graph draws its boxes' borders, its lines and its arrowheads in hex: marker colours and the legend's SVG
+// attributes do not read a variable. High contrast has its own set, 3:1 or more on white and on the selected surface
+// (WCAG 2.2 SC 1.4.11); the other modes draw what they drew.
+const ratioOf = (a: string, b: string) => ratio(tokenColour(a, new Map()), tokenColour(b, new Map()))
+const GROUNDS = ['#ffffff', '#e6eaef']
+
+describe('resource graph colours by mode', () => {
+  it('draws the default, dark and light modes in the values they had', () => {
+    for (const mode of ['default', 'dark', 'light'] as const) {
+      expect(nodeColor({ health: 'ok' }, mode)).toBe('#22c55e')
+      expect(nodeColor({ health: 'warn' }, mode)).toBe('#eab308')
+      expect(nodeColor({ health: 'error' }, mode)).toBe('#ef4444')
+      expect(nodeColor({ status: 'Idle' }, mode)).toBe('#64748b')
+      expect(edgeStroke('owns', mode)).toBe('#94a3b8')
+      expect(edgeStroke('selects', mode)).toBe('#3b82f6')
+      expect(lineColorFor('allowed', mode)).toBe('#10b981')
+    }
+    expect(Object.fromEntries(Object.entries(edgeStyles).map(([k, v]) => [k, v.stroke]))).toEqual({
+      owns: '#94a3b8', selects: '#3b82f6', mounts: '#a855f7', routes: '#22c55e', binds: '#f97316', bound_to: '#d946ef',
+      provisions: '#6b7280', hpa_targets: '#eab308', network_policy: '#ef4444', endpoint_of: '#06b6d4', sa_used_by: '#f97316',
+    })
+  })
+
+  it('keeps every high contrast colour at 3:1 on white and on the selected surface', () => {
+    const colours = [
+      ...(['ok', 'warn', 'error'] as const).map((health) => nodeColor({ health }, 'contrast')),
+      nodeColor({ status: 'Idle' }, 'contrast'),
+      ...Object.keys(edgeStyles).map((type) => edgeStroke(type, 'contrast')),
+      ...(['allowed', 'dropped', 'mixed'] as const).map((s) => lineColorFor(s, 'contrast')),
+    ]
+    expect(colours).toHaveLength(4 + 11 + 3)
+    const under = colours.flatMap((c) => GROUNDS.map((g) => ({ c, g, r: ratioOf(c, g) })).filter((x) => x.r < 3))
+    expect(under).toEqual([])
+  })
+
+  it('names the issues by state, whatever the mode draws', () => {
+    expect(nodeState({ health: 'warn' })).toBe('warn')
+    expect(nodeState({ status: 'CrashLoopBackOff' })).toBe('error')
+    expect(nodeState({ status: 'Running' })).toBe('ok')
+    expect(nodeState({ status: 'Idle' })).toBe('other')
+    expect(isIssueNode({ health: 'warn' })).toBe(true)
+    expect(isIssueNode({ status: 'Running' })).toBe(false)
   })
 })

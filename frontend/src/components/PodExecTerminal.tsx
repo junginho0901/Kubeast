@@ -7,6 +7,7 @@ import '@xterm/xterm/css/xterm.css'
 import { handleUnauthorized } from '@/services/auth'
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { uiLang } from '@/utils/uiLang'
+import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
 import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
@@ -61,6 +62,7 @@ const buildWsUrl = (path: string, params?: Record<string, string>) => {
 
 export default function PodExecTerminal({ podName, namespace, container, command = '/bin/sh', onClose }: PodExecTerminalProps) {
   const { t } = useTranslation()
+  const colorMode = useColorMode()
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -71,6 +73,10 @@ export default function PodExecTerminal({ podName, namespace, container, command
   useEffect(() => {
     tRef.current = t
   }, [t])
+  // a terminal left open follows a change of the colour mode
+  useEffect(() => {
+    if (termRef.current) termRef.current.options.minimumContrastRatio = terminalContrast(colorMode)
+  }, [colorMode])
   const [status, setStatus] = useState<'connecting' | 'connected' | 'error' | 'closed'>('connecting')
   // A terminal the server could not keep (replaced, or the connection dropped) offers a new one; attempt opens it.
   const [ended, setEnded] = useState<TerminalEnd | null>(null)
@@ -83,6 +89,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
     const term = new Terminal({
       cursorBlink: true,
       fontSize: 12,
+      minimumContrastRatio: terminalContrast(getColorMode()),
       theme: {
         background: '#0a0a0a',
         foreground: '#e0e0e0',

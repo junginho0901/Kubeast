@@ -1,3 +1,10 @@
 {
-  "rules": []
+  "rules": [
+    {
+      "screen": "^(default|dark|light) · (/account on |drawer )",
+      "within": "[role=\"radiogroup\"]",
+      "why": "Account's Color mode lists a fourth choice, High contrast, beside the three it had; nothing else on the page changes",
+      "pr": "0.8.4 high contrast colour mode"
+    }
+  ]
 }
