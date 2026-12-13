@@ -303,6 +303,15 @@ ai:
                            # the checks found or a hypothesis left open, with the unread axes in it, and the second check (causeCounterCheck)
                            # comes only while no note was given; each note is one more run that sends every tool result again; no call or
                            # read more; nothing without causeMode; off: the notes are as before
+  causeMetricsFallback: false  # (alpha) with causeMode: when Prometheus cannot be read the answer says so first, and a latency percentile or a
+                           # rate comes from traces_metrics where it is offered; one rule line; nothing without causeMode; off: as before
+  causeReverted: false     # (alpha) with causeMode: the incident brief marks a change that the same object's same field followed (changed_again),
+                           # that change does not put its candidate first, and one rule line says such a change is no cause of a symptom that
+                           # goes on after it; nothing without causeMode; off: as before
+  causeShortTail: false    # (alpha) with causeMode: independent reads go out in one step and, in AI Chat, the closing hypotheses block is asked
+                           # short; two rule lines; nothing without causeMode; off: as before
+  causeValueLight: false   # (alpha) with causeMode, in AI Chat: a question for a value, a ranking or a count with no word of a cause goes without
+                           # the mode (no brief, no notes, no tool limit); nothing without causeMode; off: every cause question goes to the mode
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and
@@ -714,6 +723,10 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.causeNoiseGuard` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeTraceFirst` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` and a trace store (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeOneNote` | true | alpha | Tested: with it off the notes are the bytes they were; with it on one note at most, none for unread axes or objects alone, the second check only while no note was given (unit tests of the note rules). Not yet: the AI evaluation with it off and on, a run on the kind dev install |
+| `ai.causeMetricsFallback` | true | alpha | Tested: off the prompt is the bytes it was, on one rule line follows the mode's rules (unit tests). Not yet: the AI evaluation with it off and on |
+| `ai.causeReverted` | true | alpha | Tested: off the brief and the prompt are as before, on a change the same field followed is marked and does not promote its candidate (unit tests on made-up changes). Not yet: the AI evaluation with it off and on |
+| `ai.causeShortTail` | true | alpha | Tested: off the prompt is the bytes it was, on two rule lines (unit tests). Not yet: the AI evaluation with it off and on, the saved answers' output size |
+| `ai.causeValueLight` | true | alpha | Tested: off every cause question goes to the mode, on 31 questions for a value and 30 with a word of a cause are told apart (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.causeLeanNote` | true | alpha | Tested: the notes with it off are the bytes they were in AI Chat's API-key loop, on a Claude subscription and in an alert investigation, and with it on the note is skipped or asks for the whole answer as described in the API-key loop and on a Claude subscription. Not yet: the AI evaluation with it off and on, alert investigations with it on, the planted instruction cases with it on, a run on the kind dev install |
 | `ai.traceInsights` | false | alpha | The AI evaluation with it off and on where a trace store exists (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.alertRouting` | false | alpha | The AI evaluation with it off and on beside `features.alertStore` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
