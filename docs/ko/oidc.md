@@ -87,6 +87,28 @@ auth:
   - 그 밖의 설치: "관리자가 역할을 부여하면 다시 로그인하세요"
   - 그룹에 따라 역할을 정하는 설치인지는 `GET /api/v1/auth/oidc/config`의 `roles_from_groups`에서 확인할 수 있습니다. `syncRoles`를 켜고 그룹 클레임을 제공하는 공급자를 사용하거나 Google에서 `googleGroups`를 켠 경우에 해당합니다.
 
+### 그룹에서 팀 만들기
+
+`auth.oidc.teamSync.enabled`(기본 꺼짐)를 켜면 로그인할 때마다 그 사람의 그룹이 그 사람의 팀이 됩니다. 이렇게 만든 팀은 SSO 팀이며 Teams 화면에 표시됩니다. 멤버는 공급자가 그 그룹에 넣은 사람이고. 팀은 누가 같은 팀인지만 기록합니다. 역할, 클러스터 권한, 토큰은 바뀌지 않습니다.
+
+- **어떤 그룹이 팀이 되나.** `prefix`와 `mapping`이 둘 다 비어 있으면(기본) 그룹 클레임의 모든 그룹이 값 그대로의 이름으로 팀이 됩니다. 단 `roleMapping`의 그룹과 클러스터 권한 그룹(`clusterGroupPrefix`, `clusterGroupMapping`)은 뺍니다. 둘 중 하나라도 채우면 `prefix`로 시작하는 그룹(값에서 접두를 뗀 나머지가 팀 이름)이나 `mapping`(`"<그룹 값>=<팀 이름>"`)에 적은 그룹만 팀이 됩니다. 값이 이름이 아닐 때(Entra 그룹 ID, Google 그룹 메일은 소문자로 적음)는 `mapping`을 씁니다. `mapping`에 없는 값은 값 그대로가 팀 이름입니다.
+- **그룹은 적을수록 좋습니다.** 공급자가 Kubeast용 그룹만 보내게 하세요. Keycloak은 클라이언트 스코프의 Group Membership 매퍼, Entra는 "Groups assigned to the application"입니다. Keycloak의 "Full group path"를 켜면 값이 `/a/b` 꼴이 됩니다. 이 설정을 바꾸면 모든 값이 바뀌어 팀이 새로 만들어지고 옛 팀의 공유는 쓸 수 없게 됩니다.
+- **한도.** 한 번의 로그인에서 팀이 되는 그룹이 `maxGroups`(기본 200, Entra 토큰 한도와 같음)보다 많으면 그 로그인의 팀 동기화만 건너뛰고 로그인은 그대로 됩니다. 팀 이름은 100자까지이고, 두 그룹이 같은 이름이면 하나만 씁니다. SSO 팀은 모두 1000개까지입니다.
+- **언제.** OIDC 로그인 때만입니다. 그룹에서 빠진 사람은 다음 로그인에 그 팀에서 빠집니다. API 키는 마지막 로그인 때의 팀을 그대로 씁니다. 그룹을 모르면(그룹 클레임이 없거나 Google 조회 실패) 아무것도 바꾸지 않습니다. 동기화가 실패하면 팀은 그대로이고 로그인은 계속되며, 감사 로그에 `user.team.sync` 행(실패나 건너뜀은 `failure`)이 남습니다.
+- **공급자가 사람을 정하는 그룹만.** 누구나 들어갈 수 있는 그룹은 누구나 들어갈 수 있는 팀이 됩니다. 관리자가 멤버를 정하는 그룹만 쓰세요.
+- **손으로는.** SSO 팀에는 사람을 손으로 넣을 수 없고 이름도 못 바꿉니다. 관리자는 지울 수 있고 공유도 같이 없어집니다. 멤버가 다시 로그인하면 새 팀이 만들어지고 옛 공유는 돌아오지 않습니다.
+- **Google과 Entra.** Google은 `googleGroups`, Entra의 그룹 초과는 `entraGroups`가 필요합니다. 둘 다 로그인 때 그룹을 읽고 같은 규칙이 적용됩니다. `GET /api/v1/auth/admin/oidc/groups?email=`은 그 사람이 얻을 팀도 보여 줍니다.
+
+```yaml
+auth:
+  oidc:
+    teamSync:
+      enabled: true
+      prefix: ""                    # mapping도 비어 있으면 역할·클러스터 그룹 빼고 모든 그룹
+      mapping: ["3f1c0a52-0000-0000-0000-000000000000=platform"]
+      maxGroups: 200
+```
+
 ## 4. 공급자별
 
 ### Keycloak

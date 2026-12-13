@@ -150,6 +150,21 @@ auth:
       enabled: false
       graphUrl: https://graph.microsoft.com
       securityGroupsOnly: true
+    # Teams from the sign-in groups: with enabled, each sign-in makes the
+    # person's groups their Teams (shown by the Teams screen as SSO teams);
+    # a group they left is a team left
+    # at the next sign-in. prefix and mapping empty = every group is a team,
+    # except the groups of roleMapping and of the cluster grants. Either set =
+    # only a group that starts with prefix (the team is the rest of the value)
+    # or one named in mapping ("<group value>=<team name>", for an Entra group
+    # ID or a Google group email). maxGroups: more groups than that are teams at
+    # one sign-in and that sign-in's sync is skipped (the sign-in is not).
+    # Off, nothing is read or written.
+    teamSync:
+      enabled: false
+      prefix: ""
+      mapping: []
+      maxGroups: 200
     # Extra NetworkPolicy egress rules for auth-service to reach an issuer the
     # default rules do not cover (443 and 6443 are open to every address; a
     # Keycloak on 8443 or 8080 is not). Raw NetworkPolicyEgressRule entries.

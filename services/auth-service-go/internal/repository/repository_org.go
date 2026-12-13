@@ -51,6 +51,10 @@ func (r *Repository) DeleteOrganization(ctx context.Context, id int) (name strin
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var orgType string
+	// a synced team's memberships go with it; deleting them first counts them for the audit row
+	if err := tx.QueryRow(ctx, `WITH m AS (DELETE FROM auth_user_teams WHERE team_id = $1 RETURNING 1) SELECT count(*) FROM m`, id).Scan(&cleared); err != nil {
+		return "", 0, err
+	}
 	if err := tx.QueryRow(ctx, `DELETE FROM organizations WHERE id = $1 RETURNING type, name`, id).Scan(&orgType, &name); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", 0, nil
@@ -62,7 +66,7 @@ func (r *Repository) DeleteOrganization(ctx context.Context, id int) (name strin
 		if err != nil {
 			return "", 0, err
 		}
-		cleared = tag.RowsAffected()
+		cleared += tag.RowsAffected()
 	}
 	return name, cleared, tx.Commit(ctx)
 }

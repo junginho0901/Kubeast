@@ -325,6 +325,8 @@
   "/api/v1/auth/admin/audit-logs/export": {"excluded": "The same rows as audit_search as a CSV file for a person to keep. A download is the screen's own audited action."},
   "/api/v1/auth/admin/ai-usage": {"tool": "ai_usage", "args": {}},
   "/api/v1/auth/admin/users": {"excluded": "The user management list: user management stays off the AI tools. access_review reads the accounts for whoever holds admin.review.read."},
+  "/api/v1/auth/admin/organizations": {"excluded": "The admin Teams screen's list: user management stays off the AI tools."},
+  "/api/v1/auth/admin/organizations/{id}/members": {"excluded": "The admin Teams screen's member list: user management stays off the AI tools."},
   "/api/v1/auth/admin/oidc/groups": {"excluded": "The group names of the user management form's picker: user management stays off the AI tools."},
   "/api/v1/auth/admin/users/{user_id}/cluster-roles": {"excluded": "One user's roles in the user management window: user management stays off the AI tools. access_review's cluster_roles reads the same grants."},
   "/api/v1/auth/admin/users/{user_id}/cluster-grants": {"excluded": "One user's grants in the user management window: user management stays off the AI tools. access_review's cluster_roles reads the same grants."},

@@ -92,6 +92,15 @@
                 "securityGroupsOnly": {"$ref": "#/definitions/switch"}
               }
             },
+            "teamSync": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "prefix": {"$ref": "#/definitions/text"},
+                "mapping": {"$ref": "#/definitions/listOrText"},
+                "maxGroups": {"type": ["integer", "null"], "minimum": 1}
+              }
+            },
             "egress": {"$ref": "#/definitions/list"}
           }
         },

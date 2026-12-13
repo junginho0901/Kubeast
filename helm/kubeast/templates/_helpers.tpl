@@ -628,6 +628,37 @@ true
 
 
 {{/*
+"true" when auth-service makes Teams from the sign-in groups (auth.oidc.teamSync). A setting that cannot work stops the render:
+an empty prefix and mapping is every group, so the groups of the cluster grants are left out by name, and a prefix or a
+mapping key that reaches into clusterGroupPrefix would make them teams.
+*/}}
+{{- define "kubeast.teamSync" -}}
+{{- with .Values.auth.oidc -}}
+{{- $t := default dict .teamSync -}}
+{{- if and .enabled (dig "enabled" false $t) -}}
+{{- $cg := .clusterGroupPrefix | default "" -}}
+{{- $p := dig "prefix" "" $t | default "" -}}
+{{- if and $p $cg (or (hasPrefix $cg $p) (hasPrefix $p $cg)) -}}
+{{- fail (printf "auth.oidc.teamSync.prefix %q overlaps auth.oidc.clusterGroupPrefix %q: a cluster group would be a team" $p $cg) -}}
+{{- end -}}
+{{- range (dig "mapping" (list) $t) -}}
+{{- $k := (splitList "=" (toString .)) | first | trim -}}
+{{- if and $cg (hasPrefix $cg $k) -}}
+{{- fail (printf "auth.oidc.teamSync.mapping group %q starts with auth.oidc.clusterGroupPrefix %q: a cluster group would be a team" $k $cg) -}}
+{{- end -}}
+{{- end -}}
+{{- if lt (int (dig "maxGroups" 200 $t)) 1 -}}
+{{- fail "auth.oidc.teamSync.maxGroups must be at least 1" -}}
+{{- end -}}
+{{- if and (not .claims.groups) (not .googleGroups.enabled) -}}
+{{- fail "auth.oidc.teamSync needs groups: set auth.oidc.claims.groups, or auth.oidc.googleGroups for Google" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 The gateway's locations of the turned-on modules (modules.<name>.enabled), made from the api of each module's contract,
 files/modules/<name>.yaml: one location per entry, its prefix to http://<service>:<port>, with ^~ so no regex location
 of files/nginx.conf takes its requests. Empty while no turned-on module has an api, as now; console's locations are
