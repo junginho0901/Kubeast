@@ -293,6 +293,25 @@ func eachContainer(tmpl map[string]interface{}, fn func(group, name string, c ma
 	}
 }
 
+// maskArgv replaces m[field], a list of words, with the words as redact.Command masks them.
+func maskArgv(m map[string]interface{}, field string) {
+	list, _ := m[field].([]interface{})
+	argv := make([]string, 0, len(list))
+	for _, w := range list {
+		s, _ := w.(string)
+		argv = append(argv, s)
+	}
+	if len(argv) == 0 {
+		return
+	}
+	masked := redact.Command(argv, revisionMaskOpts)
+	out := make([]interface{}, len(masked))
+	for i, w := range masked {
+		out[i] = w
+	}
+	m[field] = out
+}
+
 // maskedTemplateYAML is the template as YAML with no value in it: the template is copied first, so the revision the
 // caller holds is not changed.
 func maskedTemplateYAML(tmpl map[string]interface{}, changed map[envKey]bool, newer bool) string {
@@ -319,21 +338,24 @@ func maskedTemplateYAML(tmpl map[string]interface{}, changed map[envKey]bool, ne
 			}
 		}
 		for _, field := range []string{"command", "args"} {
-			list, _ := c[field].([]interface{})
-			argv := make([]string, 0, len(list))
-			for _, w := range list {
-				s, _ := w.(string)
-				argv = append(argv, s)
+			maskArgv(c, field)
+		}
+		// an exec probe or lifecycle hook runs a command too
+		for _, probe := range []string{"livenessProbe", "readinessProbe", "startupProbe"} {
+			if p, ok := c[probe].(map[string]interface{}); ok {
+				if ex, ok := p["exec"].(map[string]interface{}); ok {
+					maskArgv(ex, "command")
+				}
 			}
-			if len(argv) == 0 {
-				continue
+		}
+		if lc, ok := c["lifecycle"].(map[string]interface{}); ok {
+			for _, hook := range []string{"postStart", "preStop"} {
+				if h, ok := lc[hook].(map[string]interface{}); ok {
+					if ex, ok := h["exec"].(map[string]interface{}); ok {
+						maskArgv(ex, "command")
+					}
+				}
 			}
-			masked := redact.Command(argv, revisionMaskOpts)
-			out := make([]interface{}, len(masked))
-			for i, w := range masked {
-				out[i] = w
-			}
-			c[field] = out
 		}
 	})
 	text, err := yaml.Marshal(cp)

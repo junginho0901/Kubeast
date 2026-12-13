@@ -90,6 +90,30 @@ func TestRevisionDiffMarksAChangedValueOfASecretLookingName(t *testing.T) {
 	}
 }
 
+func TestRevisionDiffNeverCarriesAValueOfAnExecProbeOrHook(t *testing.T) {
+	withExec := func(secret string) map[string]interface{} {
+		tm := tmplWith("web:1", "same-value-1", "--port=80")
+		c := tm["spec"].(map[string]interface{})["containers"].([]interface{})[0].(map[string]interface{})
+		cmd := func() map[string]interface{} {
+			return map[string]interface{}{"exec": map[string]interface{}{"command": []interface{}{"check", "--password=" + secret}}}
+		}
+		c["livenessProbe"], c["readinessProbe"], c["startupProbe"] = cmd(), cmd(), cmd()
+		c["lifecycle"] = map[string]interface{}{"postStart": cmd(), "preStop": cmd()}
+		return tm
+	}
+	d := compareRevisions(
+		revisionTemplate{revision: 1, template: withExec("probeSecretOLD123")},
+		revisionTemplate{revision: 2, template: withExec("probeSecretNEW456")})
+	for _, bad := range []string{"probeSecretOLD123", "probeSecretNEW456"} {
+		if strings.Contains(d.Diff, bad) {
+			t.Fatalf("diff holds %q:\n%s", bad, d.Diff)
+		}
+	}
+	if d.Identical || !d.MaskedOnly {
+		t.Fatalf("a change only in masked exec words reads as masked-only: %+v", d)
+	}
+}
+
 func TestRevisionDiffDoesNotChangeTheTemplates(t *testing.T) {
 	a := tmplWith("web:1", "keepme-value-1", "--port=80")
 	compareRevisions(revisionTemplate{revision: 1, template: a}, revisionTemplate{revision: 2, template: tmplWith("web:2", "x-value-two", "--port=80")})
