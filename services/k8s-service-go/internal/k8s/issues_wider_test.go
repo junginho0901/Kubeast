@@ -18,6 +18,15 @@ func TestSchedulingWhy(t *testing.T) {
 		{"0/3 nodes are available: 1 node(s) didn't match Pod's node affinity/selector, 2 Insufficient memory.", "not enough memory (2 of 3 nodes); node selector or affinity does not match (1 of 3 nodes)"},
 		{"0/2 nodes are available: 2 node(s) had untolerated taint {a: b}, {c: d}.", "taints the pod does not tolerate (2 of 2 nodes)"},
 		{"0/4 nodes are available: 4 something new the scheduler says.", ""},
+		// kube-scheduler v1.37 wording (README "Scheduler messages")
+		{"0/5 nodes are available: 2 Insufficient cpu, 3 Too many pods.", "node pod limit reached (3 of 5 nodes); not enough CPU (2 of 5 nodes)"},
+		{"0/3 nodes are available: 3 node(s) didn't satisfy existing pods anti-affinity rules.", "anti-affinity rules of pods already there (3 of 3 nodes)"},
+		{"0/3 nodes are available: 3 node(s) didn't match pod anti-affinity rules.", "pod anti-affinity rules (3 of 3 nodes)"},
+		{"0/3 nodes are available: 1 node(s) didn't match PersistentVolume's node affinity, 2 node(s) were unschedulable.", "node cordoned (2 of 3 nodes); volume is bound to other nodes (1 of 3 nodes)"},
+		// a PreFilter reason has no count and holds for every node
+		{"0/5 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/5 nodes are available: 5 Preemption is not helpful for scheduling.", "claim not bound (5 of 5 nodes)"},
+		// a part it does not read stays as written beside the parts it does
+		{"0/5 nodes are available: 3 Insufficient cpu, 2 node(s) had a new problem.", "not enough CPU (3 of 5 nodes); node(s) had a new problem (2 of 5 nodes)"},
 		{"pod has unbound immediate PersistentVolumeClaims", ""},
 		{"", ""},
 	}

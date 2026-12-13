@@ -85,6 +85,7 @@ var schedulingClasses = []struct{ contains, class string }{
 	{"Insufficient cpu", "not enough CPU"},
 	{"Insufficient memory", "not enough memory"},
 	{"Insufficient ephemeral-storage", "not enough ephemeral storage"},
+	{"Too many pods", "node pod limit reached"},
 	{"Insufficient pods", "node pod limit reached"},
 	{"Insufficient nvidia.com/gpu", "not enough GPUs"},
 	{"Insufficient", "not enough of a requested resource"},
@@ -92,7 +93,13 @@ var schedulingClasses = []struct{ contains, class string }{
 	{"node affinity/selector", "node selector or affinity does not match"},
 	{"didn't match Pod's node affinity", "node selector or affinity does not match"},
 	{"volume node affinity", "volume is bound to other nodes"},
+	{"PersistentVolume's node affinity", "volume is bound to other nodes"},
+	{"available persistent volumes to bind", "no available volume to bind"},
+	{"enough free storage", "not enough free storage"},
+	{"no available volume zone", "volume zone does not match"},
+	{"max volume count", "node volume limit reached"},
 	{"unbound immediate PersistentVolumeClaims", "claim not bound"},
+	{"existing pods anti-affinity", "anti-affinity rules of pods already there"},
 	{"pod anti-affinity", "pod anti-affinity rules"},
 	{"pod affinity", "pod affinity rules"},
 	{"topology spread", "topology spread constraints"},
@@ -102,18 +109,22 @@ var schedulingClasses = []struct{ contains, class string }{
 
 // schedulingWhy reads the scheduler's message ("0/5 nodes are available: 2 Insufficient cpu, ...") into what stops
 // the pod and on how many nodes: "not enough CPU (3 of 5 nodes); taints the pod does not tolerate (2 of 5)". It
-// returns "" for a message it does not read, which the row then keeps as it was. A node counted under two reasons is
-// counted under both, as the scheduler lists them.
+// returns "" for a message none of whose parts it reads, which the row then keeps as it was; a part it does not read
+// beside parts it does stays in the text as the scheduler wrote it (its leading count taken off). A part with no count
+// (a PreFilter reason, which holds for every node) counts all N nodes. A node counted under two reasons is counted
+// under both, as the scheduler lists them. The parts are those of kube-scheduler v1.37 (README "Scheduler messages").
 func schedulingWhy(message string) string {
 	m := unschedulableCounts.FindStringSubmatch(strings.TrimSpace(message))
 	if m == nil {
 		return ""
 	}
 	total := m[1]
+	allNodes, _ := strconv.Atoi(total)
 	counts := map[string]int{}
 	var order []string
+	known := false
 	for _, seg := range splitSchedulerReasons(preemptionTail.ReplaceAllString(m[2], "")) {
-		n := 1
+		n := allNodes
 		if c := leadingCount.FindStringSubmatch(seg); c != nil {
 			n, _ = strconv.Atoi(c[1])
 		}
@@ -121,18 +132,22 @@ func schedulingWhy(message string) string {
 		for _, k := range schedulingClasses {
 			if strings.Contains(seg, k.contains) {
 				class = k.class
+				known = true
 				break
 			}
 		}
 		if class == "" {
-			continue
+			class = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(leadingCount.ReplaceAllString(seg, "")), "."))
+			if class == "" {
+				continue
+			}
 		}
 		if _, seen := counts[class]; !seen {
 			order = append(order, class)
 		}
 		counts[class] += n
 	}
-	if len(order) == 0 {
+	if !known {
 		return ""
 	}
 	sort.SliceStable(order, func(i, j int) bool { return counts[order[i]] > counts[order[j]] })
