@@ -284,7 +284,7 @@ def _room(turn: Any, steps_left: int) -> str:
     tool to read with."""
     from app.services.ai import cause_mode
 
-    if turn.notes >= cause_mode.MAX_NOTES:
+    if turn.notes >= cause_mode.max_notes():
         return "no_note_left"
     if steps_left < 2:
         return "no_call_left"
