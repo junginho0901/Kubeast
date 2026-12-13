@@ -503,7 +503,10 @@
   - 화면의 네임스페이스 선택기에는 부여된 네임스페이스만 표시합니다. 권한 없음 안내에는 "이 클러스터에서는 네임스페이스 a, b만"이 붙으며, 실시간 갱신도 네임스페이스별로 구독합니다. 클러스터 범위 종류는 클러스터 RBAC이 사용자의 list를 허용하면 구독 하나로 따라가고, 허용하지 않으면 해당 목록을 볼 수 있는 화면에서 위 안내를 표시합니다. 부여 범위로 좁혀 답하는 Namespace 목록도 같습니다.
   - `features.prometheus.namespaceScopedReads`를 켜면(alpha, 기본 꺼짐) `/prometheus/query`·`query_range`·`metrics`·`labels`와 AI 도구 `prometheus_query`·`prometheus_metrics`·`prometheus_labels`가 네임스페이스로 한정된 권한을 거절하지 않고 답하며, 이 AI 도구는 `namespace` 없이도 됩니다.
     - k8s-service가 질의를 파싱해 모든 셀렉터에 질의가 가진 매처와 함께 `namespace=~"<권한의 네임스페이스>"`를 더하므로, 권한 밖 네임스페이스를 지정한 질의는 아무것도 고르지 못합니다. PromQL이 아닌 질의는 통째로 거절합니다. 메트릭 이름과 라벨 값은 그 네임스페이스의 시리즈에서만 나열합니다.
-    - `namespace` 라벨이 없는 시리즈(노드·클러스터 단위)는 보이지 않아 노드 단위 질의는 빈 답입니다. 규칙·타깃·`/gpu/metrics`·알림 저장소는 계속 거절합니다. 콘솔 드로어는 전과 같이 전체 클러스터 권한이 필요하다고 안내합니다.
+    - 한정된 권한이 보는 것은 `namespace` 라벨이 자기 네임스페이스인 시리즈입니다. 이 라벨은 수집 설정이 붙이며, Prometheus Operator의 ServiceMonitor는 수집 대상 파드의 네임스페이스를 답니다. 그래서 exporter가 도는 네임스페이스(예: `monitoring`·`kube-system`)를 받은 사용자는 그 exporter가 내는 노드·클러스터 전체 값(node exporter·kube-state-metrics·Hubble 흐름)도 봅니다. exporter 네임스페이스 권한은 클러스터 전체 지표를 봐도 되는 사람에게만 주십시오.
+    - PromQL이 아닌 질의, 그리고 이 파서가 받지 않는 함수(실험 함수 `info`·`limitk`·`sort_by_label`)를 쓴 질의는 통째로 거절합니다. 메트릭 이름과 라벨 값은 저장소의 label API `match[]` 인자로 읽으므로 저장소가 이를 지원해야 하며, 무시하는 저장소는 모든 네임스페이스의 이름을 나열합니다.
+    - 스위치를 켜면 그 호출자의 모든 Prometheus 읽기가 좁혀지므로 화면 두 곳이 달라집니다. Resource Graph의 네트워크 선(Hubble 지표는 `namespace`가 아니라 `source_namespace`·`destination_namespace`에 네임스페이스를 둠)은 한정된 권한에 `no_metrics`로 답하고, 토큰이 알림의 네임스페이스로 한정되는 알림 조사는 Prometheus 도구 셋을 새로 받습니다. `exported_namespace` 라벨은 맞추지 않습니다(그 라벨이 없는 시리즈가 모두 사라지기 때문).
+    - 규칙·타깃·`/gpu/metrics`·알림 저장소는 계속 거절합니다. 콘솔 드로어는 전과 같이 전체 클러스터 권한이 필요하다고 안내합니다.
   - 외부 메트릭 저장소는 Kubeast 자격으로 읽으므로 클러스터 RBAC이 호출자를 볼 수 없습니다. 따라서 읽으려면 해당 클러스터의 `resource.pod.read`가 필요하며 로그 저장소도 같습니다. API 서버 프록시로 읽는 경로는 클러스터가 판단합니다.
   - Access Review 보고서와 CSV에 `namespaces` 열을 포함합니다.
 - SSO 그룹 → 역할: OIDC 공급자가 주는 그룹을 다음과 같이 역할로 바꿉니다. `syncRoles`를 켜면 로그인할 때마다 다시 맞춥니다.

@@ -32,7 +32,7 @@ func promClusterWide(w http.ResponseWriter, r *http.Request) bool {
 // promNamespaceRead is promClusterWide for the reads that can be narrowed to a grant's namespaces — a query, the metric
 // names and the label values — and passes a caller whose grant is limited to namespaces when
 // PROMETHEUS_NAMESPACE_SCOPED_READS is on: k8s.Service then adds namespace=~"<grant>" to every selector of that caller's
-// reads (k8s.callerNamespaces), so no series outside the grant is read. Off, it is promClusterWide. Rules and scrape
+// reads (k8s.promGrantNamespaces), so no series outside the grant is read. Off, it is promClusterWide. Rules and scrape
 // targets name no namespace to narrow by and stay on promClusterWide.
 func promNamespaceRead(w http.ResponseWriter, r *http.Request) bool {
 	if k8s.PrometheusNamespaceScopedOn() {

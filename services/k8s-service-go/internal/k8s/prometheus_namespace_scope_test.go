@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
@@ -52,6 +53,9 @@ func TestInjectNamespacesReachesEverySelector(t *testing.T) {
 		`label_replace(up, "namespace", "shop", "", "")`,
 		`absent(up) or vector(1)`,
 		`up and ignoring(namespace) kube_pod_info`,
+		`a unless b`,
+		`topk(scalar(x), y)`,
+		`absent_over_time(up[5m])`,
 		`sum by (namespace) (topk(5, up))`,
 		`scalar(sum(up)) * on() group_left() up`,
 		`x{namespace="other"}`,
@@ -110,8 +114,10 @@ func TestInjectedNamespaceMatcherIsAnIntersection(t *testing.T) {
 		}
 	}
 	// no series can satisfy namespace="other" and namespace="shop" at once
-	if ms[0].Matches("shop") && ms[1].Matches("shop") && ms[0].Matches("other") && ms[1].Matches("other") {
-		t.Fatal("a series of either namespace satisfies both")
+	for _, v := range []string{"other", "shop", "", "x"} {
+		if ms[0].Matches(v) && ms[1].Matches(v) {
+			t.Fatalf("a series of namespace %q satisfies both matchers", v)
+		}
 	}
 }
 
@@ -205,5 +211,139 @@ func TestCallerNamespacesNeedsTheSwitchAndALimitedGrant(t *testing.T) {
 	}
 	if promGrantNamespaces(cluster.WithID(context.Background(), "self")) != nil {
 		t.Fatal("a read with no caller was narrowed")
+	}
+}
+
+// What the store is asked, through the service layer, for a caller of each kind.
+const nsHostile = `up{namespace="other"} or {__name__=~".+"}`
+
+var nsGrant = []string{"shop", "cart"}
+
+func nsStore() *fakeStore {
+	return &fakeStore{paths: map[string]string{
+		"/api/v1/query":                  `{"resultType":"vector","result":[]}`,
+		"/api/v1/query_range":            `{"resultType":"matrix","result":[]}`,
+		"/api/v1/label/__name__/values":  `["up"]`,
+		"/api/v1/labels":                 `["namespace"]`,
+		"/api/v1/label/namespace/values": `["shop"]`,
+		"/api/v1/metadata":               `{}`,
+	}}
+}
+
+func nsCtx(grant bool) context.Context {
+	p := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"*": {"resource.pod.read"}}}
+	if grant {
+		p.Namespaces = map[string][]string{"default": nsGrant}
+	}
+	// no cluster in the context: the default bundle, whose grant key is "default"
+	return auth.WithPayload(context.Background(), p)
+}
+
+func allSelectorsHoldTheGrant(t *testing.T, what, q string) {
+	t.Helper()
+	sels := selectorsOf(t, q)
+	if len(sels) == 0 {
+		t.Fatalf("%s: no selector in %q", what, q)
+	}
+	for i, ms := range sels {
+		if !hasGrant(ms, nsGrant) {
+			t.Errorf("%s: selector %d of %q has no grant matcher: %v", what, i, q, ms)
+		}
+	}
+}
+
+// Four reads of a limited caller, with the switch on, send the store a query or match[] whose every selector holds the
+// grant's matcher.
+func TestLimitedCallerReadsSendTheStoreOnlyNarrowedSelectors(t *testing.T) {
+	t.Setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", "true")
+	ctx := nsCtx(true)
+	f := nsStore()
+	s := storeService(t, f, "")
+	if _, err := s.PrometheusInstantCut(ctx, nsHostile, 10); err != nil {
+		t.Fatal(err)
+	}
+	allSelectorsHoldTheGrant(t, "query", f.last("/api/v1/query").Get("query"))
+	now := time.Now()
+	if _, err := s.PrometheusQueryRangeCut(ctx, nsHostile, now.Add(-time.Hour), now, 60, 10); err != nil {
+		t.Fatal(err)
+	}
+	allSelectorsHoldTheGrant(t, "query_range", f.last("/api/v1/query_range").Get("query"))
+	if _, _, err := s.PrometheusMetricNames(ctx, "", 10); err != nil {
+		t.Fatal(err)
+	}
+	allSelectorsHoldTheGrant(t, "metrics", f.last("/api/v1/label/__name__/values").Get("match[]"))
+	if _, err := s.PrometheusLabels(ctx, "namespace", `up{namespace="other"}`, time.Hour, 10); err != nil {
+		t.Fatal(err)
+	}
+	allSelectorsHoldTheGrant(t, "labels", f.last("/api/v1/label/namespace/values").Get("match[]"))
+	if _, err := s.PrometheusLabels(ctx, "", "", time.Hour, 10); err != nil {
+		t.Fatal(err)
+	}
+	allSelectorsHoldTheGrant(t, "label names", f.last("/api/v1/labels").Get("match[]"))
+}
+
+// A caller whose grant spans the cluster is sent on as written, byte for byte.
+func TestWholeClusterCallerReadsAreSentAsWritten(t *testing.T) {
+	t.Setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", "true")
+	ctx := nsCtx(false)
+	f := nsStore()
+	s := storeService(t, f, "")
+	if _, err := s.PrometheusInstantCut(ctx, nsHostile, 10); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.last("/api/v1/query").Get("query"); got != nsHostile {
+		t.Fatalf("query changed: %q", got)
+	}
+	now := time.Now()
+	if _, err := s.PrometheusQueryRangeCut(ctx, nsHostile, now.Add(-time.Hour), now, 60, 10); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.last("/api/v1/query_range").Get("query"); got != nsHostile {
+		t.Fatalf("query_range changed: %q", got)
+	}
+	if _, _, err := s.PrometheusMetricNames(ctx, "", 10); err != nil {
+		t.Fatal(err)
+	}
+	if q := f.last("/api/v1/label/__name__/values"); q.Has("match[]") {
+		t.Fatalf("match[] added: %v", q)
+	}
+}
+
+// A query that does not parse never reaches the store for a limited caller.
+func TestLimitedCallerWithAnUnparseableQueryAsksTheStoreNothing(t *testing.T) {
+	t.Setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", "true")
+	ctx := nsCtx(true)
+	f := nsStore()
+	s := storeService(t, f, "")
+	if _, err := s.PrometheusInstantCut(ctx, `sum(`, 10); !errors.Is(err, ErrBadQuery) {
+		t.Fatalf("instant: %v", err)
+	}
+	now := time.Now()
+	if _, err := s.PrometheusQueryRangeCut(ctx, `sum(`, now.Add(-time.Hour), now, 60, 10); !errors.Is(err, ErrBadQuery) {
+		t.Fatalf("range: %v", err)
+	}
+	if _, err := s.PrometheusLabels(ctx, "namespace", `sum(`, time.Hour, 10); err == nil {
+		t.Fatal("labels: no error")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.reqs) != 0 {
+		t.Fatalf("the store was asked %d times", len(f.reqs))
+	}
+}
+
+// With the switch off the service layer does not narrow (the handler refuses the caller before it gets here); on, it does.
+func TestSwitchDecidesWhetherTheServiceNarrows(t *testing.T) {
+	ctx := nsCtx(true)
+	for on, want := range map[string]bool{"": false, "true": true} {
+		t.Setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", on)
+		f := nsStore()
+		s := storeService(t, f, "")
+		if _, err := s.PrometheusInstantCut(ctx, "up", 10); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(f.last("/api/v1/query").Get("query"), "namespace"); got != want {
+			t.Fatalf("switch %q: narrowed = %v", on, got)
+		}
 	}
 }

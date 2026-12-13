@@ -234,8 +234,9 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	features := map[string]interface{}{
 		"prometheus": map[string]interface{}{
 			"enabled": k8s.PrometheusFeatureEnabled(),
-			// the cluster has a Prometheus and the caller's grant on it is limited to namespaces: the Prometheus reads
-			// refuse it (promClusterWide), which the drawers say instead of leaving their metrics out
+			// the cluster has a Prometheus and the caller's grant on it is limited to namespaces: the drawers' metrics
+			// are refused it (promClusterWide; with namespaceScopedReads on the query reads are narrowed instead, the
+			// drawers still say it), which they say instead of leaving their metrics out
 			"namespaceLimited": len(promScope(r)) > 0 && h.svc.PrometheusAvailable(r.Context()),
 		},
 		"gitops": map[string]interface{}{

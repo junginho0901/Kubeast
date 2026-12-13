@@ -1404,9 +1404,12 @@ features:
     # reads that cluster's Prometheus — queries, metric names, label values,
     # and the AI's prometheus_query, prometheus_metrics, prometheus_labels —
     # narrowed to those namespaces (k8s-service adds namespace=~"<grant>" to
-    # every selector; series with no namespace label, as a node's, are not
-    # seen). Rules, targets and alerts stay refused to such a grant. false: all
-    # of them are refused to it, as before.
+    # every selector). It sees the series whose namespace label is its own, and
+    # that label is set by the scrape config: a grant on the namespace an
+    # exporter runs in (monitoring, kube-system) also sees the node-wide values
+    # that exporter reports, so give those namespaces only to people who may
+    # see cluster-wide metrics. Rules, targets and alerts stay refused to such
+    # a grant. false: all of them are refused to it, as before.
     # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
     namespaceScopedReads: false
     clusterLabel: cluster
