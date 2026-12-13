@@ -151,3 +151,26 @@ def test_long_line_secret_is_still_masked():
     assert "xxxxxxxx" not in out
     url = "postgres://u:" + "p" * 150_000 + "@host/db"
     assert "ppppppp" not in redact.redact_text(url, redact.Options())[0]
+
+
+# The earlier order of the key-value value's branches (commit 09879c8ea put the single comma first): the comma runs were
+# tried first and a line of trailing commas was read again once per comma. The test puts that order back in the pattern
+# and asks for the slowness, so a timing test above that no longer fails on it is found here.
+_KV_VALUE_COMMA_RUNS_FIRST = r'''(?:[^"\r\n \t,]++|[ \t,]++(?=[^"\r\n \t,])|[ \t,]++(?=")|[ \t]*+,(?=[ \t]*+,))*+'''
+
+
+def _timed(pattern, text):
+    t0 = time.perf_counter()
+    pattern.sub("", text)
+    return time.perf_counter() - t0
+
+
+def test_key_value_comma_order_mutant_is_found_by_the_timing_inputs():
+    assert redact._KV_VALUE in redact._KEY_VALUE_LINE.pattern
+    mutant = re.compile(redact._KEY_VALUE_LINE.pattern.replace(redact._KV_VALUE, _KV_VALUE_COMMA_RUNS_FIRST), re.M)
+    assert mutant.pattern != redact._KEY_VALUE_LINE.pattern
+    text = "password: a" + "," * 20_000
+    mutant_time = _timed(mutant, text)
+    real_time = _timed(redact._KEY_VALUE_LINE, text)
+    assert mutant_time > 1.0, mutant_time  # the limit the timing tests above hold the real pattern under
+    assert real_time < mutant_time / 10, (real_time, mutant_time)
