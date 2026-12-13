@@ -7,7 +7,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	policyv1 "k8s.io/api/policy/v1"
+	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 var oldEnough = hygieneNow.Add(-72 * time.Hour)
@@ -59,7 +61,7 @@ func TestOrphans_OnlyWhatNothingNames(t *testing.T) {
 }
 
 func TestOrphans_NotJudgedWhenAUsesListFailed(t *testing.T) {
-	for _, list := range []string{"pods", "deployments", "statefulsets", "daemonsets", "cronjobs", "ingresses"} {
+	for _, list := range []string{"pods", "deployments", "statefulsets", "daemonsets", "cronjobs", "jobs", "serviceaccounts", "ingresses", "gateways", "storageclasses", "persistentvolumes"} {
 		in := orphanInput()
 		in.Failed[list] = true
 		rep := EvaluateHygiene(in, HygieneOptions{Now: hygieneNow, Reliability: true})
@@ -75,6 +77,54 @@ func TestOrphans_NotJudgedWhenAUsesListFailed(t *testing.T) {
 	}
 }
 
+// What a Gateway, a ServiceAccount, a Job, a PersistentVolume or a StorageClass names is used.
+func TestOrphans_OtherWaysToNameASecretCount(t *testing.T) {
+	in := orphanInput()
+	in.Secrets = append(in.Secrets, obj1("a", "gw-tls"), obj1("a", "sa-pull"), obj1("a", "job-sec"), obj1("a", "csi-node"), obj1("a", "sc-prov"), obj1("b", "sc-any"), obj1("a", "still-orphan"))
+	in.Workloads.useName("Secret", "a", "sa-pull")
+	in.Workloads.use("a", corev1.PodSpec{Containers: []corev1.Container{{Name: "c", EnvFrom: []corev1.EnvFromSource{{SecretRef: &corev1.SecretEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "job-sec"}}}}}}})
+	gw := &unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"namespace": "a", "name": "gw"},
+		"spec": map[string]interface{}{"listeners": []interface{}{
+			map[string]interface{}{"tls": map[string]interface{}{"certificateRefs": []interface{}{map[string]interface{}{"name": "gw-tls"}, map[string]interface{}{"kind": "ConfigMap", "name": "not-a-secret"}}}}}}}}
+	in.ExtraUses = map[string]bool{}
+	for _, u := range gatewayUses(gw) {
+		in.ExtraUses[u] = true
+	}
+	sc := storagev1.StorageClass{Parameters: map[string]string{
+		"csi.storage.k8s.io/provisioner-secret-name": "sc-prov", "csi.storage.k8s.io/provisioner-secret-namespace": "a",
+		"csi.storage.k8s.io/node-stage-secret-name": "sc-any", "csi.storage.k8s.io/node-stage-secret-namespace": "${pvc.namespace}",
+		"csi.storage.k8s.io/controller-expand-secret-name": "${pvc.name}"}}
+	for _, u := range storageClassUses(sc) {
+		in.ExtraUses[u] = true
+	}
+	in.PVs = []corev1.PersistentVolume{{Spec: corev1.PersistentVolumeSpec{PersistentVolumeSource: corev1.PersistentVolumeSource{CSI: &corev1.CSIPersistentVolumeSource{
+		NodePublishSecretRef: &corev1.SecretReference{Namespace: "a", Name: "csi-node"}}}}}}
+	rep := EvaluateHygiene(in, HygieneOptions{Now: hygieneNow, Reliability: true, ExcludeNamespaces: []string{"kube-system"}})
+	secrets := relFindings(rep, "efficiency.orphan-secret")
+	if len(secrets) != 2 || secrets[0].Name != "sec-orphan" || secrets[1].Name != "still-orphan" {
+		t.Fatalf("orphan Secrets = %+v", secrets)
+	}
+}
+
+// A claim a Job or CronJob template mounts is used while no pod of it exists.
+func TestPVCUnused_ATemplatesClaimIsUsed(t *testing.T) {
+	w := &workloadSummary{}
+	w.use("a", corev1.PodSpec{Volumes: []corev1.Volume{{Name: "b", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "backup"}}}}})
+	claim := func(name string) corev1.PersistentVolumeClaim {
+		return corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Namespace: "a", Name: name, CreationTimestamp: metav1.NewTime(oldEnough)},
+			Status: corev1.PersistentVolumeClaimStatus{Phase: corev1.ClaimBound}}
+	}
+	in := HygieneInput{Failed: map[string]bool{}, Workloads: w, PVCs: []corev1.PersistentVolumeClaim{claim("backup"), claim("idle")}}
+	rows := relFindings(EvaluateHygiene(in, HygieneOptions{Now: hygieneNow, Reliability: true}), "efficiency.pvc-unused")
+	if len(rows) != 1 || rows[0].Name != "idle" {
+		t.Fatalf("pvc-unused = %+v", rows)
+	}
+	in.Failed["jobs"] = true
+	if rows := relFindings(EvaluateHygiene(in, HygieneOptions{Now: hygieneNow, Reliability: true}), "efficiency.pvc-unused"); len(rows) != 0 {
+		t.Fatalf("a Job list that failed still judged: %+v", rows)
+	}
+}
+
 func TestNamedObjectOf_SkipsWhatIsNotTheCallersToRemove(t *testing.T) {
 	cases := map[string]metav1.ObjectMeta{
 		"owned":     {Name: "x", OwnerReferences: []metav1.OwnerReference{{Kind: "Thing"}}},
@@ -82,6 +132,7 @@ func TestNamedObjectOf_SkipsWhatIsNotTheCallersToRemove(t *testing.T) {
 		"helmLabel": {Name: "x", Labels: map[string]string{"owner": "helm"}},
 		"rootCA":    {Name: "kube-root-ca.crt"},
 		"saToken":   {Name: "x", Annotations: map[string]string{"kubernetes.io/service-account.name": "robot"}},
+		"certMgr":   {Name: "web-tls", Annotations: map[string]string{"cert-manager.io/certificate-name": "web"}},
 	}
 	for name, m := range cases {
 		if !namedObjectOf(&m).Skip {

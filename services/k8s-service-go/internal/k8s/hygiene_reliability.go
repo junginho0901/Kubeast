@@ -174,13 +174,22 @@ func specRefs(spec corev1.PodSpec, fn func(kind, name string)) {
 	}
 }
 
+func (w *workloadSummary) useName(kind, namespace, name string) {
+	if w.used == nil {
+		w.used = map[string]bool{}
+	}
+	w.used[kind+"/"+namespace+"/"+name] = true
+}
+
+// use records what a pod template names; a claim it mounts counts as used while no pod of it runs (a CronJob's
+// between runs, a Job's after its pods were removed).
 func (w *workloadSummary) use(namespace string, spec corev1.PodSpec) {
-	specRefs(spec, func(kind, name string) {
-		if w.used == nil {
-			w.used = map[string]bool{}
+	specRefs(spec, func(kind, name string) { w.useName(kind, namespace, name) })
+	for _, v := range spec.Volumes {
+		if v.PersistentVolumeClaim != nil {
+			w.useName("PersistentVolumeClaim", namespace, v.PersistentVolumeClaim.ClaimName)
 		}
-		w.used[kind+"/"+namespace+"/"+name] = true
-	})
+	}
 }
 
 // add folds one Deployment, StatefulSet or DaemonSet. An object a controller owns (an operator's) is not the
@@ -269,6 +278,28 @@ func collectWorkloads(ctx context.Context, cs kubernetes.Interface, ok func(stri
 	}, func(l *batchv1.CronJobList) {
 		for i := range l.Items {
 			sum.use(l.Items[i].Namespace, l.Items[i].Spec.JobTemplate.Spec.Template.Spec)
+		}
+	}))
+	// a Job on its own (or held by a queue before its pods exist) names what it will mount
+	ok("jobs", eachPage(ctx, lo, func(o metav1.ListOptions) (*batchv1.JobList, error) {
+		return cs.BatchV1().Jobs("").List(ctx, o)
+	}, func(l *batchv1.JobList) {
+		for i := range l.Items {
+			sum.use(l.Items[i].Namespace, l.Items[i].Spec.Template.Spec)
+		}
+	}))
+	// a ServiceAccount's pull secrets are added to the pods made under it, which may not exist now
+	ok("serviceaccounts", eachPage(ctx, lo, func(o metav1.ListOptions) (*corev1.ServiceAccountList, error) {
+		return cs.CoreV1().ServiceAccounts("").List(ctx, o)
+	}, func(l *corev1.ServiceAccountList) {
+		for i := range l.Items {
+			sa := &l.Items[i]
+			for _, r := range sa.ImagePullSecrets {
+				sum.useName("Secret", sa.Namespace, r.Name)
+			}
+			for _, r := range sa.Secrets {
+				sum.useName("Secret", sa.Namespace, r.Name)
+			}
 		}
 	}))
 }
@@ -374,9 +405,14 @@ func reliabilityFindings(in HygieneInput, now time.Time, excluded map[string]boo
 				[]hygieneExemption{parseExemption(pv.Annotations)})
 		}
 	}
-	if !in.Failed["persistentvolumeclaims"] && !in.Failed["pods"] {
+	templatesRead := true
+	for _, list := range []string{"deployments", "statefulsets", "daemonsets", "cronjobs", "jobs"} {
+		templatesRead = templatesRead && !in.Failed[list]
+	}
+	if !in.Failed["persistentvolumeclaims"] && !in.Failed["pods"] && templatesRead {
 		for _, pvc := range in.PVCs {
-			if excluded[pvc.Namespace] || pvc.Status.Phase != corev1.ClaimBound || now.Sub(pvc.CreationTimestamp.Time) < unusedClaimAge || claims[pvc.Namespace+"/"+pvc.Name] {
+			if excluded[pvc.Namespace] || pvc.Status.Phase != corev1.ClaimBound || now.Sub(pvc.CreationTimestamp.Time) < unusedClaimAge || claims[pvc.Namespace+"/"+pvc.Name] ||
+				(in.Workloads != nil && in.Workloads.used["PersistentVolumeClaim/"+pvc.Namespace+"/"+pvc.Name]) {
 				continue
 			}
 			b.addPod(HygieneFinding{Check: "efficiency.pvc-unused", Kind: "PersistentVolumeClaim", Namespace: pvc.Namespace, Name: pvc.Name,

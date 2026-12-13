@@ -207,7 +207,9 @@ type HygieneInput struct {
 	HelmManifests   []HelmManifest
 	SchedulingAlpha []schedulingObject
 	// Reliability checks (hygiene_reliability.go), read only with HygieneOptions.Reliability
-	Workloads  *workloadSummary
+	Workloads *workloadSummary
+	// ExtraUses are the Secrets StorageClasses and Gateways name, as Secret/namespace/name ("*" for any namespace)
+	ExtraUses  map[string]bool
 	Ingresses  []networkingv1.Ingress
 	PVs        []corev1.PersistentVolume
 	PVCs       []corev1.PersistentVolumeClaim
@@ -306,15 +308,38 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 		if l, err := cs.NetworkingV1().Ingresses("").List(ctx, all); ok("ingresses", err) {
 			in.Ingresses = l.Items
 		}
-		if l, err := cs.CoreV1().PersistentVolumes().List(ctx, all); ok("persistentvolumes", err) {
-			in.PVs = l.Items
+		// a page at a time, keeping only what the checks read: a PV that is Released or Failed or names CSI secrets, and
+		// a Bound claim with its name, age and annotations
+		lo := metav1.ListOptions{Limit: workloadChunk}
+		var pvs []corev1.PersistentVolume
+		if ok("persistentvolumes", eachPage(ctx, lo, func(o metav1.ListOptions) (*corev1.PersistentVolumeList, error) {
+			return cs.CoreV1().PersistentVolumes().List(ctx, o)
+		}, func(l *corev1.PersistentVolumeList) {
+			for _, pv := range l.Items {
+				if pv.Status.Phase == corev1.VolumeReleased || pv.Status.Phase == corev1.VolumeFailed || len(csiSecretUses(pv)) > 0 {
+					pvs = append(pvs, pv)
+				}
+			}
+		})) {
+			in.PVs = pvs
 		}
-		if l, err := cs.CoreV1().PersistentVolumeClaims("").List(ctx, all); ok("persistentvolumeclaims", err) {
-			in.PVCs = l.Items
+		var pvcs []corev1.PersistentVolumeClaim
+		if ok("persistentvolumeclaims", eachPage(ctx, lo, func(o metav1.ListOptions) (*corev1.PersistentVolumeClaimList, error) {
+			return cs.CoreV1().PersistentVolumeClaims("").List(ctx, o)
+		}, func(l *corev1.PersistentVolumeClaimList) {
+			for _, c := range l.Items {
+				if c.Status.Phase == corev1.ClaimBound {
+					pvcs = append(pvcs, corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Namespace: c.Namespace, Name: c.Name,
+						CreationTimestamp: c.CreationTimestamp, Annotations: c.Annotations}, Status: corev1.PersistentVolumeClaimStatus{Phase: c.Status.Phase}})
+				}
+			}
+		})) {
+			in.PVCs = pvcs
 		}
 		// names and the few fields the orphan check reads, never a value
 		in.ConfigMaps = collectNamed(ctx, s, "configmaps", ok)
 		in.Secrets = collectNamed(ctx, s, "secrets", ok)
+		collectOrphanUses(ctx, s, cs, ok, &in)
 	}
 	in.KubeProxyConfig = map[string]string{}
 	for _, name := range []string{"kube-proxy", "kube-proxy-config"} {
