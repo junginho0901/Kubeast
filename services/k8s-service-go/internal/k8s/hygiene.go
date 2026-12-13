@@ -207,12 +207,12 @@ type HygieneInput struct {
 	HelmManifests   []HelmManifest
 	SchedulingAlpha []schedulingObject
 	// Reliability checks (hygiene_reliability.go), read only with HygieneOptions.Reliability
-	Workloads *workloadSummary
-	Ingresses []networkingv1.Ingress
-	PVs       []corev1.PersistentVolume
-	PVCs      []corev1.PersistentVolumeClaim
-	Collectors      []HygieneCollector
-	Failed          map[string]bool
+	Workloads  *workloadSummary
+	Ingresses  []networkingv1.Ingress
+	PVs        []corev1.PersistentVolume
+	PVCs       []corev1.PersistentVolumeClaim
+	Collectors []HygieneCollector
+	Failed     map[string]bool
 }
 
 // CollectHygiene lists what the checks need, as the caller, and evaluates it.

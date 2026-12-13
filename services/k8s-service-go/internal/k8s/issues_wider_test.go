@@ -133,7 +133,7 @@ func TestIngressBackendIssues(t *testing.T) {
 	}
 }
 
-func obj(apiVersion, kind, name string, status map[string]interface{}) *unstructured.Unstructured {
+func operatorObj(apiVersion, kind, name string, status map[string]interface{}) *unstructured.Unstructured {
 	return &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": apiVersion, "kind": kind,
 		"metadata": map[string]interface{}{"namespace": "a", "name": name}, "status": status}}
 }
@@ -153,16 +153,16 @@ func TestOperatorIssue(t *testing.T) {
 		u    *unstructured.Unstructured
 		bad  bool
 	}{
-		{"cert not ready", "Certificate", obj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")}), true},
-		{"cert issuing", "Certificate", obj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "Unknown", "Issuing")}), false},
-		{"cert ready", "Certificate", obj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "True", "Ready")}), false},
-		{"app degraded", "Application", obj("argoproj.io/v1alpha1", "Application", "x", map[string]interface{}{"health": map[string]interface{}{"status": "Degraded"}}), true},
-		{"app progressing", "Application", obj("argoproj.io/v1alpha1", "Application", "x", map[string]interface{}{"health": map[string]interface{}{"status": "Progressing"}}), false},
-		{"gateway not accepted", "Gateway", obj("gateway.networking.k8s.io/v1", "Gateway", "g", map[string]interface{}{"conditions": conds("Accepted", "False", "Invalid")}), true},
-		{"route unresolved", "HTTPRoute", obj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("ResolvedRefs", "False", "BackendNotFound")}}}), true},
-		{"route fine", "HTTPRoute", obj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("Accepted", "True", "Accepted")}}}), false},
-		{"no status yet", "ScaledObject", obj("keda.sh/v1alpha1", "ScaledObject", "s", nil), false},
-		{"keda not ready", "ScaledObject", obj("keda.sh/v1alpha1", "ScaledObject", "s", map[string]interface{}{"conditions": conds("Ready", "False", "ScaleTargetNotFound")}), true},
+		{"cert not ready", "Certificate", operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")}), true},
+		{"cert issuing", "Certificate", operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "Unknown", "Issuing")}), false},
+		{"cert ready", "Certificate", operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "True", "Ready")}), false},
+		{"app degraded", "Application", operatorObj("argoproj.io/v1alpha1", "Application", "x", map[string]interface{}{"health": map[string]interface{}{"status": "Degraded"}}), true},
+		{"app progressing", "Application", operatorObj("argoproj.io/v1alpha1", "Application", "x", map[string]interface{}{"health": map[string]interface{}{"status": "Progressing"}}), false},
+		{"gateway not accepted", "Gateway", operatorObj("gateway.networking.k8s.io/v1", "Gateway", "g", map[string]interface{}{"conditions": conds("Accepted", "False", "Invalid")}), true},
+		{"route unresolved", "HTTPRoute", operatorObj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("ResolvedRefs", "False", "BackendNotFound")}}}), true},
+		{"route fine", "HTTPRoute", operatorObj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("Accepted", "True", "Accepted")}}}), false},
+		{"no status yet", "ScaledObject", operatorObj("keda.sh/v1alpha1", "ScaledObject", "s", nil), false},
+		{"keda not ready", "ScaledObject", operatorObj("keda.sh/v1alpha1", "ScaledObject", "s", map[string]interface{}{"conditions": conds("Ready", "False", "ScaleTargetNotFound")}), true},
 	}
 	for _, c := range cases {
 		is, bad := operatorIssue(kinds[c.kind], c.u)
