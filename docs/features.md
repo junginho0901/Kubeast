@@ -581,6 +581,7 @@ The Network Path page (sidebar, under Resource Graph) follows a request through 
 - Gateway API: Gateway, HTTPRoute, GRPCRoute and ReferenceGrant of the version the cluster serves; HTTP and HTTPS listeners; other parents and backend kinds are shown as unknown. Policies of other kinds are listed, not read. It is no proof a request arrives: the network plugin and the controller decide at run time.
 - Off by default: set `features.networkPath.enabled` to show the page and open the API (off, the sidebar has no entry and the API answers 404).
 - A route list is read a page at a time (at most 2 000 routes of a kind); a trace stops reading once it has more than 50 legs, and each Gateway or Service port is read once per trace. If the Gateway's route list is cut, or a route reports unresolved references, a note says so; only the backends with the bad reference stop.
+- The listener that takes a route is read from the Gateway's `status.listeners`: Accepted, Programmed or ResolvedRefs False, or Conflicted True, ends the leg there with the controller's reason; a listener the controller has not reported on is unknown.
 - A listener that selects namespaces by label needs the labels of the route's namespace; if you cannot read them the hop is unknown, not broken.
 - Needs `resource.networkpolicy.read` and `resource.objects.read`; the API is `GET /api/v1/networkpath`.
 

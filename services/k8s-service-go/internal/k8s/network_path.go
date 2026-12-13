@@ -854,6 +854,7 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 	}
 	reason := "listener_protocol_mismatch"
 	undecided := false
+	chosen := ""
 	for _, l := range candidates {
 		proto := strings.ToUpper(strOf(l, "protocol"))
 		if proto != "HTTP" && proto != "HTTPS" {
@@ -877,7 +878,8 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 			continue
 		}
 		reason = ""
-		hop.Params = map[string]string{"listener": strOf(l, "name")}
+		chosen = strOf(l, "name")
+		hop.Params = map[string]string{"listener": chosen}
 		break
 	}
 	if reason != "" && undecided {
@@ -892,6 +894,13 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 		}
 		return hop, nil
 	}
+	if code, params := listenerStatus(gw, chosen); code != "" {
+		hop.Status, hop.Code, hop.Params = PathBroken, code, params
+		if code == "listener_status_missing" {
+			hop.Status = PathUnknown
+		}
+		return hop, nil
+	}
 	if code, params := routeParentStatus(route, ns, name, section); code != "" {
 		hop.Status, hop.Code, hop.Params = PathBroken, code, params
 		if code == "route_status_missing" {
@@ -899,6 +908,37 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 		}
 	}
 	return hop, nil
+}
+
+// listenerStatus reads the Gateway's status.listeners entry of the listener that takes the route (Gateway API v1:
+// Accepted, Programmed and ResolvedRefs False, or Conflicted True, mean the listener is not served). No entry or no
+// conditions in it means the controller has not reported on that listener (unknown).
+func listenerStatus(gw *unstructured.Unstructured, name string) (string, map[string]string) {
+	for _, ls := range mapsOf(nestedList(gw.Object, "status", "listeners")) {
+		if strOf(ls, "name") != name {
+			continue
+		}
+		conds := mapsOf(ls["conditions"])
+		if len(conds) == 0 {
+			break
+		}
+		for _, t := range []string{"Accepted", "Programmed", "ResolvedRefs"} {
+			if condFalse(conds, t) {
+				p := condParams(conds, t)
+				p["listener"] = name
+				return "listener_not_" + strings.ToLower(t), p
+			}
+		}
+		for _, c := range conds {
+			if strOf(c, "type") == "Conflicted" && strings.EqualFold(strOf(c, "status"), "True") {
+				p := condParams(conds, "Conflicted")
+				p["listener"] = name
+				return "listener_conflicted", p
+			}
+		}
+		return "", nil
+	}
+	return "listener_status_missing", map[string]string{"listener": name}
 }
 
 func nestedList(obj map[string]interface{}, path ...string) interface{} {
@@ -989,8 +1029,6 @@ func (r *pathReader) listenerAllows(ctx context.Context, l map[string]interface{
 	switch strOf(nsr, "from") {
 	case "All":
 		return true, true, nil
-	case "None":
-		return false, true, nil
 	case "Selector":
 		sel, _ := nsr["selector"].(map[string]interface{})
 		var ls metav1.LabelSelector

@@ -192,12 +192,13 @@ func listener(name, proto, host, from string) map[string]interface{} {
 }
 
 func gatewayOf(ns, name string, programmed string, ls ...map[string]interface{}) *unstructured.Unstructured {
-	list := []interface{}{}
+	list, status := []interface{}{}, []interface{}{}
 	for _, l := range ls {
 		list = append(list, l)
+		status = append(status, map[string]interface{}{"name": l["name"], "conditions": []interface{}{cond("Accepted", "True"), cond("Programmed", "True"), cond("ResolvedRefs", "True"), cond("Conflicted", "False")}})
 	}
 	return gwObj("Gateway", ns, name, map[string]interface{}{"listeners": list},
-		map[string]interface{}{"conditions": []interface{}{cond("Accepted", "True"), cond("Programmed", programmed)}})
+		map[string]interface{}{"conditions": []interface{}{cond("Accepted", "True"), cond("Programmed", programmed)}, "listeners": status})
 }
 
 func routeOf(ns, name string, hosts []interface{}, backendNS string, accepted string) *unstructured.Unstructured {

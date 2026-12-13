@@ -148,3 +148,30 @@ func TestPathStopsReadingAtTheLegCapAndReadsAPortOnce(t *testing.T) {
 		t.Fatalf("the Service was read %d times", n)
 	}
 }
+
+// A listener the controller reports as not programmed, or conflicted, ends the leg there; one it has not reported on is unknown.
+func TestPathListenerStatusDecidesTheLeg(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(gw map[string]interface{})
+		status string
+		code   string
+	}{
+		{"programmed false", func(gw map[string]interface{}) {
+			gw["status"].(map[string]interface{})["listeners"].([]interface{})[0].(map[string]interface{})["conditions"] = []interface{}{cond("Programmed", "False")}
+		}, PathBroken, "listener_not_programmed"},
+		{"conflicted", func(gw map[string]interface{}) {
+			gw["status"].(map[string]interface{})["listeners"].([]interface{})[0].(map[string]interface{})["conditions"] = []interface{}{cond("Conflicted", "True")}
+		}, PathBroken, "listener_conflicted"},
+		{"no status", func(gw map[string]interface{}) { delete(gw["status"].(map[string]interface{}), "listeners") }, PathUnknown, "listener_status_missing"},
+	}
+	for _, c := range cases {
+		gw := gatewayOf("edge", "gw", "True", listener("http", "HTTP", "", "All"))
+		c.mutate(gw.Object)
+		r, _ := pathReaderOf(nil, gw, routeOf("shop", "r", nil, "", "True"))
+		h := traceOf(t, r, "httproute/shop/r", "").Legs[0].Hops[0]
+		if h.Status != c.status || h.Code != c.code {
+			t.Errorf("%s: %+v", c.name, h)
+		}
+	}
+}

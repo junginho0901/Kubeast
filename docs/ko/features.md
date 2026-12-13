@@ -637,6 +637,7 @@ Network Path 화면(사이드바, Resource Graph 아래)은 패킷을 보내지 
 - Gateway API: 클러스터가 제공하는 버전의 Gateway, HTTPRoute, GRPCRoute, ReferenceGrant를 읽고 HTTP·HTTPS 리스너를 따라갑니다. 다른 종류의 부모나 백엔드는 알 수 없음으로 보입니다. 다른 종류의 정책은 목록만 보여 주고 읽지 않습니다. 요청이 실제로 닿는다는 증명은 아니며, 네트워크 플러그인과 컨트롤러가 실행 때 정합니다.
 - 기본은 꺼짐: `features.networkPath.enabled`를 켜야 화면과 API가 열립니다(꺼지면 사이드바에 항목이 없고 API는 404).
 - 라우트 목록은 한 쪽씩 읽고(한 종류당 최대 2 000개), 갈래가 50개를 넘으면 읽기를 멈추며, Gateway와 Service 포트는 한 번의 추적에서 한 번씩만 읽습니다. Gateway의 라우트 목록이 잘리거나 라우트가 해석되지 않은 참조를 보고하면 안내가 붙고, 잘못된 참조의 백엔드만 막힙니다.
+- 라우트를 받는 리스너는 Gateway의 `status.listeners`로 읽습니다. Accepted·Programmed·ResolvedRefs가 False이거나 Conflicted가 True이면 컨트롤러의 이유와 함께 그 갈래가 거기서 끊기고, 컨트롤러가 아직 보고하지 않은 리스너는 알 수 없음입니다.
 - 레이블로 네임스페이스를 고르는 리스너는 라우트 네임스페이스의 레이블이 필요합니다. 읽을 수 없으면 끊김이 아니라 알 수 없음입니다.
 - `resource.networkpolicy.read`와 `resource.objects.read`가 필요하고 API는 `GET /api/v1/networkpath`입니다.
 
