@@ -802,8 +802,10 @@ ai:
   # not opened) alone is not given when the draft's hypotheses block is closed,
   # its main cause is one of them in the state cause and none is blocked, so the
   # run after the note that sends every tool result again does not come. A note
-  # that is given tells the model its reader has not seen the draft and asks for
-  # the whole answer again, the cause first, then the chain, then the evidence.
+  # that is given, in AI Chat and in an alert investigation, and the notes of the
+  # second check tell the model its reader has not seen the draft and ask for the
+  # whole answer again, the cause first, then the chain, then the evidence (an
+  # investigation's report again under its own headings).
   # No call or read more. Nothing without causeMode. Off: the notes are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeLeanNote: false
