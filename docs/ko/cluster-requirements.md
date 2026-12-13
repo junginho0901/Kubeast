@@ -475,11 +475,11 @@ kube-proxy 설정 점검은 `kube-system`의 ConfigMap `kube-proxy`와 `kube-pro
 설치하거나 watch하는 것은 없습니다. `features.issuesWider`를 켜면 Dashboard의 Issues 점검이 실행될 때 요청한 사람의 신원으로 다음을 더 읽습니다.
 
 - Pod의 스케줄 상태(Pod는 원래 읽습니다).
-- 아직 시작하지 못한 Pod가 있는 Namespace(최대 30개)의 ConfigMap, Secret, ServiceAccount, PersistentVolumeClaim `list`. **메타데이터만** 읽으므로 값은 읽지 않으며, 그런 Pod가 이름으로 부르는데 없는 것을 찾는 데 씁니다.
+- 아직 시작하지 못한 Pod가 있는 Namespace(최대 30개)의 ConfigMap, Secret, ServiceAccount, PersistentVolumeClaim `list`. **메타데이터만** 읽으며 data 필드는 요청하지 않습니다. 그런 Pod가 이름으로 부르는데 없는 것을 찾는 데 씁니다(이미지 pull secret은 pull이 실패한 Pod만 봅니다).
 - Ingress `list`와 그 Namespace의 Service 메타데이터.
-- `certificates.cert-manager.io`, `applications.argoproj.io`, `gateway.networking.k8s.io`의 `gateways`·`httproutes`, `scaledobjects.keda.sh` `list`. 각각 그 API가 있는 클러스터에서만 읽습니다(없으면 아무것도 더하지 않고, 사람에게 `list` 권한이 없으면 Collection 행에 이름이 나옵니다).
+- `certificates.cert-manager.io`, `applications.argoproj.io`, `gateway.networking.k8s.io`의 `gateways`·`httproutes`, `scaledobjects.keda.sh` `list`. 각각 그 API가 있는 클러스터에서만 읽습니다(없으면 아무것도 더하지 않고, 사람에게 `list` 권한이 없으면 Collector 행에 이름이 나옵니다).
 
-`features.hygiene.reliabilityChecks`를 켜면 Cluster Hygiene 보고서가 Deployment, StatefulSet, DaemonSet을 500개씩 `list`하고 CronJob, Ingress, PersistentVolume, PersistentVolumeClaim도 `list`하고, 모든 Namespace의 ConfigMap과 Secret을 **메타데이터만**(이름·라벨·어노테이션, 값 없음) `list`해 어디서도 이름을 부르지 않는 것을 찾습니다. 읽지 못한 목록은 보고서의 수집 목록에 이름이 나오고 그 목록이 필요한 점검은 건너뜁니다.
+`features.hygiene.reliabilityChecks`를 켜면 Cluster Hygiene 보고서가 Deployment, StatefulSet, DaemonSet, CronJob, Job, ServiceAccount, PersistentVolume, PersistentVolumeClaim을 500개씩 `list`하고(점검이 읽는 것만 남깁니다), Ingress, StorageClass와 API가 있는 클러스터의 Gateway(`gateway.networking.k8s.io`)도 `list`하고, 모든 Namespace의 ConfigMap과 Secret을 **메타데이터만**(이름·라벨·어노테이션; data 필드는 요청하지 않고 어노테이션은 남기지 않음) `list`해 어디서도 이름을 부르지 않는 것을 찾습니다. Pod, 워크로드·Job·CronJob 템플릿, ServiceAccount의 pull secret, Ingress·Gateway 인증서, PersistentVolume·StorageClass의 CSI secret이 이름을 부르면 쓰는 것이고, cert-manager가 Certificate를 위해 만든 Secret(어노테이션 `cert-manager.io/certificate-name`)도 건너뜁니다. 읽지 못한 목록은 보고서의 수집 목록에 이름이 나오고 그 목록이 필요한 점검은 건너뜁니다.
 
 ## 12. Argo CD 가드
 

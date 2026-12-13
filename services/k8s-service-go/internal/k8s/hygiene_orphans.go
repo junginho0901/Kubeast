@@ -19,7 +19,9 @@ import (
 
 // Checks of hygiene_reliability.go that need a list of names: a ConfigMap or Secret nothing uses, and a workload no
 // PodDisruptionBudget covers. Only names and a few metadata fields of ConfigMaps and Secrets are read — the lists go
-// out as PartialObjectMetadataList, so no value leaves the API server — and nothing is kept past the report.
+// out as PartialObjectMetadataList, so no data field is asked for (annotations come with the metadata, and are not
+// kept: a kubectl-applied Secret's last-applied annotation holds its data, which stays in memory for the page only) —
+// and nothing is kept past the report.
 
 // namedObject is what the orphan check keeps of a ConfigMap or Secret.
 type namedObject struct {

@@ -352,7 +352,7 @@ func namedPods(pods []string) string {
 
 // missing is the rows of the references the cluster does not hold. exists gives the names of a resource in a
 // namespace; a namespace and kind it cannot give are named in notRead and judged by nothing. At most
-// widerMaxNamespaces namespaces are looked in, the ones with the most stuck pods... in name order.
+// widerMaxNamespaces namespaces are looked in, the first ones in name order.
 func (w *wantedRefs) missing(exists func(namespace, resource string) (map[string]bool, error)) (issues []Issue, notRead []string) {
 	namespaces := make([]string, 0, len(w.by))
 	for ns := range w.by {

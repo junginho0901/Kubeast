@@ -161,7 +161,7 @@
         "service-no-endpoints": "고르는 Pod가 없는 Service",
         "ingress-backend-missing": "없는 Service로 보내는 Ingress",
         "no-pdb": "여분 replica가 있는데 PodDisruptionBudget이 없는 워크로드",
-        "no-topology-spread": "replica 3개 이상인데 Node·zone 분산 설정이 없는 워크로드"
+        "no-topology-spread": "replica 3개 이상인데 자체 Node·zone 분산 설정이 없는 워크로드"
       },
       "efficiency": {
         "orphan-configmap": "어디서도 이름을 부르지 않는 ConfigMap",
@@ -251,7 +251,7 @@
       "serviceExternalIPs": "spec.externalIPs 사용 ({{ips}}), v1.36 폐기: LoadBalancer나 Ingress를 쓰세요",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 객체: v1.37이 이 버전을 없앱니다 — 업그레이드 전에 v1alpha3/v1beta1로 다시 만드세요",
       "noPDB": "이 Pod를 고르는 PodDisruptionBudget이 없습니다. drain이 한 번에 모든 replica를 내릴 수 있습니다.",
-      "noTopologySpread": "replica가 3개 이상인데 topology spread constraint도 pod anti-affinity도 없습니다. 한 Node나 한 zone에 몰릴 수 있습니다.",
+      "noTopologySpread": "replica가 3개 이상인데 자체 topology spread constraint도 pod anti-affinity도 없습니다. 스케줄러의 기본 분산(soft)만 적용됩니다.",
       "orphanConfigMap": "어떤 Pod, 워크로드 template, CronJob, Ingress도 이름을 부르지 않습니다.",
       "orphanSecret": "어떤 Pod, 워크로드 template, CronJob, Ingress도 이름을 부르지 않습니다.",
       "singleReplica": "replica가 하나입니다. drain이나 Node 장애가 나면 워크로드가 내려갑니다.",
@@ -2590,7 +2590,7 @@
         "storage": "Storage",
         "autoscaling": "Autoscaling",
         "node": "Nodes",
-        "other": "기타"
+        "other": "Other"
       },
       "severity": {
         "critical": "심각",

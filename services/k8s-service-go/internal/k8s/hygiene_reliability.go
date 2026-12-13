@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -77,8 +78,9 @@ func podReliabilityFindings(p corev1.Pod, now time.Time) []HygieneFinding {
 	if node == "" {
 		node = "no node"
 	}
-	return []HygieneFinding{{Check: "reliability.terminating-stuck", Message: "still terminating, past its grace period by more than " + terminatingStuckAfter.String() + " (" + node + ")",
-		MessageKey: "terminatingStuck", MessageArgs: msgArgs("after", terminatingStuckAfter.String(), "node", node)}}
+	after := fmt.Sprintf("%d minutes", int(terminatingStuckAfter.Minutes()))
+	return []HygieneFinding{{Check: "reliability.terminating-stuck", Message: "still terminating, past its grace period by more than " + after + " (" + node + ")",
+		MessageKey: "terminatingStuck", MessageArgs: msgArgs("after", after, "node", node)}}
 }
 
 // podClaims are the PersistentVolumeClaims a pod mounts, as namespace/name.
@@ -221,9 +223,11 @@ func (w *workloadSummary) add(kind, apiVersion string, meta metav1.ObjectMeta, r
 			Message: "no PodDisruptionBudget selects its pods: a drain may take every replica at once", MessageKey: "noPDB"}
 		w.spare = append(w.spare, pdbCandidate{finding: f, own: own, labels: tmpl.Labels})
 	}
-	// a template that asks for neither spread nor anti-affinity (the cluster's default constraints are not visible here)
+	// a template that asks for neither spread nor anti-affinity. kube-scheduler v1.37 spreads such pods by its own soft
+	// defaults (hostname maxSkew 3, zone maxSkew 5, ScheduleAnyway, podtopologyspread/plugin.go), so this says the
+	// workload has no constraint of its own, not that its pods will share a node
 	if !daemon && n >= 3 && len(tmpl.Spec.TopologySpreadConstraints) == 0 && (tmpl.Spec.Affinity == nil || tmpl.Spec.Affinity.PodAntiAffinity == nil) {
-		put(HygieneFinding{Check: "reliability.no-topology-spread", Message: "three or more replicas with no topology spread constraint or pod anti-affinity: they may share one node or zone", MessageKey: "noTopologySpread"})
+		put(HygieneFinding{Check: "reliability.no-topology-spread", Message: "three or more replicas with no topology spread constraint or pod anti-affinity of their own: only the scheduler's soft default spread applies", MessageKey: "noTopologySpread"})
 	}
 	var bare []string
 	for _, c := range tmpl.Spec.Containers {

@@ -1617,7 +1617,9 @@ features:
     tlsCriticalDays: 7
     # Adds reliability and efficiency checks to the report (one replica, no readiness probe, pods stuck
     # terminating, Services that select no pod, Ingresses whose backend Service is missing, Released
-    # PersistentVolumes, unused claims). Extra lists are read when the report is asked; nothing is watched.
+    # PersistentVolumes, unused claims, replicas no PodDisruptionBudget covers, three or more replicas with no
+    # spread constraint of their own, ConfigMaps and Secrets nothing names: 11 checks). Extra lists are read
+    # when the report is asked; nothing is watched.
     reliabilityChecks: false
   # Issues (Dashboard → Check issues): the scheduler's reason on Pending pods, MissingReference rows (a ConfigMap,
   # Secret, ServiceAccount or claim a stuck pod names, an HPA target, an Ingress backend), rows for Certificate,

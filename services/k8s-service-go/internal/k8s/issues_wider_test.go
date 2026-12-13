@@ -266,7 +266,9 @@ func TestOperatorPages_StopAskingAtTheCap(t *testing.T) {
 
 // A namespace whose Services could not be read is asked once however many Ingresses it has, and named once.
 func TestIngressServices_ARefusedNamespaceIsAskedOnce(t *testing.T) {
-	ing := func(ns, name string) map[string]interface{} { return map[string]interface{}{"namespace": ns, "name": name} }
+	ing := func(ns, name string) map[string]interface{} {
+		return map[string]interface{}{"namespace": ns, "name": name}
+	}
 	asked := map[string]int{}
 	services, refused, why := ingressServices([]map[string]interface{}{ing("a", "i1"), ing("a", "i2"), ing("a", "i3"), ing("b", "i4")}, func(ns string) (map[string]bool, error) {
 		asked[ns]++

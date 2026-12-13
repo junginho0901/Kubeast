@@ -161,7 +161,7 @@
         "service-no-endpoints": "Services that select no pod",
         "ingress-backend-missing": "Ingresses sending to a Service that does not exist",
         "no-pdb": "Workloads with spare replicas and no PodDisruptionBudget",
-        "no-topology-spread": "Three or more replicas with no spread across nodes or zones"
+        "no-topology-spread": "Three or more replicas with no spread constraint of their own across nodes or zones"
       },
       "efficiency": {
         "orphan-configmap": "ConfigMaps nothing names",
@@ -251,7 +251,7 @@
       "serviceExternalIPs": "uses spec.externalIPs ({{ips}}), deprecated in v1.36: prefer a LoadBalancer or Ingress",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 object: v1.37 drops the version — delete or recreate it as v1alpha3/v1beta1 before upgrading",
       "noPDB": "no PodDisruptionBudget selects its pods: a drain may take every replica at once",
-      "noTopologySpread": "three or more replicas with no topology spread constraint or pod anti-affinity: they may share one node or zone",
+      "noTopologySpread": "three or more replicas with no topology spread constraint or pod anti-affinity of their own: only the scheduler's soft default spread applies",
       "orphanConfigMap": "no pod, workload template, CronJob or Ingress names it",
       "orphanSecret": "no pod, workload template, CronJob or Ingress names it",
       "singleReplica": "one replica: a drain or a node loss takes the workload down",

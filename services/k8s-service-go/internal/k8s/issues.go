@@ -47,10 +47,10 @@ type Issue struct {
 	// ChangedNear, with IssuesOptions.NearChanges only (issues_changes.go): the spec changes of what the row's object is
 	// related to, around when it began.
 	ChangedNear []NearChange `json:"changed_near,omitempty"`
+	// Topic, with IssuesOptions.Wider only (issues_wider.go): what the row is about, to group by.
+	Topic string `json:"topic,omitempty"`
 	// Owner and Support, with IssuesOptions.Shape only (issues_shape.go): the workload that made a pod row's pod, and
 	// what else supports a TargetPortNotExposed row.
-	// Topic, with IssuesOptions.Wider only (issues_wider.go): what the row is about, to group by.
-	Topic   string   `json:"topic,omitempty"`
 	Owner   string   `json:"owner,omitempty"`
 	Support []string `json:"support,omitempty"`
 
