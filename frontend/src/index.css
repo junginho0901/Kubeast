@@ -107,7 +107,7 @@
 }
 
 /* Data colours (DESIGN.md Colors): series-1 to series-10 tell a chart's lines apart, in this order (the AI chat's charts,
-   utils/chatChart.ts), the same in every colour mode; state-ok, state-warn, state-crit and state-info give a value's
+   utils/chatChart.ts), the same in default, dark and light (high contrast takes Tailwind's 700 of the hues); state-ok, state-warn, state-crit and state-info give a value's
    state, neutral a colour that says nothing. A dashboard panel names these. static: written out though no class reads
    them, since the charts read them through var(). */
 @theme static {
@@ -591,6 +591,16 @@
     --color-amber-500: oklch(76.9% .188 70.08);
     --color-amber-700: oklch(55.5% .163 48.998);
     --color-blue-600: oklch(54.6% .245 262.881);
+    --color-series-1: #38bdf8;
+    --color-series-2: #a78bfa;
+    --color-series-3: #34d399;
+    --color-series-4: #fbbf24;
+    --color-series-5: #f87171;
+    --color-series-6: #f472b6;
+    --color-series-7: #22d3ee;
+    --color-series-8: #a3e635;
+    --color-series-9: #fb923c;
+    --color-series-10: #c084fc;
   }
 }
 
