@@ -1,0 +1,625 @@
+package k8s
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/response"
+)
+
+// The wider issue check (IssuesOptions.Wider, ISSUES_WIDER, features.issuesWider; off by default): what the check
+// adds when it is on, each read when the check is asked and held only while it runs — no watch and no kept cache.
+//
+//   - why a pod is not scheduled, in the reason of its row (schedulingWhy, from the PodScheduled condition);
+//   - MissingReference rows: a ConfigMap, Secret, ServiceAccount or claim a stuck pod names that does not exist, an
+//     HPA whose target Deployment or StatefulSet does not exist, an Ingress whose backend Service does not exist;
+//   - rows for the operators' own conditions (Certificate, Argo CD Application, Gateway, HTTPRoute, KEDA
+//     ScaledObject) where their API is served;
+//   - a topic on every row (issueTopic), for the screen and the AI to group by.
+
+// IssuesWiderOn is the switch (ISSUES_WIDER).
+func IssuesWiderOn() bool { return pkgconfig.EnvSwitch("ISSUES_WIDER") }
+
+const (
+	TopicScheduling = "scheduling"
+	TopicMissingRef = "missing_ref"
+	TopicCondition  = "condition"
+	TopicStorage    = "storage"
+	TopicNode       = "node"
+	TopicScaling    = "autoscaling"
+	TopicWorkload   = "workload"
+
+	kindMissingReference = "MissingReference"
+
+	// widerMaxNamespaces bounds the namespaces a reference check lists in; widerMaxPods the pods one row names.
+	widerMaxNamespaces = 30
+	widerMaxPods       = 3
+	// widerMaxObjects bounds the objects of one operator kind that are read.
+	widerMaxObjects = 2000
+)
+
+// issueTopic is the topic of a row that has none: what it is about, for grouping.
+func issueTopic(is Issue) string {
+	switch is.Kind {
+	case "Node":
+		return TopicNode
+	case "PersistentVolumeClaim":
+		return TopicStorage
+	case "HorizontalPodAutoscaler":
+		return TopicScaling
+	case "Collector":
+		return ""
+	}
+	return TopicWorkload
+}
+
+func assignTopics(issues []Issue) {
+	for i := range issues {
+		if issues[i].Topic == "" {
+			issues[i].Topic = issueTopic(issues[i])
+		}
+	}
+}
+
+// --- scheduling ---
+
+var (
+	unschedulableCounts = regexp.MustCompile(`^0/(\d+) nodes are available: (.*)$`)
+	leadingCount        = regexp.MustCompile(`^(\d+) `)
+	preemptionTail      = regexp.MustCompile(`\.? ?(preemption|No preemption).*$`)
+)
+
+// schedulingClasses are the scheduler's reasons by what a person does about them, in the order they are tested.
+var schedulingClasses = []struct{ contains, class string }{
+	{"Insufficient cpu", "not enough CPU"},
+	{"Insufficient memory", "not enough memory"},
+	{"Insufficient ephemeral-storage", "not enough ephemeral storage"},
+	{"Insufficient pods", "node pod limit reached"},
+	{"Insufficient nvidia.com/gpu", "not enough GPUs"},
+	{"Insufficient", "not enough of a requested resource"},
+	{"untolerated taint", "taints the pod does not tolerate"},
+	{"node affinity/selector", "node selector or affinity does not match"},
+	{"didn't match Pod's node affinity", "node selector or affinity does not match"},
+	{"volume node affinity", "volume is bound to other nodes"},
+	{"unbound immediate PersistentVolumeClaims", "claim not bound"},
+	{"pod anti-affinity", "pod anti-affinity rules"},
+	{"pod affinity", "pod affinity rules"},
+	{"topology spread", "topology spread constraints"},
+	{"free ports", "host port in use"},
+	{"unschedulable", "node cordoned"},
+}
+
+// schedulingWhy reads the scheduler's message ("0/5 nodes are available: 2 Insufficient cpu, ...") into what stops
+// the pod and on how many nodes: "not enough CPU (3 of 5 nodes); taints the pod does not tolerate (2 of 5)". It
+// returns "" for a message it does not read, which the row then keeps as it was. A node counted under two reasons is
+// counted under both, as the scheduler lists them.
+func schedulingWhy(message string) string {
+	m := unschedulableCounts.FindStringSubmatch(strings.TrimSpace(message))
+	if m == nil {
+		return ""
+	}
+	total := m[1]
+	counts := map[string]int{}
+	var order []string
+	for _, seg := range splitSchedulerReasons(preemptionTail.ReplaceAllString(m[2], "")) {
+		n := 1
+		if c := leadingCount.FindStringSubmatch(seg); c != nil {
+			n, _ = strconv.Atoi(c[1])
+		}
+		class := ""
+		for _, k := range schedulingClasses {
+			if strings.Contains(seg, k.contains) {
+				class = k.class
+				break
+			}
+		}
+		if class == "" {
+			continue
+		}
+		if _, seen := counts[class]; !seen {
+			order = append(order, class)
+		}
+		counts[class] += n
+	}
+	if len(order) == 0 {
+		return ""
+	}
+	sort.SliceStable(order, func(i, j int) bool { return counts[order[i]] > counts[order[j]] })
+	parts := make([]string, len(order))
+	for i, class := range order {
+		parts[i] = fmt.Sprintf("%s (%d of %s nodes)", class, counts[class], total)
+	}
+	return strings.Join(parts, "; ")
+}
+
+// splitSchedulerReasons splits on the commas between reasons, not those inside a taint's braces.
+func splitSchedulerReasons(s string) []string {
+	var out []string
+	depth, start := 0, 0
+	for i, r := range s {
+		switch r {
+		case '{':
+			depth++
+		case '}':
+			depth--
+		case ',':
+			if depth == 0 {
+				out = append(out, strings.TrimSpace(s[start:i]))
+				start = i + 1
+			}
+		}
+	}
+	return append(out, strings.TrimSpace(s[start:]))
+}
+
+// schedulingNotes keeps, as the pods pass, the message of each pod the scheduler could not place.
+type schedulingNotes struct{ byPod map[string]string }
+
+func (n *schedulingNotes) pod(p *corev1.Pod) {
+	if n == nil || p.Status.Phase != corev1.PodPending {
+		return
+	}
+	for _, c := range p.Status.Conditions {
+		if c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse && c.Reason == corev1.PodReasonUnschedulable {
+			if n.byPod == nil {
+				n.byPod = map[string]string{}
+			}
+			n.byPod[issueID("Pod", p.Namespace, p.Name)] = c.Message
+		}
+	}
+}
+
+// apply puts the why in front of the reason of each pod row it knows and marks the topic.
+func (n *schedulingNotes) apply(issues []Issue) {
+	if n == nil {
+		return
+	}
+	for i := range issues {
+		msg, ok := n.byPod[issues[i].ID]
+		if !ok {
+			continue
+		}
+		issues[i].Topic = TopicScheduling
+		if why := schedulingWhy(msg); why != "" {
+			issues[i].Reason = "Unschedulable: " + why
+		} else if issues[i].Reason == "" {
+			issues[i].Reason = "Unschedulable"
+		}
+		if issues[i].Message == "" {
+			issues[i].Message = msg
+		}
+	}
+}
+
+// --- missing references ---
+
+// refKinds are the kinds a pod can name, with the resource each is listed as.
+var refResources = map[string]string{
+	"ConfigMap":             "configmaps",
+	"Secret":                "secrets",
+	"ServiceAccount":        "serviceaccounts",
+	"PersistentVolumeClaim": "persistentvolumeclaims",
+}
+
+// wantedRefs holds what the stuck pods name: namespace → kind → name → the pods naming it.
+type wantedRefs struct {
+	by map[string]map[string]map[string][]string
+}
+
+func newWantedRefs() *wantedRefs { return &wantedRefs{by: map[string]map[string]map[string][]string{}} }
+
+var stuckWaitingReasons = map[string]bool{"CreateContainerConfigError": true, "ContainerCreating": true, "ImagePullBackOff": true, "ErrImagePull": true}
+
+// stuckPod: a pod that has not started — Pending, or waiting on one of the reasons that name something missing.
+func stuckPod(p *corev1.Pod) bool {
+	if p.Status.Phase == corev1.PodPending {
+		return true
+	}
+	if p.Status.Phase != corev1.PodRunning {
+		return false
+	}
+	for _, c := range append(append([]corev1.ContainerStatus{}, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...) {
+		if c.State.Waiting != nil && stuckWaitingReasons[c.State.Waiting.Reason] {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *wantedRefs) add(p *corev1.Pod, kind, name string) {
+	if name == "" {
+		return
+	}
+	kinds := w.by[p.Namespace]
+	if kinds == nil {
+		kinds = map[string]map[string][]string{}
+		w.by[p.Namespace] = kinds
+	}
+	names := kinds[kind]
+	if names == nil {
+		names = map[string][]string{}
+		kinds[kind] = names
+	}
+	if pods := names[name]; len(pods) == 0 || pods[len(pods)-1] != p.Name {
+		names[name] = append(pods, p.Name)
+	}
+}
+
+// pod records what a stuck pod's spec names and does not mark optional.
+func (w *wantedRefs) pod(p *corev1.Pod) {
+	if w == nil || !stuckPod(p) {
+		return
+	}
+	optional := func(b *bool) bool { return b != nil && *b }
+	for _, v := range p.Spec.Volumes {
+		switch {
+		case v.ConfigMap != nil && !optional(v.ConfigMap.Optional):
+			w.add(p, "ConfigMap", v.ConfigMap.Name)
+		case v.Secret != nil && !optional(v.Secret.Optional):
+			w.add(p, "Secret", v.Secret.SecretName)
+		case v.PersistentVolumeClaim != nil:
+			w.add(p, "PersistentVolumeClaim", v.PersistentVolumeClaim.ClaimName)
+		case v.Projected != nil:
+			for _, src := range v.Projected.Sources {
+				if src.ConfigMap != nil && !optional(src.ConfigMap.Optional) {
+					w.add(p, "ConfigMap", src.ConfigMap.Name)
+				}
+				if src.Secret != nil && !optional(src.Secret.Optional) {
+					w.add(p, "Secret", src.Secret.Name)
+				}
+			}
+		}
+	}
+	for _, c := range append(append([]corev1.Container{}, p.Spec.InitContainers...), p.Spec.Containers...) {
+		for _, e := range c.EnvFrom {
+			if e.ConfigMapRef != nil && !optional(e.ConfigMapRef.Optional) {
+				w.add(p, "ConfigMap", e.ConfigMapRef.Name)
+			}
+			if e.SecretRef != nil && !optional(e.SecretRef.Optional) {
+				w.add(p, "Secret", e.SecretRef.Name)
+			}
+		}
+		for _, e := range c.Env {
+			if e.ValueFrom == nil {
+				continue
+			}
+			if r := e.ValueFrom.ConfigMapKeyRef; r != nil && !optional(r.Optional) {
+				w.add(p, "ConfigMap", r.Name)
+			}
+			if r := e.ValueFrom.SecretKeyRef; r != nil && !optional(r.Optional) {
+				w.add(p, "Secret", r.Name)
+			}
+		}
+	}
+	for _, s := range p.Spec.ImagePullSecrets {
+		w.add(p, "Secret", s.Name)
+	}
+	if sa := p.Spec.ServiceAccountName; sa != "" && sa != "default" {
+		w.add(p, "ServiceAccount", sa)
+	}
+}
+
+func namedPods(pods []string) string {
+	if len(pods) <= widerMaxPods {
+		return strings.Join(pods, ", ")
+	}
+	return strings.Join(pods[:widerMaxPods], ", ") + fmt.Sprintf(" and %d more", len(pods)-widerMaxPods)
+}
+
+// missing is the rows of the references the cluster does not hold. exists gives the names of a resource in a
+// namespace; a namespace and kind it cannot give are named in notRead and judged by nothing. At most
+// widerMaxNamespaces namespaces are looked in, the ones with the most stuck pods... in name order.
+func (w *wantedRefs) missing(exists func(namespace, resource string) (map[string]bool, error)) (issues []Issue, notRead []string) {
+	namespaces := make([]string, 0, len(w.by))
+	for ns := range w.by {
+		namespaces = append(namespaces, ns)
+	}
+	sort.Strings(namespaces)
+	if len(namespaces) > widerMaxNamespaces {
+		notRead = append(notRead, fmt.Sprintf("%d namespaces with stuck pods past the first %d", len(namespaces)-widerMaxNamespaces, widerMaxNamespaces))
+		namespaces = namespaces[:widerMaxNamespaces]
+	}
+	for _, ns := range namespaces {
+		kinds := make([]string, 0, len(w.by[ns]))
+		for k := range w.by[ns] {
+			kinds = append(kinds, k)
+		}
+		sort.Strings(kinds)
+		for _, kind := range kinds {
+			have, err := exists(ns, refResources[kind])
+			if err != nil {
+				notRead = append(notRead, fmt.Sprintf("%s in %s: %s", refResources[kind], ns, err.Error()))
+				continue
+			}
+			names := make([]string, 0, len(w.by[ns][kind]))
+			for n := range w.by[ns][kind] {
+				names = append(names, n)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				if have[name] {
+					continue
+				}
+				issues = append(issues, Issue{ID: issueID(kindMissingReference, ns, kind+"/"+name), Kind: kindMissingReference, Namespace: ns, Name: kind + "/" + name,
+					Severity: severityCritical, Reason: "Missing" + kind, Topic: TopicMissingRef,
+					Message: kind + " " + strconv.Quote(name) + " does not exist; needed by pod " + namedPods(w.by[ns][kind][name])})
+			}
+		}
+	}
+	return issues, notRead
+}
+
+// existingNames lists a core resource's names in a namespace as metadata only, as the caller.
+func (s *Service) existingNames(ctx context.Context, namespace, resource string) (map[string]bool, error) {
+	have := map[string]bool{}
+	err := s.eachMetadataIn(ctx, []string{"api", "v1"}, namespace, resource, func(m *metav1.ObjectMeta) { have[m.Name] = true })
+	if err != nil {
+		return nil, err
+	}
+	return have, nil
+}
+
+// hpaTargetIssues: an HPA whose target Deployment or StatefulSet is not among the workloads read. A kind of another
+// controller, and a workload list that was not read whole, judge nothing.
+func hpaTargetIssues(hpas, deployments, statefulsets []map[string]interface{}, deploymentsWhole, statefulsetsWhole bool) []Issue {
+	have := map[string]map[string]bool{"Deployment": {}, "StatefulSet": {}}
+	for _, d := range deployments {
+		have["Deployment"][mapStr(d, "namespace")+"/"+mapStr(d, "name")] = true
+	}
+	for _, d := range statefulsets {
+		have["StatefulSet"][mapStr(d, "namespace")+"/"+mapStr(d, "name")] = true
+	}
+	whole := map[string]bool{"Deployment": deploymentsWhole, "StatefulSet": statefulsetsWhole}
+	var out []Issue
+	for _, h := range hpas {
+		kind, target := mapStr(h, "target_ref_kind"), mapStr(h, "target_ref_name")
+		ns, name := mapStr(h, "namespace"), mapStr(h, "name")
+		if !whole[kind] || target == "" || have[kind][ns+"/"+target] {
+			continue
+		}
+		out = append(out, Issue{ID: issueID(kindMissingReference, ns, "HorizontalPodAutoscaler/"+name), Kind: kindMissingReference, Namespace: ns, Name: "HorizontalPodAutoscaler/" + name,
+			Severity: severityWarning, Reason: "MissingScaleTarget", Topic: TopicMissingRef,
+			Message: "HorizontalPodAutoscaler " + strconv.Quote(name) + " scales " + kind + " " + strconv.Quote(target) + ", which does not exist"})
+	}
+	return out
+}
+
+// ingressRows are the Ingresses as rows with the Services they send to: namespace, name, backends.
+func ingressRows(ctx context.Context, s *Service, namespace string) ([]map[string]interface{}, error) {
+	read := func(ns string) ([]map[string]interface{}, error) {
+		list, err := s.clientsetCtx(ctx).NetworkingV1().Ingresses(ns).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return nil, err
+		}
+		rows := make([]map[string]interface{}, 0, len(list.Items))
+		for _, ing := range list.Items {
+			rows = append(rows, map[string]interface{}{"namespace": ing.Namespace, "name": ing.Name, "backends": ingressBackendNames(ing)})
+		}
+		return rows, nil
+	}
+	if namespace != "" {
+		return read(namespace)
+	}
+	return s.listAcrossNamespaces(ctx, read)
+}
+
+// ingressBackendIssues: an Ingress that sends to a Service its namespace does not hold. services is namespace → names.
+func ingressBackendIssues(ingresses []map[string]interface{}, services map[string]map[string]bool) []Issue {
+	var out []Issue
+	for _, ing := range ingresses {
+		ns, name := mapStr(ing, "namespace"), mapStr(ing, "name")
+		have, read := services[ns]
+		if !read {
+			continue
+		}
+		backends, _ := ing["backends"].([]string)
+		var missing []string
+		for _, b := range backends {
+			if !have[b] {
+				missing = append(missing, b)
+			}
+		}
+		if len(missing) == 0 {
+			continue
+		}
+		out = append(out, Issue{ID: issueID(kindMissingReference, ns, "Ingress/"+name), Kind: kindMissingReference, Namespace: ns, Name: "Ingress/" + name,
+			Severity: severityWarning, Reason: "MissingBackendService", Topic: TopicMissingRef,
+			Message: "Ingress " + strconv.Quote(name) + " sends to Service " + strings.Join(missing, ", ") + ", which does not exist"})
+	}
+	return out
+}
+
+// --- operator conditions ---
+
+// operatorKind is an operator's kind whose status says it is not working, and the rule that reads it.
+type operatorKind struct {
+	gvr  schema.GroupVersionResource
+	kind string
+	bad  func(u *unstructured.Unstructured) (reason, message string)
+}
+
+// falseCondition is the first of the named condition types that is False, as its reason and message.
+func falseCondition(conds []interface{}, types ...string) (string, string, bool) {
+	for _, want := range types {
+		for _, c := range conds {
+			m, _ := c.(map[string]interface{})
+			if mapStr(m, "type") == want && mapStr(m, "status") == "False" {
+				reason := mapStr(m, "reason")
+				if reason == "" {
+					reason = want + "False"
+				}
+				return reason, mapStr(m, "message"), true
+			}
+		}
+	}
+	return "", "", false
+}
+
+func conditionsOf(u *unstructured.Unstructured) []interface{} {
+	c, _, _ := unstructured.NestedSlice(u.Object, "status", "conditions")
+	return c
+}
+
+var operatorKinds = []operatorKind{
+	{schema.GroupVersionResource{Group: "cert-manager.io", Version: "v1", Resource: "certificates"}, "Certificate",
+		func(u *unstructured.Unstructured) (string, string) {
+			r, m, ok := falseCondition(conditionsOf(u), "Ready")
+			if !ok {
+				return "", ""
+			}
+			return r, m
+		}},
+	{schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "applications"}, "Application",
+		func(u *unstructured.Unstructured) (string, string) {
+			health, _, _ := unstructured.NestedString(u.Object, "status", "health", "status")
+			if health != "Degraded" && health != "Missing" {
+				return "", ""
+			}
+			msg, _, _ := unstructured.NestedString(u.Object, "status", "health", "message")
+			return "Health" + health, msg
+		}},
+	{schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "gateways"}, "Gateway",
+		func(u *unstructured.Unstructured) (string, string) {
+			r, m, ok := falseCondition(conditionsOf(u), "Accepted", "Programmed")
+			if !ok {
+				return "", ""
+			}
+			return r, m
+		}},
+	{schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "httproutes"}, "HTTPRoute",
+		func(u *unstructured.Unstructured) (string, string) {
+			parents, _, _ := unstructured.NestedSlice(u.Object, "status", "parents")
+			for _, p := range parents {
+				pm, _ := p.(map[string]interface{})
+				conds, _ := pm["conditions"].([]interface{})
+				if r, m, ok := falseCondition(conds, "Accepted", "ResolvedRefs"); ok {
+					return r, m
+				}
+			}
+			return "", ""
+		}},
+	{schema.GroupVersionResource{Group: "keda.sh", Version: "v1alpha1", Resource: "scaledobjects"}, "ScaledObject",
+		func(u *unstructured.Unstructured) (string, string) {
+			r, m, ok := falseCondition(conditionsOf(u), "Ready")
+			if !ok {
+				return "", ""
+			}
+			return r, m
+		}},
+}
+
+// operatorIssue is the row of one object of an operator kind, "" reason meaning it is fine.
+func operatorIssue(k operatorKind, u *unstructured.Unstructured) (Issue, bool) {
+	reason, message := k.bad(u)
+	if reason == "" {
+		return Issue{}, false
+	}
+	if len(message) > 300 {
+		message = message[:300] + "..."
+	}
+	return Issue{ID: issueID(k.kind, u.GetNamespace(), u.GetName()), Kind: k.kind, APIVersion: k.gvr.GroupVersion().String(), Namespace: u.GetNamespace(), Name: u.GetName(),
+		Severity: severityWarning, Reason: reason, Message: message, Topic: TopicCondition}, true
+}
+
+// operatorIssues reads one operator kind as the caller, a page at a time, in the namespace named or each of a
+// limited grant's; a kind whose API is not served gives nothing and no error.
+func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace string) ([]Issue, error) {
+	dyn := s.dynamicCtx(ctx)
+	if dyn == nil {
+		return nil, nil
+	}
+	read := func(ns string) ([]Issue, error) {
+		var out []Issue
+		seen := 0
+		err := eachPage(ctx, metav1.ListOptions{Limit: workloadChunk}, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
+			return dyn.Resource(k.gvr).Namespace(ns).List(ctx, o)
+		}, func(l *unstructured.UnstructuredList) {
+			for i := range l.Items {
+				if seen++; seen > widerMaxObjects {
+					return
+				}
+				if is, bad := operatorIssue(k, &l.Items[i]); bad {
+					out = append(out, is)
+				}
+			}
+		})
+		if apierrors.IsNotFound(err) {
+			return nil, nil
+		}
+		return out, err
+	}
+	if namespace != "" {
+		return read(namespace)
+	}
+	if scope := scopeFromCtx(ctx); len(scope) > 0 {
+		return fanOutNamespaces(scope, read, noteRefusedTo(ctx))
+	}
+	return read("")
+}
+
+// widerInput is what CollectIssues hands the wider check: what it gathered while it read.
+type widerInput struct {
+	wanted            *wantedRefs
+	hpas              []map[string]interface{}
+	deployments       []map[string]interface{}
+	statefulsets      []map[string]interface{}
+	deploymentsWhole  bool
+	statefulsetsWhole bool
+	// unreadPods are the namespaces whose pods a limited grant was refused: nothing is judged from them
+	unreadPods []string
+}
+
+// widerIssues is the rows the wider check adds, and a Collector row for each read it could not make.
+func (s *Service) widerIssues(ctx context.Context, opts IssuesOptions, in widerInput, unread func(what, why string, namespaces []string)) []Issue {
+	var out []Issue
+	if in.wanted != nil {
+		for _, ns := range in.unreadPods {
+			delete(in.wanted.by, ns)
+		}
+		found, notRead := in.wanted.missing(func(ns, resource string) (map[string]bool, error) {
+			return s.existingNames(ctx, ns, resource)
+		})
+		out = append(out, found...)
+		if len(notRead) > 0 {
+			unread("references", strings.Join(notRead, "; "), nil)
+		}
+	}
+	out = append(out, hpaTargetIssues(in.hpas, in.deployments, in.statefulsets, in.deploymentsWhole, in.statefulsetsWhole)...)
+	if ingresses, err := ingressRows(ctx, s, opts.Namespace); err != nil {
+		unread("ingresses", response.Public(err), nil)
+	} else if len(ingresses) > 0 {
+		services := map[string]map[string]bool{}
+		for _, ing := range ingresses {
+			ns := mapStr(ing, "namespace")
+			if _, done := services[ns]; done || len(services) >= widerMaxNamespaces {
+				continue
+			}
+			if names, err := s.existingNames(ctx, ns, "services"); err == nil {
+				services[ns] = names
+			} else {
+				unread("services", response.Public(err), []string{ns})
+			}
+		}
+		out = append(out, ingressBackendIssues(ingresses, services)...)
+	}
+	for _, k := range operatorKinds {
+		found, err := s.operatorIssues(ctx, k, opts.Namespace)
+		if err != nil {
+			unread(k.gvr.Resource+"."+k.gvr.Group, response.Public(err), nil)
+			continue
+		}
+		out = append(out, found...)
+	}
+	return out
+}

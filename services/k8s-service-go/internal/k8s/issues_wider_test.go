@@ -1,0 +1,202 @@
+package k8s
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+)
+
+func TestSchedulingWhy(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"0/5 nodes are available: 3 Insufficient cpu, 2 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }. preemption: 0/5 nodes are available: 5 Preemption is not helpful for scheduling.",
+			"not enough CPU (3 of 5 nodes); taints the pod does not tolerate (2 of 5 nodes)"},
+		{"0/3 nodes are available: 1 node(s) didn't match Pod's node affinity/selector, 2 Insufficient memory.", "not enough memory (2 of 3 nodes); node selector or affinity does not match (1 of 3 nodes)"},
+		{"0/2 nodes are available: 2 node(s) had untolerated taint {a: b}, {c: d}.", "taints the pod does not tolerate (2 of 2 nodes)"},
+		{"0/4 nodes are available: 4 something new the scheduler says.", ""},
+		{"pod has unbound immediate PersistentVolumeClaims", ""},
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := schedulingWhy(c.in); got != c.want {
+			t.Errorf("schedulingWhy(%q)\n got %q\nwant %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestSchedulingNotes_OnlyPendingUnschedulablePodsAreEnriched(t *testing.T) {
+	pending := corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "a", Name: "p"}, Status: corev1.PodStatus{Phase: corev1.PodPending,
+		Conditions: []corev1.PodCondition{{Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "0/2 nodes are available: 2 Insufficient cpu."}}}}
+	running := corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "a", Name: "r"}, Status: corev1.PodStatus{Phase: corev1.PodRunning}}
+	n := &schedulingNotes{}
+	n.pod(&pending)
+	n.pod(&running)
+	issues := []Issue{{ID: "Pod/a/p", Kind: "Pod", Reason: "Phase Pending"}, {ID: "Pod/a/r", Kind: "Pod", Reason: "Ready 0/1"}}
+	n.apply(issues)
+	if issues[0].Topic != TopicScheduling || !strings.HasPrefix(issues[0].Reason, "Unschedulable: not enough CPU (2 of 2 nodes)") {
+		t.Fatalf("pending row = %+v", issues[0])
+	}
+	if issues[1].Topic != "" || issues[1].Reason != "Ready 0/1" {
+		t.Fatalf("running row changed: %+v", issues[1])
+	}
+}
+
+func stuck(name string, spec corev1.PodSpec) *corev1.Pod {
+	return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "a", Name: name}, Spec: spec, Status: corev1.PodStatus{Phase: corev1.PodPending}}
+}
+
+func TestWantedRefs_FindsWhatAStuckPodNamesAndSkipsOptionalOnes(t *testing.T) {
+	yes := true
+	w := newWantedRefs()
+	w.pod(stuck("p1", corev1.PodSpec{
+		ServiceAccountName: "robot",
+		ImagePullSecrets:   []corev1.LocalObjectReference{{Name: "pull"}},
+		Volumes: []corev1.Volume{
+			{Name: "c", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: "cfg"}}}},
+			{Name: "o", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: "opt"}, Optional: &yes}}},
+			{Name: "d", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "data"}}},
+		},
+		Containers: []corev1.Container{{Name: "c", EnvFrom: []corev1.EnvFromSource{{SecretRef: &corev1.SecretEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "sec"}}}},
+			Env: []corev1.EnvVar{{Name: "X", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "sec"}, Key: "k", Optional: &yes}}}}}},
+	}))
+	healthy := stuck("p2", corev1.PodSpec{Volumes: []corev1.Volume{{Name: "c", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: "ignored"}}}}}})
+	healthy.Status.Phase = corev1.PodRunning
+	w.pod(healthy)
+	var asked []string
+	issues, notRead := w.missing(func(ns, resource string) (map[string]bool, error) {
+		asked = append(asked, resource)
+		if resource == "persistentvolumeclaims" {
+			return map[string]bool{"data": true}, nil
+		}
+		if resource == "serviceaccounts" {
+			return nil, errors.New("forbidden")
+		}
+		return map[string]bool{}, nil
+	})
+	var names []string
+	for _, is := range issues {
+		names = append(names, is.Name)
+		if is.Kind != kindMissingReference || is.Severity != severityCritical || is.Topic != TopicMissingRef || !strings.Contains(is.Message, "pod p1") {
+			t.Errorf("row = %+v", is)
+		}
+	}
+	if got := strings.Join(names, ","); got != "ConfigMap/cfg,Secret/pull,Secret/sec" {
+		t.Fatalf("missing = %s", got)
+	}
+	if len(notRead) != 1 || !strings.Contains(notRead[0], "serviceaccounts in a") {
+		t.Fatalf("notRead = %v", notRead)
+	}
+}
+
+func TestWantedRefs_LooksInAtMostThirtyNamespaces(t *testing.T) {
+	w := newWantedRefs()
+	for i := 0; i < 35; i++ {
+		p := stuck("p", corev1.PodSpec{Volumes: []corev1.Volume{{VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: "c"}}}}}})
+		p.Namespace = "ns" + string(rune('A'+i))
+		w.pod(p)
+	}
+	looked := 0
+	_, notRead := w.missing(func(string, string) (map[string]bool, error) { looked++; return map[string]bool{"c": true}, nil })
+	if looked != widerMaxNamespaces || len(notRead) != 1 {
+		t.Fatalf("looked %d, notRead %v", looked, notRead)
+	}
+}
+
+func hpaRow(ns, name, kind, target string) map[string]interface{} {
+	return map[string]interface{}{"namespace": ns, "name": name, "target_ref_kind": kind, "target_ref_name": target}
+}
+
+func TestHPATargetIssues(t *testing.T) {
+	deployments := []map[string]interface{}{{"namespace": "a", "name": "web"}}
+	hpas := []map[string]interface{}{hpaRow("a", "h1", "Deployment", "web"), hpaRow("a", "h2", "Deployment", "gone"), hpaRow("a", "h3", "Rollout", "x"), hpaRow("a", "h4", "StatefulSet", "db")}
+	got := hpaTargetIssues(hpas, deployments, nil, true, true)
+	if len(got) != 2 || got[0].Name != "HorizontalPodAutoscaler/h2" || got[1].Name != "HorizontalPodAutoscaler/h4" {
+		t.Fatalf("got %+v", got)
+	}
+	if got := hpaTargetIssues(hpas, deployments, nil, false, false); len(got) != 0 {
+		t.Fatalf("lists not read whole still judged: %+v", got)
+	}
+}
+
+func TestIngressBackendIssues(t *testing.T) {
+	ings := []map[string]interface{}{
+		{"namespace": "a", "name": "ok", "backends": []string{"web"}},
+		{"namespace": "a", "name": "bad", "backends": []string{"web", "gone"}},
+		{"namespace": "b", "name": "unread", "backends": []string{"x"}},
+	}
+	got := ingressBackendIssues(ings, map[string]map[string]bool{"a": {"web": true}})
+	if len(got) != 1 || got[0].Name != "Ingress/bad" || !strings.Contains(got[0].Message, "gone") {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func obj(apiVersion, kind, name string, status map[string]interface{}) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": apiVersion, "kind": kind,
+		"metadata": map[string]interface{}{"namespace": "a", "name": name}, "status": status}}
+}
+
+func conds(typ, status, reason string) []interface{} {
+	return []interface{}{map[string]interface{}{"type": typ, "status": status, "reason": reason, "message": "m"}}
+}
+
+func TestOperatorIssue(t *testing.T) {
+	kinds := map[string]operatorKind{}
+	for _, k := range operatorKinds {
+		kinds[k.kind] = k
+	}
+	cases := []struct {
+		name string
+		kind string
+		u    *unstructured.Unstructured
+		bad  bool
+	}{
+		{"cert not ready", "Certificate", obj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")}), true},
+		{"cert issuing", "Certificate", obj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "Unknown", "Issuing")}), false},
+		{"cert ready", "Certificate", obj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "True", "Ready")}), false},
+		{"app degraded", "Application", obj("argoproj.io/v1alpha1", "Application", "x", map[string]interface{}{"health": map[string]interface{}{"status": "Degraded"}}), true},
+		{"app progressing", "Application", obj("argoproj.io/v1alpha1", "Application", "x", map[string]interface{}{"health": map[string]interface{}{"status": "Progressing"}}), false},
+		{"gateway not accepted", "Gateway", obj("gateway.networking.k8s.io/v1", "Gateway", "g", map[string]interface{}{"conditions": conds("Accepted", "False", "Invalid")}), true},
+		{"route unresolved", "HTTPRoute", obj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("ResolvedRefs", "False", "BackendNotFound")}}}), true},
+		{"route fine", "HTTPRoute", obj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("Accepted", "True", "Accepted")}}}), false},
+		{"no status yet", "ScaledObject", obj("keda.sh/v1alpha1", "ScaledObject", "s", nil), false},
+		{"keda not ready", "ScaledObject", obj("keda.sh/v1alpha1", "ScaledObject", "s", map[string]interface{}{"conditions": conds("Ready", "False", "ScaleTargetNotFound")}), true},
+	}
+	for _, c := range cases {
+		is, bad := operatorIssue(kinds[c.kind], c.u)
+		if bad != c.bad {
+			t.Errorf("%s: bad = %v", c.name, bad)
+			continue
+		}
+		if bad && (is.Kind != c.kind || is.Topic != TopicCondition || is.APIVersion == "" || is.Severity != severityWarning) {
+			t.Errorf("%s: row = %+v", c.name, is)
+		}
+	}
+}
+
+func TestAssignTopics(t *testing.T) {
+	issues := []Issue{{Kind: "Node"}, {Kind: "PersistentVolumeClaim"}, {Kind: "Pod"}, {Kind: "Collector"}, {Kind: "Pod", Topic: TopicScheduling}}
+	assignTopics(issues)
+	want := []string{TopicNode, TopicStorage, TopicWorkload, "", TopicScheduling}
+	for i, w := range want {
+		if issues[i].Topic != w {
+			t.Errorf("row %d topic = %q, want %q", i, issues[i].Topic, w)
+		}
+	}
+}
+
+// off: no row carries a topic and no row of the wider kinds exists — the JSON of a row is what it was.
+func TestWiderOff_NoTopicInTheRows(t *testing.T) {
+	t.Setenv("ISSUES_WIDER", "")
+	if IssuesWiderOn() {
+		t.Fatal("on without the switch")
+	}
+	rows := issuesFromPods([]map[string]interface{}{{"namespace": "a", "name": "p", "phase": "Pending"}}, IssuesOptions{})
+	for _, r := range rows {
+		if r.Topic != "" {
+			t.Fatalf("topic on a row with the switch off: %+v", r)
+		}
+	}
+}

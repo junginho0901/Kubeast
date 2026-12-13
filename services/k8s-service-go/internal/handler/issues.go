@@ -42,6 +42,7 @@ func (h *Handler) GetClusterIssues(w http.ResponseWriter, r *http.Request) {
 		Timing:                queryParamBool(r, "with_discovery", false),
 		NearChanges:           queryParamBool(r, "with_discovery", false),
 		Shape:                 shape,
+		Wider:                 k8s.IssuesWiderOn(),
 	})
 	if err != nil {
 		h.handleError(w, err)
