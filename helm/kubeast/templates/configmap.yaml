@@ -291,6 +291,8 @@ data:
   {{- $nodeNeighbors := dig "nodeNeighbors" (dict) .Values.features }}
   NODE_NEIGHBORS_ENABLED: {{ dig "enabled" false $nodeNeighbors | quote }}
   NODE_NEIGHBORS_BUSIEST_CPU: {{ dig "busiestCPU" false $nodeNeighbors | quote }}
+  {{- $timelineDiff := dig "timelineDiff" (dict) .Values.features }}
+  TIMELINE_DIFF_ENABLED: {{ dig "enabled" false $timelineDiff | quote }}
   {{- with .Values.features.alertInvestigation }}
   ALERT_INVESTIGATION_SEVERITIES: {{ join "," .severities | quote }}
   ALERT_INVESTIGATION_DEDUPE_HOURS: {{ .dedupeHours | int64 | quote }}

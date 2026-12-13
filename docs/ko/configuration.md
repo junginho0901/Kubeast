@@ -469,6 +469,11 @@ features:
     busiestCPU: false        # (alpha) enabled와 함께 켜면 node 없는 get_node_metrics가 한 줄을 더합니다 — 최근 1시간에 노드들의 가장 바쁜
                              # CPU와 그 노드에서 CPU를 가장 많이 쓴 파드(GET /metrics/nodes/busiest-cpu). 노드 하나의 구간도 1/30 이하의
                              # 걸음으로 나눕니다. 이것만 켜면 아무것도 열리지 않습니다. 끄면 그 경로는 404입니다
+  timelineDiff:
+    enabled: false           # (alpha) true면 워크로드의 Rollback 창과 Timeline의 롤아웃 줄이 두 리비전의 파드 템플릿이 무엇이 다른지
+                             # 보여 줍니다(GET /namespaces/{namespace}/{kind}/{name}/revisions/diff). 저장하는 것은 없습니다 — 리비전은
+                             # 쿠버네티스가 남기는 ReplicaSet과 ControllerRevision입니다(revisionHistoryLimit). 환경 변수 값, 자격 증명처럼
+                             # 보이는 명령 낱말, last-applied 주석은 비교 전에 가립니다. 끄면 그 경로는 404이고 화면에 새것이 없습니다
   prometheus:
     tenant: ""               # (alpha) k8s-service가 features.prometheus.url에 X-Scope-OrgID로 보내는 테넌트 — 멀티테넌시를 켠(기본값)
                              # Grafana Mimir용(cluster-requirements.md §3). 빈 값이면 전처럼 머리를 보내지 않습니다
@@ -678,6 +683,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `features.alertInvestigation.pastReports.window` | false | alpha | 기능을 켠 kind 개발 환경에서 e2e `alert-past-investigations.spec.ts` 실행 |
 | `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | AI 평가에서 이 값만 켠 결과와 끈 결과 비교. 돌려 봄: AI 스위치를 켠 kind 환경의 전체 e2e에서 `ai-anomaly-rank.spec.ts`를 실행해 네 시험이 모두 통과했습니다(2026-11-25). |
 | `features.nodeNeighbors.enabled` | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
+| `features.timelineDiff.enabled` | false | alpha | Go·vitest 단위 시험(비밀 값이 diff에 안 나옴). 켠 kind 개발 환경 실행은 아직입니다 |
 | `features.nodeNeighbors.busiestCPU`(`enabled` 없이는 아무것도 안 함) | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 `enabled`와 함께 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
 | `features.prometheus.tenant` | "" | alpha | 멀티테넌시를 켠 Grafana Mimir를 `features.prometheus.url`로 지정하고 값이 없을 때(401) · 값을 넣었을 때(화면에 표시되는 수치) 비교, 멀티테넌시를 끈 Mimir에서 값을 생략했을 때의 동작 |
 | `features.logSearch.backend` (`victorialogs`) | loki | alpha | kind 개발 환경의 VictoriaLogs v1.55.0(`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`)에서 같은 씨앗 줄을 Loki와 VictoriaLogs로 읽어 견줌. 이때 `queryMaxBytes`는 0. 클러스터 자체 저장소의 `loki+` · `victorialogs+` 앞머리는 `smoke.sh mix`로 같은 방식으로 돌림(Loki 설치에 VictoriaLogs 클러스터 하나, 그 반대) |

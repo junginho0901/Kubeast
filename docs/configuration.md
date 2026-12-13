@@ -487,6 +487,12 @@ features:
     busiestCPU: false        # (alpha) true, with enabled: get_node_metrics without a node adds one line, the nodes' busiest CPU in the last
                              # hour and the pods that used the most CPU on its node (GET /metrics/nodes/busiest-cpu), and a node's window is
                              # cut in steps of at most a thirtieth of it; alone it opens nothing; off: the route answers 404
+  timelineDiff:
+    enabled: false           # (alpha) true: a workload's Rollback window and the Timeline's rollout rows show what differs between the pod
+                             # templates of two revisions (GET /namespaces/{namespace}/{kind}/{name}/revisions/diff). Nothing is stored: the
+                             # revisions are the ReplicaSets and ControllerRevisions Kubernetes keeps (revisionHistoryLimit). Environment
+                             # values, credential-looking command words and the last-applied annotation are masked before the comparison.
+                             # Off: the route answers 404 and the screens show nothing new
   prometheus:
     tenant: ""               # (alpha) the tenant k8s-service sends as X-Scope-OrgID to features.prometheus.url, for a Grafana Mimir with
                              # multi-tenancy on, its default (cluster-requirements.md §3); "": no header, as before
@@ -696,6 +702,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `features.alertInvestigation.pastReports.window` | false | alpha | On the kind dev install with the e2e `alert-past-investigations.spec.ts` |
 | `features.anomalyRank.enabled`, `maxQueries`, `checkTimeoutSeconds`, `timeoutSeconds`, `concurrency`, `cacheSeconds`, `logMaxBytes` | true, 12, 5, 20, 4, 60, 10737418240 | beta | The AI evaluation with it alone off and on. Tested: the e2e `ai-anomaly-rank.spec.ts` in a whole e2e run on a kind install with the AI switches on (2026-11-25), its four tests passing |
 | `features.nodeNeighbors.enabled` | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on, and a run on the kind dev install with it on |
+| `features.timelineDiff.enabled` | false | alpha | Go and vitest unit tests (secret values never in the diff); a run on the kind dev install with it on is pending |
 | `features.nodeNeighbors.busiestCPU` (nothing without `enabled`) | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on beside `enabled`, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `features.prometheus.tenant` | "" | alpha | Grafana Mimir with multi-tenancy on as `features.prometheus.url`, without it (its 401) and with it (the screens' numbers), and Mimir with multi-tenancy off without it |
 | `features.logSearch.backend` (`victorialogs`) | loki | alpha | VictoriaLogs v1.55.0 on the kind dev install (`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`), the same seed lines read through Loki and through it; `queryMaxBytes` is 0 with it; a cluster's own `loki+` or `victorialogs+` store prefix is run the same way with `smoke.sh mix` (an installation on Loki with one cluster on VictoriaLogs, and the other way round) |

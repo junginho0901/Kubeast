@@ -333,6 +333,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
 
       <WorkloadDialogs
         target={`${kind} ${namespace}/${name}`}
+        workload={namespace ? { namespace, name, kind } : undefined}
         triggerToast={triggerToast}
         dismissToast={() => setTriggerToast(null)}
         triggerDialogOpen={triggerDialogOpen}

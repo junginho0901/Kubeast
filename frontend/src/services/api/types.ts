@@ -90,6 +90,21 @@ export interface RolloutRevision {
   replicas: number
 }
 
+// The answer of a workload's revisions/diff (features.timelineDiff): a unified diff of two pod templates, empty when
+// they are the same. An environment variable's value shows as <redacted> or <redacted, changed>.
+export interface RevisionDiff {
+  kind: string
+  name: string
+  namespace: string
+  from: number
+  to: number
+  from_created?: string
+  to_created?: string
+  diff: string
+  identical: boolean
+  truncated?: boolean
+}
+
 export interface TimelineResult {
   events: TimelineEvent[]
   rollout_history: RolloutRevision[]
@@ -790,6 +805,8 @@ export interface ClusterFeatures {
   ai?: { enabled: boolean; attachments?: AttachmentLimits }
   // Cost page and the optimization table's cost columns (OpenCost in the cluster, features.cost).
   cost?: { enabled: boolean }
+  // Compare two revisions of a workload (features.timelineDiff, alpha): present only when on.
+  timelineDiff?: { enabled: boolean }
   // Security → Policy Reports and the drawer's "Policy violations" section (wgpolicyk8s.io, features.policyReports).
   policyReports?: { enabled: boolean }
   // Admin → Investigations: alert → AI investigation reports (ai-service, features.alertInvestigation, needs AI).

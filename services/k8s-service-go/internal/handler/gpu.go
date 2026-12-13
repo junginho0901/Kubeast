@@ -267,6 +267,10 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	}
 	// The live lists ask for their first rows only where this says so (features.sharedWatch.firstRows, with listReads);
 	// absent when off, so the answer is the bytes it was.
+	// Absent when off (features.timelineDiff), so the answer is the bytes it was.
+	if TimelineDiffOn() {
+		features["timelineDiff"] = map[string]interface{}{"enabled": true}
+	}
 	if h.firstRowsOn {
 		features["sharedWatch"] = map[string]interface{}{"firstRows": true}
 	}

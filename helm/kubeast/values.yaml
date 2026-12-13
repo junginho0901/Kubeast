@@ -1585,6 +1585,13 @@ features:
   nodeNeighbors:
     enabled: false
     busiestCPU: false
+  # Revision diff (alpha): a Deployment, StatefulSet or DaemonSet's drawer and the Timeline's rollout rows compare the pod
+  # templates of two revisions Kubernetes still keeps (revisionHistoryLimit) as a diff. Nothing is stored. An environment
+  # variable's literal value, a credential-looking command word and the last-applied annotation are masked before the
+  # comparison. The routes (/namespaces/{namespace}/{kind}/{name}/revisions/diff) need the caller's list on ReplicaSets
+  # (Deployment) or ControllerRevisions. Off: the routes answer 404 and the screens show no Compare.
+  timelineDiff:
+    enabled: false
   # Cluster hygiene report (Cluster → Cluster Hygiene, permissions
   # resource.hygiene.scan on the cluster, admin.hygiene.read/export/signoff
   # globally): Pod Security Standards, image tags,

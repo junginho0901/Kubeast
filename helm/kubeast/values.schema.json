@@ -950,6 +950,12 @@
             "busiestCPU": {"$ref": "#/definitions/switch"}
           }
         },
+        "timelineDiff": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
         "hygiene": {
           "type": ["object", "null"],
           "properties": {
