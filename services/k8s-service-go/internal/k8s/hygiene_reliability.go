@@ -7,6 +7,7 @@ import (
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
@@ -30,6 +31,10 @@ var HygieneReliabilityChecks = []HygieneCheck{
 	{"reliability.ingress-backend-missing", HygieneWarning, "Kubernetes: Ingress backend Service"},
 	{"efficiency.pv-released", HygieneInfo, "Kubernetes: Persistent Volumes, reclaiming"},
 	{"efficiency.pvc-unused", HygieneInfo, "Kubernetes: Persistent Volumes, a claim no Pod uses"},
+	{"reliability.no-pdb", HygieneInfo, "Kubernetes: Specifying a Disruption Budget for your Application"},
+	{"reliability.no-topology-spread", HygieneInfo, "Kubernetes: Pod Topology Spread Constraints"},
+	{"efficiency.orphan-configmap", HygieneInfo, "Kubernetes: ConfigMaps no workload mounts or reads"},
+	{"efficiency.orphan-secret", HygieneInfo, "Kubernetes: Secrets no workload mounts or reads"},
 }
 
 // HygieneReliabilityOn is the switch (HYGIENE_RELIABILITY_CHECKS), read when a report is made.
@@ -48,7 +53,8 @@ const (
 func workloadLevelCheck(check string) bool {
 	switch check {
 	case "reliability.single-replica", "reliability.no-readiness-probe", "reliability.service-no-endpoints",
-		"reliability.ingress-backend-missing", "efficiency.pv-released", "efficiency.pvc-unused":
+		"reliability.ingress-backend-missing", "efficiency.pv-released", "efficiency.pvc-unused",
+		"reliability.no-pdb", "reliability.no-topology-spread", "efficiency.orphan-configmap", "efficiency.orphan-secret":
 		return true
 	}
 	return false
@@ -76,6 +82,13 @@ func podReliabilityFindings(p corev1.Pod, now time.Time) []HygieneFinding {
 }
 
 // podClaims are the PersistentVolumeClaims a pod mounts, as namespace/name.
+// podUses are the claims a pod mounts (namespace/name) and the ConfigMaps and Secrets it names (Kind/namespace/name).
+func podUses(p *corev1.Pod) []string {
+	out := podClaims(p)
+	specRefs(p.Spec, func(kind, name string) { out = append(out, kind+"/"+p.Namespace+"/"+name) })
+	return out
+}
+
 func podClaims(p *corev1.Pod) []string {
 	var out []string
 	for _, v := range p.Spec.Volumes {
@@ -98,11 +111,82 @@ type reliabilityFinding struct {
 // workloadSummary holds the findings of the workloads, folded as their pages are read.
 type workloadSummary struct {
 	findings []reliabilityFinding
+	// used are the ConfigMaps and Secrets the workloads' templates name, as Kind/namespace/name (an owned or scaled
+	// down workload names them too: it is what an orphan check must not count as unused)
+	used map[string]bool
+	// spare are the workloads of two or more replicas, for the PodDisruptionBudget check, which needs the PDB list
+	spare []pdbCandidate
+}
+
+// pdbCandidate is a workload with spare replicas: its pods' labels are what a PodDisruptionBudget must select.
+type pdbCandidate struct {
+	finding HygieneFinding
+	own     hygieneExemption
+	labels  map[string]string
+}
+
+// specRefs gives each ConfigMap and Secret a pod spec names, optional or not (an optional one is still used).
+func specRefs(spec corev1.PodSpec, fn func(kind, name string)) {
+	for _, v := range spec.Volumes {
+		if v.ConfigMap != nil {
+			fn("ConfigMap", v.ConfigMap.Name)
+		}
+		if v.Secret != nil {
+			fn("Secret", v.Secret.SecretName)
+		}
+		if v.Projected != nil {
+			for _, src := range v.Projected.Sources {
+				if src.ConfigMap != nil {
+					fn("ConfigMap", src.ConfigMap.Name)
+				}
+				if src.Secret != nil {
+					fn("Secret", src.Secret.Name)
+				}
+			}
+		}
+		if v.CSI != nil && v.CSI.NodePublishSecretRef != nil {
+			fn("Secret", v.CSI.NodePublishSecretRef.Name)
+		}
+	}
+	for _, c := range append(append([]corev1.Container{}, spec.InitContainers...), spec.Containers...) {
+		for _, e := range c.EnvFrom {
+			if e.ConfigMapRef != nil {
+				fn("ConfigMap", e.ConfigMapRef.Name)
+			}
+			if e.SecretRef != nil {
+				fn("Secret", e.SecretRef.Name)
+			}
+		}
+		for _, e := range c.Env {
+			if e.ValueFrom == nil {
+				continue
+			}
+			if r := e.ValueFrom.ConfigMapKeyRef; r != nil {
+				fn("ConfigMap", r.Name)
+			}
+			if r := e.ValueFrom.SecretKeyRef; r != nil {
+				fn("Secret", r.Name)
+			}
+		}
+	}
+	for _, s := range spec.ImagePullSecrets {
+		fn("Secret", s.Name)
+	}
+}
+
+func (w *workloadSummary) use(namespace string, spec corev1.PodSpec) {
+	specRefs(spec, func(kind, name string) {
+		if w.used == nil {
+			w.used = map[string]bool{}
+		}
+		w.used[kind+"/"+namespace+"/"+name] = true
+	})
 }
 
 // add folds one Deployment, StatefulSet or DaemonSet. An object a controller owns (an operator's) is not the
 // caller's to change, so it is left out; replicas is nil for a DaemonSet.
 func (w *workloadSummary) add(kind, apiVersion string, meta metav1.ObjectMeta, replicas *int32, daemon bool, tmpl corev1.PodTemplateSpec) {
+	w.use(meta.Namespace, tmpl.Spec)
 	for _, o := range meta.OwnerReferences {
 		if o.Controller != nil && *o.Controller {
 			return
@@ -122,6 +206,15 @@ func (w *workloadSummary) add(kind, apiVersion string, meta metav1.ObjectMeta, r
 	}
 	if !daemon && n == 1 {
 		put(HygieneFinding{Check: "reliability.single-replica", Message: "one replica: a drain or a node loss takes the workload down", MessageKey: "singleReplica"})
+	}
+	if !daemon && n >= 2 {
+		f := HygieneFinding{Check: "reliability.no-pdb", Kind: kind, APIVersion: apiVersion, Namespace: meta.Namespace, Name: meta.Name,
+			Message: "no PodDisruptionBudget selects its pods: a drain may take every replica at once", MessageKey: "noPDB"}
+		w.spare = append(w.spare, pdbCandidate{finding: f, own: own, labels: tmpl.Labels})
+	}
+	// a template that asks for neither spread nor anti-affinity (the cluster's default constraints are not visible here)
+	if !daemon && n >= 3 && len(tmpl.Spec.TopologySpreadConstraints) == 0 && (tmpl.Spec.Affinity == nil || tmpl.Spec.Affinity.PodAntiAffinity == nil) {
+		put(HygieneFinding{Check: "reliability.no-topology-spread", Message: "three or more replicas with no topology spread constraint or pod anti-affinity: they may share one node or zone", MessageKey: "noTopologySpread"})
 	}
 	var bare []string
 	for _, c := range tmpl.Spec.Containers {
@@ -170,6 +263,14 @@ func collectWorkloads(ctx context.Context, cs kubernetes.Interface, ok func(stri
 	})) {
 		in.Workloads = sum
 	}
+	// CronJobs only name what they use (their pods exist for a moment each run); no check is made of them
+	ok("cronjobs", eachPage(ctx, lo, func(o metav1.ListOptions) (*batchv1.CronJobList, error) {
+		return cs.BatchV1().CronJobs("").List(ctx, o)
+	}, func(l *batchv1.CronJobList) {
+		for i := range l.Items {
+			sum.use(l.Items[i].Namespace, l.Items[i].Spec.JobTemplate.Spec.Template.Spec)
+		}
+	}))
 }
 
 // anyEndpoint counts the addresses of a Service's EndpointSlices, ready or not: none means no pod is selected.
@@ -252,6 +353,15 @@ func reliabilityFindings(in HygieneInput, now time.Time, excluded map[string]boo
 				mergeExemptions(parseExemption(ing.Annotations), nsEx(ing.Namespace)))
 		}
 	}
+	if in.Workloads != nil && !in.Failed["poddisruptionbudgets"] {
+		for _, c := range in.Workloads.spare {
+			if excluded[c.finding.Namespace] || len(c.labels) == 0 || selectedByAnyPDB(in.PDBs, c.finding.Namespace, c.labels) {
+				continue
+			}
+			b.addPod(c.finding, mergeExemptions(c.own, nsEx(c.finding.Namespace)))
+		}
+	}
+	orphanFindings(in, now, excluded, nsAnnotations, claims, b)
 	if !in.Failed["persistentvolumes"] {
 		for _, pv := range in.PVs {
 			if pv.Status.Phase != corev1.VolumeReleased && pv.Status.Phase != corev1.VolumeFailed {

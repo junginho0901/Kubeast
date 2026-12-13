@@ -211,6 +211,8 @@ type HygieneInput struct {
 	Ingresses  []networkingv1.Ingress
 	PVs        []corev1.PersistentVolume
 	PVCs       []corev1.PersistentVolumeClaim
+	ConfigMaps []namedObject
+	Secrets    []namedObject
 	Collectors []HygieneCollector
 	Failed     map[string]bool
 }
@@ -310,6 +312,9 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 		if l, err := cs.CoreV1().PersistentVolumeClaims("").List(ctx, all); ok("persistentvolumeclaims", err) {
 			in.PVCs = l.Items
 		}
+		// names and the few fields the orphan check reads, never a value
+		in.ConfigMaps = collectNamed(ctx, s, "configmaps", ok)
+		in.Secrets = collectNamed(ctx, s, "secrets", ok)
 	}
 	in.KubeProxyConfig = map[string]string{}
 	for _, name := range []string{"kube-proxy", "kube-proxy-config"} {
@@ -359,7 +364,7 @@ type hygienePodSummary struct {
 	// reliability and now: the pod checks of hygiene_reliability.go; claims are the claims pods mount, as namespace/name
 	reliability bool
 	now         time.Time
-	claims      map[string]bool
+	claims      map[string]bool // and, as Kind/namespace/name, the ConfigMaps and Secrets the pods name (podUses)
 }
 
 func newHygienePodSummary(target int) *hygienePodSummary {
@@ -373,10 +378,10 @@ func (s *hygienePodSummary) add(p *corev1.Pod) {
 	found := append(podHygieneFindings(*p), podUpgradeFindings(*p, s.target)...)
 	if s.reliability {
 		found = append(found, podReliabilityFindings(*p, s.now)...)
-		for _, c := range podClaims(p) {
-			if s.claims == nil {
-				s.claims = map[string]bool{}
-			}
+		if s.claims == nil {
+			s.claims = map[string]bool{}
+		}
+		for _, c := range podUses(p) {
 			s.claims[c] = true
 		}
 	}
@@ -565,7 +570,7 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 		} else {
 			claims = map[string]bool{}
 			for i := range in.Pods {
-				for _, c := range podClaims(&in.Pods[i]) {
+				for _, c := range podUses(&in.Pods[i]) {
 					claims[c] = true
 				}
 			}

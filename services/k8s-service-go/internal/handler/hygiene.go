@@ -307,7 +307,7 @@ func isGlobalAdmin(r *http.Request) bool {
 }
 
 // secretChecks are the checks read from Secrets: TLS Secrets, and the releases Helm keeps in Secrets.
-var secretChecks = map[string]bool{"tls.expiry": true, "upgrade.removed-api.helm": true}
+var secretChecks = map[string]bool{"tls.expiry": true, "upgrade.removed-api.helm": true, "efficiency.orphan-secret": true}
 
 // withoutSecretsOf drops a stored report's findings read from Secrets in namespace, which only a global admin's scan reads (protectedns), counts too; edited as JSON so an older report gains no field.
 func withoutSecretsOf(snapshot json.RawMessage, namespace string) (json.RawMessage, error) {
