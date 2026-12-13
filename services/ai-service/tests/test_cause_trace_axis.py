@@ -38,7 +38,7 @@ def _traces(turn, step=2):
     ("The p99 latency of checkout is high", True),
     ("connection refused calling payments", True),
     ("HighErrorRate: 5xx on web", True),
-    ("web 응답이 느려", True),  # Korean: the response is slow
+    ("web " + "".join(map(chr, (0xC751, 0xB2F5, 0xC774, 0x20, 0xB290, 0xB824))), True),  # Korean: the response is slow
     ("Why does ordering-api keep restarting?", False),
     ("Why is the pod Pending?", False),
     ("", False),
