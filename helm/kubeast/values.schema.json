@@ -353,6 +353,7 @@
         "causeNoiseGuard": {"$ref": "#/definitions/switch"},
         "decisiveLines": {"$ref": "#/definitions/switch"},
         "causeTraceFirst": {"$ref": "#/definitions/switch"},
+        "causeLeanNote": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

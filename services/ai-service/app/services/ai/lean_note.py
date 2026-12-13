@@ -1,0 +1,48 @@
+"""ai.causeLeanNote (AI_CAUSE_LEAN_NOTE, chart ai.causeLeanNote, off by default, nothing without ai.causeMode): two changes to
+the note the cause question mode gives before an answer is kept (cause_mode.Turn.note_before_answer).
+
+- A note that holds only axes no call read, or objects of the symptom's way not opened (no check failed, no hypothesis is
+  open), is not given when the draft already stands: its hypotheses block is closed, "main" names a hypothesis in the state
+  cause and no hypothesis is blocked. The run after a note sends every tool result again, and such a draft already weighed
+  them; the draft is then the answer. An answer without a hypotheses block (an alert investigation's report) is never
+  taken to stand, and an axis of the requests' traces (ai.causeTraceFirst) not read keeps its note.
+- The note that is given tells the model its reader has not seen the draft, and asks for the whole answer again, the cause
+  first, then the chain, then the evidence, where it asked for what the checks found to be corrected.
+
+Both are the note's words and its being given, so the chat's loop, a Claude subscription's run and an investigation's loop,
+which all take the note from Turn.note_before_answer, behave the same. Off, the notes are as they were to the byte.
+"""
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from app.services import switch
+
+# What the reader is told in place of "Then write your whole answer.", and what the checks' line asks in place of
+# "or correct the answer".
+WHOLE_END = ("Then write your whole {what} again for a reader who has not seen the one above: the cause first, then the "
+             "chain from it to the symptom, then the evidence.")
+WHOLE_CHECKS_ASK = ("Check each with the tools, then write the whole answer again; where a call already settles one, say so "
+                    "in one short line.")
+
+
+def on() -> bool:
+    """AI_CAUSE_LEAN_NOTE (chart ai.causeLeanNote, off by default) while AI_CAUSE_MODE is on, read with the one switch rule
+    (app/services/switch.py), at each use."""
+    from app.services.ai import cause_mode
+
+    return switch.env_on("AI_CAUSE_LEAN_NOTE") and cause_mode.on()
+
+
+def end(report: bool) -> str:
+    return WHOLE_END.format(what="report" if report else "answer")
+
+
+def stands(got: Optional[Any]) -> bool:
+    """Whether a draft's hypotheses (cause_ledger.Read) are closed with a main cause that is one of them in the state cause
+    and no hypothesis blocked: what was weighed is settled, and a note of axes left unread adds a run, not a reading."""
+    if got is None or got.status != "ok" or got.problems or not got.closed:
+        return False
+    if any(h.get("state") == "blocked" for h in got.hypotheses):
+        return False
+    return any(h.get("id") == got.main and h.get("state") == "cause" for h in got.hypotheses)

@@ -794,6 +794,15 @@ ai:
   # inside the 20 tools. Nothing without causeMode or a trace store. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeTraceFirst: false
+  # With causeMode, in AI Chat: a note of axes no call read (or objects of the way
+  # not opened) alone is not given when the draft's hypotheses block is closed,
+  # its main cause is one of them in the state cause and none is blocked, so the
+  # run after the note that sends every tool result again does not come. A note
+  # that is given tells the model its reader has not seen the draft and asks for
+  # the whole answer again, the cause first, then the chain, then the evidence.
+  # No call or read more. Nothing without causeMode. Off: the notes are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeLeanNote: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

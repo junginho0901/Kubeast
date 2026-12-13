@@ -554,7 +554,7 @@ CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call al
 
 
 def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "",
-              logged: Sequence[int] = (), objects: Sequence[Any] = ()) -> str:
+              logged: Sequence[int] = (), objects: Sequence[Any] = (), whole: bool = False) -> str:
     """What the model is told before its answer: the axes no call read, with tools it is offered for them, and `checks`,
     the lines of the checks the answer failed (cause_verify), each part only when it has something; `logged`: the calls
     whose log read shows error lines, to read further before those axes; `objects`: the objects of the symptom's way not
@@ -567,6 +567,10 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
             "The answer above was not shown to the user. This note is the server's, not the user's: do not mention it "
             "in the answer.")
     end = "Then write your whole " + ("report." if report else "answer.")
+    if whole:  # ai.causeLeanNote: the reader has not seen the draft (ai/lean_note.py)
+        from app.services.ai import lean_note
+
+        end = lean_note.end(report)
     axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
             "any order; for the others, say in one short line why they cannot matter.") if parts else ""
     if axes and logged:
@@ -579,10 +583,21 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
         axes = f"{axes} Also, {part}" if axes else part
     if not checks:
         return f"{held} Before you answer: {axes} {end}"
-    found = f"{CHECKS_LEAD}\n{checks}\n{CHECKS_ASK}"
+    ask = CHECKS_ASK
+    if whole:
+        from app.services.ai import lean_note
+
+        ask = lean_note.WHOLE_CHECKS_ASK
+    found = f"{CHECKS_LEAD}\n{checks}\n{ask}"
     if not axes:
         return f"{held} Before you answer: {found} {end}"
     return f"{held} Before you answer: {axes} Also, {found} {end}"
+
+
+def _lean_note_on() -> bool:
+    from app.services.ai import lean_note
+
+    return lean_note.on()
 
 
 def _path_objects_on() -> bool:
@@ -818,6 +833,12 @@ class Turn:
         open_lines = cause_ledger.note_lines(got) if got is not None else []
         if not unread and not objects and not found and not open_lines:
             return None
+        lean = _lean_note_on()
+        if lean and not found and not open_lines and draft is not None:
+            from app.services.ai import lean_note
+
+            if lean_note.stands(got if got is not None else self._read_ledger(draft)):
+                return None  # ai.causeLeanNote: the draft stands; a note of unread axes alone would add a run, not a reading
         self.notes += 1
         self.noted = self.noted or bool(unread or objects)
         if objects:
@@ -829,7 +850,7 @@ class Turn:
             self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
         return note_text(unread, self.offered, report=self.report,
                          checks="\n".join([f.line for f in found] + open_lines), logged=logged if unread else (),
-                         objects=objects)
+                         objects=objects, whole=lean)
 
     def keep(self, answer: Optional[str]) -> None:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no

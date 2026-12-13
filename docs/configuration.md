@@ -289,6 +289,11 @@ ai:
                            # (traces_tags for the service names, traces_search or traces_compare on the failing service, traces_get for one
                            # trace, then the logs and state of the service it points at) and traces_tags is offered inside the 20 tools;
                            # nothing without causeMode or a trace store; off: as before
+  causeLeanNote: false     # (alpha) with causeMode, in AI Chat: a note of axes no call read (or objects of the way not opened) alone is not
+                           # given when the draft's hypotheses block is closed, its main cause is one of them in the state cause and none is
+                           # blocked, so the run after the note, which sends every tool result again, does not come; a note that is given
+                           # tells the model its reader has not seen the draft and asks for the whole answer again, the cause first, then
+                           # the chain, then the evidence; no call or read more; nothing without causeMode; off: the notes are as before
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and
@@ -696,6 +701,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.causeReadScope` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNoiseGuard` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeTraceFirst` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` and a trace store (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeLeanNote` | false | alpha | Tested: the notes with it off are the bytes they were, and with it on the note is skipped or asks for the whole answer as described, in the API-key loop and on a Claude subscription. Not yet: the AI evaluation with it off and on, the planted instruction cases with it on, a run on the kind dev install |
 | `ai.traceInsights` | false | alpha | The AI evaluation with it off and on where a trace store exists (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.alertRouting` | false | alpha | The AI evaluation with it off and on beside `features.alertStore` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | Tested: the Go reader against answers recorded from Jaeger 1.57 (`jaegertracing/all-in-one:1.57`). The AI evaluation with a Jaeger store, `ai.traceSpanTable` on against off, did not pass its line, so `ai.traceSpanTable` stays off and is not recommended with Jaeger. Not yet: a run on the kind dev install, Jaeger 2.x. `victoriatraces`: tested with v0.13.0 only, through its experimental Tempo API; the kind run with Tempo, Jaeger and VictoriaTraces in one installation (`scripts/kind-tracestore-mix.sh`) is not yet done |

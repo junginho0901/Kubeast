@@ -1479,6 +1479,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_TRACE_FIRST
 
+  - it: turns the lean note on from ai.causeLeanNote
+    set:
+      ai.causeLeanNote: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_LEAN_NOTE
+          value: "true"
+
+  - it: renders no key for the lean note by default or when it is set off or null
+    set:
+      ai.causeLeanNote: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_LEAN_NOTE
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
