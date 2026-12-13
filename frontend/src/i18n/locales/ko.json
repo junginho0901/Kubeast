@@ -2080,7 +2080,7 @@
     "source": "각 Node의 Network Flow Monitor 에이전트가 최근 {{w}} 동안 잰 값입니다(모니터 {{monitor}}). 양쪽 끝에서 잰 연결은 연결을 연 쪽에서 잰 한 줄로 보여 줍니다."
   },
   "netpolCheck": {
-    "open": "연결 확인",
+    "open": "Check a connection",
     "title": "Check a connection",
     "subtitle": "NetworkPolicy가 이 연결을 허용하는지와 어느 정책·규칙이 정하는지 봅니다.",
     "incoming": "들어오는 연결",
