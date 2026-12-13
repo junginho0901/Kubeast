@@ -8,8 +8,10 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
 func TestSchedulingWhy(t *testing.T) {
@@ -279,6 +281,40 @@ func TestIngressServices_ARefusedNamespaceIsAskedOnce(t *testing.T) {
 	})
 	if asked["a"] != 1 || asked["b"] != 1 || len(refused) != 1 || refused[0] != "a" || why == "" || services["b"]["web"] != true || services["a"] != nil {
 		t.Fatalf("asked %v refused %v why %q services %v", asked, refused, why, services)
+	}
+}
+
+// A Certificate that is being issued (first time or renewal) reads Ready=False and Issuing=True: no row.
+func TestOperatorIssue_CertificateBeingIssuedIsNotAFault(t *testing.T) {
+	var cert operatorKind
+	for _, k := range operatorKinds {
+		if k.kind == "Certificate" {
+			cert = k
+		}
+	}
+	both := append(conds("Ready", "False", "DoesNotExist"), conds("Issuing", "True", "DoesNotExist")...)
+	if _, bad := operatorIssue(cert, operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": both})); bad {
+		t.Error("a Certificate being issued gave a row")
+	}
+	if _, bad := operatorIssue(cert, operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")})); !bad {
+		t.Error("a failed Certificate gave no row")
+	}
+}
+
+// A limited grant refused an operator kind's list in a namespace: that is said, not a silent none.
+func TestOperatorScoped_ARefusedNamespaceIsNamed(t *testing.T) {
+	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: "cert-manager.io", Resource: "certificates"}, "", errors.New("no list"))
+	found, notRead, err := operatorScoped([]string{"a", "b"}, func(ns string) ([]Issue, error) {
+		if ns == "b" {
+			return nil, forbidden
+		}
+		return []Issue{{ID: "x", Name: "x"}}, nil
+	})
+	if err != nil || len(found) != 1 || !strings.Contains(notRead, "b") {
+		t.Fatalf("found %v notRead %q err %v", found, notRead, err)
+	}
+	if _, notRead, _ := operatorScoped([]string{"a"}, func(string) ([]Issue, error) { return nil, nil }); notRead != "" {
+		t.Errorf("nothing refused but notRead = %q", notRead)
 	}
 }
 

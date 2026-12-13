@@ -507,6 +507,12 @@ func conditionsOf(u *unstructured.Unstructured) []interface{} {
 var operatorKinds = []operatorKind{
 	{schema.GroupVersionResource{Group: "cert-manager.io", Version: "v1", Resource: "certificates"}, "Certificate",
 		func(u *unstructured.Unstructured) (string, string) {
+			// a first issue or a renewal in progress reads Ready=False beside Issuing=True: not a fault yet
+			for _, c := range conditionsOf(u) {
+				if cm, _ := c.(map[string]interface{}); mapStr(cm, "type") == "Issuing" && mapStr(cm, "status") == "True" {
+					return "", ""
+				}
+			}
 			r, m, ok := falseCondition(conditionsOf(u), "Ready")
 			if !ok {
 				return "", ""
@@ -597,10 +603,10 @@ func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOpt
 
 // operatorIssues reads one operator kind as the caller, a page at a time, in the namespace named or each of a
 // limited grant's; a kind whose API is not served gives nothing and no error.
-func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace string) ([]Issue, error) {
+func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace string) ([]Issue, string, error) {
 	dyn := s.dynamicCtx(ctx)
 	if dyn == nil {
-		return nil, nil
+		return nil, "", nil
 	}
 	read := func(ns string) ([]Issue, error) {
 		return operatorPages(ctx, k, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
@@ -608,12 +614,25 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 		})
 	}
 	if namespace != "" {
-		return read(namespace)
+		found, err := read(namespace)
+		return found, "", err
 	}
 	if scope := scopeFromCtx(ctx); len(scope) > 0 {
-		return fanOutNamespaces(scope, read, noteRefusedTo(ctx))
+		return operatorScoped(scope, read)
 	}
-	return read("")
+	found, err := read("")
+	return found, "", err
+}
+
+// operatorScoped reads a limited grant's namespaces in turn. A namespace whose list the cluster refused is not read
+// and is named in notRead (a Collector row says so), never left as "none"; a kind whose API is not served gives nothing.
+func operatorScoped(scope []string, read func(ns string) ([]Issue, error)) (found []Issue, notRead string, err error) {
+	ctx, notes := noteRefusedNamespaces(context.Background())
+	found, err = fanOutNamespaces(scope, read, noteRefusedTo(ctx))
+	if names, why := notes.refused(); len(names) > 0 {
+		notRead = notReadIn(names, why.Error())
+	}
+	return found, notRead, err
 }
 
 // ingressServices reads the Service names of each namespace the Ingresses are in, once per namespace and for at most
@@ -677,7 +696,10 @@ func (s *Service) widerIssues(ctx context.Context, opts IssuesOptions, in widerI
 		out = append(out, ingressBackendIssues(ingresses, services)...)
 	}
 	for _, k := range operatorKinds {
-		found, err := s.operatorIssues(ctx, k, opts.Namespace)
+		found, notRead, err := s.operatorIssues(ctx, k, opts.Namespace)
+		if notRead != "" && err == nil {
+			unread(k.gvr.Resource+"."+k.gvr.Group, notRead, nil)
+		}
 		if err != nil {
 			unread(k.gvr.Resource+"."+k.gvr.Group, response.Public(err), nil)
 			continue
