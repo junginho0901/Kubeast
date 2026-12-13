@@ -3939,7 +3939,9 @@
     "heading": "Pod template: revision {{from}} to revision {{to}}",
     "identical": "The two pod templates are the same.",
     "truncated": "The diff is cut at 256 KiB.",
-    "masked": "Environment variable values are not shown; a changed one reads \"<redacted, changed>\".",
+    "maskedOnly": "The two pod templates differ only in a masked value, so no difference can be shown.",
+    "notKept": "The revision before this one is no longer kept, or this is the first one.",
+    "masked": "Environment variable values are not shown; a changed one reads \"<REDACTED:changed>\".",
     "rollbackChanges": "What this rollback changes:"
   },
   "rollback": {

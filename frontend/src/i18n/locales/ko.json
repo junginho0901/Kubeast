@@ -4114,7 +4114,9 @@
     "heading": "파드 템플릿: 리비전 {{from}} → 리비전 {{to}}",
     "identical": "두 파드 템플릿이 같습니다.",
     "truncated": "diff가 256 KiB에서 잘렸습니다.",
-    "masked": "환경 변수 값은 보여 주지 않습니다. 바뀐 값은 \"<redacted, changed>\"로 표시됩니다.",
+    "maskedOnly": "두 파드 템플릿이 가려진 값에서만 다르므로 차이를 보여 줄 수 없습니다.",
+    "notKept": "이 리비전의 앞 리비전이 더는 남아 있지 않거나, 첫 리비전입니다.",
+    "masked": "환경 변수 값은 보여 주지 않습니다. 바뀐 값은 \"<REDACTED:changed>\"로 표시됩니다.",
     "rollbackChanges": "이 롤백으로 바뀌는 것:"
   },
   "rollback": {

@@ -91,7 +91,8 @@ export interface RolloutRevision {
 }
 
 // The answer of a workload's revisions/diff (features.timelineDiff): a unified diff of two pod templates, empty when
-// they are the same. An environment variable's value shows as <redacted> or <redacted, changed>.
+// they are the same or differ only in a masked value (masked_only). An environment variable's value shows as <REDACTED>
+// or <REDACTED:changed>.
 export interface RevisionDiff {
   kind: string
   name: string
@@ -102,6 +103,7 @@ export interface RevisionDiff {
   to_created?: string
   diff: string
   identical: boolean
+  masked_only?: boolean
   truncated?: boolean
 }
 

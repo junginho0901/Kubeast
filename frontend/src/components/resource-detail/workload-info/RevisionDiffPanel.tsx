@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
+import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import DiffView from '@/pages/helm/modals/DiffView'
 
@@ -26,14 +27,26 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
     enabled: on,
     retry: false,
   })
+  const d = q.data
+  const status = (q.error as { response?: { status?: number } } | null)?.response?.status
+  const noEarlier = q.isError && status === 404
+  useAIContext(on && !q.isLoading ? {
+    source: 'RevisionDiffPanel',
+    summary: `pod template diff — ${kind} ${namespace}/${name}`,
+    data: d
+      ? { from: d.from, to: d.to, identical: d.identical, masked_only: d.masked_only === true, truncated: d.truncated === true, diff: d.diff }
+      : { error: noEarlier ? 'revision not kept' : 'could not compare' },
+  } : null, [on, q.isLoading, d, noEarlier, kind, namespace, name])
   if (!on) return null
   if (q.isLoading) {
     return <p className="text-xs text-slate-400 py-2" data-testid="revision-diff-loading">{t('revisionDiff.loading', 'Reading the revisions...')}</p>
   }
+  if (noEarlier) {
+    return <p className="text-xs text-slate-400 py-2" data-testid="revision-diff-none-kept">{t('revisionDiff.notKept', 'The revision before this one is no longer kept, or this is the first one.')}</p>
+  }
   if (q.isError) {
     return <p className="text-xs text-amber-400 py-2" role="alert" data-testid="revision-diff-error">{t('revisionDiff.failed', 'The revisions could not be compared. Kubernetes keeps only the newest ones (revisionHistoryLimit), and reading them needs your list permission on ReplicaSets or ControllerRevisions.')}</p>
   }
-  const d = q.data
   if (!d) return null
   return (
     <div className="mt-3 space-y-2" data-testid="revision-diff">
@@ -42,11 +55,13 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
       </p>
       {d.identical ? (
         <p className="text-xs text-slate-300" data-testid="revision-diff-identical">{t('revisionDiff.identical', 'The two pod templates are the same.')}</p>
+      ) : d.masked_only ? (
+        <p className="text-xs text-slate-300" data-testid="revision-diff-masked-only">{t('revisionDiff.maskedOnly', 'The two pod templates differ only in a masked value, so no difference can be shown.')}</p>
       ) : (
         <DiffView diff={d.diff} />
       )}
       {d.truncated && <p className="text-xs text-amber-400">{t('revisionDiff.truncated', 'The diff is cut at 256 KiB.')}</p>}
-      <p className="text-[11px] text-slate-500">{t('revisionDiff.masked', 'Environment variable values are not shown; a changed one reads "<redacted, changed>".')}</p>
+      <p className="text-[11px] text-slate-500">{t('revisionDiff.masked', 'Environment variable values are not shown; a changed one reads "<REDACTED:changed>".')}</p>
     </div>
   )
 }
