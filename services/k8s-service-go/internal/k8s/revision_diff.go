@@ -31,6 +31,10 @@ import (
 // RevisionDiffMax is the most bytes of diff one answer holds.
 const RevisionDiffMax = 256 * 1024
 
+// RevisionDiffMaxLines is the most lines the two texts hold together for a diff to be made: Myers holds memory in
+// proportion to the square of the lines (1 000 + 1 000 completely different lines took 136 MiB, 3 000 + 3 000 took 708 MiB).
+const RevisionDiffMaxLines = 2000
+
 // RevisionMasked stands in for an environment variable's value. RevisionMaskedChanged is where the value differs
 // between the two revisions: the diff shows that it changed, not what it was. Both start with the upper-case
 // "<REDACTED" that redact.Text leaves alone, so a variable named like a secret keeps the mark.
@@ -53,6 +57,8 @@ type RevisionDiff struct {
 	Identical  bool   `json:"identical"`
 	MaskedOnly bool   `json:"masked_only,omitempty"`
 	Truncated  bool   `json:"truncated,omitempty"`
+	// TooLarge is set with Truncated when the texts have more than RevisionDiffMaxLines lines; no diff is made then.
+	TooLarge bool `json:"too_large,omitempty"`
 }
 
 // revisionTemplate is one kept revision: its number, when it was made and its pod template as a JSON object.
@@ -215,6 +221,10 @@ func compareRevisions(a, b revisionTemplate) *RevisionDiff {
 		}
 		return out
 	}
+	if revisionTextsTooLarge(fromText, toText) {
+		out.Truncated, out.TooLarge = true, true
+		return out
+	}
 	edits := myers.ComputeEdits(span.URIFromPath("revision-"+strconv.FormatInt(a.revision, 10)), fromText, toText)
 	diff := fmt.Sprint(gotextdiff.ToUnified(
 		"revision-"+strconv.FormatInt(a.revision, 10), "revision-"+strconv.FormatInt(b.revision, 10), fromText, edits))
@@ -227,6 +237,10 @@ func compareRevisions(a, b revisionTemplate) *RevisionDiff {
 	}
 	out.Diff = diff
 	return out
+}
+
+func revisionTextsTooLarge(from, to string) bool {
+	return strings.Count(from, "\n")+strings.Count(to, "\n") > RevisionDiffMaxLines
 }
 
 // sameTemplates compares the two templates as they are, before anything is masked; the last-applied annotation, which

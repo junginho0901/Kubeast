@@ -105,6 +105,7 @@ export interface RevisionDiff {
   identical: boolean
   masked_only?: boolean
   truncated?: boolean
+  too_large?: boolean
 }
 
 export interface TimelineResult {

@@ -158,3 +158,42 @@ func TestRevisionDiffIsCut(t *testing.T) {
 		t.Fatalf("truncated=%v len=%d", d.Truncated, len(d.Diff))
 	}
 }
+
+func tmplWithArgLines(n int) map[string]interface{} {
+	t := tmplWith("web:1", "v-lines", "--port=80")
+	var args []interface{}
+	for i := 0; i < n; i++ {
+		args = append(args, "a")
+	}
+	t["spec"].(map[string]interface{})["initContainers"] = []interface{}{map[string]interface{}{"name": "i", "image": "i:1", "args": args}}
+	return t
+}
+
+func TestRevisionDiffTooLargeIsNotMade(t *testing.T) {
+	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWithArgLines(1)}, revisionTemplate{revision: 2, template: tmplWithArgLines(RevisionDiffMaxLines)})
+	if !d.TooLarge || !d.Truncated || d.Diff != "" || d.Identical {
+		t.Fatalf("too large: %+v", d)
+	}
+}
+
+func TestRevisionDiffJustUnderTheLimitIsMade(t *testing.T) {
+	// each template's YAML holds the args lines plus a fixed number of other lines
+	n := RevisionDiffMaxLines / 2
+	for revisionTextsTooLarge(maskedTemplateYAML(tmplWithArgLines(n), nil, false), maskedTemplateYAML(tmplWithArgLines(n+1), nil, true)) {
+		n--
+	}
+	d := compareRevisions(revisionTemplate{revision: 1, template: tmplWithArgLines(n)}, revisionTemplate{revision: 2, template: tmplWithArgLines(n + 1)})
+	if d.TooLarge || d.Truncated || !strings.Contains(d.Diff, "+") {
+		t.Fatalf("under the limit: toolarge=%v truncated=%v len=%d", d.TooLarge, d.Truncated, len(d.Diff))
+	}
+}
+
+func TestRevisionTextsTooLarge(t *testing.T) {
+	half := strings.Repeat("x\n", RevisionDiffMaxLines/2)
+	if revisionTextsTooLarge(half, half) {
+		t.Fatal("exactly the limit is made")
+	}
+	if !revisionTextsTooLarge(half, half+"x\n") {
+		t.Fatal("one line over is not made")
+	}
+}
