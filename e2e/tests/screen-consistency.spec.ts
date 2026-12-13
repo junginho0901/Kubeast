@@ -24,6 +24,16 @@ const MODES = ['default', 'dark', 'light'] as const
 const XRW = { 'X-Requested-With': 'XMLHttpRequest' }
 const LIST_EXEMPTIONS = readExemptions(JSON.parse(readFileSync(join(__dirname, 'list-guard-exempt.json'), 'utf8')))
 
+// Run from a finally: after a timeout the request context is already ended and this call throws, which would replace
+// the test's own error. A session left behind is cleaned by the next run.
+async function dropSession(page: Page, sessionId: string) {
+  try {
+    await page.request.delete(`/api/v1/sessions/${sessionId}?cluster=self`, { headers: XRW, failOnStatusCode: false })
+  } catch {
+    // the test's own error stands
+  }
+}
+
 async function screens(page: Page) {
   return [...await sidebarScreens(page), '/account']
 }
@@ -140,7 +150,7 @@ test.describe('every screen in every colour mode', () => {
       expect(r.pageOver, 'the page scrolls sideways').toBeLessThanOrEqual(1)
       expect(r.mainOver, 'main scrolls sideways').toBeLessThanOrEqual(1)
     } finally {
-      await page.request.delete(`/api/v1/sessions/${sessionId}?cluster=self`, { headers: XRW, failOnStatusCode: false })
+      await dropSession(page, sessionId)
     }
   })
 
@@ -299,7 +309,7 @@ test.describe('every screen in every colour mode', () => {
         await expect(bubble.locator('table th').first()).toHaveText('NAME')
         expect(await lowContrast(page, `${mode} answer`, 'main')).toEqual([])
       } finally {
-        await page.request.delete(`/api/v1/sessions/${sessionId}?cluster=self`, { headers: XRW, failOnStatusCode: false })
+        await dropSession(page, sessionId)
       }
     })
   }
