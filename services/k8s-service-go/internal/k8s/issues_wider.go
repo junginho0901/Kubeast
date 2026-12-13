@@ -162,7 +162,7 @@ func schedulingWhy(message string) string {
 	return strings.Join(parts, "; ")
 }
 
-// splitSchedulerReasons splits on the commas between reasons, not those inside a taint's braces.
+// splitSchedulerReasons splits on the commas between reasons, not those inside or between a taint's braces.
 func splitSchedulerReasons(s string) []string {
 	var out []string
 	depth, start := 0, 0
@@ -173,7 +173,8 @@ func splitSchedulerReasons(s string) []string {
 		case '}':
 			depth--
 		case ',':
-			if depth == 0 {
+			// a taint listed after another ("{a: b}, {c: d}") belongs to the same reason
+			if depth == 0 && !strings.HasPrefix(strings.TrimSpace(s[i+1:]), "{") {
 				out = append(out, strings.TrimSpace(s[start:i]))
 				start = i + 1
 			}
