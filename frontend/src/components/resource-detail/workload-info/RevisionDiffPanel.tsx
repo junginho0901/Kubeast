@@ -57,10 +57,12 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
         <p className="text-xs text-slate-300" data-testid="revision-diff-identical">{t('revisionDiff.identical', 'The two pod templates are the same.')}</p>
       ) : d.masked_only ? (
         <p className="text-xs text-slate-300" data-testid="revision-diff-masked-only">{t('revisionDiff.maskedOnly', 'The two pod templates differ only in a masked value, so no difference can be shown.')}</p>
+      ) : d.too_large ? (
+        <p className="text-xs text-amber-400" data-testid="revision-diff-too-large">{t('revisionDiff.tooLarge', 'The two pod templates are too large to compare (more than 2,000 lines together), so no diff is made.')}</p>
       ) : (
         <DiffView diff={d.diff} />
       )}
-      {d.truncated && <p className="text-xs text-amber-400">{t('revisionDiff.truncated', 'The diff is cut at 256 KiB.')}</p>}
+      {d.truncated && !d.too_large && <p className="text-xs text-amber-400">{t('revisionDiff.truncated', 'The diff is cut at 256 KiB.')}</p>}
       <p className="text-[11px] text-slate-500">{t('revisionDiff.masked', 'Environment variable values are not shown; a changed one reads "<REDACTED:changed>".')}</p>
     </div>
   )

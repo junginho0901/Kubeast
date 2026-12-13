@@ -4047,6 +4047,7 @@
     "heading": "Pod template: revision {{from}} to revision {{to}}",
     "identical": "The two pod templates are the same.",
     "truncated": "The diff is cut at 256 KiB.",
+    "tooLarge": "The two pod templates are too large to compare (more than 2,000 lines together), so no diff is made.",
     "maskedOnly": "The two pod templates differ only in a masked value, so no difference can be shown.",
     "notKept": "The revision before this one is no longer kept, or this is the first one.",
     "masked": "Environment variable values are not shown; a changed one reads \"<REDACTED:changed>\".",
