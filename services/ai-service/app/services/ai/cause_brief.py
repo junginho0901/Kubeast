@@ -485,23 +485,26 @@ def _same_field(a: tuple, b: tuple) -> bool:
 
 def mark_changed_again(changes: Sequence[Change]) -> None:
     """ai.causeReverted: sets `again` on each change that a later change of the same object's same field followed, to the
-    time of the next such change, and `reverted` when that later change put the value from before this one back. A write
-    that names no field and no value is never marked; a change with no time is not marked."""
+    time of the next such change, and `reverted` when the last later change of that field left the value that was there
+    before this one (v1 → v2, v2 → v1, v1 → v2 leaves the first as it was, not reverted). A change whose `from` is not known
+    is never reverted; a write that names no field and no value is never marked; a change with no time is not marked."""
     entries = {id(ch): _entries_of(ch) for ch in changes}
     for ch in changes:
         ch.again, ch.reverted = None, False
         if ch.when is None or not entries[id(ch)]:
             continue
-        for o in sorted((o for o in changes if o is not ch and o.key == ch.key and o.when is not None and o.when > ch.when),
-                        key=lambda o: o.when):
-            for mine in entries[id(ch)]:
+        later = sorted((o for o in changes if o is not ch and o.key == ch.key and o.when is not None and o.when > ch.when),
+                       key=lambda o: o.when)
+        for mine in entries[id(ch)]:
+            last = None
+            for o in later:
                 for theirs in entries[id(o)]:
-                    if not _same_field(mine, theirs):
-                        continue
-                    if ch.again is None:
-                        ch.again = o.when
-                    if mine[1] is not None and theirs[2] is not None and theirs[2] == mine[1]:
-                        ch.reverted = True
+                    if _same_field(mine, theirs):
+                        if ch.again is None:
+                            ch.again = o.when
+                        last = theirs
+            if last is not None and mine[1] is not None and last[2] is not None and last[2] == mine[1]:
+                ch.reverted = True
 
 
 def _keys(label: str, keys: Any) -> str:
