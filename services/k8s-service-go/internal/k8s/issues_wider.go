@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -48,6 +49,9 @@ const (
 	// widerMaxObjects bounds the objects of one operator kind that are read.
 	widerMaxObjects = 2000
 )
+
+// errWiderEnough ends a page read of one operator kind that has reached widerMaxObjects: no more pages are asked.
+var errWiderEnough = errors.New("enough objects read")
 
 // issueTopic is the topic of a row that has none: what it is about, for grouping.
 func issueTopic(is Issue) string {
@@ -562,6 +566,35 @@ func operatorIssue(k operatorKind, u *unstructured.Unstructured) (Issue, bool) {
 		Severity: severityWarning, Reason: reason, Message: message, Topic: TopicCondition}, true
 }
 
+// operatorPages reads the pages of one operator kind and stops asking for more once widerMaxObjects objects have been
+// read (the rest are neither read nor fetched).
+func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOptions) (*unstructured.UnstructuredList, error)) ([]Issue, error) {
+	var out []Issue
+	seen := 0
+	err := eachPage(ctx, metav1.ListOptions{Limit: workloadChunk}, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
+		if seen >= widerMaxObjects {
+			return nil, errWiderEnough
+		}
+		return list(o)
+	}, func(l *unstructured.UnstructuredList) {
+		for i := range l.Items {
+			if seen++; seen > widerMaxObjects {
+				return
+			}
+			if is, bad := operatorIssue(k, &l.Items[i]); bad {
+				out = append(out, is)
+			}
+		}
+	})
+	if apierrors.IsNotFound(err) {
+		return nil, nil
+	}
+	if errors.Is(err, errWiderEnough) {
+		err = nil
+	}
+	return out, err
+}
+
 // operatorIssues reads one operator kind as the caller, a page at a time, in the namespace named or each of a
 // limited grant's; a kind whose API is not served gives nothing and no error.
 func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace string) ([]Issue, error) {
@@ -570,24 +603,9 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 		return nil, nil
 	}
 	read := func(ns string) ([]Issue, error) {
-		var out []Issue
-		seen := 0
-		err := eachPage(ctx, metav1.ListOptions{Limit: workloadChunk}, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
+		return operatorPages(ctx, k, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
 			return dyn.Resource(k.gvr).Namespace(ns).List(ctx, o)
-		}, func(l *unstructured.UnstructuredList) {
-			for i := range l.Items {
-				if seen++; seen > widerMaxObjects {
-					return
-				}
-				if is, bad := operatorIssue(k, &l.Items[i]); bad {
-					out = append(out, is)
-				}
-			}
 		})
-		if apierrors.IsNotFound(err) {
-			return nil, nil
-		}
-		return out, err
 	}
 	if namespace != "" {
 		return read(namespace)
@@ -596,6 +614,27 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 		return fanOutNamespaces(scope, read, noteRefusedTo(ctx))
 	}
 	return read("")
+}
+
+// ingressServices reads the Service names of each namespace the Ingresses are in, once per namespace and for at most
+// widerMaxNamespaces of them; a namespace it could not read is listed once in refused with the reason (never asked again
+// for the next Ingress of that namespace) and has no entry in services, so none of its Ingresses is judged.
+func ingressServices(ingresses []map[string]interface{}, read func(ns string) (map[string]bool, error)) (services map[string]map[string]bool, refused []string, why string) {
+	services = map[string]map[string]bool{}
+	tried := map[string]bool{}
+	for _, ing := range ingresses {
+		ns := mapStr(ing, "namespace")
+		if tried[ns] || len(tried) >= widerMaxNamespaces {
+			continue
+		}
+		tried[ns] = true
+		if names, err := read(ns); err == nil {
+			services[ns] = names
+		} else {
+			refused, why = append(refused, ns), response.Public(err)
+		}
+	}
+	return services, refused, why
 }
 
 // widerInput is what CollectIssues hands the wider check: what it gathered while it read.
@@ -629,17 +668,11 @@ func (s *Service) widerIssues(ctx context.Context, opts IssuesOptions, in widerI
 	if ingresses, err := ingressRows(ctx, s, opts.Namespace); err != nil {
 		unread("ingresses", response.Public(err), nil)
 	} else if len(ingresses) > 0 {
-		services := map[string]map[string]bool{}
-		for _, ing := range ingresses {
-			ns := mapStr(ing, "namespace")
-			if _, done := services[ns]; done || len(services) >= widerMaxNamespaces {
-				continue
-			}
-			if names, err := s.existingNames(ctx, ns, "services"); err == nil {
-				services[ns] = names
-			} else {
-				unread("services", response.Public(err), []string{ns})
-			}
+		services, refused, refusedWhy := ingressServices(ingresses, func(ns string) (map[string]bool, error) {
+			return s.existingNames(ctx, ns, "services")
+		})
+		if len(refused) > 0 {
+			unread("services", notReadIn(refused, refusedWhy), refused)
 		}
 		out = append(out, ingressBackendIssues(ingresses, services)...)
 	}

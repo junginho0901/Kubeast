@@ -1,6 +1,7 @@
 package k8s
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -234,6 +235,48 @@ func TestOperatorRowAndItsWarningEventAreOneRow(t *testing.T) {
 	}
 	if out[0].Events != 3 || out[0].LastSeen == "" {
 		t.Errorf("the event was not attached: %+v", out[0])
+	}
+}
+
+// A kind with more than widerMaxObjects objects is not read past them: no page beyond the cap is asked for.
+func TestOperatorPages_StopAskingAtTheCap(t *testing.T) {
+	var cert operatorKind
+	for _, k := range operatorKinds {
+		if k.kind == "Certificate" {
+			cert = k
+		}
+	}
+	pages := 0
+	list := func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
+		pages++
+		l := &unstructured.UnstructuredList{}
+		for i := 0; i < workloadChunk; i++ {
+			l.Items = append(l.Items, *operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "True", "Ready")}))
+		}
+		l.SetContinue("more")
+		return l, nil
+	}
+	if _, err := operatorPages(context.Background(), cert, list); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if want := widerMaxObjects / workloadChunk; pages != want {
+		t.Fatalf("pages asked = %d, want %d", pages, want)
+	}
+}
+
+// A namespace whose Services could not be read is asked once however many Ingresses it has, and named once.
+func TestIngressServices_ARefusedNamespaceIsAskedOnce(t *testing.T) {
+	ing := func(ns, name string) map[string]interface{} { return map[string]interface{}{"namespace": ns, "name": name} }
+	asked := map[string]int{}
+	services, refused, why := ingressServices([]map[string]interface{}{ing("a", "i1"), ing("a", "i2"), ing("a", "i3"), ing("b", "i4")}, func(ns string) (map[string]bool, error) {
+		asked[ns]++
+		if ns == "a" {
+			return nil, errors.New("forbidden")
+		}
+		return map[string]bool{"web": true}, nil
+	})
+	if asked["a"] != 1 || asked["b"] != 1 || len(refused) != 1 || refused[0] != "a" || why == "" || services["b"]["web"] != true || services["a"] != nil {
+		t.Fatalf("asked %v refused %v why %q services %v", asked, refused, why, services)
 	}
 }
 
