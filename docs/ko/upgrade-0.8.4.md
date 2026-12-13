@@ -19,7 +19,7 @@
 - 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
 - **0.8.3 값을 그대로 두면 AI 기능이 켜집니다.** `ai.causeMode`와 `ai.*` 열네 개가 0.8.4 기본 켬이고, 0.8.3 값을 이어 받아도(`--reset-then-reuse-values`) 같습니다. AI Chat의 "왜" 질문과 모든 알림 조사가 더 읽고 토큰을 더 씁니다. 0.8.3처럼 두려면 `false`로 끕니다([1.16](#116-ai-값-기본-켬)).
-- `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 `ai.causeMode`를 켠 때만 동작합니다. 지금은 기본 켬입니다([1.11](#111-새-ai-값-둘-끔), [1.16](#116-ai-값-기본-켬)).
+- `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 `ai.causeMode`를 켠 때만 동작합니다. 지금은 `ai.causeBriefPath`만 기본 켬이고 `ai.causeCounterCheck`는 끔입니다([1.11](#111-새-ai-값-둘-끔), [1.16](#116-ai-값-기본-켬)).
 - `ai.causePathObjects`, `ai.causeReadScope`, `features.traceStore.backend: jaeger`는 새 alpha 값이고 모두 기본은 끔입니다. 올릴 때 할 일은 없습니다([1.12](#112-새-스위치-셋-끔)).
 - `mcp.oauth.enabled` · `mcp.oauth.issuer`는 새 값이고 0.8.3에서 가져온 값에서도 꺼져 있습니다(`false`와 빈 값). 끄면 차트는 0.8.3이 이 값에 대해 그리던 것과 같게 그립니다: 경로 · 메타데이터 · 화면이 없고, 올릴 때 할 일은 없습니다.
 - `auth.oidc.teamSync.enabled`(와 `prefix` · `mapping` · `maxGroups`)는 새 값이고 0.8.3에서 가져온 값에서도 꺼져 있습니다. 끄면 차트는 팀 변수를 그리지 않고 Teams 화면은 0.8.3이 보이던 것을 그대로 보입니다. 올릴 때 할 일은 없습니다.
@@ -179,7 +179,7 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 
 **0.8.3 값을 그대로 두면 올린 뒤 AI 기능이 켜집니다.** 0.8.3에서 꺼 있던 아래 `ai.*` 값은 0.8.4에서 기본이 `true`이고, `--reset-then-reuse-values`로 올리면 직접 정하지 않은 값은 모두 새 기본을 받습니다.
 
-`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeCounterCheck`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`.
+`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`.
 
 - 보이는 것: 왜 실패하는지 묻는 AI Chat 질문과 모든 알림 조사가 원인 질문 모드(`ai.causeMode`)로 돕니다. 도구를 더 부르고 답 앞에 모델 호출이 한 번 더 있어 토큰이 늘고 답이 늦어집니다. 도구 답이 빈 까닭과 잘린 몫을 말하고, 파드 로그는 전체를 읽고, 타임라인의 변경 보기가 모델에게 열립니다. 값마다의 설명은 [설정](configuration.md)에 있습니다.
 - 클러스터에서 값 목록 밖의 것을 새로 읽지는 않습니다. AI가 답하려면 여전히 모델과 키(또는 Claude 구독)가 필요하고, `ai.enabled: false`면 이 중 아무것도 돌지 않습니다.

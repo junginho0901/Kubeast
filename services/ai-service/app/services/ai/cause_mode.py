@@ -498,15 +498,16 @@ def outside_rule(outside: Collection[str], *, report: bool = False) -> str:
 # ---------------------------------------------------------------------------------------------------------------------
 # Tools
 
-TOOL_LIMIT = 20
+TOOL_LIMIT = 24
 # The order the mode offers tools in, first ones first; a tool not here is not offered in the mode.
 TOOL_ORDER = (
     "issues", "anomaly_rank", "k8s_describe_resource", "k8s_get_pod_logs", "k8s_get_events", "k8s_get_resources", "timeline",
     "k8s_get_resource_yaml", "k8s_find_resource", "k8s_check_service_connectivity", "network_policy_check", "resource_graph",
     "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_search", "traces_get", "traces_compare",
-    "helm_read", "k8s_jq_query", "loki_query", "network_policy_effective", "prometheus_rules", "gitops_status",
+    "alerts_list", "prometheus_rules", "traces_metrics", "alerts_inbox",
+    "helm_read", "k8s_jq_query", "loki_query", "network_policy_effective", "gitops_status",
     "prometheus_metrics", "loki_patterns", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
-    "k8s_count", "storage_summary", "alerts_list", "prometheus_labels", "loki_labels", "traces_tags", "traces_metrics",
+    "k8s_count", "storage_summary", "prometheus_labels", "loki_labels", "traces_tags",
     "logfiles", "k8s_tabular_query", "limit_range_violations", "k8s_explain", "get_cluster_overview", "network_top_flows",
     "pod_rbac", "can_i", "k8s_get_cluster_configuration", "k8s_get_available_api_resources",
 )
@@ -546,6 +547,17 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
 # The turn
 
 MAX_NOTES = 2  # the model calls the notes add to one answer at most: the axes' and the checks', or one with both
+ONE_NOTE_MAX = 1  # with ai.causeOneNote: one note, and only for what the checks found or a hypothesis left open
+
+
+def one_note_on() -> bool:
+    """AI_CAUSE_ONE_NOTE (chart ai.causeOneNote, off by default) while AI_CAUSE_MODE is on, read with the one switch rule
+    (app/services/switch.py), at each use."""
+    return switch.env_on("AI_CAUSE_ONE_NOTE") and on()
+
+
+def max_notes() -> int:
+    return ONE_NOTE_MAX if one_note_on() else MAX_NOTES
 # The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
 PAST_A_LOG = (ADMISSION, SCHEDULING)
 # What says a pod is not past scheduling yet, in any result of the answer.
@@ -755,9 +767,10 @@ class Turn:
     def may_note(self) -> bool:
         """Whether a note may still come: the axes' or the checks', MAX_NOTES in all; with ai.causeCounterCheck also the
         second check's while it was not asked (cause_counter)."""
-        if self.counter and (not self.countered or self.counter_flip) and self.notes < MAX_NOTES:
+        limit = max_notes()
+        if self.counter and (not self.countered or self.counter_flip) and self.notes < limit:
             return True
-        return self.notes < MAX_NOTES and not (self.noted and self.checked)
+        return self.notes < limit and not (self.noted and self.checked)
 
     def _ledger_calls(self) -> list:
         """The calls a hypothesis may name: the model's, and call 0 only when the incident brief was given (its reads
@@ -851,6 +864,8 @@ class Turn:
         open_lines = cause_ledger.note_lines(got) if got is not None else []
         if not unread and not objects and not found and not open_lines:
             return None
+        if not found and not open_lines and one_note_on():
+            return None  # ai.causeOneNote: an axis or an object no call read is no reason for a note alone, it reruns the answer
         lean = _lean_note_on()
         if lean and not found and not open_lines and draft is not None:
             from app.services.ai import lean_note

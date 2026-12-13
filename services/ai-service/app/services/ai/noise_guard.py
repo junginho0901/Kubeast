@@ -57,7 +57,7 @@ def reserve(cause) -> int:
 
     if cause is None or not on() or not getattr(cause, "counter", False) or not getattr(cause, "offered", None):
         return 0
-    if getattr(cause, "countered", False) or getattr(cause, "notes", 0) >= cause_mode.MAX_NOTES:
+    if getattr(cause, "countered", False) or getattr(cause, "notes", 0) >= cause_mode.max_notes():
         return 0
     return RESERVE
 
