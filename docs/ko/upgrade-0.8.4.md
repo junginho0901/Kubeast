@@ -21,6 +21,7 @@
 - `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며 `ai.causeMode`를 켠 때만 동작합니다. 올릴 때 할 일은 없습니다([1.11](#111-새-ai-값-둘-끔)).
 - `ai.causePathObjects`, `ai.causeReadScope`, `features.traceStore.backend: jaeger`는 새 alpha 값이고 모두 기본은 끔입니다. 올릴 때 할 일은 없습니다([1.12](#112-새-스위치-셋-끔)).
 - `mcp.oauth.enabled` · `mcp.oauth.issuer`는 새 값이고 0.8.3에서 가져온 값에서도 꺼져 있습니다(`false`와 빈 값). 끄면 차트는 0.8.3이 이 값에 대해 그리던 것과 같게 그립니다: 경로 · 메타데이터 · 화면이 없고, 올릴 때 할 일은 없습니다.
+- `auth.oidc.teamSync.enabled`(와 `prefix` · `mapping` · `maxGroups`)는 새 값이고 0.8.3에서 가져온 값에서도 꺼져 있습니다. 끄면 차트는 팀 변수를 그리지 않고 Teams 화면은 0.8.3이 보이던 것을 그대로 보입니다. 올릴 때 할 일은 없습니다.
 - 역할 편집 화면의 Restart 키(`resource.workload.restart`)로 이제 워크로드를 재시작할 수 있습니다. 재시작 단추와 AI 모두 해당합니다([1.1](#11-restart-키)).
 - Claude 구독에서: 모델 설정의 답변 길이를 쓰고, 길이에서 잘린 답을 한 답으로 읽고, 실패한 실행도 토큰을 세며, Claude Code가 파드 디스크에 세션 기록을 남기지 않습니다([1.2](#12-claude-구독-실행)).
 - 아무것도 오지 않는 실시간 목록 소켓은 60초가 아니라 30초 뒤에 놓고, 20초 안에 열리지 않은 소켓도 놓습니다. 파드가 바뀌는 동안 릴리스가 다른 콘솔과 k8s-service는 60초를 그대로 씁니다([1.3](#13-실시간-목록-소켓), [3](#3-파드가-바뀌는-동안)).
