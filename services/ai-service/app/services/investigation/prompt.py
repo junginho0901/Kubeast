@@ -34,7 +34,7 @@ def _cause_prompt_lines() -> str:
     """The lines of ai.causeMetricsFallback, ai.causeReverted and ai.causeShortTail (app/services/ai/cause_prompt_lines.py); "" off."""
     from app.services.ai import cause_prompt_lines
 
-    return cause_prompt_lines.rules(chat=False)
+    return cause_prompt_lines.rules()
 
 
 def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = False, call_paths: bool = False,
