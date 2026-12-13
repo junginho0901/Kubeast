@@ -48,13 +48,22 @@ export default function NetworkPath() {
 
   const ready = namespace.trim() !== '' && name.trim() !== ''
   const snapshot = useMemo(() => {
-    if (!q.data) return null
+    if (q.data) {
+      return {
+        source: 'base' as const,
+        summary: `network path · ${q.data.start} · ${q.data.legs.length} legs`,
+        data: { start: q.data.start, from: q.data.from, legs: q.data.legs.map(legSummary), notes: q.data.notes.map((n) => n.code), truncated: q.data.truncated ?? false },
+      }
+    }
+    if (q.isError) {
+      return { source: 'base' as const, summary: `network path · ${asked?.start ?? ''} · trace failed`, data: { start: asked?.start, from: asked?.from, error: failureText(q.error) } }
+    }
     return {
       source: 'base' as const,
-      summary: `network path · ${q.data.start} · ${q.data.legs.length} legs`,
-      data: { start: q.data.start, from: q.data.from, legs: q.data.legs.map(legSummary), notes: q.data.notes.map((n) => n.code), truncated: q.data.truncated ?? false },
+      summary: 'network path · not traced yet',
+      data: { traced: false, kind, namespace: namespace.trim(), name: name.trim(), port: port.trim(), from: from.trim() },
     }
-  }, [q.data])
+  }, [q.data, q.isError, q.error, asked, kind, namespace, name, port, from])
   useAIContext(snapshot, [snapshot])
 
   return (
