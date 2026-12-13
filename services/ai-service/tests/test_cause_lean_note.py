@@ -157,6 +157,8 @@ def test_a_report_is_asked_for_whole_too(monkeypatch):
     note = cause_mode.note_text(["logs"], {"k8s_get_pod_logs"}, report=True, whole=True)
     assert note.endswith("Then write your whole report again, under its headings, for a reader who has not seen the one above.")
     assert "the cause first" not in note
+    checked = cause_mode.note_text([], {"k8s_get_pod_logs"}, report=True, whole=True, checks="Not read: x")
+    assert lean_note.WHOLE_CHECKS_ASK_REPORT in checked and "whole answer" not in checked
     assert cause_mode.note_text(["logs"], {"k8s_get_pod_logs"}, report=True).endswith("Then write your whole report.")
     monkeypatch.setenv("AI_CAUSE_MODE", "true")
     monkeypatch.setenv("AI_CAUSE_LEAN_NOTE", "true")

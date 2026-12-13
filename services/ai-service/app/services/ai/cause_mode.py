@@ -588,7 +588,7 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
     if whole:
         from app.services.ai import lean_note
 
-        ask = lean_note.WHOLE_CHECKS_ASK
+        ask = lean_note.checks_ask(report)
     found = f"{CHECKS_LEAD}\n{checks}\n{ask}"
     if not axes:
         return f"{held} Before you answer: {found} {end}"

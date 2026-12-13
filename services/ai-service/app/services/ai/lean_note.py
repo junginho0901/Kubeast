@@ -28,6 +28,14 @@ WHOLE_CHECKS_ASK = ("Check each with the tools, then write the whole answer agai
                     "in one short line.")
 
 
+WHOLE_CHECKS_ASK_REPORT = ("Check each with the tools, then write the whole report again, under its headings; where a call "
+                           "already settles one, say so in one short line.")
+
+
+def checks_ask(report: bool) -> str:
+    return WHOLE_CHECKS_ASK_REPORT if report else WHOLE_CHECKS_ASK
+
+
 def on() -> bool:
     """AI_CAUSE_LEAN_NOTE (chart ai.causeLeanNote, off by default) while AI_CAUSE_MODE is on, read with the one switch rule
     (app/services/switch.py), at each use."""
