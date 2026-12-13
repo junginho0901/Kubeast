@@ -168,6 +168,17 @@ func (r *pathReader) trace(ctx context.Context, start PathStart, port string) (*
 	if !r.visible(start.Namespace) {
 		return nil, apierrors.NewForbidden(schema.GroupResource{Resource: start.Kind}, start.Name, fmt.Errorf("namespace %s is outside your grant", start.Namespace))
 	}
+	// a policy hop's evaluation and the end of the trace both ask which kinds a namespace's policies leave unread: one list each namespace
+	listUnread, unread := r.np.unevaluated, map[string][]NetpolUnevaluated{}
+	r.np.unevaluated = func(ctx context.Context, ns string) []NetpolUnevaluated {
+		if u, ok := unread[ns]; ok {
+			return u
+		}
+		u := listUnread(ctx, ns)
+		unread[ns] = u
+		return u
+	}
+	r.hopMemo, r.gwMemo = nil, nil // what a trace read is kept for that trace only: the sender may change between two
 	var err error
 	switch start.Kind {
 	case "ingress":

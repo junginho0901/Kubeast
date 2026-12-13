@@ -84,7 +84,7 @@ var routesThatAskTheirOwn = map[string]string{
 }
 
 // Their answer without the feature comes before the permission: the handler's own check is out of reach here.
-var ownRoutesBehindAFeature = []string{"/alertstore/", "/hygiene", "/logsearch", "/networkflows", "/networktopflows"}
+var ownRoutesBehindAFeature = []string{"/alertstore/", "/hygiene", "/logsearch", "/networkflows", "/networkpath", "/networktopflows"}
 
 func askHolding(r http.Handler, perms []string, method, path string) *httptest.ResponseRecorder {
 	payload := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"alpha": perms}}
