@@ -78,6 +78,11 @@ def test_which_symptoms_are_on_the_requests_way(text, want):
     "etcd cluster: 5% of requests for Range failed on etcd instance e-1.",
     "Error from server (Forbidden): pods is forbidden: admission webhook denied the request",
     "Failed to fetch https://example.com/chart.tgz",
+    "API server latency is high",
+    "The ingress controller pod reports an error",
+    _k(0xB178, 0xB4DC, 0x20, 0xC811, 0xC18D, 0x20, 0xC2E4, 0xD328),
+    "The caller failed to start",
+    "The callback failed",
 ])
 def test_symptoms_off_the_requests_way_stay_false(text):
     assert trace_first.request_symptom(text) is False
@@ -97,6 +102,9 @@ def test_symptoms_off_the_requests_way_stay_false(text):
     "app-1 " + _k(0xC694, 0xCCAD, 0xC5D0, 0xC11C, 0x20, 0xC624, 0xB958, 0xAC00, 0x20, 0xB0A9, 0xB2C8, 0xB2E4),
     "app-1 " + _k(0xC811, 0xC18D, 0xC774, 0x20, 0xC548, 0x20, 0xB3FC, 0xC694),
     "Why is app-1 returning 503?",
+    "app-1 got 503 five times",
+    "etcd is healthy, but requests to app-1 fail",
+    "app-1 was called and the call failed",
 ])
 def test_symptoms_on_the_requests_way_stay_true(text):
     assert trace_first.request_symptom(text) is True

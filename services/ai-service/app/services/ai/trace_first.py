@@ -47,12 +47,12 @@ _STRONG = re.compile(
     r"(?:접속|연결|응답)\s?(?:이\s?|가\s?)?안\s?(?:돼|됩|된)")
 _SYMPTOM = re.compile(r"time[sd]?[ -]?out\w*|\btiming out\b|\bslow\w*|\brefus\w*|\breset\b|\bfail\w*|\berror\w*|\bhang\w*|\bhung\b|"
                       r"타임\s?아웃|시간\s?초과|지연|느려|느리|느린|느림|에러|오류")
-_WAY = re.compile(r"\brequests?\b|\brespon\w*|\bcall\w*|\bconnections?\b|\bendpoints?\b|\bupstream\b|\bhttps?\b|\bgrpc\b|\bpages?\b|"
+_WAY = re.compile(r"\brequests?\b|\brespon\w*|\bcalls?\b|\bcalled\b|\bcalling\b|\bconnections?\b|\bendpoints?\b|\bupstream\b|\bhttps?\b|\bgrpc\b|\bpages?\b|"
                   r"\bapi\b|\bingress\b|\bgateway\b|요청|응답|호출|접속|연결")
 _RESOURCE_REQUESTS = re.compile(r"\b(?:cpu|memory|resource|storage)\s+requests?\b|\brequests?\s+and\s+limits?\b")
 # Text that holds a word of the requests' way without being one: an address, the cluster's own API server or etcd, an
 # admission webhook, an image pull and its registry.
-_NOT_REQUESTS = re.compile(r"https?://\S+|\bapi[ -]?server\b|\betcd\b[^.\n]*|\badmission webhooks?\b[^.\n]*|"
+_NOT_REQUESTS = re.compile(r"https?://\S+|\bapi[ -]?server\b(?:\s+latenc\w*)?|\betcd\b(?:(?!\band\b|\bbut\b)[^.,;\n])*|\bingress[ -]controller\b[^.\n]*|노드\s?접속|\badmission webhooks?\b[^.\n]*|"
                            r"\bpull\w*\s+(?:the\s+)?image\b[^\n]*|\bfailed to do request\b|\bregistry\b")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
