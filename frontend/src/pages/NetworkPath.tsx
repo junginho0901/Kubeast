@@ -6,6 +6,7 @@ import { api } from '@/services/api'
 import type { NetworkPathResult, PathHop, PathLeg, PathStatus } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
 import { failureText } from '@/utils/failureText'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { hopName, hopText, legSummary, noteText, type Tr } from './networkPathText'
 
 const KINDS = ['ingress', 'gateway', 'httproute', 'grpcroute', 'service'] as const
@@ -56,14 +57,17 @@ export default function NetworkPath() {
       }
     }
     if (q.isError) {
-      return { source: 'base' as const, summary: `network path · ${asked?.start ?? ''} · trace failed`, data: { start: asked?.start, from: asked?.from, error: failureText(q.error) } }
+      return { source: 'base' as const, summary: `network path · ${asked?.start ?? ''} · trace failed`, data: { start: asked?.start, from: asked?.from, ...failureFields('trace', q.error) } }
+    }
+    if (asked && q.isFetching) {
+      return { source: 'base' as const, summary: `network path · ${asked.start} · tracing...`, data: { start: asked.start, from: asked.from, tracing: true } }
     }
     return {
       source: 'base' as const,
       summary: 'network path · not traced yet',
       data: { traced: false, kind, namespace: namespace.trim(), name: name.trim(), port: port.trim(), from: from.trim() },
     }
-  }, [q.data, q.isError, q.error, asked, kind, namespace, name, port, from])
+  }, [q.data, q.isError, q.error, q.isFetching, asked, kind, namespace, name, port, from])
   useAIContext(snapshot, [snapshot])
 
   return (
