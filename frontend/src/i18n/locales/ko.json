@@ -2121,7 +2121,7 @@
       "route_not_allowed": "리스너가 이 네임스페이스나 종류의 라우트를 허용하지 않습니다.",
       "hostname_no_match": "라우트 호스트명이 리스너 호스트명 {{listener_hostname}}와 겹치지 않습니다.",
       "route_not_accepted": "Gateway가 라우트를 수락하지 않았습니다: {{reason}}.",
-      "route_refs_unresolved": "라우트에 해석되지 않은 참조가 있습니다: {{reason}}.",
+      "listener_namespace_unreadable": "리스너가 레이블로 네임스페이스를 고르는데 {{namespace}}의 레이블을 읽을 수 없습니다.",
       "route_status_missing": "아직 어떤 컨트롤러도 이 라우트를 보고하지 않았습니다.",
       "route_no_parents": "라우트에 부모 Gateway가 없습니다.",
       "parent_kind_unsupported": "Gateway가 아닌 부모는 따라가지 않습니다.",
@@ -2139,6 +2139,8 @@
       "ingress_no_address": "Ingress에 아직 주소가 없습니다.",
       "routes_unreadable": "{{kind}} 목록을 읽을 권한이 없어 그 종류의 라우트가 빠집니다.",
       "no_routes_attached": "읽을 수 있는 라우트 중 이 Gateway에 붙은 것이 없습니다.",
+      "route_refs_unresolved": "라우트 {{route}}에 해석되지 않은 참조가 있습니다({{reason}}). 참조가 없거나 거부된 백엔드만 막힙니다.",
+      "routes_list_capped": "{{kind}} 객체가 읽은 것보다 더 있어 일부 라우트가 빠졌을 수 있습니다.",
       "weight_zero": "라우트 {{route}}의 백엔드 {{backend}}는 가중치 0이라 트래픽을 받지 않습니다."
     }
   },

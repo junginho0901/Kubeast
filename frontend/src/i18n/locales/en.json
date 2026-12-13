@@ -2128,7 +2128,7 @@
       "route_not_allowed": "The listener does not allow routes of this namespace or kind.",
       "hostname_no_match": "The route hostnames do not overlap the listener hostname {{listener_hostname}}.",
       "route_not_accepted": "The Gateway did not accept the route: {{reason}}.",
-      "route_refs_unresolved": "The route has unresolved references: {{reason}}.",
+      "listener_namespace_unreadable": "The listener selects namespaces by label and you cannot read the labels of {{namespace}}.",
       "route_status_missing": "No controller has reported on this route yet.",
       "route_no_parents": "The route names no parent Gateway.",
       "parent_kind_unsupported": "A parent that is not a Gateway is not followed.",
@@ -2146,6 +2146,8 @@
       "ingress_no_address": "The Ingress has no address yet.",
       "routes_unreadable": "You cannot list {{kind}} objects, so routes of that kind are missing.",
       "no_routes_attached": "No route you can read is attached to this Gateway.",
+      "route_refs_unresolved": "Route {{route}} reports unresolved references ({{reason}}); only the backends with a missing or refused reference stop.",
+      "routes_list_capped": "More {{kind}} objects exist than were read; some routes may be missing.",
       "weight_zero": "A backend of route {{route}} has weight 0 and gets no traffic: {{backend}}."
     }
   },

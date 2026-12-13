@@ -122,7 +122,25 @@ type pathReader struct {
 	np      *netpolReader
 	from    *NetpolRef // the pods that send the traffic, for the NetworkPolicy hop
 	nsLabel map[string]map[string]string
+	// What one trace read, kept for the rest of that trace: a Gateway named by many routes, a Service port reached by
+	// many legs (with the NetworkPolicy check of it). Never kept past the request.
+	gwMemo  map[string]gwRead
+	hopMemo map[string][]PathHop
 }
+
+type gwRead struct {
+	obj *unstructured.Unstructured
+	err error
+}
+
+// pathFull: the answer already holds more legs than it will show, so the trace stops reading.
+func pathFull(res *NetworkPathResult) bool { return len(res.Legs) > pathMaxLegs }
+
+// pathMaxRoutePages caps the pages of one route list (pathRoutePage routes each).
+const (
+	pathRoutePage     = 200
+	pathMaxRoutePages = 10
+)
 
 // NetworkPath traces the start through the objects the user can read. allowed is the user's namespace grant (nil: all);
 // from names the pods that send the traffic (the controller or the gateway's data plane) so the NetworkPolicy hop can
@@ -170,7 +188,7 @@ func (r *pathReader) trace(ctx context.Context, start PathStart, port string) (*
 	seen := map[string]bool{}
 	for _, leg := range res.Legs {
 		for _, h := range leg.Hops {
-			if h.Kind == "Service" && h.Namespace != "" && !seen[h.Namespace] {
+			if h.Kind == "Service" && h.Namespace != "" && h.Status != PathNotVisible && !seen[h.Namespace] {
 				seen[h.Namespace] = true
 				res.Unevaluated = mergeUnevaluated(res.Unevaluated, r.np.unevaluated(ctx, h.Namespace))
 			}
@@ -279,6 +297,9 @@ func (r *pathReader) fromIngress(ctx context.Context, start PathStart, res *Netw
 			host = "*"
 		}
 		for _, p := range rule.HTTP.Paths {
+			if pathFull(res) {
+				return nil
+			}
 			pt := "ImplementationSpecific"
 			if p.PathType != nil {
 				pt = string(*p.PathType)
@@ -328,8 +349,24 @@ func protoOf(p corev1.Protocol) string {
 	return string(p)
 }
 
-// serviceHops reads Service → EndpointSlices → pods → NetworkPolicy for one Service port (by name or number).
+// serviceHops reads Service → EndpointSlices → pods → NetworkPolicy for one Service port (by name or number). A port
+// reached by several legs of one trace is read once.
 func (r *pathReader) serviceHops(ctx context.Context, ns, name, portName string, portNum int32) ([]PathHop, error) {
+	key := ns + "/" + name + "/" + portName + "/" + strconv.Itoa(int(portNum))
+	if hops, ok := r.hopMemo[key]; ok {
+		return append([]PathHop(nil), hops...), nil
+	}
+	hops, err := r.readServiceHops(ctx, ns, name, portName, portNum)
+	if err == nil {
+		if r.hopMemo == nil {
+			r.hopMemo = map[string][]PathHop{}
+		}
+		r.hopMemo[key] = hops
+	}
+	return append([]PathHop(nil), hops...), err
+}
+
+func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName string, portNum int32) ([]PathHop, error) {
 	svcHop := PathHop{Kind: "Service", Namespace: ns, Name: name, Status: PathOK}
 	if !r.visible(ns) {
 		svcHop.Status, svcHop.Code = PathNotVisible, "outside_grant"
@@ -442,6 +479,9 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 		hop.Params = map[string]string{"from": r.from.String()}
 		var allowedBy []string
 		for _, c := range chk.Checks {
+			if c.Ingress == nil { // a port the check could not place has a verdict with no ingress side
+				continue
+			}
 			for _, a := range c.Ingress.AllowedBy {
 				allowedBy = append(allowedBy, a.Policy)
 			}
@@ -455,7 +495,7 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 		case npeval.Denied:
 			hop.Status, hop.Code = PathBlocked, "netpol_denied"
 		case "mixed":
-			hop.Status, hop.Code = PathBlocked, "netpol_denied_some"
+			hop.Status, hop.Code = mixedVerdict(chk.Checks)
 		default:
 			hop.Code = "netpol_unknown"
 		}
@@ -485,6 +525,16 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 	return hop
 }
 
+// mixedVerdict: checks that differ are blocked only where one is denied; allowed beside unknown stays undecided.
+func mixedVerdict(checks []NetpolCheck) (status, code string) {
+	for _, c := range checks {
+		if c.Result == npeval.Denied {
+			return PathBlocked, "netpol_denied_some"
+		}
+	}
+	return PathUnknown, "netpol_unknown"
+}
+
 func uniqueSorted(in []string) []string {
 	m := map[string]bool{}
 	for _, s := range in {
@@ -501,7 +551,35 @@ func uniqueSorted(in []string) []string {
 // --- Gateway API ---
 
 func (r *pathReader) getGW(ctx context.Context, resource, ns, name string) (*unstructured.Unstructured, error) {
-	return r.dyn.Resource(r.gvr(resource)).Namespace(ns).Get(ctx, name, metav1.GetOptions{})
+	key := resource + "/" + ns + "/" + name
+	if m, ok := r.gwMemo[key]; ok {
+		return m.obj, m.err
+	}
+	obj, err := r.dyn.Resource(r.gvr(resource)).Namespace(ns).Get(ctx, name, metav1.GetOptions{})
+	if r.gwMemo == nil {
+		r.gwMemo = map[string]gwRead{}
+	}
+	r.gwMemo[key] = gwRead{obj, err}
+	return obj, err
+}
+
+// listRoutes reads the routes of every namespace a page at a time, at most pathMaxRoutePages pages; capped says more remain.
+func (r *pathReader) listRoutes(ctx context.Context, kind string) (items []unstructured.Unstructured, capped bool, err error) {
+	opts := metav1.ListOptions{Limit: pathRoutePage}
+	for page := 0; ; page++ {
+		list, err := r.dyn.Resource(r.gvr(strings.ToLower(kind)+"s")).Namespace("").List(ctx, opts)
+		if err != nil {
+			return nil, false, err
+		}
+		items = append(items, list.Items...)
+		if list.GetContinue() == "" {
+			return items, false, nil
+		}
+		if page+1 >= pathMaxRoutePages {
+			return items, true, nil
+		}
+		opts.Continue = list.GetContinue()
+	}
 }
 
 func (r *pathReader) fromRoute(ctx context.Context, start PathStart, only *routeParent, res *NetworkPathResult) error {
@@ -527,7 +605,7 @@ func (r *pathReader) fromGateway(ctx context.Context, start PathStart, res *Netw
 	}
 	only := &routeParent{namespace: start.Namespace, name: start.Name}
 	for _, kind := range []string{"HTTPRoute", "GRPCRoute"} {
-		list, err := r.dyn.Resource(r.gvr(strings.ToLower(kind)+"s")).Namespace("").List(ctx, metav1.ListOptions{})
+		items, capped, err := r.listRoutes(ctx, kind)
 		if err != nil {
 			if apierrors.IsForbidden(err) {
 				res.Notes = append(res.Notes, PathNote{Code: "routes_unreadable", Params: map[string]string{"kind": kind}})
@@ -538,18 +616,21 @@ func (r *pathReader) fromGateway(ctx context.Context, start PathStart, res *Netw
 			}
 			return err
 		}
-		sort.Slice(list.Items, func(i, j int) bool {
-			return list.Items[i].GetNamespace()+"/"+list.Items[i].GetName() < list.Items[j].GetNamespace()+"/"+list.Items[j].GetName()
+		if capped {
+			res.Notes = append(res.Notes, PathNote{Code: "routes_list_capped", Params: map[string]string{"kind": kind}})
+		}
+		sort.Slice(items, func(i, j int) bool {
+			return items[i].GetNamespace()+"/"+items[i].GetName() < items[j].GetNamespace()+"/"+items[j].GetName()
 		})
-		for i := range list.Items {
-			rt := &list.Items[i]
+		for i := range items {
+			rt := &items[i]
 			if !r.visible(rt.GetNamespace()) || !refersToGateway(rt, only) {
 				continue
 			}
 			if err := r.routeLegs(ctx, rt, kind, only, res); err != nil {
 				return err
 			}
-			if len(res.Legs) > pathMaxLegs {
+			if pathFull(res) {
 				return nil
 			}
 		}
@@ -625,8 +706,16 @@ func (r *pathReader) routeLegs(ctx context.Context, route *unstructured.Unstruct
 		if err != nil {
 			return err
 		}
+		if gwHop.Kind == "Gateway" && gwHop.Status != PathNotVisible {
+			if refs := routeRefsUnresolved(route, gwHop.Namespace, gwHop.Name, strOf(p, "sectionName")); refs != nil {
+				addNoteOnce(res, PathNote{Code: "route_refs_unresolved", Params: map[string]string{"route": route.GetName(), "reason": refs["reason"]}})
+			}
+		}
 		for ri, rule := range mapsOf(spec["rules"]) {
 			for _, b := range mapsOf(rule["backendRefs"]) {
+				if pathFull(res) {
+					return nil
+				}
 				match := fmt.Sprintf("%s rule %d", strings.Join(hostnamesOrAny(hostnames), ","), ri+1)
 				if w, ok := intOf(b, "weight"); ok && w == 0 {
 					res.Notes = append(res.Notes, PathNote{Code: "weight_zero", Params: map[string]string{"route": route.GetName(), "backend": strOf(b, "name")}})
@@ -764,15 +853,22 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 		return hop, nil
 	}
 	reason := "listener_protocol_mismatch"
+	undecided := false
 	for _, l := range candidates {
 		proto := strings.ToUpper(strOf(l, "protocol"))
 		if proto != "HTTP" && proto != "HTTPS" {
 			continue
 		}
 		reason = "route_not_allowed"
-		if ok, rerr := r.listenerAllows(ctx, l, kind, route.GetNamespace(), ns); rerr != nil {
+		ok, labelsKnown, rerr := r.listenerAllows(ctx, l, kind, route.GetNamespace(), ns)
+		if rerr != nil {
 			return hop, rerr
-		} else if !ok {
+		}
+		if !labelsKnown {
+			undecided = true // the route namespace's labels cannot be read, so the selector cannot be applied
+			continue
+		}
+		if !ok {
 			continue
 		}
 		if lh := strOf(l, "hostname"); lh != "" && len(hostnames) > 0 && !anyHostOverlap(lh, hostnames) {
@@ -783,6 +879,11 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 		reason = ""
 		hop.Params = map[string]string{"listener": strOf(l, "name")}
 		break
+	}
+	if reason != "" && undecided {
+		hop.Status, hop.Code = PathUnknown, "listener_namespace_unreadable"
+		hop.Params = map[string]string{"namespace": route.GetNamespace()}
+		return hop, nil
 	}
 	if reason != "" {
 		hop.Status, hop.Code = PathBroken, reason
@@ -823,8 +924,33 @@ func condParams(conds []map[string]interface{}, t string) map[string]string {
 	return nil
 }
 
-// routeParentStatus reads the route's status.parents entry of this Gateway: Accepted false or ResolvedRefs false
-// breaks the path; no entry at all means the controller has not reported (unknown).
+func addNoteOnce(res *NetworkPathResult, n PathNote) {
+	for _, h := range res.Notes {
+		if h.Code == n.Code && h.Params["route"] == n.Params["route"] {
+			return
+		}
+	}
+	res.Notes = append(res.Notes, n)
+}
+
+// routeRefsUnresolved gives the reason when the controller reports ResolvedRefs false for this parent. It does not end
+// the path: Gateway API sends only the traffic of the invalid backend to a 500, so each backend leg is decided on its own.
+func routeRefsUnresolved(route *unstructured.Unstructured, gwNS, gwName, section string) map[string]string {
+	for _, ps := range mapsOf(nestedList(route.Object, "status", "parents")) {
+		pr, _ := ps["parentRef"].(map[string]interface{})
+		if strOf(pr, "name") != gwName || parentNS(pr, route.GetNamespace()) != gwNS || (section != "" && strOf(pr, "sectionName") != "" && strOf(pr, "sectionName") != section) {
+			continue
+		}
+		conds := mapsOf(ps["conditions"])
+		if condFalse(conds, "ResolvedRefs") {
+			return condParams(conds, "ResolvedRefs")
+		}
+	}
+	return nil
+}
+
+// routeParentStatus reads the route's status.parents entry of this Gateway: Accepted false breaks the path; no entry at
+// all means the controller has not reported (unknown). ResolvedRefs false is routeRefsUnresolved's.
 func routeParentStatus(route *unstructured.Unstructured, gwNS, gwName, section string) (string, map[string]string) {
 	found := false
 	for _, ps := range mapsOf(nestedList(route.Object, "status", "parents")) {
@@ -837,9 +963,6 @@ func routeParentStatus(route *unstructured.Unstructured, gwNS, gwName, section s
 		if condFalse(conds, "Accepted") {
 			return "route_not_accepted", condParams(conds, "Accepted")
 		}
-		if condFalse(conds, "ResolvedRefs") {
-			return "route_refs_unresolved", condParams(conds, "ResolvedRefs")
-		}
 	}
 	if !found {
 		return "route_status_missing", nil
@@ -847,8 +970,9 @@ func routeParentStatus(route *unstructured.Unstructured, gwNS, gwName, section s
 	return "", nil
 }
 
-// listenerAllows applies allowedRoutes: kinds (default by the route's kind) and namespaces (Same by default).
-func (r *pathReader) listenerAllows(ctx context.Context, l map[string]interface{}, routeKind, routeNS, gwNS string) (bool, error) {
+// listenerAllows applies allowedRoutes: kinds (default by the route's kind) and namespaces (Same by default). known is
+// false when a Selector cannot be applied because the route namespace's labels are not readable by the caller.
+func (r *pathReader) listenerAllows(ctx context.Context, l map[string]interface{}, routeKind, routeNS, gwNS string) (allowed, known bool, err error) {
 	ar, _ := l["allowedRoutes"].(map[string]interface{})
 	if kinds := mapsOf(ar["kinds"]); len(kinds) > 0 {
 		okKind := false
@@ -858,29 +982,32 @@ func (r *pathReader) listenerAllows(ctx context.Context, l map[string]interface{
 			}
 		}
 		if !okKind {
-			return false, nil
+			return false, true, nil
 		}
 	}
 	nsr, _ := ar["namespaces"].(map[string]interface{})
 	switch strOf(nsr, "from") {
 	case "All":
-		return true, nil
+		return true, true, nil
 	case "None":
-		return false, nil
+		return false, true, nil
 	case "Selector":
 		sel, _ := nsr["selector"].(map[string]interface{})
 		var ls metav1.LabelSelector
 		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(sel, &ls); err != nil {
-			return false, nil
+			return false, true, nil
 		}
 		parsed, err := metav1.LabelSelectorAsSelector(&ls)
 		if err != nil {
-			return false, nil
+			return false, true, nil
 		}
-		lab, known := r.np.namespaceLabels(ctx, routeNS, r.nsLabel)
-		return known && parsed.Matches(labels.Set(lab)), nil
+		lab, labelsKnown := r.np.namespaceLabels(ctx, routeNS, r.nsLabel)
+		if !labelsKnown {
+			return false, false, nil
+		}
+		return parsed.Matches(labels.Set(lab)), true, nil
 	default:
-		return routeNS == gwNS, nil
+		return routeNS == gwNS, true, nil
 	}
 }
 
