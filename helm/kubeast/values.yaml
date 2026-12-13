@@ -498,7 +498,7 @@ ai:
   # seven did; a longer trace keeps the failed spans and those that took the
   # time. Attributes are left out (traces_search reads them). Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  traceSpanTable: false
+  traceSpanTable: true
   # k8s_get_resource_yaml gives the spec (data, rules ...) first, then the
   # metadata without managedFields and kubectl apply's last-applied-configuration
   # annotation, then the status, and, of an object with that annotation, one
@@ -797,7 +797,7 @@ ai:
   # names the traces when no call read them.
   # Nothing without causeMode or a trace store. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeTraceFirst: false
+  causeTraceFirst: true
   # With causeMode, in AI Chat: a note of axes no call read (or objects of the way
   # not opened) alone is not given when the draft's hypotheses block is closed,
   # its main cause is one of them in the state cause and none is blocked, so the

@@ -2,7 +2,7 @@
 
 # 0.8.3에서 0.8.4로 업그레이드
 
-**바꿔야 하는 차트 값: 없음. 다만 AI 동작이 저절로 바뀝니다.** 0.8.3에서 꺼 있던 `ai.*` 값 열다섯 개가 기본 켬이 되어, 0.8.3 값을 그대로 이어 받으면 AI의 원인 질문 모드, 더 자세한 도구 답, 추가 읽기가 켜집니다. 끄려면 `--set ai.causeMode=false` 등 [1.16](#116-ai-값-기본-켬)의 키를 `false`로 둡니다. 공유 실시간 목록의 첫 행은 새 값이고 기본 끔이라 실시간 목록은 0.8.3처럼 열립니다. 켜는 법과 켜면 바뀌는 것은 [2](#2-첫-행-켜기)에 있습니다. 사용자 지정 역할은 확인하세요. 파드가 0.8.4로 바뀌는 즉시 역할 편집 화면의 Restart 키를 가진 역할은 `resource.<kind>.edit` 없이도 Deployment, StatefulSet, DaemonSet을 재시작합니다([1.1](#11-restart-키)). Claude 구독에서는 답변 길이가 들어 있는 모델 설정이 이제 Claude Code 실행마다 그 길이로 출력을 제한합니다([1.2](#12-claude-구독-실행)). 차트에 든 PostgreSQL은 고정한 이미지로 한 번 다시 뜹니다. 노드가 미러나 허용 목록으로 이미지를 받는다면 업그레이드 전에 그곳에 `postgres:18.7-alpine3.24`를 더하세요([1.6](#16-차트에-든-postgresql-이미지)). Kubeast API를 부르는 스크립트가 쓰기 경로가 읽지 않는 필드를 보내면 이제 그 필드를 적은 400을 받습니다. API가 문서에 적은 필드만 보내세요([1.7](#17-쓰기-요청이-읽지-않는-필드)). `secrets.existingSecret`을 쓰면 그 Secret에 서비스가 이제 이름으로 읽는 키가 모두 있는지, `KUBEAST_AI_KEY_*`를 포함한 모델 키가 모두 `ai.apiKeysSecret`에 있는지 확인하세요(주 Secret의 `KUBEAST_AI_KEY_*`는 ai-service 환경에서 빠집니다). 읽지 않는 키는 그 서비스의 환경 변수에 더 이상 없습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
+**바꿔야 하는 차트 값: 없음. 다만 AI 동작이 저절로 바뀝니다.** 0.8.3에서 꺼 있던 `ai.*` 값 열일곱 개가 기본 켬이 되어, 0.8.3 값을 그대로 이어 받으면 AI의 원인 질문 모드, 더 자세한 도구 답, 추가 읽기가 켜집니다. 끄려면 `--set ai.causeMode=false` 등 [1.16](#116-ai-값-기본-켬)의 키를 `false`로 둡니다. 공유 실시간 목록의 첫 행은 새 값이고 기본 끔이라 실시간 목록은 0.8.3처럼 열립니다. 켜는 법과 켜면 바뀌는 것은 [2](#2-첫-행-켜기)에 있습니다. 사용자 지정 역할은 확인하세요. 파드가 0.8.4로 바뀌는 즉시 역할 편집 화면의 Restart 키를 가진 역할은 `resource.<kind>.edit` 없이도 Deployment, StatefulSet, DaemonSet을 재시작합니다([1.1](#11-restart-키)). Claude 구독에서는 답변 길이가 들어 있는 모델 설정이 이제 Claude Code 실행마다 그 길이로 출력을 제한합니다([1.2](#12-claude-구독-실행)). 차트에 든 PostgreSQL은 고정한 이미지로 한 번 다시 뜹니다. 노드가 미러나 허용 목록으로 이미지를 받는다면 업그레이드 전에 그곳에 `postgres:18.7-alpine3.24`를 더하세요([1.6](#16-차트에-든-postgresql-이미지)). Kubeast API를 부르는 스크립트가 쓰기 경로가 읽지 않는 필드를 보내면 이제 그 필드를 적은 400을 받습니다. API가 문서에 적은 필드만 보내세요([1.7](#17-쓰기-요청이-읽지-않는-필드)). `secrets.existingSecret`을 쓰면 그 Secret에 서비스가 이제 이름으로 읽는 키가 모두 있는지, `KUBEAST_AI_KEY_*`를 포함한 모델 키가 모두 `ai.apiKeysSecret`에 있는지 확인하세요(주 Secret의 `KUBEAST_AI_KEY_*`는 ai-service 환경에서 빠집니다). 읽지 않는 키는 그 서비스의 환경 변수에 더 이상 없습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
 
 이 쪽은 0.8.3 설치를 위한 것입니다. 저절로 바뀌는 것, 새 값, 첫 행을 켜고 끄는 법, 파드가 바뀌는 동안 일어나는 일, 되돌리는 법을 적습니다.
 업그레이드 명령은 [설치와 첫 설정](getting-started.md#업그레이드)의 명령에 이번 릴리스의 `--version`을 쓴 것입니다.
@@ -18,7 +18,7 @@
 - `images.postgres`가 `postgres:18.7-alpine3.24`라서 차트에 든 PostgreSQL 파드가 업그레이드 중 한 번 다시 뜹니다([1.6](#16-차트에-든-postgresql-이미지)).
 - 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
-- **0.8.3 값을 그대로 두면 AI 기능이 켜집니다.** `ai.causeMode`와 `ai.*` 열네 개가 0.8.4 기본 켬이고, 0.8.3 값을 이어 받아도(`--reset-then-reuse-values`) 같습니다. AI Chat의 "왜" 질문과 모든 알림 조사가 더 읽고 토큰을 더 씁니다. 0.8.3처럼 두려면 `false`로 끕니다([1.16](#116-ai-값-기본-켬)).
+- **0.8.3 값을 그대로 두면 AI 기능이 켜집니다.** `ai.causeMode`와 `ai.*` 열여섯 개가 0.8.4 기본 켬이고, 0.8.3 값을 이어 받아도(`--reset-then-reuse-values`) 같습니다. AI Chat의 "왜" 질문과 모든 알림 조사가 더 읽고 토큰을 더 씁니다. 0.8.3처럼 두려면 `false`로 끕니다([1.16](#116-ai-값-기본-켬)).
 - `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 `ai.causeMode`를 켠 때만 동작합니다. 지금은 기본 켬입니다([1.11](#111-새-ai-값-둘-끔), [1.16](#116-ai-값-기본-켬)).
 - `ai.causePathObjects`, `ai.causeReadScope`, `features.traceStore.backend: jaeger`는 새 alpha 값이고 모두 기본은 끔입니다. 올릴 때 할 일은 없습니다([1.12](#112-새-스위치-셋-끔)).
 - `mcp.oauth.enabled` · `mcp.oauth.issuer`는 새 값이고 0.8.3에서 가져온 값에서도 꺼져 있습니다(`false`와 빈 값). 끄면 차트는 0.8.3이 이 값에 대해 그리던 것과 같게 그립니다: 경로 · 메타데이터 · 화면이 없고, 올릴 때 할 일은 없습니다.
@@ -137,7 +137,7 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - `features.traceStore.backend: jaeger`는 Tempo API 대신 Jaeger query의 api_v3(HTTP)를 트레이스 저장소로 읽습니다. Jaeger 1.57에서만 시험했고 2.x는 확인하지 못했습니다. `features.traceStore.url`로 읽거나, `features.traceStore.jaeger.services`(`<namespace>/<service>:<port>[/path]` 최대 5개)를 쓰면 각 클러스터의 API 서버를 거쳐 그 사람으로 읽습니다(`services/proxy`의 `get`, [대상 클러스터 요구 사항](cluster-requirements.md)). `url`과 `jaeger.services`를 같이 쓰거나 tenant를 주면 거절합니다. `features.traceStore.enabled`는 켜기 전까지 끔이고 tool-server는 바뀌지 않습니다.
 - URL로 읽으면 서비스 이름 목록(`service.name`의 `traces_tags`)은 제공하지 않습니다. Jaeger의 목록에는 클러스터가 없기 때문입니다. 검색과 ID로 읽는 트레이스는 이전처럼 클러스터 속성으로 한정됩니다.
 - Jaeger일 때 anomaly 순위의 트레이스 검사는 돌지 않습니다. "Jaeger 저장소는 이 검사를 제공하지 않는다"는 글과 함께 돌지 않음으로 적히고, 그것을 위해 저장소를 읽지도 않습니다.
-- `ai.traceSpanTable`은 바뀌지 않았고 기본은 끔입니다.
+- `ai.traceSpanTable`은 기본 켬입니다([1.16](#116-ai-값-기본-켬)).
 - 써 보려면 `--set ai.causeMode=true --set ai.causePathObjects=true --set ai.causeReadScope=true`, 그리고 다른 `features.traceStore` 값과 함께 `--set features.traceStore.backend=jaeger`. [설정](configuration.md)에 있습니다.
 
 ### 1.13 VictoriaLogs를 로그 저장소로, 끔
@@ -179,12 +179,12 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 
 **0.8.3 값을 그대로 두면 올린 뒤 AI 기능이 켜집니다.** 0.8.3에서 꺼 있던 아래 `ai.*` 값은 0.8.4에서 기본이 `true`이고, `--reset-then-reuse-values`로 올리면 직접 정하지 않은 값은 모두 새 기본을 받습니다.
 
-`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeCounterCheck`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`.
+`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeCounterCheck`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeTraceFirst`, `traceSpanTable`.
 
-- 보이는 것: 왜 실패하는지 묻는 AI Chat 질문과 모든 알림 조사가 원인 질문 모드(`ai.causeMode`)로 돕니다. 도구를 더 부르고 답 앞에 모델 호출이 한 번 더 있어 토큰이 늘고 답이 늦어집니다. 도구 답이 빈 까닭과 잘린 몫을 말하고, 파드 로그는 전체를 읽고, 타임라인의 변경 보기가 모델에게 열립니다. 값마다의 설명은 [설정](configuration.md)에 있습니다.
+- 보이는 것: 왜 실패하는지 묻는 AI Chat 질문과 모든 알림 조사가 원인 질문 모드(`ai.causeMode`)로 돕니다. 도구를 더 부르고 답 앞에 모델 호출이 한 번 더 있어 토큰이 늘고 답이 늦어집니다. 도구 답이 빈 까닭과 잘린 몫을 말하고, 파드 로그는 전체를 읽고, 타임라인의 변경 보기가 모델에게 열립니다. 트레이스 저장소가 있으면 객체보다 요청을 먼저 읽고 `traces_get`은 스팬마다 한 줄로 답합니다. 값마다의 설명은 [설정](configuration.md)에 있습니다.
 - 클러스터에서 값 목록 밖의 것을 새로 읽지는 않습니다. AI가 답하려면 여전히 모델과 키(또는 Claude 구독)가 필요하고, `ai.enabled: false`면 이 중 아무것도 돌지 않습니다.
 - 0.8.3 동작을 지키려면 원하지 않는 값을 values에서 `false`로 둡니다. 예: `--set ai.causeMode=false`(목록의 다른 값은 이것 없이는 거의 하는 일이 없고, 각각 `false`로 따로 끌 수도 있습니다).
-- 계속 기본 끔: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.causeTraceFirst`, `ai.traceSpanTable`, `ai.traceInsights`, `ai.alertRouting`.
+- 계속 기본 끔: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.traceInsights`, `ai.alertRouting`.
 
 ## 2. 첫 행 켜기
 
