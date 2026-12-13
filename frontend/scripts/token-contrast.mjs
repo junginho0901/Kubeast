@@ -9,7 +9,8 @@
 //            [--used] [--matrix] [--modes default,dark,light,contrast] [--strict] [--json <out>]
 //
 //   --used    also the pairs a class string writes itself (one text-* colour and one bg-* colour in the same string,
-//             no variant prefix), from frontend/src — read only, never failing the run
+//             no variant prefix), from frontend/src; files drawn in the default mode (the sign-in pages) count in
+//             the default mode only. --strict reads them too and fails on one under its line
 //   --matrix  every text step on every surface step, read only (adds the sign-in pages' own palette, "brand")
 //   --strict  exit 1 when a pair of token-pairs.json or of DESIGN.md's components is under its line, or when DESIGN.md's
 //             colour-mode table names a hex that index.css does not set
@@ -341,10 +342,12 @@ function walk(dir, out = []) {
 
 const CLASS = (prefix) => new RegExp(`(?<![\\w:/-])${prefix}-([a-z]+(?:-[a-z]+)*(?:-\\d{2,3})?(?:/\\d{1,3})?)(?![\\w-])`, 'g')
 
-export function usedPairs(srcDir, vars) {
+export function usedPairs(srcDir, vars, { signInPages = true } = {}) {
   const found = new Map()
   for (const file of walk(srcDir)) {
     const text = readFileSync(file, 'utf8')
+    // a file that sets data-color-mode="default" on its root is drawn in the default mode whatever the person chose
+    if (!signInPages && text.includes('data-color-mode="default"')) continue
     for (const m of text.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
       const s = m[2]
       const known = (c) => vars.has(`--color-${c.split('/')[0]}`)
@@ -402,17 +405,18 @@ function main() {
       } catch (e) { result.errors.push(`DESIGN.md table ${row.mode} ${row.token}: ${e.message}`) }
     }
   }
-  if (o.used) {
+  if (o.used || o.strict) {
     const mv = byMode.get('default') ?? modeVars(themeCss, indexCss, 'default')
-    const used = usedPairs(join(o.frontend, 'src'), mv.vars)
+    const usedAll = usedPairs(join(o.frontend, 'src'), mv.vars)
+    const usedChosen = usedPairs(join(o.frontend, 'src'), mv.vars, { signInPages: false })
     for (const [mode, m] of byMode) {
-      for (const u of used) {
+      for (const u of mode === 'default' ? usedAll : usedChosen) {
         // a see-through ground sits on a card, or on the page: both are read and the lower ratio kept
         const grounds = u.bg.includes('/') ? [['slate-800', u.bg], ['slate-900', u.bg]] : [[u.bg]]
         try {
           const rows = grounds.map((bg) => judge({ id: `${u.fg} on ${u.bg}`, fg: u.fg, bg, kind: 'text', fill: `bg-${u.bg}` }, mode, m))
           const worst = rows.sort((a, b) => a.ratio - b.ratio)[0]
-          result.used.push({ ...worst, gate: false, uses: u.at.length, first: u.at[0] })
+          result.used.push({ ...worst, gate: true, uses: u.at.length, first: u.at[0] })
         } catch (e) { result.errors.push(`${mode} used ${u.fg} on ${u.bg}: ${e.message}`) }
       }
     }
@@ -432,18 +436,18 @@ function main() {
   console.log(`# token pair contrast — tailwind ${twVersion}, modes ${o.modes.join(', ')}\n`)
   console.log(`pairs ${result.pairs.length} · under ${under(result.pairs).length} · near ${result.pairs.filter((r) => r.near).length}`)
   console.log(`DESIGN.md components ${result.design.length} · under ${under(result.design).length} · table rows that disagree ${result.drift.length} (exact hex ${result.drift.filter((d) => d.exact).length})`)
-  if (o.used) console.log(`used class pairs ${result.used.length} · under ${under(result.used).length} (read only)`)
+  if (o.used || o.strict) console.log(`used class pairs ${result.used.length} · under ${under(result.used).length} (--strict fails on them)`)
   if (o.matrix) console.log(`matrix ${result.matrix.length} · under ${under(result.matrix).length} (read only)`)
   console.log(`errors ${result.errors.length}\n`)
   const flagged = [...result.pairs, ...result.design].filter((r) => r.ok === false || r.near)
   if (flagged.length) console.log(`## under or near\n\n${table(show(flagged), cols)}\n`)
   if (result.drift.length) console.log(`## DESIGN.md table vs index.css\n\n${table(result.drift, ['mode', 'token', 'doc', 'code', 'exact'])}\n`)
-  if (o.used && under(result.used).length) console.log(`## used class pairs under the line (read only)\n\n${table(show(under(result.used)).map((r) => ({ ...r, id: `${r.id} (${r.uses}x, ${r.first})` })), cols)}\n`)
+  if ((o.used || o.strict) && under(result.used).length) console.log(`## used class pairs under the line\n\n${table(show(under(result.used)).map((r) => ({ ...r, id: `${r.id} (${r.uses}x, ${r.first})` })), cols)}\n`)
   if (o.matrix && under(result.matrix).length) console.log(`## matrix under the line (read only)\n\n${table(show(under(result.matrix)), cols)}\n`)
   if (result.errors.length) console.log(`## errors\n\n${result.errors.map((e) => `- ${e}`).join('\n')}\n`)
   if (o.json) writeFileSync(o.json, JSON.stringify(result, null, 1))
 
-  const failed = under([...result.pairs, ...result.design].filter((r) => r.gate)).length + result.drift.filter((d) => d.exact).length + result.errors.length
+  const failed = under([...result.pairs, ...result.design, ...result.used].filter((r) => r.gate)).length + result.drift.filter((d) => d.exact).length + result.errors.length
   if (o.strict && failed > 0) process.exit(1)
 }
 
