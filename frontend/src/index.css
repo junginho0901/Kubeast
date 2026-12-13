@@ -14,7 +14,7 @@
   font-display: swap;
 }
 
-/* Colours: see DESIGN.md. primary is the one sky accent, the same in every colour mode; primary-600, the fill of
+/* Colours: see DESIGN.md. primary is the one sky accent, the same in default, dark and light (high contrast darkens it); primary-600, the fill of
    primary actions, is the brightest sky that keeps white text at 4.5:1 (#027ac0, 4.6:1). The neutral
    ladders slate-* and gray-* are set per colour mode below. */
 @theme {

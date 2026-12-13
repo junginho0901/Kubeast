@@ -101,6 +101,8 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
 
 `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`로 실행하세요. `e2e/guard/a11y-baseline.json`에 없는 결과가 나오면 `e2e/guard/a11y-exempt.json`에 예외 사유가 있어야 통과합니다. `E2E_A11Y_WRITE=1`로 기준선을 기록할 수 있습니다. 기준선이 없으면 결과만 알립니다.
 
+`E2E_KIND_CLUSTER`는 다른 kind 클러스터 이름을 지정합니다(`E2E_BASE_URL`과 함께 사용). 자체 클러스터에서 guard를 돌려도 개발 클러스터를 건드리지 않으며, 기본값은 `kubeast`입니다.
+
 `e2e/actions/`는 UI 동작 94개를 두 번째 클러스터에 실행하고 `kubectl`로 결과를 확인하는 옵트인 동작 스위트(약 12분)라서 기본 실행에 들어가지 않습니다.
 `E2E_ACTIONS=1 npx playwright test --project=actions`로 실행하고, 전제 조건은 [e2e/actions/README.md](../../e2e/actions/README.md)를 보세요.
 

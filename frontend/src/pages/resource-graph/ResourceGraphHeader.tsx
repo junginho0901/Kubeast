@@ -368,7 +368,7 @@ export function ResourceGraphHeader({
                         height: style.strokeDasharray ? 0 : 2,
                       }}
                     />
-                    <span style={{ color: edgeTypeFilters.has(type) && colorMode !== 'contrast' ? stroke : undefined }}>
+                    <span style={{ color: edgeTypeFilters.has(type) && (colorMode === 'default' || colorMode === 'dark') ? stroke : undefined }}>
                       {edgeLabel(type, (k, f) => t(k, f))}
                     </span>
                   </button>

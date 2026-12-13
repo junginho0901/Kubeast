@@ -110,7 +110,8 @@ const EDGE_STROKE_LIGHT: Record<string, string> = {
 
 export const edgeStroke = (type: string, mode: ColorMode = 'default'): string => {
   const own = mode === 'contrast' ? EDGE_STROKE_CONTRAST : mode === 'light' ? EDGE_STROKE_LIGHT : undefined
-  return own?.[type] ?? (edgeStyles[type] || edgeStyles.owns).stroke
+  // a kind this build does not know is drawn like owns, so it takes owns' colour of the mode
+  return own?.[edgeStyles[type] ? type : 'owns'] ??(edgeStyles[type] || edgeStyles.owns).stroke
 }
 
 // A line's word on the graph, in the legend and in the filter, in the UI language

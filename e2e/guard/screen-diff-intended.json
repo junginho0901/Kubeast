@@ -2,9 +2,14 @@
   "rules": [
     {
       "screen": "^(default|dark|light) · (/account on |drawer )",
-      "within": "[role=\"radiogroup\"]",
+      "within": "[role=\"radiogroup\"]:has([data-testid=\"color-mode-default\"])",
       "why": "Account's Color mode lists a fourth choice, High contrast, beside the three it had; nothing else on the page changes",
       "pr": "0.8.4 high contrast colour mode"
+    },
+    {
+      "screen": "^light · /cluster/resource-graph on ",
+      "why": "In light the graph's lines and box borders take darker values that keep 3:1 on white",
+      "pr": "0.8.4 light Resource Graph lines"
     }
   ]
 }

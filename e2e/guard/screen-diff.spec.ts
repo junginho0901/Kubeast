@@ -123,10 +123,14 @@ async function look(context: BrowserContext, compare: Page, job: Job): Promise<R
     // a build that does not put the mode on <html> reads it as default (0.8.3 knows no contrast): its picture would be
     // the default colours, so the mode is skipped with its reason and not compared
     const modeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')
-    if (job.mode === 'contrast' && (await modeOf(old)) !== 'contrast') {
-      const why = 'skipped: the old build does not put contrast on <html data-color-mode>'
-      console.log(`${job.id}: ${why}`)
-      return { id: job.id, verdict: 'same', pixels: 0, box: null, size: '', why }
+    if (job.mode === 'contrast') {
+      // the new build must have it: one that cannot set contrast would compare default colours and read as the same
+      if ((await modeOf(fresh)) !== 'contrast') throw new Error('the new build does not put contrast on <html data-color-mode>')
+      if ((await modeOf(old)) !== 'contrast') {
+        const why = 'skipped: the old build does not put contrast on <html data-color-mode>'
+        console.log(`${job.id}: ${why}`)
+        return { id: job.id, verdict: 'same', pixels: 0, box: null, size: '', why }
+      }
     }
     const unsettled = (['old', 'new'] as const).filter((_, i) => !done[i])
     const kept = unsettled.length > 0 ? { unsettled } : {}

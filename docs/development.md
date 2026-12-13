@@ -102,6 +102,8 @@ The opt-in accessibility spec `e2e/guard/a11y.spec.ts` runs on `self` at 1440 ×
 
 Run `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`. Set `E2E_A11Y_WRITE=1` to write the baseline. Without a baseline the run only reports findings. With one, a finding absent from `e2e/guard/a11y-baseline.json` fails unless `e2e/guard/a11y-exempt.json` lists it with a reason.
 
+`E2E_KIND_CLUSTER` names another kind cluster (use it with `E2E_BASE_URL`), so a guard run on a cluster of its own leaves the dev one alone; the default is `kubeast`.
+
 `e2e/actions/` is an opt-in action suite. It runs 94 UI actions against the second cluster and checks them with `kubectl`, which takes about 12 minutes.
 
 It is not part of the default run. Run it with `E2E_ACTIONS=1 npx playwright test --project=actions`. Prerequisites are in [e2e/actions/README.md](../e2e/actions/README.md).
