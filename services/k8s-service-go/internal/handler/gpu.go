@@ -83,7 +83,7 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if !promClusterWide(w, r) {
+	if !promNamespaceRead(w, r) {
 		return
 	}
 
@@ -200,7 +200,7 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if !promClusterWide(w, r) {
+	if !promNamespaceRead(w, r) {
 		return
 	}
 

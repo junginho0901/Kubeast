@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
@@ -46,6 +48,9 @@ type promSource struct {
 	ext        *promExternal
 	proxy      *promServiceInfo
 	configured bool
+	// namespaces: the caller's grant on this cluster is limited to these, and every series read is narrowed to them
+	// (PrometheusNamespaceScopedOn); empty = no narrowing.
+	namespaces []string
 }
 
 // externalFromInfo resolves the cluster's external source: its own URL (with
@@ -123,10 +128,75 @@ func PrometheusClusterLabelName() string {
 // scoped narrows query to this cluster's series when the source is a shared
 // store with a cluster label; otherwise the query is returned as it is.
 func (src *promSource) scoped(query string) (string, error) {
-	if src == nil || src.ext == nil || src.ext.labelValue == "" {
+	if src == nil {
 		return query, nil
 	}
-	return injectMatcher(query, PrometheusClusterLabelName(), src.ext.labelValue)
+	if src.ext != nil && src.ext.labelValue != "" {
+		var err error
+		if query, err = injectMatcher(query, PrometheusClusterLabelName(), src.ext.labelValue); err != nil {
+			return query, err
+		}
+	}
+	if len(src.namespaces) > 0 {
+		return injectNamespaces(query, src.namespaces)
+	}
+	return query, nil
+}
+
+// promNamespaceLabel is the label cAdvisor, kube-state-metrics and most exporters give a series of a namespaced object.
+const promNamespaceLabel = "namespace"
+
+// PrometheusNamespaceScopedOn is the switch (PROMETHEUS_NAMESPACE_SCOPED_READS, chart features.prometheus.namespaceScopedReads):
+// a caller whose grant is limited to namespaces reads series of those namespaces from the cluster's Prometheus. Off, such
+// a caller is refused the reads (handler.promClusterWide).
+func PrometheusNamespaceScopedOn() bool {
+	return pkgconfig.EnvSwitch("PROMETHEUS_NAMESPACE_SCOPED_READS")
+}
+
+// promGrantNamespaces is the namespaces the signed-in caller's grant on the request's cluster is limited to, with the
+// switch on; nil for a grant that spans the cluster, a read without a caller (Kubeast's own) and the switch off.
+func promGrantNamespaces(ctx context.Context) []string {
+	if !PrometheusNamespaceScopedOn() {
+		return nil
+	}
+	p, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil
+	}
+	return p.Namespaces[string(ctxClusterID(ctx))]
+}
+
+// injectNamespaces adds namespace=~"a|b" to every vector selector of query, beside the matchers it has: a selector
+// that names a namespace of its own still has to be inside the grant, and a series without a namespace label (a node's,
+// the cluster's) matches none. Done on the parsed expression, so functions, binary expressions, subqueries, offsets
+// and @ keep their shape and there is no selector left that this does not reach.
+func injectNamespaces(query string, namespaces []string) (string, error) {
+	expr, err := promParser.ParseExpr(query)
+	if err != nil {
+		return query, fmt.Errorf("%w: the query must be PromQL to be narrowed to your namespaces (%v)", ErrBadQuery, err)
+	}
+	m, err := namespaceMatcher(namespaces)
+	if err != nil {
+		return query, err
+	}
+	parser.Inspect(expr, func(node parser.Node, _ []parser.Node) error {
+		if vs, ok := node.(*parser.VectorSelector); ok {
+			vs.LabelMatchers = append(vs.LabelMatchers, m)
+		}
+		return nil
+	})
+	return expr.String(), nil
+}
+
+func namespaceMatcher(namespaces []string) (*labels.Matcher, error) {
+	if len(namespaces) == 1 {
+		return labels.NewMatcher(labels.MatchEqual, promNamespaceLabel, namespaces[0])
+	}
+	quoted := make([]string, len(namespaces))
+	for i, ns := range namespaces {
+		quoted[i] = regexp.QuoteMeta(ns)
+	}
+	return labels.NewMatcher(labels.MatchRegexp, promNamespaceLabel, strings.Join(quoted, "|"))
 }
 
 // injectMatcher adds name="value" to every vector selector of query (an
@@ -341,16 +411,16 @@ func (s *Service) getPromSource(ctx context.Context) *promSource {
 		return nil
 	}
 	if b.promExt != nil {
-		return &promSource{ext: b.promExt}
+		return &promSource{ext: b.promExt, namespaces: promGrantNamespaces(ctx)}
 	}
 	if b.promSvc != nil {
-		return &promSource{proxy: b.promSvc, configured: true}
+		return &promSource{proxy: b.promSvc, configured: true, namespaces: promGrantNamespaces(ctx)}
 	}
 	if !PrometheusDiscoverEnabled() {
 		return nil
 	}
 	if svc := s.getPromService(ctx); svc != nil {
-		return &promSource{proxy: svc}
+		return &promSource{proxy: svc, namespaces: promGrantNamespaces(ctx)}
 	}
 	return nil
 }
