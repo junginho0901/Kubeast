@@ -58,7 +58,7 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
       ) : d.masked_only ? (
         <p className="text-xs text-slate-300" data-testid="revision-diff-masked-only">{t('revisionDiff.maskedOnly', 'The two pod templates differ only in a masked value, so no difference can be shown.')}</p>
       ) : d.too_large ? (
-        <p className="text-xs text-amber-400" data-testid="revision-diff-too-large">{t('revisionDiff.tooLarge', 'The two pod templates are too large to compare (more than 2,000 lines together), so no diff is made.')}</p>
+        <p className="text-xs text-amber-400" data-testid="revision-diff-too-large">{t('revisionDiff.tooLarge', 'The two pod templates differ in too many lines to compare, so no diff is made.')}</p>
       ) : (
         <DiffView diff={d.diff} />
       )}
