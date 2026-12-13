@@ -167,8 +167,8 @@ func promGrantNamespaces(ctx context.Context) []string {
 }
 
 // injectNamespaces adds namespace=~"a|b" to every vector selector of query, beside the matchers it has: a selector
-// that names a namespace of its own still has to be inside the grant, and a series without a namespace label (a node's,
-// the cluster's) matches none. Done on the parsed expression, so functions, binary expressions, subqueries, offsets
+// that names a namespace of its own still has to be inside the grant, and a series without a namespace label
+// matches none. Done on the parsed expression, so functions, binary expressions, subqueries, offsets
 // and @ keep their shape and there is no selector left that this does not reach.
 func injectNamespaces(query string, namespaces []string) (string, error) {
 	expr, err := promParser.ParseExpr(query)

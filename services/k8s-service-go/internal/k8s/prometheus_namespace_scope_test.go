@@ -304,8 +304,8 @@ func TestWholeClusterCallerReadsAreSentAsWritten(t *testing.T) {
 	if _, _, err := s.PrometheusMetricNames(ctx, "", 10); err != nil {
 		t.Fatal(err)
 	}
-	if q := f.last("/api/v1/label/__name__/values"); q.Has("match[]") {
-		t.Fatalf("match[] added: %v", q)
+	if q := f.last("/api/v1/label/__name__/values"); q == nil || q.Has("match[]") {
+		t.Fatalf("the store must be asked, without a match[]: %v", q)
 	}
 }
 
