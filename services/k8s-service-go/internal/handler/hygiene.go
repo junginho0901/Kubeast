@@ -105,6 +105,7 @@ func (h *Handler) collectHygiene(r *http.Request) (k8s.HygieneReport, error) {
 		TLSWarnDays:       h.cfg.HygieneTLSWarnDays,
 		TLSCriticalDays:   h.cfg.HygieneTLSCriticalDays,
 		Now:               time.Now(),
+		Reliability:       k8s.HygieneReliabilityOn(),
 	}
 	if h.helmSvc != nil {
 		opts.HelmManifests = h.helmSvc.ListManifests
