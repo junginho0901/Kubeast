@@ -1592,6 +1592,12 @@ features:
   # (Deployment) or ControllerRevisions. Off: the routes answer 404 and the screens show no Compare.
   timelineDiff:
     enabled: false
+  # Network Path (alpha): Cluster → Network Path traces an Ingress, Gateway, HTTPRoute, GRPCRoute or Service through its
+  # Service, EndpointSlices, pods and NetworkPolicy from the objects the signed-in user can read, with no packet sent
+  # (GET /api/v1/networkpath, permissions resource.networkpolicy.read and resource.objects.read). Off: the route
+  # answers 404, /cluster/features does not name it and the sidebar has no entry.
+  networkPath:
+    enabled: false
   # Cluster hygiene report (Cluster → Cluster Hygiene, permissions
   # resource.hygiene.scan on the cluster, admin.hygiene.read/export/signoff
   # globally): Pod Security Standards, image tags,

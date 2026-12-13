@@ -147,7 +147,7 @@ export const consoleModule: ModuleContract = {
         { label: 'nav.cost', href: '/cost', icon: Coins, when: 'cost' },
         { label: 'nav.aiChat', href: '/ai-chat', icon: MessageSquare, when: 'ai' },
         { label: 'nav.resourceGraph', href: '/cluster/resource-graph', icon: Waypoints },
-        { label: 'nav.networkPath', defaultLabel: 'Network Path', href: '/cluster/network-path', icon: Route },
+        { label: 'nav.networkPath', defaultLabel: 'Network Path', href: '/cluster/network-path', icon: Route, when: 'networkPath' },
         { label: 'nav.timeline', href: '/timeline', icon: History },
         { label: 'nav.advancedSearch', href: '/cluster/search', icon: Search, beta: true },
       ]),

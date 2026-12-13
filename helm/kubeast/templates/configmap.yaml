@@ -293,6 +293,8 @@ data:
   NODE_NEIGHBORS_BUSIEST_CPU: {{ dig "busiestCPU" false $nodeNeighbors | quote }}
   {{- $timelineDiff := dig "timelineDiff" (dict) .Values.features }}
   TIMELINE_DIFF_ENABLED: {{ dig "enabled" false $timelineDiff | quote }}
+  {{- $networkPath := dig "networkPath" (dict) .Values.features }}
+  NETWORK_PATH_ENABLED: {{ dig "enabled" false $networkPath | quote }}
   {{- with .Values.features.alertInvestigation }}
   ALERT_INVESTIGATION_SEVERITIES: {{ join "," .severities | quote }}
   ALERT_INVESTIGATION_DEDUPE_HOURS: {{ .dedupeHours | int64 | quote }}

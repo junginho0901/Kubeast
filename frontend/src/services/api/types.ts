@@ -821,6 +821,8 @@ export interface ClusterFeatures {
   networkFlowMonitor?: { enabled: boolean; clusters: string[] }
   // Chart modules.<name>.enabled: the modules on, console first, the same on every cluster (modules/useModulesOn).
   modules?: { enabled?: string[] }
+  // Chart features.networkPath.enabled (alpha): present only when on (Network Path).
+  networkPath?: { enabled: boolean }
   // Chart features.sharedWatch.firstRows (with listReads): a shared list's first rows come over its watch's socket (services/firstRows).
   sharedWatch?: { firstRows?: boolean }
 }

@@ -956,6 +956,12 @@
             "enabled": {"$ref": "#/definitions/switch"}
           }
         },
+        "networkPath": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
         "hygiene": {
           "type": ["object", "null"],
           "properties": {
