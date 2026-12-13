@@ -50,8 +50,11 @@ const STATE_COLOR: Record<NodeState, string> = { ok: '#22c55e', warn: '#eab308',
 // High contrast: the same states on white, 4:1 or more on the page's grounds (hex, not var(): marker colours and the
 // legend's SVG attributes do not read a variable)
 const STATE_COLOR_CONTRAST: Record<NodeState, string> = { ok: '#15803d', warn: '#a16207', error: '#b91c1c', other: '#475569' }
+// Light: the page and the cards are white, where the default values read 1.9:1 to 3.8:1 (3:1 is WCAG 2.2 SC 1.4.11)
+const STATE_COLOR_LIGHT: Record<NodeState, string> = { ok: '#15803d', warn: '#a16207', error: '#dc2626', other: '#64748b' }
 
-const stateColors = (mode: ColorMode): Record<NodeState, string> => (mode === 'contrast' ? STATE_COLOR_CONTRAST : STATE_COLOR)
+const stateColors = (mode: ColorMode): Record<NodeState, string> =>
+  mode === 'contrast' ? STATE_COLOR_CONTRAST : mode === 'light' ? STATE_COLOR_LIGHT : STATE_COLOR
 
 // Status → state
 function statusState(status: string): NodeState {
@@ -99,8 +102,16 @@ const EDGE_STROKE_CONTRAST: Record<string, string> = {
   provisions: '#4b5563', hpa_targets: '#a16207', network_policy: '#b91c1c', endpoint_of: '#0e7490', sa_used_by: '#c2410c',
 }
 
-export const edgeStroke = (type: string, mode: ColorMode = 'default'): string =>
-  (mode === 'contrast' ? EDGE_STROKE_CONTRAST[type] : undefined) ?? (edgeStyles[type] || edgeStyles.owns).stroke
+// Light lines: the same hues one or two steps darker, 3:1 or more on white and on the page (#f5f7f8)
+const EDGE_STROKE_LIGHT: Record<string, string> = {
+  owns: '#64748b', selects: '#2563eb', mounts: '#9333ea', routes: '#15803d', binds: '#ea580c', bound_to: '#c026d3',
+  provisions: '#6b7280', hpa_targets: '#a16207', network_policy: '#dc2626', endpoint_of: '#0891b2', sa_used_by: '#ea580c',
+}
+
+export const edgeStroke = (type: string, mode: ColorMode = 'default'): string => {
+  const own = mode === 'contrast' ? EDGE_STROKE_CONTRAST : mode === 'light' ? EDGE_STROKE_LIGHT : undefined
+  return own?.[type] ?? (edgeStyles[type] || edgeStyles.owns).stroke
+}
 
 // A line's word on the graph, in the legend and in the filter, in the UI language
 export const edgeLabel = (type: string, tr: (key: string, fallback: string) => string) =>

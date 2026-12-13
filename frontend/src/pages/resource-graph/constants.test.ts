@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 // @ts-expect-error the checker is a plain script with no types
 import { ratio, tokenColour } from '../../../scripts/token-contrast.mjs'
+import type { ColorMode } from '@/utils/colorMode'
 import { edgeStroke, edgeStyles, isIssueNode, kindWeight, nodeColor, nodeState, pointsUp, statusColor } from './constants'
 import { lineColorFor } from './traffic'
 
@@ -71,14 +72,14 @@ describe('resource graph issues', () => {
 })
 
 // The graph draws its boxes' borders, its lines and its arrowheads in hex: marker colours and the legend's SVG
-// attributes do not read a variable. High contrast has its own set, 3:1 or more on white and on the selected surface
-// (WCAG 2.2 SC 1.4.11); the other modes draw what they drew.
+// attributes do not read a variable. Light and high contrast have their own sets, 3:1 or more on their grounds
+// (WCAG 2.2 SC 1.4.11); the default and dark modes draw what they drew.
 const ratioOf = (a: string, b: string) => ratio(tokenColour(a, new Map()), tokenColour(b, new Map()))
 const GROUNDS = ['#ffffff', '#e6eaef']
 
 describe('resource graph colours by mode', () => {
-  it('draws the default, dark and light modes in the values they had', () => {
-    for (const mode of ['default', 'dark', 'light'] as const) {
+  it('draws the default and dark modes in the values they had', () => {
+    for (const mode of ['default', 'dark'] as const) {
       expect(nodeColor({ health: 'ok' }, mode)).toBe('#22c55e')
       expect(nodeColor({ health: 'warn' }, mode)).toBe('#eab308')
       expect(nodeColor({ health: 'error' }, mode)).toBe('#ef4444')
@@ -93,15 +94,16 @@ describe('resource graph colours by mode', () => {
     })
   })
 
-  it('keeps every high contrast colour at 3:1 on white and on the selected surface', () => {
+  // light: white and the page (#f5f7f8); contrast: white and the selected surface (#e6eaef)
+  it.each([['light', ['#ffffff', '#f5f7f8']], ['contrast', GROUNDS]] as [ColorMode, string[]][])('keeps every %s colour at 3:1 on its grounds', (mode, grounds) => {
     const colours = [
-      ...(['ok', 'warn', 'error'] as const).map((health) => nodeColor({ health }, 'contrast')),
-      nodeColor({ status: 'Idle' }, 'contrast'),
-      ...Object.keys(edgeStyles).map((type) => edgeStroke(type, 'contrast')),
-      ...(['allowed', 'dropped', 'mixed'] as const).map((s) => lineColorFor(s, 'contrast')),
+      ...(['ok', 'warn', 'error'] as const).map((health) => nodeColor({ health }, mode)),
+      nodeColor({ status: 'Idle' }, mode),
+      ...Object.keys(edgeStyles).map((type) => edgeStroke(type, mode)),
+      ...(['allowed', 'dropped', 'mixed'] as const).map((s) => lineColorFor(s, mode)),
     ]
     expect(colours).toHaveLength(4 + 11 + 3)
-    const under = colours.flatMap((c) => GROUNDS.map((g) => ({ c, g, r: ratioOf(c, g) })).filter((x) => x.r < 3))
+    const under = colours.flatMap((c) => grounds.map((g) => ({ c, g, r: ratioOf(c, g) })).filter((x) => x.r < 3))
     expect(under).toEqual([])
   })
 

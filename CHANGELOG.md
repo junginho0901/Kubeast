@@ -108,6 +108,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - Redaction of text runs in linear time on long lines: the patterns for key-value lines, environment lists, list items, private key blocks and passwords in URLs took time growing with the square of a line's length (a line of 10,000 tabs took seconds), as the chat, the attachments and the audit preview use them. They give the same answers as before, and 200,000 characters now take under a second (0.2 s at most in the tests), with no length limit that would leave a secret unmasked.
 - A password in a URL that is already masked (`postgres://user:<REDACTED:password>@host`) is left as it is and no longer counted again when the text goes through masking a second time, so the count of masked values in ai-service matches what the Go services report.
 - In the drawers' YAML tab a field's help on hover, and in every YAML editor (also Create from YAML, the Helm values and section views) the suggestion list, are drawn from the page and no longer cut at the drawer's edge or hidden behind its top bar.
+- In the light colour mode the Resource Graph's lines, box borders and traffic lines were 1.9:1 to 3.9:1 against the white page; they now keep 3:1 or more (WCAG 2.2 SC 1.4.11). The default and dark modes draw what they drew.
 
 ### Security
 
