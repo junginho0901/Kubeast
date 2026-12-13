@@ -35,13 +35,28 @@ def _traces(turn, step=2):
 
 @pytest.mark.parametrize("text, want", [
     ("Why are requests to ordering-api returning 503?", True),
-    ("The p99 latency of checkout is high", True),
-    ("connection refused calling payments", True),
+    ("The p99 latency of app-1 is high", True),
+    ("connection refused calling app-2", True),
     ("HighErrorRate: 5xx on web", True),
-    ("web " + "".join(map(chr, (0xC751, 0xB2F5, 0xC774, 0x20, 0xB290, 0xB824))), True),  # Korean: the response is slow
+    ("requests to app-1 time out", True),
+    ("The upstream call to app-2 failed", True),
+    ("Ingress returns bad gateway", True),
+    ("web 응답이 느려", True),  # Korean: the response is slow
+    ("요청이 실패한다", True),  # Korean: the request fails
     ("Why does ordering-api keep restarting?", False),
     ("Why is the pod Pending?", False),
     ("", False),
+    # a word of the requests' way or a symptom word alone is not a symptom on the requests' way
+    ("Why is app-1 in ns-1 Pending? Its memory requests look high.", False),
+    ("KubeMemoryOvercommit: Cluster has overcommitted memory resource requests for Pods and cannot tolerate node failure.", False),
+    ("KubeCPUOvercommit: Cluster has overcommitted CPU resource requests for Pods", False),
+    ("ImagePullBackOff? dial tcp: i/o timeout", False),
+    ("PVC mount time out", False),
+    ("helm upgrade timed out", False),
+    ("Why does the rollout of app-1 go slowly?", False),
+    ("The log shows a short response", False),
+    ("원인 분석 요청드립니다", False),  # Korean: please analyse the cause
+    ("노드에 접속해서 확인", False),  # Korean: log in to the node and check
 ])
 def test_which_symptoms_are_on_the_requests_way(text, want):
     assert trace_first.request_symptom(text) is want
@@ -61,7 +76,7 @@ def test_on_the_axis_is_taken_for_a_symptom_on_the_requests_way_only(monkeypatch
     assert not cause_mode.chat_turn(OTHER_QUESTION, ALL_TOOLS).trace_axis
     no_traces = [t for t in ALL_TOOLS if not t["function"]["name"].startswith("traces_")]
     assert not cause_mode.chat_turn(REQUEST_QUESTION, no_traces).trace_axis
-    assert cause_mode.investigation_turn(ALL_TOOLS, symptom="HighLatency checkout p99").trace_axis
+    assert cause_mode.investigation_turn(ALL_TOOLS, symptom="HighLatency app-1 p99").trace_axis
     assert not cause_mode.investigation_turn(ALL_TOOLS, symptom="KubePodCrashLooping").trace_axis
     assert not cause_mode.investigation_turn(ALL_TOOLS).trace_axis
     monkeypatch.setenv("AI_CAUSE_MODE", "false")
@@ -103,3 +118,27 @@ def test_the_lean_note_keeps_the_note_of_unread_traces(monkeypatch):
     other = _turn(False)
     _logs(other)
     assert other.note_before_answer(steps_left=5, draft=CLOSED) is None
+
+
+def test_a_draft_that_stands_with_only_the_traces_unread_gets_a_note_of_the_traces_alone(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_LEAN_NOTE", "true")
+    turn = _turn(True)
+    _logs(turn)
+    note = turn.note_before_answer(steps_left=5, draft=CLOSED)
+    assert "the traces of the requests (traces_search)" in note
+    for other in ("pods", "changes", "DNS", "scheduling"):
+        assert other not in note
+    assert not turn.lean_skipped and turn.record()["noted"]
+
+
+def test_a_skipped_note_is_recorded_only_with_the_switch(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_LEAN_NOTE", "true")
+    turn = _turn(False)
+    _logs(turn)
+    assert turn.note_before_answer(steps_left=5, draft=CLOSED) is None
+    assert turn.record()["lean_skipped"] is True
+    monkeypatch.delenv("AI_CAUSE_LEAN_NOTE")
+    other = _turn(False)
+    _logs(other)
+    assert other.note_before_answer(steps_left=5, draft=CLOSED) is not None
+    assert "lean_skipped" not in other.record()

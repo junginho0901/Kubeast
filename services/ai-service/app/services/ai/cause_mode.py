@@ -656,6 +656,7 @@ class Turn:
     korean: bool = False
     trace_axis: bool = False  # ai.causeTraceFirst, a trace search offered and a symptom on the requests' way: traces are TRACES, not LOGS
     language: str = ""  # the question's language ("Korean"/"English"), named in `language_line` (AI Chat only)
+    lean_skipped: bool = False  # ai.causeLeanNote skipped the note of a draft that stands (recorded only then)
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
@@ -850,11 +851,14 @@ class Turn:
         if not unread and not objects and not found and not open_lines:
             return None
         lean = _lean_note_on()
-        if lean and not found and not open_lines and draft is not None and TRACES not in unread:
+        if lean and not found and not open_lines and draft is not None:
             from app.services.ai import lean_note
 
             if lean_note.stands(got if got is not None else self._read_ledger(draft)):
-                return None  # ai.causeLeanNote: the draft stands; a note of unread axes alone would add a run, not a reading
+                if TRACES not in unread:
+                    self.lean_skipped = True
+                    return None  # ai.causeLeanNote: the draft stands; a note of unread axes alone would add a run, not a reading
+                unread, objects, logged = [TRACES], [], []  # only the traces are asked for: the other axes were weighed
         self.notes += 1
         self.noted = self.noted or bool(unread or objects)
         if objects:
@@ -947,6 +951,8 @@ class Turn:
         """What the answer keeps: the axes read, tried (failed, not read), left unread, and whether the note was given."""
         out = {"read": [a for a in AXES if a in self.read], "tried": [a for a in AXES if a in self.tried - self.read],
                "unread": self.unread(), "noted": self.noted}
+        if self.lean_skipped:  # only with ai.causeLeanNote, so the record is as it was with it off
+            out["lean_skipped"] = True
         if self.outside:  # a grant limited to namespaces that leaves these out: not asked for, not counted as unread
             out["outside_grant"] = [a for a in AXES if a in self.outside]
         if self.path_objects:  # kinds of state and counts only, no name

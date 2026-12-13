@@ -7,7 +7,9 @@ the note the cause question mode gives before an answer is kept (cause_mode.Turn
   them; the draft is then the answer. An answer without a hypotheses block (an alert investigation's report) is never
   taken to stand, and an axis of the requests' traces (ai.causeTraceFirst) not read keeps its note.
 - The note that is given tells the model its reader has not seen the draft, and asks for the whole answer again, the cause
-  first, then the chain, then the evidence, where it asked for what the checks found to be corrected.
+  first, then the chain, then the evidence, where it asked for what the checks found to be corrected (an investigation's
+  report is asked for again under its own headings). The notes of the second check (cause_counter.note) say the same.
+- With ai.causeTraceFirst, a draft that stands whose only unread axis is the traces gets a note that names the traces alone.
 
 Both are the note's words and its being given, so the chat's loop, a Claude subscription's run and an investigation's loop,
 which all take the note from Turn.note_before_answer, behave the same. Off, the notes are as they were to the byte.
@@ -34,8 +36,12 @@ def on() -> bool:
     return switch.env_on("AI_CAUSE_LEAN_NOTE") and cause_mode.on()
 
 
+REPORT_END = "Then write your whole report again, under its headings, for a reader who has not seen the one above."
+
+
 def end(report: bool) -> str:
-    return WHOLE_END.format(what="report" if report else "answer")
+    """The note's last sentence. A report keeps its own headings and their order, so it is asked for no other order."""
+    return REPORT_END if report else WHOLE_END.format(what="answer")
 
 
 def stands(got: Optional[Any]) -> bool:

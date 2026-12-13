@@ -155,8 +155,8 @@ def test_a_failed_check_keeps_the_note_though_the_draft_stands(monkeypatch):
 
 def test_a_report_is_asked_for_whole_too(monkeypatch):
     note = cause_mode.note_text(["logs"], {"k8s_get_pod_logs"}, report=True, whole=True)
-    assert note.endswith("Then write your whole report again for a reader who has not seen the one above: the cause first, "
-                         "then the chain from it to the symptom, then the evidence.")
+    assert note.endswith("Then write your whole report again, under its headings, for a reader who has not seen the one above.")
+    assert "the cause first" not in note
     assert cause_mode.note_text(["logs"], {"k8s_get_pod_logs"}, report=True).endswith("Then write your whole report.")
     monkeypatch.setenv("AI_CAUSE_MODE", "true")
     monkeypatch.setenv("AI_CAUSE_LEAN_NOTE", "true")
@@ -164,6 +164,20 @@ def test_a_report_is_asked_for_whole_too(monkeypatch):
     turn.called("k8s_get_pod_logs", {"pod_name": "a"}, ok=True, step=1, text="x")
     # an investigation reads no hypotheses block: its report never stands, so the note is given, asking for the whole report
     assert turn.note_before_answer(steps_left=5, draft="report").endswith(lean_note.end(True))
+
+
+def test_the_second_checks_notes_ask_for_the_whole_answer_again_only_with_the_switch():
+    from app.services.ai import cause_counter
+
+    refuted, read = {"verdict": "refuted", "call": 2}, {"verdict": "needs_read", "tool": "timeline"}
+    for verdict in (refuted, read):
+        off = cause_counter.note(verdict, "Deployment/ns-1/app-1")
+        assert off.endswith("Then write your whole answer.")
+        on = cause_counter.note(verdict, "Deployment/ns-1/app-1", whole=True)
+        assert on.endswith(lean_note.end(False)) and "or correct the answer" not in on
+        assert "Then write your whole answer." not in on
+        assert cause_counter.note(verdict, "Deployment/ns-1/app-1", whole=True, report=True).endswith(lean_note.end(True))
+    assert "or correct the answer" in cause_counter.note(refuted, "Deployment/ns-1/app-1")
 
 
 @pytest.mark.asyncio

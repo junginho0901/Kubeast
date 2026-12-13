@@ -33,16 +33,30 @@ def on() -> bool:
 
 TRACE_TOOLS = frozenset({"traces_search", "traces_get", "traces_compare"})
 # A symptom on the requests' way: a failing or slow request, a connection that is refused, reset or times out.
-_REQUEST_SYMPTOM = re.compile(
-    r"\b5\d\d\b|5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|\bupstream\b|latenc\w*|\bslow\w*|"
-    r"time[sd]?[ -]?out\w*|\btiming out\b|\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect\w* (?:refused|reset)\b|"
-    r"\brequests?\b|\bresponses?\b|\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|"
-    r"지연|느려|느리|느린|느림|타임\s?아웃|시간\s?초과|응답|요청|연결\s?(?:거부|오류|실패|끊)|접속")
+# Two rules. A word that names a failing or slow request by itself (an HTTP status, a gateway error, latency), or a
+# symptom word (timeout, slow, refused, fail, error) with a word of the requests' way (request, response, connection,
+# upstream, an HTTP or gRPC call) in the same sentence. A bare "requests" or "timeout" is neither: a pod's resource
+# requests or a mount that timed out are not on the requests' way.
+_STRONG = re.compile(
+    r"\b5\d\d\b|5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|latenc\w*|\bp9\d\b|error[ _-]?rate|"
+    r"\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect\w* (?:refused|reset)\b|"
+    r"\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|"
+    r"지연|느려|느리|느린|느림|연결\s?(?:거부|오류|실패|끊)|(?:응답|요청|호출)\s?(?:이\s?|가\s?)?(?:실패|오류|없|거부)|접속\s?(?:불가|실패|오류)")
+_SYMPTOM = re.compile(r"time[sd]?[ -]?out\w*|\btiming out\b|\bslow\w*|\brefus\w*|\breset\b|\bfail\w*|\berror\w*|타임\s?아웃|시간\s?초과")
+_WAY = re.compile(r"\brequests?\b|\bresponses?\b|\bcalls?\b|\bconnections?\b|\bendpoints?\b|\bupstream\b|\bhttps?\b|\bgrpc\b|"
+                  r"\bapi\b|\bingress\b|\bgateway\b|요청|응답|호출|접속|연결")
+_RESOURCE_REQUESTS = re.compile(r"\b(?:cpu|memory|resource|storage)\s+requests?\b|\brequests?\s+and\s+limits?\b")
+_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
 def request_symptom(text: str) -> bool:
     """Whether the text (a question, an alert's name and summary) names a symptom on the requests' way."""
-    return bool(text) and _REQUEST_SYMPTOM.search(text.lower()) is not None
+    if not text:
+        return False
+    for part in _SENTENCE.split(_RESOURCE_REQUESTS.sub(" ", text.lower())):
+        if _STRONG.search(part) or (_SYMPTOM.search(part) and _WAY.search(part)):
+            return True
+    return False
 
 
 def axis(offered: Collection[str], symptom: str) -> bool:
