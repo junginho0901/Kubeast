@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -66,7 +67,14 @@ func pathReaderOf(kube []runtime.Object, gw ...runtime.Object) (*pathReader, *fa
 	cs := fake.NewSimpleClientset(append(base, kube...)...)
 	dyn := fakedynamic.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
 		gv("httproutes"): "HTTPRouteList", gv("grpcroutes"): "GRPCRouteList", gv("gateways"): "GatewayList", gv("referencegrants"): "ReferenceGrantList",
-	}, gw...)
+	})
+	// the fake client files an object under the plural it guesses from the kind, which for Gateway is "gatewaies"
+	for _, o := range gw {
+		u := o.(*unstructured.Unstructured)
+		if _, err := dyn.Resource(gv(strings.ToLower(u.GetKind())+"s")).Namespace(u.GetNamespace()).Create(context.Background(), u, metav1.CreateOptions{}); err != nil {
+			panic(err)
+		}
+	}
 	np := &netpolReader{cs: cs, unevaluated: func(context.Context, string) []NetpolUnevaluated { return []NetpolUnevaluated{} }}
 	return &pathReader{cs: cs, dyn: dyn, gvr: gv, np: np, nsLabel: map[string]map[string]string{}}, cs
 }
