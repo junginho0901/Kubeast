@@ -31,9 +31,11 @@ import (
 // RevisionDiffMax is the most bytes of diff one answer holds.
 const RevisionDiffMax = 256 * 1024
 
-// RevisionDiffMaxLines is the most lines the two texts hold together for a diff to be made: Myers holds memory in
-// proportion to the square of the lines (1 000 + 1 000 completely different lines took 136 MiB, 3 000 + 3 000 took 708 MiB).
-const RevisionDiffMaxLines = 2000
+// RevisionDiffMaxBytes is the most memory Myers may be expected to hold for one diff (revisionDiffCost); no diff is made past it.
+const RevisionDiffMaxBytes = 64 << 20
+
+// revisionDiffSlots is how many diffs the process computes at once.
+var revisionDiffSlots = make(chan struct{}, 2)
 
 // RevisionMasked stands in for an environment variable's value. RevisionMaskedChanged is where the value differs
 // between the two revisions: the diff shows that it changed, not what it was. Both start with the upper-case
@@ -57,7 +59,7 @@ type RevisionDiff struct {
 	Identical  bool   `json:"identical"`
 	MaskedOnly bool   `json:"masked_only,omitempty"`
 	Truncated  bool   `json:"truncated,omitempty"`
-	// TooLarge is set with Truncated when the texts have more than RevisionDiffMaxLines lines; no diff is made then.
+	// TooLarge is set with Truncated when the lines that differ cost more than RevisionDiffMaxBytes to compare; no diff is made then.
 	TooLarge bool `json:"too_large,omitempty"`
 }
 
@@ -78,7 +80,10 @@ func (s *Service) GetRevisionDiff(ctx context.Context, namespace, name, kind str
 	if err != nil {
 		return nil, fmt.Errorf("%s %s/%s: %w", strings.ToLower(kind), namespace, name, err)
 	}
-	out := compareRevisions(a, b)
+	out, err := compareRevisionsCtx(ctx, a, b)
+	if err != nil {
+		return nil, err
+	}
 	out.Kind, out.Name, out.Namespace = kind, name, namespace
 	return out, nil
 }
@@ -208,6 +213,11 @@ func pickRevisions(all []revisionTemplate, from, to int64) (revisionTemplate, re
 var revisionMaskOpts = redact.Options{Enabled: true, Disabled: map[string]bool{}}
 
 func compareRevisions(a, b revisionTemplate) *RevisionDiff {
+	out, _ := compareRevisionsCtx(context.Background(), a, b)
+	return out
+}
+
+func compareRevisionsCtx(ctx context.Context, a, b revisionTemplate) (*RevisionDiff, error) {
 	changedEnv := changedEnvValues(a.template, b.template)
 	fromText := maskedTemplateYAML(a.template, changedEnv, false)
 	toText := maskedTemplateYAML(b.template, changedEnv, true)
@@ -219,15 +229,21 @@ func compareRevisions(a, b revisionTemplate) *RevisionDiff {
 		} else {
 			out.MaskedOnly = true
 		}
-		return out
+		return out, nil
 	}
 	if revisionTextsTooLarge(fromText, toText) {
 		out.Truncated, out.TooLarge = true, true
-		return out
+		return out, nil
 	}
-	edits := myers.ComputeEdits(span.URIFromPath("revision-"+strconv.FormatInt(a.revision, 10)), fromText, toText)
-	diff := fmt.Sprint(gotextdiff.ToUnified(
-		"revision-"+strconv.FormatInt(a.revision, 10), "revision-"+strconv.FormatInt(b.revision, 10), fromText, edits))
+	var diff string
+	err := inRevisionDiffSlot(ctx, revisionDiffSlots, func() {
+		edits := myers.ComputeEdits(span.URIFromPath("revision-"+strconv.FormatInt(a.revision, 10)), fromText, toText)
+		diff = fmt.Sprint(gotextdiff.ToUnified(
+			"revision-"+strconv.FormatInt(a.revision, 10), "revision-"+strconv.FormatInt(b.revision, 10), fromText, edits))
+	})
+	if err != nil {
+		return nil, err
+	}
 	if len(diff) > RevisionDiffMax {
 		cut := diff[:RevisionDiffMax]
 		if i := strings.LastIndexByte(cut, '\n'); i >= 0 {
@@ -236,11 +252,44 @@ func compareRevisions(a, b revisionTemplate) *RevisionDiff {
 		diff, out.Truncated = cut, true
 	}
 	out.Diff = diff
-	return out
+	return out, nil
+}
+
+func inRevisionDiffSlot(ctx context.Context, slots chan struct{}, fn func()) error {
+	select {
+	case slots <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-slots }()
+	fn()
+	return nil
 }
 
 func revisionTextsTooLarge(from, to string) bool {
-	return strings.Count(from, "\n")+strings.Count(to, "\n") > RevisionDiffMaxLines
+	return revisionDiffCost(from, to) > RevisionDiffMaxBytes
+}
+
+// revisionDiffCost is what Myers holds for two texts: each of at most n'+m' steps (the lines left once the shared head and
+// tail are cut off) keeps a copy of an array of 2(n+m)+1 ints.
+func revisionDiffCost(from, to string) int64 {
+	a, b := strings.SplitAfter(from, "\n"), strings.SplitAfter(to, "\n")
+	if a[len(a)-1] == "" {
+		a = a[:len(a)-1]
+	}
+	if b[len(b)-1] == "" {
+		b = b[:len(b)-1]
+	}
+	head := 0
+	for head < len(a) && head < len(b) && a[head] == b[head] {
+		head++
+	}
+	tail := 0
+	for tail < len(a)-head && tail < len(b)-head && a[len(a)-1-tail] == b[len(b)-1-tail] {
+		tail++
+	}
+	middle := int64(len(a)-head-tail) + int64(len(b)-head-tail) + 1
+	return middle * (2*int64(len(a)+len(b)) + 1) * 8
 }
 
 // sameTemplates compares the two templates as they are, before anything is masked; the last-applied annotation, which

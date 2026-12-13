@@ -34,7 +34,7 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
     source: 'RevisionDiffPanel',
     summary: `pod template diff — ${kind} ${namespace}/${name}`,
     data: d
-      ? { from: d.from, to: d.to, identical: d.identical, masked_only: d.masked_only === true, truncated: d.truncated === true, diff: d.diff }
+      ? { from: d.from, to: d.to, identical: d.identical, masked_only: d.masked_only === true, truncated: d.truncated === true, too_large: d.too_large === true, diff: d.diff }
       : { error: noEarlier ? 'revision not kept' : 'could not compare' },
   } : null, [on, q.isLoading, d, noEarlier, kind, namespace, name])
   if (!on) return null
