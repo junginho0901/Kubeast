@@ -2296,7 +2296,7 @@ test.describe('number check — list screens', () => {
           page.on('websocket', collect)
           try {
             await page.goto(screenUrl(s))
-            await expect.poll(() => frames.length > 0 || watchOn, { timeout: 20_000, message: `${k.kind}: the watch's first frame (frames of the list: ${[...new Set(seen)].join(',') || 'none'})` }).toBe(true)
+            await expect.poll(() => (frames.length > 0 || watchOn ? 'on' : `frames of the list: ${[...new Set(seen)].join(',') || 'none'}`), { timeout: 20_000, message: `${k.kind}: the watch's first frame` }).toBe('on')
             await expect.poll(() => cellsOf(name, k.cells), { timeout: 20_000, message: `${k.kind}: the row as made` }).toEqual(k.cells)
 
             const before = changes.length
