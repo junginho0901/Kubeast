@@ -76,7 +76,7 @@ describe('Teams: SSO teams', () => {
     const tree = fakeRender(() => AdminOrganizations())
     await (byId(tree, 'team-delete-platform')[0].props.onClick as () => Promise<void>)()
     expect(ui.asked).toHaveLength(1)
-    expect(ui.asked[0].message).toContain('do not come back')
+    expect(ui.asked[0].message).toContain('gets a new team of the same name')
     expect(ui.asked[0].message).toContain('"platform"')
     expect(ui.deleted).toEqual([{ id: 2, type: 'oidc_team' }])
     ui.asked = []
@@ -90,7 +90,7 @@ describe('Teams: SSO teams', () => {
     const tree = fakeRender(() => AdminOrganizations())
     expect(textsOf(byId(tree, 'team-sso-platform')[0]).join('')).toBe('SSO')
     await (byId(tree, 'team-delete-platform')[0].props.onClick as () => Promise<void>)()
-    expect(ui.asked[0].message).toContain('옛 공유는 돌아오지 않습니다')
+    expect(ui.asked[0].message).toContain('같은 이름의 새 팀이 만들어집니다')
     expect(ui.deleted).toHaveLength(0)
   })
 })
