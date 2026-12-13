@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,18 +23,20 @@ import (
 
 // The pod templates of two revisions of a Deployment, StatefulSet or DaemonSet, as a unified diff of their YAML. Nothing
 // is stored for it: Kubernetes keeps each revision itself (a Deployment's ReplicaSets, the ControllerRevisions of the
-// other two) up to the workload's revisionHistoryLimit. The answer holds no value a template can carry: an environment
-// variable's literal value, a command or argument that reads as a credential, and the last-applied annotation are
-// masked before the two texts are compared, so the diff cannot show them either.
+// other two) up to the workload's revisionHistoryLimit. The answer holds no value that looks like a credential: an
+// environment variable's literal value, a command or argument that reads as one, and the last-applied annotation are
+// masked before the two texts are compared, so the diff cannot show them either. Other text a template carries (labels,
+// annotations, an HTTP probe's header values) is shown as it is.
 
 // RevisionDiffMax is the most bytes of diff one answer holds.
 const RevisionDiffMax = 256 * 1024
 
 // RevisionMasked stands in for an environment variable's value. RevisionMaskedChanged is where the value differs
-// between the two revisions: the diff shows that it changed, not what it was.
+// between the two revisions: the diff shows that it changed, not what it was. Both start with the upper-case
+// "<REDACTED" that redact.Text leaves alone, so a variable named like a secret keeps the mark.
 const (
-	RevisionMasked        = "<redacted>"
-	RevisionMaskedChanged = "<redacted, changed>"
+	RevisionMasked        = "<REDACTED>"
+	RevisionMaskedChanged = "<REDACTED:changed>"
 )
 
 // RevisionDiff is one answer: the two revisions and what differs between their pod templates.
@@ -45,10 +48,11 @@ type RevisionDiff struct {
 	To          int64  `json:"to"`
 	FromCreated string `json:"from_created,omitempty"`
 	ToCreated   string `json:"to_created,omitempty"`
-	// Diff is empty when the two templates are the same.
-	Diff      string `json:"diff"`
-	Identical bool   `json:"identical"`
-	Truncated bool   `json:"truncated,omitempty"`
+	// Diff is empty when the two templates are the same, or differ only in text that is masked (MaskedOnly).
+	Diff       string `json:"diff"`
+	Identical  bool   `json:"identical"`
+	MaskedOnly bool   `json:"masked_only,omitempty"`
+	Truncated  bool   `json:"truncated,omitempty"`
 }
 
 // revisionTemplate is one kept revision: its number, when it was made and its pod template as a JSON object.
@@ -83,7 +87,7 @@ func (s *Service) revisionTemplates(ctx context.Context, namespace, name, kind s
 		var out []revisionTemplate
 		for i := range rsList.Items {
 			rs := &rsList.Items[i]
-			if !ownedBy(rs.OwnerReferences, "Deployment", name) {
+			if !revisionOwnedBy(rs.OwnerReferences, "Deployment", name) {
 				continue
 			}
 			rev, err := strconv.ParseInt(rs.Annotations["deployment.kubernetes.io/revision"], 10, 64)
@@ -115,7 +119,7 @@ func (s *Service) revisionTemplates(ctx context.Context, namespace, name, kind s
 		var out []revisionTemplate
 		for i := range crList.Items {
 			cr := &crList.Items[i]
-			if !ownedBy(cr.OwnerReferences, kind, name) {
+			if !revisionOwnedBy(cr.OwnerReferences, kind, name) {
 				continue
 			}
 			tmpl, ok := controllerRevisionTemplate(cr)
@@ -129,7 +133,7 @@ func (s *Service) revisionTemplates(ctx context.Context, namespace, name, kind s
 	return nil, fmt.Errorf("%w: revisions of %s are not compared", ErrBadInput, kind)
 }
 
-func ownedBy(refs []metav1.OwnerReference, kind, name string) bool {
+func revisionOwnedBy(refs []metav1.OwnerReference, kind, name string) bool {
 	for _, r := range refs {
 		if r.Kind == kind && r.Name == name {
 			return true
@@ -203,17 +207,44 @@ func compareRevisions(a, b revisionTemplate) *RevisionDiff {
 	toText := maskedTemplateYAML(b.template, changedEnv, true)
 	out := &RevisionDiff{From: a.revision, To: b.revision, FromCreated: a.created, ToCreated: b.created}
 	if fromText == toText {
-		out.Identical = true
+		// the same after masking: the same only if the templates themselves are
+		if sameTemplates(a.template, b.template) {
+			out.Identical = true
+		} else {
+			out.MaskedOnly = true
+		}
 		return out
 	}
 	edits := myers.ComputeEdits(span.URIFromPath("revision-"+strconv.FormatInt(a.revision, 10)), fromText, toText)
 	diff := fmt.Sprint(gotextdiff.ToUnified(
 		"revision-"+strconv.FormatInt(a.revision, 10), "revision-"+strconv.FormatInt(b.revision, 10), fromText, edits))
 	if len(diff) > RevisionDiffMax {
-		diff, out.Truncated = diff[:RevisionDiffMax], true
+		cut := diff[:RevisionDiffMax]
+		if i := strings.LastIndexByte(cut, '\n'); i >= 0 {
+			cut = cut[:i+1]
+		}
+		diff, out.Truncated = cut, true
 	}
 	out.Diff = diff
 	return out
+}
+
+// sameTemplates compares the two templates as they are, before anything is masked; the last-applied annotation, which
+// the diff drops, is left out of the comparison too.
+func sameTemplates(a, b map[string]interface{}) bool {
+	return reflect.DeepEqual(withoutLastApplied(a), withoutLastApplied(b))
+}
+
+func withoutLastApplied(tmpl map[string]interface{}) map[string]interface{} {
+	raw, _ := json.Marshal(tmpl)
+	var cp map[string]interface{}
+	_ = json.Unmarshal(raw, &cp)
+	if meta, ok := cp["metadata"].(map[string]interface{}); ok {
+		if ann, ok := meta["annotations"].(map[string]interface{}); ok {
+			delete(ann, "kubectl.kubernetes.io/last-applied-configuration")
+		}
+	}
+	return cp
 }
 
 // envKey names one environment variable of one container.

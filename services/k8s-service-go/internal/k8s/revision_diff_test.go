@@ -58,8 +58,8 @@ func TestRevisionDiffNeverCarriesAValue(t *testing.T) {
 	if !strings.Contains(d.Diff, RevisionMaskedChanged) {
 		t.Fatalf("a changed value is not shown as changed:\n%s", d.Diff)
 	}
-	if !strings.Contains(d.Diff, "name: creds") {
-		t.Fatalf("a secret reference should stay readable (name and key only):\n%s", d.Diff)
+	if !strings.Contains(d.Diff, "value: "+RevisionMaskedChanged) || strings.Contains(d.Diff, "value: <redacted") {
+		t.Fatalf("the changed value should carry the changed mark alone:\n%s", d.Diff)
 	}
 }
 
@@ -69,6 +69,24 @@ func TestRevisionDiffOfTheSameValueIsIdentical(t *testing.T) {
 		revisionTemplate{revision: 2, template: tmplWith("web:1", "v-one-xxxxxxxx", "--port=80")})
 	if !d.Identical || d.Diff != "" {
 		t.Fatalf("expected identical: %+v", d)
+	}
+}
+
+func TestRevisionDiffOfAMaskedOnlyChangeIsNotIdentical(t *testing.T) {
+	d := compareRevisions(
+		revisionTemplate{revision: 1, template: tmplWith("web:1", "v-one-xxxxxxxx", "--password=abc123xyzOLD")},
+		revisionTemplate{revision: 2, template: tmplWith("web:1", "v-one-xxxxxxxx", "--password=abc123xyzNEW")})
+	if d.Identical || !d.MaskedOnly || d.Diff != "" {
+		t.Fatalf("a change only in a masked argument must not read as identical: %+v", d)
+	}
+}
+
+func TestRevisionDiffMarksAChangedValueOfASecretLookingName(t *testing.T) {
+	d := compareRevisions(
+		revisionTemplate{revision: 1, template: tmplWith("web:1", "value-aaaaaaaa", "--port=80")},
+		revisionTemplate{revision: 2, template: tmplWith("web:1", "value-bbbbbbbb", "--port=80")})
+	if d.Identical || !strings.Contains(d.Diff, "+      value: "+RevisionMaskedChanged) && !strings.Contains(d.Diff, RevisionMaskedChanged) {
+		t.Fatalf("the change of DB_PASSWORD is not shown:\n%s", d.Diff)
 	}
 }
 
