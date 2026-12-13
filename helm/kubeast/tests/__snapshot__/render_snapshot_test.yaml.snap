@@ -175,6 +175,7 @@ AI chats kept 180 days:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -230,7 +231,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 4ccbc8f639aab5781c8485981dcb313f011197b3b0fbd819ccfb270d0b733db4
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: auth-service
         spec:
@@ -369,7 +370,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 4ccbc8f639aab5781c8485981dcb313f011197b3b0fbd819ccfb270d0b733db4
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: ai-service
         spec:
@@ -535,7 +536,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 4ccbc8f639aab5781c8485981dcb313f011197b3b0fbd819ccfb270d0b733db4
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: k8s-service
         spec:
@@ -731,7 +732,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 4ccbc8f639aab5781c8485981dcb313f011197b3b0fbd819ccfb270d0b733db4
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: session-service
         spec:
@@ -928,7 +929,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 4ccbc8f639aab5781c8485981dcb313f011197b3b0fbd819ccfb270d0b733db4
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: tool-server
         spec:
@@ -1077,7 +1078,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 4ccbc8f639aab5781c8485981dcb313f011197b3b0fbd819ccfb270d0b733db4
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: model-config-controller-go
         spec:
@@ -3638,6 +3639,7 @@ AI off:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -3693,7 +3695,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 5a4c6d5e6c7791da3042a56de353ce3f364ac2b5c28a04f09cf00db2e5a53f28
+            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
           labels:
             app: auth-service
         spec:
@@ -3832,7 +3834,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 5a4c6d5e6c7791da3042a56de353ce3f364ac2b5c28a04f09cf00db2e5a53f28
+            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
           labels:
             app: k8s-service
         spec:
@@ -4028,7 +4030,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 5a4c6d5e6c7791da3042a56de353ce3f364ac2b5c28a04f09cf00db2e5a53f28
+            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
           labels:
             app: session-service
         spec:
@@ -6282,6 +6284,7 @@ Secrets of your own:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -6337,7 +6340,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 116f4a4147a27c658eaf79e1e0b7c5e659ae129c23110b2bcb2f4fa2af89a4bd
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: auth-service
         spec:
@@ -6476,7 +6479,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 116f4a4147a27c658eaf79e1e0b7c5e659ae129c23110b2bcb2f4fa2af89a4bd
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: ai-service
         spec:
@@ -6642,7 +6645,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 116f4a4147a27c658eaf79e1e0b7c5e659ae129c23110b2bcb2f4fa2af89a4bd
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: k8s-service
         spec:
@@ -6836,7 +6839,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 116f4a4147a27c658eaf79e1e0b7c5e659ae129c23110b2bcb2f4fa2af89a4bd
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: session-service
         spec:
@@ -7033,7 +7036,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 116f4a4147a27c658eaf79e1e0b7c5e659ae129c23110b2bcb2f4fa2af89a4bd
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: tool-server
         spec:
@@ -7180,7 +7183,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 116f4a4147a27c658eaf79e1e0b7c5e659ae129c23110b2bcb2f4fa2af89a4bd
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: model-config-controller-go
         spec:
@@ -9628,6 +9631,7 @@ ci module on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -9683,7 +9687,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9430f854f85f3c4d2971717f8fe53f98f3a9d3decbea9e4c9aae092daef05d01
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: auth-service
         spec:
@@ -9822,7 +9826,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9430f854f85f3c4d2971717f8fe53f98f3a9d3decbea9e4c9aae092daef05d01
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: ai-service
         spec:
@@ -9988,7 +9992,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9430f854f85f3c4d2971717f8fe53f98f3a9d3decbea9e4c9aae092daef05d01
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: k8s-service
         spec:
@@ -10184,7 +10188,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9430f854f85f3c4d2971717f8fe53f98f3a9d3decbea9e4c9aae092daef05d01
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: session-service
         spec:
@@ -10381,7 +10385,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9430f854f85f3c4d2971717f8fe53f98f3a9d3decbea9e4c9aae092daef05d01
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: tool-server
         spec:
@@ -10530,7 +10534,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9430f854f85f3c4d2971717f8fe53f98f3a9d3decbea9e4c9aae092daef05d01
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: model-config-controller-go
         spec:
@@ -13092,6 +13096,7 @@ dashboards module on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -13147,7 +13152,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 09a13d04ff79f3bc709a6715448175a9287996f7ac1bf9511e419f70026edf80
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: auth-service
         spec:
@@ -13286,7 +13291,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 09a13d04ff79f3bc709a6715448175a9287996f7ac1bf9511e419f70026edf80
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: ai-service
         spec:
@@ -13452,7 +13457,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 09a13d04ff79f3bc709a6715448175a9287996f7ac1bf9511e419f70026edf80
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: k8s-service
         spec:
@@ -13648,7 +13653,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 09a13d04ff79f3bc709a6715448175a9287996f7ac1bf9511e419f70026edf80
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: session-service
         spec:
@@ -13845,7 +13850,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 09a13d04ff79f3bc709a6715448175a9287996f7ac1bf9511e419f70026edf80
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: tool-server
         spec:
@@ -13994,7 +13999,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 09a13d04ff79f3bc709a6715448175a9287996f7ac1bf9511e419f70026edf80
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: model-config-controller-go
         spec:
@@ -16555,6 +16560,7 @@ defaults:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -16610,7 +16616,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: auth-service
         spec:
@@ -16749,7 +16755,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: ai-service
         spec:
@@ -16915,7 +16921,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: k8s-service
         spec:
@@ -17111,7 +17117,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: session-service
         spec:
@@ -17308,7 +17314,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: tool-server
         spec:
@@ -17457,7 +17463,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: model-config-controller-go
         spec:
@@ -20019,6 +20025,7 @@ deploy module on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -20074,7 +20081,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 75ed0e5e893ed1c2f1aef54b4ac0f1c9996ab2a2176e9e0cd4d42a197bec42e4
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: auth-service
         spec:
@@ -20213,7 +20220,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 75ed0e5e893ed1c2f1aef54b4ac0f1c9996ab2a2176e9e0cd4d42a197bec42e4
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: ai-service
         spec:
@@ -20379,7 +20386,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 75ed0e5e893ed1c2f1aef54b4ac0f1c9996ab2a2176e9e0cd4d42a197bec42e4
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: k8s-service
         spec:
@@ -20575,7 +20582,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 75ed0e5e893ed1c2f1aef54b4ac0f1c9996ab2a2176e9e0cd4d42a197bec42e4
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: session-service
         spec:
@@ -20772,7 +20779,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 75ed0e5e893ed1c2f1aef54b4ac0f1c9996ab2a2176e9e0cd4d42a197bec42e4
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: tool-server
         spec:
@@ -20921,7 +20928,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 75ed0e5e893ed1c2f1aef54b4ac0f1c9996ab2a2176e9e0cd4d42a197bec42e4
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: model-config-controller-go
         spec:
@@ -23482,6 +23489,7 @@ streams on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -23537,7 +23545,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: dbf7995b9bfd67a55eb46fc492bb6977b3160244df65838b8894877ec0e7e141
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: auth-service
         spec:
@@ -23676,7 +23684,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: dbf7995b9bfd67a55eb46fc492bb6977b3160244df65838b8894877ec0e7e141
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: ai-service
         spec:
@@ -23842,7 +23850,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: dbf7995b9bfd67a55eb46fc492bb6977b3160244df65838b8894877ec0e7e141
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: k8s-service
         spec:
@@ -24038,7 +24046,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: dbf7995b9bfd67a55eb46fc492bb6977b3160244df65838b8894877ec0e7e141
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: k8s-service-stream
         spec:
@@ -24236,7 +24244,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: dbf7995b9bfd67a55eb46fc492bb6977b3160244df65838b8894877ec0e7e141
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: session-service
         spec:
@@ -24433,7 +24441,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: dbf7995b9bfd67a55eb46fc492bb6977b3160244df65838b8894877ec0e7e141
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: tool-server
         spec:
@@ -24582,7 +24590,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: dbf7995b9bfd67a55eb46fc492bb6977b3160244df65838b8894877ec0e7e141
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: model-config-controller-go
         spec:
@@ -27237,6 +27245,7 @@ two pods of each service:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -27292,7 +27301,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: auth-service
         spec:
@@ -27431,7 +27440,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: ai-service
         spec:
@@ -27597,7 +27606,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: k8s-service
         spec:
@@ -27793,7 +27802,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: session-service
         spec:
@@ -27990,7 +27999,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: tool-server
         spec:
@@ -28139,7 +28148,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 05ed7cc04239fb6b0d787ba20292e7f7f3bba39cd828439d35d56c763c9fe5a8
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: model-config-controller-go
         spec:
