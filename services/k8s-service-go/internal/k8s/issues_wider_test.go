@@ -93,11 +93,34 @@ func TestWantedRefs_FindsWhatAStuckPodNamesAndSkipsOptionalOnes(t *testing.T) {
 			t.Errorf("row = %+v", is)
 		}
 	}
-	if got := strings.Join(names, ","); got != "ConfigMap/cfg,Secret/pull,Secret/sec" {
+	if got := strings.Join(names, ","); got != "ConfigMap/cfg,Secret/sec" {
 		t.Fatalf("missing = %s", got)
 	}
 	if len(notRead) != 1 || !strings.Contains(notRead[0], "serviceaccounts in a") {
 		t.Fatalf("notRead = %v", notRead)
+	}
+}
+
+// The kubelet pulls on without a pull secret it cannot read: a missing one counts only for a pod whose pull failed.
+func TestWantedRefs_APullSecretCountsOnlyForAPodWhosePullFailed(t *testing.T) {
+	spec := corev1.PodSpec{ImagePullSecrets: []corev1.LocalObjectReference{{Name: "old-regcred"}}}
+	notYet := stuck("cpu-bound", spec)
+	notYet.Status.Conditions = []corev1.PodCondition{{Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable}}
+	failed := stuck("pull-failed", spec)
+	failed.Status.Phase = corev1.PodRunning
+	failed.Status.ContainerStatuses = []corev1.ContainerStatus{{State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff"}}}}
+	none := func(string, string) (map[string]bool, error) { return map[string]bool{}, nil }
+
+	w := newWantedRefs()
+	w.pod(notYet)
+	if issues, _ := w.missing(none); len(issues) != 0 {
+		t.Fatalf("a Pending pod that never tried to pull gave rows: %+v", issues)
+	}
+	w = newWantedRefs()
+	w.pod(failed)
+	issues, _ := w.missing(none)
+	if len(issues) != 1 || issues[0].Name != "Secret/old-regcred" {
+		t.Fatalf("a failed pull gave %+v", issues)
 	}
 }
 

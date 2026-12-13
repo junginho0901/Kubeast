@@ -252,6 +252,16 @@ func stuckPod(p *corev1.Pod) bool {
 	return false
 }
 
+// pullFailed: a container of the pod waits on a failed image pull.
+func pullFailed(p *corev1.Pod) bool {
+	for _, c := range append(append([]corev1.ContainerStatus{}, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...) {
+		if w := c.State.Waiting; w != nil && (w.Reason == "ImagePullBackOff" || w.Reason == "ErrImagePull") {
+			return true
+		}
+	}
+	return false
+}
+
 func (w *wantedRefs) add(p *corev1.Pod, kind, name string) {
 	if name == "" {
 		return
@@ -317,8 +327,12 @@ func (w *wantedRefs) pod(p *corev1.Pod) {
 			}
 		}
 	}
-	for _, s := range p.Spec.ImagePullSecrets {
-		w.add(p, "Secret", s.Name)
+	// The kubelet goes on pulling without a pull secret it cannot read (it logs "the image pull may not succeed",
+	// kubelet_pods.go getPullSecretsForPod), so a missing one is a cause only for a pod whose pull has failed.
+	if pullFailed(p) {
+		for _, s := range p.Spec.ImagePullSecrets {
+			w.add(p, "Secret", s.Name)
+		}
 	}
 	if sa := p.Spec.ServiceAccountName; sa != "" && sa != "default" {
 		w.add(p, "ServiceAccount", sa)
