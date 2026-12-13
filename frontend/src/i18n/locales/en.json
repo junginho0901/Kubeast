@@ -154,6 +154,17 @@
       "tls": {
         "expiry": "TLS certificate expiry"
       },
+      "reliability": {
+        "single-replica": "Workloads with one replica",
+        "no-readiness-probe": "Serving containers without a readiness probe",
+        "terminating-stuck": "Pods stuck terminating",
+        "service-no-endpoints": "Services that select no pod",
+        "ingress-backend-missing": "Ingresses sending to a Service that does not exist"
+      },
+      "efficiency": {
+        "pv-released": "Released or failed PersistentVolumes",
+        "pvc-unused": "Bound PersistentVolumeClaims no pod uses"
+      },
       "upgrade": {
         "removed-api": {
           "helm": "Removed APIs in Helm release manifests",
@@ -235,6 +246,13 @@
       "kubeProxyIPVS": "kube-proxy runs in ipvs mode, deprecated since v1.35: move to nftables (or iptables) before it is removed",
       "serviceExternalIPs": "uses spec.externalIPs ({{ips}}), deprecated in v1.36: prefer a LoadBalancer or Ingress",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 object: v1.37 drops the version — delete or recreate it as v1alpha3/v1beta1 before upgrading",
+      "singleReplica": "one replica: a drain or a node loss takes the workload down",
+      "noReadinessProbe": "no readinessProbe on a container that serves a port: {{containers}}",
+      "terminatingStuck": "still terminating, more than {{after}} past its grace period ({{node}})",
+      "serviceNoEndpoints": "its selector matches no pod",
+      "ingressBackendMissing": "backend Service does not exist: {{services}}",
+      "pvReleased": "phase {{phase}}, reclaim policy {{policy}}: the volume is kept and costs storage",
+      "pvcUnused": "bound and mounted by no pod: its volume is kept and costs storage",
       "nodeCgroupV1": "OS image {{os}} usually runs cgroup v1, which a v1.35+ kubelet refuses to start on by default (failCgroupV1): check with `stat -fc %T /sys/fs/cgroup/` on the node",
       "gitRepoVolume": "volume {{volume}} is a gitRepo volume, disabled by default in v1.36: clone in an init container instead"
     },
@@ -2557,6 +2575,7 @@
         "horizontalpodautoscaler": "HorizontalPodAutoscaler",
         "persistentvolumeclaim": "PVC",
         "pod": "Pod",
+        "missingreference": "Missing references",
         "collector": "Collection"
       },
       "severity": {

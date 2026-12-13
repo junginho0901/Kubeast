@@ -470,6 +470,17 @@ Kubeast는 사용자 신원으로 `pods/exec`를 호출해 `ls`와 `tail`만 실
 
 kube-proxy 설정 점검은 `kube-system`의 ConfigMap `kube-proxy`와 `kube-proxy-config`를 읽습니다.
 
+### 넓힌 Issues 점검과 신뢰성 점검(둘 다 기본 끔)
+
+설치하거나 watch하는 것은 없습니다. `features.issuesWider`를 켜면 Dashboard의 Issues 점검이 실행될 때 요청한 사람의 신원으로 다음을 더 읽습니다.
+
+- Pod의 스케줄 상태(Pod는 원래 읽습니다).
+- 아직 시작하지 못한 Pod가 있는 Namespace(최대 30개)의 ConfigMap, Secret, ServiceAccount, PersistentVolumeClaim `list`. **메타데이터만** 읽으므로 값은 읽지 않으며, 그런 Pod가 이름으로 부르는데 없는 것을 찾는 데 씁니다.
+- Ingress `list`와 그 Namespace의 Service 메타데이터.
+- `certificates.cert-manager.io`, `applications.argoproj.io`, `gateway.networking.k8s.io`의 `gateways`·`httproutes`, `scaledobjects.keda.sh` `list`. 각각 그 API가 있는 클러스터에서만 읽습니다(없으면 아무것도 더하지 않고, 사람에게 `list` 권한이 없으면 Collection 행에 이름이 나옵니다).
+
+`features.hygiene.reliabilityChecks`를 켜면 Cluster Hygiene 보고서가 Deployment, StatefulSet, DaemonSet을 500개씩 `list`하고 Ingress, PersistentVolume, PersistentVolumeClaim도 `list`합니다. 읽지 못한 목록은 보고서의 수집 목록에 이름이 나오고 그 목록이 필요한 점검은 건너뜁니다.
+
 ## 12. Argo CD 가드
 
 Argo CD 3.x의 기본 추적 방식에서는 배포한 객체의 `argocd.argoproj.io/tracking-id` 어노테이션을 기준으로 Kubeast가 배지와 경고를 표시합니다. 라벨로 추적한다면 `gitops.argocd.instanceLabel`에 라벨 키(예: `app.kubernetes.io/instance`)를 지정하세요. Argo CD 자체를 대상 클러스터에 설치할 필요는 없습니다.

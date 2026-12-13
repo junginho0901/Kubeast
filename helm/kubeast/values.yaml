@@ -1615,6 +1615,15 @@ features:
     excludeNamespaces: [kube-system, kube-public, kube-node-lease]
     tlsWarnDays: 30
     tlsCriticalDays: 7
+    # Adds reliability and efficiency checks to the report (one replica, no readiness probe, pods stuck
+    # terminating, Services that select no pod, Ingresses whose backend Service is missing, Released
+    # PersistentVolumes, unused claims). Extra lists are read when the report is asked; nothing is watched.
+    reliabilityChecks: false
+  # Issues (Dashboard → Check issues): the scheduler's reason on Pending pods, MissingReference rows (a ConfigMap,
+  # Secret, ServiceAccount or claim a stuck pod names, an HPA target, an Ingress backend), rows for Certificate,
+  # Argo CD Application, Gateway, HTTPRoute and KEDA ScaledObject conditions where those APIs are served, and a
+  # topic on each row. Extra lists are read when the check is asked, as the caller; nothing is watched.
+  issuesWider: false
   # Dashboard → Optimization → "Apply without restart": a row's recommended
   # requests applied to the workload's running pods through the pod resize
   # subresource (Kubernetes 1.35+; the button stays hidden on older servers).

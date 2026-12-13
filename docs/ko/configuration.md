@@ -663,6 +663,8 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.toolResultsJSON` | false | alpha | 기능을 켠 상태에서 모델로 AI 평가 실행. 돌려 봄: kind에서 입력에 지시를 심은 문제로 기능을 켰을 때와 껐을 때를 모두 시험했습니다(2026-11-25). 모델이 지시를 따른 응답은 0건입니다. |
 | `ai.timelineChanges` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `ai.timelineChangesMore` | false | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교, 둘 다 켠 kind 개발 환경에서의 동작 |
+| `features.issuesWider` | false | alpha | 검출기마다 보고하면 안 되는 경우를 넣은 단위 시험. 아직 안 돌림: 멈춘 Pod, 없는 ConfigMap, 대상이 없는 HPA, backend Service가 없는 Ingress, 실패한 Certificate를 둔 kind 클러스터 |
+| `features.hygiene.reliabilityChecks` | false | alpha | 점검마다 경계 사례를 넣은 단위 시험. 아직 안 돌림: kind 클러스터에서의 보고서, Pod 5만 개 클러스터에서의 추가 목록 읽기 |
 | `ai.quietChanges`(changes 보기 없이는 `issues`의 Service 행만) | false | alpha | AI 평가에서 `ai.timelineChanges`와 함께 켠 결과와 끈 결과 비교(변경 사항이 없는 문제 포함), 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
 | `ai.causeQuestions` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.faultOnset` | false | alpha | 채팅과 `--alerts` AI 평가에서 기능을 켠 결과와 끈 결과 비교, `ai.causeQuestions` 유무에 따른 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |

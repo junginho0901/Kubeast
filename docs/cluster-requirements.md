@@ -431,6 +431,17 @@ This needs a non-resource URL permission (`nonResourceURLs: ["/metrics"]`, `get`
 
 The kube-proxy settings check reads the ConfigMaps `kube-proxy` and `kube-proxy-config` in `kube-system`.
 
+### Wider issue check and reliability checks (both off by default)
+
+Nothing is installed or watched. With `features.issuesWider` the Dashboard's Issues check also reads, as the person who asks, when it runs:
+
+- the pods' scheduling condition (the pods are read anyway);
+- `list` of ConfigMaps, Secrets, ServiceAccounts and PersistentVolumeClaims **as metadata only** (names, no values), in at most 30 namespaces that hold a pod that has not started, to find what such a pod names that does not exist;
+- `list` of Ingresses and, in their namespaces, metadata of Services;
+- `list` of `certificates.cert-manager.io`, `applications.argoproj.io`, `gateways` and `httproutes.gateway.networking.k8s.io` and `scaledobjects.keda.sh`, each only where the API is served (a kind that is not served adds nothing; a kind the person may not list is named in a Collection row).
+
+With `features.hygiene.reliabilityChecks` the Cluster Hygiene report also lists, 500 at a time, Deployments, StatefulSets and DaemonSets, and lists Ingresses, PersistentVolumes and PersistentVolumeClaims. A list the person may not read is named in the report's collection list and its checks are skipped.
+
 ## 12. Argo CD guard
 
 Badges and warnings appear only when objects Argo CD deployed carry the tracking annotation `argocd.argoproj.io/tracking-id`. This is the default tracking method of Argo CD 3.x.

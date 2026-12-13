@@ -1305,6 +1305,8 @@ export interface ClusterIssue {
   events?: number
   /** the event's object's apiVersion, on a row an event made */
   api_version?: string
+  /** what the row is about (scheduling, missing_ref, condition, storage, node, autoscaling, workload), with the wider check only */
+  topic?: string
 }
 
 export interface ClusterIssuesResponse {

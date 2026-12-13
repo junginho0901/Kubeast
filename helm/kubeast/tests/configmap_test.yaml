@@ -1778,3 +1778,36 @@ tests:
     asserts:
       - notExists:
           path: data.AI_TRACE_INSIGHTS
+
+  - it: renders the wider issue check and the reliability hygiene checks off by default
+    asserts:
+      - equal:
+          path: data.ISSUES_WIDER
+          value: "false"
+      - equal:
+          path: data.HYGIENE_RELIABILITY_CHECKS
+          value: "false"
+
+  - it: turns the wider issue check and the reliability hygiene checks on from their values
+    set:
+      features.issuesWider: true
+      features.hygiene.reliabilityChecks: true
+    asserts:
+      - equal:
+          path: data.ISSUES_WIDER
+          value: "true"
+      - equal:
+          path: data.HYGIENE_RELIABILITY_CHECKS
+          value: "true"
+
+  - it: renders them off for values that lack the paths, as an earlier chart's --reuse-values keeps them
+    set:
+      features.issuesWider: null
+      features.hygiene.reliabilityChecks: null
+    asserts:
+      - equal:
+          path: data.ISSUES_WIDER
+          value: "false"
+      - equal:
+          path: data.HYGIENE_RELIABILITY_CHECKS
+          value: "false"

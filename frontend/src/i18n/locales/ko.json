@@ -154,6 +154,17 @@
       "tls": {
         "expiry": "TLS 인증서 만료"
       },
+      "reliability": {
+        "single-replica": "replica가 하나인 워크로드",
+        "no-readiness-probe": "readiness probe 없이 포트를 여는 컨테이너",
+        "terminating-stuck": "종료에서 멈춘 Pod",
+        "service-no-endpoints": "고르는 Pod가 없는 Service",
+        "ingress-backend-missing": "없는 Service로 보내는 Ingress"
+      },
+      "efficiency": {
+        "pv-released": "Released 또는 Failed 상태의 PersistentVolume",
+        "pvc-unused": "어떤 Pod도 쓰지 않는 Bound PersistentVolumeClaim"
+      },
       "upgrade": {
         "removed-api": {
           "helm": "Helm 릴리스에 남은 제거 API",
@@ -235,6 +246,13 @@
       "kubeProxyIPVS": "kube-proxy가 ipvs 모드로 동작 (v1.35부터 폐기): 제거되기 전에 nftables(또는 iptables)로 옮기세요",
       "serviceExternalIPs": "spec.externalIPs 사용 ({{ips}}), v1.36 폐기: LoadBalancer나 Ingress를 쓰세요",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 객체: v1.37이 이 버전을 없앱니다 — 업그레이드 전에 v1alpha3/v1beta1로 다시 만드세요",
+      "singleReplica": "replica가 하나입니다. drain이나 Node 장애가 나면 워크로드가 내려갑니다.",
+      "noReadinessProbe": "포트를 여는 컨테이너에 readinessProbe가 없습니다: {{containers}}",
+      "terminatingStuck": "유예 시간이 끝난 뒤 {{after}} 넘게 종료되지 않고 있습니다 ({{node}})",
+      "serviceNoEndpoints": "selector가 고르는 Pod가 없습니다.",
+      "ingressBackendMissing": "backend Service가 없습니다: {{services}}",
+      "pvReleased": "phase {{phase}}, reclaim policy {{policy}}: 볼륨이 남아 저장 비용이 듭니다.",
+      "pvcUnused": "Bound 상태인데 어떤 Pod도 마운트하지 않습니다. 볼륨이 남아 저장 비용이 듭니다.",
       "nodeCgroupV1": "OS 이미지 {{os}}는 보통 cgroup v1을 씁니다. v1.35+ kubelet은 기본값(failCgroupV1)으로 그 위에서 시작을 거부합니다. Node에서 `stat -fc %T /sys/fs/cgroup/`로 확인하세요.",
       "gitRepoVolume": "볼륨 {{volume}}이 gitRepo 볼륨 (v1.36 기본 비활성): init 컨테이너에서 clone하세요"
     },
@@ -2552,6 +2570,7 @@
         "horizontalpodautoscaler": "HPA",
         "persistentvolumeclaim": "PVC",
         "pod": "Pod",
+        "missingreference": "Missing references",
         "collector": "수집"
       },
       "severity": {

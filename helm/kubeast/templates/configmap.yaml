@@ -335,6 +335,8 @@ data:
   HYGIENE_EXCLUDE_NAMESPACES: {{ join "," .Values.features.hygiene.excludeNamespaces | quote }}
   HYGIENE_TLS_WARN_DAYS: {{ .Values.features.hygiene.tlsWarnDays | quote }}
   HYGIENE_TLS_CRITICAL_DAYS: {{ .Values.features.hygiene.tlsCriticalDays | quote }}
+  HYGIENE_RELIABILITY_CHECKS: {{ dig "reliabilityChecks" false .Values.features.hygiene | quote }}
+  ISSUES_WIDER: {{ dig "issuesWider" false .Values.features | quote }}
   IN_PLACE_RESIZE_ENABLED: {{ .Values.features.inPlaceResize.enabled | quote }}
   ADMISSION_POLICIES_READ_ONLY: {{ .Values.features.admissionPolicies.readOnly | quote }}
 {{- $helmMaxHistory := dig "helmReleases" "maxHistory" 10 .Values.features }}

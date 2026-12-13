@@ -11,8 +11,11 @@ export const SEVERITY_RANK: Record<IssueSeverity, number> = { critical: 0, warni
 // Kinds in display order; anything else follows alphabetically.
 export const KIND_ORDER: IssueKind[] = [
   'Node', 'Deployment', 'StatefulSet', 'DaemonSet', 'Job', 'CronJob',
-  'HorizontalPodAutoscaler', 'PersistentVolumeClaim', 'Pod', 'Collector',
+  'HorizontalPodAutoscaler', 'PersistentVolumeClaim', 'Pod', 'MissingReference', 'Collector',
 ]
+
+// Rows that name no object the cluster holds, so they open no drawer.
+const NO_DRAWER_KINDS = new Set(['Collector', 'MissingReference'])
 
 export function kindRank(kind: IssueKind): number {
   const i = KIND_ORDER.indexOf(kind)
@@ -40,7 +43,7 @@ export function toIssueItem(issue: ClusterIssue): IssueItem {
 // The drawer an issue row opens: its object, with the apiVersion an event named (a Kind two groups serve opens the
 // right group's object); a Collector row (a list that failed) opens none.
 export function issueTarget(issue: IssueItem): ResourceDetailTarget | null {
-  if (issue.kind === 'Collector' || !issue.name) return null
+  if (NO_DRAWER_KINDS.has(issue.kind) || !issue.name) return null
   return detailTarget(issue.kind, issue.name, issue.namespace, issue.apiVersion)
 }
 

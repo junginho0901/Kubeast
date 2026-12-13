@@ -969,9 +969,11 @@
             "intervalDays": {"$ref": "#/definitions/wholeNumber"},
             "excludeNamespaces": {"$ref": "#/definitions/listOrText"},
             "tlsWarnDays": {"$ref": "#/definitions/wholeNumber"},
-            "tlsCriticalDays": {"$ref": "#/definitions/wholeNumber"}
+            "tlsCriticalDays": {"$ref": "#/definitions/wholeNumber"},
+            "reliabilityChecks": {"$ref": "#/definitions/switch"}
           }
         },
+        "issuesWider": {"$ref": "#/definitions/switch"},
         "inPlaceResize": {
           "type": ["object", "null"],
           "properties": {
