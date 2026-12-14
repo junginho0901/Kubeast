@@ -304,6 +304,9 @@ ai:
                            # 섭니다. 기록에 note_run_limit. 끄면 전과 같습니다
   windowValues: false      # (alpha) 지난 N분 동안의 값은 그 구간 전체를 한 번에 센 값 하나(instant 질의)이고, 분위수·비율은 Prometheus
                            # 히스토그램·카운터가 있으면 그것으로 세며 트레이스의 분위수는 근사값입니다. 프롬프트 세 줄은 AI Chat에, 도구 설명 둘은 AI Chat과 알림 조사에 붙습니다. 끄면 전과 같습니다
+  windowValuesScoped: false  # (alpha) windowValues와 함께: 구간 값을 그 구간의 최고점(range 최고점이나 max_over_time), 순위(나눌 레이블을 by에 남김),
+                           # 지금의 CPU·메모리(get_pod_metrics, get_node_metrics)와 구분하고, 질문이 말한 출처로 셉니다.
+                           # windowValues 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -715,6 +718,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeNoteKeepsForm` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고, 켜면 답 전체를 다시 쓰라는 메모에 한 문장이 붙습니다(보고서용 메모는 그대로, 단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeNoteDraftAtLimit` | false | alpha | 시험함: 끈 채로는 메모 뒤 실행이 턴 한도에서 멈추면 전과 같이 마감 호출로 가고, 켜면 초안이 답으로 서고 사용량 줄은 그대로 나가며 `note_run_limit`이 기록됩니다(Claude Code 대역을 쓴 단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, API 키 길(바꾸지 않음) |
 | `ai.windowValues` | false | alpha | 시험함: 끈 채로는 프롬프트와 도구 설명이 전과 같은 바이트이고, 켜면 프롬프트 세 줄과 `traces_metrics`·`prometheus_metrics` 설명이 바뀝니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.windowValuesScoped` | false | alpha | 시험함: `ai.windowValues` 없이, 또는 그것만 켠 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 줄의 글이 바뀌고 트레이스 줄에 출처 문장이 붙으며 도구 설명은 그대로입니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |

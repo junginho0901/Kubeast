@@ -866,6 +866,15 @@ ai:
   # investigation. Off: the prompt and the descriptions are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   windowValues: false
+  # With windowValues: what its trend line says of a figure over a window is kept
+  # to that figure. The highest point in a window (when and how high it went) is
+  # the top of the range result or max_over_time, a ranking keeps the label it
+  # ranks by in the grouping, the current CPU or memory and their ranking come
+  # from get_pod_metrics and get_node_metrics, and a source the question names
+  # (traces or spans, logs, metrics) is the one counted, the answer saying which.
+  # Nothing without windowValues. Off: the words windowValues adds are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  windowValuesScoped: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

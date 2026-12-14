@@ -25,6 +25,28 @@ TREND_WORDS = (
     "(예: `histogram_quantile(<분위>, sum by (le) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`). range 결과의 최고점·마지막 점을 "
     "그 값으로 쓰지 마세요. range는 추이를 보일 때 씁니다."
 )
+SCOPED_ENV = "AI_WINDOW_VALUES_SCOPED"
+
+
+def scoped_on() -> bool:
+    """AI_WINDOW_VALUES_SCOPED (chart ai.windowValuesScoped, off by default) while AI_WINDOW_VALUES is on, at each use."""
+    return switch.env_on(SCOPED_ENV) and on()
+
+
+# ai.windowValuesScoped: what TREND_WORDS says of a value over a window, kept to the figure it is about; the highest point in a
+# window, a ranking and the current value are told apart from it, and the source a question names is the source counted.
+SCOPED_TREND_WORDS = (
+    " 지난 N분 동안의 분위수·비율·평균 한 값은 그 구간 전체를 한 번에 센 값 하나입니다: 지금 시각의 instant 질의에 구간 길이를 창으로 쓰세요"
+    "(예: `histogram_quantile(<분위>, sum by (le) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`). 그 값으로 range 결과의 최고점·마지막 점을 "
+    "쓰지 마세요. 어느 대상이 가장 높은지(순위)를 물으면 나눌 레이블을 by에 남기고"
+    "(`histogram_quantile(<분위>, sum by (le, <대상 레이블>) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`) 그 위에 topk나 sort_desc를 씁니다. "
+    "그 구간에서 시간상 가장 높았던 값(언제 얼마나 치솟았나)은 range 결과의 최고점이나 max_over_time이 답입니다. "
+    "지금·현재의 CPU·메모리와 그 순위는 get_pod_metrics나 get_node_metrics로 읽으세요. range는 추이를 보일 때 씁니다."
+)
+SCOPED_SOURCE_WORDS = (
+    " 질문이 셀 출처(트레이스·스팬, 로그, 지표)를 말하면 그 출처로 세고, 말하지 않았을 때만 히스토그램·카운터를 먼저 쓰세요. "
+    "답에 어느 출처로 셌는지 한 줄 적으세요."
+)
 HISTOGRAM_WORDS = (
     " 지연 히스토그램 이름은 단위가 seconds일 수도 milliseconds일 수도 있으니 `prometheus_metrics`는 단위 없는 조각(duration, latency 등)으로 "
     "찾고 `_bucket`으로 끝나는 이름을 고르세요."
