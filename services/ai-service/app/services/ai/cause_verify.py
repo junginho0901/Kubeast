@@ -722,6 +722,11 @@ def _start_up_only(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evid
                                   "now (an error still logged, the restarts, the requests), or name what does.")
 
 
+# The tools whose answer can show a failing that goes on now (metrics, queries, trace latency, flows, connectivity, alerts): one
+# of them among the calls an answer cites keeps cause_ended back (ai.causeTimeMatch).
+NOW_TOOLS = frozenset({"prometheus_query", "get_pod_metrics", "get_node_metrics", "traces_search", "traces_get", "traces_metrics",
+                       "traces_compare", "network_flows", "network_drops", "network_top_flows", "k8s_check_service_connectivity",
+                       "alerts_list"})
 _READ_AT = re.compile(r"\bRead at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)")
 _PODS_READY = re.compile(r"^\s*(\d+)/(\d+)$")
 _TABLE_ROW = re.compile(r"^(" + _TOKEN + r")\s+(\d+)/(\d+)\s+(\S+)", re.M)
@@ -794,7 +799,7 @@ def _cause_ended(cause: Ref, calls: Sequence[Call], reads: Sequence[int], eviden
     revision of its workload (or a rollback) came after the failing began and its pods read Ready now, or the last failing
     is more than ENDED_GAP before the latest read of any call."""
     seen = _seen(cause, calls, reads, evidence)
-    if seen.going or seen.unknown or any(t != "timeline" for t in seen.other_tools):  # a metric, trace or flow may show it now
+    if seen.going or seen.unknown or (evidence and NOW_TOOLS.intersection(seen.other_tools)):  # a cited read of what is now
         return None
     ended = list(seen.ended)
     for call in calls:
