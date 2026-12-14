@@ -798,7 +798,8 @@ class Turn:
     path_rule: bool = False  # ai.causeBriefPath: PATH_RULE is in the prompt; the ledger's record counts its Service hypotheses
     scope: bool = field(default_factory=_read_scope_on)  # ai.causeReadScope: the answer ends with what its calls read
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
-    note_skipped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds of check left out of a note (recorded only then)
+    note_skipped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds of check left out when no note came (recorded only then)
+    note_dropped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds left out of a note that came (recorded only then)
     note_kept: bool = False  # ai.causeNoteKeepDraft: the run after a note wrote KEEP_DRAFT and the draft stands (recorded only then)
     note_run_limit: bool = False  # ai.causeNoteDraftAtLimit: a note's run ended at its turn limit and the draft stands (recorded only then)
     note_draft: Optional[dict] = None  # ai.causeOneNote: the first note's draft: its main hypothesis (or None) and the calls then
@@ -995,10 +996,11 @@ class Turn:
             if got is not None and open_lines:
                 skipped += [k for k in cause_ledger.kinds(got) if k not in cause_ledger.MAIN_KINDS]
                 open_lines = cause_ledger.main_note_lines(got)
-            if skipped:
+            if skipped and not found and not open_lines:  # no note: the kinds left out are all there is of it
                 self.note_skipped = list(dict.fromkeys([*self.note_skipped, *skipped]))
-            if skipped and not found and not open_lines:
                 return None
+            if skipped:  # a note stands on what is left: the kinds left out of it are only dropped
+                self.note_dropped = list(dict.fromkeys([*self.note_dropped, *skipped]))
         if not unread and not objects and not found and not open_lines:
             return None
         if not found and not open_lines and one_note_on():
@@ -1170,6 +1172,8 @@ class Turn:
             out["note_run_limit"] = True
         if self.note_skipped:  # only with ai.causeNoteTargetOnly
             out["note_skipped"] = list(self.note_skipped)
+        if self.note_dropped:  # only with ai.causeNoteTargetOnly
+            out["note_dropped"] = list(self.note_dropped)
         if self.note_kept:  # only with ai.causeNoteKeepDraft
             out["note_kept"] = True
         return out
