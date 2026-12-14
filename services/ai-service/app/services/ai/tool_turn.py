@@ -231,6 +231,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     results = out.results
     limit = max(1, max_steps - 1)
     turns_before, run_turns, transcript, request = 0, 0, [], messages
+    cc_before = 0  # ai.causeNoteTurns: turns_before in the turns Claude Code counts (TurnResult.cc_turns)
 
     async def cc_tool(name: str, args: dict, step: int, call_id: Optional[int] = None):
         nonlocal run_turns
@@ -253,10 +254,12 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     while True:
         prompt_chars = usage_acct.prompt_chars(request, tools)
         run_turns = 0
+        counted_cc = cause is not None and cause_mode.note_turns_on()
         try:
             async with asyncio.timeout(remaining()):
                 async for _event in service.client.claude_code.turn(messages=request, tools=tools, run_tool=cc_tool, out=cc,
-                                                                    turn_limit=limit - turns_before, lane=lane):
+                                                                    turn_limit=limit - (cc_before if counted_cc else turns_before),
+                                                                    lane=lane):
                     pass  # the events are the chat's SSE; this caller keeps only the result
         except Exception as err:  # the run's row keeps what its responses had used (claude_code._with_spent)
             usage_acct.add_failed_run(out.usage, err, prompt_chars=prompt_chars)
@@ -279,7 +282,8 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
             return out
         # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them;
         # a report cut at its length gets no note, as with an API key
-        note = (cause.note_before_answer(steps_left=max_steps - turns_before - cc.turns, draft=out.answer)
+        left = max_steps - (cc_before + cc.cc_turns if counted_cc else turns_before + cc.turns)
+        note = (cause.note_before_answer(steps_left=left, draft=out.answer)
                 if cause is not None and out.answer and out.finish_reason != "length" else None)
         if note is None:
             break
@@ -287,6 +291,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         read = tool_results_text(results) + "\n\n" if results else ""
         request = messages + transcript[:-1] + [{"role": "user", "content": read + cause.language_line() + note}]
         turns_before += cc.turns
+        cc_before += cc.cc_turns
         cc = TurnResult()
     if out.answer:
         messages.extend(transcript)

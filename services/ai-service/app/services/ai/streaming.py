@@ -1111,6 +1111,7 @@ async def session_chat_stream(
             cc_turn = TurnResult(tool_calls=first_call)
             request = tool_turn.with_results(messages, cc_results) if cc_results else messages
             turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
+            cc_before = 0  # ai.causeNoteTurns: the same, in the turns Claude Code counts (TurnResult.cc_turns)
             # ai.causeNoiseGuard: the turns the counter check needs (a note's run and the check's), 0 off or with too few turns
             kept = noise_guard.reserve(cause) if max_turns() - noise_guard.RESERVE >= 2 else 0
             kept_run = bool(kept)  # the run's limit is one of those kept: where it stops, a draft run writes the draft
@@ -1202,19 +1203,22 @@ async def session_chat_stream(
                 cut = cc_turn.finish_reason == "length"
                 waited = hold and (cc_turn.finish_reason == "stop" or cut)
                 used = 0 if draft_run else cc_turn.turns  # the draft run is not taken from the turns the check keeps
+                used_cc = 0 if draft_run else cc_turn.cc_turns
+                counted_cc = cause is not None and cause_mode.note_turns_on()  # ai.causeNoteTurns
+                steps_left = max_turns() - (cc_before + used_cc if counted_cc else turns_before + used)
                 keep_draft = False
                 if (cause is not None and transcript and not again_run and not draft_run and cc_turn.finish_reason == "stop"
                         and cause_mode.note_keep_draft_on()):
                     # ai.causeNoteKeepDraft: the run after a note that wrote KEEP_DRAFT alone leaves the draft the note was given
                     # for as the answer (below, as at the turn limit), whatever else the run's text holds
                     keep_draft = cause_mode.is_keep_draft(cc_turn.text)
-                note = (cause.note_before_answer(steps_left=max_turns() - turns_before - used, draft=cc_turn.text)
+                note = (cause.note_before_answer(steps_left=steps_left, draft=cc_turn.text)
                         if waited and not cut and cc_turn.text.strip() and not keep_draft else None)
                 if note is None and waited and cc_turn.text.strip() and cause.counter and not keep_draft:
                     if not cut:
                         # ai.causeCounterCheck, as the API-key loop asks it (cause_counter.py)
                         note, counter_usage = await cause_counter.ask(
-                            service, cause, cc_turn.text, steps_left=max_turns() - turns_before - used,
+                            service, cause, cc_turn.text, steps_left=steps_left,
                             usage=turn_usage)
                         if counter_usage is not None:
                             yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
@@ -1232,7 +1236,7 @@ async def session_chat_stream(
                 if note is None and ask_again and not asked_again and cc_turn.text.strip() and not keep_draft:
                     asked_again = True
                     again = once_more.unfinished(cc_turn.text, calls=cc_turn.tool_calls - first_call, tools_offered=bool(tools),
-                                                 steps_left=max_turns() - turns_before - used)
+                                                 steps_left=steps_left)
                 answer_apart = waited and note is None and again is None and concluding
                 drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
                 if note is None and not answer_apart and not keep_draft and screen is not None and (
@@ -1281,6 +1285,7 @@ async def session_chat_stream(
                     request = messages + transcript + [{"role": "user", "content": read + cause.language_line()
                                                         + chat_steps.final_message(message)}]
                     turns_before += run_limit
+                    cc_before += run_limit  # a run cut at its limit spent that many of Claude Code's turns
                     run_limit = 1
                     cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
                     continue
@@ -1301,10 +1306,12 @@ async def session_chat_stream(
                 request = messages + transcript[:-1] + [{"role": "user", "content": read + (
                     cause.language_line() if note is not None else "") + told}]
                 turns_before += used
+                cc_before += used_cc
                 draft_run = False
                 # the check still ahead keeps the turns of its own run: the note's run stops PART turns before the end
-                kept_run = bool(kept and noise_guard.reserve(cause)) and max_turns() - turns_before - noise_guard.PART >= 1
-                run_limit = max_turns() - turns_before - (noise_guard.PART if kept_run else 0)
+                spent = cc_before if counted_cc else turns_before  # ai.causeNoteTurns: in the turns Claude Code counts
+                kept_run = bool(kept and noise_guard.reserve(cause)) and max_turns() - spent - noise_guard.PART >= 1
+                run_limit = max_turns() - spent - (noise_guard.PART if kept_run else 0)
                 cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
                 iteration, turn_tool_calls = turns_before, cc_turn.tool_calls - first_call  # what a cancel records
             iteration = max(1, turns_before + cc_turn.turns)

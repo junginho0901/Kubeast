@@ -860,6 +860,7 @@ class TurnResult:
     tool_calls: int = 0
     turns: int = 0                 # the model responses seen: a response's tool calls share its number
     finish_reason: Optional[str] = None  # stop, max_turns, or length: the last answer stopped at its length (_Stop)
+    cc_turns: int = 0              # the turns Claude Code counts against max_turns: its result's num_turns (the usage lines when it gives none), one less on a run cut at max_turns
     usage: Optional[dict] = None
     calls: list = field(default_factory=list)  # the run's usage one line per model response (calls_of); their sum is `usage`
 
@@ -969,6 +970,9 @@ class ClaudeCodeChat:
                     out.usage = usage_of(value.usage)
                     out.calls = calls_of(spent, value.usage)
                     out.turns = state["turn"]  # Claude Code's num_turns counts one more on a run cut at max_turns
+                    counted = getattr(value, "num_turns", None)
+                    counted = counted if isinstance(counted, int) and not isinstance(counted, bool) else len(out.calls)
+                    out.cc_turns = max(0, counted - 1) if value.subtype == "error_max_turns" else max(0, counted)
                     if value.subtype == "error_max_turns":
                         out.finish_reason, out.text = "max_turns", ""
                     elif stop.cut(value):  # what it wrote after its last call, not the error Claude Code put after it
