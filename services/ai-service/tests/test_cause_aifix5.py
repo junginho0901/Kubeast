@@ -383,7 +383,7 @@ SCOPED_TREND_SHA = "4db77e0bcfd154f1d30d15b9b0cca9cd8f24066d2418a83e045e7a211a84
 
 
 def prompt_with(monkeypatch, **env):
-    for name in (WINDOW, SCOPED, AVERAGE):
+    for name in (WINDOW, SCOPED, AVERAGE, "AI_ALERT_WHY_ORDER"):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -481,6 +481,45 @@ def test_an_investigation_prompt_carries_the_line(monkeypatch):
     assert cause_mode.tuned_rules(cause_mode.INVESTIGATION_RULES) == cause_mode.INVESTIGATION_RULES
     monkeypatch.setenv(DEFECT, "true")
     assert cause_mode.DEFECT_LINE in cause_mode.tuned_rules(cause_mode.INVESTIGATION_RULES)
+
+
+# ---- ai.alertWhyOrder ----------------------------------------------------------------------------------------------
+
+WHY = "AI_ALERT_WHY_ORDER"
+
+
+def test_off_the_prompt_is_the_bytes_it_was_and_on_one_line_comes_after_the_prometheus_line(monkeypatch):
+    off = prompt_with(monkeypatch)
+    assert off == prompts.SYSTEM_MESSAGE and prompts.ALERT_WHY_ORDER_LINE not in off
+    assert prompt_with(monkeypatch, **{WHY: "false"}) == off
+    on = prompt_with(monkeypatch, **{WHY: "true"})
+    assert on == off.replace(prompts._PROMETHEUS_LINE, prompts._PROMETHEUS_LINE + "\n" + prompts.ALERT_WHY_ORDER_LINE, 1)
+    assert on.count("\n") == off.count("\n") + 1
+
+
+def test_the_two_texts_of_windowvalues_and_this_one_each_keep_their_place(monkeypatch):
+    both = prompt_with(monkeypatch, **{WINDOW: "true", WHY: "true"})
+    window = prompt_with(monkeypatch, **{WINDOW: "true"})
+    line = prompts._PROMETHEUS_LINE
+    assert line + window_values.HISTOGRAM_WORDS + "\n" + prompts.ALERT_WHY_ORDER_LINE + "\n" in both
+    assert both == window.replace(line + window_values.HISTOGRAM_WORDS,
+                                  line + window_values.HISTOGRAM_WORDS + "\n" + prompts.ALERT_WHY_ORDER_LINE, 1)
+    assert window_values.HISTOGRAM_WORDS not in prompts.ALERT_WHY_ORDER_LINE
+
+
+def test_the_line_gives_the_order_and_the_cause_is_the_rule_not_the_configmap():
+    words = prompts.ALERT_WHY_ORDER_LINE
+    assert words.index("prometheus_rules") < words.index("silences=true") < words.index("inhibit_rules")
+    assert "route" in words and "receivers" in words and "ConfigMap" in words and "Secret" in words
+    assert "설정을 읽지 않고" in words and "설정을 담은 ConfigMap이 아닙니다" in words
+
+
+def test_the_cause_question_mode_prompt_carries_it_and_it_needs_no_mode(monkeypatch):
+    monkeypatch.setenv(WHY, "true")
+    assert prompts.ALERT_WHY_ORDER_LINE in prompts.system_message()  # no AI_CAUSE_MODE
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    turn = cause_mode.chat_turn("Why is the api failing?", ALL_TOOLS)
+    assert turn is not None and prompts.ALERT_WHY_ORDER_LINE in turn.prompt
 
 
 # ---- END ----
