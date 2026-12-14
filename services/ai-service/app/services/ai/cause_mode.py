@@ -217,6 +217,13 @@ RULES = (
 
 
 PREFER_LINE = "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
+NAME_LINE = "- Name a cause only with the call that showed it; otherwise say what is left to check.\n"
+# ai.causeDefectNamed: after NAME_LINE.
+DEFECT_LINE = (
+    "- What is wrong in the cause object is the value that is wrong there (an env value, a command, a probe, a resource "
+    "limit, a Service port, a DNS setting, a reference to a key that is not there). What that value led to (a refused "
+    "connection, a name that does not resolve, a port nobody listens on) goes in the chain from the cause to the symptom.\n"
+)
 # ai.causeTimeMatch: after PREFER_LINE, and the last sentence of RULE_OUT_RULE.
 TIME_MATCH_LINE = (
     "- A cause begins before the symptom and keeps failing while the symptom goes on. A failure that has already ended (the "
@@ -236,12 +243,19 @@ def time_match_on() -> bool:
     return switch.env_on("AI_CAUSE_TIME_MATCH") and on()
 
 
+def defect_named_on() -> bool:
+    """AI_CAUSE_DEFECT_NAMED (chart ai.causeDefectNamed, off by default) while AI_CAUSE_MODE is on, as time_match_on."""
+    return switch.env_on("AI_CAUSE_DEFECT_NAMED") and on()
+
+
 def tuned_rules(prompt: str) -> str:
-    """`prompt` with the lines of the switches that are on put into RULES where they belong (ai.causeTimeMatch); as it is
-    with them off. Done last, after the replaces that find RULES whole."""
+    """`prompt` with the lines of the switches that are on put into RULES where they belong (ai.causeTimeMatch,
+    ai.causeDefectNamed); as it is with them off. Done last, after the replaces that find RULES whole."""
     if time_match_on():
         prompt = prompt.replace(PREFER_LINE, PREFER_LINE + TIME_MATCH_LINE, 1)
         prompt = prompt.replace(RULE_OUT_RULE, RULE_OUT_RULE.rstrip("\n") + TIME_MATCH_RULE_OUT, 1)
+    if defect_named_on():
+        prompt = prompt.replace(NAME_LINE, NAME_LINE + DEFECT_LINE, 1)
     return prompt
 
 

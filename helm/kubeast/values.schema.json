@@ -370,6 +370,7 @@
         "causeNoteTurns": {"$ref": "#/definitions/switch"},
         "causeTimeMatch": {"$ref": "#/definitions/switch"},
         "windowValuesGaugeAverage": {"$ref": "#/definitions/switch"},
+        "causeDefectNamed": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
