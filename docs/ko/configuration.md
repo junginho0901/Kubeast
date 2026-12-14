@@ -291,7 +291,8 @@ ai:
   causeMetricsFallback: false  # (alpha) causeMode와 함께: Prometheus를 읽지 못하면 답이 그 사실을 먼저 말하고, 지연 분위수나 비율은
                            # 제공되는 곳에서 traces_metrics로 셉니다. 규칙 한 줄. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeReverted: false     # (alpha) causeMode와 함께: 사건 브리프가 같은 객체의 같은 필드가 그 뒤 다시 바뀐 변경에 changed_again을 표시하고,
-                           # 그 변경은 후보를 맨 앞에 올리지 않으며, 그 뒤에도 계속되는 증상의 원인이 될 수 없다는 규칙 한 줄이 들어갑니다.
+                           # 나중 변경이 앞의 값을 되돌렸으면 reverted도 붙습니다. reverted 변경은 후보를 맨 앞에 올리지 않고, 그 뒤에도 계속되는
+                           # 증상의 원인이 될 수 없다는 규칙 한 줄이 들어갑니다. 필드도 값도 말하지 않는 쓰기에는 표시하지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeShortTail: false    # (alpha) causeMode와 함께: 서로 기대지 않는 읽기는 한 단계에 묶어 부르고, 채팅에서는 끝의 가설 블록을 짧게 씁니다.
                            # 규칙 두 줄. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다

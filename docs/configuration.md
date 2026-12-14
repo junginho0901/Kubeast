@@ -305,9 +305,10 @@ ai:
                            # read more; nothing without causeMode; off: the notes are as before
   causeMetricsFallback: false  # (alpha) with causeMode: when Prometheus cannot be read the answer says so first, and a latency percentile or a
                            # rate comes from traces_metrics where it is offered; one rule line; nothing without causeMode; off: as before
-  causeReverted: false     # (alpha) with causeMode: the incident brief marks a change that the same object's same field followed (changed_again),
-                           # that change does not put its candidate first, and one rule line says such a change is no cause of a symptom that
-                           # goes on after it; nothing without causeMode; off: as before
+  causeReverted: false     # (alpha) with causeMode: the incident brief marks a change that the same object's same field followed (changed_again,
+                           # and reverted where the later change put the earlier value back); a reverted change does not put its candidate
+                           # first, and one rule line says it is no cause of a symptom that goes on after it; a write that names no field and
+                           # no value is never marked; nothing without causeMode; off: as before
   causeShortTail: false    # (alpha) with causeMode: independent reads go out in one step and, in AI Chat, the closing hypotheses block is asked
                            # short; two rule lines; nothing without causeMode; off: as before
   causeValueLight: false   # (alpha) with causeMode, in AI Chat: a question for a value, a ranking or a count with no word of a cause goes without
