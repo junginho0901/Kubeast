@@ -319,7 +319,7 @@ ai:
                            # as the answer instead of the closing call; the record says note_run_limit; off: as before
   windowValues: false      # (alpha) a figure over the last N minutes is one value counted over the whole window (an instant query), a percentile
                            # or a ratio comes from the Prometheus histogram or counter when there is one, trace quantiles are estimates; three
-                           # prompt lines and two tool descriptions; off: as before
+                           # prompt lines in AI Chat, two tool descriptions in AI Chat and alert investigations; off: as before
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and

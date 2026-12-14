@@ -41,8 +41,8 @@ TRACE_TREND_NEW = "트레이스에서 낸 추이는 `traces_metrics`"
 
 TRACES_METRICS_ANCHOR = "for p95 latency per service."
 TRACES_METRICS_WORDS = (
-    " A quantile here is an estimate from the stored span sample; the exact quantile over one window comes from a Prometheus "
-    "histogram when there is one."
+    " A quantile here is an estimate from the stored span sample; the quantile over every request in one window comes from a "
+    "Prometheus histogram when there is one."
 )
 PROMETHEUS_METRICS_WORDS = (
     " A latency histogram's name may carry seconds or milliseconds: search for a part without the unit (duration, latency) "
