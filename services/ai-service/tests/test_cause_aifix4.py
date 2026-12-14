@@ -198,7 +198,24 @@ def test_a_run_that_does_not_say_the_word_alone_does_not(text):
 
 
 def test_the_word_inside_a_hypotheses_block_does_not_count():
-    assert not cause_mode.is_keep_draft('The cause is x.\n```hypotheses\n{"main": "h1", "note": "\\nKEEP_DRAFT\\n"}\n```')
+    assert not cause_mode.is_keep_draft('The cause is x.\n```hypotheses\n{"main": "h1",\nKEEP_DRAFT\n"hypotheses": []}\n```')
+    assert not cause_mode.is_keep_draft('The cause is x.\n```hypotheses\n{"main": "h1",\n**KEEP_DRAFT**\n"hypotheses": []}\n```')
+
+
+EXPLAINED = ["KEEP_DRAFT: the checks changed nothing", "KEEP_DRAFT - nothing changed", "KEEP_DRAFT — nothing changed",
+             "**KEEP_DRAFT**: nothing changed", "`KEEP_DRAFT`: nothing changed", "KEEP_DRAFT : nothing changed"]
+MIXED_IN = ["Use KEEP_DRAFT when nothing changes.", "- KEEP_DRAFT", "* KEEP_DRAFT", "The word `KEEP_DRAFT` is what I would write.",
+            "I wrote KEEP_DRAFT because nothing changed", "1. KEEP_DRAFT", "KEEP_DRAFT_AGAIN", "KEEP_DRAFT-ish"]
+
+
+@pytest.mark.parametrize("text", EXPLAINED)
+def test_the_word_with_an_explanation_after_a_colon_or_a_dash_keeps_the_draft(text):
+    assert cause_mode.is_keep_draft(text) and cause_mode.is_keep_draft(f"The cause is x.\n{text}\n")
+
+
+@pytest.mark.parametrize("text", MIXED_IN)
+def test_the_word_in_the_middle_of_a_sentence_in_a_list_or_in_inline_code_does_not(text):
+    assert not cause_mode.is_keep_draft(text) and not cause_mode.is_keep_draft(f"{FINAL}\n{text}\n")
 
 
 def test_the_notes_say_to_write_the_word_alone_when_nothing_is_written_again(monkeypatch):
@@ -280,7 +297,7 @@ async def test_a_run_that_writes_the_answer_again_is_what_it_was(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["**KEEP_DRAFT**", '"KEEP_DRAFT"', f"KEEP_DRAFT\n\n{BLOCK}", "The DNS axis cannot matter here.\n\nKEEP_DRAFT",
-                                  f"KEEP_DRAFT\n{FINAL}"])
+                                  f"KEEP_DRAFT\n{FINAL}", "KEEP_DRAFT: the checks changed nothing", "KEEP_DRAFT — nothing changed"])
 async def test_a_run_that_says_the_word_in_any_form_leaves_the_draft_not_what_is_beside_it(monkeypatch, text):
     runs = ([(CHECKING, [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (text, [])])
     turn = await chat(monkeypatch, cc=ClaudeCode(*runs), limit=6, env={KEEP: "true"})
@@ -314,7 +331,8 @@ async def test_the_run_after_ask_once_more_is_not_judged(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["KEEP_DRAFT", "**KEEP_DRAFT**", '"KEEP_DRAFT"', f"KEEP_DRAFT\n\n{BLOCK}",
-                                  "The DNS axis cannot matter here.\n\nKEEP_DRAFT"])
+                                  "The DNS axis cannot matter here.\n\nKEEP_DRAFT", "KEEP_DRAFT: the checks changed nothing",
+                                  "KEEP_DRAFT - nothing changed"])
 async def test_with_an_api_key_the_call_after_a_note_that_writes_keep_draft_leaves_the_draft(monkeypatch, text):
     replies = api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), (text, []), (FINAL, []))
     turn = await chat(monkeypatch, provider="anthropic", replies=replies, env={KEEP: "true"})
@@ -527,9 +545,10 @@ def test_a_pair_that_is_not_offered_takes_none_of_the_three_places(monkeypatch):
     tools = [t for t in ALL_TOOLS if names([t])[0] not in ("prometheus_metrics", "prometheus_labels", "traces_tags")]
     monkeypatch.setenv("AI_CAUSE_MODE", "true")
     monkeypatch.delenv(DISCOVERY, raising=False)
-    off = names(cause_mode.pick_tools(tools, first=("loki_query",)))
+    first = ("prometheus_query", "traces_search", "loki_query")  # the extras come in this order: the three unoffered, then loki_labels
+    off = names(cause_mode.pick_tools(tools, first=first))
     monkeypatch.setenv(DISCOVERY, "true")
-    on = names(cause_mode.pick_tools(tools, first=("loki_query",)))
+    on = names(cause_mode.pick_tools(tools, first=first))
     assert {"prometheus_query", "traces_search", "loki_query"} <= set(off) and "loki_labels" not in off
     assert set(on) - set(off) == {"loki_labels"}
 
@@ -547,3 +566,15 @@ def test_a_value_question_with_a_wider_word_in_it_is_not_started_by_the_word(mon
     assert cause_mode._EN_WIDER.search(text.lower()) or cause_mode._KO_WIDER.search(text.lower())  # the word alone would start it
     assert asked(monkeypatch, text, on=True) is False
     assert asked(monkeypatch, text, on=False) is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", MIXED_IN[:4])
+async def test_an_answer_that_holds_the_word_in_a_sentence_a_list_or_code_is_the_answer_on_both_paths(monkeypatch, text):
+    answer = f"{FINAL}\n\n{text}"
+    runs = ([(CHECKING, [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (answer, [])])
+    sub = await chat(monkeypatch, cc=ClaudeCode(*runs), limit=6, env={KEEP: "true"})
+    assert kept(sub)["content"].endswith(text) and "note_kept" not in kept(sub)["usage"]["cause_checks"]
+    api = await chat(monkeypatch, provider="anthropic", replies=api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), (answer, [])),
+                     env={KEEP: "true"})
+    assert kept(api)["content"].endswith(text) and "note_kept" not in kept(api)["usage"]["cause_checks"]
