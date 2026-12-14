@@ -1611,6 +1611,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_NOTE_TARGET_ONLY
 
+  - it: turns the note keep draft switch on from its value
+    set:
+      ai.causeNoteKeepDraft: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_KEEP_DRAFT
+          value: "true"
+
+  - it: renders no key for the note keep draft switch when it is null
+    set:
+      ai.causeNoteKeepDraft: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_KEEP_DRAFT
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

@@ -364,6 +364,7 @@
         "windowValues": {"$ref": "#/definitions/switch"},
         "windowValuesScoped": {"$ref": "#/definitions/switch"},
         "causeNoteTargetOnly": {"$ref": "#/definitions/switch"},
+        "causeNoteKeepDraft": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
