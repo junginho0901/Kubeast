@@ -562,6 +562,18 @@ def note_draft_at_limit_on() -> bool:
     return switch.env_on("AI_CAUSE_NOTE_DRAFT_AT_LIMIT") and on()
 
 
+def note_target_only_on() -> bool:
+    """AI_CAUSE_NOTE_TARGET_ONLY (chart ai.causeNoteTargetOnly, off by default) while AI_CAUSE_MODE and AI_CAUSE_ONE_NOTE are on,
+    read with the one switch rule (app/services/switch.py), at each use."""
+    return switch.env_on("AI_CAUSE_NOTE_TARGET_ONLY") and one_note_on()
+
+
+# ai.causeNoteTargetOnly: the checks whose failure doubts the main cause; a note comes for these and for a block's problem of the
+# main cause (cause_ledger.MAIN_KINDS) only.
+TARGET_CHECKS = frozenset({"cause_not_read", "victim", "start_up_only", "report_block_differ", "unaddressed",
+                           "ruled_out_against_log", "log_errors_unweighed"})
+
+
 def max_notes() -> int:
     return ONE_NOTE_MAX if one_note_on() else MAX_NOTES
 # The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
@@ -688,6 +700,7 @@ class Turn:
     path_rule: bool = False  # ai.causeBriefPath: PATH_RULE is in the prompt; the ledger's record counts its Service hypotheses
     scope: bool = field(default_factory=_read_scope_on)  # ai.causeReadScope: the answer ends with what its calls read
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
+    note_skipped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds of check left out of a note (recorded only then)
     note_run_limit: bool = False  # ai.causeNoteDraftAtLimit: a note's run ended at its turn limit and the draft stands (recorded only then)
     note_draft: Optional[dict] = None  # ai.causeOneNote: the first note's draft: its main hypothesis (or None) and the calls then
     note_final: Optional[dict] = None  # ai.causeOneNote: that main hypothesis against the answer kept, and the calls after the note
@@ -876,6 +889,17 @@ class Turn:
         got = None if self.checked or draft is None else self._read_ledger(draft)
         found = [] if self.checked or draft is None else self.check(draft, got)
         open_lines = cause_ledger.note_lines(got) if got is not None else []
+        skipped: list = []
+        if note_target_only_on() and (found or open_lines):  # ai.causeNoteTargetOnly: only a doubt of the main cause is noted
+            skipped = [f.check for f in found if f.check not in TARGET_CHECKS]
+            found = [f for f in found if f.check in TARGET_CHECKS]
+            if got is not None and open_lines:
+                skipped += [k for k in cause_ledger.kinds(got) if k not in cause_ledger.MAIN_KINDS]
+                open_lines = cause_ledger.main_note_lines(got)
+            if skipped:
+                self.note_skipped = list(dict.fromkeys([*self.note_skipped, *skipped]))
+            if skipped and not found and not open_lines:
+                return None
         if not unread and not objects and not found and not open_lines:
             return None
         if not found and not open_lines and one_note_on():
@@ -901,7 +925,7 @@ class Turn:
             self.objects_noted = [o.rule for g in grouped(objects)[:MAX_SHOWN] for o in g]
         if found or open_lines:
             self.checked, self.noted_checks = True, [f.check for f in found]
-            self.noted_ledger = cause_ledger.kinds(got) if open_lines else []
+            self.noted_ledger = (cause_ledger.main_kinds(got) if note_target_only_on() else cause_ledger.kinds(got)) if open_lines else []
         return note_text(unread, self.offered, report=self.report,
                          checks="\n".join([f.line for f in found] + open_lines), logged=logged if unread else (),
                          objects=objects, whole=lean)
@@ -1045,6 +1069,8 @@ class Turn:
             out["note_run_failed"] = self.note_run_failed
         if self.note_run_limit:  # only with ai.causeNoteDraftAtLimit
             out["note_run_limit"] = True
+        if self.note_skipped:  # only with ai.causeNoteTargetOnly
+            out["note_skipped"] = list(self.note_skipped)
         return out
 
     def record_ledger(self) -> dict:
