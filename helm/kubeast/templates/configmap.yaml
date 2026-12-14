@@ -237,6 +237,9 @@ data:
   {{- if dig "causeDefectNamed" false .Values.ai }}
   AI_CAUSE_DEFECT_NAMED: "true"
   {{- end }}
+  {{- if dig "alertWhyOrder" false .Values.ai }}
+  AI_ALERT_WHY_ORDER: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}

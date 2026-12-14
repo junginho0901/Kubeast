@@ -941,6 +941,17 @@ ai:
   # Off: the rules are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeDefectNamed: true
+  # The chat's prompt says why an alert did not come is told apart in an order: the
+  # rule fires (prometheus_rules), then the silences (alerts_list silences=true,
+  # also those of another scope, against the alert's labels), then the inhibition
+  # and the route (inhibit_rules, route and receivers of the Alertmanager
+  # configuration, read from the ConfigMap or Secret that holds it). With an empty
+  # alert store the store cannot tell silences or inhibition, so the route or
+  # inhibition is not named as the cause without reading that configuration, and
+  # the cause is the rule (route, inhibit rule, silence), not the ConfigMap that
+  # holds it. Needs no cause mode. Off: the prompt is as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  alertWhyOrder: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
