@@ -1776,6 +1776,21 @@ tests:
       - notExists:
           path: data.AI_ALERT_WHY_TIMING
 
+  - it: turns the latency source find switch on from its value
+    set:
+      ai.latencySourceFind: true
+    asserts:
+      - equal:
+          path: data.AI_LATENCY_SOURCE_FIND
+          value: "true"
+
+  - it: renders no key for the latency source find switch when it is null
+    set:
+      ai.latencySourceFind: null
+    asserts:
+      - notExists:
+          path: data.AI_LATENCY_SOURCE_FIND
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

@@ -73,6 +73,20 @@ GAUGE_AVERAGE_TREND_WORDS = (
     "지금·현재의 값과 개수(재시작 수 포함)를 물으면 지금 값이 답이고 구간 증가분은 덧붙임으로만 씁니다. "
     + _SCOPED_TAIL
 )
+LATENCY_SOURCE_ENV = "AI_LATENCY_SOURCE_FIND"
+
+
+def latency_source_on() -> bool:
+    """AI_LATENCY_SOURCE_FIND (chart ai.latencySourceFind, off by default) while ai.windowValuesScoped is on, at each use."""
+    return switch.env_on(LATENCY_SOURCE_ENV) and scoped_on()
+
+
+# ai.latencySourceFind: one sentence after the trend words: where a service's latency percentile comes from.
+LATENCY_SOURCE_WORDS = (
+    " 서비스의 지연 분위수를 물으면 그 서비스 레이블(이름·job·배포 이름)이 붙은 `_bucket` 히스토그램을 `prometheus_metrics`로 먼저 찾으세요: "
+    "지표 이름 하나만 보고 히스토그램이 없다고 말하지 말고, 트레이스 표본의 최댓값은 분위수가 아니며, 히스토그램이 둘 이상이면 "
+    "각 값과 이름을 적고 어느 것을 답으로 했는지 한 줄로 말하세요."
+)
 SCOPED_SOURCE_WORDS = (
     " 질문이 셀 출처(트레이스·스팬, 로그, 지표)를 말하면 그 출처로 세고, 말하지 않았을 때만 히스토그램·카운터를 먼저 쓰세요. "
     "답에 어느 출처로 셌는지 한 줄 적으세요."
