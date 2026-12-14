@@ -494,3 +494,27 @@ def test_the_wider_switch_needs_the_cause_mode(monkeypatch):
     monkeypatch.setenv(WIDER, "true")
     assert not cause_mode.question_wider_on()
     assert cause_mode.is_cause_question(WIDER_EN[0]) is False
+
+
+@pytest.mark.asyncio
+async def test_with_an_api_key_a_call_after_a_note_that_fails_leaves_the_draft_as_the_answer(monkeypatch):
+    from tests.test_cause_mode_subscription import text_chunk
+
+    replies = [*api_replies((CHECKING, [DESCRIBE]), (DRAFT, [])), [text_chunk("A part of the"), RuntimeError("the stream broke")]]
+    turn = await chat(monkeypatch, provider="anthropic", replies=replies, env={KEEP: "true"})
+    row = kept(turn)
+    assert row["content"].endswith(DRAFT) and "A part of the" not in row["content"]
+    assert row["usage"]["cause_checks"]["note_run_failed"]
+    shown = "".join(e["content"] for e in turn.events if isinstance(e, dict) and "content" in e)
+    assert DRAFT in shown and "A part of the" not in shown
+    assert not any(isinstance(e, dict) and e.get("error") for e in turn.events)
+
+
+@pytest.mark.asyncio
+async def test_with_an_api_key_off_a_call_after_a_note_that_fails_ends_the_turn_as_it_did(monkeypatch):
+    from tests.test_cause_mode_subscription import text_chunk
+
+    replies = [*api_replies((CHECKING, [DESCRIBE]), (DRAFT, [])), [text_chunk("A part of the"), RuntimeError("the stream broke")]]
+    turn = await chat(monkeypatch, provider="anthropic", replies=replies)
+    assert any(isinstance(e, dict) and e.get("error") for e in turn.events) or DRAFT not in kept(turn)["content"]
+    assert "note_run_failed" not in kept(turn)["usage"].get("cause_checks", {})
