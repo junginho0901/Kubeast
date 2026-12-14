@@ -552,6 +552,13 @@ def tool_discovery_on() -> bool:
     return switch.env_on("AI_CAUSE_TOOL_DISCOVERY") and on()
 
 
+def note_turns_on() -> bool:
+    """AI_CAUSE_NOTE_TURNS (chart ai.causeNoteTurns, off by default) while AI_CAUSE_MODE is on, read with the one switch rule
+    (app/services/switch.py), at each use: on a Claude subscription the note and the run after it count the turns Claude Code
+    counts (claude_code.TurnResult.cc_turns), not the model responses seen."""
+    return switch.env_on("AI_CAUSE_NOTE_TURNS") and on()
+
+
 # ai.causeToolDiscovery: the tools that find the names a query tool takes, offered with it past TOOL_LIMIT.
 DISCOVERY_PAIRS = {"prometheus_query": ("prometheus_metrics", "prometheus_labels"), "traces_search": ("traces_tags",),
                    "loki_query": ("loki_labels",)}

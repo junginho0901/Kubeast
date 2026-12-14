@@ -316,6 +316,8 @@ ai:
   causeQuestionWider: false  # (alpha) causeMode와 함께: 원인을 묻는 말을 더 넓게 봅니다(병목, 책임, 주범, 무엇 때문, 유발, 탓, "느리게 만드는" 같은 말과 영어 꼴).
                            # 값·순위를 묻는 질문은 이 말들로 모드를 켜지 않고, 문장 첫머리의 명사("Scale-up of web is stuck")는 변경 요청으로 보지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  causeNoteTurns: false    # (alpha) causeMode와 함께, Claude 구독에서: 메모, 주 원인 점검, 한 번 더 묻기가 Claude Code가 세는 대로 센 남은 턴을 받고
+                           # 메모 뒤 실행도 그 턴으로 제한됩니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -733,6 +735,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeNoteKeepDraft` | true | alpha | 시험함: 끈 채로는 메모와 그 뒤 실행이 전과 같고, 켜면 답용 메모(보고서용과 2차 점검 메모는 그대로)의 끝 문장이 확인한 것이 아무것도 바꾸지 않을 때 KEEP_DRAFT 한 단어를 쓰게 하며, 그 단어만 쓴 실행은 초안이 답으로 서고 사용량 줄은 그대로 나가며 `note_kept`가 기록됩니다(Claude 구독은 Claude Code 대역, API 키 길 모두. 그 단어는 자기 줄에 있으면 굵게·따옴표·뒤에 가설 블록이 붙은 꼴이어도 찾고, 그 실행이 함께 쓴 다른 글은 답이 아닙니다. 켜면 API 키 길에서도 노트 뒤 마지막 답이 다 쓴 뒤 한 번에 보이며(Claude 구독과 같음), 노트 뒤 호출이 실패하면 초안이 답으로 섭니다). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, 알림 조사(바꾸지 않음) |
 | `ai.causeToolDiscovery` | true | alpha | 시험함: 끈 채로는 모드가 전과 같은 24개를 주고, 켜고 모든 도구가 있으면 27개(질의 도구가 남긴 이름 찾기 도구 셋)이며, 질의 도구나 짝이 없으면 더하지 않고 순서는 tools에 있던 순서이며 `ai.causeTraceFirst`와 함께여도 `traces_tags`는 한 번입니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeQuestionWider` | false | alpha | 시험함: 끈 채로는 질문 판정이 전과 같고, 켜면 시험용으로 쓴 영어·한국어 질문 각 10개가 모드를 켜며 값·순위·개수를 묻는 질문은 켜지 않고 문장 첫머리의 명사는 변경 요청이 아니며 실제 변경 요청은 여전히 모드를 켜지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, 넓힌 말이 보통 질문을 모드로 얼마나 보내는지 |
+| `ai.causeNoteTurns` | true | alpha | 시험함: 끈 채로는 턴을 전처럼 세고, 켜면 Claude 구독에서 병렬 도구 호출 셋이 든 응답 하나가 메모 예산 1턴이고, 도구 호출 스무 개가 응답 여섯 개로 온 실행 뒤에도 메모가 서며, 메모 뒤 실행은 Claude Code에 남은 턴으로 제한되고, 사용량 줄은 켜도 꺼도 같습니다(AI 채팅과 알림 조사, 대역 SDK를 쓴 단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |

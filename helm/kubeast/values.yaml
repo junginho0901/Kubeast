@@ -911,6 +911,13 @@ ai:
   # a request for a change. Nothing without causeMode. Off: the questions are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeQuestionWider: false
+  # With causeMode, on a Claude subscription: the note, the check of the main
+  # cause and the question once more are given the turns Claude Code has left,
+  # counted as Claude Code counts them, and the run after a note is limited by
+  # them, not by the model responses seen (a response's parallel tool calls are
+  # not several). Nothing without causeMode. Off: the turns are counted as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeNoteTurns: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
