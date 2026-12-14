@@ -484,6 +484,21 @@ _PROMETHEUS_LINE = _line("- **Prometheus는 찾고 나서")
 _TRACE_LINE = _line("- **트레이스는 기준선부터")
 
 
+# ai.alertWhyOrder (AI_ALERT_WHY_ORDER, no cause mode needed): the order in which why an alert did not come is told apart,
+# a line of its own right after the Prometheus line.
+ALERT_WHY_ORDER_LINE = (
+    "- **알림이 왜 안 왔는지는 순서대로 가립니다**: 규칙이 울리나(`prometheus_rules`) → 무음(`alerts_list`의 silences=true, "
+    "다른 범위로 나온 무음도 그 알림의 레이블과 맞는지) → 억제·경로(Alertmanager 설정의 inhibit_rules·route·receivers, "
+    "그 설정을 담은 ConfigMap이나 Secret을 읽어서). 알림 저장소가 비면 저장소의 상태로는 무음·억제를 가릴 수 없으니, 설정을 읽지 않고 "
+    "경로·억제를 원인으로 대지 마세요. 원인은 그 규칙(경로·억제 규칙·무음)이고 설정을 담은 ConfigMap이 아닙니다."
+)
+
+
+def alert_why_order_on() -> bool:
+    """AI_ALERT_WHY_ORDER (chart ai.alertWhyOrder, off by default), read with the one switch rule, at each use."""
+    return switch.env_on("AI_ALERT_WHY_ORDER")
+
+
 def window_value_lines() -> dict:
     """The lines of SYSTEM_MESSAGE as they read with ai.windowValues on; {} off."""
     if not window_values.on():
@@ -678,6 +693,8 @@ def system_message() -> str:
     if issues_wider_on():
         lines[_ISSUES_GUIDE] = lines.get(_ISSUES_GUIDE, _ISSUES_GUIDE) + "\n" + ISSUES_WIDER_LINE
     lines.update(window_value_lines())
+    if alert_why_order_on():  # ai.alertWhyOrder: its own line after the Prometheus line, whatever windowValues put on that line
+        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + ALERT_WHY_ORDER_LINE
     if not lines:
         return SYSTEM_MESSAGE
     text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
