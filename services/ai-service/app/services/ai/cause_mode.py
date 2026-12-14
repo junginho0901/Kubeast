@@ -513,6 +513,18 @@ TOOL_ORDER = (
 )
 
 
+def tool_discovery_on() -> bool:
+    """AI_CAUSE_TOOL_DISCOVERY (chart ai.causeToolDiscovery, off by default) while AI_CAUSE_MODE is on, read with the one
+    switch rule (app/services/switch.py), at each use."""
+    return switch.env_on("AI_CAUSE_TOOL_DISCOVERY") and on()
+
+
+# ai.causeToolDiscovery: the tools that find the names a query tool takes, offered with it past TOOL_LIMIT.
+DISCOVERY_PAIRS = {"prometheus_query": ("prometheus_metrics", "prometheus_labels"), "traces_search": ("traces_tags",),
+                   "loki_query": ("loki_labels",)}
+DISCOVERY_MAX = 3
+
+
 def tool_name(tool: dict) -> str:
     return str(((tool or {}).get("function") or {}).get("name") or "")
 
@@ -532,6 +544,10 @@ def pick_tools(tools: Sequence[dict], first: Sequence[str] = ()) -> list[dict]:
     for name in (*first, *order):
         if name in offered and name not in chosen and len(chosen) < TOOL_LIMIT:
             chosen.append(name)
+    if tool_discovery_on():  # ai.causeToolDiscovery: the tools that find the names a query tool takes, past the limit
+        extra = [pair for name in list(chosen) for pair in DISCOVERY_PAIRS.get(name, ()) if pair in offered]
+        extra = [n for n in dict.fromkeys(extra) if n not in chosen]
+        chosen.extend(extra[:DISCOVERY_MAX])
     out = []
     for t in tools:
         if tool_name(t) not in chosen:

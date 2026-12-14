@@ -1619,6 +1619,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_NOTE_KEEP_DRAFT
 
+  - it: turns the tool discovery switch on from its value
+    set:
+      ai.causeToolDiscovery: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_TOOL_DISCOVERY
+          value: "true"
+
+  - it: renders no key for the tool discovery switch when it is null
+    set:
+      ai.causeToolDiscovery: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_TOOL_DISCOVERY
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
