@@ -10,6 +10,9 @@ results of the same answer's calls, with no read of its own, and finds:
   list, the changes), or in none;
 - start_up_only: what the cause's calls show failing is an error at its container's start that ended (a pod log's
   `start-up … ended` shape, `at_start_only`), and none of them shows it going on;
+- cause_ended (ai.causeTimeMatch): every failing the results show of the cause ended and none shows it going on, and a
+  newer revision of its workload (or a rollback) came after it began while its pods read Ready now, or the last sign of it
+  is more than ENDED_GAP before the latest read any call states;
 - victim: the cause is a workload, and the results show what it depends on failing or changed before it: a ConfigMap,
   Secret or claim it reads written or created near the start (cause_object.check), its config, a Service that selects it or
   a NetworkPolicy changed before its issue began (`changed_near`), a Service its env calls with no ready endpoint or
@@ -51,13 +54,14 @@ from typing import Any, Collection, Iterable, Optional, Sequence
 from app.services import cause_object
 from app.services.investigation import rca
 
-CHECKS = ("cause_not_read", "start_up_only", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed",
+CHECKS = ("cause_not_read", "start_up_only", "cause_ended", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed",
           "log_read_once", "ruled_out_against_log", "logs_not_read", "previous_not_read")
 
 NEAR_BEFORE = timedelta(hours=2)  # how long before the start a change or a failure is a candidate (cause_object.BEFORE)
 SLACK = timedelta(seconds=60)     # how long after the start a time still counts as at it
 MAX_NAMED = 3                     # objects one line names
 BURST, BURST_SPAN = 3, timedelta(minutes=2)  # more than BURST creations within BURST_SPAN of one (it too) are one install
+ENDED_GAP = timedelta(minutes=5)  # a failing whose last sign is this much before the latest read has ended (CrashLoopBackOff's longest wait)
 
 # Kinds as Kubernetes writes them, by the lower-case singular the checks use.
 KINDS = {
@@ -612,14 +616,40 @@ def _about(d: dict, call: Call, cause: Ref) -> bool:
     return isinstance(pods, list) and any(isinstance(p, str) and _part(p.split("/")[-1], cause) for p in pods)
 
 
-def _start_up_only(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Sequence[int]) -> Optional[Found]:
+@dataclass
+class _Seen:
+    """What the calls that read a cause show of its failing: the errors that were at its container's start only (`once`),
+    whether one goes on (`going`), a log error that ended and was not a start-up's (`text_ended`), a call of a kind not
+    judged here (`other`), and, for each failing that ended, the call and when it first and last was (`ended`); `unknown`:
+    a failing whose row or shape does not say whether it goes on."""
+    once: list = field(default_factory=list)
+    going: bool = False
+    text_ended: bool = False
+    other: bool = False
+    ended: list = field(default_factory=list)
+    unknown: bool = False
+
+
+_DATE_OF_CLOCKS = re.compile(r"times are UTC on (\d{4}-\d{2}-\d{2})")
+
+
+def _clock_times(call: Call, clocks: str) -> tuple[Optional[datetime], Optional[datetime]]:
+    """The first and last time of a whole-log read's shape from its clocks ("07:00:00→07:00:36"), on the date its head
+    names; None for each that cannot be read."""
+    day = _DATE_OF_CLOCKS.search(call.text)
+    first, _, last = clocks.partition("→")
+    if day is None or not _CLOCK.fullmatch(first):
+        return None, None
+    return _time(f"{day.group(1)}T{first}Z"), _time(f"{day.group(1)}T{last or first}Z") if (not last or _CLOCK.fullmatch(last)) else None
+
+
+def _seen(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Sequence[int]) -> _Seen:
     by_number = {c.number: c for c in calls}
     cited = [by_number[n] for n in evidence if n in by_number and by_number[n].ok]
     if not cited:
         cited = [c for c in calls if c.ok and (c.number in reads or
                                                (c.tool in _LOG_TOOLS and any(_part(p, cause) for p in _pods_of(c))))]
-    once: list[tuple[Call, str]] = []
-    going = other = False
+    seen = _Seen()
     for call in cited:
         if call.tool in _LOG_TOOLS:
             for m in _SHAPE.finditer(call.text):
@@ -629,35 +659,149 @@ def _start_up_only(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evid
                     first = m.group(2).split("→")[0]
                     when = first if _CLOCK.fullmatch(first) else ""
                     after = f"+{m.group(3)}s after the start" if m.group(3) else ""
-                    once.append((call, ", ".join(p for p in (when, after) if p) or "at the start"))
+                    seen.once.append((call, ", ".join(p for p in (when, after) if p) or "at the start"))
+                    seen.ended.append((call, *_clock_times(call, m.group(2))))
+                elif m.group(5) == "ended":
+                    seen.text_ended = True
+                    seen.ended.append((call, *_clock_times(call, m.group(2))))
                 else:
-                    going = True
+                    seen.going = True
             for d in call.objects():
                 if not _ERRORISH.search(str(d.get("shape") or "")):
                     continue
                 if d.get("at_start_only") is True:
-                    once.append((call, "at_start_only"))
+                    seen.once.append((call, "at_start_only"))
+                    seen.ended.append((call, _time(d.get("first")), _time(d.get("last"))))
                 elif d.get("still") == "yes":
-                    going = True
+                    seen.going = True
+                elif d.get("still") == "no":
+                    seen.ended.append((call, _time(d.get("first")), _time(d.get("last"))))
+                else:
+                    seen.unknown = True
         elif call.tool in _ROW_TOOLS or call.tool in _LIST_TOOLS:
             for d in call.objects():
                 if not _about(d, call, cause):
                     continue
                 timing = d.get("timing") if isinstance(d.get("timing"), dict) else {}
                 if timing.get("at_start_only") is True:
-                    once.append((call, "at_start_only"))
+                    seen.once.append((call, "at_start_only"))
+                    seen.ended.append((call, _time(timing.get("first")), _time(timing.get("last"))))
                 elif timing.get("still") == "yes" or (_failing(d) and not timing):
-                    going = True
+                    seen.going = True
+                elif timing.get("still") == "no":
+                    seen.ended.append((call, _time(timing.get("first")), _time(timing.get("last"))))
+                elif _failing(d):
+                    seen.unknown = True
             if call.tool in _LIST_TOOLS and _ONGOING.search(call.text):
-                going = True
+                seen.going = True
         else:
-            other = True  # a change, a metric, a trace or a flow: not judged here
+            seen.other = True  # a change, a metric, a trace or a flow: not judged here
+    return seen
+
+
+def _start_up_only(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Sequence[int]) -> Optional[Found]:
+    seen = _seen(cause, calls, reads, evidence)
+    once, going, other = seen.once, seen.going or seen.text_ended, seen.other
     if not once or going or other:
         return None
     call, when = once[0]
     return Found("start_up_only", f"- Start-up only: what {call.said()} shows failing of {cause.said()} is an error at its "
                                   f"container's start that ended ({when}), and no call shows it going on. Check what fails "
                                   "now (an error still logged, the restarts, the requests), or name what does.")
+
+
+_READ_AT = re.compile(r"\bRead at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)")
+_PODS_READY = re.compile(r"^\s*(\d+)/(\d+)$")
+_TABLE_ROW = re.compile(r"^(" + _TOKEN + r")\s+(\d+)/(\d+)\s+(\S+)", re.M)
+
+
+def _read_time(call: Call) -> Optional[datetime]:
+    """When a call read what it shows, where its result says: an answer's generated_at, a whole-log read's "Read at"."""
+    times = [_time(m.group(1)) for m in _READ_AT.finditer(call.text)]
+    times += [_time(d.get("generated_at")) for d in call.objects()]
+    times = [t for t in times if t is not None]
+    return max(times) if times else None
+
+
+def _warning_times(cause: Ref, call: Call) -> list[tuple[Optional[datetime], Optional[datetime]]]:
+    """The first and last time of each Warning event about the cause (or one of its pods) a call lists."""
+    out = []
+    for d in call.objects():
+        if d.get("type") != "Warning" or not isinstance(d.get("involved_object"), dict):
+            continue
+        obj = d["involved_object"]
+        if _is_name(obj.get("name")) and _same(Ref(kind_of(obj.get("kind")), str(obj.get("namespace") or call.ns()), obj["name"]), cause):
+            last = _time(d.get("last_seen")) or _time(d.get("timestamp"))
+            out.append((_time(d.get("first_seen")) or last, last))
+    return out
+
+
+def _new_revision_after(cause: Ref, calls: Sequence[Call], began: Optional[datetime]) -> Optional[datetime]:
+    """When the newest rollout of the cause's workload that the changes view lists after `began` was made (a rollback is a
+    rollout of its own there); None when none is, or the failing's start is not known."""
+    if began is None or cause.kind not in WORKLOADS:
+        return None
+    found = []
+    for call in calls:
+        if not call.ok or call.tool != "timeline":
+            continue
+        for entry in cause_object._changes_entries(call.text):
+            ref = Ref(kind_of(entry.get("kind")), str(entry.get("namespace") or call.ns()), str(entry.get("name") or ""))
+            when = _time(entry.get("when"))
+            if entry.get("what") == "rollout" and ref.name and _is_name(ref.name) and _same(ref, cause) and when is not None \
+                    and when > began:
+                found.append(when)
+    return max(found) if found else None
+
+
+def _pods_ready_now(cause: Ref, calls: Sequence[Call]) -> bool:
+    """Whether the results show the cause's pods Ready (n of n containers, Running) and none of them not."""
+    ready = not_ready = False
+    for call in calls:
+        if not call.ok or call.tool not in _LIST_TOOLS:
+            continue
+        rows = []
+        for d in call.objects():
+            name, state = d.get("name"), d.get("ready")
+            if isinstance(name, str) and _part(name, cause) and isinstance(state, str) and (m := _PODS_READY.match(state)):
+                rows.append((m.group(1), m.group(2), str(d.get("status") or "Running")))
+        rows += [(m.group(2), m.group(3), m.group(4)) for m in _TABLE_ROW.finditer(call.text) if _part(m.group(1), cause)]
+        for have, want, status in rows:
+            if have == want and have != "0" and status == "Running":
+                ready = True
+            else:
+                not_ready = True
+    return ready and not not_ready
+
+
+def _cause_ended(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Sequence[int]) -> Optional[Found]:
+    """ai.causeTimeMatch: every failing the calls show of the cause ended and none shows it going on, and either a newer
+    revision of its workload (or a rollback) came after the failing began and its pods read Ready now, or the last failing
+    is more than ENDED_GAP before the latest read of any call."""
+    seen = _seen(cause, calls, reads, evidence)
+    if seen.going or seen.unknown:
+        return None
+    ended = list(seen.ended)
+    for call in calls:
+        if call.ok and call.tool in ("timeline", "k8s_get_events"):
+            ended += [(call, first, last) for first, last in _warning_times(cause, call)]
+    if not ended:
+        return None
+    firsts = [t for _c, first, _l in ended if (t := first) is not None]
+    lasts = [t for _c, _f, last in ended if (t := last) is not None]
+    began, last = (min(firsts) if firsts else None), (max(lasts) if lasts else None)
+    revised = _new_revision_after(cause, calls, began)
+    if revised is not None and _pods_ready_now(cause, calls):
+        stopped = last or revised
+    else:
+        reads_at = [t for c in calls if c.ok and (t := _read_time(c)) is not None]
+        if last is None or not reads_at or max(reads_at) - last <= ENDED_GAP:
+            return None
+        stopped = last
+    call = next((c for c, _f, t in ended if t == last), ended[0][0])
+    return Found("cause_ended", f"- Ended: what {call.said()} shows failing of {cause.said()} stopped at {_stamp(stopped)}, and no call "
+                                f"shows it going on. If the symptom asked about goes on after {_stamp(stopped)}, name what still "
+                                "fails after it; if it stopped too, say the problem has ended.")
 
 
 class _Victim:
@@ -1108,7 +1252,10 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     label = f"the alert's start at {_stamp(start)}" if start else (f"{cause.said()} began failing at {_stamp(began)}"
                                                                      if began else "")
     victim = _victim(cause, calls, reads, said, block, st, at, naming_after and block is not None)
-    found = [_not_read(cause, calls, reads, offered), _start_up_only(cause, calls, reads, evidence), victim,
+    from app.services.ai import cause_mode
+
+    ended = _cause_ended(cause, calls, reads, evidence) if cause_mode.time_match_on() else None  # ai.causeTimeMatch
+    found = [_not_read(cause, calls, reads, offered), _start_up_only(cause, calls, reads, evidence), ended, victim,
              _differ(cause, st, report) if main is not None else None,
              _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())] + logs
     objects = [h["resource"] for h in hypotheses if isinstance(h, dict) and h.get("state") in ("cause", "symptom")

@@ -918,6 +918,15 @@ ai:
   # not several). Nothing without causeMode. Off: the turns are counted as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoteTurns: true
+  # With causeMode: the rules say a cause begins before the symptom and still fails
+  # while it goes on, a failure that has ended is written down as an earlier event
+  # and what still fails now is looked for, and an empty log, a Running pod or a
+  # fast span does not rule out a workload whose metric shows throttling or
+  # saturation. A check, cause_ended, notes a failure that ended (a newer revision
+  # and Ready pods, or its last sign more than five minutes before the latest read).
+  # Nothing without causeMode. Off: the prompt and the checks are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeTimeMatch: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
