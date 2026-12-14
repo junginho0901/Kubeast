@@ -929,8 +929,8 @@ ai:
   causeTimeMatch: false
   # With windowValuesScoped: in the trend line's place a ranking over a window goes
   # by the average over it (a gauge's by avg_over_time, a counter's by rate), the
-  # highest point is read only when the question asks for it or when it is
-  # when something peaked, and a value asked for now is the value now. Nothing
+  # highest point is read only when the question asks for it (the highest point, a
+  # moment, when it peaked), and a value asked for now is the value now. Nothing
   # without windowValuesScoped. Off: the trend line is the one windowValuesScoped writes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   windowValuesGaugeAverage: false

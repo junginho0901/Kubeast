@@ -356,7 +356,57 @@ def test_a_start_up_error_that_ended_still_makes_start_up_only_with_the_check_on
     from tests.test_cause_verify import LOG_ONCE
 
     cs = calls((*LOGS, LOG_ONCE))
-    assert "start_up_only" in fired(CAUSE_ANSWER, cs)
+    found = fired(CAUSE_ANSWER, cs)
+    assert "start_up_only" in found and "cause_ended" not in found  # one line for one failing
+
+
+EVENT_NOW = {"type": "Warning", "reason": "Unhealthy", "message": "Readiness probe failed", "count": 40,
+             "first_timestamp": "2026-11-30T08:40:00Z", "last_timestamp": "2026-11-30T08:59:30Z"}
+
+
+def events_tool(last, first="2026-11-30T08:40:00Z"):
+    ev = {**EVENT_NOW, "first_timestamp": first, "last_timestamp": last, "object": {"kind": "Pod", "name": "app-1-7d9f-x"}}
+    return ("k8s_get_events", {"namespace": "ns-1"}, {"events": [ev]})
+
+
+def events_timeline(last, first="2026-11-30T08:40:00Z"):
+    ev = {"type": "Warning", "reason": "Unhealthy", "count": 40, "first_seen": first, "last_seen": last,
+          "involved_object": {"kind": "Pod", "name": "app-1-7d9f-x", "namespace": "ns-1"}}
+    return ("timeline", {"namespace": "ns-1"}, {"events": [ev]})
+
+
+@pytest.mark.parametrize("make", [events_tool, events_timeline])
+def test_a_warning_event_that_goes_on_keeps_an_ended_log_error_from_being_noted(mode_on, make):
+    log = (*LOGS, ended_log("08:50:30"))
+    assert "cause_ended" in fired(CAUSE_ANSWER, calls(log))  # the log alone: its error stopped ten minutes before the read
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls(log, make("2026-11-30T08:59:30Z")))
+    assert "cause_ended" in fired(CAUSE_ANSWER, calls(log, make("2026-11-30T08:45:00Z")))  # older than the log's last sign too
+
+
+def test_an_error_that_comes_every_so_often_has_not_ended_before_twice_its_gap(mode_on):
+    def log(first, last):
+        return HEAD + f"E ×6 L10→L590 {first}→{last} +300s ended: ERROR upstream: i/o timeout\n"
+
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls((*LOGS, log("08:03:00", "08:53:00"))))  # every ten minutes
+    assert "cause_ended" in fired(CAUSE_ANSWER, calls((*LOGS, log("08:03:00", "08:13:00"))))  # every two minutes
+
+
+def test_a_cited_metric_that_may_show_it_now_keeps_the_note_back(mode_on):
+    cs = calls((*LOGS, ended_log("08:50:30")), ("prometheus_query", {"query": "up"}, {"result": []}))
+    text = said_answer("## Root cause\nDeployment app-1 failed.", rca_block("Deployment/ns-1/app-1", (1, 2)))
+    assert "cause_ended" not in fired(text, cs)
+    assert "cause_ended" in fired(CAUSE_ANSWER, cs)  # not cited as evidence: the same calls, the note stands
+
+
+def test_a_failing_that_goes_on_after_the_new_revision_is_not_taken_for_ended_by_it(mode_on):
+    issues = {"issues": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "severity": "critical",
+                          "timing": {"first": "2026-11-30T11:00:00Z", "last": "2026-11-30T11:59:00Z", "still": "no"}}],
+              "generated_at": "2026-11-30T11:59:30Z"}
+    changes = {"view": "changes", "changes": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "what": "rollout",
+                                              "to": 4, "when": "2026-11-30T11:30:00Z"}]}
+    pods = {"items": [{"name": "app-1-7d9f-x", "namespace": "ns-1", "status": "Running", "ready": "1/1"}]}
+    cs = calls(("issues", {"namespace": "ns-1"}, issues), ("timeline", {"view": "changes"}, changes), ("k8s_get_resources", {}, pods))
+    assert "cause_ended" not in fired(CAUSE_ANSWER, cs)  # the failing lasted 29 minutes past the revision, and the read is 30 s after it
 
 
 def test_with_the_switch_on_the_note_is_given_for_it(monkeypatch, mode_on):
@@ -405,7 +455,9 @@ def test_all_three_on_change_the_trend_line_only(monkeypatch):
     assert len(changed) == 1
     old, new = changed[0]
     assert new == old.replace(window_values.SCOPED_TREND_WORDS, window_values.GAUGE_AVERAGE_TREND_WORDS)
-    assert "avg_over_time(<식>[<구간>])" in new and "rate(<식>[<구간>])" in new
+    assert "avg_over_time(<지표>{<대상>}[<구간>])" in new and "avg_over_time(<식>[<구간>:<간격>])" in new
+    assert "rate(<카운터>{<대상>}[<구간>])" in new and "최고점을 묻지 않은 순위에서는" in new
+    assert new.index("최고점을 묻지 않은 순위에서는") < new.index("평균 순위가 답이고")
 
 
 @pytest.mark.parametrize("env", [{AVERAGE: "true"}, {WINDOW: "true", AVERAGE: "true"}, {SCOPED: "true", AVERAGE: "true"}])
@@ -511,7 +563,7 @@ def test_the_line_gives_the_order_and_the_cause_is_the_rule_not_the_configmap():
     words = prompts.ALERT_WHY_ORDER_LINE
     assert words.index("prometheus_rules") < words.index("silences=true") < words.index("inhibit_rules")
     assert "route" in words and "receivers" in words and "ConfigMap" in words and "Secret" in words
-    assert "설정을 읽지 않고" in words and "설정을 담은 ConfigMap이 아닙니다" in words
+    assert "설정을 읽지 않고" in words and "ConfigMap 이름만으로 끝내지 마세요" in words and "ConfigMap이 아닙니다" not in words
 
 
 def test_the_cause_question_mode_prompt_carries_it_and_it_needs_no_mode(monkeypatch):
