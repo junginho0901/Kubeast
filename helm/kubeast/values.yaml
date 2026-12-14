@@ -856,14 +856,14 @@ ai:
   # says note_run_limit. Nothing without causeMode. Off: the closing call as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoteDraftAtLimit: true
-  # In AI Chat and in an alert investigation, with or without causeMode: a
-  # figure over the last N minutes is one value counted over the whole window
+  # A figure over the last N minutes is one value counted over the whole window
   # (an instant query with the window as its range, not the top or last point of
   # a range result), a percentile or a ratio comes from the Prometheus histogram
   # or counter when there is one (traces_metrics and traces_compare quantiles are
   # estimates from stored spans), and a latency histogram is found by a name part
-  # without its unit. Three prompt lines and the descriptions of traces_metrics
-  # and prometheus_metrics. Off: the prompt and the descriptions are as before.
+  # without its unit. Three prompt lines in AI Chat; the descriptions of
+  # traces_metrics and prometheus_metrics in AI Chat and in an alert
+  # investigation. Off: the prompt and the descriptions are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   windowValues: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"

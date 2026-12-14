@@ -112,17 +112,18 @@ async def test_the_offer_is_in_the_gate_after_the_stores_gates(monkeypatch):
     tools = [t for t in ALL_TOOLS if t["function"]["name"] in ("traces_metrics", "prometheus_metrics", "issues")]
 
     async def features_of(*a, **kw):
-        return {"prometheus": {"available": True}, "traceStore": {"backend": "tempo"}}
+        return {"prometheus": {"enabled": True}, "traceStore": {"enabled": True, "backend": "tempo", "clusters": ["self"]}}
 
     monkeypatch.setattr(features, "fetch_features", features_of)
     service = SimpleNamespace(cluster_name="self", token=None, k8s_service=object())
     out = await features.gate_tools(tools, service)
     described = _described(out)
-    for name in ("traces_metrics", "prometheus_metrics"):
-        if name in described:
-            assert described[name].endswith((window_values.TRACES_METRICS_WORDS, window_values.PROMETHEUS_METRICS_WORDS))
+    assert "traces_metrics" in described and "prometheus_metrics" in described
+    assert window_values.TRACES_METRICS_WORDS in described["traces_metrics"]
+    assert described["prometheus_metrics"].endswith(window_values.PROMETHEUS_METRICS_WORDS)
     monkeypatch.setenv(WINDOW, "false")
     plain = _described(await features.gate_tools(tools, service))
+    assert "traces_metrics" in plain and "prometheus_metrics" in plain
     assert all(window_values.PROMETHEUS_METRICS_WORDS not in d and window_values.TRACES_METRICS_WORDS not in d for d in plain.values())
 
 
@@ -195,6 +196,24 @@ async def test_with_the_switch_a_notes_run_that_ends_normally_is_unchanged(monke
     off = await chat(monkeypatch, cc=ClaudeCode(*runs))
     assert kept(on)["content"] == kept(off)["content"] and kept(on)["content"].endswith(FINAL)
     assert "note_run_limit" not in kept(on)["usage"]["cause_checks"]
+
+
+@pytest.mark.asyncio
+async def test_the_run_after_ask_once_more_at_its_limit_is_not_replaced_by_the_draft(monkeypatch):
+    from tests.test_ask_once_more import ONE_SENTENCE
+
+    announce, announce_2 = ONE_SENTENCE[2], ONE_SENTENCE[1]
+    runs = ([(announce, [])], [(announce_2, [])], [("", [DESCRIBE]), "max_turns"], [(FINAL, [])], [(FINAL, [])],
+            [(FINAL, [])], [(FINAL, [])])
+    from app.services.ai import once_more
+
+    cc = ClaudeCode(*runs)
+    turn = await chat(monkeypatch, cc=cc, limit=8, replies=api_replies((FINAL, [])),
+                      env={"AI_CAUSE_NOTE_DRAFT_AT_LIMIT": "true", "AI_ASK_ONCE_MORE": "true"})
+    asked = [i for i, r in enumerate(cc.requests) if r["messages"][-1]["content"].endswith(once_more.READ_TEXT)]
+    assert asked and asked[0] == 2  # the run that read at its limit is the one the question started
+    assert "note_run_limit" not in kept(turn)["usage"].get("cause_checks", {})
+    assert len(turn.sent) == 1 and kept(turn)["content"].endswith(FINAL)  # the closing call ran, as without the switch
 
 
 def test_the_limit_switch_needs_the_cause_mode(monkeypatch):
@@ -312,11 +331,27 @@ def test_a_change_of_two_fields_is_reverted_only_when_every_known_field_was_put_
     assert first.reverted is True and first.again == one_back.when
 
 
-def test_a_field_with_no_known_from_is_left_out_of_the_whole():
+def test_a_field_with_no_known_from_keeps_the_change_from_being_reverted():
     first = change(0, ["replicas: ? → 0", "image: v1 → v2"])
     back = change(3, ["image: v2 → v1"])
     cause_brief.mark_changed_again([first, back])
-    assert first.reverted is True
+    assert first.reverted is False and first.again == back.when
     only_unknown = change(0, ["replicas: ? → 0"])
     cause_brief.mark_changed_again([only_unknown, change(3, ["replicas: 0 → 1"])])
     assert only_unknown.reverted is False and only_unknown.again is not None
+
+
+def test_a_field_no_later_change_touched_keeps_the_change_from_being_reverted():
+    first = change(0, ["image: v1 → v2", "env: added BAR"])
+    back = change(3, ["image: v2 → v1"])
+    cause_brief.mark_changed_again([first, back])
+    assert first.again == back.when and first.reverted is False
+    with_resources = change(0, ["image: v1 → v2", "resources (app)"])
+    cause_brief.mark_changed_again([with_resources, back])
+    assert with_resources.reverted is False
+
+
+def test_a_field_put_to_another_value_keeps_the_change_from_being_reverted():
+    first = change(0, ["image: v1 → v2", "replicas: 1 → 0"])
+    cause_brief.mark_changed_again([first, change(3, ["image: v2 → v1"]), change(4, ["replicas: 0 → 2"])])
+    assert first.reverted is False
