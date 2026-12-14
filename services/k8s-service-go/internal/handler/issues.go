@@ -41,6 +41,7 @@ func (h *Handler) GetClusterIssues(w http.ResponseWriter, r *http.Request) {
 		ServiceWiring:         queryParamBool(r, "with_discovery", false),
 		Timing:                queryParamBool(r, "with_discovery", false),
 		NearChanges:           queryParamBool(r, "with_discovery", false),
+		EndedByObject:         queryParamBool(r, "with_ended", false),
 		Shape:                 shape,
 		Wider:                 k8s.IssuesWiderOn(),
 	})

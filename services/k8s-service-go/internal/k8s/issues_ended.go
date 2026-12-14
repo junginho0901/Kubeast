@@ -1,0 +1,136 @@
+package k8s
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"sync"
+
+	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// Whether the object a Warning event is about is still there (IssuesOptions.EndedByObject, which the AI tools ask with
+// ai.issuesEndedByObject and needs Timing): a row only an event made, about an object of a kind the check read by its
+// list that the list does not hold, is about an object that is gone, so it no longer happens however recent the event;
+// a ReplicaSet row is also over when a newer revision of its Deployment replaced it or it is scaled to zero. The row
+// says which in ended_because, is not failing now (timing.still no) and is background stopped. An object the list holds
+// that does not look failing is read as before (the event's own quiet time), and a new pod that fails for the same
+// reason is a row of its own the check made, still yes. A list that could not be read, in part too, says nothing.
+
+// The values of Issue.EndedBecause.
+const (
+	EndedGone         = "gone"
+	EndedSuperseded   = "superseded"
+	EndedScaledToZero = "scaled_to_zero"
+)
+
+const revisionAnnotation = "deployment.kubernetes.io/revision"
+
+// listedObjects keeps the IDs of the objects the check's lists held.
+type listedObjects struct {
+	mu  sync.Mutex
+	ids map[string]bool
+}
+
+func (l *listedObjects) add(kind, namespace, name string) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.ids == nil {
+		l.ids = map[string]bool{}
+	}
+	l.ids[issueID(kind, namespace, name)] = true
+}
+
+func (l *listedObjects) has(id string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.ids[id]
+}
+
+// list adds the objects of a list read as maps (name, and namespace when it has one).
+func (l *listedObjects) list(kind string, items []map[string]interface{}) {
+	for _, it := range items {
+		l.add(kind, mapStr(it, "namespace"), mapStr(it, "name"))
+	}
+}
+
+// markEnded sets EndedBecause on the rows only an event made (own: the check's own rows, before the events').
+func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]bool, listed *listedObjects) {
+	unread := map[string]bool{}
+	for _, is := range issues {
+		if is.Kind == "Collector" {
+			unread[is.Name] = true
+		}
+	}
+	rows := map[string][]*Issue{} // ReplicaSet rows by namespace
+	for i := range issues {
+		is := &issues[i]
+		if is.Kind == "Collector" || own[is.ID] {
+			continue
+		}
+		if is.Kind == "ReplicaSet" && apiGroup(is.APIVersion) == "apps" && is.Namespace != "" {
+			rows[is.Namespace] = append(rows[is.Namespace], is)
+			continue
+		}
+		list, ok := stoppedLists[is.Kind]
+		if !ok || unread[list] || !strings.HasPrefix(is.ID, is.Kind+"/") {
+			continue
+		}
+		if !listed.has(is.ID) {
+			is.EndedBecause = EndedGone
+		}
+	}
+	for namespace, byName := range rows {
+		s.replicaSetsEnded(ctx, namespace, byName)
+	}
+}
+
+// replicaSetsEnded reads the ReplicaSets of one namespace and marks the rows of those that are gone, replaced or scaled
+// to zero. A list that cannot be read leaves the rows as they are.
+func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows []*Issue) {
+	type set struct {
+		revision int
+		replicas int32
+		owner    string
+	}
+	found := map[string]set{}
+	newest := map[string]int{}
+	err := eachPage(ctx, metav1.ListOptions{Limit: podListChunk}, func(lo metav1.ListOptions) (*appsv1.ReplicaSetList, error) {
+		return s.clientsetCtx(ctx).AppsV1().ReplicaSets(namespace).List(ctx, lo)
+	}, func(l *appsv1.ReplicaSetList) {
+		for _, rs := range l.Items {
+			cur := set{replicas: 1}
+			if rs.Spec.Replicas != nil {
+				cur.replicas = *rs.Spec.Replicas
+			}
+			cur.revision, _ = strconv.Atoi(rs.Annotations[revisionAnnotation])
+			for _, o := range rs.OwnerReferences {
+				if o.Kind == "Deployment" && o.Controller != nil && *o.Controller {
+					cur.owner = o.Name
+				}
+			}
+			found[rs.Name] = cur
+			if cur.owner != "" && cur.revision > newest[cur.owner] {
+				newest[cur.owner] = cur.revision
+			}
+		}
+	})
+	if err != nil {
+		return
+	}
+	for _, is := range rows {
+		rs, ok := found[is.Name]
+		switch {
+		case !ok:
+			is.EndedBecause = EndedGone
+		case rs.owner != "" && rs.revision > 0 && rs.revision < newest[rs.owner]:
+			is.EndedBecause = EndedSuperseded
+		case rs.replicas == 0:
+			is.EndedBecause = EndedScaledToZero
+		}
+	}
+}

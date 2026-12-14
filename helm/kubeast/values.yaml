@@ -952,6 +952,18 @@ ai:
   # holds it. Needs no cause mode. Off: the prompt is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   alertWhyOrder: true
+  # With ai.causeDiscovery: a row of the issues answer that only a Warning event made,
+  # about an object of a kind the check reads by its list (Pod, Node, Deployment,
+  # StatefulSet, DaemonSet, PersistentVolumeClaim) that the list does not hold, is over
+  # however recent the event: timing.still is no, it is listed as background stopped
+  # and says ended_because gone. A ReplicaSet row is also over when a newer revision of
+  # its Deployment holds (superseded) or it is scaled to zero (scaled_to_zero); the
+  # ReplicaSets are read once in a namespace that has such a row, and a list the
+  # caller may not read changes nothing. An object the list holds that does not look
+  # failing is read as before, and a new pod that fails for the same reason is a row
+  # of its own. Off: the answer is as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  issuesEndedByObject: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

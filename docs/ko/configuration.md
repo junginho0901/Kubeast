@@ -326,6 +326,9 @@ ai:
                            # 그 값이 낳은 것은 원인에서 증상까지의 사슬로 적게 합니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   alertWhyOrder: false     # (alpha) 채팅 프롬프트가 알림이 왜 안 왔는지를 순서대로 가리게 합니다: 규칙이 울리나, 무음, 그다음 Alertmanager 설정에서 읽은 억제·경로.
                            # 원인은 그 규칙이고 설정을 담은 ConfigMap이 아닙니다. causeMode가 필요 없습니다. 끄면 전과 같습니다
+  issuesEndedByObject: false # (alpha) causeDiscovery와 함께: 이벤트만 만든 issues 행이 목록에 없는 Pod·Node·Deployment·StatefulSet·DaemonSet·PersistentVolumeClaim에 대한 것이면 끝난 것으로 봅니다
+                           # (timing.still no, background stopped, ended_because gone). ReplicaSet 행은 소유 Deployment의 더 새 리비전이 있거나(superseded) 복제 수가 0이면(scaled_to_zero)
+                           # 끝난 것입니다. 읽을 수 없는 목록은 아무것도 바꾸지 않습니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -748,6 +751,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.windowValuesGaugeAverage` | true | alpha | 시험함: `ai.windowValuesScoped` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 줄만 바뀌며(평균으로 낸 순위, 물을 때만 최고점, 지금 값을 물으면 지금 값) 새 글에 숫자·고정 구간·지표 이름이 없고 도구 설명은 그대로이며 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeDefectNamed` | true | alpha | 시험함: 끈 채로는 규칙이 전과 같은 바이트이고, 켜면 호출을 대고 원인을 말하라는 줄 다음에 한 줄이 더해지며 `ai.causeMode` 없이는 아무것도 하지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.alertWhyOrder` | true | alpha | 시험함: 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 Prometheus 줄 바로 다음에 한 줄이 더해지며(`ai.windowValues`가 그 줄에 붙이는 글과는 따로), `ai.causeMode` 없이도 되고 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.issuesEndedByObject` | true | alpha | 시험함: 끈 채로는 이슈 점검의 행·JSON·질의가 전과 같은 바이트이고, `ai.causeDiscovery`와 함께 켜면 이벤트만 만든 행이 그 목록에 없는 객체에 대한 것이면 `gone`(timing.still no, background stopped), ReplicaSet 행은 `superseded` 또는 `scaled_to_zero`가 되며, 목록에 있는 파드와 같은 이유로 실패하는 새 파드는 전과 같고, 읽을 수 없는 ReplicaSet 목록은 아무것도 바꾸지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |

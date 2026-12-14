@@ -412,6 +412,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	askSince(q)
 	askEndpoints(q)
 	askDiscovery(q)
+	askEnded(q)
 	askNamespace(q, namespace)
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err
