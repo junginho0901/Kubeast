@@ -336,6 +336,8 @@ ai:
                            # turns Claude Code has left, counted as Claude Code counts them, and the run after a note is limited by them; nothing without causeMode; off: as before
   causeTimeMatch: false    # (alpha) with causeMode: a cause begins before the symptom and still fails while it goes on, a failure that ended is told apart
                            # and what still fails is looked for, and the check cause_ended notes one that ended; nothing without causeMode; off: as before
+  windowValuesGaugeAverage: false  # (alpha) with windowValuesScoped: a ranking over a window goes by the average over it (a gauge's by avg_over_time, a counter's by rate), the highest
+                           # point only when the question asks for it, and a value asked for now is the value now; nothing without windowValuesScoped; off: as before
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and

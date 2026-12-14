@@ -320,6 +320,8 @@ ai:
                            # 메모 뒤 실행도 그 턴으로 제한됩니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeTimeMatch: false    # (alpha) causeMode와 함께: 원인은 증상보다 먼저 시작하고 증상이 이어지는 동안 계속 실패한다는 규칙을 더하고, 이미 끝난 실패는
                            # 앞 사건으로 따로 적게 하며 지금도 실패하는 것을 찾게 합니다. 점검 cause_ended가 끝난 실패를 알립니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  windowValuesGaugeAverage: false  # (alpha) windowValuesScoped와 함께: 구간의 순위는 구간 평균으로 냅니다(게이지는 avg_over_time, 카운터는 rate). 최고점은 질문이 물을 때만 읽고,
+                           # 지금 값을 물으면 지금 값이 답입니다. windowValuesScoped 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
