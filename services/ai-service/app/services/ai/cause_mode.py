@@ -82,6 +82,18 @@ _EN_CHANGE = re.compile(
     r"(?:^|[.!?;\n][^\S\n]*|\b(?:please|pls|can you|could you|would you|and|then|also|now)\s+)"
     r"(?:restart|delete|remove|scale|roll ?back|rollout|apply|patch|cordon|uncordon|drain|suspend|trigger|annotate|label|"
     r"fix|edit|exec)\b")
+# ai.causeQuestionWider: the same, but a word that the sentence's first verb is followed by in a statement of a state is no request
+# ("Scale-up of web is stuck", "Restart keeps failing").
+_EN_CHANGE_WIDER = re.compile(
+    _EN_CHANGE.pattern[:-2] + r"\b(?!-)(?!\s+(?:of|is|are|was|were|has|have|keeps|started|failed|failing|stuck)\b)")
+# ai.causeQuestionWider: more ways of asking for a cause. "behind" and "어디서" count with a word of a fault in the sentence.
+_EN_WIDER = re.compile(
+    r"\bbottleneck\w*|\bresponsible for\b|\bculprits?\b|\bat fault\b|\bsource of\b|\bwhat (?:makes|made|is making)\b|"
+    r"\bwhat (?:led to|triggered)\b|\b(?:which|what)\b[^.?!\n]{0,60}\b(?:(?:is|are|was|were) )?(?:causing|slowing|blocking|breaking)\b")
+_EN_BEHIND = re.compile(r"\bbehind\b")
+_KO_WIDER = re.compile(
+    r"병목|(?:무엇|뭐|어떤\s?\S+|어느\s?\S+|어디)\s?때문|일으키|유발|야기|탓|주범|(?:느리게|안\s?되게|실패하게)\s?만드")
+_KO_WHERE = re.compile(r"어디서")
 
 _KO_WHY = re.compile(r"왜")
 _KO_FAULT = re.compile(
@@ -109,6 +121,24 @@ def _why_with_fault(sentence: str) -> bool:
     return any(why.search(sentence) and fault.search(sentence) for why, fault in ((_EN_WHY, _EN_FAULT), (_KO_WHY, _KO_FAULT)))
 
 
+def question_wider_on() -> bool:
+    """AI_CAUSE_QUESTION_WIDER (chart ai.causeQuestionWider, off by default) while AI_CAUSE_MODE is on, read with the one
+    switch rule (app/services/switch.py), at each use."""
+    return switch.env_on("AI_CAUSE_QUESTION_WIDER") and on()
+
+
+def _asks_wider(lowered: str, sentences: Sequence[str]) -> bool:
+    """ai.causeQuestionWider: whether the question asks for a cause in one of the wider ways, and is not one that asks for a
+    value, a ranking or a count (value_question's forms, whatever other words it holds)."""
+    from app.services.ai import value_question
+
+    if value_question._EN_VALUE.search(lowered) or value_question._KO_VALUE.search(lowered):
+        return False
+    if _EN_WIDER.search(lowered) or _KO_WIDER.search(lowered):
+        return True
+    return any((_EN_BEHIND.search(s) and _EN_FAULT.search(s)) or (_KO_WHERE.search(s) and _KO_FAULT.search(s)) for s in sentences)
+
+
 def is_cause_question(text: Optional[str]) -> bool:
     """Whether a message asks why something fails or is slow, what the root cause is or what is wrong, or asks for the
     problems of a cluster or namespace (in English or Korean) — and asks for no change: a question that also asks to
@@ -116,11 +146,14 @@ def is_cause_question(text: Optional[str]) -> bool:
     if not isinstance(text, str) or not text.strip():
         return False
     lowered = text.lower()
-    if _EN_CHANGE.search(lowered) or _KO_CHANGE.search(lowered):
+    wider = question_wider_on()
+    if (_EN_CHANGE_WIDER if wider else _EN_CHANGE).search(lowered) or _KO_CHANGE.search(lowered):
         return False
     if _EN_CAUSE.search(lowered) or _KO_CAUSE.search(lowered):
         return True
     sentences = [s for s in _SENTENCES.split(lowered) if s.strip()]
+    if wider and _asks_wider(lowered, sentences):
+        return True
     if any(_BARE_WHY.fullmatch(s.strip()) for s in sentences):  # "it keeps crashing. why?": the why asks about the message
         return _why_with_fault(lowered)
     return any(_why_with_fault(s) for s in sentences)
