@@ -92,7 +92,7 @@ _EN_WIDER = re.compile(
     r"\bwhat (?:led to|triggered)\b|\b(?:which|what)\b[^.?!\n]{0,60}\b(?:(?:is|are|was|were) )?(?:causing|slowing|blocking|breaking)\b")
 _EN_BEHIND = re.compile(r"\bbehind\b")
 _KO_WIDER = re.compile(
-    r"병목|(?:무엇|뭐|어떤\s?\S+|어느\s?\S+|어디)\s?때문|일으키|유발|야기|탓|주범|(?:느리게|안\s?되게|실패하게)\s?만드")
+    r"병목|(?:무엇|뭐|어떤|어느)\s?\S{0,12}\s?때문|어디\s?때문|일으키|유발|야기|탓|주범|(?:느리게|안\s?되게|실패하게)\s?만드")
 _KO_WHERE = re.compile(r"어디서")
 
 _KO_WHY = re.compile(r"왜")

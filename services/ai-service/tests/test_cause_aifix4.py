@@ -578,3 +578,25 @@ async def test_an_answer_that_holds_the_word_in_a_sentence_a_list_or_code_is_the
     api = await chat(monkeypatch, provider="anthropic", replies=api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), (answer, [])),
                      env={KEEP: "true"})
     assert kept(api)["content"].endswith(text) and "note_kept" not in kept(api)["usage"]["cause_checks"]
+
+
+@pytest.mark.parametrize("text", ["어떤!" * 20000, "어느!" * 20000, "어떤 " * 5000, "뭐" * 20000, "which " * 5000, "what " * 5000,
+                                  "restart " * 5000, "!" * 20000, "\n" * 20000, "KEEP_DRAFT " * 3000])
+def test_a_long_repeated_text_is_searched_in_a_short_time(monkeypatch, text):
+    import time
+
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(WIDER, "true")
+    lowered = text.lower()
+    sentences = [s for s in cause_mode._SENTENCES.split(lowered) if s.strip()]
+    start = time.perf_counter()
+    cause_mode._asks_wider(lowered, sentences)
+    cause_mode.is_cause_question(text)
+    cause_mode.is_keep_draft(text)
+    assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize("text", ["이게 어떤 파드 때문이야", "어느 노드 때문에 느려요", "어떤거 때문이야", "무엇 때문이야", "뭐 때문에 느려",
+                                  "어디 때문이야", "api가 느린 건 어떤 설정 때문이야", "shop 지연은 어느 서비스 때문이야", "병목이 어디야"])
+def test_the_korean_because_of_forms_are_still_asked_wider(monkeypatch, text):
+    assert asked(monkeypatch, text, on=True) is True
