@@ -1596,6 +1596,21 @@ tests:
       - notExists:
           path: data.AI_WINDOW_VALUES_SCOPED
 
+  - it: turns the note target only switch on from its value
+    set:
+      ai.causeNoteTargetOnly: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_TARGET_ONLY
+          value: "true"
+
+  - it: renders no key for the note target only switch when it is null
+    set:
+      ai.causeNoteTargetOnly: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_TARGET_ONLY
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
