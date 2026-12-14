@@ -818,6 +818,31 @@ ai:
   # No call or read more. Nothing without causeMode. Off: the notes are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeOneNote: true
+  # With causeMode, in AI Chat and in an alert investigation: when Prometheus
+  # cannot be read the answer says so first, and a latency percentile or a rate
+  # comes from traces_metrics where it is offered. One rule line in the prompt.
+  # Nothing without causeMode. Off: the prompt is as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeMetricsFallback: true
+  # With causeMode, in AI Chat and in an alert investigation: the incident brief
+  # marks a change that the same object's same field followed (changed_again),
+  # that change does not put its candidate first, and one rule line says a change
+  # changed again is no cause of a symptom that goes on after it. Nothing
+  # without causeMode. Off: the brief and the prompt are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeReverted: true
+  # With causeMode, in AI Chat and in an alert investigation: independent reads
+  # go out in one step, and in AI Chat the closing hypotheses block is asked
+  # short. Two rule lines in the prompt. Nothing without causeMode. Off: the
+  # prompt is as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeShortTail: true
+  # With causeMode, in AI Chat: a question that asks for a value, a ranking or a
+  # count and holds no word of a cause (no why, cause or what is wrong) goes the
+  # way it goes without the mode: no incident brief, no notes, no tool limit.
+  # Nothing without causeMode. Off: every cause question goes to the mode as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeValueLight: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
