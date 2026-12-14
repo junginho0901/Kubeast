@@ -927,6 +927,13 @@ ai:
   # Nothing without causeMode. Off: the prompt and the checks are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeTimeMatch: false
+  # With windowValuesScoped: in the trend line's place a ranking over a window goes
+  # by the average over it (a gauge's by avg_over_time, a counter's by rate), the
+  # highest point is read only when the question asks for it or when it is
+  # when something peaked, and a value asked for now is the value now. Nothing
+  # without windowValuesScoped. Off: the trend line is the one windowValuesScoped writes.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  windowValuesGaugeAverage: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

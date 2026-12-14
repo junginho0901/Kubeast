@@ -231,6 +231,9 @@ data:
   {{- if dig "causeTimeMatch" false .Values.ai }}
   AI_CAUSE_TIME_MATCH: "true"
   {{- end }}
+  {{- if dig "windowValuesGaugeAverage" false .Values.ai }}
+  AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
