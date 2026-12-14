@@ -1500,24 +1500,35 @@ async def session_chat_stream(
                     if closing_waits and concluding:  # its waiting line ends before the conclusion's call, not at [DONE]
                         yield _QUEUED_OFF
                     break
-                log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
-                if getattr(api_error, "run_usage", None) is not None:  # a subscription's closing run that failed
-                    usage_acct.add_failed_run(turn_usage, api_error, prompt_chars=call_prompt_chars)
-                written = stream_content if cause is None else cause.shown(stream_content, final=False)
-                await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
-                failed = model_error(service, api_error)
-                if attachments and attachments.images_sent(messages):
-                    failed = attachments_mod.image_error(failed, api_error)
-                yield f"data: {json.dumps(failed, ensure_ascii=False)}\n\n"
-                await _audit_chat_complete(
-                    service, session_id, audit_actor, audit_http,
-                    turn_usage=turn_usage, tool_calls=turn_tool_calls, iterations=iteration,
-                    started=turn_started, finish_reason=None, message_length=0,
-                    result="failure", error=safe_error(api_error), rule_cards=card_kinds,
-                )
-                turn_completed = True
-                yield "data: [DONE]\n\n"
-                return
+                if (cause is not None and note_draft_text is not None and not read_so_far and not isinstance(api_error, asyncio.CancelledError)
+                        and cause_mode.note_keep_draft_on()):
+                    # ai.causeNoteKeepDraft: the call after a note failed: the answer the note was given for stands, as on a
+                    # Claude subscription (above), its text shown as an answer that has ended (below)
+                    from app.services.ai.model_errors import classify
+
+                    log.warning("the call after a note failed; the answer before it stands: %s", safe_error(api_error))
+                    cause.note_run_failed = classify(api_error).kind
+                    stream_content, note_draft_text, shown = note_draft_text, None, 0
+                    collected_tool_calls, last_finish_reason, cause_note = {}, "stop", None
+                else:
+                    log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
+                    if getattr(api_error, "run_usage", None) is not None:  # a subscription's closing run that failed
+                        usage_acct.add_failed_run(turn_usage, api_error, prompt_chars=call_prompt_chars)
+                    written = stream_content if cause is None else cause.shown(stream_content, final=False)
+                    await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
+                    failed = model_error(service, api_error)
+                    if attachments and attachments.images_sent(messages):
+                        failed = attachments_mod.image_error(failed, api_error)
+                    yield f"data: {json.dumps(failed, ensure_ascii=False)}\n\n"
+                    await _audit_chat_complete(
+                        service, session_id, audit_actor, audit_http,
+                        turn_usage=turn_usage, tool_calls=turn_tool_calls, iterations=iteration,
+                        started=turn_started, finish_reason=None, message_length=0,
+                        result="failure", error=safe_error(api_error), rule_cards=card_kinds,
+                    )
+                    turn_completed = True
+                    yield "data: [DONE]\n\n"
+                    return
 
             if cause_note is not None:
                 # ai.causeMode: the answer was not shown; the model reads which axes no call read and what the checks
