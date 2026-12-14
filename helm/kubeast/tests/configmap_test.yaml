@@ -1634,6 +1634,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_TOOL_DISCOVERY
 
+  - it: turns the wider cause question switch on from its value
+    set:
+      ai.causeQuestionWider: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_QUESTION_WIDER
+          value: "true"
+
+  - it: renders no key for the wider cause question switch when it is null
+    set:
+      ai.causeQuestionWider: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_QUESTION_WIDER
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

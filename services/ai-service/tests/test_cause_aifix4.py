@@ -395,3 +395,79 @@ def test_the_chats_turn_offers_the_pairs(monkeypatch):
     turn = cause_mode.chat_turn("Why is the api slow?", ALL_TOOLS)
     assert turn is not None and {"prometheus_metrics", "prometheus_labels", "traces_tags"} <= set(names(turn.tools))
     assert len(turn.tools) == 27
+
+
+# ---- ai.causeQuestionWider -----------------------------------------------------------------------------------------
+
+WIDER = "AI_CAUSE_QUESTION_WIDER"
+WIDER_EN = (
+    "Which component is the bottleneck in the api path?",
+    "Who is responsible for the shop latency spike",
+    "What is behind the web errors?",
+    "Is the api the culprit here?",
+    "What makes the shop page return 502?",
+    "What is the source of the web timeouts",
+    "What led to the api restarts",
+    "Which dependency is slowing the web requests down?",
+    "Is the web cache at fault for the stale pages?",
+    "What triggered the shop pods crash looping?",
+)
+WIDER_KO = (
+    "api 경로의 병목이 어디야?",
+    "shop이 느린 건 무엇 때문이야?",
+    "web 파드가 안 뜨는 건 어떤 설정 때문이야?",
+    "shop 지연을 일으키는 게 뭐야",
+    "api 오류를 유발하는 쪽이 어디야",
+    "web이 안 올라오는 건 설정 탓이야?",
+    "shop 서버 느려진 주범이 뭐야",
+    "어디서 api가 실패하고 있어?",
+    "api를 느리게 만드는 게 뭐야",
+    "web 요청이 야기한 지연이 어느 서비스 때문이야",
+)
+
+
+def asked(monkeypatch, text, *, on):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(WIDER, "true") if on else monkeypatch.delenv(WIDER, raising=False)
+    return cause_mode.is_cause_question(text)
+
+
+@pytest.mark.parametrize("text", WIDER_EN + WIDER_KO)
+def test_the_wider_ways_of_asking_start_the_mode_only_when_on(monkeypatch, text):
+    assert asked(monkeypatch, text, on=True) is True
+    assert asked(monkeypatch, text, on=False) is False  # as the question stood before: no word of a cause in it
+
+
+def test_a_noun_at_the_start_of_a_sentence_is_not_a_change(monkeypatch):
+    text = "Scale-up of web is stuck. What is the root cause?"
+    assert asked(monkeypatch, text, on=False) is False and asked(monkeypatch, text, on=True) is True
+    for text in ("Scale of the web deployment keeps failing, why?", "Restart has failed twice on web. What is wrong?",
+                 "Rollout of api was stuck. What happened?"):
+        assert asked(monkeypatch, text, on=True) is True
+
+
+def test_a_request_for_a_change_is_still_no_cause_question(monkeypatch):
+    for text in ("restart the api pod and tell me why it failed", "Please scale the web deployment up. Why is it slow?",
+                 "Fix the shop deployment, what is the root cause?"):
+        assert asked(monkeypatch, text, on=True) is False
+        assert asked(monkeypatch, text, on=False) is False
+
+
+def test_a_question_for_a_value_or_a_ranking_is_not_started_by_the_wider_words(monkeypatch):
+    for text in ("which pod has the highest CPU usage right now", "지난 15분 동안 p95 지연이 가장 높은 서비스는",
+                 "list the top 5 pods by restarts"):
+        assert asked(monkeypatch, text, on=True) is False
+    # the value forms hold whatever other words the question has
+    assert asked(monkeypatch, "which api pod is the bottleneck by the highest cpu usage", on=True) is False
+
+
+def test_the_words_alone_are_not_enough(monkeypatch):
+    for text in ("The api is behind the shop in the list", "어디서 api 로그를 보나요", "Show the pods of the web namespace"):
+        assert asked(monkeypatch, text, on=True) is False
+
+
+def test_the_wider_switch_needs_the_cause_mode(monkeypatch):
+    monkeypatch.delenv("AI_CAUSE_MODE", raising=False)
+    monkeypatch.setenv(WIDER, "true")
+    assert not cause_mode.question_wider_on()
+    assert cause_mode.is_cause_question(WIDER_EN[0]) is False

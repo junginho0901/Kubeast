@@ -902,6 +902,15 @@ ai:
   # Nothing without causeMode. Off: the tools are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeToolDiscovery: false
+  # With causeMode: more ways of asking for a cause start the mode (a bottleneck,
+  # what is responsible for, behind or where from with a word of a fault, a
+  # culprit, at fault, the source of, what makes, led to or triggered it, which
+  # thing is causing, slowing, blocking or breaking, and their Korean forms). A
+  # question for a value, a ranking or a count does not start it by these words,
+  # and a noun that opens a sentence ("Scale-up of web is stuck") is not taken for
+  # a request for a change. Nothing without causeMode. Off: the questions are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeQuestionWider: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
