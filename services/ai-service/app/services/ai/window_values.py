@@ -35,14 +35,41 @@ def scoped_on() -> bool:
 
 # ai.windowValuesScoped: what TREND_WORDS says of a value over a window, kept to the figure it is about; the highest point in a
 # window, a ranking and the current value are told apart from it, and the source a question names is the source counted.
-SCOPED_TREND_WORDS = (
+_SCOPED_HEAD = (
     " 지난 N분 동안의 분위수·비율·평균 한 값은 그 구간 전체를 한 번에 센 값 하나입니다: 지금 시각의 instant 질의에 구간 길이를 창으로 쓰세요"
     "(예: `histogram_quantile(<분위>, sum by (le) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`). 그 값으로 range 결과의 최고점·마지막 점을 "
     "쓰지 마세요. 어느 대상이 가장 높은지(순위)를 물으면 나눌 레이블을 by에 남기고"
     "(`histogram_quantile(<분위>, sum by (le, <대상 레이블>) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`) 그 위에 topk나 sort_desc를 씁니다. "
-    "그 구간에서 시간상 가장 높았던 값(언제 얼마나 치솟았나)은 range 결과의 최고점이나, 식 위에서는 서브쿼리로 쓴 "
-    "`max_over_time(<식>[<구간>:<간격>])`이 답입니다. "
+)
+_SCOPED_TAIL = (
     "지금·현재의 CPU·메모리와 그 순위는 get_pod_metrics나 get_node_metrics로 읽으세요. range는 추이를 보일 때 씁니다."
+)
+SCOPED_TREND_WORDS = (
+    _SCOPED_HEAD
+    + "그 구간에서 시간상 가장 높았던 값(언제 얼마나 치솟았나)은 range 결과의 최고점이나, 식 위에서는 서브쿼리로 쓴 "
+    "`max_over_time(<식>[<구간>:<간격>])`이 답입니다. "
+    + _SCOPED_TAIL
+)
+
+GAUGE_AVERAGE_ENV = "AI_WINDOW_VALUES_GAUGE_AVERAGE"
+
+
+def gauge_average_on() -> bool:
+    """AI_WINDOW_VALUES_GAUGE_AVERAGE (chart ai.windowValuesGaugeAverage, off by default) while ai.windowValuesScoped is on, at
+    each use."""
+    return switch.env_on(GAUGE_AVERAGE_ENV) and scoped_on()
+
+
+# ai.windowValuesGaugeAverage: in SCOPED_TREND_WORDS' place, a ranking over a window goes by the average over it and the highest
+# point is for a question that asks for it; a value asked for now is the value now.
+GAUGE_AVERAGE_TREND_WORDS = (
+    _SCOPED_HEAD
+    + "질문이 최고점·순간·언제 치솟았는지를 물을 때만 그 구간에서 시간상 가장 높았던 값은 range 결과의 최고점이나, 식 위에서는 서브쿼리로 쓴 "
+    "`max_over_time(<식>[<구간>:<간격>])`이 답입니다. "
+    "그 구간에 가장 많이 쓴 대상(메모리·연결 수 같은 게이지의 순위)은 구간 평균 `avg_over_time(<식>[<구간>])`으로 순위를 내고 지금 값과 맞는지 보세요. "
+    "카운터는 `rate(<식>[<구간>])`로 셉니다. 평균 순위와 최고점 순위가 다르면 평균 순위가 답이고 최고점은 한 줄 덧붙입니다. "
+    "지금·현재의 값과 개수(재시작 수 포함)를 물으면 지금 값이 답이고 구간 증가분은 덧붙임으로만 씁니다. "
+    + _SCOPED_TAIL
 )
 SCOPED_SOURCE_WORDS = (
     " 질문이 셀 출처(트레이스·스팬, 로그, 지표)를 말하면 그 출처로 세고, 말하지 않았을 때만 히스토그램·카운터를 먼저 쓰세요. "
