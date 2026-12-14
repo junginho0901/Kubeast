@@ -1212,6 +1212,9 @@ async def session_chat_stream(
                     # ai.causeNoteKeepDraft: the run after a note that wrote KEEP_DRAFT alone leaves the draft the note was given
                     # for as the answer (below, as at the turn limit), whatever else the run's text holds
                     keep_draft = cause_mode.is_keep_draft(cc_turn.text)
+                if cause is not None:  # ai.causeNoteTurns: the run's turns and the condition that gives no note, for the record
+                    cause.count_run(cc_turn)
+                    cause.skip_gate(waited=waited, cut=cut, keep_draft=keep_draft, empty=not cc_turn.text.strip())
                 note = (cause.note_before_answer(steps_left=steps_left, draft=cc_turn.text)
                         if waited and not cut and cc_turn.text.strip() and not keep_draft else None)
                 if note is None and waited and cc_turn.text.strip() and cause.counter and not keep_draft:
@@ -1468,6 +1471,8 @@ async def session_chat_stream(
                         # answer, whatever else the text holds, as the first draft is when the second check keeps it (below)
                         stream_content, note_draft_text, kept_draft_here = note_draft_text, None, True
                         cause.note_kept = True
+                    if cause_hold and not collected_tool_calls:  # ai.causeNoteTurns: the condition that gives no note, for the record
+                        cause.skip_gate(cut=last_finish_reason == "length", keep_draft=kept_draft_here, empty=not stream_content.strip())
                     if (cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip()
                             and not kept_draft_here):
                         cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
