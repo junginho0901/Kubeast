@@ -192,6 +192,26 @@ def test_a_change_with_a_value_and_no_field_is_compared_by_its_value():
     assert marked(change(KEY, 0, [], "scaled", "3", "1"), change(KEY, 6, [], "scaled", "1", "2")) == [(True, False), (False, False)]
 
 
+def test_a_change_applied_again_after_a_revert_is_not_reverted():
+    a, b, c = change(KEY, 0, ["image: v1 → v2"]), change(KEY, 3, ["image: v2 → v1"]), change(KEY, 9, ["image: v1 → v2"])
+    # a was undone by b and applied again by c: the field ends as a left it; b was undone by c
+    assert marked(a, b, c) == [(True, False), (True, True), (False, False)]
+    assert a.again == b.when
+
+
+def test_a_change_undone_in_two_steps_is_reverted():
+    a, b, c = change(KEY, 0, ["image: v1 → v2"]), change(KEY, 3, ["image: v2 → v3"]), change(KEY, 9, ["image: v3 → v1"])
+    assert marked(a, b, c) == [(True, True), (True, False), (False, False)]
+
+
+def test_a_scale_row_with_no_from_is_marked_changed_again_but_never_reverted():
+    a, b = change(KEY, 0, [], "scaled", None, "0"), change(KEY, 6, [], "scaled", None, "1")
+    assert marked(a, b) == [(True, False), (False, False)]
+    assert "reverted" not in a.shown(T0) and "changed_again" in a.shown(T0)
+    # a later row with no `to` either: nothing to compare, nothing marked
+    assert marked(change(KEY, 0, [], "scaled"), change(KEY, 6, [], "scaled")) == [(False, False)] * 2
+
+
 def test_only_a_reverted_change_loses_its_promotion_and_only_at_the_promoting_tier(mode, monkeypatch):
     entry = cause_brief.Entry({"kind": "Deployment", "namespace": "shop", "name": "api"}, 0, True)
     first = change(KEY, 0, ["replicas: 1 → 0"])
