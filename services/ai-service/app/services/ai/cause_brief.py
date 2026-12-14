@@ -430,9 +430,12 @@ class Change:
     note: str = ""
     source: str = ""          # changes | changed_near | rollouts
     relation: str = ""        # changed_near's own relation to its row
+    again: Optional[datetime] = None  # ai.causeReverted: when the same object's same field was changed next (mark_changed_again)
 
     def shown(self, start: Optional[datetime], link: str = "") -> dict:
         out: dict[str, Any] = {"when": _stamp(self.when) if self.when else None, "object": _said(self.key), "what": self.what}
+        if self.again is not None:
+            out["changed_again"] = _stamp(self.again)
         if self.by:
             out["by"] = self.by
         if self.fields:
@@ -443,6 +446,22 @@ class Change:
             out["link"] = link
         out["from_start"] = from_start(self.when, start)
         return out
+
+
+def _field_names(ch: Change) -> frozenset:
+    return frozenset(line.split(":", 1)[0] for line in ch.fields) or frozenset((ch.what,))
+
+
+def mark_changed_again(changes: Sequence[Change]) -> None:
+    """ai.causeReverted: sets `again` on each change that a later change of the same object (and, where both name fields,
+    of one of the same fields) followed, to the time of the next such change; a change with no time is not marked."""
+    for ch in changes:
+        if ch.when is None:
+            continue
+        names = _field_names(ch)
+        later = [o.when for o in changes if o is not ch and o.key == ch.key and o.when is not None and o.when > ch.when
+                 and names & _field_names(o)]
+        ch.again = min(later) if later else None
 
 
 def _keys(label: str, keys: Any) -> str:
@@ -581,7 +600,11 @@ class Candidate:
     def linked_before(self, within: timedelta) -> bool:
         if self.start is None:
             return False
-        return any(ch.when is not None and self.start - within <= ch.when <= self.start + SLACK for ch, _ in self.changes)
+        from app.services.ai import cause_prompt_lines
+
+        skip_again = cause_prompt_lines.reverted_on()  # ai.causeReverted: a change changed again does not promote
+        return any(ch.when is not None and self.start - within <= ch.when <= self.start + SLACK
+                   and not (skip_again and ch.again is not None) for ch, _ in self.changes)
 
 
 def _owns_pod(key: tuple[str, str, str], pod: str) -> bool:
@@ -1243,6 +1266,10 @@ class Plan:
         the issue check orders them. The rest are symptoms."""
         pool = [e for e in self.entries if self._kept(e)]
         changes, near = self._changes()
+        from app.services.ai import cause_prompt_lines
+
+        if cause_prompt_lines.reverted_on():  # ai.causeReverted: mark a change the same object's field followed
+            mark_changed_again([*changes, *(ch for _, ch in near)])
         warnings = self._warnings()
         cands: list[Candidate] = []
         for e in pool:

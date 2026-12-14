@@ -670,6 +670,7 @@ class Turn:
     language: str = ""  # the question's language ("Korean"/"English"), named in `language_line` (AI Chat only)
     lean_skipped: bool = False  # ai.causeLeanNote skipped the note of a draft that stands (recorded only then)
     lean_traces_only: bool = False  # ai.causeLeanNote gave the note of the traces alone (recorded only then)
+    one_note_skipped: bool = False  # ai.causeOneNote left out a note of unread axes or objects alone (recorded only then)
     noted_ledger: list = field(default_factory=list)  # cause_ledger.kinds the note named
     kept_ledger: Optional[dict] = None  # cause_ledger.record of the answer the loop ended with
     outside: frozenset = frozenset()  # the axes a grant limited to namespaces cannot read (outside_grant)
@@ -865,6 +866,7 @@ class Turn:
         if not unread and not objects and not found and not open_lines:
             return None
         if not found and not open_lines and one_note_on():
+            self.one_note_skipped = True
             return None  # ai.causeOneNote: an axis or an object no call read is no reason for a note alone, it reruns the answer
         lean = _lean_note_on()
         if lean and not found and not open_lines and draft is not None:
@@ -972,6 +974,8 @@ class Turn:
             out["lean_skipped"] = True
         if self.lean_traces_only:
             out["lean_traces_only"] = True
+        if self.one_note_skipped:  # only with ai.causeOneNote
+            out["one_note_skipped"] = True
         if self.outside:  # a grant limited to namespaces that leaves these out: not asked for, not counted as unread
             out["outside_grant"] = [a for a in AXES if a in self.outside]
         if self.path_objects:  # kinds of state and counts only, no name
@@ -1070,6 +1074,10 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     counted, the prompt saying so after its rules."""
     if not on() or not tools or not is_cause_question(message):
         return None
+    from app.services.ai import value_question
+
+    if value_question.light(message):  # ai.causeValueLight: a value, a ranking or a count goes without the mode
+        return None
     from app.services.ai import prompts
     from app.services.ai.language import detect_response_language
 
@@ -1089,6 +1097,10 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
 
     if trace_rule := trace_first.rule_for(offered):  # ai.causeTraceFirst
         prompt = prompt.replace(RULES, RULES + trace_rule, 1)
+    from app.services.ai import cause_prompt_lines
+
+    if lines := cause_prompt_lines.rules():  # ai.causeMetricsFallback, ai.causeReverted, ai.causeShortTail
+        prompt = prompt.replace(RULES, RULES + lines, 1)
     if _read_scope_on():  # ai.causeReadScope: what a result does not show is written as inferred
         from app.services.ai import read_scope
 
@@ -1096,6 +1108,8 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     # ai.causeNaming's second look at an rca block follows the chat's answer (ai/cause_check.py)
     from app.services.ai.cause_brief import path_on, question_names
 
+    if closing := cause_prompt_lines.tail():  # ai.causeShortTail: the closing block short
+        prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + closing, 1)
     path = path_on()
     if path:  # ai.causeBriefPath: one hypothesis on the request path, closable from call 0
         rule = PATH_RULE_OPEN if _path_objects_on() else PATH_RULE

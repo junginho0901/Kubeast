@@ -288,6 +288,15 @@ ai:
                            # 때만 메모가 나가며 읽지 않은 축도 그 안에 담깁니다. 두 번째 확인(causeCounterCheck)은 메모를 주지 않았을
                            # 때만 옵니다. 메모마다 모든 도구 결과를 다시 보내는 실행이 하나 더 듭니다. 호출이나 읽기를 더하지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 메모는 전과 같습니다
+  causeMetricsFallback: false  # (alpha) causeMode와 함께: Prometheus를 읽지 못하면 답이 그 사실을 먼저 말하고, 지연 분위수나 비율은
+                           # 제공되는 곳에서 traces_metrics로 셉니다. 규칙 한 줄. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  causeReverted: false     # (alpha) causeMode와 함께: 사건 브리프가 같은 객체의 같은 필드가 그 뒤 다시 바뀐 변경에 changed_again을 표시하고,
+                           # 그 변경은 후보를 맨 앞에 올리지 않으며, 그 뒤에도 계속되는 증상의 원인이 될 수 없다는 규칙 한 줄이 들어갑니다.
+                           # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  causeShortTail: false    # (alpha) causeMode와 함께: 서로 기대지 않는 읽기는 한 단계에 묶어 부르고, 채팅에서는 끝의 가설 블록을 짧게 씁니다.
+                           # 규칙 두 줄. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  causeValueLight: false   # (alpha) causeMode와 함께, 채팅에서: 값, 순위, 개수를 묻고 원인을 뜻하는 말이 없는 질문은 모드 없이 처리합니다
+                           # (브리프, 메모, 도구 상한 없음). causeMode 없이는 아무것도 안 합니다. 끄면 원인 질문은 전과 같이 모드로 갑니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -692,6 +701,10 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeNoiseGuard` | false | alpha | `ai.causeMode`를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeTraceFirst` | false | alpha | `ai.causeMode`와 트레이스 저장소를 켠 채팅과 알림 조사 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.causeOneNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고, 켜면 메모는 최대 한 번이며 읽지 않은 축이나 객체만 있는 메모는 없고 두 번째 확인은 메모를 주지 않았을 때만 옵니다(메모 규칙 단위 시험). 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, kind 개발 환경에서의 실행 |
+| `ai.causeMetricsFallback` | false | alpha | 시험함: 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 모드 규칙 뒤에 규칙 한 줄이 붙습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeReverted` | false | alpha | 시험함: 끈 채로는 브리프와 프롬프트가 전과 같고, 켜면 같은 필드가 그 뒤 다시 바뀐 변경에 표시가 붙고 그 후보를 앞세우지 않습니다(만든 변경으로 단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeShortTail` | false | alpha | 시험함: 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 규칙 두 줄이 붙습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, 저장된 답의 출력 크기 |
+| `ai.causeValueLight` | false | alpha | 시험함: 끈 채로는 원인 질문이 모두 모드로 가고, 켜면 값을 묻는 질문 31개와 원인을 뜻하는 말이 든 질문 30개가 갈립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
