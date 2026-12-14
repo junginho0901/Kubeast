@@ -310,3 +310,88 @@ async def test_with_an_api_key_a_call_that_writes_the_answer_again_is_what_it_wa
                                                                             (FINAL, []), (FINAL, [])))
     assert kept(on)["content"] == kept(off)["content"] and kept(on)["content"].endswith(FINAL)
     assert "note_kept" not in kept(on)["usage"]["cause_checks"]
+
+
+# ---- ai.causeToolDiscovery -----------------------------------------------------------------------------------------
+
+DISCOVERY = "AI_CAUSE_TOOL_DISCOVERY"
+
+
+def names(tools):
+    return [t["function"]["name"] for t in tools]
+
+
+def kinds(*prefixes):
+    return [t for t in ALL_TOOLS if not names([t])[0].startswith(("prometheus_", "traces_", "loki_"))
+            or names([t])[0].startswith(prefixes)]
+
+
+def picked(monkeypatch, tools, on):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(DISCOVERY, "true") if on else monkeypatch.delenv(DISCOVERY, raising=False)
+    return names(cause_mode.pick_tools(tools))
+
+
+def test_with_every_tool_the_pairs_come_with_their_query_tools_past_the_limit(monkeypatch):
+    off = picked(monkeypatch, ALL_TOOLS, False)
+    on = picked(monkeypatch, ALL_TOOLS, True)
+    assert len(off) == cause_mode.TOOL_LIMIT and len(on) == len(off) + 3 <= cause_mode.TOOL_LIMIT + 3 == 27
+    assert set(off) < set(on) and set(on) - set(off) == {"prometheus_metrics", "prometheus_labels", "traces_tags"}
+    assert "prometheus_query" in off and "traces_search" in off
+
+
+def test_the_offered_order_is_the_order_the_tools_had(monkeypatch):
+    on = picked(monkeypatch, ALL_TOOLS, True)
+    assert on == [n for n in names(ALL_TOOLS) if n in on]
+
+
+def test_without_the_query_tools_nothing_is_added(monkeypatch):
+    base = kinds()
+    assert picked(monkeypatch, base, True) == picked(monkeypatch, base, False)
+
+
+def test_with_prometheus_or_traces_alone_only_their_pairs_come(monkeypatch):
+    prom = kinds("prometheus_")
+    assert set(picked(monkeypatch, prom, True)) - set(picked(monkeypatch, prom, False)) <= {"prometheus_metrics", "prometheus_labels"}
+    traces = kinds("traces_")
+    assert set(picked(monkeypatch, traces, True)) - set(picked(monkeypatch, traces, False)) <= {"traces_tags"}
+    assert "traces_tags" in picked(monkeypatch, traces, True)
+    assert "prometheus_metrics" in picked(monkeypatch, prom, True)
+
+
+def test_a_pair_the_gates_left_out_is_not_added_and_a_query_tool_not_chosen_adds_none(monkeypatch):
+    rest = [t for t in ALL_TOOLS if names([t])[0] not in ("prometheus_labels", "traces_tags")]
+    assert set(picked(monkeypatch, rest, True)) - set(picked(monkeypatch, rest, False)) == {"prometheus_metrics"}
+    no_query = [t for t in ALL_TOOLS if names([t])[0] not in ("prometheus_query", "traces_search")]
+    assert not set(picked(monkeypatch, no_query, True)) & {"prometheus_query", "traces_search"}
+    added = set(picked(monkeypatch, no_query, True)) - set(picked(monkeypatch, no_query, False))
+    assert added <= {"loki_labels"}  # the slots the two left free went to loki_query, which brings its pair
+
+
+def test_a_loki_query_chosen_brings_loki_labels_and_none_chosen_brings_none(monkeypatch):
+    base = [t for t in ALL_TOOLS if names([t])[0] in ("loki_query", "loki_labels", "issues")]
+    assert picked(monkeypatch, base, False) == picked(monkeypatch, base, True)  # both already offered
+    only = [t for t in ALL_TOOLS if names([t])[0] in ("loki_query", "issues")]
+    assert picked(monkeypatch, only, True) == picked(monkeypatch, only, False)  # the pair is not offered: not added
+
+
+def test_trace_first_and_the_pair_add_traces_tags_once(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
+    on = picked(monkeypatch, ALL_TOOLS, True)
+    assert on.count("traces_tags") == 1 and len(on) <= cause_mode.TOOL_LIMIT + 3
+
+
+def test_off_the_list_is_the_list_it_was_and_the_switch_needs_the_cause_mode(monkeypatch):
+    monkeypatch.setenv(DISCOVERY, "true")
+    assert not cause_mode.tool_discovery_on()
+    monkeypatch.delenv(DISCOVERY)
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    assert len(cause_mode.pick_tools(ALL_TOOLS)) == cause_mode.TOOL_LIMIT
+
+
+def test_the_chats_turn_offers_the_pairs(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(DISCOVERY, "true")
+    turn = cause_mode.chat_turn("Why is the api slow?", ALL_TOOLS)
+    assert turn is not None and {"prometheus_metrics", "prometheus_labels", "traces_tags"} <= set(names(turn.tools))
+    assert len(turn.tools) == 27

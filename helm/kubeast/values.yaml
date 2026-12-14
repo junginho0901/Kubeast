@@ -895,6 +895,13 @@ ai:
   # Off: the note asks for the whole answer as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoteKeepDraft: true
+  # With causeMode: when prometheus_query is among the tools the mode offers,
+  # prometheus_metrics and prometheus_labels come with it, traces_tags with
+  # traces_search and loki_labels with loki_query, where they are offered at all,
+  # past the 24-tool limit (at most 3 more). No other tool is left out.
+  # Nothing without causeMode. Off: the tools are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeToolDiscovery: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
