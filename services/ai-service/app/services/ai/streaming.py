@@ -1206,17 +1206,8 @@ async def session_chat_stream(
                 if (cause is not None and transcript and not again_run and not draft_run and cc_turn.finish_reason == "stop"
                         and cause_mode.note_keep_draft_on()):
                     # ai.causeNoteKeepDraft: the run after a note that wrote KEEP_DRAFT alone leaves the draft the note was given
-                    # for as the answer (below, as at the turn limit); beside other text the line goes and the rest is the answer
+                    # for as the answer (below, as at the turn limit), whatever else the run's text holds
                     keep_draft = cause_mode.is_keep_draft(cc_turn.text)
-                    if not keep_draft and cause_mode.KEEP_DRAFT in cc_turn.text:
-                        cleaned = cause_mode.without_keep_draft_line(cc_turn.text)
-                        if cleaned != cc_turn.text:
-                            cc_turn.text = cleaned
-                            if cc_turn.parts and cc_turn.parts[-1][0] == "text":
-                                cc_turn.parts = [*cc_turn.parts[:-1], ("text", cleaned)]
-                            if screen is not None:
-                                screen.text = cause_mode.without_keep_draft_line(screen.text)
-                                screen.at = min(screen.at, len(screen.text))
                 note = (cause.note_before_answer(steps_left=max_turns() - turns_before - used, draft=cc_turn.text)
                         if waited and not cut and cc_turn.text.strip() and not keep_draft else None)
                 if note is None and waited and cc_turn.text.strip() and cause.counter and not keep_draft:
@@ -1466,12 +1457,10 @@ async def session_chat_stream(
                     kept_draft_here = False
                     if (cause_hold and not collected_tool_calls and last_finish_reason != "length" and note_draft_text is not None
                             and cause_mode.note_keep_draft_on() and cause_mode.is_keep_draft(stream_content)):
-                        # ai.causeNoteKeepDraft: the call after a note wrote KEEP_DRAFT alone: the draft the note was given for
-                        # is the answer, as the first draft is when the second check keeps it (below)
+                        # ai.causeNoteKeepDraft: the call after a note wrote KEEP_DRAFT: the draft the note was given for is the
+                        # answer, whatever else the text holds, as the first draft is when the second check keeps it (below)
                         stream_content, note_draft_text, kept_draft_here = note_draft_text, None, True
                         cause.note_kept = True
-                    elif note_draft_text is not None and cause_mode.note_keep_draft_on() and not collected_tool_calls:
-                        stream_content = cause_mode.without_keep_draft_line(stream_content)  # beside other text the line goes
                     if (cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip()
                             and not kept_draft_here):
                         cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
