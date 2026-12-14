@@ -1234,8 +1234,15 @@ async def session_chat_stream(
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
                 usage_acct.add_usage(turn_usage, cc_turn.usage, prompt_chars=cc_prompt_chars)
                 turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
+                # one usage line per model response, as the API-key path gives one per call; their sum is the run's usage
+                # (turn_usage above), which is no line of its own, so a reader that adds the lines counts each token once
+                for n, call_usage in enumerate(cc_turn.calls or ([cc_turn.usage] if cc_turn.usage is not None else []), 1):
+                    chars = cc_prompt_chars if n == 1 else 0  # the run's request is sent once
+                    yield f"data: {json.dumps({'usage_phase': f'claude_code_call_{turns_before + n}', 'usage': usage_acct.usage_event(call_usage, prompt_chars=chars)}, ensure_ascii=False)}\n\n"
                 if cc_turn.usage is not None:
-                    yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
+                    # the run's total stays as a line of its own, under `run_usage` and with no `usage`, so a reader that
+                    # sums the `usage` of every line counts each token once
+                    yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'run_usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
                 if (note is None and again is None and kept_run and not draft_run and cc_turn.finish_reason == "max_turns"
                         and cause.may_note() and noise_guard.reserve(cause)):
                     # ai.causeNoiseGuard: a run stopped at a limit that keeps the check its turns, with no answer; one run

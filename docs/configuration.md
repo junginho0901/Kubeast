@@ -298,6 +298,11 @@ ai:
                            # seen the draft and ask for the whole answer again, the cause first, then the chain, then the evidence (an
                            # investigation's report again under its own headings); no call or read more; nothing without causeMode; off: the
                            # notes are as before
+  causeOneNote: false      # (alpha) with causeMode, in AI Chat and in an alert investigation: one note before an answer at most (two
+                           # without it), and none for axes no call read, or objects of the way not opened, alone; a note comes only for what
+                           # the checks found or a hypothesis left open, with the unread axes in it, and the second check (causeCounterCheck)
+                           # comes only while no note was given; each note is one more run that sends every tool result again; no call or
+                           # read more; nothing without causeMode; off: the notes are as before
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and
@@ -314,7 +319,7 @@ ai:
                            # (features.md); off: as before
   causeMode: false         # (alpha) true: a question of AI Chat that asks why something fails or is slow, its root cause or what is wrong, or
                            # for the problems of a cluster or namespace, and every alert investigation: no "few calls, one source, stop
-                           # searching" lines, a short rule to gather evidence from several places, at most 20 read tools, the places
+                           # searching" lines, a short rule to gather evidence from several places, at most 24 read tools, the places
                            # each call read counted by code and, once before the answer, the places no call read named to the model
                            # (one model call more at least; that answer appears when it is finished). The saved answer keeps them in
                            # its usage (cause_axes), an investigation in its result. k8s_find_resource's answer of nothing found says
@@ -701,13 +706,14 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.faultOnset` | true | alpha | The AI evaluation (chat and `--alerts`) with it off and on, with and without `ai.causeQuestions`, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNaming` | false | alpha | The AI evaluation with it off and on, chat and alert investigations (`scripts/ai-eval.py --alerts`), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.edgeGap` | false | alpha | The AI evaluation with it off and on (with `features.callGraph` on), chat and alert investigations, the planted instruction cases with it on, and a run on the kind dev install with it on |
-| `ai.causeCounterCheck` | true | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the answers it turned from right to wrong counted apart, the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeCounterCheck` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the answers it turned from right to wrong counted apart, the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeBriefPath` | true | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causePathObjects` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.decisiveLines` | false | alpha | The AI evaluation with it off and on (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeReadScope` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeNoiseGuard` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.causeTraceFirst` | false | alpha | The AI evaluation with it off and on beside `ai.causeMode` and a trace store (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
+| `ai.causeOneNote` | true | alpha | Tested: with it off the notes are the bytes they were; with it on one note at most, none for unread axes or objects alone, the second check only while no note was given (unit tests of the note rules). Not yet: the AI evaluation with it off and on, a run on the kind dev install |
 | `ai.causeLeanNote` | true | alpha | Tested: the notes with it off are the bytes they were in AI Chat's API-key loop, on a Claude subscription and in an alert investigation, and with it on the note is skipped or asks for the whole answer as described in the API-key loop and on a Claude subscription. Not yet: the AI evaluation with it off and on, alert investigations with it on, the planted instruction cases with it on, a run on the kind dev install |
 | `ai.traceInsights` | false | alpha | The AI evaluation with it off and on where a trace store exists (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.alertRouting` | false | alpha | The AI evaluation with it off and on beside `features.alertStore` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |

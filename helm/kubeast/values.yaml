@@ -735,7 +735,7 @@ ai:
   # answer's usage keeps what it said (cause_counter). Nothing without
   # causeMode. Off: no call more, as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeCounterCheck: true
+  causeCounterCheck: false
   # With causeMode: the objects on the symptom's way that the results so far
   # name (the Service in front of the failing pods, the Services it calls and
   # their workloads' logs, the failing workload's spec, the admission webhook
@@ -809,6 +809,15 @@ ai:
   # No call or read more. Nothing without causeMode. Off: the notes are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeLeanNote: true
+  # With causeMode, in AI Chat and in an alert investigation: one note before an
+  # answer at most (two without it), and none for axes no call read, or objects
+  # of the way not opened, alone: a note comes only for what the checks found or
+  # a hypothesis left open, with the unread axes in it. The second check
+  # (causeCounterCheck) is one of the notes, so it comes only while none is given.
+  # Each note is one more run that sends every tool result again.
+  # No call or read more. Nothing without causeMode. Off: the notes are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeOneNote: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
