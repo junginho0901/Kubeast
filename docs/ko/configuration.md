@@ -308,7 +308,7 @@ ai:
                            # 지금의 CPU·메모리(get_pod_metrics, get_node_metrics)와 구분하고, 질문이 말한 출처로 셉니다.
                            # windowValues 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeNoteTargetOnly: false  # (alpha) causeMode, causeOneNote와 함께: 주 원인을 의심하는 점검이나 주 원인이 없거나 원인이 아니거나 둘인 가설 블록에만
-                           # 메모를 줍니다. 거른 종류는 note_skipped에 남습니다. causeOneNote 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+                           # 메모를 줍니다. 거른 종류는 메모가 없으면 note_skipped에, 메모가 서면 note_dropped에 남습니다. causeOneNote 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeNoteKeepDraft: false  # (alpha) causeMode와 함께: 확인한 것이 원인, 원인에서 증상까지의 사슬, 그 객체에서 무엇이 잘못됐는지를 바꿀 때만 메모가 답 전체를
                            # 다시 쓰게 하고, 아니면 KEEP_DRAFT 한 단어만 쓰게 해 초안이 답으로 섭니다(기록 note_kept). 보고서용 메모는 그대로. 끄면 전과 같습니다
   causeToolDiscovery: false  # (alpha) causeMode와 함께: prometheus_query가 뽑히면 prometheus_metrics·prometheus_labels, traces_search엔 traces_tags,
