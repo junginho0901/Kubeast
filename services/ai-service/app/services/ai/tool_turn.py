@@ -162,6 +162,8 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
         if not calls:
             out.answer = openai_compatible.text(msg.content).strip()
             out.finish_reason = _finish(resp)
+            if cause is not None and not final:  # ai.causeNoteTurns: the condition that gives no note, for the record
+                cause.skip_gate(cut=out.finish_reason == "length", empty=not out.answer)
             if cause is not None and not final and out.answer and out.finish_reason != "length" and \
                     (note := cause.note_before_answer(steps_left=max_steps - step, draft=out.answer)):
                 # ai.causeMode: this answer is not kept; the model reads which axes no call read and what the checks found
@@ -283,6 +285,9 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them;
         # a report cut at its length gets no note, as with an API key
         left = max_steps - (cc_before + cc.cc_turns if counted_cc else turns_before + cc.turns)
+        if cause is not None:  # ai.causeNoteTurns: the run's turns and the condition that gives no note, for the record
+            cause.count_run(cc)
+            cause.skip_gate(cut=out.finish_reason == "length", empty=not out.answer)
         note = (cause.note_before_answer(steps_left=left, draft=out.answer)
                 if cause is not None and out.answer and out.finish_reason != "length" else None)
         if note is None:
