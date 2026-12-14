@@ -324,6 +324,8 @@ ai:
                            # 지금 값을 물으면 지금 값이 답입니다. windowValuesScoped 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeDefectNamed: false  # (alpha) causeMode와 함께: 원인 객체에서 무엇이 잘못됐는지는 거기서 틀린 값(env 값, 명령, 프로브, 한도, 포트, DNS 설정, 없는 키를 가리키는 참조)으로 말하게 하고,
                            # 그 값이 낳은 것은 원인에서 증상까지의 사슬로 적게 합니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  alertWhyOrder: false     # (alpha) 채팅 프롬프트가 알림이 왜 안 왔는지를 순서대로 가리게 합니다: 규칙이 울리나, 무음, 그다음 Alertmanager 설정에서 읽은 억제·경로.
+                           # 원인은 그 규칙이고 설정을 담은 ConfigMap이 아닙니다. causeMode가 필요 없습니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -744,6 +746,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeTimeMatch` | false | alpha | 시험함: 끈 채로는 프롬프트와 점검이 전과 같은 바이트이고, 켜면 규칙의 두 자리가 바뀌며 `cause_ended`가 새 리비전과 Ready 파드가 뒤따르거나 마지막 흔적이 가장 늦은 읽기보다 5분을 넘게 앞선 끝난 실패를 알리고, 계속되는 실패, 5분보다 덜 앞선 것, 파드가 Ready가 아닌 것은 알리지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.windowValuesGaugeAverage` | false | alpha | 시험함: `ai.windowValuesScoped` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 줄만 바뀌며(평균으로 낸 순위, 묻을 때만 최고점, 지금 값을 물으면 지금 값) 새 글에 숫자·고정 구간·지표 이름이 없고 도구 설명은 그대로이며 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeDefectNamed` | false | alpha | 시험함: 끈 채로는 규칙이 전과 같은 바이트이고, 켜면 호출을 대고 원인을 말하라는 줄 다음에 한 줄이 더해지며 `ai.causeMode` 없이는 아무것도 하지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.alertWhyOrder` | false | alpha | 시험함: 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 Prometheus 줄 바로 다음에 한 줄이 더해지며(`ai.windowValues`가 그 줄에 붙이는 글과는 따로), `ai.causeMode` 없이도 되고 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |

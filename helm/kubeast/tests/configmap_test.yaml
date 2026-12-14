@@ -1709,6 +1709,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_DEFECT_NAMED
 
+  - it: turns the alert why order switch on from its value
+    set:
+      ai.alertWhyOrder: true
+    asserts:
+      - equal:
+          path: data.AI_ALERT_WHY_ORDER
+          value: "true"
+
+  - it: renders no key for the alert why order switch when it is null
+    set:
+      ai.alertWhyOrder: null
+    asserts:
+      - notExists:
+          path: data.AI_ALERT_WHY_ORDER
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
