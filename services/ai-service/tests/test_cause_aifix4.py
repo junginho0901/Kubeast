@@ -162,3 +162,151 @@ def test_target_only_needs_the_cause_mode(monkeypatch):
     monkeypatch.setenv("AI_CAUSE_NOTE_TARGET_ONLY", "true")
     monkeypatch.setenv("AI_CAUSE_ONE_NOTE", "true")
     assert not cause_mode.note_target_only_on()
+
+
+# ---- ai.causeNoteKeepDraft -----------------------------------------------------------------------------------------
+
+import pytest_asyncio  # noqa: E402,F401
+from app.services.ai import lean_note  # noqa: E402
+from tests.test_cause_mode_subscription import (CHECKING, DESCRIBE, DESCRIBE_2, DRAFT, FINAL, ClaudeCode, api_replies, chat,  # noqa: E402
+                                                kept, notes_of)
+
+KEEP = "AI_CAUSE_NOTE_KEEP_DRAFT"
+KEEP_RUNS = ([(CHECKING, [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), ("KEEP_DRAFT", [])])
+
+
+def lines_of(turn, prefix):
+    return [e for e in turn.events if isinstance(e, dict) and str(e.get("usage_phase", "")).startswith(prefix)]
+
+
+@pytest.mark.parametrize("text", ["KEEP_DRAFT", "  KEEP_DRAFT\n", "`KEEP_DRAFT`", "KEEP_DRAFT.", "`KEEP_DRAFT`.", "\n\nKEEP_DRAFT. \n"])
+def test_a_run_with_only_the_word_keeps_the_draft(text):
+    assert cause_mode.is_keep_draft(text)
+
+
+@pytest.mark.parametrize("text", ["", "KEEP_DRAFT is right", "keep_draft", "KEEP_DRAFT\nThe cause is x.", "``KEEP_DRAFT``", "x KEEP_DRAFT"])
+def test_a_run_with_more_than_the_word_does_not(text):
+    assert not cause_mode.is_keep_draft(text)
+
+
+def test_the_word_beside_other_text_goes_and_the_rest_stays():
+    assert cause_mode.without_keep_draft_line("KEEP_DRAFT\nThe cause is x.") == "The cause is x."
+    assert cause_mode.without_keep_draft_line("The cause is x.\n`KEEP_DRAFT`\nBecause y.") == "The cause is x.\nBecause y."
+    assert cause_mode.without_keep_draft_line("The cause is x.") == "The cause is x."
+
+
+@pytest.mark.parametrize("report", [False, True])
+@pytest.mark.parametrize("whole", [False, True])
+def test_the_notes_end_sentence_changes_only_on_and_not_for_a_report(monkeypatch, whole, report):
+    def text():
+        return cause_mode.note_text(["dns"], {"k8s_get_resources"}, report=report, checks="- c line", whole=whole)
+
+    off = text()
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    assert text() == off
+    monkeypatch.setenv(KEEP, "true")
+    on = text()
+    if report:
+        assert on == off
+    else:
+        assert on != off and "KEEP_DRAFT" in on and "KEEP_DRAFT" not in off
+        assert "write your whole answer" in on
+    monkeypatch.delenv("AI_CAUSE_MODE")
+    assert text() == off  # nothing without the cause mode
+
+
+def test_the_form_sentence_stays_with_the_keep_draft_sentence(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(KEEP, "true")
+    monkeypatch.setenv("AI_CAUSE_NOTE_KEEPS_FORM", "true")
+    for whole in (False, True):
+        text = cause_mode.note_text(["dns"], {"k8s_get_resources"}, whole=whole)
+        assert lean_note.KEEPS_FORM in text and text.index("KEEP_DRAFT") < text.index(lean_note.KEEPS_FORM)
+
+
+def test_the_second_checks_note_is_not_changed(monkeypatch):
+    from app.services.ai import cause_counter
+
+    verdict = {"verdict": "refuted", "call": 2}
+    off = cause_counter.note(verdict, "Deployment/shop/api", whole=True)
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(KEEP, "true")
+    assert cause_counter.note(verdict, "Deployment/shop/api", whole=True) == off
+
+
+@pytest.mark.asyncio
+async def test_a_run_that_writes_keep_draft_leaves_the_draft_as_the_answer(monkeypatch):
+    cc = ClaudeCode(*KEEP_RUNS)
+    turn = await chat(monkeypatch, cc=cc, limit=6, env={KEEP: "true"})
+    assert turn.sent == []
+    row = kept(turn)
+    assert row["content"].endswith(DRAFT) and "KEEP_DRAFT" not in row["content"]
+    assert row["usage"]["cause_checks"]["note_kept"] is True
+    shown = "".join(e["content"] for e in turn.events if isinstance(e, dict) and "content" in e)
+    assert "KEEP_DRAFT" not in shown and DRAFT in shown
+    assert lines_of(turn, "session_chat_iteration") == []
+    call_lines = lines_of(turn, "claude_code_call_")
+    assert len(call_lines) == 2
+    for key in ("prompt_tokens", "completion_tokens"):
+        assert sum(line["usage"][key] for line in call_lines) == row["usage"][key]
+    assert len(lines_of(turn, "claude_code_turn")) == 2
+    assert len(notes_of(cc.requests[1]["messages"])) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_run_that_writes_the_answer_again_is_what_it_was(monkeypatch):
+    runs = ([(CHECKING, [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (FINAL, [])])
+    on = await chat(monkeypatch, cc=ClaudeCode(*runs), env={KEEP: "true"})
+    off = await chat(monkeypatch, cc=ClaudeCode(*runs))
+    assert kept(on)["content"] == kept(off)["content"] and kept(on)["content"].endswith(FINAL)
+    assert "note_kept" not in kept(on)["usage"]["cause_checks"]
+
+
+@pytest.mark.asyncio
+async def test_the_word_beside_an_answer_is_taken_out_of_it(monkeypatch):
+    runs = ([(CHECKING, [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (f"KEEP_DRAFT\n{FINAL}", [])])
+    turn = await chat(monkeypatch, cc=ClaudeCode(*runs), env={KEEP: "true"})
+    row = kept(turn)
+    assert row["content"].endswith(FINAL) and "KEEP_DRAFT" not in row["content"]
+    assert "note_kept" not in row["usage"]["cause_checks"]
+
+
+@pytest.mark.asyncio
+async def test_off_the_word_is_the_answer_as_it_was(monkeypatch):
+    turn = await chat(monkeypatch, cc=ClaudeCode(*KEEP_RUNS), limit=6)
+    assert kept(turn)["content"].endswith("KEEP_DRAFT")
+    assert "note_kept" not in kept(turn)["usage"]["cause_checks"]
+
+
+@pytest.mark.asyncio
+async def test_the_run_after_ask_once_more_is_not_judged(monkeypatch):
+    from app.services.ai import once_more
+    from tests.test_ask_once_more import ONE_SENTENCE
+
+    announce, announce_2 = ONE_SENTENCE[2], ONE_SENTENCE[1]
+    runs = ([(announce, [])], [(announce_2, [])], [("KEEP_DRAFT", [])], [(FINAL, [])], [(FINAL, [])], [(FINAL, [])], [(FINAL, [])])
+    cc = ClaudeCode(*runs)
+    turn = await chat(monkeypatch, cc=cc, limit=8, replies=api_replies((FINAL, [])), env={KEEP: "true", "AI_ASK_ONCE_MORE": "true"})
+    assert any(r["messages"][-1]["content"].endswith(once_more.READ_TEXT) for r in cc.requests)
+    assert "note_kept" not in kept(turn)["usage"].get("cause_checks", {})
+
+
+@pytest.mark.asyncio
+async def test_with_an_api_key_the_call_after_a_note_that_writes_keep_draft_leaves_the_draft(monkeypatch):
+    replies = api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), ("KEEP_DRAFT", []), (FINAL, []))
+    turn = await chat(monkeypatch, provider="anthropic", replies=replies, env={KEEP: "true"})
+    row = kept(turn)
+    assert row["content"].endswith(DRAFT) and "KEEP_DRAFT" not in row["content"]
+    assert row["usage"]["cause_checks"]["note_kept"] is True
+    shown = "".join(e["content"] for e in turn.events if isinstance(e, dict) and "content" in e)
+    assert "KEEP_DRAFT" not in shown and DRAFT in shown
+
+
+@pytest.mark.asyncio
+async def test_with_an_api_key_a_call_that_writes_the_answer_again_is_what_it_was(monkeypatch):
+    replies = api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), (FINAL, []), (FINAL, []), (FINAL, []))
+    on = await chat(monkeypatch, provider="anthropic", replies=replies, env={KEEP: "true"})
+    off = await chat(monkeypatch, provider="anthropic", replies=api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), (FINAL, []),
+                                                                            (FINAL, []), (FINAL, [])))
+    assert kept(on)["content"] == kept(off)["content"] and kept(on)["content"].endswith(FINAL)
+    assert "note_kept" not in kept(on)["usage"]["cause_checks"]
