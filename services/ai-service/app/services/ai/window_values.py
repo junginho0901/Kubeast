@@ -1,0 +1,73 @@
+"""ai.windowValues (AI_WINDOW_VALUES, chart ai.windowValues, off by default; no cause mode needed): where a figure over a
+window comes from. The chat's prompt says that a percentile, a ratio or an average over the last N minutes is one value
+counted over the whole window (an instant query with the window as its range, not the top or last point of a range
+result), that a percentile or a ratio comes from the Prometheus histogram or counter when there is one and the trace
+metrics are an estimate from stored spans, and how to find a latency histogram whatever unit its name carries; the
+descriptions of traces_metrics and prometheus_metrics say the same where they are offered. Off, every line and
+description is as it was. Read with the one switch rule (app/services/switch.py), at each use."""
+from __future__ import annotations
+
+from typing import Dict, List
+
+from app.services import switch
+
+ENV = "AI_WINDOW_VALUES"
+
+
+def on() -> bool:
+    return switch.env_on(ENV)
+
+
+# Added to the prompt line on trends (the one that sends a trend to prometheus_query), the line on finding a metric before
+# querying it, and the line on traces; each follows the words that line already has.
+TREND_WORDS = (
+    " 지난 N분 동안의 분위수·비율·평균은 그 구간 전체를 한 번에 센 값 하나입니다: 지금 시각의 instant 질의에 구간 길이를 창으로 쓰세요"
+    "(예: `histogram_quantile(<분위>, sum by (le) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`). range 결과의 최고점·마지막 점을 "
+    "그 값으로 쓰지 마세요. range는 추이를 보일 때 씁니다."
+)
+HISTOGRAM_WORDS = (
+    " 지연 히스토그램 이름은 단위가 seconds일 수도 milliseconds일 수도 있으니 `prometheus_metrics`는 단위 없는 조각(duration, latency 등)으로 "
+    "찾고 `_bucket`으로 끝나는 이름을 고르세요."
+)
+TRACE_WORDS = (
+    " 분위수·비율은 Prometheus에 그 히스토그램·카운터가 있으면 그것으로 셉니다(모든 요청을 셈). `traces_metrics`의 `quantile_over_time`과 "
+    "`traces_compare`의 분위수·최댓값은 저장된 스팬 표본에서 낸 근사값이니 히스토그램이 없을 때만 쓰고, 답에 트레이스에서 낸 근사라고 적으세요. "
+    "트레이스는 느린 요청이 어디서 시간을 썼는지 설명할 때 씁니다."
+)
+# The words of the trace line that sent the error rate and latency trend to traces_metrics, which the trend line above sends
+# to prometheus_query; with the switch on, that sentence speaks of the trend the traces show.
+TRACE_TREND_OLD = "오류율·지연 추이는 `traces_metrics`"
+TRACE_TREND_NEW = "트레이스에서 낸 추이는 `traces_metrics`"
+
+TRACES_METRICS_ANCHOR = "for p95 latency per service."
+TRACES_METRICS_WORDS = (
+    " A quantile here is an estimate from the stored span sample; the exact quantile over one window comes from a Prometheus "
+    "histogram when there is one."
+)
+PROMETHEUS_METRICS_WORDS = (
+    " A latency histogram's name may carry seconds or milliseconds: search for a part without the unit (duration, latency) "
+    "and pick the name ending in _bucket."
+)
+
+
+def offer_window_values(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_WINDOW_VALUES on, traces_metrics and prometheus_metrics say what a quantile
+    from them is and how to find a latency histogram, where those tools are offered at all (so after the gates); else as they are."""
+    if not on():
+        return tools
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        name = fn.get("name")
+        described = fn.get("description")
+        if name not in ("traces_metrics", "prometheus_metrics") or not isinstance(described, str):
+            out.append(t)
+            continue
+        if name == "prometheus_metrics":
+            described += PROMETHEUS_METRICS_WORDS
+        elif TRACES_METRICS_ANCHOR in described:
+            described = described.replace(TRACES_METRICS_ANCHOR, TRACES_METRICS_ANCHOR + TRACES_METRICS_WORDS, 1)
+        else:
+            described += TRACES_METRICS_WORDS
+        out.append({**t, "function": {**fn, "description": described}})
+    return out

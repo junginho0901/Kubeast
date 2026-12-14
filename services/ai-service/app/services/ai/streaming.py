@@ -1243,6 +1243,24 @@ async def session_chat_stream(
                     # the run's total stays as a line of its own, under `run_usage` and with no `usage`, so a reader that
                     # sums the `usage` of every line counts each token once
                     yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'run_usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
+                if (cause is not None and cause_mode.note_draft_at_limit_on() and transcript and not again_run
+                        and not draft_run and cc_turn.finish_reason == "max_turns"):
+                    # ai.causeNoteDraftAtLimit: a note's run that stopped at its turn limit leaves the draft the note was given
+                    # for as the answer, as a run that fails does (above), its calls kept and its usage lines given
+                    cause.note_run_limit = True
+                    kept_parts = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
+                    parts = parts + cause.shown_parts(kept_parts, answered=False)
+                    turns_before += max(cc_turn.turns, run_turns)
+                    draft = transcript[-2]["content"]
+                    cc_turn = TurnResult(text=draft, parts=[("text", draft)], finish_reason="stop", tool_calls=cc_turn.tool_calls)
+                    drafted, answer_apart = [], concluding
+                    if waiting:
+                        yield _QUEUED_OFF
+                    if not concluding and (shown_draft := cause.shown(draft)):
+                        if any(kind == "text" and str(value).strip() for kind, value in parts):
+                            shown_draft = "\n\n" + shown_draft.lstrip("\n")
+                        yield f"data: {json.dumps({'content': shown_draft}, ensure_ascii=False)}\n\n"
+                    break
                 if (note is None and again is None and kept_run and not draft_run and cc_turn.finish_reason == "max_turns"
                         and cause.may_note() and noise_guard.reserve(cause)):
                     # ai.causeNoiseGuard: a run stopped at a limit that keeps the check its turns, with no answer; one run

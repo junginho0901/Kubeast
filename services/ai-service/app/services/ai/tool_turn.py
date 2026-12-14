@@ -224,6 +224,7 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
     call after such a run stopped at its limit, leaves the report the note was given for (`cause.note_run_failed` says how
     it failed), and the messages are those the model had when it wrote that report. Otherwise they end with each report
     and its note, as the API-key path's do."""
+    from app.services.ai import cause_mode
     from app.services.claude_code import TurnResult
 
     out, cc = out if out is not None else ToolTurn(), TurnResult()
@@ -268,6 +269,14 @@ async def _claude_code_turn(service, messages, tools, run_tool, *, max_steps, fi
         out.steps = max(1, turns_before + cc.turns)
         out.answer = cc.text.strip() if cc.finish_reason != "max_turns" else ""
         out.finish_reason = _cut(getattr(cc, "finish_reason", None))
+        if (cause is not None and transcript and cc.finish_reason == "max_turns"
+                and cause_mode.note_draft_at_limit_on()):
+            # ai.causeNoteDraftAtLimit: a note's run that stopped at its turn limit leaves the report the note was given for,
+            # with no closing call (its usage was added above)
+            cause.note_run_limit = True
+            out.answer = transcript[-2]["content"]
+            messages.extend(transcript[:-2])
+            return out
         # ai.causeMode: the model calls left counted as the API-key path counts them, the closing call among them;
         # a report cut at its length gets no note, as with an API key
         note = (cause.note_before_answer(steps_left=max_steps - turns_before - cc.turns, draft=out.answer)
