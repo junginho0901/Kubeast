@@ -1649,6 +1649,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_QUESTION_WIDER
 
+  - it: turns the cause note turns switch on from its value
+    set:
+      ai.causeNoteTurns: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_TURNS
+          value: "true"
+
+  - it: renders no key for the cause note turns switch when it is null
+    set:
+      ai.causeNoteTurns: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_TURNS
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
