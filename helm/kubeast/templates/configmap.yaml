@@ -216,6 +216,9 @@ data:
   {{- if dig "causeNoteTargetOnly" false .Values.ai }}
   AI_CAUSE_NOTE_TARGET_ONLY: "true"
   {{- end }}
+  {{- if dig "causeNoteKeepDraft" false .Values.ai }}
+  AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}

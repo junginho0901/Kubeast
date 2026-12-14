@@ -885,6 +885,16 @@ ai:
   # Off: the note comes for any of them as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoteTargetOnly: false
+  # With causeMode: the note's last sentence of an answer (not of a report) asks
+  # for the whole answer again only when what was checked changes the cause, the
+  # chain from it to the symptom or what went wrong with that object, and for
+  # KEEP_DRAFT alone when it changes none of these. A run that writes only that
+  # word leaves the draft the note was given for as the answer (a Claude
+  # subscription and the API-key loop; an alert investigation's notes are as
+  # before); the record says note_kept. Nothing without causeMode.
+  # Off: the note asks for the whole answer as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeNoteKeepDraft: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
