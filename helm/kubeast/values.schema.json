@@ -366,6 +366,7 @@
         "causeNoteTargetOnly": {"$ref": "#/definitions/switch"},
         "causeNoteKeepDraft": {"$ref": "#/definitions/switch"},
         "causeToolDiscovery": {"$ref": "#/definitions/switch"},
+        "causeQuestionWider": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

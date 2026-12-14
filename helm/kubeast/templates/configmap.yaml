@@ -222,6 +222,9 @@ data:
   {{- if dig "causeToolDiscovery" false .Values.ai }}
   AI_CAUSE_TOOL_DISCOVERY: "true"
   {{- end }}
+  {{- if dig "causeQuestionWider" false .Values.ai }}
+  AI_CAUSE_QUESTION_WIDER: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
