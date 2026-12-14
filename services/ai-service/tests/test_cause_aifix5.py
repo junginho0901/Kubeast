@@ -438,4 +438,49 @@ def test_the_cause_question_mode_prompt_carries_the_words(monkeypatch):
     assert window_values.GAUGE_AVERAGE_TREND_WORDS in turn.prompt and window_values.SCOPED_TREND_WORDS not in turn.prompt
 
 
+# ---- ai.causeDefectNamed -------------------------------------------------------------------------------------------
+
+DEFECT = "AI_CAUSE_DEFECT_NAMED"
+
+
+def test_off_the_rules_are_the_bytes_they_were_and_on_one_line_is_added(monkeypatch):
+    off = mode_prompt(monkeypatch)
+    assert cause_mode.NAME_LINE in off and cause_mode.DEFECT_LINE not in off
+    assert mode_prompt(monkeypatch) == mode_prompt(monkeypatch)
+    monkeypatch.setenv(DEFECT, "false")
+    assert mode_prompt(monkeypatch) == off
+    monkeypatch.setenv(DEFECT, "true")
+    on = mode_prompt(monkeypatch)
+    assert on == off.replace(cause_mode.NAME_LINE, cause_mode.NAME_LINE + cause_mode.DEFECT_LINE, 1)
+    assert on.count("\n") == off.count("\n") + 1
+
+
+def test_the_line_sits_right_after_the_one_on_naming_a_cause_and_is_with_both_switches_one_more(monkeypatch):
+    monkeypatch.setenv(DEFECT, "true")
+    monkeypatch.setenv(TIME_MATCH, "true")
+    both = mode_prompt(monkeypatch)
+    assert cause_mode.NAME_LINE + cause_mode.DEFECT_LINE in both
+    assert cause_mode.PREFER_LINE + cause_mode.TIME_MATCH_LINE in both
+
+
+def test_defect_named_without_the_mode_does_nothing(monkeypatch):
+    monkeypatch.setenv(DEFECT, "true")
+    assert not cause_mode.defect_named_on()
+    assert cause_mode.tuned_rules(cause_mode.RULES) == cause_mode.RULES
+
+
+def test_the_line_holds_no_mechanism_tag_and_no_scene():
+    words = cause_mode.DEFECT_LINE
+    assert not re.search(r"\d", words)
+    for name in ("mechanism", "kind:", "crash", "cart", "checkout", "frontend", "web", "shop", "api"):
+        assert name not in words
+
+
+def test_an_investigation_prompt_carries_the_line(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    assert cause_mode.tuned_rules(cause_mode.INVESTIGATION_RULES) == cause_mode.INVESTIGATION_RULES
+    monkeypatch.setenv(DEFECT, "true")
+    assert cause_mode.DEFECT_LINE in cause_mode.tuned_rules(cause_mode.INVESTIGATION_RULES)
+
+
 # ---- END ----

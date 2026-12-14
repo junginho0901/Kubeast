@@ -1694,6 +1694,21 @@ tests:
       - notExists:
           path: data.AI_WINDOW_VALUES_GAUGE_AVERAGE
 
+  - it: turns the cause defect named switch on from its value
+    set:
+      ai.causeDefectNamed: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_DEFECT_NAMED
+          value: "true"
+
+  - it: renders no key for the cause defect named switch when it is null
+    set:
+      ai.causeDefectNamed: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_DEFECT_NAMED
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

@@ -934,6 +934,13 @@ ai:
   # without windowValuesScoped. Off: the trend line is the one windowValuesScoped writes.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   windowValuesGaugeAverage: false
+  # With causeMode: the rules say what is wrong in the cause object is the value that
+  # is wrong there (an env value, a command, a probe, a resource limit, a Service
+  # port, a DNS setting, a reference to a key that is not there), and what that value
+  # led to is the chain from the cause to the symptom. Nothing without causeMode.
+  # Off: the rules are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeDefectNamed: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
