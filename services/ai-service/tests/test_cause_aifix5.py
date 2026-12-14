@@ -235,4 +235,140 @@ async def test_an_investigation_of_nineteen_calls_in_six_responses_keeps_its_not
         assert cc.requests[1]["kw"] == {"turn_limit": 13, "lane": "investigation"}
 
 
+# ---- ai.causeTimeMatch ---------------------------------------------------------------------------------------------
+
+from app.services.ai import cause_verify  # noqa: E402
+from tests.test_cause_verify import answer as said_answer, block as rca_block, calls, fired, line  # noqa: E402
+
+TIME_MATCH = "AI_CAUSE_TIME_MATCH"
+
+
+def mode_prompt(monkeypatch, *, time_match=None):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    if time_match is not None:
+        monkeypatch.setenv(TIME_MATCH, time_match)
+    turn = cause_mode.chat_turn("Why is the api slow?", ALL_TOOLS)
+    assert turn is not None
+    return turn.prompt
+
+
+def test_off_the_rules_hold_both_places_as_they_were_and_on_only_those_two_change(monkeypatch):
+    off = mode_prompt(monkeypatch)
+    assert cause_mode.RULES in off and cause_mode.TIME_MATCH_LINE not in off and cause_mode.TIME_MATCH_RULE_OUT not in off
+    assert mode_prompt(monkeypatch, time_match="false") == off
+    on = mode_prompt(monkeypatch, time_match="true")
+    assert on == off.replace(cause_mode.PREFER_LINE, cause_mode.PREFER_LINE + cause_mode.TIME_MATCH_LINE, 1).replace(
+        cause_mode.RULE_OUT_RULE, cause_mode.RULE_OUT_RULE.rstrip("\n") + cause_mode.TIME_MATCH_RULE_OUT, 1)
+    assert on.count("\n") == off.count("\n") + 1 and on != off
+
+
+def test_without_the_mode_the_switch_does_nothing(monkeypatch):
+    monkeypatch.setenv(TIME_MATCH, "true")
+    assert not cause_mode.time_match_on()
+    assert cause_mode.tuned_rules("any text") == "any text"
+
+
+def test_the_new_rules_hold_no_object_no_number_and_no_fixed_time():
+    import re
+
+    for words in (cause_mode.TIME_MATCH_LINE, cause_mode.TIME_MATCH_RULE_OUT):
+        assert not re.search(r"\d", words)
+
+
+def test_an_investigation_prompt_carries_the_rules_too(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    off = cause_mode.tuned_rules(cause_mode.INVESTIGATION_RULES)
+    assert off == cause_mode.INVESTIGATION_RULES
+    monkeypatch.setenv(TIME_MATCH, "true")
+    assert cause_mode.TIME_MATCH_LINE in cause_mode.tuned_rules(cause_mode.INVESTIGATION_RULES)
+
+
+HEAD = ("# Pod log of ns-1/app-1-7d9f-x container app (the run now): read whole, 50 lines (3 KiB), 2026-11-30T08:00:00Z to "
+        "2026-11-30T09:00:00Z. Read at 2026-11-30T09:00:00Z; times are UTC on 2026-11-30.\n# Container app started 2026-11-30T07:59:58Z.\n")
+LOGS = ("k8s_get_pod_logs", {"pod_name": "app-1-7d9f-x", "namespace": "ns-1"})
+CAUSE_ANSWER = said_answer("## Root cause\nDeployment app-1 failed.", rca_block("Deployment/ns-1/app-1", (1,)))
+
+
+def ended_log(last):
+    return HEAD + f"E ×4 L10→L20 08:50:00→{last} +3000s ended: ERROR upstream: i/o timeout\n"
+
+
+@pytest.fixture
+def mode_on(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(TIME_MATCH, "true")
+
+
+def test_a_failing_that_ended_with_a_new_revision_and_ready_pods_is_noted(mode_on):
+    issues = {"issues": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "severity": "critical",
+                          "timing": {"first": "2026-11-30T11:00:00Z", "last": "2026-11-30T11:20:00Z", "still": "no"}}]}
+    changes = {"view": "changes", "changes": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "what": "rollout",
+                                              "to": 4, "when": "2026-11-30T11:30:00Z"}]}
+    pods = {"items": [{"name": "app-1-7d9f-x", "namespace": "ns-1", "status": "Running", "ready": "1/1"}]}
+    specs = [("issues", {"namespace": "ns-1"}, issues), ("timeline", {"view": "changes", "namespace": "ns-1"}, changes),
+             ("k8s_get_resources", {"resource_type": "pods", "namespace": "ns-1"}, pods)]
+    cs = calls(*specs)
+    assert "cause_ended" in fired(CAUSE_ANSWER, cs)
+    text = line(CAUSE_ANSWER, cs, "cause_ended")
+    assert text == ("- Ended: what issues (call 1) shows failing of Deployment/ns-1/app-1 stopped at 2026-11-30T11:20:00Z, and no "
+                    "call shows it going on. If the symptom asked about goes on after 2026-11-30T11:20:00Z, name what still fails "
+                    "after it; if it stopped too, say the problem has ended.")
+    not_ready = {"items": [{"name": "app-1-7d9f-x", "namespace": "ns-1", "status": "Running", "ready": "0/1"}]}
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls(specs[0], specs[1], ("k8s_get_resources", {}, not_ready)))
+    older = {"view": "changes", "changes": [{**changes["changes"][0], "when": "2026-11-30T10:30:00Z"}]}
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls(specs[0], ("timeline", {"view": "changes"}, older), specs[2]))
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls(specs[0], specs[2]))
+
+
+@pytest.mark.parametrize("last, found", [("08:54:00", True), ("08:56:00", False), ("08:55:00", False)])
+def test_a_last_failing_more_than_five_minutes_before_the_latest_read_is_noted(mode_on, last, found):
+    cs = calls((*LOGS, ended_log(last)))
+    assert ("cause_ended" in fired(CAUSE_ANSWER, cs)) is found
+
+
+def test_a_failing_that_goes_on_is_never_noted(mode_on):
+    going = ended_log("08:54:00") + "E ×720 L42001 08:10:00→08:59:30 +4202s still: ERROR upstream: i/o timeout\n"
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls((*LOGS, going)))
+    row = {"issues": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "severity": "critical",
+                       "timing": {"first": "2026-11-30T08:00:00Z", "last": "2026-11-30T08:10:00Z", "still": "yes"}}],
+           "generated_at": "2026-11-30T09:00:00Z"}
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls(("issues", {"namespace": "ns-1"}, row)))
+    quiet = {**row, "issues": [{**row["issues"][0], "timing": {**row["issues"][0]["timing"], "still": "no"}}]}
+    assert "cause_ended" in fired(CAUSE_ANSWER, calls(("issues", {"namespace": "ns-1"}, quiet)))  # generated_at is a read time
+
+
+def test_a_failing_that_does_not_say_whether_it_goes_on_is_not_taken_for_ended(mode_on):
+    row = {"issues": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "severity": "critical",
+                       "timing": {"first": "2026-11-30T08:00:00Z", "last": "2026-11-30T08:10:00Z", "still": "unknown"}}],
+           "generated_at": "2026-11-30T09:00:00Z"}
+    assert "cause_ended" not in fired(CAUSE_ANSWER, calls(("issues", {"namespace": "ns-1"}, row)))
+
+
+def test_off_it_never_runs_and_start_up_only_is_as_it_was(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    cs = calls((*LOGS, ended_log("08:54:00")))
+    assert "cause_ended" not in fired(CAUSE_ANSWER, cs)
+    monkeypatch.setenv(TIME_MATCH, "true")
+    assert "cause_ended" in fired(CAUSE_ANSWER, cs)
+
+
+def test_a_start_up_error_that_ended_still_makes_start_up_only_with_the_check_on(mode_on):
+    from tests.test_cause_verify import LOG_ONCE
+
+    cs = calls((*LOGS, LOG_ONCE))
+    assert "start_up_only" in fired(CAUSE_ANSWER, cs)
+
+
+def test_with_the_switch_on_the_note_is_given_for_it(monkeypatch, mode_on):
+    assert "cause_ended" in cause_mode.TARGET_CHECKS and "cause_ended" in cause_verify.CHECKS
+    cs = calls((*LOGS, ended_log("08:54:00")))
+    monkeypatch.setenv("AI_CAUSE_ONE_NOTE", "true")
+    monkeypatch.setenv("AI_CAUSE_NOTE_TARGET_ONLY", "true")
+    turn = cause_mode.chat_turn("Why is the api failing?", ALL_TOOLS)
+    monkeypatch.setattr(turn, "_read_ledger", lambda answer: None)
+    turn.calls = cs
+    text = turn.note_before_answer(steps_left=10, draft=CAUSE_ANSWER)
+    assert text and "- Ended:" in text
+
+
 # ---- END ----
