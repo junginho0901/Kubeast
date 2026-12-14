@@ -574,6 +574,36 @@ TARGET_CHECKS = frozenset({"cause_not_read", "victim", "start_up_only", "report_
                            "ruled_out_against_log", "log_errors_unweighed"})
 
 
+def note_keep_draft_on() -> bool:
+    """AI_CAUSE_NOTE_KEEP_DRAFT (chart ai.causeNoteKeepDraft, off by default) while AI_CAUSE_MODE is on, read with the one
+    switch rule (app/services/switch.py), at each use."""
+    from app.services.ai import lean_note
+
+    return lean_note.keep_draft_on()
+
+
+KEEP_DRAFT = "KEEP_DRAFT"  # what ai/lean_note.py asks a run after a note to write when the draft stands
+
+
+def is_keep_draft(text: Optional[str]) -> bool:
+    """Whether a run's text is KEEP_DRAFT and nothing else, but for blanks around it, one pair of backticks and a full stop."""
+    if not isinstance(text, str):
+        return False
+    from app.services.ai import lean_note
+
+    word = text.strip().rstrip(".").strip()
+    if len(word) > 1 and word.startswith("`") and word.endswith("`"):
+        word = word[1:-1].strip().rstrip(".").strip()
+    return word == lean_note.KEEP_DRAFT
+
+
+def without_keep_draft_line(text: str) -> str:
+    """`text` without the lines that are KEEP_DRAFT alone (a text that holds one beside other text: the rest is the answer)."""
+    lines = text.split("\n")
+    kept = [line for line in lines if not is_keep_draft(line)]
+    return text if len(kept) == len(lines) else "\n".join(kept).strip("\n")
+
+
 def max_notes() -> int:
     return ONE_NOTE_MAX if one_note_on() else MAX_NOTES
 # The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
@@ -605,6 +635,8 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
     else:
         from app.services.ai import lean_note
 
+        if not report and lean_note.keep_draft_on():  # ai.causeNoteKeepDraft
+            end = lean_note.PLAIN_END_KEEP.format(what="answer")
         end += lean_note.form(report)  # ai.causeNoteKeepsForm
     axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
             "any order; for the others, say in one short line why they cannot matter.") if parts else ""
@@ -701,6 +733,7 @@ class Turn:
     scope: bool = field(default_factory=_read_scope_on)  # ai.causeReadScope: the answer ends with what its calls read
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
     note_skipped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds of check left out of a note (recorded only then)
+    note_kept: bool = False  # ai.causeNoteKeepDraft: the run after a note wrote KEEP_DRAFT and the draft stands (recorded only then)
     note_run_limit: bool = False  # ai.causeNoteDraftAtLimit: a note's run ended at its turn limit and the draft stands (recorded only then)
     note_draft: Optional[dict] = None  # ai.causeOneNote: the first note's draft: its main hypothesis (or None) and the calls then
     note_final: Optional[dict] = None  # ai.causeOneNote: that main hypothesis against the answer kept, and the calls after the note
@@ -1071,6 +1104,8 @@ class Turn:
             out["note_run_limit"] = True
         if self.note_skipped:  # only with ai.causeNoteTargetOnly
             out["note_skipped"] = list(self.note_skipped)
+        if self.note_kept:  # only with ai.causeNoteKeepDraft
+            out["note_kept"] = True
         return out
 
     def record_ledger(self) -> dict:

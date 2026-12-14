@@ -254,7 +254,7 @@ def note(verdict: dict, cause: str, *, whole: bool = False, report: bool = False
     from app.services.ai import lean_note
 
     if whole:
-        lean = lean_note.end(report)
+        lean = lean_note.end(report, keep=False)
         if verdict["verdict"] == "refuted":
             n = verdict["call"]
             return (f"{_HELD} Before you answer: a second check read the evidence for the main cause {cause} without the "

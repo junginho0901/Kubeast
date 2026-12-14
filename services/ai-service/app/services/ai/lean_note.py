@@ -49,8 +49,29 @@ def form(report: bool) -> str:
     return KEEPS_FORM if keeps_form_on() and not report else ""
 
 
+def keep_draft_on() -> bool:
+    """AI_CAUSE_NOTE_KEEP_DRAFT (chart ai.causeNoteKeepDraft, off by default) while AI_CAUSE_MODE is on, at each use."""
+    from app.services.ai import cause_mode
+
+    return switch.env_on("AI_CAUSE_NOTE_KEEP_DRAFT") and cause_mode.on()
+
+
+# ai.causeNoteKeepDraft: the note's last sentence of an answer (not of a report) asks for the whole answer again only when what
+# was checked changes the cause, the chain from it to the symptom or what went wrong with that object, else for KEEP_DRAFT alone.
+KEEP_DRAFT = "KEEP_DRAFT"
+WHOLE_END_KEEP = ("Then, if what you checked changes the cause, the chain from it to the symptom, or what went wrong with that "
+                  "object, write your whole {what} again for a reader who has not seen the one above: the cause first, then "
+                  "the chain from it to the symptom, then the evidence; if it changes none of these, write only KEEP_DRAFT.")
+PLAIN_END_KEEP = ("Then, if what you checked changes the cause, the chain from it to the symptom, or what went wrong with that "
+                  "object, write your whole {what}; if it changes none of these, write only KEEP_DRAFT.")
+WHOLE_CHECKS_ASK_KEEP = ("Check each with the tools; where a call already settles one, say so in one short line of the answer "
+                         "you write again.")
+
+
 def checks_ask(report: bool) -> str:
-    return WHOLE_CHECKS_ASK_REPORT if report else WHOLE_CHECKS_ASK
+    if report:
+        return WHOLE_CHECKS_ASK_REPORT
+    return WHOLE_CHECKS_ASK_KEEP if keep_draft_on() else WHOLE_CHECKS_ASK
 
 
 def on() -> bool:
@@ -64,9 +85,12 @@ def on() -> bool:
 REPORT_END = "Then write your whole report again, under its headings, for a reader who has not seen the one above."
 
 
-def end(report: bool) -> str:
-    """The note's last sentence. A report keeps its own headings and their order, so it is asked for no other order."""
-    return REPORT_END if report else WHOLE_END.format(what="answer") + form(report)
+def end(report: bool, *, keep: bool = True) -> str:
+    """The note's last sentence. A report keeps its own headings and their order, so it is asked for no other order.
+    `keep` is False for the notes of the second check, which ai.causeNoteKeepDraft leaves as they are."""
+    if report:
+        return REPORT_END
+    return (WHOLE_END_KEEP if keep and keep_draft_on() else WHOLE_END).format(what="answer") + form(report)
 
 
 def stands(got: Optional[Any]) -> bool:

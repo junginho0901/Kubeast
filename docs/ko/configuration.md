@@ -309,6 +309,8 @@ ai:
                            # windowValues 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeNoteTargetOnly: false  # (alpha) causeMode, causeOneNote와 함께: 주 원인을 의심하는 점검이나 주 원인이 없거나 원인이 아니거나 둘인 가설 블록에만
                            # 메모를 줍니다. 거른 종류는 note_skipped에 남습니다. causeOneNote 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  causeNoteKeepDraft: false  # (alpha) causeMode와 함께: 확인한 것이 원인, 원인에서 증상까지의 사슬, 그 객체에서 무엇이 잘못됐는지를 바꿀 때만 메모가 답 전체를
+                           # 다시 쓰게 하고, 아니면 KEEP_DRAFT 한 단어만 쓰게 해 초안이 답으로 섭니다(기록 note_kept). 보고서용 메모는 그대로. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -723,6 +725,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.windowValues` | true | alpha | 시험함: 끈 채로는 프롬프트와 도구 설명이 전과 같은 바이트이고, 켜면 프롬프트 세 줄과 `traces_metrics`·`prometheus_metrics` 설명이 바뀝니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.windowValuesScoped` | true | alpha | 시험함: `ai.windowValues` 없이, 또는 그것만 켠 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 줄의 글이 바뀌고 트레이스 줄에 출처 문장이 붙으며 도구 설명은 그대로입니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeNoteTargetOnly` | true | alpha | 시험함: 끄거나 `ai.causeOneNote` 없이는 메모가 전과 같고, 켜면 블록 꼴 문제만, 닫히지 않은 가설만, 읽기 깊이 점검만 있는 답은 메모가 없이 `note_skipped`가 기록되고 주 원인을 의심하는 점검이나 주 원인이 없거나 원인이 아니거나 둘인 블록은 메모를 받습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeNoteKeepDraft` | true | alpha | 시험함: 끈 채로는 메모와 그 뒤 실행이 전과 같고, 켜면 답용 메모(보고서용과 2차 점검 메모는 그대로)의 끝 문장이 확인한 것이 아무것도 바꾸지 않을 때 KEEP_DRAFT 한 단어를 쓰게 하며, 그 단어만 쓴 실행은 초안이 답으로 서고 사용량 줄은 그대로 나가며 `note_kept`가 기록됩니다(Claude 구독은 Claude Code 대역, API 키 길 모두. 그 단어가 다른 글과 함께 있으면 단어만 빠지고 나머지가 답). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, 알림 조사(바꾸지 않음) |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |
