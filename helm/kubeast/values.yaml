@@ -875,6 +875,16 @@ ai:
   # Nothing without windowValues. Off: the words windowValues adds are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   windowValuesScoped: false
+  # With causeMode and causeOneNote: a note comes only for a check that doubts the
+  # main cause (the cause not read, a victim, a start-up error that ended, report
+  # and block differ, another failure left unnamed, a hypothesis ruled out against
+  # a log, log errors no hypothesis weighs) or for a hypotheses block that names no
+  # main cause, a main that is not a cause or two causes. The shape of the block,
+  # an unclosed hypothesis and the depth of the reads give none; the record keeps
+  # the kinds left out as note_skipped. Nothing without causeOneNote.
+  # Off: the note comes for any of them as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeNoteTargetOnly: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
