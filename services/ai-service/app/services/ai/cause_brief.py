@@ -486,8 +486,9 @@ def _same_field(a: tuple, b: tuple) -> bool:
 def mark_changed_again(changes: Sequence[Change]) -> None:
     """ai.causeReverted: sets `again` on each change that a later change of the same object's same field followed, to the
     time of the next such change, and `reverted` when the last later change of that field left the value that was there
-    before this one (v1 → v2, v2 → v1, v1 → v2 leaves the first as it was, not reverted). A change whose `from` is not known
-    is never reverted; a write that names no field and no value is never marked; a change with no time is not marked."""
+    before this one (v1 → v2, v2 → v1, v1 → v2 leaves the first as it was, not reverted). A change of several fields is
+    reverted only when every field it changed is seen put back; a field whose `from` is not known, or that no later change
+    touched, or that holds another value, keeps the change from being reverted (it is only changed again). A write that names no field and no value is never marked; a change with no time is not marked."""
     entries = {id(ch): _entries_of(ch) for ch in changes}
     for ch in changes:
         ch.again, ch.reverted = None, False
@@ -495,7 +496,7 @@ def mark_changed_again(changes: Sequence[Change]) -> None:
             continue
         later = sorted((o for o in changes if o is not ch and o.key == ch.key and o.when is not None and o.when > ch.when),
                        key=lambda o: o.when)
-        back = []  # for each field whose `from` is known: whether the last later change of it put that value back
+        back = []  # for each field: whether the last later change of it is known to have put the value back
         for mine in entries[id(ch)]:
             last = None
             for o in later:
@@ -503,9 +504,8 @@ def mark_changed_again(changes: Sequence[Change]) -> None:
                     if _same_field(mine, theirs):
                         ch.again = o.when if ch.again is None else min(ch.again, o.when)  # the earliest of all its fields
                         last = theirs
-            if mine[1] is not None:
-                back.append(last is not None and last[2] is not None and last[2] == mine[1])
-        ch.reverted = bool(back) and all(back)  # a change of several fields is reverted when each field it knew was put back
+            back.append(mine[1] is not None and last is not None and last[2] is not None and last[2] == mine[1])
+        ch.reverted = all(back)  # a change of several fields is reverted only when each of its fields is seen put back
 
 
 def _keys(label: str, keys: Any) -> str:

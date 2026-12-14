@@ -303,7 +303,7 @@ ai:
   causeNoteDraftAtLimit: false  # (alpha) causeMode와 함께, Claude 구독에서: 메모 뒤 실행이 턴 한도에서 멈추면 마감 호출 대신 초안이 답으로
                            # 섭니다. 기록에 note_run_limit. 끄면 전과 같습니다
   windowValues: false      # (alpha) 지난 N분 동안의 값은 그 구간 전체를 한 번에 센 값 하나(instant 질의)이고, 분위수·비율은 Prometheus
-                           # 히스토그램·카운터가 있으면 그것으로 세며 트레이스의 분위수는 근사값입니다. 프롬프트 세 줄과 도구 설명 둘. 끄면 전과 같습니다
+                           # 히스토그램·카운터가 있으면 그것으로 세며 트레이스의 분위수는 근사값입니다. 프롬프트 세 줄은 AI Chat에, 도구 설명 둘은 AI Chat과 알림 조사에 붙습니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
