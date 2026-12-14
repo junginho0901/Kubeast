@@ -65,7 +65,7 @@ WHOLE_END_KEEP = ("Then, if what you checked changes the cause, the chain from i
 PLAIN_END_KEEP = ("Then, if what you checked changes the cause, the chain from it to the symptom, or what went wrong with that "
                   "object, write your whole {what}; if it changes none of these, write only KEEP_DRAFT.")
 WHOLE_CHECKS_ASK_KEEP = ("Check each with the tools; where a call already settles one, say so in one short line of the answer "
-                         "you write again.")
+                         "you write again, and if you write none, write only KEEP_DRAFT.")
 
 
 def checks_ask(report: bool) -> str:
