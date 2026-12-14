@@ -597,7 +597,7 @@ def tool_discovery_on() -> bool:
 
 # The conditions that give no note, as the record's `note_gate` names them (ai.causeNoteTurns).
 NOTE_GATES = ("steps_left", "failing", "not_offered", "max_notes", "not_waited", "cut", "keep_draft", "one_note", "lean",
-              "target_only", "nothing")
+              "target_only", "nothing", "empty_draft")
 
 
 def note_turns_on() -> bool:
@@ -856,9 +856,11 @@ class Turn:
     note_skipped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds of check left out when no note came (recorded only then)
     note_dropped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds left out of a note that came (recorded only then)
     note_gate: Optional[str] = None  # ai.causeNoteTurns: the condition that gave no note at the last ask (one of NOTE_GATES), recorded only when no note came
-    turns_counted: int = 0  # ai.causeNoteTurns: the turns Claude Code counted in the runs (TurnResult.cc_turns), the turns the old count read
-    turns_old: int = 0  # (TurnResult.turns) and the usage lines of the runs' requests, recorded when a run was counted
-    requests: int = 0
+    # ai.causeNoteTurns, recorded when a run was counted, each a sum over every run of the turn (the draft run and a run cut at its limit
+    # too, so not the number steps_left was taken from):
+    turns_counted: int = 0  # the turns Claude Code counted (TurnResult.cc_turns)
+    turns_old: int = 0  # the model responses seen (TurnResult.turns)
+    requests: int = 0  # the usage lines of the runs' requests (TurnResult.calls)
     runs_counted: int = 0
     note_kept: bool = False  # ai.causeNoteKeepDraft: the run after a note wrote KEEP_DRAFT and the draft stands (recorded only then)
     note_run_limit: bool = False  # ai.causeNoteDraftAtLimit: a note's run ended at its turn limit and the draft stands (recorded only then)
@@ -1106,7 +1108,7 @@ class Turn:
     def skip_gate(self, *, waited: bool = True, cut: bool = False, keep_draft: bool = False, empty: bool = False) -> bool:
         """Names, before note_before_answer is asked, the condition that makes the caller not ask it (the record's
         `note_gate`, ai.causeNoteTurns only); True when one holds and no note is asked for."""
-        gate = ("not_waited" if not waited else "cut" if cut else "keep_draft" if keep_draft else "nothing" if empty else None)
+        gate = ("not_waited" if not waited else "cut" if cut else "keep_draft" if keep_draft else "empty_draft" if empty else None)
         if gate is None:
             return False
         if note_turns_on():

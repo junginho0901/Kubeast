@@ -957,7 +957,9 @@ ai:
   # StatefulSet, DaemonSet, PersistentVolumeClaim) that the list does not hold, is over
   # however recent the event: timing.still is no, it is listed as background stopped
   # and says ended_because gone. A ReplicaSet row is also over when a newer revision of
-  # its Deployment holds (superseded) or it is scaled to zero (scaled_to_zero); the
+  # its Deployment holds and it is not short of its pods (superseded) or it is scaled to zero
+  # (scaled_to_zero); an event under a minute old is not read as its object gone (it may be
+  # made after the lists were read); the
   # ReplicaSets are read once in a namespace that has such a row, and a list the
   # caller may not read changes nothing. An object the list holds that does not look
   # failing is read as before, and a new pod that fails for the same reason is a row
@@ -965,24 +967,24 @@ ai:
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   issuesEndedByObject: false
   # alerts_list silences=true counts a silence of scope all (one that names no cluster, so it
-  # mutes this cluster's alerts too) as this cluster's in this_cluster, not other_scopes,
-  # and each row says applies_here (true; a pattern over the cluster label is "unknown",
-  # as tool-server does not know this cluster's name, and stays in other_scopes). The tool's
-  # description says a silence scoped all applies here too. Off: the answer is as before.
+  # mutes this cluster's alerts too) or pattern (k8s-service lists one only when this cluster's
+  # label value meets it) as this cluster's in this_cluster, not other_scopes, and each row
+  # says applies_here. The tool's description says a silence scoped all or pattern applies
+  # here too. Off: the answer is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   silenceScopeAll: false
   # With ai.alertWhyOrder: one sentence at the end of its line in the prompt (the cause question
-  # mode's too): a receiver that fails for every alert is an old fault; why this alert did not
+  # mode's too): a receiver that fails for every alert is an old fault only if it failed before this alert stopped; why this alert did not
   # come is told from its last delivery attempt (the Alertmanager log) or when its last alert
   # stopped, set against a silence's start (startsAt) and the start of the alert that inhibits
-  # it, naming what began then; a silence of scope all or this cluster blocks the alert when
+  # it, naming what began then; a silence of scope all, pattern or this cluster blocks the alert when
   # its matchers meet the alert's labels. Nothing without ai.alertWhyOrder. Off: the prompt is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   alertWhyTiming: false
   # With ai.windowValuesScoped: one sentence after the trend words of the chat's prompt (the
-  # cause question mode's too): asked a service's latency percentile, find the _bucket histogram
-  # that carries the service's label (its name, job or deployment name) with the metric name
-  # search first, do not say there is no histogram after looking at one metric name, a
+  # cause question mode's too): when the question names no source and asks a service's latency
+  # percentile, find the _bucket histogram names with the metric name search first and check by a
+  # query that one carries the service's label (its name, job or deployment name), do not say there is no histogram after looking at one metric name, a
   # trace sample's maximum is not a percentile, and with more than one histogram write each
   # value and name and say in one line which was taken as the answer. The tool descriptions
   # do not change. Nothing without ai.windowValuesScoped. Off: the prompt is as before.
