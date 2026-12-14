@@ -249,6 +249,9 @@ data:
   {{- if dig "alertWhyTiming" false .Values.ai }}
   AI_ALERT_WHY_TIMING: "true"
   {{- end }}
+  {{- if dig "latencySourceFind" false .Values.ai }}
+  AI_LATENCY_SOURCE_FIND: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
