@@ -40,7 +40,8 @@ SCOPED_TREND_WORDS = (
     "(예: `histogram_quantile(<분위>, sum by (le) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`). 그 값으로 range 결과의 최고점·마지막 점을 "
     "쓰지 마세요. 어느 대상이 가장 높은지(순위)를 물으면 나눌 레이블을 by에 남기고"
     "(`histogram_quantile(<분위>, sum by (le, <대상 레이블>) (rate(<지연 히스토그램>_bucket{<대상>}[<구간>])))`) 그 위에 topk나 sort_desc를 씁니다. "
-    "그 구간에서 시간상 가장 높았던 값(언제 얼마나 치솟았나)은 range 결과의 최고점이나 max_over_time이 답입니다. "
+    "그 구간에서 시간상 가장 높았던 값(언제 얼마나 치솟았나)은 range 결과의 최고점이나, 식 위에서는 서브쿼리로 쓴 "
+    "`max_over_time(<식>[<구간>:<간격>])`이 답입니다. "
     "지금·현재의 CPU·메모리와 그 순위는 get_pod_metrics나 get_node_metrics로 읽으세요. range는 추이를 보일 때 씁니다."
 )
 SCOPED_SOURCE_WORDS = (
