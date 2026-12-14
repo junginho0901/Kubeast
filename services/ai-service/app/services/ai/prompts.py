@@ -495,6 +495,19 @@ ALERT_WHY_ORDER_LINE = (
 )
 
 
+# ai.alertWhyTiming (AI_ALERT_WHY_TIMING, only while ai.alertWhyOrder is on): one sentence at the end of that line, no new line.
+ALERT_WHY_TIMING_WORDS = (
+    " 모든 알림에서 실패하는 수신처는 늘 있던 고장이고, 이 알림이 왜 안 왔는지는 그 알림의 마지막 발송 시도(Alertmanager 로그)나 "
+    "마지막 알림이 언제 그쳤는지를 무음 시작(startsAt)·억제하는 알림의 시작과 견주어 그때 시작된 것을 대고, 범위가 all이거나 이 클러스터인 무음은 "
+    "매처가 그 알림의 레이블과 맞으면 그 알림을 막습니다."
+)
+
+
+def alert_why_timing_on() -> bool:
+    """AI_ALERT_WHY_TIMING (chart ai.alertWhyTiming, off by default) while AI_ALERT_WHY_ORDER is on, at each use."""
+    return switch.env_on("AI_ALERT_WHY_TIMING") and alert_why_order_on()
+
+
 def alert_why_order_on() -> bool:
     """AI_ALERT_WHY_ORDER (chart ai.alertWhyOrder, off by default), read with the one switch rule, at each use."""
     return switch.env_on("AI_ALERT_WHY_ORDER")
@@ -695,7 +708,7 @@ def system_message() -> str:
         lines[_ISSUES_GUIDE] = lines.get(_ISSUES_GUIDE, _ISSUES_GUIDE) + "\n" + ISSUES_WIDER_LINE
     lines.update(window_value_lines())
     if alert_why_order_on():  # ai.alertWhyOrder: its own line after the Prometheus line, whatever windowValues put on that line
-        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + ALERT_WHY_ORDER_LINE
+        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + ALERT_WHY_ORDER_LINE + (ALERT_WHY_TIMING_WORDS if alert_why_timing_on() else "")
     if not lines:
         return SYSTEM_MESSAGE
     text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))

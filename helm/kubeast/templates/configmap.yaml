@@ -246,6 +246,9 @@ data:
   {{- if dig "silenceScopeAll" false .Values.ai }}
   AI_SILENCE_SCOPE_ALL: "true"
   {{- end }}
+  {{- if dig "alertWhyTiming" false .Values.ai }}
+  AI_ALERT_WHY_TIMING: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
