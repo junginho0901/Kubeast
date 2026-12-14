@@ -210,6 +210,9 @@ data:
   {{- if dig "windowValues" false .Values.ai }}
   AI_WINDOW_VALUES: "true"
   {{- end }}
+  {{- if dig "windowValuesScoped" false .Values.ai }}
+  AI_WINDOW_VALUES_SCOPED: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
