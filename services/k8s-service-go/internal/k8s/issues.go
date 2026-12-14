@@ -259,7 +259,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		listed.list("StatefulSet", statefulsets)
 		listed.list("DaemonSet", daemonsets)
 		listed.list("PersistentVolumeClaim", pvcs)
-		s.markEnded(ctx, issues, own, listed)
+		s.markEnded(ctx, issues, own, listed, opts.Now)
 	}
 	if opts.Onset {
 		issues = markOnset(issues, own, events, opts)

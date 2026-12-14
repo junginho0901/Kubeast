@@ -7,7 +7,7 @@ import pytest
 from app.services.ai import tools as catalog
 
 ALL_TOOLS = catalog.module_tools()
-SWITCHES = ("AI_ISSUES_ENDED_BY_OBJECT", "AI_SILENCE_SCOPE_ALL", "AI_ALERT_WHY_ORDER", "AI_ALERT_WHY_TIMING", "AI_CAUSE_MODE",
+SWITCHES = ("AI_CAUSE_DISCOVERY", "AI_ISSUES_ENDED_BY_OBJECT","AI_SILENCE_SCOPE_ALL", "AI_ALERT_WHY_ORDER", "AI_ALERT_WHY_TIMING", "AI_CAUSE_MODE",
             "AI_WINDOW_VALUES", "AI_WINDOW_VALUES_SCOPED", "AI_LATENCY_SOURCE_FIND", "AI_CAUSE_NOTE_TURNS", "AI_CAUSE_ONE_NOTE",
             "AI_CAUSE_LEAN_NOTE", "AI_CAUSE_NOTE_TARGET_ONLY")
 
@@ -25,10 +25,12 @@ def description(tools, name):
 def test_ended_words_are_on_the_issues_description_only_when_on(monkeypatch):
     off = catalog.offer_ended_and_silence_scope(ALL_TOOLS)
     assert json.dumps(off, sort_keys=True) == json.dumps(ALL_TOOLS, sort_keys=True)
-    monkeypatch.setenv("AI_ISSUES_ENDED_BY_OBJECT", "true")
+    monkeypatch.setenv("AI_ISSUES_ENDED_BY_OBJECT", "true")  # the words speak of the timing ai.causeDiscovery asks for: none without it
+    assert json.dumps(catalog.offer_ended_and_silence_scope(ALL_TOOLS), sort_keys=True) == json.dumps(ALL_TOOLS, sort_keys=True)
+    monkeypatch.setenv("AI_CAUSE_DISCOVERY", "true")
     on = catalog.offer_ended_and_silence_scope(ALL_TOOLS)
     assert description(on, "issues") == description(ALL_TOOLS, "issues") + catalog.ISSUES_ENDED_WORDS
-    assert "ended_because" in catalog.ISSUES_ENDED_WORDS
+    assert "ended_because" in catalog.ISSUES_ENDED_WORDS and "scaled to zero" in catalog.ISSUES_ENDED_WORDS
     changed = [t["function"]["name"] for a, t in zip(ALL_TOOLS, on) if a != t]
     assert changed == ["issues"]
 
@@ -36,9 +38,12 @@ def test_ended_words_are_on_the_issues_description_only_when_on(monkeypatch):
 def test_silence_scope_words_are_on_the_alerts_list_description_only_when_on(monkeypatch):
     monkeypatch.setenv("AI_SILENCE_SCOPE_ALL", "true")
     on = catalog.offer_ended_and_silence_scope(ALL_TOOLS)
-    assert description(on, "alerts_list") == description(ALL_TOOLS, "alerts_list") + catalog.ALERTS_SILENCE_SCOPE_WORDS
+    anchor, words = catalog.ALERTS_SILENCE_SCOPE_ANCHOR, catalog.ALERTS_SILENCE_SCOPE_WORDS
+    assert description(on, "alerts_list") == description(ALL_TOOLS, "alerts_list").replace(anchor, anchor + words, 1)
+    assert "all or pattern" in words
     assert [t["function"]["name"] for a, t in zip(ALL_TOOLS, on) if a != t] == ["alerts_list"]
     monkeypatch.setenv("AI_ISSUES_ENDED_BY_OBJECT", "true")
+    monkeypatch.setenv("AI_CAUSE_DISCOVERY", "true")
     both = catalog.offer_ended_and_silence_scope(ALL_TOOLS)
     assert [t["function"]["name"] for a, t in zip(ALL_TOOLS, both) if a != t] == ["issues", "alerts_list"]
 
@@ -75,7 +80,7 @@ def test_timing_on_adds_one_sentence_to_the_end_of_the_order_line_and_no_line(mo
 
 def test_timing_words_carry_the_ideas_and_no_fixed_name_or_number():
     words = prompts.ALERT_WHY_TIMING_WORDS
-    for needle in ("늘 있던 고장", "Alertmanager 로그", "startsAt", "억제", "all", "이 클러스터", "레이블"):
+    for needle in ("늘 있던 고장", "그치기 전부터 이어졌으면", "Alertmanager 로그", "startsAt", "억제", "all·pattern", "이 클러스터", "레이블"):
         assert needle in words
     assert "\n" not in words and not any(c.isdigit() for c in words)
 
@@ -123,7 +128,7 @@ def test_latency_on_adds_only_its_sentence_after_the_trend_words(monkeypatch):
 
 def test_latency_words_hold_the_ideas_and_no_number_or_fixed_name():
     words = window_values.LATENCY_SOURCE_WORDS
-    for needle in ("_bucket", "prometheus_metrics", "히스토그램이 없다고 말하지", "최댓값은 분위수가 아니며", "둘 이상", "한 줄"):
+    for needle in ("질문이 출처를 말하지 않았", "_bucket", "prometheus_metrics","히스토그램이 없다고 말하지", "최댓값은 분위수가 아니며", "둘 이상", "한 줄"):
         assert needle in words
     assert not re.search(r"\d", words) and "\n" not in words
 
@@ -197,7 +202,7 @@ def test_each_condition_that_gives_no_note_is_named(monkeypatch):
     monkeypatch.setattr("app.services.ai.cause_ledger.kinds", lambda got: [])
     assert t.note_before_answer(steps_left=9, draft="x") is None
     seen["target_only"] = t.record_checks().get("note_gate")
-    for name, args in (("not_waited", {"waited": False}), ("cut", {"cut": True}), ("keep_draft", {"keep_draft": True}), ("nothing", {"empty": True})):
+    for name, args in (("not_waited", {"waited": False}), ("cut", {"cut": True}), ("keep_draft", {"keep_draft": True}), ("empty_draft", {"empty": True})):
         t = a_turn(monkeypatch)
         assert t.skip_gate(**args)
         seen.setdefault(name, t.record_checks().get("note_gate"))
