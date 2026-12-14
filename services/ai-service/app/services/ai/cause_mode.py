@@ -635,15 +635,23 @@ KEEP_DRAFT = "KEEP_DRAFT"  # what ai/lean_note.py asks a run after a note to wri
 
 
 _KEEP_MARKS = "`*_\"'“”‘’"
+_KEEP_LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+_KEEP_EXPLAINED =re.compile(r"KEEP_DRAFT(?:[*_`\"'“”‘’]*\s*[:：]|[*_`\"'“”‘’]*\s+[-–—])")
 
 
 def _is_keep_line(line: str) -> bool:
     """Whether a line is KEEP_DRAFT alone, but for blanks, full stops and the marks a model puts round a word (backticks,
     asterisks, underscores, quotes), taken off twice."""
+    if _KEEP_LIST_ITEM.match(line):  # a line of a list is not the model's word
+        return False
     word = line.strip()
     for _ in range(2):
         word = word.strip().strip(_KEEP_MARKS).strip().rstrip(".").strip()
-    return word == KEEP_DRAFT
+    if word == KEEP_DRAFT:
+        return True
+    # the word first on the line, then an explanation after a colon or a dash ("KEEP_DRAFT: nothing changed", "KEEP_DRAFT — ...")
+    lead = line.strip().lstrip(_KEEP_MARKS).strip()
+    return bool(_KEEP_EXPLAINED.match(lead))
 
 
 def is_keep_draft(text: Optional[str]) -> bool:
