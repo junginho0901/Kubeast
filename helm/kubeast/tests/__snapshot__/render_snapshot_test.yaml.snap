@@ -24,7 +24,6 @@ AI chats kept 180 days:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -238,7 +237,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: f7232bd382069745ceff066b24e9846c89cf0fa3cd49396fbd004ac01626d054
+            checksum/config: 7eae5d46f3a6ccd26c6c092800e62e638ee7d02060b039b8b47097e911afe5a1
           labels:
             app: auth-service
         spec:
@@ -377,7 +376,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: f7232bd382069745ceff066b24e9846c89cf0fa3cd49396fbd004ac01626d054
+            checksum/config: 7eae5d46f3a6ccd26c6c092800e62e638ee7d02060b039b8b47097e911afe5a1
           labels:
             app: ai-service
         spec:
@@ -543,7 +542,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: f7232bd382069745ceff066b24e9846c89cf0fa3cd49396fbd004ac01626d054
+            checksum/config: 7eae5d46f3a6ccd26c6c092800e62e638ee7d02060b039b8b47097e911afe5a1
           labels:
             app: k8s-service
         spec:
@@ -739,7 +738,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: f7232bd382069745ceff066b24e9846c89cf0fa3cd49396fbd004ac01626d054
+            checksum/config: 7eae5d46f3a6ccd26c6c092800e62e638ee7d02060b039b8b47097e911afe5a1
           labels:
             app: session-service
         spec:
@@ -936,7 +935,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: f7232bd382069745ceff066b24e9846c89cf0fa3cd49396fbd004ac01626d054
+            checksum/config: 7eae5d46f3a6ccd26c6c092800e62e638ee7d02060b039b8b47097e911afe5a1
           labels:
             app: tool-server
         spec:
@@ -1085,7 +1084,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: f7232bd382069745ceff066b24e9846c89cf0fa3cd49396fbd004ac01626d054
+            checksum/config: 7eae5d46f3a6ccd26c6c092800e62e638ee7d02060b039b8b47097e911afe5a1
           labels:
             app: model-config-controller-go
         spec:
@@ -3495,7 +3494,6 @@ AI off:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -3709,7 +3707,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 292a4b2d1e16253654d5412347b8168f6e6a10f3f02e47bcf5aab98939713420
+            checksum/config: 32852de16300fecef6e3803d557059ee400bc82290b4ef076ad03d1aaf2e3e37
           labels:
             app: auth-service
         spec:
@@ -3848,7 +3846,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 292a4b2d1e16253654d5412347b8168f6e6a10f3f02e47bcf5aab98939713420
+            checksum/config: 32852de16300fecef6e3803d557059ee400bc82290b4ef076ad03d1aaf2e3e37
           labels:
             app: k8s-service
         spec:
@@ -4044,7 +4042,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 292a4b2d1e16253654d5412347b8168f6e6a10f3f02e47bcf5aab98939713420
+            checksum/config: 32852de16300fecef6e3803d557059ee400bc82290b4ef076ad03d1aaf2e3e37
           labels:
             app: session-service
         spec:
@@ -6147,7 +6145,6 @@ Secrets of your own:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -6361,7 +6358,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: b9ec0355bc4a4ffeada7cd12d81f72a7e1ba0a581546ca4fca08a22423947226
+            checksum/config: baaaef2f7edc5df0a200a5958807e7dc1f3704ab1957e4baf12600de485db8df
           labels:
             app: auth-service
         spec:
@@ -6500,7 +6497,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: b9ec0355bc4a4ffeada7cd12d81f72a7e1ba0a581546ca4fca08a22423947226
+            checksum/config: baaaef2f7edc5df0a200a5958807e7dc1f3704ab1957e4baf12600de485db8df
           labels:
             app: ai-service
         spec:
@@ -6666,7 +6663,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: b9ec0355bc4a4ffeada7cd12d81f72a7e1ba0a581546ca4fca08a22423947226
+            checksum/config: baaaef2f7edc5df0a200a5958807e7dc1f3704ab1957e4baf12600de485db8df
           labels:
             app: k8s-service
         spec:
@@ -6860,7 +6857,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: b9ec0355bc4a4ffeada7cd12d81f72a7e1ba0a581546ca4fca08a22423947226
+            checksum/config: baaaef2f7edc5df0a200a5958807e7dc1f3704ab1957e4baf12600de485db8df
           labels:
             app: session-service
         spec:
@@ -7057,7 +7054,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: b9ec0355bc4a4ffeada7cd12d81f72a7e1ba0a581546ca4fca08a22423947226
+            checksum/config: baaaef2f7edc5df0a200a5958807e7dc1f3704ab1957e4baf12600de485db8df
           labels:
             app: tool-server
         spec:
@@ -7204,7 +7201,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: b9ec0355bc4a4ffeada7cd12d81f72a7e1ba0a581546ca4fca08a22423947226
+            checksum/config: baaaef2f7edc5df0a200a5958807e7dc1f3704ab1957e4baf12600de485db8df
           labels:
             app: model-config-controller-go
         spec:
@@ -9500,7 +9497,6 @@ ci module on:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -9715,7 +9711,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: c03184190d69e0b48064e84f35b025d63dc44961f74089491c82fa9bd424e4bf
+            checksum/config: 7084c3b4bfca2d5e797ead7c9622ddd774529e2349ff27982378a9b930e96a25
           labels:
             app: auth-service
         spec:
@@ -9854,7 +9850,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: c03184190d69e0b48064e84f35b025d63dc44961f74089491c82fa9bd424e4bf
+            checksum/config: 7084c3b4bfca2d5e797ead7c9622ddd774529e2349ff27982378a9b930e96a25
           labels:
             app: ai-service
         spec:
@@ -10020,7 +10016,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: c03184190d69e0b48064e84f35b025d63dc44961f74089491c82fa9bd424e4bf
+            checksum/config: 7084c3b4bfca2d5e797ead7c9622ddd774529e2349ff27982378a9b930e96a25
           labels:
             app: k8s-service
         spec:
@@ -10216,7 +10212,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: c03184190d69e0b48064e84f35b025d63dc44961f74089491c82fa9bd424e4bf
+            checksum/config: 7084c3b4bfca2d5e797ead7c9622ddd774529e2349ff27982378a9b930e96a25
           labels:
             app: session-service
         spec:
@@ -10413,7 +10409,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: c03184190d69e0b48064e84f35b025d63dc44961f74089491c82fa9bd424e4bf
+            checksum/config: 7084c3b4bfca2d5e797ead7c9622ddd774529e2349ff27982378a9b930e96a25
           labels:
             app: tool-server
         spec:
@@ -10562,7 +10558,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: c03184190d69e0b48064e84f35b025d63dc44961f74089491c82fa9bd424e4bf
+            checksum/config: 7084c3b4bfca2d5e797ead7c9622ddd774529e2349ff27982378a9b930e96a25
           labels:
             app: model-config-controller-go
         spec:
@@ -12972,7 +12968,6 @@ dashboards module on:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -13187,7 +13182,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 43658bfff5b2b7e556e506c9fa095ab31d6d76fb2a635a5434858b04628400f8
+            checksum/config: 4b5c57a8cefd5632922ad7a541bd27ed17755612676e19481d66162f9d6202c6
           labels:
             app: auth-service
         spec:
@@ -13326,7 +13321,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 43658bfff5b2b7e556e506c9fa095ab31d6d76fb2a635a5434858b04628400f8
+            checksum/config: 4b5c57a8cefd5632922ad7a541bd27ed17755612676e19481d66162f9d6202c6
           labels:
             app: ai-service
         spec:
@@ -13492,7 +13487,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 43658bfff5b2b7e556e506c9fa095ab31d6d76fb2a635a5434858b04628400f8
+            checksum/config: 4b5c57a8cefd5632922ad7a541bd27ed17755612676e19481d66162f9d6202c6
           labels:
             app: k8s-service
         spec:
@@ -13688,7 +13683,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 43658bfff5b2b7e556e506c9fa095ab31d6d76fb2a635a5434858b04628400f8
+            checksum/config: 4b5c57a8cefd5632922ad7a541bd27ed17755612676e19481d66162f9d6202c6
           labels:
             app: session-service
         spec:
@@ -13885,7 +13880,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 43658bfff5b2b7e556e506c9fa095ab31d6d76fb2a635a5434858b04628400f8
+            checksum/config: 4b5c57a8cefd5632922ad7a541bd27ed17755612676e19481d66162f9d6202c6
           labels:
             app: tool-server
         spec:
@@ -14034,7 +14029,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 43658bfff5b2b7e556e506c9fa095ab31d6d76fb2a635a5434858b04628400f8
+            checksum/config: 4b5c57a8cefd5632922ad7a541bd27ed17755612676e19481d66162f9d6202c6
           labels:
             app: model-config-controller-go
         spec:
@@ -16444,7 +16439,6 @@ defaults:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -16658,7 +16652,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: auth-service
         spec:
@@ -16797,7 +16791,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: ai-service
         spec:
@@ -16963,7 +16957,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: k8s-service
         spec:
@@ -17159,7 +17153,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: session-service
         spec:
@@ -17356,7 +17350,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: tool-server
         spec:
@@ -17505,7 +17499,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: model-config-controller-go
         spec:
@@ -19915,7 +19909,6 @@ deploy module on:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -20130,7 +20123,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 820e3e2a3e3b1e46e6e279b635cec81d8f8be80af20377a37f547c4bdb4689c0
+            checksum/config: 13b2b3283be5936392864a1aa808a44a6bd041b4a5da30df5cb0c901318022cb
           labels:
             app: auth-service
         spec:
@@ -20269,7 +20262,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 820e3e2a3e3b1e46e6e279b635cec81d8f8be80af20377a37f547c4bdb4689c0
+            checksum/config: 13b2b3283be5936392864a1aa808a44a6bd041b4a5da30df5cb0c901318022cb
           labels:
             app: ai-service
         spec:
@@ -20435,7 +20428,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 820e3e2a3e3b1e46e6e279b635cec81d8f8be80af20377a37f547c4bdb4689c0
+            checksum/config: 13b2b3283be5936392864a1aa808a44a6bd041b4a5da30df5cb0c901318022cb
           labels:
             app: k8s-service
         spec:
@@ -20631,7 +20624,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 820e3e2a3e3b1e46e6e279b635cec81d8f8be80af20377a37f547c4bdb4689c0
+            checksum/config: 13b2b3283be5936392864a1aa808a44a6bd041b4a5da30df5cb0c901318022cb
           labels:
             app: session-service
         spec:
@@ -20828,7 +20821,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 820e3e2a3e3b1e46e6e279b635cec81d8f8be80af20377a37f547c4bdb4689c0
+            checksum/config: 13b2b3283be5936392864a1aa808a44a6bd041b4a5da30df5cb0c901318022cb
           labels:
             app: tool-server
         spec:
@@ -20977,7 +20970,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 820e3e2a3e3b1e46e6e279b635cec81d8f8be80af20377a37f547c4bdb4689c0
+            checksum/config: 13b2b3283be5936392864a1aa808a44a6bd041b4a5da30df5cb0c901318022cb
           labels:
             app: model-config-controller-go
         spec:
@@ -23387,7 +23380,6 @@ streams on:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -23601,7 +23593,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: b0f0c4a996ef47babf6363ea2a000622e372db7f3d3c871a536ca950c45bc9db
+            checksum/config: 8e1420b61adab08b3e9e19e75181b5e3f33ece3cdd403ce74a9013703dec112f
           labels:
             app: auth-service
         spec:
@@ -23740,7 +23732,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: b0f0c4a996ef47babf6363ea2a000622e372db7f3d3c871a536ca950c45bc9db
+            checksum/config: 8e1420b61adab08b3e9e19e75181b5e3f33ece3cdd403ce74a9013703dec112f
           labels:
             app: ai-service
         spec:
@@ -23906,7 +23898,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: b0f0c4a996ef47babf6363ea2a000622e372db7f3d3c871a536ca950c45bc9db
+            checksum/config: 8e1420b61adab08b3e9e19e75181b5e3f33ece3cdd403ce74a9013703dec112f
           labels:
             app: k8s-service
         spec:
@@ -24102,7 +24094,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: b0f0c4a996ef47babf6363ea2a000622e372db7f3d3c871a536ca950c45bc9db
+            checksum/config: 8e1420b61adab08b3e9e19e75181b5e3f33ece3cdd403ce74a9013703dec112f
           labels:
             app: k8s-service-stream
         spec:
@@ -24300,7 +24292,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: b0f0c4a996ef47babf6363ea2a000622e372db7f3d3c871a536ca950c45bc9db
+            checksum/config: 8e1420b61adab08b3e9e19e75181b5e3f33ece3cdd403ce74a9013703dec112f
           labels:
             app: session-service
         spec:
@@ -24497,7 +24489,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: b0f0c4a996ef47babf6363ea2a000622e372db7f3d3c871a536ca950c45bc9db
+            checksum/config: 8e1420b61adab08b3e9e19e75181b5e3f33ece3cdd403ce74a9013703dec112f
           labels:
             app: tool-server
         spec:
@@ -24646,7 +24638,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: b0f0c4a996ef47babf6363ea2a000622e372db7f3d3c871a536ca950c45bc9db
+            checksum/config: 8e1420b61adab08b3e9e19e75181b5e3f33ece3cdd403ce74a9013703dec112f
           labels:
             app: model-config-controller-go
         spec:
@@ -27150,7 +27142,6 @@ two pods of each service:
       AI_CAUSE_QUESTIONS: "false"
       AI_CAUSE_REVERTED: "true"
       AI_CAUSE_SHORT_TAIL: "true"
-      AI_CAUSE_VALUE_LIGHT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -27364,7 +27355,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: auth-service
         spec:
@@ -27503,7 +27494,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: ai-service
         spec:
@@ -27669,7 +27660,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: k8s-service
         spec:
@@ -27865,7 +27856,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: session-service
         spec:
@@ -28062,7 +28053,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: tool-server
         spec:
@@ -28211,7 +28202,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: 8c5b2f0921b09c68ecbf18e862a40adce682f6043c5b6b0a6db9725fa976a997
+            checksum/config: 5a83a7c277d4f58110dfef84469fb38b224c4083b7bc88673d9db0c43a2601b9
           labels:
             app: model-config-controller-go
         spec:

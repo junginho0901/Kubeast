@@ -842,7 +842,7 @@ ai:
   # way it goes without the mode: no incident brief, no notes, no tool limit.
   # Nothing without causeMode. Off: every cause question goes to the mode as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeValueLight: true
+  causeValueLight: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

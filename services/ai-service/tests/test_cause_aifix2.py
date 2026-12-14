@@ -107,54 +107,105 @@ def test_a_question_with_a_word_of_a_cause_is_not(question):
     assert not value_question.asks_for_a_value(question)
 
 
+IDIOMS = [  # a cause word, or no value word, in a question that holds a word that looks like one
+    "checkout에 장애가 있어. HTTP 500이 나.", "Find the errors behind the HTTP 500 rate on checkout.",
+    "결제 장애가 얼마 전부터 계속돼", "최대한 빨리 장애 지점 찾아줘", "상위 서비스 장애인지 확인해줘",
+    "몇몇 서비스에 장애가 났어", "Investigate the p99 latency regression of payments.",
+    "Is there an anomaly in the p95 latency of cart?", "Troubleshoot the latest rollout of web, it returns HTTP 503.",
+    "Diagnose why the average latency doubled.", "Debug the highest error count in orders.",
+    "얼마 전에 배포한 앱 상태 알려줘", "몇몇 서비스를 보여줘", "평균보다 느린 이유", "최대한 간단히 요약해줘",
+    "What changed before the top 5 pods restarted?", "Are there problems with the total request rate?",
+]
+
+
+@pytest.mark.parametrize("question", IDIOMS)
+def test_an_idiom_or_a_word_of_a_cause_keeps_the_question_in_the_mode(question):
+    assert not value_question.asks_for_a_value(question)
+
+
+def test_the_cause_words_are_the_same_in_both_languages():
+    for en, ko in (("Investigate the highest latency.", "가장 높은 지연을 조사해줘."), ("Diagnose the number of restarts.", "재시작 횟수 몇 번인지 진단해줘."),
+                   ("Troubleshoot the top 3 pods.", "상위 3개 파드 트러블슈팅 해줘."), ("Debug the average latency.", "평균 지연 디버깅 해줘.")):
+        assert value_question.asks_for_a_value(en) == value_question.asks_for_a_value(ko) == False
+
+
 def test_the_value_question_leaves_the_mode_only_with_its_switch(mode, monkeypatch):
-    question = "Troubleshooting question: which service has the most restarts?"
+    question = "List the highest error rates by service."
     assert cause_mode.is_cause_question(question)
     assert cause_mode.chat_turn(question, TOOLS) is not None
     monkeypatch.setenv("AI_CAUSE_VALUE_LIGHT", "true")
     assert cause_mode.chat_turn(question, TOOLS) is None
     assert cause_mode.chat_turn("Why is checkout failing?", TOOLS) is not None
+    assert cause_mode.chat_turn("Troubleshooting question: which service has the most restarts?", TOOLS) is not None
 
 
 T0 = datetime(2026, 1, 1, 13, 49)
-
-
-def change(key, when, fields, what="scale"):
-    return cause_brief.Change(key, what, when, "", fields, "", "changes")
-
-
 KEY = ("Deployment", "shop", "api")
+CM = ("ConfigMap", "shop", "app-config")
 
 
-def test_a_change_the_same_field_followed_is_marked_with_the_time_of_the_next():
-    first = change(KEY, T0, ["replicas: 1 → 0"])
-    later = change(KEY, T0 + timedelta(minutes=6), ["replicas: 0 → 1"])
-    other_field = change(KEY, T0 + timedelta(minutes=2), ["image: a → b"])
-    other_object = change(("Deployment", "shop", "web"), T0 + timedelta(minutes=3), ["replicas: 1 → 2"])
-    cause_brief.mark_changed_again([first, later, other_field, other_object])
-    assert first.again == T0 + timedelta(minutes=6)
-    assert later.again is None and other_field.again is None and other_object.again is None
-    assert first.shown(T0)["changed_again"] == cause_brief._stamp(T0 + timedelta(minutes=6))
+def change(key, minutes, fields, what="scale", old=None, new=None):
+    return cause_brief.Change(key, what, T0 + timedelta(minutes=minutes), "", fields, "", "changes", old=old, new=new)
+
+
+def marked(*changes):
+    cause_brief.mark_changed_again(list(changes))
+    return [(c.again is not None, c.reverted) for c in changes]
+
+
+def test_a_real_revert_is_marked_changed_again_and_reverted():
+    first, later = change(KEY, 0, ["replicas: 1 → 0"]), change(KEY, 6, ["replicas: 0 → 1"])
+    assert marked(first, later) == [(True, True), (False, False)]
+    assert first.shown(T0)["changed_again"] == cause_brief._stamp(T0 + timedelta(minutes=6)) and first.shown(T0)["reverted"] is True
     assert "changed_again" not in later.shown(T0)
 
 
-def test_a_change_with_no_fields_is_followed_by_one_of_the_same_kind_of_change():
-    a, b = change(KEY, T0, [], "rollout"), change(KEY, T0 + timedelta(minutes=1), [], "rollout")
-    cause_brief.mark_changed_again([a, b])
-    assert a.again == b.when and b.again is None
+def test_the_same_field_set_to_another_value_is_marked_but_not_reverted():
+    assert marked(change(KEY, 0, ["replicas: 3 → 1"]), change(KEY, 6, ["replicas: 1 → 2"])) == [(True, False), (False, False)]
+    assert marked(change(KEY, 0, ["image: v1 → v2"]), change(KEY, 3, ["image: v2 → v3"])) == [(True, False), (False, False)]
+    # v1 → v2 → v3 → v1 puts the first value back at the end
+    a, b, c = change(KEY, 0, ["image: v1 → v2"]), change(KEY, 3, ["image: v2 → v3"]), change(KEY, 9, ["image: v3 → v1"])
+    assert marked(a, b, c) == [(True, True), (True, False), (False, False)]
 
 
-def test_a_change_changed_again_does_not_put_its_candidate_first(mode, monkeypatch):
+def test_env_changes_of_other_keys_are_not_the_same_field():
+    assert marked(change(KEY, 0, ["env (app): changed FOO"]), change(KEY, 4, ["env (app): added BAR"])) == [(False, False)] * 2
+    assert marked(change(KEY, 0, ["env (app): changed FOO"]), change(KEY, 4, ["env (app): changed FOO, BAR"])) == [(True, False), (False, False)]
+
+
+def test_other_fields_and_other_objects_are_not_marked():
+    assert marked(change(KEY, 0, ["replicas: 1 → 0"]), change(KEY, 2, ["image: a → b"]),
+                  change(("Deployment", "shop", "web"), 3, ["replicas: 0 → 1"])) == [(False, False)] * 3
+
+
+def test_a_write_that_names_no_field_and_no_value_is_never_marked():
+    first = change(CM, 0, [], "written")
+    second = change(CM, 11, [], "written")
+    assert marked(first, second) == [(False, False)] * 2
+    assert "changed_again" not in first.shown(T0)
+    rollouts = [change(KEY, 0, [], "rollout"), change(KEY, 1, [], "rollout")]
+    assert marked(*rollouts) == [(False, False)] * 2
+
+
+def test_a_change_with_a_value_and_no_field_is_compared_by_its_value():
+    assert marked(change(KEY, 0, [], "scaled", "1", "0"), change(KEY, 6, [], "scaled", "0", "1")) == [(True, True), (False, False)]
+    assert marked(change(KEY, 0, [], "scaled", "3", "1"), change(KEY, 6, [], "scaled", "1", "2")) == [(True, False), (False, False)]
+
+
+def test_only_a_reverted_change_loses_its_promotion_and_only_at_the_promoting_tier(mode, monkeypatch):
     entry = cause_brief.Entry({"kind": "Deployment", "namespace": "shop", "name": "api"}, 0, True)
-    first = change(KEY, T0, ["replicas: 1 → 0"])
+    first = change(KEY, 0, ["replicas: 1 → 0"])
     cand = cause_brief.Candidate(entry, start=T0 + timedelta(minutes=1), changes=[(first, "itself")])
-    assert cand.linked_before(cause_brief.PROMOTE)  # off: as before
-    first.again = T0 + timedelta(minutes=6)
-    assert cand.linked_before(cause_brief.PROMOTE)  # a mark with the switch off changes nothing
+    first.again, first.reverted = T0 + timedelta(minutes=6), True
+    for within in (cause_brief.PROMOTE, cause_brief.NEAR_BEFORE):
+        assert cand.linked_before(within, skip_reverted=True)  # the switch is off
     monkeypatch.setenv("AI_CAUSE_REVERTED", "true")
-    assert not cand.linked_before(cause_brief.PROMOTE)
-    cand.changes.append((change(KEY, T0 + timedelta(seconds=30), ["image: a → b"]), "itself"))
-    assert cand.linked_before(cause_brief.PROMOTE)  # a change nothing followed still does
+    assert not cand.linked_before(cause_brief.PROMOTE, skip_reverted=True)
+    assert cand.linked_before(cause_brief.NEAR_BEFORE)  # a candidate that is not promoted stays a candidate
+    first.reverted = False  # replaced by another value, not put back: still promoted
+    assert cand.linked_before(cause_brief.PROMOTE, skip_reverted=True)
+    first.again, first.reverted = None, False
+    assert cand.linked_before(cause_brief.PROMOTE, skip_reverted=True)
 
 
 def test_one_note_skipped_is_recorded_only_when_it_happened(mode, monkeypatch):
