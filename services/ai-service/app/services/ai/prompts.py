@@ -15,7 +15,7 @@ import re
 from typing import Collection
 
 from app.services import cause_naming, edge_gap, switch
-from app.services.ai import cause_mode
+from app.services.ai import cause_mode, window_values
 from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, decisive_lines_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
@@ -477,6 +477,24 @@ def _swapped(line: str, old: str, new: str) -> str:
     return before + new + after
 
 
+# ai.windowValues (app/services/ai/window_values.py): the three lines that say where a trend, a metric and a trace figure
+# come from, with how a figure over a window is counted and where a percentile or a ratio comes from.
+_TREND_LINE = _line("- 수치의 추이")
+_PROMETHEUS_LINE = _line("- **Prometheus는 찾고 나서")
+_TRACE_LINE = _line("- **트레이스는 기준선부터")
+
+
+def window_value_lines() -> dict:
+    """The lines of SYSTEM_MESSAGE as they read with ai.windowValues on; {} off."""
+    if not window_values.on():
+        return {}
+    return {
+        _TREND_LINE: _TREND_LINE + window_values.TREND_WORDS,
+        _PROMETHEUS_LINE: _PROMETHEUS_LINE + window_values.HISTOGRAM_WORDS,
+        _TRACE_LINE: _swapped(_TRACE_LINE, window_values.TRACE_TREND_OLD, window_values.TRACE_TREND_NEW) + window_values.TRACE_WORDS,
+    }
+
+
 CAUSE_SECTION = """### 원인을 묻는 질문
 왜 고장 났는지·왜 느린지·무엇 때문인지 묻거나 증상을 말하며 봐 달라는 질문은, 호출 수가 아니라 아래에서 해당하는 것을 확인했는지로 끝을 정하세요. 무엇을 먼저 부를지 정한 규칙이 있으면 그 차례를 따르세요. 읽기 조회는 침습적이지 않으니 넓혀도 되고(다른 시각·대상을 읽는 것은 재요청이 아닙니다), 더 읽어도 결론이 바뀌지 않으면 멈추고 답하세요.
 - **증상이 실제로 있나**: 질문이 고장을 전제해도, 물은 시각에 그 증상이 있었는지와 언제부터 어디까지인지를 호출로 확인하세요.
@@ -655,6 +673,7 @@ def system_message() -> str:
         lines[_STATE_RULE] = lines.get(_STATE_RULE, _STATE_RULE) + "\n" + CONFIG_CHANGE_RULE
     if issues_wider_on():
         lines[_ISSUES_GUIDE] = lines.get(_ISSUES_GUIDE, _ISSUES_GUIDE) + "\n" + ISSUES_WIDER_LINE
+    lines.update(window_value_lines())
     if not lines:
         return SYSTEM_MESSAGE
     text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))

@@ -201,6 +201,15 @@ data:
   {{- if dig "causeValueLight" false .Values.ai }}
   AI_CAUSE_VALUE_LIGHT: "true"
   {{- end }}
+  {{- if dig "causeNoteKeepsForm" false .Values.ai }}
+  AI_CAUSE_NOTE_KEEPS_FORM: "true"
+  {{- end }}
+  {{- if dig "causeNoteDraftAtLimit" false .Values.ai }}
+  AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+  {{- end }}
+  {{- if dig "windowValues" false .Values.ai }}
+  AI_WINDOW_VALUES: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
