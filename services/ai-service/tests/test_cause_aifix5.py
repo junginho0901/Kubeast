@@ -398,6 +398,17 @@ def test_a_cited_metric_that_may_show_it_now_keeps_the_note_back(mode_on):
     assert "cause_ended" in fired(CAUSE_ANSWER, cs)  # not cited as evidence: the same calls, the note stands
 
 
+def test_a_cited_read_of_a_rollback_or_a_diff_does_not_keep_the_note_back(mode_on):
+    for tool in ("helm_read", "k8s_diff", "gitops_status", "k8s_find_resource"):
+        cs = calls((*LOGS, ended_log("08:50:30")), (tool, {"release": "app-1"}, {"revisions": []}))
+        text = said_answer("## Root cause\nDeployment app-1 failed.", rca_block("Deployment/ns-1/app-1", (1, 2)))
+        assert "cause_ended" in fired(text, cs), tool
+    for tool in sorted(cause_verify.NOW_TOOLS):  # each of these cited keeps it back
+        cs = calls((*LOGS, ended_log("08:50:30")), (tool, {}, {"result": []}))
+        text = said_answer("## Root cause\nDeployment app-1 failed.", rca_block("Deployment/ns-1/app-1", (1, 2)))
+        assert "cause_ended" not in fired(text, cs), tool
+
+
 def test_a_failing_that_goes_on_after_the_new_revision_is_not_taken_for_ended_by_it(mode_on):
     issues = {"issues": [{"kind": "Deployment", "namespace": "ns-1", "name": "app-1", "severity": "critical",
                           "timing": {"first": "2026-11-30T11:00:00Z", "last": "2026-11-30T11:59:00Z", "still": "no"}}],
