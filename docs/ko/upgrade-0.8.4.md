@@ -179,7 +179,7 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 
 **0.8.3 값을 그대로 두면 올린 뒤 AI 기능이 켜집니다.** 0.8.3에서 꺼 있던 아래 `ai.*` 값은 0.8.4에서 기본이 `true`이고, `--reset-then-reuse-values`로 올리면 직접 정하지 않은 값은 모두 새 기본을 받습니다.
 
-`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`.
+`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`, `causeDefectNamed`.
 
 - 보이는 것: 왜 실패하는지 묻는 AI Chat 질문과 모든 알림 조사가 원인 질문 모드(`ai.causeMode`)로 돕니다. 도구를 더 부르고 답 앞에 모델 호출이 한 번 더 있어 토큰이 늘고 답이 늦어집니다. 도구 답이 빈 까닭과 잘린 몫을 말하고, 파드 로그는 전체를 읽고, 타임라인의 변경 보기가 모델에게 열립니다. 값마다의 설명은 [설정](configuration.md)에 있습니다.
 - 클러스터에서 값 목록 밖의 것을 새로 읽지는 않습니다. AI가 답하려면 여전히 모델과 키(또는 Claude 구독)가 필요하고, `ai.enabled: false`면 이 중 아무것도 돌지 않습니다.
