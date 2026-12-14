@@ -626,8 +626,9 @@ class _Seen:
     going: bool = False
     text_ended: bool = False
     other: bool = False
-    ended: list = field(default_factory=list)
+    ended: list = field(default_factory=list)  # (call, first, last, how many times) of each
     unknown: bool = False
+    other_tools: list = field(default_factory=list)  # the tools of the calls counted in `other`
 
 
 _DATE_OF_CLOCKS = re.compile(r"times are UTC on (\d{4}-\d{2}-\d{2})")
@@ -660,10 +661,10 @@ def _seen(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Seq
                     when = first if _CLOCK.fullmatch(first) else ""
                     after = f"+{m.group(3)}s after the start" if m.group(3) else ""
                     seen.once.append((call, ", ".join(p for p in (when, after) if p) or "at the start"))
-                    seen.ended.append((call, *_clock_times(call, m.group(2))))
+                    seen.ended.append((call, *_clock_times(call, m.group(2)), _times_of(m.group(0))))
                 elif m.group(5) == "ended":
                     seen.text_ended = True
-                    seen.ended.append((call, *_clock_times(call, m.group(2))))
+                    seen.ended.append((call, *_clock_times(call, m.group(2)), _times_of(m.group(0))))
                 else:
                     seen.going = True
             for d in call.objects():
@@ -671,11 +672,11 @@ def _seen(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Seq
                     continue
                 if d.get("at_start_only") is True:
                     seen.once.append((call, "at_start_only"))
-                    seen.ended.append((call, _time(d.get("first")), _time(d.get("last"))))
+                    seen.ended.append((call, _time(d.get("first")), _time(d.get("last")), _count_of(d.get("count"))))
                 elif d.get("still") == "yes":
                     seen.going = True
                 elif d.get("still") == "no":
-                    seen.ended.append((call, _time(d.get("first")), _time(d.get("last"))))
+                    seen.ended.append((call, _time(d.get("first")), _time(d.get("last")), _count_of(d.get("count"))))
                 else:
                     seen.unknown = True
         elif call.tool in _ROW_TOOLS or call.tool in _LIST_TOOLS:
@@ -685,18 +686,29 @@ def _seen(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Seq
                 timing = d.get("timing") if isinstance(d.get("timing"), dict) else {}
                 if timing.get("at_start_only") is True:
                     seen.once.append((call, "at_start_only"))
-                    seen.ended.append((call, _time(timing.get("first")), _time(timing.get("last"))))
+                    seen.ended.append((call, _time(timing.get("first")), _time(timing.get("last")), _count_of(timing.get("count"))))
                 elif timing.get("still") == "yes" or (_failing(d) and not timing):
                     seen.going = True
                 elif timing.get("still") == "no":
-                    seen.ended.append((call, _time(timing.get("first")), _time(timing.get("last"))))
+                    seen.ended.append((call, _time(timing.get("first")), _time(timing.get("last")), _count_of(timing.get("count"))))
                 elif _failing(d):
                     seen.unknown = True
             if call.tool in _LIST_TOOLS and _ONGOING.search(call.text):
                 seen.going = True
         else:
             seen.other = True  # a change, a metric, a trace or a flow: not judged here
+            seen.other_tools.append(call.tool)
     return seen
+
+
+def _count_of(value: Any) -> Optional[int]:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+def _times_of(line: str) -> Optional[int]:
+    """The count of a whole-log shape line ("E ×6 L10→L590 …")."""
+    m = re.search(r"×(\d+)", line)
+    return int(m.group(1)) if m else None
 
 
 def _start_up_only(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Sequence[int]) -> Optional[Found]:
@@ -723,16 +735,19 @@ def _read_time(call: Call) -> Optional[datetime]:
     return max(times) if times else None
 
 
-def _warning_times(cause: Ref, call: Call) -> list[tuple[Optional[datetime], Optional[datetime]]]:
-    """The first and last time of each Warning event about the cause (or one of its pods) a call lists."""
+def _warning_times(cause: Ref, call: Call) -> list[tuple[Optional[datetime], Optional[datetime], Optional[int]]]:
+    """The first and last time, and the count, of each Warning event about the cause (or one of its pods) a call lists: in the
+    timeline's form (`involved_object`, `first_seen`, `last_seen`) and the events tool's (`object`, `first_timestamp`,
+    `last_timestamp`)."""
     out = []
     for d in call.objects():
-        if d.get("type") != "Warning" or not isinstance(d.get("involved_object"), dict):
+        obj = d.get("involved_object") if isinstance(d.get("involved_object"), dict) else d.get("object")
+        if d.get("type") != "Warning" or not isinstance(obj, dict):
             continue
-        obj = d["involved_object"]
-        if _is_name(obj.get("name")) and _same(Ref(kind_of(obj.get("kind")), str(obj.get("namespace") or call.ns()), obj["name"]), cause):
-            last = _time(d.get("last_seen")) or _time(d.get("timestamp"))
-            out.append((_time(d.get("first_seen")) or last, last))
+        namespace = str(obj.get("namespace") or d.get("namespace") or call.ns())
+        if _is_name(obj.get("name")) and _same(Ref(kind_of(obj.get("kind")), namespace, obj["name"]), cause):
+            last = _time(d.get("last_seen")) or _time(d.get("last_timestamp")) or _time(d.get("timestamp"))
+            out.append((_time(d.get("first_seen")) or _time(d.get("first_timestamp")) or last, last, _count_of(d.get("count"))))
     return out
 
 
@@ -779,26 +794,29 @@ def _cause_ended(cause: Ref, calls: Sequence[Call], reads: Sequence[int], eviden
     revision of its workload (or a rollback) came after the failing began and its pods read Ready now, or the last failing
     is more than ENDED_GAP before the latest read of any call."""
     seen = _seen(cause, calls, reads, evidence)
-    if seen.going or seen.unknown:
+    if seen.going or seen.unknown or any(t != "timeline" for t in seen.other_tools):  # a metric, trace or flow may show it now
         return None
     ended = list(seen.ended)
     for call in calls:
         if call.ok and call.tool in ("timeline", "k8s_get_events"):
-            ended += [(call, first, last) for first, last in _warning_times(cause, call)]
+            ended += [(call, first, last, count) for first, last, count in _warning_times(cause, call)]
     if not ended:
         return None
-    firsts = [t for _c, first, _l in ended if (t := first) is not None]
-    lasts = [t for _c, _f, last in ended if (t := last) is not None]
+    firsts = [t for _c, first, _l, _n in ended if (t := first) is not None]
+    lasts = [t for _c, _f, last, _n in ended if (t := last) is not None]
     began, last = (min(firsts) if firsts else None), (max(lasts) if lasts else None)
     revised = _new_revision_after(cause, calls, began)
-    if revised is not None and _pods_ready_now(cause, calls):
+    if revised is not None and (last is None or last <= revised + SLACK) and _pods_ready_now(cause, calls):
         stopped = last or revised
     else:
+        # what came every so often is quiet for a while between two signs: it has ended only after twice its usual gap
+        gap = max([ENDED_GAP] + [2 * (l - f) / (n - 1) for _c, f, l, n in ended
+                                 if f is not None and l is not None and n is not None and n >= 2 and l > f])
         reads_at = [t for c in calls if c.ok and (t := _read_time(c)) is not None]
-        if last is None or not reads_at or max(reads_at) - last <= ENDED_GAP:
+        if last is None or not reads_at or max(reads_at) - last <= gap:
             return None
         stopped = last
-    call = next((c for c, _f, t in ended if t == last), ended[0][0])
+    call = next((c for c, _f, t, _n in ended if t == last), ended[0][0])
     return Found("cause_ended", f"- Ended: what {call.said()} shows failing of {cause.said()} stopped at {_stamp(stopped)}, and no call "
                                 f"shows it going on. If the symptom asked about goes on after {_stamp(stopped)}, name what still "
                                 "fails after it; if it stopped too, say the problem has ended.")
@@ -1254,8 +1272,10 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     victim = _victim(cause, calls, reads, said, block, st, at, naming_after and block is not None)
     from app.services.ai import cause_mode
 
-    ended = _cause_ended(cause, calls, reads, evidence) if cause_mode.time_match_on() else None  # ai.causeTimeMatch
-    found = [_not_read(cause, calls, reads, offered), _start_up_only(cause, calls, reads, evidence), ended, victim,
+    start_up = _start_up_only(cause, calls, reads, evidence)
+    # ai.causeTimeMatch: not for what start_up_only already says of the same failing
+    ended = _cause_ended(cause, calls, reads, evidence) if start_up is None and cause_mode.time_match_on() else None
+    found = [_not_read(cause, calls, reads, offered), start_up, ended, victim,
              _differ(cause, st, report) if main is not None else None,
              _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())] + logs
     objects = [h["resource"] for h in hypotheses if isinstance(h, dict) and h.get("state") in ("cause", "symptom")
