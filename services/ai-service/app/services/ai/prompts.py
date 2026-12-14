@@ -490,7 +490,8 @@ ALERT_WHY_ORDER_LINE = (
     "- **알림이 왜 안 왔는지는 순서대로 가립니다**: 규칙이 울리나(`prometheus_rules`) → 무음(`alerts_list`의 silences=true, "
     "다른 범위로 나온 무음도 그 알림의 레이블과 맞는지) → 억제·경로(Alertmanager 설정의 inhibit_rules·route·receivers, "
     "그 설정을 담은 ConfigMap이나 Secret을 읽어서). 알림 저장소가 비면 저장소의 상태로는 무음·억제를 가릴 수 없으니, 설정을 읽지 않고 "
-    "경로·억제를 원인으로 대지 마세요. 원인은 그 규칙(경로·억제 규칙·무음)이고 설정을 담은 ConfigMap이 아닙니다."
+    "경로·억제를 원인으로 대지 마세요. 원인 객체가 설정을 담은 ConfigMap·Secret이라도, 무엇이 잘못됐는지는 그 안의 규칙"
+    "(경로·억제 규칙·무음)으로 말하고 ConfigMap 이름만으로 끝내지 마세요."
 )
 
 
