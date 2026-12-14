@@ -495,16 +495,17 @@ def mark_changed_again(changes: Sequence[Change]) -> None:
             continue
         later = sorted((o for o in changes if o is not ch and o.key == ch.key and o.when is not None and o.when > ch.when),
                        key=lambda o: o.when)
+        back = []  # for each field whose `from` is known: whether the last later change of it put that value back
         for mine in entries[id(ch)]:
             last = None
             for o in later:
                 for theirs in entries[id(o)]:
                     if _same_field(mine, theirs):
-                        if ch.again is None:
-                            ch.again = o.when
+                        ch.again = o.when if ch.again is None else min(ch.again, o.when)  # the earliest of all its fields
                         last = theirs
-            if last is not None and mine[1] is not None and last[2] is not None and last[2] == mine[1]:
-                ch.reverted = True
+            if mine[1] is not None:
+                back.append(last is not None and last[2] is not None and last[2] == mine[1])
+        ch.reverted = bool(back) and all(back)  # a change of several fields is reverted when each field it knew was put back
 
 
 def _keys(label: str, keys: Any) -> str:

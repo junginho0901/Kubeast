@@ -32,6 +32,23 @@ WHOLE_CHECKS_ASK_REPORT = ("Check each with the tools, then write the whole repo
                            "already settles one, say so in one short line.")
 
 
+def keeps_form_on() -> bool:
+    """AI_CAUSE_NOTE_KEEPS_FORM (chart ai.causeNoteKeepsForm, off by default) while AI_CAUSE_MODE is on, at each use."""
+    from app.services.ai import cause_mode
+
+    return switch.env_on("AI_CAUSE_NOTE_KEEPS_FORM") and cause_mode.on()
+
+
+# ai.causeNoteKeepsForm: the note's last sentence of an answer (not of a report, which has its headings) also says the
+# form the question set is the form the new answer ends in.
+KEEPS_FORM = " If the question set the form of the answer (how it ends, a table, a block), the answer you write again ends in that form."
+
+
+def form(report: bool) -> str:
+    """The words ai.causeNoteKeepsForm adds after a note's request for the whole answer; "" off and for a report."""
+    return KEEPS_FORM if keeps_form_on() and not report else ""
+
+
 def checks_ask(report: bool) -> str:
     return WHOLE_CHECKS_ASK_REPORT if report else WHOLE_CHECKS_ASK
 
@@ -49,7 +66,7 @@ REPORT_END = "Then write your whole report again, under its headings, for a read
 
 def end(report: bool) -> str:
     """The note's last sentence. A report keeps its own headings and their order, so it is asked for no other order."""
-    return REPORT_END if report else WHOLE_END.format(what="answer")
+    return REPORT_END if report else WHOLE_END.format(what="answer") + form(report)
 
 
 def stands(got: Optional[Any]) -> bool:
