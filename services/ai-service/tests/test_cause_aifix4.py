@@ -179,20 +179,35 @@ def lines_of(turn, prefix):
     return [e for e in turn.events if isinstance(e, dict) and str(e.get("usage_phase", "")).startswith(prefix)]
 
 
-@pytest.mark.parametrize("text", ["KEEP_DRAFT", "  KEEP_DRAFT\n", "`KEEP_DRAFT`", "KEEP_DRAFT.", "`KEEP_DRAFT`.", "\n\nKEEP_DRAFT. \n"])
-def test_a_run_with_only_the_word_keeps_the_draft(text):
+BLOCK = '```hypotheses\n{"main": "h1", "hypotheses": []}\n```'
+KEEP_FORMS = ["KEEP_DRAFT", "  KEEP_DRAFT\n", "`KEEP_DRAFT`", "KEEP_DRAFT.", "`KEEP_DRAFT`.", "\n\nKEEP_DRAFT. \n", "**KEEP_DRAFT**",
+              "*KEEP_DRAFT*", "_KEEP_DRAFT_", '"KEEP_DRAFT"', "'KEEP_DRAFT'", "“KEEP_DRAFT”", "**`KEEP_DRAFT`**.", "``KEEP_DRAFT``",
+              f"KEEP_DRAFT\n\n{BLOCK}", f"**KEEP_DRAFT**\n\n{BLOCK}\n", "The DNS axis cannot matter here.\n\nKEEP_DRAFT",
+              "Nothing changes.\n**KEEP_DRAFT**\n"]
+
+
+@pytest.mark.parametrize("text", KEEP_FORMS)
+def test_a_run_that_says_the_word_keeps_the_draft(text):
     assert cause_mode.is_keep_draft(text)
 
 
-@pytest.mark.parametrize("text", ["", "KEEP_DRAFT is right", "keep_draft", "KEEP_DRAFT\nThe cause is x.", "``KEEP_DRAFT``", "x KEEP_DRAFT"])
-def test_a_run_with_more_than_the_word_does_not(text):
+@pytest.mark.parametrize("text", ["", "KEEP_DRAFT is right", "keep_draft", "x KEEP_DRAFT", "The answer.\n\n" + BLOCK, None])
+def test_a_run_that_does_not_say_the_word_alone_does_not(text):
     assert not cause_mode.is_keep_draft(text)
 
 
-def test_the_word_beside_other_text_goes_and_the_rest_stays():
-    assert cause_mode.without_keep_draft_line("KEEP_DRAFT\nThe cause is x.") == "The cause is x."
-    assert cause_mode.without_keep_draft_line("The cause is x.\n`KEEP_DRAFT`\nBecause y.") == "The cause is x.\nBecause y."
-    assert cause_mode.without_keep_draft_line("The cause is x.") == "The cause is x."
+def test_the_word_inside_a_hypotheses_block_does_not_count():
+    assert not cause_mode.is_keep_draft('The cause is x.\n```hypotheses\n{"main": "h1", "note": "\\nKEEP_DRAFT\\n"}\n```')
+
+
+def test_the_notes_say_to_write_the_word_alone_when_nothing_is_written_again(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(KEEP, "true")
+    for whole in (False, True):
+        for checks in ("", "- c line"):
+            text = cause_mode.note_text(["dns"], {"k8s_get_resources"}, checks=checks, whole=whole)
+            assert "if you write none, write only KEEP_DRAFT" in text
+            assert "say in one short line why" not in text and "say so in one short line." not in text
 
 
 @pytest.mark.parametrize("report", [False, True])
@@ -263,12 +278,17 @@ async def test_a_run_that_writes_the_answer_again_is_what_it_was(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_the_word_beside_an_answer_is_taken_out_of_it(monkeypatch):
-    runs = ([(CHECKING, [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (f"KEEP_DRAFT\n{FINAL}", [])])
-    turn = await chat(monkeypatch, cc=ClaudeCode(*runs), env={KEEP: "true"})
+@pytest.mark.parametrize("text", ["**KEEP_DRAFT**", '"KEEP_DRAFT"', f"KEEP_DRAFT\n\n{BLOCK}", "The DNS axis cannot matter here.\n\nKEEP_DRAFT",
+                                  f"KEEP_DRAFT\n{FINAL}"])
+async def test_a_run_that_says_the_word_in_any_form_leaves_the_draft_not_what_is_beside_it(monkeypatch, text):
+    runs = ([(CHECKING, [DESCRIBE]), (DRAFT, [])], [("", [DESCRIBE_2]), (text, [])])
+    turn = await chat(monkeypatch, cc=ClaudeCode(*runs), limit=6, env={KEEP: "true"})
     row = kept(turn)
-    assert row["content"].endswith(FINAL) and "KEEP_DRAFT" not in row["content"]
-    assert "note_kept" not in row["usage"]["cause_checks"]
+    assert row["content"].endswith(DRAFT) and "KEEP_DRAFT" not in row["content"] and FINAL not in row["content"]
+    assert "DNS axis" not in row["content"] and "hypotheses" not in row["content"]
+    assert row["usage"]["cause_checks"]["note_kept"] is True
+    shown = "".join(e["content"] for e in turn.events if isinstance(e, dict) and "content" in e)
+    assert "KEEP_DRAFT" not in shown and DRAFT in shown and "DNS axis" not in shown
 
 
 @pytest.mark.asyncio
@@ -292,14 +312,17 @@ async def test_the_run_after_ask_once_more_is_not_judged(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_with_an_api_key_the_call_after_a_note_that_writes_keep_draft_leaves_the_draft(monkeypatch):
-    replies = api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), ("KEEP_DRAFT", []), (FINAL, []))
+@pytest.mark.parametrize("text", ["KEEP_DRAFT", "**KEEP_DRAFT**", '"KEEP_DRAFT"', f"KEEP_DRAFT\n\n{BLOCK}",
+                                  "The DNS axis cannot matter here.\n\nKEEP_DRAFT"])
+async def test_with_an_api_key_the_call_after_a_note_that_writes_keep_draft_leaves_the_draft(monkeypatch, text):
+    replies = api_replies((CHECKING, [DESCRIBE]), (DRAFT, []), (text, []), (FINAL, []))
     turn = await chat(monkeypatch, provider="anthropic", replies=replies, env={KEEP: "true"})
     row = kept(turn)
-    assert row["content"].endswith(DRAFT) and "KEEP_DRAFT" not in row["content"]
+    assert row["content"].endswith(DRAFT) and "KEEP_DRAFT" not in row["content"] and "DNS axis" not in row["content"]
+    assert "hypotheses" not in row["content"]
     assert row["usage"]["cause_checks"]["note_kept"] is True
     shown = "".join(e["content"] for e in turn.events if isinstance(e, dict) and "content" in e)
-    assert "KEEP_DRAFT" not in shown and DRAFT in shown
+    assert "KEEP_DRAFT" not in shown and DRAFT in shown and "DNS axis" not in shown
 
 
 @pytest.mark.asyncio

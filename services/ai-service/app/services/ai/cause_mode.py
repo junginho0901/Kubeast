@@ -634,23 +634,25 @@ def note_keep_draft_on() -> bool:
 KEEP_DRAFT = "KEEP_DRAFT"  # what ai/lean_note.py asks a run after a note to write when the draft stands
 
 
+_KEEP_MARKS = "`*_\"'“”‘’"
+
+
+def _is_keep_line(line: str) -> bool:
+    """Whether a line is KEEP_DRAFT alone, but for blanks, full stops and the marks a model puts round a word (backticks,
+    asterisks, underscores, quotes), taken off twice."""
+    word = line.strip()
+    for _ in range(2):
+        word = word.strip().strip(_KEEP_MARKS).strip().rstrip(".").strip()
+    return word == KEEP_DRAFT
+
+
 def is_keep_draft(text: Optional[str]) -> bool:
-    """Whether a run's text is KEEP_DRAFT and nothing else, but for blanks around it, one pair of backticks and a full stop."""
-    if not isinstance(text, str):
+    """Whether a run's text says KEEP_DRAFT: a line of it, outside any hypotheses block, is that word alone (see _is_keep_line).
+    Whatever else the text holds is not the answer, the draft is."""
+    if not isinstance(text, str) or KEEP_DRAFT not in text:
         return False
-    from app.services.ai import lean_note
-
-    word = text.strip().rstrip(".").strip()
-    if len(word) > 1 and word.startswith("`") and word.endswith("`"):
-        word = word[1:-1].strip().rstrip(".").strip()
-    return word == lean_note.KEEP_DRAFT
-
-
-def without_keep_draft_line(text: str) -> str:
-    """`text` without the lines that are KEEP_DRAFT alone (a text that holds one beside other text: the rest is the answer)."""
-    lines = text.split("\n")
-    kept = [line for line in lines if not is_keep_draft(line)]
-    return text if len(kept) == len(lines) else "\n".join(kept).strip("\n")
+    bare = cause_ledger.read(text, ()).bare
+    return any(_is_keep_line(line) for line in bare.split("\n") if line.strip())
 
 
 def max_notes() -> int:
@@ -661,6 +663,8 @@ PAST_A_LOG = (ADMISSION, SCHEDULING)
 _NOT_SCHEDULED = re.compile(r"\bPending\b|FailedScheduling|Unschedulable")
 CHECKS_LEAD = "the server read it against the results of this answer's calls and found:"
 CHECKS_ASK = ("Check each with the tools, or correct the answer; where a call already settles one, say so in one short line.")
+CHECKS_ASK_KEEP = ("Check each with the tools, or correct the answer; where a call already settles one, say so in one short line "
+                   "of the answer you write again, and if you write none, write only KEEP_DRAFT.")
 
 
 def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "",
@@ -687,8 +691,13 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
         if not report and lean_note.keep_draft_on():  # ai.causeNoteKeepDraft
             end = lean_note.PLAIN_END_KEEP.format(what="answer")
         end += lean_note.form(report)  # ai.causeNoteKeepsForm
+    from app.services.ai import lean_note as _lean
+
+    keeping = not report and _lean.keep_draft_on()  # ai.causeNoteKeepDraft: a line is said in the answer written again, else KEEP_DRAFT alone
+    why = ("say in one short line of the answer you write again why they cannot matter, and if you write none, write only "
+           "KEEP_DRAFT." if keeping else "say in one short line why they cannot matter.")
     axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
-            "any order; for the others, say in one short line why they cannot matter.") if parts else ""
+            "any order; for the others, " + why) if parts else ""
     if axes and logged:
         axes += (f" A log read already shows error lines (call {', '.join(str(n) for n in logged[:3])}): read further "
                  "there before these.")
@@ -699,7 +708,7 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
         axes = f"{axes} Also, {part}" if axes else part
     if not checks:
         return f"{held} Before you answer: {axes} {end}"
-    ask = CHECKS_ASK
+    ask = CHECKS_ASK_KEEP if keeping else CHECKS_ASK
     if whole:
         from app.services.ai import lean_note
 
