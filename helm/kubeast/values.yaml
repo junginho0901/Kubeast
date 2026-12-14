@@ -843,6 +843,29 @@ ai:
   # Nothing without causeMode. Off: every cause question goes to the mode as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeValueLight: false
+  # With causeMode: a note's request for the whole answer again also says that
+  # when the question set the form of the answer (how it ends, a table, a block)
+  # the new answer ends in that form. One sentence, in the note only (not in a
+  # report's). Nothing without causeMode. Off: the notes are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeNoteKeepsForm: false
+  # With causeMode, on a Claude subscription, in AI Chat and in an alert
+  # investigation: a run after a note that stops at its turn limit leaves the
+  # draft the note was given for as the answer (its calls kept as parts that are
+  # not the answer), where the closing call without tools wrote one; the record
+  # says note_run_limit. Nothing without causeMode. Off: the closing call as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeNoteDraftAtLimit: false
+  # In AI Chat and in an alert investigation, with or without causeMode: a
+  # figure over the last N minutes is one value counted over the whole window
+  # (an instant query with the window as its range, not the top or last point of
+  # a range result), a percentile or a ratio comes from the Prometheus histogram
+  # or counter when there is one (traces_metrics and traces_compare quantiles are
+  # estimates from stored spans), and a latency histogram is found by a name part
+  # without its unit. Three prompt lines and the descriptions of traces_metrics
+  # and prometheus_metrics. Off: the prompt and the descriptions are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  windowValues: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

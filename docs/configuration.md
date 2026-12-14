@@ -313,6 +313,13 @@ ai:
                            # short; two rule lines; nothing without causeMode; off: as before
   causeValueLight: false   # (alpha) with causeMode, in AI Chat: a question for a value, a ranking or a count with no word of a cause goes without
                            # the mode (no brief, no notes, no tool limit); nothing without causeMode; off: every cause question goes to the mode
+  causeNoteKeepsForm: false  # (alpha) with causeMode: a note's request for the whole answer again also says that a form the question set (how it
+                           # ends, a table, a block) is the form the new answer ends in; one sentence, not in a report's; off: as before
+  causeNoteDraftAtLimit: false  # (alpha) with causeMode, on a Claude subscription: a run after a note that stops at its turn limit leaves the draft
+                           # as the answer instead of the closing call; the record says note_run_limit; off: as before
+  windowValues: false      # (alpha) a figure over the last N minutes is one value counted over the whole window (an instant query), a percentile
+                           # or a ratio comes from the Prometheus histogram or counter when there is one, trace quantiles are estimates; three
+                           # prompt lines and two tool descriptions; off: as before
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and
@@ -728,6 +735,9 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.causeReverted` | false | alpha | Tested: off the brief and the prompt are as before, on a change the same object's same field followed is marked changed_again, and reverted where the last later change left the value that was there before it; only a reverted change does not promote its candidate, and a write that names no field and no value is never marked (unit tests on made-up changes). Not yet: the AI evaluation with it off and on |
 | `ai.causeShortTail` | false | alpha | Tested: off the prompt is the bytes it was, on two rule lines (unit tests). Not yet: the AI evaluation with it off and on, the saved answers' output size |
 | `ai.causeValueLight` | false | alpha | Tested: off every cause question goes to the mode, on 31 questions for a value and 30 with a word of a cause are told apart (unit tests). Not yet: the AI evaluation with it off and on |
+| `ai.causeNoteKeepsForm` | false | alpha | Tested: off the notes are the bytes they were, on a note's request for the whole answer adds one sentence, not in a report's (unit tests). Not yet: the AI evaluation with it off and on |
+| `ai.causeNoteDraftAtLimit` | false | alpha | Tested: off a note's run that stops at its turn limit goes to the closing call as before, on the draft stands, the usage lines are given and `note_run_limit` is recorded (unit tests with a stand-in for Claude Code). Not yet: the AI evaluation with it off and on, the API-key loop (not changed) |
+| `ai.windowValues` | false | alpha | Tested: off the prompt and the tool descriptions are the bytes they were, on three prompt lines and the descriptions of `traces_metrics` and `prometheus_metrics` change (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.causeLeanNote` | false | alpha | Tested: the notes with it off are the bytes they were in AI Chat's API-key loop, on a Claude subscription and in an alert investigation, and with it on the note is skipped or asks for the whole answer as described in the API-key loop and on a Claude subscription. Not yet: the AI evaluation with it off and on, alert investigations with it on, the planted instruction cases with it on, a run on the kind dev install |
 | `ai.traceInsights` | false | alpha | The AI evaluation with it off and on where a trace store exists (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.alertRouting` | false | alpha | The AI evaluation with it off and on beside `features.alertStore` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |

@@ -556,6 +556,12 @@ def one_note_on() -> bool:
     return switch.env_on("AI_CAUSE_ONE_NOTE") and on()
 
 
+def note_draft_at_limit_on() -> bool:
+    """AI_CAUSE_NOTE_DRAFT_AT_LIMIT (chart ai.causeNoteDraftAtLimit, off by default) while AI_CAUSE_MODE is on, read with the
+    one switch rule (app/services/switch.py), at each use."""
+    return switch.env_on("AI_CAUSE_NOTE_DRAFT_AT_LIMIT") and on()
+
+
 def max_notes() -> int:
     return ONE_NOTE_MAX if one_note_on() else MAX_NOTES
 # The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
@@ -584,6 +590,10 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
         from app.services.ai import lean_note
 
         end = lean_note.end(report)
+    else:
+        from app.services.ai import lean_note
+
+        end += lean_note.form(report)  # ai.causeNoteKeepsForm
     axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
             "any order; for the others, say in one short line why they cannot matter.") if parts else ""
     if axes and logged:
@@ -678,6 +688,9 @@ class Turn:
     path_rule: bool = False  # ai.causeBriefPath: PATH_RULE is in the prompt; the ledger's record counts its Service hypotheses
     scope: bool = field(default_factory=_read_scope_on)  # ai.causeReadScope: the answer ends with what its calls read
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
+    note_run_limit: bool = False  # ai.causeNoteDraftAtLimit: a note's run ended at its turn limit and the draft stands (recorded only then)
+    note_draft: Optional[dict] = None  # ai.causeOneNote: the first note's draft: its main hypothesis (or None) and the calls then
+    note_final: Optional[dict] = None  # ai.causeOneNote: that main hypothesis against the answer kept, and the calls after the note
     counter: bool = False  # ai.causeCounterCheck: one check of the main cause in a fresh context (ai/cause_counter.py)
     countered: bool = False  # that check was asked (or could not be put together) in this answer
     counter_record: Optional[dict] = None  # what the answer keeps of it (cause_counter)
@@ -879,6 +892,8 @@ class Turn:
                 self.lean_traces_only = True
                 unread, objects, logged = [TRACES], [], []  # only the traces are asked for: the other axes were weighed
         self.notes += 1
+        if one_note_on() and self.note_draft is None and draft is not None:  # the draft the note is given for, not its text
+            self._note_draft(got if got is not None else self._read_ledger(draft))
         self.noted = self.noted or bool(unread or objects)
         if objects:
             from app.services.ai.path_objects import MAX_SHOWN, grouped
@@ -900,8 +915,37 @@ class Turn:
 
             cause_counter.settle(self, got)
         self.kept_checks = [f.check for f in self.check(answer, got)]
+        if self.note_draft is not None:
+            self._note_final(got)
         if self.ledger:
             self.kept_ledger = cause_ledger.record(got if got is not None else cause_ledger.Read())
+
+    def _note_draft(self, got: Optional[cause_ledger.Read]) -> None:
+        """Keeps the draft's main hypothesis and the number of calls so far; never raises."""
+        try:
+            from app.services.ai import cause_counter
+
+            self.note_draft = {"main": cause_counter._main_of(got), "calls": len(self.calls)}
+        except Exception:  # noqa: BLE001 - the record without it
+            self.note_draft = None
+
+    def _note_final(self, got: Optional[cause_ledger.Read]) -> None:
+        """Sets how the answer kept stands against the draft a note was given for (the record's `cause_note`); never raises."""
+        try:
+            from app.services.ai import cause_counter
+
+            draft = self.note_draft["main"]
+            final = cause_counter._main_of(got)
+
+            def named(h: Optional[dict]) -> Optional[dict]:
+                return {"id": h["id"], "object": cause_counter._said(h)} if h is not None else None
+
+            readable = got is not None and got.status == "ok"
+            changed = (not cause_counter._same_object(final, draft)) if readable and draft is not None else None
+            self.note_final = {"draft_main": named(draft), "final_main": named(final), "main_changed": changed,
+                               "calls_after_note": len(self.calls) - self.note_draft["calls"]}
+        except Exception:  # noqa: BLE001 - the record without it
+            self.note_final = None
 
     def checks_of(self, answer: Optional[str]) -> list:
         """The checks `answer` fails, read as a draft is before the note (with its hypotheses, cause_ledger): what the
@@ -976,6 +1020,8 @@ class Turn:
             out["lean_traces_only"] = True
         if self.one_note_skipped:  # only with ai.causeOneNote
             out["one_note_skipped"] = True
+        if self.note_final is not None:  # only with ai.causeOneNote and a note given
+            out["cause_note"] = self.note_final
         if self.outside:  # a grant limited to namespaces that leaves these out: not asked for, not counted as unread
             out["outside_grant"] = [a for a in AXES if a in self.outside]
         if self.path_objects:  # kinds of state and counts only, no name
@@ -997,6 +1043,8 @@ class Turn:
         out = {"noted": list(self.noted_checks), "kept": list(self.kept_checks), "notes": self.notes}
         if self.note_run_failed:
             out["note_run_failed"] = self.note_run_failed
+        if self.note_run_limit:  # only with ai.causeNoteDraftAtLimit
+            out["note_run_limit"] = True
         return out
 
     def record_ledger(self) -> dict:

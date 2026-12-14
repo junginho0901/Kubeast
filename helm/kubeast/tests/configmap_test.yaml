@@ -1545,6 +1545,35 @@ tests:
       - notExists:
           path: data.AI_CAUSE_VALUE_LIGHT
 
+  - it: turns the note-keeps-form, draft-at-limit and window-values switches on from their values
+    set:
+      ai.causeNoteKeepsForm: true
+      ai.causeNoteDraftAtLimit: true
+      ai.windowValues: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_KEEPS_FORM
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_NOTE_DRAFT_AT_LIMIT
+          value: "true"
+      - equal:
+          path: data.AI_WINDOW_VALUES
+          value: "true"
+
+  - it: renders no key for those three switches when they are set off or null
+    set:
+      ai.causeNoteKeepsForm: null
+      ai.causeNoteDraftAtLimit: null
+      ai.windowValues: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_KEEPS_FORM
+      - notExists:
+          path: data.AI_CAUSE_NOTE_DRAFT_AT_LIMIT
+      - notExists:
+          path: data.AI_WINDOW_VALUES
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
