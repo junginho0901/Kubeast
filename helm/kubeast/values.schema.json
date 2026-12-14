@@ -354,6 +354,7 @@
         "decisiveLines": {"$ref": "#/definitions/switch"},
         "causeTraceFirst": {"$ref": "#/definitions/switch"},
         "causeLeanNote": {"$ref": "#/definitions/switch"},
+        "causeOneNote": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

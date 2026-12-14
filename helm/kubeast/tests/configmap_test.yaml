@@ -1494,6 +1494,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_LEAN_NOTE
 
+  - it: turns the one-note rule on from ai.causeOneNote
+    set:
+      ai.causeOneNote: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_ONE_NOTE
+          value: "true"
+
+  - it: renders no key for the one-note rule when it is set off or null
+    set:
+      ai.causeOneNote: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_ONE_NOTE
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
