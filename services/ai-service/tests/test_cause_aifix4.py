@@ -63,7 +63,8 @@ def test_the_new_words_hold_no_number_no_fixed_window_and_no_metric_or_service_n
         assert not re.search(r"\b(minute|hour|second)s?\b", words)
         for name in ("http_", "request_duration", "cart", "checkout", "frontend", "kube_", "container_"):
             assert name not in words
-    assert "<대상 레이블>" in window_values.SCOPED_TREND_WORDS and "max_over_time" in window_values.SCOPED_TREND_WORDS
+    assert "<대상 레이블>" in window_values.SCOPED_TREND_WORDS
+    assert "max_over_time(<식>[<구간>:<간격>])" in window_values.SCOPED_TREND_WORDS  # over an expression it takes a subquery
     assert "get_pod_metrics" in window_values.SCOPED_TREND_WORDS
 
 
@@ -518,3 +519,31 @@ async def test_with_an_api_key_off_a_call_after_a_note_that_fails_ends_the_turn_
     turn = await chat(monkeypatch, provider="anthropic", replies=replies)
     assert any(isinstance(e, dict) and e.get("error") for e in turn.events) or DRAFT not in kept(turn)["content"]
     assert "note_run_failed" not in kept(turn)["usage"].get("cause_checks", {})
+
+
+def test_a_pair_that_is_not_offered_takes_none_of_the_three_places(monkeypatch):
+    # prometheus_query's two pairs and traces_search's one are not offered: they are three that would take the three places,
+    # and loki_labels, which is offered, must still come (it fails if a pair that is not offered is counted)
+    tools = [t for t in ALL_TOOLS if names([t])[0] not in ("prometheus_metrics", "prometheus_labels", "traces_tags")]
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.delenv(DISCOVERY, raising=False)
+    off = names(cause_mode.pick_tools(tools, first=("loki_query",)))
+    monkeypatch.setenv(DISCOVERY, "true")
+    on = names(cause_mode.pick_tools(tools, first=("loki_query",)))
+    assert {"prometheus_query", "traces_search", "loki_query"} <= set(off) and "loki_labels" not in off
+    assert set(on) - set(off) == {"loki_labels"}
+
+
+VALUE_WITH_WIDER_WORDS = (
+    "what is the bottleneck: which pod has the highest cpu usage right now",
+    "show the top 5 pods by restarts and who is responsible for the most",
+    "which api pod is the culprit by the highest memory usage",
+    "병목인 서비스 중 가장 높은 p95는 얼마야",
+)
+
+
+@pytest.mark.parametrize("text", VALUE_WITH_WIDER_WORDS)
+def test_a_value_question_with_a_wider_word_in_it_is_not_started_by_the_word(monkeypatch, text):
+    assert cause_mode._EN_WIDER.search(text.lower()) or cause_mode._KO_WIDER.search(text.lower())  # the word alone would start it
+    assert asked(monkeypatch, text, on=True) is False
+    assert asked(monkeypatch, text, on=False) is False
