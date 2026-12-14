@@ -1686,6 +1686,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_TIME_MATCH
 
+  - it: turns the window values gauge average switch on from its value
+    set:
+      ai.windowValuesGaugeAverage: true
+    asserts:
+      - equal:
+          path: data.AI_WINDOW_VALUES_GAUGE_AVERAGE
+          value: "true"
+
+  - it: renders no key for the window values gauge average switch when it is null
+    set:
+      ai.windowValuesGaugeAverage: null
+    asserts:
+      - notExists:
+          path: data.AI_WINDOW_VALUES_GAUGE_AVERAGE
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

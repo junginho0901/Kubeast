@@ -371,4 +371,71 @@ def test_with_the_switch_on_the_note_is_given_for_it(monkeypatch, mode_on):
     assert text and "- Ended:" in text
 
 
+# ---- ai.windowValuesGaugeAverage -----------------------------------------------------------------------------------
+
+import hashlib  # noqa: E402
+import re  # noqa: E402
+
+from app.services.ai import prompts, window_values  # noqa: E402
+
+WINDOW, SCOPED, AVERAGE = "AI_WINDOW_VALUES", "AI_WINDOW_VALUES_SCOPED", "AI_WINDOW_VALUES_GAUGE_AVERAGE"
+SCOPED_TREND_SHA = "4db77e0bcfd154f1d30d15b9b0cca9cd8f24066d2418a83e045e7a211a843274"  # SCOPED_TREND_WORDS at 081601367
+
+
+def prompt_with(monkeypatch, **env):
+    for name in (WINDOW, SCOPED, AVERAGE):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    return prompts.system_message()
+
+
+def test_the_scoped_words_are_the_bytes_they_were(monkeypatch):
+    assert hashlib.sha256(window_values.SCOPED_TREND_WORDS.encode()).hexdigest() == SCOPED_TREND_SHA
+    scoped = prompt_with(monkeypatch, **{WINDOW: "true", SCOPED: "true"})
+    assert scoped == prompt_with(monkeypatch, **{WINDOW: "true", SCOPED: "true", AVERAGE: "false"})
+    assert window_values.SCOPED_TREND_WORDS in scoped and window_values.GAUGE_AVERAGE_TREND_WORDS not in scoped
+
+
+def test_all_three_on_change_the_trend_line_only(monkeypatch):
+    scoped = prompt_with(monkeypatch, **{WINDOW: "true", SCOPED: "true"}).split("\n")
+    on = prompt_with(monkeypatch, **{WINDOW: "true", SCOPED: "true", AVERAGE: "true"}).split("\n")
+    assert len(scoped) == len(on)
+    changed = [(a, b) for a, b in zip(scoped, on) if a != b]
+    assert len(changed) == 1
+    old, new = changed[0]
+    assert new == old.replace(window_values.SCOPED_TREND_WORDS, window_values.GAUGE_AVERAGE_TREND_WORDS)
+    assert "avg_over_time(<식>[<구간>])" in new and "rate(<식>[<구간>])" in new
+
+
+@pytest.mark.parametrize("env", [{AVERAGE: "true"}, {WINDOW: "true", AVERAGE: "true"}, {SCOPED: "true", AVERAGE: "true"}])
+def test_without_scoped_and_window_values_the_switch_changes_nothing(monkeypatch, env):
+    assert prompt_with(monkeypatch, **env) == prompt_with(monkeypatch, **{k: v for k, v in env.items() if k != AVERAGE})
+
+
+def test_the_new_words_hold_no_number_no_fixed_window_and_no_metric_or_service_name():
+    words = window_values.GAUGE_AVERAGE_TREND_WORDS
+    assert not re.search(r"\d", words)
+    assert not re.search(r"\b(minute|hour|second)s?\b", words)
+    for name in ("http_", "request_duration", "cart", "checkout", "frontend", "kube_", "container_", "_total", "memory_usage"):
+        assert name not in words
+    assert "최고점·순간·언제 치솟았는지를 물을 때만" in words and "지금 값이 답이고" in words and "get_pod_metrics" in words
+
+
+def test_the_tool_descriptions_do_not_change(monkeypatch):
+    monkeypatch.setenv(WINDOW, "true")
+    monkeypatch.setenv(SCOPED, "true")
+    before = window_values.offer_window_values(ALL_TOOLS)
+    monkeypatch.setenv(AVERAGE, "true")
+    assert window_values.offer_window_values(ALL_TOOLS) == before
+
+
+def test_the_cause_question_mode_prompt_carries_the_words(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    for name, value in ((WINDOW, "true"), (SCOPED, "true"), (AVERAGE, "true")):
+        monkeypatch.setenv(name, value)
+    turn = cause_mode.chat_turn("Why is the api slow?", ALL_TOOLS)
+    assert window_values.GAUGE_AVERAGE_TREND_WORDS in turn.prompt and window_values.SCOPED_TREND_WORDS not in turn.prompt
+
+
 # ---- END ----
