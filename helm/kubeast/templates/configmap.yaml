@@ -228,6 +228,9 @@ data:
   {{- if dig "causeNoteTurns" false .Values.ai }}
   AI_CAUSE_NOTE_TURNS: "true"
   {{- end }}
+  {{- if dig "causeTimeMatch" false .Values.ai }}
+  AI_CAUSE_TIME_MATCH: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}

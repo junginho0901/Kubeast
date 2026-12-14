@@ -1671,6 +1671,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_NOTE_TURNS
 
+  - it: turns the cause time match switch on from its value
+    set:
+      ai.causeTimeMatch: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_TIME_MATCH
+          value: "true"
+
+  - it: renders no key for the cause time match switch when it is null
+    set:
+      ai.causeTimeMatch: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_TIME_MATCH
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

@@ -216,6 +216,35 @@ RULES = (
 )
 
 
+PREFER_LINE = "- Prefer what changed before the symptom began, and what the failing request passes through on its way.\n"
+# ai.causeTimeMatch: after PREFER_LINE, and the last sentence of RULE_OUT_RULE.
+TIME_MATCH_LINE = (
+    "- A cause begins before the symptom and keeps failing while the symptom goes on. A failure that has already ended (the "
+    "pod was replaced and is Ready, the errors stopped, the change was put back) explains the symptom it belonged to, not "
+    "one that goes on now: unless the question asks about that earlier time, write it down as an earlier event of its own "
+    "and look for what still fails now (a throttle, a delay, a dependency).\n"
+)
+TIME_MATCH_RULE_OUT = (
+    " An empty log, a Running pod or the service's own fast spans do not rule out a workload whose metric shows throttling or "
+    "saturation: rule it out with that metric.\n"
+)
+
+
+def time_match_on() -> bool:
+    """AI_CAUSE_TIME_MATCH (chart ai.causeTimeMatch, off by default) while AI_CAUSE_MODE is on, read with the one switch rule
+    (app/services/switch.py), at each use."""
+    return switch.env_on("AI_CAUSE_TIME_MATCH") and on()
+
+
+def tuned_rules(prompt: str) -> str:
+    """`prompt` with the lines of the switches that are on put into RULES where they belong (ai.causeTimeMatch); as it is
+    with them off. Done last, after the replaces that find RULES whole."""
+    if time_match_on():
+        prompt = prompt.replace(PREFER_LINE, PREFER_LINE + TIME_MATCH_LINE, 1)
+        prompt = prompt.replace(RULE_OUT_RULE, RULE_OUT_RULE.rstrip("\n") + TIME_MATCH_RULE_OUT, 1)
+    return prompt
+
+
 def summary_rules() -> str:
     """LOG_SUMMARY_RULES with AI_LOG_READ_WHOLE on, whose answers give the shapes they read (after RULES in the chat's
     prompt, prompts.cause_mode_message, and after INVESTIGATION_RULES in an investigation's); "" off."""
@@ -626,7 +655,7 @@ def note_target_only_on() -> bool:
 
 # ai.causeNoteTargetOnly: the checks whose failure doubts the main cause; a note comes for these and for a block's problem of the
 # main cause (cause_ledger.MAIN_KINDS) only.
-TARGET_CHECKS = frozenset({"cause_not_read", "victim", "start_up_only", "report_block_differ", "unaddressed",
+TARGET_CHECKS = frozenset({"cause_not_read", "victim", "start_up_only", "cause_ended", "report_block_differ", "unaddressed",
                            "ruled_out_against_log", "log_errors_unweighed"})
 
 
@@ -1300,6 +1329,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     if path:  # ai.causeBriefPath: one hypothesis on the request path, closable from call 0
         rule = PATH_RULE_OPEN if _path_objects_on() else PATH_RULE
         prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + rule, 1)
+    prompt = tuned_rules(prompt)  # ai.causeTimeMatch, ai.causeDefectNamed
     turn = Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
                 ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
                 language=detect_response_language(message),
