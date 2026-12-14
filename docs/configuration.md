@@ -320,6 +320,9 @@ ai:
   windowValues: false      # (alpha) a figure over the last N minutes is one value counted over the whole window (an instant query), a percentile
                            # or a ratio comes from the Prometheus histogram or counter when there is one, trace quantiles are estimates; three
                            # prompt lines in AI Chat, two tool descriptions in AI Chat and alert investigations; off: as before
+  windowValuesScoped: false  # (alpha) with windowValues: a figure over a window is told apart from the highest point in it (range top or
+                           # max_over_time), a ranking keeps the label it ranks by, the current CPU or memory comes from get_pod_metrics and
+                           # get_node_metrics, and a source the question names is the one counted; nothing without windowValues; off: as before
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and
@@ -738,6 +741,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `ai.causeNoteKeepsForm` | false | alpha | Tested: off the notes are the bytes they were, on a note's request for the whole answer adds one sentence, not in a report's (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.causeNoteDraftAtLimit` | false | alpha | Tested: off a note's run that stops at its turn limit goes to the closing call as before, on the draft stands, the usage lines are given and `note_run_limit` is recorded (unit tests with a stand-in for Claude Code). Not yet: the AI evaluation with it off and on, the API-key loop (not changed) |
 | `ai.windowValues` | false | alpha | Tested: off the prompt and the tool descriptions are the bytes they were, on three prompt lines and the descriptions of `traces_metrics` and `prometheus_metrics` change (unit tests). Not yet: the AI evaluation with it off and on |
+| `ai.windowValuesScoped` | false | alpha | Tested: without `ai.windowValues`, or with it and this off, the prompt is the bytes it was, on the trend line is replaced and the trace line gets the source sentence, the tool descriptions do not change (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.causeLeanNote` | false | alpha | Tested: the notes with it off are the bytes they were in AI Chat's API-key loop, on a Claude subscription and in an alert investigation, and with it on the note is skipped or asks for the whole answer as described in the API-key loop and on a Claude subscription. Not yet: the AI evaluation with it off and on, alert investigations with it on, the planted instruction cases with it on, a run on the kind dev install |
 | `ai.traceInsights` | false | alpha | The AI evaluation with it off and on where a trace store exists (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.alertRouting` | false | alpha | The AI evaluation with it off and on beside `features.alertStore` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
