@@ -881,7 +881,7 @@ ai:
   # a log, log errors no hypothesis weighs) or for a hypotheses block that names no
   # main cause, a main that is not a cause or two causes. The shape of the block,
   # an unclosed hypothesis and the depth of the reads give none; the record keeps
-  # the kinds left out as note_skipped. Nothing without causeOneNote.
+  # the kinds left out as note_skipped (note_dropped when a note came). Nothing without causeOneNote.
   # Off: the note comes for any of them as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoteTargetOnly: false

@@ -324,7 +324,7 @@ ai:
                            # max_over_time), a ranking keeps the label it ranks by, the current CPU or memory comes from get_pod_metrics and
                            # get_node_metrics, and a source the question names is the one counted; nothing without windowValues; off: as before
   causeNoteTargetOnly: false  # (alpha) with causeMode and causeOneNote: a note comes only for a check that doubts the main cause or a hypotheses
-                           # block with no main cause, a main that is not a cause or two causes; the kinds left out are in note_skipped; off: as before
+                           # block with no main cause, a main that is not a cause or two causes; the kinds left out are in note_skipped when no note came and in note_dropped when one did; off: as before
   causeNoteKeepDraft: false  # (alpha) with causeMode: the note asks for the whole answer again only when what was checked changes the cause, the chain
                            # or what went wrong, else for KEEP_DRAFT alone, which leaves the draft as the answer (record: note_kept); not in a report's; off: as before
   causeToolDiscovery: false  # (alpha) with causeMode: prometheus_metrics and prometheus_labels come with prometheus_query, traces_tags with traces_search,

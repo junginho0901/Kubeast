@@ -147,7 +147,7 @@ def test_a_mixed_note_keeps_the_main_lines_and_lists_what_was_left(monkeypatch):
     turn, text = noted(monkeypatch, block({"reason": "no_main"}, closed=False, main=""), ["victim", "logs_not_read"])
     assert text and "- victim line" in text and "logs_not_read line" not in text and "not closed" not in text
     rec = turn.record_checks()
-    assert rec["noted"] == ["victim"] and rec["note_skipped"] == ["logs_not_read"]
+    assert rec["noted"] == ["victim"] and rec["note_dropped"] == ["logs_not_read"] and "note_skipped" not in rec
 
 
 def test_off_or_without_one_note_the_note_is_the_one_it_was(monkeypatch):
