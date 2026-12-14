@@ -488,10 +488,12 @@ def window_value_lines() -> dict:
     """The lines of SYSTEM_MESSAGE as they read with ai.windowValues on; {} off."""
     if not window_values.on():
         return {}
+    scoped = window_values.scoped_on()  # ai.windowValuesScoped
     return {
-        _TREND_LINE: _TREND_LINE + window_values.TREND_WORDS,
+        _TREND_LINE: _TREND_LINE + (window_values.SCOPED_TREND_WORDS if scoped else window_values.TREND_WORDS),
         _PROMETHEUS_LINE: _PROMETHEUS_LINE + window_values.HISTOGRAM_WORDS,
-        _TRACE_LINE: _swapped(_TRACE_LINE, window_values.TRACE_TREND_OLD, window_values.TRACE_TREND_NEW) + window_values.TRACE_WORDS,
+        _TRACE_LINE: (_swapped(_TRACE_LINE, window_values.TRACE_TREND_OLD, window_values.TRACE_TREND_NEW)
+                      + window_values.TRACE_WORDS + (window_values.SCOPED_SOURCE_WORDS if scoped else "")),
     }
 
 

@@ -1581,6 +1581,21 @@ tests:
       - notExists:
           path: data.AI_WINDOW_VALUES
 
+  - it: turns the scoped window values switch on from its value and renders no key when it is off or null
+    set:
+      ai.windowValuesScoped: true
+    asserts:
+      - equal:
+          path: data.AI_WINDOW_VALUES_SCOPED
+          value: "true"
+
+  - it: renders no key for the scoped window values switch when it is null
+    set:
+      ai.windowValuesScoped: null
+    asserts:
+      - notExists:
+          path: data.AI_WINDOW_VALUES_SCOPED
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
