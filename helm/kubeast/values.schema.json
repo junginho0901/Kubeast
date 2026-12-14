@@ -373,6 +373,7 @@
         "causeDefectNamed": {"$ref": "#/definitions/switch"},
         "alertWhyOrder": {"$ref": "#/definitions/switch"},
         "issuesEndedByObject": {"$ref": "#/definitions/switch"},
+        "silenceScopeAll": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
