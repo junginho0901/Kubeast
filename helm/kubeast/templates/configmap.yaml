@@ -243,6 +243,9 @@ data:
   {{- if dig "issuesEndedByObject" false .Values.ai }}
   AI_ISSUES_ENDED_BY_OBJECT: "true"
   {{- end }}
+  {{- if dig "silenceScopeAll" false .Values.ai }}
+  AI_SILENCE_SCOPE_ALL: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
