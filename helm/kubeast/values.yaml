@@ -964,6 +964,13 @@ ai:
   # of its own. Off: the answer is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   issuesEndedByObject: true
+  # alerts_list silences=true counts a silence of scope all (one that names no cluster, so it
+  # mutes this cluster's alerts too) as this cluster's in this_cluster, not other_scopes,
+  # and each row says applies_here (true; a pattern over the cluster label is "unknown",
+  # as tool-server does not know this cluster's name, and stays in other_scopes). The tool's
+  # description says a silence scoped all applies here too. Off: the answer is as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  silenceScopeAll: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

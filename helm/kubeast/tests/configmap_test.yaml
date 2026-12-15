@@ -1746,6 +1746,21 @@ tests:
       - notExists:
           path: data.AI_ISSUES_ENDED_BY_OBJECT
 
+  - it: turns the silence scope all switch on from its value
+    set:
+      ai.silenceScopeAll: true
+    asserts:
+      - equal:
+          path: data.AI_SILENCE_SCOPE_ALL
+          value: "true"
+
+  - it: renders no key for the silence scope all switch when it is null
+    set:
+      ai.silenceScopeAll: null
+    asserts:
+      - notExists:
+          path: data.AI_SILENCE_SCOPE_ALL
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
