@@ -264,6 +264,9 @@ data:
   {{- if dig "metricNameParts" false .Values.ai }}
   AI_METRIC_NAME_PARTS: "true"
   {{- end }}
+  {{- if dig "causeNoNote" false .Values.ai }}
+  AI_CAUSE_NO_NOTE: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}

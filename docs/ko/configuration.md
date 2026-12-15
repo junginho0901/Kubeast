@@ -346,6 +346,8 @@ ai:
                            # (이름은 prometheus_metrics로, 요청·한도는 k8s_describe_resource로). 글에 지표 이름이나 숫자는 없습니다. Prometheus가 없으면 글은 전과 같습니다. 끄면 전과 같습니다
   metricNameParts: false   # (alpha) 밑줄이나 공백이 든 패턴으로 prometheus_metrics를 부르면, 패턴 전체가 맞는 이름 다음에 조각이 모두 순서대로 든 이름도 줍니다(저장소에는 가장 긴 조각으로 묻고 이름은 여기서 거르며 limit은 그대로).
                            # 하나도 못 찾으면 이 검색이 이름 글자를 맞추는 것이라 시계열이나 그 내보내는 쪽이 없다는 뜻이 아니라고 말합니다. 끄면 전과 같습니다
+  causeNoNote: false       # (alpha) causeMode와 함께: 답을 남기기 전에 노트를 주지 않습니다. 첫 실행의 초안이 답입니다(API 키·Claude 구독의 AI Chat, 경보 조사). 노트를 꾸미는 값들(causeLeanNote, causeOneNote, causeNoteKeepsForm,
+                           # causeNoteDraftAtLimit, causeNoteTargetOnly, causeNoteKeepDraft, causeNoteTurns)은 값 그대로 두고 노트가 안 오는 동안 아무것도 안 합니다. 원인 기록의 note_gate가 no_note를 말합니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -776,6 +778,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.changeLimitEffect` | true | alpha | 시험함: 끈 채로는 변경 보기의 답과 질의가 전과 같은 바이트이고, 켜면 컨테이너 자원을 바꾼 롤아웃 행에 `limit_effect`(새 ReplicaSet 파드의 스로틀 비율·메모리 최고점/한도·OOMKilled 재시작, 앞 ReplicaSet의 같은 길이 구간 값)가 달리고 이미지만 바뀐 행에는 없으며, symptom_after는 전과 같고, 실패하거나 느린 질의(질의당 2초, 합계 3초)·없는 Prometheus·1분이 안 된 롤아웃은 `limit_effect_not_read`에 까닭을 적고, 그런 행은 최신 3개까지만 읽으며, symptom_after_note가 limit_effect가 무엇인지 말합니다(단위 시험). 아직 안 함: 실제 파드가 있는 클러스터에서의 읽기, 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.metricsAbsentPrometheus` | true | alpha | 시험함: 끈 채로는 metrics-server 없는 클러스터의 사용량 읽기 답이 전과 같은 바이트이고 더 묻지 않으며, 켜면 상태 읽기에 답하는 Prometheus가 있을 때 Prometheus·prometheus_query·prometheus_metrics·k8s_describe_resource를 말하고 지표 이름이나 숫자는 없으며, 없거나 상태 읽기가 거절·실패하면 글은 전과 같습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.metricNameParts` | true | alpha | 시험함: 끈 채로는 답과 저장소 읽기 한 번이 전과 같은 바이트이고, 켜면 밑줄이나 공백이 든 패턴이 조각이 순서대로 든 이름도 찾으며(`duration_bucket`이 `x_request_duration_milliseconds_bucket`을 찾음) 패턴 전체가 맞는 이름이 앞이고, 순서가 다른 조각은 못 찾으며, limit은 그대로이고, 이름이 없으면 내보내는 쪽이 안 돌 수 있다는 말이 없는 새 힌트가 나옵니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeNoNote` | true | alpha | 시험함: 끈 채로는 노트와 모든 첫 요청이 전과 같은 바이트이고, 켜면 `ai.causeMode`와 함께 초안이 실행 한 번 뒤의 답이 되며(노트도 두 번째 실행도 없음, API 키 AI Chat·Claude 구독·경보 조사 모두) 각 길의 첫 요청은 끈 채의 것과 같은 바이트이고, 원인 기록이 `note_gate` `no_note`를 말합니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |
