@@ -1016,6 +1016,13 @@ ai:
   # name or number is in the words. Without a Prometheus the words are as before. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   metricsAbsentPrometheus: true
+  # prometheus_metrics with a pattern that holds an underscore or a space also gives the names
+  # that hold all its parts in order (the names the whole pattern matches come first); the store
+  # is asked for the longest part and the names are kept here, up to the same limit. A search
+  # that finds none says the search matches name text, which does not say the series or its
+  # exporter is missing. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  metricNameParts: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
