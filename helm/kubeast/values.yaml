@@ -971,6 +971,14 @@ ai:
   # description says a silence scoped all applies here too. Off: the answer is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   silenceScopeAll: true
+  # With ai.alertWhyOrder: one sentence at the end of its line in the prompt (the cause question
+  # mode's too): a receiver that fails for every alert is an old fault; why this alert did not
+  # come is told from its last delivery attempt (the Alertmanager log) or when its last alert
+  # stopped, set against a silence's start (startsAt) and the start of the alert that inhibits
+  # it, naming what began then; a silence of scope all or this cluster blocks the alert when
+  # its matchers meet the alert's labels. Nothing without ai.alertWhyOrder. Off: the prompt is as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  alertWhyTiming: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
