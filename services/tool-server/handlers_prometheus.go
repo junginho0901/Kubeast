@@ -12,6 +12,9 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
+
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
 const (
@@ -56,6 +59,66 @@ func promFeatureGet(ctx context.Context, headers http.Header, path string, q url
 	return "", false, nil
 }
 
+// metricNameParts is AI_METRIC_NAME_PARTS by the one switch rule (chart ai.metricNameParts), read at each call.
+func metricNameParts() bool { return config.EnvSwitch("AI_METRIC_NAME_PARTS") }
+
+// metricPartsNoneHint is the hint of a search that found no name, with AI_METRIC_NAME_PARTS on: a name search says nothing
+// of the series or its exporter.
+const metricPartsNoneHint = "No metric name holds these parts in the last hour. The search matches name text: 0 does not say the series or its exporter is missing. Try one word, or prometheus_labels on a metric you know."
+
+// patternParts are the pieces of a pattern between underscores and spaces, in order.
+func patternParts(pattern string) []string {
+	return strings.FieldsFunc(pattern, func(r rune) bool { return r == '_' || unicode.IsSpace(r) })
+}
+
+// holdsPartsInOrder reports whether every part is in name, each after the one before (case-insensitive).
+func holdsPartsInOrder(name string, parts []string) bool {
+	rest := strings.ToLower(name)
+	for _, part := range parts {
+		i := strings.Index(rest, strings.ToLower(part))
+		if i < 0 {
+			return false
+		}
+		rest = rest[i+len(part):]
+	}
+	return true
+}
+
+// withNamesHoldingParts adds, after the names the whole pattern matched, the names that hold every part in order: the store
+// is asked for the longest part (the most it can hold of them, up to promNamesCap names) and the names are kept here. The
+// list stays within limit and total counts the names known to match.
+func withNamesHoldingParts(ctx context.Context, headers http.Header, first []map[string]interface{}, total int, parts []string, limit int) ([]map[string]interface{}, int) {
+	longest := parts[0]
+	for _, p := range parts[1:] {
+		if len(p) > len(longest) {
+			longest = p
+		}
+	}
+	var more struct {
+		Metrics []map[string]interface{} `json:"metrics"`
+	}
+	if _, done, _ := promFeatureGet(ctx, headers, "/prometheus/metrics", url.Values{"limit": {strconv.Itoa(promNamesCap)}, "pattern": {longest}}, promAlternative, &more); done {
+		return first, total
+	}
+	seen := map[string]bool{}
+	for _, m := range first {
+		seen[fmt.Sprint(m["name"])] = true
+	}
+	out := first
+	for _, m := range more.Metrics {
+		name := fmt.Sprint(m["name"])
+		if seen[name] || !holdsPartsInOrder(name, parts) {
+			continue
+		}
+		seen[name] = true
+		total++
+		if len(out) < limit {
+			out = append(out, m)
+		}
+	}
+	return out, total
+}
+
 // handlePrometheusMetrics finds metric names (part of the name, case-insensitive)
 // with their type and help text.
 func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -76,8 +139,15 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 	if out, done, err := promFeatureGet(ctx, headers, "/prometheus/metrics", q, promAlternative, &reply); done {
 		return out, err
 	}
+	if metricNameParts() {
+		if parts := patternParts(pattern); len(parts) > 1 && len(reply.Metrics) < limit {
+			reply.Metrics, reply.Total = withNamesHoldingParts(ctx, headers, reply.Metrics, reply.Total, parts, limit)
+		}
+	}
 	result := map[string]interface{}{"pattern": pattern, "total": reply.Total, "metrics": reply.Metrics}
 	switch {
+	case reply.Total == 0 && metricNameParts():
+		result["hint"] = metricPartsNoneHint
 	case reply.Total == 0:
 		result["hint"] = "No metric name contains that text in the last hour. Try a shorter part (cpu, memory, http, restarts) or no pattern; the exporter that produces it may not run here."
 	case reply.Truncated:

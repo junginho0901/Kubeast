@@ -261,6 +261,9 @@ data:
   {{- if dig "metricsAbsentPrometheus" false .Values.ai }}
   AI_METRICS_ABSENT_PROMETHEUS: "true"
   {{- end }}
+  {{- if dig "metricNameParts" false .Values.ai }}
+  AI_METRIC_NAME_PARTS: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
