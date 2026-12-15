@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -29,7 +28,7 @@ type limitProm struct {
 }
 
 func (p *limitProm) serve(w http.ResponseWriter, r *http.Request) {
-	query, _ := url.QueryUnescape(r.URL.Query().Get("query"))
+	query := r.URL.Query().Get("query")
 	p.mu.Lock()
 	p.asked = append(p.asked, query)
 	p.mu.Unlock()
