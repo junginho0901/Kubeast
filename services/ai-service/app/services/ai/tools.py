@@ -2224,27 +2224,32 @@ def silence_scope_all_on() -> bool:
     return switch.env_on("AI_SILENCE_SCOPE_ALL")
 
 
-ALERTS_SILENCE_SCOPE_WORDS = " (a silence scoped all applies to this cluster too)"
-ISSUES_ENDED_WORDS =" still=no with ended_because means the object is gone or replaced, so what it shows is an earlier event."
+ALERTS_SILENCE_SCOPE_WORDS = " (a silence scoped all or pattern applies to this cluster too)"
+ALERTS_SILENCE_SCOPE_ANCHOR = "other_scopes counts"
+ISSUES_ENDED_WORDS = " still=no with ended_because means the object is gone, replaced or scaled to zero, so what it shows is an earlier event."
 
 
-def _described_with(tools: List[Dict], name: str, words: str) -> List[Dict]:
+def _described_with(tools: List[Dict], name: str, words: str, after: str = "") -> List[Dict]:
+    """tools with `words` added to the description of `name`: right after `after` where the description has it, else at its end."""
     out = []
     for t in tools:
         fn = (t or {}).get("function") or {}
-        if fn.get("name") == name and isinstance(fn.get("description"), str):
-            t = {**t, "function": {**fn, "description": fn["description"] + words}}
+        described = fn.get("description")
+        if fn.get("name") == name and isinstance(described, str):
+            described = described.replace(after, after + words, 1) if after and after in described else described + words
+            t = {**t, "function": {**fn, "description": described}}
         out.append(t)
     return out
 
 
 def offer_ended_and_silence_scope(tools: List[Dict]) -> List[Dict]:
     """tools as the model is offered them: with AI_ISSUES_ENDED_BY_OBJECT on, issues says what ended_because means; with
-    AI_SILENCE_SCOPE_ALL on, alerts_list says a silence of scope all applies here; otherwise as they are."""
-    if issues_ended_by_object_on():
+    AI_SILENCE_SCOPE_ALL on, alerts_list says a silence of scope all or pattern applies here; otherwise as they are. issues
+    says it only where the timing it speaks of is asked for too (AI_CAUSE_DISCOVERY)."""
+    if issues_ended_by_object_on() and cause_discovery_on():
         tools = _described_with(tools, "issues", ISSUES_ENDED_WORDS)
     if silence_scope_all_on():
-        tools = _described_with(tools, "alerts_list", ALERTS_SILENCE_SCOPE_WORDS)
+        tools = _described_with(tools, "alerts_list", ALERTS_SILENCE_SCOPE_WORDS, ALERTS_SILENCE_SCOPE_ANCHOR)
     return tools
 
 

@@ -53,7 +53,7 @@ func setEvent(name, reason string, last time.Time) corev1.Event {
 }
 
 func replicaSet(name, owner, revision string, replicas int32) appsv1.ReplicaSet {
-	rs := appsv1.ReplicaSet{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "shop", Annotations: map[string]string{}}, Spec: appsv1.ReplicaSetSpec{Replicas: &replicas}}
+	rs := appsv1.ReplicaSet{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "shop", Annotations: map[string]string{}}, Spec: appsv1.ReplicaSetSpec{Replicas: &replicas}, Status: appsv1.ReplicaSetStatus{Replicas: replicas}}
 	if revision != "" {
 		rs.Annotations[revisionAnnotation] = revision
 	}
@@ -164,6 +164,46 @@ func TestIssuesEnded_ReplicaSetsEndByRevisionAndByCount(t *testing.T) {
 		if is.EndedBecause != "" || is.Timing.Still != StillYes {
 			t.Fatalf("%s with the list refused: %+v timing %+v", name, is, is.Timing)
 		}
+	}
+}
+
+// An object made after the lists were read has an event newer than the check's start and is not in them: it is not gone. An
+// event two minutes old about an object not in the list is.
+func TestIssuesEnded_AnObjectMadeAfterTheListsIsNotGone(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	events := []corev1.Event{
+		podEvent("api-3", "FailedScheduling", "0/3 nodes are available", now.Add(-20*time.Second), now.Add(-10*time.Second), 1),
+		podEvent("api-1", "FailedScheduling", "0/3 nodes are available", now.Add(-4*time.Minute), now.Add(-2*time.Minute), 3),
+	}
+	on := endedRows(t, endedAPI(t, nil, events, nil, false), now, true)
+	if is := on["api-3"]; is.EndedBecause != "" || is.Timing.Still != StillYes {
+		t.Fatalf("api-3: %+v timing %+v", is, is.Timing)
+	}
+	if is := on["api-1"]; is.EndedBecause != EndedGone || is.Timing.Still != StillNo {
+		t.Fatalf("api-1: %+v timing %+v", is, is.Timing)
+	}
+}
+
+// A replaced ReplicaSet that is still short of its pods keeps trying to make them: what it fails at is now. One that has
+// made all its pods, or is scaled to zero, is over.
+func TestIssuesEnded_AReplacedReplicaSetStillShortOfItsPodsIsNotOver(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	recent := now.Add(-30 * time.Second)
+	short := replicaSet("web-old", "web", "1", 2)
+	short.Status.Replicas = 1
+	full := replicaSet("api-old", "api", "1", 2)
+	zero := replicaSet("app-old", "app", "1", 0)
+	sets := []appsv1.ReplicaSet{short, replicaSet("web-new", "web", "2", 2), full, replicaSet("api-new", "api", "2", 2), zero, replicaSet("app-new", "app", "2", 1)}
+	events := []corev1.Event{setEvent("web-old", "FailedCreate", recent), setEvent("api-old", "FailedCreate", recent), setEvent("app-old", "FailedCreate", recent)}
+	on := endedRows(t, endedAPI(t, nil, events, sets, false), now, true)
+	if is := on["web-old"]; is.EndedBecause != "" || is.Timing.Still != StillYes {
+		t.Fatalf("web-old: %+v timing %+v", is, is.Timing)
+	}
+	if is := on["api-old"]; is.EndedBecause != EndedSuperseded {
+		t.Fatalf("api-old: %+v", is)
+	}
+	if is := on["app-old"]; is.EndedBecause != EndedSuperseded {
+		t.Fatalf("app-old: %+v", is)
 	}
 }
 
