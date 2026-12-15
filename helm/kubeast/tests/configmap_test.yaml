@@ -1754,6 +1754,21 @@ tests:
       - notExists:
           path: data.AI_SILENCE_SCOPE_ALL
 
+  - it: turns the alert why timing switch on from its value
+    set:
+      ai.alertWhyTiming: true
+    asserts:
+      - equal:
+          path: data.AI_ALERT_WHY_TIMING
+          value: "true"
+
+  - it: renders no key for the alert why timing switch when it is null
+    set:
+      ai.alertWhyTiming: null
+    asserts:
+      - notExists:
+          path: data.AI_ALERT_WHY_TIMING
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
