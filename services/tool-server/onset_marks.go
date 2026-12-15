@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
 // symptomAfterMax is how many of them one change lists.
@@ -84,6 +86,31 @@ func markAfter(rows []interface{}, timeKey string, signals []symptomSignal, cove
 		marked = true
 	}
 	return marked
+}
+
+// changeLimitEffect is AI_CHANGE_LIMIT_EFFECT by the one switch rule (chart ai.changeLimitEffect), read at each call: the
+// changes view asks k8s-service to measure what a change of a container's resources did to the pods after it.
+func changeLimitEffect() bool { return config.EnvSwitch("AI_CHANGE_LIMIT_EFFECT") }
+
+const limitEffectNote = "limit_effect is what the new pods of a resource change measured after it; it is not an event."
+
+// noteLimitEffect says what limit_effect is beside symptom_after_note, when a change row of the answer has one (or says why not).
+func noteLimitEffect(result map[string]interface{}, changes []interface{}) {
+	if !changeLimitEffect() {
+		return
+	}
+	for _, c := range changes {
+		row, _ := c.(map[string]interface{})
+		if row["limit_effect"] == nil && row["limit_effect_not_read"] == nil {
+			continue
+		}
+		if note, ok := result["symptom_after_note"].(string); ok {
+			result["symptom_after_note"] = note + " " + limitEffectNote
+		} else {
+			result["symptom_after_note"] = limitEffectNote
+		}
+		return
+	}
 }
 
 // markEventsViewAfter marks the rollouts of the events view with the Warning events that kept coming after each.

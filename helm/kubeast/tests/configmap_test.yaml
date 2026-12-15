@@ -1799,6 +1799,21 @@ tests:
       - notExists:
           path: data.AI_ENDED_ACROSS_TOOLS
 
+  - it: turns the change limit effect switch on from its value
+    set:
+      ai.changeLimitEffect: true
+    asserts:
+      - equal:
+          path: data.AI_CHANGE_LIMIT_EFFECT
+          value: "true"
+
+  - it: renders no key for the change limit effect switch when it is null
+    set:
+      ai.changeLimitEffect: null
+    asserts:
+      - notExists:
+          path: data.AI_CHANGE_LIMIT_EFFECT
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
