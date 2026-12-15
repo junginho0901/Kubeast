@@ -101,16 +101,18 @@ func TestAnomaliesEnded_AGonePodsFindingsEndAndGoLast(t *testing.T) {
 
 	// the last record ten seconds back: the pod may be new, not gone, as the issue check judges it
 	f2 := &endedAnomalies{fakeAnomalies: fakeAnomalies{prometheus: true}, lastApp1x: anomalyNow.Add(-10 * time.Second), listed: []string{"web-y"}}
+	h = anomalyHandler(&f2.fakeAnomalies, config.Config{}) // a new handler: the answer of the first is kept for a minute
 	h.anomalySrc = f2
-	_, res = getAnomalies(h, target+"&x=1", flowReader)
+	_, res = getAnomalies(h, target, flowReader)
 	if g := findingOf(res, anomaly.CheckRestarts, "Pod/app-1-x"); g == nil || g.EndedBecause != "" {
 		t.Fatalf("a pod last recorded ten seconds ago: %+v", g)
 	}
 
 	// the pod is in the list read: not gone whatever its record
 	f3 := &endedAnomalies{fakeAnomalies: fakeAnomalies{prometheus: true}, lastApp1x: anomalyNow.Add(-5 * time.Minute), listed: []string{"web-y", "app-1-x"}}
+	h = anomalyHandler(&f3.fakeAnomalies, config.Config{})
 	h.anomalySrc = f3
-	_, res = getAnomalies(h, target+"&x=2", flowReader)
+	_, res = getAnomalies(h, target, flowReader)
 	if g := findingOf(res, anomaly.CheckRestarts, "Pod/app-1-x"); g == nil || g.EndedBecause != "" {
 		t.Fatalf("a pod the list holds: %+v", g)
 	}
@@ -129,7 +131,7 @@ func TestAnomaliesEnded_WithoutTheParameterTheAnswerIsAsBefore(t *testing.T) {
 		t.Fatalf("ended_because without with_ended: %s", w1.Body)
 	}
 	// with_ended without with_discovery: the issue check has no timing to end a row by, so it is not asked
-	_, _ = getAnomalies(h, "/api/v1/namespaces/shop/anomalies?with_ended=true&x=3", flowReader)
+	_, _ = getAnomalies(h, "/api/v1/namespaces/shop/anomalies?with_ended=true&start=2026-11-15T00:00:00Z", flowReader)
 	if f.issueOpts[1].EndedByObject {
 		t.Fatal("asked for ended_because without with_discovery")
 	}
