@@ -115,7 +115,7 @@ func (h *Handler) serveTimelineChanges(w http.ResponseWriter, r *http.Request, n
 	// as the incident brief's reads do, and the users of ConfigMap and Secret writes and the replica counts with
 	// ai.quietChanges; a server without one never answers with one that has it
 	more := h.cfg.TimelineChangesMore || (h.cfg.TimelineChangesMoreAsked && queryParamBool(r, "with_more", false))
-	opts := k8s.ChangesOptions{More: more, Quiet: h.cfg.QuietChanges}
+	opts := k8s.ChangesOptions{More: more, Quiet: h.cfg.QuietChanges, LimitEffect: queryParamBool(r, "with_limit_effect", false)}
 
 	// read as the caller, so kept per identity
 	cacheKey := h.svc.IdentityCacheKey(ctx, "timeline|"+opts.View()+"|"+namespace+"|"+r.URL.RawQuery)

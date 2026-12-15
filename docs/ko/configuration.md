@@ -339,6 +339,9 @@ ai:
                            # windowValuesScoped 없이는 아무것도 안 합니다. 도구 설명은 그대로입니다. 끄면 전과 같습니다
   endedAcrossTools: false  # (alpha) causeDiscovery·issuesEndedByObject와 함께: anomaly_rank의 발견(issues 점검의 것, 그리고 읽은 파드 목록에 없고 마지막 기록이 1분보다 오래된 파드의 restarts·crash_reasons 발견)과
                            # 없어진 Pod·ReplicaSet에 대한 timeline 이벤트 행이 ended_because를 말하고, 발견은 background stopped가 됩니다. 두 도구 설명이 그 뜻을 말합니다. 나머지 둘 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  changeLimitEffect: false # (alpha) timeline의 변경 보기가 컨테이너 자원(limits·requests)을 바꾼 롤아웃 행에 limit_effect를 답니다: 새 ReplicaSet의 파드가 롤아웃 뒤에 잰 값을 클러스터의 Prometheus에서 그 사람 권한으로 읽어
+                           # (CPU 스로틀 비율, 메모리 working set 최고점과 한도의 비, 마지막 종료가 OOMKilled인 컨테이너의 재시작 수) 앞 ReplicaSet의 같은 길이 구간 값과 나란히 적습니다.
+                           # 이런 행 최신 3개까지, 질의는 나란히 질의당 2초·합계 3초, 읽지 못하면 limit_effect_not_read에 까닭을 적습니다. symptom_after는 그대로입니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -766,6 +769,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.alertWhyTiming` | true | alpha | 시험함: `ai.alertWhyOrder` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 그 줄 끝에 한 문장이 더해지며(새 줄 없음) 그 문장에 숫자가 없고 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.latencySourceFind` | true | alpha | 시험함: `ai.windowValuesScoped` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 글 뒤에 한 문장이 더해지며 그 문장에 숫자·지표 이름·고정 구간이 없고 도구 설명은 그대로이며 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.endedAcrossTools` | true | alpha | 시험함: `ai.causeDiscovery`와 `ai.issuesEndedByObject` 없이, 또는 그것들을 켜고 이 값을 끈 채로는 답·질의·도구 설명이 전과 같은 바이트이고, 켜면 anomaly_rank의 issues 발견이 이슈 점검과 같이 `ended_because`·background stopped를 말하며, 파드 목록에 없고 마지막 기록이 1분보다 오래된 파드의 restarts 발견은 `gone`, 없어진 Pod나 바뀌거나 0으로 줄인 ReplicaSet에 대한 timeline 이벤트 행도 그렇게 말하고, 목록에 있는 파드와 10초 전 기록은 전과 같으며, 읽을 수 없는 ReplicaSet 목록은 행을 표시하지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.changeLimitEffect` | true | alpha | 시험함: 끈 채로는 변경 보기의 답과 질의가 전과 같은 바이트이고, 켜면 컨테이너 자원을 바꾼 롤아웃 행에 `limit_effect`(새 ReplicaSet 파드의 스로틀 비율·메모리 최고점/한도·OOMKilled 재시작, 앞 ReplicaSet의 같은 길이 구간 값)가 달리고 이미지만 바뀐 행에는 없으며, symptom_after는 전과 같고, 실패하거나 느린 질의(질의당 2초, 합계 3초)·없는 Prometheus·1분이 안 된 롤아웃은 `limit_effect_not_read`에 까닭을 적고, 그런 행은 최신 3개까지만 읽으며, symptom_after_note가 limit_effect가 무엇인지 말합니다(단위 시험). 아직 안 함: 실제 파드가 있는 클러스터에서의 읽기, 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |
