@@ -1836,6 +1836,21 @@ tests:
       - notExists:
           path: data.AI_METRICS_ABSENT_PROMETHEUS
 
+  - it: turns the metric name parts switch on from its value
+    set:
+      ai.metricNameParts: true
+    asserts:
+      - equal:
+          path: data.AI_METRIC_NAME_PARTS
+          value: "true"
+
+  - it: renders no key for the metric name parts switch when it is null
+    set:
+      ai.metricNameParts: null
+    asserts:
+      - notExists:
+          path: data.AI_METRIC_NAME_PARTS
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
