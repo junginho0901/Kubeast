@@ -58,6 +58,7 @@ func handleAnomalyRank(ctx context.Context, args map[string]interface{}, headers
 	}
 	askSince(q)
 	askDiscovery(q)
+	askEndedAcross(q)
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err
 	}

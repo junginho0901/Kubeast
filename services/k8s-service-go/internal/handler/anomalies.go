@@ -116,13 +116,17 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 	if discovery {
 		key += "|with_discovery"
 	}
+	ended := discovery && queryParamBool(r, "with_ended", false)
+	if ended {
+		key += "|with_ended"
+	}
 	ttl := secondsOr(h.cfg.AnomalyRankCacheSec, 60)
 	if e, ok := h.anomalyAnswers.get(key, now, ttl); ok && claims != "" && h.recordStoreReads(r, namespace, e.rows, true) == nil {
 		accesstrail.Cached(ctx, "the same narrowing a moment ago")
 		response.JSON(w, http.StatusOK, e.result)
 		return
 	}
-	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, len(payload.Namespaces[string(id)]) > 0, withSince, onset, discovery)
+	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, len(payload.Namespaces[string(id)]) > 0, withSince, onset, discovery, ended)
 	if claims != "" && recorded {
 		h.anomalyAnswers.put(key, now, ttl, anomalyEntry{result: res, rows: rows})
 	}
@@ -137,7 +141,7 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 // call order keeps (callOrderShare); the log checks' reads of one line (logSpare) come last, from what is left.
 // It returns the store rows it wrote and whether they were all written (a check whose row could not be written is not
 // run, and the answer is not kept).
-func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.Workload, win anomaly.Window, namespaceLimited, withSince bool, onset *anomaly.Onset, discovery bool) (anomaly.Result, []storeRow, bool) {
+func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.Workload, win anomaly.Window, namespaceLimited, withSince bool, onset *anomaly.Onset, discovery, ended bool) (anomaly.Result, []storeRow, bool) {
 	src := h.anomalySource()
 	ctx, cancel := context.WithTimeout(r.Context(), secondsOr(h.cfg.AnomalyRankTimeoutSec, 20))
 	defer cancel()
@@ -165,6 +169,9 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		pods      = anomaly.NewPods(wl, win)
 		podsErr   error
 	)
+	if ended {
+		pods.KeepListed()
+	}
 	add := func(rs ...anomaly.CheckResult) {
 		mu.Lock()
 		results = append(results, rs...)
@@ -180,7 +187,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		defer wg.Done()
 		run(func(c context.Context) {
 			issues, issuesErr = src.CollectIssues(c, k8s.IssuesOptions{Window: win.Length(), Now: win.End, Namespace: namespace, Since: withSince || onset != nil, Onset: onset != nil,
-				ServiceWiring: discovery, Timing: discovery})
+				ServiceWiring: discovery, Timing: discovery, EndedByObject: ended})
 		})
 	}()
 	go func() {
@@ -274,6 +281,12 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		add(anomaly.CheckResult{Check: anomaly.CheckCrashReasons, NotRun: readFailure("the pods", podsErr)})
 	} else {
 		add(anomaly.FromCrashReasons(pods))
+	}
+	if ended && issuesErr == nil && podsErr == nil {
+		// the pods read are those at hand: a restarts or crash_reasons finding about a pod not among them, whose last record is
+		// older than a minute before the window's end, is over
+		goneRows, _ := issueRows(issues, win)
+		anomaly.MarkGone(results, pods, goneRows, win.End)
 	}
 
 	var rows []storeRow
@@ -874,6 +887,9 @@ func issueRows(issues []k8s.Issue, win anomaly.Window) ([]anomaly.IssueRow, stri
 			FirstSeen: is.FirstSeen, LastSeen: is.LastSeen, Background: is.Background}
 		if is.Timing != nil {
 			row.Timing = is.Timing
+		}
+		if is.EndedBecause != "" {
+			row.EndedBecause, row.Background = is.EndedBecause, anomaly.BackgroundStopped
 		}
 		if since, err := time.Parse(time.RFC3339, is.Since); err == nil {
 			row.Before = win.WasThereBefore(since)

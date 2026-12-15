@@ -990,6 +990,14 @@ ai:
   # do not change. Nothing without ai.windowValuesScoped. Off: the prompt is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   latencySourceFind: false
+  # With ai.causeDiscovery and ai.issuesEndedByObject: what issuesEndedByObject says of an
+  # issues row reaches the other two tools. A finding of anomaly_rank (the issues check's, and
+  # a restarts or crash_reasons one whose pod is not among the pods read and whose last record
+  # is more than a minute old) and a timeline events row about a Pod or ReplicaSet that is gone
+  # says ended_because, and a finding is background stopped. The two tools' descriptions say
+  # what ended_because means. Nothing without the other two. Off: the answers are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  endedAcrossTools: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
