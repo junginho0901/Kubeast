@@ -44,6 +44,9 @@ type Issue struct {
 	// Timing, with IssuesOptions.Timing only (issues_timing.go): how many times, first and last, after its pod's start,
 	// whether it still happens.
 	Timing *IssueTiming `json:"timing,omitempty"`
+	// EndedBecause, with IssuesOptions.EndedByObject only (issues_ended.go): why a row only an event made is over, as the
+	// object reads now: gone, superseded or scaled_to_zero.
+	EndedBecause string `json:"ended_because,omitempty"`
 	// ChangedNear, with IssuesOptions.NearChanges only (issues_changes.go): the spec changes of what the row's object is
 	// related to, around when it began.
 	ChangedNear []NearChange `json:"changed_near,omitempty"`
@@ -86,6 +89,8 @@ type IssuesOptions struct {
 	ServiceWiring bool
 	// Timing marks each issue with when and how often it happened (issues_timing.go).
 	Timing bool
+	// EndedByObject, with Timing, ends a row only an event made when its object is gone or replaced (issues_ended.go).
+	EndedByObject bool
 	// NearChanges gives the issues of a named namespace what changed around when they began (issues_changes.go).
 	NearChanges bool
 	// Shape, when set, asks for what the AI's answer shape reads and holds what is not on a row (issues_shape.go).
@@ -134,6 +139,12 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		starts = &podStarts{}
 		before := perPod
 		perPod = func(p *corev1.Pod) { before(p); starts.pod(p) }
+	}
+	var listed *listedObjects
+	if opts.Timing && opts.EndedByObject {
+		listed = &listedObjects{}
+		before := perPod
+		perPod = func(p *corev1.Pod) { before(p); listed.add("Pod", p.Namespace, p.Name) }
 	}
 	if opts.Shape != nil {
 		before := perPod
@@ -241,6 +252,14 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	issues = mergeEvents(issues, events, opts.Now, opts.Window)
 	if opts.Since {
 		fillSince(issues, own, events, &loops, opts.Now)
+	}
+	if listed != nil {
+		listed.list("Node", nodes)
+		listed.list("Deployment", deployments)
+		listed.list("StatefulSet", statefulsets)
+		listed.list("DaemonSet", daemonsets)
+		listed.list("PersistentVolumeClaim", pvcs)
+		s.markEnded(ctx, issues, own, listed)
 	}
 	if opts.Onset {
 		issues = markOnset(issues, own, events, opts)

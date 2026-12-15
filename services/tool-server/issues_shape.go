@@ -488,7 +488,7 @@ func (e *shapeEntry) view(compact bool) map[string]interface{} {
 	if timing != nil {
 		out["timing"] = timing
 	}
-	for _, key := range []string{"background", "first_seen", "since"} {
+	for _, key := range []string{"background", "first_seen", "since", "ended_because"} {
 		if v := rowText(best, key); v != "" {
 			out[key] = v
 		}

@@ -2213,6 +2213,33 @@ def offer_quiet_changes(tools: List[Dict]) -> List[Dict]:
     return [offered(t) for t in tools]
 
 
+def issues_ended_by_object_on() -> bool:
+    """AI_ISSUES_ENDED_BY_OBJECT (chart ai.issuesEndedByObject, default off): a row only an event made, about an object that is
+    gone or replaced, says ended_because and is not failing now."""
+    return switch.env_on("AI_ISSUES_ENDED_BY_OBJECT")
+
+
+ISSUES_ENDED_WORDS = " still=no with ended_because means the object is gone or replaced, so what it shows is an earlier event."
+
+
+def _described_with(tools: List[Dict], name: str, words: str) -> List[Dict]:
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        if fn.get("name") == name and isinstance(fn.get("description"), str):
+            t = {**t, "function": {**fn, "description": fn["description"] + words}}
+        out.append(t)
+    return out
+
+
+def offer_ended_and_silence_scope(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_ISSUES_ENDED_BY_OBJECT on, issues says what ended_because means;
+    otherwise as they are."""
+    if issues_ended_by_object_on():
+        tools = _described_with(tools, "issues", ISSUES_ENDED_WORDS)
+    return tools
+
+
 _RESULT_DETAILS = {"k8s_find_resource": (FIND_ONCE, FIND_ONCE_DETAILS), "issues": (ISSUES_EMPTY, ISSUES_EMPTY_DETAILS)}
 
 
