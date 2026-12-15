@@ -989,7 +989,7 @@ ai:
   # value and name and say in one line which was taken as the answer. The tool descriptions
   # do not change. Nothing without ai.windowValuesScoped. Off: the prompt is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  latencySourceFind: true
+  latencySourceFind: false
   # With ai.causeDiscovery and ai.issuesEndedByObject: what issuesEndedByObject says of an
   # issues row reaches the other two tools. A finding of anomaly_rank (the issues check's, and
   # a restarts or crash_reasons one whose pod is not among the pods read and whose last record
