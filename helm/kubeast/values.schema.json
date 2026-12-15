@@ -380,6 +380,7 @@
         "changeLimitEffect": {"$ref": "#/definitions/switch"},
         "metricsAbsentPrometheus": {"$ref": "#/definitions/switch"},
         "metricNameParts": {"$ref": "#/definitions/switch"},
+        "causeNoNote": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

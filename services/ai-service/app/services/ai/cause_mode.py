@@ -597,7 +597,7 @@ def tool_discovery_on() -> bool:
 
 # The conditions that give no note, as the record's `note_gate` names them (ai.causeNoteTurns).
 NOTE_GATES = ("steps_left", "failing", "not_offered", "max_notes", "not_waited", "cut", "keep_draft", "one_note", "lean",
-              "target_only", "nothing", "empty_draft")
+              "target_only", "nothing", "empty_draft", "no_note")
 
 
 def note_turns_on() -> bool:
@@ -718,7 +718,17 @@ def is_keep_draft(text: Optional[str]) -> bool:
     return any(_is_keep_line(line) for line in bare.split("\n") if line.strip())
 
 
+def no_note_on() -> bool:
+    """AI_CAUSE_NO_NOTE (chart ai.causeNoNote, off by default) while AI_CAUSE_MODE is on, read with the one switch rule
+    (app/services/switch.py), at each use: no note is given before an answer, so a draft is the answer after one run. The
+    switches that shape a note (causeLeanNote, causeOneNote, causeNoteKeepsForm, ...) are left as they are and do nothing
+    while no note comes."""
+    return switch.env_on("AI_CAUSE_NO_NOTE") and on()
+
+
 def max_notes() -> int:
+    if no_note_on():
+        return 0
     return ONE_NOTE_MAX if one_note_on() else MAX_NOTES
 # The axes a workload is past once its container wrote a log: the note leaves them out while a log read shows error lines.
 PAST_A_LOG = (ADMISSION, SCHEDULING)
@@ -956,6 +966,9 @@ class Turn:
     def may_note(self) -> bool:
         """Whether a note may still come: the axes' or the checks', MAX_NOTES in all; with ai.causeCounterCheck also the
         second check's while it was not asked (cause_counter)."""
+        if no_note_on():  # ai.causeNoNote: none may come; the chat asks this before a call, so the record says why from there
+            self._no_note("no_note")
+            return False
         limit = max_notes()
         if self.counter and (not self.countered or self.counter_flip) and self.notes < limit:
             return True
@@ -1035,6 +1048,8 @@ class Turn:
         fails with its hypotheses not closed, once, in one note when both come at once, MAX_NOTES in all. None when fewer
         than two model calls are left (one to read, one to answer), the last round's calls all failed, or there is
         nothing to say."""
+        if no_note_on():  # ai.causeNoNote: the draft is the answer
+            return self._no_note("no_note")
         if not self.may_note():
             return self._no_note("max_notes")
         if steps_left < 2:
@@ -1108,7 +1123,8 @@ class Turn:
     def skip_gate(self, *, waited: bool = True, cut: bool = False, keep_draft: bool = False, empty: bool = False) -> bool:
         """Names, before note_before_answer is asked, the condition that makes the caller not ask it (the record's
         `note_gate`, ai.causeNoteTurns only); True when one holds and no note is asked for."""
-        gate = ("not_waited" if not waited else "cut" if cut else "keep_draft" if keep_draft else "empty_draft" if empty else None)
+        gate = ("no_note" if no_note_on() else
+                "not_waited" if not waited else "cut" if cut else "keep_draft" if keep_draft else "empty_draft" if empty else None)
         if gate is None:
             return False
         if note_turns_on():
