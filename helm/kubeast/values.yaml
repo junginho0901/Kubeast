@@ -1023,6 +1023,14 @@ ai:
   # exporter is missing. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   metricNameParts: true
+  # With ai.causeMode: no note is given before an answer, whatever its axes, checks or open
+  # hypotheses: the draft of the first run is the answer, in AI Chat on an API key or a Claude
+  # subscription and in an alert investigation. The switches that shape a note (causeLeanNote,
+  # causeOneNote, causeNoteKeepsForm, causeNoteDraftAtLimit, causeNoteTargetOnly,
+  # causeNoteKeepDraft, causeNoteTurns) keep their values and do nothing while no note comes;
+  # the cause record's note_gate says no_note. Nothing without ai.causeMode. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeNoNote: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

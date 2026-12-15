@@ -9,7 +9,7 @@ from app.services.ai import tools as catalog
 ALL_TOOLS = catalog.module_tools()
 SWITCHES = ("AI_CAUSE_DISCOVERY", "AI_ISSUES_ENDED_BY_OBJECT","AI_SILENCE_SCOPE_ALL", "AI_ALERT_WHY_ORDER", "AI_ALERT_WHY_TIMING", "AI_CAUSE_MODE",
             "AI_WINDOW_VALUES", "AI_WINDOW_VALUES_SCOPED", "AI_LATENCY_SOURCE_FIND", "AI_CAUSE_NOTE_TURNS", "AI_CAUSE_ONE_NOTE",
-            "AI_CAUSE_LEAN_NOTE", "AI_CAUSE_NOTE_TARGET_ONLY")
+            "AI_CAUSE_LEAN_NOTE", "AI_CAUSE_NOTE_TARGET_ONLY", "AI_CAUSE_NO_NOTE")
 
 
 @pytest.fixture(autouse=True)
@@ -202,6 +202,9 @@ def test_each_condition_that_gives_no_note_is_named(monkeypatch):
     monkeypatch.setattr("app.services.ai.cause_ledger.kinds", lambda got: [])
     assert t.note_before_answer(steps_left=9, draft="x") is None
     seen["target_only"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch, AI_CAUSE_NO_NOTE="true")
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["no_note"] = t.record_checks().get("note_gate")
     for name, args in (("not_waited", {"waited": False}), ("cut", {"cut": True}), ("keep_draft", {"keep_draft": True}), ("empty_draft", {"empty": True})):
         t = a_turn(monkeypatch)
         assert t.skip_gate(**args)
