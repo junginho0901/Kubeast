@@ -995,7 +995,9 @@ ai:
   # a restarts or crash_reasons one whose pod is not among the pods read and whose last record
   # is more than a minute old) and a timeline events row about a Pod or ReplicaSet that is gone
   # says ended_because, and a finding is background stopped. The two tools' descriptions say
-  # what ended_because means. Nothing without the other two. Off: the answers are as before.
+  # what ended_because means. The timeline's rows are marked from the pod and ReplicaSet lists of
+  # at most ten namespaces read within three seconds; past that no row is marked and the timeline
+  # answers as without them. Nothing without the other two. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   endedAcrossTools: false
   # The timeline's changes view (ai.timelineChanges, and the incident brief's reads) gives a
@@ -1005,8 +1007,10 @@ ai:
   # against the memory limit, the restarts of containers last ended by OOMKilled) beside the
   # same of the ReplicaSet before it over a window of the same length. The newest three such
   # rows are read, their queries side by side, two seconds each and three in all; what cannot
-  # be read says why in limit_effect_not_read. symptom_after is not changed; its note says what
-  # limit_effect is. Off: the answers are as before.
+  # be read says why in limit_effect_not_read (also: no series for the pods, a Prometheus that is
+  # not there, and a grant limited to namespaces unless features.prometheus.namespaceScopedReads is
+  # on, as prometheus_query). Only the containers whose resources changed are measured. symptom_after
+  # is not changed; its note says what limit_effect is. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   changeLimitEffect: false
   # Where a read of usage finds no metrics-server and the cluster has a Prometheus that answers
@@ -1028,7 +1032,9 @@ ai:
   # subscription and in an alert investigation. The switches that shape a note (causeLeanNote,
   # causeOneNote, causeNoteKeepsForm, causeNoteDraftAtLimit, causeNoteTargetOnly,
   # causeNoteKeepDraft, causeNoteTurns) keep their values and do nothing while no note comes;
-  # the cause record's note_gate says no_note. Nothing without ai.causeMode. Off: as before.
+  # the cause record's note_gate says no_note (with ai.causeNoteTurns). With no note left to give,
+  # causeCounterCheck's second check and causeNoiseGuard's turn reservation do nothing either.
+  # Nothing without ai.causeMode. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoNote: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"

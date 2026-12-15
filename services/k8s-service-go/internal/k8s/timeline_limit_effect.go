@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,8 @@ const (
 // limitRef is what a rollout row keeps for the read: the ReplicaSets of its revision and of the one before it.
 type limitRef struct {
 	set, previous string
+	// containers are those whose resources changed: only they are measured, so a sidecar's numbers do not mix in
+	containers []string
 }
 
 // LimitEffect is what the pods of a resource change measured after it, against the pods before it.
@@ -51,28 +54,37 @@ type LimitMeasure struct {
 	OOMKilled     *float64 `json:"oom_killed,omitempty"`
 }
 
-// resourcesChanged reports whether a container's resources are among the fields that differ.
-func resourcesChanged(changed []FieldChange) bool {
+// resourceContainers are the (regular) containers whose resources are among the fields that differ; an init container's
+// metrics carry its name without the "init:" the changes view puts in front.
+func resourceContainers(changed []FieldChange) []string {
+	var out []string
 	for _, c := range changed {
-		if c.Container != "" && c.Field == "resources" {
-			return true
+		if name := strings.TrimPrefix(c.Container, "init:"); c.Container != "" && c.Field == "resources" && !slices.Contains(out, name) {
+			out = append(out, name)
 		}
 	}
-	return false
+	return out
 }
 
-// limitQueries are the three queries of the pods of one ReplicaSet over the d before the time they are asked at.
-func limitQueries(namespace, set string, d time.Duration) [3]string {
-	pods := `namespace="` + namespace + `",pod=~"` + strings.ReplaceAll(set, ".", "[.]") + `-[a-z0-9]+"`
-	ctr := pods + `,container!=""`
+// limitQueries are the three queries of the changed containers of the pods of one ReplicaSet over the d before the time
+// they are asked at. The memory limit is read as the highest in that window, so the pods of a ReplicaSet already gone (a
+// Recreate rollout, or a ReplicaSet replaced again) still have their limit; the OOMKilled count is 0, not empty, where the
+// pods have restart series and none ended by OOMKilled.
+func limitQueries(namespace, set string, containers []string, d time.Duration) [3]string {
+	names := make([]string, len(containers))
+	for i, c := range containers {
+		names[i] = strings.ReplaceAll(c, ".", "[.]")
+	}
+	pods := `namespace="` + namespace + `",pod=~"` + strings.ReplaceAll(set, ".", "[.]") + `-[a-z0-9]+",container=~"` + strings.Join(names, "|") + `"`
 	r := fmt.Sprintf("%ds", int(d.Seconds()))
 	return [3]string{
-		`sum(increase(container_cpu_cfs_throttled_periods_total{` + ctr + `}[` + r + `])) / ` +
-			`sum(increase(container_cpu_cfs_periods_total{` + ctr + `}[` + r + `]) > 0)`,
-		`max(max by (pod, container) (max_over_time(container_memory_working_set_bytes{` + ctr + `}[` + r + `])) / ` +
-			`max by (pod, container) (kube_pod_container_resource_limits{` + pods + `,resource="memory"} > 0))`,
-		`sum(increase(kube_pod_container_status_restarts_total{` + pods + `}[` + r + `]) * on (namespace, pod, container) group_left ` +
-			`max by (namespace, pod, container) (max_over_time(kube_pod_container_status_last_terminated_reason{` + pods + `,reason="OOMKilled"}[` + r + `])))`,
+		`sum(increase(container_cpu_cfs_throttled_periods_total{` + pods + `}[` + r + `])) / ` +
+			`sum(increase(container_cpu_cfs_periods_total{` + pods + `}[` + r + `]) > 0)`,
+		`max(max by (pod, container) (max_over_time(container_memory_working_set_bytes{` + pods + `}[` + r + `])) / ` +
+			`max by (pod, container) (max_over_time(kube_pod_container_resource_limits{` + pods + `,resource="memory"}[` + r + `]) > 0))`,
+		`(sum(increase(kube_pod_container_status_restarts_total{` + pods + `}[` + r + `]) * on (namespace, pod, container) group_left ` +
+			`max by (namespace, pod, container) (max_over_time(kube_pod_container_status_last_terminated_reason{` + pods + `,reason="OOMKilled"}[` + r + `])))) ` +
+			`or (sum(increase(kube_pod_container_status_restarts_total{` + pods + `}[` + r + `])) * 0)`,
 	}
 }
 
@@ -85,7 +97,12 @@ func (s *Service) markLimitEffects(ctx context.Context, res *TimelineChangesResu
 	}
 	var rows []int
 	for i := range res.Changes {
-		if res.Changes[i].limit != nil {
+		switch ref := res.Changes[i].limit; {
+		case ref == nil:
+		case ref.set == "" || ref.previous == "":
+			// a StatefulSet's or DaemonSet's revisions do not name the pods of each, so nothing can be measured by revision
+			res.Changes[i].LimitEffectNotRead = "the pods of one revision of a StatefulSet or DaemonSet are not told apart from another's, so nothing is measured"
+		default:
 			rows = append(rows, i)
 		}
 	}
@@ -96,6 +113,13 @@ func (s *Service) markLimitEffects(ctx context.Context, res *TimelineChangesResu
 		res.Changes[i].LimitEffectNotRead = fmt.Sprintf("only the newest %d resource changes are measured", limitEffectRows)
 	}
 	rows = rows[:min(len(rows), limitEffectRows)]
+	if scope := scopeFromCtx(ctx); len(scope) > 0 && !PrometheusNamespaceScopedOn() {
+		// as the Prometheus routes and prometheus_query refuse such a grant: the cluster's Prometheus covers the whole cluster
+		for _, i := range rows {
+			res.Changes[i].LimitEffectNotRead = "the cluster's Prometheus covers the whole cluster; your grant on this cluster is limited to namespaces"
+		}
+		return
+	}
 	if !PrometheusFeatureEnabled() || s.getPromSource(ctx) == nil {
 		for _, i := range rows {
 			res.Changes[i].LimitEffectNotRead = "no Prometheus is set or found for this cluster"
@@ -140,7 +164,7 @@ func (s *Service) measureLimitEffect(ctx context.Context, ch *TimelineChange, en
 		set     string
 		at      time.Time
 	}{{&got.After, ch.limit.set, ch.at.Add(d)}, {&got.Before, ch.limit.previous, ch.at}} {
-		q := limitQueries(ch.Namespace, m.set, d)
+		q := limitQueries(ch.Namespace, m.set, ch.limit.containers, d)
 		reads = append(reads, &read{&m.measure.CPUThrottled, q[0], m.at, nil}, &read{&m.measure.MemoryOfLimit, q[1], m.at, nil}, &read{&m.measure.OOMKilled, q[2], m.at, nil})
 	}
 	var wg sync.WaitGroup
@@ -167,6 +191,14 @@ func (s *Service) measureLimitEffect(ctx context.Context, ch *TimelineChange, en
 			ch.LimitEffectNotRead = "the Prometheus read failed: " + response.Public(r.failure)
 			return
 		}
+	}
+	empty := true
+	for _, r := range reads {
+		empty = empty && *r.into == nil
+	}
+	if empty {
+		ch.LimitEffectNotRead = "Prometheus holds no series for these pods' containers (no cAdvisor or kube-state-metrics, or the pods were not scraped)"
+		return
 	}
 	ch.LimitEffect = &got
 }

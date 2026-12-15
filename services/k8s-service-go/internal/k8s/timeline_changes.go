@@ -528,8 +528,8 @@ func (b *revisionBook) emit(sink *changeSink) {
 				ch.From = prev.revision
 				if ch.Changed = diffPrints(prev, cur); len(ch.Changed) == 0 {
 					ch.Note = "the pod template is the same as the revision before"
-				} else if resourcesChanged(ch.Changed) && prev.set != "" && cur.set != "" {
-					ch.limit = &limitRef{set: cur.set, previous: prev.set}
+				} else if containers := resourceContainers(ch.Changed); len(containers) > 0 {
+					ch.limit = &limitRef{set: cur.set, previous: prev.set, containers: containers}
 				}
 			}
 			sink.add("rollouts", ch)
