@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -26,6 +27,9 @@ const (
 )
 
 const revisionAnnotation = "deployment.kubernetes.io/revision"
+
+// newObjectGrace: an event this close to the start of the check may be about an object made after its lists were read.
+const newObjectGrace = time.Minute
 
 // listedObjects keeps the IDs of the objects the check's lists held.
 type listedObjects struct {
@@ -59,7 +63,7 @@ func (l *listedObjects) list(kind string, items []map[string]interface{}) {
 }
 
 // markEnded sets EndedBecause on the rows only an event made (own: the check's own rows, before the events').
-func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]bool, listed *listedObjects) {
+func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]bool, listed *listedObjects, now time.Time) {
 	unread := map[string]bool{}
 	for _, is := range issues {
 		if is.Kind == "Collector" {
@@ -80,7 +84,8 @@ func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]
 		if !ok || unread[list] || !strings.HasPrefix(is.ID, is.Kind+"/") {
 			continue
 		}
-		if !listed.has(is.ID) {
+		// the lists are read before the events: an object made after them, whose event is newer than the check began, is not gone
+		if seen, err := time.Parse(time.RFC3339, is.LastSeen); err == nil && seen.Before(now.Add(-newObjectGrace)) && !listed.has(is.ID) {
 			is.EndedBecause = EndedGone
 		}
 	}
@@ -95,6 +100,7 @@ func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows [
 	type set struct {
 		revision int
 		replicas int32
+		made     int32 // status.replicas: the pods it has made
 		owner    string
 	}
 	found := map[string]set{}
@@ -103,7 +109,7 @@ func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows [
 		return s.clientsetCtx(ctx).AppsV1().ReplicaSets(namespace).List(ctx, lo)
 	}, func(l *appsv1.ReplicaSetList) {
 		for _, rs := range l.Items {
-			cur := set{replicas: 1}
+			cur := set{replicas: 1, made: rs.Status.Replicas}
 			if rs.Spec.Replicas != nil {
 				cur.replicas = *rs.Spec.Replicas
 			}
@@ -127,7 +133,8 @@ func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows [
 		switch {
 		case !ok:
 			is.EndedBecause = EndedGone
-		case rs.owner != "" && rs.revision > 0 && rs.revision < newest[rs.owner]:
+		case rs.owner != "" && rs.revision > 0 && rs.revision < newest[rs.owner] && rs.made >= rs.replicas:
+			// replaced and making no pod: one still short of its pods keeps trying to make them, and what it fails at is now
 			is.EndedBecause = EndedSuperseded
 		case rs.replicas == 0:
 			is.EndedBecause = EndedScaledToZero

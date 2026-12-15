@@ -497,9 +497,9 @@ ALERT_WHY_ORDER_LINE = (
 
 # ai.alertWhyTiming (AI_ALERT_WHY_TIMING, only while ai.alertWhyOrder is on): one sentence at the end of that line, no new line.
 ALERT_WHY_TIMING_WORDS = (
-    " 모든 알림에서 실패하는 수신처는 늘 있던 고장이고, 이 알림이 왜 안 왔는지는 그 알림의 마지막 발송 시도(Alertmanager 로그)나 "
-    "마지막 알림이 언제 그쳤는지를 무음 시작(startsAt)·억제하는 알림의 시작과 견주어 그때 시작된 것을 대고, 범위가 all이거나 이 클러스터인 무음은 "
-    "매처가 그 알림의 레이블과 맞으면 그 알림을 막습니다."
+    " 모든 알림에서 실패하는 수신처라도 그 실패가 이 알림이 그치기 전부터 이어졌으면 늘 있던 고장이고, 이 알림이 왜 안 왔는지는 그 알림의 마지막 발송 시도"
+    "(Alertmanager 로그)나 마지막 알림이 언제 그쳤는지를 무음 시작(startsAt)·억제하는 알림의 시작과 견주어 그때 시작된 것을 대고, "
+    "범위가 all·pattern이거나 이 클러스터인 무음은 매처가 그 알림의 레이블과 맞으면 그 알림을 막습니다."
 )
 
 
