@@ -1844,6 +1844,21 @@ tests:
       - notExists:
           path: data.AI_METRIC_NAME_PARTS
 
+  - it: turns the cause no note switch on from its value
+    set:
+      ai.causeNoNote: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NO_NOTE
+          value: "true"
+
+  - it: renders no key for the cause no note switch when it is null
+    set:
+      ai.causeNoNote: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NO_NOTE
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
