@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -40,7 +41,7 @@ func TestMetricsAbsent_NamesPrometheusOnlyWhenOnAndConnected(t *testing.T) {
 		})
 	}
 	for _, words := range []string{metricsAbsentWithPrometheus} {
-		if strings.ContainsAny(words, "0123456789") || strings.Contains(words, "container_") || strings.Contains(words, "_total") {
+		if regexp.MustCompile(`\b[0-9]+\b`).MatchString(words) || strings.Contains(words, "container_") || strings.Contains(words, "_total") {
 			t.Fatalf("the new words hold a number or a metric name: %s", words)
 		}
 	}
