@@ -979,6 +979,15 @@ ai:
   # its matchers meet the alert's labels. Nothing without ai.alertWhyOrder. Off: the prompt is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   alertWhyTiming: true
+  # With ai.windowValuesScoped: one sentence after the trend words of the chat's prompt (the
+  # cause question mode's too): asked a service's latency percentile, find the _bucket histogram
+  # that carries the service's label (its name, job or deployment name) with the metric name
+  # search first, do not say there is no histogram after looking at one metric name, a
+  # trace sample's maximum is not a percentile, and with more than one histogram write each
+  # value and name and say in one line which was taken as the answer. The tool descriptions
+  # do not change. Nothing without ai.windowValuesScoped. Off: the prompt is as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  latencySourceFind: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
