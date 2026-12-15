@@ -41,7 +41,7 @@ def test_ended_across_words_are_on_anomaly_rank_and_timeline_only_with_all_three
     assert sorted(changed(on)) == ["anomaly_rank", "issues", "timeline"]
     for name in ("anomaly_rank", "timeline"):
         assert description(on, name) == description(ALL_TOOLS, name) + catalog.ENDED_ACROSS_WORDS
-    assert catalog.ENDED_ACROSS_WORDS.strip() == "ended_because on a row or finding means its object is gone or replaced; what it shows is an earlier event."
+    assert catalog.ENDED_ACROSS_WORDS.strip() == "ended_because on a row or finding means its object is gone, replaced or scaled to zero; what it shows is an earlier event."
     monkeypatch.delenv("AI_ENDED_ACROSS_TOOLS")
     assert changed(offer(ALL_TOOLS)) == ["issues"]
 

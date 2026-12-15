@@ -86,8 +86,9 @@ func holdsPartsInOrder(name string, parts []string) bool {
 
 // withNamesHoldingParts adds, after the names the whole pattern matched, the names that hold every part in order: the store
 // is asked for the longest part (the most it can hold of them, up to promNamesCap names) and the names are kept here. The
-// list stays within limit and total counts the names known to match.
-func withNamesHoldingParts(ctx context.Context, headers http.Header, first []map[string]interface{}, total int, parts []string, limit int) ([]map[string]interface{}, int) {
+// list stays within limit and total counts the names known to match; the last result says the store held more names with
+// the longest part than it gave, so some that hold every part may be missing.
+func withNamesHoldingParts(ctx context.Context, headers http.Header, first []map[string]interface{}, total int, parts []string, limit int) ([]map[string]interface{}, int, bool) {
 	longest := parts[0]
 	for _, p := range parts[1:] {
 		if len(p) > len(longest) {
@@ -95,10 +96,11 @@ func withNamesHoldingParts(ctx context.Context, headers http.Header, first []map
 		}
 	}
 	var more struct {
-		Metrics []map[string]interface{} `json:"metrics"`
+		Metrics   []map[string]interface{} `json:"metrics"`
+		Truncated bool                     `json:"truncated"`
 	}
 	if _, done, _ := promFeatureGet(ctx, headers, "/prometheus/metrics", url.Values{"limit": {strconv.Itoa(promNamesCap)}, "pattern": {longest}}, promAlternative, &more); done {
-		return first, total
+		return first, total, false
 	}
 	seen := map[string]bool{}
 	for _, m := range first {
@@ -116,7 +118,7 @@ func withNamesHoldingParts(ctx context.Context, headers http.Header, first []map
 			out = append(out, m)
 		}
 	}
-	return out, total
+	return out, total, more.Truncated
 }
 
 // handlePrometheusMetrics finds metric names (part of the name, case-insensitive)
@@ -141,7 +143,9 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 	}
 	if metricNameParts() {
 		if parts := patternParts(pattern); len(parts) > 1 && len(reply.Metrics) < limit {
-			reply.Metrics, reply.Total = withNamesHoldingParts(ctx, headers, reply.Metrics, reply.Total, parts, limit)
+			var cutNames bool
+			reply.Metrics, reply.Total, cutNames = withNamesHoldingParts(ctx, headers, reply.Metrics, reply.Total, parts, limit)
+			reply.Truncated = reply.Truncated || cutNames
 		}
 	}
 	result := map[string]interface{}{"pattern": pattern, "total": reply.Total, "metrics": reply.Metrics}

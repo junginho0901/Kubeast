@@ -265,6 +265,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 	wg.Wait()
 	budget.release()
 
+	var issueRead []anomaly.IssueRow
 	switch {
 	case issuesErr != nil:
 		add(anomaly.CheckResult{Check: anomaly.CheckIssues, NotRun: readFailure("the issue check", issuesErr)})
@@ -273,7 +274,9 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		add(anomaly.CheckResult{Check: anomaly.CheckIssues, NotRun: readFailure("the pods", podsErr)})
 		add(anomaly.CheckResult{Check: anomaly.CheckNodeConditions, NotRun: readFailure("the pods (they say which nodes to look at)", podsErr)})
 	default:
-		rows, nodesErr := issueRows(issues, win)
+		var nodesErr string
+		issueRead, nodesErr = issueRows(issues, win)
+		rows := issueRead
 		add(anomaly.FromIssues(rows, pods))
 		add(anomaly.FromNodeConditions(rows, pods, nodesErr))
 	}
@@ -285,8 +288,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 	if ended && issuesErr == nil && podsErr == nil {
 		// the pods read are those at hand: a restarts or crash_reasons finding about a pod not among them, whose last record is
 		// older than a minute before the window's end, is over
-		goneRows, _ := issueRows(issues, win)
-		anomaly.MarkGone(results, pods, goneRows, win.End)
+		anomaly.MarkGone(results, pods, issueRead, win.End)
 	}
 
 	var rows []storeRow

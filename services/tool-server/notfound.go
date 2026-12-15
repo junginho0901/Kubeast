@@ -145,6 +145,9 @@ func metricsAbsentPrometheus() bool { return config.EnvSwitch("AI_METRICS_ABSENT
 // prometheusConnected asks k8s-service whether this cluster has a Prometheus that answers (the status route of the
 // Prometheus screens, as the caller): only a clear yes counts, a refusal or a failure reads as none.
 func prometheusConnected(ctx context.Context, headers http.Header) bool {
+	if len(scopedNamespaces(ctx)) > 0 && !config.EnvSwitch(promNamespaceScopedReadsEnv) {
+		return false // prometheus_query is refused to such a grant, so it is not the way to read usage for it
+	}
 	status, body, err := k8sServiceGet(ctx, headers, "/prometheus/status", nil)
 	if err != nil || status != http.StatusOK {
 		return false
