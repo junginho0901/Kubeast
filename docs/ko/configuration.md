@@ -342,6 +342,8 @@ ai:
   changeLimitEffect: false # (alpha) timeline의 변경 보기가 컨테이너 자원(limits·requests)을 바꾼 롤아웃 행에 limit_effect를 답니다: 새 ReplicaSet의 파드가 롤아웃 뒤에 잰 값을 클러스터의 Prometheus에서 그 사람 권한으로 읽어
                            # (CPU 스로틀 비율, 메모리 working set 최고점과 한도의 비, 마지막 종료가 OOMKilled인 컨테이너의 재시작 수) 앞 ReplicaSet의 같은 길이 구간 값과 나란히 적습니다.
                            # 이런 행 최신 3개까지, 질의는 나란히 질의당 2초·합계 3초, 읽지 못하면 limit_effect_not_read에 까닭을 적습니다. symptom_after는 그대로입니다. 끄면 전과 같습니다
+  metricsAbsentPrometheus: false # (alpha) 사용량 읽기가 metrics-server를 못 찾았는데 클러스터에 답하는 Prometheus가 있으면, 답이 Prometheus가 연결돼 있다고 말하고 컨테이너 CPU·메모리·스로틀을 그 컨테이너 시계열에서 prometheus_query로 읽으라고 합니다
+                           # (이름은 prometheus_metrics로, 요청·한도는 k8s_describe_resource로). 글에 지표 이름이나 숫자는 없습니다. Prometheus가 없으면 글은 전과 같습니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -769,6 +771,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.latencySourceFind` | false | alpha | 시험함: `ai.windowValuesScoped` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 글 뒤에 한 문장이 더해지며 그 문장에 숫자·지표 이름·고정 구간이 없고 도구 설명은 그대로이며 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.endedAcrossTools` | false | alpha | 시험함: `ai.causeDiscovery`와 `ai.issuesEndedByObject` 없이, 또는 그것들을 켜고 이 값을 끈 채로는 답·질의·도구 설명이 전과 같은 바이트이고, 켜면 anomaly_rank의 issues 발견이 이슈 점검과 같이 `ended_because`·background stopped를 말하며, 파드 목록에 없고 마지막 기록이 1분보다 오래된 파드의 restarts 발견은 `gone`, 없어진 Pod나 바뀌거나 0으로 줄인 ReplicaSet에 대한 timeline 이벤트 행도 그렇게 말하고, 목록에 있는 파드와 10초 전 기록은 전과 같으며, 읽을 수 없는 ReplicaSet 목록은 행을 표시하지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.changeLimitEffect` | false | alpha | 시험함: 끈 채로는 변경 보기의 답과 질의가 전과 같은 바이트이고, 켜면 컨테이너 자원을 바꾼 롤아웃 행에 `limit_effect`(새 ReplicaSet 파드의 스로틀 비율·메모리 최고점/한도·OOMKilled 재시작, 앞 ReplicaSet의 같은 길이 구간 값)가 달리고 이미지만 바뀐 행에는 없으며, symptom_after는 전과 같고, 실패하거나 느린 질의(질의당 2초, 합계 3초)·없는 Prometheus·1분이 안 된 롤아웃은 `limit_effect_not_read`에 까닭을 적고, 그런 행은 최신 3개까지만 읽으며, symptom_after_note가 limit_effect가 무엇인지 말합니다(단위 시험). 아직 안 함: 실제 파드가 있는 클러스터에서의 읽기, 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.metricsAbsentPrometheus` | false | alpha | 시험함: 끈 채로는 metrics-server 없는 클러스터의 사용량 읽기 답이 전과 같은 바이트이고 더 묻지 않으며, 켜면 상태 읽기에 답하는 Prometheus가 있을 때 Prometheus·prometheus_query·prometheus_metrics·k8s_describe_resource를 말하고 지표 이름이나 숫자는 없으며, 없거나 상태 읽기가 거절·실패하면 글은 전과 같습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
