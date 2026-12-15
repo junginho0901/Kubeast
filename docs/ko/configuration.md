@@ -337,6 +337,8 @@ ai:
   latencySourceFind: false # (alpha) windowValuesScoped와 함께: 추이 글 뒤에 한 문장을 더합니다. 질문이 출처를 말하지 않았다면 서비스의 지연 분위수는 _bucket 히스토그램 중 그 서비스 레이블이 붙은 것을 먼저 찾아 읽고, 지표 이름 하나만 보고
                            # 히스토그램이 없다고 말하지 않으며, 트레이스 표본의 최댓값은 분위수가 아니고, 히스토그램이 여럿이면 각 값과 이름을 적고 답으로 한 것을 말합니다.
                            # windowValuesScoped 없이는 아무것도 안 합니다. 도구 설명은 그대로입니다. 끄면 전과 같습니다
+  endedAcrossTools: false  # (alpha) causeDiscovery·issuesEndedByObject와 함께: anomaly_rank의 발견(issues 점검의 것, 그리고 읽은 파드 목록에 없고 마지막 기록이 1분보다 오래된 파드의 restarts·crash_reasons 발견)과
+                           # 없어진 Pod·ReplicaSet에 대한 timeline 이벤트 행이 ended_because를 말하고, 발견은 background stopped가 됩니다. 두 도구 설명이 그 뜻을 말합니다. 나머지 둘 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬

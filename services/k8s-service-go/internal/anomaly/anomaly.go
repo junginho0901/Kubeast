@@ -356,6 +356,9 @@ type Finding struct {
 	// ranked after the rest.
 	FirstSeen  string `json:"first_seen,omitempty"`
 	Background string `json:"background,omitempty"`
+	// EndedBecause, with the issue check's ended_because (with_ended) only: its object is gone or replaced, so the finding
+	// shows an earlier event.
+	EndedBecause string `json:"ended_because,omitempty"`
 	// Timing, on a failing object's finding with the issue check's timing only (IssueRow.Timing).
 	Timing interface{} `json:"timing,omitempty"`
 
@@ -588,6 +591,9 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	}
 	if onset != nil {
 		out.SymptomStart, out.BackgroundNote = onset.mark(found)
+		tier = backgroundLast(tier)
+	} else if hasEnded(found) {
+		out.BackgroundNote = BackgroundNote
 		tier = backgroundLast(tier)
 	}
 	rank(found, tier)

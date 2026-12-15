@@ -376,6 +376,7 @@
         "silenceScopeAll": {"$ref": "#/definitions/switch"},
         "alertWhyTiming": {"$ref": "#/definitions/switch"},
         "latencySourceFind": {"$ref": "#/definitions/switch"},
+        "endedAcrossTools": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

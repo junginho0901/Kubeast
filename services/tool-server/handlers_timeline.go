@@ -131,6 +131,7 @@ func handleTimeline(ctx context.Context, args map[string]interface{}, headers ht
 	if eventType != "" {
 		q.Set("type", eventType)
 	}
+	askEndedAcross(q)
 	path := "/timeline"
 	if namespace != "" {
 		path = "/namespaces/" + url.PathEscape(namespace) + "/timeline"

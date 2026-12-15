@@ -353,6 +353,8 @@ ai:
   latencySourceFind: false # (alpha) with windowValuesScoped: one sentence after the trend words: when the question names no source, a service's latency percentile is found first in the _bucket histograms, one that carries the service's label,
                            # no histogram is claimed from one metric name, a trace sample's maximum is not a percentile, and with several histograms each value and name is written with the one taken;
                            # nothing without windowValuesScoped; the tool descriptions do not change; off: as before
+  endedAcrossTools: false  # (alpha) with causeDiscovery and issuesEndedByObject: a finding of anomaly_rank (the issues check's, and a restarts or crash_reasons one whose pod is not among the pods read and whose last record is over a minute old)
+                           # and a timeline events row about a Pod or ReplicaSet that is gone say ended_because, and a finding is background stopped; the two tools' descriptions say what it means; nothing without the other two; off: as before
   traceInsights: false     # (alpha) where the cluster has a trace store: traces_search takes group "exceptions" (the failed spans of the newest
                            # matching traces, up to 10 opened, counted by service, span name and what failed, with a sample trace ID; a trace
                            # that cannot be read is left out and counted in traces_unread) and traces_compare takes slow_trace_id and
