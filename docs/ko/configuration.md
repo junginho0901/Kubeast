@@ -329,6 +329,8 @@ ai:
   issuesEndedByObject: false # (alpha) causeDiscovery와 함께: 이벤트만 만든 issues 행이 목록에 없는 Pod·Node·Deployment·StatefulSet·DaemonSet·PersistentVolumeClaim에 대한 것이면 끝난 것으로 봅니다
                            # (timing.still no, background stopped, ended_because gone). ReplicaSet 행은 소유 Deployment의 더 새 리비전이 있거나(superseded) 복제 수가 0이면(scaled_to_zero)
                            # 끝난 것입니다. 읽을 수 없는 목록은 아무것도 바꾸지 않습니다. 끄면 전과 같습니다
+  silenceScopeAll: false   # (alpha) alerts_list silences=true가 범위 all인 무음(클러스터를 이름 짓지 않아 이 클러스터의 알림도 막음)을 이 클러스터의 것으로 세고, 행마다 applies_here를 적습니다
+                           # (클러스터 레이블의 pattern은 "unknown"이고 other_scopes에 남음). 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -751,6 +753,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeDefectNamed` | false | alpha | 시험함: 끈 채로는 규칙이 전과 같은 바이트이고, 켜면 호출을 대고 원인을 말하라는 줄 다음에 한 줄이 더해지며 `ai.causeMode` 없이는 아무것도 하지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.alertWhyOrder` | false | alpha | 시험함: 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 Prometheus 줄 바로 다음에 한 줄이 더해지며(`ai.windowValues`가 그 줄에 붙이는 글과는 따로), `ai.causeMode` 없이도 되고 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.issuesEndedByObject` | false | alpha | 시험함: 끈 채로는 이슈 점검의 행·JSON·질의가 전과 같은 바이트이고, `ai.causeDiscovery`와 함께 켜면 이벤트만 만든 행이 그 목록에 없는 객체에 대한 것이면 `gone`(timing.still no, background stopped), ReplicaSet 행은 `superseded` 또는 `scaled_to_zero`가 되며, 목록에 있는 파드와 같은 이유로 실패하는 새 파드는 전과 같고, 읽을 수 없는 ReplicaSet 목록은 아무것도 바꾸지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.silenceScopeAll` | false | alpha | 시험함: 끈 채로는 무음 답과 도구 설명이 전과 같은 바이트이고, 켜면 범위 all인 무음이 `this_cluster`에 세어지고 행마다 `applies_here`가 있으며 pattern은 `unknown`으로 `other_scopes`에 남고 도구 설명이 범위 all 무음도 여기에 적용된다고 말합니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, pattern을 이 클러스터 이름과 맞추는 것 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |

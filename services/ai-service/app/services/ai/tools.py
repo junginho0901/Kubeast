@@ -2219,7 +2219,13 @@ def issues_ended_by_object_on() -> bool:
     return switch.env_on("AI_ISSUES_ENDED_BY_OBJECT")
 
 
-ISSUES_ENDED_WORDS = " still=no with ended_because means the object is gone or replaced, so what it shows is an earlier event."
+def silence_scope_all_on() -> bool:
+    """AI_SILENCE_SCOPE_ALL (chart ai.silenceScopeAll, default off): tool-server counts a silence of scope all as this cluster's."""
+    return switch.env_on("AI_SILENCE_SCOPE_ALL")
+
+
+ALERTS_SILENCE_SCOPE_WORDS = " (a silence scoped all applies to this cluster too)"
+ISSUES_ENDED_WORDS =" still=no with ended_because means the object is gone or replaced, so what it shows is an earlier event."
 
 
 def _described_with(tools: List[Dict], name: str, words: str) -> List[Dict]:
@@ -2233,10 +2239,12 @@ def _described_with(tools: List[Dict], name: str, words: str) -> List[Dict]:
 
 
 def offer_ended_and_silence_scope(tools: List[Dict]) -> List[Dict]:
-    """tools as the model is offered them: with AI_ISSUES_ENDED_BY_OBJECT on, issues says what ended_because means;
-    otherwise as they are."""
+    """tools as the model is offered them: with AI_ISSUES_ENDED_BY_OBJECT on, issues says what ended_because means; with
+    AI_SILENCE_SCOPE_ALL on, alerts_list says a silence of scope all applies here; otherwise as they are."""
     if issues_ended_by_object_on():
         tools = _described_with(tools, "issues", ISSUES_ENDED_WORDS)
+    if silence_scope_all_on():
+        tools = _described_with(tools, "alerts_list", ALERTS_SILENCE_SCOPE_WORDS)
     return tools
 
 
