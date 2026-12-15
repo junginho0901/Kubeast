@@ -595,6 +595,11 @@ def tool_discovery_on() -> bool:
     return switch.env_on("AI_CAUSE_TOOL_DISCOVERY") and on()
 
 
+# The conditions that give no note, as the record's `note_gate` names them (ai.causeNoteTurns).
+NOTE_GATES = ("steps_left", "failing", "not_offered", "max_notes", "not_waited", "cut", "keep_draft", "one_note", "lean",
+              "target_only", "nothing")
+
+
 def note_turns_on() -> bool:
     """AI_CAUSE_NOTE_TURNS (chart ai.causeNoteTurns, off by default) while AI_CAUSE_MODE is on, read with the one switch rule
     (app/services/switch.py), at each use: on a Claude subscription the note and the run after it count the turns Claude Code
@@ -850,6 +855,11 @@ class Turn:
     note_run_failed: str = ""  # on a Claude subscription, the kind of failure of a note's run (model_errors.classify)
     note_skipped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds of check left out when no note came (recorded only then)
     note_dropped: list = field(default_factory=list)  # ai.causeNoteTargetOnly: the kinds left out of a note that came (recorded only then)
+    note_gate: Optional[str] = None  # ai.causeNoteTurns: the condition that gave no note at the last ask (one of NOTE_GATES), recorded only when no note came
+    turns_counted: int = 0  # ai.causeNoteTurns: the turns Claude Code counted in the runs (TurnResult.cc_turns), the turns the old count read
+    turns_old: int = 0  # (TurnResult.turns) and the usage lines of the runs' requests, recorded when a run was counted
+    requests: int = 0
+    runs_counted: int = 0
     note_kept: bool = False  # ai.causeNoteKeepDraft: the run after a note wrote KEEP_DRAFT and the draft stands (recorded only then)
     note_run_limit: bool = False  # ai.causeNoteDraftAtLimit: a note's run ended at its turn limit and the draft stands (recorded only then)
     note_draft: Optional[dict] = None  # ai.causeOneNote: the first note's draft: its main hypothesis (or None) and the calls then
@@ -1023,8 +1033,14 @@ class Turn:
         fails with its hypotheses not closed, once, in one note when both come at once, MAX_NOTES in all. None when fewer
         than two model calls are left (one to read, one to answer), the last round's calls all failed, or there is
         nothing to say."""
-        if not self.may_note() or steps_left < 2 or not self.offered or self.failing():
-            return None
+        if not self.may_note():
+            return self._no_note("max_notes")
+        if steps_left < 2:
+            return self._no_note("steps_left")
+        if not self.offered:
+            return self._no_note("not_offered")
+        if self.failing():
+            return self._no_note("failing")
         unread = [] if self.noted else self.unread()
         # the objects of the way not opened, once in an answer, in the first note or the one after it
         state = self._path_state()
@@ -1048,14 +1064,14 @@ class Turn:
                 open_lines = cause_ledger.main_note_lines(got)
             if skipped and not found and not open_lines:  # no note: the kinds left out are all there is of it
                 self.note_skipped = list(dict.fromkeys([*self.note_skipped, *skipped]))
-                return None
+                return self._no_note("target_only")
             if skipped:  # a note stands on what is left: the kinds left out of it are only dropped
                 self.note_dropped = list(dict.fromkeys([*self.note_dropped, *skipped]))
         if not unread and not objects and not found and not open_lines:
-            return None
+            return self._no_note("nothing")
         if not found and not open_lines and one_note_on():
             self.one_note_skipped = True
-            return None  # ai.causeOneNote: an axis or an object no call read is no reason for a note alone, it reruns the answer
+            return self._no_note("one_note")  # ai.causeOneNote: an axis or an object no call read is no reason for a note alone, it reruns the answer
         lean = _lean_note_on()
         if lean and not found and not open_lines and draft is not None:
             from app.services.ai import lean_note
@@ -1063,7 +1079,7 @@ class Turn:
             if lean_note.stands(got if got is not None else self._read_ledger(draft)):
                 if TRACES not in unread:
                     self.lean_skipped = True
-                    return None  # ai.causeLeanNote: the draft stands; a note of unread axes alone would add a run, not a reading
+                    return self._no_note("lean")  # ai.causeLeanNote: the draft stands; a note of unread axes alone would add a run, not a reading
                 self.lean_traces_only = True
                 unread, objects, logged = [TRACES], [], []  # only the traces are asked for: the other axes were weighed
         self.notes += 1
@@ -1080,6 +1096,31 @@ class Turn:
         return note_text(unread, self.offered, report=self.report,
                          checks="\n".join([f.line for f in found] + open_lines), logged=logged if unread else (),
                          objects=objects, whole=lean)
+
+    def _no_note(self, gate: str) -> None:
+        """note_before_answer's None, with the condition that gave it (the record's `note_gate`, ai.causeNoteTurns only)."""
+        if note_turns_on():
+            self.note_gate = gate
+        return None
+
+    def skip_gate(self, *, waited: bool = True, cut: bool = False, keep_draft: bool = False, empty: bool = False) -> bool:
+        """Names, before note_before_answer is asked, the condition that makes the caller not ask it (the record's
+        `note_gate`, ai.causeNoteTurns only); True when one holds and no note is asked for."""
+        gate = ("not_waited" if not waited else "cut" if cut else "keep_draft" if keep_draft else "nothing" if empty else None)
+        if gate is None:
+            return False
+        if note_turns_on():
+            self.note_gate = gate
+        return True
+
+    def count_run(self, run: Any) -> None:
+        """One Claude Code run of the turn: the turns it counts (cc_turns), the model responses seen (turns) and its usage
+        lines, for the record (ai.causeNoteTurns only)."""
+        if note_turns_on():
+            self.turns_counted += int(getattr(run, "cc_turns", 0) or 0)
+            self.turns_old += int(getattr(run, "turns", 0) or 0)
+            self.requests += len(getattr(run, "calls", None) or [])
+            self.runs_counted += 1
 
     def keep(self, answer: Optional[str]) -> None:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
@@ -1226,6 +1267,11 @@ class Turn:
             out["note_dropped"] = list(self.note_dropped)
         if self.note_kept:  # only with ai.causeNoteKeepDraft
             out["note_kept"] = True
+        if note_turns_on():  # only with ai.causeNoteTurns
+            if self.note_gate and not self.notes:
+                out["note_gate"] = self.note_gate
+            if self.runs_counted:
+                out["turns_counted"], out["turns_old"], out["requests"] = self.turns_counted, self.turns_old, self.requests
         return out
 
     def record_ledger(self) -> dict:

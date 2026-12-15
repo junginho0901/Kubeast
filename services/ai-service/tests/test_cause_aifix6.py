@@ -8,7 +8,8 @@ from app.services.ai import tools as catalog
 
 ALL_TOOLS = catalog.module_tools()
 SWITCHES = ("AI_ISSUES_ENDED_BY_OBJECT", "AI_SILENCE_SCOPE_ALL", "AI_ALERT_WHY_ORDER", "AI_ALERT_WHY_TIMING", "AI_CAUSE_MODE",
-            "AI_WINDOW_VALUES", "AI_WINDOW_VALUES_SCOPED", "AI_LATENCY_SOURCE_FIND")
+            "AI_WINDOW_VALUES", "AI_WINDOW_VALUES_SCOPED", "AI_LATENCY_SOURCE_FIND", "AI_CAUSE_NOTE_TURNS", "AI_CAUSE_ONE_NOTE",
+            "AI_CAUSE_LEAN_NOTE", "AI_CAUSE_NOTE_TARGET_ONLY")
 
 
 @pytest.fixture(autouse=True)
@@ -134,6 +135,92 @@ def test_latency_words_are_in_the_cause_question_mode_prompt_and_the_tool_descri
     monkeypatch.setenv("AI_CAUSE_MODE", "true")
     turn = cause_mode.chat_turn("Why is the api failing?", ALL_TOOLS)
     assert turn is not None and window_values.LATENCY_SOURCE_WORDS in turn.prompt
-    with_switch = json.dumps(window_values.offer_window_values(ALL_TOOLS), sort_keys=True)
+    with_switch = json.dumps(window_values.offer_window_values(ALL_TOOLS), sort_keys=True)  # noqa: E501
     monkeypatch.delenv(LATENCY)
     assert with_switch == json.dumps(window_values.offer_window_values(ALL_TOOLS), sort_keys=True)
+
+
+# ---- ai.causeNoteTurns: the cause record's note_gate and turns -----------------------------------------------------------
+
+from types import SimpleNamespace  # noqa: E402
+
+TURNS = "AI_CAUSE_NOTE_TURNS"
+
+
+def a_turn(monkeypatch, *, turns_on=True, **env):
+    for name in SWITCHES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    if turns_on:
+        monkeypatch.setenv(TURNS, "true")
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    turn = cause_mode.chat_turn("Why is the api failing?", ALL_TOOLS)
+    assert turn is not None
+    return turn
+
+
+def test_each_condition_that_gives_no_note_is_named(monkeypatch):
+    seen = {}
+    t = a_turn(monkeypatch)
+    assert t.note_before_answer(steps_left=1, draft="x") is None
+    seen["steps_left"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch)
+    t._last = [False]
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["failing"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch)
+    t.offered = frozenset()
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["not_offered"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch)
+    t.noted = t.checked = True  # the axes' note and the checks' were both given: no note may still come
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["max_notes"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch)
+    t.unread, t._path_state, t._read_ledger, t.check = (lambda: []), (lambda: []), (lambda d: None), (lambda d, g: [])
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["nothing"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch, AI_CAUSE_ONE_NOTE="true")
+    t._read_ledger, t.check = (lambda d: None), (lambda d, g: [])
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["one_note"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch, AI_CAUSE_LEAN_NOTE="true")
+    t.unread, t._read_ledger, t.check = (lambda: ["dns"]), (lambda d: None), (lambda d, g: [])
+    monkeypatch.setattr("app.services.ai.lean_note.stands", lambda got: True)
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["lean"] = t.record_checks().get("note_gate")
+    t = a_turn(monkeypatch, AI_CAUSE_NOTE_TARGET_ONLY="true", AI_CAUSE_ONE_NOTE="true")
+    t.unread, t._path_state, t._read_ledger = (lambda: []), (lambda: []), (lambda d: SimpleNamespace(problems=[]))
+    t.check = lambda d, g: [SimpleNamespace(check="not_a_target_check", line="x")]
+    monkeypatch.setattr("app.services.ai.cause_ledger.note_lines", lambda got: [])
+    monkeypatch.setattr("app.services.ai.cause_ledger.kinds", lambda got: [])
+    assert t.note_before_answer(steps_left=9, draft="x") is None
+    seen["target_only"] = t.record_checks().get("note_gate")
+    for name, args in (("not_waited", {"waited": False}), ("cut", {"cut": True}), ("keep_draft", {"keep_draft": True}), ("nothing", {"empty": True})):
+        t = a_turn(monkeypatch)
+        assert t.skip_gate(**args)
+        seen.setdefault(name, t.record_checks().get("note_gate"))
+        assert t.record_checks().get("note_gate") == name
+    assert seen == {name: name for name in cause_mode.NOTE_GATES}
+
+
+def test_a_note_that_came_leaves_no_gate_and_a_free_run_is_not_a_gate(monkeypatch):
+    t = a_turn(monkeypatch)
+    assert not t.skip_gate()
+    assert t.note_before_answer(steps_left=9, draft="x")  # no call read any axis: a note of them
+    assert "note_gate" not in t.record_checks()
+
+
+def test_the_turns_are_recorded_per_run_and_off_the_record_is_as_it_was(monkeypatch):
+    run = SimpleNamespace(cc_turns=3, turns=1, calls=[{}, {}, {}, {}])
+    t = a_turn(monkeypatch)
+    t.count_run(run)
+    t.count_run(SimpleNamespace(cc_turns=2, turns=1, calls=[{}]))
+    rec = t.record_checks()
+    assert (rec["turns_counted"], rec["turns_old"], rec["requests"]) == (5, 2, 5)
+    off = a_turn(monkeypatch, turns_on=False)
+    monkeypatch.delenv(TURNS, raising=False)
+    off.count_run(run)
+    assert off.skip_gate(cut=True) and off.note_before_answer(steps_left=1, draft="x") is None
+    assert off.record_checks() == {"noted": [], "kept": [], "notes": 0}
