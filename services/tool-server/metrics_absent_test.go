@@ -40,6 +40,20 @@ func TestMetricsAbsent_NamesPrometheusOnlyWhenOnAndConnected(t *testing.T) {
 			}
 		})
 	}
+	// a grant limited to namespaces is refused prometheus_query unless the scoped reads are on: the words do not send it there
+	for _, scoped := range []string{"", "true"} {
+		t.Setenv("AI_METRICS_ABSENT_PROMETHEUS", "true")
+		t.Setenv(promNamespaceScopedReadsEnv, scoped)
+		fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"available":true}` })
+		fakeKubectl(t, func(args []string) (string, error) { return kubectlErr("error: Metrics API not available") })
+		out, err := handleGetNodeMetrics(ctxFor("c1", "shop"), nil, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := decode(t, out)["alternative"] == metricsAbsentWithPrometheus; got != (scoped == "true") {
+			t.Fatalf("a limited grant with scoped reads %q: %s", scoped, out)
+		}
+	}
 	for _, words := range []string{metricsAbsentWithPrometheus} {
 		if regexp.MustCompile(`\b[0-9]+\b`).MatchString(words) || strings.Contains(words, "container_") || strings.Contains(words, "_total") {
 			t.Fatalf("the new words hold a number or a metric name: %s", words)

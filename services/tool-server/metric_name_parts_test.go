@@ -73,6 +73,24 @@ func TestMetricNameParts_FindsNamesHoldingThePartsInOrder(t *testing.T) {
 	}
 }
 
+// The store gave only its first names of the longest part: the answer says more may be there.
+func TestMetricNameParts_ACutSecondReadIsSaid(t *testing.T) {
+	t.Setenv("AI_METRIC_NAME_PARTS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if r.URL.Query().Get("pattern") == "duration_bucket" {
+			return 200, `{"available":true,"total":0,"metrics":[]}`
+		}
+		return 200, `{"available":true,"total":300,"truncated":true,"metrics":[{"name":"x_duration_milliseconds_bucket"}]}`
+	})
+	out, err := handlePrometheusMetrics(ctxFor("c1"), map[string]interface{}{"pattern": "duration_bucket"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := decode(t, out); m["truncated"] != true || len(m["metrics"].([]interface{})) != 1 {
+		t.Fatalf("answer %s", out)
+	}
+}
+
 func TestMetricNameParts_OffTheAnswerIsAsBefore(t *testing.T) {
 	t.Setenv("AI_METRIC_NAME_PARTS", "")
 	seen := metricStore(t, partsStore...)

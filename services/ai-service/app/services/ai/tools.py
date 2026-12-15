@@ -2235,7 +2235,7 @@ def ended_across_tools_on() -> bool:
     return switch.env_on("AI_ENDED_ACROSS_TOOLS")
 
 
-ENDED_ACROSS_WORDS = " ended_because on a row or finding means its object is gone or replaced; what it shows is an earlier event."
+ENDED_ACROSS_WORDS = " ended_because on a row or finding means its object is gone, replaced or scaled to zero; what it shows is an earlier event."
 
 
 def _described_with(tools: List[Dict], name: str, words: str, after: str = "") -> List[Dict]:
