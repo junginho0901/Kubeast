@@ -47,6 +47,9 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 		h.handleError(w, err)
 		return
 	}
+	if queryParamBool(r, "with_ended", false) {
+		h.svc.MarkTimelineEnded(ctx, result, time.Now())
+	}
 
 	h.svc.Cache().Set(ctx, cacheKey, result, 30*time.Second)
 	response.JSON(w, http.StatusOK, result)
@@ -76,6 +79,9 @@ func (h *Handler) GetResourceTimeline(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.handleError(w, err)
 		return
+	}
+	if queryParamBool(r, "with_ended", false) {
+		h.svc.MarkTimelineEnded(ctx, result, time.Now())
 	}
 
 	h.svc.Cache().Set(ctx, cacheKey, result, 30*time.Second)

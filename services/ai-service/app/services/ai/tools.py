@@ -2229,6 +2229,15 @@ ALERTS_SILENCE_SCOPE_ANCHOR = "other_scopes counts"
 ISSUES_ENDED_WORDS = " still=no with ended_because means the object is gone, replaced or scaled to zero, so what it shows is an earlier event."
 
 
+def ended_across_tools_on() -> bool:
+    """AI_ENDED_ACROSS_TOOLS (chart ai.endedAcrossTools, default off): anomaly_rank's findings and the timeline's event rows say
+    ended_because as issues does; it means something only with AI_ISSUES_ENDED_BY_OBJECT and AI_CAUSE_DISCOVERY on too."""
+    return switch.env_on("AI_ENDED_ACROSS_TOOLS")
+
+
+ENDED_ACROSS_WORDS = " ended_because on a row or finding means its object is gone or replaced; what it shows is an earlier event."
+
+
 def _described_with(tools: List[Dict], name: str, words: str, after: str = "") -> List[Dict]:
     """tools with `words` added to the description of `name`: right after `after` where the description has it, else at its end."""
     out = []
@@ -2248,6 +2257,8 @@ def offer_ended_and_silence_scope(tools: List[Dict]) -> List[Dict]:
     says it only where the timing it speaks of is asked for too (AI_CAUSE_DISCOVERY)."""
     if issues_ended_by_object_on() and cause_discovery_on():
         tools = _described_with(tools, "issues", ISSUES_ENDED_WORDS)
+        if ended_across_tools_on():
+            tools = _described_with(_described_with(tools, "anomaly_rank", ENDED_ACROSS_WORDS), "timeline", ENDED_ACROSS_WORDS)
     if silence_scope_all_on():
         tools = _described_with(tools, "alerts_list", ALERTS_SILENCE_SCOPE_WORDS, ALERTS_SILENCE_SCOPE_ANCHOR)
     return tools

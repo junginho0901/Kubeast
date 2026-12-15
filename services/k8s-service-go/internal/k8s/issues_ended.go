@@ -97,6 +97,18 @@ func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]
 // replicaSetsEnded reads the ReplicaSets of one namespace and marks the rows of those that are gone, replaced or scaled
 // to zero. A list that cannot be read leaves the rows as they are.
 func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows []*Issue) {
+	verdict, ok := s.replicaSetVerdicts(ctx, namespace)
+	if !ok {
+		return
+	}
+	for _, is := range rows {
+		is.EndedBecause = verdict(is.Name)
+	}
+}
+
+// replicaSetVerdicts reads the ReplicaSets of one namespace once and gives the ended_because of a ReplicaSet by name
+// ("" when it is not over); false when the list could not be read.
+func (s *Service) replicaSetVerdicts(ctx context.Context, namespace string) (func(name string) string, bool) {
 	type set struct {
 		revision int
 		replicas int32
@@ -126,18 +138,19 @@ func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows [
 		}
 	})
 	if err != nil {
-		return
+		return nil, false
 	}
-	for _, is := range rows {
-		rs, ok := found[is.Name]
+	return func(name string) string {
+		rs, ok := found[name]
 		switch {
 		case !ok:
-			is.EndedBecause = EndedGone
+			return EndedGone
 		case rs.owner != "" && rs.revision > 0 && rs.revision < newest[rs.owner] && rs.made >= rs.replicas:
 			// replaced and making no pod: one still short of its pods keeps trying to make them, and what it fails at is now
-			is.EndedBecause = EndedSuperseded
+			return EndedSuperseded
 		case rs.replicas == 0:
-			is.EndedBecause = EndedScaledToZero
+			return EndedScaledToZero
 		}
-	}
+		return ""
+	}, true
 }

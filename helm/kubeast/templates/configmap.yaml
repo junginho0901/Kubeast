@@ -252,6 +252,9 @@ data:
   {{- if dig "latencySourceFind" false .Values.ai }}
   AI_LATENCY_SOURCE_FIND: "true"
   {{- end }}
+  {{- if dig "endedAcrossTools" false .Values.ai }}
+  AI_ENDED_ACROSS_TOOLS: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
