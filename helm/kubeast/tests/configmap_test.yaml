@@ -1784,6 +1784,21 @@ tests:
       - notExists:
           path: data.AI_LATENCY_SOURCE_FIND
 
+  - it: turns the ended across tools switch on from its value
+    set:
+      ai.endedAcrossTools: true
+    asserts:
+      - equal:
+          path: data.AI_ENDED_ACROSS_TOOLS
+          value: "true"
+
+  - it: renders no key for the ended across tools switch when it is null
+    set:
+      ai.endedAcrossTools: null
+    asserts:
+      - notExists:
+          path: data.AI_ENDED_ACROSS_TOOLS
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
