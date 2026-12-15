@@ -258,6 +258,9 @@ data:
   {{- if dig "changeLimitEffect" false .Values.ai }}
   AI_CHANGE_LIMIT_EFFECT: "true"
   {{- end }}
+  {{- if dig "metricsAbsentPrometheus" false .Values.ai }}
+  AI_METRICS_ABSENT_PROMETHEUS: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}

@@ -1009,6 +1009,13 @@ ai:
   # limit_effect is. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   changeLimitEffect: true
+  # Where a read of usage finds no metrics-server and the cluster has a Prometheus that answers
+  # (the status read of its screens), the tool's answer says Prometheus is connected and to read
+  # container CPU, memory and throttling from its container series with prometheus_query, finding
+  # names with prometheus_metrics, and requests and limits with k8s_describe_resource; no metric
+  # name or number is in the words. Without a Prometheus the words are as before. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  metricsAbsentPrometheus: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
