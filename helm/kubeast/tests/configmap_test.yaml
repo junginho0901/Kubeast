@@ -1814,6 +1814,21 @@ tests:
       - notExists:
           path: data.AI_CHANGE_LIMIT_EFFECT
 
+  - it: turns the metrics absent Prometheus switch on from its value
+    set:
+      ai.metricsAbsentPrometheus: true
+    asserts:
+      - equal:
+          path: data.AI_METRICS_ABSENT_PROMETHEUS
+          value: "true"
+
+  - it: renders no key for the metrics absent Prometheus switch when it is null
+    set:
+      ai.metricsAbsentPrometheus: null
+    asserts:
+      - notExists:
+          path: data.AI_METRICS_ABSENT_PROMETHEUS
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

@@ -378,6 +378,7 @@
         "latencySourceFind": {"$ref": "#/definitions/switch"},
         "endedAcrossTools": {"$ref": "#/definitions/switch"},
         "changeLimitEffect": {"$ref": "#/definitions/switch"},
+        "metricsAbsentPrometheus": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
