@@ -62,7 +62,12 @@ type TimelineChange struct {
 	Reason    string        `json:"reason,omitempty"`
 	Changed   []FieldChange `json:"changed,omitempty"`
 	Note      string        `json:"note,omitempty"`
-	at        time.Time
+	// LimitEffect and LimitEffectNotRead, with ChangesOptions.LimitEffect only (timeline_limit_effect.go): what a change of a
+	// container's resources did to the pods after it, or why that was not read.
+	LimitEffect        *LimitEffect `json:"limit_effect,omitempty"`
+	LimitEffectNotRead string       `json:"limit_effect_not_read,omitempty"`
+	at                 time.Time
+	limit              *limitRef
 }
 
 // FieldChange is one field of a pod template that differs from the revision before: an image with both, any other
@@ -360,7 +365,11 @@ func (s *Service) readTimelineChanges(ctx context.Context, namespace string, sin
 		sink.failed("nodes", err)
 	}
 	s.argoChanges(ctx, namespace, sink)
-	return sink.result(), nil
+	res := sink.result()
+	if opts.LimitEffect {
+		s.markLimitEffects(ctx, res, until)
+	}
+	return res, nil
 }
 
 // --- Rollouts ---
@@ -372,6 +381,7 @@ type revisionKey struct{ kind, namespace, name string }
 // other field, and of env, labels and annotations a hash per key. No value is kept.
 type revisionPrint struct {
 	revision   int64
+	set        string // the ReplicaSet of a Deployment's revision
 	created    time.Time
 	containers []string
 	images     map[string]string
@@ -445,7 +455,7 @@ func (b *revisionBook) addReplicaSet(rs *appsv1.ReplicaSet) {
 		return
 	}
 	key := revisionKey{"Deployment", rs.Namespace, owner.Name}
-	b.add(key, revision, rs.CreationTimestamp.Time, &rs.Spec.Template)
+	b.add(key, revision, rs.CreationTimestamp.Time, &rs.Spec.Template, rs.Name)
 	if b.replicas != nil {
 		b.keepReplicas(key, revision, rs)
 	}
@@ -464,11 +474,11 @@ func (b *revisionBook) addControllerRevision(cr *appsv1.ControllerRevision) {
 	if json.Unmarshal(cr.Data.Raw, &data) != nil {
 		return
 	}
-	b.add(revisionKey{owner.Kind, cr.Namespace, owner.Name}, cr.Revision, cr.CreationTimestamp.Time, &data.Spec.Template)
+	b.add(revisionKey{owner.Kind, cr.Namespace, owner.Name}, cr.Revision, cr.CreationTimestamp.Time, &data.Spec.Template, "")
 }
 
 // add keeps a revision created in the window, or the newest created before it; one created after is neither.
-func (b *revisionBook) add(key revisionKey, revision int64, created time.Time, tmpl *corev1.PodTemplateSpec) {
+func (b *revisionBook) add(key revisionKey, revision int64, created time.Time, tmpl *corev1.PodTemplateSpec, set string) {
 	if created.After(b.until) {
 		return
 	}
@@ -481,11 +491,14 @@ func (b *revisionBook) add(key revisionKey, revision int64, created time.Time, t
 		b.owners[key] = o
 	}
 	if inWindow {
-		o.inWindow = append(o.inWindow, printTemplate(revision, created, tmpl))
+		p := printTemplate(revision, created, tmpl)
+		p.set = set
+		o.inWindow = append(o.inWindow, p)
 		return
 	}
 	if o.before == nil || revision > o.before.revision {
 		o.before = printTemplate(revision, created, tmpl)
+		o.before.set = set
 	}
 }
 
@@ -515,6 +528,8 @@ func (b *revisionBook) emit(sink *changeSink) {
 				ch.From = prev.revision
 				if ch.Changed = diffPrints(prev, cur); len(ch.Changed) == 0 {
 					ch.Note = "the pod template is the same as the revision before"
+				} else if resourcesChanged(ch.Changed) && prev.set != "" && cur.set != "" {
+					ch.limit = &limitRef{set: cur.set, previous: prev.set}
 				}
 			}
 			sink.add("rollouts", ch)

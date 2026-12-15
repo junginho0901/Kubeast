@@ -998,6 +998,17 @@ ai:
   # what ended_because means. Nothing without the other two. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   endedAcrossTools: false
+  # The timeline's changes view (ai.timelineChanges, and the incident brief's reads) gives a
+  # rollout row that changed a container's resources (limits or requests) a limit_effect: what
+  # the pods of its new ReplicaSet measured after the rollout, read from the cluster's
+  # Prometheus as the person (the share of CPU periods throttled, the highest working set
+  # against the memory limit, the restarts of containers last ended by OOMKilled) beside the
+  # same of the ReplicaSet before it over a window of the same length. The newest three such
+  # rows are read, their queries side by side, two seconds each and three in all; what cannot
+  # be read says why in limit_effect_not_read. symptom_after is not changed; its note says what
+  # limit_effect is. Off: the answers are as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  changeLimitEffect: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
