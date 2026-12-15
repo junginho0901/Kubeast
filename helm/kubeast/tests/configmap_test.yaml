@@ -1731,6 +1731,21 @@ tests:
       - notExists:
           path: data.AI_ALERT_WHY_ORDER
 
+  - it: turns the issues ended by object switch on from its value
+    set:
+      ai.issuesEndedByObject: true
+    asserts:
+      - equal:
+          path: data.AI_ISSUES_ENDED_BY_OBJECT
+          value: "true"
+
+  - it: renders no key for the issues ended by object switch when it is null
+    set:
+      ai.issuesEndedByObject: null
+    asserts:
+      - notExists:
+          path: data.AI_ISSUES_ENDED_BY_OBJECT
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

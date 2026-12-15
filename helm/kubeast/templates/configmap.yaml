@@ -240,6 +240,9 @@ data:
   {{- if dig "alertWhyOrder" false .Values.ai }}
   AI_ALERT_WHY_ORDER: "true"
   {{- end }}
+  {{- if dig "issuesEndedByObject" false .Values.ai }}
+  AI_ISSUES_ENDED_BY_OBJECT: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
