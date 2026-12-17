@@ -136,3 +136,32 @@ def test_with_the_notes_on_the_switch_adds_nothing(monkeypatch):
     for t in (on, off):
         t.calls = [issues(row("app-1-x", **GONE))]
     assert on.note_before_answer(steps_left=9, draft=DRAFT) == off.note_before_answer(steps_left=9, draft=DRAFT)
+
+
+# ---- ai.causeClosingObject -------------------------------------------------------------------------------------------
+
+
+def test_closing_object_off_or_without_the_cause_mode_the_rules_are_empty(monkeypatch):
+    assert cause_prompt_lines.rules() == ""
+    monkeypatch.setenv("AI_CAUSE_CLOSING_OBJECT", "true")
+    assert cause_prompt_lines.rules() == ""  # no cause mode
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    assert cause_prompt_lines.rules() == cause_prompt_lines.CLOSING_OBJECT
+
+
+def test_closing_object_follows_the_other_lines_and_leaves_them_as_they_are(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv("AI_CAUSE_REVERTED", "true")
+    monkeypatch.setenv("AI_CAUSE_SHORT_TAIL", "true")
+    before = cause_prompt_lines.rules()
+    monkeypatch.setenv("AI_CAUSE_CLOSING_OBJECT", "true")
+    assert cause_prompt_lines.rules() == before + cause_prompt_lines.CLOSING_OBJECT
+    assert "Kubernetes" not in cause_prompt_lines.CLOSING_OBJECT and len(cause_prompt_lines.CLOSING_OBJECT) < 260
+
+
+def test_closing_object_prompts_differ_by_that_line_only(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    off = cause_mode.chat_turn(ASK, ALL_TOOLS).prompt
+    monkeypatch.setenv("AI_CAUSE_CLOSING_OBJECT", "true")
+    on = cause_mode.chat_turn(ASK, ALL_TOOLS).prompt
+    assert on != off and on.replace(cause_prompt_lines.CLOSING_OBJECT, "", 1) == off
