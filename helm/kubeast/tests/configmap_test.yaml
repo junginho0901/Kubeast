@@ -1896,6 +1896,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_CLOSING_OBJECT
 
+  - it: turns the cause evidence verbatim switch on from its value
+    set:
+      ai.causeEvidenceVerbatim: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_EVIDENCE_VERBATIM
+          value: "true"
+
+  - it: renders no key for the cause evidence verbatim switch when it is null
+    set:
+      ai.causeEvidenceVerbatim: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_EVIDENCE_VERBATIM
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
