@@ -1037,6 +1037,14 @@ ai:
   # Nothing without ai.causeMode. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoNote: true
+  # With ai.causeNoNote: the one note that stays. A draft whose main cause the answer's own calls mark as ended
+  # (issues, anomaly_rank and timeline rows that say ended_because or background stopped of it, its pods or its
+  # ReplicaSets, and no row of those calls that shows it failing now) is given back once, asking to name what fails
+  # now or to say why an ended failure is the cause. The main cause is the rca block's, the hypotheses' main, the
+  # object a closing JSON object names under a key with "cause" in it, else the text's. Nothing is read for it.
+  # Nothing without ai.causeNoNote. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeEndedNote: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
