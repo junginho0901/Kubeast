@@ -1911,6 +1911,51 @@ tests:
       - notExists:
           path: data.AI_CAUSE_EVIDENCE_VERBATIM
 
+  - it: turns the cause closing json switch on from its value
+    set:
+      ai.causeClosingJson: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_CLOSING_JSON
+          value: "true"
+
+  - it: renders no key for the cause closing json switch when it is null
+    set:
+      ai.causeClosingJson: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_CLOSING_JSON
+
+  - it: turns the cause ended first switch on from its value
+    set:
+      ai.causeEndedFirst: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_ENDED_FIRST
+          value: "true"
+
+  - it: renders no key for the cause ended first switch when it is null
+    set:
+      ai.causeEndedFirst: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_ENDED_FIRST
+
+  - it: turns the cause json quotes switch on from its value
+    set:
+      ai.causeJsonQuotes: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_JSON_QUOTES
+          value: "true"
+
+  - it: renders no key for the cause json quotes switch when it is null
+    set:
+      ai.causeJsonQuotes: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_JSON_QUOTES
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

@@ -43,6 +43,14 @@ def on() -> bool:
     return switch.env_on("AI_CAUSE_ENDED_NOTE") and cause_mode.no_note_on()
 
 
+def first_on() -> bool:
+    """AI_CAUSE_ENDED_FIRST (chart ai.causeEndedFirst, off by default) while the ended note is on, at each use: the ended check
+    runs before the conditions that give no note (too few model calls, no tool offered, the last calls failed), so the record's
+    gate names an ended main cause only when one was found, and on a Claude subscription the first run leaves the model calls
+    its note takes (noise_guard.reserve)."""
+    return switch.env_on("AI_CAUSE_ENDED_FIRST") and on()
+
+
 def closing_ref(text: str) -> Optional[cv.Ref]:
     """The object the JSON object that ends `text` (what follows it is white space or a closing fence) names under its first
     key with "cause" in it ("Kind/namespace/name"), else None; an object quoted earlier in the text is not read."""
@@ -97,10 +105,14 @@ def _row_ref(d: dict, call: cv.Call) -> Optional[cv.Ref]:
 
 
 # What follows a workload's name in the name of its ReplicaSet (the template hash), of its pod (that and five letters, a
-# StatefulSet's ordinal, a DaemonSet's or Job's five letters).
-_HASH = re.compile(r"[a-z0-9]{6,10}(?:-[a-z0-9]{5})?")
-_FIVE = re.compile(r"[a-z0-9]{5}")
+# StatefulSet's ordinal, a DaemonSet's or Job's five letters, a CronJob's Job's number). The hash and the five letters are made
+# of Kubernetes' safe alphabet (no vowel, no 0, 1 or 3), so a name with a word in it ("migrate") is no ReplicaSet or pod of an
+# object whose name it starts with.
+_SAFE = "[bcdfghjklmnpqrstvwxz2456789]"
+_HASH = re.compile(rf"{_SAFE}{{6,10}}(?:-{_SAFE}{{5}})?")
+_FIVE = re.compile(rf"{_SAFE}{{5}}")
 _ORDINAL = re.compile(r"\d+")
+_CRON = re.compile(rf"\d{{6,10}}(?:-{_SAFE}{{5}})?")
 
 
 def _owned(name: str, owner: str, kind: str) -> bool:
@@ -112,10 +124,12 @@ def _owned(name: str, owner: str, kind: str) -> bool:
         return bool(_ORDINAL.fullmatch(rest))
     if kind == "replicaset":
         return bool(_FIVE.fullmatch(rest))
-    if kind in ("daemonset", "job", "cronjob"):
+    if kind in ("daemonset", "job"):
         return bool(_FIVE.fullmatch(rest) or _HASH.fullmatch(rest))
+    if kind == "cronjob":
+        return bool(_FIVE.fullmatch(rest) or _HASH.fullmatch(rest) or _CRON.fullmatch(rest))
     if kind == "any":
-        return bool(_ORDINAL.fullmatch(rest) or _FIVE.fullmatch(rest) or _HASH.fullmatch(rest))
+        return bool(_ORDINAL.fullmatch(rest) or _FIVE.fullmatch(rest) or _HASH.fullmatch(rest) or _CRON.fullmatch(rest))
     return bool(_HASH.fullmatch(rest))
 
 
@@ -125,11 +139,14 @@ def _related(ref: cv.Ref, cause: cv.Ref) -> bool:
         return False
     if ref.name == cause.name:
         return True
-    if cause.kind in cv._OWNERS or not cause.kind:  # a pod or ReplicaSet of it: a row of another kind with such a name is not
-        return ref.kind in ("pod", "replicaset", "") and _owned(ref.name, cause.name, cause.kind)
+    # a pod or ReplicaSet of it: a row of another kind with such a name is not
+    below = ref.kind in ("pod", "replicaset", "") and _owned(ref.name, cause.name, cause.kind)
     # a pod or ReplicaSet cause: its owner, judged by the owner row's kind (no kind: any way owned names are made)
-    return cause.kind in ("pod", "replicaset") and (not ref.kind or ref.kind in cv._OWNERS) and \
+    above = cause.kind in ("pod", "replicaset") and (not ref.kind or ref.kind in cv._OWNERS) and \
         _owned(cause.name, ref.name, ref.kind or "any")
+    if cause.kind in cv._OWNERS or not cause.kind:  # a ReplicaSet is both: it has pods and a Deployment
+        return below or above if cause.kind == "replicaset" else below
+    return above
 
 
 def _ended(d: dict) -> bool:
