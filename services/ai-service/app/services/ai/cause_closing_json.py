@@ -29,6 +29,13 @@ def on() -> bool:
     return switch.env_on("AI_CAUSE_CLOSING_JSON") and cause_mode.on()
 
 
+def first_on() -> bool:
+    """AI_CAUSE_JSON_FIRST (chart ai.causeJsonFirst, off by default) while ai.causeClosingJson is on, read with the one switch rule, at
+    each use: a run after a note that loses the closing object is given the note for it first while two model calls are left, and the
+    draft the first note was given for stands only when none is."""
+    return switch.env_on("AI_CAUSE_JSON_FIRST") and on()
+
+
 def asked(question: Optional[str]) -> bool:
     """Whether the question names JSON."""
     return bool(question) and _WORD.search(question) is not None
