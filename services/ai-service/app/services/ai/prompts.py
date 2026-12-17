@@ -503,6 +503,19 @@ ALERT_WHY_TIMING_WORDS = (
 )
 
 
+# ai.causeEvidenceVerbatim (AI_CAUSE_EVIDENCE_VERBATIM, no cause mode needed): a line of its own after the Prometheus line, in the
+# chat's general prompt, so a value or ranking question gets it too.
+EVIDENCE_VERBATIM_LINE = (
+    "- **증거로 대는 줄은 도구 결과에 있는 그대로 옮기세요**: 이름·따옴표·문장부호까지 그대로 두고, 이름=값 꼴이나 "
+    "내 말로 고쳐 쓰지 마세요."
+)
+
+
+def evidence_verbatim_on() -> bool:
+    """AI_CAUSE_EVIDENCE_VERBATIM (chart ai.causeEvidenceVerbatim, off by default), read with the one switch rule, at each use."""
+    return switch.env_on("AI_CAUSE_EVIDENCE_VERBATIM")
+
+
 def alert_why_timing_on() -> bool:
     """AI_ALERT_WHY_TIMING (chart ai.alertWhyTiming, off by default) while AI_ALERT_WHY_ORDER is on, at each use."""
     return switch.env_on("AI_ALERT_WHY_TIMING") and alert_why_order_on()
@@ -710,6 +723,8 @@ def system_message() -> str:
     lines.update(window_value_lines())
     if alert_why_order_on():  # ai.alertWhyOrder: its own line after the Prometheus line, whatever windowValues put on that line
         lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + ALERT_WHY_ORDER_LINE + (ALERT_WHY_TIMING_WORDS if alert_why_timing_on() else "")
+    if evidence_verbatim_on():  # ai.causeEvidenceVerbatim: after whatever the lines above put on the Prometheus line
+        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + EVIDENCE_VERBATIM_LINE
     if not lines:
         return SYSTEM_MESSAGE
     text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))
