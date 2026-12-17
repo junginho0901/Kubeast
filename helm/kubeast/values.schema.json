@@ -383,6 +383,7 @@
         "causeNoNote": {"$ref": "#/definitions/switch"},
         "causeEndedNote": {"$ref": "#/definitions/switch"},
         "causeClosingObject": {"$ref": "#/definitions/switch"},
+        "causeEvidenceVerbatim": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

@@ -352,6 +352,8 @@ ai:
                            # 이를 위해 읽는 것은 없습니다. causeNoNote 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeClosingObject: false # (alpha) causeMode와 함께: 원인 질문 모드 규칙(AI Chat과 경보 조사)에 한 줄을 더합니다. 답이 원인 하나를 대는 블록으로 끝나면 그 객체는 글이 묻는 말의 답으로 대는 객체이고 질문이 묻는 종류의 것이며, 곁에서 찾은 다른 고장은 글에만 적습니다.
                            # 글에 객체·이름·결과는 없습니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  causeEvidenceVerbatim: false # (alpha) causeMode와 함께: 원인 질문 모드 규칙(AI Chat과 경보 조사)에 한 줄을 더합니다. 답이 증거로 대는 줄은 결과에 있는 그대로, 그 이름·따옴표·문장부호까지 옮기고 name=value 꼴이나 모델의 말로 고쳐 쓰지 않습니다.
+                           # 글에 객체·이름·결과는 없습니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -784,6 +786,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeNoNote` | false | alpha | 시험함: 끈 채로는 노트와 모든 첫 요청이 전과 같은 바이트이고, 켜면 `ai.causeMode`와 함께 초안이 실행 한 번 뒤의 답이 되며(노트도 두 번째 실행도 없음, API 키 AI Chat·Claude 구독·경보 조사 모두) 각 길의 첫 요청은 끈 채의 것과 같은 바이트이고, 원인 기록이 `ai.causeNoteTurns`와 함께 `note_gate` `no_note`를 말하며 `ai.causeCounterCheck`의 두 번째 확인과 `ai.causeNoiseGuard`의 턴 예약도 함께 멈춥니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeEndedNote` | false | alpha | 시험함: 끈 채로, 그리고 `ai.causeNoNote` 없이 켠 채로는 노트와 모든 요청이 전과 같은 바이트이고, `ai.causeNoNote`와 함께 켜면 초안의 주 원인(rca 블록의 것, 가설의 main, "cause"가 든 키로 마지막 JSON 객체가 대는 객체, 없으면 글의 것)이 `issues`·`anomaly_rank`·`timeline` 행에 끝난 것으로만 나오고 지금 실패 중인 행이 없으면 노트 하나와 실행 한 번을 더 받고, 실패 중인 행이 있거나 끝난 행이 없는 초안은 받지 않으며, 노트를 준 초안은 다시 받지 않습니다. 첫 요청은 전과 같은 바이트입니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeClosingObject` | false | alpha | 시험함: 끈 채로는 원인 질문 모드의 규칙과 프롬프트가 전과 같은 바이트이고, `ai.causeMode`와 함께 켜면 AI Chat과 경보 조사의 규칙에서 다른 값들의 줄 뒤에 한 줄이 붙으며, `ai.causeMode` 없이는 아무것도 바뀌지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeEvidenceVerbatim` | false | alpha | 시험함: 끈 채로는 원인 질문 모드의 규칙과 프롬프트가 전과 같은 바이트이고, `ai.causeMode`와 함께 켜면 AI Chat과 경보 조사의 규칙에서 다른 값들의 줄 뒤에 한 줄이 붙으며, `ai.causeMode` 없이는 아무것도 바뀌지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
