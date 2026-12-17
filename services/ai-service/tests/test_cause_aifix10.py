@@ -147,3 +147,53 @@ async def test_with_an_api_key_and_the_object_first_off_the_draft_stands_as_befo
     turn = await chat(monkeypatch, provider="openai", question=ASK_S, env=SWITCH,
                       replies=[_stream(draft), _stream("The key is gone. Next steps: look.")])
     assert kept(turn)["usage"]["cause_checks"]["json_kept"] is True
+
+
+# ---- the answer text before an ended or object note, for the record ----
+
+def test_the_record_keeps_the_text_before_an_ended_or_object_note_with_its_cut(monkeypatch):
+    turn = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true", AI_CAUSE_ENDED_FIRST="true")
+    assert turn.note_before_answer(steps_left=5, draft=GOOD) is not None
+    (one,) = turn.pre_note
+    assert one == {"kind": "ended", "text": GOOD, "cut": False}
+    assert turn.record_checks()["pre_note"] == [one] if hasattr(turn, "record_checks") else True
+    long = "x" * (cause_mode.PRE_NOTE_CHARS + 5)
+    turn.pre_note.clear()
+    turn._keep_pre_note("json", long)
+    assert len(turn.pre_note[0]["text"]) == cause_mode.PRE_NOTE_CHARS and turn.pre_note[0]["cut"] is True
+
+
+def test_no_text_is_kept_off_or_when_no_such_note_comes(monkeypatch):
+    turn = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true")  # the switches of bundle 10 are off
+    assert turn.note_before_answer(steps_left=5, draft=GOOD) is not None and turn.pre_note == []
+    assert "pre_note" not in str(turn.keep(GOOD))
+    on = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true", AI_CAUSE_ENDED_FIRST="true")
+    assert on.note_before_answer(steps_left=5, draft="no cause named here") is None and on.pre_note == []
+
+
+@pytest.mark.asyncio
+async def test_a_subscriptions_saved_record_holds_the_text_before_the_object_note(monkeypatch):
+    draft = f"{DRAFT}\n\nno object"
+    cc = ClaudeCode([(CHECKING, [DESCRIBE]), (draft, [])], [("", []), (f"The key is gone.\n\n{OBJECT}", [])])
+    turn = await chat(monkeypatch, question=ASK_S, cc=cc, env={**JSON_ENV, "AI_CAUSE_NO_NOTE": "true"})
+    (one,) = kept(turn)["usage"]["cause_checks"]["pre_note"]
+    assert one["kind"] == "json" and one["text"].endswith("no object") and one["cut"] is False
+
+
+@pytest.mark.asyncio
+async def test_off_the_saved_record_holds_no_text_before_the_object_note(monkeypatch):
+    draft = f"{DRAFT}\n\nno object"
+    cc = ClaudeCode([(CHECKING, [DESCRIBE]), (draft, [])], [("", []), (f"The key is gone.\n\n{OBJECT}", [])])
+    off = await chat(monkeypatch, question=ASK_S, cc=cc, env={**SWITCH, "AI_CAUSE_NO_NOTE": "true"})
+    assert "pre_note" not in kept(off)["usage"]["cause_checks"]
+
+
+@pytest.mark.asyncio
+async def test_with_an_api_key_the_saved_record_holds_the_text_before_the_object_note(monkeypatch):
+    from tests.test_cause_aifix9_stream import _stream
+
+    draft = f"{DRAFT}\n\nno object"
+    turn = await chat(monkeypatch, provider="openai", question=ASK_S, env={**JSON_ENV, "AI_CAUSE_NO_NOTE": "true"},
+                      replies=[_stream(draft), _stream(f"The key is gone.\n\n{OBJECT}")])
+    (one,) = kept(turn)["usage"]["cause_checks"]["pre_note"]
+    assert one["kind"] == "json" and one["text"].endswith("no object")

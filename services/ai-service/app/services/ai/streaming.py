@@ -1305,7 +1305,7 @@ async def session_chat_stream(
                     request = messages + transcript + [{"role": "user", "content": read + cause.language_line()
                                                         + chat_steps.final_message(message)}]
                     turns_before += run_limit
-                    cc_before += run_limit  # a run cut at its limit spent that many of Claude Code's turns
+                    cc_before += run_limit  # a run cut at its limit is counted as spent that many (assumed: the limit's own unit)
                     req_before += run_limit
                     run_limit = 1
                     cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
