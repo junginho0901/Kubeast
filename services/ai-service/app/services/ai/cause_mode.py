@@ -886,6 +886,7 @@ class Turn:
     json_notes: int = 0  # ai.causeClosingJson: the notes given for a closing object that does not parse or is missing
     json_state: str = ""  # that note's reason: broken or missing (recorded only when a note came)
     json_kept: bool = False  # ai.causeClosingJson: a run after a note lost the closing object and the draft stands (recorded only then)
+    reserve_cut: bool = False  # ai.causeEndedFirst: the first run stopped at the limit the ended note's turns were kept from (recorded only then)
     ended_missed: bool = False  # ai.causeEndedFirst: an ended main cause was found and no model call was left for its note
     _step: Any = None
     _last: list = field(default_factory=list)
@@ -1391,6 +1392,8 @@ class Turn:
             out["json_note"] = self.json_state
         if self.json_kept:
             out["json_kept"] = True
+        if self.reserve_cut:  # only with ai.causeEndedFirst on a Claude subscription
+            out["reserve_cut"] = True
         if self.ended_missed:  # only with ai.causeEndedFirst
             out["ended_missed"] = True
         if note_turns_on():  # only with ai.causeNoteTurns

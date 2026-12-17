@@ -17,9 +17,9 @@ from typing import Optional
 
 from app.services import switch
 
-_WORD = re.compile(r"\bjson\b", re.I)
-_BLOCK = re.compile(r"```[ \t]*hypotheses[ \t]*\r?\n.*?```", re.I | re.S)
-_TRIES = 40  # the "{" of the text that are tried from its end
+_WORD = re.compile(r"(?<![a-z])json(?![a-z])", re.I)  # letters of the alphabet bound it, so a Korean particle after it does not
+_BLOCK = re.compile(r"```[ \t]*hypotheses[ \t]*\r?\n.*?(?:```|\Z)", re.I | re.S)  # a block never closed is left out too
+_TRIES = 2000  # the "{" of the text that are tried from its end
 
 
 def on() -> bool:
