@@ -511,6 +511,21 @@ EVIDENCE_VERBATIM_LINE = (
 )
 
 
+# ai.causeJsonQuotes (AI_CAUSE_JSON_QUOTES, with the cause mode): one more line after the evidence line, in the same place. A line copied
+# from a result into a JSON string keeps its quotes, which then are written escaped, or the object does not parse.
+JSON_QUOTES_LINE = (
+    "- **JSON 문자열에 결과의 줄을 옮길 때는 줄 안의 큰따옴표(\")와 역슬래시(\\)를 이스케이프하세요**(\\\", \\\\): "
+    "끝에 두는 JSON 객체는 그대로 파싱돼야 합니다."
+)
+
+
+def json_quotes_on() -> bool:
+    """AI_CAUSE_JSON_QUOTES (chart ai.causeJsonQuotes, off by default) while AI_CAUSE_MODE is on, read with the one switch rule, at each use."""
+    from app.services.ai import cause_mode
+
+    return switch.env_on("AI_CAUSE_JSON_QUOTES") and cause_mode.on()
+
+
 def evidence_verbatim_on() -> bool:
     """AI_CAUSE_EVIDENCE_VERBATIM (chart ai.causeEvidenceVerbatim, off by default), read with the one switch rule, at each use."""
     return switch.env_on("AI_CAUSE_EVIDENCE_VERBATIM")
@@ -725,6 +740,8 @@ def system_message() -> str:
         lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + ALERT_WHY_ORDER_LINE + (ALERT_WHY_TIMING_WORDS if alert_why_timing_on() else "")
     if evidence_verbatim_on():  # ai.causeEvidenceVerbatim: after whatever the lines above put on the Prometheus line
         lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + EVIDENCE_VERBATIM_LINE
+    if json_quotes_on():  # ai.causeJsonQuotes: after the evidence line when that is on too
+        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + JSON_QUOTES_LINE
     if not lines:
         return SYSTEM_MESSAGE
     text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))

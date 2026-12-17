@@ -1212,6 +1212,10 @@ async def session_chat_stream(
                     # ai.causeNoteKeepDraft: the run after a note that wrote KEEP_DRAFT alone leaves the draft the note was given
                     # for as the answer (below, as at the turn limit), whatever else the run's text holds
                     keep_draft = cause_mode.is_keep_draft(cc_turn.text)
+                json_keep = (cause is not None and transcript and not again_run and not draft_run and cc_turn.finish_reason == "stop"
+                             and cause.json_lost(transcript[-2]["content"], cc_turn.text))
+                if json_keep:  # ai.causeClosingJson: the run after a note wrote no closing object, so the draft stands
+                    keep_draft = True
                 if cause is not None:  # ai.causeNoteTurns: the run's turns and the condition that gives no note, for the record
                     cause.count_run(cc_turn)
                     cause.skip_gate(waited=waited, cut=cut, keep_draft=keep_draft, empty=not cc_turn.text.strip())
@@ -1261,7 +1265,9 @@ async def session_chat_stream(
                     # ai.causeNoteDraftAtLimit: a note's run that stopped at its turn limit leaves the draft the note was given
                     # for as the answer, as a run that fails does (above), its calls kept and its usage lines given;
                     # ai.causeNoteKeepDraft: so does a run that wrote KEEP_DRAFT (its text is not shown, its record is note_kept)
-                    if keep_draft:
+                    if json_keep:
+                        cause.json_kept = True
+                    elif keep_draft:
                         cause.note_kept = True
                     else:
                         cause.note_run_limit = True
@@ -1351,7 +1357,7 @@ async def session_chat_stream(
             # a note is given for is not shown (cause_mode.Turn.note_before_answer)
             cause_hold = (cause is not None and bool(tools)
                           and ((cause.may_note() and not final and max_steps - iteration >= 2) or cause.counter_flip
-                               or (note_draft_text is not None and cause_mode.note_keep_draft_on())))  # the call after a note
+                               or (note_draft_text is not None and (cause_mode.note_keep_draft_on() or cause.json_asked))))  # the call after a note
             held = cause_hold or concluding
             cause_note = None
             try:
@@ -1465,12 +1471,17 @@ async def session_chat_stream(
                         stream_content = ""
                         raise openai_compatible.ToolCallAsText()
                     kept_draft_here = False
-                    if (cause_hold and not collected_tool_calls and last_finish_reason != "length" and note_draft_text is not None
+                    json_kept_here = (cause_hold and not collected_tool_calls and last_finish_reason != "length"
+                                      and note_draft_text is not None and cause.json_lost(note_draft_text, stream_content))
+                    if json_kept_here or (cause_hold and not collected_tool_calls and last_finish_reason != "length" and note_draft_text is not None
                             and cause_mode.note_keep_draft_on() and cause_mode.is_keep_draft(stream_content)):
                         # ai.causeNoteKeepDraft: the call after a note wrote KEEP_DRAFT: the draft the note was given for is the
                         # answer, whatever else the text holds, as the first draft is when the second check keeps it (below)
                         stream_content, note_draft_text, kept_draft_here = note_draft_text, None, True
-                        cause.note_kept = True
+                        if json_kept_here:  # ai.causeClosingJson: the call after a note wrote no closing object
+                            cause.json_kept = True
+                        else:
+                            cause.note_kept = True
                     if cause_hold and not collected_tool_calls:  # ai.causeNoteTurns: the condition that gives no note, for the record
                         cause.skip_gate(cut=last_finish_reason == "length", keep_draft=kept_draft_here, empty=not stream_content.strip())
                     if (cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip()

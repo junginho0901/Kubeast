@@ -53,6 +53,10 @@ def reserve(cause) -> int:
     max_steps - RESERVE with no tool, a note given for it is followed by PART calls and the second draft, written at
     max_steps - PART with no tool, meets the check with PART calls left. 0 (the loop as it was) with the switch or the
     cause mode off, for no counter check, once it was asked or the notes are used, and for no tool offered."""
+    return _counter_reserve(cause) or _ended_reserve(cause)
+
+
+def _counter_reserve(cause) -> int:
     from app.services.ai import cause_mode
 
     if cause is None or not on() or not getattr(cause, "counter", False) or not getattr(cause, "offered", None):
@@ -62,10 +66,20 @@ def reserve(cause) -> int:
     return RESERVE
 
 
+def _ended_reserve(cause) -> int:
+    """ai.causeEndedFirst: PART calls kept on a Claude subscription for the ended note while it may still come (the run's limit
+    is lower by them, and a run stopped there writes its draft with no tool, as with the counter check); 0 otherwise."""
+    from app.services.ai import cause_ended_note
+
+    if cause is None or not getattr(cause, "offered", None) or not cause_ended_note.first_on():
+        return 0
+    return PART if cause._ended_note_open() else 0
+
+
 def withheld(cause, step: int, max_steps: int) -> bool:
     """Whether the tools are withheld from call `step` of `max_steps` (the API-key loops): at the two draft calls of
     reserve(), when the loop has a reading call before the first."""
-    if not reserve(cause) or max_steps - RESERVE < 2:
+    if not _counter_reserve(cause) or max_steps - RESERVE < 2:
         return False
     return step in (max_steps - RESERVE, max_steps - PART)
 

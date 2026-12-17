@@ -882,6 +882,11 @@ class Turn:
     counter_flip: bool = False  # a note followed it: the next draft's main cause is looked at once (cause_counter.after_turn)
     counter_base: Optional[dict] = None  # the draft it read: its main hypothesis, the calls then, the call it named, its text
     counter_keep: Optional[str] = None  # the draft that stands in the next draft's place (cause_counter.after_turn)
+    json_asked: bool = False  # ai.causeClosingJson: the question names JSON (cause_closing_json.asked), AI Chat only
+    json_notes: int = 0  # ai.causeClosingJson: the notes given for a closing object that does not parse or is missing
+    json_state: str = ""  # that note's reason: broken or missing (recorded only when a note came)
+    json_kept: bool = False  # ai.causeClosingJson: a run after a note lost the closing object and the draft stands (recorded only then)
+    ended_missed: bool = False  # ai.causeEndedFirst: an ended main cause was found and no model call was left for its note
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -963,9 +968,20 @@ class Turn:
         """The last round's calls all failed."""
         return bool(self._last) and not any(self._last)
 
+    def _json_open(self) -> bool:
+        """ai.causeClosingJson: whether the one note of a closing object that does not parse may still come."""
+        if not self.json_asked or self.json_notes >= 1:
+            return False
+        from app.services.ai import cause_closing_json
+
+        return cause_closing_json.on()
+
     def may_note(self) -> bool:
         """Whether a note may still come: the axes' or the checks', MAX_NOTES in all; with ai.causeCounterCheck also the
-        second check's while it was not asked (cause_counter)."""
+        second check's while it was not asked (cause_counter); with ai.causeClosingJson also the closing object's."""
+        return self._may_note() or self._json_open()
+
+    def _may_note(self) -> bool:
         if no_note_on():  # ai.causeNoNote: none may come; the chat asks this before a call, so the record says why from there
             if self._ended_note_open():  # ai.causeEndedNote: the one note of an ended main cause may still come
                 return True
@@ -1049,10 +1065,41 @@ class Turn:
         """The note to give before the answer `draft`, or None: the axes no call read, once, and the checks the draft
         fails with its hypotheses not closed, once, in one note when both come at once, MAX_NOTES in all. None when fewer
         than two model calls are left (one to read, one to answer), the last round's calls all failed, or there is
-        nothing to say."""
+        nothing to say. With ai.causeClosingJson, when no other note comes, the one note of a closing object that does not parse."""
+        note = self._note_before_answer(steps_left=steps_left, draft=draft)
+        if note is not None or not self._json_open():
+            return note
+        return self._json_note(steps_left, draft)
+
+    def _json_note(self, steps_left: int, draft: Optional[str]) -> Optional[str]:
+        """ai.causeClosingJson: the note for a draft that asked-for JSON does not end with (cause_closing_json.state), once; None
+        with a run too few to write it again or a draft whose object parses."""
+        from app.services.ai import cause_closing_json
+
+        if not draft or steps_left < 2:
+            return None
+        kind, where = cause_closing_json.state(draft)
+        if kind == "ok":
+            return None
+        self.json_notes, self.json_state = self.json_notes + 1, kind
+        self.note_gate = None
+        return note_text([], self.offered, report=self.report, checks=cause_closing_json.line(kind, where))
+
+    def json_lost(self, draft: Optional[str], text: Optional[str]) -> bool:
+        """ai.causeClosingJson: whether the run after a note lost the closing object the draft it was given for had, so that
+        draft stands (a closing object is what the question asked for; a run that fails leaves the draft the same way)."""
+        if not self.json_asked or not draft or not text:
+            return False
+        from app.services.ai import cause_closing_json
+
+        if not cause_closing_json.on() or cause_closing_json.state(draft)[0] != "ok":
+            return False
+        return cause_closing_json.state(text)[0] != "ok"
+
+    def _note_before_answer(self, *, steps_left: int, draft: Optional[str] = None) -> Optional[str]:
         if no_note_on():  # ai.causeNoNote: the draft is the answer
             return self._ended_note(steps_left, draft) if self._ended_note_open() else self._no_note("no_note")
-        if not self.may_note():
+        if not self._may_note():
             return self._no_note("max_notes")
         if steps_left < 2:
             return self._no_note("steps_left")
@@ -1129,29 +1176,45 @@ class Turn:
 
         if draft is None:
             return self._no_note("empty_draft")
-        if steps_left < 2:
-            return self._no_note("steps_left")
-        if not self.offered:
-            return self._no_note("not_offered")
-        if self.failing():
-            return self._no_note("failing")
+        first = cause_ended_note.first_on()  # ai.causeEndedFirst: the check runs before the conditions that give no note
+        if not first:
+            if steps_left < 2:
+                return self._no_note("steps_left")
+            if not self.offered:
+                return self._no_note("not_offered")
+            if self.failing():
+                return self._no_note("failing")
+        found = self._ended_found(draft)
+        if found is None:
+            return self._no_note("nothing")
+        if first:
+            if steps_left < 2:
+                self.ended_missed = True  # an ended main cause, and no model call left for its note
+                return self._no_note("steps_left")
+            if not self.offered:
+                return self._no_note("not_offered")
+            if self.failing():
+                return self._no_note("failing")
+        self.notes += 1
+        self.checked, self.noted_checks = True, [found.check]
+        return note_text([], self.offered, report=self.report, checks=found.line)
+
+    def _ended_found(self, draft: str) -> Any:
+        """cause_ended_note.find for `draft` against the turn's calls, the hypotheses' main first; None for a fault of it."""
+        from app.services.ai import cause_ended_note
+
         got = self._read_ledger(draft)
         main = None
         if got is not None:
             h = next((h for h in got.hypotheses if h["id"] == got.main and h["state"] == "cause"), None)
             main = {"resource": h["resource"]} if h is not None else None
         try:
-            found = cause_ended_note.find(got.bare if got is not None else draft, self.calls, main)
+            return cause_ended_note.find(got.bare if got is not None else draft, self.calls, main)
         except Exception as e:  # noqa: BLE001 - a fault of the check leaves the answer as it is
             from app.services.ai.debug_dump import log, safe_error
 
             log.warning("the cause mode's ended check failed: %s", safe_error(e))
-            found = None
-        if found is None:
-            return self._no_note("nothing")
-        self.notes += 1
-        self.checked, self.noted_checks = True, [found.check]
-        return note_text([], self.offered, report=self.report, checks=found.line)
+            return None
 
     def _no_note(self, gate: str) -> None:
         """note_before_answer's None, with the condition that gave it (the record's `note_gate`, ai.causeNoteTurns only)."""
@@ -1162,7 +1225,7 @@ class Turn:
     def skip_gate(self, *, waited: bool = True, cut: bool = False, keep_draft: bool = False, empty: bool = False) -> bool:
         """Names, before note_before_answer is asked, the condition that makes the caller not ask it (the record's
         `note_gate`, ai.causeNoteTurns only); True when one holds and no note is asked for."""
-        gate = ("no_note" if no_note_on() and not self._ended_note_open() else
+        gate = ("no_note" if no_note_on() and not self._ended_note_open() and not self._json_open() else
                 "not_waited" if not waited else "cut" if cut else "keep_draft" if keep_draft else "empty_draft" if empty else None)
         if gate is None:
             return False
@@ -1324,8 +1387,14 @@ class Turn:
             out["note_dropped"] = list(self.note_dropped)
         if self.note_kept:  # only with ai.causeNoteKeepDraft
             out["note_kept"] = True
+        if self.json_state:  # only with ai.causeClosingJson and a note given
+            out["json_note"] = self.json_state
+        if self.json_kept:
+            out["json_kept"] = True
+        if self.ended_missed:  # only with ai.causeEndedFirst
+            out["ended_missed"] = True
         if note_turns_on():  # only with ai.causeNoteTurns
-            if self.note_gate and not self.notes:
+            if self.note_gate and not self.notes and not self.json_notes:
                 out["note_gate"] = self.note_gate
             if self.runs_counted:
                 out["turns_counted"], out["turns_old"], out["requests"] = self.turns_counted, self.turns_old, self.requests
@@ -1453,6 +1522,9 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
                 asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path,
                 trace_axis=trace_first.axis(offered, message or ""))
     turn.limited = bool(grant)
+    from app.services.ai import cause_closing_json
+
+    turn.json_asked = cause_closing_json.on() and cause_closing_json.asked(message)  # ai.causeClosingJson
     return turn
 
 
