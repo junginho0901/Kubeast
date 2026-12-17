@@ -107,7 +107,7 @@ async def test_a_run_after_a_note_that_loses_the_object_is_given_the_note_for_it
     cc = ClaudeCode([(CHECKING, [DESCRIBE]), (draft, [])], [("", []), (lost, [])], [("", []), (final, [])])
     turn = await chat(monkeypatch, question=ASK_S, cc=cc, env=JSON_ENV)
     assert len(cc.requests) == 3
-    assert "does not parse" in notes_of(cc.requests[2]["messages"])[-1] or "JSON" in notes_of(cc.requests[2]["messages"])[-1]
+    assert "JSON" in notes_of(cc.requests[2]["messages"])[-1]
     checks = kept(turn)["usage"]["cause_checks"]
     assert checks["json_note"] == "missing" and "json_kept" not in checks
     assert OBJECT in shown(turn) and "Next steps" not in shown(turn)
@@ -119,3 +119,31 @@ async def test_off_the_same_runs_leave_the_draft_with_the_object_as_they_did(mon
     cc = ClaudeCode([(CHECKING, [DESCRIBE]), (draft, [])], [("", []), ("The key is gone. Next steps: look.", [])])
     turn = await chat(monkeypatch, question=ASK_S, cc=cc, env=SWITCH)
     assert len(cc.requests) == 2 and kept(turn)["usage"]["cause_checks"]["json_kept"] is True
+
+
+def test_a_text_of_white_space_after_a_note_leaves_the_draft_even_with_the_object_first(monkeypatch):
+    turn = a_turn(monkeypatch, AI_CAUSE_CLOSING_JSON="true", AI_CAUSE_JSON_FIRST="true")
+    assert turn.json_lost(GOOD, "\n\n", 5) is True and turn.json_lost(GOOD, "no object", 5) is False
+
+
+@pytest.mark.asyncio
+async def test_with_an_api_key_the_call_after_a_note_that_loses_the_object_is_given_the_note_for_it_first(monkeypatch):
+    from tests.test_cause_aifix9_stream import _stream
+
+    draft = f"{DRAFT}\n\n{OBJECT}"
+    final = f"The key is gone.\n\n{OBJECT}"
+    turn = await chat(monkeypatch, provider="openai", question=ASK_S, env=JSON_ENV,
+                      replies=[_stream(draft), _stream("The key is gone. Next steps: look."), _stream(final)])
+    checks = kept(turn)["usage"]["cause_checks"]
+    assert checks["json_note"] == "missing" and "json_kept" not in checks
+    assert OBJECT in shown(turn) and "Next steps" not in shown(turn)
+
+
+@pytest.mark.asyncio
+async def test_with_an_api_key_and_the_object_first_off_the_draft_stands_as_before(monkeypatch):
+    from tests.test_cause_aifix9_stream import _stream
+
+    draft = f"{DRAFT}\n\n{OBJECT}"
+    turn = await chat(monkeypatch, provider="openai", question=ASK_S, env=SWITCH,
+                      replies=[_stream(draft), _stream("The key is gone. Next steps: look.")])
+    assert kept(turn)["usage"]["cause_checks"]["json_kept"] is True
