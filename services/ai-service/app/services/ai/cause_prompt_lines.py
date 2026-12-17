@@ -5,9 +5,8 @@
 - ai.causeReverted (AI_CAUSE_REVERTED): a change that was changed again afterwards is not the cause of a symptom that goes
   on after that (the brief marks such a change, cause_brief.mark_changed_again).
 - ai.causeShortTail (AI_CAUSE_SHORT_TAIL): a short closing block in AI Chat, and independent reads in one step.
-- ai.causeClosingObject (AI_CAUSE_CLOSING_OBJECT): the object a closing block names as the cause is the one the text gives
-  as the answer to what was asked, of the kind the question asks about.
-- ai.causeEvidenceVerbatim (AI_CAUSE_EVIDENCE_VERBATIM): a line given as evidence is copied from a result as it is.
+- ai.causeClosingObject (AI_CAUSE_CLOSING_OBJECT, AI Chat only): the object a closing line the question asks for names as
+  the cause is the one the text gives as the answer to what was asked, of the kind the question asks about.
 
 Each needs the cause mode (AI_CAUSE_MODE) and is read with the one switch rule (app/services/switch.py), at each use. The
 lines name no object, no log text and no outcome."""
@@ -38,9 +37,6 @@ def closing_object_on() -> bool:
     return _on("AI_CAUSE_CLOSING_OBJECT")
 
 
-def evidence_verbatim_on() -> bool:
-    return _on("AI_CAUSE_EVIDENCE_VERBATIM")
-
 
 METRICS_FALLBACK = (
     "- When you need a metric and prometheus_query is not offered, or every call of it was refused or failed, say so in the "
@@ -53,12 +49,9 @@ REVERTED = (
     "place.\n"
 )
 CLOSING_OBJECT = (
-    "- When you end with a block that names one object as the cause, it is the object your text gives as the answer to what "
-    "was asked, of the kind the question asks about. A failure you found beside it goes in the text only.\n"
-)
-EVIDENCE_VERBATIM = (
-    "- A line you give as evidence is copied from a result as it is, with its own names, quotes and punctuation, not "
-    "rewritten as name=value or in your words.\n"
+    "- When the question asks for a closing line or object that names one cause, it is the object your text gives as the "
+    "answer to what was asked, of the kind the question asks about; a failure you found beside it goes in the text only. "
+    "The hypotheses block keeps all its entries.\n"
 )
 SHORT_TAIL_CALLS = "- Calls that do not depend on one another go out together in one step.\n"
 SHORT_TAIL_BLOCK = (
@@ -68,8 +61,9 @@ SHORT_TAIL_BLOCK = (
 )
 
 
-def rules() -> str:
-    """The lines of the switches that are on, to go after the mode's rules (cause_mode.RULES); "" with all of them off."""
+def rules(*, chat: bool = False) -> str:
+    """The lines of the switches that are on, to go after the mode's rules (cause_mode.RULES); "" with all of them off.
+    `chat`: AI Chat's, which also takes ai.causeClosingObject's line (an alert investigation's report has its rca block)."""
     out = ""
     if metrics_fallback_on():
         out += METRICS_FALLBACK
@@ -77,10 +71,8 @@ def rules() -> str:
         out += REVERTED
     if short_tail_on():
         out += SHORT_TAIL_CALLS
-    if closing_object_on():
+    if chat and closing_object_on():
         out += CLOSING_OBJECT
-    if evidence_verbatim_on():
-        out += EVIDENCE_VERBATIM
     return out
 
 

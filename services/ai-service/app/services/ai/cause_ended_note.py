@@ -9,13 +9,19 @@ ReplicaSets carries that mark and no unmarked row of the three tools shows it fa
 warning, critical or anomalous, an event row of a Pod or a ReplicaSet). Nothing is read for it and no result is changed.
 
 The main cause is the rca block's, else the chat's main hypothesis, else the object a closing JSON object names under a key
-with "cause" in it, else the object the text states as the cause (cause_verify.stated). The note asks to name what fails now
-or to say why an ended failure is the cause; the model keeps its answer when it can say so. At most one note, and only when
-a note can still come (cause_mode.Turn.note_before_answer).
+with "cause" in it (the JSON object that ends the answer, under its first such key), else the object the text states as the
+cause (cause_verify.stated). A row is of the cause when its object is the cause or its ReplicaSet or pod by how those names are
+made (the name, a dash and a hash, an ordinal or five letters), not any name that starts with it. An event row of a Pod or a
+ReplicaSet with no mark means the object is still there, which is read as failing now (the safe side). The note asks to check
+whether it fails now and keep the answer with that call, or to name what fails now, or to say why an ended failure is the
+cause. At most one note, and only when a note can still come (cause_mode.Turn.note_before_answer); it goes to AI Chat and to
+alert investigations, and the note switches that shape a note's text (causeNoteKeepDraft, causeNoteKeepsForm,
+causeNoteDraftAtLimit, causeNoteTurns) apply to it.
 """
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Optional, Sequence
 
 from app.services import switch
@@ -38,7 +44,8 @@ def on() -> bool:
 
 
 def closing_ref(text: str) -> Optional[cv.Ref]:
-    """The object the last JSON object of `text` names under a key with "cause" in it ("Kind/namespace/name"), else None."""
+    """The object the JSON object that ends `text` (what follows it is white space or a closing fence) names under its first
+    key with "cause" in it ("Kind/namespace/name"), else None; an object quoted earlier in the text is not read."""
     decoder = json.JSONDecoder()
     at, tries = len(text), 0
     while tries < _TRIES:
@@ -47,16 +54,17 @@ def closing_ref(text: str) -> Optional[cv.Ref]:
             return None
         tries += 1
         try:
-            value, _ = decoder.raw_decode(text, at)
+            value, end = decoder.raw_decode(text, at)
         except ValueError:
             continue
-        if not isinstance(value, dict):
+        if not isinstance(value, dict) or text[end:].strip(" \t\r\n`"):
             continue
-        for key in sorted(value, key=lambda k: (k != "cause_object", str(k))):
+        for key in value:
             if "cause" in str(key).lower() and isinstance(value[key], str):
                 ref = cv.parse_ref(value[key])
                 if ref.kind and ref.name:
                     return ref
+        return None
     return None
 
 
@@ -88,6 +96,36 @@ def _row_ref(d: dict, call: cv.Call) -> Optional[cv.Ref]:
     return None
 
 
+# What follows a workload's name in the name of its ReplicaSet (the template hash), of its pod (that and five letters, a
+# StatefulSet's ordinal, a DaemonSet's or Job's five letters).
+_HASH = re.compile(r"[a-z0-9]{6,10}(?:-[a-z0-9]{5})?")
+_FIVE = re.compile(r"[a-z0-9]{5}")
+_ORDINAL = re.compile(r"\d+")
+
+
+def _owned(name: str, owner: str, kind: str) -> bool:
+    """Whether `name` is `owner`'s ReplicaSet or pod by how such names are made, not any name that starts with it."""
+    if not name.startswith(owner + "-"):
+        return False
+    rest = name[len(owner) + 1:]
+    if kind == "statefulset":
+        return bool(_ORDINAL.fullmatch(rest))
+    if kind in ("daemonset", "job", "cronjob"):
+        return bool(_FIVE.fullmatch(rest) or _HASH.fullmatch(rest))
+    return bool(_HASH.fullmatch(rest))
+
+
+def _related(ref: cv.Ref, cause: cv.Ref) -> bool:
+    """Whether a row's object is the cause, one of its pods or ReplicaSets, or (for a pod or ReplicaSet cause) its owner."""
+    if cause.namespace and ref.namespace and cause.namespace != ref.namespace:
+        return False
+    if ref.name == cause.name:
+        return True
+    if cause.kind in cv._OWNERS or not cause.kind:
+        return _owned(ref.name, cause.name, cause.kind)
+    return cause.kind in ("pod", "replicaset") and _owned(cause.name, ref.name, "")
+
+
 def _ended(d: dict) -> bool:
     return bool(d.get("ended_because")) or d.get("background") == "stopped"
 
@@ -110,7 +148,7 @@ def find(answer: str, calls: Sequence[cv.Call], ledger_main: Optional[dict] = No
             continue
         for d in c.objects():
             ref = _row_ref(d, c)
-            if ref is None or not cv._same(ref, cause):
+            if ref is None or not _related(ref, cause):
                 continue
             if _ended(d):
                 ended.setdefault(c.number, c)
@@ -123,7 +161,8 @@ def find(answer: str, calls: Sequence[cv.Call], ledger_main: Optional[dict] = No
         return None
     shown = list(ended.values())[:cv.MAX_NAMED]
     marks = f"ended_because {', '.join(reasons)}" if reasons else "background stopped"
-    line = (f"- Ended: {cause.said()} shows in {', '.join(c.said() for c in shown)} only as ended ({marks}): its pods or "
-            "ReplicaSets are gone or replaced, and no row of those calls shows it failing now. Name what fails now with the "
-            "tools, or say in one short line why an ended failure is the cause of what was asked.")
+    line = (f"- Ended: {cause.said()} shows in {', '.join(c.said() for c in shown)} only as ended ({marks}): what those rows "
+            "say of it has ended, and none of them shows it failing now. Check with the tools whether it fails now: if it "
+            "does, name that call and keep your answer; if not, name what fails now, or say in one short line why an ended "
+            "failure is the cause of what was asked.")
     return cv.Found(CHECK, line, [(cause.kind, cause.namespace, cause.name)])
