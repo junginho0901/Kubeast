@@ -165,3 +165,25 @@ def test_closing_object_prompts_differ_by_that_line_only(monkeypatch):
     monkeypatch.setenv("AI_CAUSE_CLOSING_OBJECT", "true")
     on = cause_mode.chat_turn(ASK, ALL_TOOLS).prompt
     assert on != off and on.replace(cause_prompt_lines.CLOSING_OBJECT, "", 1) == off
+
+
+# ---- ai.causeEvidenceVerbatim ----------------------------------------------------------------------------------------
+
+
+def test_evidence_verbatim_off_or_without_the_cause_mode_the_rules_are_empty(monkeypatch):
+    assert cause_prompt_lines.rules() == ""
+    monkeypatch.setenv("AI_CAUSE_EVIDENCE_VERBATIM", "true")
+    assert cause_prompt_lines.rules() == ""
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    assert cause_prompt_lines.rules() == cause_prompt_lines.EVIDENCE_VERBATIM
+
+
+def test_evidence_verbatim_comes_last_and_the_prompts_differ_by_that_line_only(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv("AI_CAUSE_CLOSING_OBJECT", "true")
+    before = cause_prompt_lines.rules()
+    off = cause_mode.chat_turn(ASK, ALL_TOOLS).prompt
+    monkeypatch.setenv("AI_CAUSE_EVIDENCE_VERBATIM", "true")
+    assert cause_prompt_lines.rules() == before + cause_prompt_lines.EVIDENCE_VERBATIM
+    on = cause_mode.chat_turn(ASK, ALL_TOOLS).prompt
+    assert on.replace(cause_prompt_lines.EVIDENCE_VERBATIM, "", 1) == off and len(cause_prompt_lines.EVIDENCE_VERBATIM) < 200
