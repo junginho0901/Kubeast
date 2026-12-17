@@ -1060,6 +1060,24 @@ ai:
   # outcome is in the words. No cause mode needed. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeEvidenceVerbatim: true
+  # With ai.causeMode, AI Chat's cause question mode only: when the question names JSON and the draft does not end with one JSON
+  # object that parses (its hypotheses block aside), the draft is given back once with the server's own words (the object is
+  # missing, or does not parse and where); and when the run after any note writes no such object where the draft the note was
+  # given for had one, that draft is the answer. Nothing is read of the question but the word JSON; no key, object or answer
+  # form is in the code. Alert investigations are left to their rca block. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeClosingJson: true
+  # With ai.causeEndedNote: the ended check runs before the conditions that give no note (too few model calls, no tool offered, the
+  # last calls failed), so the record names a short run only when an ended main cause was found (`ended_missed`); on a Claude
+  # subscription the first run of AI Chat stops two turns early and a run stopped there writes its draft with no tool (as the
+  # counter check's does), so the note has the calls it needs. The API-key loops only change the order of the check. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeEndedFirst: true
+  # With ai.causeMode: one line in AI Chat's general system prompt, after the evidence line: a line copied from a result into a
+  # JSON string has its double quotes and backslashes escaped, so the object that ends the answer parses. No object, name or
+  # outcome is in the words. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeJsonQuotes: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

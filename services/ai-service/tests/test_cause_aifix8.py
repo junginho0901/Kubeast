@@ -15,7 +15,7 @@ SWITCHES = ("AI_CAUSE_MODE", "AI_CAUSE_NO_NOTE", "AI_CAUSE_ENDED_NOTE", "AI_CAUS
             "AI_CAUSE_EVIDENCE_VERBATIM", "AI_CAUSE_REVERTED", "AI_CAUSE_METRICS_FALLBACK", "AI_CAUSE_SHORT_TAIL")
 ASK = "Why does app-1 in ns-1 keep restarting?"
 DRAFT = 'It ran out of memory.\n\n{"root_cause": "Deployment/ns-1/app-1", "kind": "oom", "evidence": ["x"]}'
-OLD_POD, NEW_POD = "app-1-7c9d8b6f5-abcde", "app-1-5b8f4d7c9-fghij"
+OLD_POD, NEW_POD = "app-1-7c9d8b6f5-bcdfg", "app-1-5b8f4d7c9-hjklm"
 
 
 @pytest.fixture(autouse=True)
@@ -71,7 +71,7 @@ def test_the_line_says_background_stopped_when_that_is_the_only_mark():
 
 
 def test_nothing_is_found_for_another_object_a_row_of_no_mark_or_a_call_that_failed():
-    assert ended.find(DRAFT, [issues(row("web-7c9d8b6f5-abcde", **GONE))]) is None
+    assert ended.find(DRAFT, [issues(row("web-7c9d8b6f5-bcdfg", **GONE))]) is None
     assert ended.find(DRAFT, []) is None
     bad = cv.Call(1, "issues", {"namespace": "ns-1"}, False, "")
     assert ended.find(DRAFT, [bad]) is None
@@ -80,8 +80,8 @@ def test_nothing_is_found_for_another_object_a_row_of_no_mark_or_a_call_that_fai
 
 def test_a_longer_name_that_starts_with_the_cause_is_not_its_pod():
     web = 'Out of memory.\n\n{"cause": "Deployment/ns-1/web"}'
-    assert ended.find(web, [issues(row("web-proxy-7c9d8b6f5-abcde", **GONE))]) is None
-    assert ended.find(web, [issues(row("web-7c9d8b6f5-abcde", **GONE))]) is not None
+    assert ended.find(web, [issues(row("web-proxy-7c9d8b6f5-bcdfg", **GONE))]) is None
+    assert ended.find(web, [issues(row("web-7c9d8b6f5-bcdfg", **GONE))]) is not None
     assert ended.find(web, [issues(row("web-7c9d8b6f5", kind="ReplicaSet", **GONE))]) is not None
     sts = 'x\n\n{"cause": "StatefulSet/ns-1/db"}'
     assert ended.find(sts, [issues(row("db-0", **GONE))]) is not None
@@ -263,8 +263,8 @@ def test_a_row_of_another_kind_with_a_name_that_starts_with_the_cause_is_not_of_
     api = 'x\n\n{"cause": "Deployment/ns-1/api"}'
     for kind in ("Deployment", "Service", "StatefulSet", "ConfigMap"):
         assert ended.find(api, [issues(row("api-gateway", kind=kind, **GONE))]) is None, kind
-    assert ended.find(api, [issues(row("api-gateway-7c9d8b6f5-abcde", **GONE))]) is None
-    assert ended.find(api, [issues(row("api-7c9d8b6f5-abcde", **GONE))]) is not None
+    assert ended.find(api, [issues(row("api-gateway-7c9d8b6f5-bcdfg", **GONE))]) is None
+    assert ended.find(api, [issues(row("api-7c9d8b6f5-bcdfg", **GONE))]) is not None
     assert ended.find(api, [issues(row("api-7c9d8b6f5", kind="ReplicaSet", **GONE))]) is not None
 
 
