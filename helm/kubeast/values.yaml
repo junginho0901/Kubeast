@@ -1040,21 +1040,24 @@ ai:
   # With ai.causeNoNote: the one note that stays. A draft whose main cause the answer's own calls mark as ended
   # (issues, anomaly_rank and timeline rows that say ended_because or background stopped of it, its pods or its
   # ReplicaSets, and no row of those calls that shows it failing now) is given back once, asking to name what fails
-  # now or to say why an ended failure is the cause. The main cause is the rca block's, the hypotheses' main, the
-  # object a closing JSON object names under a key with "cause" in it, else the text's. Nothing is read for it.
+  # now (keeping the answer with that call when it does fail) or to say why an ended failure is the cause. The main
+  # cause is the rca block's, the hypotheses' main, the object the closing JSON object names under its first key with
+  # "cause" in it, else the text's. Nothing is read for it. AI Chat and alert investigations both. While the note can
+  # still come, the answer of a cause question waits for its run to end, as before ai.causeNoNote; the switches that
+  # shape a note's text (causeNoteKeepDraft, causeNoteKeepsForm, causeNoteDraftAtLimit, causeNoteTurns) apply to it.
   # Nothing without ai.causeNoNote. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeEndedNote: false
-  # With ai.causeMode: one line in the cause question mode's rules (AI Chat and alert investigations): when the
-  # answer ends with a block that names one object as the cause, that object is the one the text gives as the
-  # answer to what was asked, of the kind the question asks about; a failure found beside it goes in the text
-  # only. No object, name or outcome is in the words. Nothing without ai.causeMode. Off: as before.
+  # With ai.causeMode: one line in AI Chat's cause question mode rules (not alert investigations): when the question
+  # asks for a closing line or object that names one cause, it is the object the text gives as the answer to what was
+  # asked, of the kind the question asks about; a failure found beside it goes in the text only, and the hypotheses
+  # block keeps all its entries. No object, name or outcome is in the words. Nothing without ai.causeMode. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeClosingObject: false
-  # With ai.causeMode: one line in the cause question mode's rules (AI Chat and alert investigations): a line the
-  # answer gives as evidence is copied from a result as it is, with its own names, quotes and punctuation, not
-  # rewritten as name=value or in the model's words. No object, name or outcome is in the words.
-  # Nothing without ai.causeMode. Off: as before.
+  # One line in AI Chat's general system prompt, after the Prometheus line (so a value or ranking question gets it
+  # too, and a cause question once): a line the answer gives as evidence is copied from a result as it is, with
+  # its own names, quotes and punctuation, not rewritten as name=value or in the model's words. No object, name or
+  # outcome is in the words. No cause mode needed. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeEvidenceVerbatim: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"

@@ -1127,8 +1127,14 @@ class Turn:
         mark as ended (cause_ended_note.find); None, saying no_note, when there is nothing to say or no run is left for it."""
         from app.services.ai import cause_ended_note
 
-        if draft is None or steps_left < 2 or not self.offered or self.failing():
-            return self._no_note("no_note")
+        if draft is None:
+            return self._no_note("empty_draft")
+        if steps_left < 2:
+            return self._no_note("steps_left")
+        if not self.offered:
+            return self._no_note("not_offered")
+        if self.failing():
+            return self._no_note("failing")
         got = self._read_ledger(draft)
         main = None
         if got is not None:
@@ -1142,7 +1148,7 @@ class Turn:
             log.warning("the cause mode's ended check failed: %s", safe_error(e))
             found = None
         if found is None:
-            return self._no_note("no_note")
+            return self._no_note("nothing")
         self.notes += 1
         self.checked, self.noted_checks = True, [found.check]
         return note_text([], self.offered, report=self.report, checks=found.line)
@@ -1425,7 +1431,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
         prompt = prompt.replace(RULES, RULES + trace_rule, 1)
     from app.services.ai import cause_prompt_lines
 
-    if lines := cause_prompt_lines.rules():  # ai.causeMetricsFallback, ai.causeReverted, ai.causeShortTail
+    if lines := cause_prompt_lines.rules(chat=True):  # ai.causeMetricsFallback, ai.causeReverted, ai.causeShortTail, ai.causeClosingObject
         prompt = prompt.replace(RULES, RULES + lines, 1)
     if _read_scope_on():  # ai.causeReadScope: what a result does not show is written as inferred
         from app.services.ai import read_scope
