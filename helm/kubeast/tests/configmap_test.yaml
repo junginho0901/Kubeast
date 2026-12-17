@@ -1874,6 +1874,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_ENDED_NOTE
 
+  - it: turns the cause closing object switch on from its value
+    set:
+      ai.causeClosingObject: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_CLOSING_OBJECT
+          value: "true"
+
+  - it: renders no key for the cause closing object switch when it is null
+    set:
+      ai.causeClosingObject: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_CLOSING_OBJECT
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
