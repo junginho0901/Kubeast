@@ -110,8 +110,12 @@ def _owned(name: str, owner: str, kind: str) -> bool:
     rest = name[len(owner) + 1:]
     if kind == "statefulset":
         return bool(_ORDINAL.fullmatch(rest))
+    if kind == "replicaset":
+        return bool(_FIVE.fullmatch(rest))
     if kind in ("daemonset", "job", "cronjob"):
         return bool(_FIVE.fullmatch(rest) or _HASH.fullmatch(rest))
+    if kind == "any":
+        return bool(_ORDINAL.fullmatch(rest) or _FIVE.fullmatch(rest) or _HASH.fullmatch(rest))
     return bool(_HASH.fullmatch(rest))
 
 
@@ -121,9 +125,11 @@ def _related(ref: cv.Ref, cause: cv.Ref) -> bool:
         return False
     if ref.name == cause.name:
         return True
-    if cause.kind in cv._OWNERS or not cause.kind:
-        return _owned(ref.name, cause.name, cause.kind)
-    return cause.kind in ("pod", "replicaset") and _owned(cause.name, ref.name, "")
+    if cause.kind in cv._OWNERS or not cause.kind:  # a pod or ReplicaSet of it: a row of another kind with such a name is not
+        return ref.kind in ("pod", "replicaset", "") and _owned(ref.name, cause.name, cause.kind)
+    # a pod or ReplicaSet cause: its owner, judged by the owner row's kind (no kind: any way owned names are made)
+    return cause.kind in ("pod", "replicaset") and (not ref.kind or ref.kind in cv._OWNERS) and \
+        _owned(cause.name, ref.name, ref.kind or "any")
 
 
 def _ended(d: dict) -> bool:
