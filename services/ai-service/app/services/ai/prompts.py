@@ -515,7 +515,7 @@ EVIDENCE_VERBATIM_LINE = (
 # from a result into a JSON string keeps its quotes, which then are written escaped, or the object does not parse.
 JSON_QUOTES_LINE = (
     "- **JSON 문자열에 결과의 줄을 옮길 때는 줄 안의 큰따옴표(\")와 역슬래시(\\)를 이스케이프하세요**(\\\", \\\\): "
-    "끝에 두는 JSON 객체는 그대로 파싱돼야 합니다."
+    "JSON 객체는 그대로 파싱돼야 합니다."
 )
 
 

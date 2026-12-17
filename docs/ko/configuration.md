@@ -353,8 +353,8 @@ ai:
   causeClosingObject: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 질문이 원인 하나를 대는 닫는 줄이나 객체를 요구하면 그 객체는 글이 묻는 말의 답으로 대는 객체이고 질문이 묻는 종류의 것이며, 곁에서 찾은 다른 고장은 글에만 적고 가설 블록은 항목을 그대로 둡니다.
                            # 글에 객체·이름·결과는 없습니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeEvidenceVerbatim: false # (alpha) AI Chat의 일반 시스템 프롬프트에서 Prometheus 줄 뒤에 한 줄을 더합니다(값·순위 질문도 받고 원인 질문은 한 번 받습니다). 답이 증거로 대는 줄은 결과에 있는 그대로, 그 이름·따옴표·문장부호까지 옮기고 name=value 꼴이나 모델의 말로 고쳐 쓰지 않습니다.
-  causeClosingJson: false # (alpha) causeMode와 함께, AI Chat만: JSON을 말한 질문에는 파싱되는 끝 JSON 객체가 있어야 합니다. 파싱되는 객체가 없는 초안(hypotheses 블록은 뺌)은 서버의 말(없음, 또는 어디서 파싱이 안 됨)과 함께 한 번 돌려보내고, 어느 노트 뒤의 실행이 객체를 쓰지 않았는데 초안에는 있었으면 그 초안이 답이 됩니다.
-  causeEndedFirst: false # (alpha) causeEndedNote와 함께: 끝남 검사가 노트를 주지 않는 조건(모델 호출 부족·도구 없음·마지막 호출 실패)보다 앞에서 돌고(기록의 `ended_missed`는 끝난 주 원인을 찾았는데 모델 호출이 없던 경우), Claude 구독에서는 AI Chat의 첫 실행이 두 턴 일찍 멈추고 거기서 멈춘 실행은 도구 없이 초안을 써서 노트가 쓸 호출을 가집니다.
+  causeClosingJson: false # (alpha) causeMode와 함께, AI Chat만: JSON을 말한 질문에는 파싱되는 끝 JSON 객체가 있어야 합니다. 파싱되는 객체가 없는 초안(hypotheses 블록은 뺌)은 서버의 말(없음, 또는 어디서 파싱이 안 됨)과 함께 한 번 돌려보내고, 어느 노트 뒤의 실행이 객체를 쓰지 않았는데 초안에는 있었으면 그 초안이 답이 됩니다. 켜면 JSON을 말한 질문의 답은 실행이 끝날 때까지 붙잡히고, 객체 노트는 `causeNoNote`와 노트 수 밖의 노트 한 번이라 한 턴에 노트가 최대 둘입니다.
+  causeEndedFirst: false # (alpha) causeEndedNote와 함께: 끝남 검사가 노트를 주지 않는 조건(모델 호출 부족·도구 없음·마지막 호출 실패)보다 앞에서 돌고(기록의 `ended_missed`는 끝난 주 원인을 찾았는데 모델 호출이 없던 경우이고, 순서 바뀜은 경보 조사 기록에도 닿습니다), Claude 구독에서는 AI Chat의 첫 실행이 두 턴 일찍 멈추고(기록의 `reserve_cut`이 거기서 멈췄음을 말합니다) 거기서 멈춘 실행은 도구 없이 초안을 써서 노트가 쓸 호출을 가집니다.
   causeJsonQuotes: false # (alpha) causeMode와 함께: AI Chat의 일반 시스템 프롬프트에서 증거 줄 뒤에 한 줄을 더합니다. 결과의 줄을 JSON 문자열에 옮길 때 큰따옴표와 역슬래시를 이스케이프해 끝 객체가 파싱되게 합니다.
                            # 글에 객체·이름·결과는 없습니다. 원인 모드는 필요 없습니다. 끄면 전과 같습니다
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
