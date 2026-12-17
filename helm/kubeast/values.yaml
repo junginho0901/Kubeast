@@ -1045,6 +1045,12 @@ ai:
   # Nothing without ai.causeNoNote. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeEndedNote: false
+  # With ai.causeMode: one line in the cause question mode's rules (AI Chat and alert investigations): when the
+  # answer ends with a block that names one object as the cause, that object is the one the text gives as the
+  # answer to what was asked, of the kind the question asks about; a failure found beside it goes in the text
+  # only. No object, name or outcome is in the words. Nothing without ai.causeMode. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeClosingObject: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
