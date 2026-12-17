@@ -273,6 +273,9 @@ data:
   {{- if dig "causeClosingObject" false .Values.ai }}
   AI_CAUSE_CLOSING_OBJECT: "true"
   {{- end }}
+  {{- if dig "causeEvidenceVerbatim" false .Values.ai }}
+  AI_CAUSE_EVIDENCE_VERBATIM: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
