@@ -95,6 +95,14 @@ def test_the_state_of_an_ending_object():
 
 def test_only_a_question_that_names_json_asks_for_one():
     assert cj.asked(ASK) and cj.asked("answer in json") and not cj.asked(ASK_PLAIN) and not cj.asked(None)
+    assert cj.asked("원인을 JSON으로 답해줘") and cj.asked("JSON형식으로") and not cj.asked("a jsonnet file") and not cj.asked("GSON")
+
+
+def test_an_object_with_many_inner_braces_is_not_broken_and_an_unclosed_block_is_left_out():
+    many = '{"cause": "Deployment/ns-1/a", "pods": [' + ", ".join('{"n": %d}' % i for i in range(60)) + "]}"
+    assert cj.state("text\n\n" + many) == ("ok", "")
+    assert cj.state("text\n\n" + GOOD.split(chr(10))[-1] + '\n```hypotheses\n{"main": "h1", "hypotheses": []}')[0] == "ok"
+    assert cj.state('text\n```hypotheses\n{"main": "h1", "hypotheses": []}')[0] == "missing"
 
 
 def test_off_a_broken_draft_gets_no_note_and_the_turn_is_as_it_was(monkeypatch):
@@ -199,10 +207,13 @@ def test_a_subscription_keeps_two_calls_for_the_ended_note_until_it_is_given(mon
 
 
 def test_the_counter_checks_reserve_is_what_it_was(monkeypatch):
-    turn = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true", AI_CAUSE_ENDED_FIRST="true", AI_CAUSE_NOISE_GUARD="true")
-    turn.counter, turn.notes = True, 0
-    monkeypatch.setenv("AI_CAUSE_NO_NOTE", "")
-    assert noise_guard._counter_reserve(turn) in (0, noise_guard.RESERVE)
+    turn = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true", AI_CAUSE_NOISE_GUARD="true")
+    turn.counter = True
+    monkeypatch.setenv("AI_CAUSE_NO_NOTE", "false")  # the counter check's reserve needs notes to be possible
+    off = (noise_guard.reserve(turn), noise_guard.withheld(turn, 8, 12), noise_guard.withheld(turn, 10, 12))
+    assert off[0] == noise_guard.RESERVE and off[1:] == (True, True)
+    monkeypatch.setenv("AI_CAUSE_ENDED_FIRST", "true")
+    assert (noise_guard.reserve(turn), noise_guard.withheld(turn, 8, 12), noise_guard.withheld(turn, 10, 12)) == off
 
 
 # ---- ai.causeJsonQuotes -----------------------------------------------------------------------------------------------
@@ -218,4 +229,4 @@ def test_the_quote_line_is_in_the_general_prompt_once_and_off_the_prompt_is_the_
     monkeypatch.setenv("AI_CAUSE_EVIDENCE_VERBATIM", "true")
     both = prompts.system_message()
     assert both.index(prompts.EVIDENCE_VERBATIM_LINE) < both.index(prompts.JSON_QUOTES_LINE)
-    assert "큰따옴표" in prompts.JSON_QUOTES_LINE
+    assert "큰따옴표" in prompts.JSON_QUOTES_LINE and "끝에" not in prompts.JSON_QUOTES_LINE

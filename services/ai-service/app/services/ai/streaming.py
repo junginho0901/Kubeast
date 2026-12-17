@@ -1289,6 +1289,9 @@ async def session_chat_stream(
                     # ai.causeNoiseGuard: a run stopped at a limit that keeps the check its turns, with no answer; one run
                     # with no tool writes the draft from what was read, and the note and the check go on from it
                     draft_run = True
+                    if noise_guard._ended_reserve(cause) and not noise_guard._counter_reserve(cause):
+                        cause.reserve_cut = True  # ai.causeEndedFirst: the run stopped at the limit that kept turns for the ended note
+                        log.info("cause mode: first run stopped at the reserved limit (reserve_cut)")
                     parts = parts + cause.shown_parts(cc_turn.parts, answered=False)
                     read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
                     request = messages + transcript + [{"role": "user", "content": read + cause.language_line()
