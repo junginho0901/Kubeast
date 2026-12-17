@@ -595,6 +595,8 @@ def tool_discovery_on() -> bool:
     return switch.env_on("AI_CAUSE_TOOL_DISCOVERY") and on()
 
 
+PRE_NOTE_CHARS = 8000  # the longest answer text the record keeps for a note
+
 # The conditions that give no note, as the record's `note_gate` names them (ai.causeNoteTurns).
 NOTE_GATES = ("steps_left", "failing", "not_offered", "max_notes", "not_waited", "cut", "keep_draft", "one_note", "lean",
               "target_only", "nothing", "empty_draft", "no_note")
@@ -887,6 +889,8 @@ class Turn:
     json_state: str = ""  # that note's reason: broken or missing (recorded only when a note came)
     json_kept: bool = False  # ai.causeClosingJson: a run after a note lost the closing object and the draft stands (recorded only then)
     reserve_cut: bool = False  # ai.causeEndedFirst: the first run stopped at the limit the ended note's turns were kept from (recorded only then)
+    pre_note: list = field(default_factory=list)  # ai.causeEndedFirst / ai.causeJsonFirst: the answer text before each ended or JSON note (PRE_NOTE_CHARS)
+    _note_kind: Optional[str] = None
     first_limit: Optional[int] = None  # ai.causeEndedFirst: the turn limit the first run of a Claude subscription had (recorded with first_stop)
     first_stop: Optional[str] = None  # ai.causeEndedFirst: why that run ended: stop, max_turns or length
     ended_missed: bool = False  # ai.causeEndedFirst: an ended main cause was found and no model call was left for its note
@@ -1069,10 +1073,22 @@ class Turn:
         fails with its hypotheses not closed, once, in one note when both come at once, MAX_NOTES in all. None when fewer
         than two model calls are left (one to read, one to answer), the last round's calls all failed, or there is
         nothing to say. With ai.causeClosingJson, when no other note comes, the one note of a closing object that does not parse."""
+        self._note_kind = None
         note = self._note_before_answer(steps_left=steps_left, draft=draft)
-        if note is not None or not self._json_open():
-            return note
-        return self._json_note(steps_left, draft)
+        if note is None and self._json_open():
+            note = self._json_note(steps_left, draft)
+        if note is not None and self._note_kind is not None:
+            self._keep_pre_note(self._note_kind, draft)
+        return note
+
+    def _keep_pre_note(self, kind: str, draft: Optional[str]) -> None:
+        """For the record only, with ai.causeEndedFirst or ai.causeJsonFirst: the text a note of that kind was given for, cut at
+        PRE_NOTE_CHARS with `cut` saying so, since the saved answer holds the last run's text alone."""
+        from app.services.ai import cause_closing_json, cause_ended_note
+
+        if not (cause_ended_note.first_on() or cause_closing_json.first_on()) or not draft:
+            return
+        self.pre_note.append({"kind": kind, "text": draft[:PRE_NOTE_CHARS], "cut": len(draft) > PRE_NOTE_CHARS})
 
     def _json_note(self, steps_left: int, draft: Optional[str]) -> Optional[str]:
         """ai.causeClosingJson: the note for a draft that asked-for JSON does not end with (cause_closing_json.state), once; None
@@ -1086,6 +1102,7 @@ class Turn:
             return None
         self.json_notes, self.json_state = self.json_notes + 1, kind
         self.note_gate = None
+        self._note_kind = "json"
         return note_text([], self.offered, report=self.report, checks=cause_closing_json.line(kind, where))
 
     def json_lost(self, draft: Optional[str], text: Optional[str], steps_left: Optional[int] = None) -> bool:
@@ -1205,6 +1222,7 @@ class Turn:
                 return self._no_note("failing")
         self.notes += 1
         self.checked, self.noted_checks = True, [found.check]
+        self._note_kind = "ended"
         return note_text([], self.offered, report=self.report, checks=found.line)
 
     def _ended_found(self, draft: str) -> Any:
@@ -1403,6 +1421,8 @@ class Turn:
             out["reserve_cut"] = True
         if self.first_stop is not None and self.first_limit is not None:  # only with ai.causeEndedFirst on a Claude subscription
             out["reserve_limit"], out["first_stop"] = self.first_limit, self.first_stop
+        if self.pre_note:  # only with ai.causeEndedFirst or ai.causeJsonFirst, for an ended or an object note
+            out["pre_note"] = [dict(p) for p in self.pre_note]
         if self.ended_missed:  # only with ai.causeEndedFirst
             out["ended_missed"] = True
         if note_turns_on():  # only with ai.causeNoteTurns
