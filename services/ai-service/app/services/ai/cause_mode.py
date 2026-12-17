@@ -967,6 +967,8 @@ class Turn:
         """Whether a note may still come: the axes' or the checks', MAX_NOTES in all; with ai.causeCounterCheck also the
         second check's while it was not asked (cause_counter)."""
         if no_note_on():  # ai.causeNoNote: none may come; the chat asks this before a call, so the record says why from there
+            if self._ended_note_open():  # ai.causeEndedNote: the one note of an ended main cause may still come
+                return True
             self._no_note("no_note")
             return False
         limit = max_notes()
@@ -1049,7 +1051,7 @@ class Turn:
         than two model calls are left (one to read, one to answer), the last round's calls all failed, or there is
         nothing to say."""
         if no_note_on():  # ai.causeNoNote: the draft is the answer
-            return self._no_note("no_note")
+            return self._ended_note(steps_left, draft) if self._ended_note_open() else self._no_note("no_note")
         if not self.may_note():
             return self._no_note("max_notes")
         if steps_left < 2:
@@ -1114,6 +1116,37 @@ class Turn:
                          checks="\n".join([f.line for f in found] + open_lines), logged=logged if unread else (),
                          objects=objects, whole=lean)
 
+    def _ended_note_open(self) -> bool:
+        """ai.causeEndedNote: with no note given, whether the one note of an ended main cause may still come."""
+        from app.services.ai import cause_ended_note
+
+        return cause_ended_note.on() and not self.checked and self.notes < 1
+
+    def _ended_note(self, steps_left: int, draft: Optional[str]) -> Optional[str]:
+        """ai.causeEndedNote: the one note that stays while ai.causeNoNote gives none, for a draft whose main cause the calls
+        mark as ended (cause_ended_note.find); None, saying no_note, when there is nothing to say or no run is left for it."""
+        from app.services.ai import cause_ended_note
+
+        if draft is None or steps_left < 2 or not self.offered or self.failing():
+            return self._no_note("no_note")
+        got = self._read_ledger(draft)
+        main = None
+        if got is not None:
+            h = next((h for h in got.hypotheses if h["id"] == got.main and h["state"] == "cause"), None)
+            main = {"resource": h["resource"]} if h is not None else None
+        try:
+            found = cause_ended_note.find(got.bare if got is not None else draft, self.calls, main)
+        except Exception as e:  # noqa: BLE001 - a fault of the check leaves the answer as it is
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's ended check failed: %s", safe_error(e))
+            found = None
+        if found is None:
+            return self._no_note("no_note")
+        self.notes += 1
+        self.checked, self.noted_checks = True, [found.check]
+        return note_text([], self.offered, report=self.report, checks=found.line)
+
     def _no_note(self, gate: str) -> None:
         """note_before_answer's None, with the condition that gave it (the record's `note_gate`, ai.causeNoteTurns only)."""
         if note_turns_on():
@@ -1123,7 +1156,7 @@ class Turn:
     def skip_gate(self, *, waited: bool = True, cut: bool = False, keep_draft: bool = False, empty: bool = False) -> bool:
         """Names, before note_before_answer is asked, the condition that makes the caller not ask it (the record's
         `note_gate`, ai.causeNoteTurns only); True when one holds and no note is asked for."""
-        gate = ("no_note" if no_note_on() else
+        gate = ("no_note" if no_note_on() and not self._ended_note_open() else
                 "not_waited" if not waited else "cut" if cut else "keep_draft" if keep_draft else "empty_draft" if empty else None)
         if gate is None:
             return False
