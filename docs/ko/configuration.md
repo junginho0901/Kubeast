@@ -357,6 +357,7 @@ ai:
   causeEndedFirst: false # (alpha) causeEndedNote와 함께: 끝남 검사가 노트를 주지 않는 조건(모델 호출 부족·도구 없음·마지막 호출 실패)보다 앞에서 돌고(기록의 `ended_missed`는 끝난 주 원인을 찾았는데 모델 호출이 없던 경우이고, 순서 바뀜은 경보 조사 기록에도 닿습니다), Claude 구독에서는 AI Chat의 첫 실행이 두 턴 일찍 멈추고(기록의 `reserve_cut`이 거기서 멈췄음을 말합니다) 거기서 멈춘 실행은 도구 없이 초안을 써서 노트가 쓸 호출을 가집니다.
   causeJsonQuotes: false # (alpha) causeMode와 함께: AI Chat의 일반 시스템 프롬프트에서 증거 줄 뒤에 한 줄을 더합니다. 결과의 줄을 JSON 문자열에 옮길 때 큰따옴표와 역슬래시를 이스케이프해 끝 객체가 파싱되게 합니다.
                            # 글에 객체·이름·결과는 없습니다. 원인 모드는 필요 없습니다. 끄면 전과 같습니다
+  causeJsonFirst: false # (alpha) causeClosingJson과 함께: 노트 뒤의 실행이 초안에 있던 끝 객체를 쓰지 않으면 모델 호출이 둘 이상 남은 동안 객체 노트를 먼저 주고, 그 노트가 올 수 없을 때만 초안이 답으로 남습니다.
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -794,6 +795,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeClosingJson` | true | alpha | 시험함: 끈 채로는 파싱되는 객체가 없는 초안도 노트를 받지 않고 기록이 전과 같은 바이트이고, 켜고 JSON을 말한 질문이면 끝 객체가 없거나 파싱이 안 되는 초안이 노트 하나와 실행 한 번을 받으며, 객체가 파싱되는 초안·JSON을 말하지 않은 질문·경보 조사는 받지 않고, 어느 노트 뒤의 실행이 초안에 있던 객체를 쓰지 않으면 그 초안을 남깁니다(단위 시험, 모델을 대신 세운 Claude 구독의 AI Chat 턴). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeEndedFirst` | true | alpha | 시험함: 끈 채로는 조건이 전과 같고, 켜면 검사가 먼저 돌아 끝난 주 원인을 찾지 않으면 gate가 `nothing`이며 찾았는데 호출이 없으면 `ended_missed`가 기록되고 구독에서는 노트가 나가기 전까지 첫 실행의 턴 한도가 둘 낮습니다(단위 시험, 모델을 대신 세운 구독 턴). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가. API 키 루프는 마지막 단계를 초안 몫으로 두므로 거기서는 순서만 바뀝니다 |
 | `ai.causeJsonQuotes` | true | alpha | 시험함: 끈 채로는 채팅의 시스템 프롬프트가 전과 같은 바이트이고, 원인 모드와 함께 켜면 일반 프롬프트의 증거 줄 뒤에 한 줄이 한 번 붙습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeJsonFirst` | true | alpha | 시험함: 끈 채로는 초안이 바로 답으로 남고, 켜면 끝 객체를 잃은 노트 뒤 실행이 객체 노트를 한 번 받아 그 답이 남으며, 호출이 둘 남지 않았거나 객체 노트를 이미 줬으면 초안이 남습니다(단위 시험, 모델을 대신 세운 구독과 API 키의 AI Chat 턴). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |

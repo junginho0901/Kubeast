@@ -887,6 +887,8 @@ class Turn:
     json_state: str = ""  # that note's reason: broken or missing (recorded only when a note came)
     json_kept: bool = False  # ai.causeClosingJson: a run after a note lost the closing object and the draft stands (recorded only then)
     reserve_cut: bool = False  # ai.causeEndedFirst: the first run stopped at the limit the ended note's turns were kept from (recorded only then)
+    first_limit: Optional[int] = None  # ai.causeEndedFirst: the turn limit the first run of a Claude subscription had (recorded with first_stop)
+    first_stop: Optional[str] = None  # ai.causeEndedFirst: why that run ended: stop, max_turns or length
     ended_missed: bool = False  # ai.causeEndedFirst: an ended main cause was found and no model call was left for its note
     _step: Any = None
     _last: list = field(default_factory=list)
@@ -1086,14 +1088,18 @@ class Turn:
         self.note_gate = None
         return note_text([], self.offered, report=self.report, checks=cause_closing_json.line(kind, where))
 
-    def json_lost(self, draft: Optional[str], text: Optional[str]) -> bool:
+    def json_lost(self, draft: Optional[str], text: Optional[str], steps_left: Optional[int] = None) -> bool:
         """ai.causeClosingJson: whether the run after a note lost the closing object the draft it was given for had, so that
-        draft stands (a closing object is what the question asked for; a run that fails leaves the draft the same way)."""
+        draft stands (a closing object is what the question asked for; a run that fails leaves the draft the same way). With
+        ai.causeJsonFirst and `steps_left` of two or more while the closing object's note was not given, False: that note
+        comes first (note_before_answer) and the draft stands only when it cannot."""
         if not self.json_asked or not draft or not text:
             return False
         from app.services.ai import cause_closing_json
 
         if not cause_closing_json.on() or cause_closing_json.state(draft)[0] != "ok":
+            return False
+        if steps_left is not None and steps_left >= 2 and self._json_open() and cause_closing_json.first_on():
             return False
         return cause_closing_json.state(text)[0] != "ok"
 
@@ -1394,6 +1400,8 @@ class Turn:
             out["json_kept"] = True
         if self.reserve_cut:  # only with ai.causeEndedFirst on a Claude subscription
             out["reserve_cut"] = True
+        if self.first_stop is not None and self.first_limit is not None:  # only with ai.causeEndedFirst on a Claude subscription
+            out["reserve_limit"], out["first_stop"] = self.first_limit, self.first_stop
         if self.ended_missed:  # only with ai.causeEndedFirst
             out["ended_missed"] = True
         if note_turns_on():  # only with ai.causeNoteTurns
