@@ -254,3 +254,30 @@ def test_evidence_verbatim_is_in_a_cause_question_prompt_once_and_not_in_the_rul
     on = cause_mode.chat_turn(ASK, ALL_TOOLS).prompt
     assert on.count(prompts.EVIDENCE_VERBATIM_LINE) == 1 and on != off
     assert cause_prompt_lines.rules(chat=True) == ""
+
+
+# ---- ai.causeEndedNote: which rows are of the cause, by their kind ----------------------------------------------------
+
+
+def test_a_row_of_another_kind_with_a_name_that_starts_with_the_cause_is_not_of_it():
+    api = 'x\n\n{"cause": "Deployment/ns-1/api"}'
+    for kind in ("Deployment", "Service", "StatefulSet", "ConfigMap"):
+        assert ended.find(api, [issues(row("api-gateway", kind=kind, **GONE))]) is None, kind
+    assert ended.find(api, [issues(row("api-gateway-7c9d8b6f5-abcde", **GONE))]) is None
+    assert ended.find(api, [issues(row("api-7c9d8b6f5-abcde", **GONE))]) is not None
+    assert ended.find(api, [issues(row("api-7c9d8b6f5", kind="ReplicaSet", **GONE))]) is not None
+
+
+def test_a_pod_cause_is_kept_by_a_failing_row_of_its_owner_judged_by_the_owners_kind():
+    db = 'x\n\n{"cause": "Pod/ns-1/db-0"}'
+    mine = row("db-0", **GONE)
+    assert ended.find(db, [issues(mine)]) is not None
+    assert ended.find(db, [issues(mine, row("db", kind="StatefulSet"))]) is None
+    assert ended.find(db, [issues(mine, row("db", kind="StatefulSet", **GONE))]) is not None
+    assert ended.find(db, [issues(mine, row("db-proxy", kind="StatefulSet"))]) is not None  # not its owner
+    app = f'x\n\n{{"cause": "Pod/ns-1/{OLD_POD}"}}'
+    pod = row(OLD_POD, **GONE)
+    assert ended.find(app, [issues(pod, row("app-1-7c9d8b6f5", kind="ReplicaSet"))]) is None
+    assert ended.find(app, [issues(pod, row("app-1", kind="Deployment"))]) is None
+    assert ended.find(app, [issues(pod, row("app-1-7c9d8b6f5", kind="ReplicaSet", **GONE))]) is not None
+    assert ended.find(app, [issues(pod, row("other", kind="Deployment"))]) is not None
