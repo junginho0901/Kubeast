@@ -1099,7 +1099,8 @@ class Turn:
 
         if not cause_closing_json.on() or cause_closing_json.state(draft)[0] != "ok":
             return False
-        if steps_left is not None and steps_left >= 2 and self._json_open() and cause_closing_json.first_on():
+        if (steps_left is not None and steps_left >= 2 and text.strip() and self._json_open()
+                and cause_closing_json.first_on()):  # a text of white space gets no note: the draft stands
             return False
         return cause_closing_json.state(text)[0] != "ok"
 
