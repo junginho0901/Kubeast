@@ -1859,6 +1859,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_NO_NOTE
 
+  - it: turns the cause ended note switch on from its value
+    set:
+      ai.causeEndedNote: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_ENDED_NOTE
+          value: "true"
+
+  - it: renders no key for the cause ended note switch when it is null
+    set:
+      ai.causeEndedNote: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_ENDED_NOTE
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
