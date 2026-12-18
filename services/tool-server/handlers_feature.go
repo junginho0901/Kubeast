@@ -258,6 +258,9 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	if len(reply.Results) == 0 {
 		result["hint"] = "The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it)."
 	}
+	if emptyResultWhy() && len(reply.Results) == 0 {
+		result["empty_why"] = promEmptyWhy(ctx, headers, promql, isRange, start, end)
+	}
 	if resultDetails() {
 		window, emptyReason := "", ""
 		if isRange {
