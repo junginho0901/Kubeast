@@ -153,17 +153,27 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 	now, before, peak, peakBefore := map[string]float64{}, map[string]float64{}, map[string]float64{}, map[string]float64{}
 	limitNow, limitBefore := map[string]float64{}, map[string]float64{}
 	targets := map[string]string{}
+	// the restarts of a workload also count as the sum over its pods, each pod's count rounded first
+	nowSum, beforeSum := map[string]float64{}, map[string]float64{}
+	ofWorkload := map[string]bool{}
 	for _, s := range samples {
 		if !usable(s.Value) {
 			continue
 		}
-		key, target, _ := peakKey(check, s.Labels)
+		key, target, isWorkload := peakKey(check, s.Labels)
 		switch s.Labels[WindowLabel] {
 		case windowNow:
 			keepMax(now, key, s.Value)
 			targets[key] = target
+			ofWorkload[key] = isWorkload
+			if check == CheckRestarts {
+				nowSum[key] += math.Round(s.Value)
+			}
 		case windowBefore:
 			keepMax(before, key, s.Value)
+			if check == CheckRestarts {
+				beforeSum[key] += math.Round(s.Value)
+			}
 		case windowPeak:
 			keepMax(peak, key, s.Value)
 		case windowPeakBefore:
@@ -206,11 +216,25 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 				whole := math.Round(*b)
 				b = &whole
 			}
-			if countAnomalous(b, v) {
+			vSum := nowSum[k]
+			var bSum *float64
+			if s, ok := beforeSum[k]; ok {
+				bSum = &s
+			}
+			if countAnomalous(bSum, vSum) || countAnomalous(b, v) {
 				f.Verdict = VerdictAnomalous
 			}
-			compare(&f, b, v)
-			f.Summary = fmt.Sprintf("%g restarts in the window, %s", v, earlierText(b, "%g in the window before"))
+			compare(&f, bSum, vSum)
+			spread := ofWorkload[k] && (vSum != v || (b != nil && bSum != nil && *bSum != *b))
+			if spread {
+				earlier := NoEarlier
+				if b != nil && bSum != nil {
+					earlier = fmt.Sprintf("%g in the window before (at most %g in one)", *bSum, *b)
+				}
+				f.Summary = fmt.Sprintf("%g restarts in the window over its pods (at most %g in one), %s", vSum, v, earlier)
+			} else {
+				f.Summary = fmt.Sprintf("%g restarts in the window, %s", vSum, earlierText(bSum, "%g in the window before"))
+			}
 		case CheckMemoryNearLimit, CheckCPUThrottling:
 			threshold, span := ThrottleShare, spanWindow
 			if check == CheckMemoryNearLimit {

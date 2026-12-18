@@ -70,26 +70,36 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 	if metric == "" {
 		return "No series matched; the query names no metric with matchers, so whether the metric exists was not looked up. It read " + span + ". " + filtersWhy(promql)
 	}
-	lookback := "the store's last 5 minutes"
-	if isRange {
-		lookback += "; the window asked for may be earlier, and the metric may have had series then"
-	}
 	switch n := metricSeries(ctx, headers, metric); {
 	case n == 0:
-		return "In " + lookback + " the store holds no series named " + metric + ": it is not scraped now, or its name differs (prometheus_metrics finds names); it may have had series in an earlier window."
+		later := "it may have had series earlier."
+		if isRange {
+			later = "it may have had series earlier, in the window asked for too."
+		}
+		return "The store holds no series named " + metric + " in its last 5 minutes (the default lookback): it is not scraped now, or its name differs (prometheus_metrics finds names); " + later
 	case n > 0:
-		return fmt.Sprintf("The store holds %d series named %s now. None matched: a label name or value differs (prometheus_labels lists them), none had a sample in %s, or the query's comparison, and/unless or join filtered every series out. %s", n, metric, span, filtersWhy(promql))
+		reasons := "a label name or value differs (prometheus_labels lists them), none had a sample in " + span
+		if filtersOut.MatchString(stripPromStrings(promql)) {
+			reasons += ", or the query's comparison, and/unless or join filtered every series out"
+		}
+		return fmt.Sprintf("The store holds %d series named %s now. None matched: %s. %s", n, metric, reasons, filtersWhy(promql))
 	}
 	return "No series matched; whether " + metric + " exists in the store could not be read. It read " + span + ". " + filtersWhy(promql)
 }
 
 // filtersOut finds a comparison against a number, or a set or join operator, in a PromQL text: what can leave an empty answer
 // that is the answer.
-var filtersOut = regexp.MustCompile(`\)\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\}\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\s(and|or|unless)\s|\bon\s*\(|\bignoring\s*\(|\s(==|>=|<=|!=|>|<)\s+(bool\s+)?[-0-9.]`)
+var filtersOut = regexp.MustCompile(`\)\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\}\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\s(and|unless)\s|\bon\s*\(|\bignoring\s*\(|\s(==|>=|<=|!=|>|<)\s+[-0-9.]`)
+
+// promStringLiteral is a quoted PromQL string: "…", '…' or `…`, with backslash escapes in the first two.
+var promStringLiteral = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`[^`]*`")
+
+// stripPromStrings empties the quoted strings of a PromQL text, so a word or operator inside a matcher value is not read as one.
+func stripPromStrings(promql string) string { return promStringLiteral.ReplaceAllString(promql, `""`) }
 
 // filtersWhy says that a query with a filter can be empty because nothing passed it, which is then the answer.
 func filtersWhy(promql string) string {
-	if filtersOut.MatchString(promql) {
+	if filtersOut.MatchString(stripPromStrings(promql)) {
 		return "The query filters (a comparison or and/unless/on): when it asks which series pass, an empty answer is the answer."
 	}
 	return ""

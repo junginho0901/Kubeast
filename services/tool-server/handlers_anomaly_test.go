@@ -198,3 +198,46 @@ func TestAnomalyRank_TheMaskingTakesAPasswordInASummary(t *testing.T) {
 		t.Fatalf("masked: %s", masked)
 	}
 }
+
+func fitInput(findings int, withHighest bool) map[string]interface{} {
+	var fs []interface{}
+	for i := 0; i < findings; i++ {
+		fs = append(fs, map[string]interface{}{"check": "restarts", "target": fmt.Sprintf("Pod/web-%d-a-with-a-rather-long-generated-name", i), "verdict": "anomalous",
+			"summary": fmt.Sprintf("%d restarts in the window, 1 in the window before and some more words to fill the line", i+2), "before": 1, "now": i + 2, "ratio": i + 2})
+	}
+	reply := map[string]interface{}{"namespace": "shop", "findings": fs, "findings_total": findings, "normal": []interface{}{"memory", "cpu"}}
+	if withHighest {
+		var hs []interface{}
+		for i := 0; i < 6; i++ {
+			hs = append(hs, map[string]interface{}{"check": "cpu_throttling", "target": fmt.Sprintf("Deployment/normal-workload-%d", i), "value": 0.1, "span": "window", "threshold": 0.25})
+		}
+		reply["highest"] = hs
+	}
+	return reply
+}
+
+func TestFitAnomaliesCutsTheHighestValuesBeforeAFinding(t *testing.T) {
+	with := fitInput(12, true)
+	if full, _ := marshalOrdered(with, anomalyFirstKeys, anomalyLastKeys); len(full) <= anomalyRankChars {
+		t.Fatalf("the input must be over the limit: %d", len(full))
+	}
+	out, err := fitAnomalies(with)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out, `"verdict":"anomalous"`) != 12 || strings.Contains(out, `"highest":`) || !strings.Contains(out, `"highest_note"`) || strings.Contains(out, "findings_note") {
+		t.Fatalf("%d chars: %s", len(out), out)
+	}
+	// without highest the answer is what it was: the findings are cut as before and no highest_note shows
+	plain, err := fitAnomalies(fitInput(40, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain, "highest_note") || !strings.Contains(plain, "findings_note") || len(plain) > anomalyRankChars {
+		t.Fatalf("%d chars: %s", len(plain), plain)
+	}
+	short, _ := fitAnomalies(fitInput(2, true))
+	if !strings.Contains(short, `"highest":`) || strings.Contains(short, "highest_note") {
+		t.Fatalf("a short answer keeps highest: %s", short)
+	}
+}
