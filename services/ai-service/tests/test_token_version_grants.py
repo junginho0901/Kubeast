@@ -164,6 +164,27 @@ def test_an_outage_is_bridged_by_the_grants_of_an_answer_read_within_the_stale_w
     assert refused.value.status_code == 503
 
 
+@pytest.mark.parametrize("pause", [0.0, 2.0], ids=["the lookup is asked again", "the lookup waits out a pause"])
+def test_a_newer_marked_token_is_not_bridged_with_an_older_versions_grants(session, monkeypatch, pause):
+    """A permission taken away raised the version: an answer of the older version may hold a wider grant than the newer
+    token's person has, so the newer token gets 503 in an outage, the token of the answer's own version is bridged, and an
+    older one stays revoked."""
+    session.grants = {"matrix": {"c1": ("resource.pod.delete", "resource.*.read")}, "roles": {"c1": "Write"}, "namespaces": {}}
+    monkeypatch.setattr(security, "TOKEN_VERSION_FAILURE_PAUSE_SECONDS", pause)
+    older = _marked(session)
+    assert security.decode_access_token(older).has_permission_for_cluster("resource.pod.delete", "c1")
+    monkeypatch.setattr(security, "TOKEN_VERSION_CACHE_SECONDS", 0.0)
+    session.error = OSError("auth-service down")
+    # the token of the answer's own version is bridged (and starts the pause where there is one)
+    assert security.decode_access_token(older).has_permission_for_cluster("resource.pod.delete", "c1")
+    with pytest.raises(HTTPException) as newer:
+        security.decode_access_token(_marked(session, tv=4))
+    assert newer.value.status_code == 503, "WIDENED: a newer token took the older answer's grants"
+    with pytest.raises(HTTPException) as behind:
+        security.decode_access_token(_marked(session, tv=2))
+    assert behind.value.status_code == 401
+
+
 def test_an_outage_with_no_answer_that_had_grants_refuses_a_marked_token_as_503(session, monkeypatch):
     # the entry is made by a token that needs no grants: it has none to bridge with
     security.decode_access_token(_token(session.key))
