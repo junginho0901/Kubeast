@@ -18,7 +18,9 @@ const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
 const CLUSTER = 'default'
 const PW = 'E2e-grants-by-lookup1!'
-const GATE = /requires [a-z.*]+ permission in cluster/
+// Both refusals are k8s-service's own, made from the grants it took from the lookup: the read gate (handler.go) for a cluster
+// the person reaches without the permission, and the cluster middleware (cluster_middleware.go) for one they do not reach at all.
+const GATE = /requires [a-z.*]+ permission in cluster|no access to cluster/
 const stamp = () => Date.now().toString(36)
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
@@ -151,10 +153,12 @@ test('the token of an API key whose grants do not fit holds none, and k8s-servic
 
     // another service reads the key's grants from the lookup: the cluster the key names passes the read gate, one it does not name is refused by it
     const named = await gate(request, token)
-    expect(named.refusedByTheGate, `k8s-service's read gate refused the key on ${CLUSTER}: ${named.status}`).toBe(false)
+    expect(named.refusedByTheGate, `k8s-service refused the key on ${CLUSTER}, a cluster it names: ${named.status}`).toBe(false)
+    // a lookup that gave k8s-service no grants would refuse this cluster as well ("no access to cluster"), so a 200 or the cluster's own 403 proves it read them
+    expect([200, 403], 'past the gate, the cluster answers').toContain(named.status)
     const outside = await request.get('/api/v1/namespaces?cluster=self', { headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false })
     expect(outside.status(), 'a cluster outside the key').toBe(403)
-    expect(GATE.test(await outside.text()), 'refused by the gate, not by the cluster').toBe(true)
+    expect(GATE.test(await outside.text()), 'refused by k8s-service from the key\'s grants, not by the cluster').toBe(true)
     // what auth-service itself says the token holds is the key's cluster alone
     const me = await (await request.get('/api/v1/auth/me', { headers: bearer(token) })).json()
     expect(Object.keys(me.permissions_matrix)).toEqual([CLUSTER])
