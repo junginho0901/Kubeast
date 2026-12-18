@@ -2368,6 +2368,21 @@ tests:
       - notExists:
           path: data.AI_TRACE_INSIGHTS
 
+  - it: turns the empty result kube switch on from its value
+    set:
+      ai.emptyResultKube: true
+    asserts:
+      - equal:
+          path: data.AI_EMPTY_RESULT_KUBE
+          value: "true"
+
+  - it: renders no key for the empty result kube switch when it is false or null
+    set:
+      ai.emptyResultKube: null
+    asserts:
+      - notExists:
+          path: data.AI_EMPTY_RESULT_KUBE
+
   - it: turns the empty result read switch on from its value
     set:
       ai.emptyResultWhyRead: true

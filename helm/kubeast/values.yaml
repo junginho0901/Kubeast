@@ -1131,6 +1131,13 @@ ai:
   # Off: the line is the first step's.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   emptyResultWhyRead: false
+  # With ai.emptyResultWhy: the empty_why line of an empty metric, log or trace answer holds the namespace and the pod the query names
+  # against the cluster, as the person: a namespace the cluster does not have (with readable namespaces of a similar name), a pod that is
+  # not there (with the pods of the same workload now and when they were made), and a log store that labels its streams
+  # k8s_namespace_name where the selector wrote namespace. A namespace the person may not read is never named. At most two reads for one
+  # empty answer. Nothing without ai.emptyResultWhy. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  emptyResultKube: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
