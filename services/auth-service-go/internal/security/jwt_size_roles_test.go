@@ -182,12 +182,14 @@ func TestToken_FiftyUUIDClustersOfAllPermissionsSignInWithTheChartKey(t *testing
 }
 
 // The token of an API key or an OAuth grant with a Read ceiling (the Read list on each cluster it reaches), the chart's
-// key, UUID names: the full form passes 3800 bytes at one or two clusters (3819 and 3985 in the review), so past that it
-// carries the mark and the services read the key's grants from the lookup; at fifty clusters it is as small as any.
-// The sizes are logged; the investigator's token holds its read tools and carries no mark.
+// key, UUID names, and the ids a key (a UUID) and an OAuth grant ("oauth:" and a UUID) really have: the full form passes
+// 3800 bytes from the first cluster, so every such token carries the mark and the services read the key's grants from the
+// lookup; at fifty clusters it is as small as at one. A short made-up id would hide this (the akid is in the token: 31
+// characters fewer is 41 bytes, and one cluster then just fits). The sizes are logged; the investigator's token holds its
+// read tools and carries no mark.
 func TestToken_AKeyOrGrantTokenPastTheSizeIsMarkedAndSmall(t *testing.T) {
 	m := chartSizedManager(t)
-	for _, id := range []string{"key-1", "oauth:g1"} {
+	for _, id := range []string{uuid.NewString(), "oauth:" + uuid.NewString()} {
 		for _, n := range []int{1, 2, 3, 5, 50} {
 			perms, roles := grantsOf(n, []string{"Read"}, builtinLists())
 			full := oldFormSize(t, m, perms, roles)
@@ -197,9 +199,7 @@ func TestToken_AKeyOrGrantTokenPastTheSizeIsMarkedAndSmall(t *testing.T) {
 			}
 			claims, _ := m.ValidateToken(tok)
 			marked := auth.GrantsByLookup(claims)
-			// the full form is over 3800 bytes from the second cluster with this key and these names (the review measured
-			// 3819 bytes at one with a longer e-mail), so these are marked from there on and never past the size
-			if (n >= 2 && !marked) || len(tok) > MaxTokenBytes {
+			if !marked || len(tok) > MaxTokenBytes {
 				t.Fatalf("%s %d clusters: full form about %d bytes, token %d bytes, marked %v", id, n, full, len(tok), marked)
 			}
 			if got, _ := claims["akid"].(string); got != id {
