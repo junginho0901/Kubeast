@@ -1225,7 +1225,7 @@ async def session_chat_stream(
                 if json_keep:  # ai.causeClosingJson: the run after a note wrote no closing object, so the draft stands
                     keep_draft = True
                 if cause is not None:  # ai.causeNoteTurns: the run's turns and the condition that gives no note, for the record
-                    cause.count_run(cc_turn)
+                    cause.count_run(cc_turn, cumulative=True)
                     cause.skip_gate(waited=waited, cut=cut, keep_draft=keep_draft, empty=not cc_turn.text.strip())
                 note = (cause.note_before_answer(steps_left=steps_left, draft=cc_turn.text)
                         if waited and not cut and cc_turn.text.strip() and not keep_draft else None)

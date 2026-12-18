@@ -1971,6 +1971,36 @@ tests:
       - notExists:
           path: data.AI_CAUSE_JSON_FIRST
 
+  - it: turns the cause closing label switch on from its value
+    set:
+      ai.causeClosingLabel: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_CLOSING_LABEL
+          value: "true"
+
+  - it: renders no key for the cause closing label switch when it is null
+    set:
+      ai.causeClosingLabel: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_CLOSING_LABEL
+
+  - it: turns the cause ended said switch on from its value
+    set:
+      ai.causeEndedSaid: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_ENDED_SAID
+          value: "true"
+
+  - it: renders no key for the cause ended said switch when it is null
+    set:
+      ai.causeEndedSaid: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_ENDED_SAID
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:

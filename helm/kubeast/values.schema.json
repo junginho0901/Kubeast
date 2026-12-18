@@ -388,6 +388,8 @@
         "causeEndedFirst": {"$ref": "#/definitions/switch"},
         "causeJsonQuotes": {"$ref": "#/definitions/switch"},
         "causeJsonFirst": {"$ref": "#/definitions/switch"},
+        "causeClosingLabel": {"$ref": "#/definitions/switch"},
+        "causeEndedSaid": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

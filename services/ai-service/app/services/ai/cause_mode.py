@@ -608,7 +608,7 @@ def _shorten(text: str) -> str:
 
 # The conditions that give no note, as the record's `note_gate` names them (ai.causeNoteTurns).
 NOTE_GATES = ("steps_left", "failing", "not_offered", "max_notes", "not_waited", "cut", "keep_draft", "one_note", "lean",
-              "target_only", "nothing", "empty_draft", "no_note")
+              "target_only", "nothing", "empty_draft", "no_note", "ended_said")
 
 
 def note_turns_on() -> bool:
@@ -903,6 +903,10 @@ class Turn:
     first_limit: Optional[int] = None  # ai.causeEndedFirst: the turn limit the first run of a Claude subscription had (recorded with first_stop)
     first_stop: Optional[str] = None  # ai.causeEndedFirst: why that run ended: stop, max_turns or length
     ended_missed: bool = False  # ai.causeEndedFirst: an ended main cause was found and no model call was left for its note
+    ended_said: bool = False  # ai.causeEndedSaid: the draft's sentence on an ended main cause says it ended, so no note (recorded only then)
+    run_requests: list = field(default_factory=list)  # ai.causeEndedFirst: the model requests of each Claude Code run, in order (record only)
+    note_run_calls: int = 0  # ai.causeEndedFirst: the tool calls of the runs that came after a note (record only)
+    _tools_seen: int = 0
     _step: Any = None
     _last: list = field(default_factory=list)
 
@@ -1221,6 +1225,9 @@ class Turn:
         found = self._ended_found(draft)
         if found is None:
             return self._no_note("nothing")
+        if cause_ended_note.said_on() and self._ended_said(draft, found):
+            self.ended_said = True
+            return self._no_note("ended_said")
         if first:
             if steps_left < 2:
                 self.ended_missed = True  # an ended main cause, and no model call left for its note
@@ -1233,6 +1240,21 @@ class Turn:
         self.checked, self.noted_checks = True, [found.check]
         self._note_kind = "ended"
         return note_text([], self.offered, report=self.report, checks=found.line)
+
+    def _ended_said(self, draft: str, found: Any) -> bool:
+        """ai.causeEndedSaid: whether the draft's sentence on the main cause the ended note is for says it ended
+        (cause_ended_note.said_ended); False for a fault of the check, which leaves the note as it was."""
+        from app.services.ai import cause_ended_note
+
+        try:
+            got = self._read_ledger(draft)
+            text = got.bare if got is not None else draft
+            return bool(found.objects) and cause_ended_note.said_ended(text, found.objects[0])
+        except Exception as e:  # noqa: BLE001 - a fault of the check leaves the note as it was
+            from app.services.ai.debug_dump import log, safe_error
+
+            log.warning("the cause mode's ended-said check failed: %s", safe_error(e))
+            return False
 
     def _ended_found(self, draft: str) -> Any:
         """cause_ended_note.find for `draft` against the turn's calls, the hypotheses' main first; None for a fault of it."""
@@ -1268,9 +1290,19 @@ class Turn:
             self.note_gate = gate
         return True
 
-    def count_run(self, run: Any) -> None:
+    def count_run(self, run: Any, *, cumulative: bool = False) -> None:
         """One Claude Code run of the turn: the turns it counts (cc_turns), the model responses seen (turns) and its usage
-        lines, for the record (ai.causeNoteTurns only)."""
+        lines, for the record (ai.causeNoteTurns only). With ai.causeEndedFirst also each run's requests and the tool calls of a run that
+        came after a note (`cumulative`: the run's tool_calls counts the turn's calls so far, not its own)."""
+        from app.services.ai import cause_ended_note
+
+        if cause_ended_note.first_on():
+            tools = int(getattr(run, "tool_calls", 0) or 0)
+            own = max(0, tools - self._tools_seen) if cumulative else tools
+            self._tools_seen = tools
+            self.run_requests.append(len(getattr(run, "calls", None) or []))
+            if self.notes or self.json_notes:
+                self.note_run_calls += own
         if note_turns_on():
             self.turns_counted += int(getattr(run, "cc_turns", 0) or 0)
             self.turns_old += int(getattr(run, "turns", 0) or 0)
@@ -1434,6 +1466,12 @@ class Turn:
             out["pre_note"] = [dict(p) for p in self.pre_note]
         if self.ended_missed:  # only with ai.causeEndedFirst
             out["ended_missed"] = True
+        if self.ended_said:  # only with ai.causeEndedSaid
+            out["ended_said"] = True
+        if self.run_requests:  # only with ai.causeEndedFirst
+            out["run_requests"] = list(self.run_requests)
+            if self.notes or self.json_notes:
+                out["note_run_calls"] = self.note_run_calls
         if note_turns_on():  # only with ai.causeNoteTurns
             if self.note_gate and not self.notes and not self.json_notes:
                 out["note_gate"] = self.note_gate
@@ -1541,7 +1579,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
         prompt = prompt.replace(RULES, RULES + trace_rule, 1)
     from app.services.ai import cause_prompt_lines
 
-    if lines := cause_prompt_lines.rules(chat=True):  # ai.causeMetricsFallback, ai.causeReverted, ai.causeShortTail, ai.causeClosingObject
+    if lines := cause_prompt_lines.rules(chat=True):  # ai.causeMetricsFallback, ai.causeReverted, ai.causeShortTail, ai.causeClosingObject, ai.causeClosingLabel
         prompt = prompt.replace(RULES, RULES + lines, 1)
     if _read_scope_on():  # ai.causeReadScope: what a result does not show is written as inferred
         from app.services.ai import read_scope

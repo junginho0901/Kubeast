@@ -8,6 +8,10 @@
 - ai.causeClosingObject (AI_CAUSE_CLOSING_OBJECT, AI Chat only): the object a closing line the question asks for names as
   the cause is the one the text gives as the answer to what was asked, of the kind the question asks about.
 
+- ai.causeClosingLabel (AI_CAUSE_CLOSING_LABEL, AI Chat only): when the question asks to pick a label from a list for how an object
+  failed and none fits exactly, the label closest to the failure of the object the answer names; a label the list keeps for a
+  measurement or a value goes with an answer that names no failed object.
+
 Each needs the cause mode (AI_CAUSE_MODE) and is read with the one switch rule (app/services/switch.py), at each use. The
 lines name no object, no log text and no outcome."""
 from __future__ import annotations
@@ -38,6 +42,10 @@ def closing_object_on() -> bool:
 
 
 
+def closing_label_on() -> bool:
+    return _on("AI_CAUSE_CLOSING_LABEL")
+
+
 METRICS_FALLBACK = (
     "- When you need a metric and prometheus_query is not offered, or every call of it was refused or failed, say so in the "
     "first line of your answer. A latency percentile or a request rate can then come from traces_metrics when it is "
@@ -53,6 +61,11 @@ CLOSING_OBJECT = (
     "answer to what was asked, of the kind the question asks about; a failure you found beside it goes in the text only. "
     "The hypotheses block keeps all its entries.\n"
 )
+CLOSING_LABEL = (
+    "- When the question asks you to pick from a list the label for how an object failed and none fits exactly, pick the label "
+    "closest to the failure of the object you name. A label the list keeps for a measurement or a value goes only with an "
+    "answer that names no failed object.\n"
+)
 SHORT_TAIL_CALLS = "- Calls that do not depend on one another go out together in one step.\n"
 SHORT_TAIL_BLOCK = (
     "- Keep the closing block short: one sentence of at most 20 words for each hypothesis and a few words for \"blocked\". "
@@ -63,7 +76,7 @@ SHORT_TAIL_BLOCK = (
 
 def rules(*, chat: bool = False) -> str:
     """The lines of the switches that are on, to go after the mode's rules (cause_mode.RULES); "" with all of them off.
-    `chat`: AI Chat's, which also takes ai.causeClosingObject's line (an alert investigation's report has its rca block)."""
+    `chat`: AI Chat's, which also takes ai.causeClosingObject's line (an alert investigation's report has its rca block) and ai.causeClosingLabel's."""
     out = ""
     if metrics_fallback_on():
         out += METRICS_FALLBACK
@@ -73,6 +86,8 @@ def rules(*, chat: bool = False) -> str:
         out += SHORT_TAIL_CALLS
     if chat and closing_object_on():
         out += CLOSING_OBJECT
+    if chat and closing_label_on():
+        out += CLOSING_LABEL
     return out
 
 
