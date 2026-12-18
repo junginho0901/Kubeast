@@ -579,6 +579,15 @@ func (s *Service) prometheusViaProxyRead(ctx context.Context, info *promServiceI
 		return nil, err
 	}
 	req := rc.Get().AbsPath(info.proxyBase())
+	if method, path, form := promRequestShape(promPath); method == http.MethodPost {
+		req = rc.Post().AbsPath(info.proxyBase()).Suffix(path).SetHeader("Content-Type", "application/x-www-form-urlencoded").Body([]byte(form))
+		a := proxyGet(ctx, req)
+		if a.err != nil {
+			return nil, promProxyError(info, a)
+		}
+		rows, _, err := readPromAnswer(a.body, anyType)
+		return rows, err
+	}
 
 	// Parse promPath to separate the path and query parts
 	// e.g. "/api/v1/query?query=up" → subpath="/api/v1/query", params={"query": "up"}
