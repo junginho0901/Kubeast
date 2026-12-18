@@ -82,6 +82,7 @@ async def test_a_cut_first_run_leaves_the_flag_when_the_counter_checks_reserve_i
 
 # ---- ai.causeJsonFirst ----
 
+OBJECT_END = '{"root_cause": "Deployment/ns-1/app-1", "evidence": ["tail"]}'
 JSON_ENV = {**SWITCH, "AI_CAUSE_JSON_FIRST": "true"}
 
 
@@ -156,17 +157,26 @@ def test_the_record_keeps_the_text_before_an_ended_or_object_note_with_its_cut(m
     assert turn.note_before_answer(steps_left=5, draft=GOOD) is not None
     (one,) = turn.pre_note
     assert one == {"kind": "ended", "text": GOOD, "cut": False}
-    assert turn.record_checks()["pre_note"] == [one] if hasattr(turn, "record_checks") else True
-    long = "x" * (cause_mode.PRE_NOTE_CHARS + 5)
-    turn.pre_note.clear()
+    assert turn.record_checks()["pre_note"] == [one]
+
+
+def test_a_text_over_the_limit_keeps_its_first_and_last_parts_so_its_closing_object_stays(monkeypatch):
+    turn = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true", AI_CAUSE_ENDED_FIRST="true")
+    long = "first " + "x" * (cause_mode.PRE_NOTE_CHARS + 5) + "\n" + OBJECT_END
     turn._keep_pre_note("json", long)
-    assert len(turn.pre_note[0]["text"]) == cause_mode.PRE_NOTE_CHARS and turn.pre_note[0]["cut"] is True
+    (one,) = turn.pre_note
+    assert one["cut"] is True and one["text"].startswith("first ") and one["text"].endswith(OBJECT_END)
+    assert cause_mode.PRE_NOTE_GAP in one["text"] and len(one["text"]) <= cause_mode.PRE_NOTE_CHARS + len(cause_mode.PRE_NOTE_GAP)
+    exact = "y" * cause_mode.PRE_NOTE_CHARS
+    turn.pre_note.clear()
+    turn._keep_pre_note("ended", exact)
+    assert turn.pre_note[0] == {"kind": "ended", "text": exact, "cut": False}
 
 
 def test_no_text_is_kept_off_or_when_no_such_note_comes(monkeypatch):
     turn = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true")  # the switches of bundle 10 are off
     assert turn.note_before_answer(steps_left=5, draft=GOOD) is not None and turn.pre_note == []
-    assert "pre_note" not in str(turn.keep(GOOD))
+    assert "pre_note" not in turn.record_checks()
     on = a_turn(monkeypatch, AI_CAUSE_ENDED_NOTE="true", AI_CAUSE_ENDED_FIRST="true")
     assert on.note_before_answer(steps_left=5, draft="no cause named here") is None and on.pre_note == []
 

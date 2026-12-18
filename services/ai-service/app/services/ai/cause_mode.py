@@ -595,7 +595,16 @@ def tool_discovery_on() -> bool:
     return switch.env_on("AI_CAUSE_TOOL_DISCOVERY") and on()
 
 
-PRE_NOTE_CHARS = 8000  # the longest answer text the record keeps for a note
+PRE_NOTE_CHARS = 8000  # the longest answer text the record keeps for a note; a longer one keeps its first and last parts
+PRE_NOTE_HEAD = 3000  # of them the first part; the rest is the last part (where the closing object and the hypotheses block stand)
+PRE_NOTE_GAP = "\n[... cut ...]\n"
+
+
+def _shorten(text: str) -> str:
+    """`text` whole up to PRE_NOTE_CHARS, else its first PRE_NOTE_HEAD characters, a mark, and its last ones up to PRE_NOTE_CHARS in all."""
+    if len(text) <= PRE_NOTE_CHARS:
+        return text
+    return text[:PRE_NOTE_HEAD] + PRE_NOTE_GAP + text[-(PRE_NOTE_CHARS - PRE_NOTE_HEAD):]
 
 # The conditions that give no note, as the record's `note_gate` names them (ai.causeNoteTurns).
 NOTE_GATES = ("steps_left", "failing", "not_offered", "max_notes", "not_waited", "cut", "keep_draft", "one_note", "lean",
@@ -1082,13 +1091,13 @@ class Turn:
         return note
 
     def _keep_pre_note(self, kind: str, draft: Optional[str]) -> None:
-        """For the record only, with ai.causeEndedFirst or ai.causeJsonFirst: the text a note of that kind was given for, cut at
-        PRE_NOTE_CHARS with `cut` saying so, since the saved answer holds the last run's text alone."""
+        """For the record only, with ai.causeEndedFirst or ai.causeJsonFirst: the text a note of that kind was given for, kept whole
+        up to PRE_NOTE_CHARS, else its first and last parts with `cut` saying so, since the saved answer holds the last run's text alone."""
         from app.services.ai import cause_closing_json, cause_ended_note
 
         if not (cause_ended_note.first_on() or cause_closing_json.first_on()) or not draft:
             return
-        self.pre_note.append({"kind": kind, "text": draft[:PRE_NOTE_CHARS], "cut": len(draft) > PRE_NOTE_CHARS})
+        self.pre_note.append({"kind": kind, "text": _shorten(draft), "cut": len(draft) > PRE_NOTE_CHARS})
 
     def _json_note(self, steps_left: int, draft: Optional[str]) -> Optional[str]:
         """ai.causeClosingJson: the note for a draft that asked-for JSON does not end with (cause_closing_json.state), once; None
