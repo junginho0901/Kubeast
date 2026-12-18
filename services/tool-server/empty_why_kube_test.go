@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func withKube(t *testing.T) {
@@ -19,6 +21,7 @@ type kubeCluster struct {
 	namespaces []string
 	forbidden  []string
 	pods       []string // namespace/name/created
+	total      int      // when above the rows given, the total the pod page reports (more rows than it gave)
 }
 
 func (c *kubeCluster) install(t *testing.T) (kubectl *[][]string, store *[]*http.Request) {
@@ -59,7 +62,7 @@ func (c *kubeCluster) install(t *testing.T) (kubectl *[][]string, store *[]*http
 				}
 				items = append(items, `{"name":"`+f[1]+`","namespace":"`+f[0]+`","created_at":"`+f[2]+`"}`)
 			}
-			return 200, `{"items":[` + strings.Join(items, ",") + `],"total":` + itoa(len(items)) + `}`
+			return 200, `{"items":[` + strings.Join(items, ",") + `],"total":` + itoa(max(len(items), c.total)) + `}`
 		case "/logsearch/labels", "/namespaces/shop/logsearch/labels":
 			return 200, `{"values":["k8s_namespace_name","k8s_pod_name","app"]}`
 		case "/prometheus/query":
@@ -74,12 +77,12 @@ func (c *kubeCluster) install(t *testing.T) (kubectl *[][]string, store *[]*http
 func TestEmptyWhyKube_ARolledOutPodGivesTheCurrentPods(t *testing.T) {
 	withKube(t)
 	c := &kubeCluster{namespaces: []string{"shop"}, pods: []string{
-		"shop/web-7d9f8c6b5-new11/2026-12-19T01:00:00Z", "shop/web-7d9f8c6b5-new22/2026-12-19T01:00:05Z",
-		"shop/web-5c4b3a2d1-old99/2026-12-18T09:00:00Z", "shop/db-0/2026-12-01T00:00:00Z",
+		"shop/web-7d9f8c6b5-nqrst/2026-12-19T01:00:00Z", "shop/web-7d9f8c6b5-vwxz2/2026-12-19T01:00:05Z",
+		"shop/web-5c8b9d6f4-hjklm/2026-12-18T09:00:00Z", "shop/db-0/2026-12-01T00:00:00Z",
 	}}
 	_, store := c.install(t)
-	why := emptyWhyOf(t, `rate(http_requests_total{namespace="shop", pod="web-5c4b3a2d1-gone1"}[5m])`, false)
-	for _, want := range []string{"Kubernetes: ", "There is no pod named web-5c4b3a2d1-gone1 in the namespace shop now.", "Pods whose name holds web: web-7d9f8c6b5-new22 (created 2026-12-19T01:00:05Z)", "stays under it"} {
+	why := emptyWhyOf(t, `rate(http_requests_total{namespace="shop", pod="web-5c8b9d6f4-bcdfg"}[5m])`, false)
+	for _, want := range []string{"Kubernetes: ", "There is no pod named web-5c8b9d6f4-bcdfg in the namespace shop now.", "Pods whose name holds web: web-7d9f8c6b5-vwxz2 (created 2026-12-19T01:00:05Z)", "stays under it"} {
 		if !strings.Contains(why, want) {
 			t.Errorf("lacks %q: %s", want, why)
 		}
@@ -101,8 +104,8 @@ func TestEmptyWhyKube_ARolledOutPodGivesTheCurrentPods(t *testing.T) {
 // A pod that is there gets no Kubernetes line.
 func TestEmptyWhyKube_ALivePodSaysNothing(t *testing.T) {
 	withKube(t)
-	(&kubeCluster{namespaces: []string{"shop"}, pods: []string{"shop/web-7d9f8c6b5-new11/2026-12-19T01:00:00Z"}}).install(t)
-	if why := emptyWhyOf(t, `up{namespace="shop", pod="web-7d9f8c6b5-new11"}`, false); strings.Contains(why, "Kubernetes:") {
+	(&kubeCluster{namespaces: []string{"shop"}, pods: []string{"shop/web-7d9f8c6b5-nqrst/2026-12-19T01:00:00Z"}}).install(t)
+	if why := emptyWhyOf(t, `up{namespace="shop", pod="web-7d9f8c6b5-nqrst"}`, false); strings.Contains(why, "Kubernetes:") {
 		t.Fatal(why)
 	}
 }
@@ -210,5 +213,114 @@ func TestSelectorEqualities_ExactMatchersOnly(t *testing.T) {
 	got := selectorEqualities(`up{namespace="shop", pod=~"web-.*", job!="x", container="a,b"}`)
 	if got["namespace"] != "shop" || got["container"] != "a,b" || len(got) != 2 {
 		t.Fatalf("%v", got)
+	}
+}
+
+// A pod that is there is never said to be missing: the name is looked for in every row read, before the newest three
+// are chosen, and a list the store cut says nothing.
+func TestEmptyWhyKube_ThePodAskedForIsFoundAmongAllTheRows(t *testing.T) {
+	withKube(t)
+	c := &kubeCluster{namespaces: []string{"shop"}, pods: []string{
+		"shop/web-7d9f8c6b5-bcdfg/2026-12-01T00:00:00Z", // the oldest
+		"shop/web-7d9f8c6b5-hjklm/2026-12-19T01:00:00Z", "shop/web-7d9f8c6b5-nqrst/2026-12-19T01:00:01Z", "shop/web-7d9f8c6b5-vwxz2/2026-12-19T01:00:02Z",
+	}}
+	c.install(t)
+	why := emptyWhyOf(t, `up{namespace="shop", pod="web-7d9f8c6b5-bcdfg"}`, false)
+	if strings.Contains(why, "There is no pod named") {
+		t.Fatalf("a pod that is there, said missing: %s", why)
+	}
+	// more rows than were read: absence proves nothing
+	c.total = 80
+	why = emptyWhyOf(t, `up{namespace="shop", pod="web-7d9f8c6b5-zzzzz"}`, false)
+	if strings.Contains(why, "There is no pod named") {
+		t.Fatalf("a cut list said a pod missing: %s", why)
+	}
+	// and the missing pod of a whole list is still said
+	c.total = 0
+	if why = emptyWhyOf(t, `up{namespace="shop", pod="web-7d9f8c6b5-zzzzz"}`, false); !strings.Contains(why, "There is no pod named web-7d9f8c6b5-zzzzz in the namespace shop now.") {
+		t.Fatalf("control: %s", why)
+	}
+}
+
+// A name that is not of the shape Kubernetes gives never reaches kubectl, in a PromQL, a LogQL or a TraceQL text.
+func TestEmptyWhyKube_ANamespaceThatIsNotAnameNeverReachesKubectl(t *testing.T) {
+	withKube(t)
+	kubectl, _ := (&kubeCluster{namespaces: []string{"shop"}}).install(t)
+	for _, q := range []string{`up{namespace="--kubeconfig=/x"}`, `up{namespace="-A"}`, `up{namespace="a b"}`, `up{namespace="Shop"}`, `up{namespace="` + strings.Repeat("a", 64) + `"}`} {
+		if why := emptyWhyOf(t, q, false); strings.Contains(why, "Kubernetes:") {
+			t.Errorf("%s: %s", q, why)
+		}
+	}
+	if _, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": `{ resource.k8s.namespace.name = "-A" }`}, bearer()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{k8s_namespace_name="--server=x"} |= "e"`}, bearer()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := handleLogSearch(ctxFor("c1"), map[string]interface{}{"namespace": "--kubeconfig=/x", "text": "x"}, bearer()); err == nil {
+		t.Log("logsearch refused the argument elsewhere or read nothing")
+	}
+	for _, c := range *kubectl {
+		if strings.Contains(strings.Join(c, " "), "--kubeconfig=/x") || strings.Contains(strings.Join(c, " "), "-A") && has(c, "namespace") {
+			t.Errorf("a name of a query reached kubectl: %v", c)
+		}
+	}
+	if n := len(*kubectl); n != 0 {
+		t.Errorf("%d kubectl runs for names that are not names: %v", n, *kubectl)
+	}
+}
+
+// The similar-names search is a read of the budget, so a namespace that is not there and a grant limited to namespaces
+// cost two kubectl runs at the most, each within the read time.
+func TestEmptyWhyKube_TheSimilarNamesSearchIsInsideTheBudgetAndTheTime(t *testing.T) {
+	withKube(t)
+	var deadlines int
+	kubectlAsNoOne(t)
+	orig := kubectlExec
+	var calls [][]string
+	kubectlExec = func(ctx context.Context, args []string, _ *string) ([]byte, error) {
+		calls = append(calls, args)
+		if _, ok := ctx.Deadline(); ok {
+			deadlines++
+		}
+		a := verb(args)
+		if len(a) >= 3 && a[1] == "namespace" {
+			return []byte(`Error from server (NotFound): namespaces "shop-stagin" not found`), errors.New("exit 1")
+		}
+		return []byte("NAME\nshop-staging"), nil
+	}
+	t.Cleanup(func() { kubectlExec = orig })
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"available":true,"results":[]}` })
+	grant := ctxFor("c1", "shop-staging", "shop-staging-a", "shop-staging-b", "shop-staging-c")
+	out, err := handlePrometheusQuery(grant, map[string]interface{}{"promql": `up{namespace="shop-stagin"}`}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why, _ := decode(t, out)["empty_why"].(string); !strings.Contains(why, "The namespace shop-stagin is not in the cluster.") {
+		t.Fatalf("%s", out)
+	}
+	if len(calls) > 2 || deadlines != len(calls) {
+		t.Errorf("%d kubectl runs, %d with a time limit: %v", len(calls), deadlines, calls)
+	}
+}
+
+// The pod read has the read time too.
+func TestEmptyWhyKube_ThePodReadHasATimeLimit(t *testing.T) {
+	withKube(t)
+	was := whyReadTimeout
+	whyReadTimeout = 40 * time.Millisecond
+	t.Cleanup(func() { whyReadTimeout = was })
+	fakeKubectl(t, func(args []string) (string, error) { return "namespace/shop", nil })
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/pods/page") {
+			time.Sleep(300 * time.Millisecond)
+			return 200, `{"items":[],"total":0}`
+		}
+		return 200, `{"available":true,"results":[]}`
+	})
+	began := time.Now()
+	why := emptyWhyOf(t, `up{namespace="shop", pod="web-7d9f8c6b5-bcdfg"}`, false)
+	if strings.Contains(why, "There is no pod named") || time.Since(began) > 250*time.Millisecond {
+		t.Fatalf("after %s: %s", time.Since(began), why)
 	}
 }

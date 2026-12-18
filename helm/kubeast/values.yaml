@@ -1151,8 +1151,8 @@ ai:
   # traces_compare takes slow_trace_id and base_trace_id (two traces compared by
   # service and span name). Read as the person, masked, no new tool or route.
   # Nothing without a trace store. Off: as before.
-  # Stage: alpha, on in the measured install: it adds 541 characters to the two tools' descriptions and may add calls to a
-  # trace question; off by default in the tag build (docs/configuration.md "Stages of new values").
+  # Stage: alpha, on by default in this build: it adds 541 characters to the two tools' descriptions and may add calls to a
+  # trace question (docs/configuration.md "Stages of new values").
   traceInsights: true
   # With an alert store (features.alertStore): alerts_list takes routing=true,
   # which reads where the store sends alerts: its route tree (matchers,
