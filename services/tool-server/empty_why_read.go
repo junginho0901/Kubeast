@@ -211,7 +211,7 @@ func (w *whyReads) nameCandidates(metric string) ([]string, bool) {
 	}
 	var found []scored
 	for _, m := range reply.Metrics {
-		if m.Name == "" || m.Name == metric {
+		if m.Name == "" || m.Name == metric || !plainStoreName(m.Name) {
 			continue
 		}
 		if s := nameScore(m.Name, parts); s >= need {
@@ -260,7 +260,13 @@ func (w *whyReads) labelNames(metric string) ([]string, bool, bool) {
 		w.failed = true
 		return nil, false, false
 	}
-	return reply.Names, reply.Truncated, true
+	var names []string
+	for _, n := range reply.Names {
+		if plainStoreName(n) {
+			names = append(names, n)
+		}
+	}
+	return names, reply.Truncated, true
 }
 
 func clipSelector(s string) string {
@@ -329,7 +335,7 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 				}
 			}
 			out += "."
-		case allRead && !isRange && filtersOut.MatchString(stripPromStrings(promql)):
+		case allRead && !isRange && filtersOut.MatchString(stripPromStrings(promql)) && onlyCountedSelectors(promql, sels):
 			var each []string
 			for i, s := range sels {
 				each = append(each, fmt.Sprintf("%s: %d", clipSelector(s.text), counts[i]))
@@ -435,20 +441,14 @@ func tracesMoreWhy(ctx context.Context, headers http.Header, namespace, traceql 
 			q.Set(k, v)
 		}
 	}
-	path := "/traces/tags"
-	if namespace != "" {
-		path = "/namespaces/" + url.PathEscape(namespace) + path
-	}
-	w := newWhyReads(ctx, headers)
-	body, ok := w.get(path, q)
-	if !ok {
-		return " " + whyReadFailed
-	}
+	// the one read of the trace store goes through tracesGet, the only door that hides what a span says a model was asked
 	var reply struct {
 		Scopes    map[string][]string `json:"scopes"`
 		Truncated bool                `json:"truncated"`
 	}
-	if json.Unmarshal(body, &reply) != nil {
+	rctx, cancel := context.WithTimeout(ctx, whyReadTimeout)
+	defer cancel()
+	if _, done, err := tracesGet(rctx, headers, namespace, "/traces/tags", q, &reply); done || err != nil {
 		return " " + whyReadFailed
 	}
 	var missing []string
@@ -500,3 +500,44 @@ func logsearchEmptyWhy(ctx context.Context, headers http.Header, path string, q 
 	}
 	return base + " The same search without the text filter found no line either: a pod, workload or namespace name differs, or nothing was logged then (k8s_find_resource finds names)."
 }
+
+var (
+	promGroupList  = regexp.MustCompile(`\b(?:by|without|on|ignoring|group_left|group_right)\s*\([^)]*\)`)
+	promRangeBrack = regexp.MustCompile(`\[[^\]]*\]`)
+	promIdentifier = regexp.MustCompile(`[a-zA-Z_:][a-zA-Z0-9_:]*(\s*\()?`)
+	promWordsAlone = map[string]bool{"and": true, "or": true, "unless": true, "bool": true, "inf": true, "nan": true, "by": true, "without": true,
+		"on": true, "ignoring": true, "group_left": true, "group_right": true}
+)
+
+// onlyCountedSelectors says whether every metric the query reads is one of the counted selectors: a name written with no
+// braces (kube_x * on(pod) kube_y) is a selector that was not counted, and `offset` and `@` read another time than the
+// count does, so with any of them no confirming sentence is true. Quoted strings, the label lists of by, on, ignoring and
+// group_left, range brackets and function names are not metrics.
+func onlyCountedSelectors(promql string, counted []promSelector) bool {
+	text := promql
+	for _, s := range counted {
+		text = strings.ReplaceAll(text, s.text, " ")
+	}
+	text = stripPromStrings(text)
+	if strings.Contains(text, "@") || regexp.MustCompile(`\boffset\b`).MatchString(text) {
+		return false
+	}
+	text = promRangeBrack.ReplaceAllString(text, " ")
+	text = promGroupList.ReplaceAllString(text, " ")
+	for _, id := range promIdentifier.FindAllString(text, -1) {
+		if strings.HasSuffix(strings.TrimSpace(id), "(") {
+			continue // a function call
+		}
+		if !promWordsAlone[strings.ToLower(strings.TrimSpace(id))] {
+			return false
+		}
+	}
+	return true
+}
+
+var plainStoreNameRe = regexp.MustCompile(`^[A-Za-z_:][A-Za-z0-9_:.]{0,199}$`)
+
+// plainStoreName says a metric or label name the store gave is plain enough to put in a sentence the model reads: a name
+// of letters, digits, underscore, colon and dot, 200 characters at most (a name with spaces, quotes or a sentence in it
+// is left out).
+func plainStoreName(s string) bool { return plainStoreNameRe.MatchString(s) }
