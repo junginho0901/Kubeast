@@ -149,6 +149,9 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		if emptyResultWhyRead() {
 			result["empty_why"] = result["empty_why"].(string) + lokiMoreWhy(ctx, headers, namespace, logql, start, end)
 		}
+		if emptyResultWhyKube() {
+			result["empty_why"] = result["empty_why"].(string) + kubeWhy(ctx, headers, kubeInputFromLogQL(logql, namespace, kubeWindow(start, end)))
+		}
 	}
 	if truncated {
 		result["truncated"] = true

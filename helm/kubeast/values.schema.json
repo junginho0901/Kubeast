@@ -396,6 +396,7 @@
         "emptyResultWhy": {"$ref": "#/definitions/switch"},
         "storeWarnings": {"$ref": "#/definitions/switch"},
         "emptyResultWhyRead": {"$ref": "#/definitions/switch"},
+        "emptyResultKube": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
