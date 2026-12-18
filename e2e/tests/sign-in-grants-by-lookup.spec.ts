@@ -99,7 +99,8 @@ test('a person holding every key of the catalog signs in with a token that holds
     expect([200, 403], 'past the gate, the cluster answers').toContain(held.status)
     const lacking = await gate(request, littleToken)
     expect(lacking.status).toBe(403)
-    expect(lacking.refusedByTheGate, 'the gate stops a person without the read permission').toBe(true)
+    const lackingText = await request.get(`/api/v1/namespaces?cluster=${CLUSTER}`, { headers: { Authorization: `Bearer ${littleToken}` }, failOnStatusCode: false })
+    expect(await lackingText.text(), 'the gate names the missing permission: the token still has its grants, so it is not "no access"').toMatch(/requires [a-z.*]+ permission in cluster/)
 
     // a cluster the person holds no grant on is theirs no more than before
     const other = await request.get('/api/v1/namespaces?cluster=self', { headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false })
@@ -142,6 +143,9 @@ test('the token of an API key whose grants do not fit holds none, and k8s-servic
     userId = await createUser(request, admin, email, member.id)
     const put = await request.put(`/api/v1/auth/admin/users/${userId}/cluster-roles/${CLUSTER}`, { headers: bearer(admin), data: { role: roleName } })
     expect(put.status(), `grant: ${await put.text()}`).toBe(200)
+    // the person holds `self` too, so a refusal of `self` for the key's token is the key's cluster list and not the person's lack of a grant
+    const putSelf = await request.put(`/api/v1/auth/admin/users/${userId}/cluster-roles/self`, { headers: bearer(admin), data: { role: roleName } })
+    expect(putSelf.status(), `grant self: ${await putSelf.text()}`).toBe(200)
     const user = await login(request, email, PW)
     const created = await request.post('/api/v1/auth/api-keys', { headers: bearer(user), data: { name: 'e2e catalog', expires_in_days: 1, cluster_ids: [CLUSTER], role_ceiling: 'Write' } })
     expect(created.status(), `key: ${await created.text()}`).toBe(201)
@@ -158,7 +162,7 @@ test('the token of an API key whose grants do not fit holds none, and k8s-servic
     expect([200, 403], 'past the gate, the cluster answers').toContain(named.status)
     const outside = await request.get('/api/v1/namespaces?cluster=self', { headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false })
     expect(outside.status(), 'a cluster outside the key').toBe(403)
-    expect(GATE.test(await outside.text()), 'refused by k8s-service from the key\'s grants, not by the cluster').toBe(true)
+    expect(await outside.text(), 'refused as outside the key\'s clusters, though the person holds `self`').toMatch(/no access to cluster/)
     // what auth-service itself says the token holds is the key's cluster alone
     const me = await (await request.get('/api/v1/auth/me', { headers: bearer(token) })).json()
     expect(Object.keys(me.permissions_matrix)).toEqual([CLUSTER])
