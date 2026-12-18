@@ -256,3 +256,46 @@ func oldFormSize(t *testing.T, m *JWTManager, perms auth.PermissionMatrix, roles
 	}
 	return len(s)
 }
+
+// Real cluster ids are slugs of the display name ("default", "self", "prod"), not UUIDs. This measures the full form and
+// the token a sign-in carries for Write and Read mixed over such ids, and asserts that the token passes the signer's
+// limit in no case and carries the mark exactly when the full form does not fit. The sizes are logged, not asserted.
+func TestToken_SlugClusterIDsWriteAndReadMixedSizes(t *testing.T) {
+	m := chartSizedManager(t)
+	lists := builtinLists()
+	cases := []struct {
+		name  string
+		roles map[string]string // cluster id -> role name
+	}{
+		{"default W + self R", map[string]string{"default": "Write", "self": "Read"}},
+		{"default R + self R", map[string]string{"default": "Read", "self": "Read"}},
+		{"default W + self R + prod W", map[string]string{"default": "Write", "self": "Read", "prod": "Write"}},
+		{"default W + self R + prod R", map[string]string{"default": "Write", "self": "Read", "prod": "Read"}},
+		{"default R + self R + prod R", map[string]string{"default": "Read", "self": "Read", "prod": "Read"}},
+		{"default W + self W + prod W", map[string]string{"default": "Write", "self": "Write", "prod": "Write"}},
+		{"5 slugs W R W R W", map[string]string{"default": "Write", "self": "Read", "prod": "Write", "beta": "Read", "alpha": "Write"}},
+	}
+	for _, c := range cases {
+		perms, roles := auth.PermissionMatrix{}, map[string]string{}
+		for id, r := range c.roles {
+			perms[id], roles[id] = lists[r], r
+		}
+		full := oldFormSize(t, m, perms, roles)
+		tok, err := m.CreateToken("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, nil, 1)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		claims, err := m.ValidateToken(tok)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		marked := auth.GrantsByLookup(claims)
+		if len(tok) > MaxTokenBytes {
+			t.Fatalf("%s: token %d bytes passes %d", c.name, len(tok), MaxTokenBytes)
+		}
+		if marked != (full > MaxTokenBytes) {
+			t.Fatalf("%s: full form %d bytes, marked %v", c.name, full, marked)
+		}
+		t.Logf("SLUGSIZE | %-30s | full form %d B | token %d B | marked %v", c.name, full, len(tok), marked)
+	}
+}
