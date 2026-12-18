@@ -121,3 +121,87 @@ def test_a_result_that_is_not_text_is_not_counted(monkeypatch):
     turn = _turn(monkeypatch)
     turn.note_result("x", None, None, 1000)
     assert "result_chars" not in turn.record_checks()
+
+
+# ---- the brief's record (K12-4): cut always written, room, current_pods -----------------------------------------------
+
+from app.services.ai import cause_brief  # noqa: E402
+from tests import cause_brief_fixtures as fx  # noqa: E402
+from tests.test_cause_aifix12 import _brief_doc  # noqa: E402
+from tests.test_cause_brief_path import run as run_brief  # noqa: E402
+
+CURRENT = "AI_CAUSE_CURRENT_STATE_FIRST"
+
+
+def _first_state():
+    return next(iter(fx.states()))
+
+
+def test_room_is_the_one_expression_fit_uses():
+    for limit in (100, 2500, 6000, 12000):
+        assert cause_brief._room(limit) == max(200, limit - cause_brief._WRAP - 8)
+
+
+def test_a_brief_within_its_limit_records_an_empty_cut_and_the_room(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    brief, _ = run_brief(_first_state(), "081", "what is wrong in the cluster?", True, 12000)
+    assert brief.record["given"] is True
+    assert brief.record["cut"] == "" and brief.record["room"] == cause_brief._room(12000)
+    assert len(brief.text) <= brief.record["room"]
+
+
+def test_a_brief_over_its_limit_records_the_steps_in_order(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv(CURRENT, "true")
+    state = _first_state()
+    big, _ = run_brief(state, "081", "what is wrong in the cluster?", True, 12000)
+    limit = max(len(big.text) // 2, 600)
+    small, _ = run_brief(state, "081", "what is wrong in the cluster?", True, limit)
+    assert small.record["cut"] and small.record["room"] == cause_brief._room(limit)
+    assert small.record["cut"].split(", ")[0] in ("candidates' current pods beyond three", "symptoms", "the links' words")
+    assert len(small.text) <= small.record["room"]
+
+
+def test_the_text_is_the_same_with_the_record_written_or_not(monkeypatch):
+    # the record is made from fit's own return values: the text is fit's text, the room is the limit less the wrap
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    state = _first_state()
+    a, _ = run_brief(state, "081", "what is wrong in the cluster?", True, 6000)
+    b, _ = run_brief(state, "081", "what is wrong in the cluster?", True, 6000)
+    assert a.text == b.text and a.record == b.record
+
+
+def test_current_pods_counts_the_tables_the_doc_holds():
+    rows = [f"web-{i} 1/1 Running on n{i}" for i in range(6)] + ["and 3 more"]
+    doc = _brief_doc(rows)
+    assert cause_brief._current_pods_record(doc, "") == {"candidates": 2, "rows": 12, "shortened": False}
+    assert cause_brief._current_pods_record(doc, "symptoms, candidates' current pods beyond three")["shortened"] is True
+    assert cause_brief._current_pods_record({"candidates": [{"context": "not read"}, {"id": "x"}]}, "") == {"candidates": 0, "rows": 0, "shortened": False}
+
+
+def test_current_pods_is_in_the_record_only_with_the_switch(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    state = _first_state()
+    monkeypatch.delenv(CURRENT, raising=False)
+    off, _ = run_brief(state, "081", "what is wrong in the cluster?", True, 12000)
+    assert "current_pods" not in off.record
+    monkeypatch.setenv(CURRENT, "true")
+    on, _ = run_brief(state, "081", "what is wrong in the cluster?", True, 12000)
+    pods = on.record["current_pods"]
+    assert set(pods) == {"candidates", "rows", "shortened"} and pods["shortened"] is False and pods["candidates"] >= 0
+
+
+def test_a_brief_that_was_not_given_has_no_cut_or_room(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    plan = cause_brief.Plan("what is wrong in the cluster?", ("issues",), changes_view=True, now=fx.NOW, clock=lambda: 0.0)
+    brief = plan.brief(12000)
+    assert brief.record["given"] is False and not {"cut", "room", "current_pods"} & set(brief.record)
+
+
+def test_the_cause_checks_output_carries_the_brief_record(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    turn = cause_mode.chat_turn(ASK, ALL_TOOLS)
+    brief, _ = run_brief(_first_state(), "081", "what is wrong in the cluster?", True, 12000)
+    turn.brief = brief.record
+    usage = cause_mode.with_axes({}, turn)
+    assert usage["cause_brief"]["cut"] == "" and usage["cause_brief"]["room"] == brief.record["room"]
