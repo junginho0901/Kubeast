@@ -44,8 +44,8 @@ type SessionState struct {
 // GrantsByLookupClaim is the claim ("gl": 1) of a sign-in token whose grants did not fit the 3800 bytes a browser cookie
 // leaves it: the token then holds no permissions ("permissions": {}, no "roles", no "ns"), and a service takes them from
 // the answer of its token-version lookup (SessionState.Grants), which it makes for the user every
-// TokenVersionCacheTTL anyway. Only a sign-in token carries it; an API key's token, an OAuth grant's and the
-// investigator's keep their grants inside.
+// TokenVersionCacheTTL anyway. A sign-in token and the token of an API key or an OAuth grant (its answer is the key's or
+// the grant's, cached by "akid") carry it when they do not fit; the investigator's keeps its grants inside.
 const GrantsByLookupClaim = "gl"
 
 // TokenGrants is the permission matrix, the cluster roles ("roles" claim) and the namespaces ("ns" claim) of a person,
@@ -57,11 +57,8 @@ type TokenGrants struct {
 }
 
 // GrantsByLookup reports whether claims mark a token whose grants are read from the lookup: a sign-in token with the
-// claim. A token of an API key or a system principal never is, whatever it says.
+// claim. A token of a system principal never is, whatever it says.
 func GrantsByLookup(claims map[string]any) bool {
-	if akid, _ := claims["akid"].(string); akid != "" {
-		return false
-	}
 	if sys, _ := claims["sys"].(string); sys != "" {
 		return false
 	}

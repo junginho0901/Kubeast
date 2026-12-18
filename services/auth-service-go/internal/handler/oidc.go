@@ -527,27 +527,12 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	h.syncTeams(r, user, claims)
 
-	permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
+	_, grants, err := h.userGrants(r.Context(), user)
 	if err != nil {
 		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
 		return
 	}
-	matrix, err := h.buildPermissionMatrix(r.Context(), user.ID, permissions)
-	if err != nil {
-		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
-		return
-	}
-	clusterRoles, err := h.repo.ListUserClusterRoleNames(r.Context(), user.ID)
-	if err != nil {
-		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
-		return
-	}
-	namespaces, err := h.repo.ListUserClusterNamespaces(r.Context(), user.ID)
-	if err != nil {
-		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
-		return
-	}
-	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, matrix, clusterRoles, namespaces, user.TokenVersion)
+	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion)
 	if errors.Is(err, security.ErrTokenTooLarge) {
 		h.oidcFail(w, r, "token_too_large", claims.Email, err)
 		return

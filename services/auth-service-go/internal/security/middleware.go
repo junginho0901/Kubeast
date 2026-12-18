@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -136,8 +138,48 @@ func AuthMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieN
 	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, false, firstGrants(grants))
 }
 
-// GrantsLookup reads what a sign-in token marked auth.GrantsByLookupClaim may do (handler.AuthHandler.SignInGrants).
-type GrantsLookup func(ctx context.Context, userID string) (auth.TokenGrants, error)
+// GrantsLookup reads what a token marked auth.GrantsByLookupClaim may do (handler.AuthHandler.TokenGrants): a person's,
+// or, with akid, those of the token the API key or OAuth grant akid made; tv is the token's version, which a cache of the
+// reads is keyed by.
+type GrantsLookup func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error)
+
+// GrantsCacheTTL is how long CachedGrants keeps what it read: as long as the other services keep the token-version answer.
+const GrantsCacheTTL = 30 * time.Second
+
+// CachedGrants keeps what lookup read for GrantsCacheTTL by person, key and token version, so a marked token's requests to
+// auth-service's own routes do not each read the database; a new version (a grant changed) reads again at once. A read
+// that failed is not kept.
+func CachedGrants(lookup GrantsLookup, ttl time.Duration) GrantsLookup {
+	type kept struct {
+		grants auth.TokenGrants
+		until  time.Time
+	}
+	var mu sync.Mutex
+	entries := map[string]kept{}
+	return func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error) {
+		key := userID + "|" + akid + "|" + strconv.Itoa(tv)
+		now := time.Now()
+		mu.Lock()
+		if e, ok := entries[key]; ok && now.Before(e.until) {
+			mu.Unlock()
+			return e.grants, nil
+		}
+		mu.Unlock()
+		grants, err := lookup(ctx, userID, akid, tv)
+		if err != nil {
+			return auth.TokenGrants{}, err
+		}
+		mu.Lock()
+		for k, e := range entries {
+			if !now.Before(e.until) {
+				delete(entries, k)
+			}
+		}
+		entries[key] = kept{grants: grants, until: now.Add(ttl)}
+		mu.Unlock()
+		return grants, nil
+	}
+}
 
 func firstGrants(g []GrantsLookup) GrantsLookup {
 	if len(g) == 0 {
@@ -268,7 +310,8 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 				// the token holds none of its grants: only what the database says counts, none of it joined with the token's
 				payload.Perms, payload.Roles, payload.Namespaces = auth.PermissionMatrix{}, nil, nil
 				if grantsFor != nil {
-					grants, err := grantsFor(r.Context(), userID)
+					tv, _ := claims["tv"].(float64)
+					grants, err := grantsFor(r.Context(), userID, akid, int(tv))
 					if err != nil {
 						auth.RefuseSessionUnreadable(w)
 						return

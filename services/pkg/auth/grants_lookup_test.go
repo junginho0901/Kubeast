@@ -83,8 +83,9 @@ func TestGrantsByLookup_ClaimTable(t *testing.T) {
 		{"another number", map[string]any{"gl": float64(2)}, false},
 		{"a string", map[string]any{"gl": "1"}, false},
 		{"false", map[string]any{"gl": false}, false},
-		{"an API key's token never is", map[string]any{"gl": float64(1), "akid": "key-1"}, false},
-		{"an OAuth grant's token never is", map[string]any{"gl": float64(1), "akid": "oauth:g1"}, false},
+		{"an API key's token is, when marked", map[string]any{"gl": float64(1), "akid": "key-1"}, true},
+		{"an OAuth grant's token is, when marked", map[string]any{"gl": float64(1), "akid": "oauth:g1"}, true},
+		{"a token of a key with no mark is not", map[string]any{"akid": "key-1"}, false},
 		{"a system token never is", map[string]any{"gl": float64(1), "sys": "investigator"}, false},
 	} {
 		if got := GrantsByLookup(c.claims); got != c.want {
@@ -144,20 +145,58 @@ func TestValidate_TheNextAnswersGrantsReplaceTheOldOnes(t *testing.T) {
 	}
 }
 
-// Condition 2.
-func TestValidate_ATokenOfAKeyOrTheInvestigatorNeverTakesGrantsFromTheAnswer(t *testing.T) {
+// Condition 2: the token of a key or an OAuth grant takes the answer's grants only when it is marked, as the answer
+// for its akid (which auth-service makes of the key's row as exchange does), cached by user and akid; one with no mark
+// keeps its own, and the investigator's token (sys) is never read through the lookup.
+func TestValidate_AMarkedKeyTokenTakesTheAnswersGrantsAndAnUnmarkedOneKeepsItsOwn(t *testing.T) {
 	j := newJWKSServer(t, "k1")
 	s := newGrantsServer(t, 3, answerGrants)
 	v := s.validator(j, 30*time.Second, 5*time.Minute)
-	for _, extra := range []jwt.MapClaims{{"akid": "key-1"}, {"akid": "oauth:g1"}} {
-		extra["permissions"] = map[string][]string{"c9": {"menu.dashboard"}}
-		p, err := v.Validate(lookupMarkedToken(t, j, extra))
+	for _, akid := range []string{"key-1", "oauth:g1"} {
+		forged := map[string][]string{"c9": {"*"}}
+		p, err := v.Validate(lookupMarkedToken(t, j, jwt.MapClaims{"akid": akid, "permissions": forged}))
 		if err != nil {
-			t.Fatalf("%v: %v", extra, err)
+			t.Fatalf("%s: %v", akid, err)
 		}
-		if len(p.Perms) != 1 || !p.Perms.HasForCluster("menu.dashboard", "c9") || p.Perms.HasForCluster("menu.dashboard", "c1") {
-			t.Fatalf("%v: the token keeps its own grants and takes none from the answer: %v", extra, p.Perms)
+		if len(p.Perms) != 2 || !p.Perms.HasForCluster("resource.pod.read", "c1") || p.Perms.HasForCluster("anything", "c9") {
+			t.Fatalf("%s: only the answer's grants: %v", akid, p.Perms)
 		}
+		own := signClaims(t, j.key, "k1", jwt.MapClaims{"tv": 3, "akid": akid, "permissions": map[string][]string{"c9": {"menu.dashboard"}}})
+		p, err = v.Validate(own)
+		if err != nil || len(p.Perms) != 1 || !p.Perms.HasForCluster("menu.dashboard", "c9") || p.Perms.HasForCluster("menu.dashboard", "c1") {
+			t.Fatalf("%s: a token with no mark keeps its own: %v %v", akid, err, p.Perms)
+		}
+	}
+	// a key's answer is kept apart from the person's: the sign-in token of the same user asks for itself
+	before := s.calls.Load()
+	if _, err := v.Validate(lookupMarkedToken(t, j, nil)); err != nil || s.calls.Load() != before+1 {
+		t.Fatalf("the person's own entry: %v lookups %d", err, s.calls.Load()-before)
+	}
+	// an OAuth grant's token is asked about at each request, a key's from the cache
+	oauthToken := lookupMarkedToken(t, j, jwt.MapClaims{"akid": "oauth:g2"})
+	before = s.calls.Load()
+	_, _ = v.Validate(oauthToken)
+	_, _ = v.Validate(oauthToken)
+	if s.calls.Load() != before+2 {
+		t.Fatalf("OAuth token lookups %d", s.calls.Load()-before)
+	}
+	keyToken := lookupMarkedToken(t, j, jwt.MapClaims{"akid": "key-2"})
+	before = s.calls.Load()
+	_, _ = v.Validate(keyToken)
+	_, _ = v.Validate(keyToken)
+	if s.calls.Load() != before+1 {
+		t.Fatalf("key token lookups %d", s.calls.Load()-before)
+	}
+}
+
+func TestValidate_ASystemTokenIsNeverReadThroughTheLookupWhateverItSays(t *testing.T) {
+	j := newJWKSServer(t, "k1")
+	s := newGrantsServer(t, 3, answerGrants)
+	v := s.validator(j, 30*time.Second, 5*time.Minute)
+	tok := signClaims(t, j.key, "k1", jwt.MapClaims{"tv": 3, "sys": "investigator", "gl": 1, "permissions": map[string][]string{"c9": {"menu.dashboard"}}})
+	p, err := v.Validate(tok)
+	if err != nil || len(p.Perms) != 1 || !p.Perms.HasForCluster("menu.dashboard", "c9") {
+		t.Fatalf("%v %v", err, p.Perms)
 	}
 }
 

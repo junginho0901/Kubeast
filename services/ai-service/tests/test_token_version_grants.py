@@ -75,8 +75,9 @@ def test_grants_by_lookup_claim_table():
     assert not security.grants_by_lookup({"gl": 2})
     assert not security.grants_by_lookup({"gl": "1"})
     assert not security.grants_by_lookup({"gl": False})
-    assert not security.grants_by_lookup({"gl": 1, "akid": "key-1"})
-    assert not security.grants_by_lookup({"gl": 1, "akid": "oauth:g1"})
+    assert security.grants_by_lookup({"gl": 1, "akid": "key-1"})
+    assert security.grants_by_lookup({"gl": 1, "akid": "oauth:g1"})
+    assert not security.grants_by_lookup({"akid": "key-1"})
     assert not security.grants_by_lookup({"gl": 1, "sys": "investigator"})
 
 
@@ -120,10 +121,17 @@ def test_the_next_answers_grants_replace_the_old_ones(session, monkeypatch):
 
 
 # condition 2
-def test_a_token_of_a_key_never_takes_grants_from_the_answer(session):
+def test_a_marked_key_token_takes_the_answers_grants_and_an_unmarked_one_keeps_its_own(session):
     for akid in ("key-1", "oauth:g1"):
-        payload = security.decode_access_token(_marked(session, akid=akid, permissions={"c9": ["menu.dashboard"]}))
-        assert set(payload.matrix) == {"c9"}, akid
+        marked = security.decode_access_token(_marked(session, akid=akid, permissions={"c9": ["*"]}))
+        assert set(marked.matrix) == {"c1", "c2"} and marked.api_key_id == akid, akid
+        own = security.decode_access_token(_token(session.key, akid=akid, permissions={"c9": ["menu.dashboard"]}))
+        assert set(own.matrix) == {"c9"}, akid
+
+
+def test_a_system_token_is_never_read_through_the_lookup(session):
+    payload = security.decode_access_token(_marked(session, sys="investigator", permissions={"c9": ["menu.dashboard"]}))
+    assert set(payload.matrix) == {"c9"}
 
 
 def test_a_token_with_no_mark_keeps_its_own_grants(session):

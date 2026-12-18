@@ -80,7 +80,7 @@ func TestADatabaseThatCannotBeReadRefusesWith503AndSignsNobodyOut(t *testing.T) 
 	t.Run("a read of the person's access", func(t *testing.T) {
 		for _, fails := range []string{
 			"SELECT permission FROM role_permissions",
-			"SELECT cluster_id, role_id, namespaces FROM user_cluster_roles",
+			"LEFT JOIN role_permissions rp",
 			"FROM user_cluster_roles ucr JOIN roles ro",
 			"namespaces IS NOT NULL",
 		} {

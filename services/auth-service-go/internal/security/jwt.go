@@ -156,10 +156,7 @@ func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions a
 	if !errors.Is(err, ErrTokenTooLarge) {
 		return token, err
 	}
-	delete(claims, "roles")
-	delete(claims, "ns")
-	claims["permissions"] = map[string]any{}
-	claims[auth.GrantsByLookupClaim] = 1
+	markWithoutGrants(claims)
 	return m.sign(claims)
 }
 
@@ -169,10 +166,26 @@ func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions a
 func (m *JWTManager) CreateAPIKeyToken(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, apiKeyID string) (string, error) {
 	claims := m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, time.Time{})
 	claims["akid"] = apiKeyID
+	var header map[string]any
 	if strings.HasPrefix(apiKeyID, "oauth:") {
-		return m.signWith(claims, map[string]any{OAuthTokenHeader: OAuthTokenHeaderValue})
+		header = map[string]any{OAuthTokenHeader: OAuthTokenHeaderValue}
 	}
-	return m.sign(claims)
+	token, err := m.signWith(claims, header)
+	if !errors.Is(err, ErrTokenTooLarge) {
+		return token, err
+	}
+	// as CreateTokenAt: past the size the token holds none of its grants and the services read the key's or the grant's
+	// from the token-version answer
+	markWithoutGrants(claims)
+	return m.signWith(claims, header)
+}
+
+// markWithoutGrants takes the grants out of a token's claims and says so (auth.GrantsByLookupClaim).
+func markWithoutGrants(claims jwt.MapClaims) {
+	delete(claims, "roles")
+	delete(claims, "ns")
+	claims["permissions"] = map[string]any{}
+	claims[auth.GrantsByLookupClaim] = 1
 }
 
 // An access token made for an OAuth grant carries this header field, the first key of its JWT header (it sorts before
