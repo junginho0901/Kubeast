@@ -112,6 +112,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 
 ### Fixed
 
+- With `ai.emptyResultWhy`, the series count of a metric (the one more read behind `empty_why`) is read from k8s-service's answer as the number it is; it was read as a pair and every count came out as "could not be read".
 - The Network Path page sends the floating chat what it shows before a trace is run (the form values), while a trace runs, and when a trace fails (the failure text, with a refusal told as a refusal), not only after a trace answered.
 - In the high contrast colour mode, text on a red, yellow, amber or sky tint (the badges on Cluster Hygiene and Access Review, the resource type picker) is 7:1 or more; it was 6.6:1 to 6.8:1. The contrast check in CI now fails on such a pair written in a class string too.
 - The console's Prometheus reads (`GET /api/v1/prometheus/query` and `query_range`, and so the AI's `prometheus_query`) read the store's answer as it arrives and keep the first 200 series by labels, up to 250,000 samples, so a query that matches thousands of series no longer takes k8s-service past its memory limit (about 4,500 series of 241 samples did at 512 Mi). The answer is as before, with `more` counting the series left out; one that would hold more than 250,000 samples is refused with a 422, and `series` of the tool's answer is the total.
