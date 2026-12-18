@@ -53,6 +53,7 @@ from app.services.ai import cause_mode
 from app.services.ai import limits
 from app.services.ai import tool_calls
 from app.services.ai import tool_replay
+from app.services.ai import tool_result_compact
 from app.services.ai import tool_results
 from app.services.ai.debug_dump import safe_error
 from app.services.ai.model_errors import classify
@@ -358,6 +359,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         """The text the model reads, the tool's own answer (None when it did not run) and the call's log entry."""
         entry: dict[str, Any] = {"tool": name, "args": args, "step": step}
         ran, raw = False, None
+        formatted_for_record: Optional[str] = None  # the pretty text of an answer, for ai.toolResultsCompact's record
         status: Optional[str] = None  # the tool's own, as its answer gives it
         seen = None
         # anomaly_rank with its switch off is refused as before it was a read-only tool
@@ -390,7 +392,9 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
             try:
                 raw = await asyncio.wait_for(service._execute_function_with_context(name, args, context), timeout=remaining())
                 formatted, _is_json, _is_yaml = formatters._format_tool_result(name, args, raw)
-                result = formatters._truncate_tool_result_for_llm(formatted, limits.tool_result_chars(service), tool=name)
+                formatted_for_record = formatted
+                for_model, compacted = tool_result_compact.model_text(formatted, _is_json)  # ai.toolResultsCompact
+                result = formatters._truncate_tool_result_for_llm(for_model, limits.tool_result_chars(service), tool=name, compact=compacted)
                 entry["result_chars"] = len(formatted)
                 # a refusal or an error the tool answered with, read as the chat reads it; with the verdict on a raw-text
                 # tool's answer is what a container or the cluster wrote (a replay's own refusal aside)
@@ -455,6 +459,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         tool_calls.counted(name, outcome)
         if cause is not None:
             cause.called(name, args, ok=ran and not entry.get("error"), step=step, text=result)
+            cause.note_result(name, result, formatted_for_record, limits.tool_result_chars(service))
         if repeats is not None and ran and not entry.get("error"):
             repeats.note(name, args, step=step, call=number)
         if read is not None:
