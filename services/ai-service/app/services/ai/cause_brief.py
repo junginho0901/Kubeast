@@ -1412,8 +1412,12 @@ class Plan:
         names = [c.entry.id for c in shown[: len(doc.get("candidates") or [])]]
         record = {"given": True, "chars": len(text), "reads": len(self.reads), "candidates": names,
                   "not_read": [n["what"] for n in doc.get("not_read") or []], "seconds": elapsed}
-        if cut:
-            record["cut"] = cut
+        # the record says what was cut or that nothing was (an empty string), the room the text had, and with
+        # ai.causeCurrentStateFirst the tables of current pods that stayed; none of it reaches the model
+        record["cut"] = cut
+        record["room"] = _room(limit)
+        if current_state_on():
+            record["current_pods"] = _current_pods_record(doc, cut)
         if path is not None:
             kept = doc.get("path") if isinstance(doc.get("path"), dict) else {}
             record["path"] = {"of": path["of"], **{side: len(kept[side]) if isinstance(kept.get(side), list) else kept.get(side)
@@ -1574,11 +1578,16 @@ def _dump(doc: dict) -> str:
 _WRAP = len(json.dumps({"tool": CALL_TOOL, "result": None})) - len("null")
 
 
+def _room(limit: int) -> int:
+    """The characters the brief's text may take of `limit`: what is left after the object around it and a few more."""
+    return max(200, limit - _WRAP - 8)
+
+
 def fit(doc: dict, limit: int) -> tuple[str, str]:
     """The brief within `limit` characters with ai.toolResultsJSON's object around it or without, cut from its least
     decisive end: the symptoms, the time overlap list, then each candidate's warnings, context and older changes, then
     the last candidates. The not_read list stays. (text, what was cut, "" when nothing)."""
-    room = max(200, limit - _WRAP - 8)
+    room = _room(limit)
     cut: list[str] = []
     text = _dump(doc)
     steps: list[tuple[str, Callable[[dict], bool]]] = [
@@ -1624,6 +1633,19 @@ def fit(doc: dict, limit: int) -> tuple[str, str]:
         while len(text) > room and (_pop_candidate(doc) or _pop_tail(doc, "not_read")):
             text = _dump(doc)
     return text, ", ".join(cut)
+
+
+def _current_pods_record(doc: dict, cut: str) -> dict:
+    """How many candidates of the brief hold a table of pods, how many rows those tables hold in all (the "and N more"
+    row is not one), and whether fit shortened the tables to three rows."""
+    candidates = rows = 0
+    for c in _candidates(doc):
+        ctx = c.get("context")
+        table = ctx.get("pods") if isinstance(ctx, dict) else None
+        if isinstance(table, list):
+            candidates += 1
+            rows += sum(1 for r in table if not (isinstance(r, str) and _MORE.fullmatch(r)))
+    return {"candidates": candidates, "rows": rows, "shortened": "candidates' current pods beyond three" in cut}
 
 
 def _pop_tail(d: dict, key: str) -> bool:

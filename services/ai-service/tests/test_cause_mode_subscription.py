@@ -252,7 +252,9 @@ def records(turn):
     """What the answer keeps of the mode, the brief's time left out."""
     usage = kept(turn)["usage"]
     out = {k: usage.get(k) for k in ("cause_axes", "cause_checks", "cause_ledger")}
-    out["cause_brief"] = {k: v for k, v in (usage.get("cause_brief") or {}).items() if k != "seconds"}
+    # the record's cut (always written now, "" when nothing was cut), room and current_pods are not in the turns recorded before
+    out["cause_brief"] = {k: v for k, v in (usage.get("cause_brief") or {}).items()
+                          if k not in ("seconds", "room", "current_pods") and not (k == "cut" and v == "")}
     return out
 
 
