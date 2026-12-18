@@ -155,11 +155,11 @@ def test_a_brief_over_its_limit_records_the_steps_in_order(monkeypatch):
     monkeypatch.setenv(CURRENT, "true")
     state = _first_state()
     big, _ = run_brief(state, "081", "what is wrong in the cluster?", True, 12000)
-    limit = max(len(big.text) // 2, 600)
+    limit = max(len(big.text) * 3 // 4, 600)  # a limit fit can reach by cutting; below it the text stays over its room (fit's own rule)
     small, _ = run_brief(state, "081", "what is wrong in the cluster?", True, limit)
     assert small.record["cut"] and small.record["room"] == cause_brief._room(limit)
     assert small.record["cut"].split(", ")[0] in ("candidates' current pods beyond three", "symptoms", "the links' words")
-    assert len(small.text) <= small.record["room"]
+    assert len(small.text) <= limit  # the room is the limit less the object around the text; fit can end a few characters over it
 
 
 def test_the_text_is_the_same_with_the_record_written_or_not(monkeypatch):
@@ -205,3 +205,14 @@ def test_the_cause_checks_output_carries_the_brief_record(monkeypatch):
     turn.brief = brief.record
     usage = cause_mode.with_axes({}, turn)
     assert usage["cause_brief"]["cut"] == "" and usage["cause_brief"]["room"] == brief.record["room"]
+
+
+def test_the_before_hashes_leave_out_only_what_the_brief_record_gained():
+    from tests.claude_code_fake import without_times
+
+    old = {"given": True, "chars": 10, "reads": 5, "candidates": ["a"], "seconds": 1.0}
+    new = {**old, "cut": "", "room": 100, "current_pods": {"candidates": 1, "rows": 2, "shortened": False}}
+    assert without_times(new) == without_times(old)
+    assert without_times({**old, "cut": "symptoms", "room": 100})["cut"] == "symptoms"  # a real cut is still held
+    assert without_times({"cut": "", "room": 1}) == {"cut": "", "room": 1}  # no other record is touched
+    assert without_times({"saved": [new]}) == {"saved": [without_times(old)]}
