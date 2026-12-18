@@ -1,7 +1,6 @@
 package security
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -37,7 +36,7 @@ func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	if auth.GrantsByLookup(claims) {
-		return // the grants did not fit with the chart's key: the mark is their way (TestToken_TheMarkComesOnlyWhen...)
+		t.Fatalf("Read on 8 short-named clusters no longer fits in the token (%d bytes, marked): the full form grew", len(tok))
 	}
 	got := auth.ParsePermissions(claims["permissions"])
 	for id, want := range perms {
@@ -47,9 +46,8 @@ func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 	}
 }
 
-// A sign-in whose grants do not fit is issued with none inside and the mark; a key's token is refused, since the
-// token-version lookup does not give grants to it.
-func TestToken_TooLargeIsMarkedForASignInAndRefusedForAKey(t *testing.T) {
+// A sign-in whose grants do not fit is issued with none inside and the mark, and so is a key's token.
+func TestToken_TooLargeIsMarkedForASignInAndForAKey(t *testing.T) {
 	m := chartSizedManager(t)
 	perms := auth.PermissionMatrix{}
 	for i := 0; i < 8; i++ { // a different list on every cluster: nothing to share
@@ -63,7 +61,12 @@ func TestToken_TooLargeIsMarkedForASignInAndRefusedForAKey(t *testing.T) {
 	if err != nil || !auth.GrantsByLookup(claims) || len(tok) > MaxTokenBytes {
 		t.Fatalf("sign-in: %v, %d bytes, claims %v", err, len(tok), claims)
 	}
-	if _, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", perms, nil, nil, 1, "key-1"); !errors.Is(err, ErrTokenTooLarge) {
-		t.Fatalf("want ErrTokenTooLarge for a key, got %v", err)
+	keyTok, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", perms, nil, nil, 1, "key-1")
+	if err != nil {
+		t.Fatalf("key: %v", err)
+	}
+	keyClaims, err := m.ValidateToken(keyTok)
+	if err != nil || !auth.GrantsByLookup(keyClaims) || keyClaims["akid"] != "key-1" || len(keyTok) > MaxTokenBytes {
+		t.Fatalf("key: %v, %d bytes, claims %v", err, len(keyTok), keyClaims)
 	}
 }

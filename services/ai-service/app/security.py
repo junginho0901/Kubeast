@@ -144,9 +144,9 @@ GRANTS_BY_LOOKUP_CLAIM = "gl"
 
 
 def grants_by_lookup(payload: Mapping) -> bool:
-    """A sign-in token marked "gl": 1 (pkg/auth GrantsByLookup) holds none of its grants. A token of an API key or of a
-    system principal never is, whatever it says."""
-    if payload.get("akid") or payload.get("sys"):
+    """A token marked "gl": 1 (pkg/auth GrantsByLookup) holds none of its grants: a sign-in token or the token of an API
+    key or an OAuth grant. A token of a system principal never is, whatever it says."""
+    if payload.get("sys"):
         return False
     value = payload.get(GRANTS_BY_LOOKUP_CLAIM)
     return value is True or (isinstance(value, (int, float)) and not isinstance(value, bool) and value == 1)

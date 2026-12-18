@@ -3,7 +3,6 @@ package security
 import (
 	"crypto/rand"
 	"crypto/rsa"
-	"errors"
 	"os"
 	"strings"
 	"sync"
@@ -182,24 +181,38 @@ func TestToken_FiftyUUIDClustersOfAllPermissionsSignInWithTheChartKey(t *testing
 	}
 }
 
-// The mark is for the sign-in token alone. A key's token and an OAuth grant's keep their grants inside and, past the
-// cookie's size, are refused as they were; the investigator's token holds its read tools and carries no mark.
-func TestToken_OnlyASignInTokenIsEverMarked(t *testing.T) {
+// The token of an API key or an OAuth grant with a Read ceiling (the Read list on each cluster it reaches), the chart's
+// key, UUID names: the full form passes 3800 bytes at one or two clusters (3819 and 3985 in the review), so past that it
+// carries the mark and the services read the key's grants from the lookup; at fifty clusters it is as small as any.
+// The sizes are logged; the investigator's token holds its read tools and carries no mark.
+func TestToken_AKeyOrGrantTokenPastTheSizeIsMarkedAndSmall(t *testing.T) {
 	m := chartSizedManager(t)
-	big, bigRoles := grantsOf(50, []string{"Read"}, builtinLists())
 	for _, id := range []string{"key-1", "oauth:g1"} {
-		if _, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", big, bigRoles, nil, 1, id); !errors.Is(err, ErrTokenTooLarge) {
-			t.Fatalf("%s: a key's token past the size is refused, not marked: %v", id, err)
+		for _, n := range []int{1, 2, 3, 5, 50} {
+			perms, roles := grantsOf(n, []string{"Read"}, builtinLists())
+			full := oldFormSize(t, m, perms, roles)
+			tok, err := m.CreateAPIKeyToken("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, nil, 1, id)
+			if err != nil {
+				t.Fatalf("%s %d clusters: %v", id, n, err)
+			}
+			claims, _ := m.ValidateToken(tok)
+			marked := auth.GrantsByLookup(claims)
+			// the full form is over 3800 bytes from the second cluster with this key and these names (the review measured
+			// 3819 bytes at one with a longer e-mail), so these are marked from there on and never past the size
+			if (n >= 2 && !marked) || len(tok) > MaxTokenBytes {
+				t.Fatalf("%s %d clusters: full form about %d bytes, token %d bytes, marked %v", id, n, full, len(tok), marked)
+			}
+			if got, _ := claims["akid"].(string); got != id {
+				t.Fatalf("akid %q", got)
+			}
+			if marked && (len(auth.ParsePermissions(claims["permissions"])) != 0 || claims["roles"] != nil || claims["ns"] != nil) {
+				t.Fatalf("%s %d: a marked token holds grants: %v", id, n, claims)
+			}
+			t.Logf("%-9s Read ceiling, %2d UUID clusters: full form %d bytes, token %d bytes, marked %v", id, n, full, len(tok), marked)
 		}
-		small, smallRoles := grantsOf(1, []string{"Read"}, builtinLists())
-		tok, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", small, smallRoles, nil, 1, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		claims, _ := m.ValidateToken(tok)
-		if _, marked := claims[auth.GrantsByLookupClaim]; marked || len(auth.ParsePermissions(claims["permissions"])) != 1 {
-			t.Fatalf("%s: %v", id, claims)
-		}
+	}
+	if m := auth.GrantsByLookup(map[string]any{"gl": 1, "akid": "key-1"}); !m {
+		t.Fatal("a marked key token is a lookup token")
 	}
 	tok, err := m.CreateInvestigatorToken("c1", "web", []string{"ai.tool.k8s_get_pods"}, time.Minute)
 	if err != nil {
