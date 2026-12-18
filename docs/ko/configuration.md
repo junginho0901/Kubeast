@@ -364,6 +364,7 @@ ai:
   causeAnswerShort: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 원인과 그것을 보인 호출을 한두 문단으로, 호출 하나에 근거 한 줄로 쓰고, 묻지 않으면 고치는 명령은 쓰지 않습니다. 닫는 블록과 JSON은 규칙대로입니다.
   causeCurrentStateFirst: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 브리프에서 후보마다 파드를 지금 상태 표로 보입니다(최대 여섯 줄: 준비 수, 상태, 노드. 파드 묶음은 개수와 재시작한 수). 브리프가 이미 읽은 resource graph에서 가져오며 읽기는 늘지 않습니다.
   emptyResultWhy: false # (alpha) prometheus_query와 loki_query의 빈 답에 한 줄(`empty_why`)을 붙입니다. prometheus_query는 질의가 이름 댄 지표의 시리즈가 저장소에 있는지(읽기 한 번 더), loki_query는 줄 필터나 선택자만으로 아무것도 안 맞았을 수 있는지를 읽은 창과 함께 말합니다.
+  storeWarnings: false  # (alpha) prometheus_query가 지표 저장소가 일부 데이터를 빼고 답했다고 알린 경고(부분 응답)를 `store_warnings`로 최대 두 줄·줄당 200자에 "일부 자료일 수 있음" 한 문장과 함께 붙입니다. 저장소가 경고를 안 보낸 답은 전과 같은 바이트입니다.
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -808,6 +809,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeCurrentStateFirst` | false | alpha | 시험함: 끈 채로는 브리프가 전과 같은 바이트이고, `ai.causeMode`와 함께 켜면 후보의 `context.pods`가 준비 수·상태·노드를 담은 최대 여섯 줄이 됩니다(단위 시험, 읽기 수는 같음). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, 브리프 길이가 시간에 미치는 영향의 측정 |
 | `ai.emptyResultWhy` | false | alpha | 시험함: 끈 채로는 답과 읽기가 전과 같고, 켜면 빈 prometheus_query는 지표 이름의 시리즈 수를 한 번 더 읽어 `empty_why`를 붙이며(이름이 없으면 읽지 않음), 빈 loki_query는 질의와 창만으로 `empty_why`를 붙입니다(단위 시험). logsearch는 아직 안 붙임. 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
+| `ai.storeWarnings` | false | alpha | 시험함: 끈 채로, 또는 켜고 저장소가 경고를 안 보낸 답은 전과 같은 바이트이고, 켜면 저장소의 경고(k8s-service가 외부 저장소와 API 서버 프록시 길의 답에서 두 줄·줄당 200자를 둠)가 "일부 자료일 수 있음" 한 문장과 함께 `store_warnings`로 모델에 갑니다(단위 시험: 외부 저장소 흉내, 잘라 읽는 답, 순간·범위 읽기의 도구 결과). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |

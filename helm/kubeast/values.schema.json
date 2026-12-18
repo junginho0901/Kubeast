@@ -394,6 +394,7 @@
         "causeAnswerShort": {"$ref": "#/definitions/switch"},
         "causeCurrentStateFirst": {"$ref": "#/definitions/switch"},
         "emptyResultWhy": {"$ref": "#/definitions/switch"},
+        "storeWarnings": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},

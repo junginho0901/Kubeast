@@ -2368,6 +2368,21 @@ tests:
       - notExists:
           path: data.AI_TRACE_INSIGHTS
 
+  - it: turns the store warnings switch on from its value
+    set:
+      ai.storeWarnings: true
+    asserts:
+      - equal:
+          path: data.AI_STORE_WARNINGS
+          value: "true"
+
+  - it: renders no key for the store warnings switch when it is false or null
+    set:
+      ai.storeWarnings: null
+    asserts:
+      - notExists:
+          path: data.AI_STORE_WARNINGS
+
   - it: renders the wider issue check and the reliability hygiene checks off by default
     asserts:
       - equal:
