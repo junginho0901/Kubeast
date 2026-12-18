@@ -19,11 +19,8 @@ func readLike(prefix string) []string {
 }
 
 func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
-	perms, roles := auth.PermissionMatrix{}, map[string]string{}
+	m := chartSizedManager(t)
+	perms, roles :=auth.PermissionMatrix{}, map[string]string{}
 	for i := 0; i < 8; i++ {
 		id := fmt.Sprintf("cluster-%d", i)
 		perms[id], roles[id] = readLike(""), "Read"
@@ -48,10 +45,7 @@ func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 }
 
 func TestToken_TooLargeIsRefusedNotIssued(t *testing.T) {
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := chartSizedManager(t)
 	perms := auth.PermissionMatrix{}
 	for i := 0; i < 8; i++ { // a different list on every cluster: nothing to share
 		perms[fmt.Sprintf("cluster-%d", i)] = readLike(fmt.Sprintf("c%d_", i))
