@@ -239,9 +239,17 @@ var (
 
 // send sends one GET to the store and gives its answer with the body unread (the caller closes it).
 func (e *promExternal) send(ctx context.Context, promPath string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.baseURL+promPath, nil)
+	method, target, form := promRequestShape(promPath)
+	var body io.Reader
+	if form != "" {
+		body = strings.NewReader(form)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, e.baseURL+target, body)
 	if err != nil {
 		return nil, err
+	}
+	if form != "" {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	req.Header.Set("Accept", "application/json")
 	if e.authHeader != "" {
@@ -255,6 +263,20 @@ func (e *promExternal) send(ctx context.Context, promPath string) (*http.Respons
 		client = registeredPromHTTP
 	}
 	return client.Do(req)
+}
+
+// promPostAbove is the length of a query path from which it is sent as a POST form: a long PromQL text in the URL can be cut
+// by a proxy or an ingress in front of the store (the common header limit is 8 KB), and the store reads the form as well.
+const promPostAbove = 4096
+
+// promRequestShape is how a path with its query is sent: a GET as it is, or, for /api/v1/query and /api/v1/query_range longer
+// than promPostAbove, a POST of the same parameters as a form (method, path, form body; the body is empty for a GET).
+func promRequestShape(promPath string) (method, path, form string) {
+	idx := strings.Index(promPath, "?")
+	if idx < 0 || len(promPath) <= promPostAbove || (promPath[:idx] != "/api/v1/query" && promPath[:idx] != "/api/v1/query_range") {
+		return http.MethodGet, promPath, ""
+	}
+	return http.MethodPost, promPath[:idx], promPath[idx+1:]
 }
 
 // do performs one GET against the store; the body is capped at 32 MiB.

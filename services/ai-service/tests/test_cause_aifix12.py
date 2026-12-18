@@ -126,3 +126,29 @@ def test_current_state_on_the_pods_are_a_table_of_ready_status_and_node(monkeypa
     assert len(pods) == cause_brief.CURRENT_PODS_MAX + 1 and pods[-1] == "and 3 more"
     monkeypatch.delenv("AI_CAUSE_MODE")
     assert _context()["pods"][-1] == "and 6 more"  # without the cause mode the switch does nothing
+
+
+def _brief_doc(rows):
+    cands = [{"rank": i, "id": f"Deployment/shop/web-{i}", "why": "changed before it started", "start": "not known", "changes": "not read",
+              "context": {"owner": f"Deployment/shop/web-{i}", "pods": list(rows)}} for i in (1, 2)]
+    return {"brief": "head", "scope": {"namespace": "shop"}, "summary": {}, "candidates": cands,
+            "symptoms": [{"id": f"Pod/shop/s-{i}", "reason": "x" * 60} for i in range(6)], "not_read": []}
+
+
+def test_current_state_table_is_cut_back_before_anything_the_brief_keeps_without_it(monkeypatch):
+    import copy
+
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    off_rows = [f"web-{i} Running 1/1" for i in range(3)] + ["and 3 more"]
+    on_rows = [f"web-{i} 1/1 Running on node-ip-10-0-0-{i}" for i in range(6)] + ["and 3 more"]
+    off_doc = _brief_doc(off_rows)
+    limit = len(cause_brief._dump(off_doc)) + cause_brief._WRAP + 8 + 20  # the table with the switch off fits whole
+    off_text, off_cut = cause_brief.fit(copy.deepcopy(off_doc), limit)
+    assert off_cut == ""
+    monkeypatch.setenv("AI_CAUSE_CURRENT_STATE_FIRST", "true")
+    assert len(cause_brief._dump(_brief_doc(on_rows))) > limit - cause_brief._WRAP - 8  # it does not fit before the cut
+    on_doc = _brief_doc(on_rows)
+    on_text, on_cut = cause_brief.fit(on_doc, limit)
+    assert on_cut == "candidates' current pods beyond three"
+    assert on_doc["candidates"][-1]["context"]["pods"] == ["web-0 1/1 Running", "web-1 1/1 Running", "web-2 1/1 Running", "and 6 more"]
+    assert len(on_doc["symptoms"]) == 6

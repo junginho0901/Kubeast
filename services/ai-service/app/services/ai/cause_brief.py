@@ -1582,6 +1582,7 @@ def fit(doc: dict, limit: int) -> tuple[str, str]:
     cut: list[str] = []
     text = _dump(doc)
     steps: list[tuple[str, Callable[[dict], bool]]] = [
+        *([("candidates' current pods beyond three", lambda d: _shorten_pods(d))] if current_state_on() else []),
         ("symptoms", lambda d: _pop_tail(d, "symptoms")),
         ("the links' words", lambda d: d.pop("links", None) is not None),
         ("time overlap entries", lambda d: _pop_tail(d, "time_overlap_only")),
@@ -1662,6 +1663,28 @@ def _shorten(d: dict, key: str, chars: int) -> bool:
     for c in reversed(_candidates(d)):
         if isinstance(c.get(key), str) and len(c[key]) > chars:
             c[key] = _short(c[key], chars)
+            return True
+    return False
+
+
+_MORE = re.compile(r"and (\d+) more")
+
+
+def _shorten_pods(d: dict) -> bool:
+    """With ai.causeCurrentStateFirst, a candidate's table of pods back to the three rows the brief has without it, each without its
+    node, so that the table never costs the brief a part it keeps with the switch off (the last candidate first)."""
+    for c in reversed(_candidates(d)):
+        ctx = c.get("context")
+        rows = ctx.get("pods") if isinstance(ctx, dict) else None
+        if not isinstance(rows, list):
+            continue
+        pods = [r for r in rows if not (isinstance(r, str) and _MORE.fullmatch(r))]
+        more = sum(int(m.group(1)) for r in rows if isinstance(r, str) and (m := _MORE.fullmatch(r)))
+        short = [re.sub(r" on \S+$", "", r) if isinstance(r, str) else r for r in pods[:3]]
+        left = more + len(pods) - 3 if len(pods) > 3 else more
+        short = short + ([f"and {left} more"] if left else [])
+        if short != rows:
+            ctx["pods"] = short
             return True
     return False
 

@@ -20,15 +20,15 @@ const (
 	// MaxLimitChanges is how many changed limits an answer shows.
 	MaxLimitChanges = 5
 
-	windowPeak          = "peak"
-	windowLimitNow      = "limit_now"
-	windowLimitBefore   = "limit_before"
-	workloadLabel       = "workload"
-	spanWindow          = "window"
-	spanStretch         = "5 minutes"
-	resourceCPU         = "cpu"
-	resourceMemory      = "memory"
-	peakOutputStepFloor = time.Minute
+	windowPeak        = "peak"
+	windowPeakBefore  = "peak_before"
+	windowLimitNow    = "limit_now"
+	windowLimitBefore = "limit_before"
+	workloadLabel     = "workload"
+	spanWindow        = "window"
+	spanStretch       = "5 minutes"
+	resourceCPU       = "cpu"
+	resourceMemory    = "memory"
 )
 
 // Highest is one of the highest values of a check that found nothing: the target, its value, over what span it was
@@ -53,8 +53,8 @@ type LimitChange struct {
 // length r that ends at the offset: a ReplicaSet's pod gets its Deployment (or the ReplicaSet's own owner), another pod
 // its own owner. A pod with no owner, or a ReplicaSet with none, has no series, and its value keeps its pod.
 func ownerOf(namespace, podMatch, r, offset string) string {
-	own := `last_over_time(kube_pod_owner{namespace=` + promString(namespace) + podMatch + `,owner_kind="ReplicaSet"}[` + r + `]` + offset + `)`
-	sets := `last_over_time(kube_replicaset_owner{namespace=` + promString(namespace) + `,owner_kind!=""}[` + r + `]` + offset + `)`
+	own := `max by (namespace, pod, owner_name) (last_over_time(kube_pod_owner{namespace=` + promString(namespace) + podMatch + `,owner_kind="ReplicaSet"}[` + r + `]` + offset + `))`
+	sets := `max by (namespace, replicaset, owner_kind, owner_name) (last_over_time(kube_replicaset_owner{namespace=` + promString(namespace) + `,owner_kind!~"|<none>"}[` + r + `]` + offset + `))`
 	named := `label_replace(label_replace(label_replace(` + sets + `, "up_kind", "$1", "owner_kind", "(.+)"), "up_name", "$1", "owner_name", "(.+)"), "owner_name", "$1", "replicaset", "(.+)")`
 	viaSet := `max by (pod, workload) (label_join(` + own + ` * on (namespace, owner_name) group_left (up_kind, up_name) ` + named + `, "workload", "/", "up_kind", "up_name"))`
 	direct := `max by (pod, workload) (label_join(last_over_time(kube_pod_owner{namespace=` + promString(namespace) + podMatch +
@@ -68,14 +68,9 @@ func withWorkload(x, owner string) string {
 	return `((` + x + `) * on (pod) group_left (workload) ` + owner + `) or ((` + x + `) unless on (pod) ` + owner + `)`
 }
 
-// peakStep is the step the peak's outer subquery moves by: a minute, or a sixtieth of a long window.
-func peakStep(d time.Duration) time.Duration {
-	step := d / 60
-	if step < peakOutputStepFloor {
-		return peakOutputStepFloor
-	}
-	return step.Truncate(time.Minute)
-}
+// peakStep is the step both of the peak's subqueries move by, whatever the window: a coarser outer step missed a rise shorter
+// than the step.
+const peakStep = time.Minute
 
 // QueriesPeaks are the PromQL of the metric checks with workload values and peaks (with_peaks) over a window of length d.
 // One query reads the window, the window before, the peak and the limits, told apart by WindowLabel.
@@ -85,23 +80,25 @@ func QueriesPeaks(namespace string, wl *Workload, d time.Duration) []Query {
 	ctr := ns + `,container!=""`
 	r := seconds(d)
 	span := seconds(PeakSpan)
-	step := seconds(peakStep(d))
+	step := seconds(peakStep)
 	labelled := func(e, window string) string {
 		return `label_replace(` + e + `, "` + WindowLabel + `", "` + window + `", "pod", ".*")`
 	}
 	limit := func(resource string) func(offset string) string {
 		return func(offset string) string {
-			return withWorkload(`sum by (pod) (last_over_time(kube_pod_container_resource_limits{`+ns+`,resource="`+resource+`"}[`+r+`]`+offset+`))`,
+			return withWorkload(`sum by (pod) (kube_pod_container_resource_limits{`+ns+`,resource="`+resource+`"}`+offset+`)`,
 				ownerOf(namespace, podMatch, r, offset))
 		}
 	}
-	both := func(x func(offset string) string, peak string, limitExpr func(offset string) string) string {
+	both := func(x func(offset string) string, peak func(offset string) string, limitExpr func(offset string) string) string {
 		parts := []string{
 			labelled(withWorkload(x(""), ownerOf(namespace, podMatch, r, "")), windowNow),
 			labelled(withWorkload(x(" offset "+seconds(d)), ownerOf(namespace, podMatch, r, " offset "+seconds(d))), windowBefore),
 		}
-		if peak != "" {
-			parts = append(parts, labelled(withWorkload(peak, ownerOf(namespace, podMatch, r, "")), windowPeak))
+		if peak != nil {
+			parts = append(parts, labelled(withWorkload(peak(""), ownerOf(namespace, podMatch, r, "")), windowPeak))
+			before := " offset " + seconds(d)
+			parts = append(parts, labelled(withWorkload(peak(before), ownerOf(namespace, podMatch, r, before)), windowPeakBefore))
 		}
 		if limitExpr != nil {
 			parts = append(parts, labelled(limitExpr(""), windowLimitNow), labelled(limitExpr(" offset "+seconds(d)), windowLimitBefore))
@@ -113,7 +110,7 @@ func QueriesPeaks(namespace string, wl *Workload, d time.Duration) []Query {
 	}
 	memory := func(offset string) string {
 		return `max by (pod, container) (max_over_time(container_memory_working_set_bytes{` + ctr + `}[` + r + `]` + offset + `)) / ` +
-			`max by (pod, container) (kube_pod_container_resource_limits{` + ns + `,resource="memory"}` + offset + ` > 0)`
+			`max by (pod, container) (last_over_time(kube_pod_container_resource_limits{` + ns + `,resource="memory"}[` + r + `]` + offset + `) > 0)`
 	}
 	throttle := func(offset string) string {
 		return `sum by (pod) (increase(container_cpu_cfs_throttled_periods_total{` + ctr + `}[` + r + `]` + offset + `)) / ` +
@@ -121,10 +118,12 @@ func QueriesPeaks(namespace string, wl *Workload, d time.Duration) []Query {
 	}
 	stretch := `sum by (pod) (increase(container_cpu_cfs_throttled_periods_total{` + ctr + `}[` + span + `])) / ` +
 		`sum by (pod) (increase(container_cpu_cfs_periods_total{` + ctr + `}[` + span + `]) > 0)`
-	peak := `max_over_time(min_over_time((` + stretch + `)[` + span + `:60s])[` + r + `:` + step + `])`
+	peak := func(offset string) string {
+		return `max_over_time(min_over_time((` + stretch + `)[` + span + `:` + step + `])[` + r + `:` + step + `]` + offset + `)`
+	}
 	return []Query{
-		{Check: CheckRestarts, Expr: both(restarts, "", nil)},
-		{Check: CheckMemoryNearLimit, Expr: both(memory, "", limit(resourceMemory))},
+		{Check: CheckRestarts, Expr: both(restarts, nil, nil)},
+		{Check: CheckMemoryNearLimit, Expr: both(memory, nil, limit(resourceMemory))},
 		{Check: CheckCPUThrottling, Expr: both(throttle, peak, limit(resourceCPU))},
 	}
 }
@@ -151,7 +150,7 @@ func keepMax(m map[string]float64, key string, v float64) {
 // with no workload, its own). A share counts as its window's value, or as the highest stretch of the window when that
 // is more; the thresholds are those of FromMetric.
 func FromMetricPeaks(check string, samples []Sample) CheckResult {
-	now, before, peak := map[string]float64{}, map[string]float64{}, map[string]float64{}
+	now, before, peak, peakBefore := map[string]float64{}, map[string]float64{}, map[string]float64{}, map[string]float64{}
 	limitNow, limitBefore := map[string]float64{}, map[string]float64{}
 	targets := map[string]string{}
 	for _, s := range samples {
@@ -167,6 +166,8 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			keepMax(before, key, s.Value)
 		case windowPeak:
 			keepMax(peak, key, s.Value)
+		case windowPeakBefore:
+			keepMax(peakBefore, key, s.Value)
 		case windowLimitNow:
 			if s.Labels[workloadLabel] != "" {
 				keepMax(limitNow, s.Labels[workloadLabel], s.Value)
@@ -218,6 +219,10 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			whole := v
 			if p, ok := peak[k]; ok && p > v {
 				v, span = p, spanStretch
+				// a stretch is set against the window before's stretch, the same statistic, not its whole-window value
+				if pb, ok := peakBefore[k]; ok && b != nil && pb > *b {
+					b = &pb
+				}
 			}
 			if shareAnomalous(b, v, threshold) {
 				f.Verdict = VerdictAnomalous
