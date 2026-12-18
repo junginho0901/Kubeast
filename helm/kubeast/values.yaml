@@ -1118,6 +1118,11 @@ ai:
   # Off: the answers and the reads are the bytes they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   emptyResultWhy: false
+  # prometheus_query carries what a metrics store says of data it left out (a partial response: some of its stores did not answer) as
+  # store_warnings, two lines of 200 characters at most, with one sentence saying the series may be a part of the data. An answer
+  # whose store sent no warning is the bytes it was. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  storeWarnings: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
