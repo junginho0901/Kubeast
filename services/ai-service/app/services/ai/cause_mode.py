@@ -907,6 +907,9 @@ class Turn:
     run_requests: list = field(default_factory=list)  # ai.causeEndedFirst: the model requests of each Claude Code run, in order (record only)
     note_run_calls: int = 0  # ai.causeEndedFirst: the tool calls of the runs that came after a note (record only)
     answer_chars: Optional[int] = None  # ai.causeAnswerShort / ai.anomalyWorkloadPeaks: the length of the answer the loop ended with (record only)
+    result_sizes: dict = field(default_factory=dict)  # ai.toolResultsCompact: per tool [calls, chars sent, chars as indented text, cut] (record only)
+    input_parts: dict = field(default_factory=dict)  # ai.toolResultsCompact: the characters of the first request's parts (record only)
+    answer_links: Optional[int] = None  # ai.toolResultsCompact: the console links in the answer the loop ended with (record only)
     _tools_seen: int = 0
     _step: Any = None
     _last: list = field(default_factory=list)
@@ -934,6 +937,24 @@ class Turn:
         its result, is kept for the checks."""
         self._count(name, args, ok=ok, step=step, text=text,
                     number=sum(1 for c in self.calls if c.number) + 1)
+
+    def note_result(self, name: str, sent: Any, indented: Any, limit: Optional[int]) -> None:
+        """ai.toolResultsCompact, record only: what the call just made sent the model (`sent`, its characters) and what the
+        same result would have taken as indented text cut at the model's length (`indented` is the pretty text kept for
+        the screen), and whether it was cut."""
+        from app.services.ai import formatters, tool_result_compact
+
+        if not tool_result_compact.on() or not isinstance(sent, str):
+            return
+        if isinstance(indented, str) and limit:
+            would = len(formatters._truncate_tool_result_for_llm(indented, limit, tool=str(name or "")))
+        else:
+            would = len(sent)
+        row = self.result_sizes.setdefault(str(name or ""), [0, 0, 0, 0])
+        row[0] += 1
+        row[1] += len(sent)
+        row[2] += would
+        row[3] += 1 if tool_result_compact.was_cut(sent) else 0
 
     def recut(self, name: str, text: Any, limit: Optional[int]) -> None:
         """The call just made, when ai.toolResultsJSON cuts its result again to the model's length (tool_results.for_model):
@@ -1318,6 +1339,10 @@ class Turn:
         got = self._read_ledger(answer)
         if _peaks_record_on():
             self.answer_chars = len(answer or "")
+        if _compact_record_on():
+            from app.services.ai import tool_result_compact
+
+            self.answer_links = tool_result_compact.links_in(answer or "")
         if self.counter and self.counter_base is not None:  # ai.causeCounterCheck: is the main cause the draft's
             from app.services.ai import cause_counter
 
@@ -1481,6 +1506,14 @@ class Turn:
             out["answer_chars"] = self.answer_chars
         if _peaks_record_on() and any(c.tool == "anomaly_rank" for c in self.calls):
             out["anomaly_highest"] = self._anomaly_highest()
+        if _compact_record_on():  # only with ai.toolResultsCompact
+            if self.result_sizes:
+                out["result_chars"] = {t: {"calls": r[0], "sent": r[1], "indented": r[2], "cut": r[3]}
+                                       for t, r in self.result_sizes.items()}
+            if self.input_parts:
+                out["input_parts"] = dict(self.input_parts)
+            if self.answer_links is not None:
+                out["answer_links"] = self.answer_links
         if note_turns_on():  # only with ai.causeNoteTurns
             if self.note_gate and not self.notes and not self.json_notes:
                 out["note_gate"] = self.note_gate
@@ -1650,6 +1683,13 @@ def _peaks_record_on() -> bool:
     from app.services.ai import cause_prompt_lines, tools
 
     return cause_prompt_lines.answer_short_on() or tools.anomaly_workload_peaks_on()
+
+
+def _compact_record_on() -> bool:
+    """The sizes of the results, the first request's parts and the answer's console links are recorded with ai.toolResultsCompact."""
+    from app.services.ai import tool_result_compact
+
+    return tool_result_compact.on()
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[dict] = None) -> Optional[dict]:
