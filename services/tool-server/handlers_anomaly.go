@@ -17,7 +17,7 @@ import (
 const anomalyRankChars = 3000
 
 var (
-	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "wiring_note", "findings_total", "findings_note", "examples_note", "call_order", "not_run", "normal", "store_queries"}
+	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "wiring_note", "findings_total", "findings_note", "examples_note", "highest_note", "call_order", "not_run", "normal", "store_queries"}
 	anomalyLastKeys  = []string{"findings"}
 )
 
@@ -90,6 +90,13 @@ func fitAnomalies(reply map[string]interface{}) (string, error) {
 		}
 		delete(f, "examples")
 		reply["examples_note"] = "Examples were left out of the last findings to keep the answer short; read those objects for them."
+		if out, err = marshalOrdered(reply, anomalyFirstKeys, anomalyLastKeys); err != nil {
+			return "", err
+		}
+	}
+	if _, ok := reply["highest"]; ok && len(out) > anomalyRankChars {
+		delete(reply, "highest")
+		reply["highest_note"] = "The highest values of the checks that found nothing were left out to keep the answer short."
 		if out, err = marshalOrdered(reply, anomalyFirstKeys, anomalyLastKeys); err != nil {
 			return "", err
 		}

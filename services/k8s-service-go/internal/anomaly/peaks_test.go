@@ -2,6 +2,7 @@ package anomaly
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -124,5 +125,37 @@ func TestPeakQueriesAreInTheNamespaceAndKeepThePodsOfAWorkload(t *testing.T) {
 	}
 	if strings.Count(QueriesPeaks("shop", nil, time.Hour)[2].Expr, `"peak"`) != 1 {
 		t.Errorf("throttle query has no peak part")
+	}
+}
+
+func TestPeaksCountTheRestartsOfAllTheWorkloadsPods(t *testing.T) {
+	samples := []Sample{sample("before", "web-a-1", "Deployment/web", 2)}
+	for i := 1; i <= 10; i++ {
+		samples = append(samples, sample("now", fmt.Sprintf("web-b-%d", i), "Deployment/web", 2))
+	}
+	got := FromMetricPeaks(CheckRestarts, samples)
+	if verdictOf(got, "Deployment/web") != VerdictAnomalous || len(got.Findings) != 1 || !strings.Contains(got.Findings[0].Summary, "20 restarts") {
+		t.Fatalf("%+v", got.Findings)
+	}
+}
+
+func TestPeaksStillFlagTheRestartsOfOnePodThatDoubled(t *testing.T) {
+	var samples []Sample
+	for i := 1; i <= 10; i++ {
+		samples = append(samples, sample("before", fmt.Sprintf("web-a-%d", i), "Deployment/web", 1))
+	}
+	samples = append(samples, sample("now", "web-b-1", "Deployment/web", 5))
+	got := FromMetricPeaks(CheckRestarts, samples)
+	if verdictOf(got, "Deployment/web") != VerdictAnomalous {
+		t.Fatalf("%+v", got.Findings)
+	}
+}
+
+func TestPeaksRestartsThroughARolloutStayNormal(t *testing.T) {
+	samples := []Sample{sample("before", "web-a-1", "Deployment/web", 1), sample("before", "web-a-2", "Deployment/web", 1),
+		sample("now", "web-b-1", "Deployment/web", 1), sample("now", "web-b-2", "Deployment/web", 1)}
+	got := FromMetricPeaks(CheckRestarts, samples)
+	if verdictOf(got, "Deployment/web") != VerdictNormal {
+		t.Fatalf("%+v", got.Findings)
 	}
 }
