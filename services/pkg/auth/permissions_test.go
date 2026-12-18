@@ -210,3 +210,15 @@ func TestParsePermissions_BadReferencesAreDropped(t *testing.T) {
 		t.Fatalf("a reference to a missing cluster is dropped: %v", got["d"])
 	}
 }
+
+// An empty list and a list of one empty key are two lists: the empty one must not be written as a reference to the other
+// (which gives it a key that grants nothing, but a grant it did not have).
+func TestCompactPermissions_AnEmptyListAndAListOfOneEmptyKeyAreNotOne(t *testing.T) {
+	c := CompactPermissions(PermissionMatrix{"a": {""}, "c": {}, "d": {}})
+	if _, ref := c["c"].(string); ref {
+		t.Fatalf("c, an empty list, is a reference: %#v", c["c"])
+	}
+	if c["d"] != "c" {
+		t.Fatalf("two empty lists are one: %#v", c["d"])
+	}
+}
