@@ -75,12 +75,19 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 	}
 	metric := queryMetric(promql)
 	if metric == "" {
-		return "No series matched; the query names no metric with matchers, so whether the metric exists was not looked up. It read " + span + ". " + filtersWhy(promql)
+		kube := ""
+		if emptyResultWhyKube() {
+			kube = kubeWhy(ctx, headers, kubeInputFromPromQL(promql))
+		}
+		return "No series matched; the query names no metric with matchers, so whether the metric exists was not looked up. It read " + span + ". " + filtersWhy(promql) + kube
 	}
 	n := metricSeries(ctx, headers, metric)
 	more := ""
 	if emptyResultWhyRead() {
 		more = promMoreWhy(ctx, headers, promql, isRange, metric, n)
+	}
+	if emptyResultWhyKube() {
+		more += kubeWhy(ctx, headers, kubeInputFromPromQL(promql))
 	}
 	switch {
 	case n == 0:
@@ -96,7 +103,7 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 		}
 		return fmt.Sprintf("The store holds %d series named %s now. None matched: %s. %s", n, metric, reasons, filtersWhy(promql)) + more
 	}
-	return "No series matched; whether " + metric + " exists in the store could not be read. It read " + span + ". " + filtersWhy(promql)
+	return "No series matched; whether " + metric + " exists in the store could not be read. It read " + span + ". " + filtersWhy(promql) + more
 }
 
 // filtersOut finds a comparison against a number, or a set or join operator, in a PromQL text: what can leave an empty answer
