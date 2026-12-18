@@ -219,6 +219,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		Results   []map[string]interface{} `json:"results"`
 		// More: the series k8s-service left out of Results (it keeps 200)
 		More int `json:"more"`
+		// Warnings: what the store said of data it left out (k8s-service keeps two short lines)
+		Warnings []string `json:"warnings"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("prometheus: unreadable reply: %w", err)
@@ -261,6 +263,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	if emptyResultWhy() && len(reply.Results) == 0 {
 		result["empty_why"] = promEmptyWhy(ctx, headers, promql, isRange, start, end)
 	}
+	addStoreWarnings(result, reply.Warnings)
 	if resultDetails() {
 		window, emptyReason := "", ""
 		if isRange {

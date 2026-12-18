@@ -424,6 +424,32 @@ func logStoreWarnings(id cluster.ID, promPath string, warnings []string, now tim
 	slog.Warn("metrics store answered with part of the data", "cluster", id, "path", path, "warnings", len(warnings), "first", first)
 }
 
+// storeWarningLines and storeWarningChars bound what a store's warnings add to an answer: two lines of 200 characters.
+const (
+	storeWarningLines = 2
+	storeWarningChars = 200
+)
+
+// trimStoreWarnings is the warnings of a store's answer as an answer may carry them: the first two non-empty lines,
+// each cut to 200 characters. Nil when there are none, so an answer without warnings stays as it was.
+func trimStoreWarnings(warnings []string) []string {
+	var out []string
+	for _, w := range warnings {
+		w = strings.TrimSpace(w)
+		if w == "" {
+			continue
+		}
+		if r := []rune(w); len(r) > storeWarningChars {
+			w = string(r[:storeWarningChars]) + "…"
+		}
+		out = append(out, w)
+		if len(out) == storeWarningLines {
+			break
+		}
+	}
+	return out
+}
+
 // getPromSource is the per-request entry point: the bundle's external source
 // if one is registered, else the Prometheus Service discovered in the cluster
 // (when discovery is on). nil = no metrics for this cluster.

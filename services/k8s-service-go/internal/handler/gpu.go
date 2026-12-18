@@ -113,6 +113,9 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 	if cut.More > 0 {
 		answer["more"] = cut.More
 	}
+	if len(cut.Warnings) > 0 {
+		answer["warnings"] = cut.Warnings
+	}
 	response.JSON(w, http.StatusOK, answer)
 }
 
@@ -221,6 +224,9 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 	answer := map[string]interface{}{"available": true, "results": items}
 	if cut.More > 0 {
 		answer["more"] = cut.More
+	}
+	if len(cut.Warnings) > 0 {
+		answer["warnings"] = cut.Warnings
 	}
 	response.JSON(w, http.StatusOK, answer)
 }
