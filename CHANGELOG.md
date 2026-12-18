@@ -148,7 +148,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - In the drawers' YAML tab a field's help on hover, and in every YAML editor (also Create from YAML, the Helm values and section views) the suggestion list, are drawn from the page and no longer cut at the drawer's edge or hidden behind its top bar.
 - In the light colour mode the Resource Graph's lines, box borders and traffic lines were 1.9:1 to 3.9:1 against the white page; they now keep 3:1 or more (WCAG 2.2 SC 1.4.11). The default and dark modes draw what they drew.
 
-- A store reached by its own address gets a query whose encoded request path is longer than 4096 characters as a POST form (`/api/v1/query`, `/api/v1/query_range`). If you reach the store through a gateway or Grafana's data source proxy that refuses POST, the check that sent it gets that error; through the API server's service proxy every query stays a GET.
+- A store reached by its own address gets a query whose encoded request path is longer than 4096 characters as a POST form (`/api/v1/query`, `/api/v1/query_range`). Grafana 12.3.1's data source proxy passes these two paths as POST. If a gateway in front of the store or in front of Grafana refuses POST, the check that sent it gets that error; through the API server's service proxy every query stays a GET.
 - The memory near the limit check of `anomaly_rank` counts a pod that was gone before the window's end with the last memory limit it had in that window, as the check with `ai.anomalyWorkloadPeaks` does; a limit read only at the window's end left such a pod out.
 
 ### Security
