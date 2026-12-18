@@ -146,6 +146,8 @@ func kubeInputFromTraceQL(traceql, namespaceArg string) kubeInput {
 // namespaceState says whether the person's own read of a namespace found it, found it absent ("NotFound" from the API
 // server) or was refused or failed (neither, and nothing is then said of it).
 func namespaceState(ctx context.Context, headers http.Header, namespace string) (exists, notFound bool) {
+	ctx, cancel := context.WithTimeout(ctx, whyReadTimeout)
+	defer cancel()
 	_, err := runKubectl(ctx, headers, "get", "namespace", namespace, "-o", "name")
 	switch {
 	case err == nil:
@@ -172,31 +174,46 @@ type kubePod struct {
 	created string
 }
 
-// podsOfStem reads the pod rows whose name holds the stem (limited to a namespace when given) and returns the newest
-// kubePodsShown by creation time. ok is false when the pods could not be read.
-func podsOfStem(ctx context.Context, headers http.Header, namespace, stem string) ([]kubePod, bool) {
+// podsOfStem reads the pod rows whose name holds the stem (limited to a namespace when given), within the read time.
+// ok is false when the pods could not be read. exact says a row has the name asked for, found among all the rows read
+// before any is left out; cut says the store held more rows than were read, so the absence of a name proves nothing;
+// newest are the kubePodsShown rows made last.
+func podsOfStem(ctx context.Context, headers http.Header, namespace, stem, name string) (newest []kubePod, exact, cut, ok bool) {
+	ctx, cancel := context.WithTimeout(ctx, whyReadTimeout)
+	defer cancel()
 	q := url.Values{"q": {stem}, "limit": {"50"}, "sort": {"age"}}
 	if namespace != "" {
 		q.Set("namespace", namespace)
 	}
 	p, refusal, err := podPage(ctx, headers, q)
 	if err != nil || refusal != "" {
-		return nil, false
+		return nil, false, false, false
 	}
-	var pods []kubePod
 	for _, it := range p.Items {
-		pods = append(pods, kubePod{name: it.Name, created: it.CreatedAt})
+		if it.Name == name {
+			exact = true
+		}
+		newest = append(newest, kubePod{name: it.Name, created: it.CreatedAt})
 	}
-	sort.SliceStable(pods, func(i, j int) bool { return pods[i].created > pods[j].created })
-	if len(pods) > kubePodsShown {
-		pods = pods[:kubePodsShown]
+	sort.SliceStable(newest, func(i, j int) bool { return newest[i].created > newest[j].created })
+	if len(newest) > kubePodsShown {
+		newest = newest[:kubePodsShown]
 	}
-	return pods, true
+	return newest, exact, p.Total > len(p.Items), true
 }
 
 // kubeWhy is the line for the names a query holds against the cluster, with a leading space ("" when nothing is
 // said). Reads (two at most): the log store's label names, the namespace, the pods.
 func kubeWhy(ctx context.Context, headers http.Header, in kubeInput) string {
+	// the names come from the text of a query, and a namespace goes to kubectl as an argument: only names of the shape
+	// Kubernetes gives them are held against the cluster (argcheck.go), anything else is left unsaid
+	if in.namespace != "" && checkDNSLabel("namespace", in.namespace) != nil {
+		in.namespace = ""
+		in.pod = "" // a pod of a namespace that could not be named is not looked for in all of them
+	}
+	if in.pod != "" && (len(in.pod) > dns1123SubdomainMaxLength || !dns1123SubdomainRe.MatchString(in.pod)) {
+		in.pod = ""
+	}
 	w := newWhyReads(ctx, headers)
 	var out []string
 
@@ -231,8 +248,21 @@ func kubeWhy(ctx context.Context, headers http.Header, in kubeInput) string {
 			nsOK = true
 		case notFound:
 			line := "The namespace " + in.namespace + " is not in the cluster."
-			if needle := longestWord(in.namespace); len(needle) >= 3 {
-				if names, _ := namespacesNamed(ctx, headers, needle, scopedNamespaces(ctx), kubeNamespace); len(names) > 0 {
+			// the search for similar names is a read of the budget: one kubectl run, or one for each namespace of a
+			// limited grant (at most as many as the budget has left), each within the read time
+			if needle := longestWord(in.namespace); len(needle) >= 3 && w.left > 0 {
+				grant := scopedNamespaces(ctx)
+				most := kubeNamespace
+				if len(grant) > 0 {
+					most = min(most, w.left)
+					w.left = 0
+				} else {
+					w.left--
+				}
+				rctx, cancel := context.WithTimeout(ctx, whyReadTimeout)
+				names, _ := namespacesNamed(rctx, headers, needle, grant, most)
+				cancel()
+				if len(names) > 0 {
 					line += " Namespaces you can read with a similar name: " + strings.Join(names, ", ") + "."
 				}
 			}
@@ -243,15 +273,9 @@ func kubeWhy(ctx context.Context, headers http.Header, in kubeInput) string {
 	if in.pod != "" && nsOK && w.left > 0 {
 		w.left--
 		stem := stripHash(in.pod)
-		if pods, ok := podsOfStem(ctx, headers, in.namespace, stem); ok {
-			exact := false
-			for _, p := range pods {
-				if p.name == in.pod {
-					exact = true
-				}
-			}
-			if !exact {
-				where := "the cluster"
+		if pods, exact, cut, ok := podsOfStem(ctx, headers, in.namespace, stem, in.pod); ok {
+			if !exact && !cut {
+				where := "the namespaces you can read"
 				if in.namespace != "" {
 					where = "the namespace " + in.namespace
 				}

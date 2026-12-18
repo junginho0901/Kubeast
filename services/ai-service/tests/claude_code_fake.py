@@ -346,7 +346,11 @@ async def chat(monkeypatch, sdk_script, *, question=QUESTION, offered=OFFERED, m
 
 def without_times(value):
     if isinstance(value, dict):
-        return {k: without_times(v) for k, v in value.items() if k not in ("duration_ms", "seconds")}
+        # the incident brief's record (it holds `given`) also leaves out what the thirteenth bundle added to it: `room`,
+        # `current_pods`, and an empty `cut` (the brief's text is held apart, by `sent` and the requests)
+        brief_record = "given" in value and "reads" in value
+        skip = ("duration_ms", "seconds") + (("room", "current_pods") if brief_record else ())
+        return {k: without_times(v) for k, v in value.items() if k not in skip and not (brief_record and k == "cut" and v == "")}
     if isinstance(value, list):
         return [without_times(v) for v in value]
     return value
