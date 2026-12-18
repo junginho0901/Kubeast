@@ -146,6 +146,9 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	}
 	if emptyResultWhy() && ((reply.ResultType == "matrix" && len(reply.Series) == 0) || (reply.ResultType != "matrix" && len(reply.Lines) == 0)) {
 		result["empty_why"] = lokiEmptyWhy(logql, start, end)
+		if emptyResultWhyRead() {
+			result["empty_why"] = result["empty_why"].(string) + lokiMoreWhy(ctx, headers, namespace, logql, start, end)
+		}
 	}
 	if truncated {
 		result["truncated"] = true

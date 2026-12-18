@@ -306,6 +306,9 @@ data:
   {{- if dig "emptyResultWhy" false .Values.ai }}
   AI_EMPTY_RESULT_WHY: "true"
   {{- end }}
+  {{- if dig "emptyResultWhyRead" false .Values.ai }}
+  AI_EMPTY_RESULT_WHY_READ: "true"
+  {{- end }}
   {{- if dig "storeWarnings" false .Values.ai }}
   AI_STORE_WARNINGS: "true"
   {{- end }}

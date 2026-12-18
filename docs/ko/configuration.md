@@ -364,6 +364,7 @@ ai:
   causeAnswerShort: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 원인과 그것을 보인 호출을 한두 문단으로, 호출 하나에 근거 한 줄로 쓰고, 묻지 않으면 고치는 명령은 쓰지 않습니다. 닫는 블록과 JSON은 규칙대로입니다.
   causeCurrentStateFirst: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 브리프에서 후보마다 파드를 지금 상태 표로 보입니다(최대 여섯 줄: 준비 수, 상태, 노드. 파드 묶음은 개수와 재시작한 수). 브리프가 이미 읽은 resource graph에서 가져오며 읽기는 늘지 않습니다.
   emptyResultWhy: false # (alpha) prometheus_query와 loki_query의 빈 답에 한 줄(`empty_why`)을 붙입니다. prometheus_query는 질의가 이름 댄 지표의 시리즈가 저장소에 있는지(읽기 한 번 더), loki_query는 줄 필터나 선택자만으로 아무것도 안 맞았을 수 있는지를 읽은 창과 함께 말합니다.
+  emptyResultWhyRead: false # (alpha) emptyResultWhy와 함께: `empty_why` 줄이 저장소를 한두 번 더 읽어(각 2초 안, 그 사람으로) 어느 쪽인지 말합니다. 지표 이름이 없음(이름 일부를 가진 이름 최대 셋을 후보로), 선택자가 지금 아무것도 안 맞음(지표가 가진 라벨), 선택자는 모두 맞는데 뒤의 비교나 조인이 다 지움, 로그 선택자가 흐름에 안 맞거나 줄 필터가 모든 줄을 지움, 질의의 트레이스 속성이 그 창의 목록에 없음. logsearch·traces_search·traces_metrics도 이 줄을 받습니다. 확정하는 문장은 셈이 말해 줄 때만 씁니다.
   storeWarnings: false  # (alpha) prometheus_query가 지표 저장소가 일부 데이터를 빼고 답했다고 알린 경고(부분 응답)를 `store_warnings`로 최대 두 줄·줄당 200자에 "일부 자료일 수 있음" 한 문장과 함께 붙입니다. 저장소가 경고를 안 보낸 답은 전과 같은 바이트입니다.
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
@@ -809,6 +810,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeCurrentStateFirst` | false | alpha | 시험함: 끈 채로는 브리프가 전과 같은 바이트이고, `ai.causeMode`와 함께 켜면 후보의 `context.pods`가 준비 수·상태·노드를 담은 최대 여섯 줄이 됩니다(단위 시험, 읽기 수는 같음). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, 브리프 길이가 시간에 미치는 영향의 측정 |
 | `ai.emptyResultWhy` | false | alpha | 시험함: 끈 채로는 답과 읽기가 전과 같고, 켜면 빈 prometheus_query는 지표 이름의 시리즈 수를 한 번 더 읽어 `empty_why`를 붙이며(이름이 없으면 읽지 않음), 빈 loki_query는 질의와 창만으로 `empty_why`를 붙입니다(단위 시험). logsearch는 아직 안 붙임. 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
+| `ai.emptyResultWhyRead` | false | alpha | 시험함: 끈 채로, 또는 `ai.emptyResultWhy` 없이는 줄과 읽기가 전과 같고, 켜면 저장소에 없는 지표 이름은 후보 이름 최대 셋을, 시리즈가 없는 선택자는 그 선택자와 지표가 가진 라벨(최대 8)을 말하며, 확정 문장은 순간 질의에서 선택자 하나나 둘이 모두 맞고 뒤에 비교나 조인이 있을 때만 쓰고(선택자가 0인 것이 있거나 셋이거나 범위 질의이거나 `bool`·`or`면 확정하지 않음), 로그 선택자만으로 창의 마지막 한 시간을 세고, logsearch는 글 필터를 뺀 같은 검색을 다시 하며, traces_search와 traces_metrics는 창의 속성 목록을 읽고, 읽기가 실패하거나 2초를 넘으면 그렇다는 한 줄만 붙입니다. 빈 답 하나에 더 읽기는 최대 두 번입니다(단위 시험, 저장소 흉내). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.storeWarnings` | false | alpha | 시험함: 끈 채로, 또는 켜고 저장소가 경고를 안 보낸 답은 전과 같은 바이트이고, 켜면 저장소의 경고(k8s-service가 외부 저장소와 API 서버 프록시 길의 답에서 두 줄·줄당 200자를 둠)가 "일부 자료일 수 있음" 한 문장과 함께 `store_warnings`로 모델에 갑니다(단위 시험: 외부 저장소 흉내, 잘라 읽는 답, 순간·범위 읽기의 도구 결과). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |

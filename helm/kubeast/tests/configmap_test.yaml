@@ -2368,6 +2368,21 @@ tests:
       - notExists:
           path: data.AI_TRACE_INSIGHTS
 
+  - it: turns the empty result read switch on from its value
+    set:
+      ai.emptyResultWhyRead: true
+    asserts:
+      - equal:
+          path: data.AI_EMPTY_RESULT_WHY_READ
+          value: "true"
+
+  - it: renders no key for the empty result read switch when it is false or null
+    set:
+      ai.emptyResultWhyRead: null
+    asserts:
+      - notExists:
+          path: data.AI_EMPTY_RESULT_WHY_READ
+
   - it: turns the store warnings switch on from its value
     set:
       ai.storeWarnings: true

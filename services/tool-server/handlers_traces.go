@@ -108,6 +108,11 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 	switch {
 	case len(reply.Traces) == 0:
 		result["hint"] = "No trace matched. Check attribute names and values with traces_tags, loosen the filter, or widen the window."
+		if emptyResultWhyRead() {
+			if why := tracesMoreWhy(ctx, headers, namespace, traceql, q); why != "" {
+				result["empty_why"] = "No trace matched in the window." + why
+			}
+		}
 	case len(reply.Traces) == limit:
 		result["hint"] = fmt.Sprintf("The %d newest matches; there may be more. Narrow the filter or the window, or count them with traces_metrics.", limit)
 	}
@@ -251,6 +256,11 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	}
 	if len(reply.Series) == 0 {
 		result["hint"] = "No series: no span matched. Check names with traces_tags, or widen the window."
+		if emptyResultWhyRead() {
+			if why := tracesMoreWhy(ctx, headers, namespace, traceql, q); why != "" {
+				result["empty_why"] = "No span matched in the window." + why
+			}
+		}
 	}
 	if last := lastPointTime(results); last > 0 && end.Unix()-int64(last) >= 120 {
 		result["note"] = fmt.Sprintf("Points end at %s: the trace store leaves the newest spans out of TraceQL metrics (its end cutoff, 30 s by default, rounded down to whole steps). For the last %d minutes use traces_search or a shorter window.",

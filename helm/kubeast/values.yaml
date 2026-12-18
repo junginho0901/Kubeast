@@ -1123,6 +1123,14 @@ ai:
   # whose store sent no warning is the bytes it was. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   storeWarnings: false
+  # With ai.emptyResultWhy: the empty_why line reads the store once or twice more (each within 2 seconds, as the person) and says which
+  # reading holds: the metric name is not there (and up to three names that hold its parts, as candidates), a selector matches nothing now
+  # (and the labels the metric has), every selector matches and the comparison or join after them removed everything, the log selector
+  # matches no stream or the line filter removed every line, a trace attribute of the query is not in the window's list. A confirming
+  # sentence comes only when a count says it; logsearch, traces_search and traces_metrics get the line too. Nothing without ai.emptyResultWhy.
+  # Off: the line is the first step's.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  emptyResultWhyRead: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
