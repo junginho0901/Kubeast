@@ -288,6 +288,12 @@ data:
   {{- if dig "causeJsonFirst" false .Values.ai }}
   AI_CAUSE_JSON_FIRST: "true"
   {{- end }}
+  {{- if dig "causeClosingLabel" false .Values.ai }}
+  AI_CAUSE_CLOSING_LABEL: "true"
+  {{- end }}
+  {{- if dig "causeEndedSaid" false .Values.ai }}
+  AI_CAUSE_ENDED_SAID: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
