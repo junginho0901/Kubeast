@@ -141,6 +141,8 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - In the drawers' YAML tab a field's help on hover, and in every YAML editor (also Create from YAML, the Helm values and section views) the suggestion list, are drawn from the page and no longer cut at the drawer's edge or hidden behind its top bar.
 - In the light colour mode the Resource Graph's lines, box borders and traffic lines were 1.9:1 to 3.9:1 against the white page; they now keep 3:1 or more (WCAG 2.2 SC 1.4.11). The default and dark modes draw what they drew.
 
+- The memory near the limit check of `anomaly_rank` counts a pod that was gone before the window's end with the last memory limit it had in that window, as the check with `ai.anomalyWorkloadPeaks` does; a limit read only at the window's end left such a pod out.
+
 ### Security
 
 - `images.postgres` is `postgres:18.7-alpine3.24` (see Changed). Its `gosu` binary contains no `crypto/tls` code, so the Go standard library advisories trivy reports for it (CVE-2025-68121, critical) do not apply, and govulncheck finds none of them reachable. The chart runs PostgreSQL as uid 70; Docker Compose starts it as root, and the image's entrypoint drops to the `postgres` user through `gosu`.

@@ -335,7 +335,7 @@ func Queries(namespace string, wl *Workload, d time.Duration) []Query {
 		}},
 		{CheckMemoryNearLimit, func(offset string) string {
 			return `max by (pod, container) (max_over_time(container_memory_working_set_bytes{` + ctr + `}[` + r + `]` + offset + `)) / ` +
-				`max by (pod, container) (kube_pod_container_resource_limits{` + ns + `,resource="memory"}` + offset + ` > 0)`
+				`max by (pod, container) (last_over_time(kube_pod_container_resource_limits{` + ns + `,resource="memory"}[` + r + `]` + offset + `) > 0)`
 		}},
 		{CheckCPUThrottling, func(offset string) string {
 			return `sum by (pod) (increase(container_cpu_cfs_throttled_periods_total{` + ctr + `}[` + r + `]` + offset + `)) / ` +
