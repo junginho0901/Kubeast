@@ -69,13 +69,49 @@ func TestEmptyWhy_FilteringQueriesAndRanges(t *testing.T) {
 	} {
 		fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, count) })
 		out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": c.promql}, bearer())
-		if err != nil || strings.Contains(out, "an empty answer is the answer") != c.filter || !strings.Contains(out, "filtered every series out") {
+		if err != nil || strings.Contains(out, "an empty answer is the answer") != c.filter || strings.Contains(out, "filtered every series out") != c.filter {
 			t.Fatalf("%s: %v %s", c.promql, err, out)
 		}
 	}
 	fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, `{"available":true,"results":[]}`) })
 	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `sum(kube_x{pod="a"})`, "range": true}, bearer())
-	if err != nil || !strings.Contains(out, "may have had series then") || !strings.Contains(out, "earlier window") {
+	if err != nil || !strings.Contains(out, "in the window asked for too") {
 		t.Fatalf("%v %s", err, out)
+	}
+}
+
+// The empty-store line names the lookback once, and for a range query says the window asked for may have had series.
+func TestEmptyWhy_NoSeriesSaysTheLookbackOnce(t *testing.T) {
+	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, `{"available":true,"results":[]}`) })
+	for _, isRange := range []bool{false, true} {
+		out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `sum(kube_x{pod="a"})`, "range": isRange}, bearer())
+		if err != nil || !strings.Contains(out, "in its last 5 minutes") || strings.Contains(out, "then the store") ||
+			strings.Count(out, "last 5 minutes") != 1 || strings.Contains(out, "in the window asked for too") != isRange {
+			t.Fatalf("range=%v: %v %s", isRange, err, out)
+		}
+	}
+}
+
+// A bool comparison, an or, and a quoted word are not filters: an empty answer for them means the selector is wrong.
+func TestEmptyWhy_BoolComparisonsOrAndQuotedWordsDoNotFilter(t *testing.T) {
+	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
+	count := `{"available":true,"results":[{"metric":{},"value":[1700000000,"3"]}]}`
+	for _, promql := range []string{
+		`sum by (pod) (rate(http_requests_total{job="x"}[5m])) > bool 0`,
+		`up{job="x"} == bool 1`,
+		`foo{a="b"} or bar{c="d"}`,
+		`count(foo{msg=~".* and .*"})`,
+	} {
+		fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, count) })
+		out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": promql}, bearer())
+		if err != nil || strings.Contains(out, "an empty answer is the answer") || strings.Contains(out, "filtered every series out") {
+			t.Fatalf("%s: %v %s", promql, err, out)
+		}
+	}
+	for _, promql := range []string{`foo{a="b"} > 0`, `foo{a="b"} unless on (pod) bar{c="d"}`, `foo{a="b"} > 0.9`} {
+		if !filtersOut.MatchString(stripPromStrings(promql)) {
+			t.Fatalf("%s is a filter", promql)
+		}
 	}
 }
