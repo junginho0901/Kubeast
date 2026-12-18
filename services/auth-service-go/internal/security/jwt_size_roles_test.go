@@ -183,14 +183,14 @@ func TestToken_FiftyUUIDClustersOfAllPermissionsSignInWithTheChartKey(t *testing
 
 // The token of an API key or an OAuth grant with a Read ceiling (the Read list on each cluster it reaches), the chart's
 // key, UUID names, and the ids a key (a UUID) and an OAuth grant ("oauth:" and a UUID) really have: the full form passes
-// 3800 bytes from the first cluster, so every such token carries the mark and the services read the key's grants from the
+// 3800 bytes from the fourth cluster (0.8.4's Read list), so every such token carries the mark and the services read the key's grants from the
 // lookup; at fifty clusters it is as small as at one. A short made-up id would hide this (the akid is in the token: 31
 // characters fewer is 41 bytes, and one cluster then just fits). The sizes are logged; the investigator's token holds its
 // read tools and carries no mark.
 func TestToken_AKeyOrGrantTokenPastTheSizeIsMarkedAndSmall(t *testing.T) {
 	m := chartSizedManager(t)
 	for _, id := range []string{uuid.NewString(), "oauth:" + uuid.NewString()} {
-		for _, n := range []int{1, 2, 3, 5, 50} {
+		for _, n := range []int{4, 5, 50} {
 			perms, roles := grantsOf(n, []string{"Read"}, builtinLists())
 			full := oldFormSize(t, m, perms, roles)
 			tok, err := m.CreateAPIKeyToken("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, nil, 1, id)
