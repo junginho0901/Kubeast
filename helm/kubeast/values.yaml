@@ -1046,8 +1046,8 @@ ai:
   # still come, the answer of a cause question waits for its run to end, as before ai.causeNoNote; the switches that
   # shape a note's text (causeNoteKeepDraft, causeNoteKeepsForm, causeNoteDraftAtLimit, causeNoteTurns) apply to it.
   # Nothing without ai.causeNoNote. Off: as before.
-  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeEndedNote: true
+  # Stage: alpha, off: on in dev r9 and r10 it changed the answer of 1 of 12 conversations it touched (docs/configuration.md "Stages of new values").
+  causeEndedNote: false
   # With ai.causeMode: one line in AI Chat's cause question mode rules (not alert investigations): when the question
   # asks for a closing line or object that names one cause, it is the object the text gives as the answer to what was
   # asked, of the kind the question asks about; a failure found beside it goes in the text only, and the hypotheses
@@ -1073,8 +1073,8 @@ ai:
   # counter check's does), so the note has the calls it needs; the turns left are counted in model responses (the run's usage lines),
   # a unit taken from the dev-r8 record, not read from Claude Code's source. The API-key loops only change the order of the check.
   # Off: as before.
-  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeEndedFirst: true
+  # Stage: alpha, off: same measurement as ai.causeEndedNote (docs/configuration.md "Stages of new values").
+  causeEndedFirst: false
   # With ai.causeMode: one line in AI Chat's general system prompt, after the evidence line: a line copied from a result into a
   # JSON string has its double quotes and backslashes escaped, so the object that ends the answer parses. No object, name or
   # outcome is in the words. Off: as before.
@@ -1093,8 +1093,8 @@ ai:
   causeClosingLabel: true
   # With ai.causeEndedNote: when the draft's own sentence on the ended main cause already says it ended (a fixed word list, English and
   # Korean), no ended note is given and the record says why (`ended_said`, `note_gate`). Off: the ended note is given as before.
-  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  causeEndedSaid: true
+  # Stage: alpha, off: same measurement as ai.causeEndedNote (docs/configuration.md "Stages of new values").
+  causeEndedSaid: false
   # anomaly_rank's metric checks (restarts, memory near the limit, CPU throttling) compare by the workload that owns the pods (the
   # highest of its pods, restarts also as the sum over its pods, a rollout does not make a value new; a pod with no owner keeps its pod), the throttled share also counts as the
   # highest stretch of five minutes it stayed past its value over five minutes in a row, a check that finds nothing shows its three
