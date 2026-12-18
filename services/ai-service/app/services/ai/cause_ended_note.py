@@ -59,19 +59,43 @@ def said_on() -> bool:
 
 _SENTENCE = re.compile(r"(?<=[.!?\u3002])\s+|\n+")
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-# One fixed list of words that say a failure is over: no object, log text or outcome of any question is in it.
+# One fixed list of words that say a failure is over, and of words that make a sentence say it is not (a negation, a
+# progress or a need): no object, log text or outcome of any question is in them. "stopped" before an -ing word ("stopped
+# responding") is a failure going on, not one over.
 _ENDED_WORDS = re.compile(
-    r"\b(?:ended|stopped|no longer|rolled back|reverted|recovered|resolved|is over|healthy now)\b|끝났|멈췄|롤백|되돌|회복|복구", re.I)
+    r"\b(?:ended|stopped(?!\s+\w+ing\b)|rolled back|reverted|recovered|resolved|is over|healthy now)\b|끝났|롤백|되돌|회복|복구", re.I)
+_NOT_ENDED = re.compile(
+    r"\b(?:not|never|no longer|cannot|can't|could not|couldn't|unable|yet|still|fails?|failing|failed|need(?:s|ed)?|must|should|"
+    r"without|nor|neither)\b|n't\b|않|못|아직|필요|해야|안\s|지\s*않|없", re.I)
+
+
+def _prose(text: str) -> str:
+    """`text` without the JSON object that ends it (its values are labels the question lists, not the draft's own words)."""
+    decoder = json.JSONDecoder()
+    at, tries = len(text), 0
+    while tries < _TRIES:
+        at = text.rfind("{", 0, at)
+        if at < 0:
+            return text
+        tries += 1
+        try:
+            _value, end = decoder.raw_decode(text, at)
+        except ValueError:
+            continue
+        if not text[end:].strip(" \t\r\n`"):
+            return text[:at]
+    return text
 
 
 def said_ended(text: str, cause: tuple) -> bool:
-    """Whether a sentence of `text` that names the main cause `cause` (kind, namespace, name) - its name, or a ReplicaSet or pod
-    of it by how those names are made - has a word of _ENDED_WORDS in it."""
+    """Whether a sentence of the prose of `text` (its ending JSON object left out) that names the main cause `cause` (kind,
+    namespace, name) - its name, or a ReplicaSet or pod of it by how those names are made - says it is over: a word of
+    _ENDED_WORDS in it and none of _NOT_ENDED."""
     kind, _ns, name = cause
     if not text or not name:
         return False
-    for sentence in _SENTENCE.split(text):
-        if not _ENDED_WORDS.search(sentence):
+    for sentence in _SENTENCE.split(_prose(text)):
+        if not _ENDED_WORDS.search(sentence) or _NOT_ENDED.search(sentence):
             continue
         for token in _TOKEN.findall(sentence):
             token = token.rstrip(".-_")
