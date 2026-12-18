@@ -135,10 +135,10 @@ func TestCutGrantsToKey_FixtureCases(t *testing.T) {
 		Cases []struct {
 			Name         string `json:"name"`
 			Grants       auth.TokenGrants
-			ClusterIDs   []string            `json:"cluster_ids"`
-			Ceiling      string              `json:"ceiling"`
-			CeilingPerms []string            `json:"ceiling_perms"`
-			Want         auth.TokenGrants    `json:"want"`
+			ClusterIDs   []string         `json:"cluster_ids"`
+			Ceiling      string           `json:"ceiling"`
+			CeilingPerms []string         `json:"ceiling_perms"`
+			Want         auth.TokenGrants `json:"want"`
 		} `json:"cases"`
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
@@ -160,11 +160,15 @@ func TestCutGrantsToKey_FixtureCases(t *testing.T) {
 // A grants read that fails is no answer: the lookup is refused (503) and no token is granted anything from it; a user
 // that is gone is gone.
 func TestVersionAnswer_AFailedGrantsReadIsAnErrorNotAnEmptyGrant(t *testing.T) {
-	failing := func(context.Context, string, string) (auth.TokenGrants, error) { return auth.TokenGrants{}, errors.New("database") }
+	failing := func(context.Context, string, string) (auth.TokenGrants, error) {
+		return auth.TokenGrants{}, errors.New("database")
+	}
 	if answer, err := versionAnswer(context.Background(), map[string]any{"gl": float64(1)}, "u1", 3, nil, failing); err == nil || answer != nil {
 		t.Fatalf("answer %v error %v", answer, err)
 	}
-	gone := func(context.Context, string, string) (auth.TokenGrants, error) { return auth.TokenGrants{}, errGrantsUserGone }
+	gone := func(context.Context, string, string) (auth.TokenGrants, error) {
+		return auth.TokenGrants{}, errGrantsUserGone
+	}
 	if _, err := versionAnswer(context.Background(), map[string]any{"gl": float64(1)}, "u1", 3, nil, gone); !errors.Is(err, errGrantsUserGone) {
 		t.Fatalf("gone: %v", err)
 	}
