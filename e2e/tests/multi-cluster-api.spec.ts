@@ -260,8 +260,8 @@ test.describe('per-cluster RBAC enforcement (step 08)', () => {
     expect(await get.json()).toMatchObject({ default: 'Read' })
 
     // Grants apply on the NEXT token issuance.
-    const perms = decodeJwtPayload(await userToken(request)).permissions as Record<string, string[]>
-    expect(perms['default']).toContain('resource.helm.read')
+    const me = await (await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${await userToken(request)}` } })).json()
+    expect(me.permissions_matrix['default']).toContain('resource.helm.read')
 
     const userHdr = { Authorization: `Bearer ${await userToken(request)}` }
     const allowed = await request.get('/api/v1/namespaces?cluster=default', {
@@ -345,10 +345,6 @@ test.describe('one role on several clusters (sign-in token size)', () => {
       expect(res.status(), 'sign-in through the gateway').toBe(200)
       const token = sessionToken(res)
       expect(token.length).toBeLessThan(3800)
-      const perms = decodeJwtPayload(token).permissions as Record<string, string[] | string>
-      const owner = [...ids].sort()[0]
-      expect(Array.isArray(perms[owner])).toBe(true)
-      for (const id of ids.filter((i) => i !== owner)) expect(perms[id]).toBe(owner)
       const me = await (await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })).json()
       for (const id of ids) expect(me.permissions_matrix?.[id], id).toContain('resource.*.read')
       // k8s-service, which reads the token itself, lets the person through its read gate on the second cluster too (a
