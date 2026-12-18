@@ -144,6 +144,9 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 			addLogShapes(ctx, headers, result, lines, end)
 		}
 	}
+	if emptyResultWhy() && ((reply.ResultType == "matrix" && len(reply.Series) == 0) || (reply.ResultType != "matrix" && len(reply.Lines) == 0)) {
+		result["empty_why"] = lokiEmptyWhy(logql, start, end)
+	}
 	if truncated {
 		result["truncated"] = true
 		result["hint"] = logWordsFor(reply.Backend, "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)

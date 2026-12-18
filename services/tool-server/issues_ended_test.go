@@ -77,3 +77,20 @@ func TestIssuesEnded_AskedOnlyWithBothSwitches(t *testing.T) {
 		}
 	}
 }
+
+// anomaly_rank asks for with_peaks only with AI_ANOMALY_WORKLOAD_PEAKS on.
+func TestAnomalyWorkloadPeaks_AskedOnlyWithItsSwitch(t *testing.T) {
+	for _, c := range []struct {
+		env   string
+		asked bool
+	}{{"true", true}, {"false", false}, {"", false}} {
+		t.Setenv("AI_ANOMALY_WORKLOAD_PEAKS", c.env)
+		seen := fakeK8sService(t, func(r *http.Request) (int, string) { return 200, anomalyReply(nil) })
+		if _, err := handleAnomalyRank(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer()); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains((*seen)[0].URL.RawQuery, "with_peaks=true"); got != c.asked {
+			t.Fatalf("%q: asked %s", c.env, (*seen)[0].URL.RawQuery)
+		}
+	}
+}

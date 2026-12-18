@@ -45,6 +45,17 @@ func askEndedAcross(q url.Values) {
 	}
 }
 
+// anomalyWorkloadPeaks is AI_ANOMALY_WORKLOAD_PEAKS by the one switch rule (chart ai.anomalyWorkloadPeaks), read at each call.
+func anomalyWorkloadPeaks() bool { return config.EnvSwitch("AI_ANOMALY_WORKLOAD_PEAKS") }
+
+// askPeaks asks anomaly_rank's metric checks to compare by workload, read the throttled share over five-minute stretches
+// and show the highest values and the limits that changed (with_peaks).
+func askPeaks(q url.Values) {
+	if anomalyWorkloadPeaks() {
+		q.Set("with_peaks", "true")
+	}
+}
+
 // askNamespace names the namespace asked about to k8s-service when the switch is on: the issue check then reads that
 // namespace only and says what changed there near each row (changed_near), which it reads in a named namespace only.
 func askNamespace(q url.Values, namespace string) {

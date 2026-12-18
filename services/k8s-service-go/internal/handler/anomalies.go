@@ -120,6 +120,9 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 	if ended {
 		key += "|with_ended"
 	}
+	if queryParamBool(r, "with_peaks", false) {
+		key += "|with_peaks"
+	}
 	ttl := secondsOr(h.cfg.AnomalyRankCacheSec, 60)
 	if e, ok := h.anomalyAnswers.get(key, now, ttl); ok && claims != "" && h.recordStoreReads(r, namespace, e.rows, true) == nil {
 		accesstrail.Cached(ctx, "the same narrowing a moment ago")
@@ -195,7 +198,11 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 		run(func(c context.Context) { podsErr = src.EachPodRow(c, namespace, "", pods.Add) })
 	}()
 
+	peaks := queryParamBool(r, "with_peaks", false)
 	queries := anomaly.Queries(namespace, wl, win.Length())
+	if peaks {
+		queries = anomaly.QueriesPeaks(namespace, wl, win.Length())
+	}
 	budget := &anomalyBudget{left: countOr(h.cfg.AnomalyRankMaxQueries, 12)}
 	prometheus := !namespaceLimited && src.PrometheusAvailable(ctx)
 	if h.cfg.CallGraphEnabled && prometheus {
@@ -220,7 +227,7 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 			wg.Add(1)
 			go func(q anomaly.Query) {
 				defer wg.Done()
-				run(func(c context.Context) { add(metricCheck(c, src, q, win)) })
+				run(func(c context.Context) { add(metricCheck(c, src, q, win, peaks)) })
 			}(q)
 		}
 	}
@@ -902,10 +909,13 @@ func issueRows(issues []k8s.Issue, win anomaly.Window) ([]anomaly.IssueRow, stri
 }
 
 // metricCheck runs one metric check's query, which reads the window and the one before it, at the end of the window.
-func metricCheck(ctx context.Context, src anomalySource, q anomaly.Query, win anomaly.Window) anomaly.CheckResult {
+func metricCheck(ctx context.Context, src anomalySource, q anomaly.Query, win anomaly.Window, peaks bool) anomaly.CheckResult {
 	rows, err := src.PrometheusQueryAt(ctx, q.Expr, win.End)
 	if err != nil {
 		return anomaly.CheckResult{Check: q.Check, NotRun: readFailure("Prometheus", err)}
+	}
+	if peaks {
+		return anomaly.FromMetricPeaks(q.Check, samplesOf(rows))
 	}
 	now, before := anomaly.SplitWindows(samplesOf(rows))
 	return anomaly.FromMetric(q.Check, now, before)
