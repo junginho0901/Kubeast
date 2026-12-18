@@ -210,7 +210,7 @@ def test_each_condition_that_gives_no_note_is_named(monkeypatch):
         assert t.skip_gate(**args)
         seen.setdefault(name, t.record_checks().get("note_gate"))
         assert t.record_checks().get("note_gate") == name
-    assert seen == {name: name for name in cause_mode.NOTE_GATES}
+    assert seen == {name: name for name in cause_mode.NOTE_GATES if name != "ended_said"}  # ended_said: tests/test_cause_aifix11.py
 
 
 def test_a_note_that_came_leaves_no_gate_and_a_free_run_is_not_a_gate(monkeypatch):

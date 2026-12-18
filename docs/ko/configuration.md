@@ -358,6 +358,8 @@ ai:
   causeJsonQuotes: false # (alpha) causeMode와 함께: AI Chat의 일반 시스템 프롬프트에서 증거 줄 뒤에 한 줄을 더합니다. 결과의 줄을 JSON 문자열에 옮길 때 큰따옴표와 역슬래시를 이스케이프해 끝 객체가 파싱되게 합니다.
                            # 글에 객체·이름·결과는 없습니다. 원인 모드는 필요 없습니다. 끄면 전과 같습니다
   causeJsonFirst: false # (alpha) causeClosingJson과 함께(causeNoNote도 켜야 다른 노트가 먼저 오지 않고, causeEndedFirst도 켜야 남은 턴이 요청 수로 셈): 노트 뒤의 실행이 초안에 있던 끝 객체를 쓰지 않으면 모델 호출이 둘 이상 남은 동안 객체 노트를 먼저 주고, 그 노트가 올 수 없을 때만 초안이 답으로 남습니다.
+  causeClosingLabel: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 질문이 목록에서 객체가 어떻게 고장 났는지의 라벨을 고르라 하고 딱 맞는 것이 없으면, 대는 객체의 고장에 가장 가까운 라벨을 고릅니다. 목록이 측정이나 값에 두는 라벨은 고장 난 객체를 대지 않는 답에만 씁니다.
+  causeEndedSaid: false # (alpha) causeEndedNote와 함께: 끝난 주 원인에 대한 초안 자신의 문장이 이미 끝났다고 말하면(영어·한국어 고정 낱말 목록) 끝난 노트를 주지 않습니다.
   traceInsights: false     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 최신 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
@@ -795,6 +797,8 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.causeEndedFirst` | false | alpha | 시험함: 끈 채로는 조건이 전과 같고, 켜면 검사가 먼저 돌아 끝난 주 원인을 찾지 않으면 gate가 `nothing`이며 찾았는데 호출이 없으면 `ended_missed`가 기록되고 구독에서는 노트가 나가기 전까지 첫 실행의 턴 한도가 둘 낮고, 남은 턴을 모델 응답(사용량 줄) 수로 세며(한도의 단위는 기록으로 가정한 것이고 Claude Code 소스로 확인하지 않음), 기록에 `reserve_limit`·`first_stop`이 남습니다(단위 시험, 모델을 대신 세운 구독 턴). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가. API 키 루프는 마지막 단계를 초안 몫으로 두므로 거기서는 순서만 바뀝니다 |
 | `ai.causeJsonQuotes` | false | alpha | 시험함: 끈 채로는 채팅의 시스템 프롬프트가 전과 같은 바이트이고, 원인 모드와 함께 켜면 일반 프롬프트의 증거 줄 뒤에 한 줄이 한 번 붙습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeJsonFirst` | false | alpha | 시험함: 끈 채로는 초안이 바로 답으로 남고, 켜면 끝 객체를 잃은 노트 뒤 실행이 객체 노트를 한 번 받아 그 답이 남으며, 호출이 둘 남지 않았거나 객체 노트를 이미 줬으면 초안이 남고, 노트 뒤 글이 공백뿐이면 전과 같이 초안이 남으며, 이 값이나 `ai.causeEndedFirst`를 켜면 기록의 `pre_note`가 끝난 노트·객체 노트마다 그 노트를 준 글(`kind`, 8000자까지는 전문, 넘으면 앞 3000자와 끝 5000자 사이에 표시를 둔 `text`, `cut`. 사용자에게 보이지 않은 초안이 세션 기록에 남습니다)을 담습니다(단위 시험, 모델을 대신 세운 구독과 API 키의 AI Chat 턴). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeClosingLabel` | false | alpha | 시험함: 끈 채로는 규칙과 프롬프트가 전과 같은 바이트이고, `ai.causeMode`와 함께 켜면 AI Chat의 규칙에만(경보 조사의 프롬프트에는 없음) 다른 스위치의 줄 뒤에 한 줄이 붙으며 어떤 질문의 라벨·객체·결과도 담지 않습니다(단위 시험, 모델을 대신 세운 프롬프트). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.causeEndedSaid` | false | alpha | 시험함: 끈 채로는 끝난 노트가 전과 같이 가고, `ai.causeEndedNote`와 함께 켜면 주 원인(이름, 또는 그 ReplicaSet·파드)을 대는 초안 문장에 고정 영·한 낱말(ended, stopped, no longer, rolled back, reverted, recovered, resolved, is over, healthy now, 끝났, 멈췄, 롤백, 되돌, 회복, 복구)이 있으면 끝난 노트도 그 실행도 없고 기록에 `ended_said: true`(`ai.causeNoteTurns`와 함께면 `note_gate: ended_said`)가 남으며, 다른 객체의 문장이거나 그런 낱말이 없으면 노트가 갑니다(단위 시험, 모델을 대신 세운 구독의 AI Chat 턴, 경보 조사와 API 키 턴도 같은 검사). `ai.causeEndedFirst`와 함께면 기록에 `run_requests`(Claude Code 실행마다의 모델 요청 수)와 노트 뒤라면 `note_run_calls`(그 뒤 실행의 도구 호출 수)도 남고, 그 밖에는 달라지는 것이 없습니다. 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeLeanNote` | false | alpha | 시험함: 끈 채로는 메모가 전과 같은 바이트이고(채팅의 API 키 길, Claude 구독 실행, 경보 조사), 켜면 메모를 건너뛰거나 답 전체를 다시 쓰게 하는 것이 API 키 길과 Claude 구독 실행에서 설명대로 됩니다. 아직 안 함: 기능을 켠 결과와 끈 결과를 비교하는 AI 평가, 기능을 켠 경보 조사, 기능을 켰을 때 입력에 지시를 심은 문제, kind 개발 환경에서의 실행 |
 | `ai.traceInsights` | false | alpha | 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | false | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |

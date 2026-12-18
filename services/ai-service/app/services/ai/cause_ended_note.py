@@ -51,6 +51,35 @@ def first_on() -> bool:
     return switch.env_on("AI_CAUSE_ENDED_FIRST") and on()
 
 
+def said_on() -> bool:
+    """AI_CAUSE_ENDED_SAID (chart ai.causeEndedSaid, off by default) while the ended note is on, at each use: a draft whose sentence
+    on the main cause already says it ended gets no ended note (said_ended)."""
+    return switch.env_on("AI_CAUSE_ENDED_SAID") and on()
+
+
+_SENTENCE = re.compile(r"(?<=[.!?\u3002])\s+|\n+")
+_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# One fixed list of words that say a failure is over: no object, log text or outcome of any question is in it.
+_ENDED_WORDS = re.compile(
+    r"\b(?:ended|stopped|no longer|rolled back|reverted|recovered|resolved|is over|healthy now)\b|끝났|멈췄|롤백|되돌|회복|복구", re.I)
+
+
+def said_ended(text: str, cause: tuple) -> bool:
+    """Whether a sentence of `text` that names the main cause `cause` (kind, namespace, name) - its name, or a ReplicaSet or pod
+    of it by how those names are made - has a word of _ENDED_WORDS in it."""
+    kind, _ns, name = cause
+    if not text or not name:
+        return False
+    for sentence in _SENTENCE.split(text):
+        if not _ENDED_WORDS.search(sentence):
+            continue
+        for token in _TOKEN.findall(sentence):
+            token = token.rstrip(".-_")
+            if token == name or _owned(token, name, kind or "any"):
+                return True
+    return False
+
+
 def closing_ref(text: str) -> Optional[cv.Ref]:
     """The object the JSON object that ends `text` (what follows it is white space or a closing fence) names under its first
     key with "cause" in it ("Kind/namespace/name"), else None; an object quoted earlier in the text is not read."""
