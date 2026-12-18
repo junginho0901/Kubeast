@@ -117,3 +117,49 @@ test('a person holding every key of the catalog signs in with a token that holds
     await request.delete(`/api/v1/auth/admin/roles/${littleId}`, { headers: bearer(admin), failOnStatusCode: false })
   }
 })
+
+// The token an API key is exchanged for takes its grants from the lookup too when they do not fit: a Write ceiling over a
+// person who holds every key of the catalog is far past the cookie's size. Its grants are the key's — the cluster it
+// names and no other — and k8s-service reads them from the lookup (`gl` is read for its presence only).
+test('the token of an API key whose grants do not fit holds none, and k8s-service reads the key\'s grants from the lookup', async ({ request }) => {
+  test.setTimeout(120_000)
+  const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
+  const config = await request.get('/api/v1/auth/api-keys/config', { headers: bearer(admin) })
+  test.skip(!(config.ok() && (await config.json()).enabled), 'API keys are disabled on this installation')
+  const catalog = (await (await request.get('/api/v1/auth/permissions', { headers: bearer(admin) })).json()) as Array<{ permissions: Array<{ key: string }> }>
+  const keys = catalog.flatMap((c) => c.permissions.map((p) => p.key)).filter((k) => !k.startsWith('admin.'))
+  const roleName = `e2e-everything-key-${stamp()}`
+  const made = await request.post('/api/v1/auth/admin/roles', { headers: bearer(admin), data: { name: roleName, permissions: keys } })
+  expect(made.status(), `role: ${await made.text()}`).toBe(201)
+  const roleId = (await made.json()).id as number
+  const roles = await (await request.get('/api/v1/auth/roles', { headers: bearer(admin) })).json()
+  const member = (Array.isArray(roles) ? roles : roles.roles || roles.items || []).find((r: { name: string }) => r.name === 'Member')
+  const email = `e2e-grants-key-${stamp()}@example.com`
+  let userId = ''
+  try {
+    userId = await createUser(request, admin, email, member.id)
+    const put = await request.put(`/api/v1/auth/admin/users/${userId}/cluster-roles/${CLUSTER}`, { headers: bearer(admin), data: { role: roleName } })
+    expect(put.status(), `grant: ${await put.text()}`).toBe(200)
+    const user = await login(request, email, PW)
+    const created = await request.post('/api/v1/auth/api-keys', { headers: bearer(user), data: { name: 'e2e catalog', expires_in_days: 1, cluster_ids: [CLUSTER], role_ceiling: 'Write' } })
+    expect(created.status(), `key: ${await created.text()}`).toBe(201)
+    const exchanged = await request.post('/api/v1/auth/token', { headers: { Authorization: `Bearer ${(await created.json()).key}` }, failOnStatusCode: false })
+    expect(exchanged.status(), 'exchange').toBe(200)
+    const token = (await exchanged.json()).access_token as string
+    expect(token.length, 'the key\'s token stays under the size').toBeLessThan(3800)
+    expect(holdsNoGrants(token), 'the key\'s token holds none of its grants (gl)').toBe(true)
+
+    // another service reads the key's grants from the lookup: the cluster the key names passes the read gate, one it does not name is refused by it
+    const named = await gate(request, token)
+    expect(named.refusedByTheGate, `k8s-service's read gate refused the key on ${CLUSTER}: ${named.status}`).toBe(false)
+    const outside = await request.get('/api/v1/namespaces?cluster=self', { headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false })
+    expect(outside.status(), 'a cluster outside the key').toBe(403)
+    expect(GATE.test(await outside.text()), 'refused by the gate, not by the cluster').toBe(true)
+    // what auth-service itself says the token holds is the key's cluster alone
+    const me = await (await request.get('/api/v1/auth/me', { headers: bearer(token) })).json()
+    expect(Object.keys(me.permissions_matrix)).toEqual([CLUSTER])
+  } finally {
+    if (userId) await request.delete(`/api/v1/auth/admin/users/${userId}`, { headers: bearer(admin), failOnStatusCode: false })
+    await request.delete(`/api/v1/auth/admin/roles/${roleId}`, { headers: bearer(admin), failOnStatusCode: false })
+  }
+})
