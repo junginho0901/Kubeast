@@ -22,7 +22,7 @@ func TestEmptyWhy_PrometheusSaysWhetherTheMetricExists(t *testing.T) {
 	}{
 		{"", `{"available":true,"results":[]}`, "", 1},
 		{"true", `{"available":true,"results":[]}`, "holds no series named kube_x", 2},
-		{"true", `{"available":true,"results":[{"metric":{},"value":[1700000000,"12"]}]}`, "holds 12 series named kube_x", 2},
+		{"true", `{"available":true,"results":[{"metric":{},"value":12}]}`, "holds 12 series named kube_x", 2},
 		{"true", `{"available":false}`, "could not be read", 2},
 	} {
 		t.Setenv("AI_EMPTY_RESULT_WHY", c.env)
@@ -33,6 +33,58 @@ func TestEmptyWhy_PrometheusSaysWhetherTheMetricExists(t *testing.T) {
 		}
 		if len(*seen) != c.reads || (c.want == "") != !strings.Contains(out, "empty_why") || (c.want != "" && !strings.Contains(out, c.want)) {
 			t.Fatalf("%+v: %d reads, %s", c, len(*seen), out)
+		}
+	}
+}
+
+// seriesCountOf reads the count k8s-service's /prometheus/query puts in the row, a JSON number, and says -1 for what is
+// not a count.
+func TestSeriesCountOf_ReadsK8sServicesNumberForm(t *testing.T) {
+	for _, c := range []struct {
+		body string
+		want int
+	}{
+		{`{"available":true,"results":[{"metric":{},"value":12}]}`, 12},
+		{`{"available":true,"results":[{"metric":{},"value":0}]}`, 0},
+		{`{"available":true,"results":[]}`, 0},
+		{`{"available":true,"results":[{"metric":{},"value":null}]}`, -1},
+		{`{"available":true,"results":[{"metric":{},"value":-3}]}`, -1},
+		{`{"available":true,"results":[{"metric":{},"value":"12"}]}`, -1},
+		{`{"available":true,"results":[{"metric":{},"value":[1700000000,"12"]}]}`, -1},
+		{`{"available":false}`, -1},
+		{`not json`, -1},
+	} {
+		if got := seriesCountOf([]byte(c.body)); got != c.want {
+			t.Errorf("%s: %d, want %d", c.body, got, c.want)
+		}
+	}
+}
+
+// A null value, a refused read, a failing store and an unavailable store all read as "could not be read", and an empty
+// result list as no series.
+func TestEmptyWhy_UnreadableCountsSayCouldNotBeRead(t *testing.T) {
+	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
+	for name, c := range map[string]struct {
+		status int
+		body   string
+		want   string
+	}{
+		"null value":  {200, `{"available":true,"results":[{"metric":{},"value":null}]}`, "could not be read"},
+		"forbidden":   {403, `{"detail":"no"}`, "could not be read"},
+		"server fail": {502, `{"detail":"upstream"}`, "could not be read"},
+		"unavailable": {200, `{"available":false}`, "could not be read"},
+		"no row":      {200, `{"available":true,"results":[]}`, "holds no series named kube_x"},
+		"a count":     {200, `{"available":true,"results":[{"metric":{},"value":7}]}`, "holds 7 series named kube_x"},
+	} {
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			if strings.Contains(r.URL.Query().Get("query"), "__name__") {
+				return c.status, c.body
+			}
+			return 200, `{"available":true,"results":[]}`
+		})
+		out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `sum(kube_x{pod="a"})`}, bearer())
+		if err != nil || !strings.Contains(out, c.want) {
+			t.Errorf("%s: %v %s", name, err, out)
 		}
 	}
 }
@@ -58,7 +110,7 @@ func TestEmptyWhy_LokiTellsFilterFromSelector(t *testing.T) {
 // A query that filters says an empty answer can be the answer; one that does not, does not; a range query says the metric may have had series earlier.
 func TestEmptyWhy_FilteringQueriesAndRanges(t *testing.T) {
 	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
-	count := `{"available":true,"results":[{"metric":{},"value":[1700000000,"3"]}]}`
+	count := `{"available":true,"results":[{"metric":{},"value":3}]}`
 	for _, c := range []struct {
 		promql string
 		filter bool
@@ -96,7 +148,7 @@ func TestEmptyWhy_NoSeriesSaysTheLookbackOnce(t *testing.T) {
 // A bool comparison, an or, and a quoted word are not filters: an empty answer for them means the selector is wrong.
 func TestEmptyWhy_BoolComparisonsOrAndQuotedWordsDoNotFilter(t *testing.T) {
 	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
-	count := `{"available":true,"results":[{"metric":{},"value":[1700000000,"3"]}]}`
+	count := `{"available":true,"results":[{"metric":{},"value":3}]}`
 	for _, promql := range []string{
 		`sum by (pod) (rate(http_requests_total{job="x"}[5m])) > bool 0`,
 		`up{job="x"} == bool 1`,

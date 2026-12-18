@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -40,6 +41,14 @@ func metricSeries(ctx context.Context, headers http.Header, metric string) int {
 	if err != nil || status != http.StatusOK {
 		return -1
 	}
+	return seriesCountOf(body)
+}
+
+// seriesCountOf is the series count in k8s-service's answer to a count(...) instant query: the first row's value, a JSON
+// number (the answer of /prometheus/query puts the value there as a number, not as Prometheus's [time, "value"] pair).
+// -1 when the store was not available, the answer does not parse, or the value is not a finite number of 0 or more; 0
+// when no row came back.
+func seriesCountOf(body []byte) int {
 	var reply struct {
 		Available bool                     `json:"available"`
 		Results   []map[string]interface{} `json:"results"`
@@ -50,13 +59,11 @@ func metricSeries(ctx context.Context, headers http.Header, metric string) int {
 	if len(reply.Results) == 0 {
 		return 0
 	}
-	if v, ok := reply.Results[0]["value"].([]interface{}); ok && len(v) == 2 {
-		var n int
-		if _, err := fmt.Sscanf(fmt.Sprint(v[1]), "%d", &n); err == nil {
-			return n
-		}
+	v, ok := reply.Results[0]["value"].(float64)
+	if !ok || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return -1
 	}
-	return -1
+	return int(v)
 }
 
 // promEmptyWhy is the line for a prometheus_query that matched no series: whether the store holds series of the metric the
