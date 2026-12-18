@@ -189,8 +189,7 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
     bridgeable = None if akid.startswith(OAUTH_GRANT_AKID_PREFIX) else cached
     if now < paused_until:
         # auth-service could not read this user's version a moment ago: answered as that failure, not asked again yet.
-        _outage_verdict(claimed, sign_in, bridgeable, now)
-        return grants
+        return _outage_grants(claimed, sign_in, bridgeable, now, need_grants)
     try:
         if need_grants:
             current, signed_out, fresh = _fetch_session(token, user_id)
@@ -208,13 +207,23 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
         return None
     except Exception:
         _pause_after_failure(key)
-        _outage_verdict(claimed, sign_in, bridgeable, now)
-        return grants
+        return _outage_grants(claimed, sign_in, bridgeable, now, need_grants)
     with _tv_lock:
         _tv_cache[key] = (current, now, signed_out, fresh)
         _tv_paused.pop(key, None)
     _compare_token_version(claimed, current, sign_in, signed_out)
     return fresh
+
+
+def _outage_grants(claimed: int, sign_in: int, cached: Optional[tuple], now: float, need_grants: bool) -> Optional[dict]:
+    """_outage_verdict for a token that may hold none of its grants, and the grants it is then bridged with. Such a
+    token is bridged only by an answer of its own version: a newer token can carry a narrower grant than an older answer
+    in the cache (a permission taken away raised the version), and would otherwise take the older one's; it is refused
+    as unreadable (503) as with no answer at all, where a token behind the version stays revoked."""
+    _outage_verdict(claimed, sign_in, cached, now)
+    if need_grants and cached and claimed != cached[0]:
+        _outage_verdict(claimed, sign_in, None, now)
+    return cached[3] if cached and len(cached) > 3 else None
 
 
 def _outage_verdict(claimed: int, sign_in: int, cached: Optional[Tuple[int, float, FrozenSet[int]]], now: float) -> None:

@@ -145,7 +145,7 @@ func (v *JWTValidator) checkSession(tokenStr, userID, akid string, claimed int, 
 	bridgeable := cached && !strings.HasPrefix(akid, OAuthGrantAkidPrefix)
 	if now.Before(pausedUntil) {
 		// auth-service could not read this user's version a moment ago: answered as that failure, not asked again yet.
-		return entry.grants, v.outageVerdict(claimed, signIn, entry, bridgeable, now, errLookupPaused)
+		return v.outageGrants(claimed, signIn, entry, bridgeable, now, errLookupPaused, needGrants)
 	}
 
 	current, fetched, err := v.fetchTokenVersionShared(tokenStr, userID, now)
@@ -173,12 +173,26 @@ func (v *JWTValidator) checkSession(tokenStr, userID, akid string, claimed int, 
 		return nil, fmt.Errorf("%w: token version unavailable: %w", ErrSessionUnreadable, err)
 	default:
 		v.pauseAfterFailure(key)
-		return entry.grants, v.outageVerdict(claimed, signIn, entry, bridgeable, now, err)
+		return v.outageGrants(claimed, signIn, entry, bridgeable, now, err, needGrants)
 	}
 }
 
 // errLookupPaused stands for the failed lookup of a user within TokenVersionFailurePause of it.
 var errLookupPaused = errors.New("auth-service could not read this version a moment ago")
+
+// outageGrants is outageVerdict for a token that may hold none of its grants, and the grants it is then bridged with. A
+// token that holds none is bridged only by an answer of its own version: a newer token can carry a narrower grant than
+// an older answer in the entry (a permission taken away raised the version), and would otherwise take the older one's;
+// it is refused as unreadable (503) as with no answer at all, where a token behind the version stays revoked.
+func (v *JWTValidator) outageGrants(claimed int, signIn int64, entry tokenVersionEntry, cached bool, now time.Time, err error, needGrants bool) (*TokenGrants, error) {
+	if verr := v.outageVerdict(claimed, signIn, entry, cached, now, err); verr != nil {
+		return nil, verr
+	}
+	if needGrants && claimed != entry.version {
+		return nil, fmt.Errorf("%w: token version unavailable: %w", ErrSessionUnreadable, err)
+	}
+	return entry.grants, nil
+}
 
 // outageVerdict answers a token whose version auth-service could not read. The signature proves auth-service issued
 // the token at version claimed, so with a version read within the stale TTL anything not older than it passes; an
