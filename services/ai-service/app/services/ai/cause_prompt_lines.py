@@ -11,6 +11,9 @@
 - ai.causeClosingLabel (AI_CAUSE_CLOSING_LABEL, AI Chat only): when the question asks to pick a label from a list for how an object
   failed and none fits exactly, the label closest to the failure of the object the answer names; a label the list keeps for a
   measurement or a value goes with an answer that names no failed object.
+- ai.causeAnswerShort (AI_CAUSE_ANSWER_SHORT, AI Chat only): the answer's text is the cause and the calls that show it in a
+  paragraph or two, one line of evidence for each call, and no command to fix it unless the user asks; the closing block and the
+  JSON are as the rules have them.
 
 Each needs the cause mode (AI_CAUSE_MODE) and is read with the one switch rule (app/services/switch.py), at each use. The
 lines name no object, no log text and no outcome."""
@@ -46,6 +49,10 @@ def closing_label_on() -> bool:
     return _on("AI_CAUSE_CLOSING_LABEL")
 
 
+def answer_short_on() -> bool:
+    return _on("AI_CAUSE_ANSWER_SHORT")
+
+
 METRICS_FALLBACK = (
     "- When you need a metric and prometheus_query is not offered, or every call of it was refused or failed, say so in the "
     "first line of your answer. A latency percentile or a request rate can then come from traces_metrics when it is "
@@ -65,6 +72,10 @@ CLOSING_LABEL = (
     "- When the question asks you to pick from a list the label for how an object failed and none fits exactly, pick the label "
     "closest to the failure of the object you name. A label the list keeps for a measurement or a value goes only with an "
     "answer that names no failed object.\n"
+)
+ANSWER_SHORT = (
+    "- Write the cause and the calls that show it in a paragraph or two, one line of evidence for each call. Do not write a "
+    "command to fix it unless the user asks. The closing block and the JSON stay as the rules have them.\n"
 )
 SHORT_TAIL_CALLS = "- Calls that do not depend on one another go out together in one step.\n"
 SHORT_TAIL_BLOCK = (
@@ -88,6 +99,8 @@ def rules(*, chat: bool = False) -> str:
         out += CLOSING_OBJECT
     if chat and closing_label_on():
         out += CLOSING_LABEL
+    if chat and answer_short_on():
+        out += ANSWER_SHORT
     return out
 
 

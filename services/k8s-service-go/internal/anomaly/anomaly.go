@@ -381,6 +381,9 @@ type CheckResult struct {
 	Findings []Finding
 	NotRun   string
 	Partial  string
+	// Highest and LimitChanges, with the peaks (QueriesPeaks) only: the check's highest values, and the limits that changed.
+	Highest      []Highest
+	LimitChanges []LimitChange
 }
 
 // NotRun names a check that did not run and why.
@@ -419,6 +422,10 @@ type Result struct {
 	NotRun        []NotRun   `json:"not_run"`
 	Partial       []Partial  `json:"partial,omitempty"`
 	StoreQueries  int        `json:"store_queries"`
+	// Highest, with the peaks (with_peaks) only: the highest values of the metric checks under Normal. LimitChanges: the
+	// workloads whose CPU or memory limit changed between the window before and now.
+	Highest      []Highest     `json:"highest,omitempty"`
+	LimitChanges []LimitChange `json:"limit_changes,omitempty"`
 	// CallOrder: how the call graph ordered the findings of the namespace's failing workloads, present only when it was
 	// asked (features.callGraph on and findings on two workloads or more).
 	CallOrder *CallOrderNote `json:"call_order,omitempty"`
@@ -576,7 +583,9 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 		}
 		if anomalous == 0 {
 			out.Normal = append(out.Normal, check)
+			out.Highest = append(out.Highest, r.Highest...)
 		}
+		out.LimitChanges = append(out.LimitChanges, r.LimitChanges...)
 		if r.Partial != "" {
 			out.Partial = append(out.Partial, Partial{Check: check, Reason: r.Partial})
 		}

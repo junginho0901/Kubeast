@@ -1979,6 +1979,80 @@ tests:
       - notExists:
           path: data.AI_CAUSE_CLOSING_LABEL
 
+  - it: turns the anomaly workload peaks switch on from its value
+    set:
+      ai.anomalyWorkloadPeaks: true
+    asserts:
+      - equal:
+          path: data.AI_ANOMALY_WORKLOAD_PEAKS
+          value: "true"
+
+  - it: renders no key for the anomaly workload peaks switch when it is null
+    set:
+      ai.anomalyWorkloadPeaks: null
+    asserts:
+      - notExists:
+          path: data.AI_ANOMALY_WORKLOAD_PEAKS
+
+  - it: turns the cause answer short switch on from its value
+    set:
+      ai.causeAnswerShort: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_ANSWER_SHORT
+          value: "true"
+
+  - it: renders no key for the cause answer short switch when it is null
+    set:
+      ai.causeAnswerShort: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_ANSWER_SHORT
+
+  - it: renders no key for the anomaly workload peaks and the short cause answer by default
+    asserts:
+      - notExists:
+          path: data.AI_ANOMALY_WORKLOAD_PEAKS
+      - notExists:
+          path: data.AI_CAUSE_ANSWER_SHORT
+
+  - it: turns the cause current state first switch on from its value
+    set:
+      ai.causeCurrentStateFirst: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_CURRENT_STATE_FIRST
+          value: "true"
+
+  - it: renders no key for the cause current state first switch when it is null
+    set:
+      ai.causeCurrentStateFirst: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_CURRENT_STATE_FIRST
+
+  - it: turns the empty result why switch on from its value
+    set:
+      ai.emptyResultWhy: true
+    asserts:
+      - equal:
+          path: data.AI_EMPTY_RESULT_WHY
+          value: "true"
+
+  - it: renders no key for the empty result why switch when it is null
+    set:
+      ai.emptyResultWhy: null
+    asserts:
+      - notExists:
+          path: data.AI_EMPTY_RESULT_WHY
+
+  - it: renders no key for the cause current state and the empty result line by default
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_CURRENT_STATE_FIRST
+      - notExists:
+          path: data.AI_EMPTY_RESULT_WHY
+
   - it: turns the cause ended said switch on from its value
     set:
       ai.causeEndedSaid: true

@@ -176,6 +176,29 @@ def path_on() -> bool:
     return switch.env_on("AI_CAUSE_BRIEF_PATH")
 
 
+def current_state_on() -> bool:
+    """AI_CAUSE_CURRENT_STATE_FIRST (chart ai.causeCurrentStateFirst, nothing without ai.causeMode): each candidate's pods in the
+    brief are a table of how they are now (ready, status, node; a group of pods its count and how many restarted), up to
+    CURRENT_PODS_MAX of them, read from the resource graph the brief already holds."""
+    from app.services import switch
+    from app.services.ai import cause_mode
+
+    return switch.env_on("AI_CAUSE_CURRENT_STATE_FIRST") and cause_mode.on()
+
+
+# How many pods of a candidate the table of current state names.
+CURRENT_PODS_MAX = 6
+
+
+def _current_pod(n: dict) -> str:
+    """One row of the table: a pod as "name ready status on node", a group of pods as "N pods status, M restarted"."""
+    if n.get("group"):
+        row = f"{n.get('count')} pods {n.get('status') or ''}".strip()
+        return row + (f", {n['restarted']} restarted" if n.get("restarted") else "")
+    row = " ".join(str(x) for x in (n.get("name"), n.get("ready"), n.get("status")) if x)
+    return row + (f" on {n['nodeName']}" if n.get("nodeName") else "")
+
+
 # A host an environment value calls: scheme://host or host:port (cause_object reads the same values for its checks), each
 # label as DNS writes it, so a value is read in time linear in its length.
 _HOST_LABEL = r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?"
@@ -776,13 +799,18 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
         out["owner"] = _said(workloads[0])
     if pod_ids:
         pods = []
-        for p in pod_ids[:3]:
-            n = graph.nodes.get(p) or {}
-            if n.get("group"):
-                pods.append(f"{n.get('count')} pods {n.get('status') or ''}".strip())
-            else:
-                pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
-        out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
+        if current_state_on():
+            for p in pod_ids[:CURRENT_PODS_MAX]:
+                pods.append(_current_pod(graph.nodes.get(p) or {}))
+            out["pods"] = pods + ([f"and {len(pod_ids) - CURRENT_PODS_MAX} more"] if len(pod_ids) > CURRENT_PODS_MAX else [])
+        else:
+            for p in pod_ids[:3]:
+                n = graph.nodes.get(p) or {}
+                if n.get("group"):
+                    pods.append(f"{n.get('count')} pods {n.get('status') or ''}".strip())
+                else:
+                    pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
+            out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
     services = _names(graph, graph.sources("selects", pod_ids), "Service")
     if services:
         out["services"] = services[:NAMES_PER_LIST]
