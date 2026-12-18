@@ -57,7 +57,9 @@ OBJ = '\n\n{"root_cause": "Deployment/ns-1/app-1", "kind": "oom", "evidence": ["
 def test_a_sentence_on_the_cause_that_says_it_ended_is_read_in_english_and_korean():
     cause = ("deployment", "ns-1", "app-1")
     assert ended.said_ended("The app-1 rollout stopped after the change. Next.", cause)
-    assert ended.said_ended(f"The pod {OLD_POD} is no longer running.", cause)  # a pod of it
+    assert ended.said_ended(f"The pod {OLD_POD} was rolled back.", cause)  # a pod of it
+    assert ended.said_ended("app-1 파드가 되돌려졌다.", cause)
+    assert ended.said_ended("Deployment app-1 recovered after the rollback.", cause)
     assert ended.said_ended("app-1은 롤백 뒤에 회복했다.", cause)
     assert ended.said_ended("app-1 was RESOLVED.", cause)
 
@@ -68,6 +70,27 @@ def test_another_objects_sentence_a_name_that_only_starts_alike_or_no_ended_word
     assert not ended.said_ended("app-1-migrate stopped.", cause)
     assert not ended.said_ended("app-1 ran out of memory.", cause)
     assert not ended.said_ended("", cause) and not ended.said_ended("app-1 stopped.", ("deployment", "ns-1", ""))
+
+
+@pytest.mark.parametrize("sentence", [
+    "Deployment app-1 has not recovered since the rollout.", "The pods of app-1 are no longer ready, so checkout fails.",
+    "app-1 stopped responding to readiness probes.", "app-1 fails because the host db could not be resolved.",
+    "app-1은 아직 복구되지 않았다.", "app-1 파드가 멈췄다.", "app-1은 롤백이 필요하다.", "app-1 is still failing; it needs to be rolled back."])
+def test_a_sentence_of_a_failure_going_on_or_needed_is_not_one_that_says_it_ended(sentence):
+    assert not ended.said_ended(sentence, ("deployment", "shop", "app-1"))
+
+
+@pytest.mark.parametrize("closing", [
+    '{"cause_object": "Deployment/shop/app-1", "mechanism": "config reverted"}',
+    '```json\n{"cause_object": "Deployment/shop/app-1", "mechanism": "auto-recovered crash"}\n```'])
+def test_the_ending_json_objects_values_are_not_read(closing):
+    cause = ("deployment", "shop", "app-1")
+    assert not ended.said_ended("app-1 ran out of memory.\n\n" + closing, cause)
+    assert ended.said_ended("app-1 was reverted.\n\n" + closing, cause)
+
+
+def test_a_quoted_object_before_the_ending_one_is_still_prose_of_the_draft():
+    assert ended.said_ended('app-1 {"a": 1} was reverted.\n\n{"cause": "Deployment/shop/app-1"}', ("deployment", "shop", "app-1"))
 
 
 def test_the_switch_needs_the_ended_note(monkeypatch):
@@ -96,10 +119,20 @@ def test_on_a_draft_that_does_not_say_it_ended_still_gets_the_note(monkeypatch):
     assert turn.ended_said is False and "ended_said" not in turn.record_checks()
 
 
-def test_the_said_check_runs_before_the_calls_left_so_no_missed_flag_is_set(monkeypatch):
+def test_the_said_check_runs_before_the_calls_left_and_records_that_none_were_left(monkeypatch):
     turn = a_turn(monkeypatch, AI_CAUSE_ENDED_FIRST="true", **ENV)
-    assert turn.note_before_answer(steps_left=1, draft="app-1 stopped." + OBJ) is None
+    assert turn.note_before_answer(steps_left=1, draft="app-1 stopped after the undo." + OBJ) is None
+    assert turn.ended_said is True and turn.ended_missed is True and turn.note_gate == "ended_said"
+    turn = a_turn(monkeypatch, AI_CAUSE_ENDED_FIRST="true", **ENV)
+    assert turn.note_before_answer(steps_left=5, draft="app-1 stopped after the undo." + OBJ) is None
     assert turn.ended_said is True and turn.ended_missed is False
+
+
+def test_without_the_ended_first_switch_no_missed_flag_is_recorded_for_a_said_draft(monkeypatch):
+    turn = a_turn(monkeypatch, **ENV)
+    assert turn.note_before_answer(steps_left=1, draft="app-1 stopped after the undo." + OBJ) is None
+    assert turn.ended_said is False  # steps_left gate first, as before the switch
+    assert turn.ended_missed is False
 
 
 def test_off_a_draft_that_says_it_ended_gets_the_note_as_it_did(monkeypatch):
