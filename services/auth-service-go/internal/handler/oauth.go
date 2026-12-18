@@ -360,32 +360,9 @@ func (h *AuthHandler) mintOAuthToken(ctx context.Context, g *oauth.Grant, ceilin
 	if user == nil || user.RoleName == "Pending" || user.DormantLockedAt != nil {
 		return "", 0, errOAuthOwnerGone
 	}
-	permissions, err := h.repo.GetPermissionsByRoleID(ctx, user.RoleID)
+	narrowed, narrowedRoles, namespaces, err := h.keyTokenGrants(ctx, user, g.ClusterIDs, ceilingName, "oauth grant")
 	if err != nil {
 		return "", 0, err
-	}
-	matrix, err := h.buildPermissionMatrix(ctx, user.ID, permissions)
-	if err != nil {
-		return "", 0, err
-	}
-	roles, err := h.repo.ListUserClusterRoleNames(ctx, user.ID)
-	if err != nil {
-		return "", 0, err
-	}
-	ceiling, err := h.repo.GetRoleByName(ctx, ceilingName)
-	if err != nil || ceiling == nil {
-		return "", 0, fmt.Errorf("oauth grant ceiling role %q: %w", ceilingName, err)
-	}
-	narrowed, narrowedRoles := narrowForAPIKey(matrix, roles, g.ClusterIDs, ceilingName, ceiling.Permissions)
-	allNamespaces, err := h.repo.ListUserClusterNamespaces(ctx, user.ID)
-	if err != nil {
-		return "", 0, err
-	}
-	namespaces := map[string][]string{}
-	for c := range narrowed {
-		if ns := allNamespaces[c]; len(ns) > 0 {
-			namespaces[c] = ns
-		}
 	}
 	token, err := h.jwtMgr.CreateAPIKeyToken(user.ID, user.Email, user.RoleName, narrowed, narrowedRoles, namespaces, user.TokenVersion, repository.OAuthGrantTokenPrefix+g.ID)
 	if err != nil {

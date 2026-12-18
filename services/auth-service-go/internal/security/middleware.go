@@ -129,19 +129,32 @@ func authTimeOf(claims map[string]any) int64 {
 // browser, from the HttpOnly session cookie named cookieName; cookie-authenticated
 // state changes must carry the X-Requested-With header (CSRF). A system token
 // ("sys") has no account and is refused.
-func AuthMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string) func(http.Handler) http.Handler {
-	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, false)
+//
+// A sign-in token marked auth.GrantsByLookupClaim holds none of its grants: this service reads them with grants (given
+// last; with none a marked token is granted nothing).
+func AuthMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, grants ...GrantsLookup) func(http.Handler) http.Handler {
+	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, false, firstGrants(grants))
+}
+
+// GrantsLookup reads what a sign-in token marked auth.GrantsByLookupClaim may do (handler.AuthHandler.SignInGrants).
+type GrantsLookup func(ctx context.Context, userID string) (auth.TokenGrants, error)
+
+func firstGrants(g []GrantsLookup) GrantsLookup {
+	if len(g) == 0 {
+		return nil
+	}
+	return g[0]
 }
 
 // InvestigatorReadMiddleware is AuthMiddleware for a read route an alert
 // investigation calls: while investigations are enabled it also takes the
 // investigator's token, as the token-version route does. That token has no account
 // row to check; its signature, expiry and permissions hold as for any other.
-func InvestigatorReadMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, enabled bool) func(http.Handler) http.Handler {
-	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, enabled)
+func InvestigatorReadMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, enabled bool, grants ...GrantsLookup) func(http.Handler) http.Handler {
+	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, enabled, firstGrants(grants))
 }
 
-func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, takesInvestigator bool) func(http.Handler) http.Handler {
+func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, takesInvestigator bool, grantsFor GrantsLookup) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			tokenStr := ""
@@ -251,6 +264,21 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 
 			akid, _ := claims["akid"].(string)
 			payload := auth.TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: auth.ParseRoles(claims["roles"]), Namespaces: auth.ParseNamespaces(claims["ns"]), AuthTime: authTime, APIKeyID: akid, System: sys}
+			if auth.GrantsByLookup(claims) {
+				// the token holds none of its grants: only what the database says counts, none of it joined with the token's
+				payload.Perms, payload.Roles, payload.Namespaces = auth.PermissionMatrix{}, nil, nil
+				if grantsFor != nil {
+					grants, err := grantsFor(r.Context(), userID)
+					if err != nil {
+						auth.RefuseSessionUnreadable(w)
+						return
+					}
+					payload.Perms, payload.Roles, payload.Namespaces = grants.Perms, grants.Roles, grants.Namespaces
+					if payload.Perms == nil {
+						payload.Perms = auth.PermissionMatrix{}
+					}
+				}
+			}
 			ctx = context.WithValue(ctx, auth.TokenPayloadContextKey(), payload)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

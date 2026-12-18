@@ -36,6 +36,9 @@ func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if auth.GrantsByLookup(claims) {
+		return // the grants did not fit with the chart's key: the mark is their way (TestToken_TheMarkComesOnlyWhen...)
+	}
 	got := auth.ParsePermissions(claims["permissions"])
 	for id, want := range perms {
 		if strings.Join(got[id], ",") != strings.Join(want, ",") {
@@ -44,13 +47,23 @@ func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 	}
 }
 
-func TestToken_TooLargeIsRefusedNotIssued(t *testing.T) {
+// A sign-in whose grants do not fit is issued with none inside and the mark; a key's token is refused, since the
+// token-version lookup does not give grants to it.
+func TestToken_TooLargeIsMarkedForASignInAndRefusedForAKey(t *testing.T) {
 	m := chartSizedManager(t)
 	perms := auth.PermissionMatrix{}
 	for i := 0; i < 8; i++ { // a different list on every cluster: nothing to share
 		perms[fmt.Sprintf("cluster-%d", i)] = readLike(fmt.Sprintf("c%d_", i))
 	}
-	if _, err := m.CreateToken("u1", "x@example.com", "Member", perms, nil, nil, 1); !errors.Is(err, ErrTokenTooLarge) {
-		t.Fatalf("want ErrTokenTooLarge, got %v", err)
+	tok, err := m.CreateToken("u1", "x@example.com", "Member", perms, nil, nil, 1)
+	if err != nil {
+		t.Fatalf("sign-in: %v", err)
+	}
+	claims, err := m.ValidateToken(tok)
+	if err != nil || !auth.GrantsByLookup(claims) || len(tok) > MaxTokenBytes {
+		t.Fatalf("sign-in: %v, %d bytes, claims %v", err, len(tok), claims)
+	}
+	if _, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", perms, nil, nil, 1, "key-1"); !errors.Is(err, ErrTokenTooLarge) {
+		t.Fatalf("want ErrTokenTooLarge for a key, got %v", err)
 	}
 }

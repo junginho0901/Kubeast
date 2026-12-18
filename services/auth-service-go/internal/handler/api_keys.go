@@ -326,46 +326,18 @@ func (h *AuthHandler) ExchangeAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
-	if err != nil {
-		response.InternalError(w, r, err)
-		return
-	}
-	matrix, err := h.buildPermissionMatrix(r.Context(), user.ID, permissions)
-	if err != nil {
-		response.InternalError(w, r, err)
-		return
-	}
-	roles, err := h.repo.ListUserClusterRoleNames(r.Context(), user.ID)
-	if err != nil {
-		response.InternalError(w, r, err)
-		return
-	}
 	clusterIDs := key.ClusterIDs
 	if clusterIDs == nil {
+		var err error
 		if clusterIDs, err = h.reachableClusterIDs(r.Context(), user); err != nil {
 			response.InternalError(w, r, err)
 			return
 		}
 	}
-	ceiling, err := h.repo.GetRoleByName(r.Context(), key.RoleCeiling)
-	if err != nil || ceiling == nil {
-		response.InternalError(w, r, fmt.Errorf("api key ceiling role %q: %w", key.RoleCeiling, err))
-		return
-	}
-	narrowed, narrowedRoles := narrowForAPIKey(matrix, roles, clusterIDs, key.RoleCeiling, ceiling.Permissions)
-	// A namespace-scoped grant stays scoped under the key: the "ns" claim is
-	// kept for the clusters the key reaches.
-	allNamespaces, err := h.repo.ListUserClusterNamespaces(r.Context(), user.ID)
+	narrowed, narrowedRoles, namespaces, err := h.keyTokenGrants(r.Context(), user, clusterIDs, key.RoleCeiling, "api key")
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
-	}
-	namespaces := map[string][]string{}
-	for c := range narrowed {
-		if ns := allNamespaces[c]; len(ns) > 0 {
-			namespaces[c] = ns
-		}
 	}
 
 	token, err := h.jwtMgr.CreateAPIKeyToken(user.ID, user.Email, user.RoleName, narrowed, narrowedRoles, namespaces, user.TokenVersion, key.ID)
