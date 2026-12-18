@@ -1086,6 +1086,15 @@ ai:
   # ai.causeEndedFirst on a Claude subscription (else the turns left stay in Claude Code's own count).
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeJsonFirst: true
+  # In AI Chat's cause question mode, when the question asks to pick from a list the label for how an object failed and none fits exactly:
+  # one rules line says to pick the label closest to the failure of the object named, and a label the list keeps for a measurement or a
+  # value goes only with an answer that names no failed object. Needs ai.causeMode. Off: the rules are the bytes they were.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeClosingLabel: true
+  # With ai.causeEndedNote: when the draft's own sentence on the ended main cause already says it ended (a fixed word list, English and
+  # Korean), no ended note is given and the record says why (`ended_said`, `note_gate`). Off: the ended note is given as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  causeEndedSaid: true
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that
