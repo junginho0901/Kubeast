@@ -270,7 +270,7 @@ func (e *promExternal) send(ctx context.Context, promPath string) (*http.Respons
 const promPostAbove = 4096
 
 // promRequestShape is how a path with its query is sent: a GET as it is, or, for /api/v1/query and /api/v1/query_range longer
-// than promPostAbove, a POST of the same parameters as a form (method, path, form body; the body is empty for a GET).
+// than promPostAbove, a POST of the same parameters as a form (method, path, form body; the body is empty for a GET). Only the external store's send posts: the API server's service proxy would need create on services/proxy.
 func promRequestShape(promPath string) (method, path, form string) {
 	idx := strings.Index(promPath, "?")
 	if idx < 0 || len(promPath) <= promPostAbove || (promPath[:idx] != "/api/v1/query" && promPath[:idx] != "/api/v1/query_range") {

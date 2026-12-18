@@ -216,7 +216,7 @@ These read Prometheus:
 - **Through Grafana**: use this when the store's query API is not exposed and exists only as a Grafana data source.
   - URL: Grafana's data source proxy, `https://<Grafana>/api/datasources/proxy/uid/<data source UID>`.
   - Authentication: a Grafana service account token (Viewer, bearer).
-  - Kubeast queries are all GET, so they do not hit the limit of Grafana's Prometheus proxy, which allows only some POSTs.
+  - Kubeast's queries are GET, except that a store reached by its own address gets a query longer than 4096 characters (`/api/v1/query`, `/api/v1/query_range`; the AI's metric checks with `ai.anomalyWorkloadPeaks` send such queries) as a POST form. Grafana's Prometheus data source proxy allows only some POSTs; a store behind it that refuses them answers those queries with an error. Through the API server's service proxy every query stays a GET (a POST there needs the `create` right on `services/proxy`, which the Read role does not have).
   - Query time is also bounded by Grafana's `dataproxy.timeout` (default 30 seconds).
   - Grafana OSS has no per-data-source permissions, so that token can read every data source. Handle it as a secret.
   - The log store (§14) works the same way.
