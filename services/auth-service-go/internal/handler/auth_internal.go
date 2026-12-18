@@ -77,7 +77,32 @@ func (h *AuthHandler) TokenVersion(w http.ResponseWriter, r *http.Request) {
 	if signedOut == nil {
 		signedOut = []int64{}
 	}
-	response.JSON(w, http.StatusOK, map[string]any{"tv": state.Version, "signed_out": signedOut})
+	answer, err := versionAnswer(r.Context(), claims, userID, state.Version, signedOut, h.SignInGrants)
+	if errors.Is(err, errGrantsUserGone) {
+		auth.AnswerSubjectGone(w, "Unknown user")
+		return
+	}
+	if err != nil {
+		auth.RefuseSessionUnreadable(w)
+		return
+	}
+	response.JSON(w, http.StatusOK, answer)
+}
+
+// versionAnswer is the body of the token-version answer. A sign-in token marked auth.GrantsByLookupClaim holds none of
+// its grants: they come in this answer, read as login reads them (grantsOf). No other token gets them — an API key's
+// token and an OAuth grant's keep theirs in their claims, and the investigator's never reaches here — so the answer to
+// those is what it always was.
+func versionAnswer(ctx context.Context, claims map[string]any, userID string, version int, signedOut []int64, grantsOf func(context.Context, string) (auth.TokenGrants, error)) (map[string]any, error) {
+	answer := map[string]any{"tv": version, "signed_out": signedOut}
+	if auth.GrantsByLookup(claims) {
+		grants, err := grantsOf(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		answer["grants"] = grants
+	}
+	return answer, nil
 }
 
 // dns1123Label is a namespace name (RFC 1123 label).

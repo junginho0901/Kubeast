@@ -3,10 +3,8 @@ package security
 import (
 	"crypto/rand"
 	"crypto/rsa"
-	"encoding/json"
-	"fmt"
+	"errors"
 	"os"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -82,19 +80,6 @@ func seededWrite() []string {
 	}
 }
 
-// signedSize is the length of the token CreateToken would sign for these grants, without the MaxTokenBytes refusal.
-func signedSize(t *testing.T, m *JWTManager, perms auth.PermissionMatrix, roles map[string]string) (int, jwt.MapClaims) {
-	t.Helper()
-	claims := m.claims("00000000-0000-0000-0000-000000000000", "someone@example.com", "Member", perms, roles, nil, 1, time.Time{})
-	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
-	tok.Header["kid"] = m.KeyID
-	s, err := tok.SignedString(m.PrivateKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return len(s), claims
-}
-
 func clusterIDs(n int) []string {
 	out := make([]string, n)
 	for i := range out {
@@ -103,121 +88,158 @@ func clusterIDs(n int) []string {
 	return out
 }
 
-// TestMeasureTokenParts prints where a token's bytes go (run with -v); it asserts nothing.
-func TestMeasureTokenParts(t *testing.T) {
-	m := chartSizedManager(t)
-	ids := clusterIDs(2)
-	perms := auth.PermissionMatrix{ids[0]: seededWrite(), ids[1]: seededRead()}
-	roles := map[string]string{ids[0]: "Write", ids[1]: "Read"}
-	size, claims := signedSize(t, m, perms, roles)
-	t.Logf("2 clusters (Write + Read): token %d bytes, limit %d", size, MaxTokenBytes)
-	total := 0
-	for k, v := range claims {
-		b, _ := json.Marshal(v)
-		total += len(b)
-		t.Logf("  claim %-12s json %5d B  (as token text about %d B)", k, len(b), len(b)*4/3)
+// grantsOf is the matrix and the roles of a person holding roleNames in turn on n clusters named by UUIDs.
+func grantsOf(n int, roleNames []string, lists map[string][]string) (auth.PermissionMatrix, map[string]string) {
+	perms, roles := auth.PermissionMatrix{}, map[string]string{}
+	for i, id := range clusterIDs(n) {
+		r := roleNames[i%len(roleNames)]
+		perms[id], roles[id] = lists[r], r
 	}
-	t.Logf("  claims json total %d B; token text = base64 of that (x4/3) + header + the signature (683 B for the 4096-bit key)", total)
-	rb, _ := json.Marshal(auth.CompactPermissions(auth.PermissionMatrix{ids[1]: seededRead()}, nil)[ids[1]])
-	t.Logf("  Read list alone: %d keys, %d B json as the claim writes it", len(seededRead()), len(rb))
-	wb, _ := json.Marshal(seededWrite())
-	t.Logf("  Write list alone: %d keys, %d B json", len(seededWrite()), len(wb))
+	return perms, roles
 }
 
-// A person with a Write grant on one cluster and a Read grant on another could not sign in (4178 bytes against 3800),
-// and Read on four clusters could not either: the Read role's list is most of a token. With the chart's signing key and
-// clusters named by UUIDs, each mix of the built-in roles must sign in at least as many clusters as `fits` says (the
-// numbers are what the token's shape gives today; a worse shape fails here), and what the readers take from the token
-// must be what was granted.
-func TestToken_ClustersOfEachMixOfBuiltinRolesSignInAndReadBack(t *testing.T) {
-	m := chartSizedManager(t)
-	lists := map[string][]string{"Read": seededRead(), "Write": seededWrite(), "Admin": {"*"}}
-	lists["Custom"] = []string{"menu.dashboard", "resource.pod.read", "resource.pod.delete", "ai.tool.k8s_scale"}
-	mixes := []struct {
-		name  string
-		roles []string
-		fits  int
-	}{
-		{"Write and Read", []string{"Write", "Read"}, 6},
-		{"all Read", []string{"Read"}, 13},
-		{"all Write", []string{"Write"}, 36},
-		{"all Admin", []string{"Admin"}, 40},
-		{"Write, Read and Admin", []string{"Write", "Read", "Admin"}, 6},
-		{"Read, Read, Admin", []string{"Read", "Read", "Admin"}, 13},
-		{"Read and a custom role list", []string{"Read", "Custom"}, 11},
-	}
-	for _, mix := range mixes {
-		fit := 0
-		for n := 1; n <= 40; n++ {
-			ids := clusterIDs(n)
-			perms, roles := auth.PermissionMatrix{}, map[string]string{}
-			for i, id := range ids {
-				r := mix.roles[i%len(mix.roles)]
-				perms[id], roles[id] = lists[r], r
-			}
-			perms["*"] = []string{"admin.users.read"}
-			tok, err := m.CreateToken("u1", "x@example.com", "Member", perms, roles, nil, 1)
-			if err != nil {
-				break
-			}
-			fit = n
-			claims, err := m.ValidateToken(tok)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := auth.ParsePermissions(claims["permissions"], auth.ParseRoles(claims["roles"]))
-			if len(got) != len(perms) {
-				t.Fatalf("%s: %d clusters read back, want %d", mix.name, len(got), len(perms))
-			}
-			for id, want := range perms {
-				a, b := append([]string(nil), got[id]...), append([]string(nil), want...)
-				sort.Strings(a)
-				sort.Strings(b)
-				if strings.Join(a, ",") != strings.Join(b, ",") {
-					t.Fatalf("%s: %s read back %v, want %v", mix.name, id, a, b)
-				}
-			}
-		}
-		t.Logf("%-30s signs in %d clusters (needs %d)", mix.name, fit, mix.fits)
-		if fit < mix.fits {
-			t.Errorf("%s: %d clusters sign in, want at least %d", mix.name, fit, mix.fits)
-		}
+// builtinLists are the lists of the built-in roles and a custom one.
+func builtinLists() map[string][]string {
+	return map[string][]string{
+		"Read": seededRead(), "Write": seededWrite(), "Admin": {"*"},
+		"Custom": {"menu.dashboard", "resource.pod.read", "resource.pod.delete", "ai.tool.k8s_scale"},
 	}
 }
 
-// TestMeasureClustersOverTheLimit prints how many clusters a person can hold before the sign-in is refused.
-func TestMeasureClustersOverTheLimit(t *testing.T) {
+// A person whose grants fit the cookie is issued the token they always had: every claim in full, no mark.
+func TestToken_GrantsThatFitAreIssuedInFullAsBefore(t *testing.T) {
 	m := chartSizedManager(t)
-	cases := []struct {
-		name string
-		role func(i int) (string, []string)
-	}{
-		{"all Read", func(i int) (string, []string) { return "Read", seededRead() }},
-		{"all Write", func(i int) (string, []string) { return "Write", seededWrite() }},
-		{"all Admin", func(i int) (string, []string) { return "Admin", []string{"*"} }},
-		{"Write and Read alternating", func(i int) (string, []string) {
-			if i%2 == 0 {
-				return "Write", seededWrite()
-			}
-			return "Read", seededRead()
-		}},
+	perms, roles := grantsOf(2, []string{"Write"}, builtinLists())
+	tok, err := m.CreateToken("u1", "x@example.com", "Member", perms, roles, map[string][]string{"x": {"web"}}, 1)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, c := range cases {
-		first := 0
-		for n := 1; n <= 40; n++ {
-			ids := clusterIDs(n)
-			perms, roles := auth.PermissionMatrix{}, map[string]string{}
-			for i, id := range ids {
-				roles[id], perms[id] = c.role(i)
+	claims, err := m.ValidateToken(tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, marked := claims[auth.GrantsByLookupClaim]; marked || auth.GrantsByLookup(claims) {
+		t.Fatalf("a token that fits carries the mark: %v", claims)
+	}
+	got := auth.ParsePermissions(claims["permissions"])
+	for id, want := range perms {
+		if strings.Join(got[id], ",") != strings.Join(want, ",") {
+			t.Fatalf("%s: %v want %v", id, got[id], want)
+		}
+	}
+	if len(auth.ParseRoles(claims["roles"])) != 2 || len(auth.ParseNamespaces(claims["ns"])) != 1 {
+		t.Fatalf("roles %v ns %v", claims["roles"], claims["ns"])
+	}
+	if len(tok) > MaxTokenBytes {
+		t.Fatalf("%d bytes", len(tok))
+	}
+}
+
+// 50 clusters named by UUIDs, every permission the built-in roles and a custom role of the whole catalog can hold, and
+// the chart's RSA-4096 key: the sign-in works, the token is the size of a person with none (1.1 KB), and it holds no
+// grants, only the mark.
+func TestToken_FiftyUUIDClustersOfAllPermissionsSignInWithTheChartKey(t *testing.T) {
+	m := chartSizedManager(t)
+	lists := builtinLists()
+	var everyKey []string
+	for i := 0; i < 160; i++ { // a custom role that names each key of the catalog, 22 characters each
+		everyKey = append(everyKey, strings.Repeat("k", 18)+string(rune('a'+i%26))+string(rune('a'+i/26))+"x"+"y")
+	}
+	lists["Catalog"] = everyKey
+	for name, roleNames := range map[string][]string{
+		"all Read":               {"Read"},
+		"all Write":              {"Write"},
+		"all Admin":              {"Admin"},
+		"Write, Read, Admin":     {"Write", "Read", "Admin"},
+		"the whole catalog each": {"Catalog"},
+	} {
+		perms, roles := grantsOf(50, roleNames, lists)
+		perms["*"] = []string{"admin.users.read"}
+		tok, err := m.CreateToken("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, map[string][]string{"x": {"web"}}, 1)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(tok) > MaxTokenBytes || len(tok) > 1300 {
+			t.Fatalf("%s: %d bytes", name, len(tok))
+		}
+		claims, err := m.ValidateToken(tok)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !auth.GrantsByLookup(claims) {
+			t.Fatalf("%s: no mark: %v", name, claims)
+		}
+		if got := auth.ParsePermissions(claims["permissions"]); got == nil || len(got) != 0 {
+			t.Fatalf("%s: the token holds grants: %v", name, got)
+		}
+		if _, ok := claims["roles"]; ok {
+			t.Fatalf("%s: roles in the token", name)
+		}
+		if _, ok := claims["ns"]; ok {
+			t.Fatalf("%s: ns in the token", name)
+		}
+		t.Logf("%-24s 50 clusters: %d bytes", name, len(tok))
+	}
+}
+
+// The mark is for the sign-in token alone. A key's token and an OAuth grant's keep their grants inside and, past the
+// cookie's size, are refused as they were; the investigator's token holds its read tools and carries no mark.
+func TestToken_OnlyASignInTokenIsEverMarked(t *testing.T) {
+	m := chartSizedManager(t)
+	big, bigRoles := grantsOf(50, []string{"Read"}, builtinLists())
+	for _, id := range []string{"key-1", "oauth:g1"} {
+		if _, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", big, bigRoles, nil, 1, id); !errors.Is(err, ErrTokenTooLarge) {
+			t.Fatalf("%s: a key's token past the size is refused, not marked: %v", id, err)
+		}
+		small, smallRoles := grantsOf(1, []string{"Read"}, builtinLists())
+		tok, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", small, smallRoles, nil, 1, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		claims, _ := m.ValidateToken(tok)
+		if _, marked := claims[auth.GrantsByLookupClaim]; marked || len(auth.ParsePermissions(claims["permissions"])) != 1 {
+			t.Fatalf("%s: %v", id, claims)
+		}
+	}
+	tok, err := m.CreateInvestigatorToken("c1", "web", []string{"ai.tool.k8s_get_pods"}, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, _ := m.ValidateToken(tok)
+	if _, marked := claims[auth.GrantsByLookupClaim]; marked || len(auth.ParsePermissions(claims["permissions"])) != 1 {
+		t.Fatalf("investigator: %v", claims)
+	}
+}
+
+// Where the old form stops fitting: the first cluster count that is marked, and none before it, whatever the grants.
+func TestToken_TheMarkComesOnlyWhenTheFullFormDoesNotFit(t *testing.T) {
+	m := chartSizedManager(t)
+	for name, roleNames := range map[string][]string{"all Read": {"Read"}, "Write and Read": {"Write", "Read"}} {
+		for n := 1; n <= 20; n++ {
+			perms, roles := grantsOf(n, roleNames, builtinLists())
+			full := oldFormSize(t, m, perms, roles)
+			tok, err := m.CreateToken("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, nil, 1)
+			if err != nil {
+				t.Fatalf("%s %d: %v", name, n, err)
 			}
-			size, _ := signedSize(t, m, perms, roles)
-			if n == 1 || n == 2 || n == 10 {
-				t.Logf("%-28s %2d clusters: %d bytes", c.name, n, size)
-			}
-			if size > MaxTokenBytes && first == 0 {
-				first = n
+			claims, _ := m.ValidateToken(tok)
+			if marked := auth.GrantsByLookup(claims); marked != (full > MaxTokenBytes) {
+				t.Fatalf("%s %d clusters: full form %d bytes, marked %v", name, n, full, marked)
 			}
 		}
-		t.Logf("%-28s first cluster count over %d: %s", c.name, MaxTokenBytes, fmt.Sprint(first))
 	}
+}
+
+// oldFormSize is the length of the token a sign-in would carry with the claims in their full form, signed whatever its
+// length (no MaxTokenBytes refusal).
+func oldFormSize(t *testing.T, m *JWTManager, perms auth.PermissionMatrix, roles map[string]string) int {
+	t.Helper()
+	claims := m.claims("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, nil, 1, time.Time{})
+	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	tok.Header["kid"] = m.KeyID
+	s, err := tok.SignedString(m.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(s)
 }
