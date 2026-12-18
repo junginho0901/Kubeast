@@ -36,6 +36,44 @@ var ErrTokenRevoked = errors.New("token revoked")
 type SessionState struct {
 	Version   int
 	SignedOut []int64
+	// Grants is what the person may do, which auth-service adds to the answer for a token that carries
+	// GrantsByLookupClaim: the token holds none of it. Nil for every other token.
+	Grants *TokenGrants
+}
+
+// GrantsByLookupClaim is the claim ("gl": 1) of a sign-in token whose grants did not fit the 3800 bytes a browser cookie
+// leaves it: the token then holds no permissions ("permissions": {}, no "roles", no "ns"), and a service takes them from
+// the answer of its token-version lookup (SessionState.Grants), which it makes for the user every
+// TokenVersionCacheTTL anyway. Only a sign-in token carries it; an API key's token, an OAuth grant's and the
+// investigator's keep their grants inside.
+const GrantsByLookupClaim = "gl"
+
+// TokenGrants is the permission matrix, the cluster roles ("roles" claim) and the namespaces ("ns" claim) of a person,
+// as a token holds them or as auth-service's token-version answer gives them.
+type TokenGrants struct {
+	Perms      PermissionMatrix    `json:"permissions"`
+	Roles      map[string]string   `json:"roles"`
+	Namespaces map[string][]string `json:"ns"`
+}
+
+// GrantsByLookup reports whether claims mark a token whose grants are read from the lookup: a sign-in token with the
+// claim. A token of an API key or a system principal never is, whatever it says.
+func GrantsByLookup(claims map[string]any) bool {
+	if akid, _ := claims["akid"].(string); akid != "" {
+		return false
+	}
+	if sys, _ := claims["sys"].(string); sys != "" {
+		return false
+	}
+	switch v := claims[GrantsByLookupClaim].(type) {
+	case float64:
+		return v == 1
+	case int:
+		return v == 1
+	case bool:
+		return v
+	}
+	return false
 }
 
 // SignedOutAt reports whether the sign-in at signIn (TokenPayload.SignIn; 0 for a token of no sign-in) was signed out.
@@ -51,6 +89,7 @@ const SessionStateQuery = `SELECT token_version, ARRAY(SELECT auth_time FROM end
 type tokenVersionEntry struct {
 	version   int
 	signedOut []int64
+	grants    *TokenGrants
 	fetched   time.Time
 }
 
@@ -77,6 +116,15 @@ func (e tokenVersionEntry) state() SessionState {
 // user serves every sign-in of that user: signIn is the token's
 // (TokenPayload.SignIn), 0 for a token of no sign-in.
 func (v *JWTValidator) checkTokenVersion(tokenStr, userID, akid string, claimed int, signIn int64) error {
+	_, err := v.checkSession(tokenStr, userID, akid, claimed, signIn, false)
+	return err
+}
+
+// checkSession is checkTokenVersion for a token that may hold none of its grants (needGrants, a token marked
+// GrantsByLookupClaim): it also gives the grants of the answer it stood on, which only an answer that carried them
+// serves — a cached entry made for a token with no mark has none and is read again, and an outage is bridged only by
+// an entry that has them. nil with no error means the answer held none (an auth-service that does not send them).
+func (v *JWTValidator) checkSession(tokenStr, userID, akid string, claimed int, signIn int64, needGrants bool) (*TokenGrants, error) {
 	now := time.Now()
 	key := userID
 	if akid != "" {
@@ -86,37 +134,46 @@ func (v *JWTValidator) checkTokenVersion(tokenStr, userID, akid string, claimed 
 	entry, cached := v.tv[key]
 	pausedUntil := v.tvPaused[key]
 	v.tvMu.Unlock()
+	if needGrants && entry.grants == nil {
+		// what the token needs is not in the entry: it is read again, and an outage cannot be bridged by it
+		cached = false
+	}
 	if cached && !strings.HasPrefix(akid, OAuthGrantAkidPrefix) && now.Sub(entry.fetched) < v.cfg.TokenVersionCacheTTL && claimed <= entry.version {
-		return compareSession(claimed, signIn, entry.state())
+		return entry.grants, compareSession(claimed, signIn, entry.state())
 	}
 	// A token made for an OAuth grant is not bridged over an outage: with no answer from auth-service it is refused.
 	bridgeable := cached && !strings.HasPrefix(akid, OAuthGrantAkidPrefix)
 	if now.Before(pausedUntil) {
 		// auth-service could not read this user's version a moment ago: answered as that failure, not asked again yet.
-		return v.outageVerdict(claimed, signIn, entry, bridgeable, now, errLookupPaused)
+		return entry.grants, v.outageVerdict(claimed, signIn, entry, bridgeable, now, errLookupPaused)
 	}
 
 	current, fetched, err := v.fetchTokenVersionShared(tokenStr, userID, now)
 	switch {
 	case err == nil:
+		// only a token that needs them keeps the answer's grants: an entry without them is read again by one that does
+		var grants *TokenGrants
+		if needGrants {
+			grants = current.Grants
+		}
 		v.tvMu.Lock()
-		v.tv[key] = tokenVersionEntry{version: current.Version, signedOut: current.SignedOut, fetched: fetched}
+		v.tv[key] = tokenVersionEntry{version: current.Version, signedOut: current.SignedOut, grants: grants, fetched: fetched}
 		delete(v.tvPaused, key)
 		v.tvMu.Unlock()
-		return compareSession(claimed, signIn, current)
+		return grants, compareSession(claimed, signIn, current)
 	case errors.Is(err, ErrTokenRevoked):
 		v.tvMu.Lock()
 		delete(v.tv, key)
 		delete(v.tvPaused, key)
 		v.tvMu.Unlock()
-		return err
+		return nil, err
 	case errors.Is(err, errUnmarkedNotFound):
 		// Neither a verdict nor bridged: an auth-service before 0.7.8 answers a user that is gone and a read that
 		// failed alike, so the token is refused as unreadable, not passed on the version read before.
-		return fmt.Errorf("%w: token version unavailable: %w", ErrSessionUnreadable, err)
+		return nil, fmt.Errorf("%w: token version unavailable: %w", ErrSessionUnreadable, err)
 	default:
 		v.pauseAfterFailure(key)
-		return v.outageVerdict(claimed, signIn, entry, bridgeable, now, err)
+		return entry.grants, v.outageVerdict(claimed, signIn, entry, bridgeable, now, err)
 	}
 }
 
@@ -229,13 +286,14 @@ func (v *JWTValidator) fetchTokenVersion(tokenStr, userID string) (SessionState,
 		return SessionState{}, fmt.Errorf("auth-service token-version: status %d", resp.StatusCode)
 	}
 	var body struct {
-		TV        int     `json:"tv"`
-		SignedOut []int64 `json:"signed_out"`
+		TV        int          `json:"tv"`
+		SignedOut []int64      `json:"signed_out"`
+		Grants    *TokenGrants `json:"grants"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return SessionState{}, fmt.Errorf("auth-service token-version: %w", err)
 	}
-	return SessionState{Version: body.TV, SignedOut: body.SignedOut}, nil
+	return SessionState{Version: body.TV, SignedOut: body.SignedOut, Grants: body.Grants}, nil
 }
 
 // SubjectGoneCode marks auth-service's token-version answer for a user, an API key or a system token that is gone: a

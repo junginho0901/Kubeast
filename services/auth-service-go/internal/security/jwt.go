@@ -145,8 +145,22 @@ func (m *JWTManager) CreateToken(userID, email, roleName string, permissions aut
 // user last proved their identity. A refresh passes the previous token's
 // value through so the "auth_time" claim stays fixed and the session's
 // absolute lifetime can be enforced. A zero authTime means "now".
+//
+// The claims are written in full while the token fits MaxTokenBytes, so a person whose grants fit is issued what they
+// always were. When they do not, the token holds none of them ("permissions": {}, no "roles", no "ns") and the claim
+// auth.GrantsByLookupClaim says so: every service then reads the grants from its token-version lookup, which auth-service
+// answers from the database (the size of the token no longer depends on how many clusters the person has).
 func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, authTime time.Time) (string, error) {
-	return m.sign(m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, authTime))
+	claims := m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, authTime)
+	token, err := m.sign(claims)
+	if !errors.Is(err, ErrTokenTooLarge) {
+		return token, err
+	}
+	delete(claims, "roles")
+	delete(claims, "ns")
+	claims["permissions"] = map[string]any{}
+	claims[auth.GrantsByLookupClaim] = 1
+	return m.sign(claims)
 }
 
 // CreateAPIKeyToken signs the token an API key is exchanged for: the same
