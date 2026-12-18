@@ -1227,6 +1227,8 @@ class Turn:
             return self._no_note("nothing")
         if cause_ended_note.said_on() and self._ended_said(draft, found):
             self.ended_said = True
+            if cause_ended_note.first_on() and steps_left < 2:
+                self.ended_missed = True  # recorded as when the note had no model call left; the note stays out
             return self._no_note("ended_said")
         if first:
             if steps_left < 2:
