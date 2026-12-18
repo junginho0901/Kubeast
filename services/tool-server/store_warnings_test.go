@@ -1,0 +1,84 @@
+package main
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+const storeAnswerNoWarnings = `{"available":true,"results":[{"metric":{"pod":"a"},"value":[1700000000,"1"]}]}`
+
+func storeAnswerWith(warnings string) string {
+	return `{"available":true,"results":[{"metric":{"pod":"a"},"value":[1700000000,"1"]}],"warnings":` + warnings + `}`
+}
+
+func storeQuery(t *testing.T, reply string) string {
+	t.Helper()
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, reply })
+	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `sum(up{pod="a"})`}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// With AI_STORE_WARNINGS on, a store's warnings reach the result as at most two lines of 200 characters and one
+// sentence saying the data may be partial.
+func TestStoreWarnings_OnTwoLinesCutAndANote(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	long := strings.Repeat("é", 300)
+	out := storeQuery(t, storeAnswerWith(`["No StoreAPIs matched","`+long+`","a third line"]`))
+	m := decode(t, out)
+	lines, ok := m["store_warnings"].([]interface{})
+	if !ok || len(lines) != 2 {
+		t.Fatalf("store_warnings: %s", out)
+	}
+	if lines[0] != "No StoreAPIs matched" {
+		t.Errorf("first line %v", lines[0])
+	}
+	second := lines[1].(string)
+	if utf8.RuneCountInString(second) != 201 || !strings.HasSuffix(second, "…") {
+		t.Errorf("second line has %d characters: %q", utf8.RuneCountInString(second), second)
+	}
+	if note, _ := m["store_warnings_note"].(string); !strings.Contains(note, "part of the data") {
+		t.Errorf("note: %v", m["store_warnings_note"])
+	}
+	if strings.Contains(out, "a third line") {
+		t.Errorf("a third line reached the result: %s", out)
+	}
+}
+
+// Without warnings, or with the switch off, the result is the bytes it was.
+func TestStoreWarnings_NoWarningsOrOffIsTheSameBytes(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "")
+	base := storeQuery(t, storeAnswerNoWarnings)
+	if off := storeQuery(t, storeAnswerWith(`["partial"]`)); off != base {
+		t.Fatalf("off, with warnings in the reply:\n%s\nwant\n%s", off, base)
+	}
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	if on := storeQuery(t, storeAnswerNoWarnings); on != base {
+		t.Fatalf("on, no warnings:\n%s\nwant\n%s", on, base)
+	}
+	if on := storeQuery(t, storeAnswerWith(`[]`)); on != base {
+		t.Fatalf("on, empty warnings:\n%s\nwant\n%s", on, base)
+	}
+	if on := storeQuery(t, storeAnswerWith(`["", "  "]`)); on != base {
+		t.Fatalf("on, blank warnings:\n%s\nwant\n%s", on, base)
+	}
+}
+
+// A range read takes the same reply, so its result carries the lines too.
+func TestStoreWarnings_ARangeReadCarriesThemToo(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, `{"available":true,"results":[{"metric":{"pod":"a"},"points":[[1700000000,1]]}],"warnings":["receive store unavailable"]}`
+	})
+	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `up{pod="a"}`, "range": true, "since": "1h"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines, ok := decode(t, out)["store_warnings"].([]interface{}); !ok || len(lines) != 1 || lines[0] != "receive store unavailable" {
+		t.Fatalf("range result: %s", out)
+	}
+}
