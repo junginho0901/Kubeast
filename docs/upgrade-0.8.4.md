@@ -205,6 +205,14 @@ With `firstRows` on, a live list of a kind whose list reads are shared gets its 
 - **The bundled PostgreSQL**: its pod is replaced once for the new image, and while the new one starts, requests that need the database fail ([1.6](#16-the-bundled-postgresql-image)).
 - **Fields a write request does not read**: a pod of 0.8.3 runs a request that a pod of 0.8.4 refuses for such a field, so a script that sends one gets 400 from some calls and not from others until every pod runs 0.8.4 ([1.7](#17-fields-a-write-request-does-not-read)).
 
+### 3.1 Signing in while the Deployments roll
+
+A person whose permissions do not fit the 3,800 bytes a browser keeps of the sign-in cookie gets a token that holds none of them (the claim `gl`), and every service reads them from auth-service. A service that does not yet know the claim, a pod not yet replaced by the upgrade, sees such a token with no permissions and answers 403 for it.
+
+- **Who.** A person whose permissions, written as 0.8.4 writes them, pass 3,800 bytes with the chart's 4096-bit signing key and UUID cluster names, such as Read on four clusters or Write on one and Read on another. Such a person could not sign in under 0.8.3. The token is made when the person signs in or refreshes, which is every few minutes. The token an API key is exchanged for and the access token of an OAuth (MCP) grant are the same: with a Read ceiling they carry the mark from the first cluster, so one made during the upgrade gets 403 from a service not yet replaced. One made before the upgrade has all its permissions in it and goes on working.
+- **Until when.** Until every Deployment of the release has rolled; each rolls on its own, so the person gets 403 from a service only while that service still has an old pod. Signing in again does not change it.
+- **What to do.** Wait for the rollout (`kubectl rollout status` of each Deployment). Nothing else is needed, and nobody has to sign in again once it ends.
+
 ## 4. Turning them off
 
 - While the servers run: `{"off": {"firstRows": true}, "reason": "…"}` on `PUT /api/v1/sharedwatch/off`. Each k8s-service reads it within about 6 s, and from then on each list's next turn gets `ROWS_NONE` and its screen reads the list itself; the list reads and the watches stay shared ([Operations](operations.md)).

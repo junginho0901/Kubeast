@@ -19,7 +19,7 @@ func readLike(prefix string) []string {
 
 func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 	m := chartSizedManager(t)
-	perms, roles :=auth.PermissionMatrix{}, map[string]string{}
+	perms, roles := auth.PermissionMatrix{}, map[string]string{}
 	for i := 0; i < 8; i++ {
 		id := fmt.Sprintf("cluster-%d", i)
 		perms[id], roles[id] = readLike(""), "Read"
