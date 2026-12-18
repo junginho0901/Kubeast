@@ -1956,6 +1956,21 @@ tests:
       - notExists:
           path: data.AI_CAUSE_JSON_QUOTES
 
+  - it: turns the cause json first switch on from its value
+    set:
+      ai.causeJsonFirst: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_JSON_FIRST
+          value: "true"
+
+  - it: renders no key for the cause json first switch when it is null
+    set:
+      ai.causeJsonFirst: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_JSON_FIRST
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
