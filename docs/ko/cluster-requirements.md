@@ -240,7 +240,7 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
 - Grafana 경유: 저장소 조회 API를 외부에 공개하지 않고 Grafana 데이터소스로만 접근하는 환경에서는 아래 주소와 인증 정보를 사용하세요.
   - 주소: Grafana 데이터소스 프록시 `https://<Grafana>/api/datasources/proxy/uid/<데이터소스 UID>`
   - 인증: Grafana 서비스 계정 토큰(Viewer, bearer)
-  - Kubeast 질의는 모두 GET이므로 Grafana Prometheus 프록시의 제한(POST는 일부만 허용)에 걸리지 않습니다.
+  - Kubeast 질의는 GET입니다. 다만 저장소 주소로 직접 읽는 경우 4096자를 넘는 질의(`/api/v1/query`, `/api/v1/query_range`, `ai.anomalyWorkloadPeaks`를 켠 AI 지표 점검이 보냄)는 POST form으로 보냅니다. Grafana Prometheus 데이터소스 프록시는 POST를 일부만 허용하므로, 이를 거부하는 저장소에서는 그 질의가 오류로 답합니다. API 서버 서비스 프록시를 통하면 모든 질의가 GET입니다(그 길의 POST는 `services/proxy`의 `create` 권한이 필요한데 Read 역할에는 없습니다).
   - 질의 시간은 Grafana `dataproxy.timeout`(기본 30초)의 제한도 받습니다.
   - Grafana OSS에는 데이터소스별 권한이 없어 그 토큰으로 모든 데이터소스를 읽을 수 있으므로, 토큰을 시크릿으로 관리하세요.
   - 로그 저장소(§14)도 같은 방식으로 연결합니다.
