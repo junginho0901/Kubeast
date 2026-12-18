@@ -1,0 +1,56 @@
+package main
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+func promReply(r *http.Request, countAnswer string) (int, string) {
+	if strings.Contains(r.URL.Query().Get("query"), "__name__") {
+		return 200, countAnswer
+	}
+	return 200, `{"available":true,"results":[]}`
+}
+
+// An empty prometheus_query says why in empty_why only with AI_EMPTY_RESULT_WHY on, and then reads the metric's series once more.
+func TestEmptyWhy_PrometheusSaysWhetherTheMetricExists(t *testing.T) {
+	for _, c := range []struct {
+		env, count, want string
+		reads            int
+	}{
+		{"", `{"available":true,"results":[]}`, "", 1},
+		{"true", `{"available":true,"results":[]}`, "holds no series named kube_x", 2},
+		{"true", `{"available":true,"results":[{"metric":{},"value":[1700000000,"12"]}]}`, "holds 12 series named kube_x", 2},
+		{"true", `{"available":false}`, "could not be read", 2},
+	} {
+		t.Setenv("AI_EMPTY_RESULT_WHY", c.env)
+		seen := fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, c.count) })
+		out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `sum(kube_x{pod="a"})`}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(*seen) != c.reads || (c.want == "") != !strings.Contains(out, "empty_why") || (c.want != "" && !strings.Contains(out, c.want)) {
+			t.Fatalf("%+v: %d reads, %s", c, len(*seen), out)
+		}
+	}
+}
+
+func TestEmptyWhy_AQueryWithoutAMetricSelectorReadsNothingMore(t *testing.T) {
+	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"available":true,"results":[]}` })
+	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `vector(0) > 1`}, bearer())
+	if err != nil || len(*seen) != 1 || !strings.Contains(out, "names no metric with matchers") {
+		t.Fatalf("%d reads, %v, %s", len(*seen), err, out)
+	}
+}
+
+func TestEmptyWhy_LokiTellsFilterFromSelector(t *testing.T) {
+	if got := lokiEmptyWhy(`{app="a"} |= "x"`, time.Time{}, time.Time{}); !strings.Contains(got, "line filter") {
+		t.Fatal(got)
+	}
+	if got := lokiEmptyWhy(`{app="a"}`, time.Time{}, time.Time{}); strings.Contains(got, "line filter") || !strings.Contains(got, "no stream") {
+		t.Fatal(got)
+	}
+}

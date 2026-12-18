@@ -2229,6 +2229,15 @@ ALERTS_SILENCE_SCOPE_ANCHOR = "other_scopes counts"
 ISSUES_ENDED_WORDS = " still=no with ended_because means the object is gone, replaced or scaled to zero, so what it shows is an earlier event."
 
 
+def anomaly_workload_peaks_on() -> bool:
+    """AI_ANOMALY_WORKLOAD_PEAKS (chart ai.anomalyWorkloadPeaks, default off): anomaly_rank compares the metric checks by workload and
+    puts the highest values of the checks that found nothing, and the limits that changed, in its answer (tool-server asks with_peaks)."""
+    return switch.env_on("AI_ANOMALY_WORKLOAD_PEAKS")
+
+
+ANOMALY_PEAKS_WORDS = " A check under normal also carries its highest values (highest), and limit_changes names a workload whose CPU or memory limit changed."
+
+
 def ended_across_tools_on() -> bool:
     """AI_ENDED_ACROSS_TOOLS (chart ai.endedAcrossTools, default off): anomaly_rank's findings and the timeline's event rows say
     ended_because as issues does; it means something only with AI_ISSUES_ENDED_BY_OBJECT and AI_CAUSE_DISCOVERY on too."""
@@ -2261,6 +2270,8 @@ def offer_ended_and_silence_scope(tools: List[Dict]) -> List[Dict]:
             tools = _described_with(_described_with(tools, "anomaly_rank", ENDED_ACROSS_WORDS), "timeline", ENDED_ACROSS_WORDS)
     if silence_scope_all_on():
         tools = _described_with(tools, "alerts_list", ALERTS_SILENCE_SCOPE_WORDS, ALERTS_SILENCE_SCOPE_ANCHOR)
+    if anomaly_workload_peaks_on():
+        tools = _described_with(tools, "anomaly_rank", ANOMALY_PEAKS_WORDS)
     return tools
 
 

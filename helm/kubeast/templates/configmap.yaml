@@ -294,6 +294,18 @@ data:
   {{- if dig "causeEndedSaid" false .Values.ai }}
   AI_CAUSE_ENDED_SAID: "true"
   {{- end }}
+  {{- if dig "anomalyWorkloadPeaks" false .Values.ai }}
+  AI_ANOMALY_WORKLOAD_PEAKS: "true"
+  {{- end }}
+  {{- if dig "causeAnswerShort" false .Values.ai }}
+  AI_CAUSE_ANSWER_SHORT: "true"
+  {{- end }}
+  {{- if dig "causeCurrentStateFirst" false .Values.ai }}
+  AI_CAUSE_CURRENT_STATE_FIRST: "true"
+  {{- end }}
+  {{- if dig "emptyResultWhy" false .Values.ai }}
+  AI_EMPTY_RESULT_WHY: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}

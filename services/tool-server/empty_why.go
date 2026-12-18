@@ -1,0 +1,89 @@
+// What the metric and log query tools say about why an answer is empty, in one line (`empty_why`), with AI_EMPTY_RESULT_WHY
+// (chart ai.emptyResultWhy): from what the call asked, and for prometheus_query one more read of the store, whether the
+// metric the query names has series at all. Said as what the answer can tell, never as a finding about the cluster.
+// Off, the answers and the reads are as they were.
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/config"
+)
+
+// emptyResultWhy is AI_EMPTY_RESULT_WHY by the one switch rule, read at each answer.
+func emptyResultWhy() bool { return config.EnvSwitch("AI_EMPTY_RESULT_WHY") }
+
+// metricWithMatchers is the first metric a query selects by name and matchers: name{...}.
+var metricWithMatchers = regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\s*\{`)
+
+// queryMetric is the metric name of the first selector with matchers in a PromQL text ("" when it has none).
+func queryMetric(promql string) string {
+	if m := metricWithMatchers.FindStringSubmatch(promql); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// metricSeries reads how many series the store holds under a metric name: -1 when the read failed or the store answered
+// that it is not there to read.
+func metricSeries(ctx context.Context, headers http.Header, metric string) int {
+	q := url.Values{"query": {`count({__name__=` + fmt.Sprintf("%q", metric) + `})`}}
+	status, body, err := k8sServiceGet(ctx, headers, "/prometheus/query", q)
+	if err != nil || status != http.StatusOK {
+		return -1
+	}
+	var reply struct {
+		Available bool                     `json:"available"`
+		Results   []map[string]interface{} `json:"results"`
+	}
+	if json.Unmarshal(body, &reply) != nil || !reply.Available {
+		return -1
+	}
+	if len(reply.Results) == 0 {
+		return 0
+	}
+	if v, ok := reply.Results[0]["value"].([]interface{}); ok && len(v) == 2 {
+		var n int
+		if _, err := fmt.Sscanf(fmt.Sprint(v[1]), "%d", &n); err == nil {
+			return n
+		}
+	}
+	return -1
+}
+
+// promEmptyWhy is the line for a prometheus_query that matched no series: whether the store holds series of the metric the
+// query names (one more read), with the window the query read.
+func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRange bool, start, end time.Time) string {
+	span := "the newest sample of each series within the store's lookback (5 minutes by default)"
+	if isRange {
+		span = "the window " + start.UTC().Format(time.RFC3339) + " to " + end.UTC().Format(time.RFC3339)
+	}
+	metric := queryMetric(promql)
+	if metric == "" {
+		return "No series matched; the query names no metric with matchers, so whether the metric exists was not looked up. It read " + span + "."
+	}
+	switch n := metricSeries(ctx, headers, metric); {
+	case n == 0:
+		return "The store holds no series named " + metric + ": it is not scraped here, or its name differs (prometheus_metrics finds names)."
+	case n > 0:
+		return fmt.Sprintf("The store holds %d series named %s and none matched the matchers (a label name or value differs: prometheus_labels lists them) or none had a sample in %s.", n, metric, span)
+	}
+	return "No series matched; whether " + metric + " exists in the store could not be read. It read " + span + "."
+}
+
+// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query and the window it read.
+func lokiEmptyWhy(logql string, start, end time.Time) string {
+	window := "the window " + start.UTC().Format(time.RFC3339) + " to " + end.UTC().Format(time.RFC3339)
+	if strings.ContainsAny(strings.TrimSpace(logql[min(len(logql), strings.LastIndex(logql, "}")+1):]), "|!") {
+		return "Nothing matched in " + window + ": the selector may match streams and the line filter after it remove every line, or the selector matches no stream; the selector alone tells which."
+	}
+	return "Nothing matched in " + window + ": the selector matches no stream with a line in that window (a label name or value differs, or nothing was logged then; loki_labels lists them)."
+}

@@ -906,6 +906,7 @@ class Turn:
     ended_said: bool = False  # ai.causeEndedSaid: the draft's sentence on an ended main cause says it ended, so no note (recorded only then)
     run_requests: list = field(default_factory=list)  # ai.causeEndedFirst: the model requests of each Claude Code run, in order (record only)
     note_run_calls: int = 0  # ai.causeEndedFirst: the tool calls of the runs that came after a note (record only)
+    answer_chars: Optional[int] = None  # ai.causeAnswerShort / ai.anomalyWorkloadPeaks: the length of the answer the loop ended with (record only)
     _tools_seen: int = 0
     _step: Any = None
     _last: list = field(default_factory=list)
@@ -1315,6 +1316,8 @@ class Turn:
         """The answer the loop ended with: the checks it still fails, and its hypotheses, are kept for the record (no
         note)."""
         got = self._read_ledger(answer)
+        if _peaks_record_on():
+            self.answer_chars = len(answer or "")
         if self.counter and self.counter_base is not None:  # ai.causeCounterCheck: is the main cause the draft's
             from app.services.ai import cause_counter
 
@@ -1474,12 +1477,29 @@ class Turn:
             out["run_requests"] = list(self.run_requests)
             if self.notes or self.json_notes:
                 out["note_run_calls"] = self.note_run_calls
+        if self.answer_chars is not None:  # only with ai.causeAnswerShort or ai.anomalyWorkloadPeaks
+            out["answer_chars"] = self.answer_chars
+        if _peaks_record_on() and any(c.tool == "anomaly_rank" for c in self.calls):
+            out["anomaly_highest"] = self._anomaly_highest()
         if note_turns_on():  # only with ai.causeNoteTurns
             if self.note_gate and not self.notes and not self.json_notes:
                 out["note_gate"] = self.note_gate
             if self.runs_counted:
                 out["turns_counted"], out["turns_old"], out["requests"] = self.turns_counted, self.turns_old, self.requests
         return out
+
+    def _anomaly_highest(self) -> int:
+        """How many highest values (`highest`) the anomaly_rank answers of this turn, the brief's too, held (record only)."""
+        total = 0
+        for c in self.calls:
+            if c.tool != "anomaly_rank" or not c.ok or not isinstance(c.text, str):
+                continue
+            try:
+                rows = json.loads(c.text).get("highest")
+            except Exception:  # noqa: BLE001 - an answer that is not the JSON counts none
+                continue
+            total += len(rows) if isinstance(rows, list) else 0
+        return total
 
     def record_ledger(self) -> dict:
         """What the answer keeps of its hypotheses (cause_ledger.record of the answer the loop ended with) and what of
@@ -1623,6 +1643,13 @@ def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = Non
     turn.trace_axis = trace_first.axis(turn.offered, symptom)
     turn.limited = bool(grant)
     return turn
+
+
+def _peaks_record_on() -> bool:
+    """The answer's length and the highest values of anomaly_rank are recorded with ai.causeAnswerShort or ai.anomalyWorkloadPeaks."""
+    from app.services.ai import cause_prompt_lines, tools
+
+    return cause_prompt_lines.answer_short_on() or tools.anomaly_workload_peaks_on()
 
 
 def with_axes(usage: Optional[dict], turn: Optional[Turn], conclusion: Optional[dict] = None) -> Optional[dict]:
