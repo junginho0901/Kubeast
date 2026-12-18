@@ -77,19 +77,24 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 	if metric == "" {
 		return "No series matched; the query names no metric with matchers, so whether the metric exists was not looked up. It read " + span + ". " + filtersWhy(promql)
 	}
-	switch n := metricSeries(ctx, headers, metric); {
+	n := metricSeries(ctx, headers, metric)
+	more := ""
+	if emptyResultWhyRead() {
+		more = promMoreWhy(ctx, headers, promql, isRange, metric, n)
+	}
+	switch {
 	case n == 0:
 		later := "it may have had series earlier."
 		if isRange {
 			later = "it may have had series earlier, in the window asked for too."
 		}
-		return "The store holds no series named " + metric + " in its last 5 minutes (the default lookback): it is not scraped now, or its name differs (prometheus_metrics finds names); " + later
+		return "The store holds no series named " + metric + " in its last 5 minutes (the default lookback): it is not scraped now, or its name differs (prometheus_metrics finds names); " + later + more
 	case n > 0:
 		reasons := "a label name or value differs (prometheus_labels lists them), none had a sample in " + span
 		if filtersOut.MatchString(stripPromStrings(promql)) {
 			reasons += ", or the query's comparison, and/unless or join filtered every series out"
 		}
-		return fmt.Sprintf("The store holds %d series named %s now. None matched: %s. %s", n, metric, reasons, filtersWhy(promql))
+		return fmt.Sprintf("The store holds %d series named %s now. None matched: %s. %s", n, metric, reasons, filtersWhy(promql)) + more
 	}
 	return "No series matched; whether " + metric + " exists in the store could not be read. It read " + span + ". " + filtersWhy(promql)
 }
