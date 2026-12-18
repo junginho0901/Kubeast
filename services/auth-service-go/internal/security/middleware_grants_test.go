@@ -33,7 +33,10 @@ func TestAuthMiddleware_AMarkedTokenIsGrantedWhatTheGrantsLookupSays(t *testing.
 		return got, rec.Code
 	}
 
-	var asked struct{ user, akid string; tv int }
+	var asked struct {
+		user, akid string
+		tv         int
+	}
 	granted := func(_ context.Context, userID, akid string, tv int) (auth.TokenGrants, error) {
 		asked.user, asked.akid, asked.tv = userID, akid, tv
 		return auth.TokenGrants{Perms: auth.PermissionMatrix{"c1": {"menu.dashboard"}}, Roles: map[string]string{"c1": "Read"}, Namespaces: map[string][]string{"c1": {"web"}}}, nil
@@ -53,7 +56,9 @@ func TestAuthMiddleware_AMarkedTokenIsGrantedWhatTheGrantsLookupSays(t *testing.
 	}
 
 	// a lookup that fails refuses the request (503), granting nothing
-	failing := func(context.Context, string, string, int) (auth.TokenGrants, error) { return auth.TokenGrants{}, errors.New("database") }
+	failing := func(context.Context, string, string, int) (auth.TokenGrants, error) {
+		return auth.TokenGrants{}, errors.New("database")
+	}
 	_, code = read(AuthMiddleware(m, nil, "kubeast.token", failing))
 	if code != http.StatusServiceUnavailable {
 		t.Fatalf("failing lookup: %d", code)
