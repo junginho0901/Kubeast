@@ -1099,7 +1099,7 @@ ai:
   # highest of its pods, a rollout does not make a value new; a pod with no owner keeps its pod), the throttled share also counts as the
   # highest stretch of five minutes it stayed past its value over five minutes in a row, a check that finds nothing shows its three
   # highest values, and a workload whose CPU or memory limit changed since the window before is named with the old and new limit.
-  # The thresholds are as they were. Two more reads of the store's series per check (the owners, the limits), within maxQueries.
+  # The thresholds are as they were. A check is still one store query; the query also reads the owners and the limits, so it is heavier (a long query goes to the store as a POST form).
   # Off: the answers, the queries and the tool description are the bytes they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   anomalyWorkloadPeaks: false

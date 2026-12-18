@@ -54,3 +54,28 @@ func TestEmptyWhy_LokiTellsFilterFromSelector(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A query that filters says an empty answer can be the answer; one that does not, does not; a range query says the metric may have had series earlier.
+func TestEmptyWhy_FilteringQueriesAndRanges(t *testing.T) {
+	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
+	count := `{"available":true,"results":[{"metric":{},"value":[1700000000,"3"]}]}`
+	for _, c := range []struct {
+		promql string
+		filter bool
+	}{
+		{`increase(kube_x{namespace="a"}[1h]) > 0`, true},
+		{`kube_x{namespace="a"} unless on (pod) kube_y{namespace="a"}`, true},
+		{`sum(kube_x{namespace="a"})`, false},
+	} {
+		fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, count) })
+		out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": c.promql}, bearer())
+		if err != nil || strings.Contains(out, "an empty answer is the answer") != c.filter || !strings.Contains(out, "filtered every series out") {
+			t.Fatalf("%s: %v %s", c.promql, err, out)
+		}
+	}
+	fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, `{"available":true,"results":[]}`) })
+	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `sum(kube_x{pod="a"})`, "range": true}, bearer())
+	if err != nil || !strings.Contains(out, "may have had series then") || !strings.Contains(out, "earlier window") {
+		t.Fatalf("%v %s", err, out)
+	}
+}
