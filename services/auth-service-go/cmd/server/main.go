@@ -276,9 +276,9 @@ func main() {
 	// A sign-in token that holds none of its grants (auth.GrantsByLookupClaim) is granted what the handler reads for it;
 	// the handler is made below.
 	var handlerGrants security.GrantsLookup
-	signInGrants := func(ctx context.Context, userID string) (auth.TokenGrants, error) {
-		return handlerGrants(ctx, userID)
-	}
+	signInGrants := security.CachedGrants(func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error) {
+		return handlerGrants(ctx, userID, akid, tv)
+	}, security.GrantsCacheTTL)
 	authMiddleware := security.AuthMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, signInGrants)
 	clusterListAuth := security.InvestigatorReadMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, cfg.AlertInvestigationEnabled, signInGrants)
 
@@ -302,7 +302,9 @@ func main() {
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(repo, jwtMgr, cfg, auditStore)
-	handlerGrants = authHandler.SignInGrants
+	handlerGrants = func(ctx context.Context, userID, akid string, _ int) (auth.TokenGrants, error) {
+		return authHandler.TokenGrants(ctx, userID, akid)
+	}
 	if cfg.OAuth.Enabled {
 		authHandler.SetOAuth(handler.OAuthServiceFor(repo, cfg.OAuth.Issuer, cfg.OAuth.WriteTools))
 		go authHandler.RunOAuthSweep(ctx)
