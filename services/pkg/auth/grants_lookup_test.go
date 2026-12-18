@@ -273,6 +273,46 @@ func TestValidate_AnOutageWithNoAnswerThatHadGrantsRefusesAMarkedTokenAs503(t *t
 	}
 }
 
+// Condition 4, for a newer token: a permission taken away raised the version, so an answer of the older version may hold a
+// wider grant than the newer token's person has. During an outage the newer token is not bridged with it (503), on the
+// way that asks and on the way that waits out a pause; the token of the answer's own version is, and an older one is revoked.
+func TestValidate_ANewerMarkedTokenIsNotBridgedWithAnOlderVersionsGrants(t *testing.T) {
+	j := newJWKSServer(t, "k1")
+	wide := `{"permissions":{"c1":["resource.pod.delete","resource.*.read"]},"roles":{"c1":"Write"},"ns":{}}`
+	for _, c := range []struct {
+		name  string
+		pause time.Duration
+	}{{"the lookup is asked again", -1}, {"the lookup waits out a pause", time.Minute}} {
+		s := newGrantsServer(t, 3, wide)
+		v := NewJWTValidator(JWKSConfig{
+			JWKSURL: j.srv.URL, Issuer: "iss", Audience: "aud",
+			TokenVersionURL: s.srv.URL, TokenVersionCacheTTL: time.Millisecond, TokenVersionStaleTTL: 5 * time.Minute,
+			TokenVersionFailurePause: c.pause,
+		})
+		older := lookupMarkedToken(t, j, nil)
+		if p, err := v.Validate(older); err != nil || !p.Perms.HasForCluster("resource.pod.delete", "c1") {
+			t.Fatalf("%s: %v %v", c.name, err, p.Perms)
+		}
+		time.Sleep(3 * time.Millisecond)
+		s.status.Store(http.StatusBadGateway)
+		// the token of the answer's own version is bridged, which also starts the pause where there is one
+		if p, err := v.Validate(older); err != nil || !p.Perms.HasForCluster("resource.pod.delete", "c1") {
+			t.Fatalf("%s: own version: %v %v", c.name, err, p.Perms)
+		}
+		newer := lookupMarkedToken(t, j, jwt.MapClaims{"tv": 4})
+		p, err := v.Validate(newer)
+		if !errors.Is(err, ErrSessionUnreadable) {
+			t.Fatalf("%s: a newer token was bridged with the older answer: %v %v", c.name, err, p.Perms)
+		}
+		if p.Perms.HasForCluster("resource.pod.delete", "c1") {
+			t.Fatalf("%s: WIDENED %v", c.name, p.Perms)
+		}
+		if _, err := v.Validate(lookupMarkedToken(t, j, jwt.MapClaims{"tv": 2})); !errors.Is(err, ErrTokenRevoked) {
+			t.Fatalf("%s: an older token stays revoked: %v", c.name, err)
+		}
+	}
+}
+
 // A revoked marked token is as revoked as any.
 func TestValidate_AMarkedTokenBehindTheVersionIsRevoked(t *testing.T) {
 	j := newJWKSServer(t, "k1")
