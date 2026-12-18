@@ -351,6 +351,10 @@ test.describe('one role on several clusters (sign-in token size)', () => {
       for (const id of ids.filter((i) => i !== owner)) expect(perms[id]).toBe(owner)
       const me = await (await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })).json()
       for (const id of ids) expect(me.permissions_matrix?.[id], id).toContain('resource.*.read')
+      // k8s-service, which reads the token itself, lets the person through its read gate on the second cluster too (a
+      // refusal that names the missing permission is the gate's; the cluster's own is another)
+      const second = await request.get(`/api/v1/namespaces?cluster=${ids[1]}`, { headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false })
+      expect(await second.text(), `the read gate on ${ids[1]}`).not.toMatch(/requires [a-z.*]+ permission in cluster/)
 
       const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } })
       const page = await ctx.newPage()
