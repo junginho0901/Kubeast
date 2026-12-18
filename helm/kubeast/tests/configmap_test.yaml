@@ -2380,6 +2380,21 @@ tests:
       - notExists:
           path: data.AI_TRACE_INSIGHTS
 
+  - it: turns the tool results compact switch on from its value
+    set:
+      ai.toolResultsCompact: true
+    asserts:
+      - equal:
+          path: data.AI_TOOL_RESULTS_COMPACT
+          value: "true"
+
+  - it: renders no key for the tool results compact switch when it is false or null
+    set:
+      ai.toolResultsCompact: null
+    asserts:
+      - notExists:
+          path: data.AI_TOOL_RESULTS_COMPACT
+
   - it: turns the empty result kube switch on from its value
     set:
       ai.emptyResultKube: true

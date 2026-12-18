@@ -24,6 +24,7 @@ from app.services.ai import cause_conclusion
 from app.services.ai import cause_counter
 from app.services.ai import cause_ended_note, cause_mode
 from app.services.ai import noise_guard
+from app.services.ai import tool_result_compact
 from app.services.ai import charts
 from app.services.ai import chat_steps
 from app.services.ai import formatters
@@ -728,7 +729,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
         summed = charts.chart_from_result({"chart": True}, function_response)
         if summed is not None:
             return events, log_entry, charts.for_model(summed, shown_to_user=False)
-    return events, log_entry, formatters._truncate_tool_result_for_llm(formatted_result, result_chars, tool=function_name)
+    for_model, compacted = tool_result_compact.model_text(formatted_result, is_json)  # ai.toolResultsCompact: the model's text only
+    return events, log_entry, formatters._truncate_tool_result_for_llm(for_model, result_chars, tool=function_name, compact=compacted)
 
 
 async def _incident_brief(service, db, session, session_id, tools, tool_context, message, cause, messages, tool_calls_log,
@@ -770,6 +772,8 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
         cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
         return
     cause.brief = brief.record
+    if tool_result_compact.on():  # record only: the brief's characters, one part of the first request
+        cause.input_parts["brief"] = len(brief.text or "")
     if path_objects.on():  # ai.causePathObjects reads the path's Services from the brief the model gets
         cause.brief_path = path_objects.brief_path(brief.text)
     if brief.text and results is not None:
@@ -1096,6 +1100,9 @@ async def session_chat_stream(
                                                messages, tool_calls_log, parts, audit_actor=audit_actor,
                                                audit_http=audit_http, results=cc_results if delegated else None):
                 yield event
+        if cause is not None and tool_result_compact.on():  # record only: the first request's other parts, in characters
+            cause.input_parts["system"] = len(cause.prompt or "")
+            cause.input_parts["tools"] = len(json.dumps(tools, ensure_ascii=False, default=str))
         # A config chosen for the cause conclusion writes a cause question's answer in one call after the reading; until
         # then the reading model's answers wait unshown, and one is shown only when it cannot (ai/cause_conclusion.py).
         conclusion = await cause_conclusion.start(service, cause, results_apart=delegated)
@@ -1136,6 +1143,7 @@ async def session_chat_stream(
                 tool_calls_log.append(entry)
                 if cause is not None:
                     cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=step, text=llm_text)
+                    cause.note_result(name, llm_text, entry.get("result"), limits.tool_result_chars(service))
                     llm_text = cause.tagged(llm_text)  # its call number first, as the hypotheses name it
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
                 if cause is not None:
@@ -1627,6 +1635,7 @@ async def session_chat_stream(
                     if cause is not None:
                         cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration,
                                      text=tool_message_content)
+                        cause.note_result(function_name, tool_message_content, log_entry.get("result"), limits.tool_result_chars(service))
                         tool_message_content = cause.tagged(tool_message_content)  # its call number first (cause_ledger)
                         cause.recut(function_name, tool_message_content, limits.tool_result_chars(service))
                     parts.append(("tool", call_id))

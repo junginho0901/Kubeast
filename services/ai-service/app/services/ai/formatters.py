@@ -30,8 +30,9 @@ def _end_of_log(text: str, max_chars: int) -> str:
     return end[newline + 1:] if 0 <= newline < len(end) - 1 else end
 
 
-def _cut_log_answer(content: str, max_chars: int, field: Optional[str]) -> Optional[str]:
-    """A log tool's answer cut to the model's length, or None when it holds no log (a list of files)."""
+def _cut_log_answer(content: str, max_chars: int, field: Optional[str], indent: Optional[int] = 2) -> Optional[str]:
+    """A log tool's answer cut to the model's length, or None when it holds no log (a list of files). `indent` is how the
+    answer's JSON is written (None with ai.toolResultsCompact)."""
     if field is None:
         return "... (earlier lines truncated for LLM) ...\n" + _end_of_log(content, max_chars)
     try:
@@ -42,7 +43,7 @@ def _cut_log_answer(content: str, max_chars: int, field: Optional[str]) -> Optio
         return None
     log = answer[field]
     shape = {**answer, field: "", "truncated": True, "truncated_for_llm": "earlier lines left out"}
-    room = max_chars - len(json.dumps(shape, ensure_ascii=False, indent=2))
+    room = max_chars - len(json.dumps(shape, ensure_ascii=False, indent=indent))
     if room <= 0:
         return None
     # a log's quotes and line breaks take more room as JSON than as text
@@ -51,7 +52,7 @@ def _cut_log_answer(content: str, max_chars: int, field: Optional[str]) -> Optio
     while size > 0 and len(json.dumps(kept, ensure_ascii=False)) - 2 > room:
         size = size * 4 // 5
         kept = _end_of_log(log, size)
-    return json.dumps({**shape, field: kept}, ensure_ascii=False, indent=2)
+    return json.dumps({**shape, field: kept}, ensure_ascii=False, indent=indent)
 
 
 _CUT_MARK = "\n... (truncated for LLM) ..."
@@ -85,8 +86,10 @@ def _cut_whole_log_answer(content: str, max_chars: int) -> Optional[str]:
     return (kept[:newline] if newline > 0 else kept) + _CUT_MARK
 
 
-def _truncate_tool_result_for_llm(content: Optional[str], max_chars: int = LLM_RESULT_CHARS, tool: Optional[str] = None) -> str:
-    """Tool 결과를 LLM 입력용으로 축약 (max_chars = 모델의 tool_result_chars, 없으면 6000)"""
+def _truncate_tool_result_for_llm(content: Optional[str], max_chars: int = LLM_RESULT_CHARS, tool: Optional[str] = None,
+                                  compact: bool = False) -> str:
+    """Tool 결과를 LLM 입력용으로 축약 (max_chars = 모델의 tool_result_chars, 없으면 6000). `compact`: the JSON is one line
+    (ai.toolResultsCompact), which a log answer's cut measures as it is."""
     if not isinstance(content, str):
         content = "" if content is None else str(content)
     if len(content) > max_chars:
@@ -95,7 +98,7 @@ def _truncate_tool_result_for_llm(content: Optional[str], max_chars: int = LLM_R
             if cut is not None:
                 return cut
         if tool in _LOG_TOOLS:
-            cut = _cut_log_answer(content, max_chars, _LOG_TOOLS[tool])
+            cut = _cut_log_answer(content, max_chars, _LOG_TOOLS[tool], None if compact else 2)
             if cut is not None:
                 return cut
         if tool == "k8s_get_resource_yaml" and cause_naming.yaml_spec_first():
