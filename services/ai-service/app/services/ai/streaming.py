@@ -1331,7 +1331,7 @@ async def session_chat_stream(
                 req_before += used_req
                 draft_run = False
                 # the check still ahead keeps the turns of its own run: the note's run stops PART turns before the end
-                # ai.causeNoteTurns: in the turns Claude Code counts; ai.causeEndedFirst: in model responses, as a limit counts them
+                # ai.causeNoteTurns: in the turns Claude Code counts; ai.causeEndedFirst: in model responses (usage lines)
                 spent = req_before if counted_req else cc_before if counted_cc else turns_before
                 kept_run = bool(kept and noise_guard.reserve(cause)) and max_turns() - spent - noise_guard.PART >= 1
                 run_limit = max_turns() - spent - (noise_guard.PART if kept_run else 0)
