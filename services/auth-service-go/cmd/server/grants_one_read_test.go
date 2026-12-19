@@ -47,11 +47,11 @@ func TestAPersonsGrantsAreOneReadOfUserClusterRoles(t *testing.T) {
 }
 
 // The token-version route reads the version and a marked token's grants within one TokenVersionReadTimeout: with the
-// version read taking part of it and the grants read taking longer than the rest, it answers 503 at the limit, not after
-// the grants read.
+// version read taking 700 ms of 1 s and the grants read not ending, it answers 503 at the limit (about 1 s), not 700 ms
+// plus a limit of its own for the grants (1.7 s).
 func TestTokenVersionRouteGivesTheVersionAndTheGrantsOneLimit(t *testing.T) {
 	was := security.TokenVersionReadTimeout
-	security.TokenVersionReadTimeout = 400 * time.Millisecond
+	security.TokenVersionReadTimeout = time.Second
 	t.Cleanup(func() { security.TokenVersionReadTimeout = was })
 
 	api := newAuthAPI(t, pendingRequest{owner: "requester"})
@@ -71,14 +71,15 @@ func TestTokenVersionRouteGivesTheVersionAndTheGrantsOneLimit(t *testing.T) {
 	if err != nil || !auth.GrantsByLookup(claims) {
 		t.Fatalf("the token is not marked (%v)", err)
 	}
-	api.db.delayOn("SELECT token_version, ARRAY(", 250*time.Millisecond)
-	api.db.delayOn("ucr.namespaces, rp.permission", 1500*time.Millisecond)
+	// the route's version read takes 700 ms and its grants read does not end
+	api.db.delayOn("SELECT token_version, ARRAY(", 700*time.Millisecond)
+	api.db.delayOn("ucr.namespaces, rp.permission", 5*time.Second)
 	started := time.Now()
 	w := api.call(tok, http.MethodGet, "/internal/token-version/owner", "")
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("%d %s, want 503", w.Code, w.Body.String())
 	}
-	if took := time.Since(started); took > 1200*time.Millisecond {
+	if took := time.Since(started); took > 1500*time.Millisecond {
 		t.Errorf("answered after %v, want at the %v limit and not after the grants read", took, security.TokenVersionReadTimeout)
 	}
 }
