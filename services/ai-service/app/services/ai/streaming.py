@@ -1487,7 +1487,9 @@ async def session_chat_stream(
                         + "\n\n"
                     )
 
-                if shown < len(stream_content):
+                if shown < len(stream_content) or (
+                        cause_hold and not collected_tool_calls and note_draft_text is not None and not stream_content.strip()
+                        and last_finish_reason != "length" and cause.json_asked):  # a call that wrote nothing after the closing object's note
                     # held back: one call written as text runs no tool and ends the turn, any other text is shown
                     if hold_calls and not collected_tool_calls and openai_compatible.call_in_text(stream_content, _fc_kwargs.get("tools")):
                         stream_content = ""
