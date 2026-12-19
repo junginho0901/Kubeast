@@ -207,7 +207,9 @@ export default function PolicyReports() {
       return { source: 'base' as const, summary: `Policy reports · the status ${statusRefused ? 'was refused' : 'could not be read'}`, data: failureFields('status', status.error) }
     }
     if (!summary) {
-      return summaryQuery.isError ? { source: 'base' as const, summary: 'Policy reports · the summary could not be read', data: failureFields('summary', summaryQuery.error) } : null
+      return summaryQuery.isError
+        ? { source: 'base' as const, summary: `Policy reports · the summary ${classifyReadFailure(summaryQuery.error).refused ? 'was refused' : 'could not be read'}`, data: failureFields('summary', summaryQuery.error) }
+        : null
     }
     const list = tab === 'policies' ? pagedPolicies : tab === 'namespaces' ? pagedNamespaces : pagedResults
     const unread = resultsError ? (classifyReadFailure(resultsError).refused ? '; the results were refused' : '; the results could not be read') : ''

@@ -131,3 +131,34 @@ describe('Policy Reports status, told to the floating chat', () => {
     expect(html).not.toContain('policy-reports-not-installed')
   })
 })
+
+describe('Policy Reports summary, told to the floating chat', () => {
+  const SUMMARY_KEY = ['cluster', 'policyreports', 'summary', '']
+  const openSummary = (set: (qc: QueryClient) => void) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+    qc.setQueryData(['cluster', 'policyreports', 'status'], { enabled: true, installed: true })
+    qc.setQueryData(['namespaces'], [])
+    set(qc)
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(PolicyReports)))))
+    return { html, layer: layers[layers.length - 1] }
+  }
+  const failSummary = (status: number, detail: string, held?: unknown) => (qc: QueryClient) => {
+    const q = qc.getQueryCache().build(qc, { queryKey: SUMMARY_KEY })
+    q.setState({ ...q.state, data: held, status: 'error', error: { response: { status, data: { detail } }, message: detail } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+  }
+  it('says a summary that did not answer failed, with its reason', () => {
+    const { layer } = openSummary(failSummary(502, 'the engine did not answer'))
+    expect(layer.data?.summary_failed).toEqual({ status: 502, reason: 'the engine did not answer' })
+  })
+  it('says a refused summary was refused, in the words of its data', () => {
+    const { layer } = openSummary(failSummary(403, 'forbidden'))
+    expect(layer.data?.summary_refused).toBe('forbidden')
+    expect(layer.summary).toContain('refused')
+  })
+  it('keeps the numbers in the chat when a later summary read fails', () => {
+    const { layer } = openSummary(failSummary(502, 'the engine did not answer', summary))
+    expect(layer.summary).toContain('2 fail')
+    expect(layer.data?.summary_failed).toBeUndefined()
+  })
+})
+
