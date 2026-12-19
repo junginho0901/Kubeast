@@ -60,8 +60,8 @@ const rollout = (name: string, minutesAgo: number) => ({
   kind: 'Deployment', name, namespace: 'shop', revision: 7, change_cause: null, images: [`registry.example/${name}:7`], replicas: 1,
   created_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
 })
-const event = (i: number) => ({
-  timestamp: new Date(Date.now() - (i + 30) * 1000).toISOString(), type: 'Normal', reason: `Reason${i}`, message: `event ${i}`, source: 'e2e',
+const event = (i: number, ageSeconds: number) => ({
+  timestamp: new Date(Date.now() - ageSeconds * 1000).toISOString(), type: 'Normal', reason: `Reason${i}`, message: `event ${i}`, source: 'e2e',
   resource: { kind: 'Pod', name: `pod-${i}`, namespace: 'shop' }, involved_object: { kind: 'Pod', name: `pod-${i}`, namespace: 'shop' }, count: 1,
   first_seen: new Date().toISOString(), last_seen: new Date().toISOString(),
 })
@@ -70,9 +70,9 @@ test('Timeline: an opened diff stays on its workload through Refresh with a new 
   await patchFeatures(page, { timelineDiff: { enabled: true } })
   let extra = 0
   await page.route((u) => u.pathname === '/api/v1/cluster/timeline', (route) => {
-    const events = Array.from({ length: 150 + extra }, (_, i) => event(i))
+    // 150 events older than both rollouts, and `extra` newer than them (the new events a Refresh brings on top)
+    const events = [...Array.from({ length: extra }, (_, i) => event(1000 + i, 10 + i)), ...Array.from({ length: 150 }, (_, i) => event(i, 600 + i))]
     const now = new Date().toISOString()
-    // two rollouts older than every event but the last page's: the first rollout row is workload "alpha", the next "beta"
     return route.fulfill({ json: { events, rollout_history: [rollout('alpha', 1), rollout('beta', 2)], summary: { total_events: events.length, normal_count: events.length, warning_count: 0, time_range: { start: now, end: now } } } })
   })
   await page.route(DIFF, (route) => { const m = DIFF.exec(route.request().url())!; return route.fulfill({ json: diffAnswer(m[1], m[2]) }) })
