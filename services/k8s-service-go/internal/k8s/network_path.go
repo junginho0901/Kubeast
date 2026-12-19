@@ -462,7 +462,7 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 					if len(sl.Ports) == 0 {
 						unlisted++
 					}
-				case len(sl.Ports) == 0:
+				default:
 					notReadyUnlisted++
 				}
 				continue
@@ -495,8 +495,10 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		epHop.Params["target_port"], epHop.Params["protocol"] = sp.TargetPort.StrVal, protoOf(sp.Protocol)
 		return append(hops, epHop), nil
 	}
-	if ready == 0 && notListed > 0 {
-		// ready addresses with no entry for this port: Kubernetes does not say which port they serve, so the objects do not decide it
+	if ready == 0 && notListed > 0 && (unlisted > 0 || svc.Spec.ClusterIP == corev1.ClusterIPNone) {
+		// ready addresses of a slice with no ports, or of a headless Service's slice for another port: Kubernetes does not say
+		// which port they serve, so the objects do not decide it. A Service with a cluster IP names its ports in its slices,
+		// so a slice that lists others and not this one breaks it.
 		epHop.Status, epHop.Code = PathUnknown, "endpoint_ports_unlisted"
 		epHop.Params["unlisted"] = strconv.Itoa(notListed)
 		return append(hops, epHop), nil
@@ -534,7 +536,7 @@ func ptrProto(p *corev1.Protocol) corev1.Protocol {
 // sliceHasPort: the slice lists the Service port. A slice with no ports lists none, so it does not count as having it.
 func sliceHasPort(sl discoveryv1.EndpointSlice, portName, proto string) bool {
 	for _, p := range sl.Ports {
-		if protoOf(ptrProto(p.Protocol)) != proto { // a port name may be used for TCP and for UDP
+		if protoOf(ptrProto(p.Protocol)) != proto { // the slice's protocol may differ from the Service's: one port name can be used for TCP and for UDP
 			continue
 		}
 		if p.Name != nil && *p.Name == portName {
@@ -1008,8 +1010,11 @@ func (r *pathReader) parentHop(ctx context.Context, res *NetworkPathResult, rout
 				}
 				reason = "listener_not_served"
 			}
-			skipped = append(skipped, PathNote{Code: "listener_skipped", Params: map[string]string{"gateway": ns + "/" + name, "listener": strOf(l, "name"),
-				"reason": firstNonEmpty(params["reason"], "the controller has not reported on it")}})
+			note := PathNote{Code: "listener_skipped", Params: map[string]string{"gateway": ns + "/" + name, "listener": strOf(l, "name"), "reason": params["reason"]}}
+			if params["reason"] == "" { // the controller said nothing about it: the screen words that
+				note.Code, note.Params = "listener_skipped_unreported", map[string]string{"gateway": ns + "/" + name, "listener": strOf(l, "name")}
+			}
+			skipped = append(skipped, note)
 			continue
 		}
 		if !after {

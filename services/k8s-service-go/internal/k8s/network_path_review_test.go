@@ -553,7 +553,7 @@ func TestPathHeadlessWithAddressesForAnotherPortIsUnknown(t *testing.T) {
 	svc.Spec.ClusterIP = corev1.ClusterIPNone
 	other := epSlice("shop", "hl", "metrics", "web-1", true)
 	r, _ := pathReaderOf([]runtime.Object{svc, other})
-	if ep := traceOf(t, r, "service/shop/hl", "http").Legs[0].Hops[1]; ep.Status != PathUnknown {
+	if ep := traceOf(t, r, "service/shop/hl", "http").Legs[0].Hops[1]; ep.Status != PathUnknown || ep.Code != "endpoint_ports_unlisted" {
 		t.Fatalf("%+v", ep)
 	}
 }
@@ -581,4 +581,40 @@ func TestPathRouteListTakesAPlaceFromTheSecondPage(t *testing.T) {
 	if fmt.Sprint(inUse) != "[0 1 1]" || bigReadSlots.InUse() != base {
 		t.Fatalf("places per page %v, in use after %d (base %d)", inUse, bigReadSlots.InUse(), base)
 	}
+}
+
+// A Service with a cluster IP and no selector, a hand-made slice that names another port: its slices name its ports, so
+// this one has no endpoint and is broken (not unknown).
+func TestPathSelectorlessServiceWithSliceOfAnotherPortNameIsBroken(t *testing.T) {
+	svc := svcWith("shop", "manual", "", corev1.ServicePort{Name: "web", Port: 80, TargetPort: intstr.FromInt(8080)})
+	svc.Spec.Selector = nil
+	r, _ := pathReaderOf([]runtime.Object{svc, epSlice("shop", "manual", "http", "web-1", true)})
+	leg := traceOf(t, r, "service/shop/manual", "").Legs[0]
+	if leg.Result != PathBrokenAt || leg.Hops[1].Code != "no_ready_endpoints" {
+		t.Fatalf("%v", kinds(leg.Hops))
+	}
+}
+
+// Not-ready pods whose slice lists another port are counted, not shown as "0 not ready".
+func TestPathNotReadyPodsInASliceOfAnotherPortAreCounted(t *testing.T) {
+	svc := svcWith("shop", "nr", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromInt(8080)})
+	r, _ := pathReaderOf([]runtime.Object{svc, epSlice("shop", "nr", "metrics", "web-1", false)})
+	if ep := traceOf(t, r, "service/shop/nr", "").Legs[0].Hops[1]; ep.Params["not_ready"] != "1" {
+		t.Fatalf("%+v", ep)
+	}
+}
+
+// A skipped listener the controller has not reported on gets its own note code, not an English phrase in the reason.
+func TestPathSkippedUnreportedListenerHasItsOwnNote(t *testing.T) {
+	gw := gatewayOf("edge", "gw", "True", listener("http", "HTTP", "", "All"), listener("https", "HTTPS", "", "All"))
+	st := gw.Object["status"].(map[string]interface{})
+	st["listeners"] = st["listeners"].([]interface{})[:1] // https has no status entry
+	r, _ := pathReaderOf(nil, gw, routeOf("shop", "r", nil, "", "True"))
+	res := traceOf(t, r, "httproute/shop/r", "")
+	for _, n := range res.Notes {
+		if n.Code == "listener_skipped_unreported" && n.Params["listener"] == "https" && n.Params["reason"] == "" {
+			return
+		}
+	}
+	t.Fatalf("%+v", res.Notes)
 }
