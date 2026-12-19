@@ -14,7 +14,7 @@ import { byNodeName, devicePluginBadges, gpuModels } from '../gpuNumbers'
 import { everyUntilRefused, retryUnlessRefused } from '@/services/queryDefaults'
 
 export function useGPUDashboardData() {
-  const { data, isLoading, isError, error, refetch } = useQuery<GPUDashboardData>({
+  const { data, isLoading, isError, error, errorUpdatedAt, refetch } = useQuery<GPUDashboardData>({
     queryKey: ['gpu', 'dashboard'],
     queryFn: () => api.getGPUDashboard(),
     refetchInterval: everyUntilRefused(30000),
@@ -103,6 +103,7 @@ export function useGPUDashboardData() {
     isLoading,
     isError,
     error,
+    errorUpdatedAt,
     refetch,
   }
 }
