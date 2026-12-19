@@ -59,15 +59,15 @@ func accountRules(id string, roleID int, roleName string, grants ...grantOn) []p
 	}
 	matrix := pgRule{match: fmt.Sprintf("namespaces FROM user_cluster_roles WHERE user_id =  '%s'", id), oids: []uint32{textOID, integerOID, listOID}}
 	scoped := pgRule{match: fmt.Sprintf("user_id =  '%s'  AND namespaces IS NOT NULL", id), oids: []uint32{textOID, listOID}}
-	// the grants with their roles' permissions, as the one read of them answers (a role with none is one row with no permission)
-	joined := pgRule{match: fmt.Sprintf("ucr.user_id =  '%s'  AND (ucr.expires_at", id), oids: []uint32{textOID, textOID}}
+	// the grants with their role's name, namespaces and permissions, as the one read of them answers (a role with none is one row with no permission)
+	joined := pgRule{match: fmt.Sprintf("ucr.user_id =  '%s'  AND (ucr.expires_at", id), oids: []uint32{textOID, textOID, listOID, textOID}}
 	for _, g := range grants {
 		matrix.rows = append(matrix.rows, []any{g.cluster, g.roleID, g.namespaces})
 		if perms := fixturePerms[g.roleID]; len(perms) == 0 {
-			joined.rows = append(joined.rows, []any{g.cluster, nil})
+			joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, nil})
 		} else {
 			for _, p := range perms {
-				joined.rows = append(joined.rows, []any{g.cluster, p})
+				joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, p})
 			}
 		}
 		if g.namespaces != nil {
@@ -86,6 +86,18 @@ var fixturePerms = map[int][]string{
 	roleUserAdmin:   {userAdminPerm, userDeletePerm},
 	roleAuditor:     {"admin.audit.read"},
 	roleClusterKeys: {"menu.dashboard", widerClusterKey},
+}
+
+// fixtureRoleNames is the name of each fixture role, which the one read of a person's grants gives beside its permissions.
+var fixtureRoleNames = map[int]string{
+	roleMember:      "Member",
+	roleRead:        "Read",
+	roleAdmin:       "Admin",
+	roleUserAdmin:   "UserAdmin",
+	roleAuditor:     "Auditor",
+	roleClusterKeys: "ClusterKeys",
+	roleCustom:      "Custom",
+	roleStoredAdmin: "ADMIN",
 }
 
 func permsRule(roleID int, perms ...string) pgRule {
