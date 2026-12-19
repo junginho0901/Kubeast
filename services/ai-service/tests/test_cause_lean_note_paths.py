@@ -32,11 +32,12 @@ SUBSCRIPTION = {
                         "rows": "6d5820956fd9efffa77ee7b88641c09ef0d1203b9926cf259bfac2487a7e361f",
                         "saved": "3c04c282efbb969bed1f0f926b91f3f1bf5766ccf45f598c9c34a4d215234cb8"},
 }
+# v0.8.4: the traces_search and traces_compare descriptions no longer say "newest" (no trace store promises an order), so the hashes of the sends that hold them changed; no other line did.
 INVESTIGATION = {
-    ("mode", "s"): "f8351995d55def997022b253f80f002944fe3f78fc7b210ccbee64d1a7da8ed6",
-    ("a14", "s"): "4c938958efac4cef47e9e4ab533dcf5d271dce0092152aa978f6557da45a5d69",
-    ("mode", "requests to app-1 return 503 and time out"): "458081ab007a0a231eff111c38e6bd9f95180b944d0797f10257e5452b810eb6",
-    ("a14", "requests to app-1 return 503 and time out"): "5d3e3a1bd5a27e148102caaf8581792c1beb411a0fbcd37c2e4654ff8bcf83c8",
+    ("mode", "s"): "5004483465b79bf46ec8e968d5314e051d1b86b1224e08a20fefd225fb1e0056",
+    ("a14", "s"): "31ff02451d705fca4dcaa9c9e3f89404bb938c8909935c5dda2603e723dfce83",
+    ("mode", "requests to app-1 return 503 and time out"): "cf7c599fa3c7235e1eaef3fd2f1c6cd0fa8662329feca6880a7b02adcaf4b95c",
+    ("a14", "requests to app-1 return 503 and time out"): "e908db74f82ce63e04bcc7714809e281d2ba6a15f94600c8f0f7df3aaefeed2e",
 }
 
 
