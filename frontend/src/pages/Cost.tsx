@@ -156,6 +156,8 @@ export default function Cost() {
       data: {
         filters: { window: win, aggregate, search: searchQuery || undefined, scoped: cost.data.scoped },
         stats: { ...cost.data.totals, currency, source: cost.data.source },
+        // the screen draws a failure row when the table was read and a later read failed: the chat says it beside the numbers
+        ...(cost.isError ? failureFields('cost', cost.error) : {}),
         ...summarizeList(paged as unknown as Record<string, unknown>[], {
           total: sorted.length,
           currentPage,
