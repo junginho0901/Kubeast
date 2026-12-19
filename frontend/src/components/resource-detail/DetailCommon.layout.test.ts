@@ -41,11 +41,12 @@ const LABELS: [string, boolean][] = [
 describe.skipIf(!can)('a drawer row with a help mark, in Chrome', () => {
   it('keeps a short name on one line and never lets a long one run over the value', async () => {
     expect(row('External traffic policy')).toContain('data-testid="field-doc-hint"')
-    const { chromium } = createRequire(import.meta.url)(core) as typeof import('playwright-core')
+    // playwright-core is e2e's, not this package's: loaded by path and typed by what is used
+    const { chromium } = createRequire(import.meta.url)(core) as { chromium: { launch: () => Promise<any> } }
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-      await page.route('http://guard.test/**', (route) => {
+      await page.route('http://guard.test/**', (route: any) => {
         const p = new URL(route.request().url()).pathname
         if (p === '/app.css') return route.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(assets, css!)) })
         if (p.endsWith('.woff2')) return route.fulfill({ contentType: 'font/woff2', body: fs.readFileSync(FONT) })
