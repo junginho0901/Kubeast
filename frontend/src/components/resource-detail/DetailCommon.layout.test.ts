@@ -15,7 +15,7 @@ import { InfoRow } from './DetailCommon'
 
 vi.mock('react', async (orig) => {
   const actual = await orig<typeof import('react')>()
-  return { ...actual, useState: ((init: unknown) => (init === null ? [{ text: 'what the field is' }, () => {}] : actual.useState(init as never))) as typeof actual.useState }
+  return { ...actual, useState: (((init: unknown) => (init === null ? [{ text: 'what the field is' }, () => {}] : actual.useState(init as never))) as unknown) as typeof actual.useState }
 })
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..')
