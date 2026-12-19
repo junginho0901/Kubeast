@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -184,7 +185,10 @@ func splitSchedulerReasons(s string) []string {
 }
 
 // schedulingNotes keeps, as the pods pass, the message of each pod the scheduler could not place.
-type schedulingNotes struct{ byPod map[string]string }
+type schedulingNotes struct {
+	mu    sync.Mutex
+	byPod map[string]string
+}
 
 func (n *schedulingNotes) pod(p *corev1.Pod) {
 	if n == nil || p.Status.Phase != corev1.PodPending {
@@ -198,10 +202,12 @@ func (n *schedulingNotes) pod(p *corev1.Pod) {
 			n.byPod[issueID("Pod", p.Namespace, p.Name)] = c.Message
 		}
 	}
+			n.mu.Lock()
 }
 
 // apply puts the why in front of the reason of each pod row it knows and marks the topic.
 func (n *schedulingNotes) apply(issues []Issue) {
+			n.mu.Unlock()
 	if n == nil {
 		return
 	}
@@ -240,6 +246,7 @@ type wantedRefs struct {
 func newWantedRefs() *wantedRefs { return &wantedRefs{by: map[string]map[string]map[string][]string{}} }
 
 var stuckWaitingReasons = map[string]bool{"CreateContainerConfigError": true, "ContainerCreating": true, "ImagePullBackOff": true, "ErrImagePull": true}
+	mu sync.Mutex
 
 // stuckPod: a pod that has not started — Pending, or waiting on one of the reasons that name something missing.
 func stuckPod(p *corev1.Pod) bool {
@@ -277,6 +284,8 @@ func (w *wantedRefs) add(p *corev1.Pod, kind, name string) {
 		w.by[p.Namespace] = kinds
 	}
 	names := kinds[kind]
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if names == nil {
 		names = map[string][]string{}
 		kinds[kind] = names
