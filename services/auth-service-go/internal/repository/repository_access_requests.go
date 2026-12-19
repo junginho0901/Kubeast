@@ -263,12 +263,13 @@ func (r *Repository) ApproveAccessRequest(ctx context.Context, id, deciderID, no
 	expiresAt := now.UTC().Add(time.Duration(minutes) * time.Minute)
 
 	// The role (and namespaces) to come back to: the current permanent grant.
-	// A current temporary grant restores what it would have restored.
+	// A current temporary grant restores what it would have restored, which is
+	// nothing (the row is removed) when it was made with no grant before it.
 	var restore *int
 	var restoreNS []string
 	err = tx.QueryRow(ctx,
-		`SELECT COALESCE(restore_role_id, role_id),
-		        CASE WHEN restore_role_id IS NULL THEN namespaces ELSE restore_namespaces END
+		`SELECT CASE WHEN expires_at IS NULL THEN role_id ELSE restore_role_id END,
+		        CASE WHEN expires_at IS NULL THEN namespaces ELSE restore_namespaces END
 		   FROM user_cluster_roles
 		  WHERE user_id = $1 AND cluster_id = $2 FOR UPDATE`, userID, clusterID).Scan(&restore, &restoreNS)
 	if err != nil && err != pgx.ErrNoRows {
