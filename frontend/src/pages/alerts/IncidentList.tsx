@@ -33,7 +33,15 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
   const items = sortIncidents(data ?? [])
   const shown = items.filter((i) => showClosed || i.state === 'open')
 
-  useAIContext(data ? {
+  // The screen says the failure when it has no row to show and an error; the chat is told the same, not a count of none.
+  // Rows held beside a failed re-read go with the failure. The layer has its own source: the inbox's screen data is the
+  // page's one `base`, and a second `base` is dropped.
+  useAIContext(error && shown.length === 0 ? {
+    source: 'IncidentList',
+    summary: `incidents: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
+    data: { cluster, ...failureFields('incidents', error) },
+  } : data ? {
+    source: 'IncidentList',
     summary: `incidents: ${items.filter((i) => i.state === 'open').length} open of ${items.length}`,
     data: {
       cluster,
@@ -41,12 +49,9 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
         title: i.title, state: i.state, alerts: i.alert_count, suggested: i.suggested_count || undefined,
         top_severity: i.top_severity || undefined, first_at: i.first_at ?? undefined, last_at: i.last_at ?? undefined,
       })),
+      ...(error ? failureFields('incidents', error) : {}),
     },
-  } : error ? {
-    // the tab shows the reason with nothing in the list: told with it, not as a cluster with no incidents
-    summary: `incidents: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
-    data: { cluster, ...failureFields('incidents', error) },
-  } : null, [data, cluster, error])
+  } : null, [data, cluster, error, shown.length])
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
 
