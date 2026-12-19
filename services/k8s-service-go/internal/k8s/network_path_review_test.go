@@ -3,16 +3,19 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	fakedynamic "k8s.io/client-go/dynamic/fake"
 	k8stesting "k8s.io/client-go/testing"
 
 	npeval "github.com/junginho0901/kubeast/services/pkg/netpol"
@@ -173,5 +176,149 @@ func TestPathListenerStatusDecidesTheLeg(t *testing.T) {
 		if h.Status != c.status || h.Code != c.code {
 			t.Errorf("%s: %+v", c.name, h)
 		}
+	}
+}
+
+func svcWith(ns, name string, typ corev1.ServiceType, ports ...corev1.ServicePort) *corev1.Service {
+	s := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name}, Spec: corev1.ServiceSpec{Type: typ, Ports: ports}}
+	if typ != corev1.ServiceTypeExternalName {
+		s.Spec.Selector = map[string]string{"app": name}
+	} else {
+		s.Spec.ExternalName = "db.example.com"
+	}
+	return s
+}
+
+// Ready addresses in a slice with no ports do not show which port they serve: the endpoint hop is unknown, not ok.
+func TestPathSliceWithoutPortsIsUnknown(t *testing.T) {
+	svc := svcWith("shop", "named", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromString("http")})
+	sl := epSlice("shop", "named", "http", "web-1", true)
+	sl.Ports = nil
+	r, _ := pathReaderOf([]runtime.Object{svc, sl})
+	leg := traceOf(t, r, "service/shop/named", "").Legs[0]
+	if leg.Result != PathUnsure || leg.Hops[1].Kind != "EndpointSlice" || leg.Hops[1].Code != "endpoint_ports_unlisted" {
+		t.Fatalf("%v %s", kinds(leg.Hops), leg.Result)
+	}
+}
+
+// A number shared by a TCP and a UDP Service port: a route or Ingress backend takes TCP, a Service start takes each.
+func TestPathSameNumberTCPAndUDP(t *testing.T) {
+	svc := svcWith("shop", "dns", "",
+		corev1.ServicePort{Name: "dns-tcp", Port: 53, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt(5300)},
+		corev1.ServicePort{Name: "dns-udp", Port: 53, Protocol: corev1.ProtocolUDP, TargetPort: intstr.FromInt(5353)})
+	udp := epSlice("shop", "dns", "dns-udp", "web-1", true)
+	udp.Name = "dns-udp"
+	r, _ := pathReaderOf([]runtime.Object{svc, epSlice("shop", "dns", "dns-tcp", "web-1", true), udp})
+	hops, _ := r.serviceHops(context.Background(), "shop", "dns", "", 53, "")
+	if hops[0].Params["target_port"] != "5300" {
+		t.Fatalf("number alone must take TCP: %v", hops[0].Params)
+	}
+	hops, _ = r.serviceHops(context.Background(), "shop", "dns", "", 53, corev1.ProtocolUDP)
+	if hops[0].Params["target_port"] != "5353" {
+		t.Fatalf("UDP asked: %v", hops[0].Params)
+	}
+	res := traceOf(t, r, "service/shop/dns", "")
+	if len(res.Legs) != 2 || res.Legs[1].Hops[0].Params["target_port"] != "5353" {
+		t.Fatalf("%+v", res.Legs)
+	}
+}
+
+// UDP listed before TCP must not win for a backend that names only the number.
+func TestPathNumberOnlyPrefersTCPWhateverTheOrder(t *testing.T) {
+	svc := svcWith("shop", "h3", "",
+		corev1.ServicePort{Name: "quic", Port: 443, Protocol: corev1.ProtocolUDP, TargetPort: intstr.FromInt(1)},
+		corev1.ServicePort{Name: "https", Port: 443, TargetPort: intstr.FromInt(2)})
+	r, _ := pathReaderOf([]runtime.Object{svc})
+	hops, _ := r.serviceHops(context.Background(), "shop", "h3", "", 443, "")
+	if hops[0].Params["target_port"] != "2" {
+		t.Fatalf("%v", hops[0].Params)
+	}
+}
+
+// An ExternalName Service is not confirmed reachable, and a start on it needs no port.
+func TestPathExternalNameIsUnknown(t *testing.T) {
+	r, _ := pathReaderOf([]runtime.Object{svcWith("shop", "db", corev1.ServiceTypeExternalName)})
+	res := traceOf(t, r, "service/shop/db", "")
+	if len(res.Legs) != 1 || res.Legs[0].Result != PathUnsure || res.Legs[0].Hops[0].Code != "external_name" {
+		t.Fatalf("%+v", res.Legs)
+	}
+}
+
+// Slices per address family list one pod twice; it counts once.
+func TestPathDualStackCountsPodsOnce(t *testing.T) {
+	a := epSlice("shop", "ds", "http", "web-1", true)
+	b := epSlice("shop", "ds", "http", "web-1", true)
+	b.Name, b.AddressType = "ds-v6", discoveryv1.AddressTypeIPv6
+	b.Endpoints[0].Addresses = []string{"fd00::1"}
+	r, _ := pathReaderOf([]runtime.Object{svcObj("shop", "ds", "web"), a, b})
+	hops, _ := r.serviceHops(context.Background(), "shop", "ds", "", 80, "")
+	ep := hops[1]
+	if ep.Params["ready"] != "1" || len(ep.Pods) != 1 {
+		t.Fatalf("%+v", ep)
+	}
+}
+
+// A Service with hundreds of ports stops being read once the answer holds more legs than it shows.
+func TestPathServiceWithManyPortsStopsReading(t *testing.T) {
+	var ports []corev1.ServicePort
+	for i := 0; i < 300; i++ {
+		ports = append(ports, corev1.ServicePort{Name: fmt.Sprintf("p%d", i), Port: int32(1000 + i), TargetPort: intstr.FromInt(80)})
+	}
+	r, cs := pathReaderOf([]runtime.Object{svcWith("shop", "wide", "", ports...)})
+	res := traceOf(t, r, "service/shop/wide", "")
+	gets := 0
+	for _, a := range cs.Actions() {
+		if a.Matches("get", "services") {
+			gets++
+		}
+	}
+	if !res.Truncated || len(res.Legs) != pathMaxLegs || gets > pathMaxLegs+3 {
+		t.Fatalf("truncated=%v legs=%d service reads=%d", res.Truncated, len(res.Legs), gets)
+	}
+}
+
+// A failed policy call reaches the answer without the address it failed at.
+func TestPathPolicyCheckErrorHidesAddress(t *testing.T) {
+	r, cs := pathReaderOf(nil)
+	r.from = &NetpolRef{Kind: "pod", Namespace: "edge", Name: "envoy-1"}
+	cs.PrependReactor("list", "networkpolicies", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, fmt.Errorf(`Get "https://10.1.2.3:443/apis/networking.k8s.io/v1/networkpolicies": dial tcp 10.1.2.3:443: i/o timeout`)
+	})
+	leg := traceOf(t, r, "service/shop/web", "").Legs[0]
+	last := leg.Hops[len(leg.Hops)-1]
+	if last.Code != "check_failed" || last.Params["error"] == "" || strings.Contains(last.Params["error"], "10.1.2.3") {
+		t.Fatalf("%+v", last)
+	}
+}
+
+// A listener that takes the route by its spec but is not served does not hide a served one that also takes it.
+func TestPathGatewayFallsThroughToServedListener(t *testing.T) {
+	gw := gatewayOf("edge", "gw", "True", listener("https", "HTTPS", "", "All"), listener("http", "HTTP", "", "All"))
+	st := gw.Object["status"].(map[string]interface{})["listeners"].([]interface{})
+	st[0].(map[string]interface{})["conditions"] = []interface{}{cond("Accepted", "True"), cond("Programmed", "True"), cond("ResolvedRefs", "False"), cond("Conflicted", "False")}
+	r, _ := pathReaderOf(nil, gw, routeOf("shop", "r", nil, "", "True"))
+	leg := traceOf(t, r, "httproute/shop/r", "").Legs[0]
+	if leg.Hops[0].Status != PathOK || leg.Hops[0].Params["listener"] != "http" {
+		t.Fatalf("%+v", leg.Hops[0])
+	}
+	// and when every listener is unserved the break is named
+	gw2 := gatewayOf("edge", "gw", "True", listener("https", "HTTPS", "", "All"))
+	gw2.Object["status"].(map[string]interface{})["listeners"].([]interface{})[0].(map[string]interface{})["conditions"] = []interface{}{cond("Accepted", "True"), cond("Programmed", "True"), cond("ResolvedRefs", "False"), cond("Conflicted", "False")}
+	r2, _ := pathReaderOf(nil, gw2, routeOf("shop", "r", nil, "", "True"))
+	leg2 := traceOf(t, r2, "httproute/shop/r", "").Legs[0]
+	if leg2.Hops[0].Status != PathBroken || leg2.Hops[0].Code != "listener_not_resolvedrefs" {
+		t.Fatalf("%+v", leg2.Hops[0])
+	}
+}
+
+// The ReferenceGrant read that fails says why, so the screen sentence has its value.
+func TestPathReferenceGrantReadErrorCarriesReason(t *testing.T) {
+	r, _ := pathReaderOf(nil, gatewayOf("edge", "gw", "True", listener("http", "HTTP", "", "All")), routeOf("shop", "r", nil, "other", "True"))
+	r.dyn.(*fakedynamic.FakeDynamicClient).PrependReactor("list", "referencegrants", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, fmt.Errorf("boom")
+	})
+	hop := traceOf(t, r, "httproute/shop/r", "").Legs[0].Hops[2]
+	if hop.Kind != "ReferenceGrant" || hop.Code != "check_failed" || hop.Params["error"] != "boom" {
+		t.Fatalf("%+v", hop)
 	}
 }
