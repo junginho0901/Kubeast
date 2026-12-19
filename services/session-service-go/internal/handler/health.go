@@ -47,10 +47,11 @@ func (h *HealthHandler) Health(w http.ResponseWriter, r *http.Request) {
 		dbStatus = "connected"
 		h.down.Store(false)
 	} else {
-		// The gateway answers /health without a sign-in, and a driver's error names the database host, user and name: the answer
+		// /health takes no sign-in, and a driver's error names the database host, user and name: the answer
 		// says "error" and the text goes to the log.
 		dbStatus = "error"
-		if !h.down.Swap(true) {
+		// a caller that left (r.Context() ended) says nothing of the database
+		if r.Context().Err() == nil && !h.down.Swap(true) {
 			slog.Warn("health: database ping failed", "error", err)
 		}
 	}
