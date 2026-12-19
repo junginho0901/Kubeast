@@ -143,8 +143,8 @@ export default function WorkloadDialogs({
                 <RevisionDiffPanel namespace={workload.namespace} name={workload.name} kind={workload.kind} from={currentRevision} to={selectedRevision} />
               </>
             )}
-            <ActionFailure error={rollbackMut.error} action="rollback" testId="rollback-error" className="mt-3" />
             </div>
+            <ActionFailure error={rollbackMut.error} action="rollback" testId="rollback-error" className="mt-3 shrink-0" />
             <div className="flex flex-wrap justify-end gap-3 mt-4 shrink-0">
               <button
                 onClick={() => { setRollbackDialogOpen(false); setSelectedRevision(null) }}
