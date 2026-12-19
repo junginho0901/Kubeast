@@ -180,7 +180,7 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 
 **0.8.3 값을 그대로 두면 올린 뒤 AI 기능이 켜집니다.** 0.8.3에서 꺼 있었거나 없던 아래 `ai.*` 값은 0.8.4에서 기본이 `true`이고, `--reset-then-reuse-values`로 올리면 직접 정하지 않은 값은 모두 새 기본을 받습니다.
 
-`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`, `causeDefectNamed`, `alertWhyOrder`, `issuesEndedByObject`, `silenceScopeAll`, `alertWhyTiming`, `endedAcrossTools`, `changeLimitEffect`, `metricsAbsentPrometheus`, `metricNameParts`, `causeNoNote`, `causeClosingObject`, `causeEvidenceVerbatim`, `causeClosingJson`, `causeJsonQuotes`, `causeJsonFirst`, `causeClosingLabel`, `anomalyWorkloadPeaks`, `causeAnswerShort`, `alertRouting`, `causeCurrentStateFirst`, `emptyResultWhy`, `storeWarnings`, `emptyResultWhyRead`, `emptyResultKube`, `toolResultsCompact`, `traceInsights`.
+`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`, `causeDefectNamed`, `alertWhyOrder`, `issuesEndedByObject`, `silenceScopeAll`, `alertWhyTiming`, `endedAcrossTools`, `changeLimitEffect`, `metricsAbsentPrometheus`, `metricNameParts`, `causeNoNote`, `causeClosingObject`, `causeEvidenceVerbatim`, `causeClosingJson`, `causeJsonQuotes`, `causeJsonFirst`, `causeClosingLabel`, `anomalyWorkloadPeaks`, `causeAnswerShort`, `alertRouting`, `causeCurrentStateFirst`, `emptyResultWhy`, `storeWarnings`, `emptyResultWhyRead`, `emptyResultKube`, `traceInsights`.
 
 - 보이는 것: 왜 실패하는지 묻는 AI Chat 질문과 모든 알림 조사가 원인 질문 모드(`ai.causeMode`)로 돕니다. 도구를 더 부르고 답 앞에 모델 호출이 한 번 더 있어 토큰이 늘고 답이 늦어집니다. 도구 답이 빈 까닭과 잘린 몫을 말하고, 파드 로그는 전체를 읽고, 타임라인의 변경 보기가 모델에게 열립니다. 값마다의 설명은 [설정](configuration.md)에 있습니다.
 - 클러스터에서 값 목록 밖의 것을 새로 읽지는 않습니다. AI가 답하려면 여전히 모델과 키(또는 Claude 구독)가 필요하고, `ai.enabled: false`면 이 중 아무것도 돌지 않습니다.
@@ -198,7 +198,6 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
     emptyResultWhy: false
     emptyResultKube: false
     refuseRepeatedReads: false
-    toolResultsCompact: false
     timelineChanges: false
     traceInsights: false
     alertRouting: false
@@ -208,7 +207,7 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
   목록의 나머지 이름도 같게 둡니다.
 - 0.8.3의 값 파일을 통째로 복사해 쓰면(`chartVersion`과 이미지 태그는 뺀 채), 0.8.3에 있던 값은 파일에 적힌 `false`가 그대로 남고 파일에 없는 값만 새 기본을 받습니다. 목록의 일부는 꺼진 채, 나머지는 켜집니다. 목록의 값을 직접 모두 정하세요.
 - Docker Compose는 차트와 다릅니다. Compose 파일은 `AI_CAUSE_MODE`와 `AI_LOG_READ_WHOLE`만 이름으로 두고(직접 정하지 않으면 둘 다 `false`) 이 목록의 다른 스위치는 두지 않으므로, Compose 설치에서는 꺼진 채입니다. 목록을 켜는 쪽은 차트뿐입니다.
-- 계속 기본 끔: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.causeTraceFirst`, `ai.traceSpanTable`, `ai.latencySourceFind`, `ai.causeEndedNote`, `ai.causeEndedFirst`, `ai.causeEndedSaid`, `ai.causeQuestionWider`, `ai.causeCounterCheck`, `ai.causeValueLight`. 기본값 전체 표는 [설정](configuration.md)에 있습니다.
+- 계속 기본 끔: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.causeTraceFirst`, `ai.traceSpanTable`, `ai.latencySourceFind`, `ai.causeEndedNote`, `ai.causeEndedFirst`, `ai.causeEndedSaid`, `ai.causeQuestionWider`, `ai.causeCounterCheck`, `ai.causeValueLight`, `ai.toolResultsCompact`. 기본값 전체 표는 [설정](configuration.md)에 있습니다.
 
 ### 1.17 스위치 없이 동작하는 것
 
