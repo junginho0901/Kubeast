@@ -288,7 +288,7 @@ ai:
                            # 때만 메모가 나가며 읽지 않은 축도 그 안에 담깁니다. 두 번째 확인(causeCounterCheck)은 메모를 주지 않았을
                            # 때만 옵니다. 메모마다 모든 도구 결과를 다시 보내는 실행이 하나 더 듭니다. 호출이나 읽기를 더하지 않습니다.
                            # causeMode 없이는 아무것도 안 합니다. 끄면 메모는 전과 같습니다
-  causeMetricsFallback: false  # (alpha) causeMode와 함께: Prometheus를 읽지 못하면 답이 그 사실을 먼저 말하고, 지연 분위수나 비율은
+  causeMetricsFallback: false  # (alpha) causeMode와 함께: Prometheus를 읽지 못하면 답이 그 사실을 한 줄로 말하고, 지연 분위수나 비율은
                            # 제공되는 곳에서 traces_metrics로 셉니다. 규칙 한 줄. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeReverted: false     # (alpha) causeMode와 함께: 사건 브리프가 같은 객체의 같은 필드가 그 뒤 다시 바뀐 변경에 changed_again을 표시하고,
                            # 나중 변경이 앞의 값을 되돌렸으면 reverted도 붙습니다. reverted 변경은 후보를 맨 앞에 올리지 않고, 그 뒤에도 계속되는
@@ -318,8 +318,8 @@ ai:
                            # causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeNoteTurns: false    # (alpha) causeMode와 함께, Claude 구독에서: 메모, 주 원인 점검, 한 번 더 묻기가 Claude Code가 세는 대로 센 남은 턴을 받고
                            # 메모 뒤 실행도 그 턴으로 제한됩니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
-  causeTimeMatch: false    # (alpha) causeMode와 함께: 원인은 증상보다 먼저 시작하고 증상이 이어지는 동안 계속 실패한다는 규칙을 더하고, 이미 끝난 실패는
-                           # 앞 사건으로 따로 적게 하며 지금도 실패하는 것을 찾게 합니다. 점검 cause_ended가 끝난 실패를 알립니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
+  causeTimeMatch: false    # (alpha) causeMode와 함께: 원인은 증상보다 먼저 시작한다는 규칙을 더하고, 끝난 것은 남긴 것이 아직 있지 않으면(컨테이너는 다시 시작할 때까지 env를
+                           # 그대로 씁니다) 앞 사건으로 적게 하며, 가장 새 실패와 아직 남은 가장 새 변경을 읽고 그 변경을 가설로 재게 하고, 변경은 물은 실패가 시작된 때와 견주게 하며, 빈 로그·Running 파드·빠른 스팬은 자기 자원 지표가 비정상인 워크로드를 배제하지 못한다고 말합니다. 점검 cause_ended가 끝난 실패를 알립니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   windowValuesGaugeAverage: false  # (alpha) windowValuesScoped와 함께: 구간의 순위는 구간 평균으로 냅니다(게이지는 avg_over_time, 카운터는 rate). 최고점은 질문이 물을 때만 읽고,
                            # 지금 값을 물으면 지금 값이 답입니다. windowValuesScoped 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeDefectNamed: false  # (alpha) causeMode와 함께: 원인 객체에서 무엇이 잘못됐는지는 거기서 틀린 값(env 값, 명령, 프로브, 한도, 포트, DNS 설정, 없는 키를 가리키는 참조)으로 말하게 하고,
@@ -353,12 +353,12 @@ ai:
   causeClosingObject: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 질문이 원인 하나를 대는 닫는 줄이나 객체를 요구하면 그 객체는 글이 묻는 말의 답으로 대는 객체이고 질문이 묻는 종류의 것이며, 곁에서 찾은 다른 고장은 글에만 적고 가설 블록은 항목을 그대로 둡니다.
                            # 글에 객체·이름·결과는 없습니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
   causeEvidenceVerbatim: false # (alpha) AI Chat의 일반 시스템 프롬프트에서 Prometheus 줄 뒤에 한 줄을 더합니다(값·순위 질문도 받고 원인 질문은 한 번 받습니다). 답이 증거로 대는 줄은 결과에 있는 그대로, 그 이름·따옴표·문장부호까지 옮기고 name=value 꼴이나 모델의 말로 고쳐 쓰지 않습니다.
-  causeClosingJson: false # (alpha) causeMode와 함께, AI Chat만: JSON을 말한 질문에는 파싱되는 끝 JSON 객체가 있어야 합니다. 파싱되는 객체가 없는 초안(hypotheses 블록은 뺌)은 서버의 말(없음, 또는 어디서 파싱이 안 됨)과 함께 한 번 돌려보내고, 어느 노트 뒤의 실행이 객체를 쓰지 않았는데 초안에는 있었으면 그 초안이 답이 됩니다. 켜면 JSON을 말한 질문의 답은 실행이 끝날 때까지 붙잡히고, 객체 노트는 `causeNoNote`와 노트 수 밖의 노트 한 번이라 한 턴에 노트가 최대 둘입니다.
+  causeClosingJson: false # (alpha) causeMode와 함께, AI Chat만: 답을 JSON으로 달라는 질문(JSON이라는 말과 답의 꼴을 정하는 말이 한국어나 영어로 함께 있는 것: "answer in JSON", "JSON으로 답해줘", "JSON only". JSON 오류를 묻는 질문, nightly-report-json 같은 이름, 코드, "not JSON" 같은 거절, 뜻이 분명하지 않은 것은 해당 없음)에는 파싱되는 끝 JSON 객체나 배열이 있어야 합니다. 파싱되는 것이 없는 초안(hypotheses 블록은 뺌)은 서버의 말(없음, 또는 어디서 파싱이 안 됨)과 함께 한 번 돌려보내고, JSON이라는 말만 있는 질문은 파싱이 안 되는 객체의 노트만 받고 객체가 없다는 노트는 받지 않습니다. 어느 노트 뒤의 실행이 객체를 쓰지 않았거나 아무것도 쓰지 않았는데 초안에는 객체가 있었으면 그 초안이 답이 되고, API 키에서 노트 뒤 호출이 실패해도 그렇습니다. 제외한 가설은 끝 JSON 객체 앞에 놓이고, causeReadScope의 읽은 범위 절은 그 뒤에 붙으므로 그때는 답이 객체로 끝나지 않습니다. 켜면 JSON을 말한 질문의 답은 실행이 끝날 때까지 붙잡히고, 객체 노트는 `causeNoNote`와 노트 수 밖의 노트 한 번이라 한 턴에 노트가 최대 둘이며 KEEP_DRAFT를 허용하지 않습니다. `causeNoNote`를 끄고 `causeNoteKeepDraft`를 켜면 축 노트 뒤 실행이 KEEP_DRAFT를 쓸 때 객체가 파싱되지 않는 초안이 그대로 남습니다.
   causeEndedFirst: false # (alpha) causeEndedNote와 함께: 끝남 검사가 노트를 주지 않는 조건(모델 호출 부족·도구 없음·마지막 호출 실패)보다 앞에서 돌고(기록의 `ended_missed`는 끝난 주 원인을 찾았는데 모델 호출이 없던 경우이고, 순서 바뀜은 경보 조사 기록에도 닿습니다), Claude 구독에서는 AI Chat의 첫 실행이 두 턴 일찍 멈추고(기록의 `reserve_cut`이 거기서 멈췄음을 말합니다) 거기서 멈춘 실행은 도구 없이 초안을 써서 노트가 쓸 호출을 가집니다.
   causeJsonQuotes: false # (alpha) causeMode와 함께: AI Chat의 일반 시스템 프롬프트에서 증거 줄 뒤에 한 줄을 더합니다. 결과의 줄을 JSON 문자열에 옮길 때 큰따옴표와 역슬래시를 이스케이프해 끝 객체가 파싱되게 합니다.
                            # 글에 객체·이름·결과는 없습니다. 원인 모드는 필요 없습니다. 끄면 전과 같습니다
   causeJsonFirst: false # (alpha) causeClosingJson과 함께(causeNoNote도 켜야 다른 노트가 먼저 오지 않고, causeEndedFirst도 켜야 남은 턴이 요청 수로 셈): 노트 뒤의 실행이 초안에 있던 끝 객체를 쓰지 않으면 모델 호출이 둘 이상 남은 동안 객체 노트를 먼저 주고, 그 노트가 올 수 없을 때만 초안이 답으로 남습니다.
-  causeClosingLabel: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 질문이 목록에서 객체가 어떻게 고장 났는지의 라벨을 고르라 하고 딱 맞는 것이 없으면, 대는 객체의 고장에 가장 가까운 라벨을 고릅니다. 목록이 측정이나 값에 두는 라벨은 고장 난 객체를 대지 않는 답에만 씁니다.
+  causeClosingLabel: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 질문이 목록에서 객체가 어떻게 고장 났는지의 라벨을 고르라 하고 딱 맞는 것이 없으면, 대는 객체의 고장에 가장 가까운 라벨을 고릅니다. 고장을 뜻하지 않는 라벨은 고장 난 객체를 대지 않는 답에만 씁니다.
   causeEndedSaid: false # (alpha) causeEndedNote와 함께: 끝난 주 원인에 대한 초안 자신의 문장이 이미 끝났다고 말하면(영어·한국어 고정 낱말 목록) 끝난 노트를 주지 않습니다.
   anomalyWorkloadPeaks: false # (alpha) anomaly_rank의 지표 점검(재시작, 메모리 한도 근접, CPU 스로틀)을 그 파드를 가진 워크로드 단위로 비교합니다(파드 중 최고값, 재시작은 파드 합계도 봄, 소유자가 없는 파드는 그 파드). 스로틀 비율은 5분 구간이 5분 연속으로 문턱을 넘은 가장 높은 값도 세고, 아무것도 못 찾은 점검은 가장 높은 값 세 개(`highest`)를 보이며, 앞 창과 달라진 CPU·메모리 한도가 있는 워크로드는 `limit_changes`로 알립니다. 목록에서 잘린 발견은 점검 이름별로 `findings_cut_by_check`에 셉니다. 문턱은 그대로입니다.
   causeAnswerShort: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 원인과 그것을 보인 호출을 한두 문단으로, 근거는 그것을 가장 잘 보인 호출 하나에 한 줄씩 최대 네 줄로 쓰고, 묻지 않으면 고치는 명령은 쓰지 않습니다. 닫는 블록과 JSON은 규칙대로입니다.
