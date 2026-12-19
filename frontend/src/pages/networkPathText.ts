@@ -42,6 +42,7 @@ const CODES: Record<string, string> = {
   netpol_unknown: 'NetworkPolicy cannot decide it from the objects (the network plugin does).',
   netpol_no_pods: 'No backend pod to check.',
   check_failed: 'The check could not be made: {{error}}.',
+  check_failed_noreason: 'The check could not be made.',
 }
 
 const NOTES: Record<string, string> = {
@@ -56,7 +57,9 @@ const NOTES: Record<string, string> = {
 
 export function hopText(h: PathHop, tr: Tr): string {
   if (!h.code) return h.params?.allowed_by ? tr('networkPath.code.allowed_by', 'Allowed by {{allowed_by}}.', h.params) : ''
-  return tr(`networkPath.code.${h.code}`, CODES[h.code] ?? h.code, h.params ?? {})
+  // the server names the reason in params.error on some paths only; without it the sentence must not show {{error}}
+  const code = h.code === 'check_failed' && !h.params?.error ? 'check_failed_noreason' : h.code
+  return tr(`networkPath.code.${code}`, CODES[code] ?? code, h.params ?? {})
 }
 
 export function noteText(n: { code: string; params?: Record<string, string> }, tr: Tr): string {
@@ -71,4 +74,12 @@ export function hopName(h: PathHop): string {
 export function legSummary(l: PathLeg): string {
   const h = l.first_issue >= 0 ? l.hops[l.first_issue] : undefined
   return `${l.match}: ${l.result}${h ? ` at ${h.kind} ${hopName(h)} (${h.status}${h.code ? ' ' + h.code : ''})` : ''}`
+}
+
+// What a press of Trace asks. n counts the presses: the query key holds it, so the same input asked again is a new key and
+// is read again (TanStack Query does not read a key it already holds when only a new object with the same values is set).
+export type Asked = { start: string; port: string; from: string; n: number }
+
+export function nextAsked(prev: Asked | null, f: { kind: string; namespace: string; name: string; port: string; from: string }): Asked {
+  return { start: `${f.kind}/${f.namespace.trim()}/${f.name.trim()}`, port: f.port.trim(), from: f.from.trim(), n: (prev?.n ?? 0) + 1 }
 }
