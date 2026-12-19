@@ -257,7 +257,7 @@ def test_off_the_rules_hold_both_places_as_they_were_and_on_only_those_two_chang
     assert cause_mode.RULES in off and cause_mode.TIME_MATCH_LINE not in off and cause_mode.TIME_MATCH_RULE_OUT not in off
     assert mode_prompt(monkeypatch, time_match="false") == off
     on = mode_prompt(monkeypatch, time_match="true")
-    assert on == off.replace(cause_mode.PREFER_LINE, cause_mode.PREFER_LINE + cause_mode.TIME_MATCH_LINE, 1).replace(
+    assert on == off.replace(cause_mode.PREFER_LINE, cause_mode.TIME_MATCH_PREFER_LINE + cause_mode.TIME_MATCH_LINE, 1).replace(
         cause_mode.RULE_OUT_RULE, cause_mode.RULE_OUT_RULE.rstrip("\n") + cause_mode.TIME_MATCH_RULE_OUT, 1)
     assert on.count("\n") == off.count("\n") + 1 and on != off
 
@@ -271,7 +271,7 @@ def test_without_the_mode_the_switch_does_nothing(monkeypatch):
 def test_the_new_rules_hold_no_object_no_number_and_no_fixed_time():
     import re
 
-    for words in (cause_mode.TIME_MATCH_LINE, cause_mode.TIME_MATCH_RULE_OUT):
+    for words in (cause_mode.TIME_MATCH_PREFER_LINE, cause_mode.TIME_MATCH_LINE, cause_mode.TIME_MATCH_RULE_OUT):
         assert not re.search(r"\d", words)
 
 
@@ -523,7 +523,7 @@ def test_the_line_sits_right_after_the_one_on_naming_a_cause_and_is_with_both_sw
     monkeypatch.setenv(TIME_MATCH, "true")
     both = mode_prompt(monkeypatch)
     assert cause_mode.NAME_LINE + cause_mode.DEFECT_LINE in both
-    assert cause_mode.PREFER_LINE + cause_mode.TIME_MATCH_LINE in both
+    assert cause_mode.TIME_MATCH_PREFER_LINE + cause_mode.TIME_MATCH_LINE in both
 
 
 def test_defect_named_without_the_mode_does_nothing(monkeypatch):
