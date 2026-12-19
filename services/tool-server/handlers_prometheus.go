@@ -34,7 +34,7 @@ const (
 func promFeatureGet(ctx context.Context, headers http.Header, path string, q url.Values, alternative string, into interface{}) (string, bool, error) {
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	if status != http.StatusOK {
 		out, ok, ferr := featureFailure("prometheus", alternative, status, body)
