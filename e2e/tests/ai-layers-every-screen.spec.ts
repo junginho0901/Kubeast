@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { test, expect, type Page, type Request, type Route } from '@playwright/test'
 
-import { AI_LAYER_EXEMPT, aiLayerScreens, clusterFor, prepareScreen, visitUrl } from './ai-layer-screens'
+import { AI_LAYER_EXEMPT, aiLayerScreens, clusterFor, prepareScreen, switchedOff, visitUrl } from './ai-layer-screens'
 
 // Opt-in, not in the default run: E2E_AI_LAYERS=1 npx playwright test --project=ai-layers. One worker opens the screens
 // one after another: about 30–35 min when every state passes (some 5 s a state), 45–90 min on a first run, where a
@@ -423,6 +423,7 @@ test.describe('the floating chat is sent what each screen shows', () => {
     const cluster = clusterFor(href)
     test(`${href}: refused, failed, not served, empty and the real answer read the same in the layers`, async ({ page }) => {
       test.setTimeout(180_000)
+      test.skip(await switchedOff(page, href, cluster), `${href} is hidden by its chart switch on this install: run it with the switch on`)
       const sent = await captureFloating(page)
       const own = await readsOfTheApp(page)
       const url = visitUrl(href, cluster)
