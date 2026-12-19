@@ -21,15 +21,25 @@ async function standInRollbackWindow(page: Page) {
   await page.route(ROLLBACK, (route) => route.fulfill({ status: 409, json: { detail: 'e2e stand-in: this workload is managed elsewhere' } }))
 }
 
+// An Argo CD managed Deployment offers no Rollback (the drawer blocks writes to it): rows are tried in turn, each from the
+// list again, until one shows the button.
 async function openRollback(page: Page) {
-  await page.goto('/workloads/deployments?cluster=self')
-  const row = page.locator('main tbody tr.cursor-pointer').first()
-  test.skip(!(await row.waitFor({ timeout: 20_000 }).then(() => true, () => false)), 'self has no Deployment to open (this case needs one, so a skip here is not a pass)')
-  await row.click()
   const button = page.getByTestId('workload-rollback')
-  test.skip(!(await button.waitFor({ timeout: 10_000 }).then(() => true, () => false)), 'the signed-in user may not roll this Deployment back (run as an admin)')
-  await button.click()
-  await page.getByText('Revision 3', { exact: false }).first().click()
+  let rows = 0
+  for (let i = 0; i < 15; i++) {
+    await page.goto('/workloads/deployments?cluster=self')
+    const list = page.locator('main tbody tr.cursor-pointer')
+    if (!(await list.first().waitFor({ timeout: 20_000 }).then(() => true, () => false))) break
+    rows = await list.count()
+    if (i >= rows) break
+    await list.nth(i).click()
+    if (await button.waitFor({ timeout: 6_000 }).then(() => true, () => false)) {
+      await button.click()
+      await page.getByText('Revision 3', { exact: false }).first().click()
+      return
+    }
+  }
+  test.skip(true, `none of the first ${Math.min(rows, 15)} Deployments on self offers Rollback (managed by Argo CD, or the user may not roll back): this case needs one, so a skip here is not a pass`)
 }
 
 async function insideViewport(page: Page, testId: string) {
