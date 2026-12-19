@@ -25,6 +25,7 @@ import RevisionDiffPanel from '@/components/resource-detail/workload-info/Revisi
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
+import { timelineRowKey } from './timelineRowKey'
 
 const TIME_RANGES = [
   { value: 1, label: '1h' },
@@ -332,7 +333,7 @@ export default function Timeline() {
                 const showDateSep = !prevItem || getDateKey(item.timestamp) !== getDateKey(prevItem.timestamp)
 
                 return (
-                  <div key={idx}>
+                  <div key={timelineRowKey(item, idx)}>
                     {showDateSep && (
                       <div className="px-4 py-2 bg-slate-900/40">
                         <span className="text-xs font-medium text-slate-400">
