@@ -9,8 +9,8 @@
   the cause is the one the text gives as the answer to what was asked, of the kind the question asks about.
 
 - ai.causeClosingLabel (AI_CAUSE_CLOSING_LABEL, AI Chat only): when the question asks to pick a label from a list for how an object
-  failed and none fits exactly, the label closest to the failure of the object the answer names; a label the list keeps for a
-  measurement or a value goes with an answer that names no failed object.
+  failed and none fits exactly, the label closest to the failure of the object the answer names; a label that stands for no failure
+  goes with an answer that names no failed object.
 - ai.causeAnswerShort (AI_CAUSE_ANSWER_SHORT, AI Chat only): the answer's text is the cause and the calls that show it in a
   paragraph or two, with at most four lines of evidence, one for each of the calls that show it best, and no command to fix it
   unless the user asks; the closing block and the JSON are as the rules have them.
@@ -70,7 +70,7 @@ CLOSING_OBJECT = (
 )
 CLOSING_LABEL = (
     "- When the question asks you to pick from a list the label for how an object failed and none fits exactly, pick the label "
-    "closest to the failure of the object you name. A label the list keeps for a measurement or a value goes only with an "
+    "closest to the failure of the object you name. A label that stands for no failure goes only with an "
     "answer that names no failed object.\n"
 )
 ANSWER_SHORT = (
