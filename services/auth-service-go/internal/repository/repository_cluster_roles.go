@@ -130,6 +130,53 @@ func (r *Repository) ListUserClusterPermissions(ctx context.Context, userID stri
 	return out, rows.Err()
 }
 
+// UserClusterGrantSet is every active grant of the user as one read gives it: what each cluster's role holds
+// (Perms), the role's name (Roles) and the namespaces of a scoped grant (Namespaces, absent for a whole-cluster grant).
+type UserClusterGrantSet struct {
+	Perms      map[string][]string
+	Roles      map[string]string
+	Namespaces map[string][]string
+}
+
+// ListUserClusterGrantSet reads the permissions, the role names and the namespaces of the user's active grants in one
+// statement, so they come from the same rows at the same instant: read apart, a temporary grant that ends between the
+// reads would leave its permissions with no namespace limit. Each part is what ListUserClusterPermissions,
+// ListUserClusterRoleNames and ListUserClusterNamespaces give.
+func (r *Repository) ListUserClusterGrantSet(ctx context.Context, userID string) (UserClusterGrantSet, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT ucr.cluster_id, ro.name, ucr.namespaces, rp.permission
+		   FROM user_cluster_roles ucr
+		   JOIN roles ro ON ro.id = ucr.role_id
+		   LEFT JOIN role_permissions rp ON rp.role_id = ucr.role_id
+		  WHERE ucr.user_id = $1 AND `+activeGrantOf("ucr")+`
+		  ORDER BY ucr.cluster_id, rp.permission`, userID)
+	if err != nil {
+		return UserClusterGrantSet{}, err
+	}
+	defer rows.Close()
+
+	out := UserClusterGrantSet{Perms: map[string][]string{}, Roles: map[string]string{}, Namespaces: map[string][]string{}}
+	for rows.Next() {
+		var cluster, role string
+		var ns []string
+		var permission *string
+		if err := rows.Scan(&cluster, &role, &ns, &permission); err != nil {
+			return UserClusterGrantSet{}, err
+		}
+		out.Roles[cluster] = role
+		if len(ns) > 0 {
+			out.Namespaces[cluster] = ns
+		}
+		if _, ok := out.Perms[cluster]; !ok {
+			out.Perms[cluster] = []string{}
+		}
+		if permission != nil {
+			out.Perms[cluster] = append(out.Perms[cluster], *permission)
+		}
+	}
+	return out, rows.Err()
+}
+
 // ClusterUserRole is one user's grant on a given cluster — the inverse view of
 // ListUserClusterRoleNames, for the per-cluster "who has access" UI.
 type ClusterUserRole struct {
