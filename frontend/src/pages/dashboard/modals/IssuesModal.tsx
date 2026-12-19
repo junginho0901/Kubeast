@@ -302,6 +302,9 @@ export function IssuesModal({
                                 <p className="text-sm font-medium text-ink truncate" title={issue.title}>
                                   {issue.title}
                                 </p>
+                                {byTopic && (
+                                  <span className="text-xs text-slate-400" data-testid="issue-row-kind">{tr(`dashboard.issues.kind.${issue.kind.toLowerCase()}`, issue.kind)}</span>
+                                )}
                                 {issue.namespace && (
                                   <span className="text-xs text-slate-400">
                                     <span className="font-medium">{tr('dashboard.labels.namespaceShort', 'ns:')}</span> {issue.namespace}
