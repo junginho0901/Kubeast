@@ -209,3 +209,12 @@ func TestToolPermissionCasesFixture(t *testing.T) {
 		t.Fatal("tool_app_permission_cases.json is not these cases: rerun with UPDATE_TOOL_PERMISSION_CASES=1")
 	}
 }
+
+// A token that did not validate is told "invalid token" whatever the reason: a JWKS fetch error names auth-service's address.
+func TestUnauthorizedAnswerHoldsNoValidatorText(t *testing.T) {
+	leaky := errors.New("failed to fetch JWKS: Get \"http://auth-leak.internal:8004/api/v1/auth/jwks.json\": dial tcp 10.9.8.7:8004: connect: connection refused")
+	_, status, err := authorizeToolCall(fakeValidator{err: leaky}, hdr("t"), "k8s_get_resources", "alpha", nil)
+	if status != http.StatusUnauthorized || err == nil || err.Error() != "invalid token" {
+		t.Fatalf("status %d err %v, want 401 and \"invalid token\"", status, err)
+	}
+}
