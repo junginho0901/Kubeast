@@ -84,6 +84,7 @@ func assignTopics(issues []Issue) {
 var (
 	unschedulableCounts = regexp.MustCompile(`^0/(\d+) nodes are available: (.*)$`)
 	leadingCount        = regexp.MustCompile(`^(\d+) `)
+	insufficientOf      = regexp.MustCompile(`Insufficient (\S+?)[.,]?(?:\s|$)`)
 	preemptionTail      = regexp.MustCompile(`\.? ?(preemption|No preemption).*$`)
 )
 
@@ -141,6 +142,12 @@ func schedulingWhy(message string) string {
 				class = k.class
 				known = true
 				break
+			}
+		}
+		if class == "not enough of a requested resource" {
+			// each such resource is its own reason: the same nodes lacking a and lacking b are two counts, not one
+			if m := insufficientOf.FindStringSubmatch(seg); m != nil {
+				class = "not enough " + m[1]
 			}
 		}
 		if class == "" {
