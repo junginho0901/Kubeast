@@ -209,7 +209,7 @@ func TestTracesMetrics_PointsBeforeTheWindowAreCountedAndKept(t *testing.T) {
 	if len(first) != 2 || first[0].(map[string]interface{})["t"].(float64) != float64(start-300) || len(second) != 1 {
 		t.Fatalf("points %v %v", first, second)
 	}
-	if cut, _ := m["cut"].(string); !strings.Contains(cut, "1 points timed before the window start; depending on the store") {
+	if cut, _ := m["cut"].(string); !strings.Contains(cut, "1 points timed before the window start; they may count") {
 		t.Fatalf("cut %q", cut)
 	}
 	t.Setenv("AI_TOOL_RESULT_DETAILS", "false")
