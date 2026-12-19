@@ -105,7 +105,7 @@ func TestGuardedWriteCountsFailuresAndDropsTheCache(t *testing.T) {
 		t.Fatal("write should fail")
 	}
 	s := g.Status(context.Background())
-	if s.WriteFailures != 1 || !strings.Contains(s.LastError, "server closed") || s.LastErrorAt == nil {
+	if s.WriteFailures != 1 || !strings.Contains(g.LastFailure(), "server closed") || s.LastErrorAt == nil {
 		t.Fatalf("status = %+v", s)
 	}
 	// fakePinger probes no write, so the failure invalidated the cached ping:
@@ -354,7 +354,7 @@ func TestGuardedWriteOutlivesItsCallersCancellation(t *testing.T) {
 	if store.hasDeadline {
 		t.Fatalf("write deadline = %v, want none: the caller had none", store.deadline)
 	}
-	if st := g.Status(context.Background()); st.WriteFailures != 0 || st.LastError != "" {
+	if st := g.Status(context.Background()); st.WriteFailures != 0 || g.LastFailure() != "" {
 		t.Fatalf("status = %+v", st)
 	}
 	if err := g.Ready(context.Background()); err != nil || p.probes != 0 {
@@ -415,7 +415,7 @@ func TestGuardedWriteEndsItsGraceAfterItsCallerLeft(t *testing.T) {
 			if took < 50*time.Millisecond {
 				t.Fatalf("write ended %v after the caller left, want 50ms or more", took)
 			}
-			if st := g.Status(context.Background()); st.WriteFailures != 1 || !strings.Contains(st.LastError, "past its grace") {
+			if st := g.Status(context.Background()); st.WriteFailures != 1 || !strings.Contains(g.LastFailure(), "past its grace") {
 				t.Fatalf("status = %+v", st)
 			}
 		})
@@ -561,7 +561,7 @@ func TestGuardedARowRefusedForItsTextRefusesNobody(t *testing.T) {
 			if s.pings != 4 || s.probes != 3 || brokenOf(t, g) {
 				t.Fatalf("pings %d, probes %d, broken %v: want one check a row after the first, each probing", s.pings, s.probes, brokenOf(t, g))
 			}
-			if st := g.Status(ctx); st.WriteFailures != 3 || !strings.Contains(st.LastError, code) {
+			if st := g.Status(ctx); st.WriteFailures != 3 || !strings.Contains(g.LastFailure(), code) {
 				t.Errorf("status = %+v", st)
 			}
 			if line := logged.String(); strings.Count(line, `"msg":"audit: row refused for its text","action":"user.login.failed"`) != 3 || !strings.Contains(line, code) {
@@ -1411,7 +1411,7 @@ func TestGuardedARowRefusedForItsTextDoesNotRefuseTheNextAction(t *testing.T) {
 			}
 		}
 	}
-	if st := g.Status(ctx); st.WriteFailures != 2 || !strings.Contains(st.LastError, "22021") {
+	if st := g.Status(ctx); st.WriteFailures != 2 || !strings.Contains(g.LastFailure(), "22021") {
 		t.Fatalf("status = %+v, want both rows counted", st)
 	}
 }
@@ -1660,7 +1660,7 @@ func TestGuardedAWriteBegunPastItsCallersDeadlineRefusesNobody(t *testing.T) {
 			}
 		}
 	}
-	if st := g.Status(ctx); st.WriteFailures != 2 || !strings.Contains(st.LastError, "deadline") {
+	if st := g.Status(ctx); st.WriteFailures != 2 || !strings.Contains(g.LastFailure(), "deadline") {
 		t.Fatalf("status = %+v, want both rows counted", st)
 	}
 }
