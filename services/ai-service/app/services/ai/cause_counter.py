@@ -243,8 +243,27 @@ def parse(text: Optional[str], numbers: Sequence[int], offered: Sequence[str], k
     return None
 
 
-def note(verdict: dict, cause: str) -> str:
-    """The note of a refuted or needs_read verdict, in the server's words."""
+_HELD = ("The answer above was not shown to the user. This note is the server's, not the user's: do not mention it in "
+         "the answer.")
+
+
+def note(verdict: dict, cause: str, *, whole: bool = False, report: bool = False) -> str:
+    """The note of a refuted or needs_read verdict, in the server's words. `whole` (ai.causeLeanNote): the reader has not
+    seen the draft, so the note asks for the whole answer again in the words of ai/lean_note.py and no longer offers to
+    correct the answer."""
+    from app.services.ai import lean_note
+
+    if whole:
+        lean = lean_note.end(report, keep=False)
+        if verdict["verdict"] == "refuted":
+            n = verdict["call"]
+            return (f"{_HELD} Before you answer: a second check read the evidence for the main cause {cause} without the "
+                    f"answer and found that the result of call {n} contradicts it. Read call {n} again and check it with "
+                    f"the tools (at most {TURN_CALLS} calls); where a call already settles it, say so in one short line. {lean}")
+        what = verdict["tool"] + (f" of {verdict['object']}" if verdict.get("object") else "")
+        return (f"{_HELD} Before you answer: a second check read the evidence for the main cause {cause} without the answer "
+                f"and found that one more read decides between it and the other hypotheses: {what}. Make that read (at most "
+                f"{TURN_CALLS} calls), or say in one line why it cannot change the cause. {lean}")
     held = ("The answer above was not shown to the user. This note is the server's, not the user's: do not mention it in "
             "the answer.")
     lead = f"Before you answer: a second check read the evidence for the main cause {cause} without the answer"
@@ -265,7 +284,7 @@ def _room(turn: Any, steps_left: int) -> str:
     tool to read with."""
     from app.services.ai import cause_mode
 
-    if turn.notes >= cause_mode.MAX_NOTES:
+    if turn.notes >= cause_mode.max_notes():
         return "no_note_left"
     if steps_left < 2:
         return "no_call_left"
@@ -469,4 +488,6 @@ async def ask(service: Any, turn: Any, draft: str, *, steps_left: int, usage: di
         turn.counter_base["refuted"] = verdict["call"]
     turn.notes += 1
     turn.counter_flip = True
-    return note(verdict, _said(main) or "named"), event
+    from app.services.ai import lean_note
+
+    return note(verdict, _said(main) or "named", whole=lean_note.on(), report=turn.report), event

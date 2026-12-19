@@ -1479,6 +1479,386 @@ tests:
       - notExists:
           path: data.AI_CAUSE_TRACE_FIRST
 
+  - it: turns the lean note on from ai.causeLeanNote
+    set:
+      ai.causeLeanNote: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_LEAN_NOTE
+          value: "true"
+
+  - it: renders no key for the lean note by default or when it is set off or null
+    set:
+      ai.causeLeanNote: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_LEAN_NOTE
+
+  - it: turns the one-note rule on from ai.causeOneNote
+    set:
+      ai.causeOneNote: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_ONE_NOTE
+          value: "true"
+
+  - it: renders no key for the one-note rule when it is set off or null
+    set:
+      ai.causeOneNote: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_ONE_NOTE
+
+  - it: turns the metrics fallback, reverted, short tail and value light rules on from their values
+    set:
+      ai.causeMetricsFallback: true
+      ai.causeReverted: true
+      ai.causeShortTail: true
+      ai.causeValueLight: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_METRICS_FALLBACK
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_REVERTED
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_SHORT_TAIL
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_VALUE_LIGHT
+          value: "true"
+
+  - it: renders no key for those four rules when they are set off or null
+    set:
+      ai.causeMetricsFallback: null
+      ai.causeReverted: null
+      ai.causeShortTail: null
+      ai.causeValueLight: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_METRICS_FALLBACK
+      - notExists:
+          path: data.AI_CAUSE_REVERTED
+      - notExists:
+          path: data.AI_CAUSE_SHORT_TAIL
+      - notExists:
+          path: data.AI_CAUSE_VALUE_LIGHT
+
+  - it: turns the note-keeps-form, draft-at-limit and window-values switches on from their values
+    set:
+      ai.causeNoteKeepsForm: true
+      ai.causeNoteDraftAtLimit: true
+      ai.windowValues: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_KEEPS_FORM
+          value: "true"
+      - equal:
+          path: data.AI_CAUSE_NOTE_DRAFT_AT_LIMIT
+          value: "true"
+      - equal:
+          path: data.AI_WINDOW_VALUES
+          value: "true"
+
+  - it: renders no key for those three switches when they are set off or null
+    set:
+      ai.causeNoteKeepsForm: null
+      ai.causeNoteDraftAtLimit: null
+      ai.windowValues: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_KEEPS_FORM
+      - notExists:
+          path: data.AI_CAUSE_NOTE_DRAFT_AT_LIMIT
+      - notExists:
+          path: data.AI_WINDOW_VALUES
+
+  - it: turns the scoped window values switch on from its value and renders no key when it is off or null
+    set:
+      ai.windowValuesScoped: true
+    asserts:
+      - equal:
+          path: data.AI_WINDOW_VALUES_SCOPED
+          value: "true"
+
+  - it: renders no key for the scoped window values switch when it is null
+    set:
+      ai.windowValuesScoped: null
+    asserts:
+      - notExists:
+          path: data.AI_WINDOW_VALUES_SCOPED
+
+  - it: turns the note target only switch on from its value
+    set:
+      ai.causeNoteTargetOnly: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_TARGET_ONLY
+          value: "true"
+
+  - it: renders no key for the note target only switch when it is null
+    set:
+      ai.causeNoteTargetOnly: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_TARGET_ONLY
+
+  - it: turns the note keep draft switch on from its value
+    set:
+      ai.causeNoteKeepDraft: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_KEEP_DRAFT
+          value: "true"
+
+  - it: renders no key for the note keep draft switch when it is null
+    set:
+      ai.causeNoteKeepDraft: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_KEEP_DRAFT
+
+  - it: turns the tool discovery switch on from its value
+    set:
+      ai.causeToolDiscovery: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_TOOL_DISCOVERY
+          value: "true"
+
+  - it: renders no key for the tool discovery switch when it is null
+    set:
+      ai.causeToolDiscovery: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_TOOL_DISCOVERY
+
+  - it: turns the wider cause question switch on from its value
+    set:
+      ai.causeQuestionWider: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_QUESTION_WIDER
+          value: "true"
+
+  - it: renders no key for the wider cause question switch when it is null
+    set:
+      ai.causeQuestionWider: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_QUESTION_WIDER
+
+  - it: turns the cause note turns switch on from its value
+    set:
+      ai.causeNoteTurns: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NOTE_TURNS
+          value: "true"
+
+  - it: renders no key for the cause note turns switch when it is null
+    set:
+      ai.causeNoteTurns: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NOTE_TURNS
+
+  - it: turns the cause time match switch on from its value
+    set:
+      ai.causeTimeMatch: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_TIME_MATCH
+          value: "true"
+
+  - it: renders no key for the cause time match switch when it is null
+    set:
+      ai.causeTimeMatch: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_TIME_MATCH
+
+  - it: turns the window values gauge average switch on from its value
+    set:
+      ai.windowValuesGaugeAverage: true
+    asserts:
+      - equal:
+          path: data.AI_WINDOW_VALUES_GAUGE_AVERAGE
+          value: "true"
+
+  - it: renders no key for the window values gauge average switch when it is null
+    set:
+      ai.windowValuesGaugeAverage: null
+    asserts:
+      - notExists:
+          path: data.AI_WINDOW_VALUES_GAUGE_AVERAGE
+
+  - it: turns the cause defect named switch on from its value
+    set:
+      ai.causeDefectNamed: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_DEFECT_NAMED
+          value: "true"
+
+  - it: renders no key for the cause defect named switch when it is null
+    set:
+      ai.causeDefectNamed: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_DEFECT_NAMED
+
+  - it: turns the alert why order switch on from its value
+    set:
+      ai.alertWhyOrder: true
+    asserts:
+      - equal:
+          path: data.AI_ALERT_WHY_ORDER
+          value: "true"
+
+  - it: renders no key for the alert why order switch when it is null
+    set:
+      ai.alertWhyOrder: null
+    asserts:
+      - notExists:
+          path: data.AI_ALERT_WHY_ORDER
+
+  - it: turns the issues ended by object switch on from its value
+    set:
+      ai.issuesEndedByObject: true
+    asserts:
+      - equal:
+          path: data.AI_ISSUES_ENDED_BY_OBJECT
+          value: "true"
+
+  - it: renders no key for the issues ended by object switch when it is null
+    set:
+      ai.issuesEndedByObject: null
+    asserts:
+      - notExists:
+          path: data.AI_ISSUES_ENDED_BY_OBJECT
+
+  - it: turns the silence scope all switch on from its value
+    set:
+      ai.silenceScopeAll: true
+    asserts:
+      - equal:
+          path: data.AI_SILENCE_SCOPE_ALL
+          value: "true"
+
+  - it: renders no key for the silence scope all switch when it is null
+    set:
+      ai.silenceScopeAll: null
+    asserts:
+      - notExists:
+          path: data.AI_SILENCE_SCOPE_ALL
+
+  - it: turns the alert why timing switch on from its value
+    set:
+      ai.alertWhyTiming: true
+    asserts:
+      - equal:
+          path: data.AI_ALERT_WHY_TIMING
+          value: "true"
+
+  - it: renders no key for the alert why timing switch when it is null
+    set:
+      ai.alertWhyTiming: null
+    asserts:
+      - notExists:
+          path: data.AI_ALERT_WHY_TIMING
+
+  - it: turns the latency source find switch on from its value
+    set:
+      ai.latencySourceFind: true
+    asserts:
+      - equal:
+          path: data.AI_LATENCY_SOURCE_FIND
+          value: "true"
+
+  - it: renders no key for the latency source find switch when it is null
+    set:
+      ai.latencySourceFind: null
+    asserts:
+      - notExists:
+          path: data.AI_LATENCY_SOURCE_FIND
+
+  - it: turns the ended across tools switch on from its value
+    set:
+      ai.endedAcrossTools: true
+    asserts:
+      - equal:
+          path: data.AI_ENDED_ACROSS_TOOLS
+          value: "true"
+
+  - it: renders no key for the ended across tools switch when it is null
+    set:
+      ai.endedAcrossTools: null
+    asserts:
+      - notExists:
+          path: data.AI_ENDED_ACROSS_TOOLS
+
+  - it: turns the change limit effect switch on from its value
+    set:
+      ai.changeLimitEffect: true
+    asserts:
+      - equal:
+          path: data.AI_CHANGE_LIMIT_EFFECT
+          value: "true"
+
+  - it: renders no key for the change limit effect switch when it is null
+    set:
+      ai.changeLimitEffect: null
+    asserts:
+      - notExists:
+          path: data.AI_CHANGE_LIMIT_EFFECT
+
+  - it: turns the metrics absent Prometheus switch on from its value
+    set:
+      ai.metricsAbsentPrometheus: true
+    asserts:
+      - equal:
+          path: data.AI_METRICS_ABSENT_PROMETHEUS
+          value: "true"
+
+  - it: renders no key for the metrics absent Prometheus switch when it is null
+    set:
+      ai.metricsAbsentPrometheus: null
+    asserts:
+      - notExists:
+          path: data.AI_METRICS_ABSENT_PROMETHEUS
+
+  - it: turns the metric name parts switch on from its value
+    set:
+      ai.metricNameParts: true
+    asserts:
+      - equal:
+          path: data.AI_METRIC_NAME_PARTS
+          value: "true"
+
+  - it: renders no key for the metric name parts switch when it is null
+    set:
+      ai.metricNameParts: null
+    asserts:
+      - notExists:
+          path: data.AI_METRIC_NAME_PARTS
+
+  - it: turns the cause no note switch on from its value
+    set:
+      ai.causeNoNote: true
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_NO_NOTE
+          value: "true"
+
+  - it: renders no key for the cause no note switch when it is null
+    set:
+      ai.causeNoNote: null
+    asserts:
+      - notExists:
+          path: data.AI_CAUSE_NO_NOTE
+
   - it: renders no key for the alert routing read by default
     asserts:
       - notExists:
@@ -1778,3 +2158,36 @@ tests:
     asserts:
       - notExists:
           path: data.AI_TRACE_INSIGHTS
+
+  - it: renders the wider issue check and the reliability hygiene checks off by default
+    asserts:
+      - equal:
+          path: data.ISSUES_WIDER
+          value: "false"
+      - equal:
+          path: data.HYGIENE_RELIABILITY_CHECKS
+          value: "false"
+
+  - it: turns the wider issue check and the reliability hygiene checks on from their values
+    set:
+      features.issuesWider: true
+      features.hygiene.reliabilityChecks: true
+    asserts:
+      - equal:
+          path: data.ISSUES_WIDER
+          value: "true"
+      - equal:
+          path: data.HYGIENE_RELIABILITY_CHECKS
+          value: "true"
+
+  - it: renders them off for values that lack the paths, as an earlier chart's --reuse-values keeps them
+    set:
+      features.issuesWider: null
+      features.hygiene.reliabilityChecks: null
+    asserts:
+      - equal:
+          path: data.ISSUES_WIDER
+          value: "false"
+      - equal:
+          path: data.HYGIENE_RELIABILITY_CHECKS
+          value: "false"

@@ -44,9 +44,14 @@ type Issue struct {
 	// Timing, with IssuesOptions.Timing only (issues_timing.go): how many times, first and last, after its pod's start,
 	// whether it still happens.
 	Timing *IssueTiming `json:"timing,omitempty"`
+	// EndedBecause, with IssuesOptions.EndedByObject only (issues_ended.go): why a row only an event made is over, as the
+	// object reads now: gone, superseded or scaled_to_zero.
+	EndedBecause string `json:"ended_because,omitempty"`
 	// ChangedNear, with IssuesOptions.NearChanges only (issues_changes.go): the spec changes of what the row's object is
 	// related to, around when it began.
 	ChangedNear []NearChange `json:"changed_near,omitempty"`
+	// Topic, with IssuesOptions.Wider only (issues_wider.go): what the row is about, to group by.
+	Topic string `json:"topic,omitempty"`
 	// Owner and Support, with IssuesOptions.Shape only (issues_shape.go): the workload that made a pod row's pod, and
 	// what else supports a TargetPortNotExposed row.
 	Owner   string   `json:"owner,omitempty"`
@@ -77,11 +82,15 @@ type IssuesOptions struct {
 	SymptomStart          time.Time
 	// ServiceEndpoints adds the Services with no ready endpoint (issues_endpoints.go).
 	ServiceEndpoints bool
+	// Wider adds the reasons, references, operator conditions and topics of issues_wider.go.
+	Wider bool
 	// ServiceWiring adds the Services that send to the pods of several apps, to pods that do not declare their target
 	// port, or by a selector not as last applied (issues_wiring.go).
 	ServiceWiring bool
 	// Timing marks each issue with when and how often it happened (issues_timing.go).
 	Timing bool
+	// EndedByObject, with Timing, ends a row only an event made when its object is gone or replaced (issues_ended.go).
+	EndedByObject bool
 	// NearChanges gives the issues of a named namespace what changed around when they began (issues_changes.go).
 	NearChanges bool
 	// Shape, when set, asks for what the AI's answer shape reads and holds what is not on a row (issues_shape.go).
@@ -131,9 +140,22 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		before := perPod
 		perPod = func(p *corev1.Pod) { before(p); starts.pod(p) }
 	}
+	var listed *listedObjects
+	if opts.Timing && opts.EndedByObject {
+		listed = &listedObjects{}
+		before := perPod
+		perPod = func(p *corev1.Pod) { before(p); listed.add("Pod", p.Namespace, p.Name) }
+	}
 	if opts.Shape != nil {
 		before := perPod
 		perPod = func(p *corev1.Pod) { before(p); opts.Shape.pod(p) }
+	}
+	var wanted *wantedRefs
+	var scheduling *schedulingNotes
+	if opts.Wider {
+		wanted, scheduling = newWantedRefs(), &schedulingNotes{}
+		before := perPod
+		perPod = func(p *corev1.Pod) { before(p); wanted.pod(p); scheduling.pod(p) }
 	}
 	var near *nearRelations
 	nearNotChecked := ""
@@ -162,6 +184,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	unreadPods, _ := podsRefused.refused()
 	issues = append(issues, endpoints.issues(unreadPods)...)
 	issues = append(issues, wired.issues(unreadPods)...)
+	notWhole := map[string]bool{} // lists that failed or left a namespace out
 	collect := func(what string, fn func(context.Context) ([]map[string]interface{}, error)) []map[string]interface{} {
 		listCtx, refused := noteRefusedNamespaces(ctx)
 		items, err := fn(listCtx)
@@ -169,6 +192,12 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 			unread(what, err.Error(), nil)
 		} else {
 			partly(what, refused)
+			if names, _ := refused.refused(); len(names) > 0 {
+				notWhole[what] = true
+			}
+		}
+		if err != nil {
+			notWhole[what] = true
 		}
 		return items
 	}
@@ -209,6 +238,12 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	issues = append(issues, issuesFromJobs(jobs, cronjobs)...)
 	issues = append(issues, issuesFromHPAs(hpas)...)
 	issues = append(issues, issuesFromPVCs(pvcs)...)
+	if opts.Wider {
+		scheduling.apply(issues)
+		unreadPodNamespaces, _ := podsRefused.refused()
+		issues = append(issues, s.widerIssues(ctx, opts, widerInput{wanted: wanted, hpas: hpas, deployments: deployments, statefulsets: statefulsets,
+			deploymentsWhole: !notWhole["deployments"], statefulsetsWhole: !notWhole["statefulsets"], unreadPods: unreadPodNamespaces}, unread)...)
+	}
 	issues = opts.Shape.judgePorts(issues, wired, events, unreadPods)
 	var own map[string]bool
 	if opts.Since || opts.Timing {
@@ -217,6 +252,14 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	issues = mergeEvents(issues, events, opts.Now, opts.Window)
 	if opts.Since {
 		fillSince(issues, own, events, &loops, opts.Now)
+	}
+	if listed != nil {
+		listed.list("Node", nodes)
+		listed.list("Deployment", deployments)
+		listed.list("StatefulSet", statefulsets)
+		listed.list("DaemonSet", daemonsets)
+		listed.list("PersistentVolumeClaim", pvcs)
+		s.markEnded(ctx, issues, own, listed, opts.Now)
 	}
 	if opts.Onset {
 		issues = markOnset(issues, own, events, opts)
@@ -228,6 +271,9 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		issues = append(issues, s.attachNearChanges(ctx, issues, near, opts.Namespace, opts.Now, nearNotChecked)...)
 	}
 	opts.Shape.finish(issues)
+	if opts.Wider {
+		assignTopics(issues)
+	}
 	return issues, nil
 }
 
@@ -606,7 +652,7 @@ func mergeEvents(issues []Issue, events []map[string]interface{}, now time.Time,
 	rank := map[string]int{severityCritical: 0, severityWarning: 1, severityInfo: 2}
 	byObj := map[string]int{}
 	for i, is := range issues {
-		key := issueID(is.Kind, is.Namespace, is.Name)
+		key := issueID(eventObjectKind(is.Kind, is.APIVersion), is.Namespace, is.Name)
 		if j, ok := byObj[key]; !ok || rank[is.Severity] < rank[issues[j].Severity] {
 			byObj[key] = i
 		}

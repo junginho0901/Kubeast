@@ -119,6 +119,8 @@ func markTiming(issues []Issue, own map[string]bool, events []map[string]interfa
 			t.Still = StillNo
 		case mine:
 			t.Still = StillYes
+		case is.EndedBecause != "":
+			t.Still = StillNo // its object is gone or replaced
 		case evented && now.Sub(r.last) <= eventQuiet:
 			t.Still = StillYes
 		case evented:

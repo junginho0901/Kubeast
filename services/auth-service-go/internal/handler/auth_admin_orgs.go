@@ -90,11 +90,10 @@ func (h *AuthHandler) AdminDeleteOrganization(w http.ResponseWriter, r *http.Req
 
 	// The row is gone after the delete: keep its name for the audit trail.
 	before := map[string]any{"id": id}
-	if orgs, _ := h.repo.ListOrganizations(r.Context(), "team"); orgs != nil {
-		for _, o := range orgs {
-			if o.ID == id {
-				before["type"], before["name"] = o.Type, o.Name
-			}
+	if o, _ := h.repo.GetOrganization(r.Context(), id); o != nil {
+		before["type"], before["name"] = o.Type, o.Name
+		if o.ExternalID != nil {
+			before["external_id"] = *o.ExternalID
 		}
 	}
 	_, cleared, err := h.repo.DeleteOrganization(r.Context(), id)
@@ -105,4 +104,50 @@ func (h *AuthHandler) AdminDeleteOrganization(w http.ResponseWriter, r *http.Req
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// AdminListOrganizations handles GET /auth/admin/organizations?type=all (admin.users.read): every team with its member
+// count, those made by hand and, with the team sync on, those a sign-in made, whose group value (external_id) only
+// admins see. The public list above stays the hand-made teams alone.
+func (h *AuthHandler) AdminListOrganizations(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requirePerm(h.auditStore, w, r, "admin.users.read"); !ok {
+		return
+	}
+	if r.URL.Query().Get("type") != "all" {
+		response.Error(w, http.StatusBadRequest, "type must be all")
+		return
+	}
+	orgs, err := h.repo.ListOrganizationsAdmin(r.Context(), h.cfg.OIDC.Enabled && h.cfg.OIDC.TeamSync.Enabled)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, orgs)
+}
+
+// AdminListTeamMembers handles GET /auth/admin/organizations/{id}/members (admin.users.read): up to 500 people of a team.
+func (h *AuthHandler) AdminListTeamMembers(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requirePerm(h.auditStore, w, r, "admin.users.read"); !ok {
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid ID")
+		return
+	}
+	org, err := h.repo.GetOrganization(r.Context(), id)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
+	if org == nil || (org.Type == "oidc_team" && !(h.cfg.OIDC.Enabled && h.cfg.OIDC.TeamSync.Enabled)) {
+		response.Error(w, http.StatusNotFound, "Not found")
+		return
+	}
+	members, err := h.repo.ListTeamMembers(r.Context(), *org)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, members)
 }

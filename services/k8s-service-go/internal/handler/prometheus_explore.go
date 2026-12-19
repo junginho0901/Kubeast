@@ -39,18 +39,28 @@ func boundedInt(raw string, def, max int) int {
 // (promClusterWide). In that order: a cluster with no store has nothing to refuse, and the screens say no permission
 // for a refusal.
 func (h *Handler) promUnavailable(w http.ResponseWriter, r *http.Request) bool {
+	return h.promUnavailableWith(w, r, promClusterWide)
+}
+
+// promNamespaceUnavailable is promUnavailable for the reads a grant limited to namespaces may make, narrowed to those
+// namespaces (promNamespaceRead): the metric names and the label values.
+func (h *Handler) promNamespaceUnavailable(w http.ResponseWriter, r *http.Request) bool {
+	return h.promUnavailableWith(w, r, promNamespaceRead)
+}
+
+func (h *Handler) promUnavailableWith(w http.ResponseWriter, r *http.Request, allowed func(http.ResponseWriter, *http.Request) bool) bool {
 	if !h.svc.PrometheusAvailable(r.Context()) {
 		response.JSON(w, http.StatusOK, map[string]interface{}{"available": false})
 		return true
 	}
-	return !promClusterWide(w, r)
+	return !allowed(w, r)
 }
 
 // PrometheusMetrics — metric names seen in the last hour containing ?pattern=,
 // up to ?limit= (default 50, max 200), with type, help and unit when the store
 // keeps metadata.
 func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
-	if h.promUnavailable(w, r) {
+	if h.promNamespaceUnavailable(w, r) {
 		return
 	}
 	limit := boundedInt(r.URL.Query().Get("limit"), promNamesDefault, promNamesMax)
@@ -68,7 +78,7 @@ func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 // values of ?label=, within ?since= (default 1h, max 7d), up to ?limit=
 // (default and max 200).
 func (h *Handler) PrometheusLabels(w http.ResponseWriter, r *http.Request) {
-	if h.promUnavailable(w, r) {
+	if h.promNamespaceUnavailable(w, r) {
 		return
 	}
 	q := r.URL.Query()

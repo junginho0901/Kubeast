@@ -20,6 +20,8 @@ import { ListPager } from '@/components/ListPager'
 import { usePageSize } from '@/utils/pageSize'
 import { absoluteTitle, formatAge, formatDate } from '@/utils/time'
 import { rolloutsCount } from './timelineCards'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import RevisionDiffPanel from '@/components/resource-detail/workload-info/RevisionDiffPanel'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
@@ -464,6 +466,8 @@ function RolloutRow({
   showNamespace?: boolean
   t: any
 }) {
+  const diffOn = useClusterFeatures().data?.timelineDiff?.enabled === true
+  const [showDiff, setShowDiff] = useState(false)
   return (
     <div className="flex items-start gap-3 px-4 py-2.5 bg-slate-900/20 hover:bg-slate-700/30 transition-colors">
       {/* Time */}
@@ -506,6 +510,20 @@ function RolloutRow({
           <p className="break-words text-xs text-slate-400 mt-0.5">
             {t('timeline.changeCause', 'Change cause')}: {rollout.change_cause}
           </p>
+        )}
+        {diffOn && (
+          <>
+            <button
+              type="button"
+              data-testid="rollout-diff-toggle"
+              aria-expanded={showDiff}
+              onClick={() => setShowDiff((v) => !v)}
+              className="mt-1 text-xs text-primary-400 hover:underline"
+            >
+              {showDiff ? t('timeline.hideChanges', 'Hide changes') : t('timeline.showChanges', 'Show changes from the revision before')}
+            </button>
+            {showDiff && <RevisionDiffPanel namespace={rollout.namespace} name={rollout.name} kind={rollout.kind} to={rollout.revision} />}
+          </>
         )}
       </div>
     </div>

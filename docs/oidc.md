@@ -89,6 +89,30 @@ auth:
     This message applies when `syncRoles` is enabled and the provider sends a group claim, or when Google uses `googleGroups`. Check `roles_from_groups` in `GET /api/v1/auth/oidc/config`.
   - Otherwise it says "Once an administrator assigns your role, sign out and sign in again."
 
+### Teams from groups
+
+With `auth.oidc.teamSync.enabled` (off by default), every sign-in makes the person's groups their Teams. A team made this way is an SSO team: the Teams screen marks it, its members are the people the provider puts in the group. Teams only record who belongs together: roles, cluster grants and tokens are not changed.
+
+- **Which groups.** With `prefix` and `mapping` both empty (the default), every group in the groups claim is a team named by its value, except the groups of `roleMapping` and of the cluster grants (`clusterGroupPrefix`, `clusterGroupMapping`). With either set, only a group that starts with `prefix` (the team is the rest of the value) or is named in `mapping` (`"<group value>=<team name>"`) is a team. Use `mapping` when the value is not a name: an Entra group ID or a Google group email (written in lower case). A group value with no mapping is the team's name as it is.
+- **With Google groups, set a filter.** If you use `googleGroups`, set `prefix` or `mapping`: left empty, any group an employee made becomes a team and shows in the Teams list.
+- **An empty filter shows every group name.** With `prefix` and `mapping` empty, every company group name becomes a team, and an admin sees all of those names on the Teams screen.
+- **Fewer groups is better.** Have the provider send only the groups meant for Kubeast: a Keycloak client scope with a Group Membership mapper, Entra "Groups assigned to the application". With Keycloak's "Full group path" on, values look like `/a/b`; changing that setting changes every value, so every team is made again as a new team.
+- **Limits.** If more than `maxGroups` (default 200, as Entra's token limit) groups are teams at one sign-in, that sign-in makes no new team and adds no membership, but the memberships the provider no longer sends are removed, and the audit row says `over_max_groups`; the sign-in itself goes on. A team name is at most 100 characters; a name two groups share is taken once. At most 1000 SSO teams exist.
+- **When.** Only at an OIDC sign-in: a group a person left is a team they leave at the next sign-in. An API key keeps the person's teams from their last sign-in. Without the groups (no groups claim, or a failed Google lookup) nothing changes. A failed sync leaves the teams as they were and the sign-in goes on; the audit log has a `user.team.sync` row naming the teams entered and left (a `failure` row for a failure or a sign-in over the limit).
+- **Only people the provider controls.** A group anyone can join becomes a team anyone can join: list only groups whose members an admin decides.
+- **By hand.** An SSO team cannot be given to a person by hand, and cannot be renamed. An admin may delete it on the Teams screen, which asks first; the next sign-in of a member makes a new team of the same name.
+- **Google and Entra.** Google needs `googleGroups`; Entra's overage needs `entraGroups`. Both read their groups at sign-in and the same rules apply. `GET /api/v1/auth/admin/oidc/groups?email=` also lists the teams a person would get.
+
+```yaml
+auth:
+  oidc:
+    teamSync:
+      enabled: true
+      prefix: ""                    # empty with mapping empty = every group but the role and cluster groups
+      mapping: ["3f1c0a52-0000-0000-0000-000000000000=platform"]
+      maxGroups: 200
+```
+
 ## 4. By provider
 
 ### Keycloak

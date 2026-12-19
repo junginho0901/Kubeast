@@ -158,7 +158,10 @@ type oidcClaims struct {
 	EmailVerified *bool
 	Name          string
 	Groups        []string
-	HasGroups     bool // the groups claim was present (empty list still counts)
+	// TeamGroups are groups of a Google or Graph lookup that only the team sync takes (Groups holds the ones the role
+	// and cluster mappings use, so the audit rows that list a person's groups stay short).
+	TeamGroups []string
+	HasGroups  bool // the groups claim was present (empty list still counts)
 	// GroupsElsewhere: _claim_names names the groups claim (a distributed claim, OpenID Connect Core 5.6.2), as Entra
 	// ID sends in place of the groups of a person in more than 200, so the token does not say which groups they are.
 	GroupsElsewhere bool
@@ -522,6 +525,7 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		h.oidcFail(w, r, "account_dormant", user.Email, errDormant)
 		return
 	}
+	h.syncTeams(r, user, claims)
 
 	permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
 	if err != nil {

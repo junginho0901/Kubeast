@@ -15,6 +15,7 @@ import type {
   NfmResult,
   NfmView,
   NetpolCheckResult,
+  NetworkPathResult,
   TrafficResult,
   NetpolEffective,
   NetworkPolicyInfo,
@@ -192,6 +193,11 @@ export const networkApi = {
 
   getNetworkTraffic: async (namespaces: string[], params: { source: 'relay' | 'metrics'; since?: string; range?: string }): Promise<TrafficResult> => {
     const { data } = await client.get('/cluster/networktraffic', { params: { namespaces: namespaces.join(','), ...params } })
+    return data
+  },
+
+  getNetworkPath: async (start: string, port?: string, from?: string): Promise<NetworkPathResult> => {
+    const { data } = await client.get('/cluster/networkpath', { params: { start, port: port || undefined, from: from || undefined } })
     return data
   },
 

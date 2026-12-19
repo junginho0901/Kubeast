@@ -475,6 +475,29 @@ class _Spent:
         return {k: sum(r[k] for r in self.responses.values()) for k in USAGE_KEYS}
 
 
+def calls_of(spent: _Spent, result_usage: Optional[dict]) -> list[dict[str, Any]]:
+    """The run's usage one line per model response, each as usage_of gives a run's, in the order the responses came.
+    The four token kinds of the lines add up to the run's own usage (the ResultMessage's): what the responses did not
+    report (an output_tokens placeholder, a response never seen) is added to the last line, and a run whose responses
+    reported nothing is one line with the whole of it. No lines when the run's usage is empty."""
+    total = {k: int((result_usage or {}).get(k) or 0) for k in USAGE_KEYS}
+    lines = [dict(r) for r in spent.responses.values()]
+    if not lines:
+        return [usage_of(total)] if any(total.values()) else []
+    for k in USAGE_KEYS:
+        rest = total[k] - sum(line[k] for line in lines)
+        if rest > 0:
+            lines[-1][k] += rest
+        elif rest < 0:  # the responses reported more than the run's total: the total stands, taken off the last lines
+            for line in reversed(lines):
+                cut = min(line[k], -rest)
+                line[k] -= cut
+                rest += cut
+                if rest == 0:
+                    break
+    return [usage_of(line) for line in lines]
+
+
 def _tokens(usage: Any) -> int:
     return sum(int(usage.get(k) or 0) for k in USAGE_KEYS) if isinstance(usage, dict) else 0
 
@@ -594,7 +617,8 @@ def _result_error(result, seen: Optional[dict] = None, stop: Optional[_Stop] = N
 
 
 async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
-               on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None):
+               on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None,
+               spent: Optional[_Spent] = None):
     """_run_once, counted in kubeast_ai_model_requests_total: ok, or the refusal kind (a busy run is not counted). The
     run's token is held for masking while it runs (redact.hold_secret): its error has no piece of it of 12 characters or more."""
     from app.services.ai import model_requests
@@ -602,7 +626,7 @@ async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any
 
     try:
         with hold_secret(options.env.get(TOKEN_ENV)):
-            result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)
+            result = await _run_once(sdk, prompt, options, on_message, stderr, lane, on_wait, stop, spent)
     except Exception as e:
         model_requests.failed(e)
         raise
@@ -611,13 +635,15 @@ async def _run(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any
 
 
 async def _run_once(sdk, prompt: "str | UserTurn", options, on_message: Callable[[Any], None], stderr: deque, lane: str = "chat",
-                    on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None):
+                    on_wait: Optional[Callable[[bool], None]] = None, stop: Optional[_Stop] = None,
+                    spent: Optional[_Spent] = None):
     """One Claude Code run within its lane's concurrency limits and the turn timeout; returns its result message.
     on_wait hears when the run waits for a slot and when it starts (_slot); `stop` whether its last answer was cut. A run
-    that fails after it started carries the tokens its responses reported (_with_spent)."""
+    that fails after it started carries the tokens its responses reported (_with_spent); a caller that passes `spent`
+    reads them per response afterwards (calls_of)."""
     result = None
     seen: dict = {}
-    spent = _Spent()
+    spent = spent if spent is not None else _Spent()
     stop = stop if stop is not None else _Stop()
     async with _slot(lane, on_wait):
         try:
@@ -834,7 +860,9 @@ class TurnResult:
     tool_calls: int = 0
     turns: int = 0                 # the model responses seen: a response's tool calls share its number
     finish_reason: Optional[str] = None  # stop, max_turns, or length: the last answer stopped at its length (_Stop)
+    cc_turns: int = 0              # the turns Claude Code counts against max_turns: its result's num_turns (the usage lines when it gives none), one less on a run cut at max_turns
     usage: Optional[dict] = None
+    calls: list = field(default_factory=list)  # the run's usage one line per model response (calls_of); their sum is `usage`
 
 
 def tool_schema(parameters: Any) -> dict:
@@ -903,6 +931,7 @@ class ClaudeCodeChat:
         server = sdk.create_sdk_mcp_server(TOOL_SERVER, "1.0.0", sdk_tools) if sdk_tools else None
         pieces = _TextPieces(sdk)
         stop = _Stop()
+        spent = _Spent()
 
         def on_message(message) -> None:
             if _goes_on(sdk, message):
@@ -923,7 +952,7 @@ class ClaudeCodeChat:
                                        workdir=workdir, server=server, allowed=[TOOL_PREFIX + n for n in names],
                                        turns=turn_limit or max_turns(), stderr=stderr.append, partial=True,
                                        answer_tokens=self._answer_tokens)
-                    queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait, stop)))
+                    queue.put_nowait((done, await _run(sdk, prompt, options, on_message, stderr, lane, on_wait, stop, spent)))
             except Exception as e:  # handed to the consumer; cancellation is not caught
                 queue.put_nowait((done, e))
 
@@ -939,7 +968,11 @@ class ClaudeCodeChat:
                     if isinstance(value, Exception):
                         raise value
                     out.usage = usage_of(value.usage)
+                    out.calls = calls_of(spent, value.usage)
                     out.turns = state["turn"]  # Claude Code's num_turns counts one more on a run cut at max_turns
+                    counted = getattr(value, "num_turns", None)
+                    counted = counted if isinstance(counted, int) and not isinstance(counted, bool) else len(out.calls)
+                    out.cc_turns = max(0, counted - 1) if value.subtype == "error_max_turns" else max(0, counted)
                     if value.subtype == "error_max_turns":
                         out.finish_reason, out.text = "max_turns", ""
                     elif stop.cut(value):  # what it wrote after its last call, not the error Claude Code put after it

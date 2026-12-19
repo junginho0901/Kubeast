@@ -5,6 +5,7 @@
 
 import { client } from './client'
 import type {
+  AdminOrganization,
   AdminResetPasswordResponse,
   AIUsageQuery,
   AIUsageResponse,
@@ -19,6 +20,7 @@ import type {
   Member,
   Organization,
   RoleWithDetails,
+  TeamMember,
 } from './types'
 
 // One user's grant on a cluster — the per-cluster access list (inverse of
@@ -70,6 +72,16 @@ export const adminApi = {
   adminCreateOrganization: async (type: 'team', name: string): Promise<Organization> => {
     const { data } = await client.post('/auth/admin/organizations', { type, name })
     return data
+  },
+
+  adminListOrganizations: async (): Promise<AdminOrganization[]> => {
+    const { data } = await client.get('/auth/admin/organizations', { params: { type: 'all' } })
+    return Array.isArray(data) ? data : []
+  },
+
+  adminTeamMembers: async (id: number): Promise<TeamMember[]> => {
+    const { data } = await client.get(`/auth/admin/organizations/${id}/members`)
+    return Array.isArray(data) ? data : []
   },
 
   adminDeleteOrganization: async (id: number): Promise<void> => {

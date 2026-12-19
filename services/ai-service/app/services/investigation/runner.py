@@ -327,7 +327,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     # against them (app/services/ai/cause_mode.py)
     cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg),
                                           grant=cause_mode.grant_of(service),
-                                          language=inv_prompt.LANGUAGES.get(cfg.language, "")) if cfg.cause_mode and tools else None
+                                          language=inv_prompt.LANGUAGES.get(cfg.language, ""),
+                                          symptom=" ".join(str(v) for v in (row.alertname, *[(row.annotations or {}).get(k) for k in ("summary", "description")]) if v)) if cfg.cause_mode and tools else None
     limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
     if cause is not None:
         tools = cause.tools

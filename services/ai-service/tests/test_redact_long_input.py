@@ -151,3 +151,31 @@ def test_long_line_secret_is_still_masked():
     assert "xxxxxxxx" not in out
     url = "postgres://u:" + "p" * 150_000 + "@host/db"
     assert "ppppppp" not in redact.redact_text(url, redact.Options())[0]
+
+
+# The earlier order of the key-value value's branches (commit 09879c8ea put the single comma first): the comma runs were
+# tried first and a line of trailing commas was read again once per comma. The test puts that order back in the pattern
+# and asks for the slowness, so a timing test above that no longer fails on it is found here.
+_KV_VALUE_COMMA_RUNS_FIRST = r'''(?:[^"\r\n \t,]++|[ \t,]++(?=[^"\r\n \t,])|[ \t,]++(?=")|[ \t]*+,(?=[ \t]*+,))*+'''
+
+
+def _timed(pattern, text, runs=3):
+    best = None
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        pattern.sub("", text)
+        took = time.perf_counter() - t0
+        best = took if best is None else min(best, took)
+    return best
+
+
+def test_key_value_comma_order_mutant_is_found_by_the_timing_inputs():
+    assert redact._KV_VALUE in redact._KEY_VALUE_LINE.pattern
+    mutant = re.compile(redact._KEY_VALUE_LINE.pattern.replace(redact._KV_VALUE, _KV_VALUE_COMMA_RUNS_FIRST), re.M)
+    assert mutant.pattern != redact._KEY_VALUE_LINE.pattern
+    # Both patterns run on the same text in the same process, so the slowness is judged by their ratio and not by a
+    # wall-clock limit, which a slow or a fast runner moves (the real pattern is linear, the mutant takes the square).
+    text = "password: a" + "," * 20_000
+    mutant_time = _timed(mutant, text)
+    real_time = _timed(redact._KEY_VALUE_LINE, text)
+    assert mutant_time > 20 * max(real_time, 1e-4), (real_time, mutant_time)

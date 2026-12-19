@@ -35,6 +35,7 @@ const STATIC_MAP: Record<string, StaticEntry> = {
   '/cluster/nodes':                       { pageType: 'resource-list', resourceKind: 'Node',            titleKey: 'nav.nodes',             pageTitle: '노드' },
   '/cluster/search':                      { pageType: 'search',                                         titleKey: 'nav.advancedSearch',    pageTitle: '고급 검색' },
   '/cluster/resource-graph':              { pageType: 'graph',                                          titleKey: 'nav.resourceGraph',     pageTitle: '리소스 그래프' },
+  '/cluster/network-path':                { pageType: 'network-path',                                   titleKey: 'nav.networkPath',       pageTitle: 'Network Path' },
   '/timeline':                            { pageType: 'timeline',                                       titleKey: 'nav.timeline',          pageTitle: '변경 이력' },
 
   '/workloads/pods':                      { pageType: 'resource-list', resourceKind: 'Pod',             titleKey: 'nav.pods',              pageTitle: '파드' },

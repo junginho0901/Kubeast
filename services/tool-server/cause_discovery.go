@@ -23,6 +23,28 @@ func askDiscovery(q url.Values) {
 	}
 }
 
+// issuesEndedByObject is AI_ISSUES_ENDED_BY_OBJECT by the one switch rule (chart ai.issuesEndedByObject), read at each call.
+func issuesEndedByObject() bool { return config.EnvSwitch("AI_ISSUES_ENDED_BY_OBJECT") }
+
+// askEnded asks the issue check to end a row only an event made when its object is gone or replaced (with_ended), where
+// it also asks for each row's timing (ai.causeDiscovery): the row then says ended_because and is not failing now.
+func askEnded(q url.Values) {
+	if causeDiscovery() && issuesEndedByObject() {
+		q.Set("with_ended", "true")
+	}
+}
+
+// endedAcrossTools is AI_ENDED_ACROSS_TOOLS by the one switch rule (chart ai.endedAcrossTools), read at each call.
+func endedAcrossTools() bool { return config.EnvSwitch("AI_ENDED_ACROSS_TOOLS") }
+
+// askEndedAcross asks anomaly_rank's and timeline's reads for what askEnded asks of issues (with_ended), under the same
+// two switches and ai.endedAcrossTools: their findings and event rows then say ended_because for an object that is gone.
+func askEndedAcross(q url.Values) {
+	if causeDiscovery() && issuesEndedByObject() && endedAcrossTools() {
+		q.Set("with_ended", "true")
+	}
+}
+
 // askNamespace names the namespace asked about to k8s-service when the switch is on: the issue check then reads that
 // namespace only and says what changed there near each row (changed_near), which it reads in a named namespace only.
 func askNamespace(q url.Values, namespace string) {

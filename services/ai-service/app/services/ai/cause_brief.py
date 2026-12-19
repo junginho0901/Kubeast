@@ -430,9 +430,17 @@ class Change:
     note: str = ""
     source: str = ""          # changes | changed_near | rollouts
     relation: str = ""        # changed_near's own relation to its row
+    old: Optional[str] = None  # the view's `from` and `to` of a change that names no field (a scale, a condition)
+    new: Optional[str] = None
+    again: Optional[datetime] = None  # ai.causeReverted: when the same object's same field was changed next (mark_changed_again)
+    reverted: bool = False            # ai.causeReverted: a later change of that field put the value before this change back
 
     def shown(self, start: Optional[datetime], link: str = "") -> dict:
         out: dict[str, Any] = {"when": _stamp(self.when) if self.when else None, "object": _said(self.key), "what": self.what}
+        if self.again is not None:
+            out["changed_again"] = _stamp(self.again)
+            if self.reverted:
+                out["reverted"] = True
         if self.by:
             out["by"] = self.by
         if self.fields:
@@ -443,6 +451,61 @@ class Change:
             out["link"] = link
         out["from_start"] = from_start(self.when, start)
         return out
+
+
+_KEY_STOP = frozenset(("added", "removed", "changed", "and", "more"))
+
+
+def _entries_of(ch: Change) -> list[tuple[str, Optional[str], Optional[str], Optional[frozenset]]]:
+    """What a change set, as (field, from, to, keys): a line of `fields` ("name: a → b", or "name: changed KEY, KEY" for keys
+    only), else, for a change that names no field but has a `to` (a scale), (what, from, to, None); else nothing: a write
+    that says nothing of what it set (a ConfigMap's) is not told apart from another write of the same object."""
+    out = []
+    for line in ch.fields:
+        name, _, rest = line.partition(":")
+        rest = rest.strip()
+        if " → " in rest:
+            a, _, b = rest.partition(" → ")
+            out.append((name, None if a.strip() in ("", "?") else a.strip(), None if b.strip() in ("", "?") else b.strip(), None))
+            continue
+        words = frozenset(w for w in re.findall(r"[A-Za-z0-9_./-]+", rest) if w not in _KEY_STOP and not w.isdigit())
+        out.append((name, None, None, words or None))
+    if not out and ch.new is not None:
+        out.append((ch.what, ch.old, ch.new, None))
+    return out
+
+
+def _same_field(a: tuple, b: tuple) -> bool:
+    if a[0] != b[0]:
+        return False
+    if a[3] is not None and b[3] is not None:
+        return bool(a[3] & b[3])  # keys only: the same field when a key is in both
+    return True
+
+
+def mark_changed_again(changes: Sequence[Change]) -> None:
+    """ai.causeReverted: sets `again` on each change that a later change of the same object's same field followed, to the
+    time of the next such change, and `reverted` when the last later change of that field left the value that was there
+    before this one (v1 → v2, v2 → v1, v1 → v2 leaves the first as it was, not reverted). A change of several fields is
+    reverted only when every field it changed is seen put back; a field whose `from` is not known, or that no later change
+    touched, or that holds another value, keeps the change from being reverted (it is only changed again). A write that names no field and no value is never marked; a change with no time is not marked."""
+    entries = {id(ch): _entries_of(ch) for ch in changes}
+    for ch in changes:
+        ch.again, ch.reverted = None, False
+        if ch.when is None or not entries[id(ch)]:
+            continue
+        later = sorted((o for o in changes if o is not ch and o.key == ch.key and o.when is not None and o.when > ch.when),
+                       key=lambda o: o.when)
+        back = []  # for each field: whether the last later change of it is known to have put the value back
+        for mine in entries[id(ch)]:
+            last = None
+            for o in later:
+                for theirs in entries[id(o)]:
+                    if _same_field(mine, theirs):
+                        ch.again = o.when if ch.again is None else min(ch.again, o.when)  # the earliest of all its fields
+                        last = theirs
+            back.append(mine[1] is not None and last is not None and last[2] is not None and last[2] == mine[1])
+        ch.reverted = all(back)  # a change of several fields is reverted only when each of its fields is seen put back
 
 
 def _keys(label: str, keys: Any) -> str:
@@ -481,7 +544,8 @@ def changes_of_view(data: Any) -> list[Change]:
         if not fields and d.get("to") is not None and what.startswith("condition "):
             fields = [f"{what[len('condition '):]}: {d.get('from', '?') if d.get('from') is not None else '?'} → {d['to']}"]
         out.append(Change(_key(d["kind"], d.get("namespace"), d["name"]), what, _time(d.get("when")), str(d.get("by") or ""),
-                          fields, str(d.get("note") or ""), "changes"))
+                          fields, str(d.get("note") or ""), "changes",
+                          old=None if d.get("from") is None else str(d["from"]), new=None if d.get("to") is None else str(d["to"])))
     return out
 
 
@@ -578,10 +642,16 @@ class Candidate:
     def key(self) -> tuple[str, str, str]:
         return self.entry.key
 
-    def linked_before(self, within: timedelta) -> bool:
+    def linked_before(self, within: timedelta, skip_reverted: bool = False) -> bool:
+        """`skip_reverted` (ai.causeReverted, at the tier that promotes): a change a later change of the same field put back
+        does not count."""
         if self.start is None:
             return False
-        return any(ch.when is not None and self.start - within <= ch.when <= self.start + SLACK for ch, _ in self.changes)
+        from app.services.ai import cause_prompt_lines
+
+        skip = skip_reverted and cause_prompt_lines.reverted_on()
+        return any(ch.when is not None and self.start - within <= ch.when <= self.start + SLACK
+                   and not (skip and ch.reverted) for ch, _ in self.changes)
 
 
 def _owns_pod(key: tuple[str, str, str], pod: str) -> bool:
@@ -1220,7 +1290,12 @@ class Plan:
             elif r.purpose == "events":
                 rollouts = changes_of_rollouts(r.data)
         near = changes_of_rows(self.entries)
-        return (view or rollouts), near
+        chosen = view or rollouts
+        from app.services.ai import cause_prompt_lines
+
+        if cause_prompt_lines.reverted_on():  # ai.causeReverted: mark a change the same object's same field followed
+            mark_changed_again([*chosen, *(ch for _, ch in near)])
+        return chosen, near
 
     def _warnings(self) -> list[WarningEvent]:
         for r in self.reads:
@@ -1267,7 +1342,7 @@ class Plan:
             cands.append(c)
 
         def tier(c: Candidate) -> int:
-            if c.linked_before(PROMOTE):
+            if c.linked_before(PROMOTE, skip_reverted=True):
                 return 0
             if c.entry.candidate:
                 return 1

@@ -79,8 +79,9 @@ def test_required_version_matches_go_migrations():
     # auth-service writes and k8s-service reads; 38 gives clusters the five trace_store columns, which auth-service
     # writes and k8s-service reads; 39 adds ai_answer_feedback, 40 alert_incidents with two alert_inbox columns and
     # 41 model_fallbacks with model_configs.context_tokens, which ai-service writes; 42 adds the four oauth tables,
-    # which only auth-service reads and writes).
+    # which only auth-service reads and writes; 43 adds auth_user_teams and organizations.external_id, which only
+    # auth-service reads and writes).
     import pathlib
     import re
     go = (pathlib.Path(__file__).resolve().parents[2] / "pkg" / "dbmigrate" / "dbmigrate.go").read_text()
-    assert database.REQUIRED_SCHEMA_VERSION == int(re.search(r"const Required int64 = (\d+)", go).group(1)) == 42
+    assert database.REQUIRED_SCHEMA_VERSION == int(re.search(r"const Required int64 = (\d+)", go).group(1)) == 43

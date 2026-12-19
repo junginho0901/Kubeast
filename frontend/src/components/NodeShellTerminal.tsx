@@ -8,6 +8,7 @@ import { handleUnauthorized } from '@/services/auth'
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { nodeShellStatusLines, parseNodeShellStatus } from '@/utils/nodeShellStatus'
 import { uiLang } from '@/utils/uiLang'
+import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
 import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
@@ -37,6 +38,7 @@ const buildWsUrl = (path: string, params?: Record<string, string>) => {
 
 export default function NodeShellTerminal({ nodeName, namespace, image, onClose, title }: NodeShellTerminalProps) {
   const { t } = useTranslation()
+  const colorMode = useColorMode()
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -47,6 +49,10 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
   useEffect(() => {
     tRef.current = t
   }, [t])
+  // a terminal left open follows a change of the colour mode
+  useEffect(() => {
+    if (termRef.current) termRef.current.options.minimumContrastRatio = terminalContrast(colorMode)
+  }, [colorMode])
   // connecting: socket opening · starting: the debug pod is coming up ·
   // connected: the shell is attached · error / closed: it ended.
   const [status, setStatus] = useState<'connecting' | 'starting' | 'connected' | 'error' | 'closed'>('connecting')
@@ -61,6 +67,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
     const term = new Terminal({
       cursorBlink: true,
       fontSize: 12,
+      minimumContrastRatio: terminalContrast(getColorMode()),
       theme: {
         background: '#0a0a0a',
         foreground: '#e0e0e0',
