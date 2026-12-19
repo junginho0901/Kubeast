@@ -23,7 +23,7 @@ const render = () =>
   renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(WorkloadDialogs, {
     target: 'Deployment ns/web', workload: { namespace: 'ns', name: 'web', kind: 'Deployment' }, triggerToast: null, dismissToast: () => {},
     triggerDialogOpen: false, setTriggerDialogOpen: () => {}, triggerMut: { isPending: false, mutate: () => {} },
-    rollbackDialogOpen: true, setRollbackDialogOpen: () => {}, rollbackMut: { isPending: false, mutate: () => {} },
+    rollbackDialogOpen: true, setRollbackDialogOpen: () => {}, rollbackMut: { isPending: false, mutate: () => {}, error: new Error('409 conflict') },
     revisions: [{ revision: 5, is_current: true }, { revision: 4 }], selectedRevision: 4, setSelectedRevision: () => {},
   } as any)))
 
@@ -33,11 +33,15 @@ describe('the rollback window', () => {
     const out = render()
     expect(out).toMatch(/data-testid="rollback-dialog"/)
     expect(out).toMatch(/class="[^"]*max-h-\[90vh\][^"]*flex flex-col[^"]*" data-testid="rollback-dialog"/)
-    const body = /<div class="[^"]*overflow-y-auto[^"]*" data-testid="rollback-body">([\s\S]*?)<\/div><div class="[^"]*shrink-0[^"]*">([\s\S]*)$/.exec(out)
+    const body = /<div class="[^"]*overflow-y-auto[^"]*" data-testid="rollback-body">([\s\S]*?)<\/div>(?:<p[^>]*data-testid="rollback-error"[\s\S]*?<\/p>)?<div class="[^"]*shrink-0[^"]*">([\s\S]*)$/.exec(out)
     expect(body, 'the scrolling body then the fixed button row').not.toBeNull()
     expect(body![1]).toContain('Revision')
     expect(body![2]).toContain('workload-rollback-confirm')
     expect(body![1]).not.toContain('workload-rollback-confirm')
+    // a refused rollback says so outside the scrolling body, above the buttons: it cannot sit below the screen's edge
+    expect(body![1]).not.toContain('rollback-error')
+    expect(out.indexOf('rollback-error')).toBeGreaterThan(out.indexOf('data-testid="rollback-body"'))
+    expect(out.indexOf('rollback-error')).toBeLessThan(out.indexOf('workload-rollback-confirm'))
   })
   it('with the diff off: the same window as before, no height cap', () => {
     features.on = false
