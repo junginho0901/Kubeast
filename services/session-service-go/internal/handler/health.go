@@ -2,21 +2,28 @@ package handler
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
+	"sync/atomic"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
+// pinger is the database pool as /health asks it: *pgxpool.Pool.
+type pinger interface {
+	Ping(ctx context.Context) error
+}
+
 // HealthHandler handles health check endpoints.
 type HealthHandler struct {
-	pool *pgxpool.Pool
+	pool pinger
+	// down is whether the last ping failed, so a database that stays down is logged once, not at each poll.
+	down atomic.Bool
 }
 
 // NewHealthHandler creates a new HealthHandler.
-func NewHealthHandler(pool *pgxpool.Pool) *HealthHandler {
+func NewHealthHandler(pool pinger) *HealthHandler {
 	return &HealthHandler{pool: pool}
 }
 
@@ -38,10 +45,13 @@ func (h *HealthHandler) Health(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.pool.Ping(ctx); err == nil {
 		dbStatus = "connected"
+		h.down.Store(false)
 	} else {
-		dbStatus = "error: " + err.Error()
-		if len(dbStatus) > 60 {
-			dbStatus = dbStatus[:60]
+		// The gateway answers /health without a sign-in, and a driver's error names the database host, user and name: the answer
+		// says "error" and the text goes to the log.
+		dbStatus = "error"
+		if !h.down.Swap(true) {
+			slog.Warn("health: database ping failed", "error", err)
 		}
 	}
 
