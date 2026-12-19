@@ -15,6 +15,8 @@ import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
 import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { failureText } from '@/utils/failureText'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
 import { formatTime, utcTitle } from '@/utils/time'
 
 // The active and pending silences that mute this cluster's alerts in its alert store: its own, and the store's
@@ -31,7 +33,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   const confirm = useConfirm()
   const { currentCluster } = useCluster()
   // per cluster: another cluster's list is never shown while this one loads
-  const { data, isLoading, error } = useQuery({ queryKey: ['alert-inbox', 'silences', currentCluster], queryFn: api.listAlertSilences, retry: false })
+  const { data, isLoading, error, errorUpdatedAt } = useQuery({ queryKey: ['alert-inbox', 'silences', currentCluster], queryFn: api.listAlertSilences, retry: false })
   const expire = useMutation({
     onMutate: () => clearDone(),
     mutationFn: (id: string) => api.expireAlertSilence(id),
@@ -66,6 +68,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
 
   return (
     <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col" data-testid="silence-list">
+      {error && silences.length > 0 && <RefreshFailure failure={failureOf(error, errorUpdatedAt)} className="px-4 pt-2" />}
       <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
       <table className="w-full text-sm">
         <thead ref={theadRef} className="text-slate-400">

@@ -10,6 +10,8 @@ import { canInvestigateAgain, investigateIncidentView, mergeTargets, sortInciden
 import { investigateErrorText } from '@/utils/investigateNow'
 import { severityClass } from '@/utils/investigationFormat'
 import { failureText } from '@/utils/failureText'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
 import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { formatAge, utcTitle } from '@/utils/time'
 import { openOnPress } from '@/components/openOnPress'
@@ -25,7 +27,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
   const [openId, setOpenId] = useState<string | null>(null)
   const [showClosed, setShowClosed] = useState(false)
   const listKey = ['alert-inbox', 'incidents', cluster]
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, errorUpdatedAt } = useQuery({
     queryKey: listKey,
     queryFn: () => api.listAlertIncidents(cluster),
     refetchInterval: 15000,
@@ -64,6 +66,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
           {tr('alertIncidents.showClosed', 'Show closed')}
         </label>
       </div>
+      {error && shown.length > 0 && <RefreshFailure failure={failureOf(error, errorUpdatedAt)} className="px-4" />}
       <table className="w-full text-sm table-fixed">
         <thead className="text-slate-400">
           <tr>
