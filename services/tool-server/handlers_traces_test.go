@@ -189,3 +189,33 @@ func TestTracesSearch_FullPageDoesNotSayNewest(t *testing.T) {
 		t.Fatalf("%v %s", err, out)
 	}
 }
+
+// A point timed before the window start is not in the answer, and the answer says how many were left out; with the
+// details off the answer is what it was.
+func TestTracesMetrics_PointsBeforeTheWindowAreLeftOut(t *testing.T) {
+	const start, end = int64(1760443200), int64(1760443200 + 900)
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, fmt.Sprintf(`{"series":[{"metric":{"a":"1"},"points":[{"t":%d,"v":0.134},{"t":%d,"v":0.537}]},{"metric":{"a":"2"},"points":[{"t":%d,"v":1}]}]}`, start-300, end, start)
+	})
+	args := map[string]interface{}{"traceql": `{} | rate()`, "since_time": time.Unix(start, 0).UTC().Format(time.RFC3339), "until_time": time.Unix(end, 0).UTC().Format(time.RFC3339), "step": 900}
+	t.Setenv("AI_TOOL_RESULT_DETAILS", "true")
+	out, err := handleTracesMetrics(ctxFor("c1"), args, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	first := m["results"].([]interface{})[0].(map[string]interface{})["points"].([]interface{})
+	second := m["results"].([]interface{})[1].(map[string]interface{})["points"].([]interface{})
+	if len(first) != 1 || first[0].(map[string]interface{})["t"].(float64) != float64(end) || len(second) != 1 {
+		t.Fatalf("points %v %v", first, second)
+	}
+	if cut, _ := m["cut"].(string); !strings.Contains(cut, "1 points timed before the window start left out") {
+		t.Fatalf("cut %q", cut)
+	}
+	t.Setenv("AI_TOOL_RESULT_DETAILS", "false")
+	out, _ = handleTracesMetrics(ctxFor("c1"), args, bearer())
+	m = decode(t, out)
+	if n := len(m["results"].([]interface{})[0].(map[string]interface{})["points"].([]interface{})); n != 2 || m["cut"] != nil {
+		t.Fatalf("details off: %d points, %v", n, m["cut"])
+	}
+}
