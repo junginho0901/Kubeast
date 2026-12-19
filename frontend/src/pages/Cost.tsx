@@ -13,6 +13,8 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
+import { failureText } from '@/utils/failureText'
 import { formatMoney, formatPercent } from '@/utils/money'
 import { costOutsideCards, hasCostOutside, type CostOutside } from '@/utils/costParts'
 import { formatTime } from '@/utils/time'
@@ -51,7 +53,11 @@ export default function Cost() {
     retry: false,
   })
   const available = status.data?.available === true
-  const notInstalled = status.isError || (status.isSuccess && !available)
+  // Three different things: OpenCost answered that it is not there; the status read was refused (403) or did not answer
+  // (the cluster out of reach, a 5xx). A later read that fails after a good answer leaves that answer on the screen.
+  const notInstalled = !!status.data && !available
+  const statusFailed = status.isError && !status.data
+  const statusRefused = statusFailed && !!classifyReadFailure(status.error).refused
   const cost = useQuery({
     queryKey: ['cluster', 'cost', win, aggregate],
     queryFn: () => api.getCost(win, aggregate),
@@ -134,7 +140,13 @@ export default function Cost() {
   }, [sorted, currentPage, rowsPerPage])
 
   const aiSnapshot = useMemo(() => {
-    if (!cost.data) return null
+    if (notInstalled) return { source: 'base' as const, summary: 'Cost · OpenCost is not installed on this cluster', data: { notice: 'not_installed' } }
+    if (statusFailed) {
+      return { source: 'base' as const, summary: `Cost · the OpenCost status ${statusRefused ? 'was refused' : 'could not be read'}`, data: failureFields('status', status.error) }
+    }
+    if (!cost.data) {
+      return cost.isError ? { source: 'base' as const, summary: 'Cost · the cost table could not be read', data: failureFields('cost', cost.error) } : null
+    }
     return {
       source: 'base' as const,
       summary: `Cost by ${aggregate}, window ${win}: ${cost.data.rows.length} rows, total ${formatMoney(cost.data.totals.total_cost, currency)}`,
@@ -150,7 +162,7 @@ export default function Cost() {
         }),
       },
     }
-  }, [cost.data, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency])
+  }, [notInstalled, statusFailed, statusRefused, status.error, cost.isError, cost.error, cost.data, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -224,6 +236,12 @@ export default function Cost() {
             {tr('cost.notInstalled', "OpenCost is not installed on this cluster. Install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself; this page then fills in.")}
           </p>
           {status.data?.message && <p className="mt-2 text-xs text-slate-500">{status.data.message}</p>}
+        </div>
+      ) : statusFailed ? (
+        <div className="card p-6 break-words text-slate-200" role="alert" data-testid={statusRefused ? 'cost-status-refused' : 'cost-status-failed'}>
+          {statusRefused
+            ? tr('cost.statusRefused', 'You may not check OpenCost on this cluster: {{reason}}', { reason: failureText(status.error) })
+            : tr('cost.statusFailed', 'Could not check OpenCost on this cluster: {{reason}}', { reason: failureText(status.error) })}
         </div>
       ) : status.isLoading ? (
         <div className="card p-6 text-slate-400">
