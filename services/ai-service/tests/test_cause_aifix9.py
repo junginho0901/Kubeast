@@ -95,7 +95,7 @@ def test_the_state_of_an_ending_object():
 
 def test_only_a_question_that_names_json_asks_for_one():
     assert cj.asked(ASK) and cj.asked("answer in json") and not cj.asked(ASK_PLAIN) and not cj.asked(None)
-    assert cj.asked("원인을 JSON으로 답해줘") and cj.asked("JSON형식으로") and not cj.asked("a jsonnet file") and not cj.asked("GSON")
+    assert cj.asked("원인을 JSON으로 답해줘") and cj.mentions("JSON형식으로") and not cj.mentions("GSON") and not cj.asked("a jsonnet file") and not cj.asked("GSON")
 
 
 def test_an_object_with_many_inner_braces_is_not_broken_and_an_unclosed_block_is_left_out():
