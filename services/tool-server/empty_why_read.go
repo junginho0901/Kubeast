@@ -180,10 +180,10 @@ func nameScore(candidate string, parts []string) int {
 
 // nameCandidates reads the names that hold the longest part of metric and keeps the three that hold the most of its
 // parts (at least two parts, or its one part), never the name itself.
-func (w *whyReads) nameCandidates(metric string) ([]string, bool) {
+func (w *whyReads) nameCandidates(metric string) ([]string, bool, bool) {
 	parts := patternParts(metric)
 	if len(parts) == 0 {
-		return nil, false
+		return nil, false, false
 	}
 	longest := parts[0]
 	for _, p := range parts[1:] {
@@ -193,16 +193,17 @@ func (w *whyReads) nameCandidates(metric string) ([]string, bool) {
 	}
 	body, ok := w.get("/prometheus/metrics", url.Values{"limit": {strconv.Itoa(promNamesCap)}, "pattern": {longest}})
 	if !ok {
-		return nil, false
+		return nil, false, false
 	}
 	var reply struct {
 		Metrics []struct {
 			Name string `json:"name"`
 		} `json:"metrics"`
+		Truncated bool `json:"truncated"`
 	}
 	if json.Unmarshal(body, &reply) != nil {
 		w.failed = true
-		return nil, false
+		return nil, false, false
 	}
 	need := min(2, len(parts))
 	type scored struct {
@@ -234,7 +235,7 @@ func (w *whyReads) nameCandidates(metric string) ([]string, bool) {
 			break
 		}
 	}
-	return names, true
+	return names, reply.Truncated, true
 }
 
 // selectorCount is the series count of a selector now (count(selector)), -1 when it could not be read.
@@ -287,10 +288,12 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 	var out string
 	switch {
 	case n == 0:
-		names, ok := w.nameCandidates(metric)
+		names, cut, ok := w.nameCandidates(metric)
 		switch {
 		case ok && len(names) > 0:
 			out = " Names in the store that hold parts of " + metric + " (candidates, not confirmed to be the metric meant): " + strings.Join(names, ", ") + "."
+		case ok && cut:
+			out = " The list of names holding the parts of " + metric + " was cut at its limit and none of the names read is a candidate, so the store may hold others."
 		case ok:
 			out = " No other metric name in the store holds the parts of " + metric + "."
 		}
@@ -380,10 +383,17 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	hasFilter := strings.ContainsAny(after, "|!")
 	span := min(end.Sub(start), time.Hour)
 	secs := max(int(span.Seconds()), 60)
+	// Loki moves a range query's bounds out to multiples of the step, so the end is raised to one and the count is
+	// asked back by what it was raised, which leaves a point at that end that counts the last secs before the window's.
+	last := (end.Unix() + int64(secs) - 1) / int64(secs) * int64(secs)
+	rng := fmt.Sprintf("[%ds]", secs)
+	if back := last - end.Unix(); back > 0 {
+		rng += fmt.Sprintf(" offset %ds", back)
+	}
 	q := url.Values{
-		"q":     {fmt.Sprintf("count(count_over_time(%s[%ds]))", selector, secs)},
-		"start": {end.Add(-time.Duration(secs) * time.Second).UTC().Format(time.RFC3339)},
-		"end":   {end.UTC().Format(time.RFC3339)},
+		"q":     {fmt.Sprintf("count(count_over_time(%s%s))", selector, rng)},
+		"start": {time.Unix(last-int64(secs), 0).UTC().Format(time.RFC3339)},
+		"end":   {time.Unix(last, 0).UTC().Format(time.RFC3339)},
 		"step":  {strconv.Itoa(secs)},
 		"limit": {"1"},
 	}
@@ -408,12 +418,12 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 		return " " + whyReadFailed
 	}
 	// The query is asked at start and at end, step apart: the value at start counts the stretch before the window, so only
-	// the point timed at end speaks for the window. A point set with none there is not read.
+	// the point timed at the raised end speaks for the window. A point set with none there is not read.
 	streams, seen, atEnd := 0.0, false, false
 	for _, s := range reply.Series {
 		for _, p := range s.Points {
 			seen = true
-			if p.T > float64(end.Unix())-1 && p.T <= float64(end.Unix())+1 {
+			if p.T > float64(last)-1 && p.T <= float64(last)+1 {
 				atEnd = true
 				streams = max(streams, p.V)
 			}
