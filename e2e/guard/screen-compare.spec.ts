@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-import { comparePictures, compileIntended, FAINT_DELTA, FAINT_PIXELS, intendedWithin, TOLERANCE, type IntendedRule } from './screen-compare'
+import { comparePictures, compileIntended, FAINT_DELTA, FAINT_PIXELS, intendedWithin, mergeBoxes, saysLoading, TOLERANCE, type IntendedRule } from './screen-compare'
 
 // The picture comparison on its own, with pictures drawn in the browser: no cluster.
 
@@ -82,5 +82,19 @@ test.describe('the picture comparison', () => {
     expect(() => compileIntended([{ ...rule, within: ' ' }])).toThrow(/no element to keep to/)
     expect(() => intendedWithin([{ ...rule, within: '' }])).toThrow(/no element to keep to/)
     expect(() => intendedWithin([{ ...rule, pr: '' }])).toThrow(/reason and a PR/)
+  })
+
+  test('a covered element is covered where either build has it', () => {
+    const old = { x: 100.4, y: 50, width: 80, height: 20 }
+    const fresh = { x: 100.4, y: 50, width: 206.2, height: 62 }
+    expect(mergeBoxes([old], [fresh]), 'the two builds draw it at two sizes: one box over both').toEqual([{ x: 100, y: 50, width: 207, height: 62 }])
+    expect(mergeBoxes([], [fresh]), 'only the new build has it').toEqual([{ x: 100, y: 50, width: 207, height: 62 }])
+    expect(mergeBoxes([old, null], [null, fresh]).length, 'each element by its place in the list').toBe(2)
+    expect(mergeBoxes([null], [null]), 'neither draws it').toEqual([])
+  })
+
+  test('a screen that says it is still reading is told from one that does not', () => {
+    for (const text of ['Loading...', 'Cluster\nReading the revisions...', 'Switching to default\u2026']) expect(saysLoading(text), text).toBe(true)
+    for (const text of ['Load logs', 'Loading logs failed', 'Reading list\nDone', '']) expect(saysLoading(text), text).toBe(false)
   })
 })

@@ -98,13 +98,15 @@ function NetworkPathScreen() {
   useAIContext(snapshot, [snapshot])
 
   return (
-    <div className="space-y-4 p-6" data-testid="network-path-page">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-medium text-ink"><RouteIcon className="h-5 w-5" />{t('nav.networkPath', 'Network Path')}</h1>
-        <p className="mt-1 text-sm text-slate-400">{t('networkPath.intro', 'Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.')}</p>
+    <div className="space-y-6" data-testid="network-path-page">
+      <div className="page-head">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold text-ink flex items-center gap-2"><RouteIcon className="h-5 w-5" />{t('nav.networkPath', 'Network Path')}</h1>
+          <p className="mt-1 text-sm text-slate-400">{t('networkPath.intro', 'Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.')}</p>
+        </div>
       </div>
       <form
-        className="grid gap-3 md:grid-cols-5"
+        className="grid gap-3 md:grid-cols-4"
         onSubmit={(e) => {
           e.preventDefault()
           if (ready) setAsked((prev) => nextAsked(prev, { kind, namespace, name, port, from }))
@@ -118,9 +120,9 @@ function NetworkPathScreen() {
         <label><span className={LABEL}>{t('networkPath.namespace', 'Namespace')}</span><input className={INPUT} value={namespace} onChange={(e) => setNamespace(e.target.value)} data-testid="path-namespace" /></label>
         <label><span className={LABEL}>{t('networkPath.name', 'Name')}</span><input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} data-testid="path-name" /></label>
         <label><span className={LABEL}>{t('networkPath.port', 'Service port (optional)')}</span><input className={INPUT} value={port} onChange={(e) => setPort(e.target.value)} /></label>
-        <label><span className={LABEL}>{t('networkPath.from', 'Sender pods (optional)')}</span><input className={INPUT} placeholder="deployment/ingress-nginx/controller" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="path-from" /></label>
-        <div className="md:col-span-5">
-          <button type="submit" className="btn-primary" disabled={!ready || q.isFetching} data-testid="path-trace">{t('networkPath.trace', 'Trace')}</button>
+        <label className="md:col-span-4"><span className={LABEL}>{t('networkPath.from', 'Sender pods (optional)')}</span><input className={INPUT} placeholder="deployment/ingress-nginx/controller" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="path-from" /></label>
+        <div className="md:col-span-4">
+          <button type="submit" className="btn btn-primary disabled:opacity-50" disabled={!ready || q.isFetching} data-testid="path-trace">{t('networkPath.trace', 'Trace')}</button>
         </div>
       </form>
 
