@@ -203,7 +203,7 @@ func TestOperatorIssue(t *testing.T) {
 		{"keda not ready", "ScaledObject", operatorObj("keda.sh/v1alpha1", "ScaledObject", "s", map[string]interface{}{"conditions": conds("Ready", "False", "ScaleTargetNotFound")}), true},
 	}
 	for _, c := range cases {
-		is, bad := operatorIssue(kinds[c.kind], c.u)
+		is, bad := operatorIssue(kinds[c.kind], c.u, time.Now())
 		if bad != c.bad {
 			t.Errorf("%s: bad = %v", c.name, bad)
 			continue
@@ -224,7 +224,7 @@ func TestOperatorRowAndItsWarningEventAreOneRow(t *testing.T) {
 	}
 	u := operatorObj("cert-manager.io/v1", "Certificate", "web", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")})
 	u.SetNamespace("a")
-	row, bad := operatorIssue(cert, u)
+	row, bad := operatorIssue(cert, u, time.Now())
 	if !bad {
 		t.Fatal("not bad")
 	}
@@ -260,7 +260,7 @@ func TestOperatorPages_StopAskingAtTheCap(t *testing.T) {
 		l.SetContinue("more")
 		return l, nil
 	}
-	if _, cut, err := operatorPages(context.Background(), cert, list); err != nil || !cut {
+	if _, cut, err := operatorPages(context.Background(), cert, time.Now(), list); err != nil || !cut {
 		t.Fatalf("err = %v cut = %v", err, cut)
 	}
 	if want := widerMaxObjects / workloadChunk; pages != want {
@@ -271,7 +271,7 @@ func TestOperatorPages_StopAskingAtTheCap(t *testing.T) {
 // A namespace whose Services could not be read is asked once however many Ingresses it has, and named once.
 func TestIngressServices_ARefusedNamespaceIsAskedOnce(t *testing.T) {
 	ing := func(ns, name string) map[string]interface{} {
-		return map[string]interface{}{"namespace": ns, "name": name}
+		return map[string]interface{}{"namespace": ns, "name": name, "backends": []string{"web"}}
 	}
 	asked := map[string]int{}
 	services, refused, why, _ := ingressServices([]map[string]interface{}{ing("a", "i1"), ing("a", "i2"), ing("a", "i3"), ing("b", "i4")}, func(ns string) (map[string]bool, error) {
@@ -295,10 +295,10 @@ func TestOperatorIssue_CertificateBeingIssuedIsNotAFault(t *testing.T) {
 		}
 	}
 	both := append(conds("Ready", "False", "DoesNotExist"), conds("Issuing", "True", "DoesNotExist")...)
-	if _, bad := operatorIssue(cert, operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": both})); bad {
+	if _, bad := operatorIssue(cert, operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": both}), time.Now()); bad {
 		t.Error("a Certificate being issued gave a row")
 	}
-	if _, bad := operatorIssue(cert, operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")})); !bad {
+	if _, bad := operatorIssue(cert, operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": conds("Ready", "False", "Failed")}), time.Now()); !bad {
 		t.Error("a failed Certificate gave no row")
 	}
 }
@@ -360,10 +360,10 @@ func TestOperatorIssue_CertificateIssuingForTooLongIsAFault(t *testing.T) {
 		}
 		return operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": c})
 	}
-	if _, bad := operatorIssue(cert, issuing(5*time.Minute)); bad {
+	if _, bad := operatorIssue(cert, issuing(5*time.Minute), time.Now()); bad {
 		t.Error("a Certificate issuing for 5 minutes gave a row")
 	}
-	is, bad := operatorIssue(cert, issuing(3*time.Hour))
+	is, bad := operatorIssue(cert, issuing(3*time.Hour), time.Now())
 	if !bad || is.Reason != "IssuingStuck" || !strings.Contains(is.Message, "issuing for 3h0m0s") || !strings.Contains(is.Message, "waiting") {
 		t.Errorf("a Certificate issuing for 3 hours: %+v %v", is, bad)
 	}
@@ -374,7 +374,7 @@ func TestIngressServices_NamespacesPastTheCapAreCounted(t *testing.T) {
 	var ings []map[string]interface{}
 	for i := 0; i < widerMaxNamespaces+3; i++ {
 		ns := fmt.Sprintf("ns-%02d", i)
-		ings = append(ings, map[string]interface{}{"namespace": ns, "name": "i1"}, map[string]interface{}{"namespace": ns, "name": "i2"})
+		ings = append(ings, map[string]interface{}{"namespace": ns, "name": "i1", "backends": []string{"web"}}, map[string]interface{}{"namespace": ns, "name": "i2", "backends": []string{"web"}})
 	}
 	_, _, _, skipped := ingressServices(ings, func(string) (map[string]bool, error) { return nil, nil })
 	if skipped != 3 {
@@ -389,7 +389,7 @@ func TestOperatorIssue_LongMessageIsCutOnACharacter(t *testing.T) {
 		kinds[k.kind] = k
 	}
 	app := operatorObj("argoproj.io/v1alpha1", "Application", "a", map[string]interface{}{"health": map[string]interface{}{"status": "Degraded", "message": strings.Repeat("가", 200)}})
-	is, bad := operatorIssue(kinds["Application"], app)
+	is, bad := operatorIssue(kinds["Application"], app, time.Now())
 	if !bad || !utf8.ValidString(is.Message) || !strings.HasSuffix(is.Message, "...") {
 		t.Fatalf("message %q valid=%v", is.Message, utf8.ValidString(is.Message))
 	}
