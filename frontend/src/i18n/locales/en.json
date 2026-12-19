@@ -2175,6 +2175,7 @@
       "netpol_unknown": "NetworkPolicy cannot decide it from the objects (the network plugin does).",
       "netpol_no_pods": "No backend pod to check.",
       "check_failed": "The check could not be made: {{error}}.",
+      "check_failed_noreason": "The check could not be made.",
       "allowed_by": "Allowed by {{allowed_by}}."
     },
     "note": {
@@ -4166,6 +4167,8 @@
     "ssoTitle": "Made from the sign-in group {{group}}",
     "groupValue": "Sign-in group: {{group}}",
     "membersError": "Could not read the members: {{reason}}",
+    "membersLoading": "Reading the members...",
+    "membersTruncated": "Showing {{shown}} of {{total}} members.",
     "close": "Close",
     "col": {
       "name": "Name",
