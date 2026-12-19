@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
-import { comparePictures, compileIntended, intendedWithin, mergeBoxes, saysLoading, type Box, type IntendedRule } from './screen-compare'
+import { comparePictures, compileIntended, intendedWithin, boxesOf, mergeBoxes, saysLoading, type Box, type IntendedRule } from './screen-compare'
 import { CLUSTER, DRAWER, DRAWER_KINDS, DRAWERS, BASE, ROLES, SIDEBAR, applyFixtures, drawerTargets, openCluster, quiet, removeFixtures, track, type Tracker } from './shared'
 
 // Safety net (b), the screen comparison: the build under test against the build it replaces, picture by picture. Every
@@ -124,13 +124,20 @@ const covered = (job: Job): string[] => [...MASKS.filter((m) => m.screen.test(jo
 
 // Covers each element a mask or a within rule names with one grey box on both pages, the box of the two builds' elements
 // joined, so an element that is bigger in one build is covered to the same size in both.
+// The boxes are taken with one evaluateAll per selector, all at that moment: a box asked of each found element on its
+// own waits for an element that a redraw has removed in between (a value that appears and goes, as the health check's
+// time on Clusters) until the 15 s timeout, and the screen fails to open. An element not there at that moment is not
+// covered, and a selector that matched nothing on either page is put in `empty`, which the report lists.
+const emptyCovers = new Map<string, Set<string>>()
 async function cover(pages: [Page, Page], job: Job): Promise<void> {
-  const boxes = async (page: Page, selector: string): Promise<(Box | null)[]> => {
-    const all = await page.locator(selector).all()
-    return Promise.all(all.map((l) => l.boundingBox()))
-  }
   const drawn: Box[] = []
-  for (const selector of covered(job)) drawn.push(...mergeBoxes(await boxes(pages[0], selector), await boxes(pages[1], selector)))
+  const empty = new Set<string>()
+  for (const selector of covered(job)) {
+    const [a, b] = [await boxesOf(pages[0], selector), await boxesOf(pages[1], selector)]
+    if (a.length + b.length === 0) empty.add(selector)
+    drawn.push(...mergeBoxes(a, b))
+  }
+  emptyCovers.set(job.id, empty)
   for (const page of pages) {
     await page.evaluate(({ boxes, attr }) => {
       document.querySelectorAll(`[${attr}]`).forEach((e) => e.remove())
@@ -228,7 +235,8 @@ function table(rows: Row[], failed: string[], notRegistered: string[]): string {
       lines.push(`| ${r.id} | ${r.verdict} | ${r.pixels} | ${JSON.stringify(r.box)} | ${r.why ? `${r.why}${r.pr ? ` (${r.pr})` : ''}` : ''}${r.unsettled ? ` still reading: ${r.unsettled.join(', ')}` : ''} |`)
     }
   }
-  lines.push('', `Did not open: ${failed.join(' · ') || 'none'}`, `Still reading when pictured: ${reading.map((r) => `${r.id} (${r.unsettled!.join(', ')})`).join(' · ') || 'none'}`)
+  const unmatched = [...emptyCovers].filter(([, set]) => set.size > 0).map(([id, set]) => `${id} (${[...set].join(' | ')})`)
+  lines.push('', `Covers that matched no element when pictured: ${unmatched.join(' · ') || 'none'}`, `Did not open: ${failed.join(' · ') || 'none'}`, `Still reading when pictured: ${reading.map((r) => `${r.id} (${r.unsettled!.join(', ')})`).join(' · ') || 'none'}`)
   return lines.join('\n')
 }
 
