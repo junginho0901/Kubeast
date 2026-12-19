@@ -821,7 +821,7 @@ ai:
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeOneNote: true
   # With causeMode, in AI Chat and in an alert investigation: when Prometheus
-  # cannot be read the answer says so first, and a latency percentile or a rate
+  # cannot be read the answer says so in one line, and a latency percentile or a rate
   # comes from traces_metrics where it is offered. One rule line in the prompt.
   # Nothing without causeMode. Off: the prompt is as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
@@ -920,12 +920,13 @@ ai:
   # not several). Nothing without causeMode. Off: the turns are counted as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoteTurns: true
-  # With causeMode: the rules say a cause begins before the symptom and still fails
-  # while it goes on, a failure that has ended is written down as an earlier event
-  # while the newest failure and the newest change still in place are read and
-  # that change is weighed as a hypothesis, the change is compared with when the
-  # failing asked about began, and an empty log, a Running pod or a fast span does
-  # not rule out a workload whose metric is out of the ordinary. A check, cause_ended, notes a failure that ended (a newer revision
+  # With causeMode: the rules say a cause begins before its symptom, what has ended
+  # is an earlier event unless what it left is still there (a container keeps its env
+  # until it restarts), the newest failure and the newest change still in place are
+  # read and that change is weighed as a hypothesis, a change is compared with when
+  # the failing asked about began, and an empty log, a Running pod or a fast span does
+  # not rule out a workload whose own resource metrics are abnormal.
+  # A check, cause_ended, notes a failure that ended (a newer revision
   # and Ready pods, or its last sign more than five minutes before the latest read).
   # Nothing without causeMode. Off: the prompt and the checks are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
@@ -1063,11 +1064,14 @@ ai:
   # outcome is in the words. No cause mode needed. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeEvidenceVerbatim: true
-  # With ai.causeMode, AI Chat's cause question mode only: when the question names JSON and the draft does not end with one JSON
-  # object that parses (its hypotheses block aside), the draft is given back once with the server's own words (the object is
-  # missing, or does not parse and where); and when the run after any note writes no such object where the draft the note was
-  # given for had one, that draft is the answer. Nothing is read of the question but the word JSON; no key, object or answer
-  # form is in the code. Alert investigations are left to their rca block. Off: as before.
+  # With ai.causeMode, AI Chat's cause question mode only: when the question asks for its answer in JSON (the word JSON with words that
+  # set the form of an answer, in Korean or English; not a question about JSON errors, a name, code or a refusal) and the draft does not
+  # end with one JSON object or array that parses (its hypotheses block aside), the draft is given back once with the server's own
+  # words (missing, or does not parse and where); a question that only names JSON gets the note for an object that does not parse alone.
+  # When the run after any note writes none (or nothing) where the draft the note was given for had one, or an API-key call after it
+  # fails, that draft is the answer. The note does not offer KEEP_DRAFT. The ruled-out hypotheses go in front of the closing object;
+  # ai.causeReadScope's section still goes after it. No key, object or answer form is in the code. Alert investigations are left to
+  # their rca block. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeClosingJson: true
   # With ai.causeEndedNote: the ended check runs before the conditions that give no note (too few model calls, no tool offered, the
@@ -1090,8 +1094,8 @@ ai:
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeJsonFirst: true
   # In AI Chat's cause question mode, when the question asks to pick from a list the label for how an object failed and none fits exactly:
-  # one rules line says to pick the label closest to the failure of the object named, and a label the list keeps for a measurement or a
-  # value goes only with an answer that names no failed object. Needs ai.causeMode. Off: the rules are the bytes they were.
+  # one rules line says to pick the label closest to the failure of the object named, and a label that stands for no failure goes
+  # only with an answer that names no failed object. Needs ai.causeMode. Off: the rules are the bytes they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeClosingLabel: true
   # With ai.causeEndedNote: when the draft's own sentence on the ended main cause already says it ended (a fixed word list, English and
