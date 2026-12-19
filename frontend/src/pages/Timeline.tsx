@@ -522,7 +522,7 @@ function RolloutRow({
             {t('timeline.changeCause', 'Change cause')}: {rollout.change_cause}
           </p>
         )}
-        {diffOn && (
+        {diffOn && rollout.revision > 1 && (
           <>
             <button
               type="button"
