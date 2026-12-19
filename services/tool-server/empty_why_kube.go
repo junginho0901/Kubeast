@@ -193,6 +193,10 @@ func podsOfStem(ctx context.Context, headers http.Header, namespace, stem, name 
 		if it.Name == name {
 			exact = true
 		}
+		// the search matches a row's namespace, node and address too: only a name that holds the stem is one of its pods
+		if !strings.Contains(strings.ToLower(it.Name), strings.ToLower(stem)) {
+			continue
+		}
 		newest = append(newest, kubePod{name: it.Name, created: it.CreatedAt})
 	}
 	sort.SliceStable(newest, func(i, j int) bool { return newest[i].created > newest[j].created })

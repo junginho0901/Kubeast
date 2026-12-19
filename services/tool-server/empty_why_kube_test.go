@@ -57,7 +57,8 @@ func (c *kubeCluster) install(t *testing.T) (kubectl *[][]string, store *[]*http
 				if q.Get("namespace") != "" && q.Get("namespace") != f[0] {
 					continue
 				}
-				if !strings.Contains(f[1], q.Get("q")) {
+				// the search matches a row's name and its namespace, as k8s-service's does (and its node and address)
+				if !strings.Contains(f[1], q.Get("q")) && !strings.Contains(f[0], q.Get("q")) {
 					continue
 				}
 				items = append(items, `{"name":"`+f[1]+`","namespace":"`+f[0]+`","created_at":"`+f[2]+`"}`)
@@ -98,6 +99,24 @@ func TestEmptyWhyKube_ARolledOutPodGivesTheCurrentPods(t *testing.T) {
 	}
 	if reads != 1 {
 		t.Errorf("pod reads %d", reads)
+	}
+}
+
+// A namespace named as its workload: the search matches every pod of the namespace, and only those whose name holds the
+// stem are given as the workload's pods.
+func TestEmptyWhyKube_OnlyPodsWhoseNameHoldsTheStemAreGiven(t *testing.T) {
+	withKube(t)
+	c := &kubeCluster{namespaces: []string{"cart"}, pods: []string{
+		"cart/cart-5c8b9d6f4-hjklm/2026-12-18T09:00:00Z", "cart/redis-0/2026-12-19T03:00:00Z", "cart/postgres-0/2026-12-19T02:00:00Z",
+	}}
+	c.install(t)
+	why := emptyWhyOf(t, `up{namespace="cart", pod="cart-7d9f8c6b5-bcdfg"}`, false)
+	if !strings.Contains(why, "Pods whose name holds cart: cart-5c8b9d6f4-hjklm (created 2026-12-18T09:00:00Z);") || strings.Contains(why, "redis-0") || strings.Contains(why, "postgres-0") {
+		t.Fatal(why)
+	}
+	c.pods = []string{"cart/redis-0/2026-12-19T03:00:00Z"}
+	if why := emptyWhyOf(t, `up{namespace="cart", pod="cart-7d9f8c6b5-bcdfg"}`, false); !strings.Contains(why, "No pod name holds cart.") || strings.Contains(why, "redis-0") {
+		t.Fatal(why)
 	}
 }
 
