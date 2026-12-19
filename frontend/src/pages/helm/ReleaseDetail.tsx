@@ -107,7 +107,12 @@ function HelmReleaseDetail() {
   // 8KB cap 으로 자른 뒤 함께 전달.
   const aiSnapshot = useMemo(() => {
     const rel = detailQuery.data
-    if (!rel) return detailQuery.isError ? { source: 'base' as const, summary: `helm release ${namespace}/${name} · the read ${(detailQuery.error as { response?: { status?: number } } | null)?.response?.status === 403 ? 'was refused' : 'could not be made'}`, data: failureFields('release', detailQuery.error) } : null
+    // the page draws the failure over whatever was held, so the chat is told the failure, not the release held before
+    if (detailQuery.isError) {
+      const code = (detailQuery.error as { response?: { status?: number } } | null)?.response?.status
+      return { source: 'base' as const, summary: `helm release ${namespace}/${name} · ${code === 403 ? 'the read was refused' : code === 404 ? 'the release was not found' : 'the read could not be made'}`, data: failureFields('release', detailQuery.error) }
+    }
+    if (!rel) return null
     const status = String(rel.status ?? '')
     const prefix = /fail|error/i.test(status) ? '⚠️ ' : ''
 
