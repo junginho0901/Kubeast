@@ -113,6 +113,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - ai-service's MCP endpoint answers a token it cannot check (the token version cannot be read and none read before can be used) with 503 and `Retry-After`, where 0.7.8 made it 401; an API key it cannot exchange, a wrong token and a missing token stay 401 ([Security audit](docs/security-audit.md)).
 - The first screen loads 15 preloaded scripts (0.8.3: 13) and its gzip size is 356.8 kB (0.8.3: 348.2 kB); the new Monitoring and Alerts links to the dashboards read the shell's module routes from a context (`modules/ModuleSlotsContext.ts`), so screens loaded on demand do not import the module registry.
 - AI Chat: a question that asks for its answer in JSON gets the note for a missing JSON object, one that only names JSON does not; ruled-out hypotheses go before the closing object.
+- `traces_search` and `traces_exceptions` no longer call the matches the newest (no trace store promises an order); exceptions groups carry `earliest_span` and `latest_span` and sample the trace of `latest_span`; the store request is unchanged.
 - `anomaly_rank` marks a finding worse by each pod's own growth, not the workload's sum, and a rollout whose ReplicaSet names share one cut prefix is left unmeasured with the reason.
 
 ### Fixed
