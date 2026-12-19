@@ -349,24 +349,29 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 	return out
 }
 
-// lokiMoreWhy is the second step of lokiEmptyWhy: one count of the streams the selector alone matches over the last hour
-// of the window (or the window, if shorter), with a leading space. "" when the query has no selector.
-func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql string, start, end time.Time) string {
-	open := strings.Index(logql, "{")
+// lokiSelectorSpan is where a query's first stream selector opens and closes, a closing brace inside a quoted string
+// skipped; closeAt is -1 where the query has none.
+func lokiSelectorSpan(logql string) (open, closeAt int) {
+	open = strings.Index(logql, "{")
 	if open < 0 {
-		return ""
+		return open, -1
 	}
-	closeAt := -1
 	for j := open + 1; j < len(logql); j++ {
 		if logql[j] == '"' || logql[j] == '`' {
 			j = skipPromString(logql, j) - 1
 			continue
 		}
 		if logql[j] == '}' {
-			closeAt = j
-			break
+			return open, j
 		}
 	}
+	return open, -1
+}
+
+// lokiMoreWhy is the second step of lokiEmptyWhy: one count of the streams the selector alone matches over the last hour
+// of the window (or the window, if shorter), with a leading space. "" when the query has no selector.
+func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql string, start, end time.Time) string {
+	open, closeAt := lokiSelectorSpan(logql)
 	if closeAt < 0 {
 		return ""
 	}
