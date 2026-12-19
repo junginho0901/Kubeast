@@ -243,8 +243,8 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	}
 	cut := seriesCut(len(reply.Series), len(results), reply.Truncated, reply.SeriesTotal, maxPoints(results))
 	if resultDetails() {
-		if before := dropPointsBefore(results, start); before > 0 {
-			cut = joinCut(cut, fmt.Sprintf("%d points timed before the window start left out", before))
+		if before := countPointsBefore(results, start); before > 0 {
+			cut = joinCut(cut, fmt.Sprintf("%d points timed before the window start; depending on the store, such a point counts the first step of the window or the stretch before it", before))
 		}
 	}
 	for _, r := range results {
@@ -275,32 +275,25 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	return marshalJSON(result)
 }
 
-// dropPointsBefore takes out of the series the points timed before start, the number of them. The store's step grid can
-// begin before the window's start (the store is asked for start and end, and the API says it gives a point every step
-// within that time range); what such a point counts is not in the docs, so the answer holds none.
-func dropPointsBefore(series []map[string]interface{}, start time.Time) int {
+// countPointsBefore is the number of points timed before start, left in the series. The store's step grid can begin
+// before the window's start. A store that times a point at the start of its step (Tempo up to 2.8; the 2.9 release notes
+// say the buckets are now calculated from data in the past instead of the future, and do not say what a point's time is
+// then) puts window data in such a point, so it is counted and kept, as the anomaly checks read the steps strictly
+// inside a window and leave the others out.
+func countPointsBefore(series []map[string]interface{}, start time.Time) int {
 	from := float64(start.Unix())
-	dropped := 0
+	n := 0
 	for _, s := range series {
-		pts, ok := s["points"].([]interface{})
-		if !ok {
-			continue
-		}
-		kept := make([]interface{}, 0, len(pts))
+		pts, _ := s["points"].([]interface{})
 		for _, p := range pts {
 			if m, ok := p.(map[string]interface{}); ok {
 				if t, ok := m["t"].(float64); ok && t < from {
-					dropped++
-					continue
+					n++
 				}
 			}
-			kept = append(kept, p)
-		}
-		if len(kept) != len(pts) {
-			s["points"] = kept
 		}
 	}
-	return dropped
+	return n
 }
 
 // joinCut adds one more part to a cut text.
