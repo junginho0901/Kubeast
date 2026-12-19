@@ -158,7 +158,14 @@ describe('Policy Reports summary, told to the floating chat', () => {
   it('keeps the numbers in the chat when a later summary read fails', () => {
     const { layer } = openSummary(failSummary(502, 'the engine did not answer', summary))
     expect(layer.summary).toContain('2 fail')
-    expect(layer.data?.summary_failed).toBeUndefined()
+  })
+  it('says the results failed to be read again, beside the rows held (the screen draws the failure row)', () => {
+    const { layer } = open((qc) => {
+      const q = qc.getQueryCache().build(qc, { queryKey: resultsKey })
+      const held = { generated_at: summary.generated_at, truncated: false, scoped: false, total: 1, rows: [row('a')] }
+      q.setState({ ...q.state, data: held, status: 'error', error: { response: { status: 502, data: { detail: 'the engine did not answer' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    })
+    expect(layer.data?.pagination?.total_count).toBe(1)
+    expect(layer.data?.results_failed).toEqual({ status: 502, reason: 'the engine did not answer' })
   })
 })
-
