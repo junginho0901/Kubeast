@@ -223,6 +223,7 @@ const NOTICES = {
     'policy-kind-refused', // Gateway Policies' chips
     'alert-inbox-forbidden', // Alerts' inbox read
     'path-refused', // Network Path's Trace
+    'cost-status-refused', 'policy-reports-status-refused', // Cost's and Policy Reports' status read
   ],
   failed: [
     'table-load-error', 'refresh-failed',
@@ -230,8 +231,9 @@ const NOTICES = {
     'resource-modal-read-failed', 'top-resources-read-failed', 'top-pods-metrics-error', 'top-nodes-metrics-error', 'prometheus-not-answering',
     'node-metrics-error', 'pod-metrics-error',
     'policy-reports-load-error', 'policy-kind-failed', 'search-failed', 'hygiene-error', 'path-error',
+    'cost-status-failed', 'cost-load-error', 'policy-reports-status-failed',
   ],
-  notServed: ['table-not-installed'],
+  notServed: ['table-not-installed', 'cost-not-installed', 'policy-reports-not-installed'],
 }
 // read with the line beside them, which holds the server's reason
 const NOTICE_WITH_PARENT = ['node-metrics-error', 'pod-metrics-error', 'policy-reports-load-error']

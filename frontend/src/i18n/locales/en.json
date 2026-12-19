@@ -1991,6 +1991,8 @@
     "jumpToLatest": "Jump to latest"
   },
   "cost": {
+    "statusRefused": "You may not check OpenCost on this cluster: {{reason}}",
+    "statusFailed": "Could not check OpenCost on this cluster: {{reason}}",
     "title": "Cost",
     "subtitle": "What each namespace or workload cost over the window, as OpenCost allocates it from the cluster's Prometheus. Prices come from the cloud provider's price list, or OpenCost's default on-prem prices.",
     "refresh": "Refresh",
@@ -2265,6 +2267,8 @@
     "truncated": "Only the first 50 pods were read."
   },
   "policyReports": {
+    "statusRefused": "You may not check policy reports on this cluster: {{reason}}",
+    "statusFailed": "Could not check policy reports on this cluster: {{reason}}",
     "title": "Policy Reports",
     "subtitle": "What the cluster's policy engine (Kyverno, Trivy Operator, …) recorded in PolicyReports: results by policy and by namespace, and the rows behind them. Read-only.",
     "refresh": "Refresh",
