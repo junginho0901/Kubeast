@@ -14,12 +14,13 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - `features.sharedWatch.firstRows` and `features.sharedWatch.firstRowsCheck` are new and off, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, the chart renders what 0.8.3 rendered for them: k8s-service gains no variable, `GET /api/v1/cluster/features` has no `sharedWatch` key, and every frame of the live lists is the bytes it was ([1](#1-what-changes-by-itself)).
 - k8s-service's `/metrics` has two new counter families, at 0 while the first rows are off: `kubeast_shared_first_rows_total` and `kubeast_shared_first_rows_check_total` ([Metrics](metrics.md)). A counter, `kubeast_k8s_access_answers_dropped_total`, and a gauge, `kubeast_grant_watch_up`, are new too ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The off list of `PUT /api/v1/sharedwatch/off` takes `firstRows` and `checkFirstRows` ([Operations](operations.md)).
-- The database schema goes from 37 to 43: migration `00038_cluster_trace_store.sql` adds five empty columns to `clusters`, and the trace store of a cluster can then be chosen in Admin → Clusters → Edit ([1.14](#114-a-trace-store-for-each-cluster)). Migrations 39 to 43 only add empty tables and columns (`ai_answer_feedback`, `alert_incidents` with two columns of `alert_inbox`, `model_fallbacks` with `model_configs.context_tokens`, four `oauth_*` tables, and `auth_user_teams` with `organizations.external_id` for [teams from groups](oidc.md#teams-from-groups), which is off by default); no row is written and no screen reads them until a feature that uses them is on.
+- The database schema goes from 37 to 43: migration `00038_cluster_trace_store.sql` adds five empty columns to `clusters`, and the trace store of a cluster can then be chosen in Admin → Clusters → Edit ([1.14](#114-a-trace-store-for-each-cluster)). Migrations 39 to 43 only add empty tables and columns (`ai_answer_feedback`, `alert_incidents` with two columns of `alert_inbox`, `model_fallbacks` with `model_configs.context_tokens`, four `oauth_*` tables, and `auth_user_teams` with `organizations.external_id` for [teams from groups](oidc.md#teams-from-groups), which is off by default); no row is written until a feature that uses them is used. Two of them are used without a switch: `ai_answer_feedback` gets a row when a signed-in person rates an answer, and `model_fallbacks` is read each time a saved model setting is chosen ([1.16](#116-what-works-without-a-switch)).
 - `images.postgres` is `postgres:18.7-alpine3.24`, so the bundled PostgreSQL pod restarts once during the upgrade ([1.6](#16-the-bundled-postgresql-image)).
 - The default install now watches each cluster's RBAC objects, and a binding or role an administrator removes stops what it covered at once instead of after up to a minute ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The target clusters need nothing new beyond the v0.7.4 RBAC file; a cluster given an older one needs it applied again, and until then answers end by their time ([Target cluster requirements](cluster-requirements.md)).
 - `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, off by default and only effective with `ai.causeMode` on; nothing has to be done when you upgrade ([1.11](#111-two-new-ai-values-off)).
 - `ai.causePathObjects`, `ai.causeReadScope` and `features.traceStore.backend: jaeger` are new alpha values, all off by default; nothing has to be done when you upgrade ([1.12](#112-three-new-switches-off)).
+- `features.prometheus.namespaceScopedReads`, `features.timelineDiff.enabled`, `features.networkPath.enabled`, `features.issuesWider` and `features.hygiene.reliabilityChecks` are new and off by default; nothing has to be done when you upgrade ([Configuration](configuration.md)).
 - `mcp.oauth.enabled` and `mcp.oauth.issuer` are new and off by default (`false` and empty), also with values kept from 0.8.3. Off, the chart renders what 0.8.3 rendered for them: no route, metadata or screen, and nothing has to be done when you upgrade.
 - `auth.oidc.teamSync.enabled` (with `prefix`, `mapping` and `maxGroups`) is new and off by default, also with values kept from 0.8.3. Off, the chart renders no team variable and the Teams screen lists what 0.8.3 listed, and nothing has to be done when you upgrade.
 - The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
@@ -141,7 +142,7 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 
 ### 1.13 VictoriaLogs as the log store, off
 
-`features.logSearch.backend` is new, `loki` by default, also with values kept from 0.8.3. An installation that reads Loki has nothing to do: its screens, requests, answers and tenant checks are as in 0.8.3.
+`features.logSearch.backend` now takes `victorialogs`; its default is `loki`, also with values kept from 0.8.3. An installation that reads Loki has nothing to do: its screens, requests, answers and tenant checks are as in 0.8.3.
 
 To read VictoriaLogs (v1.55.0 or later, alpha) instead, three values change together. They set the kind of the installation, which every cluster whose own store value has no prefix reads (a cluster can also name its own kind, below):
 
@@ -170,6 +171,14 @@ The trace tools (`traces_search`, `traces_get`, `traces_tags`, `traces_metrics`,
 - An answer without such an attribute is the same bytes as in 0.8.3, with or without a trace store of the cluster's own ([1.14](#114-a-trace-store-for-each-cluster)).
 - A TraceQL condition on one of these attributes still matches, and the AI then sees only that a trace matched, not the text.
 - Conversations stored before the upgrade keep the tool results they saved.
+
+### 1.16 What works without a switch
+
+A few things of 0.8.4 have no value that turns them off, so they act as soon as the pods run it:
+
+- Rating an answer (the good and bad buttons in AI Chat): a signed-in person's mark is saved at once in `ai_answer_feedback`, and auth-service's AI Usage reads it ([Features](features.md)).
+- The next model list: `model_fallbacks` is read each time a saved model setting is chosen.
+- The **Incidents** tab of the alert inbox groups alerts by a fixed rule, with no model call ([AI alerts](ai-alerts.md)).
 
 ## 2. Turning the first rows on
 
@@ -225,6 +234,7 @@ helm history kubeast -n kubeast                        # the revision of 0.8.3
 helm rollback kubeast <revision> -n kubeast
 ```
 
+- **Signing in**: a person whose permissions pass 3,800 bytes signs in on 0.8.4 with a token that carries the mark `gl: 1` instead of the permissions ([3.1](#31-signing-in-while-the-deployments-roll)). 0.8.3 does not know the mark and reads the token's empty permissions, so after a rollback such a person gets 403, and signing in again does not help because of 0.8.3's cookie limit. Before you roll back, give those people fewer roles, so their permissions fit in 3,800 bytes.
 - **Database**: nothing to undo. The five columns of migration 38 stay in `clusters`, the tables and columns of migrations 39 to 43 stay too, and the schema stays at 43; 0.8.3 starts on it, since it applies nothing when the database is past the version it requires (37), and it reads `clusters` by column names, so it ignores the new ones. Cluster lists and edits of the display name work in 0.8.3, and the trace store values you saved stay in the columns; after the next upgrade the cluster reads its own store again.
 - **Trace store authentication Secrets**: a cluster deleted while 0.8.3 runs leaves its `cluster-tracestore-<id>` Secret behind, since 0.8.3 does not know the name. Delete it by hand (`kubectl -n kubeast delete secret cluster-tracestore-<id>`). A cluster given its own trace store in 0.8.4 reads the installation's `features.traceStore` again in 0.8.3, or gets no trace reads where the installation has none.
 - **The bundled PostgreSQL** goes back to `postgres:18-alpine`, so its pod restarts once more. The data stays on its volume.
