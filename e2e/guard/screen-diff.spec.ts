@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
-import { comparePictures, compileIntended, intendedWithin, type IntendedRule } from './screen-compare'
+import { comparePictures, compileIntended, intendedWithin, mergeBoxes, saysLoading, type Box, type IntendedRule } from './screen-compare'
 import { CLUSTER, DRAWER, DRAWER_KINDS, DRAWERS, BASE, ROLES, SIDEBAR, applyFixtures, drawerTargets, openCluster, quiet, removeFixtures, track, type Tracker } from './shared'
 
 // Safety net (b), the screen comparison: the build under test against the build it replaces, picture by picture. Every
@@ -12,7 +12,13 @@ import { CLUSTER, DRAWER, DRAWER_KINDS, DRAWERS, BASE, ROLES, SIDEBAR, applyFixt
 // (old, new, old: old differing from itself is noise) and, a minute later when each build's cache has expired, once
 // more; what still differs fails unless screen-diff-intended.json names it with a reason and a PR. A rule there that
 // names an element (within) covers only it, and the rest of that screen is compared. A selector in
-// screen-diff-masks.json covers a value that moves by itself, with why.
+// screen-diff-masks.json covers a value that moves by itself, with why. An element is covered where either build has it
+// (the box of the old one and the new one joined), so a change in its size is not read as a change of the screen.
+// The rules in screen-diff-intended.json assume the alpha switches are off, as the chart has them: features.networkPath
+// (the sidebar then has no Network Path entry and /cluster/network-path is NotFound in both builds) and
+// features.timelineDiff (no "Show changes" line on a Change History revision). The run stops, saying so, when either is
+// on, so install the build under test with both off. A cluster named in OTHER_CLUSTERS that is not registered on both
+// builds is skipped with that reason; the screen would otherwise be the default cluster's under another name.
 // Needs scripts/before-stack.sh up <tag>, E2E_BEFORE_URL and E2E_SCREEN_DIFF=1; E2E_DIFF_OUT keeps the table and the
 // pictures of each difference in a directory.
 
@@ -32,14 +38,14 @@ const SECOND_LOOK_MS = 65_000
 const ONLY = process.env.E2E_SCREEN_ONLY ? new RegExp(process.env.E2E_SCREEN_ONLY) : null
 
 type Mode = (typeof MODES)[number]
-type Job = { id: string; mode: Mode; url: string; drawer: boolean }
-type Row = { id: string; verdict: 'same' | 'noise' | 'real' | 'intended' | 'skipped'; pixels: number; box: unknown; size: string; why?: string; pr?: string; unsettled?: string[] }
+type Job = { id: string; mode: Mode; url: string; drawer: boolean; skip?: string }
+type Row = { id: string; verdict: 'same' | 'noise' | 'real' | 'intended' | 'skipped'; pixels: number; box: unknown; size: string; why?: string; pr?: string; unsettled?: string[]; covered?: boolean }
 
 test.use({ trace: 'off', screenshot: 'off' }) // this net's own pictures are its record
 
 const withCluster = (p: string, cluster: string) => `${p}${p.includes('?') ? '&' : '?'}cluster=${cluster}`
 
-function jobs(node: string): Job[] {
+function jobs(node: string, registered: Set<string>): Job[] {
   const list: Job[] = []
   for (const mode of MODES) {
     for (const p of [...new Set(SIDEBAR), '/account']) list.push({ id: `${mode} · ${p} on ${CLUSTER}`, mode, url: withCluster(p, CLUSTER), drawer: false })
@@ -52,7 +58,8 @@ function jobs(node: string): Job[] {
     }
   }
   for (const cluster of OTHER_CLUSTERS) {
-    for (const p of [...new Set(SIDEBAR)]) list.push({ id: `default · ${p} on ${cluster}`, mode: 'default', url: withCluster(p, cluster), drawer: false })
+    const skip = registered.has(cluster) ? {} : { skip: `skipped: the cluster ${cluster} is not registered on both builds, so its screen would be the default cluster's` }
+    for (const p of [...new Set(SIDEBAR)]) list.push({ id: `default · ${p} on ${cluster}`, mode: 'default', url: withCluster(p, cluster), drawer: false, ...skip })
   }
   return list
 }
@@ -62,7 +69,22 @@ const SECTIONS = '[data-testid="account-sections"]'
 
 async function settled(page: Page, t: Tracker, job: Job): Promise<boolean> {
   const drawn = !job.url.startsWith('/account') || await page.locator(`${SECTIONS}:not(.hidden)`).waitFor({ state: 'attached', timeout: 5_000 }).then(() => true, () => false)
-  return (await quiet(page, t, 500)) && drawn
+  return (await quiet(page, t, 500)) && drawn && (await notLoading(page))
+}
+
+// A spinner outside the sidebar, or a line that says it is loading, is a screen still reading: its code (script chunks)
+// and the live lists (WebSocket) are not among the requests quiet() counts. Waits for it to go, up to 8 s.
+async function notLoading(page: Page): Promise<boolean> {
+  const end = Date.now() + 8_000
+  while (Date.now() < end) {
+    const loading = await page.evaluate(() => {
+      const spinning = [...document.querySelectorAll('.animate-spin')].some((e) => !e.closest('nav, aside') && (e as HTMLElement).getClientRects().length > 0)
+      return { spinning, text: document.body.innerText }
+    })
+    if (!loading.spinning && !saysLoading(loading.text)) return true
+    await page.waitForTimeout(200)
+  }
+  return false
 }
 
 // Whether the page had stopped reading before its picture, waiting once more when it had not
@@ -94,13 +116,38 @@ async function graphAtRest(page: Page): Promise<void> {
   }
 }
 
+const COVER = 'data-screen-cover'
+const covered = (job: Job): string[] => [...MASKS.filter((m) => m.screen.test(job.id)).map((m) => m.selector), ...within(job.id)]
+
+// Covers each element a mask or a within rule names with one grey box on both pages, the box of the two builds' elements
+// joined, so an element that is bigger in one build is covered to the same size in both.
+async function cover(pages: [Page, Page], job: Job): Promise<void> {
+  const boxes = async (page: Page, selector: string): Promise<(Box | null)[]> => {
+    const all = await page.locator(selector).all()
+    return Promise.all(all.map((l) => l.boundingBox()))
+  }
+  const drawn: Box[] = []
+  for (const selector of covered(job)) drawn.push(...mergeBoxes(await boxes(pages[0], selector), await boxes(pages[1], selector)))
+  for (const page of pages) {
+    await page.evaluate(({ boxes, attr }) => {
+      document.querySelectorAll(`[${attr}]`).forEach((e) => e.remove())
+      for (const b of boxes) {
+        const d = document.createElement('div')
+        d.setAttribute(attr, '')
+        d.style.cssText = `position:fixed;left:${b.x}px;top:${b.y}px;width:${b.width}px;height:${b.height}px;background:#808080;z-index:2147483647;pointer-events:none`
+        document.body.appendChild(d)
+      }
+    }, { boxes: drawn, attr: COVER })
+  }
+}
+
 // A picture once two in a row are the same, or the last of six.
-async function steady(page: Page, job: Job): Promise<Buffer> {
+async function steady(page: Page, job: Job, pair: [Page, Page]): Promise<Buffer> {
   await graphAtRest(page)
-  const mask = (): Locator[] => [...MASKS.filter((m) => m.screen.test(job.id)).map((m) => m.selector), ...within(job.id)].map((s) => page.locator(s))
   let last: Buffer | null = null
   for (let i = 0; i < 6; i++) {
-    const shot = await page.screenshot({ animations: 'disabled', caret: 'hide', mask: mask() })
+    await cover(pair, job)
+    const shot = await page.screenshot({ animations: 'disabled', caret: 'hide' })
     if (last?.equals(shot)) return shot
     last = shot
     await page.waitForTimeout(400)
@@ -117,6 +164,10 @@ function keepPictures(job: Job, pictures: Record<string, Buffer | null>): void {
 }
 
 async function look(context: BrowserContext, compare: Page, job: Job): Promise<Row> {
+  if (job.skip) {
+    console.log(`${job.id}: ${job.skip}`)
+    return { id: job.id, verdict: 'skipped', pixels: 0, box: null, size: '', why: job.skip }
+  }
   const [old, fresh] = [await context.newPage(), await context.newPage()]
   try {
     const done = await Promise.all([open(old, BEFORE, job), open(fresh, BASE, job)])
@@ -137,18 +188,25 @@ async function look(context: BrowserContext, compare: Page, job: Job): Promise<R
     // a screen that drew nothing is no comparison: both builds failing the same way must not pass
     const text = await fresh.locator('body').innerText()
     if (text.trim().length < 20) throw new Error('the new build drew nothing')
-    const a = await steady(old, job)
-    const b = await steady(fresh, job)
+    const pair: [Page, Page] = [old, fresh]
+    const a = await steady(old, job, pair)
+    const b = await steady(fresh, job, pair)
     const first = await comparePictures(compare, a, b)
-    if (first.pixels === 0) return { id: job.id, verdict: 'same', pixels: 0, box: null, size: first.size, ...kept }
-    const again = await steady(old, job)
+    const hasCover = covered(job).length > 0
+    if (first.pixels === 0) {
+      // two pages that both had not finished reading look the same, and that is no comparison
+      if (unsettled.length === 2) throw new Error('both builds were still reading when pictured')
+      return { id: job.id, verdict: 'same', pixels: 0, box: null, size: first.size, covered: hasCover, ...kept }
+    }
+    const again = await steady(old, job, pair)
     const self = await comparePictures(compare, a, again)
     if (self.pixels > 0) {
-      keepPictures(job, { old: a, again, marked: self.marked })
-      return { id: job.id, verdict: 'noise', pixels: self.pixels, box: self.box, size: self.size, ...kept }
+      // the new build's picture is kept too: a difference may hide in what moved
+      keepPictures(job, { old: a, again, new: b, marked: self.marked })
+      return { id: job.id, verdict: 'noise', pixels: self.pixels, box: self.box, size: self.size, covered: hasCover, ...kept }
     }
     keepPictures(job, { old: a, new: b, marked: first.marked })
-    return { id: job.id, verdict: 'real', pixels: first.pixels, box: first.box, size: first.size, ...kept }
+    return { id: job.id, verdict: 'real', pixels: first.pixels, box: first.box, size: first.size, covered: hasCover, ...kept }
   } finally {
     await Promise.all([old.close(), fresh.close()])
   }
@@ -158,7 +216,7 @@ function table(rows: Row[], failed: string[]): string {
   const count = (v: Row['verdict']) => rows.filter((r) => r.verdict === v).length
   const reading = rows.filter((r) => r.unsettled)
   const lines = [
-    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · skipped ${count('skipped')} · did not open ${failed.length} · still reading ${reading.length}`,
+    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · skipped ${count('skipped')} · did not open ${failed.length} · still reading ${reading.length} · with an element covered by a within rule or a mask ${rows.filter((r) => r.covered).length}`,
     '', '| screen | verdict | pixels | where | why |', '|---|---|---|---|---|',
   ]
   const order: Row['verdict'][] = ['real', 'intended', 'noise', 'skipped']
@@ -169,6 +227,33 @@ function table(rows: Row[], failed: string[]): string {
   }
   lines.push('', `Did not open: ${failed.join(' · ') || 'none'}`, `Still reading when pictured: ${reading.map((r) => `${r.id} (${r.unsettled!.join(', ')})`).join(' · ') || 'none'}`)
   return lines.join('\n')
+}
+
+// The rules of screen-diff-intended.json are for an install with the alpha switches off (see the top of this file).
+async function switchesOff(context: BrowserContext): Promise<void> {
+  const on: string[] = []
+  for (const base of [BASE, BEFORE]) {
+    const res = await context.request.get(`${base}/api/v1/cluster/features?cluster=${CLUSTER}`)
+    if (!res.ok()) throw new Error(`the features of ${base} could not be read (${res.status()}), so it is not known whether the alpha switches are off`)
+    const features = (await res.json()) as { networkPath?: { enabled?: boolean }; timelineDiff?: { enabled?: boolean } }
+    if (features.networkPath?.enabled === true) on.push(`${base}: features.networkPath.enabled`)
+    if (features.timelineDiff?.enabled === true) on.push(`${base}: features.timelineDiff.enabled`)
+  }
+  if (on.length > 0) throw new Error(`the screen comparison needs the alpha switches off (${on.join(', ')} is on): with them on the sidebar, /cluster/network-path and Change History differ for a reason no rule here names. Install with features.networkPath.enabled=false and features.timelineDiff.enabled=false`)
+}
+
+// The clusters a screen can be opened on in both builds, by id or display name. The console opens the default cluster
+// under another name when it is asked for one it does not know, so a missing one is skipped, not compared.
+async function registeredOnBoth(context: BrowserContext): Promise<Set<string>> {
+  const names: Set<string>[] = []
+  for (const base of [BASE, BEFORE]) {
+    const res = await context.request.get(`${base}/api/v1/clusters`)
+    if (!res.ok()) throw new Error(`the clusters of ${base} could not be read (${res.status()})`)
+    const items = ((await res.json()) as { items?: { id?: string; display_name?: string }[] }).items ?? []
+    names.push(new Set(items.flatMap((c) => [c.id, c.display_name]).filter((n): n is string => !!n)))
+  }
+  if (!names.every((n) => n.has(CLUSTER))) throw new Error(`the cluster ${CLUSTER} is not registered on both builds`)
+  return new Set([...names[0]].filter((n) => names[1].has(n)))
 }
 
 let ready = ''
@@ -230,9 +315,10 @@ test.describe('screen comparison — the new build looks as the old one, but for
       return rows
     }
     try {
-      const all = jobs(node).filter((j) => !ONLY || ONLY.test(j.id))
+      await switchesOff(contexts.get('default')!)
+      const all = jobs(node, await registeredOnBoth(contexts.get('default')!)).filter((j) => !ONLY || ONLY.test(j.id))
       const first = await pass(all)
-      const doubtful = new Set(first.filter((r) => r.verdict === 'real').map((r) => r.id))
+      const doubtful = new Set(first.filter((r) => r.verdict === 'real' || r.verdict === 'noise').map((r) => r.id))
       let rows = first
       if (doubtful.size > 0) {
         await new Promise((r) => setTimeout(r, SECOND_LOOK_MS))

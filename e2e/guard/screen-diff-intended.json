@@ -25,6 +25,24 @@
       "pr": "0.8.4 Overview name"
     },
     {
+      "screen": "^(default|dark|light) · /alerts on ",
+      "within": "div:has(> [data-testid=\"alert-tab-all\"])",
+      "why": "The toolbar has an Incidents tab before Silences, so what follows it moves right",
+      "pr": "#1288"
+    },
+    {
+      "screen": "^(default|dark|light) · drawer (Pod|Service) ",
+      "within": "[data-testid=\"field-doc-hint\"]",
+      "why": "A help mark beside the fields Kubernetes describes; no row grows",
+      "pr": "#1287"
+    },
+    {
+      "screen": "^(default|dark|light) · /admin/clusters on ",
+      "within": "table th:nth-child(n+3):nth-child(-n+5), table td:nth-child(n+3):nth-child(-n+5)",
+      "why": "The API server address is no longer cut at 220px, so the width of the columns from API server to Created by moves; the rows and the other columns are compared",
+      "pr": "#1283"
+    },
+    {
       "screen": "^(default|dark|light) · /cluster/network-path on ",
       "within": "[data-testid=\"not-found\"]",
       "why": "The address is NotFound in both builds; its button reads Go to Overview where 0.8.3 read Go to the dashboard, and its width differs",

@@ -152,6 +152,8 @@ export default function AdminClusters() {
                 ? `${tested.healthy ? tr('cluster.admin.testPassed', 'Test passed') : tr('cluster.admin.testFailed', 'Test failed')}${tested.detail ? `: ${tested.detail}` : ''}`
                 : ''
               const checked = healthChecked(c.last_healthcheck_at)
+              // no badge, no line: an empty one would push the address up from the other columns
+              const hasBadges = Boolean(c.prometheus_url || c.prometheus_service || c.log_search_url || c.log_search_service)
               return (
                 <tr key={c.id} ref={idx === 0 ? firstRowRef : undefined} className="text-ink">
                   <td className="px-4 py-3">
@@ -163,7 +165,8 @@ export default function AdminClusters() {
                   <td className="px-4 py-3 text-slate-300" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
                   <td className="px-4 py-3 text-slate-400 max-w-[320px]">
                     <span className="block truncate" title={c.api_server_url || undefined}>{shownApiServer(c)}</span>
-                    <span className="mt-1 flex min-h-5 flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
+                    {hasBadges && (
+                      <span className="mt-1 flex min-h-5 flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
                       {c.prometheus_url && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_url} data-testid="cluster-prometheus-external">
                           {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
@@ -180,6 +183,7 @@ export default function AdminClusters() {
                         </span>
                       )}
                     </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-2">

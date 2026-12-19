@@ -60,3 +60,24 @@ describe('the Network Path address', () => {
     expect(out).not.toContain('not-found')
   })
 })
+
+describe('the Network Path screen frame', () => {
+  const open = () => {
+    features.state = { isPending: false, isPlaceholderData: false, data: { networkPath: { enabled: true } } }
+    return html()
+  }
+  it('draws the Trace button as the other screens draw their main button, and dims it while it cannot be pressed', () => {
+    const button = open().match(/<button[^>]*data-testid="path-trace"[^>]*>/)![0]
+    expect(button).toMatch(/class="btn btn-primary[ "]/)
+    expect(button).toContain('disabled:opacity-50')
+    expect(button).toContain('disabled=""')
+  })
+  it('has the page title the other screens have and no padding of its own inside the screen frame', () => {
+    const out = open()
+    expect(out).toMatch(/<div class="page-head[^"]*"><div[^>]*><h1 class="text-3xl font-semibold text-ink[^"]*">/)
+    expect(out).not.toMatch(/data-testid="network-path-page"[^>]*class="[^"]*\bp-6\b|class="[^"]*\bp-6\b[^"]*" data-testid="network-path-page"/)
+  })
+  it('gives the Sender pods field a row of its own, so its example is not cut', () => {
+    expect(open()).toMatch(/<label class="[^"]*md:col-span-4[^"]*"><span[^>]*>Sender pods \(optional\)<\/span><input[^>]*data-testid="path-from"/)
+  })
+})
