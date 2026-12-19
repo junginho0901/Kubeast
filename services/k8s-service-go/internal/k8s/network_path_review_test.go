@@ -392,7 +392,7 @@ func TestPathSkippedListenersAreNamedAndMissingStatusIsUnknown(t *testing.T) {
 	res := traceOf(t, r, "httproute/shop/r", "")
 	found := false
 	for _, n := range res.Notes {
-		found = found || (n.Code == "listener_skipped" && n.Params["listener"] == "https" && n.Params["gateway"] == "edge/gw" && n.Params["reason"] == "listener_not_resolvedrefs")
+		found = found || (n.Code == "listener_skipped" && n.Params["listener"] == "https" && n.Params["gateway"] == "edge/gw" && n.Params["reason"] == "R")
 	}
 	if !found {
 		t.Fatalf("%+v", res.Notes)
@@ -443,5 +443,142 @@ func TestPathRouteListKeepsOnlyAttachedPerPage(t *testing.T) {
 	})
 	if err != nil || capped || len(items) != 5 || page != 5 {
 		t.Fatalf("items=%d capped=%v pages=%d err=%v", len(items), capped, page, err)
+	}
+}
+
+func unserve(gw *unstructured.Unstructured, idx int) {
+	gw.Object["status"].(map[string]interface{})["listeners"].([]interface{})[idx].(map[string]interface{})["conditions"] =
+		[]interface{}{cond("Accepted", "True"), cond("Programmed", "True"), cond("ResolvedRefs", "False"), cond("Conflicted", "False")}
+}
+
+func skippedListeners(res *NetworkPathResult) []string {
+	var out []string
+	for _, n := range res.Notes {
+		if n.Code == "listener_skipped" {
+			out = append(out, n.Params["listener"]+":"+n.Params["reason"])
+		}
+	}
+	return out
+}
+
+// The skipped listeners are named whatever the order of the listeners, with the controller's reason.
+func TestPathSkippedListenerNoteDoesNotDependOnOrder(t *testing.T) {
+	for name, order := range map[string][]string{"served first": {"http", "https"}, "served last": {"https", "http"}} {
+		var ls []map[string]interface{}
+		for _, n := range order {
+			proto := "HTTP"
+			if n == "https" {
+				proto = "HTTPS"
+			}
+			ls = append(ls, listener(n, proto, "", "All"))
+		}
+		gw := gatewayOf("edge", "gw", "True", ls...)
+		for i, n := range order {
+			if n == "https" {
+				unserve(gw, i)
+			}
+		}
+		r, _ := pathReaderOf(nil, gw, routeOf("shop", "r", nil, "", "True"))
+		res := traceOf(t, r, "httproute/shop/r", "")
+		got := skippedListeners(res)
+		if len(got) != 1 || got[0] != "https:R" || res.Legs[0].Hops[0].Status != PathOK || res.Legs[0].Hops[0].Params["listener"] != "http" {
+			t.Fatalf("%s: notes=%v hop=%+v", name, got, res.Legs[0].Hops[0])
+		}
+	}
+}
+
+// A listener that is broken and one with no status at all: the hop is unknown, whatever the order (the first one found
+// must not decide it).
+func TestPathBrokenThenUnreportedListenerIsUnknown(t *testing.T) {
+	gw := gatewayOf("edge", "gw", "True", listener("https", "HTTPS", "", "All"), listener("http", "HTTP", "", "All"))
+	unserve(gw, 0)
+	st := gw.Object["status"].(map[string]interface{})
+	st["listeners"] = st["listeners"].([]interface{})[:1] // http has no status entry
+	r, _ := pathReaderOf(nil, gw, routeOf("shop", "r", nil, "", "True"))
+	hop := traceOf(t, r, "httproute/shop/r", "").Legs[0].Hops[0]
+	if hop.Status != PathUnknown || hop.Code != "listener_status_missing" || hop.Params["listener"] != "http" {
+		t.Fatalf("%+v", hop)
+	}
+}
+
+// A route the Gateway did not accept is broken at the route; no "another listener takes it" note goes with it.
+func TestPathNoSkippedNoteWhenTheRouteIsNotAccepted(t *testing.T) {
+	gw := gatewayOf("edge", "gw", "True", listener("https", "HTTPS", "", "All"), listener("http", "HTTP", "", "All"))
+	unserve(gw, 0)
+	r, _ := pathReaderOf(nil, gw, routeOf("shop", "r", nil, "", "False"))
+	res := traceOf(t, r, "httproute/shop/r", "")
+	if got := skippedListeners(res); len(got) != 0 || res.Legs[0].Hops[0].Code != "route_not_accepted" {
+		t.Fatalf("%v %+v", got, res.Legs[0].Hops[0])
+	}
+}
+
+// Rollout: the old pod is ready and does not declare the port, the new pod declares it and is not ready yet. No ready pod
+// serves it. A Service with no selector keeps the earlier verdict; with a name used for TCP and UDP, only the protocol
+// that is declared counts.
+func TestPathNamedTargetPortRolloutNoSelectorAndProtocol(t *testing.T) {
+	svc := svcWith("shop", "named", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromString("web")})
+	oldPod := epSlice("shop", "named", "http", "old-1", true)
+	oldPod.Ports = []discoveryv1.EndpointPort{}
+	newPod := epSlice("shop", "named", "http", "new-1", false)
+	newPod.Name = "named-new"
+	r, _ := pathReaderOf([]runtime.Object{svc, oldPod, newPod})
+	ep := traceOf(t, r, "service/shop/named", "").Legs[0].Hops[1]
+	if ep.Code != "target_port_not_on_pod" || ep.Params["protocol"] != "TCP" || ep.Params["not_ready"] != "1" {
+		t.Fatalf("rollout: %+v", ep)
+	}
+	bare := svc.DeepCopy()
+	bare.Spec.Selector = nil
+	r, _ = pathReaderOf([]runtime.Object{bare, oldPod.DeepCopy(), newPod.DeepCopy()})
+	if ep := traceOf(t, r, "service/shop/named", "").Legs[0].Hops[1]; ep.Code == "target_port_not_on_pod" {
+		t.Fatalf("no selector: %+v", ep)
+	}
+	both := svcWith("shop", "both", "", corev1.ServicePort{Name: "https", Port: 443, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromString("https")},
+		corev1.ServicePort{Name: "https", Port: 443, Protocol: corev1.ProtocolUDP, TargetPort: intstr.FromString("https")})
+	tcp, udp := corev1.ProtocolTCP, corev1.ProtocolUDP
+	sl := epSlice("shop", "both", "https", "web-1", true)
+	sl.Ports[0].Protocol = &tcp
+	r, _ = pathReaderOf([]runtime.Object{both, sl})
+	hops, _ := r.serviceHops(context.Background(), "shop", "both", "", 443, udp)
+	if hops[1].Code != "target_port_not_on_pod" || hops[1].Params["protocol"] != "UDP" {
+		t.Fatalf("udp: %+v", hops[1])
+	}
+	if hops, _ = r.serviceHops(context.Background(), "shop", "both", "", 443, tcp); hops[1].Code != "" || hops[1].Status != PathOK {
+		t.Fatalf("tcp: %+v", hops[1])
+	}
+}
+
+// A headless Service with two ports whose ready addresses are listed for the other port only: unknown, not broken.
+func TestPathHeadlessWithAddressesForAnotherPortIsUnknown(t *testing.T) {
+	svc := svcWith("shop", "hl", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromString("web")}, corev1.ServicePort{Name: "metrics", Port: 9090, TargetPort: intstr.FromInt(9090)})
+	svc.Spec.ClusterIP = corev1.ClusterIPNone
+	other := epSlice("shop", "hl", "metrics", "web-1", true)
+	r, _ := pathReaderOf([]runtime.Object{svc, other})
+	if ep := traceOf(t, r, "service/shop/hl", "http").Legs[0].Hops[1]; ep.Status != PathUnknown {
+		t.Fatalf("%+v", ep)
+	}
+}
+
+// listRoutes keeps its place among bigReadSlots from the second page on and gives it back at the end.
+func TestPathRouteListTakesAPlaceFromTheSecondPage(t *testing.T) {
+	r, _ := pathReaderOf(nil)
+	base := bigReadSlots.InUse()
+	var inUse []int
+	page := 0
+	r.dyn.(*fakedynamic.FakeDynamicClient).PrependReactor("list", "httproutes", func(k8stesting.Action) (bool, runtime.Object, error) {
+		page++
+		inUse = append(inUse, bigReadSlots.InUse()-base)
+		l := &unstructured.UnstructuredList{}
+		l.SetKind("HTTPRouteList")
+		l.SetAPIVersion("gateway.networking.k8s.io/v1")
+		if page < 3 {
+			l.SetContinue("more")
+		}
+		return true, l, nil
+	})
+	if _, _, err := r.listRoutes(context.Background(), "HTTPRoute", func(*unstructured.Unstructured) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(inUse) != "[0 1 1]" || bigReadSlots.InUse() != base {
+		t.Fatalf("places per page %v, in use after %d (base %d)", inUse, bigReadSlots.InUse(), base)
 	}
 }
