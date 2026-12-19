@@ -58,3 +58,39 @@ describe('Cost without a table, told to the floating chat', () => {
     expect(html).not.toContain('cost-not-installed')
   })
 })
+
+const COST_KEY = ['cluster', 'cost', '24h', 'namespace']
+const COST = {
+  window: '24h', aggregate: 'namespace', currency: 'USD', source: { namespace: 'opencost', service: 'opencost', port: 9003 }, scoped: false, generated_at: '2026-12-01T00:00:00Z',
+  rows: [{ name: 'shop', namespace: 'shop', cpu_cost: 1, ram_cost: 1, gpu_cost: 0, pv_cost: 0, network_cost: 0, load_balancer_cost: 0, total_cost: 2, cpu_core_hours: 1, ram_byte_hours: 1, cpu_efficiency: 1, ram_efficiency: 1, total_efficiency: 1, minutes: 60 }],
+  totals: { cpu_cost: 1, ram_cost: 1, gpu_cost: 0, pv_cost: 0, network_cost: 0, load_balancer_cost: 0, total_cost: 2, cpu_core_hours: 1, ram_byte_hours: 1 },
+}
+const readFailed = (key: unknown[], status: number, detail: string, held?: unknown) => (qc: QueryClient) => {
+  const q = qc.getQueryCache().build(qc, { queryKey: key })
+  q.setState({ ...q.state, data: held, status: 'error', error: Object.assign(new Error(detail), { response: { status, data: { detail } } }) as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+}
+
+describe('Cost beyond the status read, told to the floating chat', () => {
+  it('says OpenCost was not found, with the server\'s words, not that it is not installed', () => {
+    const { layer } = open((qc) => qc.setQueryData(STATUS, { available: false, source: 'none', message: 'OpenCost not found in this cluster (a Service named *opencost* on port 9003 answering /healthz)' }))
+    expect(layer.summary).toContain('was not found')
+    expect(layer.summary).not.toContain('not installed')
+    expect(layer.data?.message).toContain('answering /healthz')
+  })
+  it('says a refused cost table was refused', () => {
+    const { layer } = open((qc) => { qc.setQueryData(STATUS, { available: true }); readFailed(COST_KEY, 403, 'forbidden')(qc) })
+    expect(layer.data?.cost_refused).toBe('forbidden')
+    expect(layer.summary).toContain('refused')
+  })
+  it('says a cost table that did not answer failed, with its reason', () => {
+    const { layer } = open((qc) => { qc.setQueryData(STATUS, { available: true }); readFailed(COST_KEY, 502, 'opencost did not answer')(qc) })
+    expect(layer.data?.cost_failed).toEqual({ status: 502, reason: 'opencost did not answer' })
+  })
+  it('keeps the table and its numbers in the chat when a later status read fails', () => {
+    const { html, layer } = open((qc) => { qc.setQueryData(COST_KEY, COST); errorOf(502, 'the cluster did not answer', { available: true })(qc) })
+    expect(html).toContain('data-testid="cost-table"')
+    expect(layer.summary).toContain('Cost by namespace')
+    expect(layer.data?.status_failed).toBeUndefined()
+  })
+})
+

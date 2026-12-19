@@ -53,8 +53,9 @@ export default function Cost() {
     retry: false,
   })
   const available = status.data?.available === true
-  // Three different things: OpenCost answered that it is not there; the status read was refused (403) or did not answer
-  // (the cluster out of reach, a 5xx). A later read that fails after a good answer leaves that answer on the screen.
+  // Three different things: the server answered that it did not find OpenCost (it answers so for a cluster it cannot reach
+  // too, with its words in `message`, so the chat is told "not found", not "not installed"); the status read was refused
+  // (403) or failed (a 5xx, the breaker open). A later read that fails after a good answer leaves that answer on screen.
   const notInstalled = !!status.data && !available
   const statusFailed = status.isError && !status.data
   const statusRefused = statusFailed && !!classifyReadFailure(status.error).refused
@@ -140,12 +141,14 @@ export default function Cost() {
   }, [sorted, currentPage, rowsPerPage])
 
   const aiSnapshot = useMemo(() => {
-    if (notInstalled) return { source: 'base' as const, summary: 'Cost · OpenCost is not installed on this cluster', data: { notice: 'not_installed' } }
+    if (notInstalled) return { source: 'base' as const, summary: 'Cost · OpenCost was not found on this cluster', data: { notice: 'not_installed', ...(status.data?.message ? { message: status.data.message } : {}) } }
     if (statusFailed) {
       return { source: 'base' as const, summary: `Cost · the OpenCost status ${statusRefused ? 'was refused' : 'could not be read'}`, data: failureFields('status', status.error) }
     }
     if (!cost.data) {
-      return cost.isError ? { source: 'base' as const, summary: 'Cost · the cost table could not be read', data: failureFields('cost', cost.error) } : null
+      return cost.isError
+        ? { source: 'base' as const, summary: `Cost · the cost table ${classifyReadFailure(cost.error).refused ? 'was refused' : 'could not be read'}`, data: failureFields('cost', cost.error) }
+        : null
     }
     return {
       source: 'base' as const,
@@ -162,7 +165,7 @@ export default function Cost() {
         }),
       },
     }
-  }, [notInstalled, statusFailed, statusRefused, status.error, cost.isError, cost.error, cost.data, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency])
+  }, [notInstalled, status.data?.message, statusFailed, statusRefused, status.error, cost.isError, cost.error, cost.data, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
