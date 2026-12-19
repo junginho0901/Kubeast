@@ -30,7 +30,7 @@ describe('the Network Path address', () => {
     expect(out).toContain('data-testid="not-found"')
     expect(out).not.toContain('network-path-page')
   })
-  it('is NotFound when the features could not be read', () => {
+  it('is NotFound when the answer names no feature', () => {
     features.state = { isPending: false, isPlaceholderData: false, data: undefined }
     expect(html()).toContain('data-testid="not-found"')
   })
@@ -39,6 +39,12 @@ describe('the Network Path address', () => {
     const out = html()
     expect(out).toContain('data-testid="route-loading"')
     expect(out).not.toContain('not-found')
+  })
+  it('keeps the screen when a later read of the features fails after good values were held', () => {
+    features.state = { isPending: false, isPlaceholderData: false, isError: true, error: new Error('Network Error'), data: { networkPath: { enabled: true } } }
+    const out = html()
+    expect(out).toContain('data-testid="network-path-page"')
+    expect(out).not.toContain('path-features-error')
   })
   it('says a failed read of the features failed, not that there is no screen', () => {
     features.state = { isPending: false, isPlaceholderData: false, isError: true, error: new Error('Network Error'), data: undefined }

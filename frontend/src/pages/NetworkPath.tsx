@@ -41,11 +41,13 @@ export default function NetworkPath() {
   const { t } = useTranslation()
   const features = useClusterFeatures()
   const waiting = features.isPending || features.isPlaceholderData
-  const off = !waiting && !features.isError && features.data?.networkPath?.enabled !== true
+  // a read that failed after good values were held leaves the values in place: only one with nothing held is a failure
+  const failed = features.isError && !features.data
+  const off = !waiting && !failed && features.data?.networkPath?.enabled !== true
   const offLayer = useMemo(() => (off ? { source: 'base' as const, summary: 'network path · switched off in this installation, no screen here', data: { switched_off: true } } : null), [off])
   useAIContext(offLayer, [off])
   if (waiting) return <RouteFallback />
-  if (features.isError) {
+  if (failed) {
     return <p role="alert" className="p-6 text-sm text-notice-text-failed break-words" data-testid="path-features-error">{t('networkPath.featuresError', 'Could not read which features are on: {{reason}}', { reason: failureText(features.error) })}</p>
   }
   if (off) return <NotFound />
@@ -123,7 +125,7 @@ function NetworkPathScreen() {
       </form>
 
       {q.isError && <p role="alert" className="text-sm text-notice-text-failed break-words" data-testid="path-error">{failureText(q.error)}</p>}
-      {q.data && (
+      {q.data && !q.isError && (
         <div className="space-y-3" data-testid="path-result">
           {q.data.notes.map((n, i) => <p key={i} className="text-sm text-slate-300" data-testid="path-note">{noteText(n, tr)}</p>)}
           {q.data.truncated && <p className="text-sm text-slate-300">{t('networkPath.truncated', 'Only the first legs are shown.')}</p>}
