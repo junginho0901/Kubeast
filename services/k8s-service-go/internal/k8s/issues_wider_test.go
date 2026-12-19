@@ -3,9 +3,11 @@ package k8s
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -258,8 +260,8 @@ func TestOperatorPages_StopAskingAtTheCap(t *testing.T) {
 		l.SetContinue("more")
 		return l, nil
 	}
-	if _, err := operatorPages(context.Background(), cert, list); err != nil {
-		t.Fatalf("err = %v", err)
+	if _, cut, err := operatorPages(context.Background(), cert, list); err != nil || !cut {
+		t.Fatalf("err = %v cut = %v", err, cut)
 	}
 	if want := widerMaxObjects / workloadChunk; pages != want {
 		t.Fatalf("pages asked = %d, want %d", pages, want)
@@ -272,7 +274,7 @@ func TestIngressServices_ARefusedNamespaceIsAskedOnce(t *testing.T) {
 		return map[string]interface{}{"namespace": ns, "name": name}
 	}
 	asked := map[string]int{}
-	services, refused, why := ingressServices([]map[string]interface{}{ing("a", "i1"), ing("a", "i2"), ing("a", "i3"), ing("b", "i4")}, func(ns string) (map[string]bool, error) {
+	services, refused, why, _ := ingressServices([]map[string]interface{}{ing("a", "i1"), ing("a", "i2"), ing("a", "i3"), ing("b", "i4")}, func(ns string) (map[string]bool, error) {
 		asked[ns]++
 		if ns == "a" {
 			return nil, errors.New("forbidden")
@@ -340,5 +342,63 @@ func TestWiderOff_NoTopicInTheRows(t *testing.T) {
 		if r.Topic != "" {
 			t.Fatalf("topic on a row with the switch off: %+v", r)
 		}
+	}
+}
+
+// Issuing=True is not a pass for ever: past certIssuingGrace a Certificate still not Ready is a row.
+func TestOperatorIssue_CertificateIssuingForTooLongIsAFault(t *testing.T) {
+	var cert operatorKind
+	for _, k := range operatorKinds {
+		if k.kind == "Certificate" {
+			cert = k
+		}
+	}
+	issuing := func(since time.Duration) *unstructured.Unstructured {
+		c := []interface{}{
+			map[string]interface{}{"type": "Ready", "status": "False", "reason": "DoesNotExist", "message": "waiting"},
+			map[string]interface{}{"type": "Issuing", "status": "True", "lastTransitionTime": time.Now().Add(-since).UTC().Format(time.RFC3339)},
+		}
+		return operatorObj("cert-manager.io/v1", "Certificate", "c", map[string]interface{}{"conditions": c})
+	}
+	if _, bad := operatorIssue(cert, issuing(5*time.Minute)); bad {
+		t.Error("a Certificate issuing for 5 minutes gave a row")
+	}
+	is, bad := operatorIssue(cert, issuing(3*time.Hour))
+	if !bad || is.Reason != "IssuingStuck" || !strings.Contains(is.Message, "issuing for 3h0m0s") || !strings.Contains(is.Message, "waiting") {
+		t.Errorf("a Certificate issuing for 3 hours: %+v %v", is, bad)
+	}
+}
+
+// Ingresses in more namespaces than widerMaxNamespaces: the ones past it are counted, not silently left.
+func TestIngressServices_NamespacesPastTheCapAreCounted(t *testing.T) {
+	var ings []map[string]interface{}
+	for i := 0; i < widerMaxNamespaces+3; i++ {
+		ns := fmt.Sprintf("ns-%02d", i)
+		ings = append(ings, map[string]interface{}{"namespace": ns, "name": "i1"}, map[string]interface{}{"namespace": ns, "name": "i2"})
+	}
+	_, _, _, skipped := ingressServices(ings, func(string) (map[string]bool, error) { return nil, nil })
+	if skipped != 3 {
+		t.Fatalf("skipped = %d, want 3", skipped)
+	}
+}
+
+// A message of Korean text is cut on a letter, not in the middle of one.
+func TestOperatorIssue_LongMessageIsCutOnACharacter(t *testing.T) {
+	kinds := map[string]operatorKind{}
+	for _, k := range operatorKinds {
+		kinds[k.kind] = k
+	}
+	app := operatorObj("argoproj.io/v1alpha1", "Application", "a", map[string]interface{}{"health": map[string]interface{}{"status": "Degraded", "message": strings.Repeat("가", 200)}})
+	is, bad := operatorIssue(kinds["Application"], app)
+	if !bad || !utf8.ValidString(is.Message) || !strings.HasSuffix(is.Message, "...") {
+		t.Fatalf("message %q valid=%v", is.Message, utf8.ValidString(is.Message))
+	}
+}
+
+// Reasons of one class that add up past the nodes there are are counted as all of them.
+func TestSchedulingWhy_ASameClassIsNeverMoreThanTheNodes(t *testing.T) {
+	got := schedulingWhy("0/5 nodes are available: 5 Insufficient vendor/a, 5 Insufficient vendor/b.")
+	if got != "not enough of a requested resource (5 of 5 nodes)" {
+		t.Fatalf("got %q", got)
 	}
 }
