@@ -115,6 +115,9 @@ func (s *Service) markLimitEffects(ctx context.Context, res *TimelineChangesResu
 		case ref.set == "" || ref.previous == "":
 			// a StatefulSet's or DaemonSet's revisions do not name the pods of each, so nothing can be measured by revision
 			res.Changes[i].LimitEffectNotRead = "the pods of one revision of a StatefulSet or DaemonSet are not told apart from another's, so nothing is measured"
+		case podNameBase(ref.set) == podNameBase(ref.previous):
+			// the API server cut both names to the same start, so one query would read the pods of both revisions
+			res.Changes[i].LimitEffectNotRead = "the ReplicaSet names are cut to the same start in their pods' names, so the pods of the revision are not told apart from the one before's"
 		default:
 			rows = append(rows, i)
 		}

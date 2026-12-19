@@ -1,6 +1,7 @@
 package k8s
 
 import (
+	"context"
 	"regexp"
 	"strings"
 	"testing"
@@ -32,5 +33,27 @@ func TestLimitQueries_ThePodsOfALongNamedReplicaSetAreMatched(t *testing.T) {
 	}
 	if q := limitQueries("shop", "web.v1-6d8f9c7b5", []string{"web"}, time.Hour)[0]; !strings.Contains(q, `pod=~"web[.]v1-6d8f9c7b5-[a-z0-9]+"`) {
 		t.Errorf("query for a short name changed: %s", q)
+	}
+}
+
+// A rollout whose two ReplicaSets have the same start of name in their pods' names (the API server cuts a long one) is not
+// measured, since one query would read both revisions' pods.
+func TestMarkLimitEffects_NamesCutToTheSameStartAreNotMeasured(t *testing.T) {
+	for _, c := range []struct {
+		deployment string
+		apart      bool
+	}{{strings.Repeat("a", 56), true}, {strings.Repeat("a", 57), false}, {strings.Repeat("a", 60), false}} {
+		set, previous := c.deployment+"-6d8f9c7b5", c.deployment+"-7f9d8c6b4"
+		if apart := podNameBase(set) != podNameBase(previous); apart != c.apart {
+			t.Errorf("a deployment name of %d: names apart = %v, want %v", len(c.deployment), apart, c.apart)
+		}
+		if c.apart {
+			continue // it would be measured, which needs a Prometheus
+		}
+		res := &TimelineChangesResult{Changes: []TimelineChange{{limit: &limitRef{set: set, previous: previous, containers: []string{"web"}}}}}
+		(&Service{}).markLimitEffects(context.Background(), res, time.Now())
+		if got := res.Changes[0].LimitEffectNotRead; !strings.Contains(got, "cut to the same start") {
+			t.Errorf("a deployment name of %d: %q", len(c.deployment), got)
+		}
 	}
 }
