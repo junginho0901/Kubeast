@@ -104,7 +104,7 @@ func TestTraceExceptions_OffGroupIsIgnored(t *testing.T) {
 	}
 }
 
-func TestTraceExceptions_GroupsCarryFirstAndLastSeenAndSampleTheLast(t *testing.T) {
+func TestTraceExceptions_GroupsCarryEarliestAndLatestSpanAndSampleTheLatest(t *testing.T) {
 	t.Setenv("AI_TRACE_INSIGHTS", "true")
 	failing := func(id, start string) string {
 		return `{"total":1,"hidden":0,"errors":1,"spans":[{"spanId":"` + id + `","parentSpanId":"","service":"db","name":"SELECT","kind":"SERVER","status":"ERROR","durationMs":5,"start":"` + start + `","attributes":{"error.type":"Timeout"}}]}`
@@ -112,7 +112,8 @@ func TestTraceExceptions_GroupsCarryFirstAndLastSeenAndSampleTheLast(t *testing.
 	fakeK8sService(t, func(r *http.Request) (int, string) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/traces/search"):
-			return 200, `{"effectiveQuery":"q","newestFirst":false,"traces":[{"traceId":"` + insightSlow + `"},{"traceId":"` + insightBase + `"}]}`
+			// the later trace is listed second: a sample taken from the list's first would be the earlier one
+			return 200, `{"effectiveQuery":"q","traces":[{"traceId":"` + insightBase + `"},{"traceId":"` + insightSlow + `"}]}`
 		case strings.HasSuffix(r.URL.Path, insightSlow):
 			return 200, failing("a1", "2026-12-10T05:00:00Z")
 		}
@@ -124,10 +125,13 @@ func TestTraceExceptions_GroupsCarryFirstAndLastSeenAndSampleTheLast(t *testing.
 	}
 	m := decode(t, out)
 	g := m["by_count"].([]interface{})[0].(map[string]interface{})
-	if g["first_seen"] != "2026-12-10T01:00:00Z" || g["last_seen"] != "2026-12-10T05:00:00Z" || g["sample_trace_id"] != insightSlow {
+	if g["earliest_span"] != "2026-12-10T01:00:00Z" || g["latest_span"] != "2026-12-10T05:00:00Z" || g["sample_trace_id"] != insightSlow {
 		t.Fatalf("group: %s", out)
 	}
-	if note := m["note"].(string); strings.Contains(note, "newest") && !strings.Contains(note, "not promise newest") {
-		t.Fatalf("a store that does not promise it is said to give the newest: %s", note)
+	note := m["note"].(string)
+	for _, want := range []string{"2 of the traces the filter found, which may not be the newest", "not when the failure began or ended; the sample is the trace of latest_span"} {
+		if !strings.Contains(note, want) {
+			t.Fatalf("note lacks %q: %s", want, note)
+		}
 	}
 }

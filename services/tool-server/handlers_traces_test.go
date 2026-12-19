@@ -178,15 +178,14 @@ func TestTraces_AlternativeMatchesTheReason(t *testing.T) {
 	}
 }
 
-func TestTracesSearch_FullPageSaysNewestOnlyWhenTheStoreTookTheHint(t *testing.T) {
+func TestTracesSearch_FullPageDoesNotSayNewest(t *testing.T) {
 	two := `{"traceId":"` + strings.Repeat("a", 32) + `","matched":1,"spans":[]},{"traceId":"` + strings.Repeat("b", 32) + `","matched":1,"spans":[]}`
-	for newest, want := range map[bool]string{true: "2 newest matches", false: "does not promise the newest"} {
-		fakeK8sService(t, func(r *http.Request) (int, string) {
-			return 200, fmt.Sprintf(`{"effectiveQuery":"q","newestFirst":%v,"traces":[%s]}`, newest, two)
-		})
-		out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "limit": 2}, bearer())
-		if err != nil || !strings.Contains(decode(t, out)["hint"].(string), want) {
-			t.Fatalf("newest=%v: %v %s", newest, err, out)
-		}
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, fmt.Sprintf(`{"effectiveQuery":"q","traces":[%s]}`, two)
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "limit": 2}, bearer())
+	hint, _ := decode(t, out)["hint"].(string)
+	if err != nil || !strings.Contains(hint, "2 matches, not always the newest") || strings.Contains(hint, "The 2 newest") {
+		t.Fatalf("%v %s", err, out)
 	}
 }
