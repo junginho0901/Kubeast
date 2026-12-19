@@ -1147,11 +1147,15 @@ class Turn:
         draft stands (a closing object is what the question asked for; a run that fails leaves the draft the same way). With
         ai.causeJsonFirst and `steps_left` of two or more while the closing object's note was not given, False: that note
         comes first (note_before_answer) and the draft stands only when it cannot."""
-        if not self.json_asked or not draft or not text:
+        if not self.json_asked or not draft or text is None:
             return False
         from app.services.ai import cause_closing_json
 
-        if not cause_closing_json.on() or cause_closing_json.state(draft)[0] != "ok":
+        if not cause_closing_json.on():
+            return False
+        if not text.strip():  # a run that wrote nothing after the closing object's note: the draft is the answer, whatever it ended with
+            return self.json_notes >= 1 or cause_closing_json.state(draft)[0] == "ok"
+        if cause_closing_json.state(draft)[0] != "ok":
             return False
         if (steps_left is not None and steps_left >= 2 and text.strip() and self._json_open()
                 and cause_closing_json.first_on()):  # a text of white space gets no note: the draft stands
