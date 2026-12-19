@@ -16,16 +16,20 @@ interface Params {
   search?: string
   // the node map's read, when it failed with nothing held: told with its reason, not as a cluster with no pods
   summaryError?: unknown
+  // the node list's read, when it failed: the map's numbers are still sent, with the nodes said not read
+  nodesError?: unknown
 }
 
-export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search = '', summaryError }: Params) {
+export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search = '', summaryError, nodesError }: Params) {
   if (!summary && summaryError) {
     return { source: 'base' as const, summary: `cluster view · the read ${classifyReadFailure(summaryError).refused ? 'was refused' : 'could not be made'}`, data: failureFields('map', summaryError) }
   }
-  if (!Array.isArray(nodes) || !summary) return null
-  const totalNodes = nodes.length
+  if (!summary) return null
+  const nodesRead = Array.isArray(nodes)
+  if (!nodesRead && !nodesError) return null
+  const totalNodes = nodesRead ? nodes.length : 0
   const totalPods = summary.all
-  const list = nodes as Array<{ name: string; status: string }>
+  const list = (nodesRead ? nodes : []) as Array<{ name: string; status: string }>
   const nodeReady = list.filter((n) => nodeReadiness(n.status) === 'Ready').length
   const notReady = list.filter((n) => nodeReadiness(n.status) !== 'Ready').map((n) => n.name)
   const cordoned = list.filter((n) => nodeCordoned(n.status)).map((n) => n.name)
@@ -36,18 +40,17 @@ export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, se
   const searched = search ? ` · search '${search}' matches: ${summary.total}` : ''
   return {
     source: 'base' as const,
-    summary: `${prefix}cluster view · nodes: ${totalNodes} (Ready ${nodeReady}${cordoned.length ? `, SchedulingDisabled ${cordoned.length}` : ''}), Pod: ${totalPods}${searched}${alert ? ` (${alert})` : ''}`,
+    summary: `${prefix}cluster view · nodes: ${nodesRead ? `${totalNodes} (Ready ${nodeReady}${cordoned.length ? `, SchedulingDisabled ${cordoned.length}` : ''})` : 'not read'}, Pod: ${totalPods}${searched}${alert ? ` (${alert})` : ''}`,
     data: {
       filters: search ? { namespace: selectedNamespace, search } : { namespace: selectedNamespace },
       stats: {
-        total_nodes: totalNodes,
-        ready_nodes: nodeReady,
-        cordoned_nodes: cordoned.length,
+        ...(nodesRead ? { total_nodes: totalNodes, ready_nodes: nodeReady, cordoned_nodes: cordoned.length } : {}),
         total_pods: totalPods,
         ...(search ? { matched_pods: summary.total } : {}),
         warning_pods: warn,
         error_pods: error,
       },
+      ...(nodesRead ? {} : failureFields('nodes', nodesError)),
       ...(notReady.length ? { nodes_not_ready: notReady.slice(0, 20) } : {}),
       ...(cordoned.length ? { nodes_cordoned: cordoned.slice(0, 20) } : {}),
       pods_by_node: Object.fromEntries(
@@ -61,10 +64,10 @@ export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, se
   }
 }
 
-export function useClusterAIContext({ nodes, summary, selectedNamespace, search = '', summaryError }: Params) {
+export function useClusterAIContext({ nodes, summary, selectedNamespace, search = '', summaryError, nodesError }: Params) {
   const aiSnapshot = useMemo(
-    () => buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search, summaryError }),
-    [nodes, summary, selectedNamespace, search, summaryError],
+    () => buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search, summaryError, nodesError }),
+    [nodes, summary, selectedNamespace, search, summaryError, nodesError],
   )
 
   useAIContext(aiSnapshot, [aiSnapshot])
