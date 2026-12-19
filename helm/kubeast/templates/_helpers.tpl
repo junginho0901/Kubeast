@@ -647,8 +647,8 @@ be dropped and widen the sync to every group, and two groups of one team name wo
 {{- $parts := splitList "=" (toString .) -}}
 {{- $k := $parts | first | trim -}}
 {{- $n := (join "=" (rest $parts)) | trim -}}
-{{- if or (lt (len $parts) 2) (not $k) (not $n) -}}
-{{- fail (printf "auth.oidc.teamSync.mapping entry %q: want <group>=<team name>" .) -}}
+{{- if or (lt (len $parts) 2) (not $k) (not $n) (contains "," (toString .)) -}}
+{{- fail (printf "auth.oidc.teamSync.mapping entry %q: want <group>=<team name>, with no comma (the service reads the list split at commas)" .) -}}
 {{- end -}}
 {{- if hasKey $names $n -}}
 {{- fail (printf "auth.oidc.teamSync.mapping: groups %q and %q are both the team %q; a team has one group" (get $names $n) $k $n) -}}

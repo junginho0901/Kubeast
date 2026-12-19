@@ -91,6 +91,13 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: want <group>=<team name>
+  - it: stops a render whose mapping entry holds a comma, which the service would split in two
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["CN=SRE,OU=Groups=platform"]
+    asserts:
+      - failedTemplate:
+          errorPattern: with no comma
   - it: stops a render that maps two groups to one team name
     set:
       auth.oidc.teamSync.enabled: true
