@@ -46,9 +46,9 @@ func (s *Service) getDeploymentRevisionHistory(ctx context.Context, namespace, n
 		return nil, fmt.Errorf("get deployment %s/%s: %w", namespace, name, err)
 	}
 
-	rsList, err := s.clientsetCtx(ctx).AppsV1().ReplicaSets(namespace).List(ctx, metav1.ListOptions{})
+	rsList, err := s.ownedReplicaSets(ctx, namespace, name)
 	if err != nil {
-		return nil, fmt.Errorf("list replicasets in %s: %w", namespace, err)
+		return nil, err
 	}
 
 	// Get current template hash from the deployment
@@ -107,9 +107,9 @@ func (s *Service) getDeploymentRevisionHistory(ctx context.Context, namespace, n
 }
 
 func (s *Service) getControllerRevisionHistory(ctx context.Context, namespace, name, kind string) ([]map[string]interface{}, error) {
-	crList, err := s.clientsetCtx(ctx).AppsV1().ControllerRevisions(namespace).List(ctx, metav1.ListOptions{})
+	crList, err := s.ownedControllerRevisions(ctx, namespace, kind, name)
 	if err != nil {
-		return nil, fmt.Errorf("list controller revisions in %s: %w", namespace, err)
+		return nil, err
 	}
 
 	// Find the highest revision to determine current
