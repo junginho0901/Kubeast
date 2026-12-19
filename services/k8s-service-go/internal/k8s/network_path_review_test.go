@@ -12,6 +12,7 @@ import (
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -191,7 +192,7 @@ func svcWith(ns, name string, typ corev1.ServiceType, ports ...corev1.ServicePor
 
 // Ready addresses in a slice with no ports do not show which port they serve: the endpoint hop is unknown, not ok.
 func TestPathSliceWithoutPortsIsUnknown(t *testing.T) {
-	svc := svcWith("shop", "named", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromString("http")})
+	svc := svcWith("shop", "named", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromInt(8080)})
 	sl := epSlice("shop", "named", "http", "web-1", true)
 	sl.Ports = nil
 	r, _ := pathReaderOf([]runtime.Object{svc, sl})
@@ -320,5 +321,127 @@ func TestPathReferenceGrantReadErrorCarriesReason(t *testing.T) {
 	hop := traceOf(t, r, "httproute/shop/r", "").Legs[0].Hops[2]
 	if hop.Kind != "ReferenceGrant" || hop.Code != "check_failed" || hop.Params["error"] != "boom" {
 		t.Fatalf("%+v", hop)
+	}
+}
+
+// A backend on the load balancer controller's use-annotation port is an action, not a Service: no service_not_found.
+func TestPathUseAnnotationBackendIsAnAction(t *testing.T) {
+	ing := ingressTo("ssl-redirect")
+	ing.Spec.Rules[0].HTTP.Paths[0].Backend.Service.Port = networkingv1.ServiceBackendPort{Name: "use-annotation"}
+	r, _ := pathReaderOf([]runtime.Object{ing})
+	leg := traceOf(t, r, "ingress/shop/site", "").Legs[0]
+	last := leg.Hops[len(leg.Hops)-1]
+	if last.Code != "backend_action" || last.Status != PathUnknown || leg.Result != PathUnsure {
+		t.Fatalf("%v", kinds(leg.Hops))
+	}
+}
+
+// A named targetPort no pod declares: ready addresses exist, none for this port (an empty slice, or a slice of another
+// port), and kube-proxy rejects it. A numeric targetPort or a headless Service stays unknown.
+func TestPathNamedTargetPortNoPodDeclaresIsBroken(t *testing.T) {
+	named := svcWith("shop", "named", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromString("web")}, corev1.ServicePort{Name: "metrics", Port: 9090, TargetPort: intstr.FromInt(9090)})
+	empty := epSlice("shop", "named", "http", "web-1", true)
+	empty.Ports = nil
+	other := epSlice("shop", "named", "metrics", "web-2", true)
+	other.Name = "named-metrics"
+	for name, objs := range map[string][]runtime.Object{"empty ports": {named, empty}, "another port's slice": {named, other}} {
+		r, _ := pathReaderOf(objs)
+		leg := traceOf(t, r, "service/shop/named", "http").Legs[0]
+		ep := leg.Hops[1]
+		if leg.Result != PathBrokenAt || ep.Code != "target_port_not_on_pod" || ep.Params["target_port"] != "web" {
+			t.Fatalf("%s: %v %+v", name, kinds(leg.Hops), ep.Params)
+		}
+	}
+	headless := svcWith("shop", "named", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromString("web")})
+	headless.Spec.ClusterIP = corev1.ClusterIPNone
+	r, _ := pathReaderOf([]runtime.Object{headless, empty})
+	if ep := traceOf(t, r, "service/shop/named", "").Legs[0].Hops[1]; ep.Status != PathUnknown {
+		t.Fatalf("headless: %+v", ep)
+	}
+}
+
+// Not-ready addresses of a slice with no ports are counted in what the hop says.
+func TestPathEmptyPortsSliceCountsNotReady(t *testing.T) {
+	sl := epSlice("shop", "named", "http", "web-1", false)
+	sl.Ports = nil
+	r, _ := pathReaderOf([]runtime.Object{svcWith("shop", "named", "", corev1.ServicePort{Name: "http", Port: 80, TargetPort: intstr.FromInt(8080)}), sl})
+	ep := traceOf(t, r, "service/shop/named", "").Legs[0].Hops[1]
+	if ep.Code != "no_ready_endpoints" || ep.Params["not_ready"] != "1" {
+		t.Fatalf("%+v", ep)
+	}
+}
+
+// A UDP-only port used by an Ingress or route backend has no TCP port to carry it.
+func TestPathUDPOnlyPortAsBackendIsBroken(t *testing.T) {
+	r, _ := pathReaderOf([]runtime.Object{svcWith("shop", "dns", "", corev1.ServicePort{Name: "dns", Port: 53, Protocol: corev1.ProtocolUDP, TargetPort: intstr.FromInt(53)}), ingressTo("dns")})
+	ing := ingressTo("dns")
+	ing.Name = "dns"
+	ing.Spec.Rules[0].HTTP.Paths[0].Backend.Service.Port = networkingv1.ServiceBackendPort{Number: 53}
+	r, _ = pathReaderOf([]runtime.Object{svcWith("shop", "dns", "", corev1.ServicePort{Name: "dns", Port: 53, Protocol: corev1.ProtocolUDP, TargetPort: intstr.FromInt(53)}), ing})
+	leg := traceOf(t, r, "ingress/shop/dns", "").Legs[0]
+	if leg.Result != PathBrokenAt || leg.Hops[1].Code != "backend_port_not_tcp" {
+		t.Fatalf("%v", kinds(leg.Hops))
+	}
+}
+
+// A skipped listener is named when another serves the route; one the controller has not reported on makes the hop unknown.
+func TestPathSkippedListenersAreNamedAndMissingStatusIsUnknown(t *testing.T) {
+	gw := gatewayOf("edge", "gw", "True", listener("https", "HTTPS", "", "All"), listener("http", "HTTP", "", "All"))
+	gw.Object["status"].(map[string]interface{})["listeners"].([]interface{})[0].(map[string]interface{})["conditions"] = []interface{}{cond("Accepted", "True"), cond("Programmed", "True"), cond("ResolvedRefs", "False"), cond("Conflicted", "False")}
+	r, _ := pathReaderOf(nil, gw, routeOf("shop", "r", nil, "", "True"))
+	res := traceOf(t, r, "httproute/shop/r", "")
+	found := false
+	for _, n := range res.Notes {
+		found = found || (n.Code == "listener_skipped" && n.Params["listener"] == "https" && n.Params["gateway"] == "edge/gw" && n.Params["reason"] == "listener_not_resolvedrefs")
+	}
+	if !found {
+		t.Fatalf("%+v", res.Notes)
+	}
+	gw2 := gatewayOf("edge", "gw", "True", listener("https", "HTTPS", "", "All"), listener("http", "HTTP", "", "All"))
+	st := gw2.Object["status"].(map[string]interface{})
+	st["listeners"] = st["listeners"].([]interface{})[1:] // https has no status entry
+	gw2.Object["status"].(map[string]interface{})["listeners"].([]interface{})[0].(map[string]interface{})["conditions"] = []interface{}{cond("Accepted", "True"), cond("Programmed", "True"), cond("ResolvedRefs", "False"), cond("Conflicted", "False")}
+	r2, _ := pathReaderOf(nil, gw2, routeOf("shop", "r", nil, "", "True"))
+	hop := traceOf(t, r2, "httproute/shop/r", "").Legs[0].Hops[0]
+	if hop.Status != PathUnknown || hop.Code != "listener_status_missing" {
+		t.Fatalf("%+v", hop)
+	}
+}
+
+// Without a sender the failed policy read says why too (N2).
+func TestPathPolicyReadErrorWithoutSenderCarriesReason(t *testing.T) {
+	r, cs := pathReaderOf(nil)
+	cs.PrependReactor("list", "networkpolicies", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, fmt.Errorf("boom")
+	})
+	last := traceOf(t, r, "service/shop/web", "").Legs[0].Hops
+	h := last[len(last)-1]
+	if h.Code != "check_failed" || !strings.Contains(h.Params["error"], "boom") {
+		t.Fatalf("%+v", h)
+	}
+}
+
+// Routes of a Gateway are kept page by page: of 5 pages of routes only those attached are held.
+func TestPathRouteListKeepsOnlyAttachedPerPage(t *testing.T) {
+	gw := gatewayOf("edge", "gw", "True", listener("http", "HTTP", "", "All"))
+	r, _ := pathReaderOf(nil, gw)
+	page := 0
+	r.dyn.(*fakedynamic.FakeDynamicClient).PrependReactor("list", "httproutes", func(k8stesting.Action) (bool, runtime.Object, error) {
+		page++
+		l := &unstructured.UnstructuredList{}
+		l.SetKind("HTTPRouteList")
+		l.SetAPIVersion("gateway.networking.k8s.io/v1")
+		l.Items = append(l.Items, *routeOf("shop", fmt.Sprintf("mine-%d", page), nil, "", "True"), *gwObj("HTTPRoute", "shop", fmt.Sprintf("other-%d", page),
+			map[string]interface{}{"parentRefs": []interface{}{map[string]interface{}{"name": "else", "namespace": "edge"}}}, nil))
+		if page < 5 {
+			l.SetContinue(fmt.Sprintf("t%d", page))
+		}
+		return true, l, nil
+	})
+	items, capped, err := r.listRoutes(context.Background(), "HTTPRoute", func(rt *unstructured.Unstructured) bool {
+		return refersToGateway(rt, &routeParent{namespace: "edge", name: "gw"})
+	})
+	if err != nil || capped || len(items) != 5 || page != 5 {
+		t.Fatalf("items=%d capped=%v pages=%d err=%v", len(items), capped, page, err)
 	}
 }

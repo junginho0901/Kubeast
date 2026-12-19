@@ -16,6 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
@@ -288,6 +289,11 @@ func (r *pathReader) fromIngress(ctx context.Context, start PathStart, res *Netw
 			res.Legs = append(res.Legs, finishLeg(match, []PathHop{entry, h}))
 			return nil
 		}
+		if b.Service.Port.Name == "use-annotation" { // the AWS Load Balancer Controller reads an action annotation under this name; no Service exists
+			h := PathHop{Kind: "Resource", Namespace: ing.Namespace, Name: b.Service.Name, Status: PathUnknown, Code: "backend_action"}
+			res.Legs = append(res.Legs, finishLeg(match, []PathHop{entry, h}))
+			return nil
+		}
 		hops, err := r.serviceHops(ctx, ing.Namespace, b.Service.Name, b.Service.Port.Name, b.Service.Port.Number, "")
 		if err != nil {
 			return err
@@ -427,6 +433,12 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		return []PathHop{svcHop}, nil
 	}
 	svcHop.Params = map[string]string{"port": strconv.Itoa(int(sp.Port)), "target_port": sp.TargetPort.String()}
+	if proto == "" && protoOf(sp.Protocol) != string(corev1.ProtocolTCP) {
+		// a backend that names no protocol (Ingress, HTTPRoute, GRPCRoute) is carried over TCP
+		svcHop.Status, svcHop.Code = PathBroken, "backend_port_not_tcp"
+		svcHop.Params["protocol"] = protoOf(sp.Protocol)
+		return []PathHop{svcHop}, nil
+	}
 	hops := []PathHop{svcHop}
 
 	slices, err := r.cs.DiscoveryV1().EndpointSlices(ns).List(ctx, metav1.ListOptions{LabelSelector: discoveryv1.LabelServiceName + "=" + name})
@@ -436,7 +448,7 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		return append(hops, h), rerr
 	}
 	// an endpoint is one pod or address however many slices (one per address family) list it
-	ready, notReady, unlisted := 0, 0, 0
+	ready, notReady, unlisted, notListed, notReadyUnlisted := 0, 0, 0, 0, 0
 	var pods []string
 	seenReady, seenNotReady := map[string]bool{}, map[string]bool{}
 	for _, sl := range slices.Items {
@@ -444,8 +456,14 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		for _, ep := range sl.Endpoints {
 			isReady := ep.Conditions.Ready == nil || *ep.Conditions.Ready
 			if !listed {
-				if len(sl.Ports) == 0 && isReady {
-					unlisted++
+				switch {
+				case isReady:
+					notListed++
+					if len(sl.Ports) == 0 {
+						unlisted++
+					}
+				case len(sl.Ports) == 0:
+					notReadyUnlisted++
 				}
 				continue
 			}
@@ -470,6 +488,13 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 	sort.Strings(pods)
 	epHop.Params = map[string]string{"ready": strconv.Itoa(ready), "not_ready": strconv.Itoa(notReady)}
 	epHop.Pods = pods
+	if ready == 0 && notListed > 0 && sp.TargetPort.Type == intstr.String && svc.Spec.ClusterIP != corev1.ClusterIPNone {
+		// the EndpointSlice controller leaves a named targetPort out of the slice of a pod that does not declare it, and
+		// kube-proxy rejects connections to a port with no endpoint
+		epHop.Status, epHop.Code = PathBroken, "target_port_not_on_pod"
+		epHop.Params["target_port"] = sp.TargetPort.StrVal
+		return append(hops, epHop), nil
+	}
 	if ready == 0 && unlisted > 0 {
 		// ready addresses with no port listed: Kubernetes does not say which port they serve, so the objects do not decide it
 		epHop.Status, epHop.Code = PathUnknown, "endpoint_ports_unlisted"
@@ -477,6 +502,7 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		return append(hops, epHop), nil
 	}
 	if ready == 0 {
+		epHop.Params["not_ready"] = strconv.Itoa(notReady + notReadyUnlisted)
 		epHop.Status, epHop.Code = PathBroken, "no_ready_endpoints"
 		if len(svc.Spec.Selector) == 0 {
 			epHop.Params["selector"] = "none"
@@ -627,22 +653,33 @@ func (r *pathReader) getGW(ctx context.Context, resource, ns, name string) (*uns
 	return obj, err
 }
 
-// listRoutes reads the routes of every namespace a page at a time, at most pathMaxRoutePages pages; capped says more remain.
-func (r *pathReader) listRoutes(ctx context.Context, kind string) (items []unstructured.Unstructured, capped bool, err error) {
+// listRoutes reads the routes of every namespace a page at a time, at most pathMaxRoutePages pages, and keeps of each page
+// only the routes keep names; capped says more remain. A read past its first page takes its place among bigReadSlots.
+func (r *pathReader) listRoutes(ctx context.Context, kind string, keep func(*unstructured.Unstructured) bool) (items []unstructured.Unstructured, capped bool, err error) {
 	opts := metav1.ListOptions{Limit: pathRoutePage}
+	var read pagedRead
+	defer read.done()
 	for page := 0; ; page++ {
 		list, err := r.dyn.Resource(r.gvr(strings.ToLower(kind)+"s")).Namespace("").List(ctx, opts)
 		if err != nil {
 			return nil, false, err
 		}
-		items = append(items, list.Items...)
-		if list.GetContinue() == "" {
+		for i := range list.Items {
+			if keep(&list.Items[i]) {
+				items = append(items, list.Items[i])
+			}
+		}
+		next := list.GetContinue()
+		if next == "" {
 			return items, false, nil
 		}
 		if page+1 >= pathMaxRoutePages {
 			return items, true, nil
 		}
-		opts.Continue = list.GetContinue()
+		opts.Continue = next
+		if err := read.nextPage(ctx); err != nil {
+			return nil, false, err
+		}
 	}
 }
 
@@ -669,7 +706,9 @@ func (r *pathReader) fromGateway(ctx context.Context, start PathStart, res *Netw
 	}
 	only := &routeParent{namespace: start.Namespace, name: start.Name}
 	for _, kind := range []string{"HTTPRoute", "GRPCRoute"} {
-		items, capped, err := r.listRoutes(ctx, kind)
+		items, capped, err := r.listRoutes(ctx, kind, func(rt *unstructured.Unstructured) bool {
+			return r.visible(rt.GetNamespace()) && refersToGateway(rt, only)
+		})
 		if err != nil {
 			if apierrors.IsForbidden(err) {
 				res.Notes = append(res.Notes, PathNote{Code: "routes_unreadable", Params: map[string]string{"kind": kind}})
@@ -766,7 +805,7 @@ func (r *pathReader) routeLegs(ctx context.Context, route *unstructured.Unstruct
 		if only != nil && !(parentIsGateway(p) && parentNS(p, route.GetNamespace()) == only.namespace && strOf(p, "name") == only.name) {
 			continue
 		}
-		gwHop, err := r.parentHop(ctx, route, kind, hostnames, p)
+		gwHop, err := r.parentHop(ctx, res, route, kind, hostnames, p)
 		if err != nil {
 			return err
 		}
@@ -875,7 +914,7 @@ func (r *pathReader) grantHop(ctx context.Context, route *unstructured.Unstructu
 
 // parentHop decides whether a Gateway takes the route: it exists, is programmed, has a listener of the route's protocol
 // and port that allows the route's namespace and kind and overlaps its hostnames, and reports the route accepted.
-func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstructured, kind string, hostnames []string, p map[string]interface{}) (PathHop, error) {
+func (r *pathReader) parentHop(ctx context.Context, res *NetworkPathResult, route *unstructured.Unstructured, kind string, hostnames []string, p map[string]interface{}) (PathHop, error) {
 	name, ns := strOf(p, "name"), parentNS(p, route.GetNamespace())
 	hop := PathHop{Kind: "Gateway", Namespace: ns, Name: name, Status: PathOK}
 	if !parentIsGateway(p) {
@@ -920,6 +959,8 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 	undecided := false
 	chosen := ""
 	var bad *listenerIssue // the first listener that takes the route by its spec but is not served
+	var skipped []PathNote
+	var missing *listenerIssue
 	for _, l := range candidates {
 		proto := strings.ToUpper(strOf(l, "protocol"))
 		if proto != "HTTP" && proto != "HTTPS" {
@@ -946,6 +987,10 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 			if bad == nil {
 				bad = &listenerIssue{code, params}
 			}
+			if code == "listener_status_missing" && missing == nil {
+				missing = &listenerIssue{code, params}
+			}
+			skipped = append(skipped, PathNote{Code: "listener_skipped", Params: map[string]string{"gateway": ns + "/" + name, "listener": strOf(l, "name"), "reason": code}})
 			reason = "listener_not_served"
 			continue
 		}
@@ -954,10 +999,15 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 		hop.Params = map[string]string{"listener": chosen}
 		break
 	}
+	if chosen != "" { // a listener that serves the route was found after those it skipped: say which were skipped
+		for _, n := range skipped {
+			addListenerNote(res, n)
+		}
+	}
 	if chosen == "" && bad != nil && !undecided {
 		hop.Status, hop.Code, hop.Params = PathBroken, bad.code, bad.params
-		if bad.code == "listener_status_missing" {
-			hop.Status = PathUnknown
+		if missing != nil { // a listener the controller has not reported on may still serve the route
+			hop.Status, hop.Code, hop.Params = PathUnknown, missing.code, missing.params
 		}
 		return hop, nil
 	}
@@ -1039,6 +1089,15 @@ func condParams(conds []map[string]interface{}, t string) map[string]string {
 		}
 	}
 	return nil
+}
+
+func addListenerNote(res *NetworkPathResult, n PathNote) {
+	for _, h := range res.Notes {
+		if h.Code == n.Code && h.Params["gateway"] == n.Params["gateway"] && h.Params["listener"] == n.Params["listener"] {
+			return
+		}
+	}
+	res.Notes = append(res.Notes, n)
 }
 
 func addNoteOnce(res *NetworkPathResult, n PathNote) {
