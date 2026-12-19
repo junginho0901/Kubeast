@@ -450,7 +450,7 @@ func tracesMoreWhy(ctx context.Context, headers http.Header, namespace, traceql 
 	if len(used) == 0 {
 		return ""
 	}
-	q := url.Values{}
+	q := url.Values{"fixed": {"1"}}
 	for _, k := range []string{"start", "end"} {
 		if v := window.Get(k); v != "" {
 			q.Set(k, v)
@@ -460,11 +460,16 @@ func tracesMoreWhy(ctx context.Context, headers http.Header, namespace, traceql 
 	var reply struct {
 		Scopes    map[string][]string `json:"scopes"`
 		Truncated bool                `json:"truncated"`
+		FixedList bool                `json:"fixed_list"`
 	}
 	rctx, cancel := context.WithTimeout(ctx, whyReadTimeout)
 	defer cancel()
 	if _, done, err := tracesGet(rctx, headers, namespace, "/traces/tags", q, &reply); done || err != nil {
 		return " " + whyReadFailed
+	}
+	if reply.FixedList {
+		// the store gives these names whatever it holds (Jaeger's API): a name is not in the list says nothing of the spans
+		return ""
 	}
 	var missing []string
 	for _, u := range used {
