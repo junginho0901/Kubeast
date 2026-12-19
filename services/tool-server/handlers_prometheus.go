@@ -112,6 +112,8 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 		if u := reply.Unlisted.plain(); u != nil {
 			result["unlisted"] = u
 		}
+		// a cut list is long and the model reads the front of it: the counts of what is not listed come before the names
+		return marshalOrdered(result, []string{"pattern", "total", "truncated", "unlisted", "hint"}, []string{"metrics"})
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = fmt.Sprintf("Only %d of %d names are listed. Narrow the pattern before choosing one.", len(reply.Metrics), reply.Total)
@@ -150,10 +152,10 @@ func (u *unlistedNames) plain() map[string]interface{} {
 	return out
 }
 
-// metricNamesCutHint is the hint of a cut name list: the names are alphabetical, so a name that is not listed is not a
+// metricNamesCutHint is the hint of a cut name list: the names are in the store's order, so a name that is not listed is not a
 // name that is not there.
 func metricNamesCutHint(listed, total int) string {
-	return fmt.Sprintf("%d of %d names are listed, in alphabetical order; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with prometheus_labels (label __name__, the selector of that workload).", listed, total, total-listed)
+	return fmt.Sprintf("%d of %d names are listed, in the order the store gives them; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with prometheus_labels (label __name__, the selector of that workload).", listed, total, total-listed)
 }
 
 // handlePrometheusLabels lists label names on the series a selector matches,
