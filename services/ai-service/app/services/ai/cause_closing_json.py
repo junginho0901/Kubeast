@@ -44,29 +44,34 @@ _CODE = re.compile(r"```[^`]*```|`[^`\n]*`")  # fenced and inline code is not wh
 _T = r"(?<![A-Za-z0-9_./-])json(?![A-Za-z0-9_])(?![./(-][A-Za-z0-9_])"  # not part of a name (nightly-report-json, JSON.parse, a.json)
 _TOKEN = re.compile(_T, re.I)
 _MAX_CHARS, _MAX_TOKENS, _CLAUSE_CHARS, _WINDOW = 20000, 20, 600, 160  # what is read of a question, so its length costs a bounded time
-# A clause that is about something failing is not a request: the form of an answer is not what it is about.
-_GUARD = re.compile(r"왜|이유|오류|에러|실패|깨[져진지]|안\s?돼|안\s?되|않|못|죽|파싱|\b(?:why|fails?|failed|failing|failure|errors?|invalid|"
+# A clause that is about something failing is not a request: the form of an answer is not what it is about. (A question word such as
+# 왜 or why is not: a request is mostly a question.)
+_GUARD = re.compile(r"오류|에러|실패|깨[져진지]|안\s?돼|안\s?되|않|못|죽|파싱|\b(?:fails?|failed|failing|failure|errors?|invalid|"
                     r"broken|malformed|exception|cannot|can't|doesn't|does not|didn't|parse|parsing)\b", re.I)
 _NOT_BEFORE = re.compile(r"(?:\bnot|\bno|\bnon|\bwithout|\binstead of|\brather than|\bdon't|\bdo not|\bnever)[ -](?:\w+[ -]){0,2}$", re.I)
 _NOT_AFTER = re.compile(r" ?(?:말고|빼고|제외|아닌|아니라|아니고|없이|싫|필요 ?없|원하지 ?않)")
 # Korean: JSON with the particle that makes it the form of what is written (a form word first, or 으로 / 로 / 만), then, a few
 # characters on, a word that asks ("줘", "부탁", "알려"); not "JSON으로 된 로그", not a thing done to JSON (저장, 남기, 파싱)
-_KO_REQ = r"(?:줘|주세요|주십시오|주시|주라|달라|부탁|바랍|바래|하라|하세요|해라|적어|써 ?주|알려|말해|보여|붙여|내놔)"
+_KO_REQ = (r"(?:(?:줘|주세요|주십시오|주시|주라|달라|부탁|바랍|바래|하라|하세요|하시오|해라|적어|써 ?주|알려|말해|보여|붙여|내놔|(?<!응)답해(?!야)|작성해(?!야)|끝내|마무리)"
+           r"(?! ?주[는던]|[는던]))")
 _KO_FORMS = r"(?:객체|오브젝트|배열|리스트|블록|블럭|형식|형태|포맷|양식|한 ?줄)"
 _KO_NOT_OF = r"(?! ?(?:된|쓰인|작성된|저장된|이루어진|들어|남기|남긴|저장|기록|로깅|찍|변환|방법))"
-_KO = re.compile(_T + r"(?: ?" + _KO_FORMS + r" ?(?:으로|로|을|를|만|도)|(?: ?으로| ?로(?![가-힣])| ?만(?![가-힣])))" + _KO_NOT_OF
+_KO = re.compile(_T + r"(?: ?" + _KO_FORMS + r"?(?: ?(?:하나|한 ?개))? ?(?:으로(?:만)?|로(?:만)?(?![가-힣])|만(?![가-힣]))|(?: ?" + _KO_FORMS + r"(?: ?(?:하나|한 ?개))?) ?(?:을|를|도)|(?: ?으로(?:만)?| ?로(?:만)?(?![가-힣])| ?만(?![가-힣])))" + _KO_NOT_OF
                  + r"[^.?!\n]{0,10}?" + _KO_REQ, re.I)
 # English: a verb that starts the clause (or follows "please", "and", ...) naming JSON as the form of what it writes; the answer
 # as the subject ("Your final answer must be a single JSON object"); JSON only
 _EN_LEAD = r"(?:^|[.,;:!?] ?|\b(?:please|pls|then|also|and|kindly|now|just|can you|could you|would you|will you) )"
 _EN_VERB = (r"(?:answer|respond|reply|return|output|give|provide|format|write|print|present|produce|send|show|end|finish|conclude|"
-            r"append|add|include|wrap|summari[sz]e|report|express|render)")
-_EN_A = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r"\b[^.?!\n]{0,60}?\b(?:in|as|with|into|using|via) (?:(?:a|an|the|valid|strict|raw|plain|"
+            r"append|add|include|put|hand back|wrap|summari[sz]e|report|express|render)")
+_EN_A = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r"\b(?:(?!\b(?:that|which|who|whose|where|started|began|to)\b)[^.?!\n]){0,60}?\b(?:in|as|with|into|using|via) (?:(?:a|an|the|valid|strict|raw|plain|"
                    r"single|one|pure|only) ){0,3}" + _T, re.I)
 _EN_B = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r"\b[^.?!\n]{0,40}?\b(?:a|an|one|the|single|valid) (?:(?:valid|single|raw|plain) )?" + _T
                    + r" (?:object|array|block|document|list|string|line|only|format|response|answer|output|result)\b", re.I)
 _EN_C = re.compile(r"\b(?:your|the final|the whole) (?:(?:final|whole|full|entire|last) )?(?:answer|response|reply|output)\b[^.?!\n]{0,40}?"
                    r"\b(?:must|should|needs? to|has to|shall|will be|be|in|as|with|ends?|ending)\b[^.?!\n]{0,30}?" + _T, re.I)
+_EN_E = re.compile(r"^(?:(?:please|then|and) )?(?:answer|respond|reply|return|output|give|provide|write|print|produce|end|finish|conclude) (?:me )?(?:with )?(?:(?:only|just|this|the following|exactly) )*"
+                   + _T + r"(?= ?(?:$|[.:,;{]|with\b|like\b|in this\b|containing\b))|\bI (?:need|want|would like) [^.?!\n]{0,40}?\b(?:in|as) " + _T
+                   + r"|\b(?:output|answer|response|reply) format ?(?:[:=]|is) ?" + _T + r"|(?:출력|답변?|응답) ?(?:형식|형태|포맷|양식)(?:은|는)? ?[:=]? ?" + _T, re.I)
 _EN_D = re.compile(r"\b(?:only|just) " + _T + r"|" + _T + r" only\b", re.I)
 
 
@@ -104,7 +109,7 @@ def asked(question: Optional[str]) -> bool:
             return False
         for token in found:
             window = clause[max(0, token.start() - _WINDOW):token.end() + _WINDOW]
-            for pattern in (_KO, _EN_A, _EN_B, _EN_C):
+            for pattern in (_KO, _EN_A, _EN_B, _EN_C, _EN_E):
                 if any(not _negated(window, m) for m in pattern.finditer(window)):
                     return True
             if not clause.endswith("?") and any(not _negated(window, m) for m in _EN_D.finditer(window)):
@@ -131,8 +136,8 @@ def _tail(rest: str) -> tuple[str, str, int]:
             where = f"{e.msg} at character {e.pos - at}" if isinstance(e, json.JSONDecodeError) else ""
             continue
         if isinstance(value, (dict, list)) and not rest[end:].strip() and (opener == "[") == isinstance(value, list):
-            if isinstance(value, list) and len(value) == 1 and isinstance(value[0], int):
-                continue  # a reference like "see [1]" is no answer
+            if isinstance(value, list) and value and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+                continue  # numbers alone ("see [1]", "see [1, 2]") are references, no answer
             return "ok", "", at
     return ("broken" if opener == "{" else "missing"), (where if opener == "{" else ""), -1
 

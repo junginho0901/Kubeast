@@ -25,6 +25,10 @@ ASKS = [
     "Reply in JSON format",
     "Why is app-1 failing? End with a JSON object.",
     "Write your answer in valid JSON.",
+    "Return JSON with the keys cause and evidence",
+    "Output JSON.",
+    "JSON 객체 하나로 답해 주세요",
+    "출력 형식: JSON",
 ]
 NOT_ASKS = [
     "api가 JSON으로 응답해야 하는데 HTML이 와",
@@ -55,6 +59,8 @@ NOT_ASKS = [
     "Why is the log JSON only?",
     "`return JSON.parse(x)` 이 줄이 왜 죽어?",
     "왜 앱이 재시작해?",
+    "재고를 JSON 형식으로 알려주는 엔드포인트가 느려졌어. 원인이 뭐야?",
+    "Report which deployment started to log in JSON yesterday and why",
 ]
 
 
@@ -75,7 +81,8 @@ def test_the_word_alone_is_what_the_notes_for_a_broken_object_read():
 
 @pytest.mark.parametrize("question", [
     "why json -" + " " * 16000, "\n" * 100000, "a" * 100000, "- " * 50000, "json " * 20000, "json" + "." * 100000,
-    "`" * 100000, "json -" + "- " * 30000, "JSON " + "으로 " * 20000, "Answer in " + "a " * 50000 + "JSON", "!" * 100000 + "json"])
+    "`" * 100000, "json -" + "- " * 30000, "JSON " + "으로 " * 20000, "Answer in " + "a " * 50000 + "JSON", "!" * 100000 + "json",
+    "Output " + "JSON " * 20000, "JSON 한 개로" * 5000, "I need " + "a " * 40000 + "in JSON"])
 def test_a_long_question_is_read_in_a_bounded_time(question):
     import time
 
