@@ -224,16 +224,23 @@ DEFECT_LINE = (
     "limit, a Service port, a DNS setting, a reference to a key that is not there). What that value led to (a refused "
     "connection, a name that does not resolve, a port nobody listens on) goes in the chain from the cause to the symptom.\n"
 )
-# ai.causeTimeMatch: after PREFER_LINE, and the last sentence of RULE_OUT_RULE.
+# ai.causeTimeMatch: in PREFER_LINE's place (the symptom is the failing that goes on, so what is compared with is when it began, and
+# failures that follow one another are not compared with the window's first error), the line after it, and the last sentence of
+# RULE_OUT_RULE.
+TIME_MATCH_PREFER_LINE = (
+    "- Prefer what changed before the failing asked about began (failures can follow one another, so not only before the first "
+    "error in the window), and what the failing request passes through on its way.\n"
+)
 TIME_MATCH_LINE = (
-    "- A cause begins before the symptom and keeps failing while the symptom goes on. A failure that has already ended (the "
+    "- A cause begins before its symptom and keeps failing while the symptom goes on. A failure that has already ended (the "
     "pod was replaced and is Ready, the errors stopped, the change was put back) explains the symptom it belonged to, not "
-    "one that goes on now: unless the question asks about that earlier time, write it down as an earlier event of its own "
-    "and look for what still fails now (a throttle, a delay, a dependency).\n"
+    "one that goes on now: unless the question asks about that earlier time, write it down as an earlier event, read the "
+    "newest failure and the newest change still in place, and weigh that change as a hypothesis before you conclude (being "
+    "the newest does not make it the cause).\n"
 )
 TIME_MATCH_RULE_OUT = (
-    " An empty log, a Running pod or the service's own fast spans do not rule out a workload whose metric shows throttling or "
-    "saturation: rule it out with that metric.\n"
+    " An empty log, a Running pod or the service's own fast spans do not rule out a workload whose metric is out of the "
+    "ordinary: rule it out with that metric.\n"
 )
 
 
@@ -252,7 +259,7 @@ def tuned_rules(prompt: str) -> str:
     """`prompt` with the lines of the switches that are on put into RULES where they belong (ai.causeTimeMatch,
     ai.causeDefectNamed); as it is with them off. Done last, after the replaces that find RULES whole."""
     if time_match_on():
-        prompt = prompt.replace(PREFER_LINE, PREFER_LINE + TIME_MATCH_LINE, 1)
+        prompt = prompt.replace(PREFER_LINE, TIME_MATCH_PREFER_LINE + TIME_MATCH_LINE, 1)
         prompt = prompt.replace(RULE_OUT_RULE, RULE_OUT_RULE.rstrip("\n") + TIME_MATCH_RULE_OUT, 1)
     if defect_named_on():
         prompt = prompt.replace(NAME_LINE, NAME_LINE + DEFECT_LINE, 1)
