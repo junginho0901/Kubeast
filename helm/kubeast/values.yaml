@@ -922,9 +922,10 @@ ai:
   causeNoteTurns: false
   # With causeMode: the rules say a cause begins before the symptom and still fails
   # while it goes on, a failure that has ended is written down as an earlier event
-  # and what still fails now is looked for, and an empty log, a Running pod or a
-  # fast span does not rule out a workload whose metric shows throttling or
-  # saturation. A check, cause_ended, notes a failure that ended (a newer revision
+  # while the newest failure and the newest change still in place are read and
+  # that change is weighed as a hypothesis, the change is compared with when the
+  # failing asked about began, and an empty log, a Running pod or a fast span does
+  # not rule out a workload whose metric is out of the ordinary. A check, cause_ended, notes a failure that ended (a newer revision
   # and Ready pods, or its last sign more than five minutes before the latest read).
   # Nothing without causeMode. Off: the prompt and the checks are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
