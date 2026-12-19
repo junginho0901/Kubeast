@@ -1107,6 +1107,8 @@ async def session_chat_stream(
         # then the reading model's answers wait unshown, and one is shown only when it cannot (ai/cause_conclusion.py).
         conclusion = await cause_conclusion.start(service, cause, results_apart=delegated)
         concluding = conclusion is not None and conclusion.runs
+        if concluding and cause is not None and cause_conclusion.TRIGGER == cause_conclusion.ALWAYS:
+            cause.json_asked = False  # ai.causeClosingJson: the chosen model writes the answer, so a note for the reading model's draft checks nothing
         gathered = None  # how many messages the reading model's last answer was written from
         answer_apart = False  # on a subscription, its answer waits for the conclusion outside `parts`
         transcript: list = []  # on a subscription, each draft a note was given for and the note, as the API-key loop keeps them
