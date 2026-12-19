@@ -127,7 +127,7 @@ def test_a_missing_object_is_noted_too_and_a_parsing_one_is_not(monkeypatch):
     turn = a_turn(monkeypatch, AI_CAUSE_CLOSING_JSON="true")
     assert turn.note_before_answer(steps_left=9, draft=GOOD) is None and turn.json_notes == 0
     note = turn.note_before_answer(steps_left=9, draft="It ran out of memory.")
-    assert note and "does not end with the JSON object" in note and turn.json_state == "missing"
+    assert note and "does not end with the JSON the question asks for" in note and turn.json_state == "missing"
 
 
 def test_no_note_without_a_run_left_without_a_draft_or_for_a_question_that_names_no_json(monkeypatch):
