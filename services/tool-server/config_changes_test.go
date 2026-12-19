@@ -55,15 +55,17 @@ func configNames(t *testing.T, out string) []string {
 // Off, whatever k8s-service answers and whatever near_time says, the answer and the request are those of the view
 // without the users, and a near_time no time reads is not refused.
 func TestConfigChanges_OffTheAnswerAndTheRequestAreAsBefore(t *testing.T) {
-	now := time.Now()
-	plain := args{"view": "changes", "namespace": "shop"}
+	now := time.Now().Truncate(time.Second)
+	// the window ends at a whole second, so the requests of two calls cannot differ by a second passing between them
+	until := now.UTC().Format(time.RFC3339)
+	plain := args{"view": "changes", "namespace": "shop", "until_time": until}
 	want, wantAsked := configAnswer(t, "", plain, configReply(now, ""))
 	if strings.Contains(want, "config_in_use") || strings.Contains(want, "from_near_time") {
 		t.Fatalf("off: %s", want)
 	}
 	withoutUsers := strings.Split(configReply(now, ""), `,"config_in_use"`)[0] + "}"
 	for _, value := range []string{"", "false", "0", "no", "t"} {
-		for _, a := range []args{plain, {"view": "changes", "namespace": "shop", "near_time": "not a time"}, {"view": "changes", "namespace": "shop", "near_time": "10m"}} {
+		for _, a := range []args{plain, {"view": "changes", "namespace": "shop", "until_time": until, "near_time": "not a time"}, {"view": "changes", "namespace": "shop", "until_time": until, "near_time": "10m"}} {
 			got, asked := configAnswer(t, value, a, configReply(now, "the pods were not read"))
 			if got != want || asked.URL.RawQuery != wantAsked.URL.RawQuery || asked.URL.Path != wantAsked.URL.Path {
 				t.Errorf("%q %v: %s asked %s", value, a, got, asked.URL)
