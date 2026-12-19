@@ -22,6 +22,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
 import { buildResourceLink } from '@/utils/resourceLink'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { useColorMode } from '@/utils/colorMode'
 import {
@@ -216,6 +217,8 @@ export default function ResourceGraph() {
   const graphErrorDetail = (graphError as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
   const graphErrorReason = typeof graphErrorDetail === 'string' && graphErrorDetail.trim() ? graphErrorDetail.trim() : ''
   const forbiddenKinds = graphData?.forbidden_kinds ?? []
+  // a first read that was refused (403) or did not answer; a graph held from an earlier read stays on screen
+  const graphRefused = !!graphError && !graphData && !!classifyReadFailure(graphError).refused
 
   // Read once when switched on, and on refresh: a Relay read is recorded in the audit log.
   const trafficQuery = useQuery({
@@ -254,7 +257,11 @@ export default function ResourceGraph() {
   // visible_items: 화면에 그려진 노드 중 (1) 검색·필터 통과 + (2) 문제 있는 것 우선,
   // 토큰 한도 안에서 30 개 cap. 사용자가 그래프에 보이는 박스에 대해 묻기 위함.
   const aiSnapshot = useMemo(() => {
-    if (!graphData) return null
+    if (!graphData) {
+      return graphError
+        ? { source: 'base' as const, summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · the read ${graphRefused ? 'was refused' : 'could not be made'}`, data: failureFields('graph', graphError) }
+        : null
+    }
     const totalNodes = totals.nodes
     const totalEdges = totals.edges
     const byKind: Record<string, number> = {}
@@ -325,7 +332,7 @@ export default function ResourceGraph() {
         prometheus_not_answering: metricsDown ?? undefined,
       },
     }
-  }, [graphData, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
+  }, [graphData, graphError, graphRefused, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
 
   useAIContext(aiSnapshot, [aiSnapshot])
   // the box whose drawer is open keeps its lines lit (a stand-in by the end it stands for)
@@ -528,10 +535,12 @@ export default function ResourceGraph() {
             </div>
           </div>
         ) : graphError && !graphData ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid="resource-graph-error">
+          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid={graphRefused ? 'resource-graph-refused' : 'resource-graph-error'}>
             <Info className="w-12 h-12 mb-3" />
             <p className="text-sm">
-              {graphErrorCode && graphErrorReason
+              {graphRefused
+                ? t('common.forbiddenEmpty', { resource: 'Resource Graph', defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
+                : graphErrorCode && graphErrorReason
                 ? t('common.loadErrorEmptyReason', { resource: 'Resource Graph', code: graphErrorCode, reason: graphErrorReason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
                 : graphErrorCode
                 ? t('common.loadErrorEmpty', { resource: 'Resource Graph', code: graphErrorCode, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
