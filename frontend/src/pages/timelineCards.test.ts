@@ -19,7 +19,7 @@ describe('the Timeline Rollouts card', () => {
 
   it('the card and the floating chat read that number', () => {
     const src = readFileSync(fileURLToPath(new URL('./Timeline.tsx', import.meta.url)), 'utf8')
-    expect(src).toContain("value={rolloutsCount(timeline) ?? '-'}")
+    expect(src).toContain("value={rolloutsCount(held) ?? '-'}")
     expect(src).toContain('const totalRollouts = rolloutsCount(timeline)')
   })
 })
