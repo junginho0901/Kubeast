@@ -183,6 +183,16 @@ func TestSyncTeamsWithNoChangeWritesNoRow(t *testing.T) {
 	}
 }
 
+func TestSyncTeamsWithOnlySkippedNamesWritesNoRow(t *testing.T) {
+	// a name too long for a team is skipped at every login: nothing changed, so no row (docs/audit-log-plan.md: a login that changed teams)
+	fs := &fakeTeamStore{res: repository.TeamSyncResult{Skipped: 1}}
+	h, store, user, r := syncCase(config.TeamSyncConfig{}, fs)
+	h.syncTeams(r, user, oidcClaims{HasGroups: true, Groups: []string{"platform", strings.Repeat("가", nameMax+1)}})
+	if fs.calls != 1 || len(store.written) != 0 {
+		t.Fatalf("calls %d rows %d", fs.calls, len(store.written))
+	}
+}
+
 func TestSyncTeamsWithoutKnownGroupsWritesNothing(t *testing.T) {
 	// no groups claim, or a Google lookup that failed: the teams stay as they were
 	fs := &fakeTeamStore{}
