@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAIContext } from '@/hooks/useAIContext'
 import type { PodNodeSummary } from '@/services/api'
 import { nodeCordoned, nodeReadiness } from '@/utils/nodeStatus'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 
 // 플로팅 AI 위젯의 cluster view snapshot. node ready 수 / 주의·오류 pod 수 /
 // pod_by_node top 20 를 표현 (노드 지도 요약에서). 검색 중이면 노드 지도는 검색된 pod 만 세므로
@@ -13,9 +14,14 @@ interface Params {
   summary: PodNodeSummary | undefined
   selectedNamespace: string
   search?: string
+  // the node map's read, when it failed with nothing held: told with its reason, not as a cluster with no pods
+  summaryError?: unknown
 }
 
-export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search = '' }: Params) {
+export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search = '', summaryError }: Params) {
+  if (!summary && summaryError) {
+    return { source: 'base' as const, summary: `cluster view · the read ${classifyReadFailure(summaryError).refused ? 'was refused' : 'could not be made'}`, data: failureFields('map', summaryError) }
+  }
   if (!Array.isArray(nodes) || !summary) return null
   const totalNodes = nodes.length
   const totalPods = summary.all
@@ -55,10 +61,10 @@ export function buildClusterViewSnapshot({ nodes, summary, selectedNamespace, se
   }
 }
 
-export function useClusterAIContext({ nodes, summary, selectedNamespace, search = '' }: Params) {
+export function useClusterAIContext({ nodes, summary, selectedNamespace, search = '', summaryError }: Params) {
   const aiSnapshot = useMemo(
-    () => buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search }),
-    [nodes, summary, selectedNamespace, search],
+    () => buildClusterViewSnapshot({ nodes, summary, selectedNamespace, search, summaryError }),
+    [nodes, summary, selectedNamespace, search, summaryError],
   )
 
   useAIContext(aiSnapshot, [aiSnapshot])
