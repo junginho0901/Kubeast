@@ -33,6 +33,8 @@ type AuthHandler struct {
 	oauth *oauth.Service
 	// listClusterIDs replaces the cluster registry lookup in tests.
 	listClusterIDs func(context.Context) ([]string, error)
+	// teams is where a sign-in's team sync writes; the repository, a fake in tests.
+	teams teamSyncStore
 	// verify replaces security.VerifyPassword in tests, which count the hash checks an answer spends.
 	verify func(password, stored string) bool
 }
@@ -55,5 +57,5 @@ func (h *AuthHandler) checkPassword(password, stored string) bool {
 }
 
 func NewAuthHandler(repo *repository.Repository, jwtMgr *security.JWTManager, cfg config.Config, auditStore audit.Store) *AuthHandler {
-	return &AuthHandler{repo: repo, jwtMgr: jwtMgr, cfg: cfg, auditStore: auditStore, oidc: newOIDCClient(cfg.OIDC)}
+	return &AuthHandler{repo: repo, jwtMgr: jwtMgr, cfg: cfg, auditStore: auditStore, oidc: newOIDCClient(cfg.OIDC), teams: repo}
 }

@@ -356,6 +356,9 @@ type Finding struct {
 	// ranked after the rest.
 	FirstSeen  string `json:"first_seen,omitempty"`
 	Background string `json:"background,omitempty"`
+	// EndedBecause, with the issue check's ended_because (with_ended) only: its object is gone or replaced, so the finding
+	// shows an earlier event.
+	EndedBecause string `json:"ended_because,omitempty"`
 	// Timing, on a failing object's finding with the issue check's timing only (IssueRow.Timing).
 	Timing interface{} `json:"timing,omitempty"`
 
@@ -378,6 +381,9 @@ type CheckResult struct {
 	Findings []Finding
 	NotRun   string
 	Partial  string
+	// Highest and LimitChanges, with the peaks (QueriesPeaks) only: the check's highest values, and the limits that changed.
+	Highest      []Highest
+	LimitChanges []LimitChange
 }
 
 // NotRun names a check that did not run and why.
@@ -416,6 +422,13 @@ type Result struct {
 	NotRun        []NotRun   `json:"not_run"`
 	Partial       []Partial  `json:"partial,omitempty"`
 	StoreQueries  int        `json:"store_queries"`
+	// Highest, with the peaks (with_peaks) only: the highest values of the metric checks under Normal. LimitChanges: the
+	// workloads whose CPU or memory limit changed between the window before and now.
+	Highest      []Highest     `json:"highest,omitempty"`
+	LimitChanges []LimitChange `json:"limit_changes,omitempty"`
+	// CutByCheck, with the peaks only: for each check, how many of its findings were ranked below MaxFindings and are not
+	// listed. A check with a finding is not under Normal, so without this a check whose findings are all cut is nowhere.
+	CutByCheck map[string]int `json:"findings_cut_by_check,omitempty"`
 	// CallOrder: how the call graph ordered the findings of the namespace's failing workloads, present only when it was
 	// asked (features.callGraph on and findings on two workloads or more).
 	CallOrder *CallOrderNote `json:"call_order,omitempty"`
@@ -573,7 +586,9 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 		}
 		if anomalous == 0 {
 			out.Normal = append(out.Normal, check)
+			out.Highest = append(out.Highest, r.Highest...)
 		}
+		out.LimitChanges = append(out.LimitChanges, r.LimitChanges...)
 		if r.Partial != "" {
 			out.Partial = append(out.Partial, Partial{Check: check, Reason: r.Partial})
 		}
@@ -589,6 +604,9 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	if onset != nil {
 		out.SymptomStart, out.BackgroundNote = onset.mark(found)
 		tier = backgroundLast(tier)
+	} else if hasEnded(found) {
+		out.BackgroundNote = BackgroundNote
+		tier = backgroundLast(tier)
 	}
 	rank(found, tier)
 	if order != nil {
@@ -601,6 +619,10 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	}
 	out.FindingsTotal = len(found)
 	if len(found) > MaxFindings {
+		out.CutByCheck = map[string]int{}
+		for _, f := range found[MaxFindings:] {
+			out.CutByCheck[f.Check]++
+		}
 		found = found[:MaxFindings]
 	}
 	out.Findings = append(out.Findings, found...)

@@ -423,3 +423,14 @@ def test_floating_page_context_keeps_a_secret_describe_out_of_the_prompt():
     prompt = build_context_prompt(ctx, "default")
     assert _BRACE_VALUE not in prompt, prompt
     assert '"data_keys":["conf"]' in prompt and '"team":"shop"' in prompt and "last-applied-configuration" in prompt, prompt
+
+
+def test_url_password_masked_before_is_not_counted_again():
+    o = Options()
+    once, st = redact_text("postgres://u:hunter2@h/db", o)
+    assert once == "postgres://u:<REDACTED:password>@h/db" and st.kinds == {"url_credentials": 1}
+    again, st = redact_text(once, o)
+    assert again == once and st.count == 0 and not st.kinds
+    both, st = redact_text(once + " and mysql://v:s3cret@h2/x " + once, o)
+    assert both == once + " and mysql://v:<REDACTED:password>@h2/x " + once
+    assert st.kinds == {"url_credentials": 1}

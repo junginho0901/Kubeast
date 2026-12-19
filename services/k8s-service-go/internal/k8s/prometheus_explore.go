@@ -178,10 +178,13 @@ func (src *promSource) matchParam(sel string) (string, error) {
 	}
 	scopedStore := src.ext != nil && src.ext.labelValue != ""
 	if sel == "" {
-		if !scopedStore {
+		if !scopedStore && len(src.namespaces) == 0 {
 			return "", nil
 		}
-		return fmt.Sprintf(`{%s=%q}`, PrometheusClusterLabelName(), src.ext.labelValue), nil
+		sel = "{" + promNamespaceLabel + `=~".+"}`
+		if scopedStore {
+			sel = fmt.Sprintf(`{%s=%q}`, PrometheusClusterLabelName(), src.ext.labelValue)
+		}
 	}
 	return src.scoped(sel)
 }

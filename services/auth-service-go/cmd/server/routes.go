@@ -133,6 +133,8 @@ func protectedAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, roleHan
 	r.Post("/admin/roles", roleHandler.CreateRole)
 	r.Put("/admin/roles/{id}", roleHandler.UpdateRole)
 	r.Delete("/admin/roles/{id}", roleHandler.DeleteRole)
+	r.Get("/admin/organizations", authHandler.AdminListOrganizations)
+	r.Get("/admin/organizations/{id}/members", authHandler.AdminListTeamMembers)
 	r.Post("/admin/organizations", authHandler.AdminCreateOrganization)
 	r.Delete("/admin/organizations/{id}", authHandler.AdminDeleteOrganization)
 	r.Get("/admin/audit-logs", authHandler.AdminListAuditLogs)

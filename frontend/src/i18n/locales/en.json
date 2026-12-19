@@ -154,6 +154,21 @@
       "tls": {
         "expiry": "TLS certificate expiry"
       },
+      "reliability": {
+        "single-replica": "Workloads with one replica",
+        "no-readiness-probe": "Serving containers without a readiness probe",
+        "terminating-stuck": "Pods stuck terminating",
+        "service-no-endpoints": "Services that select no pod",
+        "ingress-backend-missing": "Ingresses sending to a Service that does not exist",
+        "no-pdb": "Workloads with spare replicas and no PodDisruptionBudget",
+        "no-topology-spread": "Three or more replicas with no spread constraint of their own across nodes or zones"
+      },
+      "efficiency": {
+        "orphan-configmap": "ConfigMaps nothing names",
+        "orphan-secret": "Secrets nothing names",
+        "pv-released": "Released or failed PersistentVolumes",
+        "pvc-unused": "Bound PersistentVolumeClaims no pod uses"
+      },
       "upgrade": {
         "removed-api": {
           "helm": "Removed APIs in Helm release manifests",
@@ -235,6 +250,17 @@
       "kubeProxyIPVS": "kube-proxy runs in ipvs mode, deprecated since v1.35: move to nftables (or iptables) before it is removed",
       "serviceExternalIPs": "uses spec.externalIPs ({{ips}}), deprecated in v1.36: prefer a LoadBalancer or Ingress",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 object: v1.37 drops the version — delete or recreate it as v1alpha3/v1beta1 before upgrading",
+      "noPDB": "no PodDisruptionBudget selects its pods: a drain may take every replica at once",
+      "noTopologySpread": "three or more replicas with no topology spread constraint or pod anti-affinity of their own: only the scheduler's soft default spread applies",
+      "orphanConfigMap": "no pod, workload template, CronJob or Ingress names it",
+      "orphanSecret": "no pod, workload template, CronJob or Ingress names it",
+      "singleReplica": "one replica: a drain or a node loss takes the workload down",
+      "noReadinessProbe": "no readinessProbe on a container that serves a port: {{containers}}",
+      "terminatingStuck": "still terminating, more than {{after}} past its grace period ({{node}})",
+      "serviceNoEndpoints": "its selector matches no pod",
+      "ingressBackendMissing": "backend Service does not exist: {{services}}",
+      "pvReleased": "phase {{phase}}, reclaim policy {{policy}}: the volume is kept and costs storage",
+      "pvcUnused": "bound and mounted by no pod: its volume is kept and costs storage",
       "nodeCgroupV1": "OS image {{os}} usually runs cgroup v1, which a v1.35+ kubelet refuses to start on by default (failCgroupV1): check with `stat -fc %T /sys/fs/cgroup/` on the node",
       "gitRepoVolume": "volume {{volume}} is a gitRepo volume, disabled by default in v1.36: clone in an init container instead"
     },
@@ -456,6 +482,7 @@
     "namespaces": "Namespaces",
     "nodes": "Nodes",
     "resourceGraph": "Resource Graph",
+    "networkPath": "Network Path",
     "timeline": "Change History",
     "advancedSearch": "Advanced Search",
     "pods": "Pods",
@@ -2086,6 +2113,75 @@
     "redacted": "Peers in namespaces whose pods you cannot list show their namespace and address only.",
     "source": "Measured by the Network Flow Monitor agent on each node over the last {{w}}, monitor {{monitor}}. A connection measured at both ends is listed once, as the end that opened it measured it."
   },
+  "networkPath": {
+    "intro": "Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.",
+    "kind": "Start from",
+    "namespace": "Namespace",
+    "name": "Name",
+    "port": "Service port (optional)",
+    "from": "Sender pods (optional)",
+    "trace": "Trace",
+    "truncated": "Only the first legs are shown.",
+    "noLegs": "Nothing to follow from here.",
+    "unevaluated": "Policies of other kinds exist here and are not read: {{kinds}}.",
+    "status": {
+      "ok": "Ok",
+      "broken": "Broken",
+      "blocked": "Blocked",
+      "unknown": "Unknown",
+      "not_visible": "Not visible"
+    },
+    "result": {
+      "reachable": "Reachable",
+      "broken": "Broken",
+      "unknown": "Unknown"
+    },
+    "code": {
+      "forbidden": "You cannot read this object.",
+      "outside_grant": "This namespace is outside your grant.",
+      "ingress_class_not_found": "The IngressClass {{class}} does not exist.",
+      "backend_kind_unsupported": "A backend that is not a Service is not followed.",
+      "backend_port_missing": "The backend names no port.",
+      "service_not_found": "The Service does not exist.",
+      "service_port_missing": "The Service has no port {{port}}.",
+      "external_name": "ExternalName Service: it points to {{external_name}}, not to pods.",
+      "no_ready_endpoints": "No ready endpoint ({{ready}} ready, {{not_ready}} not ready).",
+      "gateway_not_found": "The Gateway does not exist.",
+      "gateway_not_accepted": "The Gateway is not accepted: {{reason}}.",
+      "gateway_not_programmed": "The Gateway is not programmed: {{reason}}.",
+      "listener_not_found": "The Gateway has no listener {{section}}.",
+      "listener_protocol_mismatch": "No HTTP or HTTPS listener takes this route.",
+      "route_not_allowed": "The listener does not allow routes of this namespace or kind.",
+      "hostname_no_match": "The route hostnames do not overlap the listener hostname {{listener_hostname}}.",
+      "route_not_accepted": "The Gateway did not accept the route: {{reason}}.",
+      "listener_not_accepted": "The Gateway did not accept listener {{listener}}: {{reason}}.",
+      "listener_not_programmed": "Listener {{listener}} is not programmed: {{reason}}.",
+      "listener_not_resolvedrefs": "Listener {{listener}} has unresolved references: {{reason}}.",
+      "listener_conflicted": "Listener {{listener}} conflicts with another listener: {{reason}}.",
+      "listener_status_missing": "The controller has not reported on listener {{listener}} yet.",
+      "listener_namespace_unreadable": "The listener selects namespaces by label and you cannot read the labels of {{namespace}}.",
+      "route_status_missing": "No controller has reported on this route yet.",
+      "route_no_parents": "The route names no parent Gateway.",
+      "parent_kind_unsupported": "A parent that is not a Gateway is not followed.",
+      "reference_not_permitted": "No ReferenceGrant in this namespace lets routes of {{route_namespace}} reach it.",
+      "netpol_not_isolated": "No policy isolates these pods: every sender is allowed.",
+      "netpol_isolated_name_sender": "Isolated by {{policies}}. Name the sender (From) to decide.",
+      "netpol_denied": "NetworkPolicy denies {{from}} to reach this Service.",
+      "netpol_denied_some": "NetworkPolicy denies {{from}} on some ports or pods.",
+      "netpol_unknown": "NetworkPolicy cannot decide it from the objects (the network plugin does).",
+      "netpol_no_pods": "No backend pod to check.",
+      "check_failed": "The check could not be made: {{error}}.",
+      "allowed_by": "Allowed by {{allowed_by}}."
+    },
+    "note": {
+      "ingress_no_address": "The Ingress has no address yet.",
+      "routes_unreadable": "You cannot list {{kind}} objects, so routes of that kind are missing.",
+      "no_routes_attached": "No route you can read is attached to this Gateway.",
+      "route_refs_unresolved": "Route {{route}} reports unresolved references ({{reason}}); only the backends with a missing or refused reference stop.",
+      "routes_list_capped": "More {{kind}} objects exist than were read; some routes may be missing.",
+      "weight_zero": "A backend of route {{route}} has weight 0 and gets no traffic: {{backend}}."
+    }
+  },
   "netpolCheck": {
     "open": "Check a connection",
     "title": "Check a connection",
@@ -2487,7 +2583,19 @@
         "horizontalpodautoscaler": "HorizontalPodAutoscaler",
         "persistentvolumeclaim": "PVC",
         "pod": "Pod",
+        "missingreference": "Missing references",
         "collector": "Collection"
+      },
+      "groupBy": "Group by",
+      "topic": {
+        "scheduling": "Scheduling",
+        "missing_ref": "Missing references",
+        "condition": "Operator conditions",
+        "workload": "Workloads",
+        "storage": "Storage",
+        "autoscaling": "Autoscaling",
+        "node": "Nodes",
+        "other": "Other"
       },
       "severity": {
         "critical": "CRITICAL",
@@ -3207,7 +3315,8 @@
       "subtitle": "Choose the console colors. The choice is kept in this browser.",
       "default": "Default",
       "dark": "Dark",
-      "light": "Light"
+      "light": "Light",
+      "contrast": "High contrast"
     },
     "password": {
       "changed": "Password updated.",
@@ -3932,6 +4041,18 @@
     "jobStarted": "Started",
     "jobDuration": "Duration"
   },
+  "revisionDiff": {
+    "loading": "Reading the revisions...",
+    "failed": "The revisions could not be compared. Kubernetes keeps only the newest ones (revisionHistoryLimit), and reading them needs your list permission on ReplicaSets or ControllerRevisions.",
+    "heading": "Pod template: revision {{from}} to revision {{to}}",
+    "identical": "The two pod templates are the same.",
+    "truncated": "The diff is cut at 256 KiB.",
+    "tooLarge": "The two pod templates differ in too many lines to compare, so no diff is made.",
+    "maskedOnly": "The two pod templates differ only in a masked value, so no difference can be shown.",
+    "notKept": "The revision before this one is no longer kept, or this is the first one.",
+    "masked": "Environment variable values are not shown; a changed one reads \"<REDACTED:changed>\".",
+    "rollbackChanges": "What this rollback changes:"
+  },
   "rollback": {
     "title": "Rollback",
     "selectRevision": "Select a revision to rollback to",
@@ -3981,6 +4102,8 @@
     }
   },
   "timeline": {
+    "showChanges": "Show changes from the revision before",
+    "hideChanges": "Hide changes",
     "title": "Change History",
     "subtitle": "View K8s events and resource changes in chronological order.",
     "selectNamespace": "Select Namespace",
@@ -4029,10 +4152,15 @@
     "empty": "No items registered.",
     "deleteConfirm": "Delete team \"{{name}}\"?",
     "deleteDialogTitle": "Delete team",
+    "deleteSsoConfirm": "Delete the SSO team \"{{name}}\"? A member who signs in again gets a new team of the same name.",
     "deleteTitle": "Delete",
     "viewMembers": "View members",
     "teamMembers": "Team members",
     "noMembers": "No members in this organization.",
+    "sso": "SSO",
+    "ssoTitle": "Made from the sign-in group {{group}}",
+    "groupValue": "Sign-in group: {{group}}",
+    "membersError": "Could not read the members: {{reason}}",
     "close": "Close",
     "col": {
       "name": "Name",

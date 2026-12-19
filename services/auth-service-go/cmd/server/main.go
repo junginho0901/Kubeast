@@ -76,6 +76,9 @@ func main() {
 		slog.Error("invalid configuration", "error", err)
 		os.Exit(1)
 	}
+	if problem := cfg.DisableUnusableTeamSync(); problem != "" {
+		slog.Error("teams from sign-in groups are off: "+problem, "setting", "auth.oidc.teamSync")
+	}
 
 	// The signing key comes before the database, so a start it stops has changed nothing there and its reason is in the
 	// first lines of the log. A run of the migrations alone signs nothing and has no key mounted.

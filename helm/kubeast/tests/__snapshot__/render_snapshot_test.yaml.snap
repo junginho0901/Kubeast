@@ -130,6 +130,7 @@ AI chats kept 180 days:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -139,6 +140,7 @@ AI chats kept 180 days:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -153,6 +155,7 @@ AI chats kept 180 days:
       MIGRATIONS_MODE: startup
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -172,6 +175,7 @@ AI chats kept 180 days:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -191,6 +195,7 @@ AI chats kept 180 days:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -226,7 +231,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: auth-service
         spec:
@@ -365,7 +370,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: ai-service
         spec:
@@ -531,7 +536,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: k8s-service
         spec:
@@ -727,7 +732,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: session-service
         spec:
@@ -924,7 +929,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: tool-server
         spec:
@@ -1073,7 +1078,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 89760fe7b15bb31c0982c62b8eda06264121b7a32251423b5f823b7db2c78925
+            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
           labels:
             app: model-config-controller-go
         spec:
@@ -3589,6 +3594,7 @@ AI off:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -3598,6 +3604,7 @@ AI off:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -3612,6 +3619,7 @@ AI off:
       MIGRATIONS_MODE: startup
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -3631,6 +3639,7 @@ AI off:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -3650,6 +3659,7 @@ AI off:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -3685,7 +3695,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 4e8aaf548a979136028ed659fa90eeaabdee1f07bb039249d1aa93dc2cd386be
+            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
           labels:
             app: auth-service
         spec:
@@ -3824,7 +3834,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 4e8aaf548a979136028ed659fa90eeaabdee1f07bb039249d1aa93dc2cd386be
+            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
           labels:
             app: k8s-service
         spec:
@@ -4020,7 +4030,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: 4e8aaf548a979136028ed659fa90eeaabdee1f07bb039249d1aa93dc2cd386be
+            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
           labels:
             app: session-service
         spec:
@@ -6229,6 +6239,7 @@ Secrets of your own:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -6238,6 +6249,7 @@ Secrets of your own:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -6252,6 +6264,7 @@ Secrets of your own:
       MIGRATIONS_MODE: startup
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -6271,6 +6284,7 @@ Secrets of your own:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -6290,6 +6304,7 @@ Secrets of your own:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -6325,7 +6340,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: auth-service
         spec:
@@ -6464,7 +6479,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: ai-service
         spec:
@@ -6630,7 +6645,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: k8s-service
         spec:
@@ -6824,7 +6839,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: session-service
         spec:
@@ -7021,7 +7036,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: tool-server
         spec:
@@ -7168,7 +7183,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 0ce4cdb4dfe52c6aa6e23e3f3e53c7f8a2d7cc34aa979a921cd39273e31e86c3
+            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
           labels:
             app: model-config-controller-go
         spec:
@@ -9570,6 +9585,7 @@ ci module on:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -9579,6 +9595,7 @@ ci module on:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -9594,6 +9611,7 @@ ci module on:
       MODULES_ON: ci
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -9613,6 +9631,7 @@ ci module on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -9632,6 +9651,7 @@ ci module on:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -9667,7 +9687,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: auth-service
         spec:
@@ -9806,7 +9826,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: ai-service
         spec:
@@ -9972,7 +9992,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: k8s-service
         spec:
@@ -10168,7 +10188,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: session-service
         spec:
@@ -10365,7 +10385,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: tool-server
         spec:
@@ -10514,7 +10534,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: 6876b91f8cc532129da2bf19cfcb3c9a1d620bd5b28e3e0369182f34034994cb
+            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
           labels:
             app: model-config-controller-go
         spec:
@@ -13030,6 +13050,7 @@ dashboards module on:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -13039,6 +13060,7 @@ dashboards module on:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -13054,6 +13076,7 @@ dashboards module on:
       MODULES_ON: dashboards
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -13073,6 +13096,7 @@ dashboards module on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -13092,6 +13116,7 @@ dashboards module on:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -13127,7 +13152,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: auth-service
         spec:
@@ -13266,7 +13291,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: ai-service
         spec:
@@ -13432,7 +13457,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: k8s-service
         spec:
@@ -13628,7 +13653,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: session-service
         spec:
@@ -13825,7 +13850,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: tool-server
         spec:
@@ -13974,7 +13999,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 0a91cc07b897870d0cbaf3378da093e4565bd5440b9ad05ac031cb1613f5bc17
+            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
           labels:
             app: model-config-controller-go
         spec:
@@ -16490,6 +16515,7 @@ defaults:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -16499,6 +16525,7 @@ defaults:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -16513,6 +16540,7 @@ defaults:
       MIGRATIONS_MODE: startup
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -16532,6 +16560,7 @@ defaults:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -16551,6 +16580,7 @@ defaults:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -16586,7 +16616,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: auth-service
         spec:
@@ -16725,7 +16755,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: ai-service
         spec:
@@ -16891,7 +16921,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: k8s-service
         spec:
@@ -17087,7 +17117,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: session-service
         spec:
@@ -17284,7 +17314,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: tool-server
         spec:
@@ -17433,7 +17463,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: model-config-controller-go
         spec:
@@ -19949,6 +19979,7 @@ deploy module on:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -19958,6 +19989,7 @@ deploy module on:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -19973,6 +20005,7 @@ deploy module on:
       MODULES_ON: deploy
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -19992,6 +20025,7 @@ deploy module on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -20011,6 +20045,7 @@ deploy module on:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -20046,7 +20081,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: auth-service
         spec:
@@ -20185,7 +20220,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: ai-service
         spec:
@@ -20351,7 +20386,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: k8s-service
         spec:
@@ -20547,7 +20582,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: session-service
         spec:
@@ -20744,7 +20779,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: tool-server
         spec:
@@ -20893,7 +20928,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 652f434d42b34de288f41567ad4a03ec65a2b0ab9ea2b1ab8c3162c3a9bf359b
+            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
           labels:
             app: model-config-controller-go
         spec:
@@ -23409,6 +23444,7 @@ streams on:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -23418,6 +23454,7 @@ streams on:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -23432,6 +23469,7 @@ streams on:
       MIGRATIONS_MODE: startup
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -23451,6 +23489,7 @@ streams on:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -23470,6 +23509,7 @@ streams on:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server,k8s-service-stream
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -23505,7 +23545,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: auth-service
         spec:
@@ -23644,7 +23684,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: ai-service
         spec:
@@ -23810,7 +23850,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: k8s-service
         spec:
@@ -24006,7 +24046,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: k8s-service-stream
         spec:
@@ -24204,7 +24244,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: session-service
         spec:
@@ -24401,7 +24441,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: tool-server
         spec:
@@ -24550,7 +24590,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: e47e01fc7e8fd3d2565a7cd2e01d1dc7c7e74b2d7a0fddc9edd85434a65ea67e
+            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
           labels:
             app: model-config-controller-go
         spec:
@@ -27160,6 +27200,7 @@ two pods of each service:
       HYGIENE_ENABLED: "true"
       HYGIENE_EXCLUDE_NAMESPACES: kube-system,kube-public,kube-node-lease
       HYGIENE_INTERVAL_DAYS: "30"
+      HYGIENE_RELIABILITY_CHECKS: "false"
       HYGIENE_TLS_CRITICAL_DAYS: "7"
       HYGIENE_TLS_WARN_DAYS: "30"
       IMPERSONATION_CUSTOM_ROLES: ""
@@ -27169,6 +27210,7 @@ two pods of each service:
       IN_PLACE_RESIZE_ENABLED: "true"
       INVESTIGATOR_TOKEN_MINUTES: "10"
       ISSUES_EVENT_WINDOW_MINUTES: "60"
+      ISSUES_WIDER: "false"
       JWT_AUDIENCE: kubeast
       JWT_EXPIRES_MINUTES: "15"
       JWT_ISSUER: kubeast-auth
@@ -27183,6 +27225,7 @@ two pods of each service:
       MIGRATIONS_MODE: startup
       NETWORK_FLOW_MONITOR_ENABLED: "false"
       NETWORK_FLOWS_ENABLED: "false"
+      NETWORK_PATH_ENABLED: "false"
       NODE_NEIGHBORS_BUSIEST_CPU: "false"
       NODE_NEIGHBORS_ENABLED: "false"
       NODE_SHELL_ENABLED: "false"
@@ -27202,6 +27245,7 @@ two pods of each service:
       PROMETHEUS_CLUSTER_LABEL: cluster
       PROMETHEUS_DISCOVER: "true"
       PROMETHEUS_ENABLED: "false"
+      PROMETHEUS_NAMESPACE_SCOPED_READS: "false"
       PROMETHEUS_SERVICE: ""
       PROMETHEUS_URL: ""
       REDACTION_DISABLE: ""
@@ -27221,6 +27265,7 @@ two pods of each service:
       SETUP_KUBECONFIG_SECRET: k8s-kubeconfig
       SETUP_NAMESPACE: kubeast
       SETUP_RESTART_DEPLOYMENTS: k8s-service,tool-server
+      TIMELINE_DIFF_ENABLED: "false"
       TOOL_SERVER_URL: http://tool-server:8086
       TOOL_SERVER_USE_INCLUSTER: "false"
       TRACE_STORE_ENABLED: "false"
@@ -27256,7 +27301,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: auth-service
         spec:
@@ -27395,7 +27440,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: ai-service
         spec:
@@ -27561,7 +27606,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: k8s-service
         spec:
@@ -27757,7 +27802,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: session-service
         spec:
@@ -27954,7 +27999,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: tool-server
         spec:
@@ -28103,7 +28148,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: cd1ad21c2e07edd4d7b68e62b543b2ef726e7f97d62149d8394f206c7393fb39
+            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
           labels:
             app: model-config-controller-go
         spec:

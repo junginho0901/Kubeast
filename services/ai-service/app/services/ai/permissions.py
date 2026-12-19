@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 from app.security import DEFAULT_CLUSTER, decode_access_token
 from app.services.ai import screen_permissions
 from app.services.ai.masked_writes import masked_write_refusal
+from app.services.switch import env_on
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
 
 if TYPE_CHECKING:
@@ -242,6 +243,12 @@ KUBEAST_RECORD_TOOLS = frozenset({"audit_search", "access_review", "ai_usage", "
 # Tool-server's handler or k8s-service's route keeps these inside the grant, so they pass without naming a namespace.
 NAMESPACE_AWARE_TOOLS = frozenset({"k8s_find_resource", "issues", "cost", "gitops_status", "storage_summary", "timeline", "gpu", "get_cluster_overview"})
 
+# With the switch (chart features.prometheus.namespaceScopedReads) k8s-service adds the grant's namespaces to every
+# selector of a limited caller's Prometheus read, so these three pass without a namespace, as NAMESPACE_AWARE_TOOLS do.
+# Rules, targets and the alert store name no namespace and stay in CLUSTER_WIDE_TOOLS (tool-server keeps the same list).
+PROMETHEUS_NAMESPACE_SCOPED_READS_ENV = "PROMETHEUS_NAMESPACE_SCOPED_READS"
+PROMETHEUS_NAMESPACE_NARROWED_TOOLS = frozenset({"prometheus_query", "prometheus_metrics", "prometheus_labels"})
+
 # API schema or Kubeast's own list of clusters, not object data: a screen answers a grant limited to namespaces too.
 NAMESPACE_FREE_TOOLS = frozenset({"k8s_explain", "clusters_list"})
 
@@ -257,14 +264,15 @@ def namespace_scope_error(token, cluster: str, function_name: str, args: Dict) -
     listed = ", ".join(scope)
     if function_name in KUBEAST_RECORD_TOOLS and all(token.has_permission(p) for p in screen_permissions.app_permissions(function_name) or ["*"]):
         return None
-    if function_name in CLUSTER_WIDE_TOOLS:
+    narrowed = function_name in PROMETHEUS_NAMESPACE_NARROWED_TOOLS and env_on(PROMETHEUS_NAMESPACE_SCOPED_READS_ENV)
+    if function_name in CLUSTER_WIDE_TOOLS and not narrowed:
         return f"forbidden: {function_name} spans the cluster; your grant on {cluster} is limited to namespaces {listed}"
     # The handlers read this flag before the namespace, so an own namespace beside it says nothing.
     all_namespaces = (args or {}).get("all_namespaces")
     if all_namespaces.strip().lower() == "true" if isinstance(all_namespaces, str) else bool(all_namespaces):
         return f"forbidden: all_namespaces spans the cluster; your grant on {cluster} is limited to namespaces {listed}"
     ns = str((args or {}).get("namespace") or "").strip()
-    if not ns and function_name in NAMESPACE_AWARE_TOOLS:
+    if not ns and (function_name in NAMESPACE_AWARE_TOOLS or narrowed):
         return None
     if not ns:
         return f"forbidden: namespace is required; your grant on {cluster} is limited to namespaces {listed}"

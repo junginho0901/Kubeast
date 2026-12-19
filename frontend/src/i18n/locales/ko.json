@@ -154,6 +154,21 @@
       "tls": {
         "expiry": "TLS 인증서 만료"
       },
+      "reliability": {
+        "single-replica": "replica가 하나인 워크로드",
+        "no-readiness-probe": "readiness probe 없이 포트를 여는 컨테이너",
+        "terminating-stuck": "종료에서 멈춘 Pod",
+        "service-no-endpoints": "고르는 Pod가 없는 Service",
+        "ingress-backend-missing": "없는 Service로 보내는 Ingress",
+        "no-pdb": "여분 replica가 있는데 PodDisruptionBudget이 없는 워크로드",
+        "no-topology-spread": "replica 3개 이상인데 자체 Node·zone 분산 설정이 없는 워크로드"
+      },
+      "efficiency": {
+        "orphan-configmap": "어디서도 이름을 부르지 않는 ConfigMap",
+        "orphan-secret": "어디서도 이름을 부르지 않는 Secret",
+        "pv-released": "Released 또는 Failed 상태의 PersistentVolume",
+        "pvc-unused": "어떤 Pod도 쓰지 않는 Bound PersistentVolumeClaim"
+      },
       "upgrade": {
         "removed-api": {
           "helm": "Helm 릴리스에 남은 제거 API",
@@ -235,6 +250,17 @@
       "kubeProxyIPVS": "kube-proxy가 ipvs 모드로 동작 (v1.35부터 폐기): 제거되기 전에 nftables(또는 iptables)로 옮기세요",
       "serviceExternalIPs": "spec.externalIPs 사용 ({{ips}}), v1.36 폐기: LoadBalancer나 Ingress를 쓰세요",
       "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 객체: v1.37이 이 버전을 없앱니다 — 업그레이드 전에 v1alpha3/v1beta1로 다시 만드세요",
+      "noPDB": "이 Pod를 고르는 PodDisruptionBudget이 없습니다. drain이 한 번에 모든 replica를 내릴 수 있습니다.",
+      "noTopologySpread": "replica가 3개 이상인데 자체 topology spread constraint도 pod anti-affinity도 없습니다. 스케줄러의 기본 분산(soft)만 적용됩니다.",
+      "orphanConfigMap": "어떤 Pod, 워크로드 template, CronJob, Ingress도 이름을 부르지 않습니다.",
+      "orphanSecret": "어떤 Pod, 워크로드 template, CronJob, Ingress도 이름을 부르지 않습니다.",
+      "singleReplica": "replica가 하나입니다. drain이나 Node 장애가 나면 워크로드가 내려갑니다.",
+      "noReadinessProbe": "포트를 여는 컨테이너에 readinessProbe가 없습니다: {{containers}}",
+      "terminatingStuck": "유예 시간이 끝난 뒤 {{after}} 넘게 종료되지 않고 있습니다 ({{node}})",
+      "serviceNoEndpoints": "selector가 고르는 Pod가 없습니다.",
+      "ingressBackendMissing": "backend Service가 없습니다: {{services}}",
+      "pvReleased": "phase {{phase}}, reclaim policy {{policy}}: 볼륨이 남아 저장 비용이 듭니다.",
+      "pvcUnused": "Bound 상태인데 어떤 Pod도 마운트하지 않습니다. 볼륨이 남아 저장 비용이 듭니다.",
       "nodeCgroupV1": "OS 이미지 {{os}}는 보통 cgroup v1을 씁니다. v1.35+ kubelet은 기본값(failCgroupV1)으로 그 위에서 시작을 거부합니다. Node에서 `stat -fc %T /sys/fs/cgroup/`로 확인하세요.",
       "gitRepoVolume": "볼륨 {{volume}}이 gitRepo 볼륨 (v1.36 기본 비활성): init 컨테이너에서 clone하세요"
     },
@@ -454,6 +480,7 @@
     "namespaces": "Namespaces",
     "nodes": "Nodes",
     "resourceGraph": "Resource Graph",
+    "networkPath": "Network Path",
     "timeline": "Change History",
     "advancedSearch": "Advanced Search",
     "pods": "Pods",
@@ -2079,6 +2106,75 @@
     "redacted": "Pod를 볼 수 없는 Namespace의 상대는 Namespace와 주소만 보입니다.",
     "source": "각 Node의 Network Flow Monitor 에이전트가 최근 {{w}} 동안 잰 값입니다(모니터 {{monitor}}). 양쪽 끝에서 잰 연결은 연결을 연 쪽에서 잰 한 줄로 보여 줍니다."
   },
+  "networkPath": {
+    "intro": "Ingress, Gateway, 라우트, Service에서 파드까지 객체를 따라가고 NetworkPolicy를 확인합니다. 객체만 읽으며 패킷은 보내지 않습니다.",
+    "kind": "시작점",
+    "namespace": "네임스페이스",
+    "name": "이름",
+    "port": "Service 포트(선택)",
+    "from": "보내는 파드(선택)",
+    "trace": "추적",
+    "truncated": "앞쪽 경로만 보여 줍니다.",
+    "noLegs": "여기서 따라갈 것이 없습니다.",
+    "unevaluated": "다른 종류의 정책이 있고 읽지 않았습니다: {{kinds}}.",
+    "status": {
+      "ok": "정상",
+      "broken": "끊김",
+      "blocked": "차단",
+      "unknown": "알 수 없음",
+      "not_visible": "볼 수 없음"
+    },
+    "result": {
+      "reachable": "닿음",
+      "broken": "끊김",
+      "unknown": "알 수 없음"
+    },
+    "code": {
+      "forbidden": "이 객체를 읽을 권한이 없습니다.",
+      "outside_grant": "이 네임스페이스는 부여된 범위 밖입니다.",
+      "ingress_class_not_found": "IngressClass {{class}}가 없습니다.",
+      "backend_kind_unsupported": "Service가 아닌 백엔드는 따라가지 않습니다.",
+      "backend_port_missing": "백엔드에 포트가 없습니다.",
+      "service_not_found": "Service가 없습니다.",
+      "service_port_missing": "Service에 포트 {{port}}가 없습니다.",
+      "external_name": "ExternalName Service: 파드가 아니라 {{external_name}}를 가리킵니다.",
+      "no_ready_endpoints": "준비된 엔드포인트가 없습니다(준비됨 {{ready}}, 준비 안 됨 {{not_ready}}).",
+      "gateway_not_found": "Gateway가 없습니다.",
+      "gateway_not_accepted": "Gateway가 수락되지 않았습니다: {{reason}}.",
+      "gateway_not_programmed": "Gateway가 프로그래밍되지 않았습니다: {{reason}}.",
+      "listener_not_found": "Gateway에 리스너 {{section}}가 없습니다.",
+      "listener_protocol_mismatch": "이 라우트를 받는 HTTP·HTTPS 리스너가 없습니다.",
+      "route_not_allowed": "리스너가 이 네임스페이스나 종류의 라우트를 허용하지 않습니다.",
+      "hostname_no_match": "라우트 호스트명이 리스너 호스트명 {{listener_hostname}}와 겹치지 않습니다.",
+      "route_not_accepted": "Gateway가 라우트를 수락하지 않았습니다: {{reason}}.",
+      "listener_not_accepted": "Gateway가 리스너 {{listener}}를 수락하지 않았습니다: {{reason}}.",
+      "listener_not_programmed": "리스너 {{listener}}가 프로그래밍되지 않았습니다: {{reason}}.",
+      "listener_not_resolvedrefs": "리스너 {{listener}}에 해석되지 않은 참조가 있습니다: {{reason}}.",
+      "listener_conflicted": "리스너 {{listener}}가 다른 리스너와 충돌합니다: {{reason}}.",
+      "listener_status_missing": "아직 어떤 컨트롤러도 리스너 {{listener}}를 보고하지 않았습니다.",
+      "listener_namespace_unreadable": "리스너가 레이블로 네임스페이스를 고르는데 {{namespace}}의 레이블을 읽을 수 없습니다.",
+      "route_status_missing": "아직 어떤 컨트롤러도 이 라우트를 보고하지 않았습니다.",
+      "route_no_parents": "라우트에 부모 Gateway가 없습니다.",
+      "parent_kind_unsupported": "Gateway가 아닌 부모는 따라가지 않습니다.",
+      "reference_not_permitted": "이 네임스페이스에 {{route_namespace}}의 라우트를 허용하는 ReferenceGrant가 없습니다.",
+      "netpol_not_isolated": "이 파드를 격리하는 정책이 없습니다: 모든 보내는 쪽이 허용됩니다.",
+      "netpol_isolated_name_sender": "{{policies}}가 격리합니다. 보내는 쪽(From)을 적으면 판정합니다.",
+      "netpol_denied": "NetworkPolicy가 {{from}}의 이 Service 접근을 막습니다.",
+      "netpol_denied_some": "NetworkPolicy가 {{from}}의 일부 포트나 파드 접근을 막습니다.",
+      "netpol_unknown": "객체만으로는 NetworkPolicy가 정해지지 않습니다(네트워크 플러그인이 정합니다).",
+      "netpol_no_pods": "확인할 백엔드 파드가 없습니다.",
+      "check_failed": "확인하지 못했습니다: {{error}}.",
+      "allowed_by": "{{allowed_by}}가 허용합니다."
+    },
+    "note": {
+      "ingress_no_address": "Ingress에 아직 주소가 없습니다.",
+      "routes_unreadable": "{{kind}} 목록을 읽을 권한이 없어 그 종류의 라우트가 빠집니다.",
+      "no_routes_attached": "읽을 수 있는 라우트 중 이 Gateway에 붙은 것이 없습니다.",
+      "route_refs_unresolved": "라우트 {{route}}에 해석되지 않은 참조가 있습니다({{reason}}). 참조가 없거나 거부된 백엔드만 막힙니다.",
+      "routes_list_capped": "{{kind}} 객체가 읽은 것보다 더 있어 일부 라우트가 빠졌을 수 있습니다.",
+      "weight_zero": "라우트 {{route}}의 백엔드 {{backend}}는 가중치 0이라 트래픽을 받지 않습니다."
+    }
+  },
   "netpolCheck": {
     "open": "Check a connection",
     "title": "Check a connection",
@@ -2482,7 +2578,19 @@
         "horizontalpodautoscaler": "HPA",
         "persistentvolumeclaim": "PVC",
         "pod": "Pod",
+        "missingreference": "Missing references",
         "collector": "수집"
+      },
+      "groupBy": "묶음 기준",
+      "topic": {
+        "scheduling": "Scheduling",
+        "missing_ref": "Missing references",
+        "condition": "Operator conditions",
+        "workload": "Workloads",
+        "storage": "Storage",
+        "autoscaling": "Autoscaling",
+        "node": "Nodes",
+        "other": "Other"
       },
       "severity": {
         "critical": "심각",
@@ -3362,7 +3470,8 @@
       "subtitle": "콘솔 색을 고르세요. 고른 값은 이 브라우저에 저장됩니다.",
       "default": "기본",
       "dark": "다크",
-      "light": "라이트"
+      "light": "라이트",
+      "contrast": "고대비"
     },
     "password": {
       "changed": "비밀번호가 변경되었습니다.",
@@ -4107,6 +4216,18 @@
     "jobStarted": "시작 시간",
     "jobDuration": "소요 시간"
   },
+  "revisionDiff": {
+    "loading": "리비전을 읽는 중...",
+    "failed": "리비전을 비교하지 못했습니다. 쿠버네티스는 최신 리비전만 남기며(revisionHistoryLimit), 읽으려면 ReplicaSet 또는 ControllerRevision에 대한 list 권한이 필요합니다.",
+    "heading": "파드 템플릿: 리비전 {{from}} → 리비전 {{to}}",
+    "identical": "두 파드 템플릿이 같습니다.",
+    "truncated": "diff가 256 KiB에서 잘렸습니다.",
+    "tooLarge": "두 파드 템플릿의 달라진 줄이 너무 많아 비교하지 않았습니다.",
+    "maskedOnly": "두 파드 템플릿이 가려진 값에서만 다르므로 차이를 보여 줄 수 없습니다.",
+    "notKept": "이 리비전의 앞 리비전이 더는 남아 있지 않거나, 첫 리비전입니다.",
+    "masked": "환경 변수 값은 보여 주지 않습니다. 바뀐 값은 \"<REDACTED:changed>\"로 표시됩니다.",
+    "rollbackChanges": "이 롤백으로 바뀌는 것:"
+  },
   "rollback": {
     "title": "롤백",
     "selectRevision": "롤백할 리비전을 선택하세요.",
@@ -4156,6 +4277,8 @@
     }
   },
   "timeline": {
+    "showChanges": "이전 리비전과 달라진 점 보기",
+    "hideChanges": "달라진 점 숨기기",
     "title": "Change History",
     "subtitle": "K8s 이벤트와 리소스 변경 이력을 시간순으로 확인합니다.",
     "selectNamespace": "Namespace 선택",
@@ -4206,10 +4329,15 @@
     "empty": "등록된 항목이 없습니다.",
     "deleteConfirm": "\"{{name}}\" 팀을 삭제할까요?",
     "deleteDialogTitle": "팀 삭제",
+    "deleteSsoConfirm": "SSO 팀 \"{{name}}\"을 삭제할까요? 멤버가 다시 로그인하면 같은 이름의 새 팀이 만들어집니다.",
     "deleteTitle": "삭제",
     "viewMembers": "소속 사용자 보기",
     "teamMembers": "팀 소속 사용자",
     "noMembers": "소속된 사용자가 없습니다.",
+    "sso": "SSO",
+    "ssoTitle": "로그인 그룹 {{group}}에서 만들어진 팀",
+    "groupValue": "로그인 그룹: {{group}}",
+    "membersError": "소속 사용자를 읽지 못했습니다: {{reason}}",
     "close": "닫기",
     "col": {
       "name": "이름",

@@ -52,6 +52,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `audit_anchors` | 코어 | auth-service | — |
 | `audit_sink_cursors` | 코어 | auth-service | — |
 | `auth_audit_logs` | 코어 | 모든 서비스(`services/pkg/audit`) | auth-service(`retention.auditDays`) |
+| `auth_user_teams` | 코어 | auth-service(로그인이 가져온 팀 소속, `source = 'oidc'`) | — |
 | `auth_users` | 코어 | auth-service | — |
 | `cluster_setup` | 코어 | auth-service | — |
 | `clusters` | 코어 | auth-service(레지스트리, `services/pkg/cluster`). k8s-service가 `health_status`와 해당 클러스터의 UID를 기록합니다 | — |
@@ -60,7 +61,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `oauth_codes` | 코어 | auth-service | — |
 | `oauth_grants` | 코어 | auth-service | — |
 | `oauth_refresh_tokens` | 코어 | auth-service | — |
-| `organizations` | 코어 | auth-service | — |
+| `organizations` | 코어 | auth-service(팀, `type = 'team'` 또는 `'oidc_team'`) | — |
 | `role_permissions` | 코어 | auth-service | — |
 | `roles` | 코어 | auth-service | — |
 | `user_cluster_roles` | 코어 | auth-service | — |

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COLOR_MODE_KEY, getColorMode, restoreColorMode, setColorMode } from './colorMode'
+import { COLOR_MODE_KEY, COLOR_MODES, editorTheme, getColorMode, restoreColorMode, searchTheme, setColorMode, terminalContrast } from './colorMode'
 
 let store: Map<string, string>
 let dataset: Record<string, string>
@@ -29,6 +31,31 @@ describe('color mode', () => {
     expect(store.get(COLOR_MODE_KEY)).toBe('dark')
     expect(dataset.colorMode).toBe('dark')
     expect(getColorMode()).toBe('dark')
+  })
+
+  it('keeps contrast in the browser and puts it on <html>', () => {
+    setColorMode('contrast')
+    expect(store.get(COLOR_MODE_KEY)).toBe('contrast')
+    expect(dataset.colorMode).toBe('contrast')
+    expect(getColorMode()).toBe('contrast')
+  })
+
+  it('lists the modes with default first and contrast last', () => {
+    expect(COLOR_MODES).toEqual(['default', 'dark', 'light', 'contrast'])
+  })
+
+  it('public/color-mode.js takes the stored values of every mode but default', () => {
+    const file = readFileSync(join(process.cwd(), 'public', 'color-mode.js'), 'utf8')
+    const taken = [...file.matchAll(/mode === '(\w+)'/g)].map((m) => m[1])
+    expect(taken).toEqual(COLOR_MODES.filter((m) => m !== 'default'))
+  })
+
+  it('terminals ask xterm for 7:1 in contrast only, and the editors take hc-light there', () => {
+    expect(COLOR_MODES.map(terminalContrast)).toEqual([1, 1, 1, 7])
+    expect(COLOR_MODES.map((m) => editorTheme(m, 'vs-dark'))).toEqual(['vs-dark', 'vs-dark', 'vs', 'hc-light'])
+    expect(editorTheme('contrast', 'vs')).toBe('vs')
+    expect(editorTheme('contrast', undefined)).toBeUndefined()
+    expect(COLOR_MODES.map(searchTheme)).toEqual(['kubeast-search', 'kubeast-search', 'kubeast-search-light', 'kubeast-search-contrast'])
   })
 
   it('default removes the stored value and the attribute', () => {

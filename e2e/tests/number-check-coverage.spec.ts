@@ -48,6 +48,7 @@ const WHERE: Record<string, string> = {
   '/admin/organizations': 'number-check-admin-user-counts', '/admin/clusters': 'number-check-admin-misc',
   '/admin/audit': 'number-check-admin-misc', '/admin/session-recordings': 'number-check-admin-misc', '/ai-chat': 'number-check-admin-misc',
   '/admin/ai-models': 'no counts: model settings cards; "Used for" is the API\'s used_for',
+  '/cluster/network-path': 'no counts: one trace result (hop states, pod names, leg results), no totals; the trace logic is checked by the Go tests in internal/k8s/network_path_test.go and internal/handler/networkpath_test.go',
   '/admin/ai-usage': 'number-check-ai-usage', '/admin/access-requests': 'number-check-access', '/admin/access-review': 'number-check-access',
   '/admin/investigations': 'number-check-ai-usage', '/alerts': 'number-check-alert-inbox',
 }

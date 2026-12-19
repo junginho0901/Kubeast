@@ -23,7 +23,7 @@ const INTENDED = read<{ rules: IntendedRule[] }>('screen-diff-intended.json').ru
 const intended = compileIntended(INTENDED)
 const within = intendedWithin(INTENDED)
 const MASKS = read<{ rules: { screen: string; selector: string; why: string }[] }>('screen-diff-masks.json').rules.map((r) => ({ ...r, screen: new RegExp(r.screen) }))
-const MODES = ['default', 'dark', 'light'] as const
+const MODES = ['default', 'dark', 'light', 'contrast'] as const
 const OTHER_CLUSTERS = ['default', 'test2']
 const VIEWPORT = { width: 1440, height: 1600 }
 const PAIRS_AT_ONCE = 3
@@ -120,6 +120,18 @@ async function look(context: BrowserContext, compare: Page, job: Job): Promise<R
   const [old, fresh] = [await context.newPage(), await context.newPage()]
   try {
     const done = await Promise.all([open(old, BEFORE, job), open(fresh, BASE, job)])
+    // a build that does not put the mode on <html> reads it as default (0.8.3 knows no contrast): its picture would be
+    // the default colours, so the mode is skipped with its reason and not compared
+    const modeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')
+    if (job.mode === 'contrast') {
+      // the new build must have it: one that cannot set contrast would compare default colours and read as the same
+      if ((await modeOf(fresh)) !== 'contrast') throw new Error('the new build does not put contrast on <html data-color-mode>')
+      if ((await modeOf(old)) !== 'contrast') {
+        const why = 'skipped: the old build does not put contrast on <html data-color-mode>'
+        console.log(`${job.id}: ${why}`)
+        return { id: job.id, verdict: 'same', pixels: 0, box: null, size: '', why }
+      }
+    }
     const unsettled = (['old', 'new'] as const).filter((_, i) => !done[i])
     const kept = unsettled.length > 0 ? { unsettled } : {}
     // a screen that drew nothing is no comparison: both builds failing the same way must not pass

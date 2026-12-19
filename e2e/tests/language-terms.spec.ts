@@ -54,6 +54,16 @@ const KINDS = new Set(`Pod Pods Deployment Deployments StatefulSet DaemonSet Rep
   Namespaces Node Nodes PV PVC StorageClass ServiceAccount Role ClusterRole RoleBinding ClusterRoleBinding Lease CRD Helm Release
   YAML JSON CSV API AI GPU CPU RBAC Kubeast Prometheus Argo CD OIDC SSO`.split(/\s+/))
 
+// Screen names and the buttons that open them stay English in Korean (#1292, #1293, #1294). Their keys are listed
+// one by one, so a sentence that was only left untranslated is still found.
+const ENGLISH_SCREEN_NAME_KEYS = [
+  'oauth.grants.title', 'apiKeys.title', 'apiKeys.mcp.title', 'accessRequests.mine.title', 'nav.dashboard', 'dashboard.title',
+  'layout.forbidden.title', 'netpolCheck.open', 'netpolCheck.title', 'monitoring.nodes.title', 'monitoring.pods.title',
+  'account.language.title', 'account.colorMode.title', 'account.profile.title', 'pending.title', 'setup.title', 'setup.ai.title',
+  'notFound.title',
+]
+const SCREEN_NAMES = new Set(ENGLISH_SCREEN_NAME_KEYS.map((k) => lookup(k)).filter((v): v is string => typeof v === 'string'))
+
 // An English sentence: three or more words, no Hangul, not made of names, paths or numbers.
 function englishSentence(line: string): boolean {
   if (/[가-힣]/.test(line)) return false
@@ -96,7 +106,7 @@ test.describe('language and terms', () => {
       expect(ko.filter((l) => /[가-힣]/.test(l)).length, `${route}: Korean text on screen`).toBeGreaterThan(3)
       expect(en.filter((l) => englishSentence(l)).length, `${route}: English sentences in the English UI`).toBeGreaterThan(0)
       const enSet = new Set(en)
-      for (const line of ko) if (enSet.has(line) && englishSentence(line)) left.push(`${route}: ${line}`)
+      for (const line of ko) if (enSet.has(line) && englishSentence(line) && !SCREEN_NAMES.has(line)) left.push(`${route}: ${line}`)
     }
     await test.info().attach('lines per screen', { body: JSON.stringify(seen, null, 2), contentType: 'application/json' })
     expect([...new Set(left)]).toEqual([])

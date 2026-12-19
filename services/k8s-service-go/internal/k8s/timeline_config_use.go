@@ -39,6 +39,8 @@ const (
 type ChangesOptions struct {
 	More  bool
 	Quiet bool
+	// LimitEffect measures what a change of a container's resources did to the pods after it (timeline_limit_effect.go).
+	LimitEffect bool
 }
 
 // View names the answer a set of options gives, for the keys of what is kept and shared.
@@ -49,6 +51,9 @@ func (o ChangesOptions) View() string {
 	}
 	if o.Quiet {
 		view += "-quiet"
+	}
+	if o.LimitEffect {
+		view += "-limit"
 	}
 	return view
 }
