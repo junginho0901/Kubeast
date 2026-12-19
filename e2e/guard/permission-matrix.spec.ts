@@ -96,6 +96,7 @@ const SCREENS: Record<string, Screen> = {
   '/ai-chat': { type: 'skip', why: 'a chat: opening it reads no cluster list; what the AI tools may read is the AI symmetry test (2-2)' },
   // limited: compared in one namespace like any other grant (inNamespace)
   '/cluster/resource-graph': { type: 'summary', reads: [], forbiddenId: 'resource-graph-forbidden', inNamespace: GRAPH_READS, limited: { rule: 'narrowed' } },
+  '/cluster/network-path': { type: 'skip', why: 'the address is NotFound unless the chart has features.networkPath on, and it reads nothing until Trace is pressed; what a role may read through it is k8s-service\'s network_path tests (a refused object shows as not visible)' },
   '/timeline': { type: 'summary', reads: ['events'], forbiddenId: 'timeline-forbidden', limited: { rule: 'narrowed', shows: `guard event in ${NS_A}` } },
   '/cluster/search': { type: 'skip', why: 'reads nothing until a search is typed; search results per grant are number-check-search and ns-scope-api' },
   '/cluster/namespaces': list('namespaces', 'Namespace', false, 'namespaces.create.button', { grantList: true }),
