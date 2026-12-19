@@ -9,7 +9,7 @@ import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import RouteFallback from '@/components/RouteFallback'
 import NotFound from './NotFound'
 import { failureText } from '@/utils/failureText'
-import { failureFields } from '@/utils/aiContext/readFailure'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { hopName, hopText, legSummary, nextAsked, noteText, type Asked, type Tr } from './networkPathText'
 
 const KINDS = ['ingress', 'gateway', 'httproute', 'grpcroute', 'service'] as const
@@ -124,7 +124,7 @@ function NetworkPathScreen() {
         </div>
       </form>
 
-      {q.isError && <p role="alert" className="text-sm text-notice-text-failed break-words" data-testid="path-error">{failureText(q.error)}</p>}
+      {q.isError && <p role="alert" className="text-sm text-notice-text-failed break-words" data-testid={classifyReadFailure(q.error).refused ? 'path-refused' : 'path-error'}>{failureText(q.error)}</p>}
       {q.data && !q.isError && (
         <div className="space-y-3" data-testid="path-result">
           {q.data.notes.map((n, i) => <p key={i} className="text-sm text-slate-300" data-testid="path-note">{noteText(n, tr)}</p>)}
