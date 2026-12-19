@@ -222,13 +222,14 @@ const NOTICES = {
     'node-metrics-forbidden', 'pod-metrics-forbidden', // Monitoring's tabs
     'policy-kind-refused', // Gateway Policies' chips
     'alert-inbox-forbidden', // Alerts' inbox read
+    'path-refused', // Network Path's Trace
   ],
   failed: [
     'table-load-error', 'refresh-failed',
     'helm-read-failed', 'helm-history-read-failed', 'helm-resources-read-failed',
     'resource-modal-read-failed', 'top-resources-read-failed', 'top-pods-metrics-error', 'top-nodes-metrics-error', 'prometheus-not-answering',
     'node-metrics-error', 'pod-metrics-error',
-    'policy-reports-load-error', 'policy-kind-failed', 'search-failed', 'hygiene-error',
+    'policy-reports-load-error', 'policy-kind-failed', 'search-failed', 'hygiene-error', 'path-error',
   ],
   notServed: ['table-not-installed'],
 }
