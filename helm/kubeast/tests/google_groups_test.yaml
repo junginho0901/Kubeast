@@ -33,7 +33,7 @@ tests:
     set:
       auth.oidc.googleGroups.enabled: true
       auth.oidc.googleGroups.credentialsSecret: kubeast-google-groups
-      auth.oidc.googleGroups.domain: jobplanet.com
+      auth.oidc.googleGroups.domain: example.com
       auth.oidc.googleGroups.tokenAudience: //iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/k
     asserts:
       - equal:
@@ -43,7 +43,7 @@ tests:
         documentSelector: {path: metadata.name, value: kubeast-config}
       - equal:
           path: data.OIDC_GOOGLE_GROUPS_DOMAIN
-          value: jobplanet.com
+          value: example.com
         template: configmap.yaml
         documentSelector: {path: metadata.name, value: kubeast-config}
       - contains:
