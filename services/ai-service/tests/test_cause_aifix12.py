@@ -44,6 +44,7 @@ def test_answer_short_is_in_ai_chat_only_after_the_closing_lines(monkeypatch):
     assert cause_prompt_lines.rules(chat=True) == before + cause_prompt_lines.ANSWER_SHORT
     line = cause_prompt_lines.ANSWER_SHORT
     assert line.count("\n") == 1 and line.endswith("\n") and len(line) < 330
+    assert "at most four" in line and "for each call" not in line
 
 
 def test_answer_short_prompts_differ_by_that_line_only(monkeypatch):

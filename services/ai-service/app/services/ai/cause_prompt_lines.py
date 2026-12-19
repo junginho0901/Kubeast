@@ -12,8 +12,8 @@
   failed and none fits exactly, the label closest to the failure of the object the answer names; a label the list keeps for a
   measurement or a value goes with an answer that names no failed object.
 - ai.causeAnswerShort (AI_CAUSE_ANSWER_SHORT, AI Chat only): the answer's text is the cause and the calls that show it in a
-  paragraph or two, one line of evidence for each call, and no command to fix it unless the user asks; the closing block and the
-  JSON are as the rules have them.
+  paragraph or two, with at most four lines of evidence, one for each of the calls that show it best, and no command to fix it
+  unless the user asks; the closing block and the JSON are as the rules have them.
 
 Each needs the cause mode (AI_CAUSE_MODE) and is read with the one switch rule (app/services/switch.py), at each use. The
 lines name no object, no log text and no outcome."""
@@ -74,8 +74,9 @@ CLOSING_LABEL = (
     "answer that names no failed object.\n"
 )
 ANSWER_SHORT = (
-    "- Write the cause and the calls that show it in a paragraph or two, one line of evidence for each call. Do not write a "
-    "command to fix it unless the user asks. The closing block and the JSON stay as the rules have them.\n"
+    "- Write the cause and the calls that show it in a paragraph or two, with at most four lines of evidence, one for each of "
+    "the calls that show it best. Do not write a command to fix it unless the user asks. The closing block and the JSON stay "
+    "as the rules have them.\n"
 )
 SHORT_TAIL_CALLS = "- Calls that do not depend on one another go out together in one step.\n"
 SHORT_TAIL_BLOCK = (
