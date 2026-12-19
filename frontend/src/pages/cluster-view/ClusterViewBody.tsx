@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { classifyReadFailure } from '@/utils/aiContext/readFailure'
-import { failureText } from '@/utils/failureText'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
+import { ClusterMapError } from './ClusterMapError'
 import { usePermission } from '@/hooks/usePermission'
 import { useCanExecPod } from '@/hooks/useCanCreate'
 import { useClusterView } from './ClusterViewContext'
@@ -50,13 +51,13 @@ export function ClusterViewBody() {
   }, [searchQuery])
 
   // Data queries
-  const { namespaces, summary, nodes, isLoading, summaryError } = useClusterPodsQuery({ selectedNamespace, search })
+  const { namespaces, summary, nodes, nodesError, isLoading, summaryError, summaryErrorAt, readSummaryAgain } = useClusterPodsQuery({ selectedNamespace, search })
   const { manifest, describeData, describeError, podRead } = usePodDetailQueries({ selectedPod, showManifest, showDescribe })
   // a window opened from a box's row reads the pod before it shows its containers
   usePodDetailRead({ selectedPod, read: podRead, choice: { activeTab, selectedContainer, execContainer }, setSelectedPod, setSelectedContainer, setExecContainer })
 
   // AI floating widget snapshot
-  useClusterAIContext({ nodes, summary, selectedNamespace, search, summaryError })
+  useClusterAIContext({ nodes, summary, selectedNamespace, search, summaryError, nodesError })
 
   // Derived: the node boxes and map cells in order
   const entries = useClusterDerived({ summary, nodes, search })
@@ -71,12 +72,10 @@ export function ClusterViewBody() {
     <div className="space-y-6">
       <ClusterViewHeader namespaces={namespaces} />
 
+      <RefreshFailure failure={summary ? failureOf(summaryError, summaryErrorAt) : null} />
+
       {summaryError && !summary ? (
-        <div className="flex flex-col items-center justify-center min-h-[200px] text-center text-slate-300 break-words" role="alert" data-testid={classifyReadFailure(summaryError).refused ? 'cluster-view-refused' : 'cluster-view-error'}>
-          {classifyReadFailure(summaryError).refused
-            ? tr('common.forbiddenEmpty', 'You do not have permission to view {{resource}} in this cluster.', { resource: 'Cluster View' })
-            : tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(summaryError) })}
-        </div>
+        <ClusterMapError error={summaryError} onRetry={() => void readSummaryAgain()} tr={tr} />
       ) : isLoading ? (
         <div className="flex flex-col items-center justify-center h-full min-h-[300px]">
           <RefreshCw className="w-8 h-8 text-primary-400 animate-spin mb-4" />
