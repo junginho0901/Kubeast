@@ -254,7 +254,7 @@ def _names(tools: List[Dict]) -> List[str]:
 # The words of the trace tools where the trace store is Jaeger (features.traceStore.backend), which takes one narrow
 # filter and no TraceQL metrics.
 JAEGER_SEARCH = (
-    "Search the cluster's trace store (Jaeger): the newest traces (limit, max 20) with the spans that matched. Write one "
+    "Search the cluster's trace store (Jaeger): matching traces (limit, max 20; not always the newest) with the spans that matched. Write one "
     "filter { resource.service.name = \"<service>\" } with optional && name = \"<operation>\", && status = error, "
     "&& duration > 500ms (or >=, <, <=), && span.<attribute> = <value>, && resource.<attribute> = <value>; nothing else "
     "is served (no ||, >>, !=, =~, | or metrics). Look for errors with status = error, not span.error. Find service names with traces_tags(tag=\"service.name\") instead of "

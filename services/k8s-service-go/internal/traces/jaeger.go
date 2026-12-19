@@ -314,7 +314,7 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 		return res, err
 	}
 	if most >= n {
-		res.EffectiveQuery += fmt.Sprintf("; the store's limit of %d traces was reached: older traces were not read, narrow with name, duration or a shorter window", n)
+		res.EffectiveQuery += fmt.Sprintf("; the store's limit of %d traces was reached: other matching traces, maybe newer, were not read, narrow with name, duration or a shorter window", n)
 	}
 	type found struct {
 		first time.Time // the earliest span of the scope
