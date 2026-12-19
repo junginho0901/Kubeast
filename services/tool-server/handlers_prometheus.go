@@ -71,56 +71,6 @@ func patternParts(pattern string) []string {
 	return strings.FieldsFunc(pattern, func(r rune) bool { return r == '_' || unicode.IsSpace(r) })
 }
 
-// holdsPartsInOrder reports whether every part is in name, each after the one before (case-insensitive).
-func holdsPartsInOrder(name string, parts []string) bool {
-	rest := strings.ToLower(name)
-	for _, part := range parts {
-		i := strings.Index(rest, strings.ToLower(part))
-		if i < 0 {
-			return false
-		}
-		rest = rest[i+len(part):]
-	}
-	return true
-}
-
-// withNamesHoldingParts adds, after the names the whole pattern matched, the names that hold every part in order: the store
-// is asked for the longest part (the most it can hold of them, up to promNamesCap names) and the names are kept here. The
-// list stays within limit and total counts the names known to match; the last result says the store held more names with
-// the longest part than it gave, so some that hold every part may be missing.
-func withNamesHoldingParts(ctx context.Context, headers http.Header, first []map[string]interface{}, total int, parts []string, limit int) ([]map[string]interface{}, int, bool) {
-	longest := parts[0]
-	for _, p := range parts[1:] {
-		if len(p) > len(longest) {
-			longest = p
-		}
-	}
-	var more struct {
-		Metrics   []map[string]interface{} `json:"metrics"`
-		Truncated bool                     `json:"truncated"`
-	}
-	if _, done, _ := promFeatureGet(ctx, headers, "/prometheus/metrics", url.Values{"limit": {strconv.Itoa(promNamesCap)}, "pattern": {longest}}, promAlternative, &more); done {
-		return first, total, false
-	}
-	seen := map[string]bool{}
-	for _, m := range first {
-		seen[fmt.Sprint(m["name"])] = true
-	}
-	out := first
-	for _, m := range more.Metrics {
-		name := fmt.Sprint(m["name"])
-		if seen[name] || !holdsPartsInOrder(name, parts) {
-			continue
-		}
-		seen[name] = true
-		total++
-		if len(out) < limit {
-			out = append(out, m)
-		}
-	}
-	return out, total, more.Truncated
-}
-
 // handlePrometheusMetrics finds metric names (part of the name, case-insensitive)
 // with their type and help text.
 func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -133,20 +83,22 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 	if pattern != "" {
 		q.Set("pattern", pattern)
 	}
+	parts := []string(nil)
+	if metricNameParts() {
+		// the store holds the names: it keeps those that hold every part in order and counts the names a cut list leaves out
+		if parts = patternParts(pattern); len(parts) > 1 {
+			q.Set("parts", strings.Join(parts, ","))
+		}
+		q.Set("unlisted", "1")
+	}
 	var reply struct {
 		Metrics   []map[string]interface{} `json:"metrics"`
 		Total     int                      `json:"total"`
 		Truncated bool                     `json:"truncated"`
+		Unlisted  *unlistedNames           `json:"unlisted"`
 	}
 	if out, done, err := promFeatureGet(ctx, headers, "/prometheus/metrics", q, promAlternative, &reply); done {
 		return out, err
-	}
-	if metricNameParts() {
-		if parts := patternParts(pattern); len(parts) > 1 && len(reply.Metrics) < limit {
-			var cutNames bool
-			reply.Metrics, reply.Total, cutNames = withNamesHoldingParts(ctx, headers, reply.Metrics, reply.Total, parts, limit)
-			reply.Truncated = reply.Truncated || cutNames
-		}
 	}
 	result := map[string]interface{}{"pattern": pattern, "total": reply.Total, "metrics": reply.Metrics}
 	switch {
@@ -154,11 +106,54 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 		result["hint"] = metricPartsNoneHint
 	case reply.Total == 0:
 		result["hint"] = "No metric name contains that text in the last hour. Try a shorter part (cpu, memory, http, restarts) or no pattern; the exporter that produces it may not run here."
+	case reply.Truncated && metricNameParts():
+		result["truncated"] = true
+		result["hint"] = metricNamesCutHint(len(reply.Metrics), reply.Total)
+		if u := reply.Unlisted.plain(); u != nil {
+			result["unlisted"] = u
+		}
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = fmt.Sprintf("Only %d of %d names are listed. Narrow the pattern before choosing one.", len(reply.Metrics), reply.Total)
 	}
 	return marshalJSON(result)
+}
+
+// unlistedNames is how many names a cut list leaves out, by the word each starts with.
+type unlistedNames struct {
+	Count    int `json:"count"`
+	ByPrefix []struct {
+		Prefix string `json:"prefix"`
+		Count  int    `json:"count"`
+	} `json:"by_prefix"`
+	Other int `json:"other_prefixes"`
+}
+
+// plain is the counts for the answer, with a word the store gave that is not a plain name left out.
+func (u *unlistedNames) plain() map[string]interface{} {
+	if u == nil || u.Count == 0 {
+		return nil
+	}
+	starts := make([]map[string]interface{}, 0, len(u.ByPrefix))
+	other := u.Other
+	for _, g := range u.ByPrefix {
+		if !plainStoreName(g.Prefix) {
+			other++
+			continue
+		}
+		starts = append(starts, map[string]interface{}{"starts_with": g.Prefix, "names": g.Count})
+	}
+	out := map[string]interface{}{"names": u.Count, "by_first_word": starts}
+	if other > 0 {
+		out["other_first_words"] = other
+	}
+	return out
+}
+
+// metricNamesCutHint is the hint of a cut name list: the names are alphabetical, so a name that is not listed is not a
+// name that is not there.
+func metricNamesCutHint(listed, total int) string {
+	return fmt.Sprintf("%d of %d names are listed, in alphabetical order; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with prometheus_labels (label __name__, the selector of that workload).", listed, total, total-listed)
 }
 
 // handlePrometheusLabels lists label names on the series a selector matches,
