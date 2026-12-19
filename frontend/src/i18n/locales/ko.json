@@ -2141,7 +2141,7 @@
       "external_name": "ExternalName Service: 파드가 아니라 {{external_name}}를 가리킵니다.",
       "no_ready_endpoints": "준비된 엔드포인트가 없습니다(준비됨 {{ready}}, 준비 안 됨 {{not_ready}}).",
       "endpoint_ports_unlisted": "준비된 주소 {{unlisted}}개에 포트가 적혀 있지 않아, 어느 포트를 받는지 알 수 없습니다.",
-      "target_port_not_on_pod": "Service가 targetPort로 적은 컨테이너 포트 {{target_port}}를 선언한 파드가 없어 이 포트를 받는 곳이 없습니다(준비된 주소는 있지만 이 포트용은 아닙니다).",
+      "target_port_not_on_pod": "준비된 파드 중 Service가 targetPort로 적은 {{protocol}} 컨테이너 포트 {{target_port}}를 선언한 것이 없어, 이 포트를 받는 곳이 없습니다.",
       "backend_port_not_tcp": "이 Service 포트는 {{protocol}}인데, Ingress나 라우트 백엔드는 TCP로 전달됩니다.",
       "gateway_not_found": "Gateway가 없습니다.",
       "gateway_not_accepted": "Gateway가 수락되지 않았습니다: {{reason}}.",

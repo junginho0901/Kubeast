@@ -73,3 +73,38 @@ func TestOwnedReplicaSetsReadsInPagesAndKeepsOwned(t *testing.T) {
 		t.Fatalf("asks %v", *asks)
 	}
 }
+
+// The ControllerRevisions of a StatefulSet or DaemonSet are read a page at a time too, and only the named workload's kept.
+func TestOwnedControllerRevisionsReadsInPagesAndKeepsOwned(t *testing.T) {
+	var asks int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asks++
+		start, _ := strconv.Atoi(r.URL.Query().Get("continue"))
+		meta := map[string]any{}
+		if start+2 < 6 {
+			meta["continue"] = strconv.Itoa(start + 2)
+		}
+		items := []any{}
+		for i := start; i < start+2 && i < 6; i++ {
+			name := "other"
+			if i%3 == 0 {
+				name = "db"
+			}
+			items = append(items, map[string]any{"metadata": map[string]any{"name": "cr-" + strconv.Itoa(i), "namespace": "shop",
+				"ownerReferences": []any{map[string]any{"kind": "StatefulSet", "name": name, "apiVersion": "apps/v1", "uid": "u"}}}, "revision": i + 1})
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "ControllerRevisionList", "apiVersion": "apps/v1", "metadata": meta, "items": items})
+	}))
+	t.Cleanup(srv.Close)
+	k, err := kubernetes.NewForConfig(&rest.Config{Host: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{}
+	s.defaultBundle.Store(&clientBundle{clientset: k})
+	list, err := s.ownedControllerRevisions(context.Background(), "shop", "StatefulSet", "db")
+	if err != nil || len(list.Items) != 2 || list.Items[0].Name != "cr-0" || list.Items[1].Name != "cr-3" || asks != 3 {
+		t.Fatalf("items=%v asks=%d err=%v", list.Items, asks, err)
+	}
+}
