@@ -169,3 +169,14 @@ func TestReliability_CollectReadsTheListsAndFoldsThem(t *testing.T) {
 		t.Fatalf("workloads = %+v", in.Workloads)
 	}
 }
+
+// An Ingress backend whose port is the load balancer controller's `use-annotation` names an action annotation, not a Service.
+func TestIngressBackendNames_UseAnnotationIsNoService(t *testing.T) {
+	ing := networkingv1.Ingress{Spec: networkingv1.IngressSpec{Rules: []networkingv1.IngressRule{{IngressRuleValue: networkingv1.IngressRuleValue{HTTP: &networkingv1.HTTPIngressRuleValue{Paths: []networkingv1.HTTPIngressPath{
+		{Backend: networkingv1.IngressBackend{Service: &networkingv1.IngressServiceBackend{Name: "ssl-redirect", Port: networkingv1.ServiceBackendPort{Name: "use-annotation"}}}},
+		{Backend: networkingv1.IngressBackend{Service: &networkingv1.IngressServiceBackend{Name: "web", Port: networkingv1.ServiceBackendPort{Number: 80}}}},
+	}}}}}}}
+	if got := ingressBackendNames(ing); len(got) != 1 || got[0] != "web" {
+		t.Fatalf("backends = %v", got)
+	}
+}
