@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -288,7 +289,7 @@ func (v *JWTValidator) fetchTokenVersion(tokenStr, userID string) (SessionState,
 	req.Header.Set("Authorization", "Bearer "+tokenStr)
 	resp, err := v.httpClient.Do(req)
 	if err != nil {
-		return SessionState{}, err
+		return SessionState{}, tokenVersionUnreached(err)
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
@@ -312,9 +313,22 @@ func (v *JWTValidator) fetchTokenVersion(tokenStr, userID string) (SessionState,
 		Grants    *TokenGrants `json:"grants"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return SessionState{}, fmt.Errorf("auth-service token-version: %w", err)
+		return SessionState{}, tokenVersionUnreached(err)
 	}
 	return SessionState{Version: body.TV, SignedOut: body.SignedOut, Grants: body.Grants}, nil
+}
+
+// unreachedError is a token-version lookup that failed before or while its answer came: its text, which reaches the
+// caller's answer, names no address (the transport error carries the service's IP and port); the cause is logged and
+// stays for errors.Is.
+type unreachedError struct{ cause error }
+
+func (e *unreachedError) Error() string { return "auth-service: server unreachable" }
+func (e *unreachedError) Unwrap() error { return e.cause }
+
+func tokenVersionUnreached(cause error) error {
+	slog.Warn("token version lookup failed", "err", cause)
+	return &unreachedError{cause: cause}
 }
 
 // SubjectGoneCode marks auth-service's token-version answer for a user, an API key or a system token that is gone: a
