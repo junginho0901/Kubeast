@@ -162,7 +162,7 @@ def test_a_run_that_loses_the_object_leaves_the_draft_that_had_it(monkeypatch):
     assert turn.json_lost(GOOD, BROKEN) is True
     assert turn.json_lost(GOOD, GOOD) is False
     assert turn.json_lost(BROKEN, "no object") is False  # the draft had none to leave
-    assert turn.json_lost(None, "x") is False and turn.json_lost(GOOD, "") is False
+    assert turn.json_lost(None, "x") is False and turn.json_lost(GOOD, "") is True  # a run that wrote nothing leaves the draft
 
 
 # ---- ai.causeEndedFirst -----------------------------------------------------------------------------------------------
