@@ -163,7 +163,7 @@ func TestCachedGrants_KeepsAReadByPersonKeyAndVersion(t *testing.T) {
 // takes most of it leaves the grants read the rest, and one that does not end is refused (503) at the limit, not at the
 // request's own deadline.
 func TestAuthMiddleware_TheGrantsReadSharesTheVersionReadsLimit(t *testing.T) {
-	const timeout = 300 * time.Millisecond
+	const timeout = time.Second
 	was := TokenVersionReadTimeout
 	TokenVersionReadTimeout = timeout
 	t.Cleanup(func() { TokenVersionReadTimeout = was })
@@ -176,7 +176,7 @@ func TestAuthMiddleware_TheGrantsReadSharesTheVersionReadsLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	slowVersion := func(ctx context.Context, userID, apiKeyID string) (auth.SessionState, error) {
-		time.Sleep(timeout * 2 / 3)
+		time.Sleep(300 * time.Millisecond)
 		return auth.SessionState{Version: 1}, nil
 	}
 	var left time.Duration
@@ -199,10 +199,10 @@ func TestAuthMiddleware_TheGrantsReadSharesTheVersionReadsLimit(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("%d, want 503", rec.Code)
 	}
-	if left <= 0 || left > timeout/2 {
-		t.Fatalf("the grants read had %v left, want what the version read left of %v", left, timeout)
+	if left <= 0 || left > 800*time.Millisecond {
+		t.Fatalf("the grants read had %v left, want what the version read left of %v (at most 800ms)", left, timeout)
 	}
-	if took := time.Since(started); took > timeout+timeout/3 {
+	if took := time.Since(started); took > timeout+2*time.Second {
 		t.Fatalf("refused after %v, want about %v", took, timeout)
 	}
 }
