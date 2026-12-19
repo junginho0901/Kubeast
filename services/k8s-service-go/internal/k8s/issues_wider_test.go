@@ -395,10 +395,16 @@ func TestOperatorIssue_LongMessageIsCutOnACharacter(t *testing.T) {
 	}
 }
 
-// Reasons of one class that add up past the nodes there are are counted as all of them.
-func TestSchedulingWhy_ASameClassIsNeverMoreThanTheNodes(t *testing.T) {
-	got := schedulingWhy("0/5 nodes are available: 5 Insufficient vendor/a, 5 Insufficient vendor/b.")
-	if got != "not enough of a requested resource (5 of 5 nodes)" {
-		t.Fatalf("got %q", got)
+// Two resources the same nodes lack are two counts, each at most the nodes there are; a count of one reason is never
+// added to another's.
+func TestSchedulingWhy_EachMissingResourceIsItsOwnCount(t *testing.T) {
+	for in, want := range map[string]string{
+		"0/5 nodes are available: 3 Insufficient vendor/a, 3 Insufficient vendor/b, 2 node(s) had untolerated taint {x: y}.": "not enough vendor/a (3 of 5 nodes); not enough vendor/b (3 of 5 nodes); taints the pod does not tolerate (2 of 5 nodes)",
+		"0/5 nodes are available: 5 Insufficient vendor/a, 5 Insufficient vendor/b.":                                         "not enough vendor/a (5 of 5 nodes); not enough vendor/b (5 of 5 nodes)",
+		"0/5 nodes are available: 2 Insufficient vendor/a, 1 Insufficient vendor/a.":                                         "not enough vendor/a (3 of 5 nodes)",
+	} {
+		if got := schedulingWhy(in); got != want {
+			t.Errorf("%s\n got %q\nwant %q", in, got, want)
+		}
 	}
 }
