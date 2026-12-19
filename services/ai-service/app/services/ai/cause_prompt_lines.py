@@ -60,8 +60,8 @@ METRICS_FALLBACK = (
 )
 REVERTED = (
     "- A change marked changed_again was changed once more after it; one marked reverted had its earlier value put back. "
-    "A reverted change cannot be the cause of a symptom that goes on after that: look at what the later change left in "
-    "place.\n"
+    "A reverted change cannot be the cause of a symptom that goes on after that, unless a container still runs with its "
+    "env: look at what the later change left in place.\n"
 )
 CLOSING_OBJECT = (
     "- When the question asks for a closing line or object that names one cause, it is the object your text gives as the "
