@@ -58,14 +58,26 @@ var (
 // ReadTokenVersion reads with lookup within TokenVersionReadTimeout, for the middleware and the internal token-version
 // route, and logs a read the timeout cut, whose 503 is otherwise the same as any other.
 func ReadTokenVersion(ctx context.Context, at *TokenVersionReadPlace, lookup TokenVersionLookup, userID, apiKeyID string) (auth.SessionState, error) {
-	limit := TokenVersionReadTimeout
-	readCtx, cancel := context.WithTimeoutCause(ctx, limit, errTokenVersionReadCut)
+	readCtx, cancel := context.WithTimeoutCause(ctx, TokenVersionReadTimeout, errTokenVersionReadCut)
 	defer cancel()
 	state, err := lookup(readCtx, userID, apiKeyID)
-	if err != nil && errors.Is(context.Cause(readCtx), errTokenVersionReadCut) {
-		at.noteCut(time.Now(), limit, err)
-	}
+	at.NoteCut(readCtx, err)
 	return state, err
+}
+
+// WithTokenVersionReadLimit is ctx with one TokenVersionReadTimeout for everything a token's session takes from the
+// database: the version (ReadTokenVersion) and the grants read after it share it, so a slow database cuts the second
+// read too (503 at the limit, not at the request's own) instead of holding a marked token for the whole request.
+func WithTokenVersionReadLimit(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, TokenVersionReadTimeout, errTokenVersionReadCut)
+}
+
+// NoteCut logs a read of readCtx (or of a context under it) that failed because the limit cut it; any other error, or
+// none, is not noted.
+func (p *TokenVersionReadPlace) NoteCut(readCtx context.Context, err error) {
+	if err != nil && errors.Is(context.Cause(readCtx), errTokenVersionReadCut) {
+		p.noteCut(time.Now(), TokenVersionReadTimeout, err)
+	}
 }
 
 // noteCut counts a cut read and logs the first at once, then at most one line every tokenVersionCutLogEvery with the
@@ -250,10 +262,13 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			}
 
 			ctx := r.Context()
+			// one limit for the version and the grants a marked token reads after it
+			readCtx, cancelRead := WithTokenVersionReadLimit(r.Context())
+			defer cancelRead()
 			if tokenVersion != nil && sys == "" {
 				claimed, _ := claims["tv"].(float64) // JSON numbers decode as float64; missing claim = 0
 				akid, _ := claims["akid"].(string)
-				current, err := ReadTokenVersion(r.Context(), ReadInMiddleware, tokenVersion, userID, akid)
+				current, err := ReadTokenVersion(readCtx, ReadInMiddleware, tokenVersion, userID, akid)
 				if auth.ReadFailed(err) {
 					auth.RefuseSessionUnreadable(w)
 					return
@@ -311,8 +326,9 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 				payload.Perms, payload.Roles, payload.Namespaces = auth.PermissionMatrix{}, nil, nil
 				if grantsFor != nil {
 					tv, _ := claims["tv"].(float64)
-					grants, err := grantsFor(r.Context(), userID, akid, int(tv))
+					grants, err := grantsFor(readCtx, userID, akid, int(tv))
 					if err != nil {
+						ReadInMiddleware.NoteCut(readCtx, err)
 						auth.RefuseSessionUnreadable(w)
 						return
 					}
