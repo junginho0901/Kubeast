@@ -73,6 +73,9 @@ export default function Timeline() {
     staleTime: 15000,
   })
 
+  // a refused read leaves the screen only its refusal: none of the numbers held from before
+  const held = isForbiddenError(error) ? undefined : timeline
+
   // Merge events + rollouts into a single sorted timeline
   const mergedItems = useMemo<TimelineItem[]>(() => {
     if (!timeline) return []
@@ -105,7 +108,7 @@ export default function Timeline() {
 
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
-    // what the list says when it has none: a refused read (the screen shows only that, whatever was held) or one that did
+    // what the list says when it has none: a refused read (the screen shows only that, none of what was held) or one that did
     // not answer with nothing held; a list held from an earlier read stays on screen beside its refresh failure
     if (isForbiddenError(error) || (error && !timeline)) {
       const refused = !!classifyReadFailure(error).refused
@@ -239,34 +242,34 @@ export default function Timeline() {
         </button>
       </div>
 
-      {/* Summary Cards */}
-      {timeline && (
+      {/* Summary Cards: a refused read draws none, whatever was held */}
+      {held && (
         <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <SummaryCard
             label={t('timeline.totalEvents', 'Total Events')}
-            value={timeline.summary.total_events}
+            value={held.summary.total_events}
             color="blue"
           />
           <SummaryCard
             label={t('timeline.normalEvents', 'Normal Events')}
-            value={timeline.summary.normal_count}
+            value={held.summary.normal_count}
             color="green"
           />
           <SummaryCard
             label={t('timeline.warningEvents', 'Warning Events')}
-            value={timeline.summary.warning_count}
+            value={held.summary.warning_count}
             color="yellow"
           />
           <SummaryCard
             label={t('timeline.rollouts', 'Rollouts')}
-            value={rolloutsCount(timeline) ?? '-'}
+            value={rolloutsCount(held) ?? '-'}
             color="blue"
           />
         </div>
       )}
 
       {/* Timeline — the list holds events and rollouts, so its count says both */}
-      {timeline && mergedItems.length > 0 && (
+      {held && mergedItems.length > 0 && (
         <p className="shrink-0 text-xs text-slate-400" data-testid="timeline-count">
           {t('timeline.listCount', {
             rows: mergedItems.length,
@@ -276,24 +279,24 @@ export default function Timeline() {
           })}
         </p>
       )}
-      {timeline && (timeline.summary.events_shown ?? 0) < (timeline.summary.events_matching ?? timeline.summary.total_events) && (
+      {held && (held.summary.events_shown ?? 0) < (held.summary.events_matching ?? held.summary.total_events) && (
         <p className="shrink-0 text-xs text-slate-400" data-testid="timeline-events-capped">
           {eventFilter === 'all'
             ? t('timeline.eventsCapped', {
-                shown: timeline.summary.events_shown,
-                total: timeline.summary.events_matching ?? timeline.summary.total_events,
+                shown: held.summary.events_shown,
+                total: held.summary.events_matching ?? held.summary.total_events,
                 defaultValue: 'The newest {{shown}} of the {{total}} events in this range are listed.',
               })
             : t('timeline.eventsCappedType', {
-                shown: timeline.summary.events_shown,
-                total: timeline.summary.events_matching,
+                shown: held.summary.events_shown,
+                total: held.summary.events_matching,
                 type: eventFilter,
                 defaultValue: 'The newest {{shown}} of the {{total}} {{type}} events in this range are listed.',
               })}
         </p>
       )}
-      {timeline?.summary.rollouts_error && (
-        <p className="shrink-0 text-xs text-amber-400" data-testid="timeline-rollouts-error" title={timeline.summary.rollouts_error}>
+      {held?.summary.rollouts_error && (
+        <p className="shrink-0 text-xs text-amber-400" data-testid="timeline-rollouts-error" title={held.summary.rollouts_error}>
           {t('timeline.rolloutsError', 'The rollouts could not be read, so none are listed.')}
         </p>
       )}
