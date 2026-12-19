@@ -420,7 +420,7 @@ func (j *jaeger) trace(ctx context.Context, p jaegerProxy, traceID string, scope
 func (j *jaeger) tags(ctx context.Context, p jaegerProxy, tag, namespace string) (TagsResult, error) {
 	switch tag {
 	case "":
-		return TagsResult{Scopes: map[string][]string{"resource": {"service.name"}, "intrinsic": {"duration", "name", "status"}}}, nil
+		return TagsResult{Scopes: map[string][]string{"resource": {"service.name"}, "intrinsic": {"duration", "name", "status"}}, FixedList: true}, nil
 	case "service.name", "resource.service.name":
 	default:
 		return TagsResult{}, fmt.Errorf("values of %s are not served by Jaeger's query API: %w", tag, ErrNotServed)
