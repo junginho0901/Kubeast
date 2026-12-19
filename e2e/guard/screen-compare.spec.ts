@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-import { comparePictures, compileIntended, FAINT_DELTA, FAINT_PIXELS, intendedWithin, mergeBoxes, saysLoading, TOLERANCE, type IntendedRule } from './screen-compare'
+import { comparePictures, compileIntended, FAINT_DELTA, FAINT_PIXELS, intendedWithin, mergeBoxes, saysLoading, TOLERANCE, type Box, type IntendedRule } from './screen-compare'
 
 // The picture comparison on its own, with pictures drawn in the browser: no cluster.
 
@@ -90,6 +90,8 @@ test.describe('the picture comparison', () => {
     expect(mergeBoxes([old], [fresh]), 'the two builds draw it at two sizes: one box over both').toEqual([{ x: 100, y: 50, width: 207, height: 62 }])
     expect(mergeBoxes([], [fresh]), 'only the new build has it').toEqual([{ x: 100, y: 50, width: 207, height: 62 }])
     expect(mergeBoxes([old, null], [null, fresh]).length, 'each element by its place in the list').toBe(2)
+    const at = (y: number): Box => ({ x: 0, y, width: 20, height: 16 })
+    expect(mergeBoxes([at(68), at(204)], [at(0), at(68), at(204)]), 'a different count: no pairing by order, every box kept').toEqual([at(68), at(204), at(0), at(68), at(204)])
     expect(mergeBoxes([null], [null]), 'neither draws it').toEqual([])
   })
 
