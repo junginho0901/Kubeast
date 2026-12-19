@@ -555,7 +555,7 @@ The narrowing's log checks (`anomaly_rank`):
   - URL: `https://<Grafana>/api/datasources/proxy/uid/<Loki data source UID>`
   - Authentication: a service account token.
   - **Leave the tenant empty.** Grafana adds the `X-Scope-OrgID` set on the data source. Kubeast does not send that header when the tenant field is empty.
-- **AI trace reading** (`features.traceStore`, when used): Kubeast only reads Tempo's `/api/search`, `/api/v2/traces/<id>`, `/api/v2/search/tags`, `/api/v2/search/tag/<t>/values` and `/api/metrics/query_range`.
+- **AI trace reading** (`features.traceStore`, when used): Kubeast only reads Tempo's `/api/search`, `/api/v2/traces/<id>`, `/api/v2/search/tags`, `/api/v2/search/tag/<t>/values` and `/api/metrics/query_range`. A search answer is the traces the store gave first: none of Tempo, Jaeger or VictoriaTraces promises the newest, so a full page may leave newer matches out.
   All are GET, so the Grafana data source proxy works too.
   - To filter by cluster and namespace, the spans' **resource attributes** must carry the cluster value and the namespace.
     The cluster value is `k8s.cluster.name`, set by the collector's resource processor (value = `features.traceStore.clusters`). The namespace is `k8s.namespace.name`, set by `k8sattributes`.

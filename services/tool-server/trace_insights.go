@@ -1,6 +1,6 @@
 // Two reads on top of the trace store with AI_TRACE_INSIGHTS (chart ai.traceInsights, off by default): traces_compare with
 // slow_trace_id and base_trace_id says where one trace differs from another, and traces_search with group "exceptions" counts
-// the failed spans of the newest matching traces by what they say failed. Both read through the same k8s-service trace routes
+// the failed spans of up to 10 of the matching traces by what they say failed. Both read through the same k8s-service trace routes
 // as the person (the spans of their cluster and namespace), mask what a span says and keep to a few thousand characters.
 // Off, the two arguments are ignored and every answer is as it was.
 
@@ -165,7 +165,7 @@ func handleTracesDiff(ctx context.Context, args map[string]interface{}, headers 
 	return marshalJSON(result)
 }
 
-// handleTraceExceptions searches as traces_search does, opens the newest traces it found and counts their failed spans by
+// handleTraceExceptions searches as traces_search does, opens up to insightTracesRead of the traces it found and counts their failed spans by
 // service, span name and what the span says failed.
 func handleTraceExceptions(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	traceql := strings.TrimSpace(argString(args, "traceql", ""))
@@ -182,7 +182,6 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 			TraceID string `json:"traceId"`
 		} `json:"traces"`
 		EffectiveQuery string `json:"effectiveQuery"`
-		NewestFirst    bool   `json:"newestFirst"`
 	}
 	if out, done, err := tracesGet(ctx, headers, namespace, "/traces/search", q, &found); done {
 		return out, err
@@ -255,18 +254,14 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 			"spans": g.spans, "traces": len(g.traces), "sample_trace_id": g.sample,
 		}
 		if !g.first.IsZero() {
-			row["first_seen"], row["last_seen"] = g.first.UTC().Format(time.RFC3339), g.last.UTC().Format(time.RFC3339)
+			row["earliest_span"], row["latest_span"] = g.first.UTC().Format(time.RFC3339), g.last.UTC().Format(time.RFC3339)
 		}
 		rows = append(rows, row)
-	}
-	which := fmt.Sprintf("the first %d traces the filter found, which may not be the newest: this trace store does not promise newest first", read)
-	if found.NewestFirst {
-		which = fmt.Sprintf("the newest %d traces the filter found", read)
 	}
 	result := map[string]interface{}{
 		"traceql": traceql, "effective_query": found.EffectiveQuery, "namespace": namespaceOrAll(namespace),
 		"traces_found": len(found.Traces), "traces_read": read, "failed_spans": failed, "groups": total, "by_count": rows,
-		"note": fmt.Sprintf("The failed spans of %s (at most %d are opened), grouped by service, span name and what the span says failed: error.type or exception.type, the status code, else the status message. first_seen and last_seen are the earliest and latest failed span of the group; the sample is the trace of the last. Open a sample with traces_get.", which, insightTracesRead),
+		"note": fmt.Sprintf("The failed spans of %d of the traces the filter found, which may not be the newest (at most %d are opened), grouped by service, span name and what the span says failed: error.type or exception.type, the status code, else the status message. earliest_span and latest_span are the starts of the group's first and last failed span in the traces read, not when the failure began or ended; the sample is the trace of latest_span. Open a sample with traces_get.", read, insightTracesRead),
 	}
 	if unread > 0 {
 		result["traces_unread"] = unread
