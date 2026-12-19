@@ -89,21 +89,26 @@ export function intendedWithin(rules: IntendedRule[]): (screen: string) => strin
   return (screen) => compiled.flatMap((c) => (c.rule.within !== undefined && c.screen.test(screen) ? [c.rule.within] : []))
 }
 
-// A covered element is covered where either build has it: the same element can be bigger in one build (a longer label,
-// one more digit), and covering each build's own box leaves the difference in its size to read as a change. The boxes of
-// the old build and of the new one, by order of the elements the selector found, become one box each; an element only
-// one build has keeps its own. A box of null is an element that is not drawn.
+// A covered element is covered where either build has it
+// (the box of the old one and the new one joined), so a change in its size is not read as a change of the screen. The
+// boxes of the two builds' elements are joined by their order in the list the selector found, which is right only when
+// both builds found the same elements: with a different count the order says nothing about which is which, so every
+// box of both builds is kept as it is (and drawn on both pages). A box of null is an element that is not drawn.
 export function mergeBoxes(old: (Box | null)[], fresh: (Box | null)[]): Box[] {
+  const whole = (one: Box): Box => {
+    const [left, top] = [Math.floor(one.x), Math.floor(one.y)]
+    return { x: left, y: top, width: Math.ceil(one.x + one.width) - left, height: Math.ceil(one.y + one.height) - top }
+  }
+  if (old.length !== fresh.length) return [...old, ...fresh].filter((b): b is Box => b !== null).map(whole)
   const out: Box[] = []
-  for (let i = 0; i < Math.max(old.length, fresh.length); i++) {
-    const [a, b] = [old[i] ?? null, fresh[i] ?? null]
+  for (let i = 0; i < old.length; i++) {
+    const [a, b] = [old[i], fresh[i]]
     if (a && b) {
       const left = Math.floor(Math.min(a.x, b.x)), top = Math.floor(Math.min(a.y, b.y))
       const right = Math.ceil(Math.max(a.x + a.width, b.x + b.width)), bottom = Math.ceil(Math.max(a.y + a.height, b.y + b.height))
       out.push({ x: left, y: top, width: right - left, height: bottom - top })
     } else if (a || b) {
-      const one = (a ?? b)!
-      out.push({ x: Math.floor(one.x), y: Math.floor(one.y), width: Math.ceil(one.x + one.width) - Math.floor(one.x), height: Math.ceil(one.y + one.height) - Math.floor(one.y) })
+      out.push(whole((a ?? b)!))
     }
   }
   return out
