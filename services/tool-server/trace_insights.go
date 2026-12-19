@@ -219,7 +219,7 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 				g = &group{service: s.service, span: s.name, why: why, traces: map[string]bool{}, sample: t.TraceID}
 				groups[key] = g
 			}
-			if !s.start.IsZero() {
+			if s.start.Unix() > 0 { // k8s-service gives a span with no start time as the epoch
 				if g.first.IsZero() || s.start.Before(g.first) {
 					g.first = s.start
 				}
@@ -261,7 +261,7 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 	result := map[string]interface{}{
 		"traceql": traceql, "effective_query": found.EffectiveQuery, "namespace": namespaceOrAll(namespace),
 		"traces_found": len(found.Traces), "traces_read": read, "failed_spans": failed, "groups": total, "by_count": rows,
-		"note": fmt.Sprintf("The failed spans of %d of the traces the filter found, which may not be the newest (at most %d are opened), grouped by service, span name and what the span says failed: error.type or exception.type, the status code, else the status message. earliest_span and latest_span are the starts of the group's first and last failed span in the traces read, not when the failure began or ended; the sample is the trace of latest_span. Open a sample with traces_get.", read, insightTracesRead),
+		"note": fmt.Sprintf("The failed spans of %d of the traces the filter found, which may not be the newest (at most %d are opened), grouped by service, span name and what the span says failed: error.type or exception.type, the status code, else the status message. earliest_span and latest_span are the starts of the group's first and last failed span among the spans read (at most 300 a trace), not when the failure began or ended; the sample is the trace of latest_span. Open a sample with traces_get.", read, insightTracesRead),
 	}
 	if unread > 0 {
 		result["traces_unread"] = unread
@@ -269,7 +269,7 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 	}
 	if len(found.Traces) == 0 {
 		result["hint"] = "No trace matched. Check attribute names and values with traces_tags, loosen the filter, or widen the window."
-	} else if failed == 0 {
+	} else if read > 0 && failed == 0 {
 		result["hint"] = "None of the traces read holds a failed span: filter with status = error."
 	}
 	if total > len(rows) {
