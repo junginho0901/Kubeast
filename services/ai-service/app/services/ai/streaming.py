@@ -1548,8 +1548,8 @@ async def session_chat_stream(
                         yield _QUEUED_OFF
                     break
                 if (cause is not None and note_draft_text is not None and not read_so_far and not isinstance(api_error, asyncio.CancelledError)
-                        and cause_mode.note_keep_draft_on()):
-                    # ai.causeNoteKeepDraft: the call after a note failed: the answer the note was given for stands, as on a
+                        and (cause_mode.note_keep_draft_on() or cause.json_notes)):
+                    # ai.causeNoteKeepDraft (or the closing object's note): the call after a note failed: the answer the note was given for stands, as on a
                     # Claude subscription (above), its text shown as an answer that has ended (below)
                     from app.services.ai.model_errors import classify
 
