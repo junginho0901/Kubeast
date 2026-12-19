@@ -302,3 +302,15 @@ def test_a_token_of_a_signed_out_sign_in_is_refused_when_it_is_read(lookup, monk
     with pytest.raises(HTTPException) as refused:
         security.decode_access_token(token(now - 3600))
     assert (refused.value.status_code, refused.value.detail) == (401, "Token revoked")
+
+
+def test_the_cache_drops_entries_past_the_stale_window_and_keeps_none_for_an_oauth_grant(lookup, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(security.time, "monotonic", lambda: clock[0])
+    for i in range(3):
+        assert _status(security.check_token_version, "tok", f"u{i}", 3, f"key-{i}") == (200, None)
+    assert _status(security.check_token_version, "oauth-tok", "u9", 3, "oauth:g1") == (200, None)
+    assert set(security._tv_cache) == {"u0|key-0", "u1|key-1", "u2|key-2"}, "an OAuth grant's token is answered by a lookup every time, so no entry"
+    clock[0] += security.TOKEN_VERSION_STALE_SECONDS
+    assert _status(security.check_token_version, "tok", "late", 3) == (200, None)
+    assert set(security._tv_cache) == {"late"}, "the ones past the stale window can bridge nothing and are gone"

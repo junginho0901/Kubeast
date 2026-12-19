@@ -120,8 +120,8 @@ def _fetch_session(token: str, user_id: str) -> Tuple[int, FrozenSet[int], Optio
     return int(body["tv"]), frozenset(int(t) for t in body.get("signed_out") or ()), _grants_of(body)
 
 
-# user_id[|akid] -> (version, monotonic seconds fetched, signed-out sign-ins)
-_tv_cache: Dict[str, Tuple[int, float, FrozenSet[int]]] = {}
+# user_id[|akid] -> (version, monotonic seconds fetched, signed-out sign-ins, grants of the answer or None)
+_tv_cache: Dict[str, tuple] = {}
 # user_id[|akid] -> monotonic seconds until which a failed lookup is not made again
 _tv_paused: Dict[str, float] = {}
 _tv_lock = threading.Lock()
@@ -209,7 +209,12 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
         _pause_after_failure(key)
         return _outage_grants(claimed, sign_in, bridgeable, now, need_grants)
     with _tv_lock:
-        _tv_cache[key] = (current, now, signed_out, fresh)
+        # an entry past the stale window can bridge nothing, and a token of an OAuth grant is never answered from one
+        # or bridged by one: neither is kept, so the cache holds the people and keys connected lately
+        for k in [k for k, e in _tv_cache.items() if now - e[1] >= TOKEN_VERSION_STALE_SECONDS]:
+            del _tv_cache[k]
+        if not akid.startswith(OAUTH_GRANT_AKID_PREFIX):
+            _tv_cache[key] = (current, now, signed_out, fresh)
         _tv_paused.pop(key, None)
     _compare_token_version(claimed, current, sign_in, signed_out)
     return fresh
