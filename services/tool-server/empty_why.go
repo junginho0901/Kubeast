@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -124,23 +125,56 @@ func filtersWhy(promql string) string {
 	return ""
 }
 
-// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query and the window it read. It says the
-// selector matches no stream only for a query that is the selector alone (with a range and closing brackets, for a rate
-// of it): anything after the selector (a line filter, a word filter, a pipeline, a comparison) can be what left nothing.
-func lokiEmptyWhy(logql string, start, end time.Time) string {
+// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query, the window it read and its step. It says
+// the selector matches no stream only for a query that is the selector alone, or the selector of a rate or a count (a
+// function that is empty only where the selector is, with a range as long as the step): anything before the selector (a
+// function such as absent_over_time, a word) or after it (a line filter, a word filter, a pipeline, a comparison) can be
+// what left nothing.
+func lokiEmptyWhy(logql string, start, end time.Time, step time.Duration) string {
 	window := "the window " + start.UTC().Format(time.RFC3339) + " to " + end.UTC().Format(time.RFC3339)
-	_, closeAt := lokiSelectorSpan(logql)
+	open, closeAt := lokiSelectorSpan(logql)
 	if closeAt < 0 {
 		return "Nothing matched in " + window + ": the query holds no stream selector this could read, so whether the selector or what follows it left nothing is not known."
 	}
 	rest := strings.TrimSpace(logql[closeAt+1:])
 	switch {
 	case strings.ContainsAny(rest, "|!"):
-		return "Nothing matched in " + window + ": the selector may match streams and the line filter after it remove every line, or the selector matches no stream; the selector alone tells which."
-	case !selectorAlone(rest):
-		return "Nothing matched in " + window + ": the selector may match no stream, or what follows it (a filter, a pipeline or a comparison) left nothing; the selector alone tells which."
+		return "Nothing matched in " + window + ": the selector may match streams and the line filter after it removes every line, or the selector matches no stream; the selector alone tells which."
+	case !selectorAlone(rest) || !emptyOnlyWithSelector(logql[:open]) || !rangeCoversStep(rest, step):
+		return "Nothing matched in " + window + ": the selector may match no stream, or what surrounds it (a function, a word, a filter, a pipeline, a comparison or a range shorter than the step) left nothing; the selector alone tells which."
 	}
 	return "Nothing matched in " + window + ": the selector matches no stream with a line in that window (a label name or value differs, or nothing was logged then; loki_labels lists them)."
+}
+
+// lokiBefore is what may stand before a selector for an empty answer to say no more than the selector's: nothing, or
+// the rate and count functions and the aggregations around them, each of which is empty only where the selector is.
+var lokiBefore = regexp.MustCompile(`^(?:(?:sum|avg|min|max|count)\s*(?:by\s*\([^)]*\))?\s*\(\s*)*(?:(?:rate|count_over_time|bytes_rate|bytes_over_time)\s*\(\s*)?$`)
+
+func emptyOnlyWithSelector(before string) bool {
+	return lokiBefore.MatchString(strings.TrimSpace(before))
+}
+
+var rangeUnit = regexp.MustCompile(`(\d+)(ms|s|m|h|d|w|y)`)
+
+// rangeCoversStep is false for a query whose range ([5m] after the selector) is shorter than the step: the steps then
+// leave stretches of the window unread, so an empty answer does not say no line was logged in it. No range, or an
+// unknown step, is nothing to check.
+func rangeCoversStep(rest string, step time.Duration) bool {
+	rest = strings.TrimSpace(strings.TrimLeft(rest, ") "))
+	if !strings.HasPrefix(rest, "[") || step <= 0 {
+		return true
+	}
+	end := strings.Index(rest, "]")
+	if end < 0 {
+		return false
+	}
+	var length time.Duration
+	units := map[string]time.Duration{"ms": time.Millisecond, "s": time.Second, "m": time.Minute, "h": time.Hour, "d": 24 * time.Hour, "w": 7 * 24 * time.Hour, "y": 365 * 24 * time.Hour}
+	for _, m := range rangeUnit.FindAllStringSubmatch(rest[1:end], -1) {
+		n, _ := strconv.Atoi(m[1])
+		length += time.Duration(n) * units[m[2]]
+	}
+	return length >= step
 }
 
 // selectorAlone says the text after a query's selector is no more than a range and closing brackets (the selector of a
