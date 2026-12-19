@@ -26,18 +26,13 @@ func (h *AuthHandler) userGrants(ctx context.Context, user *model.User) ([]strin
 	if err != nil {
 		return nil, auth.TokenGrants{}, err
 	}
-	matrix, err := h.buildPermissionMatrix(ctx, user.ID, permissions)
+	// the matrix, the cluster roles and the namespaces come from one statement: a temporary grant that ends between
+	// separate reads would keep its permissions and lose its namespace limit
+	set, err := h.repo.ListUserClusterGrantSet(ctx, user.ID)
 	if err != nil {
 		return nil, auth.TokenGrants{}, err
 	}
-	roles, err := h.repo.ListUserClusterRoleNames(ctx, user.ID)
-	if err != nil {
-		return nil, auth.TokenGrants{}, err
-	}
-	namespaces, err := h.repo.ListUserClusterNamespaces(ctx, user.ID)
-	if err != nil {
-		return nil, auth.TokenGrants{}, err
-	}
+	matrix, roles, namespaces := permissionMatrixOf(permissions, set.Perms), set.Roles, set.Namespaces
 	if matrix == nil {
 		matrix = auth.PermissionMatrix{}
 	}
