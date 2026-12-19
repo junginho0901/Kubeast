@@ -119,3 +119,14 @@ export function mergeBoxes(old: (Box | null)[], fresh: (Box | null)[]): Box[] {
 export function saysLoading(text: string): boolean {
   return /\b(Loading|Reading|Switching to)\b[^\n]{0,60}(\.\.\.|\u2026)/.test(text)
 }
+
+// The boxes of every element a selector finds, taken in one step at that moment. A box asked of each element on its own
+// (locator.all() then boundingBox()) waits for one that a redraw removed in between, until the timeout. null is an
+// element with no box (not displayed); an element that is not there at that moment is not in the list.
+export function boxesOf(page: Page, selector: string): Promise<(Box | null)[]> {
+  return page.locator(selector).evaluateAll((els) => els.map((e) => {
+    if ((e as HTMLElement).getClientRects().length === 0) return null
+    const r = e.getBoundingClientRect()
+    return { x: r.x, y: r.y, width: r.width, height: r.height }
+  }))
+}
