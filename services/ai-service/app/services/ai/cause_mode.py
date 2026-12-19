@@ -232,11 +232,11 @@ TIME_MATCH_PREFER_LINE = (
     "error in the window), and what the failing request passes through on its way.\n"
 )
 TIME_MATCH_LINE = (
-    "- A cause begins before its symptom and keeps failing while the symptom goes on. A failure that has already ended (the "
-    "pod was replaced and is Ready, the errors stopped, the change was put back) explains the symptom it belonged to, not "
-    "one that goes on now: unless the question asks about that earlier time, write it down as an earlier event, read the "
-    "newest failure and the newest change still in place, and weigh that change as a hypothesis before you conclude (being "
-    "the newest does not make it the cause).\n"
+    "- A cause begins before its symptom. What has ended (the pod was replaced and is Ready, the errors stopped for good, "
+    "the change was put back) explains its own symptom, not one going on now, unless what it left is still there (a "
+    "container keeps its env until it restarts). Unless asked about that time, note it as an earlier event, read the newest "
+    "failure and the newest change still in place, and weigh that change as a hypothesis (being the newest does not make it "
+    "the cause; some failures follow no change).\n"
 )
 TIME_MATCH_RULE_OUT = (
     " An empty log, a Running pod or the service's own fast spans do not rule out a workload whose metric is out of the "
