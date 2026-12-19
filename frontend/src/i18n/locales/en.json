@@ -2781,6 +2781,8 @@
     }
   },
   "clusterView": {
+    "nodesRefused": "Node status is not shown: you may not list nodes.",
+    "nodesNotRead": "Node status could not be read, so NotReady nodes are not marked: {{reason}}",
     "rbac": {
       "serviceAccountDirect": "ServiceAccount (direct)",
       "match": {
