@@ -92,5 +92,9 @@ describe('Cost beyond the status read, told to the floating chat', () => {
     expect(layer.summary).toContain('Cost by namespace')
     expect(layer.data?.status_failed).toBeUndefined()
   })
+  it('says the table failed to be read again, beside the numbers held (the screen draws the failure row)', () => {
+    const { html, layer } = open((qc) => { qc.setQueryData(STATUS, { available: true }); readFailed(COST_KEY, 502, 'opencost did not answer', COST)(qc) })
+    expect(html).toContain('data-testid="cost-load-error"')
+    expect(layer.data?.cost_failed).toEqual({ status: 502, reason: 'opencost did not answer' })
+  })
 })
-
