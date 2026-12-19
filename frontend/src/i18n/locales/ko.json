@@ -2107,6 +2107,7 @@
     "source": "각 Node의 Network Flow Monitor 에이전트가 최근 {{w}} 동안 잰 값입니다(모니터 {{monitor}}). 양쪽 끝에서 잰 연결은 연결을 연 쪽에서 잰 한 줄로 보여 줍니다."
   },
   "networkPath": {
+    "featuresError": "켜진 기능을 읽지 못했습니다: {{reason}}",
     "intro": "Ingress, Gateway, 라우트, Service에서 Pod까지 객체를 따라가고 NetworkPolicy를 확인합니다. 객체만 읽으며 패킷은 보내지 않습니다.",
     "kind": "시작점",
     "namespace": "Namespace",
