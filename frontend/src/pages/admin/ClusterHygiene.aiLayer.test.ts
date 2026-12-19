@@ -150,4 +150,11 @@ describe('Cluster Hygiene past sign-offs, told to the floating chat', () => {
     expect(html).toContain('data-testid="hygiene-snapshot-back"')
     expect(html).not.toContain('Nothing to show.')
   })
+  it('says the sign-off list refresh failed beside the rows held', () => {
+    pick.tab = 'history'
+    const held = { items: [{ id: 'h1', reviewed_at: '2026-11-01T00:00:00Z', reviewed_by_email: 'a@example.test', note: '', counts: { critical: 1, warning: 0, info: 0, exempt: 0 } }], total: 1, page: 1, limit: 10 }
+    const { html } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'history', 502, 'the store did not answer', held) })
+    expect(html).toContain('data-testid="hygiene-history-row"')
+    expect(html).toContain('data-testid="refresh-failed"')
+  })
 })
