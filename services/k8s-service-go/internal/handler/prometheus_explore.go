@@ -15,10 +15,11 @@ import (
 // queries — no audit row, the caller's identity on an in-cluster Prometheus.
 
 const (
-	promNamesDefault = 50
-	promNamesMax     = 200
-	promValuesMax    = 200
-	promMaxWindow    = 7 * 24 * time.Hour
+	promNamesDefault  = 50
+	promNamesMax      = 200
+	promNameStartsMax = 8
+	promValuesMax     = 200
+	promMaxWindow     = 7 * 24 * time.Hour
 )
 
 // A label name as Prometheus writes it, plus the dots of untranslated OTel names.
@@ -64,14 +65,27 @@ func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit := boundedInt(r.URL.Query().Get("limit"), promNamesDefault, promNamesMax)
-	metrics, total, err := h.svc.PrometheusMetricNames(r.Context(), r.URL.Query().Get("pattern"), limit)
+	q := r.URL.Query()
+	var parts []string
+	if v := q.Get("parts"); v != "" {
+		parts = strings.Split(v, ",")
+	}
+	startsMax := 0
+	if q.Get("unlisted") == "1" {
+		startsMax = promNameStartsMax
+	}
+	metrics, total, starts, err := h.svc.PrometheusMetricNamesFor(r.Context(), q.Get("pattern"), parts, limit, startsMax)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, map[string]interface{}{
+	answer := map[string]interface{}{
 		"available": true, "metrics": metrics, "total": total, "truncated": total > len(metrics),
-	})
+	}
+	if starts != nil {
+		answer["unlisted"] = starts
+	}
+	response.JSON(w, http.StatusOK, answer)
 }
 
 // PrometheusLabels — label names on the series ?selector= matches, or the
