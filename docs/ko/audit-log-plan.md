@@ -54,7 +54,7 @@ AGENTS.md와 CLAUDE.md는 감사 로그의 기준으로 이 문서를 가리킵�
 - DB에 쓸 수 없을 때(D4):
   - 변경과 민감 읽기는 503 `{"detail":"audit unavailable"}`을 돌려줍니다(사유는 서비스 로그의 `audit: refusing unrecorded action`).
   - 채팅, MCP, 알림 조사에서 사용하는 AI 읽기 도구는 실행 전에 감사 기록을 저장할 수 있는지 확인합니다. 이후 기록에 실패하면 화면에서 로그를 읽을 때처럼 결과를 반환하지 않습니다(`audit_unavailable`). 쓰기 도구는 이미 변경을 실행했으므로 결과를 반환합니다. 서버 키를 전송하는 모델 연결 시험과 공급자 모델 목록 조회는 시작 전에 503을 반환합니다.
-  - k8s-service `/health`의 `audit` 블록에 `ready`·`write_failures`·`last_error`가 나옵니다.
+  - k8s-service `/health`의 `audit` 블록에 `ready`·`write_failures`·`last_error_at`가 나옵니다. `/health`는 게이트웨이가 로그인 없이 답하므로 실패한 쓰기의 오류 글은 로그에만 남습니다.
   - DB 복구 여부는 k8s-service·auth-service·session-service의 각 파드가 따로 확인합니다.
     - 마지막 확인에 실패한 지 30초 미만이면 복구 후 시작한 확인이 성공할 때까지 새 요청을 즉시 거절합니다. 대기 상한은 확인 결과를 보관하는 2초에 ping과 시험 쓰기 시간(각각 최대 2초)을 더한 시간입니다.
     - 마지막 실패로부터 30초가 넘은 파드는 응답 전에 다시 확인합니다. 레플리카가 둘 이상이면 복구 후 약 30초까지 요청을 받지 않았던 파드가 503을 반환할 수 있습니다. 같은 요청을 다시 보내면 통과합니다.
