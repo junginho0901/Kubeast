@@ -154,7 +154,17 @@ func (v *JWTValidator) checkSession(tokenStr, userID, akid string, claimed int, 
 			grants = current.Grants
 		}
 		v.tvMu.Lock()
-		v.tv[key] = tokenVersionEntry{version: current.Version, signedOut: current.SignedOut, grants: grants, fetched: fetched}
+		// An entry past the stale window bridges nothing, and a token of an OAuth grant is never answered from an entry
+		// nor bridged by one: neither is kept, so the cache holds the people and keys connected lately.
+		keep := max(v.cfg.TokenVersionStaleTTL, v.cfg.TokenVersionCacheTTL)
+		for k, e := range v.tv {
+			if now.Sub(e.fetched) >= keep {
+				delete(v.tv, k)
+			}
+		}
+		if !strings.HasPrefix(akid, OAuthGrantAkidPrefix) {
+			v.tv[key] = tokenVersionEntry{version: current.Version, signedOut: current.SignedOut, grants: grants, fetched: fetched}
+		}
 		delete(v.tvPaused, key)
 		v.tvMu.Unlock()
 		return grants, compareSession(claimed, signIn, current)
