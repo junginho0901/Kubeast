@@ -71,3 +71,18 @@ describe('the Cluster View snapshot without a node map', () => {
     expect(buildClusterViewSnapshot({ nodes: undefined, summary: undefined, selectedNamespace: 'all' })).toBeNull()
   })
 })
+
+describe('the Cluster View snapshot when the node list could not be read', () => {
+  it('sends the map and says the nodes were not read', () => {
+    const err = Object.assign(new Error('forbidden'), { response: { status: 403, data: { detail: 'forbidden' } } })
+    const snap = buildClusterViewSnapshot({ nodes: undefined, summary, selectedNamespace: 'all', nodesError: err })!
+    expect(snap).not.toBeNull()
+    expect(snap.data.nodes_refused).toBe('forbidden')
+    expect((snap.data.stats as Record<string, unknown>).total_pods).toBe(summary.all)
+    expect(snap.summary).not.toContain('nodes: 0')
+  })
+  it('sends nothing about nodes while their first read is on its way', () => {
+    const snap = buildClusterViewSnapshot({ nodes: undefined, summary, selectedNamespace: 'all' })
+    expect(snap === null || snap.data.nodes_refused === undefined).toBe(true)
+  })
+})
