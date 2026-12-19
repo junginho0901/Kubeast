@@ -244,7 +244,7 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	cut := seriesCut(len(reply.Series), len(results), reply.Truncated, reply.SeriesTotal, maxPoints(results))
 	if resultDetails() {
 		if before := countPointsBefore(results, start); before > 0 {
-			cut = joinCut(cut, fmt.Sprintf("%d points timed before the window start; depending on the store, such a point counts the first step of the window or the stretch before it", before))
+			cut = joinCut(cut, fmt.Sprintf("%d points timed before the window start; they may count its first step or the stretch before it", before))
 		}
 	}
 	for _, r := range results {
