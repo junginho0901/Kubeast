@@ -14,7 +14,7 @@ def on() -> bool:
 
 INSIGHT_ARGS = {"traces_search": ("group",), "traces_compare": ("slow_trace_id", "base_trace_id")}
 _SEARCH_WORDS = (
-    " With group=\"exceptions\" it opens the newest matching traces (up to 10) and counts their failed spans by service, span "
+    " With group=\"exceptions\" it opens up to 10 of the matching traces and counts their failed spans by service, span "
     "name and what failed (error.type, exception.type, status code or message), each with a sample trace ID, instead of "
     "listing the traces. Traces it could not read are left out and counted in traces_unread."
 )

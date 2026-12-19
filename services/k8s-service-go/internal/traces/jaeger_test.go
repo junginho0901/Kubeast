@@ -526,7 +526,7 @@ func TestJaegerAsksAsManyTracesAsItMayWhateverTheLimit(t *testing.T) {
 		list = append(list, oneTrace(i, "other-demo"))
 	}
 	res, err = search(s, self, `{ resource.service.name = "basket-api" }`, 20, 3)
-	if err != nil || len(res.Traces) != 0 || !strings.Contains(res.EffectiveQuery, "limit of 20 traces was reached") {
+	if err != nil || len(res.Traces) != 0 || !strings.Contains(res.EffectiveQuery, "limit of 20 traces was reached") || !strings.Contains(res.EffectiveQuery, "maybe newer") {
 		t.Fatalf("%+v %v", res, err)
 	}
 }

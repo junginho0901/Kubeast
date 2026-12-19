@@ -818,7 +818,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
         "function": {
             "name": "traces_search",
             "description": (
-                "TraceQL search on the cluster's trace store (Tempo): the newest matching traces (limit, max 20) with the spans that matched. "
+                "TraceQL search on the cluster's trace store (Tempo): matching traces (limit, max 20; not always the newest) with the spans that matched. "
                 "TraceQL: spanset filters { … } joined by && || and structural operators (>> descendant, > child, ~ sibling), conditions on "
                 "resource.<attr> (resource.service.name, resource.k8s.namespace.name, resource.k8s.pod.name), span.<attr> (span.http.route, "
                 "span.http.response.status_code, span.db.system) and intrinsics (name, status = error, kind = server, duration > 500ms), "
@@ -917,7 +917,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
         "function": {
             "name": "traces_compare",
             "description": (
-                "How long matching requests take: over the newest matching traces (limit, default 50), the p50 / p90 / min / max of each "
+                "How long matching requests take: over a sample of the matching traces (limit, default 50), the p50 / p90 / min / max of each "
                 "trace's slowest matched span and the fastest, typical and slowest samples with their trace IDs — the baseline to set a "
                 "\"slow\" threshold and the traces to open with traces_get. traceql picks the spans, e.g. { resource.service.name = "
                 "\"cart\" && kind = server }. Same scope rules as traces_search. Only offered where the cluster has a trace store."
