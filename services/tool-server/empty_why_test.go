@@ -130,6 +130,11 @@ func TestEmptyWhy_LokiSaysNoStreamOnlyForTheSelectorAlone(t *testing.T) {
 		{`sum by (pod) (count_over_time({app="a"}[5m]))`, true},
 		{`rate({app="a"}[30s])`, false},
 		{`rate({app="a"}[1m])`, true},
+		{`topk(5, sum by (pod) (rate({app="a"}[5m])))`, true},
+		{`bottomk(2, count_over_time({app="a"}[5m]))`, true},
+		{`_stream:{app="a"}`, true},
+		{`rate({app="a"}[1.5m])`, true},
+		{`rate({app="a"}[0.5m])`, false},
 	} {
 		got := lokiEmptyWhy(c.logql, time.Time{}, time.Time{}, time.Minute)
 		if says := strings.Contains(got, "matches no stream with a line in that window"); says != c.stream {

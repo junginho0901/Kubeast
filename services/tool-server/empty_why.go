@@ -126,7 +126,7 @@ func filtersWhy(promql string) string {
 }
 
 // lokiEmptyWhy is the line for a loki_query that matched nothing, from the query, the window it read and its step. It says
-// the selector matches no stream only for a query that is the selector alone, or the selector of a rate or a count (a
+// the selector matches no stream only for a query that is the selector alone, or the selector of a rate or a count, inside sum, topk and the like (a
 // function that is empty only where the selector is, with a range as long as the step): anything before the selector (a
 // function such as absent_over_time, a word) or after it (a line filter, a word filter, a pipeline, a comparison) can be
 // what left nothing.
@@ -148,13 +148,13 @@ func lokiEmptyWhy(logql string, start, end time.Time, step time.Duration) string
 
 // lokiBefore is what may stand before a selector for an empty answer to say no more than the selector's: nothing, or
 // the rate and count functions and the aggregations around them, each of which is empty only where the selector is.
-var lokiBefore = regexp.MustCompile(`^(?:(?:sum|avg|min|max|count)\s*(?:by\s*\([^)]*\))?\s*\(\s*)*(?:(?:rate|count_over_time|bytes_rate|bytes_over_time)\s*\(\s*)?$`)
+var lokiBefore = regexp.MustCompile(`^(?:_stream\s*:\s*)?(?:(?:(?:sum|avg|min|max|count)\s*(?:by\s*\([^)]*\))?\s*\(|(?:topk|bottomk)\s*\(\s*\d+\s*,)\s*)*(?:(?:rate|count_over_time|bytes_rate|bytes_over_time)\s*\(\s*)?$`)
 
 func emptyOnlyWithSelector(before string) bool {
 	return lokiBefore.MatchString(strings.TrimSpace(before))
 }
 
-var rangeUnit = regexp.MustCompile(`(\d+)(ms|s|m|h|d|w|y)`)
+var rangeUnit = regexp.MustCompile(`(\d+(?:\.\d+)?)(ms|s|m|h|d|w|y)`)
 
 // rangeCoversStep is false for a query whose range ([5m] after the selector) is shorter than the step: the steps then
 // leave stretches of the window unread, so an empty answer does not say no line was logged in it. No range, or an
@@ -171,8 +171,8 @@ func rangeCoversStep(rest string, step time.Duration) bool {
 	var length time.Duration
 	units := map[string]time.Duration{"ms": time.Millisecond, "s": time.Second, "m": time.Minute, "h": time.Hour, "d": 24 * time.Hour, "w": 7 * 24 * time.Hour, "y": 365 * 24 * time.Hour}
 	for _, m := range rangeUnit.FindAllStringSubmatch(rest[1:end], -1) {
-		n, _ := strconv.Atoi(m[1])
-		length += time.Duration(n) * units[m[2]]
+		n, _ := strconv.ParseFloat(m[1], 64)
+		length += time.Duration(n * float64(units[m[2]]))
 	}
 	return length >= step
 }
