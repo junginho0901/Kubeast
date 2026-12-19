@@ -58,6 +58,8 @@ func (h *AuthHandler) addGoogleGroups(ctx context.Context, claims *oidcClaims) s
 	for _, g := range groups {
 		if h.mappedGroup(g) {
 			claims.Groups = append(claims.Groups, g)
+		} else if _, ok := teamNameOf(h.cfg.OIDC, g); ok {
+			claims.TeamGroups = append(claims.TeamGroups, g)
 		}
 	}
 	claims.HasGroups = true
@@ -113,6 +115,7 @@ func (h *AuthHandler) AdminOIDCGroups(w http.ResponseWriter, r *http.Request) {
 			mapped = append(mapped, g)
 		}
 	}
+	teams, tooMany := teamsOf(h.cfg.OIDC, groups)
 	role, from := mapRole(mapped, h.cfg.OIDC.RoleMapping), "mapping"
 	if role == "" {
 		role, from = h.cfg.OIDC.DefaultRole, "default"
@@ -127,5 +130,7 @@ func (h *AuthHandler) AdminOIDCGroups(w http.ResponseWriter, r *http.Request) {
 		"role":           role,
 		"role_from":      from,
 		"cluster_grants": grants,
+		"teams":          teamNames(teams),
+		"teams_too_many": tooMany,
 	})
 }

@@ -29,7 +29,7 @@ V079_SWITCHES = (
     "AI_CAUSE_BRIEF_PATH",
     "AI_CAUSE_READ_SCOPE",
     "AI_CAUSE_NOISE_GUARD",
-    "AI_CAUSE_TRACE_FIRST", "AI_TRACE_INSIGHTS",
+    "AI_CAUSE_TRACE_FIRST", "AI_TRACE_INSIGHTS", "AI_CAUSE_LEAN_NOTE",
     "AI_ALERT_ROUTING",
     "AI_CAUSE_MODE", "AI_LOG_READ_WHOLE", "AI_ATTACHMENTS_ENABLED",
     "AI_DECISIVE_LINES",
@@ -62,24 +62,25 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
           "card 4111-1111-1111-1111 earlier <EMAIL_4> <PHONE_2>\npassword: <PHONE_1>\nAuthorization: Bearer abcdefghijklmnop0123\n")
 
 # sha256 of each of the above as main d58cf599 sends it (hashes of the JSON written with ensure_ascii=False).
+# v0.8.4: the traces_search and traces_compare descriptions no longer say "newest" (no trace store promises an order), so the hashes of the sends that hold them changed; no other line did.
 V078 = {
     "chat messages ko": "68afb98f58f0de1cb0963997038a0e43454ed72926242e88e6bb268fac0bd3dd",
     "chat messages en": "1573903a24b67517dea7a7ed6d583c6a3a0efbf03c3e97e5aab8bedc9464a9b9",
     "chat messages fr": "ddd7c0bb24893979dd3a537a96af44d7b39237c08d434820bcf3bc040ced91e6",
-    "chat tools": "bd30d62b2b4a61db2bc40a401cd6d62a57135cd6bd5477f6c8bed7531c485a94",
+    "chat tools": "38f7b54a4600480c391c5b34fca42a9edff87435c038511754f93f172c58fa66",
     "floating messages ko": "72ae8d680f5caf53d35fc463ac21fc00fbe2bfb862d9e202ab5940e17cea05b6",
     "floating messages en": "3153b3ab1f4e83b603108a1386ed83b2d5d2591d2f2d6e45d0af1ad21ccbcf4e",
     "floating messages fr": "82a9a4b1c4dce0d7aff16e9c9ef3dd9afd885a08dfc02614ee27014ed6c79e5e",
-    "floating tools": "9bcba9d81a94dd1ebf1e506e8cbd3fc16cb1d1b761c776c575041173187681d7",
+    "floating tools": "b82c92ce63444cff62ad78df573526d9f1b31a2045814600645d5b0311e660c6",
     "chat second call": "c58e7c62a59a34b888ecf2a60cb33e996641212e3b8ad4c4df185c2cc2b48793",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
-    # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "bcb5a605f558f79ceea73569bb0ddaa1b4c45f7b766850bade468388435ebaff",
+    # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca… only with the traces_search and traces_compare descriptions put back too.
+    "investigation first call": "35b763c502aca0204475932b4ca8380cff730009e5ccf1ad8d5387184a1166c8",
     "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "a9102a1ecc66e0eb023b45a2bc01bb57f9346ad1d5894112c1991a9f2de5cc16",
+    "mcp tools": "f56e14d1e69d8ea7259f4b75950cfa28eeccfb1dfcdbb4bbcec07374c86ea8fe",
     "masked text": "c86dd3f61d49c68ed59dfa80c31c1c899ee5a57da982c402a989c432dde6d902",
 }
 

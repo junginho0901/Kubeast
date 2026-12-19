@@ -84,13 +84,14 @@ func WaitReady(ctx context.Context, p Pinger, every time.Duration) error {
 	}
 }
 
-// Status is the audit writer's state as reported on /health.
+// Status is the audit writer's state as reported on /health, which the gateway answers without a sign-in: it holds
+// no text of a failure (a driver's error names the database host, port, user and name). The text is in Guarded.LastFailure
+// and the log.
 type Status struct {
 	Writer        string     `json:"writer"`
 	FailClosed    bool       `json:"fail_closed"`
 	Ready         bool       `json:"ready"`
 	WriteFailures int64      `json:"write_failures"`
-	LastError     string     `json:"last_error,omitempty"`
 	LastErrorAt   *time.Time `json:"last_error_at,omitempty"`
 }
 
@@ -378,9 +379,18 @@ func (g *Guarded) Status(ctx context.Context) Status {
 	}
 	if f := g.lastFail.Load(); f != nil {
 		at := f.at
-		st.LastError, st.LastErrorAt = f.err, &at
+		st.LastErrorAt = &at
 	}
 	return st
+}
+
+// LastFailure is the text of the last failed write, "" before one. It is for the server's own use (logs, tests): never
+// put it in an answer.
+func (g *Guarded) LastFailure() string {
+	if f := g.lastFail.Load(); f != nil {
+		return f.err
+	}
+	return ""
 }
 
 // RequireWritable is middleware for the mutation routes: when the store is not

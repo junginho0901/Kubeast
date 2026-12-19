@@ -15,10 +15,11 @@ import (
 // queries — no audit row, the caller's identity on an in-cluster Prometheus.
 
 const (
-	promNamesDefault = 50
-	promNamesMax     = 200
-	promValuesMax    = 200
-	promMaxWindow    = 7 * 24 * time.Hour
+	promNamesDefault  = 50
+	promNamesMax      = 200
+	promNameStartsMax = 8
+	promValuesMax     = 200
+	promMaxWindow     = 7 * 24 * time.Hour
 )
 
 // A label name as Prometheus writes it, plus the dots of untranslated OTel names.
@@ -39,36 +40,59 @@ func boundedInt(raw string, def, max int) int {
 // (promClusterWide). In that order: a cluster with no store has nothing to refuse, and the screens say no permission
 // for a refusal.
 func (h *Handler) promUnavailable(w http.ResponseWriter, r *http.Request) bool {
+	return h.promUnavailableWith(w, r, promClusterWide)
+}
+
+// promNamespaceUnavailable is promUnavailable for the reads a grant limited to namespaces may make, narrowed to those
+// namespaces (promNamespaceRead): the metric names and the label values.
+func (h *Handler) promNamespaceUnavailable(w http.ResponseWriter, r *http.Request) bool {
+	return h.promUnavailableWith(w, r, promNamespaceRead)
+}
+
+func (h *Handler) promUnavailableWith(w http.ResponseWriter, r *http.Request, allowed func(http.ResponseWriter, *http.Request) bool) bool {
 	if !h.svc.PrometheusAvailable(r.Context()) {
 		response.JSON(w, http.StatusOK, map[string]interface{}{"available": false})
 		return true
 	}
-	return !promClusterWide(w, r)
+	return !allowed(w, r)
 }
 
 // PrometheusMetrics — metric names seen in the last hour containing ?pattern=,
 // up to ?limit= (default 50, max 200), with type, help and unit when the store
 // keeps metadata.
 func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
-	if h.promUnavailable(w, r) {
+	if h.promNamespaceUnavailable(w, r) {
 		return
 	}
 	limit := boundedInt(r.URL.Query().Get("limit"), promNamesDefault, promNamesMax)
-	metrics, total, err := h.svc.PrometheusMetricNames(r.Context(), r.URL.Query().Get("pattern"), limit)
+	q := r.URL.Query()
+	var parts []string
+	if v := q.Get("parts"); v != "" {
+		parts = strings.Split(v, ",")
+	}
+	startsMax := 0
+	if q.Get("unlisted") == "1" {
+		startsMax = promNameStartsMax
+	}
+	metrics, total, starts, err := h.svc.PrometheusMetricNamesFor(r.Context(), q.Get("pattern"), parts, limit, startsMax)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, map[string]interface{}{
+	answer := map[string]interface{}{
 		"available": true, "metrics": metrics, "total": total, "truncated": total > len(metrics),
-	})
+	}
+	if starts != nil {
+		answer["unlisted"] = starts
+	}
+	response.JSON(w, http.StatusOK, answer)
 }
 
 // PrometheusLabels — label names on the series ?selector= matches, or the
 // values of ?label=, within ?since= (default 1h, max 7d), up to ?limit=
 // (default and max 200).
 func (h *Handler) PrometheusLabels(w http.ResponseWriter, r *http.Request) {
-	if h.promUnavailable(w, r) {
+	if h.promNamespaceUnavailable(w, r) {
 		return
 	}
 	q := r.URL.Query()

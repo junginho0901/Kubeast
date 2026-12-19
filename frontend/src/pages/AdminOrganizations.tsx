@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, Member, Organization } from '@/services/api'
+import { api, Member, AdminOrganization } from '@/services/api'
 import { Plus, Search, Trash2, Users, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +23,8 @@ import { teamsMatching } from './admin/adminListSearch'
 // list pages the teams, as many as fit (or the footer's fixed choice); the search reads every team's name.
 const TEAM_COLUMNS = 2
 
+const TEAM_MEMBERS_MAX = 500
+
 export default function AdminOrganizations() {
   const queryClient = useQueryClient()
   const { t } = useTranslation()
@@ -37,14 +39,19 @@ export default function AdminOrganizations() {
   const nameId = useId()
   const nameProblemId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
-  const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null)
+  const [selectedOrg, setSelectedOrg] = useState<AdminOrganization | null>(null)
 
   const { has: hasPerm } = usePermission()
   const canListUsers = hasPerm('admin.users.read')
 
-  const { data: teams = [], error: teamsError, errorUpdatedAt: teamsErrorAt, refetch: readTeamsAgain } = useQuery({
-    queryKey: ['organizations', 'team'],
-    queryFn: () => api.listOrganizations('team'),
+  // With admin.users.read the list is the admin one: the teams made by hand and the SSO teams (a sign-in group each,
+  // while team sync is on). Without it, the public list of teams made by hand.
+  const { data: teams = [], error: teamsError, errorUpdatedAt: teamsErrorAt, refetch: readTeamsAgain } = useQuery<AdminOrganization[]>({
+    queryKey: ['organizations', canListUsers ? 'all' : 'team'],
+    queryFn: async () =>
+      canListUsers
+        ? api.adminListOrganizations()
+        : (await api.listOrganizations('team')).map((o) => ({ ...o, members: 0 })),
   })
 
   const { data: allUsers = [] } = useQuery<Member[]>({
@@ -54,9 +61,23 @@ export default function AdminOrganizations() {
     staleTime: 10000,
   })
 
-  const orgMembers = selectedOrg
-    ? allUsers.filter((u) => u.team === selectedOrg.name)
+  // an SSO team's people come from the server (they are in no user's team field)
+  const ssoSelected = selectedOrg?.type === 'oidc_team'
+  const { data: ssoMembers = [], error: ssoMembersError, isLoading: ssoMembersLoading } = useQuery({
+    queryKey: ['organization-members', selectedOrg?.id],
+    queryFn: () => api.adminTeamMembers(selectedOrg!.id),
+    enabled: ssoSelected && canListUsers,
+  })
+  const orgMembers: { id: string; name: string; email?: string | null; role?: { name: string } | null }[] = selectedOrg
+    ? ssoSelected
+      ? ssoMembers
+      : allUsers.filter((u) => u.team === selectedOrg.name)
     : []
+
+  // the server lists up to 500 of a team (auth-service TeamMembersMax); the row's count is the whole team, and a list under
+  // the cap that differs from it is a count that moved since the list was read, not a cut list
+  const ssoTotal = ssoSelected && selectedOrg ? selectedOrg.members : 0
+  const ssoTruncated = ssoSelected && !ssoMembersLoading && !ssoMembersError && ssoMembers.length >= TEAM_MEMBERS_MAX && ssoTotal > ssoMembers.length
 
   const [search, setSearch] = useState('')
   const found = useMemo(() => teamsMatching(teams, search), [teams, search])
@@ -67,7 +88,7 @@ export default function AdminOrganizations() {
   const createMutation = useMutation({
     mutationFn: ({ type, name }: { type: 'team'; name: string }) => api.adminCreateOrganization(type, name),
     onSuccess: (_data, vars) => {
-      queryClient.invalidateQueries({ queryKey: ['organizations', vars.type] })
+      queryClient.invalidateQueries({ queryKey: ['organizations'] })
       announceCreated(window.location.pathname, [{ kind: 'Team', name: vars.name }])
       setNewTeam('')
     },
@@ -76,7 +97,7 @@ export default function AdminOrganizations() {
   const deleteMutation = useMutation({
     mutationFn: ({ id }: { id: number; type: string }) => api.adminDeleteOrganization(id),
     onSuccess: (_data, vars) => {
-      queryClient.invalidateQueries({ queryKey: ['organizations', vars.type] })
+      queryClient.invalidateQueries({ queryKey: ['organizations'] })
       announceDeleted(window.location.pathname, { kind: 'Team', name: teams.find((o) => o.id === vars.id)?.name ?? String(vars.id) })
     },
   })
@@ -84,7 +105,7 @@ export default function AdminOrganizations() {
   const renderSection = (
     title: string,
     subtitle: string,
-    items: Organization[],
+    items: AdminOrganization[],
     type: 'team',
     inputValue: string,
     setInputValue: (v: string) => void,
@@ -179,8 +200,11 @@ export default function AdminOrganizations() {
           </thead>
           <tbody className="divide-y divide-slate-700/50">
         {shown.rows.map((item, idx) => {
+          const sso = item.type === 'oidc_team'
           const memberCount = canListUsers
-            ? allUsers.filter((u) => u.team === item.name).length
+            ? sso
+              ? item.members
+              : allUsers.filter((u) => u.team === item.name).length
             : null
           return (
             <tr
@@ -198,6 +222,15 @@ export default function AdminOrganizations() {
                 title={canListUsers ? tr('adminOrg.viewMembers', 'View members') : ''}
               >
                 <span>{item.name}</span>
+                {sso && (
+                  <span
+                    data-testid={`team-sso-${item.name}`}
+                    title={tr('adminOrg.ssoTitle', 'Made from the sign-in group {{group}}', { group: item.external_id ?? '' })}
+                    className="inline-flex items-center rounded-full bg-primary-900/40 px-2 py-0.5 text-[10px] text-primary-300"
+                  >
+                    {tr('adminOrg.sso', 'SSO')}
+                  </span>
+                )}
                 {memberCount !== null && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-700/50 px-2 py-0.5 text-[10px] text-slate-400">
                     <Users className="w-3 h-3" />
@@ -213,7 +246,9 @@ export default function AdminOrganizations() {
                 onClick={async () => {
                   const ok = await confirm({
                     title: tr('adminOrg.deleteDialogTitle', 'Delete team'),
-                    message: tr('adminOrg.deleteConfirm', 'Delete team "{{name}}"?', { name: item.name }),
+                    message: sso
+                      ? tr('adminOrg.deleteSsoConfirm', 'Delete the SSO team "{{name}}"? A member who signs in again gets a new team of the same name.', { name: item.name })
+                      : tr('adminOrg.deleteConfirm', 'Delete team "{{name}}"?', { name: item.name }),
                     confirmLabel: tr('adminOrg.deleteTitle', 'Delete'),
                     danger: true,
                   })
@@ -279,9 +314,12 @@ export default function AdminOrganizations() {
                 </div>
                 <div>
                   <h2 className="text-lg font-semibold text-ink break-all">{selectedOrg.name}</h2>
+                  {ssoSelected && selectedOrg.external_id && (
+                    <p className="text-xs text-slate-500 break-all">{tr('adminOrg.groupValue', 'Sign-in group: {{group}}', { group: selectedOrg.external_id })}</p>
+                  )}
                   <p className="text-sm text-slate-400">
                     {tr('adminOrg.teamMembers', 'Team members')}
-                    <span className="ml-2 text-slate-500">({orgMembers.length})</span>
+                    {!(ssoSelected && (ssoMembersLoading || ssoMembersError)) && <span className="ml-2 text-slate-500">({orgMembers.length})</span>}
                   </p>
                 </div>
               </div>
@@ -296,7 +334,15 @@ export default function AdminOrganizations() {
             </div>
 
             <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-hairline">
-              {orgMembers.length === 0 ? (
+              {ssoSelected && ssoMembersError ? (
+                <div role="alert" className="p-8 text-center text-sm text-red-200">
+                  {tr('adminOrg.membersError', 'Could not read the members: {{reason}}', { reason: failureText(ssoMembersError) })}
+                </div>
+              ) : ssoSelected && ssoMembersLoading ? (
+                <div className="p-8 text-center text-sm text-slate-500" data-testid="org-members-loading">
+                  {tr('adminOrg.membersLoading', 'Reading the members...')}
+                </div>
+              ) : orgMembers.length === 0 ? (
                 <div className="p-8 text-center text-sm text-slate-500">
                   {tr('adminOrg.noMembers', 'No members in this organization.')}
                 </div>
@@ -325,6 +371,11 @@ export default function AdminOrganizations() {
                 </table>
               )}
             </div>
+            {ssoTruncated && (
+              <p className="mt-2 text-xs text-slate-400" data-testid="org-members-truncated">
+                {tr('adminOrg.membersTruncated', 'Showing {{shown}} of {{total}} members.', { shown: ssoMembers.length, total: ssoTotal })}
+              </p>
+            )}
 
             <div className="mt-5 flex justify-end">
               <button

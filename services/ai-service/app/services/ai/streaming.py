@@ -22,8 +22,9 @@ from app.services.ai import budget as budget_mod
 from app.services.ai import cause_check
 from app.services.ai import cause_conclusion
 from app.services.ai import cause_counter
-from app.services.ai import cause_mode
+from app.services.ai import cause_ended_note, cause_mode
 from app.services.ai import noise_guard
+from app.services.ai import tool_result_compact
 from app.services.ai import charts
 from app.services.ai import chat_steps
 from app.services.ai import formatters
@@ -728,7 +729,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
         summed = charts.chart_from_result({"chart": True}, function_response)
         if summed is not None:
             return events, log_entry, charts.for_model(summed, shown_to_user=False)
-    return events, log_entry, formatters._truncate_tool_result_for_llm(formatted_result, result_chars, tool=function_name)
+    for_model, compacted = tool_result_compact.model_text(formatted_result, is_json)  # ai.toolResultsCompact: the model's text only
+    return events, log_entry, formatters._truncate_tool_result_for_llm(for_model, result_chars, tool=function_name, compact=compacted)
 
 
 async def _incident_brief(service, db, session, session_id, tools, tool_context, message, cause, messages, tool_calls_log,
@@ -770,6 +772,8 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
         cause.brief = {"given": False, "why": "the brief could not be put together", "reads": len(plan.reads)}
         return
     cause.brief = brief.record
+    if tool_result_compact.on():  # record only: the brief's characters, one part of the first request
+        cause.input_parts["brief"] = len(brief.text or "")
     if path_objects.on():  # ai.causePathObjects reads the path's Services from the brief the model gets
         cause.brief_path = path_objects.brief_path(brief.text)
     if brief.text and results is not None:
@@ -1096,6 +1100,9 @@ async def session_chat_stream(
                                                messages, tool_calls_log, parts, audit_actor=audit_actor,
                                                audit_http=audit_http, results=cc_results if delegated else None):
                 yield event
+        if cause is not None and tool_result_compact.on():  # record only: the first request's other parts, in characters
+            cause.input_parts["system"] = len(cause.prompt or "")
+            cause.input_parts["tools"] = len(json.dumps(tools, ensure_ascii=False, default=str))
         # A config chosen for the cause conclusion writes a cause question's answer in one call after the reading; until
         # then the reading model's answers wait unshown, and one is shown only when it cannot (ai/cause_conclusion.py).
         conclusion = await cause_conclusion.start(service, cause, results_apart=delegated)
@@ -1111,11 +1118,15 @@ async def session_chat_stream(
             cc_turn = TurnResult(tool_calls=first_call)
             request = tool_turn.with_results(messages, cc_results) if cc_results else messages
             turns_before, run_limit = 0, None  # a note's run goes on from the model calls of the runs before it
+            cc_before = 0  # ai.causeNoteTurns: the same, in the turns Claude Code counts (TurnResult.cc_turns)
+            req_before = 0  # ai.causeEndedFirst: the same, in model responses (the run's usage lines), the unit of a run's turn limit
             # ai.causeNoiseGuard: the turns the counter check needs (a note's run and the check's), 0 off or with too few turns
             kept = noise_guard.reserve(cause) if max_turns() - noise_guard.RESERVE >= 2 else 0
             kept_run = bool(kept)  # the run's limit is one of those kept: where it stops, a draft run writes the draft
             if kept:
                 run_limit = max_turns() - kept
+            if cause is not None and cause_ended_note.first_on():
+                cause.first_limit = run_limit if run_limit is not None else max_turns()  # for the record: the first run's limit
             draft_run = False  # the run after one that stopped at such a limit: it writes the draft, with no tool
             again_run = False  # the run is the one after ai.askOnceMore's question, not after a note
 
@@ -1132,6 +1143,7 @@ async def session_chat_stream(
                 tool_calls_log.append(entry)
                 if cause is not None:
                     cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=step, text=llm_text)
+                    cause.note_result(name, llm_text, entry.get("result"), limits.tool_result_chars(service))
                     llm_text = cause.tagged(llm_text)  # its call number first, as the hypotheses name it
                 cc_results.append(tool_turn.result_text(name, args, llm_text))
                 if cause is not None:
@@ -1202,13 +1214,34 @@ async def session_chat_stream(
                 cut = cc_turn.finish_reason == "length"
                 waited = hold and (cc_turn.finish_reason == "stop" or cut)
                 used = 0 if draft_run else cc_turn.turns  # the draft run is not taken from the turns the check keeps
-                note = (cause.note_before_answer(steps_left=max_turns() - turns_before - used, draft=cc_turn.text)
-                        if waited and not cut and cc_turn.text.strip() else None)
-                if note is None and waited and cc_turn.text.strip() and cause.counter:
+                used_cc = 0 if draft_run else cc_turn.cc_turns
+                counted_cc = cause is not None and cause_mode.note_turns_on()  # ai.causeNoteTurns
+                counted_req = cause is not None and cause_ended_note.first_on()  # ai.causeEndedFirst
+                if counted_req and cause.first_stop is None:
+                    cause.first_stop = cc_turn.finish_reason or "stop"  # why the turn's first run ended: stop, max_turns or length
+                used_req = 0 if draft_run else (len(cc_turn.calls) or cc_turn.turns)
+                steps_left = max_turns() - (req_before + used_req if counted_req else
+                                            cc_before + used_cc if counted_cc else turns_before + used)
+                keep_draft = False
+                if (cause is not None and transcript and not again_run and not draft_run and cc_turn.finish_reason == "stop"
+                        and cause_mode.note_keep_draft_on()):
+                    # ai.causeNoteKeepDraft: the run after a note that wrote KEEP_DRAFT alone leaves the draft the note was given
+                    # for as the answer (below, as at the turn limit), whatever else the run's text holds
+                    keep_draft = cause_mode.is_keep_draft(cc_turn.text)
+                json_keep = (cause is not None and transcript and not again_run and not draft_run and cc_turn.finish_reason == "stop"
+                             and cause.json_lost(transcript[-2]["content"], cc_turn.text, steps_left))
+                if json_keep:  # ai.causeClosingJson: the run after a note wrote no closing object, so the draft stands
+                    keep_draft = True
+                if cause is not None:  # ai.causeNoteTurns: the run's turns and the condition that gives no note, for the record
+                    cause.count_run(cc_turn, cumulative=True)
+                    cause.skip_gate(waited=waited, cut=cut, keep_draft=keep_draft, empty=not cc_turn.text.strip())
+                note = (cause.note_before_answer(steps_left=steps_left, draft=cc_turn.text)
+                        if waited and not cut and cc_turn.text.strip() and not keep_draft else None)
+                if note is None and waited and cc_turn.text.strip() and cause.counter and not keep_draft:
                     if not cut:
                         # ai.causeCounterCheck, as the API-key loop asks it (cause_counter.py)
                         note, counter_usage = await cause_counter.ask(
-                            service, cause, cc_turn.text, steps_left=max_turns() - turns_before - used,
+                            service, cause, cc_turn.text, steps_left=steps_left,
                             usage=turn_usage)
                         if counter_usage is not None:
                             yield f"data: {json.dumps({'usage_phase': 'cause_counter', 'usage': counter_usage}, ensure_ascii=False)}\n\n"
@@ -1223,29 +1256,65 @@ async def session_chat_stream(
                                          else list(cc_turn.parts)) + [("text", kept_text)]
                         screen.text, screen.at = kept_text, 0
                 again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
-                if note is None and ask_again and not asked_again and cc_turn.text.strip():
+                if note is None and ask_again and not asked_again and cc_turn.text.strip() and not keep_draft:
                     asked_again = True
                     again = once_more.unfinished(cc_turn.text, calls=cc_turn.tool_calls - first_call, tools_offered=bool(tools),
-                                                 steps_left=max_turns() - turns_before - used)
+                                                 steps_left=steps_left)
                 answer_apart = waited and note is None and again is None and concluding
                 drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
-                if note is None and not answer_apart and screen is not None and (
+                if note is None and not answer_apart and not keep_draft and screen is not None and (
                         rest := screen.end(final=cc_turn.finish_reason != "max_turns", scope=again is None)):
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
                 usage_acct.add_usage(turn_usage, cc_turn.usage, prompt_chars=cc_prompt_chars)
                 turn_usage["model_calls"] += max(0, cc_turn.turns - 1)  # one run, cc_turn.turns model calls
+                # one usage line per model response, as the API-key path gives one per call; their sum is the run's usage
+                # (turn_usage above), which is no line of its own, so a reader that adds the lines counts each token once
+                for n, call_usage in enumerate(cc_turn.calls or ([cc_turn.usage] if cc_turn.usage is not None else []), 1):
+                    chars = cc_prompt_chars if n == 1 else 0  # the run's request is sent once
+                    yield f"data: {json.dumps({'usage_phase': f'claude_code_call_{turns_before + n}', 'usage': usage_acct.usage_event(call_usage, prompt_chars=chars)}, ensure_ascii=False)}\n\n"
                 if cc_turn.usage is not None:
-                    yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
+                    # the run's total stays as a line of its own, under `run_usage` and with no `usage`, so a reader that
+                    # sums the `usage` of every line counts each token once
+                    yield f"data: {json.dumps({'usage_phase': 'claude_code_turn', 'run_usage': usage_acct.usage_event(cc_turn.usage, prompt_chars=cc_prompt_chars)}, ensure_ascii=False)}\n\n"
+                if keep_draft or (cause is not None and cause_mode.note_draft_at_limit_on() and transcript and not again_run
+                                  and not draft_run and cc_turn.finish_reason == "max_turns"):
+                    # ai.causeNoteDraftAtLimit: a note's run that stopped at its turn limit leaves the draft the note was given
+                    # for as the answer, as a run that fails does (above), its calls kept and its usage lines given;
+                    # ai.causeNoteKeepDraft: so does a run that wrote KEEP_DRAFT (its text is not shown, its record is note_kept)
+                    if json_keep:
+                        cause.json_kept = True
+                    elif keep_draft:
+                        cause.note_kept = True
+                    else:
+                        cause.note_run_limit = True
+                    kept_parts = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
+                    parts = parts + cause.shown_parts(kept_parts, answered=False)
+                    turns_before += max(cc_turn.turns, run_turns)
+                    draft = transcript[-2]["content"]
+                    cc_turn = TurnResult(text=draft, parts=[("text", draft)], finish_reason="stop", tool_calls=cc_turn.tool_calls)
+                    drafted, answer_apart = [], concluding
+                    if waiting:
+                        yield _QUEUED_OFF
+                    if not concluding and (shown_draft := cause.shown(draft)):
+                        if any(kind == "text" and str(value).strip() for kind, value in parts):
+                            shown_draft = "\n\n" + shown_draft.lstrip("\n")
+                        yield f"data: {json.dumps({'content': shown_draft}, ensure_ascii=False)}\n\n"
+                    break
                 if (note is None and again is None and kept_run and not draft_run and cc_turn.finish_reason == "max_turns"
                         and cause.may_note() and noise_guard.reserve(cause)):
                     # ai.causeNoiseGuard: a run stopped at a limit that keeps the check its turns, with no answer; one run
                     # with no tool writes the draft from what was read, and the note and the check go on from it
                     draft_run = True
+                    if noise_guard._ended_reserve(cause):  # also when the counter check's reserve is the lower limit
+                        cause.reserve_cut = True  # ai.causeEndedFirst: the run stopped at the limit that kept turns for the ended note
+                        log.info("cause mode: first run stopped at the reserved limit (reserve_cut)")
                     parts = parts + cause.shown_parts(cc_turn.parts, answered=False)
                     read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
                     request = messages + transcript + [{"role": "user", "content": read + cause.language_line()
                                                         + chat_steps.final_message(message)}]
                     turns_before += run_limit
+                    cc_before += run_limit  # a run cut at its limit is counted as spent that many (assumed: the limit's own unit)
+                    req_before += run_limit
                     run_limit = 1
                     cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
                     continue
@@ -1266,10 +1335,14 @@ async def session_chat_stream(
                 request = messages + transcript[:-1] + [{"role": "user", "content": read + (
                     cause.language_line() if note is not None else "") + told}]
                 turns_before += used
+                cc_before += used_cc
+                req_before += used_req
                 draft_run = False
                 # the check still ahead keeps the turns of its own run: the note's run stops PART turns before the end
-                kept_run = bool(kept and noise_guard.reserve(cause)) and max_turns() - turns_before - noise_guard.PART >= 1
-                run_limit = max_turns() - turns_before - (noise_guard.PART if kept_run else 0)
+                # ai.causeNoteTurns: in the turns Claude Code counts; ai.causeEndedFirst: in model responses (usage lines)
+                spent = req_before if counted_req else cc_before if counted_cc else turns_before
+                kept_run = bool(kept and noise_guard.reserve(cause)) and max_turns() - spent - noise_guard.PART >= 1
+                run_limit = max_turns() - spent - (noise_guard.PART if kept_run else 0)
                 cc_turn = TurnResult(tool_calls=cc_turn.tool_calls)
                 iteration, turn_tool_calls = turns_before, cc_turn.tool_calls - first_call  # what a cancel records
             iteration = max(1, turns_before + cc_turn.turns)
@@ -1287,6 +1360,7 @@ async def session_chat_stream(
                 read_so_far = tool_turn.tool_results_text(cc_results) + "\n\n"
                 messages.extend(transcript)
 
+        note_draft_text = None  # ai.causeNoteKeepDraft: the draft the last note was given for (the API-key loop)
         while iteration < max_steps and not delegated:
             iteration += 1
             log.debug("[DEBUG] Iteration %s/%s", iteration, max_steps)
@@ -1304,7 +1378,8 @@ async def session_chat_stream(
             # ai.causeMode: while a note may still come, a call's text waits until the call has answered — an answer
             # a note is given for is not shown (cause_mode.Turn.note_before_answer)
             cause_hold = (cause is not None and bool(tools)
-                          and ((cause.may_note() and not final and max_steps - iteration >= 2) or cause.counter_flip))
+                          and ((cause.may_note() and not final and max_steps - iteration >= 2) or cause.counter_flip
+                               or (note_draft_text is not None and (cause_mode.note_keep_draft_on() or cause.json_asked))))  # the call after a note
             held = cause_hold or concluding
             cause_note = None
             try:
@@ -1412,12 +1487,29 @@ async def session_chat_stream(
                         + "\n\n"
                     )
 
-                if shown < len(stream_content):
+                if shown < len(stream_content) or (
+                        cause_hold and not collected_tool_calls and note_draft_text is not None and not stream_content.strip()
+                        and last_finish_reason != "length" and cause.json_asked):  # a call that wrote nothing after the closing object's note
                     # held back: one call written as text runs no tool and ends the turn, any other text is shown
                     if hold_calls and not collected_tool_calls and openai_compatible.call_in_text(stream_content, _fc_kwargs.get("tools")):
                         stream_content = ""
                         raise openai_compatible.ToolCallAsText()
-                    if cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip():
+                    kept_draft_here = False
+                    json_kept_here = (cause_hold and not collected_tool_calls and last_finish_reason != "length"
+                                      and note_draft_text is not None and cause.json_lost(note_draft_text, stream_content, max_steps - iteration))
+                    if json_kept_here or (cause_hold and not collected_tool_calls and last_finish_reason != "length" and note_draft_text is not None
+                            and cause_mode.note_keep_draft_on() and cause_mode.is_keep_draft(stream_content)):
+                        # ai.causeNoteKeepDraft: the call after a note wrote KEEP_DRAFT: the draft the note was given for is the
+                        # answer, whatever else the text holds, as the first draft is when the second check keeps it (below)
+                        stream_content, note_draft_text, kept_draft_here = note_draft_text, None, True
+                        if json_kept_here:  # ai.causeClosingJson: the call after a note wrote no closing object
+                            cause.json_kept = True
+                        else:
+                            cause.note_kept = True
+                    if cause_hold and not collected_tool_calls:  # ai.causeNoteTurns: the condition that gives no note, for the record
+                        cause.skip_gate(cut=last_finish_reason == "length", keep_draft=kept_draft_here, empty=not stream_content.strip())
+                    if (cause_hold and not collected_tool_calls and last_finish_reason != "length" and stream_content.strip()
+                            and not kept_draft_here):
                         cause_note = cause.note_before_answer(steps_left=max_steps - iteration, draft=stream_content)
                         if cause_note is None and cause.counter:
                             # ai.causeCounterCheck: one check of the main cause in a fresh context (cause_counter.py)
@@ -1428,7 +1520,8 @@ async def session_chat_stream(
                             if cause_note is None and cause.counter_keep is not None:
                                 # the main cause changed with no call against the first: the first draft is the answer
                                 stream_content, cause.counter_keep = cause.counter_keep, None
-                    elif cause_hold and not collected_tool_calls and cause.counter_flip and stream_content.strip():
+                    elif (cause_hold and not collected_tool_calls and cause.counter_flip and stream_content.strip()
+                          and not kept_draft_here):
                         # an answer cut at its length gets no note or check; the first draft may still stand
                         cause_counter.after_turn(cause, stream_content, 0)
                         if cause.counter_keep is not None:
@@ -1454,30 +1547,42 @@ async def session_chat_stream(
                     if closing_waits and concluding:  # its waiting line ends before the conclusion's call, not at [DONE]
                         yield _QUEUED_OFF
                     break
-                log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
-                if getattr(api_error, "run_usage", None) is not None:  # a subscription's closing run that failed
-                    usage_acct.add_failed_run(turn_usage, api_error, prompt_chars=call_prompt_chars)
-                written = stream_content if cause is None else cause.shown(stream_content, final=False)
-                await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
-                failed = model_error(service, api_error)
-                if attachments and attachments.images_sent(messages):
-                    failed = attachments_mod.image_error(failed, api_error)
-                yield f"data: {json.dumps(failed, ensure_ascii=False)}\n\n"
-                await _audit_chat_complete(
-                    service, session_id, audit_actor, audit_http,
-                    turn_usage=turn_usage, tool_calls=turn_tool_calls, iterations=iteration,
-                    started=turn_started, finish_reason=None, message_length=0,
-                    result="failure", error=safe_error(api_error), rule_cards=card_kinds,
-                )
-                turn_completed = True
-                yield "data: [DONE]\n\n"
-                return
+                if (cause is not None and note_draft_text is not None and not read_so_far and not isinstance(api_error, asyncio.CancelledError)
+                        and (cause_mode.note_keep_draft_on() or cause.json_notes)):
+                    # ai.causeNoteKeepDraft (or the closing object's note): the call after a note failed: the answer the note was given for stands, as on a
+                    # Claude subscription (above), its text shown as an answer that has ended (below)
+                    from app.services.ai.model_errors import classify
+
+                    log.warning("the call after a note failed; the answer before it stands: %s", safe_error(api_error))
+                    cause.note_run_failed = classify(api_error).kind
+                    stream_content, note_draft_text, shown = note_draft_text, None, 0
+                    collected_tool_calls, last_finish_reason, cause_note = {}, "stop", None
+                else:
+                    log.error("model call failed (%s): %s", service.provider, safe_error(api_error))
+                    if getattr(api_error, "run_usage", None) is not None:  # a subscription's closing run that failed
+                        usage_acct.add_failed_run(turn_usage, api_error, prompt_chars=call_prompt_chars)
+                    written = stream_content if cause is None else cause.shown(stream_content, final=False)
+                    await _keep_failed_answer(db, service, session_id, parts + [("text", written)], tool_calls_log, turn_usage)
+                    failed = model_error(service, api_error)
+                    if attachments and attachments.images_sent(messages):
+                        failed = attachments_mod.image_error(failed, api_error)
+                    yield f"data: {json.dumps(failed, ensure_ascii=False)}\n\n"
+                    await _audit_chat_complete(
+                        service, session_id, audit_actor, audit_http,
+                        turn_usage=turn_usage, tool_calls=turn_tool_calls, iterations=iteration,
+                        started=turn_started, finish_reason=None, message_length=0,
+                        result="failure", error=safe_error(api_error), rule_cards=card_kinds,
+                    )
+                    turn_completed = True
+                    yield "data: [DONE]\n\n"
+                    return
 
             if cause_note is not None:
                 # ai.causeMode: the answer was not shown; the model reads which axes no call read and what the checks
                 # found, and goes on
                 messages.append({"role": "assistant", "content": stream_content})
                 messages.append({"role": "user", "content": cause_note})
+                note_draft_text = stream_content
                 continue
 
             # --- tool call이 있으면 실행 후 다음 iteration (the last step's are not run) ---
@@ -1532,6 +1637,7 @@ async def session_chat_stream(
                     if cause is not None:
                         cause.called(function_name, function_args, ok=cause_mode.answered(log_entry.get("result")), step=iteration,
                                      text=tool_message_content)
+                        cause.note_result(function_name, tool_message_content, log_entry.get("result"), limits.tool_result_chars(service))
                         tool_message_content = cause.tagged(tool_message_content)  # its call number first (cause_ledger)
                         cause.recut(function_name, tool_message_content, limits.tool_result_chars(service))
                     parts.append(("tool", call_id))

@@ -23,7 +23,7 @@ const INTENDED = read<{ rules: IntendedRule[] }>('screen-diff-intended.json').ru
 const intended = compileIntended(INTENDED)
 const within = intendedWithin(INTENDED)
 const MASKS = read<{ rules: { screen: string; selector: string; why: string }[] }>('screen-diff-masks.json').rules.map((r) => ({ ...r, screen: new RegExp(r.screen) }))
-const MODES = ['default', 'dark', 'light'] as const
+const MODES = ['default', 'dark', 'light', 'contrast'] as const
 const OTHER_CLUSTERS = ['default', 'test2']
 const VIEWPORT = { width: 1440, height: 1600 }
 const PAIRS_AT_ONCE = 3
@@ -33,7 +33,7 @@ const ONLY = process.env.E2E_SCREEN_ONLY ? new RegExp(process.env.E2E_SCREEN_ONL
 
 type Mode = (typeof MODES)[number]
 type Job = { id: string; mode: Mode; url: string; drawer: boolean }
-type Row = { id: string; verdict: 'same' | 'noise' | 'real' | 'intended'; pixels: number; box: unknown; size: string; why?: string; pr?: string; unsettled?: string[] }
+type Row = { id: string; verdict: 'same' | 'noise' | 'real' | 'intended' | 'skipped'; pixels: number; box: unknown; size: string; why?: string; pr?: string; unsettled?: string[] }
 
 test.use({ trace: 'off', screenshot: 'off' }) // this net's own pictures are its record
 
@@ -120,6 +120,18 @@ async function look(context: BrowserContext, compare: Page, job: Job): Promise<R
   const [old, fresh] = [await context.newPage(), await context.newPage()]
   try {
     const done = await Promise.all([open(old, BEFORE, job), open(fresh, BASE, job)])
+    // a build that does not put the mode on <html> reads it as default (0.8.3 knows no contrast): its picture would be
+    // the default colours, so the mode is skipped with its reason and not compared
+    const modeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')
+    if (job.mode === 'contrast') {
+      // the new build must have it: one that cannot set contrast would compare default colours and read as the same
+      if ((await modeOf(fresh)) !== 'contrast') throw new Error('the new build does not put contrast on <html data-color-mode>')
+      if ((await modeOf(old)) !== 'contrast') {
+        const why = 'skipped: the old build does not put contrast on <html data-color-mode>'
+        console.log(`${job.id}: ${why}`)
+        return { id: job.id, verdict: 'skipped', pixels: 0, box: null, size: '', why }
+      }
+    }
     const unsettled = (['old', 'new'] as const).filter((_, i) => !done[i])
     const kept = unsettled.length > 0 ? { unsettled } : {}
     // a screen that drew nothing is no comparison: both builds failing the same way must not pass
@@ -146,13 +158,13 @@ function table(rows: Row[], failed: string[]): string {
   const count = (v: Row['verdict']) => rows.filter((r) => r.verdict === v).length
   const reading = rows.filter((r) => r.unsettled)
   const lines = [
-    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · did not open ${failed.length} · still reading ${reading.length}`,
+    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · skipped ${count('skipped')} · did not open ${failed.length} · still reading ${reading.length}`,
     '', '| screen | verdict | pixels | where | why |', '|---|---|---|---|---|',
   ]
-  const order: Row['verdict'][] = ['real', 'intended', 'noise']
+  const order: Row['verdict'][] = ['real', 'intended', 'noise', 'skipped']
   for (const v of order) {
     for (const r of rows.filter((x) => x.verdict === v)) {
-      lines.push(`| ${r.id} | ${r.verdict} | ${r.pixels} | ${JSON.stringify(r.box)} | ${r.why ? `${r.why} (${r.pr})` : ''}${r.unsettled ? ` still reading: ${r.unsettled.join(', ')}` : ''} |`)
+      lines.push(`| ${r.id} | ${r.verdict} | ${r.pixels} | ${JSON.stringify(r.box)} | ${r.why ? `${r.why}${r.pr ? ` (${r.pr})` : ''}` : ''}${r.unsettled ? ` still reading: ${r.unsettled.join(', ')}` : ''} |`)
     }
   }
   lines.push('', `Did not open: ${failed.join(' · ') || 'none'}`, `Still reading when pictured: ${reading.map((r) => `${r.id} (${r.unsettled!.join(', ')})`).join(' · ') || 'none'}`)
@@ -240,9 +252,12 @@ test.describe('screen comparison — the new build looks as the old one, but for
         fs.writeFileSync(path.join(OUT, 'screen-diff.json'), JSON.stringify({ rows }, null, 1))
       }
       console.log(report.split('\n')[0])
+      // a skipped screen was not compared: it is neither in the share nor counted as the same
+      const compared = rows.filter((r) => r.verdict !== 'skipped')
       // nearly every screen compared: noise on many would be a comparison that says little
-      if (!ONLY) expect(rows.length, 'screens compared').toBeGreaterThan(300)
-      expect(rows.filter((r) => r.verdict === 'noise').length / rows.length, 'share of screens that move by themselves').toBeLessThan(0.1)
+      if (!ONLY) expect(compared.length, 'screens compared').toBeGreaterThan(300)
+      if (ONLY) expect(compared.length, 'screens compared').toBeGreaterThan(0)
+      expect(rows.filter((r) => r.verdict === 'noise').length / Math.max(compared.length, 1), 'share of screens that move by themselves').toBeLessThan(0.1)
       expect(failed, 'screens and drawers that did not open').toEqual([])
       expect(rows.filter((r) => r.verdict === 'real').map((r) => `${r.id}: ${r.pixels} pixels at ${JSON.stringify(r.box)}`), 'a change a PR means goes in screen-diff-intended.json with a reason and a PR').toEqual([])
     } finally {

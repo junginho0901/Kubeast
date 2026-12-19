@@ -336,7 +336,8 @@ const ThereBefore = "already there before the window"
 // Finding is one thing a check found, or one target it compared. New: the window before has data and none of it there;
 // with no data in the window before it is not set, before is left out and the summary says NoEarlier. Since, where it was
 // asked for, is from when the record shows a state, AlreadyThere that it was there before (Window.WasThereBefore), and Worse that another
-// check found its object grown in the window all the same.
+// check found its object grown in the window all the same (with the peaks check, a pod whose own value grew counts even when
+// the check's finding for its workload is normal).
 type Finding struct {
 	Check    string   `json:"check"`
 	Target   string   `json:"target"`
@@ -356,6 +357,9 @@ type Finding struct {
 	// ranked after the rest.
 	FirstSeen  string `json:"first_seen,omitempty"`
 	Background string `json:"background,omitempty"`
+	// EndedBecause, with the issue check's ended_because (with_ended) only: its object is gone or replaced, so the finding
+	// shows an earlier event.
+	EndedBecause string `json:"ended_because,omitempty"`
 	// Timing, on a failing object's finding with the issue check's timing only (IssueRow.Timing).
 	Timing interface{} `json:"timing,omitempty"`
 
@@ -364,6 +368,11 @@ type Finding struct {
 	critical  bool
 	noEarlier bool
 	pods      []string
+	// For markBefore, not in the answer: a workload's finding of the peaks check names the pods whose own value grew (grewPods,
+	// whatever the workload's total did and whether the finding is kept or is normal) in place of the pods it is about
+	// (pods, for restarts); perPod says it does.
+	grewPods []string
+	perPod   bool
 	// For an Onset, not in the answer: the earliest time the check's reads show it, from when its object has failed
 	// without a gap (an issue's), and a background reason the issue check gave (stopped).
 	firstSeen time.Time
@@ -378,6 +387,9 @@ type CheckResult struct {
 	Findings []Finding
 	NotRun   string
 	Partial  string
+	// Highest and LimitChanges, with the peaks (QueriesPeaks) only: the check's highest values, and the limits that changed.
+	Highest      []Highest
+	LimitChanges []LimitChange
 }
 
 // NotRun names a check that did not run and why.
@@ -416,6 +428,13 @@ type Result struct {
 	NotRun        []NotRun   `json:"not_run"`
 	Partial       []Partial  `json:"partial,omitempty"`
 	StoreQueries  int        `json:"store_queries"`
+	// Highest, with the peaks (with_peaks) only: the highest values of the metric checks under Normal. LimitChanges: the
+	// workloads whose CPU or memory limit changed between the window before and now.
+	Highest      []Highest     `json:"highest,omitempty"`
+	LimitChanges []LimitChange `json:"limit_changes,omitempty"`
+	// CutByCheck, with the peaks only: for each check, how many of its findings were ranked below MaxFindings and are not
+	// listed. A check with a finding is not under Normal, so without this a check whose findings are all cut is nowhere.
+	CutByCheck map[string]int `json:"findings_cut_by_check,omitempty"`
 	// CallOrder: how the call graph ordered the findings of the namespace's failing workloads, present only when it was
 	// asked (features.callGraph on and findings on two workloads or more).
 	CallOrder *CallOrderNote `json:"call_order,omitempty"`
@@ -553,6 +572,7 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	}
 	var found []Finding
 	var earlier earlierData
+	var grewApart []string // the pods a workload finding names as grown, of the findings that stay normal too
 	for _, check := range Checks {
 		r, ok := byCheck[check]
 		if !ok {
@@ -570,15 +590,20 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 			} else {
 				earlier.add(f)
 			}
+			if f.perPod {
+				grewApart = append(grewApart, f.grewPods...)
+			}
 		}
 		if anomalous == 0 {
 			out.Normal = append(out.Normal, check)
+			out.Highest = append(out.Highest, r.Highest...)
 		}
+		out.LimitChanges = append(out.LimitChanges, r.LimitChanges...)
 		if r.Partial != "" {
 			out.Partial = append(out.Partial, Partial{Check: check, Reason: r.Partial})
 		}
 	}
-	markBefore(found)
+	markBefore(found, grewApart...)
 	for _, f := range found {
 		earlier.add(f)
 	}
@@ -588,6 +613,9 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	}
 	if onset != nil {
 		out.SymptomStart, out.BackgroundNote = onset.mark(found)
+		tier = backgroundLast(tier)
+	} else if hasEnded(found) {
+		out.BackgroundNote = BackgroundNote
 		tier = backgroundLast(tier)
 	}
 	rank(found, tier)
@@ -601,6 +629,10 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	}
 	out.FindingsTotal = len(found)
 	if len(found) > MaxFindings {
+		out.CutByCheck = map[string]int{}
+		for _, f := range found[MaxFindings:] {
+			out.CutByCheck[f.Check]++
+		}
 		found = found[:MaxFindings]
 	}
 	out.Findings = append(out.Findings, found...)
@@ -626,8 +658,11 @@ func value(p *float64) float64 {
 // markBefore settles what the states that began before the window (AlreadyThere) say of the other findings: the
 // terminations of such pods alone were there before too, and a pod another check found new or grown is Worse. With no
 // such state (none is asked for without with_since) it changes nothing.
-func markBefore(found []Finding) {
+func markBefore(found []Finding, alsoGrew ...string) {
 	before, grew := map[string]bool{}, map[string]bool{}
+	for _, p := range alsoGrew {
+		grew[p] = true
+	}
 	for _, f := range found {
 		pod, isPod := targetPod(f.Target)
 		switch {
@@ -635,6 +670,7 @@ func markBefore(found []Finding) {
 			if isPod && f.AlreadyThere {
 				before[pod] = true
 			}
+		case f.perPod: // its pods are in alsoGrew
 		case f.New || value(f.Ratio) > 1:
 			for _, p := range f.pods {
 				grew[p] = true

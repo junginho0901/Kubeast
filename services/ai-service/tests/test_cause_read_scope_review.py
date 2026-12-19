@@ -140,7 +140,7 @@ def _search_line(body, args=None):
 
 
 def test_a_jaeger_search_that_reached_the_stores_limit_says_only_a_part_was_read():
-    said = "{ x }; the store's limit of 20 traces was reached: older traces were not read, narrow with name"
+    said = "{ x }; the store's limit of 20 traces was reached: other matching traces, maybe newer, may not have been read, narrow with name"
     assert "only a part read" in _search_line(_search(said, 3))
     assert "only a part read" not in _search_line(_search("{ x }", 3))
 

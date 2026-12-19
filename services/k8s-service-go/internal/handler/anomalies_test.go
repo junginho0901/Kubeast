@@ -317,6 +317,29 @@ func (f *alertAnomalies) CollectIssues(context.Context, k8s.IssuesOptions) ([]k8
 	return issues, nil
 }
 
+// The findings cut at ten are counted by their check only when the peaks are asked for; without them the answer is what it was.
+func TestAnomaliesNameTheChecksOfTheCutFindingsOnlyWithPeaks(t *testing.T) {
+	for _, c := range []struct {
+		target string
+		peaks  bool
+	}{{"/api/v1/namespaces/shop/anomalies", false}, {"/api/v1/namespaces/shop/anomalies?with_peaks=true", true}} {
+		f := &alertAnomalies{}
+		f.prometheus = true
+		h := anomalyHandler(&f.fakeAnomalies, config.Config{})
+		h.anomalySrc = f
+		w, res := getAnomalies(h, c.target, flowReader)
+		if len(res.Findings) != anomaly.MaxFindings || res.FindingsTotal < 15 {
+			t.Fatalf("%s: %d of %d findings", c.target, len(res.Findings), res.FindingsTotal)
+		}
+		if has := strings.Contains(w.Body.String(), "findings_cut_by_check"); has != c.peaks {
+			t.Fatalf("%s: the key is there: %v", c.target, has)
+		}
+		if c.peaks && res.CutByCheck[anomaly.CheckIssues] != res.FindingsTotal-len(res.Findings) {
+			t.Fatalf("%s: %v of %d cut", c.target, res.CutByCheck, res.FindingsTotal-len(res.Findings))
+		}
+	}
+}
+
 // An investigation's window starts 15 minutes before the alert: what a rule waited 15 minutes or an hour for began before
 // it and is not said to have been there before, and comes before what was.
 func TestAnomaliesOfAnAlertThatWaitedDoNotCallItsCauseThereBefore(t *testing.T) {

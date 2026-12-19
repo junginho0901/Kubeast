@@ -628,6 +628,48 @@ true
 
 
 {{/*
+"true" when auth-service makes Teams from the sign-in groups (auth.oidc.teamSync). A setting that cannot work stops the render:
+an empty prefix and mapping is every group, so the groups of the cluster grants are left out by name, a prefix or a
+mapping key that reaches into clusterGroupPrefix would make them teams, a mapping entry that is not <group>=<name> would
+be dropped and widen the sync to every group, and two groups of one team name would leave one of their people out.
+*/}}
+{{- define "kubeast.teamSync" -}}
+{{- with .Values.auth.oidc -}}
+{{- $t := default dict .teamSync -}}
+{{- if and .enabled (dig "enabled" false $t) -}}
+{{- $cg := .clusterGroupPrefix | default "" -}}
+{{- $p := dig "prefix" "" $t | default "" -}}
+{{- if and $p $cg (or (hasPrefix $cg $p) (hasPrefix $p $cg)) -}}
+{{- fail (printf "auth.oidc.teamSync.prefix %q overlaps auth.oidc.clusterGroupPrefix %q: a cluster group would be a team" $p $cg) -}}
+{{- end -}}
+{{- $names := dict -}}
+{{- range (dig "mapping" (list) $t) -}}
+{{- $parts := splitList "=" (toString .) -}}
+{{- $k := $parts | first | trim -}}
+{{- $n := (join "=" (rest $parts)) | trim -}}
+{{- if or (lt (len $parts) 2) (not $k) (not $n) (contains "," (toString .)) -}}
+{{- fail (printf "auth.oidc.teamSync.mapping entry %q: want <group>=<team name>, with no comma (the service reads the list split at commas)" .) -}}
+{{- end -}}
+{{- if hasKey $names $n -}}
+{{- fail (printf "auth.oidc.teamSync.mapping: groups %q and %q are both the team %q; a team has one group" (get $names $n) $k $n) -}}
+{{- end -}}
+{{- $_ := set $names $n $k -}}
+{{- if and $cg (hasPrefix $cg $k) -}}
+{{- fail (printf "auth.oidc.teamSync.mapping group %q starts with auth.oidc.clusterGroupPrefix %q: a cluster group would be a team" $k $cg) -}}
+{{- end -}}
+{{- end -}}
+{{- if lt (int (dig "maxGroups" 200 $t)) 1 -}}
+{{- fail "auth.oidc.teamSync.maxGroups must be at least 1" -}}
+{{- end -}}
+{{- if and (not .claims.groups) (not .googleGroups.enabled) -}}
+{{- fail "auth.oidc.teamSync needs groups: set auth.oidc.claims.groups, or auth.oidc.googleGroups for Google" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 The gateway's locations of the turned-on modules (modules.<name>.enabled), made from the api of each module's contract,
 files/modules/<name>.yaml: one location per entry, its prefix to http://<service>:<port>, with ^~ so no regex location
 of files/nginx.conf takes its requests. Empty while no turned-on module has an api, as now; console's locations are

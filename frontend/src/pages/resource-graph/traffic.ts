@@ -8,6 +8,7 @@ import type { NetpolCheckInitial, OtherKind } from '@/components/resource-detail
 import { prometheusNotAnswering } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
 import { networkFlowsEnabledFor } from '@/utils/features'
+import type { ColorMode } from '@/utils/colorMode'
 
 // structure: the objects and how they relate (as before) · traffic: who talks to whom · both: the two together
 export type GraphView = 'structure' | 'traffic' | 'both'
@@ -43,6 +44,12 @@ export function lineState(l: TrafficLine): LineState {
 }
 
 export const lineColor: Record<LineState, string> = { allowed: '#10b981', dropped: '#ef4444', mixed: '#f59e0b' }
+// High contrast: Tailwind's 700 of the same hues, 4:1 or more on the grounds
+const lineColorContrast: Record<LineState, string> = { allowed: '#047857', dropped: '#b91c1c', mixed: '#b45309' }
+// Light: 3:1 or more on white and on the page (#f5f7f8)
+const lineColorLight: Record<LineState, string> = { allowed: '#059669', dropped: '#dc2626', mixed: '#b45309' }
+export const lineColorFor = (state: LineState, mode: ColorMode = 'default'): string =>
+  (mode === 'contrast' ? lineColorContrast : mode === 'light' ? lineColorLight : lineColor)[state]
 // A state's text (a line's counts, a port row's, the panel's) in the mode's own shade of that state's colour: the line
 // colours above are for the dark grounds and fall under 4.5:1 as text on the light one
 export const lineText: Record<LineState, string> = { allowed: 'var(--color-emerald-400)', dropped: 'var(--color-red-400)', mixed: 'var(--color-amber-400)' }

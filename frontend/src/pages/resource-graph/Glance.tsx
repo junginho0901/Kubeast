@@ -6,6 +6,7 @@
 
 import { useTranslation } from 'react-i18next'
 import type { ResourceGraphNode } from '@/services/api'
+import { useColorMode } from '@/utils/colorMode'
 import { kindIcon, nodeColor } from './constants'
 
 interface Props {
@@ -17,9 +18,10 @@ interface Props {
 
 export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
   const { t } = useTranslation()
+  const colorMode = useColorMode()
   if (!node) return null
 
-  const borderColor = nodeColor(node)
+  const borderColor = nodeColor(node, colorMode)
 
   return (
     <div

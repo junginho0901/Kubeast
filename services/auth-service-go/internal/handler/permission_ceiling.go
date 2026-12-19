@@ -220,14 +220,11 @@ func (h *AuthHandler) accountCeiling(ctx context.Context, actor auth.TokenPayloa
 	if err != nil {
 		return err
 	}
-	matrix, err := h.buildPermissionMatrix(ctx, target.ID, rolePerms)
+	set, err := h.repo.ListUserClusterGrantSet(ctx, target.ID)
 	if err != nil {
 		return err
 	}
-	namespaces, err := h.repo.ListUserClusterNamespaces(ctx, target.ID)
-	if err != nil {
-		return err
-	}
+	matrix, namespaces := permissionMatrixOf(rolePerms, set.Perms), set.Namespaces
 	var missing []string
 	for clusterID, perms := range matrix {
 		if clusterID == "*" {

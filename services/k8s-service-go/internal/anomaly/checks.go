@@ -26,6 +26,8 @@ type IssueRow struct {
 	Background string
 	// Timing is the issue check's when and how often (k8s.IssueTiming), with with_discovery only; nil without.
 	Timing interface{}
+	// EndedBecause is why the issue check says a row only an event made is over (k8s.Issue's, with_ended only).
+	EndedBecause string
 }
 
 // Pods is what the pod checks keep of a namespace's pods, or of one workload's, folded in one pod row (podrow.Info's) at
@@ -34,10 +36,12 @@ type IssueRow struct {
 // terminations, each of the window and, by reason, how many of the window before. The rows of a namespace of 50 000 pods
 // held until the answer was made took about 300 MiB of k8s-service's 512 Mi.
 type Pods struct {
-	wl     *Workload
-	win    Window
-	read   int
-	names  map[string]bool
+	wl    *Workload
+	win   Window
+	read  int
+	names map[string]bool
+	// listed holds the name of every pod read, kept only after KeepListed (ended_because asks which pods are gone)
+	listed map[string]bool
 	nodes  map[string]bool
 	hidden bool
 	now    map[string][]termination
@@ -60,6 +64,9 @@ func (ps *Pods) Add(p map[string]interface{}) {
 	pod, made := mapStr(p, "name"), madeIn(p, w)
 	if ps.wl != nil {
 		ps.names[pod] = true
+	}
+	if ps.listed != nil {
+		ps.listed[pod] = true
 	}
 	if node := mapStr(p, "node_name"); node != "" {
 		ps.nodes[node] = true
@@ -112,6 +119,9 @@ func FromIssues(rows []IssueRow, pods *Pods) CheckResult {
 		f.since, _ = time.Parse(time.RFC3339, row.Since)
 		f.firstSeen, _ = time.Parse(time.RFC3339, row.FirstSeen)
 		f.given = row.Background
+		if row.EndedBecause != "" {
+			f.EndedBecause, f.Background = row.EndedBecause, BackgroundStopped
+		}
 		r.Findings = append(r.Findings, f)
 	}
 	sort.Strings(unread)
@@ -325,7 +335,7 @@ func Queries(namespace string, wl *Workload, d time.Duration) []Query {
 		}},
 		{CheckMemoryNearLimit, func(offset string) string {
 			return `max by (pod, container) (max_over_time(container_memory_working_set_bytes{` + ctr + `}[` + r + `]` + offset + `)) / ` +
-				`max by (pod, container) (kube_pod_container_resource_limits{` + ns + `,resource="memory"}` + offset + ` > 0)`
+				`max by (pod, container) (last_over_time(kube_pod_container_resource_limits{` + ns + `,resource="memory"}[` + r + `]` + offset + `) > 0)`
 		}},
 		{CheckCPUThrottling, func(offset string) string {
 			return `sum by (pod) (increase(container_cpu_cfs_throttled_periods_total{` + ctr + `}[` + r + `]` + offset + `)) / ` +

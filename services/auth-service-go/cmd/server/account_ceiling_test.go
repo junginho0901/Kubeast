@@ -59,13 +59,45 @@ func accountRules(id string, roleID int, roleName string, grants ...grantOn) []p
 	}
 	matrix := pgRule{match: fmt.Sprintf("namespaces FROM user_cluster_roles WHERE user_id =  '%s'", id), oids: []uint32{textOID, integerOID, listOID}}
 	scoped := pgRule{match: fmt.Sprintf("user_id =  '%s'  AND namespaces IS NOT NULL", id), oids: []uint32{textOID, listOID}}
+	// the grants with their role's name, namespaces and permissions, as the one read of them answers (a role with none is one row with no permission)
+	joined := pgRule{match: fmt.Sprintf("ucr.user_id =  '%s'  AND (ucr.expires_at", id), oids: []uint32{textOID, textOID, listOID, textOID}}
 	for _, g := range grants {
 		matrix.rows = append(matrix.rows, []any{g.cluster, g.roleID, g.namespaces})
+		if perms := fixturePerms[g.roleID]; len(perms) == 0 {
+			joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, nil})
+		} else {
+			for _, p := range perms {
+				joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, p})
+			}
+		}
 		if g.namespaces != nil {
 			scoped.rows = append(scoped.rows, []any{g.cluster, g.namespaces})
 		}
 	}
-	return []pgRule{account, matrix, scoped}
+	return []pgRule{account, matrix, joined, scoped}
+}
+
+// fixturePerms is what each fixture role holds, which permsRule answers for a role on its own and the one read of a
+// person's grants answers with each of them.
+var fixturePerms = map[int][]string{
+	roleMember:      nil,
+	roleRead:        {readPerm},
+	roleAdmin:       {"*"},
+	roleUserAdmin:   {userAdminPerm, userDeletePerm},
+	roleAuditor:     {"admin.audit.read"},
+	roleClusterKeys: {"menu.dashboard", widerClusterKey},
+}
+
+// fixtureRoleNames is the name of each fixture role, which the one read of a person's grants gives beside its permissions.
+var fixtureRoleNames = map[int]string{
+	roleMember:      "Member",
+	roleRead:        "Read",
+	roleAdmin:       "Admin",
+	roleUserAdmin:   "UserAdmin",
+	roleAuditor:     "Auditor",
+	roleClusterKeys: "ClusterKeys",
+	roleCustom:      "Custom",
+	roleStoredAdmin: "ADMIN",
 }
 
 func permsRule(roleID int, perms ...string) pgRule {
@@ -86,12 +118,12 @@ func roleRule(roleID int, name string, system bool) pgRule {
 
 func accountFixture() []pgRule {
 	rules := []pgRule{
-		permsRule(roleMember),
-		permsRule(roleRead, readPerm),
-		permsRule(roleAdmin, "*"),
-		permsRule(roleUserAdmin, userAdminPerm, userDeletePerm),
-		permsRule(roleAuditor, "admin.audit.read"),
-		permsRule(roleClusterKeys, "menu.dashboard", widerClusterKey),
+		permsRule(roleMember, fixturePerms[roleMember]...),
+		permsRule(roleRead, fixturePerms[roleRead]...),
+		permsRule(roleAdmin, fixturePerms[roleAdmin]...),
+		permsRule(roleUserAdmin, fixturePerms[roleUserAdmin]...),
+		permsRule(roleAuditor, fixturePerms[roleAuditor]...),
+		permsRule(roleClusterKeys, fixturePerms[roleClusterKeys]...),
 		roleRule(roleMember, "Member", true),
 		roleRule(roleAdmin, "Admin", true),
 		{match: "FROM roles WHERE name =  'Admin'", oids: []uint32{integerOID, textOID, textOID, booleanOID, stampOID, stampOID},

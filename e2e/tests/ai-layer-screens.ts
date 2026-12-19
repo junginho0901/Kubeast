@@ -45,3 +45,15 @@ export async function prepareScreen(page: Page, href: string): Promise<void> {
   await page.locator('main .monaco-editor').first().click({ timeout: 20_000 })
   await page.keyboard.type(SEARCH_QUERY)
 }
+
+// A screen a chart switch hides (the menu entry and the address, features.<name>.enabled of /cluster/features) is NotFound
+// on an install with the switch off, so the check does not ask it for data there; with the switch on it is checked as
+// any other. A read of the features that fails is not "off": the screen is checked and fails if it is not there.
+const SWITCH_OF: Record<string, string> = { '/cluster/network-path': 'networkPath' }
+export async function switchedOff(page: Page, href: string, cluster: string): Promise<boolean> {
+  const name = SWITCH_OF[href.split('?')[0]]
+  if (!name) return false
+  const res = await page.request.get(`/api/v1/cluster/features?cluster=${cluster}`, { failOnStatusCode: false })
+  if (!res.ok()) return false
+  return (await res.json())?.[name]?.enabled !== true
+}

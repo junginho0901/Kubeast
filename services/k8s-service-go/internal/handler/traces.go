@@ -262,5 +262,8 @@ func (h *Handler) serveTraceTags(w http.ResponseWriter, r *http.Request, namespa
 		response.Error(w, traceReadStatus(err), response.Public(err))
 		return
 	}
+	if q.Get("fixed") != "1" {
+		res.FixedList = false
+	}
 	response.JSON(w, http.StatusOK, res)
 }

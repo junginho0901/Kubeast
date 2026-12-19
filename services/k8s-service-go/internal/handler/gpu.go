@@ -83,7 +83,7 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if !promClusterWide(w, r) {
+	if !promNamespaceRead(w, r) {
 		return
 	}
 
@@ -112,6 +112,9 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 	answer := map[string]interface{}{"available": true, "results": items}
 	if cut.More > 0 {
 		answer["more"] = cut.More
+	}
+	if len(cut.Warnings) > 0 {
+		answer["warnings"] = cut.Warnings
 	}
 	response.JSON(w, http.StatusOK, answer)
 }
@@ -200,7 +203,7 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if !promClusterWide(w, r) {
+	if !promNamespaceRead(w, r) {
 		return
 	}
 
@@ -222,6 +225,9 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 	if cut.More > 0 {
 		answer["more"] = cut.More
 	}
+	if len(cut.Warnings) > 0 {
+		answer["warnings"] = cut.Warnings
+	}
 	response.JSON(w, http.StatusOK, answer)
 }
 
@@ -234,8 +240,9 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	features := map[string]interface{}{
 		"prometheus": map[string]interface{}{
 			"enabled": k8s.PrometheusFeatureEnabled(),
-			// the cluster has a Prometheus and the caller's grant on it is limited to namespaces: the Prometheus reads
-			// refuse it (promClusterWide), which the drawers say instead of leaving their metrics out
+			// the cluster has a Prometheus and the caller's grant on it is limited to namespaces: the drawers' metrics
+			// are refused it (promClusterWide; with namespaceScopedReads on the query reads are narrowed instead, the
+			// drawers still say it), which they say instead of leaving their metrics out
 			"namespaceLimited": len(promScope(r)) > 0 && h.svc.PrometheusAvailable(r.Context()),
 		},
 		"gitops": map[string]interface{}{
@@ -267,6 +274,14 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	}
 	// The live lists ask for their first rows only where this says so (features.sharedWatch.firstRows, with listReads);
 	// absent when off, so the answer is the bytes it was.
+	// Absent when off (features.timelineDiff), so the answer is the bytes it was.
+	if TimelineDiffOn() {
+		features["timelineDiff"] = map[string]interface{}{"enabled": true}
+	}
+	// Network Path (features.networkPath) is named only while on, for the same reason.
+	if NetworkPathOn() {
+		features["networkPath"] = map[string]interface{}{"enabled": true}
+	}
 	if h.firstRowsOn {
 		features["sharedWatch"] = map[string]interface{}{"firstRows": true}
 	}

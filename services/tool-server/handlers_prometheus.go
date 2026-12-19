@@ -12,6 +12,9 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
+
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
 const (
@@ -31,7 +34,7 @@ const (
 func promFeatureGet(ctx context.Context, headers http.Header, path string, q url.Values, alternative string, into interface{}) (string, bool, error) {
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	if status != http.StatusOK {
 		out, ok, ferr := featureFailure("prometheus", alternative, status, body)
@@ -56,6 +59,18 @@ func promFeatureGet(ctx context.Context, headers http.Header, path string, q url
 	return "", false, nil
 }
 
+// metricNameParts is AI_METRIC_NAME_PARTS by the one switch rule (chart ai.metricNameParts), read at each call.
+func metricNameParts() bool { return config.EnvSwitch("AI_METRIC_NAME_PARTS") }
+
+// metricPartsNoneHint is the hint of a search that found no name, with AI_METRIC_NAME_PARTS on: a name search says nothing
+// of the series or its exporter.
+const metricPartsNoneHint = "No metric name holds these parts in the last hour. The search matches name text: 0 does not say the series or its exporter is missing. Try one word, or prometheus_labels on a metric you know."
+
+// patternParts are the pieces of a pattern between underscores and spaces, in order.
+func patternParts(pattern string) []string {
+	return strings.FieldsFunc(pattern, func(r rune) bool { return r == '_' || unicode.IsSpace(r) })
+}
+
 // handlePrometheusMetrics finds metric names (part of the name, case-insensitive)
 // with their type and help text.
 func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -68,23 +83,79 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 	if pattern != "" {
 		q.Set("pattern", pattern)
 	}
+	parts := []string(nil)
+	if metricNameParts() {
+		// the store holds the names: it keeps those that hold every part in order and counts the names a cut list leaves out
+		if parts = patternParts(pattern); len(parts) > 1 {
+			q.Set("parts", strings.Join(parts, ","))
+		}
+		q.Set("unlisted", "1")
+	}
 	var reply struct {
 		Metrics   []map[string]interface{} `json:"metrics"`
 		Total     int                      `json:"total"`
 		Truncated bool                     `json:"truncated"`
+		Unlisted  *unlistedNames           `json:"unlisted"`
 	}
 	if out, done, err := promFeatureGet(ctx, headers, "/prometheus/metrics", q, promAlternative, &reply); done {
 		return out, err
 	}
 	result := map[string]interface{}{"pattern": pattern, "total": reply.Total, "metrics": reply.Metrics}
 	switch {
+	case reply.Total == 0 && metricNameParts():
+		result["hint"] = metricPartsNoneHint
 	case reply.Total == 0:
 		result["hint"] = "No metric name contains that text in the last hour. Try a shorter part (cpu, memory, http, restarts) or no pattern; the exporter that produces it may not run here."
+	case reply.Truncated && metricNameParts():
+		result["truncated"] = true
+		result["hint"] = metricNamesCutHint(len(reply.Metrics), reply.Total)
+		if u := reply.Unlisted.plain(); u != nil {
+			result["unlisted"] = u
+		}
+		// a cut list is long and the model reads the front of it: the counts of what is not listed come before the names
+		return marshalOrdered(result, []string{"pattern", "total", "truncated", "unlisted", "hint"}, []string{"metrics"})
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = fmt.Sprintf("Only %d of %d names are listed. Narrow the pattern before choosing one.", len(reply.Metrics), reply.Total)
 	}
 	return marshalJSON(result)
+}
+
+// unlistedNames is how many names a cut list leaves out, by the word each starts with.
+type unlistedNames struct {
+	Count    int `json:"count"`
+	ByPrefix []struct {
+		Prefix string `json:"prefix"`
+		Count  int    `json:"count"`
+	} `json:"by_prefix"`
+	Other int `json:"other_prefixes"`
+}
+
+// plain is the counts for the answer, with a word the store gave that is not a plain name left out.
+func (u *unlistedNames) plain() map[string]interface{} {
+	if u == nil || u.Count == 0 {
+		return nil
+	}
+	starts := make([]map[string]interface{}, 0, len(u.ByPrefix))
+	other := u.Other
+	for _, g := range u.ByPrefix {
+		if !plainStoreName(g.Prefix) {
+			other++
+			continue
+		}
+		starts = append(starts, map[string]interface{}{"starts_with": g.Prefix, "names": g.Count})
+	}
+	out := map[string]interface{}{"names": u.Count, "by_first_word": starts}
+	if other > 0 {
+		out["other_first_words"] = other
+	}
+	return out
+}
+
+// metricNamesCutHint is the hint of a cut name list: the names are in the store's order, so a name that is not listed is not a
+// name that is not there.
+func metricNamesCutHint(listed, total int) string {
+	return fmt.Sprintf("%d of %d names are listed, in the order the store gives them; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with prometheus_labels (label __name__, the selector of that workload).", listed, total, total-listed)
 }
 
 // handlePrometheusLabels lists label names on the series a selector matches,

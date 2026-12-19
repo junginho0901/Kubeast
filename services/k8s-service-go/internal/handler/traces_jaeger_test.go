@@ -122,6 +122,20 @@ func TestJaegerTraceHandlers(t *testing.T) {
 	}
 }
 
+// Jaeger's attribute list is a fixed one: the answer says so only to a caller that asks (?fixed=1), so no other answer
+// changes.
+func TestJaegerAttributeListSaysItIsFixedOnlyWhenAsked(t *testing.T) {
+	f, _ := newJaegerFixture(t, func(http.ResponseWriter, *http.Request) {})
+	w := f.serve(f.h.TraceTagsAll, logSearchRequestAs("/api/v1/traces/tags", "self", "", podReader))
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "fixed_list") {
+		t.Fatalf("asked nothing: %d %s", w.Code, w.Body)
+	}
+	w = f.serve(f.h.TraceTagsAll, logSearchRequestAs("/api/v1/traces/tags?fixed=1", "self", "", podReader))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"fixed_list":true`) {
+		t.Fatalf("asked: %d %s", w.Code, w.Body)
+	}
+}
+
 func TestJaegerServiceRefusedIs403(t *testing.T) {
 	f, s := newJaegerFixture(t, func(http.ResponseWriter, *http.Request) {}, "obs/jaeger:16686")
 	s.ProxyClient = func(context.Context) (string, *http.Client, error) {

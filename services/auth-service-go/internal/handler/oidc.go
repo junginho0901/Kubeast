@@ -158,7 +158,10 @@ type oidcClaims struct {
 	EmailVerified *bool
 	Name          string
 	Groups        []string
-	HasGroups     bool // the groups claim was present (empty list still counts)
+	// TeamGroups are groups of a Google or Graph lookup that only the team sync takes (Groups holds the ones the role
+	// and cluster mappings use, so the audit rows that list a person's groups stay short).
+	TeamGroups []string
+	HasGroups  bool // the groups claim was present (empty list still counts)
 	// GroupsElsewhere: _claim_names names the groups claim (a distributed claim, OpenID Connect Core 5.6.2), as Entra
 	// ID sends in place of the groups of a person in more than 200, so the token does not say which groups they are.
 	GroupsElsewhere bool
@@ -522,28 +525,14 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		h.oidcFail(w, r, "account_dormant", user.Email, errDormant)
 		return
 	}
+	h.syncTeams(r, user, claims)
 
-	permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
+	_, grants, err := h.userGrants(r.Context(), user)
 	if err != nil {
 		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
 		return
 	}
-	matrix, err := h.buildPermissionMatrix(r.Context(), user.ID, permissions)
-	if err != nil {
-		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
-		return
-	}
-	clusterRoles, err := h.repo.ListUserClusterRoleNames(r.Context(), user.ID)
-	if err != nil {
-		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
-		return
-	}
-	namespaces, err := h.repo.ListUserClusterNamespaces(r.Context(), user.ID)
-	if err != nil {
-		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
-		return
-	}
-	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, matrix, clusterRoles, namespaces, user.TokenVersion)
+	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion)
 	if errors.Is(err, security.ErrTokenTooLarge) {
 		h.oidcFail(w, r, "token_too_large", claims.Email, err)
 		return

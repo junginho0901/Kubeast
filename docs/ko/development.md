@@ -97,9 +97,11 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
 - **감사 싱크·세션 기록 스펙** — `deploy/kind/devtools.yaml`(S3 스탠드인, Mailpit, 웹훅 수신기)과 dev 값의 싱크 설정, `sessionRecording.enabled`가 필요합니다.
 - 리셋하면 위 데이터가 모두 사라지므로 다시 만드세요.
 
-`e2e/guard/a11y.spec.ts`는 선택해서 실행하는 접근성 검사입니다. `self`에서 사이드바의 모든 화면과 `/account`, 종류별 첫 서랍을 세 가지 색 모드로 엽니다. 화면 크기는 1440 × 900입니다. WCAG 2.2 A, AA 태그로 axe-core를 실행하고 각 조작 요소에서 누를 수 있는 영역의 크기(24 × 24 CSS px, SC 2.5.8)를 잽니다.
+`e2e/guard/a11y.spec.ts`는 선택해서 실행하는 접근성 검사입니다. `self`에서 사이드바의 모든 화면과 `/account`, 종류별 첫 서랍을 네 가지 색 모드로 엽니다. 화면 크기는 1440 × 900입니다. WCAG 2.2 A, AA 태그로 axe-core를 실행하고(고대비에서는 `color-contrast`, `color-contrast-enhanced`, `link-in-text-block` 규칙만, 글자 7:1) 각 조작 요소에서 누를 수 있는 영역의 크기(24 × 24 CSS px, SC 2.5.8)를 잽니다.
 
 `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`로 실행하세요. `e2e/guard/a11y-baseline.json`에 없는 결과가 나오면 `e2e/guard/a11y-exempt.json`에 예외 사유가 있어야 통과합니다. `E2E_A11Y_WRITE=1`로 기준선을 기록할 수 있습니다. 기준선이 없으면 결과만 알립니다.
+
+`E2E_KIND_CLUSTER`는 다른 kind 클러스터 이름을 지정합니다(`E2E_BASE_URL`과 함께 사용). 자체 클러스터에서 guard를 돌려도 개발 클러스터를 건드리지 않으며, 기본값은 `kubeast`입니다.
 
 `e2e/actions/`는 UI 동작 94개를 두 번째 클러스터에 실행하고 `kubectl`로 결과를 확인하는 옵트인 동작 스위트(약 12분)라서 기본 실행에 들어가지 않습니다.
 `E2E_ACTIONS=1 npx playwright test --project=actions`로 실행하고, 전제 조건은 [e2e/actions/README.md](../../e2e/actions/README.md)를 보세요.
@@ -165,7 +167,7 @@ npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
 npm run lint:boundaries   # 틀 · 공용 코드 · 모듈 경계: eslint-boundaries-suppressions.json에 없는 넘나듦
 npm run test     # vitest
-npm run check:contrast   # 색 모드 셋에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
+npm run check:contrast   # 색 모드 넷에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
 npm run check:colours    # src에 손으로 쓴 색(scripts/hand-colours-exempt.json이 까닭과 함께 일부를 넘김)
 npm run check:bundle     # vite build 뒤: dist의 gzip 크기를 scripts/bundle-budget.json과 비교
 ```
