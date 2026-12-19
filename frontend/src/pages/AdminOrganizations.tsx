@@ -61,7 +61,7 @@ export default function AdminOrganizations() {
 
   // an SSO team's people come from the server (they are in no user's team field)
   const ssoSelected = selectedOrg?.type === 'oidc_team'
-  const { data: ssoMembers = [], error: ssoMembersError } = useQuery({
+  const { data: ssoMembers = [], error: ssoMembersError, isLoading: ssoMembersLoading } = useQuery({
     queryKey: ['organization-members', selectedOrg?.id],
     queryFn: () => api.adminTeamMembers(selectedOrg!.id),
     enabled: ssoSelected && canListUsers,
@@ -71,6 +71,10 @@ export default function AdminOrganizations() {
       ? ssoMembers
       : allUsers.filter((u) => u.team === selectedOrg.name)
     : []
+
+  // the server lists up to 500 of a team (TeamMembersMax); the row's count is the whole team
+  const ssoTotal = ssoSelected && selectedOrg ? selectedOrg.members : 0
+  const ssoTruncated = ssoSelected && !ssoMembersLoading && !ssoMembersError && ssoTotal > ssoMembers.length
 
   const [search, setSearch] = useState('')
   const found = useMemo(() => teamsMatching(teams, search), [teams, search])
@@ -312,7 +316,7 @@ export default function AdminOrganizations() {
                   )}
                   <p className="text-sm text-slate-400">
                     {tr('adminOrg.teamMembers', 'Team members')}
-                    <span className="ml-2 text-slate-500">({orgMembers.length})</span>
+                    {!(ssoSelected && ssoMembersLoading) && <span className="ml-2 text-slate-500">({orgMembers.length})</span>}
                   </p>
                 </div>
               </div>
@@ -330,6 +334,10 @@ export default function AdminOrganizations() {
               {ssoSelected && ssoMembersError ? (
                 <div role="alert" className="p-8 text-center text-sm text-red-200">
                   {tr('adminOrg.membersError', 'Could not read the members: {{reason}}', { reason: failureText(ssoMembersError) })}
+                </div>
+              ) : ssoSelected && ssoMembersLoading ? (
+                <div className="p-8 text-center text-sm text-slate-500" data-testid="org-members-loading">
+                  {tr('adminOrg.membersLoading', 'Reading the members...')}
                 </div>
               ) : orgMembers.length === 0 ? (
                 <div className="p-8 text-center text-sm text-slate-500">
@@ -360,6 +368,11 @@ export default function AdminOrganizations() {
                 </table>
               )}
             </div>
+            {ssoTruncated && (
+              <p className="mt-2 text-xs text-slate-400" data-testid="org-members-truncated">
+                {tr('adminOrg.membersTruncated', 'Showing {{shown}} of {{total}} members.', { shown: ssoMembers.length, total: ssoTotal })}
+              </p>
+            )}
 
             <div className="mt-5 flex justify-end">
               <button
