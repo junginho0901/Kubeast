@@ -7,6 +7,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -15,6 +16,9 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/config"
 )
+
+// errInvalidToken is what a caller is told of a token that did not validate, whatever the reason.
+var errInvalidToken = errors.New("invalid token")
 
 // defaultClusterID mirrors cluster.Default without importing pkg/cluster (that
 // package drags client-go and pgx into this binary).
@@ -187,14 +191,16 @@ func authorizeToolCall(v tokenValidator, headers http.Header, tool, clusterID st
 	}
 	// A token made for an OAuth grant is taken only from a caller holding the services' internal token.
 	if auth.IsOAuthMarked(token) && !auth.MarkedTokenHopAllowedHeader(headers) {
-		return auth.TokenPayload{}, http.StatusUnauthorized, errors.New("invalid token")
+		return auth.TokenPayload{}, http.StatusUnauthorized, errInvalidToken
 	}
 	payload, err := v.Validate(token)
 	if errors.Is(err, auth.ErrSessionUnreadable) {
 		return auth.TokenPayload{}, http.StatusServiceUnavailable, err
 	}
 	if err != nil {
-		return auth.TokenPayload{}, http.StatusUnauthorized, err
+		// the text (a JWKS fetch error names auth-service's address) goes to the log, not to the caller
+		slog.Warn("tool-server: token refused", "error", err)
+		return auth.TokenPayload{}, http.StatusUnauthorized, errInvalidToken
 	}
 	if clusterID == "" {
 		clusterID = defaultClusterID

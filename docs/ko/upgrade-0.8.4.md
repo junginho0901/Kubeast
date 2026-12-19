@@ -183,6 +183,12 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 - 다음 모델 목록: 저장된 모델 설정을 고를 때마다 `model_fallbacks`를 읽습니다.
 - 알림 받은편지함의 **Incidents** 탭은 고정 규칙으로 알림을 묶으며 모델을 부르지 않습니다([AI 알림](ai-alerts.md)).
 
+### 1.17 /health 답
+
+- k8s-service `/health`의 `audit` 블록에서 `last_error`가 없어집니다. `writer`·`fail_closed`·`ready`·`write_failures`·`last_error_at`는 그대로이고, 감사 쓰기 실패의 오류 글은 로그에 있습니다.
+- auth-service와 session-service의 `/health`는 `database`를 `connected` 또는 `error`로만 답합니다. 이전에는 `error: `에 드라이버 메시지 앞부분이 붙었습니다.
+- `last_error`나 `error: ` 뒤의 글을 읽는 감시 대본은 `last_error_at`이나 로그를 읽도록 바꾸세요.
+
 ## 2. 첫 행 켜기
 
 `firstRows`를 켜면 목록 읽기를 나눠 쓰는 종류의 실시간 목록이, 화면이 목록을 직접 읽는 대신 `listReads`가 하는 `kubeast:cache` 목록 읽기 한 번에서 이미 열린 WebSocket으로 첫 행을 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고, 그 사람의 목록이 물은 뒤에 시작한 읽기만 그 사람에게 갑니다. 첫 행을 받을 수 없는 목록은 `ROWS_NONE`을 받고 화면은 전처럼 목록을 읽습니다([설정](configuration.md)). 화면은 `GET /api/v1/cluster/features`가 답한 뒤에만 첫 행을 묻습니다([3](#3-파드가-바뀌는-동안)). 그래서 페이지와 함께 열리는 목록(새로 고침, 또는 주소를 바로 열 때)은 직접 읽지만, 그 응답이 먼저 오면 첫 행을 받을 수도 있습니다. 어느 쪽이든 보이는 행은 같습니다. 그 뒤 콘솔 안에서 연 목록과 소켓이 다시 붙을 때 다시 묻는 목록은 첫 행을 받습니다.
