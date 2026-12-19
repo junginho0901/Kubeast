@@ -43,49 +43,84 @@ func TestMarkGoneOnAWorkloadRestartsFindingOfPeaks(t *testing.T) {
 	}
 }
 
-// Whether a pod already failing got worse is judged on its own restarts, not on the workload's total: a pod that did not
-// grow is not worse because another pod of the workload restarted, and one that grew is worse though the total fell.
-func TestPeaksRestartsMarkWorseByThePodsOwnGrowth(t *testing.T) {
+// assembledWorse runs the findings of a check and the issues rows of the pods through Assemble and says which pods are worse.
+func assembledWorse(t *testing.T, check string, samples []Sample, issuePods []string) map[string]bool {
+	t.Helper()
+	var rows []Finding
+	for _, p := range issuePods {
+		rows = append(rows, Finding{Check: CheckIssues, Target: "Pod/" + p, Verdict: VerdictAnomalous, AlreadyThere: true})
+	}
+	got := Assemble("shop", nil, Window{}, []CheckResult{{Check: CheckIssues, Findings: rows}, FromMetricPeaks(check, samples)}, 0)
+	out := map[string]bool{}
+	for _, f := range got.Findings {
+		if pod, ok := targetPod(f.Target); ok && f.Check == CheckIssues {
+			out[pod] = f.Worse
+		}
+	}
+	return out
+}
+
+// Whether a pod already failing got worse is judged on its own value, not on the workload's: a pod that did not grow is not
+// worse because another pod of the workload grew, and one that grew is worse though the total fell or the workload's
+// finding is normal. Read through Assemble, which keeps only the anomalous findings.
+func TestPeaksMarkWorseByThePodsOwnGrowth(t *testing.T) {
 	type pv struct {
 		pod         string
 		before, now float64
 		noNow       bool
 		noBefore    bool
 	}
-	for _, c := range []struct {
-		name  string
-		pods  []pv
-		worse map[string]bool
-	}{
-		{"unchanged beside a new one", []pv{{"web-1", 4, 4, false, false}, {"web-2", 0, 10, false, false}}, map[string]bool{"web-1": false, "web-2": true}},
-		{"fewer beside a new one", []pv{{"web-1", 4, 1, false, false}, {"web-2", 0, 10, false, false}}, map[string]bool{"web-1": false, "web-2": true}},
-		{"grew while the total fell", []pv{{"web-1", 4, 12, false, false}, {"web-2", 20, 0, false, false}}, map[string]bool{"web-1": true, "web-2": false}},
-		{"grew in a rollout", []pv{{"web-b-1", 4, 12, false, false}, {"web-a-1", 12, 0, true, false}}, map[string]bool{"web-b-1": true, "web-a-1": false}},
-		{"grew alone", []pv{{"web-1", 4, 12, false, false}}, map[string]bool{"web-1": true}},
-		{"no value before", []pv{{"web-1", 0, 12, false, true}, {"web-2", 4, 12, false, false}}, map[string]bool{"web-1": false, "web-2": true}},
-	} {
+	run := func(check string, pods []pv) map[string]bool {
 		var samples []Sample
-		var found []Finding
-		for _, p := range c.pods {
+		var issuePods []string
+		for _, p := range pods {
 			if !p.noBefore {
 				samples = append(samples, sample("before", p.pod, "Deployment/web", p.before))
 			}
 			if !p.noNow {
 				samples = append(samples, sample("now", p.pod, "Deployment/web", p.now))
 			}
-			if _, asked := c.worse[p.pod]; asked {
-				found = append(found, Finding{Check: CheckIssues, Target: "Pod/" + p.pod, AlreadyThere: true})
+			issuePods = append(issuePods, p.pod)
+		}
+		return assembledWorse(t, check, samples, issuePods)
+	}
+	for _, c := range []struct {
+		name  string
+		check string
+		pods  []pv
+		worse map[string]bool
+	}{
+		{"unchanged beside a new one", CheckRestarts, []pv{{"web-1", 4, 4, false, false}, {"web-2", 0, 10, false, false}}, map[string]bool{"web-1": false, "web-2": true}},
+		{"fewer beside a new one", CheckRestarts, []pv{{"web-1", 4, 1, false, false}, {"web-2", 0, 10, false, false}}, map[string]bool{"web-1": false, "web-2": true}},
+		{"grew while the total fell", CheckRestarts, []pv{{"web-1", 4, 12, false, false}, {"web-2", 20, 0, false, false}}, map[string]bool{"web-1": true, "web-2": false}},
+		{"grew in a rollout", CheckRestarts, []pv{{"web-b-1", 4, 12, false, false}, {"web-a-1", 12, 0, true, false}}, map[string]bool{"web-b-1": true, "web-a-1": false}},
+		{"grew alone", CheckRestarts, []pv{{"web-1", 4, 12, false, false}}, map[string]bool{"web-1": true}},
+		{"no value before", CheckRestarts, []pv{{"web-1", 0, 12, false, true}, {"web-2", 4, 12, false, false}}, map[string]bool{"web-1": false, "web-2": true}},
+		{"restarts grew beside a steady pod", CheckRestarts, []pv{{"web-1", 2, 10, false, false}, {"web-2", 12, 12, false, false}}, map[string]bool{"web-1": true, "web-2": false}},
+		{"memory grew beside a full pod", CheckMemoryNearLimit, []pv{{"web-1", 0.30, 0.95, false, false}, {"web-2", 0.97, 0.97, false, false}}, map[string]bool{"web-1": true, "web-2": false}},
+		{"cpu grew beside a throttled pod", CheckCPUThrottling, []pv{{"web-1", 0.05, 0.60, false, false}, {"web-2", 0.70, 0.70, false, false}}, map[string]bool{"web-1": true, "web-2": false}},
+	} {
+		got := run(c.check, c.pods)
+		for pod, want := range c.worse {
+			if got[pod] != want {
+				t.Errorf("%s: %s worse = %v, want %v (all %v)", c.name, pod, got[pod], want, got)
 			}
 		}
-		found = append(found, restartsOf(t, samples))
-		markBefore(found)
-		for _, f := range found {
-			if pod, ok := targetPod(f.Target); ok && f.Check == CheckIssues {
-				if want, asked := c.worse[pod]; asked && f.Worse != want {
-					t.Errorf("%s: %s worse = %v, want %v", c.name, pod, f.Worse, want)
-				}
-			}
-		}
+	}
+}
+
+// A pod's highest stretch is read against its own, whatever the workload's highest pod did: web-1's stretch grew though
+// its whole-window value grew little, and another pod has the higher values.
+func TestPeaksReadEachPodsStretchByItself(t *testing.T) {
+	samples := []Sample{
+		sample("now", "web-1", "Deployment/web", 0.15), sample("before", "web-1", "Deployment/web", 0.05),
+		sample("peak", "web-1", "Deployment/web", 0.60), sample("peak_before", "web-1", "Deployment/web", 0.05),
+		sample("now", "web-2", "Deployment/web", 0.70), sample("before", "web-2", "Deployment/web", 0.30),
+		sample("peak", "web-2", "Deployment/web", 0.60), sample("peak_before", "web-2", "Deployment/web", 0.20),
+	}
+	got := assembledWorse(t, CheckCPUThrottling, samples, []string{"web-1", "web-2"})
+	if !got["web-1"] || !got["web-2"] {
+		t.Fatalf("worse = %v", got)
 	}
 }
 
@@ -93,25 +128,5 @@ func TestPeaksRestartsMarkWorseByThePodsOwnGrowth(t *testing.T) {
 func TestPeaksQueriesAreNoMoreThanTheOthers(t *testing.T) {
 	if p, q := len(QueriesPeaks("shop", nil, time.Hour)), len(Queries("shop", nil, time.Hour)); p != q {
 		t.Fatalf("%d queries with peaks, %d without", p, q)
-	}
-}
-
-// A workload's memory or CPU finding names the pods at the value shown, and the pod whose own share grew is worse.
-func TestPeaksSharesNameTheHighestPodsAndMarkTheOneThatGrew(t *testing.T) {
-	samples := []Sample{sample("now", "web-1", "Deployment/web", 0.9), sample("now", "web-2", "Deployment/web", 0.2),
-		sample("before", "web-1", "Deployment/web", 0.3), sample("before", "web-2", "Deployment/web", 0.9)}
-	got := FromMetricPeaks(CheckCPUThrottling, samples)
-	if len(got.Findings) != 1 || !reflect.DeepEqual(got.Findings[0].pods, []string{"web-1"}) || !reflect.DeepEqual(got.Findings[0].grewPods, []string{"web-1"}) {
-		t.Fatalf("%+v", got.Findings)
-	}
-}
-
-// When the highest stretch is another pod's than the highest whole-window value, the finding names the pod of the stretch.
-func TestPeaksSharesNameThePodOfTheStretchTheyShow(t *testing.T) {
-	samples := []Sample{sample("now", "web-1", "Deployment/web", 0.3), sample("now", "web-2", "Deployment/web", 0.2),
-		sample("peak", "web-1", "Deployment/web", 0.35), sample("peak", "web-2", "Deployment/web", 0.9)}
-	got := FromMetricPeaks(CheckCPUThrottling, samples)
-	if len(got.Findings) != 1 || !reflect.DeepEqual(got.Findings[0].pods, []string{"web-2"}) {
-		t.Fatalf("%+v", got.Findings)
 	}
 }

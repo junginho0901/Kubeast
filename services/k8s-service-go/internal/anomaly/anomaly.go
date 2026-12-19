@@ -368,7 +368,8 @@ type Finding struct {
 	noEarlier bool
 	pods      []string
 	// For markBefore, not in the answer: a workload's finding of the peaks check names the pods whose own value grew (grewPods,
-	// whatever the workload's total did) in place of the pods it is about (pods); perPod says it does.
+	// whatever the workload's total did and whether the finding is kept or is normal) in place of the pods it is about
+	// (pods, for restarts); perPod says it does.
 	grewPods []string
 	perPod   bool
 	// For an Onset, not in the answer: the earliest time the check's reads show it, from when its object has failed
@@ -570,6 +571,7 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	}
 	var found []Finding
 	var earlier earlierData
+	var grewApart []string // the pods a workload finding names as grown, of the findings that stay normal too
 	for _, check := range Checks {
 		r, ok := byCheck[check]
 		if !ok {
@@ -587,6 +589,9 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 			} else {
 				earlier.add(f)
 			}
+			if f.perPod {
+				grewApart = append(grewApart, f.grewPods...)
+			}
 		}
 		if anomalous == 0 {
 			out.Normal = append(out.Normal, check)
@@ -597,7 +602,7 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 			out.Partial = append(out.Partial, Partial{Check: check, Reason: r.Partial})
 		}
 	}
-	markBefore(found)
+	markBefore(found, grewApart...)
 	for _, f := range found {
 		earlier.add(f)
 	}
@@ -652,8 +657,11 @@ func value(p *float64) float64 {
 // markBefore settles what the states that began before the window (AlreadyThere) say of the other findings: the
 // terminations of such pods alone were there before too, and a pod another check found new or grown is Worse. With no
 // such state (none is asked for without with_since) it changes nothing.
-func markBefore(found []Finding) {
+func markBefore(found []Finding, alsoGrew ...string) {
 	before, grew := map[string]bool{}, map[string]bool{}
+	for _, p := range alsoGrew {
+		grew[p] = true
+	}
 	for _, f := range found {
 		pod, isPod := targetPod(f.Target)
 		switch {
@@ -661,10 +669,7 @@ func markBefore(found []Finding) {
 			if isPod && f.AlreadyThere {
 				before[pod] = true
 			}
-		case f.perPod:
-			for _, p := range f.grewPods {
-				grew[p] = true
-			}
+		case f.perPod: // its pods are in alsoGrew
 		case f.New || value(f.Ratio) > 1:
 			for _, p := range f.pods {
 				grew[p] = true

@@ -277,11 +277,7 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 				threshold = MemoryShare
 			}
 			whole := v
-			f.pods = podsAtMax(podNow[k])
-			ownNow, ownBefore := podNow[k], podBefore[k]
 			if p, ok := peak[k]; ok && p > v {
-				f.pods = podsAtMax(podPeak[k])
-				ownNow, ownBefore = podsHighest(podNow[k], podPeak[k]), podsHighest(podBefore[k], podPeakBefore[k])
 				v, span = p, spanStretch
 				// a stretch is set against the window before's stretch, the same statistic, not its whole-window value
 				if pb, ok := peakBefore[k]; ok && b != nil && pb > *b {
@@ -290,7 +286,7 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			}
 			if ofWorkload[k] {
 				f.perPod = true
-				f.grewPods = podsGrew(ownNow, ownBefore, func(b *float64, v float64) bool { return shareAnomalous(b, v, threshold) })
+				f.grewPods = sharesGrew(podNow[k], podBefore[k], podPeak[k], podPeakBefore[k], threshold)
 			}
 			if shareAnomalous(b, v, threshold) {
 				f.Verdict = VerdictAnomalous
@@ -323,17 +319,6 @@ func podsOver(pods map[string]float64, keep func(float64) bool) []string {
 	return out
 }
 
-// podsHighest is each pod's higher value of the two windows' readings (a pod missing from one keeps the other's).
-func podsHighest(a, b map[string]float64) map[string]float64 {
-	out := map[string]float64{}
-	for _, m := range []map[string]float64{a, b} {
-		for p, v := range m {
-			keepMax(out, p, v)
-		}
-	}
-	return out
-}
-
 // podsGrew are the pods whose own value grew against their own value in the window before (anomalous says whether that
 // is enough to be a finding, as the workload's value is judged), sorted. A pod with no value before has no earlier to
 // compare with and is not named: what a workload's total did says nothing of which of its pods grew.
@@ -352,13 +337,28 @@ func podsGrew(now, before map[string]float64, anomalous func(before *float64, no
 	return out
 }
 
-// podsAtMax are the pods that gave the highest value of the workload, which is the value its finding shows.
-func podsAtMax(pods map[string]float64) []string {
-	hi := math.Inf(-1)
-	for _, v := range pods {
-		hi = math.Max(hi, v)
+// sharesGrew are the pods of a workload whose own share grew: each pod's value is its whole-window value or, when its
+// highest stretch is more, that stretch (set against its own stretch before when that is more than its value before), as
+// a finding's value is judged, so what the workload's highest pod did does not decide how another pod is read.
+func sharesGrew(now, before, peak, peakBefore map[string]float64, threshold float64) []string {
+	var out []string
+	for p, v := range now {
+		b, ok := before[p]
+		if !ok {
+			continue
+		}
+		if pk, ok := peak[p]; ok && pk > v {
+			v = pk
+			if pb, ok := peakBefore[p]; ok && pb > b {
+				b = pb
+			}
+		}
+		if shareAnomalous(&b, v, threshold) && ((b == 0 && v > 0) || (b > 0 && v/b > 1)) {
+			out = append(out, p)
+		}
 	}
-	return podsOver(pods, func(v float64) bool { return v == hi })
+	sort.Strings(out)
+	return out
 }
 
 func peakSummary(check string, v, whole float64, span string, b *float64) string {
