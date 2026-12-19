@@ -13,6 +13,8 @@ import { api } from '@/services/api'
 import { useConfirm } from '@/services/confirm'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
+import { failureText } from '@/utils/failureText'
 import { formatTime, utcTitle } from '@/utils/time'
 
 // The active and pending silences that mute this cluster's alerts in its alert store: its own, and the store's
@@ -54,7 +56,12 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
         ends_at: s.endsAt,
       })),
     },
-  } : null, [data])
+  } : error ? {
+    // the tab shows the failure with nothing in the list: told with its reason, not as a store with no silences
+    source: 'SilenceList',
+    summary: `silences on this cluster's alerts: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
+    data: failureFields('silences', error),
+  } : null, [data, error])
 
   return (
     <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col" data-testid="silence-list">
@@ -116,8 +123,8 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
             <tr><td colSpan={COLUMNS} className="py-10 px-4 text-center text-slate-400"><Loader2 className="inline w-4 h-4 animate-spin" /></td></tr>
           )}
           {!isLoading && silences.length === 0 && (
-            <tr><td colSpan={COLUMNS} className="py-6 px-4 text-center text-slate-400">
-              {error ? tr('alertInbox.silence.listFailed', 'The alert store did not answer.') : tr('common.listEmpty', 'No items.')}
+            <tr><td colSpan={COLUMNS} className="py-6 px-4 text-center text-slate-400" data-testid={error ? 'silence-list-failed' : undefined}>
+              {error ? (classifyReadFailure(error).refused ? failureText(error) : tr('alertInbox.silence.listFailed', 'The alert store did not answer.')) : tr('common.listEmpty', 'No items.')}
             </td></tr>
           )}
         </tbody>
