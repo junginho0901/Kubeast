@@ -107,6 +107,31 @@ func TestEmptyWhy_LokiTellsFilterFromSelector(t *testing.T) {
 	}
 }
 
+// The line says the selector matches no stream only for a query that is the selector alone (or a range of it): a word
+// filter (the form VictoriaLogs takes), a pipeline whose template holds a brace and a comparison all leave it open.
+func TestEmptyWhy_LokiSaysNoStreamOnlyForTheSelectorAlone(t *testing.T) {
+	for _, c := range []struct {
+		logql  string
+		stream bool // says the selector matches no stream
+	}{
+		{`{app="a"}`, true},
+		{`rate({app="a"}[5m])`, true},
+		{`sum(count_over_time({app="a"}[5m]))`, true},
+		{`{app="a"} error`, false},
+		{`{k8s.namespace.name="shop"} error`, false},
+		{`{app="a"} |= "x" | line_format "{{.msg}}"`, false},
+		{`sum(rate({app="a"}[5m])) > 10`, false},
+		{`sum(rate({app="a"}[5m])) by (pod)`, false},
+		{`{app="a} b"} word`, false},
+		{`not a query`, false},
+	} {
+		got := lokiEmptyWhy(c.logql, time.Time{}, time.Time{})
+		if says := strings.Contains(got, "matches no stream with a line in that window"); says != c.stream {
+			t.Errorf("%s: %s", c.logql, got)
+		}
+	}
+}
+
 // A query that filters says an empty answer can be the answer; one that does not, does not; a range query says the metric may have had series earlier.
 func TestEmptyWhy_FilteringQueriesAndRanges(t *testing.T) {
 	t.Setenv("AI_EMPTY_RESULT_WHY", "true")

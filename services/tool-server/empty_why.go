@@ -124,11 +124,35 @@ func filtersWhy(promql string) string {
 	return ""
 }
 
-// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query and the window it read.
+// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query and the window it read. It says the
+// selector matches no stream only for a query that is the selector alone (with a range and closing brackets, for a rate
+// of it): anything after the selector (a line filter, a word filter, a pipeline, a comparison) can be what left nothing.
 func lokiEmptyWhy(logql string, start, end time.Time) string {
 	window := "the window " + start.UTC().Format(time.RFC3339) + " to " + end.UTC().Format(time.RFC3339)
-	if strings.ContainsAny(strings.TrimSpace(logql[min(len(logql), strings.LastIndex(logql, "}")+1):]), "|!") {
+	_, closeAt := lokiSelectorSpan(logql)
+	if closeAt < 0 {
+		return "Nothing matched in " + window + ": the query holds no stream selector this could read, so whether the selector or what follows it left nothing is not known."
+	}
+	rest := strings.TrimSpace(logql[closeAt+1:])
+	switch {
+	case strings.ContainsAny(rest, "|!"):
 		return "Nothing matched in " + window + ": the selector may match streams and the line filter after it remove every line, or the selector matches no stream; the selector alone tells which."
+	case !selectorAlone(rest):
+		return "Nothing matched in " + window + ": the selector may match no stream, or what follows it (a filter, a pipeline or a comparison) left nothing; the selector alone tells which."
 	}
 	return "Nothing matched in " + window + ": the selector matches no stream with a line in that window (a label name or value differs, or nothing was logged then; loki_labels lists them)."
+}
+
+// selectorAlone says the text after a query's selector is no more than a range and closing brackets (the selector of a
+// rate or a count over it).
+func selectorAlone(rest string) bool {
+	rest = strings.TrimSpace(strings.NewReplacer(")", " ").Replace(rest))
+	if strings.HasPrefix(rest, "[") {
+		end := strings.Index(rest, "]")
+		if end < 0 {
+			return false
+		}
+		rest = strings.TrimSpace(rest[end+1:])
+	}
+	return rest == ""
 }
