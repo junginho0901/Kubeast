@@ -97,8 +97,9 @@ export default function WorkloadDialogs({
 
       {rollbackDialogOpen && (
         <ModalOverlay onClose={() => { if (!rollbackMut.isPending) setRollbackDialogOpen(false) }}>
-          <div className={`bg-slate-800 border border-hairline rounded-xl shadow-xl p-5 w-full ${diffOn ? 'max-w-4xl' : 'max-w-lg'}`} onClick={e => e.stopPropagation()}>
+          <div className={`bg-slate-800 border border-hairline rounded-xl shadow-xl p-5 w-full ${diffOn ? 'max-w-4xl max-h-[90vh] flex flex-col' : 'max-w-lg'}`} data-testid="rollback-dialog" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-semibold text-ink mb-3">{tr('rollback.title', 'Rollback')}</h3>
+            <div className={diffOn ? 'min-h-0 flex-1 overflow-y-auto' : undefined} data-testid="rollback-body">
             <p className="text-sm text-slate-400 mb-4">{tr('rollback.selectRevision', 'Select a revision to rollback to')}</p>
             {!revisions ? (
               <p className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></p>
@@ -143,7 +144,8 @@ export default function WorkloadDialogs({
               </>
             )}
             <ActionFailure error={rollbackMut.error} action="rollback" testId="rollback-error" className="mt-3" />
-            <div className="flex flex-wrap justify-end gap-3 mt-4">
+            </div>
+            <div className="flex flex-wrap justify-end gap-3 mt-4 shrink-0">
               <button
                 onClick={() => { setRollbackDialogOpen(false); setSelectedRevision(null) }}
                 disabled={rollbackMut.isPending}
