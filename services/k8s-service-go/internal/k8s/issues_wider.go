@@ -662,20 +662,7 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 		return found, err
 	}
 	// a read that stopped at the cap is said, as a list the cluster refused is: the objects past it were not judged
-	capNote := func() string {
-		if len(cutIn) == 0 {
-			return ""
-		}
-		where := "the cluster"
-		if len(cutIn) > 1 || cutIn[0] != "" {
-			sort.Strings(cutIn)
-			where = "each of " + strings.Join(cutIn[:min(len(cutIn), refusedNamesListed)], ", ")
-			if more := len(cutIn) - refusedNamesListed; more > 0 {
-				where += fmt.Sprintf(" and %d more", more)
-			}
-		}
-		return fmt.Sprintf("read only the first %d objects in %s: the rest were not judged", widerMaxObjects, where)
-	}
+	capNote := func() string { return operatorCapNote(cutIn) }
 	join := func(a, b string) string {
 		if a == "" || b == "" {
 			return a + b
@@ -692,6 +679,25 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 	}
 	found, err := read("")
 	return found, capNote(), err
+}
+
+// operatorCapNote is what a read says of the namespaces ("" for the whole cluster) in which it stopped at widerMaxObjects.
+func operatorCapNote(cutIn []string) string {
+	if len(cutIn) == 0 {
+		return ""
+	}
+	where := "the cluster"
+	switch names := append([]string(nil), cutIn...); {
+	case len(names) == 1 && names[0] != "":
+		where = names[0]
+	case len(names) > 1 || names[0] != "":
+		sort.Strings(names)
+		where = "each of " + strings.Join(names[:min(len(names), refusedNamesListed)], ", ")
+		if more := len(names) - refusedNamesListed; more > 0 {
+			where += fmt.Sprintf(" and %d more", more)
+		}
+	}
+	return fmt.Sprintf("read only the first %d objects in %s: the rest were not judged", widerMaxObjects, where)
 }
 
 // operatorScoped reads a limited grant's namespaces in turn. A namespace whose list the cluster refused is not read
