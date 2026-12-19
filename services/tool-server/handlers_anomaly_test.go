@@ -407,3 +407,95 @@ func TestFitAnomaliesLeavesNoCheckOutOfTheAnswer(t *testing.T) {
 		}
 	}
 }
+
+// fitPadded is fitInput with pad characters added to each summary and the counts k8s-service sends, if any.
+func fitPadded(findings, pad int, k8sCut map[string]interface{}) map[string]interface{} {
+	reply := fitInput(findings, false)
+	for _, f := range reply["findings"].([]interface{}) {
+		m := f.(map[string]interface{})
+		m["summary"] = m["summary"].(string) + strings.Repeat("x", pad)
+	}
+	if k8sCut != nil {
+		reply["findings_cut_by_check"] = k8sCut
+	}
+	return reply
+}
+
+// fitWithoutField is the answer's bytes with findings_cut_by_check left out.
+func fitWithoutField(t *testing.T, out string) string {
+	t.Helper()
+	m := decode(t, out)
+	delete(m, "findings_cut_by_check")
+	s, err := marshalOrdered(m, anomalyFirstKeys, anomalyLastKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// The field k8s-service sends takes nothing from the budget: without the field, the bytes are what they were before it.
+func TestFitAnomaliesTheCountsTakeNothingFromTheBudget(t *testing.T) {
+	t.Setenv("AI_ANOMALY_WORKLOAD_PEAKS", "true")
+	k8s := func() map[string]interface{} {
+		return map[string]interface{}{"cpu_throttling": float64(2), "issues": float64(1)}
+	}
+	// ten findings, 59 characters added to each summary: the case the field once took a finding from
+	out, err := fitAnomalies(fitPadded(10, 59, k8s()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := fitAnomaliesBefore(fitPadded(10, 59, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fitWithoutField(t, out); got != before {
+		t.Fatalf("changed:\n%s\n%s", got, before)
+	}
+	if strings.Count(out, `"verdict":"anomalous"`) != 10 || !strings.Contains(out, `"findings_cut_by_check":{"cpu_throttling":2,"issues":1}`) {
+		t.Fatalf("%s", out)
+	}
+	// every added length from 0 to 119, with and without the field and with 1 to 10 findings
+	for n := 1; n <= 10; n++ {
+		for pad := 0; pad < 120; pad++ {
+			out, err := fitAnomalies(fitPadded(n, pad, k8s()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			before, err := fitAnomaliesBefore(fitPadded(n, pad, nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := fitWithoutField(t, out); got != before {
+				t.Fatalf("%d findings, %d added: changed:\n%s\n%s", n, pad, got, before)
+			}
+			if !strings.Contains(out, `"findings_cut_by_check"`) {
+				t.Fatalf("%d findings, %d added: the counts are gone: %s", n, pad, out)
+			}
+		}
+	}
+}
+
+// What k8s-service sent for ten findings with four more cut here: the checks are counted together.
+func TestFitAnomaliesAddsTheChecksCutHereToThoseOfK8sService(t *testing.T) {
+	t.Setenv("AI_ANOMALY_WORKLOAD_PEAKS", "true")
+	in := fitPadded(10, 0, map[string]interface{}{"A": float64(2)})
+	fs := in["findings"].([]interface{})
+	for i, f := range fs {
+		check := "A"
+		if i >= 6 {
+			check = "B"
+		}
+		f.(map[string]interface{})["check"] = check
+		f.(map[string]interface{})["summary"] = f.(map[string]interface{})["summary"].(string) + strings.Repeat("x", 120)
+	}
+	out, err := fitAnomalies(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	listed := len(m["findings"].([]interface{}))
+	cut := m["findings_cut_by_check"].(map[string]interface{})
+	if listed >= 10 || cut["A"] != float64(2+max(0, 6-listed)) || cut["B"] != float64(4-max(0, listed-6)) {
+		t.Fatalf("%d listed, %v: %s", listed, cut, out)
+	}
+}
