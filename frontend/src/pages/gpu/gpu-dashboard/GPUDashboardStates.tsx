@@ -63,7 +63,7 @@ export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps 
       </div>
       <div className="flex flex-col items-center justify-center rounded-xl border border-slate-700 bg-slate-800/30 px-6 py-16 text-center">
         <XCircle className="mb-4 h-8 w-8 text-red-400" />
-        <p className="text-sm text-red-300" data-testid={forbidden ? 'gpu-dashboard-forbidden' : undefined}>
+        <p className="text-sm text-red-300" data-testid={forbidden ? 'gpu-dashboard-forbidden' : 'gpu-dashboard-error'}>
           {forbidden ?? tr('gpuDashboardPage.error', 'Failed to load GPU data. The cluster may be temporarily unreachable.')}
         </p>
         <button
