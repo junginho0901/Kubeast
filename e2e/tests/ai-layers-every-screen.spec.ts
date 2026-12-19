@@ -234,11 +234,12 @@ const NOTICES = {
     'policy-reports-load-error', 'policy-kind-failed', 'search-failed', 'hygiene-error', 'path-error',
     'cost-status-failed', 'cost-load-error', 'policy-reports-status-failed',
     'timeline-read-error', 'gpu-dashboard-error', 'resource-graph-error', 'cluster-view-error',
+    'silence-list-failed', 'incident-read-error', 'hygiene-history-error',
   ],
   notServed: ['table-not-installed', 'cost-not-installed', 'policy-reports-not-installed'],
 }
 // read with the line beside them, which holds the server's reason
-const NOTICE_WITH_PARENT = ['node-metrics-error', 'pod-metrics-error', 'policy-reports-load-error']
+const NOTICE_WITH_PARENT = ['node-metrics-error', 'pod-metrics-error', 'policy-reports-load-error', 'cost-load-error']
 
 async function readShown(page: Page): Promise<Shown> {
   return page.evaluate(({ loading, notices, withParent }) => {
@@ -327,7 +328,8 @@ function numbersOn(shown: Shown): Set<number> {
 }
 
 // What the layers fail to say of what the screen shows, by the one rule.
-function judge(state: State, shown: Shown, ctx: PageContext): string[] {
+// mustServe: the screen is one of the install's second-cluster screens (ai-layer-screens ON_DEFAULT), which has what it shows
+function judge(state: State, shown: Shown, ctx: PageContext, mustServe = false): string[] {
   const out: string[] = []
   const summaries = readLayers(ctx).map((l) => l.summary.replace(/\s+/g, ' '))
   const sayItsSentence = (said: string[]) => said.some((s) => summaries.some((t) => t.includes(s)))
@@ -370,6 +372,10 @@ function judge(state: State, shown: Shown, ctx: PageContext): string[] {
     }
   }
   if (state === 'real' && !notice && !ctx.base?.summary) out.push('the screen shows its data and no notice; the layers have no screen data (base)')
+  // the real answer must not be a failure, and a screen whose cluster has what it shows must not read as not served: the
+  // layers may tell it truly and still the check has not seen the screen's data
+  if (state === 'real' && shown.failed.length) out.push(`the cluster's real answer shows a failure: "${shown.failed[0]}"`)
+  if (state === 'real' && mustServe && shown.notServed.length) out.push(`the screen says "${shown.notServed[0]}" on a cluster that has what it shows`)
   return out
 }
 
@@ -385,7 +391,7 @@ const briefSaid = (ctx: PageContext) => ({
 
 // Reads the screen and asks the floating chat until the layers say what it shows, or the time is up: once the screen
 // has stopped loading and, with a stand-in, its reads have answered.
-async function holdState(page: Page, sent: PageContext[], screenPath: string, state: State, s: StandIn | null): Promise<Row> {
+async function holdState(page: Page, sent: PageContext[], screenPath: string, state: State, s: StandIn | null, mustServe = false): Promise<Row> {
   const started = Date.now()
   const limit = state === 'real' ? 20_000 : 15_000
   let row: Row | null = null
@@ -394,7 +400,7 @@ async function holdState(page: Page, sent: PageContext[], screenPath: string, st
     const quiet = !s || (s.hits.length > 0 && Date.now() - s.lastHit >= QUIET_MS)
     if (quiet && (shown.ready || Date.now() - started > 8_000)) {
       const ctx = await ask(page, sent)
-      const problems = ctx.path === screenPath ? judge(state, shown, ctx) : [`the floating chat was sent the screen of ${ctx.path}`]
+      const problems = ctx.path === screenPath ? judge(state, shown, ctx, mustServe) : [`the floating chat was sent the screen of ${ctx.path}`]
       row = { state, problems, shown: brief(shown), said: briefSaid(ctx) }
       if (problems.length === 0) return row
     }
@@ -441,7 +447,7 @@ test.describe('the floating chat is sent what each screen shows', () => {
       page.on('request', noteRead)
       await page.goto(url)
       await prepareScreen(page, href)
-      rows.push(await holdState(page, sent, screenPath, 'real', null))
+      rows.push(await holdState(page, sent, screenPath, 'real', null, clusterFor(href) === 'default'))
       page.off('request', noteRead)
       const notServedReads = [...readPaths].filter((p) => notServedAs(p) !== null)
 

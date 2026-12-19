@@ -39,7 +39,9 @@ async function openRollback(page: Page) {
       return
     }
   }
-  test.skip(true, `none of the first ${Math.min(rows, 15)} Deployments on self offers Rollback (managed by Argo CD, or the user may not roll back): this case needs one, so a skip here is not a pass`)
+  test.skip(true, rows === 0
+    ? 'self lists no Deployment to open: this case needs one, so a skip here is not a pass'
+    : `none of the first ${Math.min(rows, 15)} Deployments on self offers Rollback (managed by Argo CD, or the user may not roll back): this case needs one, so a skip here is not a pass`)
 }
 
 async function insideViewport(page: Page, testId: string) {
@@ -54,6 +56,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 600 }])
   test.describe(`rollback window at ${size.width}x${size.height}`, () => {
     test.use({ viewport: size })
     test('five revisions and a 30-line diff: Rollback and a refusal stay inside the screen', async ({ page }) => {
+      // up to 15 Deployments are tried one by one, each opened from its list
+      test.setTimeout(150_000)
       await standInRollbackWindow(page)
       await openRollback(page)
       await expect(page.getByTestId('revision-diff')).toBeVisible()
