@@ -220,6 +220,8 @@ export default function PolicyReports() {
         filters: { tab, namespace: namespace || undefined, policy: policy || undefined, policySource: policySource || undefined, result: resultFilter, severity: severity || undefined, search: searchQuery || undefined, scoped: summary.scoped },
         stats: { ...summary.totals, reports: summary.reports, truncated: summary.truncated, cluster_reports_error: clusterReportsError },
         ...(resultsError ? failureFields('results', resultsError) : {}),
+        // the screen draws a failure row when a list was read and a later read failed: the chat says it beside the numbers
+        ...(!resultsError && (tab === 'results' ? resultsQuery.isError : summaryQuery.isError) ? failureFields(tab === 'results' ? 'results' : 'summary', tab === 'results' ? resultsQuery.error : summaryQuery.error) : {}),
         ...(resultsUnread ? {} : summarizeList(list as unknown as Record<string, unknown>[], {
           total: rowCount,
           currentPage,
@@ -231,7 +233,7 @@ export default function PolicyReports() {
         })),
       },
     }
-  }, [notInstalled, statusFailed, statusRefused, status.error, summaryQuery.isError, summaryQuery.error, summary, clusterReportsError, tab, pagedPolicies, pagedNamespaces, pagedResults, resultsUnread, resultsError, rowCount, currentPage, rowsPerPage, namespace, policy, policySource, resultFilter, severity, searchQuery])
+  }, [notInstalled, statusFailed, statusRefused, status.error, summaryQuery.isError, summaryQuery.error, resultsQuery.isError, resultsQuery.error, summary, clusterReportsError, tab, pagedPolicies, pagedNamespaces, pagedResults, resultsUnread, resultsError, rowCount, currentPage, rowsPerPage, namespace, policy, policySource, resultFilter, severity, searchQuery])
   useAIContext(aiSnapshot, [aiSnapshot])
 
   // Force refresh: past the server's one-minute cache, so a fix shows up as soon as the engine reports it.
