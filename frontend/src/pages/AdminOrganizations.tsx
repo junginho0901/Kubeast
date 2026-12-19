@@ -23,6 +23,8 @@ import { teamsMatching } from './admin/adminListSearch'
 // list pages the teams, as many as fit (or the footer's fixed choice); the search reads every team's name.
 const TEAM_COLUMNS = 2
 
+const TEAM_MEMBERS_MAX = 500
+
 export default function AdminOrganizations() {
   const queryClient = useQueryClient()
   const { t } = useTranslation()
@@ -72,9 +74,10 @@ export default function AdminOrganizations() {
       : allUsers.filter((u) => u.team === selectedOrg.name)
     : []
 
-  // the server lists up to 500 of a team (TeamMembersMax); the row's count is the whole team
+  // the server lists up to 500 of a team (auth-service TeamMembersMax); the row's count is the whole team, and a list under
+  // the cap that differs from it is a count that moved since the list was read, not a cut list
   const ssoTotal = ssoSelected && selectedOrg ? selectedOrg.members : 0
-  const ssoTruncated = ssoSelected && !ssoMembersLoading && !ssoMembersError && ssoTotal > ssoMembers.length
+  const ssoTruncated = ssoSelected && !ssoMembersLoading && !ssoMembersError && ssoMembers.length >= TEAM_MEMBERS_MAX && ssoTotal > ssoMembers.length
 
   const [search, setSearch] = useState('')
   const found = useMemo(() => teamsMatching(teams, search), [teams, search])
@@ -316,7 +319,7 @@ export default function AdminOrganizations() {
                   )}
                   <p className="text-sm text-slate-400">
                     {tr('adminOrg.teamMembers', 'Team members')}
-                    {!(ssoSelected && ssoMembersLoading) && <span className="ml-2 text-slate-500">({orgMembers.length})</span>}
+                    {!(ssoSelected && (ssoMembersLoading || ssoMembersError)) && <span className="ml-2 text-slate-500">({orgMembers.length})</span>}
                   </p>
                 </div>
               </div>
