@@ -239,8 +239,8 @@ TIME_MATCH_LINE = (
     "the cause; some failures follow no change).\n"
 )
 TIME_MATCH_RULE_OUT = (
-    " An empty log, a Running pod or the service's own fast spans do not rule out a workload whose metric is out of the "
-    "ordinary: rule it out with that metric.\n"
+    " An empty log, a Running pod or fast spans do not rule out a workload whose own resource metrics are abnormal: weigh "
+    "when that began and the load it gets.\n"
 )
 
 
