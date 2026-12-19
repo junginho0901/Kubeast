@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -359,26 +360,45 @@ func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 	}
 }
 
-// A window end that is no multiple of the step: the count's end is raised to one and the range is moved back by the rise,
-// so the point at that end counts the lines of the last stretch of the window.
-func TestEmptyWhyRead_LokiCountEndIsRaisedToAStepMultiple(t *testing.T) {
+// The confirming count is asked as k8s-service answers a range query: an end still to come is cut to the present, a
+// start that is not before the end or a step longer than the range is refused. A call without an end (the default) or
+// with one to come must still be answered, with the count of the last stretch of the window.
+func TestEmptyWhyRead_LokiCountSurvivesAnEndToCome(t *testing.T) {
 	withWhyRead(t)
-	last := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC).Unix()
-	var q, start, end string
-	fakeK8sService(t, func(r *http.Request) (int, string) {
-		if got := r.URL.Query().Get("q"); strings.HasPrefix(got, "count(count_over_time(") {
-			q, start, end = got, r.URL.Query().Get("start"), r.URL.Query().Get("end")
-			return 200, fmt.Sprintf(`{"resultType":"matrix","series":[{"metric":{},"points":[{"t":%d,"v":3}]}]}`, last)
+	for name, args := range map[string]map[string]interface{}{
+		"no until":    {"since": "1h"},
+		"until ahead": {"since": "1h", "until_time": time.Now().Add(30 * time.Minute).UTC().Format(time.RFC3339)},
+	} {
+		var step, endAsked, now = "", time.Time{}, time.Now()
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			q := r.URL.Query()
+			if !strings.HasPrefix(q.Get("q"), "count(count_over_time(") {
+				return 200, `{"resultType":"streams","lines":[]}`
+			}
+			start, _ := time.Parse(time.RFC3339, q.Get("start"))
+			end, _ := time.Parse(time.RFC3339, q.Get("end"))
+			if end.After(time.Now()) {
+				end = time.Now()
+			}
+			secs, _ := strconv.Atoi(q.Get("step"))
+			if !start.Before(end) {
+				return 400, `{"detail":"start must be before end"}`
+			}
+			if time.Duration(secs)*time.Second > end.Sub(start) {
+				return 400, `{"detail":"step is longer than the range"}`
+			}
+			step, endAsked = q.Get("step"), end
+			return 200, fmt.Sprintf(`{"resultType":"matrix","series":[{"metric":{},"points":[{"t":%d,"v":3}]}]}`, end.Unix())
+		})
+		args["logql"], args["namespace"] = `{app="web"} |= "err"`, "shop"
+		out, err := handleLokiQuery(ctxFor("c1"), args, bearer())
+		if err != nil {
+			t.Fatal(err)
 		}
-		return 200, `{"resultType":"streams","lines":[]}`
-	})
-	out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{app="web"} |= "err"`, "namespace": "shop", "since_time": "2026-12-19T08:00:00Z", "until_time": "2026-12-19T09:00:20Z"}, bearer())
-	if err != nil {
-		t.Fatal(err)
-	}
-	why, _ := decode(t, out)["empty_why"].(string)
-	if !strings.Contains(q, "[3600s] offset 3580s") || start != "2026-12-19T09:00:00Z" || end != "2026-12-19T10:00:00Z" || !strings.Contains(why, "matched 3 streams") {
-		t.Errorf("q %q start %s end %s why %s", q, start, end, why)
+		why, _ := decode(t, out)["empty_why"].(string)
+		if step != "1" || endAsked.After(now.Add(5*time.Second)) || !strings.Contains(why, "matched 3 streams") || strings.Contains(why, "failed") {
+			t.Errorf("%s: step %q end %v why %s", name, step, endAsked, why)
+		}
 	}
 }
 

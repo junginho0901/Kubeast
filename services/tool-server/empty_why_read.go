@@ -41,6 +41,9 @@ const (
 	whyLabelMax     = 8
 	whySelectorMax  = 2
 	whySelectorText = 300
+
+	// whyCountSlack is how far back from the window's end the confirming count starts.
+	whyCountSlack = 10 * time.Second
 )
 
 // whyReadTimeout is how long one further read may take (a variable so a test can shorten it).
@@ -293,7 +296,7 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 		case ok && len(names) > 0:
 			out = " Names in the store that hold parts of " + metric + " (candidates, not confirmed to be the metric meant): " + strings.Join(names, ", ") + "."
 		case ok && cut:
-			out = " The list of names holding the parts of " + metric + " was cut at its limit and none of the names read is a candidate, so the store may hold others."
+			out = " The list of names holding the longest part of " + metric + " was cut at its limit and none of the names read is a candidate, so the store may hold others."
 		case ok:
 			out = " No other metric name in the store holds the parts of " + metric + "."
 		}
@@ -383,18 +386,18 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	hasFilter := strings.ContainsAny(after, "|!")
 	span := min(end.Sub(start), time.Hour)
 	secs := max(int(span.Seconds()), 60)
-	// Loki moves a range query's bounds out to multiples of the step, so the end is raised to one and the count is
-	// asked back by what it was raised, which leaves a point at that end that counts the last secs before the window's.
-	last := (end.Unix() + int64(secs) - 1) / int64(secs) * int64(secs)
-	rng := fmt.Sprintf("[%ds]", secs)
-	if back := last - end.Unix(); back > 0 {
-		rng += fmt.Sprintf(" offset %ds", back)
+	// Asked for the last few seconds of the window at a step of one second, with the range ending at each point: the last
+	// point counts the last secs before the window's end. A window end still to come is the present (k8s-service cuts it
+	// there, and a start after the cut end is refused), and the ten seconds leave room for the clocks' difference.
+	read := end
+	if now := time.Now(); read.After(now) {
+		read = now
 	}
 	q := url.Values{
-		"q":     {fmt.Sprintf("count(count_over_time(%s%s))", selector, rng)},
-		"start": {time.Unix(last-int64(secs), 0).UTC().Format(time.RFC3339)},
-		"end":   {time.Unix(last, 0).UTC().Format(time.RFC3339)},
-		"step":  {strconv.Itoa(secs)},
+		"q":     {fmt.Sprintf("count(count_over_time(%s[%ds]))", selector, secs)},
+		"start": {read.Add(-whyCountSlack).UTC().Format(time.RFC3339)},
+		"end":   {read.UTC().Format(time.RFC3339)},
+		"step":  {"1"},
 		"limit": {"1"},
 	}
 	path := "/logsearch/logql"
@@ -417,19 +420,18 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	if json.Unmarshal(body, &reply) != nil {
 		return " " + whyReadFailed
 	}
-	// The query is asked at start and at end, step apart: the value at start counts the stretch before the window, so only
-	// the point timed at the raised end speaks for the window. A point set with none there is not read.
-	streams, seen, atEnd := 0.0, false, false
+	// Only the newest point speaks for the window's last stretch; the earlier ones are a few seconds back. One that is
+	// not within the slack of the end is not read.
+	streams, newest := 0.0, 0.0
 	for _, s := range reply.Series {
 		for _, p := range s.Points {
-			seen = true
-			if p.T > float64(last)-1 && p.T <= float64(last)+1 {
-				atEnd = true
-				streams = max(streams, p.V)
+			if p.T >= newest {
+				newest = p.T
+				streams = p.V
 			}
 		}
 	}
-	if seen && !atEnd {
+	if newest > 0 && newest < float64(read.Add(-2*whyCountSlack).Unix()) {
 		return ""
 	}
 	window := fmt.Sprintf("the last %s of the window", span.Round(time.Second))
