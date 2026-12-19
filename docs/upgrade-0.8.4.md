@@ -214,6 +214,12 @@ A few things of 0.8.4 have no value that turns them off, so they act as soon as 
 - The next model list: `model_fallbacks` is read each time a saved model setting is chosen.
 - The **Incidents** tab of the alert inbox groups alerts by a fixed rule, with no model call ([AI alerts](ai-alerts.md)).
 
+### 1.17 The answers of /health
+
+- k8s-service's `/health` has no `audit.last_error` any more; the `audit` block keeps `writer`, `fail_closed`, `ready`, `write_failures` and `last_error_at`. The text of a failed audit write is in the log.
+- auth-service's and session-service's `/health` answer `database` as `connected` or `error`; it was `error: ` and the start of the driver's message.
+- A monitor that reads `last_error` or the text after `error: ` should read `last_error_at` or the log.
+
 ## 2. Turning the first rows on
 
 With `firstRows` on, a live list of a kind whose list reads are shared gets its first rows over the WebSocket it already has open, from the one list read as `kubeast:cache` that `listReads` makes, instead of the screen reading the list itself. Each person passes the checks of the shared list read first, and only a read started after their list asked reaches them. A list that cannot take them gets `ROWS_NONE` and its screen reads it as before ([Configuration](configuration.md)). The screens ask for first rows only once `GET /api/v1/cluster/features` has answered ([3](#3-while-the-pods-roll)). So a list opened with the page, on a reload or from an address opened directly, reads itself unless that answer comes first, in which case it may take first rows; either way it shows the same rows. The lists opened in the console after that, and the lists asked again when their socket reconnects, take their first rows.
