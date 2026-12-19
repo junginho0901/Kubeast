@@ -157,6 +157,17 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 	nowSum, beforeSum := map[string]float64{}, map[string]float64{}
 	ofWorkload := map[string]bool{}
 	for _, s := range samples {
+	// each workload's pods with the value they gave, to name the pods that made the value shown (Finding.pods)
+	podNow, podPeak := map[string]map[string]float64{}, map[string]map[string]float64{}
+	keepPod := func(m map[string]map[string]float64, key, pod string, v float64) {
+		if pod == "" {
+			return
+		}
+		if m[key] == nil {
+			m[key] = map[string]float64{}
+		}
+		keepMax(m[key], pod, v)
+	}
 		if !usable(s.Value) {
 			continue
 		}
@@ -167,6 +178,9 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			targets[key] = target
 			ofWorkload[key] = isWorkload
 			if check == CheckRestarts {
+			if isWorkload {
+				keepPod(podNow, key, s.Labels["pod"], s.Value)
+			}
 				nowSum[key] += math.Round(s.Value)
 			}
 		case windowBefore:
@@ -177,6 +191,9 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 		case windowPeak:
 			keepMax(peak, key, s.Value)
 		case windowPeakBefore:
+			if isWorkload {
+				keepPod(podPeak, key, s.Labels["pod"], s.Value)
+			}
 			keepMax(peakBefore, key, s.Value)
 		case windowLimitNow:
 			if s.Labels[workloadLabel] != "" {
@@ -212,6 +229,7 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 		switch check {
 		case CheckRestarts:
 			v = math.Round(v)
+			f.pods = podsOver(podNow[k], func(v float64) bool { return math.Round(v) >= 1 })
 			if b != nil {
 				whole := math.Round(*b)
 				b = &whole
@@ -242,7 +260,9 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			}
 			whole := v
 			if p, ok := peak[k]; ok && p > v {
+			f.pods = podsAtMax(podNow[k])
 				v, span = p, spanStretch
+				f.pods = podsAtMax(podPeak[k])
 				// a stretch is set against the window before's stretch, the same statistic, not its whole-window value
 				if pb, ok := peakBefore[k]; ok && b != nil && pb > *b {
 					b = &pb
@@ -267,6 +287,28 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 }
 
 func peakSummary(check string, v, whole float64, span string, b *float64) string {
+// podsOver are the names of the pods whose value passes keep, sorted: a restarts line names the pods that restarted, not
+// the others the workload's query also returned with a count of 0.
+func podsOver(pods map[string]float64, keep func(float64) bool) []string {
+	var out []string
+	for p, v := range pods {
+		if keep(v) {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// podsAtMax are the pods that gave the highest value of the workload, which is the value its finding shows.
+func podsAtMax(pods map[string]float64) []string {
+	hi := math.Inf(-1)
+	for _, v := range pods {
+		hi = math.Max(hi, v)
+	}
+	return podsOver(pods, func(v float64) bool { return v == hi })
+}
+
 	earlier := earlierText(percent(b), "%.0f%% before")
 	if check == CheckMemoryNearLimit {
 		return fmt.Sprintf("working set peaked at %.0f%% of the memory limit, %s", v*100, earlier)
