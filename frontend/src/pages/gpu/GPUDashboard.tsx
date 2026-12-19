@@ -5,6 +5,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { summarizeKPI } from '@/utils/aiContext/summarizeKPI'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { forbiddenResourceFromUrl } from '@/utils/forbiddenResource'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { isForbiddenError } from '@/services/api'
 import { nodeReadiness } from '@/utils/nodeStatus'
 import { devicePluginState, gpuHolderPods, gpuNodeCounts, gpuRealtimeAverages, gpusReportingUtil } from './gpuNumbers'
@@ -44,6 +45,10 @@ export default function GPUDashboard() {
 
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
+    // the screen shows only the error while the read is failed (whatever was held), so the chat is told that
+    if (isError) {
+      return { source: 'base' as const, summary: `GPU dashboard · the read ${isForbiddenError(error) ? 'was refused' : 'failed'}`, data: failureFields('dashboard', error) }
+    }
     if (!data) return null
     const plugins: GPUDevicePlugin[] = data.device_plugins ?? []
     const averages = metrics ? gpuRealtimeAverages(metrics) : undefined
@@ -124,7 +129,7 @@ export default function GPUDashboard() {
         ...(interpretations.length > 0 ? { interpretations } : {}),
       },
     }
-  }, [data, metrics, allocationRate])
+  }, [data, metrics, allocationRate, isError, error])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
