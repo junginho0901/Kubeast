@@ -105,10 +105,10 @@ func findingOf(t *testing.T, r CheckResult, target string) Finding {
 // A rollout inside the window that lowers the CPU limit: the new pod throttles, and the lowered limit is named.
 func TestEngineRolloutThatLowersTheLimit(t *testing.T) {
 	r := engineRun(t, []string{
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="app-old-1",owner_kind="ReplicaSet",owner_name="app-old"`, 0, 90, constant(1)),
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="app-new-1",owner_kind="ReplicaSet",owner_name="app-new"`, 90, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="app-old",owner_kind="Deployment",owner_name="app"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="app-new",owner_kind="Deployment",owner_name="app"`, 90, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="app-old-1",owner_kind="ReplicaSet",owner_name="app-old",owner_is_controller="true"`, 0, 90, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="app-new-1",owner_kind="ReplicaSet",owner_name="app-new",owner_is_controller="true"`, 90, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="app-old",owner_kind="Deployment",owner_name="app",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="app-new",owner_kind="Deployment",owner_name="app",owner_is_controller="true"`, 90, 120, constant(1)),
 		minuteSeries("kube_pod_container_resource_limits", stateLabels+`,pod="app-old-1",container="c",resource="cpu"`, 0, 90, constant(1)),
 		minuteSeries("kube_pod_container_resource_limits", stateLabels+`,pod="app-new-1",container="c",resource="cpu"`, 90, 120, constant(0.2)),
 		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="app-old-1"`, 0, 90, periodsFrom(0)),
@@ -134,8 +134,8 @@ func TestEngineChronicBurstIsTheSameInBothWindows(t *testing.T) {
 		return 0.045
 	}
 	r := engineRun(t, []string{
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="chr-1",owner_kind="ReplicaSet",owner_name="chr-rs"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="chr-rs",owner_kind="Deployment",owner_name="chr"`, 0, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="chr-1",owner_kind="ReplicaSet",owner_name="chr-rs",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="chr-rs",owner_kind="Deployment",owner_name="chr",owner_is_controller="true"`, 0, 120, constant(1)),
 		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="chr-1"`, 0, 120, periodsFrom(0)),
 		minuteSeries("container_cpu_cfs_throttled_periods_total", cadvLabels+`,pod="chr-1"`, 0, 120, throttledFrom(0, share)),
 	}, CheckCPUThrottling)
@@ -158,8 +158,8 @@ func TestEngineASustainedRiseCountsAndASingleMinuteDoesNot(t *testing.T) {
 			return 0.01
 		}
 		r := engineRun(t, []string{
-			minuteSeries("kube_pod_owner", stateLabels+`,pod="s-1",owner_kind="ReplicaSet",owner_name="s-rs"`, 0, 120, constant(1)),
-			minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="s-rs",owner_kind="Deployment",owner_name="s"`, 0, 120, constant(1)),
+			minuteSeries("kube_pod_owner", stateLabels+`,pod="s-1",owner_kind="ReplicaSet",owner_name="s-rs",owner_is_controller="true"`, 0, 120, constant(1)),
+			minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="s-rs",owner_kind="Deployment",owner_name="s",owner_is_controller="true"`, 0, 120, constant(1)),
 			minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="s-1"`, 0, 120, periodsFrom(0)),
 			minuteSeries("container_cpu_cfs_throttled_periods_total", cadvLabels+`,pod="s-1"`, 0, 120, throttledFrom(0, share)),
 		}, CheckCPUThrottling)
@@ -173,10 +173,10 @@ func TestEngineASustainedRiseCountsAndASingleMinuteDoesNot(t *testing.T) {
 func TestEngineTwoStateMetricsSeriesDoNotFailTheQuery(t *testing.T) {
 	other := `namespace="shop",job="ksm",instance="ksm2"`
 	r := engineRun(t, []string{
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="app-1",owner_kind="ReplicaSet",owner_name="app-rs"`, 0, 100, constant(1)),
-		minuteSeries("kube_pod_owner", other+`,pod="app-1",owner_kind="ReplicaSet",owner_name="app-rs"`, 100, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="app-rs",owner_kind="Deployment",owner_name="app"`, 0, 100, constant(1)),
-		minuteSeries("kube_replicaset_owner", other+`,replicaset="app-rs",owner_kind="Deployment",owner_name="app"`, 100, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="app-1",owner_kind="ReplicaSet",owner_name="app-rs",owner_is_controller="true"`, 0, 100, constant(1)),
+		minuteSeries("kube_pod_owner", other+`,pod="app-1",owner_kind="ReplicaSet",owner_name="app-rs",owner_is_controller="true"`, 100, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="app-rs",owner_kind="Deployment",owner_name="app",owner_is_controller="true"`, 0, 100, constant(1)),
+		minuteSeries("kube_replicaset_owner", other+`,replicaset="app-rs",owner_kind="Deployment",owner_name="app",owner_is_controller="true"`, 100, 120, constant(1)),
 		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="app-1"`, 0, 120, periodsFrom(0)),
 		minuteSeries("container_cpu_cfs_throttled_periods_total", cadvLabels+`,pod="app-1"`, 0, 120, throttledFrom(0, constant(0.05))),
 	}, CheckCPUThrottling)
@@ -186,10 +186,10 @@ func TestEngineTwoStateMetricsSeriesDoNotFailTheQuery(t *testing.T) {
 // ReplicaSets with no owner are not one workload.
 func TestEngineBareReplicaSetsStayApart(t *testing.T) {
 	r := engineRun(t, []string{
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="a-1",owner_kind="ReplicaSet",owner_name="a"`, 0, 120, constant(1)),
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="b-1",owner_kind="ReplicaSet",owner_name="b"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="a",owner_kind="<none>",owner_name="<none>"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="b",owner_kind="<none>",owner_name="<none>"`, 0, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="a-1",owner_kind="ReplicaSet",owner_name="a",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="b-1",owner_kind="ReplicaSet",owner_name="b",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="a",owner_kind="<none>",owner_name="<none>",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="b",owner_kind="<none>",owner_name="<none>",owner_is_controller="true"`, 0, 120, constant(1)),
 		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="a-1"`, 0, 120, periodsFrom(0)),
 		minuteSeries("container_cpu_cfs_throttled_periods_total", cadvLabels+`,pod="a-1"`, 0, 120, throttledFrom(0, constant(0.05))),
 		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="b-1"`, 0, 120, periodsFrom(0)),
@@ -213,8 +213,8 @@ func TestEngineBareReplicaSetsStayApart(t *testing.T) {
 // A pod that is gone before the window ends still has its memory limit in the share.
 func TestEngineMemoryShareKeepsThePodsLimitAfterItIsGone(t *testing.T) {
 	r := engineRun(t, []string{
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="m-1",owner_kind="ReplicaSet",owner_name="m-rs"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="m-rs",owner_kind="Deployment",owner_name="m"`, 0, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="m-1",owner_kind="ReplicaSet",owner_name="m-rs",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="m-rs",owner_kind="Deployment",owner_name="m",owner_is_controller="true"`, 0, 120, constant(1)),
 		minuteSeries("container_memory_working_set_bytes", cadvLabels+`,pod="m-1"`, 0, 70, constant(900)),
 		minuteSeries("kube_pod_container_resource_limits", stateLabels+`,pod="m-1",container="c",resource="memory"`, 0, 70, constant(1000)),
 	}, CheckMemoryNearLimit)
@@ -226,17 +226,17 @@ func TestEngineMemoryShareKeepsThePodsLimitAfterItIsGone(t *testing.T) {
 // Restarts spread over a workload's pods after a rollout: the sum doubled while no pod's count did.
 func TestEngineRestartsSpreadOverAWorkloadsPods(t *testing.T) {
 	load := []string{
-		minuteSeries("kube_pod_owner", stateLabels+`,pod="w-a-1",owner_kind="ReplicaSet",owner_name="w-a"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="w-a",owner_kind="Deployment",owner_name="w"`, 0, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="w-a-1",owner_kind="ReplicaSet",owner_name="w-a",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="w-a",owner_kind="Deployment",owner_name="w",owner_is_controller="true"`, 0, 120, constant(1)),
 		minuteSeries("kube_pod_container_status_restarts_total", stateLabels+`,pod="w-a-1",container="c"`, 0, 59, func(m int) float64 { return float64(m) * 2 / 59 }),
 	}
 	for i := 1; i <= 10; i++ {
 		pod := fmt.Sprintf("w-b-%d", i)
 		load = append(load,
-			minuteSeries("kube_pod_owner", stateLabels+`,pod="`+pod+`",owner_kind="ReplicaSet",owner_name="w-b"`, 60, 120, constant(1)),
+			minuteSeries("kube_pod_owner", stateLabels+`,pod="`+pod+`",owner_kind="ReplicaSet",owner_name="w-b",owner_is_controller="true"`, 60, 120, constant(1)),
 			minuteSeries("kube_pod_container_status_restarts_total", stateLabels+`,pod="`+pod+`",container="c"`, 60, 120, func(m int) float64 { return float64(m-60) * 2 / 60 }))
 	}
-	load = append(load, minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="w-b",owner_kind="Deployment",owner_name="w"`, 0, 120, constant(1)))
+	load = append(load, minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="w-b",owner_kind="Deployment",owner_name="w",owner_is_controller="true"`, 0, 120, constant(1)))
 	r := engineRun(t, load, CheckRestarts)
 	if f := findingOf(t, r, "Deployment/w"); f.Verdict != VerdictAnomalous {
 		t.Fatalf("%+v", f)
@@ -272,4 +272,20 @@ func TestEngineMemoryShareWithoutPeaksKeepsThePodsLimitAfterItIsGone(t *testing.
 		t.Fatalf("no share of about 0.9 in %v", vec)
 	}
 	t.Fatal("no memory query")
+}
+
+// A pod with a second owner that does not control it (kube_pod_owner has one series for each owner) must not make the
+// join many-to-many and fail the check: the controller's workload is the pod's.
+func TestEngineAPodWithTwoOwnersStillGetsItsWorkload(t *testing.T) {
+	r := engineRun(t, []string{
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="two-1",owner_kind="ReplicaSet",owner_name="two-rs",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="two-1",owner_kind="Node",owner_name="node-a",owner_is_controller="false"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="two-rs",owner_kind="Deployment",owner_name="two",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="two-1"`, 0, 120, periodsFrom(0)),
+		minuteSeries("container_cpu_cfs_throttled_periods_total", cadvLabels+`,pod="two-1"`, 0, 120, throttledFrom(0, constant(0.05))),
+	}, CheckCPUThrottling)
+	if r.NotRun != "" {
+		t.Fatalf("not run: %q", r.NotRun)
+	}
+	findingOf(t, r, "Deployment/two")
 }
