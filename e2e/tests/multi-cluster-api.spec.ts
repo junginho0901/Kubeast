@@ -260,8 +260,8 @@ test.describe('per-cluster RBAC enforcement (step 08)', () => {
     expect(await get.json()).toMatchObject({ default: 'Read' })
 
     // Grants apply on the NEXT token issuance.
-    const perms = decodeJwtPayload(await userToken(request)).permissions as Record<string, string[]>
-    expect(perms['default']).toContain('resource.helm.read')
+    const me = await (await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${await userToken(request)}` } })).json()
+    expect(me.permissions_matrix['default']).toContain('resource.helm.read')
 
     const userHdr = { Authorization: `Bearer ${await userToken(request)}` }
     const allowed = await request.get('/api/v1/namespaces?cluster=default', {
@@ -325,9 +325,9 @@ test.describe('per-cluster RBAC enforcement (step 08)', () => {
 })
 
 test.describe('one role on several clusters (sign-in token size)', () => {
-  // A Read grant on every registered cluster: the token writes the Read list once and the other clusters name it, so
-  // it stays under the 4 KB a browser keeps in a cookie (a list per cluster passed it at two clusters — re-re-QA
-  // 2026-10-22), and every cluster still gets the Read permissions.
+  // A Read grant on every registered cluster: the token stays under the 4 KB a browser keeps in a cookie (a list per
+  // cluster passed it at two clusters — re-re-QA 2026-10-22; past what it can hold the services read the grants from
+  // the token-version answer), and every cluster still gets the Read permissions.
   test('Read on every cluster signs in, by API and in the browser', async ({ request, browser }) => {
     const auth = { Authorization: `Bearer ${await login(request)}`, 'X-Requested-With': 'XMLHttpRequest' }
     const ids = (((await (await request.get('/api/v1/clusters', { headers: auth })).json()).items ?? []) as { id: string }[]).map((c) => c.id)
@@ -345,12 +345,12 @@ test.describe('one role on several clusters (sign-in token size)', () => {
       expect(res.status(), 'sign-in through the gateway').toBe(200)
       const token = sessionToken(res)
       expect(token.length).toBeLessThan(3800)
-      const perms = decodeJwtPayload(token).permissions as Record<string, string[] | string>
-      const owner = [...ids].sort()[0]
-      expect(Array.isArray(perms[owner])).toBe(true)
-      for (const id of ids.filter((i) => i !== owner)) expect(perms[id]).toBe(owner)
       const me = await (await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })).json()
       for (const id of ids) expect(me.permissions_matrix?.[id], id).toContain('resource.*.read')
+      // k8s-service, which reads the token itself, lets the person through its read gate on the second cluster too (a
+      // refusal that names the missing permission is the gate's; the cluster's own is another)
+      const second = await request.get(`/api/v1/namespaces?cluster=${ids[1]}`, { headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false })
+      expect(await second.text(), `the read gate on ${ids[1]}`).not.toMatch(/requires [a-z.*]+ permission in cluster/)
 
       const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } })
       const page = await ctx.newPage()

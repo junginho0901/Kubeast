@@ -22,6 +22,11 @@ type UserClusterRole struct {
 // before the sweeper restores the row.
 const activeGrant = `(expires_at IS NULL OR expires_at > NOW())`
 
+// activeGrantOf is activeGrant for a query that joins, with the grant table under alias.
+func activeGrantOf(alias string) string {
+	return `(` + alias + `.expires_at IS NULL OR ` + alias + `.expires_at > NOW())`
+}
+
 // UserClusterGrant is a grant with its temporary-access fields.
 type UserClusterGrant struct {
 	ClusterID string     `json:"cluster_id"`
@@ -87,6 +92,40 @@ func (r *Repository) ListUserClusterRoles(ctx context.Context, userID string) ([
 			return nil, err
 		}
 		out = append(out, ucr)
+	}
+	return out, rows.Err()
+}
+
+// ListUserClusterPermissions is every active grant of the user as the permissions its role holds, by cluster, in one
+// read: what ListUserClusterRoles and GetPermissionsByRoleID give a grant at a time (one read for each grant), with the
+// same active-grant condition. A grant whose role holds nothing is a cluster with an empty list, as before; each list is
+// in the order GetPermissionsByRoleID gives (by permission).
+func (r *Repository) ListUserClusterPermissions(ctx context.Context, userID string) (map[string][]string, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT ucr.cluster_id, rp.permission
+		   FROM user_cluster_roles ucr
+		   LEFT JOIN role_permissions rp ON rp.role_id = ucr.role_id
+		  WHERE ucr.user_id = $1 AND `+activeGrantOf("ucr")+`
+		  ORDER BY ucr.cluster_id, rp.permission`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string][]string{}
+	for rows.Next() {
+		var cluster string
+		var permission *string
+		if err := rows.Scan(&cluster, &permission); err != nil {
+			return nil, err
+		}
+		if permission == nil {
+			if _, ok := out[cluster]; !ok {
+				out[cluster] = []string{}
+			}
+			continue
+		}
+		out[cluster] = append(out[cluster], *permission)
 	}
 	return out, rows.Err()
 }

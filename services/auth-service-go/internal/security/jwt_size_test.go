@@ -1,7 +1,6 @@
 package security
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -19,10 +18,7 @@ func readLike(prefix string) []string {
 }
 
 func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := chartSizedManager(t)
 	perms, roles := auth.PermissionMatrix{}, map[string]string{}
 	for i := 0; i < 8; i++ {
 		id := fmt.Sprintf("cluster-%d", i)
@@ -39,6 +35,9 @@ func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if auth.GrantsByLookup(claims) {
+		t.Fatalf("Read on 8 short-named clusters no longer fits in the token (%d bytes, marked): the full form grew", len(tok))
+	}
 	got := auth.ParsePermissions(claims["permissions"])
 	for id, want := range perms {
 		if strings.Join(got[id], ",") != strings.Join(want, ",") {
@@ -47,16 +46,27 @@ func TestToken_OneRoleOnManyClustersStaysUnderTheCookieLimit(t *testing.T) {
 	}
 }
 
-func TestToken_TooLargeIsRefusedNotIssued(t *testing.T) {
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
+// A sign-in whose grants do not fit is issued with none inside and the mark, and so is a key's token.
+func TestToken_TooLargeIsMarkedForASignInAndForAKey(t *testing.T) {
+	m := chartSizedManager(t)
 	perms := auth.PermissionMatrix{}
 	for i := 0; i < 8; i++ { // a different list on every cluster: nothing to share
 		perms[fmt.Sprintf("cluster-%d", i)] = readLike(fmt.Sprintf("c%d_", i))
 	}
-	if _, err := m.CreateToken("u1", "x@example.com", "Member", perms, nil, nil, 1); !errors.Is(err, ErrTokenTooLarge) {
-		t.Fatalf("want ErrTokenTooLarge, got %v", err)
+	tok, err := m.CreateToken("u1", "x@example.com", "Member", perms, nil, nil, 1)
+	if err != nil {
+		t.Fatalf("sign-in: %v", err)
+	}
+	claims, err := m.ValidateToken(tok)
+	if err != nil || !auth.GrantsByLookup(claims) || len(tok) > MaxTokenBytes {
+		t.Fatalf("sign-in: %v, %d bytes, claims %v", err, len(tok), claims)
+	}
+	keyTok, err := m.CreateAPIKeyToken("u1", "x@example.com", "Member", perms, nil, nil, 1, "key-1")
+	if err != nil {
+		t.Fatalf("key: %v", err)
+	}
+	keyClaims, err := m.ValidateToken(keyTok)
+	if err != nil || !auth.GrantsByLookup(keyClaims) || keyClaims["akid"] != "key-1" || len(keyTok) > MaxTokenBytes {
+		t.Fatalf("key: %v, %d bytes, claims %v", err, len(keyTok), keyClaims)
 	}
 }

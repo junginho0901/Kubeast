@@ -23,8 +23,8 @@ gateway:
     - http://localhost:5173
     - http://localhost:8000
 auth:
-  # the full e2e signs in once and runs past an hour
-  tokenTTLMinutes: 120
+  # the full e2e on a laptop signs in once and runs close to four hours
+  tokenTTLMinutes: 480
   bootstrapDemoUsers: true
   cookieSecure: false
   # e2e/tests/permission-ceiling.spec.ts: a listed name with no role takes a global admin.

@@ -26,16 +26,13 @@ func (h *AuthHandler) buildPermissionMatrix(ctx context.Context, userID string, 
 		matrix["*"] = global
 	}
 
-	grants, err := h.repo.ListUserClusterRoles(ctx, userID)
+	// every active grant with its role's permissions in one read, not one read for each grant
+	perClusterPerms, err := h.repo.ListUserClusterPermissions(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	for _, g := range grants {
-		perms, err := h.repo.GetPermissionsByRoleID(ctx, g.RoleID)
-		if err != nil {
-			return nil, err
-		}
-		matrix[g.ClusterID] = perms
+	for cluster, perms := range perClusterPerms {
+		matrix[cluster] = perms
 	}
 	return matrix, nil
 }
