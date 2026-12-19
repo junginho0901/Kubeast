@@ -1,9 +1,9 @@
 """Three small switches of the cause question mode that each add a line or two to its prompt; off, the prompt is as it was.
 
-- ai.causeMetricsFallback (AI_CAUSE_METRICS_FALLBACK): when Prometheus cannot be read, the answer says so first, and a
+- ai.causeMetricsFallback (AI_CAUSE_METRICS_FALLBACK): when Prometheus cannot be read, the answer says so in one line, and a
   latency percentile or a rate comes from the trace metrics when those are offered.
 - ai.causeReverted (AI_CAUSE_REVERTED): a change that was changed again afterwards is not the cause of a symptom that goes
-  on after that (the brief marks such a change, cause_brief.mark_changed_again).
+  on after that, unless a container still runs with its env (the brief marks such a change, cause_brief.mark_changed_again).
 - ai.causeShortTail (AI_CAUSE_SHORT_TAIL): a short closing block in AI Chat, and independent reads in one step.
 - ai.causeClosingObject (AI_CAUSE_CLOSING_OBJECT, AI Chat only): the object a closing line the question asks for names as
   the cause is the one the text gives as the answer to what was asked, of the kind the question asks about.
