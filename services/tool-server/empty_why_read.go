@@ -399,6 +399,7 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	var reply struct {
 		Series []struct {
 			Points []struct {
+				T float64 `json:"t"`
 				V float64 `json:"v"`
 			} `json:"points"`
 		} `json:"series"`
@@ -406,11 +407,20 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	if json.Unmarshal(body, &reply) != nil {
 		return " " + whyReadFailed
 	}
-	streams := 0.0
+	// The query is asked at start and at end, step apart: the value at start counts the stretch before the window, so only
+	// the point timed at end speaks for the window. A point set with none there is not read.
+	streams, seen, atEnd := 0.0, false, false
 	for _, s := range reply.Series {
 		for _, p := range s.Points {
-			streams = max(streams, p.V)
+			seen = true
+			if p.T > float64(end.Unix())-1 && p.T <= float64(end.Unix())+1 {
+				atEnd = true
+				streams = max(streams, p.V)
+			}
 		}
+	}
+	if seen && !atEnd {
+		return ""
 	}
 	window := fmt.Sprintf("the last %s of the window", span.Round(time.Second))
 	switch {

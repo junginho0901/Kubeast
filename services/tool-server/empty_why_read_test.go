@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -311,16 +312,23 @@ func TestPromSelectors_FindsSelectorsAndTheirLabels(t *testing.T) {
 	}
 }
 
-// #16 · #31: Loki, the selector alone counted.
+// #16 · #31: Loki, the selector alone counted. The count is asked at the window's start and end, step apart, and only the
+// point timed at the end speaks for the window: the one at the start counts the stretch before it.
 func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 	withWhyRead(t)
 	for _, c := range []struct {
+	const until = "2026-12-19T09:00:00Z"
+	endUnix := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC).Unix()
+	at := func(ts int64, v int) string { return fmt.Sprintf(`{"t":%d,"v":%d}`, ts, v) }
 		name, logql, series, want string
 		not                       string
 	}{
 		{"no stream", `{app="web"} |= "err"`, `[]`, "The selector alone matched no stream with a line", "removed every line"},
-		{"streams, filter removed all", `{app="web"} |= "err"`, `[{"metric":{},"points":[{"t":1,"v":3}]}]`, "matched 3 streams with lines", "alone matched no stream"},
-		{"streams, no filter", `{app="web"}`, `[{"metric":{},"points":[{"t":1,"v":3}]}]`, "", "removed every line"},
+		{"streams at the end, filter removed all", `{app="web"} |= "err"`, `[{"metric":{},"points":[` + at(endUnix, 3) + `]}]`, "matched 3 streams with lines", "alone matched no stream"},
+		{"streams, no filter", `{app="web"}`, `[{"metric":{},"points":[` + at(endUnix, 3) + `]}]`, "", "removed every line"},
+		// streams only before the window: the point at the start counted lines that were logged before it
+		{"streams only at the start", `{app="web"} |= "err"`, `[{"metric":{},"points":[` + at(endUnix-3600, 3) + `]}]`, "", "removed every line"},
+		{"start and end differ", `{app="web"} |= "err"`, `[{"metric":{},"points":[` + at(endUnix-3600, 9) + `,` + at(endUnix, 2) + `]}]`, "matched 2 streams with lines", "matched 9"},
 	} {
 		var counted string
 		fakeK8sService(t, func(r *http.Request) (int, string) {
@@ -330,7 +338,7 @@ func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 			}
 			return 200, `{"resultType":"streams","lines":[]}`
 		})
-		out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": c.logql, "namespace": "shop"}, bearer())
+		out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": c.logql, "namespace": "shop", "since_time": "2026-12-19T08:00:00Z", "until_time": until}, bearer())
 		if err != nil {
 			t.Fatal(err)
 		}
